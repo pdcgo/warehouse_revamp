@@ -7,6 +7,22 @@ Kritik, pertanyaan dan peringatan untuk [context.md](./context.md) dan ERD-nya, 
 Tetangga: [order_creation](../order/order_creation_clarify.md) · [order_return](../order/order_return_clarify.md) ·
 [product](../product/context_clarify.md). 
 
+> **2026-10-24 (retur dicatat)** — Anda: *"catat"*. ✅ Dicatat:
+> [retur-baik-ke-slot-baru-supplier-disalin](./context_decision.md#retur-baik-ke-slot-baru-supplier-disalin) (🔄 membalik
+> [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama)) ·
+> [supplier-adalah-asal-fisik](./context_decision.md#supplier-adalah-asal-fisik) ·
+> [retur-gudang-tetap-lewat-ongoing](./context_decision.md#retur-gudang-tetap-lewat-ongoing) ·
+> [item-retur-dibaca-dari-take](./context_decision.md#item-retur-dibaca-dari-take) ·
+> [fee-silang-dibekukan-per-slot-saat-take](./context_decision.md#fee-silang-dibekukan-per-slot-saat-take) ·
+> [harga-retur-sendiri-disalin-silang-dari-cogs](./context_decision.md#harga-retur-sendiri-disalin-silang-dari-cogs) ·
+> [ongkir-tambahan-retur-masuk-biaya-slot](./context_decision.md#ongkir-tambahan-retur-masuk-biaya-slot) (⚠ melawan saran saya) ·
+> [retur-dibatalkan-oleh-order-service](./context_decision.md#retur-dibatalkan-oleh-order-service). Selesai dan dihapus: pertanyaan
+> *aturan-slot-lama-untuk-retur* · kritik *ref-order-id-belum-unik*
+> ([satu-retur-berjalan-per-order](./context_decision.md#satu-retur-berjalan-per-order)) · isi *Alur retur — usulan* dan *Kontrak
+> retur — usulan*, kini di [return_flow.md](./return_flow.md). Diperbarui: [rekonsiliasi-dihitung-dari-apa](#rekonsiliasi-dihitung-dari-apa)
+> (retur dan `arrived` ikut dihitung) · kritik *nama-kolom* (`take_id`), *tim-di-item-berlebih* (ditunda sampai adjustment) dan
+> *pindah-rak-tanpa-jejak* (alur sendiri, bukan type adjustment).
+>
 > **2026-10-17 (RACKS selesai)** — model.md: `name "UNIQUE (warehouse_id, lower(name))"`. ✅ Dicatat:
 > [nama-rak-unik-per-gudang](./context_decision.md#nama-rak-unik-per-gudang) — kritik *nama-rak-belum-unik* selesai. Tabel `RACKS` tanpa kritik;
 > mekanisme pembuatan raknya masih ditunda sampai ditulis.
@@ -63,23 +79,24 @@ Tetangga: [order_creation](../order/order_creation_clarify.md) · [order_return]
 > **2026-10-14 (lanjutan 5)** — Anda: *"masalah barang rusak atau hilang, itu mekanismenya sama dengan restock … cukup
 > tempatkan dia di slot rusak atau hilang. Itu sudah cukup."* ✅ Dicatat: [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama) — slot lama untuk unit baik, ⚠ melawan
 > rekomendasi saya. Selesai: *retur-ke-slot-asal-atau-slot-baru*. 🆕 tinggal aturannya:
-> [aturan-slot-lama-untuk-retur](#aturan-slot-lama-untuk-retur).
+> *aturan-slot-lama-untuk-retur* (✅ tidak diperlukan lagi — 🔄 10-24
+> [retur-baik-ke-slot-baru-supplier-disalin](./context_decision.md#retur-baik-ke-slot-baru-supplier-disalin)).
 >
 > **2026-10-14 (lanjutan 4)** — Anda: *"mekanisme retur dia sama dengan restock"* dan *"return juga bisa diterima sebagian …
 > untuk sementara ini, kondisinya bisa hilang atau rusak saja"*. ✅ Dicatat: [retur-berjalan-seperti-restock](./context_decision.md#retur-berjalan-seperti-restock) — selesai: kontradiksi
 > *retur-dibuat-saat-klaim-atau-saat-diterima* · [retur-diterima-baik-rusak-hilang](./context_decision.md#retur-diterima-baik-rusak-hilang). ⏸ keadaan lain ditunda.
 > Lalu: *"saya akan menggunakan slot baru"* — dan beberapa menit kemudian dibalik: *"Retur tetap di tempatkan di slot lama.
 > Dikarenakan retur tidak mempunyai supplier ID"*. Belum saya catat sebagai keputusan, karena alasannya juga mengenai slot
-> lama — saya jawab di *retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama)).
+> lama — saya jawab di *retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama) → 🔄 [retur-baik-ke-slot-baru-supplier-disalin](./context_decision.md#retur-baik-ke-slot-baru-supplier-disalin)).
 >
 > **2026-10-14 (lanjutan 3)** — Anda: *"Kenapa harus ditempatkan di slot baru? apa tidak pakai slot lama saja."* Saya
-> menjawab di *retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama)): slot lama **bisa**, tapi hanya
+> menjawab di *retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama) → 🔄 [retur-baik-ke-slot-baru-supplier-disalin](./context_decision.md#retur-baik-ke-slot-baru-supplier-disalin)): slot lama **bisa**, tapi hanya
 > kalau empat syarat terpenuhi — dan saya bertanya apa yang ingin Anda jaga dengannya.
 >
 > **2026-10-14 (lanjutan 2)** — Anda: *"dari order service dia membawa data apa saja … saya membutuhkan idempotensi key untuk
 > mengidentifikasi slot mana yang digunakan untuk order tersebut"*. ✅ K memang satu-satunya jembatan — `ORDER_TAKES` tidak
 > menyimpan id order. ⏸ yang ditunda sejak 10-12 kini dibuka:
-> *retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama)). 🆕 usulan isi panggilan Order Service:
+> *retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama) → 🔄 [retur-baik-ke-slot-baru-supplier-disalin](./context_decision.md#retur-baik-ke-slot-baru-supplier-disalin)). 🆕 usulan isi panggilan Order Service:
 > [Kontrak retur — usulan](#kontrak-retur--usulan).
 >
 > **2026-10-14 (lanjutan)** — Anda: *"Apakah bisa dikerjakan tanpa menunggu?"* lalu *"saya harus mulai dari mana?"* — ⏸ dibuka
@@ -807,7 +824,7 @@ erDiagram
   TRANSACTIONS {
     int id PK
     string type "restock atau return"
-    int ref_order_id "return, order kita, UNIK untuk return"
+    int ref_order_id "return, order kita, satu retur berjalan per order"
     int team_id "BARU, tim pemilik"
     int warehouse_id "gudang tujuan, dipakai saat menerima"
     int created_by FK
@@ -934,14 +951,14 @@ erDiagram
 | perubahan | kenapa |
 | --- | --- |
 | **`SLOT_LOGS`** — satu log untuk slot dan anomali | [satu-log-untuk-semua](#critique) |
-| ✅ **`ORDER_SLOT_MAP`** — milik Anda (10-12) · ✅ `type` `taken`/`released` (12:46) · ✅ menunjuk `ORDER_TAKES` (13:36) — namai `take_id` · ditambah `created_at` · ✅ `ORDER_TAKES.take_ref` (16:38) | [take-dicatat-per-slot-di-order-slot-map](./context_decision.md#take-dicatat-per-slot-di-order-slot-map) · [slot-map-ditandai-taken-atau-released](./context_decision.md#slot-map-ditandai-taken-atau-released) |
+| ✅ **`ORDER_SLOT_MAP`** — milik Anda (10-12) · ✅ `type` `taken`/`released` (12:46) · ✅ menunjuk `ORDER_TAKES` (13:36) — ✅ `take_id` (10-24) · ditambah `created_at` · ✅ `ORDER_TAKES.take_ref` (16:38) | [take-dicatat-per-slot-di-order-slot-map](./context_decision.md#take-dicatat-per-slot-di-order-slot-map) · [slot-map-ditandai-taken-atau-released](./context_decision.md#slot-map-ditandai-taken-atau-released) |
 | **`ADJUSTMENTS`** kepala + **`ADJUSTMENT_ITEMS`**, garis ke anomali nol atau banyak | [adjustment-satu-sku](#critique--barang-ketemu) |
 | `SKU_SLOT.count` = sisa · `ready_stock` · `updated_at` kembali | [count-slot-beku-atau-sisa](./context_decision.md#count-slot-adalah-sisa) · [stock-ready-berarti-apa](#stock-ready-berarti-apa) |
 | `SKU_LOST_SLOT` dan `SKU_BROKEN_SLOT` · `updated_at` | ✅ `supplier_id` ([supplier-ikut-ke-rusak-dan-hilang](./context_decision.md#supplier-ikut-ke-rusak-dan-hilang)) · ✅ harga tanpa *default* ([harga-rusak-dan-hilang-dihitung-seperti-slot](./context_decision.md#harga-rusak-dan-hilang-dihitung-seperti-slot)) · [angka-sekarang-dan-riwayat](#angka-sekarang-dan-riwayat) |
 | `SLOT_LOGS.after_balance` + `sku_id` + `warehouse_id` · stok tidak pernah minus | [usulan-angka-sekarang-dan-riwayat](#usulan-angka-sekarang-dan-riwayat) |
 | **`SKU_STATEMENT`** `UNIQUE (sku_id, warehouse_id)`, nama kolomnya sama dengan slot · ditulis dengan tambah dan kurang | [statement-ditulis-atomik](./context_decision.md#statement-dibuat-atau-ditambah) · [satu-angka-dua-nama](#critique--sku_statement) |
 | `qty_baik/rusak/hilang` di item | [usulan-penerimaan-sebagian](#usulan-penerimaan-sebagian) |
-| `ref_order_id` **unik** untuk `return` | [ref-order-id-belum-unik](#critique) |
+| ✅ satu retur berjalan per order, tanpa `UNIQUE` (10-22) | [satu-retur-berjalan-per-order](./context_decision.md#satu-retur-berjalan-per-order) |
 | ✅ `TRANSACTIONS.team_id` · penerimaan memakai `warehouse_id` transaksi | [tim-dikirim-dan-disimpan-di-transaksi](./context_decision.md#tim-dikirim-dan-disimpan-di-transaksi) · [penerima-dari-gudang-tujuan](./context_decision.md#penerima-dicek-anggota-gudang-tujuan) — dan retur tahu gudang tujuannya sejak diklaim ([the-return-warehouse-is-per-team](../order/context_decision.md#the-return-warehouse-is-per-team)) |
 | log status: **satu status akhir per transaksi** | [status-akhir-dua-kali](#critique) · [daftar-status-hilang](#critique) |
 | `unit_cost` **generated** di slot dan anomali · tiga harga per unit `NOT NULL DEFAULT 0` | [nilai-unit-satu-kolom](#nilai-unit-satu-kolom) |
@@ -994,86 +1011,17 @@ sequenceDiagram
 
 ### Alur retur — usulan
 
-Diputuskan [retur-berjalan-seperti-restock](./context_decision.md#retur-berjalan-seperti-restock). Kerangkanya:
-
-Alur retur bisa dimulai dengan menyalin [restock_flow.md](./restock_flow.md) — hampir setiap kotak tetap, beberapa diganti:
-
-| restock | retur | yang berubah |
-| --- | --- | --- |
-| Transaksi Restock Dibuat | **Transaksi Return Dibuat** | dibuat **Order Service** saat klaim atau *force* — `ref_order_id`, tim, gudang retur tim, baris order sebagai produk tim sendiri, qty seluruh order |
-| Validasi Awal | Validasi Awal | `ref_order_id` belum punya retur yang masih berjalan |
-| Pencatatan Awal | Pencatatan Awal | `TRANSACTIONS` `type` `return`, `ongoing` · statement `stock_ongoing` + qty |
-| Menunggu Paket Datang | Menunggu Paket Datang | dari pembeli, bukan dari supplier |
-| Staff Gudang Mengisi Placement | sama | dicari lewat resi retur, atau nomor order |
-| Check Approver Access | sama | anggota gudang retur |
-| Validasi Penerimaan Placement | sama | baik, rusak, hilang |
-| Kalkulasi Server | Kalkulasi Server | `unit_price` = COGS dari order 78 ([retur-merujuk-order-lewat-ref-order-id](./context_decision.md#retur-merujuk-order-lewat-ref-order-id)) — sumbernya Anda tentukan |
-| Pencatatan Penerimaan | sama | |
-| Kirim Kabar Penagihan | **Kabari Order Service** | order → `return_completed` |
-| Pencatatan Pembatalan | sama | klaim dibatalkan, atau paket hilang |
-
-```mermaid
-flowchart TB
-    subgraph "DB Transaction"
-        create["Transaksi Return Dibuat — dari Order Service saat klaim"]
-        validate[Validasi Awal]
-        insert1[Pencatatan Awal]
-    end
-    waiting{Menunggu Paket Datang}
-    acc1[Staff Gudang Mengisi Placement]
-    checkAccess[Check Approver Access]
-    subgraph "DB Transaction "
-        acc2[Validasi Penerimaan Placement]
-        acc3[Kalkulasi Server]
-        acc4[Pencatatan Penerimaan]
-    end
-    subgraph "DB Transaction  "
-        cancel1[Pencatatan Pembatalan]
-    end
-    notify["Kabari Order Service — return_completed"]
-    finish[Proses selesai]
-    create --> validate --> insert1 --> waiting
-    waiting --Paket Tiba Gudang--> acc1 --> checkAccess --> acc2 --> acc3 --> acc4 --> notify --> finish
-    waiting --Klaim Dibatalkan atau Paket Hilang--> cancel1 --> finish
-```
+✅ 2026-10-24 — selesai: alurnya kini Anda tulis di [return_flow.md](./return_flow.md), dan bagian yang berbeda dari usulan ini
+diputuskan ([item-retur-dibaca-dari-take](./context_decision.md#item-retur-dibaca-dari-take) ·
+[harga-retur-sendiri-disalin-silang-dari-cogs](./context_decision.md#harga-retur-sendiri-disalin-silang-dari-cogs) ·
+[retur-dibatalkan-oleh-order-service](./context_decision.md#retur-dibatalkan-oleh-order-service)). Usulan lamanya dipangkas.
 
 ### Kontrak retur — usulan
 
-Apa yang Order Service kirim ke inventory — semuanya sudah ada di sisi order, dan setiap field berasal dari keputusan yang
-ada. Order 77 di atas:
-
-| field | isi untuk order 77 | dari | inventory memakainya untuk |
-| --- | --- | --- | --- |
-| `idempotency_key` | K-77 | `orders.idempotency_key` | menemukan take-nya: `ORDER_TAKES.take_ref` → `ORDER_SLOT_MAP` — permintaan Anda |
-| `ref_order_id` | 77 | id order | `TRANSACTIONS.ref_order_id`, `UNIQUE` untuk `return` — order 77 tidak masuk dua kali ([ref-order-id-belum-unik](#critique)) |
-| `team_id` | 5 | tim penjual order itu | `TRANSACTIONS.team_id` — pemilik barang sesudah retur |
-| `warehouse_id` | 4 | gudang retur tim, dibaca saat retur ([the-return-warehouse-is-read-when-the-return-happens](../order/context_decision.md#the-return-warehouse-is-read-when-the-return-happens)) | tempat slot baru lahir |
-| `receipt_number` | resi paket retur, kalau sudah ada | klaim | petugas mencari paket lewat resi — diterima seperti restock — [retur-berjalan-seperti-restock](./context_decision.md#retur-berjalan-seperti-restock) |
-| per baris `product_id` | kaos tim 2 | produk yang dulu diambil | dicocokkan dengan baris map dari K-77 |
-| per baris `return_product_id` | kaos tim 5 (clone) | sama dengan `product_id` untuk produk sendiri; dari `product_return_maps` untuk silang | SKU slot baru |
-| per baris `qty` | 3 | qty baris order — retur selalu utuh ([a-return-is-never-partial](../order/context_decision.md#a-return-is-never-partial)) | dicocokkan dengan jumlah di map: 1 + 2 |
-| per baris `total` | 41.520 | `total` baris order | harga slot baru: 41.520 ÷ 3 = 13.840 |
-
-```proto
-message ReturnTransactionCreateRequest {
-    string                  idempotency_key   // K order itu — menemukan take-nya
-    uint64                  ref_order_id      // UNIQUE untuk type return
-    uint64                  team_id           // tim yang meretur
-    uint64                  warehouse_id      // gudang retur tim, dibaca saat retur
-    optional string         receipt_number    // resi paket retur
-    repeated ReturnItem     items
-}
-
-message ReturnItem {
-    uint64 product_id           // produk yang dulu diambil — sama dengan di take
-    uint64 return_product_id    // produk yang diterima — clone untuk produk silang
-    uint32 qty                  // seluruh qty baris
-    double total                // total baris order — harga = total / qty
-}
-```
-
-Inventory memeriksanya lewat K: `product_id` dan `qty` harus sama dengan yang diambil take K-77 — beda → tolak, karena
-Order Service dan inventory tidak sepakat tentang apa yang dulu terjual.
+✅ 2026-10-24 — digantikan `CreateReturnPayload` di [return_flow.md](./return_flow.md): tanpa daftar item, hanya `cross_skus`
+([item-retur-dibaca-dari-take](./context_decision.md#item-retur-dibaca-dari-take)), dan `ref_order_id` tanpa `UNIQUE`
+([satu-retur-berjalan-per-order](./context_decision.md#satu-retur-berjalan-per-order)). Usulan lamanya — `items` dengan `qty` dan
+`total`, `UNIQUE` — dipangkas.
 
 ## Uji RACKS
 
@@ -1109,11 +1057,10 @@ erDiagram
 | | Masalah | → Rekomendasi |
 | --- | --- | --- |
 | **satu-log-untuk-semua** | Slot dan anomali sama-sama menyimpan **jumlah** — `count` — tanpa satu baris pun yang bilang **kenapa jumlah itu berubah, oleh siapa, dari slot mana**. Take, pecah di rak, dan ketemu saat opname semuanya tersandung di lubang yang sama ([uji-erd-terbaru](#uji-erd-terbaru)). Dan opname yang menemukan selisih tidak punya apa pun untuk dibaca selain angka. | **`SLOT_LOGS`**: satu baris per perubahan jumlah di slot atau anomali, dengan alasan dan rujukannya — transaksi, take, atau adjustment. Satu keputusan menutup tiga pertanyaan. |
-| **tim-di-item-berlebih** | 10-02 14:12: `team_id` kini di `TRANSACTIONS`, `TRANSACTION_ITEMS` (baris 60), `SKU_SLOT` (baris 75), dan sejak 15:17 `SKU_LOST_SLOT` (baris 87) dan `SKU_BROKEN_SLOT` (baris 106). Di item ia **selalu** sama dengan transaksinya — SKU tim lain ditolak ([sku-tim-lain-ditolak-saat-dibuat](./context_decision.md#sku-tim-lain-ditolak-saat-dibuat)) — jadi tidak menambah apa pun, hanya satu tempat lagi yang bisa berbeda. Di slot, rusak dan hilang ia berguna — *stok tim 2 di gudang 3* terbaca tanpa melewati transaksi — asal diisi dari transaksi, bukan dari kiriman staff. | Hapus dari `TRANSACTION_ITEMS`. Di slot, rusak dan hilang, komentar `"dari TRANSACTIONS.team_id"`. |
-| **pindah-rak-tanpa-jejak** | ⏸ ditunda bersama mekanisme adjustment. `move` tidak masuk daftar type. Slot membawa `rack_id`, jadi memindah tumpukan = mengubah `rack_id` — tanpa jejak. Memindah **sebagian** (30 dari 90 ke Rak B) butuh slot baru dengan asal yang sama — [slot-lahir-saat-barang-tiba](./context_decision.md#slot-lahir-saat-barang-tiba) sudah menulis *slot dipecah jadi dua baris* — dan tidak ada type yang mencatatnya. Kalau dipindah tanpa dicatat: instruksi petik tetap menunjuk Rak A, pemetik tidak menemukan barangnya, dan opname Rak A mencatat **kurang 30** — uang gudang — sampai Rak B dihitung. | Kalau pindah rak memang terjadi: `move` kembali — tanpa uang, tanpa konfirmasi. Kalau tidak pernah: satu kalimat di dokumen — *slot tidak pernah pindah rak*. |
+| **tim-di-item-berlebih** | 10-02 14:12: `team_id` kini di `TRANSACTIONS`, `TRANSACTION_ITEMS` (baris 60), `SKU_SLOT` (baris 75), dan sejak 15:17 `SKU_LOST_SLOT` (baris 87) dan `SKU_BROKEN_SLOT` (baris 106). Di item ia **selalu** sama dengan transaksinya — SKU tim lain ditolak ([sku-tim-lain-ditolak-saat-dibuat](./context_decision.md#sku-tim-lain-ditolak-saat-dibuat)) — jadi tidak menambah apa pun, hanya satu tempat lagi yang bisa berbeda. Di slot, rusak dan hilang ia berguna — *stok tim 2 di gudang 3* terbaca tanpa melewati transaksi — asal diisi dari transaksi, bukan dari kiriman staff. | ⚠ 10-24: restock dan retur kini sama-sama mengisinya dari tim transaksi ([restock_flow.md](./restock_flow.md) baris 166, [return_flow.md](./return_flow.md) baris 226). **Tunda sampai adjustment** — kalau satu adjustment (opname satu gudang) memuat SKU beberapa tim, kolom ini tempatnya; kalau tidak, hapus dari `TRANSACTION_ITEMS`. Di slot, rusak dan hilang tetap, diisi dari transaksi. |
+| **pindah-rak-tanpa-jejak** | ⏸ ditunda bersama mekanisme adjustment. `move` tidak masuk daftar type. Slot membawa `rack_id`, jadi memindah tumpukan = mengubah `rack_id` — tanpa jejak. Memindah **sebagian** (30 dari 90 ke Rak B) butuh slot baru dengan asal yang sama — [slot-lahir-saat-barang-tiba](./context_decision.md#slot-lahir-saat-barang-tiba) sudah menulis *slot dipecah jadi dua baris* — dan tidak ada type yang mencatatnya. Kalau dipindah tanpa dicatat: instruksi petik tetap menunjuk Rak A, pemetik tidak menemukan barangnya, dan opname Rak A mencatat **kurang 30** — uang gudang — sampai Rak B dihitung. | 🔄 10-24, saran saya berubah: pindah rak jadi **alur sendiri**, bukan type adjustment — tanpa uang dan tanpa status, tapi dengan riwayat per perpindahan (`SLOT_MOVES`: slot asal, slot tujuan, jumlah, siapa, kapan), karena Anda membutuhkan riwayatnya. Dibahas bersama adjustment. |
 | **status-akhir-dua-kali** | ✅ 17:27: aturannya tertulis — *"tidak boleh status log nya double"* ([approved-sekali-dan-final](./context_decision.md#approved-sekali-dan-final)). ✅ 10-03 12:54: alur kini **mengunci** baris transaksi dan memeriksa `ongoing` sebelum menerima atau membatalkan ([kunci-transaksi-lalu-periksa-ongoing](./context_decision.md#kunci-transaksi-lalu-periksa-ongoing)) — dua petugas yang menekan *terima* bersamaan tidak lagi melahirkan slot dua kali. Yang tersisa hanya cadangan: kunci itu dijaga **kode** di dua tempat, dan kelak return serta adjustment juga menulis log status — satu jalur baru yang lupa mengunci membuka lubang yang sama. ✅ 10-03 14:09: setelah sempat dihapus 13:54, kunci dan periksa `ongoing` kembali — kini pada baris statement ([kunci-statement-lalu-periksa-ongoing](./context_decision.md#kunci-statement-lalu-periksa-ongoing)). Penjaga di bawah ini kembali menjadi **cadangan**. | **Penjaga cadangan di database**, ditulis di bawah ERD: satu status akhir per `tx_id` — indeks unik parsial `UNIQUE (tx_id) WHERE status IN (approved, cancelled)` di `TRANSACTION_STATUS_LOGS`. Jalur yang lupa mengunci ditolak database, bukan diam-diam menulis dua kali. |
-| **ref-order-id-belum-unik** | Sama polanya, untuk retur: CS mengklaim retur order 78, gudang juga ([both-cs-and-the-warehouse-can-return-an-order](../order/context_decision.md#both-cs-and-the-warehouse-can-return-an-order)) — dua transaksi `return` untuk satu order, dan barangnya **masuk stok dua kali**. | `ref_order_id` **unik** untuk `type = return`. |
-| **nama-kolom** | ✅ `shipping_fee` kini `float` (14:38). Tersisa: `order_id` di sistem yang punya tabel `orders` akan dibaca *order kita* — catatan di bawah ERD menjelaskannya, tapi kolom dibaca di kode dan query, bukan di catatan. ⚠ 10-12: kini **dua** `order_id` di satu ERD — `TRANSACTIONS.order_id` (string, nomor pesanan di supplier) dan `ORDER_SLOT_MAP.order_id` (int, order kita). Programmer yang menggabungkan keduanya dengan `order_id = order_id` mendapat hasil yang salah tanpa error. | `supplier_order_ref`. |
+| **nama-kolom** | ✅ `shipping_fee` kini `float` (14:38). Tersisa: `order_id` di sistem yang punya tabel `orders` akan dibaca *order kita* — catatan di bawah ERD menjelaskannya, tapi kolom dibaca di kode dan query, bukan di catatan. ✅ 10-24: `ORDER_SLOT_MAP.order_id` kini `take_id`, jadi tidak ada lagi dua `order_id` di satu ERD. Tersisa `TRANSACTIONS.order_id` (string, nomor pesanan di supplier) di samping `TRANSACTIONS.ref_order_id` (order kita) — dua nama mirip di satu tabel, dengan arti yang jauh berbeda. | `supplier_order_ref`. |
 
 ### di-luar-pass-ini
 
@@ -1138,9 +1085,8 @@ Satu adjustment boleh melahirkan nol, satu, atau banyak baris rusak dan hilang
 **→ Saran: ya** ([adjustment-satu-sku](#critique--barang-ketemu)).
 
 ### pindah-rak-dicatat
-Kalau tumpukan pernah dipindah rak, seluruhnya atau sebagian, di mana dicatat? **→ Saran:** `move` sebagai jenis
-adjustment, tanpa uang dan tanpa konfirmasi · kalau tidak pernah terjadi, tulis *slot tidak pernah pindah rak*
-([pindah-rak-tanpa-jejak](#critique)).
+Kalau tumpukan pernah dipindah rak, seluruhnya atau sebagian, di mana dicatat? **→ Saran:** 🔄 10-24 — alur pindah rak
+sendiri dengan riwayatnya, bukan `move` sebagai jenis adjustment ([pindah-rak-tanpa-jejak](#critique)).
 
 ### ketemu-dicocokkan-ke-kehilangan-tertua
 Hitungan lebih menutup kehilangan terbuka **tertua** untuk SKU dan gudang yang sama — bukan dipilih petugas — dan
@@ -1165,7 +1111,7 @@ itu bohong.
 > [take-dicatat-per-slot-di-order-slot-map](./context_decision.md#take-dicatat-per-slot-di-order-slot-map).
 >
 > 🔄 **Dibuka 2026-10-14** — ditunda sejak 10-12 sampai alur retur ditulis; kini pertanyaan:
-> *retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama)).
+> *retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama) → 🔄 [retur-baik-ke-slot-baru-supplier-disalin](./context_decision.md#retur-baik-ke-slot-baru-supplier-disalin)).
 >
 > ⏸ **Ditunda atas permintaan Anda (2026-10-14) — tidak dihitung:** keadaan retur selain hilang dan rusak.
 >
@@ -1195,34 +1141,25 @@ itu bohong.
 
 > ✅ Dijawab dan dihapus (2026-10-14): *retur-ke-slot-asal-atau-slot-baru* — slot lama untuk unit baik, rusak dan hilang ke slot
 > rusak dan hilang: [retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama). ⚠ Melawan rekomendasi saya (slot baru, supplier disalin lewat K).
-
-### aturan-slot-lama-untuk-retur
-[retur-baik-kembali-ke-slot-lama](./context_decision.md#retur-baik-kembali-ke-slot-lama) butuh tiga aturan yang belum ada. Masing-masing satu kalimat, dan semuanya memakai K:
-
-| kasusnya | contoh | → Saran |
-| --- | --- | --- |
-| **slot asal tidak ada di gudang retur** | order 77: kaos tim 2 kembali sebagai kaos tim 5, ke gudang 4 ([a-return-may-land-in-another-warehouse](../order/context_decision.md#a-return-may-land-in-another-warehouse)). Slot 1 dan 2 ada di gudang 3, milik tim 2 — tidak ada slot lama yang bisa ditambah. Sama untuk produk sendiri kalau gudang retur tim beda dengan gudang pengirim | slot **baru** di gudang retur, `supplier_id` disalin dari slot asal lewat K |
-| **`supplier_id` baris rusak dan hilang** | order 78: 1 kaos robek masuk `SKU_BROKEN_SLOT` baru — kolom `supplier_id`-nya wajib ([model.md](./model.md)). Restock mengambilnya dari item; retur tidak punya | salin dari slot asal lewat K — slot 2, CV Maju |
-| **satu baris dulu diambil dari dua slot** | 3 kaos dari slot 1 (1, Januari) dan slot 2 (2, Maret); kembali 2 baik + 1 robek. Slot mana yang bertambah? | isi kembali dari slot **tertua** dulu, paling banyak sejumlah yang dulu diambil darinya: slot 1 + 1, slot 2 + 1. Yang robek ikut supplier slot berikutnya di map |
-
-Satu akibat untuk layar penerimaan: slot punya **satu rak** ([slot-lahir-saat-barang-tiba](./context_decision.md#slot-lahir-saat-barang-tiba)),
-jadi unit baik harus ditaruh di **rak slot asalnya** — layar menampilkan rak itu, petugas tidak memilih. Ditaruh di rak lain, dan
-pemetik mencari di tempat yang salah.
-
-**→ Saran:** ketiga baris di atas, sebagai satu kalimat di langkah *Pencatatan Penerimaan* alur retur Anda.
+> 🔄 10-24 dibalik ke saran itu: [retur-baik-ke-slot-baru-supplier-disalin](./context_decision.md#retur-baik-ke-slot-baru-supplier-disalin).
+>
+> ✅ Dihapus (2026-10-24): *aturan-slot-lama-untuk-retur* — slot lama tidak dipakai lagi, jadi ketiga aturannya tidak diperlukan.
 
 ### rekonsiliasi-dihitung-dari-apa
-Baris 152 menyebut *kalkulasi ulang*, tapi tidak dari apa. Tiap kolom butuh sumbernya sendiri:
+[model.md](./model.md) baris 186 menyebut *kalkulasi ulang*, tapi tidak dari apa. Tiap kolom butuh sumbernya sendiri:
 
 | kolom statement | saran sumbernya, SKU itu di gudang itu |
 | --- | --- |
-| `stock_ready` | Σ `SKU_SLOT.count` |
-| `stock_ongoing` | Σ `TRANSACTION_ITEMS.count` dari restock yang status terakhirnya `ongoing` |
-| `stock_lost` · `stock_broken` | Σ `count` baris `SKU_LOST_SLOT` · `SKU_BROKEN_SLOT` |
+| `stock_ready` | Σ `SKU_SLOT.count` — slot restock dan slot retur |
+| `stock_ongoing` | Σ `TRANSACTION_ITEMS.count` dari transaksi `restock` **dan** `return` yang status terakhirnya `ongoing` **atau `arrived`** — statement tidak berubah saat tiba ([statement-tidak-berubah-saat-tiba](./context_decision.md#statement-tidak-berubah-saat-tiba)) |
+| `stock_lost` · `stock_broken` | Σ `count` baris `SKU_LOST_SLOT` · `SKU_BROKEN_SLOT`, dari restock dan retur |
+
+Untuk retur, `TRANSACTION_ITEMS.sku_id` adalah sku di gudang retur — sku tim pengorder untuk barang cross — jadi hitungannya jatuh
+ke baris statement yang sama dengan yang ditambah Create Return. ✅ 10-24: *"`restock`, `return`, ataupun `order`"* — `order` ganda
+sudah dibetulkan.
 
 Slot sendiri tidak diperiksa siapa pun: kalau `count` slot yang salah, rekonsiliasi menyalin angka yang salah ke
-statement — itu yang dijawab log ([angka-sekarang-dan-riwayat](#angka-sekarang-dan-riwayat)). Satu lagi: *"`restock`,
-`order`, ataupun `order`"* — `order` tertulis dua kali; yang ketiga pembatalan, atau retur?
+statement — itu yang dijawab log ([angka-sekarang-dan-riwayat](#angka-sekarang-dan-riwayat)).
 **→ Saran: tabel di atas** — slot sumber untuk statement; log, kalau nanti ada, sumber untuk slot.
 
 ### peringatan-jam-kerja-untuk-apa

@@ -14,8 +14,15 @@ Every open question in every `_clarify.md`, rolled up to the seven that block th
 > lifecycle pass outranks one that merely matters. Several rows below are **one question asked in several
 > docs**, and merging those is most of what this file is for.
 
-**114 open questions across 35 files.** The three below are shown; **111 are not** — they are not
+**113 open questions across 35 files.** The three below are shown; **110 are not** — they are not
 closed, only smaller. The per-file counts are at the bottom.
+
+🔄 **stock_thoni** (2026-10-24) — **113** across **35**. The return decisions are recorded, eight entries in
+[context_decision](business/stock_thoni/context_decision.md). `context_clarify.md`'s *aturan-slot-lama-untuk-retur* is closed:
+good return units now go to a new slot, so the old-slot rules are not needed
+([retur-baik-ke-slot-baru-supplier-disalin](business/stock_thoni/context_decision.md#retur-baik-ke-slot-baru-supplier-disalin)).
+`rekonsiliasi-dihitung-dari-apa` was rewritten to count returns and is still open. 12 → 11. The three shown are unchanged, because
+no stock_thoni question ranks into them. Net −1.
 
 🔄 **Merged into `thoni` again** (2026-10-23) — `backup/inventory` is now at **105** across **39** (bundle, order list and
 technical order closed questions; `product_bundle_clarify.md` added at 0). The same two changes as before give 105 − 4 + 13 =
@@ -214,14 +221,14 @@ flowchart LR
 [member Q1, Q2, Q4](business/project/member_clarify.md#question) — who owns ledger · [shipment Q1](business/shipment/context_clarify.md#question)
 — eight couriers live orders use have no channel, and an order now needs one.
 
-## Where the other 111 are
+## Where the other 110 are
 
 ⚠ **This table is every file's FULL open count, not the residue** — the seven above are rolled up *from* these files, so
-the column sums to **114**, the whole set, not to 111. *Feeds* names the row of the seven a file's questions are part of.
+the column sums to **113**, the whole set, not to 110. *Feeds* names the row of the seven a file's questions are part of.
 
 | File | Open | Feeds |
 | --- | ---: | --- |
-| [business/stock_thoni/context_clarify.md](business/stock_thoni/context_clarify.md#question) | 12 |  |
+| [business/stock_thoni/context_clarify.md](business/stock_thoni/context_clarify.md#question) | 11 |  |
 | [technical/order/design_clarify.md](technical/order/design_clarify.md#question) | 8 |  |
 | [business/teams/warehouse/context_clarify.md](business/teams/warehouse/context_clarify.md#question) | 5 |  |
 | [business/product/context_clarify.md](business/product/context_clarify.md#question) | 9 |  |
@@ -260,5 +267,5 @@ the column sums to **114**, the whole set, not to 111. *Feeds* names the row of 
 > **Counted from each file's Question section, at either heading level** — a numbered item or a `###` named one. An
 > item marked ✅, moved (➡) or withdrawn is not open, and **a question whose parts are all answered or moved counts as
 > closed** even when its own line carries no ✅ ([inventory context Q11](business/inventory/context_clarify.md#question) is
-> the one case). Rows sum to **114** across **35** files. ⚠ **Worth fixing at the source:** one heading
+> the one case). Rows sum to **113** across **35** files. ⚠ **Worth fixing at the source:** one heading
 > level and one closed-marker across every clarify makes this count mechanical instead of a judgement call.

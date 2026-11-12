@@ -24,7 +24,7 @@ pengguna — langkahnya sudah berhasil. Tugas berkala mengirim ulang yang belum 
 | ------------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
 | restock created           | `publish_created`   | `publish_created` false                                                                      |
 | restock cancelled         | `publish_cancelled` | status terakhir `cancelled`, `publish_cancelled` false, **dan `publish_created` sudah true** |
-| penagihan ongkir tambahan | `billed`            | `additional_shipping_fee` > 0 dan `billed` false                                             |
+| penagihan ongkir tambahan | `publish_billed`    | `additional_shipping_fee` > 0 dan `publish_billed` false                                     |
 
 Pendengar menolak kabar yang sama dua kali (`tx_id` + jenis kabar).
 
@@ -38,7 +38,7 @@ async function publishAndMark(
         await sendEvent({ eventId: `stock-restock:${txId}:${kind}`, event })
 
         await db.transaction(async function (tx) {
-            await markPublished(tx, txId, kind) // publish_created, publish_cancelled, atau billed = true
+            await markPublished(tx, txId, kind) // publish_created, publish_cancelled, atau publish_billed = true
         })
     } catch (err) {
         logError(err) // tugas berkala akan mengirim ulang
@@ -163,7 +163,7 @@ flowchart TB
 
     Buat row baru di table `transactions` dengan data terlampir, lalu lakukan:
     - buat log baru dengan status `ongoing`, pic isi dengan id pembuat request.
-    - buat relasi ke table `TRANSACTION_ITEMS` dengan item terlampir.
+    - buat relasi ke table `TRANSACTION_ITEMS` dengan item terlampir `team_id` = `payload.team_id`.
     - `kunci sku_statement`, jika data terkait belum ada maka buat baru, jika sudah ada maka increment `stock_ongoing`
       dengan masing-masing `Item.count`
 
@@ -222,7 +222,7 @@ flowchart TB
         option (warehouse.role_base.v1.request_policy) = { roles: [/* peran staff gudang */] };
 
         uint64                           warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
-        uint64                           tx_id = 2;
+        uint64                           tx_id = 2 [(buf.validate.field).uint64.gt = 0];
         optional AdditionalShippingFee   additional_shipping_fee = 3;
     }
 
@@ -233,7 +233,7 @@ flowchart TB
 
     ```
 
-    warehouse_id di kiriman adalah scope: sistem akses memastikan staff anggota gudang itu sebelum handler berjalan. Handler memastikan transaksinya milik gudang itu (transactions.warehouse_id = warehouse_id); kalau bukan, tolak.
+    warehouse_id di kiriman adalah scope: sistem akses memastikan staff anggota gudang itu sebelum handler berjalan. Handler memastikan transaksinya bertipe restock dan milik gudang itu (transactions.warehouse_id = warehouse_id); kalau bukan, tolak.
 
 - Tandai Tiba di Gudang
 
@@ -251,7 +251,7 @@ flowchart TB
 
         const trx = await findTrx(tx, txId)
 
-        if (!trx) throw NotFoundError()
+        if (!trx || trx.type !== "restock") throw NotFoundError()
 
         if (trx.warehouse_id !== payload.warehouseId) throw AccessDenied() // tx gudang lain
 
@@ -288,19 +288,24 @@ flowchart TB
     ```proto
 
     message PlacementRestockPayload {
-        uint64  tx_id = 1; // tx_id dari restock yang sudah "arrived" sebelumnya.
-        repeated Placement placements = 2;
-    }
-
-    message PlacementRestockPayload {
         option (warehouse.role_base.v1.request_policy) = { roles: [/* peran staff gudang */] };
 
         uint64             warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
-        uint64             tx_id = 2;
+        uint64             tx_id = 2 [(buf.validate.field).uint64.gt = 0];
         repeated Placement placements = 3;
     }
 
     // item_id diperoleh dari `TRANSACTION_ITEMS.id`
+
+    message Placement {
+        oneof placement {
+            option (buf.validate.oneof).required = true;
+
+            SlotPlacement       slot = 1;
+            BrokenSlotPlacement broken = 2;
+            LostSlotPlacement   lost = 3;
+        }
+    }
 
     message SlotPlacement {
         uint64 item_id = 1 [(buf.validate.field).uint64.gt = 0];
@@ -361,7 +366,9 @@ flowchart TB
         // lock menggunakan pg_advisory_xact_lock
         await lockTxId(dbTx, payload.txId)
 
-        const tx = await dbTx.findOne("transactions", { where: { id: payload.txId } })
+        const tx = await dbTx.findOne("transactions", {
+            where: { id: payload.txId, type: "restock" },
+        })
 
         if (!tx) throw new NotFoundError()
 
@@ -369,7 +376,7 @@ flowchart TB
 
         const lastStatus = await findLastStatusOf(dbTx, tx.id)
 
-        if (lastStatus !== "arrived") throw new IllegalOp()
+        if (lastStatus !== "arrived") throw new IllegalOperation()
 
         const txItems = await dbTx.findMany("transaction_items", { where: { txId: tx.id } })
 
@@ -407,7 +414,7 @@ flowchart TB
         option (warehouse.role_base.v1.request_policy) = { roles: [/* CS dan admin tim */] };
 
         uint64 team_id = 1 [(warehouse.role_base.v1.use_scope) = true];
-        uint64 tx_id = 2;
+        uint64 tx_id = 2 [(buf.validate.field).uint64.gt = 0];
     }
     ```
 
@@ -415,7 +422,7 @@ flowchart TB
 
     Ketika ini terjadi lakukan:
     - `lockTxId` terkait
-    - cocokkan `transactions.team_id` dengan `team_id` kiriman, kalau bukan tolak
+    - pastikan transaksi bertipe `restock` dan `transactions.team_id` sama dengan `team_id` kiriman, kalau bukan tolak
     - periksa status terakhir masih `ongoing`, kalau bukan tolak
     - create log baru dengan status `cancelled`, isi pic dengan yang meminta cancel yaitu id cs atau admin team selling
     - ubah `sku_statement` dengan mengurangi `stock_ongoing`
@@ -428,7 +435,7 @@ flowchart TB
 
         const trx = await findTrx(tx, payload.txId)
 
-        if (!trx) throw NotFoundError()
+        if (!trx || trx.type !== "restock") throw NotFoundError()
 
         if (trx.team_id !== payload.teamId) throw AccessDenied() // restock tim lain
 

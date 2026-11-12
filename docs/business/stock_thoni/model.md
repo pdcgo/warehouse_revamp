@@ -19,6 +19,8 @@ ORDER_TAKES ||--o{ ORDER_SLOT_MAP: ""
 RACKS ||--o{ SKU_SLOT: ""
 RACKS ||--o{ SKU_BROKEN_SLOT: ""
 
+SKU_SLOT ||--o{ TRANSACTION_ITEMS: "slot asal retur"
+
 SKU_STATEMENT {
     int id pk
     int sku_id "unique bersama warehouse_id"
@@ -57,7 +59,7 @@ TRANSACTIONS {
     string additional_shipping_proof_url  "foto nota kurir, nullable"
     string order_id "nullable"
     string notes "nullable"
-    int payment_id
+    int payment_id "nullable — kosong untuk retur"
 
     %% tanda dia pernah publishTopicBilled ke msg broker
     bool publish_billed
@@ -68,12 +70,15 @@ TRANSACTIONS {
     %% tanda dia pernah publishTopicCancelled ke msg broker
     bool publish_cancelled
 
+    %% tanda dia pernah publishTopicApproved ke msg broker (retur diterima)
+    bool publish_approved
+
     timestamptz created_at
 }
 
 TRANSACTION_STATUS_LOGS {
     int id pk
-    int created_by fk
+    int created_by
     int tx_id fk
     string status
     timestamptz created_at
@@ -82,8 +87,10 @@ TRANSACTION_STATUS_LOGS {
 TRANSACTION_ITEMS {
     int id pk
     int tx_id fk
-    int sku_id fk
-    int team_id fk
+    int sku_id
+    int origin_sku_id "sku saat order — hanya retur, sama dengan sku_id kalau barang sendiri, nullable"
+    int origin_slot_id fk "slot asal — hanya retur, nullable"
+    int team_id
     int supplier_id
     int count
     bigint total
@@ -93,12 +100,12 @@ SKU_SLOT {
     int id pk
     int count
 
-    int sku_id fk
-    int supplier_id fk
+    int sku_id
+    int supplier_id
     int tx_id fk
-    int warehouse_id fk
+    int warehouse_id
     int rack_id fk
-    int team_id fk
+    int team_id
 
     bigint unit_price
     bigint unit_shipping_cost
@@ -109,11 +116,11 @@ SKU_SLOT {
 
 SKU_LOST_SLOT {
     int id pk
-    int sku_id fk
-    int team_id fk
+    int sku_id
+    int team_id
     int tx_id fk
-    int warehouse_id fk
-    int supplier_id fk
+    int warehouse_id
+    int supplier_id
 
     int count
 
@@ -128,11 +135,11 @@ SKU_LOST_SLOT {
 
 SKU_BROKEN_SLOT {
     int id pk
-    int sku_id fk
-    int team_id fk
+    int sku_id
+    int team_id
     int tx_id fk
-    int warehouse_id fk
-    int supplier_id fk
+    int warehouse_id
+    int supplier_id
 
     int count
     int rack_id fk
@@ -155,7 +162,7 @@ ORDER_TAKES {
 
 ORDER_SLOT_MAP {
     int id pk
-    int order_id "ref to ORDER_TAKES"
+    int take_id "ref to ORDER_TAKES"
     int slot_id fk "ref to SKU_SLOT"
     string type "taken | released"
 
@@ -176,7 +183,7 @@ SKU_SLOT akan dibuat ketika barang sampai di gudang.
 
 Table ini `UNIQUE (sku_id, warehouse_id)`, jika kombinasi keduanya belum ada maka buat baru, jika sudah ada maka tambahkan nilai nya.
 baris statement selalu ditulis urut `sku_id`.
-Table ini bersifat statement artinya dia bertujuan agar kita gampang menyimpulkan kondisi suatu SKU, dia bisa saja miss dalam perhitungan saat proses `restock`, `order`, ataupun `order`, maka dari itu saya berencana mentrigger kalkulasi ulang setiap tengah malam untuk merekonsiliasi statement, bisa juga ada fungsi untuk "force reconcile" yang bisa di tekan user untuk memicu reconcile, tapi saya ingin ketika force reconcile di tekan saat jam kerja berikan user warning.
+Table ini bersifat statement artinya dia bertujuan agar kita gampang menyimpulkan kondisi suatu SKU, dia bisa saja miss dalam perhitungan saat proses `restock`, `return`, ataupun `order`, maka dari itu saya berencana mentrigger kalkulasi ulang setiap tengah malam untuk merekonsiliasi statement, bisa juga ada fungsi untuk "force reconcile" yang bisa di tekan user untuk memicu reconcile, tapi saya ingin ketika force reconcile di tekan saat jam kerja berikan user warning.
 
 ### TRANSACTION_STATUS_LOGS
 

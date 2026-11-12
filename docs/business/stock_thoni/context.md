@@ -22,7 +22,7 @@ Service ini menangani segala pencatatan terkait Inventory / SKU. Service ini aka
 Beberapa tanggung jawab service ini antara lain:
 
 - Menangani proses Restock, [Lihat Selengkapnya](#proses-restock)
-- Menangani proses Return, [Lihat Selengkapnya](#proses-restock)
+- Menangani proses Return, [Lihat Selengkapnya](#proses-return)
 - Menyediakan data yang diperlukan saat [OrderCreation](../order/order_creation.md)
 
 ### Batasan Service
@@ -52,6 +52,12 @@ Berikut alur `restock`: [Lihat](./restock_flow.md)
 
 Notes:
 1 `transaction` hanya boleh melewati status `ongoing`, `cancelled`, `arrived`, dan `approved` secara urut, tidak boleh status log nya double, misal jika sudah `approved` dia sudah tidak bisa di apa-apakan. transaction yang sudah diterima tidak bisa di cancel. `cancelled` juga termasuk final status, artinya `cancelled` tidak bisa jadi `approved`.
+
+2 `transactions` dipakai bersama oleh beberapa `type` (`restock`, `return`, nanti `adjustment`). Setiap RPC hanya menerima transaksi dengan `type` miliknya, transaksi dengan `type` lain dianggap tidak ditemukan.
+
+### Proses Return
+
+Lihat alur return [di sini](./return_flow.md)
 
 ### Penyediaan data OrderCreation
 

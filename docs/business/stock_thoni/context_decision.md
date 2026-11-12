@@ -27,6 +27,9 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 >
 > ⚠ **Nama berubah di ERD 2026-09-30 14:15** — `unit_cost` → `unit_shipping_cost`, tidak lagi `nullable` —
 > [ongkir-per-unit-bernama-unit-shipping-cost](#ongkir-per-unit-bernama-unit-shipping-cost).
+>
+> ⚠ **Nama berubah, tercatat 2026-10-24** — `TRANSACTIONS.billed` → `publish_billed` · `ORDER_SLOT_MAP.order_id` → `take_id`.
+> Entri sebelumnya memakai nama lama; putusannya tetap.
 
 | keputusan | isinya |
 | --- | --- |
@@ -130,7 +133,7 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [resi-unik-lintas-jasa-kirim](#resi-unik-lintas-jasa-kirim) | resi dari jasa kirim berbeda tidak pernah sama — resi saja menunjuk satu paket |
 | [nilai-ongkir-tambahan-bertipe-double](#nilai-ongkir-tambahan-bertipe-double) | ongkir tambahan dikirim sebagai `additional_shipping_fee.value`, `double` |
 | [foto-nota-dikirim-sebagai-link](#foto-nota-dikirim-sebagai-link) | foto nota ongkir dikirim sebagai link yang sudah diunggah, sama dengan foto barang rusak |
-| [take-dicatat-per-slot-di-order-slot-map](#take-dicatat-per-slot-di-order-slot-map) | setiap take menulis satu baris per slot yang dipotong — order, slot, jumlah — dibaca batal dan retur |
+| [take-dicatat-per-slot-di-order-slot-map](#take-dicatat-per-slot-di-order-slot-map) | setiap take menulis satu baris per slot yang dipotong — order, slot, jumlah — dibaca batal dan retur · ⚠ 10-24 kolom take kini `take_id`, dan fee per slot ikut disimpan: [fee-silang-dibekukan-per-slot-saat-take](#fee-silang-dibekukan-per-slot-saat-take) |
 | [count-slot-adalah-sisa](#count-slot-adalah-sisa) | `SKU_SLOT.count` = sisa di slot itu — turun saat take |
 | [take-kunci-statement-lalu-periksa-stok](#take-kunci-statement-lalu-periksa-stok) | take dalam satu transaksi DB: kunci statement, periksa stok, gagal berarti tidak ada yang tertulis |
 | [markup-dibaca-dari-product-service-saat-take](#markup-dibaca-dari-product-service-saat-take) | markup dan data product dibaca dari Product Service saat take — `products.cross_markup_bps` |
@@ -154,13 +157,13 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [dua-event-batal-satu-webhook](#dua-event-batal-satu-webhook) | *Order Cancel* (user batal) dan *InventoryTxCancel* (create gagal) masuk webhook inventory yang sama — satu jalan pelepasan |
 | [tim-pemesan-dikirim-di-permintaan-take](#tim-pemesan-dikirim-di-permintaan-take) | permintaan take membawa `team_id` tim pemesan; inventory membandingkannya dengan pemilik, per item — sendiri atau silang |
 | [batal-tanpa-take-menyimpan-k](#batal-tanpa-take-menyimpan-k) | event batal yang tidak menemukan take menyimpan `ORDER_TAKES` dengan `take_ref` K, tanpa slot — take yang datang belakangan ditolak `UNIQUE` |
-| [retur-berjalan-seperti-restock](#retur-berjalan-seperti-restock) | retur memakai alur restock, `type` `return` — dibuat Order Service saat klaim, diterima di halaman inventory, lalu Order Service dikabari |
+| [retur-berjalan-seperti-restock](#retur-berjalan-seperti-restock) | retur memakai alur restock, `type` `return` — dibuat Order Service saat klaim, diterima di halaman inventory, lalu Order Service dikabari · ✅ 10-24 harganya: [harga-retur-sendiri-disalin-silang-dari-cogs](#harga-retur-sendiri-disalin-silang-dari-cogs) |
 | [retur-diterima-baik-rusak-hilang](#retur-diterima-baik-rusak-hilang) | retur bisa diterima sebagian — tiap unit baik, rusak atau hilang, jumlahnya sama dengan qty yang diretur; keadaan lain ditunda |
-| [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama) | unit retur yang baik kembali ke slot yang dulu diambil take, lewat K; rusak dan hilang ke slot rusak dan hilang — ⚠ melawan rekomendasi |
+| [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama) | unit retur yang baik kembali ke slot yang dulu diambil take, lewat K; rusak dan hilang ke slot rusak dan hilang — ⚠ melawan rekomendasi — 🔄 **dibalik 10-24**: [retur-baik-ke-slot-baru-supplier-disalin](#retur-baik-ke-slot-baru-supplier-disalin) |
 | [paket-tiba-ditandai-sebelum-penempatan](#paket-tiba-ditandai-sebelum-penempatan) | status `arrived` — paket di gudang, belum di rak; wajib sebelum penempatan, PIC dicek dan dicatat |
 | [resi-dibandingkan-tanpa-beda-huruf](#resi-dibandingkan-tanpa-beda-huruf) | `jn7827` dan `JN7827` resi yang sama |
 | [restock-membaca-product-service-sebelum-kunci](#restock-membaca-product-service-sebelum-kunci) | restock dibuat: data produk dibaca dari Product Service sebelum kunci · ✅ 10-16 pemilik item kini juga dari Product Service |
-| [kabar-penagihan-ditandai-billed](#kabar-penagihan-ditandai-billed) | `TRANSACTIONS.billed` mencatat apakah ongkir tambahan sudah dikabarkan ke penagihan |
+| [kabar-penagihan-ditandai-billed](#kabar-penagihan-ditandai-billed) | `TRANSACTIONS.billed` mencatat apakah ongkir tambahan sudah dikabarkan ke penagihan · ⚠ 10-24 kolomnya kini `publish_billed` |
 | [resi-dikunci-dengan-advisory-lock](#resi-dikunci-dengan-advisory-lock) | restock dibuat: *kunci resi* — `pg_advisory_xact_lock` pada `'resi:' \|\| lower(resi)` — lalu periksa resi · 🔄 menggantikan bagian resi dari [kunci-statement-lalu-periksa-resi](#kunci-statement-lalu-periksa-resi) · ✅ 10-16 lepas lewat commit atau rollback |
 | [pemilik-item-dibaca-dari-product-service](#pemilik-item-dibaca-dari-product-service) | pemilik setiap item dibaca dari Product Service dan dibandingkan dengan `team_id` restock — `Sku.team_id` keluar dari kiriman |
 | [cara-bayar-dirujuk-lewat-payment-id](#cara-bayar-dirujuk-lewat-payment-id) | cara bayar restock disimpan sebagai `payment_id`, bukan teks |
@@ -188,7 +191,17 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [tanda-pisah-membedakan-nama-rak](#tanda-pisah-membedakan-nama-rak) | `A-01`, `A01` dan `a 01` tiga rak berbeda — unik tetap `lower(name)`, hanya beda huruf besar-kecil yang dianggap sama |
 | [nama-rak-dicari-lewat-kunci](#nama-rak-dicari-lewat-kunci) | filter nama cari rak mencocokkan `rack_name_key` — huruf kecil, selain huruf dan angka dibuang — di DB, hanya untuk pencarian, bukan untuk aturan unik |
 | [nama-persis-selalu-pertama](#nama-persis-selalu-pertama) | saat nama diisi, rak yang nama aslinya persis sama (tanpa beda huruf) selalu di baris pertama, lalu urutan pilihan, lalu `id` |
-| [satu-retur-berjalan-per-order](#satu-retur-berjalan-per-order) | Create Return ditolak selama order itu punya retur yang status terakhirnya bukan `cancelled` — dicek di bawah kunci per order, seperti resi restock, tanpa `UNIQUE` |
+| [satu-retur-berjalan-per-order](#satu-retur-berjalan-per-order) | Create Return ditolak selama order itu punya retur yang status terakhirnya bukan `cancelled` — dicek di bawah kunci per order, seperti resi restock, tanpa `UNIQUE` · ✅ 10-24 `take_ref` disimpan tanpa `UNIQUE`, pembatalan tertulis |
+| [retur-baik-ke-slot-baru-supplier-disalin](#retur-baik-ke-slot-baru-supplier-disalin) | unit retur yang baik masuk slot baru di rak pilihan staff, `supplier_id` disalin dari slot asal — 🔄 membalik [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama) |
+| [supplier-adalah-asal-fisik](#supplier-adalah-asal-fisik) | `supplier_id` slot selalu supplier yang dulu mengirim barangnya, juga untuk barang cross yang sudah diakuisisi tim pengorder |
+| [retur-gudang-tetap-lewat-ongoing](#retur-gudang-tetap-lewat-ongoing) | retur yang dibuat gudang tetap `ongoing` lalu `arrived`, tidak lompat — pembuatnya disimpan di `return_source` |
+| [item-retur-dibaca-dari-take](#item-retur-dibaca-dari-take) | Create Return tanpa item — inventory membaca take lewat K, satu item per baris map `taken`; Order Service hanya mengirim `cross_skus` |
+| [fee-silang-dibekukan-per-slot-saat-take](#fee-silang-dibekukan-per-slot-saat-take) | fee cross dihitung sekali saat take, per slot, ⌊ biaya × bps ÷ 10.000 ⌋, disimpan di `ORDER_SLOT_MAP.unit_fee` — retur menyalinnya |
+| [harga-retur-sendiri-disalin-silang-dari-cogs](#harga-retur-sendiri-disalin-silang-dari-cogs) | slot retur barang sendiri menyalin harga dan `created_at` slot asal; barang cross memakai COGS saat order, ongkir 0, `created_at` saat ditempatkan |
+| [ongkir-tambahan-retur-masuk-biaya-slot](#ongkir-tambahan-retur-masuk-biaya-slot) | ongkir tambahan retur ditagih **dan** dibagi ke `unit_additional_shipping_cost` setiap unit, seperti restock — ⚠ melawan saran saya |
+| [retur-dibatalkan-oleh-order-service](#retur-dibatalkan-oleh-order-service) | retur dibatalkan Order Service, hanya saat `ongoing`, tanpa kabar — sesudahnya order boleh dibuatkan retur baru |
+| [rpc-hanya-menerima-type-miliknya](#rpc-hanya-menerima-type-miliknya) | setiap RPC mencari transaksi dengan `type` miliknya, `type` lain dijawab `NotFound` |
+| [webhook-batal-melewati-take-yang-diretur](#webhook-batal-melewati-take-yang-diretur) | webhook batal order tidak mengembalikan stok take yang punya retur bukan `cancelled` — catat error, balas sukses |
 
 ---
 
@@ -4293,7 +4306,7 @@ sequenceDiagram
 ```
 
 ⚠ **Yang TIDAK ikut diputuskan:** barang baik masuk slot lama atau slot baru
-(*retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama))) · urutan ini mengubah
+(*retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama) → 🔄 [retur-baik-ke-slot-baru-supplier-disalin](#retur-baik-ke-slot-baru-supplier-disalin))) · urutan ini mengubah
 [order_return.md](../order/order_return.md) — panggilan ke inventory pindah ke saat klaim — jadi perlu disepakati dengan
 developer order service.
 
@@ -4331,10 +4344,11 @@ flowchart LR
 
 ⏸ **Ditunda atas permintaan Anda:** keadaan lain selain hilang dan rusak.
 ⚠ **Yang TIDAK ikut diputuskan:** dari mana `supplier_id` baris rusak dan hilang
-(*retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama))).
+(*retur-ke-slot-asal-atau-slot-baru* (✅ [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama) → 🔄 [retur-baik-ke-slot-baru-supplier-disalin](#retur-baik-ke-slot-baru-supplier-disalin))).
 
 > ✅ **2026-10-14** — Anda: *"jika menemukan barang rusak atau hilang, saat retur, cukup tempatkan dia di slot rusak atau
-> hilang"* — sama dengan restock. Barang baik: [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama).
+> hilang"* — sama dengan restock. Barang baik: [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama) → 🔄 10-24:
+> [retur-baik-ke-slot-baru-supplier-disalin](#retur-baik-ke-slot-baru-supplier-disalin).
 
 ---
 
@@ -4367,8 +4381,11 @@ flowchart LR
 | statement gudang 3 `stock_ongoing` · `stock_ready` · `stock_broken` | 2 · 48 · 0 | 0 · 49 · 1 |
 
 ⚠ **Yang TIDAK ikut diputuskan** — aturannya belum ada, ditanyakan di
-[aturan-slot-lama-untuk-retur](./context_clarify.md#aturan-slot-lama-untuk-retur): slot asal tidak ada di gudang retur ·
+*aturan-slot-lama-untuk-retur* (dihapus 10-24): slot asal tidak ada di gudang retur ·
 `supplier_id` baris rusak dan hilang · baris yang dulu diambil dari dua slot.
+
+> 🔄 **2026-10-24 — dibalik:** [retur-baik-ke-slot-baru-supplier-disalin](#retur-baik-ke-slot-baru-supplier-disalin). Chat 10-21: yang
+> Anda butuhkan dari slot lama hanya supplier-nya, dan supplier bisa disalin. Ketiga aturan di atas tidak diperlukan lagi.
 
 ---
 
@@ -4534,6 +4551,9 @@ flowchart LR
 ⚠ **Yang TIDAK ikut diputuskan** — ditunda sampai langkahnya ditulis: kapan ditulis true, siapa yang mengirim ulang, dan
 apakah penagihan menolak `tx_id` yang sama dua kali. Ongkir yang bisa diisi lagi saat penempatan membuat satu bool tidak
 cukup (*ongkir-tambahan-saat-tiba-atau-saat-penempatan* ✅).
+
+> ⚠ **2026-10-24** — kolomnya kini `publish_billed` ([model.md](./model.md) baris 65), sejajar `publish_created`, `publish_cancelled`
+> dan `publish_approved`. Putusannya tetap.
 
 ---
 
@@ -5561,3 +5581,408 @@ where t.type = 'return'
 `tx_id` yang sudah ada, supaya Order Service yang mengulang panggilan sesudah timeout tidak mengira returnya gagal (saran
 saya) · alur **pembatalan** retur belum ditulis, jadi cabang `cancelled` di atas belum bisa terjadi · apakah `take_ref` disimpan
 di transaksi retur.
+
+> ✅ **2026-10-24** — `take_ref` **disimpan** di `TRANSACTIONS.take_ref`, tanpa `UNIQUE` (chat 10-22: *"saya add
+> transactions.take_ref aturannya tidak unique"*). Retur baru untuk order yang sama harus membawa `take_ref` yang sama dengan retur
+> sebelumnya ([return_flow.md](./return_flow.md) baris 208). Pembatalan kini tertulis
+> ([retur-dibatalkan-oleh-order-service](#retur-dibatalkan-oleh-order-service)), jadi cabang `cancelled` bisa terjadi. Saat retur
+> berjalan sudah ada, baris 262 **menolak** (`TrxExistError`), seperti restock.
+
+---
+
+## retur-baik-ke-slot-baru-supplier-disalin
+
+> Chat 2026-10-21 — *"terkait return, sebenarnya saya tidak memaksa untuk kembali ke slot semula, saya hanya ingin dapatkan
+> supplier_id dari slot sebelumnya kemudian bikin slot baru lagi dengan ref supplier_id yang sudah didapat"* · tertulis di
+> [return_flow.md](./return_flow.md) baris 45–48 dan 369. 🔄 **Membalik**
+> [retur-baik-kembali-ke-slot-lama](#retur-baik-kembali-ke-slot-lama) — kini sesuai rekomendasi lama saya. Yang dicari dari slot
+> lama hanya supplier-nya, dan supplier bisa disalin.
+
+**Putusannya.** Unit retur yang **baik** masuk **slot baru** di gudang retur, di rak yang dipilih staff saat penempatan. Slot asal
+tidak ditambah. `supplier_id` slot baru disalin dari slot asal, yang ditunjuk `TRANSACTION_ITEMS.origin_slot_id`. Unit rusak dan
+hilang sama: baris baru di `SKU_BROKEN_SLOT` dan `SKU_LOST_SLOT`, supplier disalin.
+
+```mermaid
+flowchart LR
+  K["K-78 — take order 78"] --> M["ORDER_SLOT_MAP — slot 2, 2 kaos"]
+  M --> I["item retur — origin_slot_id 2"]
+  I --> G["1 baik — slot BARU, Rak C pilihan staff"]
+  I --> B["1 robek — SKU_BROKEN_SLOT baru"]
+  G --> S["supplier CV Maju, disalin dari slot 2"]
+  B --> S
+```
+
+| order 78 — 2 kaos, dulu diambil dari slot 2 (Rak A, CV Maju) | sebelum | sesudah |
+| --- | ---: | ---: |
+| slot 2 `count` | 48 | 48 — tidak berubah |
+| slot baru, Rak C | — | 1 kaos, CV Maju |
+| `SKU_BROKEN_SLOT` | — | 1 baris, 1 kaos, CV Maju |
+
+Tiga aturan yang dulu ditanyakan untuk slot lama (*aturan-slot-lama-untuk-retur*, dihapus 10-24) tidak diperlukan lagi:
+
+| kasusnya | dengan slot baru |
+| --- | --- |
+| slot asal tidak ada di gudang retur | tidak masalah — slot baru lahir di gudang retur |
+| `supplier_id` baris rusak dan hilang | disalin dari slot asal, sama dengan unit baik |
+| satu baris dulu diambil dari dua slot | satu item retur per baris map, masing-masing dengan slot asalnya ([item-retur-dibaca-dari-take](#item-retur-dibaca-dari-take)) |
+
+Harga dan `created_at` slot baru: [harga-retur-sendiri-disalin-silang-dari-cogs](#harga-retur-sendiri-disalin-silang-dari-cogs).
+
+⚠ **Yang TIDAK ikut diputuskan:** layar penempatan untuk baris item yang tampak sama — kaos dari slot 40 dan slot 41 menjadi dua
+baris item, tapi staff tidak bisa membedakan kaosnya — diisi per baris, atau per sku lalu dibagi server.
+
+---
+
+## supplier-adalah-asal-fisik
+
+> Chat 2026-10-22 — *"ya supplier_id = asal fisik, soal price kita bahas nanti."* Menjawab: barang cross yang sudah diakuisisi
+> tim pengorder, suppliernya siapa? · tertulis di [return_flow.md](./return_flow.md) baris 48. Sesuai rekomendasi.
+
+**Putusannya.** `supplier_id` sebuah slot selalu **asal fisik** barangnya, yaitu supplier yang dulu mengirimnya ke gudang. Ini juga
+berlaku untuk barang cross yang kini milik tim pengorder. Tim pemilik lama **bukan** supplier. Perpindahan pemilik dicatat di
+`team_id` dan `sku_id` slot baru.
+
+```mermaid
+flowchart LR
+  X["CV X"] -->|"restock Toko B"| S40["slot 40 — Toko B, TKB-KAOS-01"]
+  S40 -->|"take order 80 Melati"| O["kaos di pembeli"]
+  O -->|"retur"| N["slot baru — Melati, MLT-KAOS-01, supplier CV X"]
+```
+
+| kolom slot baru — kaos Toko B diretur Melati | isi |
+| --- | --- |
+| `team_id` | Melati — pemilik sesudah akuisisi |
+| `sku_id` | `MLT-KAOS-01`, dari `cross_skus` |
+| `supplier_id` | **CV X** — supplier slot 40, bukan Toko B |
+
+**Kenapa.** Slot ada untuk menjawab *"siapa supplier nya?, di gudang mana dia di simpan?, dan di rak mana?"* (Anda, chat
+2026-10-21). Kalau kaos itu cacat produksi, klaimnya tetap ke CV X, walaupun pemiliknya sudah Melati.
+
+---
+
+## retur-gudang-tetap-lewat-ongoing
+
+> Chat 2026-10-22 — *"retur yang dibuat gudang tetap buat log ongoing dulu, baru arrived, jangan lompat, mentang2 dia sudah
+> tiba"* · *"dari status ongoing dan arrived yang kurang dari 1 detik nantinya bisa disimpulkan itu dibuat oleh gudang"* · tertulis
+> di [return_flow.md](./return_flow.md) baris 310.
+
+**Putusannya.** Retur yang dibuat gudang — paket tiba sebelum CS mengklaim — tetap lahir `ongoing`, lalu ditandai `arrived` lewat
+*Tandai Tiba*, sama dengan retur lain. Tidak ada jalan pintas dari Create Return langsung ke `arrived`. Siapa yang memulai juga
+disimpan di `TRANSACTIONS.return_source` (`cs | warehouse`, dari `CreateReturnPayload.source`), jadi tidak perlu ditebak dari jarak
+waktu kedua log.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> ongoing : Create Return dari Order Service, CS atau gudang
+  ongoing --> arrived : Tandai Tiba, staff gudang
+  arrived --> approved : Penempatan, staff gudang
+  ongoing --> cancelled : Order Service membatalkan
+  approved --> [*]
+  cancelled --> [*]
+```
+
+| Budi (gudang) menerima paket order 81 sebelum diklaim | log | `return_source` |
+| --- | --- | --- |
+| 09.00.00 — Budi mem-force retur lewat Order Service | `ongoing`, `created_by` Budi | `warehouse` |
+| 09.00.01 — Budi menandai tiba | `arrived`, `created_by` Budi | — |
+| siang — penempatan | `approved` | — |
+
+**Kenapa.** Satu jalan untuk semua retur. Pemeriksaan *status terakhir harus `ongoing`* di Tandai Tiba tidak punya pengecualian, dan
+`stock_ongoing` naik lalu turun di langkah yang sama untuk setiap retur.
+
+---
+
+## item-retur-dibaca-dari-take
+
+> Chat 2026-10-23 — *"kayak ada yang janggal, saya kepikiran apakah sebenarnya CreateReturnPayload tidak memerlukan items, kan
+> sebenarnya data sudah ada di service kita saat order???"* · lalu *"bagaimana jika saat order 1 sku pakai 2 slot dengan harga yang
+> beda?"* · tertulis di [return_flow.md](./return_flow.md) baris 142–226 dan [model.md](./model.md) baris 91–92. Sesuai rekomendasi.
+
+**Putusannya.** `CreateReturnPayload` tidak membawa daftar item. Inventory membaca isi retur dari take order itu:
+`ORDER_TAKES.take_ref` = `idempotency_key` → baris `ORDER_SLOT_MAP` bertipe `taken` → `SKU_SLOT`. Order Service hanya mengirim
+`cross_skus`, yaitu sku lama milik pemilik stok → sku milik tim pengorder, untuk barang cross. Inventory membuat **satu baris
+`TRANSACTION_ITEMS` per baris map `taken`**:
+
+| kolom | isi, dari baris map `m` dan slotnya `s` |
+| --- | --- |
+| `origin_sku_id` | `s.sku_id` |
+| `sku_id` | `cross_skus[s.sku_id]` kalau cross, selain itu `s.sku_id` |
+| `origin_slot_id` | `m.slot_id` — kolom baru, `fk`, nullable |
+| `supplier_id` | `s.supplier_id` ([supplier-adalah-asal-fisik](#supplier-adalah-asal-fisik)) |
+| `count` | `m.count` |
+| `total` | `m.count` × (`s.unit_price` + `s.unit_shipping_cost` + `s.unit_additional_shipping_cost` + `m.unit_fee`) |
+| `team_id` | `payload.team_id` — barang cross sudah diakuisisi tim pengorder |
+
+Barang sendiri atau cross dibaca dari barisnya sendiri: `sku_id == origin_sku_id` berarti barang sendiri.
+
+Contoh order 80 Melati, K-80, markup Toko B 750 bps:
+
+| baris map K-80 | cross? | `sku_id` | `supplier_id` | `count` | `total` |
+| --- | --- | --- | --- | ---: | ---: |
+| slot 40, Toko B | ya | `MLT-KAOS-01` | CV X | 1 | 34.938 |
+| slot 41, Toko B | ya | `MLT-KAOS-01` | CV Y | 2 | 73.106 |
+| slot 55, Melati | tidak | `MLT-CLN-01` | CV Z | 1 | biaya slot 55 |
+
+Satu sku dari dua slot dengan harga beda menjadi dua baris item, masing-masing dengan harga dan supplier slotnya. 34.938 + 73.106 =
+108.044, sama persis dengan yang dibayar Melati untuk kaos itu saat take.
+
+```mermaid
+flowchart LR
+  P["CreateReturnPayload — K-80, cross_skus TKB-KAOS-01 ke MLT-KAOS-01"] --> T["ORDER_TAKES take_ref K-80"]
+  T --> M1["map slot 40 — 1"]
+  T --> M2["map slot 41 — 2"]
+  T --> M3["map slot 55 — 1"]
+  M1 --> I1["item — MLT-KAOS-01, 34.938"]
+  M2 --> I2["item — MLT-KAOS-01, 73.106"]
+  M3 --> I3["item — MLT-CLN-01, barang sendiri"]
+```
+
+```proto
+map<uint64, uint64> cross_skus = 9;   // sku lama → sku tim pengorder, hanya barang cross, kosong kalau tanpa cross
+```
+
+Create Return **ditolak seluruhnya** kalau: take tidak ditemukan · tidak ada baris `taken` (order sudah batal) · ada slot tim lain
+yang sku-nya tidak ada di `cross_skus` · ada kunci `cross_skus` yang bukan sku cross di take itu · ada nilai `cross_skus` yang bukan
+milik `team_id` menurut Product Service (dibaca sebelum *kunci retur*, seperti restock).
+
+**Kenapa.** Order Service tidak bisa salah kirim jumlah atau harga, karena keduanya dibaca dari take. `map` membuat setiap sku lama
+hanya punya satu tujuan, tanpa pemeriksaan duplikat di handler.
+
+**Harganya:** retur sebagian tidak bisa — sejalan dengan [a-return-is-never-partial](../order/context_decision.md#a-return-is-never-partial).
+Kalau kelak diperlukan, cukup **tambah** field opsional berisi jumlah per item.
+
+⚠ **Yang TIDAK ikut diputuskan:** kontrak ini mengubah [order_return.md](../order/order_return.md) baris 44 dan 57 (*Item List
+Payload*), milik developer order — belum dikabari · `request_policy` panggilan dari Order Service, karena pola antar-service belum ada.
+
+---
+
+## fee-silang-dibekukan-per-slot-saat-take
+
+> Chat 2026-10-22 — *"siapa yang bertugas menghitung COGS saat akuisisi?"* · *"tapi bukankan yang paling aman menerima hasil
+> perhitungan dari order service?? karena takut saya ada perbedaan pembulatan"* · lalu 10-23 tertulis di [model.md](./model.md)
+> baris 170 (`bigint unit_fee`) dan [order_creation_provide.md](./order_creation_provide.md) baris 78–88. Sesuai rekomendasi C.
+
+**Putusannya.** COGS barang cross dihitung **sekali**, oleh inventory, saat take, **per slot**, lalu fee-nya disimpan di
+`ORDER_SLOT_MAP.unit_fee`. Barang sendiri `unit_fee` = 0. Respons take ke Order Service berisi **jumlah**-nya. Saat retur, `unit_fee`
+disalin, tidak dihitung ulang, dan markup Product Service yang sekarang tidak dibaca lagi.
+
+```typescript
+const unitCost = slot.unitPrice + slot.unitShippingCost + slot.unitAdditionalShippingCost
+
+let unitFee: number = 0 // barang sendiri: tanpa fee
+
+if (ownerTeamID != req.teamID) {
+    unitFee = Math.floor((unitCost * markupBps) / 10000) // dibulatkan ke bawah
+}
+```
+
+`markupBps` adalah `cross_markup_bps` dari Product Service: 10.000 bps = 100%, jadi 750 bps = 7,5%. Dikalikan dulu, baru dibagi.
+
+| order 80, markup 750 bps | slot 40 | slot 41 |
+| --- | ---: | ---: |
+| biaya unit slot | 32.501 | 34.003 |
+| `unit_fee` = ⌊ biaya × 750 ÷ 10.000 ⌋ | 2.437 | 2.550 |
+| diambil | 1 | 2 |
+| COGS per unit, disalin saat retur | 34.938 | 36.553 |
+
+Fee di respons take = 2.437 + 2 × 2.550 = **7.537** — dijumlah, tidak dihitung ulang.
+
+```mermaid
+flowchart LR
+  T["take — inventory menghitung fee per slot, sekali"] --> M["ORDER_SLOT_MAP.unit_fee — 2.437 dan 2.550"]
+  T -->|"dijumlah, tidak dihitung ulang"| R["respons take — 7.537"]
+  M -->|"retur — disalin"| N["item retur dan slot baru Melati"]
+```
+
+**Kenapa.** Selisih pembulatan muncul kalau angka dihitung lebih dari sekali, atau di grain yang berbeda: ⌊ 100.507 × 7,5% ⌋ per baris
+= 7.538, per slot = 7.537. Dihitung sekali di grain terkecil lalu hanya dijumlah atau disalin, angka di inventory dan di Order Service
+pasti sama. Angka per slot juga hanya ada di inventory — Order Service menyimpan per baris order.
+
+Fee gudang order **bukan** bagian COGS: itu jasa yang sudah terpakai, dan tetap ditagih saat retur
+([a-return-keeps-both-fees](../order/context_decision.md#a-return-keeps-both-fees)). Rumus `total` item retur
+([return_flow.md](./return_flow.md) baris 225) tidak memuatnya.
+
+⚠ **Yang TIDAK ikut diputuskan:** Order Service menyimpan angka yang sama sebagai `double`
+([rupiah-is-floating-point](../order/context_decision.md#rupiah-is-floating-point)) — milik order context.
+
+---
+
+## harga-retur-sendiri-disalin-silang-dari-cogs
+
+> Chat 2026-10-23 — saran saya: barang sendiri = penjualan **batal**, barang cross = **pembelian baru** tim pengorder · Anda:
+> *"oke saya setuju"* · tertulis di [return_flow.md](./return_flow.md) baris 45–47 dan 371–386. Sesuai rekomendasi.
+
+**Putusannya.** Harga slot baru hasil retur **tidak** dihitung dari total belanja seperti restock, melainkan:
+
+| kolom slot baru | barang sendiri (`sku_id == origin_sku_id`) | barang cross (`sku_id != origin_sku_id`) |
+| --- | --- | --- |
+| `unit_price` | salin slot asal (`origin_slot_id`) | ⌊ `total` ÷ `count` ⌋ — COGS saat order |
+| `unit_shipping_cost` | salin slot asal | 0 |
+| `unit_additional_shipping_cost` | salin slot asal + `ongkir_per_unit` | `ongkir_per_unit` |
+| `created_at` | salin slot asal | saat ditempatkan |
+
+Sama untuk `SKU_BROKEN_SLOT` dan `SKU_LOST_SLOT`. `ongkir_per_unit`:
+[ongkir-tambahan-retur-masuk-biaya-slot](#ongkir-tambahan-retur-masuk-biaya-slot).
+
+```mermaid
+flowchart LR
+  I["item retur"] --> Q{"sku_id sama dengan origin_sku_id?"}
+  Q -->|"ya — penjualan batal"| A["salin slot asal — 3 kolom harga dan created_at"]
+  Q -->|"tidak — pembelian baru"| B["unit_price = total dibagi count, ongkir 0, created_at saat ditempatkan"]
+```
+
+| `created_at` | barang sendiri | barang cross |
+| --- | --- | --- |
+| dipegang Melati sejak | Januari — penjualannya batal, unitnya tidak pernah benar-benar lepas | Oktober, saat diakuisisi — Januari adalah sejarah Toko B |
+| Melati juga punya slot Maret | kaos retur dipetik **sebelum** slot Maret | kaos retur dipetik **sesudah** slot Maret |
+
+**Kenapa harga barang cross satu angka.** Ongkir di slot Toko B adalah ongkir restock Toko B, yang tidak pernah dibayar Melati. Bagi
+Melati seluruh COGS adalah harga beli. Pembagiannya selalu pas, karena `total` = `count` × (biaya + `unit_fee`).
+
+---
+
+## ongkir-tambahan-retur-masuk-biaya-slot
+
+> Chat 2026-10-23 — *"ongkir tambahan saat return mempengaruhi slot unit_price dan lainnya"* · tertulis di
+> [return_flow.md](./return_flow.md) baris 49 dan 376. ⚠ **Melawan rekomendasi saya** — A: hanya ditagih lewat `StockReturnBilling`,
+> tidak masuk harga slot.
+
+**Putusannya.** Ongkir tambahan yang diminta kurir saat paket retur tiba diperlakukan seperti restock. Ongkir itu dicatat saat
+*Tandai Tiba*, **ditagih** ke tim pengorder lewat `StockReturnBilling`, **dan** dibagi rata ke semua unit retur. Bagiannya ditambahkan
+ke `unit_additional_shipping_cost` setiap slot baru, termasuk yang rusak dan hilang.
+
+```
+ongkir_per_unit = ⌊ transactions.additional_shipping_fee ÷ Σ transaction_items.count ⌋
+```
+
+Contoh: retur order 80 berisi 3 kaos cross dan 1 celana sendiri, kurir meminta Rp 3.000 → 3.000 ÷ 4 = **750** per unit.
+
+| item retur | `unit_price` | `unit_shipping_cost` | `unit_additional_shipping_cost` | biaya per unit |
+| --- | ---: | ---: | ---: | ---: |
+| kaos dari slot 40 (cross, 1) | 34.938 | 0 | 750 | 35.688 |
+| kaos dari slot 41 (cross, 2) | 36.553 | 0 | 750 | 37.303 |
+| celana dari slot 55 (sendiri, 1) | 25.000 | 1.500 | 0 + 750 | 27.250 |
+
+```mermaid
+flowchart LR
+  A["Tandai Tiba — ongkir tambahan 3.000"] --> B["StockReturnBilling — Melati ditagih 3.000"]
+  A --> C["Penempatan — 750 per unit ke unit_additional_shipping_cost"]
+```
+
+Menagih dan membebankan adalah dua hal yang berbeda, sama dengan restock. Tagihan menjawab **siapa** yang membayar, harga slot
+menjawab **ke mana** biaya itu dibebankan. Biayanya tidak tercatat dua kali — koreksi atas tabel saya di chat yang sama.
+
+⚠ **Yang TIDAK ikut diputuskan:** [product/context.md](../product/context.md) baris 66 — *"on return, unit price come from COGS"* —
+kini harga retur = COGS + ongkir tambahan retur. Dokumen product milik context lain, belum dikabari.
+
+---
+
+## retur-dibatalkan-oleh-order-service
+
+> Chat 2026-10-23 — *"kenapa ada "Todo pembatalan retur, sedang saya pikirkan dulu", kan alurnya sama dengan restock batal?"* · lalu
+> *"untuk kali ini saya ijinkan kamu mengubah return_flow langsung, silakan ubah tambahkan mekanisme cancel, sesuai kesepatan kita"* —
+> [return_flow.md](./return_flow.md) baris 439–489 saya tulis atas izin itu. Sesuai rekomendasi.
+
+**Putusannya.** Retur dibatalkan oleh **Order Service**, saat CS membatalkan klaim di order — bukan oleh CS langsung di inventory.
+Hanya selama status terakhir `ongoing`. Satu log `cancelled` dengan `created_by` = `cancelled_by` kiriman, `stock_ongoing` turun, dan
+**tidak ada kabar** ke message broker. Sesudahnya order itu boleh dibuatkan retur baru
+([satu-retur-berjalan-per-order](#satu-retur-berjalan-per-order)).
+
+```proto
+message CancelReturnPayload {
+    option (warehouse.role_base.v1.request_policy) = { roles: [/* dipanggil Order Service — pola antar-service belum ada */] };
+
+    uint64 team_id = 1 [(buf.validate.field).uint64.gt = 0];       // tim pengorder
+    uint64 tx_id = 2 [(buf.validate.field).uint64.gt = 0];         // dari CreateReturnResponse
+    uint64 cancelled_by = 3 [(buf.validate.field).uint64.gt = 0];  // CS yang membatalkan klaim
+}
+```
+
+| | restock batal | retur batal |
+| --- | --- | --- |
+| yang memanggil | CS atau admin tim, `team_id` sebagai scope | **Order Service** — kalau CS membatalkan langsung di inventory, order tetap `return` sementara returnya batal |
+| status yang boleh | `ongoing` | `ongoing` — sesudah `arrived` paketnya sudah di gudang |
+| pemeriksaan | `type` `restock`, `team_id` cocok | `type` `return`, `team_id` cocok |
+| statement | `stock_ongoing` turun | sama |
+| kabar sesudah commit | `cancelled`, kalau `created` sudah terkirim | **tidak ada** — Order Service sendiri yang meminta, dan retur tidak pernah mengirim `created` |
+
+```mermaid
+sequenceDiagram
+  participant C as CS Ani
+  participant O as Order Service
+  participant I as Inventory Service
+  C->>O: batalkan klaim retur order 78
+  O->>I: CancelReturnPayload — tx 501, cancelled_by Ani
+  I->>I: kunci tx 501, cek type return, tim, status ongoing
+  I->>I: log cancelled, stock_ongoing turun
+  I-->>O: sukses, tanpa kabar
+```
+
+⚠ **Yang TIDAK ikut diputuskan:** `request_policy` panggilan dari Order Service — `roles` masih kosong di `CreateReturnPayload` dan
+`CancelReturnPayload`.
+
+---
+
+## rpc-hanya-menerima-type-miliknya
+
+> Saran saya di chat 2026-10-24, Anda tulis di [context.md](./context.md) *Notes* 2 — *"Setiap RPC hanya menerima transaksi dengan
+> `type` miliknya, transaksi dengan `type` lain dianggap tidak ditemukan."* · dicatat atas izin 2026-11-12.
+
+**Putusannya.** `TRANSACTIONS` dipakai bersama oleh `restock`, `return`, dan nanti `adjustment`. Setiap RPC mencari transaksi
+dengan `id` **dan** `type` miliknya. Transaksi bertipe lain dijawab `NotFound`, sama seperti id yang tidak pernah ada.
+
+Contoh: tx 501 adalah retur order 78 yang sudah `arrived`. Staff mengirim `PlacementRestockPayload` dengan `tx_id` 501.
+
+| | tanpa aturan | dengan aturan |
+| --- | --- | --- |
+| pencarian | `id = 501` → ketemu | `id = 501 AND type = 'restock'` → tidak ada |
+| hasil | slot dibuat dengan harga `total ÷ count` seperti restock, padahal retur menyalin harga slot asal | `NotFound`, tidak ada yang berubah |
+
+```mermaid
+flowchart LR
+  P["PlacementRestockPayload — tx 501"] --> Q{"tx 501 bertipe restock?"}
+  Q --"tidak, tx 501 retur"--> N["NotFound"]
+  Q --"ya"--> L["lanjut validasi status"]
+```
+
+Tempat aturan ini tertulis:
+
+| RPC | [restock_flow.md](./restock_flow.md) | [return_flow.md](./return_flow.md) |
+| --- | --- | --- |
+| Tandai Tiba | baris 254 | baris 321 |
+| Penempatan | baris 370 | baris 393 |
+| Pembatalan | baris 438 | baris 472 |
+
+⚠ **Yang TIDAK ikut diputuskan:** `adjustment` ikut aturan ini begitu RPC-nya ditulis, tetapi mekanismenya sendiri belum ada
+([model.md](./model.md) *Todo*).
+
+---
+
+## webhook-batal-melewati-take-yang-diretur
+
+> Saran saya di chat 2026-10-24, Anda tulis di [order_creation_provide.md](./order_creation_provide.md) *Mencari di ORDER SLOT MAP*
+> dan garis *Take punya retur berjalan* di flowchart-nya · dicatat atas izin 2026-11-12.
+
+**Putusannya.** Saat webhook batal order (atau compensate) datang, inventory mencari `ORDER_TAKES` lewat `transaction_id` atau
+`take_ref`. Kalau take itu sudah punya transaksi `return` yang status terakhirnya **bukan** `cancelled` (`ongoing`, `arrived`, atau
+`approved`), stok **tidak** dikembalikan ke slot asal. Inventory mencatat error lalu membalas sukses, karena stoknya sudah diurus retur.
+
+Contoh: order 78 mengambil 3 kaos dari slot 40 (take K-78). Retur tx 501 dibuat untuk order 78. Lalu webhook batal untuk K-78 datang.
+
+| | tanpa aturan | dengan aturan |
+| --- | --- | --- |
+| webhook batal | slot 40 +3, map `taken` → `released` | dilewati, error dicatat |
+| penempatan retur 501 | slot baru +3 | slot baru +3 |
+| jumlah tercatat | **6 kaos, padahal barangnya 3** | 3 kaos |
+
+```mermaid
+flowchart LR
+  W["webhook batal — K-78"] --> F["cari ORDER_TAKES K-78"]
+  F --> R{"punya retur yang bukan cancelled?"}
+  R --"ya, tx 501"--> E["catat error, balas sukses"]
+  R --"tidak"--> S["kembalikan ke slot asal, taken jadi released"]
+```
+
+⚠ **Yang TIDAK ikut diputuskan:** kalau retur itu **kemudian** dibatalkan, webhook yang sudah dilewati tidak diulang, jadi map K-78
+tetap `taken`. Boleh tidaknya order dibatalkan selama returnya berjalan diatur di Order Service.

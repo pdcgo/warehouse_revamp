@@ -46,7 +46,7 @@ Kritik dan pertanyaan untuk [restock_flow.md](./restock_flow.md) — **satu-satu
 > [pembatalan-oleh-cs-atau-admin](./context_decision.md#pembatalan-oleh-cs-atau-admin) dan
 > [gudang-dikirim-sebagai-scope-lalu-dicocokkan](./context_decision.md#gudang-dikirim-sebagai-scope-lalu-dicocokkan).
 > **Keempat langkah kini tertulis, tanpa kontradiksi.** Satu pertanyaan:
-> [siapa-mendengar-restock-cancel](#siapa-mendengar-restock-cancel). 🆕 kecil: pembuatan kini satu-satunya kiriman tanpa scope
+> *siapa-mendengar-restock-cancel*. 🆕 kecil: pembuatan kini satu-satunya kiriman tanpa scope
 > ([pembuatan-tanpa-scope-tim](#critique)).
 >
 > **2026-10-17 (Catat Pembatalan)** — langkah terakhir ditulis; ✅ dicatat
@@ -141,9 +141,9 @@ Contohnya: restock dari Melati diterima — 8 baik, 1 rusak, 1 hilang. Tanpa kab
 **→ Rekomendasi: A** — pola yang sudah Anda punya, dan langkah penerimaan memang satu-satunya tempat angka itu lahir. Apakah
 penerimaan mengabari supplier?
 
-> ⏸ **Ditunda — tidak dihitung**, sampai teksnya ditulis: retur ikut `arrived` ([return_flow.md](./return_flow.md) masih
-> kosong) — Order Service dikabari saat tiba, atau saat diterima? Penempatan restock tidak mengirim kabar apa pun, jadi kabar
-> retur perlu publish sendiri.
+> ✅ **2026-10-24 — tidak lagi ditunda:** retur ikut `arrived`, dan Order Service dikabari saat **diterima** (`approved`), lewat
+> `StockReturnApproved` dengan penanda `publish_approved` ([return_flow.md](./return_flow.md) baris 61–68). Kabar retur punya
+> publish sendiri; penempatan restock tetap tanpa kabar — itu pertanyaan di atas.
 
 ---
 

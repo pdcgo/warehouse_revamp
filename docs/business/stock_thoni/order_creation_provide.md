@@ -75,7 +75,17 @@ flowchart TB
 
 - **Perbarui Slot Map**
 
-    Catat ke tabel `ORDER_SLOT_MAP` terkait dengan item apa saja yang diorder, kemudian tandai dengan `taken`
+    Catat ke tabel `ORDER_SLOT_MAP` terkait dengan item apa saja yang diorder, kemudian tandai dengan `taken`, jangan lupa isi `unit_fee`, `unit_fee` didapat dari:
+
+    ```typescript
+    const unitCost = slot.unitPrice + slot.unitShippingCost + slot.unitAdditionalShippingCost
+
+    let unitFee: number = 0 // barang sendiri: tanpa fee
+
+    if (ownerTeamID != req.teamID) {
+        unitFee = Math.floor((unitCost * markupBps) / 10000) // dibulatkan ke bawah
+    }
+    ```
 
 - **Create row baru ORDER_TAKES**
 
@@ -83,7 +93,7 @@ flowchart TB
 
 ## Ketika Cancel Order dikirim ke Service ini
 
-Service ini menyediakan webhook yang digunakan ketika `Order Cancel atau Inventory Tx Cancel Compensate Event`, dia akan mengirim `idempotency_key` dan `transaction_id` (jika ada), kemudian keduanya digunakan untuk mencari ke table `ORDER_SLOT_MAP` guna untuk mengembalikan stok ke SLOT-nya.
+Service ini menyediakan webhook yang digunakan ketika `Order Cancel atau Inventory Tx Cancel Compensate Event`, dia akan mengirim `idempotency_key` dan `transaction_id` (jika ada), kemudian keduanya digunakan untuk mencari `ORDER_TAKES`, lalu baris `ORDER_SLOT_MAP`-nya guna untuk mengembalikan stok ke `SLOT`-nya.
 
 Berikut flow lengkap ketika order dibatalkan:
 
@@ -109,6 +119,7 @@ flowchart TB
 
     sOrderSlotMap --Trx Found--> found --> upStatement --> success
     sOrderSlotMap --Trx Not Found--> recordNotFound --> success
+    sOrderSlotMap --Take punya retur berjalan--> success
 
 ```
 
@@ -124,7 +135,7 @@ flowchart TB
 
 - **Mencari di ORDER SLOT MAP**
 
-    Cari `transaction_id` (optional) atau `idempotency_key` terkait, di table `ORDER_SLOT_MAP`.
+    Cari `ORDER_TAKES` dengan `id == transaction_id` (jika ada) atau `take_ref == idempotency_key`, lalu ambil baris `ORDER_SLOT_MAP`-nya. Jika take ini sudah punya transaksi `return` yang status terakhirnya bukan `cancelled`, jangan kembalikan stok, catat error lalu balas sukses, karena stoknya sudah diurus retur.
 
 - **Kembalikan ke slot asal**
 
