@@ -179,6 +179,15 @@ const (
 	OrderDateField_ORDER_DATE_FIELD_CREATED OrderDateField = 1
 	// `platform_created_at` — when the buyer ordered on the storefront.
 	OrderDateField_ORDER_DATE_FIELD_PLATFORM_CREATED OrderDateField = 2
+	// THE FIRST TIME THE ORDER ENTERED A STATUS (the-order-list-filters-by-seven-dates), read from its timeline — an
+	// order bounced back into Diproses keeps the day it was first processed. An order that never entered the status
+	// matches no window. The five statuses a person asks "when" about: Diproses, Sudah diambil, Sudah diserahkan,
+	// Selesai, Retur. The rest are not offered, and are not here.
+	OrderDateField_ORDER_DATE_FIELD_ENTERED_PROCESSED OrderDateField = 3
+	OrderDateField_ORDER_DATE_FIELD_ENTERED_PICKED    OrderDateField = 4
+	OrderDateField_ORDER_DATE_FIELD_ENTERED_SHIPPING  OrderDateField = 5
+	OrderDateField_ORDER_DATE_FIELD_ENTERED_COMPLETED OrderDateField = 6
+	OrderDateField_ORDER_DATE_FIELD_ENTERED_RETURN    OrderDateField = 7
 )
 
 // Enum value maps for OrderDateField.
@@ -187,11 +196,21 @@ var (
 		0: "ORDER_DATE_FIELD_UNSPECIFIED",
 		1: "ORDER_DATE_FIELD_CREATED",
 		2: "ORDER_DATE_FIELD_PLATFORM_CREATED",
+		3: "ORDER_DATE_FIELD_ENTERED_PROCESSED",
+		4: "ORDER_DATE_FIELD_ENTERED_PICKED",
+		5: "ORDER_DATE_FIELD_ENTERED_SHIPPING",
+		6: "ORDER_DATE_FIELD_ENTERED_COMPLETED",
+		7: "ORDER_DATE_FIELD_ENTERED_RETURN",
 	}
 	OrderDateField_value = map[string]int32{
-		"ORDER_DATE_FIELD_UNSPECIFIED":      0,
-		"ORDER_DATE_FIELD_CREATED":          1,
-		"ORDER_DATE_FIELD_PLATFORM_CREATED": 2,
+		"ORDER_DATE_FIELD_UNSPECIFIED":       0,
+		"ORDER_DATE_FIELD_CREATED":           1,
+		"ORDER_DATE_FIELD_PLATFORM_CREATED":  2,
+		"ORDER_DATE_FIELD_ENTERED_PROCESSED": 3,
+		"ORDER_DATE_FIELD_ENTERED_PICKED":    4,
+		"ORDER_DATE_FIELD_ENTERED_SHIPPING":  5,
+		"ORDER_DATE_FIELD_ENTERED_COMPLETED": 6,
+		"ORDER_DATE_FIELD_ENTERED_RETURN":    7,
 	}
 )
 
@@ -272,13 +291,18 @@ func (OrderListDataType) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{3}
 }
 
-// OrderRowSort is the sort selection paired with the ORDER slice.
+// OrderRowSort is the sort selection paired with the ORDER slice. Ties on a figure fall back to the order id, in the
+// same direction (the-total-sort-is-ours-and-the-platform-total-sorts-apart).
 type OrderRowSort int32
 
 const (
 	OrderRowSort_ORDER_ROW_SORT_UNSPECIFIED OrderRowSort = 0
 	OrderRowSort_ORDER_ROW_SORT_ID          OrderRowSort = 1
-	OrderRowSort_ORDER_ROW_SORT_TOTAL       OrderRowSort = 2
+	// TOTAL — `total_cost`: what the order cost the seller, goods cost + warehouse fee. Ours, never the platform's.
+	OrderRowSort_ORDER_ROW_SORT_TOTAL OrderRowSort = 2
+	// PLATFORM TOTAL — `platform_total`: what the storefront took from the buyer. Its own sort, never mixed with TOTAL
+	// (the-total-is-ours-the-platform-total-is-theirs).
+	OrderRowSort_ORDER_ROW_SORT_PLATFORM_TOTAL OrderRowSort = 3
 )
 
 // Enum value maps for OrderRowSort.
@@ -287,11 +311,13 @@ var (
 		0: "ORDER_ROW_SORT_UNSPECIFIED",
 		1: "ORDER_ROW_SORT_ID",
 		2: "ORDER_ROW_SORT_TOTAL",
+		3: "ORDER_ROW_SORT_PLATFORM_TOTAL",
 	}
 	OrderRowSort_value = map[string]int32{
-		"ORDER_ROW_SORT_UNSPECIFIED": 0,
-		"ORDER_ROW_SORT_ID":          1,
-		"ORDER_ROW_SORT_TOTAL":       2,
+		"ORDER_ROW_SORT_UNSPECIFIED":    0,
+		"ORDER_ROW_SORT_ID":             1,
+		"ORDER_ROW_SORT_TOTAL":          2,
+		"ORDER_ROW_SORT_PLATFORM_TOTAL": 3,
 	}
 )
 
@@ -374,6 +400,62 @@ func (OrderExportView) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{5}
 }
 
+// What a line says about its order — the screen colours it, and lists the WARN ones as not applied.
+type OrderImportLogLevel int32
+
+const (
+	OrderImportLogLevel_ORDER_IMPORT_LOG_LEVEL_UNSPECIFIED OrderImportLogLevel = 0
+	// A step, a move, or an order already where the file says.
+	OrderImportLogLevel_ORDER_IMPORT_LOG_LEVEL_INFO OrderImportLogLevel = 1
+	// An order NOT applied, with its reason — customer service's to-do list.
+	OrderImportLogLevel_ORDER_IMPORT_LOG_LEVEL_WARN OrderImportLogLevel = 2
+	// The import ended without touching an order: the shop, or the file.
+	OrderImportLogLevel_ORDER_IMPORT_LOG_LEVEL_ERROR OrderImportLogLevel = 3
+)
+
+// Enum value maps for OrderImportLogLevel.
+var (
+	OrderImportLogLevel_name = map[int32]string{
+		0: "ORDER_IMPORT_LOG_LEVEL_UNSPECIFIED",
+		1: "ORDER_IMPORT_LOG_LEVEL_INFO",
+		2: "ORDER_IMPORT_LOG_LEVEL_WARN",
+		3: "ORDER_IMPORT_LOG_LEVEL_ERROR",
+	}
+	OrderImportLogLevel_value = map[string]int32{
+		"ORDER_IMPORT_LOG_LEVEL_UNSPECIFIED": 0,
+		"ORDER_IMPORT_LOG_LEVEL_INFO":        1,
+		"ORDER_IMPORT_LOG_LEVEL_WARN":        2,
+		"ORDER_IMPORT_LOG_LEVEL_ERROR":       3,
+	}
+)
+
+func (x OrderImportLogLevel) Enum() *OrderImportLogLevel {
+	p := new(OrderImportLogLevel)
+	*p = x
+	return p
+}
+
+func (x OrderImportLogLevel) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderImportLogLevel) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_selling_v1_order_proto_enumTypes[6].Descriptor()
+}
+
+func (OrderImportLogLevel) Type() protoreflect.EnumType {
+	return &file_warehouse_selling_v1_order_proto_enumTypes[6]
+}
+
+func (x OrderImportLogLevel) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderImportLogLevel.Descriptor instead.
+func (OrderImportLogLevel) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{6}
+}
+
 type OrderProductActivityDataType int32
 
 const (
@@ -404,11 +486,11 @@ func (x OrderProductActivityDataType) String() string {
 }
 
 func (OrderProductActivityDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_selling_v1_order_proto_enumTypes[6].Descriptor()
+	return file_warehouse_selling_v1_order_proto_enumTypes[7].Descriptor()
 }
 
 func (OrderProductActivityDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_selling_v1_order_proto_enumTypes[6]
+	return &file_warehouse_selling_v1_order_proto_enumTypes[7]
 }
 
 func (x OrderProductActivityDataType) Number() protoreflect.EnumNumber {
@@ -417,7 +499,7 @@ func (x OrderProductActivityDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderProductActivityDataType.Descriptor instead.
 func (OrderProductActivityDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{6}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{7}
 }
 
 type OrderByExternalRefsDataType int32
@@ -450,11 +532,11 @@ func (x OrderByExternalRefsDataType) String() string {
 }
 
 func (OrderByExternalRefsDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_selling_v1_order_proto_enumTypes[7].Descriptor()
+	return file_warehouse_selling_v1_order_proto_enumTypes[8].Descriptor()
 }
 
 func (OrderByExternalRefsDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_selling_v1_order_proto_enumTypes[7]
+	return &file_warehouse_selling_v1_order_proto_enumTypes[8]
 }
 
 func (x OrderByExternalRefsDataType) Number() protoreflect.EnumNumber {
@@ -463,7 +545,7 @@ func (x OrderByExternalRefsDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderByExternalRefsDataType.Descriptor instead.
 func (OrderByExternalRefsDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{7}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{8}
 }
 
 type OrderCreatorListDataType int32
@@ -496,11 +578,11 @@ func (x OrderCreatorListDataType) String() string {
 }
 
 func (OrderCreatorListDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_selling_v1_order_proto_enumTypes[8].Descriptor()
+	return file_warehouse_selling_v1_order_proto_enumTypes[9].Descriptor()
 }
 
 func (OrderCreatorListDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_selling_v1_order_proto_enumTypes[8]
+	return &file_warehouse_selling_v1_order_proto_enumTypes[9]
 }
 
 func (x OrderCreatorListDataType) Number() protoreflect.EnumNumber {
@@ -509,7 +591,7 @@ func (x OrderCreatorListDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderCreatorListDataType.Descriptor instead.
 func (OrderCreatorListDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{8}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{9}
 }
 
 // OrderCreatorSort is the sort selection paired with the CREATOR slice.
@@ -544,11 +626,11 @@ func (x OrderCreatorSort) String() string {
 }
 
 func (OrderCreatorSort) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_selling_v1_order_proto_enumTypes[9].Descriptor()
+	return file_warehouse_selling_v1_order_proto_enumTypes[10].Descriptor()
 }
 
 func (OrderCreatorSort) Type() protoreflect.EnumType {
-	return &file_warehouse_selling_v1_order_proto_enumTypes[9]
+	return &file_warehouse_selling_v1_order_proto_enumTypes[10]
 }
 
 func (x OrderCreatorSort) Number() protoreflect.EnumNumber {
@@ -557,7 +639,65 @@ func (x OrderCreatorSort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderCreatorSort.Descriptor instead.
 func (OrderCreatorSort) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{9}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{10}
+}
+
+// Why an order's label is not behind the link.
+type OrderLabelReason int32
+
+const (
+	OrderLabelReason_ORDER_LABEL_REASON_UNSPECIFIED OrderLabelReason = 0
+	// The order does not ship from this warehouse — or there is no such order. The two read alike, so ids cannot be
+	// probed.
+	OrderLabelReason_ORDER_LABEL_REASON_NOT_SHIPPED_HERE OrderLabelReason = 1
+	// The seller has not attached a label file to the order.
+	OrderLabelReason_ORDER_LABEL_REASON_NO_LABEL OrderLabelReason = 2
+	// The label file is there but cannot be read — not a PDF or a picture, broken, or gone from storage. Only a print of
+	// several labels reads the files; one label is linked as it is.
+	OrderLabelReason_ORDER_LABEL_REASON_UNREADABLE OrderLabelReason = 3
+)
+
+// Enum value maps for OrderLabelReason.
+var (
+	OrderLabelReason_name = map[int32]string{
+		0: "ORDER_LABEL_REASON_UNSPECIFIED",
+		1: "ORDER_LABEL_REASON_NOT_SHIPPED_HERE",
+		2: "ORDER_LABEL_REASON_NO_LABEL",
+		3: "ORDER_LABEL_REASON_UNREADABLE",
+	}
+	OrderLabelReason_value = map[string]int32{
+		"ORDER_LABEL_REASON_UNSPECIFIED":      0,
+		"ORDER_LABEL_REASON_NOT_SHIPPED_HERE": 1,
+		"ORDER_LABEL_REASON_NO_LABEL":         2,
+		"ORDER_LABEL_REASON_UNREADABLE":       3,
+	}
+)
+
+func (x OrderLabelReason) Enum() *OrderLabelReason {
+	p := new(OrderLabelReason)
+	*p = x
+	return p
+}
+
+func (x OrderLabelReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderLabelReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_selling_v1_order_proto_enumTypes[11].Descriptor()
+}
+
+func (OrderLabelReason) Type() protoreflect.EnumType {
+	return &file_warehouse_selling_v1_order_proto_enumTypes[11]
+}
+
+func (x OrderLabelReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderLabelReason.Descriptor instead.
+func (OrderLabelReason) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{11}
 }
 
 // One row of an order's timeline (order-timeline-logs-replaces-order-events) — a STATUS CHANGE, or a NOTE written
@@ -574,6 +714,14 @@ type OrderTimelineLog struct {
 	// snapshotted — a person's name is theirs to change.
 	ActorId       uint64 `protobuf:"varint,5,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
 	CreatedAtUnix int64  `protobuf:"varint,6,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
+	// WHERE A RETURN WAS ACCEPTED (the-accept-records-where-it-was-accepted) — the warehouse team whose staff accepted it,
+	// on the `return_completed` row only; 0 on every other row. When it is not the selling team's configured return
+	// warehouse, the parcel came to an old address — visible here, fixed by a warehouse transfer.
+	AcceptingWarehouseId uint64 `protobuf:"varint,7,opt,name=accepting_warehouse_id,json=acceptingWarehouseId,proto3" json:"accepting_warehouse_id,omitempty"`
+	// THIS ROW'S ACTOR WAS AN OVERRIDE — Root or the System Administrator wrote it inside a team they hold no role in (an-override-is-stamped-in-every-service);
+	// the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
+	// From `order_timeline_logs.is_override`; false when no person is recorded.
+	IsOverride    bool `protobuf:"varint,8,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -650,28 +798,60 @@ func (x *OrderTimelineLog) GetCreatedAtUnix() int64 {
 	return 0
 }
 
-// OrderItem is one order line. product_id is an OPAQUE product_service id; sku/name/unit_price are a
-// SNAPSHOT taken at order time, so later catalogue edits never rewrite an order's history. Money is
-// whole rupiah (int64). Used for both input (create; `id` ignored) and output.
+func (x *OrderTimelineLog) GetAcceptingWarehouseId() uint64 {
+	if x != nil {
+		return x.AcceptingWarehouseId
+	}
+	return 0
+}
+
+func (x *OrderTimelineLog) GetIsOverride() bool {
+	if x != nil {
+		return x.IsOverride
+	}
+	return false
+}
+
+// OrderItem is one order line. product_id is an OPAQUE product_service id; product code/name are a SNAPSHOT
+// taken at order time, so later catalogue edits never rewrite an order's history. Used for both input
+// (create; `id` and every money field ignored) and output.
+//
+// ⚠ A LINE CARRIES NO MARKETPLACE PRICE (an-order-line-carries-no-marketplace-price). Every money field
+// is what inventory's take drew and priced the line at, frozen when the order was placed; what the
+// marketplace charged lives on the draft's platform rows only.
 type OrderItem struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Id        uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	ProductId uint64                 `protobuf:"varint,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	Sku       string                 `protobuf:"bytes,3,opt,name=sku,proto3" json:"sku,omitempty"`
-	Name      string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
-	Quantity  uint32                 `protobuf:"varint,5,opt,name=quantity,proto3" json:"quantity,omitempty"`
-	UnitPrice int64                  `protobuf:"varint,6,opt,name=unit_price,json=unitPrice,proto3" json:"unit_price,omitempty"`
-	// What this product COST us, per unit, frozen when the order was placed (#74). `unit_price` is what
-	// the buyer pays; this is what we paid, and the gap between them is the margin.
+	// At most 75: a team code (10) + "-" + the team's part (64) — the composed code (the-field-is-product-code-composed-on-write).
+	ProductCode string `protobuf:"bytes,3,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"`
+	Name        string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	Quantity    uint32 `protobuf:"varint,5,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	// What this product COST us, per unit, frozen when the order was placed (#74) — the owner's
+	// `unit_cost`: the units the take drew ÷ the quantity (an-order-is-costed-at-what-leaves-the-shelf),
+	// exact (the-backend-never-rounds-money).
 	//
-	// SERVER-SET AND IGNORED ON INPUT. The cost is looked up from the warehouse's restock history at
-	// order time — a client supplying it would be writing its own margin, which is the one number
-	// nobody placing an order should get to choose.
+	// SERVER-SET AND IGNORED ON INPUT. A client supplying it would be writing its own margin, which is
+	// the one number nobody placing an order should get to choose.
 	//
 	// 0 means "unknown", not "free": a product that was never restocked (received straight into stock,
 	// say) has no recorded cost. Margin on such a line reads as if the goods were free, so 0 here is a
 	// flag that the number is not to be trusted rather than a value to compute with.
-	UnitCost      int64 `protobuf:"varint,7,opt,name=unit_cost,json=unitCost,proto3" json:"unit_cost,omitempty"`
+	UnitCost float64 `protobuf:"fixed64,7,opt,name=unit_cost,json=unitCost,proto3" json:"unit_cost,omitempty"`
+	// The line's frozen TOTAL — the owner's `total`, `unit_cost_with_markup × quantity`: the goods the take
+	// drew plus, on another team's product, that product's own cross markup (inventory-computes-the-markup).
+	// What the product fee is posted from (the-ledger-charges-the-frozen-line-total). Unrounded rupiah
+	// (rupiah-is-floating-point). SERVER-SET AND IGNORED ON INPUT. Absent = never frozen (a line placed
+	// before selling 00023, or a product the take named no draw for) — never a 0.
+	Total *float64 `protobuf:"fixed64,8,opt,name=total,proto3,oneof" json:"total,omitempty"`
+	// One unit at the owner's markup — the owner's `unit_cost_with_markup`: on a borrowed product the
+	// price after its cross markup, on an own product the unit cost. Unrounded rupiah, as the take
+	// returned it. SERVER-SET AND IGNORED ON INPUT. Absent = never frozen (before selling 00025).
+	UnitCostWithMarkup *float64 `protobuf:"fixed64,9,opt,name=unit_cost_with_markup,json=unitCostWithMarkup,proto3,oneof" json:"unit_cost_with_markup,omitempty"`
+	// What the markup added — the owner's `markup_total`, `total − unit_cost × quantity` (within the
+	// rounding of the whole-rupiah `unit_cost`). 0 on an own product. Unrounded rupiah. SERVER-SET AND
+	// IGNORED ON INPUT. Absent = never frozen (before selling 00025).
+	MarkupTotal   *float64 `protobuf:"fixed64,10,opt,name=markup_total,json=markupTotal,proto3,oneof" json:"markup_total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -720,9 +900,9 @@ func (x *OrderItem) GetProductId() uint64 {
 	return 0
 }
 
-func (x *OrderItem) GetSku() string {
+func (x *OrderItem) GetProductCode() string {
 	if x != nil {
-		return x.Sku
+		return x.ProductCode
 	}
 	return ""
 }
@@ -741,16 +921,30 @@ func (x *OrderItem) GetQuantity() uint32 {
 	return 0
 }
 
-func (x *OrderItem) GetUnitPrice() int64 {
+func (x *OrderItem) GetUnitCost() float64 {
 	if x != nil {
-		return x.UnitPrice
+		return x.UnitCost
 	}
 	return 0
 }
 
-func (x *OrderItem) GetUnitCost() int64 {
-	if x != nil {
-		return x.UnitCost
+func (x *OrderItem) GetTotal() float64 {
+	if x != nil && x.Total != nil {
+		return *x.Total
+	}
+	return 0
+}
+
+func (x *OrderItem) GetUnitCostWithMarkup() float64 {
+	if x != nil && x.UnitCostWithMarkup != nil {
+		return *x.UnitCostWithMarkup
+	}
+	return 0
+}
+
+func (x *OrderItem) GetMarkupTotal() float64 {
+	if x != nil && x.MarkupTotal != nil {
+		return *x.MarkupTotal
 	}
 	return 0
 }
@@ -967,27 +1161,19 @@ type Order struct {
 	Status        OrderStatus            `protobuf:"varint,4,opt,name=status,proto3,enum=warehouse.selling.v1.OrderStatus" json:"status,omitempty"`
 	CustomerName  string                 `protobuf:"bytes,5,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
 	CustomerPhone string                 `protobuf:"bytes,6,opt,name=customer_phone,json=customerPhone,proto3" json:"customer_phone,omitempty"`
-	// A courier code (opaque; no FK) — a shipment_service channel's `code`. Moves to
-	// shipment_channel_id with the order redesign (the-old-catalogue-bridges-by-code).
-	ShippingCode string `protobuf:"bytes,8,opt,name=shipping_code,json=shippingCode,proto3" json:"shipping_code,omitempty"`
-	// The frozen money (whole rupiah). subtotal = sum(line quantity*unit_price); total includes
-	// shipping_cost. COGS/margin/fees are the revenue side (#74), not here.
-	Subtotal     int64 `protobuf:"varint,9,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
-	ShippingCost int64 `protobuf:"varint,10,opt,name=shipping_cost,json=shippingCost,proto3" json:"shipping_cost,omitempty"`
-	Total        int64 `protobuf:"varint,11,opt,name=total,proto3" json:"total,omitempty"`
-	// What this order SOLD FOR on the marketplace — a NOTE, and nothing computes from it (owner).
+	// WHAT THE BUYER PAID on the platform — the owner's `platform_total` (the-total-is-ours-the-platform-total-is-theirs),
+	// after the marketplace's vouchers, coin subsidies and promotions. A FACT read off the storefront, not an estimate
+	// (marketplace-total-is-a-fact-not-an-estimate); stored because nothing here CAN derive it. Settlement opens the
+	// order's account on it (`initial_total`).
 	//
-	// `total` remains `subtotal + shipping_cost`. This sits beside it recording what the storefront
-	// actually took: after the marketplace's vouchers, coin subsidies and promotions, what the buyer
-	// paid there is a different figure from what these lines add up to, and neither is a correction of
-	// the other. Stored rather than derived because nothing here CAN derive it — a person reads it off
-	// the storefront and types it in.
+	// REQUIRED at placement since selling 00022 (platform-total-is-required-at-finalize), on both doors — so 0 only
+	// survives on an order placed before that, and means "not recorded", never "sold for nothing".
 	//
-	// 0 = not recorded, not "sold for nothing": an order taken over the phone has no marketplace figure.
+	//	margin = platform_total − total_cost        (an-order-records-no-shipping-cost)
 	//
-	// ⚠ Never add it to margin or revenue. `margin = total - cogs - shipping_cost` still holds, and
-	// folding this in would count the same sale twice.
-	MarketplaceTotal int64 `protobuf:"varint,17,opt,name=marketplace_total,json=marketplaceTotal,proto3" json:"marketplace_total,omitempty"`
+	// A double, frozen EXACT when the order is placed (the-backend-never-rounds-money) — settlement's `initial_total`
+	// carries that same figure.
+	PlatformTotal float64 `protobuf:"fixed64,17,opt,name=platform_total,json=platformTotal,proto3" json:"platform_total,omitempty"`
 	// The lines — populated by OrderDetail (OrderList returns a summary without them).
 	Items []*OrderItem `protobuf:"bytes,12,rep,name=items,proto3" json:"items,omitempty"`
 	// The order's TIMELINE, oldest first — populated by OrderDetail only, exactly like `items`. A list returning every
@@ -996,34 +1182,27 @@ type Order struct {
 	CreatedAtUnix int64               `protobuf:"varint,13,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
 	// The frozen delivery address (#118).
 	Address *OrderAddress `protobuf:"bytes,14,opt,name=address,proto3" json:"address,omitempty"`
-	// What the whole order's goods COST us, frozen at order time (#74) — the sum of every line's
-	// quantity × unit_cost.
+	// WHAT THE GOODS COST THE SELLER — the owner's `goods_cost`, "goods only, used for warehouse fee charge
+	// calculation": Σ the lines' frozen `total`, so a borrowed line counts WITH its owner's markup
+	// (the-cross-charge-lives-on-the-line). The warehouse fee is priced on it (the-fee-is-priced-on-goods-cost). Exact,
+	// never rounded (the-backend-never-rounds-money). Frozen at create (a-lines-money-is-frozen-at-finalize); an order placed before selling 00027
+	// keeps the drawn cost it was frozen with, the same figure on any order with no borrowed line.
 	//
-	// Denormalised onto the header on purpose: OrderList returns a summary WITHOUT lines, so a list that
-	// wants to show margin would otherwise have to load every order's items. It is frozen exactly like
-	// `subtotal` and `total` beside it, so it cannot drift — the lines it was computed from are frozen too.
+	// Denormalised onto the header on purpose: OrderList returns a summary WITHOUT lines, so a list that wants to show
+	// margin would otherwise have to load every order's items.
 	//
-	//	margin = total − cogs − shipping_cost
+	// 0 means the goods' cost is unknown (the take valued nothing), not that they were free.
+	GoodsCost float64 `protobuf:"fixed64,16,opt,name=goods_cost,json=goodsCost,proto3" json:"goods_cost,omitempty"`
+	// GOODS + THE WAREHOUSE'S FEE — the owner's `total_cost`, what the order cost the seller ("total beli"). Frozen at
+	// create beside the two it adds; unrounded rupiah, like the fee (rupiah-is-floating-point). An order whose fee was
+	// never priced counts it as nothing here, so a reader that needs to know reads `warehouse_fee`'s absence.
 	//
-	// 0 means the goods' cost is unknown (nothing was ever restocked), not that they were free.
-	Cogs int64 `protobuf:"varint,16,opt,name=cogs,proto3" json:"cogs,omitempty"`
+	//	total_cost = goods_cost + warehouse_fee        margin = platform_total − total_cost
+	TotalCost float64 `protobuf:"fixed64,31,opt,name=total_cost,json=totalCost,proto3" json:"total_cost,omitempty"`
 	// The shipping receipt attached to this order, if one was. Always present as a message; an order
 	// with no receipt carries an empty `document_id` rather than a nil field, so a client renders it
 	// without null-checking — the same convention `address` already follows.
 	Receipt *OrderReceipt `protobuf:"bytes,19,opt,name=receipt,proto3" json:"receipt,omitempty"`
-	// A free-text NOTE about this order, written by whoever took it (owner).
-	//
-	// The one field on an order that the system never reads. It carries what the structured fields
-	// cannot: "buyer asks for it after 5pm", "wrap the glass one", "second attempt, first parcel came
-	// back". Those are instructions to a PERSON — the CS who rings back, the crew who packs it — and
-	// every attempt to turn that class of remark into an enum ends with a list nobody's actual case
-	// fits.
-	//
-	// ⚠ Nothing branches on it. It is not a status, not a tag, and not a place to encode a rule the
-	// system should be holding — the moment something reads it, that something needs a real field.
-	//
-	// "" = nothing was written down, which is the ordinary case.
-	Note string `protobuf:"bytes,18,opt,name=note,proto3" json:"note,omitempty"`
 	// WHICH WAREHOUSE fulfils this order (#72) — chosen per order by whoever types it in, and stored
 	// here rather than inferred. An opaque team_service id (a WAREHOUSE team); no FK across services.
 	//
@@ -1042,12 +1221,11 @@ type Order struct {
 	// never parsed — every marketplace formats its reference differently, and any structure we imposed
 	// would be a rule that the next storefront breaks.
 	//
-	// "" = there is no marketplace reference, which is the ordinary state of an order taken over the
-	// phone. Not "unknown": an order that never had one never will.
+	// REQUIRED on every new order (an-order-ref-is-required-by-the-rpc). "" only on an order placed
+	// before that rule — not a phone order, and not "unknown": it was simply never asked for.
 	//
-	// ⚠ NOT unique, and nothing joins on it. It is evidence of where an order came from, not a key —
-	// whether two orders may share one is an open question (see the migration), and enforcing it before
-	// that is decided would refuse legitimate re-entry.
+	// ⚠ NOT unique, and nothing joins on it. Two orders may share one — a duplicate is warned about,
+	// never refused (a-duplicate-ref-is-warned-not-refused), because cancel-and-re-enter is legitimate.
 	OrderExternalRefId string `protobuf:"bytes,21,opt,name=order_external_ref_id,json=orderExternalRefId,proto3" json:"order_external_ref_id,omitempty"`
 	// WHO TYPED IT IN — read from the authenticated caller at placement, never from the request, and never
 	// updated. An opaque user_service id; the screen resolves the name with UserByIDs. 0 = not recorded
@@ -1078,8 +1256,8 @@ type Order struct {
 	// once by warehouse_service's WarehouseFeeCalculate on the order's goods cost (the-fee-is-priced-on-goods-cost) and
 	// never recomputed, so a rate changed later cannot rewrite what an order cost. The owner's `warehouse_fee`.
 	//
-	// Unrounded rupiah, a double like the rate it came from (rupiah-is-floating-point) — when a frozen figure is rounded
-	// is not decided, so it is not rounded.
+	// Exact rupiah, a double like the rate it came from (rupiah-is-floating-point) — never rounded
+	// (the-backend-never-rounds-money): 2,5% of 12.666,99 is 316,67475.
 	//
 	// ABSENT = never priced: an order placed before fees were frozen. Never 0 for that — 0 is a warehouse that chose to
 	// charge nothing, which is a price.
@@ -1096,8 +1274,53 @@ type Order struct {
 	//
 	// 0 = none, which is allowed: an order with no deadline shows no urgency.
 	PlatformShipmentDeadlineUnix int64 `protobuf:"varint,29,opt,name=platform_shipment_deadline_unix,json=platformShipmentDeadlineUnix,proto3" json:"platform_shipment_deadline_unix,omitempty"`
-	unknownFields                protoimpl.UnknownFields
-	sizeCache                    protoimpl.SizeCache
+	// THE BUYER'S USERNAME on the marketplace — the name the buyer goes by in the marketplace chat
+	// (the-buyers-username-is-optional). Not `customer_name`, which is who the parcel is addressed to: the two can differ.
+	//
+	// "" = none, which is a valid order on both doors. Stored as typed, trimmed.
+	BuyerUsername string `protobuf:"bytes,30,opt,name=buyer_username,json=buyerUsername,proto3" json:"buyer_username,omitempty"`
+	// WHEN IT FIRST ENTERED THE STATUS THE LIST'S DATE FILTER READS (the-order-list-filters-by-seven-dates) — set by
+	// OrderList only when the filter's `date_field` names a status (ORDER_DATE_FIELD_ENTERED_*), so the date column can
+	// show the date the window was applied to. The FIRST row into that status: an order bounced back into Diproses
+	// keeps the day it was first processed. Unlike `status_at_unix`, the order need not be IN that status now.
+	//
+	// 0 = the filter reads no status, or no timeline row records the order entering it.
+	DateEnteredAtUnix int64 `protobuf:"varint,32,opt,name=date_entered_at_unix,json=dateEnteredAtUnix,proto3" json:"date_entered_at_unix,omitempty"`
+	// THE KEY THIS ORDER WAS CREATED WITH — minted by the form at the submit that placed it
+	// (the-frontend-mints-the-idempotency-key, every-submit-mints-a-new-key) and kept on the order
+	// (the-order-stores-its-idempotency-key), UNIQUE across all orders (the-idempotency-key-is-unique).
+	//
+	// A row from a developer's database that predates the column reads `order:<id>` — the migration's fill
+	// (revamp-has-no-real-orders-yet); no new order can carry that shape.
+	IdempotencyKey string `protobuf:"bytes,33,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// THE INVENTORY TRANSACTION ITS STOCK WAS TAKEN IN — the take's answer, stored with the order
+	// (the-placement-page-reads-racks-by-transaction-id). 0 = none recorded: an order from a developer's database that
+	// predates the column (revamp-has-no-real-orders-yet).
+	TransactionId uint64 `protobuf:"varint,34,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	// WHEN THE ORDER'S SETTLEMENT ACCOUNT OPENED (a-missing-account-is-found-by-its-opened-at) — stamped by settlement,
+	// through an in-process seam, the first time an `initial_total` is posted for the order (from Order Placed, by hand on
+	// the order page, or from an imported statement). 0 = NOT YET: the open failed, is dead-lettered, or never ran — the
+	// order still committed. OrderListFilter.settlement_not_opened lists exactly those.
+	SettlementOpenedAtUnix int64 `protobuf:"varint,35,opt,name=settlement_opened_at_unix,json=settlementOpenedAtUnix,proto3" json:"settlement_opened_at_unix,omitempty"`
+	// THE COURIER carrying it — an OPAQUE id into shipment_service (shipment-channel-is-an-id-into-shipment-service), no FK
+	// and nothing else about the channel stored (the-channel-name-is-not-frozen): a screen resolves the name by
+	// ShipmentChannelByIds, which answers a deleted channel too, flagged (a-deleted-channel-still-resolves-by-id).
+	// Required at create (no-order-without-a-courier); 0 only on a developer's order from before selling 00044.
+	ShipmentChannelId uint64 `protobuf:"varint,36,opt,name=shipment_channel_id,json=shipmentChannelId,proto3" json:"shipment_channel_id,omitempty"`
+	// WHERE A RETURN OF THIS ORDER GOES — the selling team's configured return warehouse, read NOW
+	// (the-return-warehouse-is-read-when-the-return-happens), the only building that may accept it
+	// (only-the-return-warehouse-accepts-a-return). OrderList and OrderDetail fill it, so Receive a Return and the accept
+	// page can say where a parcel goes. 0 = the team has none, and nobody can accept its return.
+	ReturnWarehouseId uint64 `protobuf:"varint,37,opt,name=return_warehouse_id,json=returnWarehouseId,proto3" json:"return_warehouse_id,omitempty"`
+	// THE RETURN'S INVENTORY TRANSACTION — the `return` transaction its accepted return was put back on the shelf in
+	// (OrderTransactionReturn), stored by the accept beside `transaction_id`. 0 = not accepted back.
+	ReturnTransactionId uint64 `protobuf:"varint,38,opt,name=return_transaction_id,json=returnTransactionId,proto3" json:"return_transaction_id,omitempty"`
+	// THE PLACEMENT WAS AN OVERRIDE — the person in `created_by_user_id` is Root or the System Administrator and placed it inside a team they hold no role in (an-override-is-stamped-in-every-service);
+	// the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
+	// From `orders.is_override`, set at placement and never updated.
+	IsOverride    bool `protobuf:"varint,39,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Order) Reset() {
@@ -1172,37 +1395,9 @@ func (x *Order) GetCustomerPhone() string {
 	return ""
 }
 
-func (x *Order) GetShippingCode() string {
+func (x *Order) GetPlatformTotal() float64 {
 	if x != nil {
-		return x.ShippingCode
-	}
-	return ""
-}
-
-func (x *Order) GetSubtotal() int64 {
-	if x != nil {
-		return x.Subtotal
-	}
-	return 0
-}
-
-func (x *Order) GetShippingCost() int64 {
-	if x != nil {
-		return x.ShippingCost
-	}
-	return 0
-}
-
-func (x *Order) GetTotal() int64 {
-	if x != nil {
-		return x.Total
-	}
-	return 0
-}
-
-func (x *Order) GetMarketplaceTotal() int64 {
-	if x != nil {
-		return x.MarketplaceTotal
+		return x.PlatformTotal
 	}
 	return 0
 }
@@ -1235,9 +1430,16 @@ func (x *Order) GetAddress() *OrderAddress {
 	return nil
 }
 
-func (x *Order) GetCogs() int64 {
+func (x *Order) GetGoodsCost() float64 {
 	if x != nil {
-		return x.Cogs
+		return x.GoodsCost
+	}
+	return 0
+}
+
+func (x *Order) GetTotalCost() float64 {
+	if x != nil {
+		return x.TotalCost
 	}
 	return 0
 }
@@ -1247,13 +1449,6 @@ func (x *Order) GetReceipt() *OrderReceipt {
 		return x.Receipt
 	}
 	return nil
-}
-
-func (x *Order) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
 }
 
 func (x *Order) GetWarehouseId() uint64 {
@@ -1319,6 +1514,69 @@ func (x *Order) GetPlatformShipmentDeadlineUnix() int64 {
 	return 0
 }
 
+func (x *Order) GetBuyerUsername() string {
+	if x != nil {
+		return x.BuyerUsername
+	}
+	return ""
+}
+
+func (x *Order) GetDateEnteredAtUnix() int64 {
+	if x != nil {
+		return x.DateEnteredAtUnix
+	}
+	return 0
+}
+
+func (x *Order) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *Order) GetTransactionId() uint64 {
+	if x != nil {
+		return x.TransactionId
+	}
+	return 0
+}
+
+func (x *Order) GetSettlementOpenedAtUnix() int64 {
+	if x != nil {
+		return x.SettlementOpenedAtUnix
+	}
+	return 0
+}
+
+func (x *Order) GetShipmentChannelId() uint64 {
+	if x != nil {
+		return x.ShipmentChannelId
+	}
+	return 0
+}
+
+func (x *Order) GetReturnWarehouseId() uint64 {
+	if x != nil {
+		return x.ReturnWarehouseId
+	}
+	return 0
+}
+
+func (x *Order) GetReturnTransactionId() uint64 {
+	if x != nil {
+		return x.ReturnTransactionId
+	}
+	return 0
+}
+
+func (x *Order) GetIsOverride() bool {
+	if x != nil {
+		return x.IsOverride
+	}
+	return false
+}
+
 type OrderCreateRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -1330,13 +1588,10 @@ type OrderCreateRequest struct {
 	WarehouseId   uint64 `protobuf:"varint,12,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
 	CustomerName  string `protobuf:"bytes,3,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
 	CustomerPhone string `protobuf:"bytes,4,opt,name=customer_phone,json=customerPhone,proto3" json:"customer_phone,omitempty"`
-	ShippingCode  string `protobuf:"bytes,6,opt,name=shipping_code,json=shippingCode,proto3" json:"shipping_code,omitempty"`
-	Subtotal      int64  `protobuf:"varint,7,opt,name=subtotal,proto3" json:"subtotal,omitempty"`
-	ShippingCost  int64  `protobuf:"varint,8,opt,name=shipping_cost,json=shippingCost,proto3" json:"shipping_cost,omitempty"`
-	Total         int64  `protobuf:"varint,9,opt,name=total,proto3" json:"total,omitempty"`
-	// What it SOLD FOR on the marketplace — a note, stored and never computed from. Optional: 0 means
-	// nobody wrote it down. See Order.marketplace_total.
-	MarketplaceTotal int64 `protobuf:"varint,13,opt,name=marketplace_total,json=marketplaceTotal,proto3" json:"marketplace_total,omitempty"`
+	// What the buyer PAID on the platform. REQUIRED at finalize (platform-total-is-required-at-finalize) — refused
+	// when 0 by the placement rule both doors share, so the message names what is missing rather than a field number.
+	// See Order.platform_total. A fraction is kept exact as the order is placed; NaN and infinities are refused.
+	PlatformTotal float64 `protobuf:"fixed64,13,opt,name=platform_total,json=platformTotal,proto3" json:"platform_total,omitempty"`
 	// The shipping receipt, already uploaded to document_service by the client. Optional.
 	//
 	// NOT VERIFIED HERE, and that is a choice rather than an oversight: checking the id would make
@@ -1345,13 +1600,16 @@ type OrderCreateRequest struct {
 	// own team and refuses anything else.
 	Receipt *OrderReceipt `protobuf:"bytes,15,opt,name=receipt,proto3" json:"receipt,omitempty"`
 	// A free-text note about the order, for the people who handle it. Optional; "" is the ordinary
-	// case. See Order.note — nothing in the system reads it.
+	// case. Written as the order's FIRST NOTE ROW (a-note-is-a-timeline-row): from selling, by the caller, in the
+	// order's own transaction. Nothing in the system branches on it.
 	//
 	// Capped at 2000 characters: long enough for the several sentences a difficult order really does
 	// need, short enough that the field cannot become a document store.
 	Note string `protobuf:"bytes,14,opt,name=note,proto3" json:"note,omitempty"`
-	// The marketplace's own id for this order, as the person read it off the storefront. Optional; ""
-	// is the ordinary case for an order taken over the phone. See Order.order_external_ref_id.
+	// The marketplace's own id for this order, as the person read it off the storefront. REQUIRED
+	// (an-order-ref-is-required-by-the-rpc): every order comes from a marketplace, and the ref is what the
+	// duplicate warning and the order Import match on. Refused here, by the request's validation, before
+	// any handler runs. Orders placed before the rule keep their "". See Order.order_external_ref_id.
 	//
 	// Capped at 128 to match OrderDraft.external_id — the two hold the same kind of thing, and a
 	// reference that fits in a draft must fit in the order that draft becomes.
@@ -1365,14 +1623,37 @@ type OrderCreateRequest struct {
 	PlatformCreatedAtUnix int64 `protobuf:"varint,18,opt,name=platform_created_at_unix,json=platformCreatedAtUnix,proto3" json:"platform_created_at_unix,omitempty"`
 	// The marketplace's ship-by time. Optional; 0 = none. See Order.platform_shipment_deadline_unix.
 	PlatformShipmentDeadlineUnix int64 `protobuf:"varint,19,opt,name=platform_shipment_deadline_unix,json=platformShipmentDeadlineUnix,proto3" json:"platform_shipment_deadline_unix,omitempty"`
+	// The buyer's username on the marketplace. Optional; "" = none, and nothing refuses it
+	// (the-buyers-username-is-optional). Trimmed by the handler, so spaces alone are stored as none. See
+	// Order.buyer_username.
+	BuyerUsername string `protobuf:"bytes,20,opt,name=buyer_username,json=buyerUsername,proto3" json:"buyer_username,omitempty"`
 	// At least one line; `id` on each is ignored.
 	Items []*OrderItem `protobuf:"bytes,10,rep,name=items,proto3" json:"items,omitempty"`
 	// The delivery address, snapshotted onto the order. Optional — exactly as the free text it
 	// replaces was: an order can be taken before the address is known, and forcing four region levels
 	// to place one would be a new rule, not a port of the old one.
-	Address       *OrderAddress `protobuf:"bytes,11,opt,name=address,proto3" json:"address,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Address *OrderAddress `protobuf:"bytes,11,opt,name=address,proto3" json:"address,omitempty"`
+	// THE DRAFT THIS ORDER FINISHES — what the draft page's Promote sends
+	// (a-draft-becomes-an-order-through-order-create). Optional; 0 = an order typed from scratch. When set, the draft
+	// must be the scoped team's and the caller's, and it is DELETED in the order's own transaction: a refused order
+	// leaves it, and a draft already turned into an order refuses the second one. Everything the order says comes from
+	// the fields above, never from the draft — the page sends what is on its screen.
+	OrderDraftId uint64 `protobuf:"varint,21,opt,name=order_draft_id,json=orderDraftId,proto3" json:"order_draft_id,omitempty"`
+	// THE SUBMIT'S OWN KEY — minted by the browser inside every submit and never reused
+	// (the-frontend-mints-the-idempotency-key, every-submit-mints-a-new-key). REQUIRED from the start
+	// (revamp-has-no-real-orders-yet): the order stores it, and it is UNIQUE (the-idempotency-key-is-unique).
+	//
+	// A key already on an order is REFUSED as a used key — AlreadyExists with inventory's OrderTransactionRefusal
+	// KEY_USED detail — never answered with that order (the-order-refuses-a-used-key). A key starting `order:` is
+	// refused too: that shape is reserved for the rows the migration filled. Capped at 128, like the ref.
+	IdempotencyKey string `protobuf:"bytes,22,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// THE COURIER — a shipment channel's id (shipment-channel-is-an-id-into-shipment-service), as the form's courier picker
+	// emits it or the draft carried it. REQUIRED (no-order-without-a-courier): the placement rule both doors share refuses
+	// 0, naming what is missing, so the proto leaves it unconstrained the way it does `platform_total`. Opaque: the
+	// server does not look the channel up — the picker offers live channels only.
+	ShipmentChannelId uint64 `protobuf:"varint,23,opt,name=shipment_channel_id,json=shipmentChannelId,proto3" json:"shipment_channel_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *OrderCreateRequest) Reset() {
@@ -1440,37 +1721,9 @@ func (x *OrderCreateRequest) GetCustomerPhone() string {
 	return ""
 }
 
-func (x *OrderCreateRequest) GetShippingCode() string {
+func (x *OrderCreateRequest) GetPlatformTotal() float64 {
 	if x != nil {
-		return x.ShippingCode
-	}
-	return ""
-}
-
-func (x *OrderCreateRequest) GetSubtotal() int64 {
-	if x != nil {
-		return x.Subtotal
-	}
-	return 0
-}
-
-func (x *OrderCreateRequest) GetShippingCost() int64 {
-	if x != nil {
-		return x.ShippingCost
-	}
-	return 0
-}
-
-func (x *OrderCreateRequest) GetTotal() int64 {
-	if x != nil {
-		return x.Total
-	}
-	return 0
-}
-
-func (x *OrderCreateRequest) GetMarketplaceTotal() int64 {
-	if x != nil {
-		return x.MarketplaceTotal
+		return x.PlatformTotal
 	}
 	return 0
 }
@@ -1517,6 +1770,13 @@ func (x *OrderCreateRequest) GetPlatformShipmentDeadlineUnix() int64 {
 	return 0
 }
 
+func (x *OrderCreateRequest) GetBuyerUsername() string {
+	if x != nil {
+		return x.BuyerUsername
+	}
+	return ""
+}
+
 func (x *OrderCreateRequest) GetItems() []*OrderItem {
 	if x != nil {
 		return x.Items
@@ -1529,6 +1789,27 @@ func (x *OrderCreateRequest) GetAddress() *OrderAddress {
 		return x.Address
 	}
 	return nil
+}
+
+func (x *OrderCreateRequest) GetOrderDraftId() uint64 {
+	if x != nil {
+		return x.OrderDraftId
+	}
+	return 0
+}
+
+func (x *OrderCreateRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *OrderCreateRequest) GetShipmentChannelId() uint64 {
+	if x != nil {
+		return x.ShipmentChannelId
+	}
+	return 0
 }
 
 type OrderCreateResponse struct {
@@ -1696,8 +1977,8 @@ type OrderListFilter struct {
 	SellerTeamId uint64 `protobuf:"varint,8,opt,name=seller_team_id,json=sellerTeamId,proto3" json:"seller_team_id,omitempty"`
 	// Only orders whose shop is on this marketplace. UNSPECIFIED = any.
 	Marketplace v11.Marketplace `protobuf:"varint,9,opt,name=marketplace,proto3,enum=warehouse.marketplace.v1.Marketplace" json:"marketplace,omitempty"`
-	// Only orders with this courier — `shipping_code` (jne, jnt …). Empty = any.
-	ShippingCode string `protobuf:"bytes,10,opt,name=shipping_code,json=shippingCode,proto3" json:"shipping_code,omitempty"`
+	// Only orders with this courier — the order's `shipment_channel_id`. 0 = any.
+	ShipmentChannelId uint64 `protobuf:"varint,14,opt,name=shipment_channel_id,json=shipmentChannelId,proto3" json:"shipment_channel_id,omitempty"`
 	// Only orders shipping FROM this warehouse — the order's `warehouse_id`. 0 = any.
 	//
 	// The SELLING list's question ("only the ones leaving Gudang Pusat"). A warehouse reading its own queue leaves it at
@@ -1707,7 +1988,18 @@ type OrderListFilter struct {
 	// UNSPECIFIED or CREATED = when we wrote the row, PLATFORM_CREATED = when the buyer ordered. The window's fields keep
 	// their names; this says which column they are measured against. An order with no platform date never matches a
 	// platform-date window — it has no date there to fall inside.
-	DateField     OrderDateField `protobuf:"varint,12,opt,name=date_field,json=dateField,proto3,enum=warehouse.selling.v1.OrderDateField" json:"date_field,omitempty"`
+	DateField OrderDateField `protobuf:"varint,12,opt,name=date_field,json=dateField,proto3,enum=warehouse.selling.v1.OrderDateField" json:"date_field,omitempty"`
+	// Only orders whose settlement account has NOT opened — `settlement_opened_at IS NULL`
+	// (a-missing-account-is-found-by-its-opened-at). false = no filter. A person fixes each by hand on the order page
+	// (a-missing-account-is-fixed-by-hand). Mirrored on OrderStatFilter, so the tabs count the same set.
+	SettlementNotOpened bool `protobuf:"varint,13,opt,name=settlement_not_opened,json=settlementNotOpened,proto3" json:"settlement_not_opened,omitempty"`
+	// Only orders in ANY of these statuses — a tab that is more than one status. Empty = no filter. ANDed with `status`
+	// like every other filter, so a caller sets one or the other.
+	//
+	// The warehouse list's Returns tab is `return` and `return_completed` together — the parcels on their way back and the
+	// ones accepted (the-warehouse-list-has-a-returns-tab). NOT mirrored on OrderStatFilter, for the reason `status` is
+	// not: the stat groups by status, and the tab's count is the sum of its statuses' counts.
+	Statuses      []OrderStatus `protobuf:"varint,15,rep,packed,name=statuses,proto3,enum=warehouse.selling.v1.OrderStatus" json:"statuses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1805,11 +2097,11 @@ func (x *OrderListFilter) GetMarketplace() v11.Marketplace {
 	return v11.Marketplace(0)
 }
 
-func (x *OrderListFilter) GetShippingCode() string {
+func (x *OrderListFilter) GetShipmentChannelId() uint64 {
 	if x != nil {
-		return x.ShippingCode
+		return x.ShipmentChannelId
 	}
-	return ""
+	return 0
 }
 
 func (x *OrderListFilter) GetWarehouseId() uint64 {
@@ -1824,6 +2116,20 @@ func (x *OrderListFilter) GetDateField() OrderDateField {
 		return x.DateField
 	}
 	return OrderDateField_ORDER_DATE_FIELD_UNSPECIFIED
+}
+
+func (x *OrderListFilter) GetSettlementNotOpened() bool {
+	if x != nil {
+		return x.SettlementNotOpened
+	}
+	return false
+}
+
+func (x *OrderListFilter) GetStatuses() []OrderStatus {
+	if x != nil {
+		return x.Statuses
+	}
+	return nil
 }
 
 type OrderListFilterSort struct {
@@ -2156,8 +2462,13 @@ func (x *OrderDetailRequest) GetOrderId() uint64 {
 }
 
 type OrderDetailResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Order         *Order                 `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Order *Order                 `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"`
+	// For an order in `return`: the label each BORROWED line's units are relabelled with at the accept
+	// (a-returned-borrowed-unit-is-relabelled-at-the-accept) — the selling team's mapped own product, `quantity` the
+	// line's whole quantity — so the accept page shows the code to print before the crew accepts. An own line, an
+	// unmapped one (the accept refuses it) and any other status answer none.
+	ReturnLabels  []*OrderReturnLabel `protobuf:"bytes,2,rep,name=return_labels,json=returnLabels,proto3" json:"return_labels,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2195,6 +2506,13 @@ func (*OrderDetailResponse) Descriptor() ([]byte, []int) {
 func (x *OrderDetailResponse) GetOrder() *Order {
 	if x != nil {
 		return x.Order
+	}
+	return nil
+}
+
+func (x *OrderDetailResponse) GetReturnLabels() []*OrderReturnLabel {
+	if x != nil {
+		return x.ReturnLabels
 	}
 	return nil
 }
@@ -2451,6 +2769,345 @@ func (x *OrderExportResponse) GetFilename() string {
 	return ""
 }
 
+// What became of the file's orders. The three sum to the orders in the file.
+type OrderImportTally struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Moved uint32                 `protobuf:"varint,1,opt,name=moved,proto3" json:"moved,omitempty"`
+	// Already where the file says — nothing written, so importing the same file twice changes nothing.
+	AlreadyThere  uint32 `protobuf:"varint,2,opt,name=already_there,json=alreadyThere,proto3" json:"already_there,omitempty"`
+	NotApplied    uint32 `protobuf:"varint,3,opt,name=not_applied,json=notApplied,proto3" json:"not_applied,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderImportTally) Reset() {
+	*x = OrderImportTally{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderImportTally) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderImportTally) ProtoMessage() {}
+
+func (x *OrderImportTally) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderImportTally.ProtoReflect.Descriptor instead.
+func (*OrderImportTally) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *OrderImportTally) GetMoved() uint32 {
+	if x != nil {
+		return x.Moved
+	}
+	return 0
+}
+
+func (x *OrderImportTally) GetAlreadyThere() uint32 {
+	if x != nil {
+		return x.AlreadyThere
+	}
+	return 0
+}
+
+func (x *OrderImportTally) GetNotApplied() uint32 {
+	if x != nil {
+		return x.NotApplied
+	}
+	return 0
+}
+
+type ShopeeOrderImportRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// The shop the file was exported from — its orders are the ones a ref is matched against.
+	ShopId uint64 `protobuf:"varint,2,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
+	// The export as downloaded, .xlsx or .csv. 10 MB, as the settlement import.
+	FileContent   []byte `protobuf:"bytes,3,opt,name=file_content,json=fileContent,proto3" json:"file_content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeOrderImportRequest) Reset() {
+	*x = ShopeeOrderImportRequest{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeOrderImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeOrderImportRequest) ProtoMessage() {}
+
+func (x *ShopeeOrderImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeOrderImportRequest.ProtoReflect.Descriptor instead.
+func (*ShopeeOrderImportRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ShopeeOrderImportRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *ShopeeOrderImportRequest) GetShopId() uint64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *ShopeeOrderImportRequest) GetFileContent() []byte {
+	if x != nil {
+		return x.FileContent
+	}
+	return nil
+}
+
+// One step of the import (code-implementation-guideline.md): a leveled line, the progress, and on the last the tally.
+type ShopeeOrderImportResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Level   OrderImportLogLevel    `protobuf:"varint,1,opt,name=level,proto3,enum=warehouse.selling.v1.OrderImportLogLevel" json:"level,omitempty"`
+	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// Orders handled so far, of the orders in the file — 0 until the file has been read.
+	Step  uint32 `protobuf:"varint,3,opt,name=step,proto3" json:"step,omitempty"`
+	Count uint32 `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
+	// Set on the LAST message only.
+	Tally         *OrderImportTally `protobuf:"bytes,5,opt,name=tally,proto3" json:"tally,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeOrderImportResponse) Reset() {
+	*x = ShopeeOrderImportResponse{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeOrderImportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeOrderImportResponse) ProtoMessage() {}
+
+func (x *ShopeeOrderImportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeOrderImportResponse.ProtoReflect.Descriptor instead.
+func (*ShopeeOrderImportResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ShopeeOrderImportResponse) GetLevel() OrderImportLogLevel {
+	if x != nil {
+		return x.Level
+	}
+	return OrderImportLogLevel_ORDER_IMPORT_LOG_LEVEL_UNSPECIFIED
+}
+
+func (x *ShopeeOrderImportResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *ShopeeOrderImportResponse) GetStep() uint32 {
+	if x != nil {
+		return x.Step
+	}
+	return 0
+}
+
+func (x *ShopeeOrderImportResponse) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *ShopeeOrderImportResponse) GetTally() *OrderImportTally {
+	if x != nil {
+		return x.Tally
+	}
+	return nil
+}
+
+type TiktokOrderImportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ShopId        uint64                 `protobuf:"varint,2,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
+	FileContent   []byte                 `protobuf:"bytes,3,opt,name=file_content,json=fileContent,proto3" json:"file_content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokOrderImportRequest) Reset() {
+	*x = TiktokOrderImportRequest{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokOrderImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokOrderImportRequest) ProtoMessage() {}
+
+func (x *TiktokOrderImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokOrderImportRequest.ProtoReflect.Descriptor instead.
+func (*TiktokOrderImportRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *TiktokOrderImportRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *TiktokOrderImportRequest) GetShopId() uint64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *TiktokOrderImportRequest) GetFileContent() []byte {
+	if x != nil {
+		return x.FileContent
+	}
+	return nil
+}
+
+type TiktokOrderImportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Level         OrderImportLogLevel    `protobuf:"varint,1,opt,name=level,proto3,enum=warehouse.selling.v1.OrderImportLogLevel" json:"level,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	Step          uint32                 `protobuf:"varint,3,opt,name=step,proto3" json:"step,omitempty"`
+	Count         uint32                 `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
+	Tally         *OrderImportTally      `protobuf:"bytes,5,opt,name=tally,proto3" json:"tally,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokOrderImportResponse) Reset() {
+	*x = TiktokOrderImportResponse{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokOrderImportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokOrderImportResponse) ProtoMessage() {}
+
+func (x *TiktokOrderImportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokOrderImportResponse.ProtoReflect.Descriptor instead.
+func (*TiktokOrderImportResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *TiktokOrderImportResponse) GetLevel() OrderImportLogLevel {
+	if x != nil {
+		return x.Level
+	}
+	return OrderImportLogLevel_ORDER_IMPORT_LOG_LEVEL_UNSPECIFIED
+}
+
+func (x *TiktokOrderImportResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *TiktokOrderImportResponse) GetStep() uint32 {
+	if x != nil {
+		return x.Step
+	}
+	return 0
+}
+
+func (x *TiktokOrderImportResponse) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *TiktokOrderImportResponse) GetTally() *OrderImportTally {
+	if x != nil {
+		return x.Tally
+	}
+	return nil
+}
+
 // OrderStatusChange makes one plain move for many orders (one-status-change-for-every-plain-move).
 type OrderStatusChangeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2458,7 +3115,8 @@ type OrderStatusChangeRequest struct {
 	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	// The orders to move. A handover scan sends the whole batch, and each gets its own result.
 	OrderIds []uint64 `protobuf:"varint,2,rep,packed,name=order_ids,json=orderIds,proto3" json:"order_ids,omitempty"`
-	// The status to move INTO. Cancel and return_completed have their own actions and are refused here.
+	// The status to move INTO. Cancel and return_completed have their own actions (OrderCancel, OrderReturnAccept) and
+	// are refused here.
 	To OrderStatus `protobuf:"varint,3,opt,name=to,proto3,enum=warehouse.selling.v1.OrderStatus" json:"to,omitempty"`
 	// Why: required for a move back to pending, and written to the order's history with the move.
 	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
@@ -2468,7 +3126,7 @@ type OrderStatusChangeRequest struct {
 
 func (x *OrderStatusChangeRequest) Reset() {
 	*x = OrderStatusChangeRequest{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[19]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2480,7 +3138,7 @@ func (x *OrderStatusChangeRequest) String() string {
 func (*OrderStatusChangeRequest) ProtoMessage() {}
 
 func (x *OrderStatusChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[19]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2493,7 +3151,7 @@ func (x *OrderStatusChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderStatusChangeRequest.ProtoReflect.Descriptor instead.
 func (*OrderStatusChangeRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{19}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *OrderStatusChangeRequest) GetTeamId() uint64 {
@@ -2534,7 +3192,7 @@ type OrderStatusChangeResponse struct {
 
 func (x *OrderStatusChangeResponse) Reset() {
 	*x = OrderStatusChangeResponse{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[20]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2546,7 +3204,7 @@ func (x *OrderStatusChangeResponse) String() string {
 func (*OrderStatusChangeResponse) ProtoMessage() {}
 
 func (x *OrderStatusChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[20]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2559,7 +3217,7 @@ func (x *OrderStatusChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderStatusChangeResponse.ProtoReflect.Descriptor instead.
 func (*OrderStatusChangeResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{20}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *OrderStatusChangeResponse) GetResults() []*OrderStatusChangeResult {
@@ -2585,7 +3243,7 @@ type OrderStatusChangeResult struct {
 
 func (x *OrderStatusChangeResult) Reset() {
 	*x = OrderStatusChangeResult{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[21]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2597,7 +3255,7 @@ func (x *OrderStatusChangeResult) String() string {
 func (*OrderStatusChangeResult) ProtoMessage() {}
 
 func (x *OrderStatusChangeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[21]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2610,7 +3268,7 @@ func (x *OrderStatusChangeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderStatusChangeResult.ProtoReflect.Descriptor instead.
 func (*OrderStatusChangeResult) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{21}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *OrderStatusChangeResult) GetOrderId() uint64 {
@@ -2641,6 +3299,614 @@ func (x *OrderStatusChangeResult) GetRefusedReason() string {
 	return ""
 }
 
+// OrderReturnAccept — the warehouse has the returned parcel in its hands (the-accept-is-the-status-return-completed).
+type OrderReturnAcceptRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ACCEPTING warehouse — which must be the order's selling team's configured return warehouse, read at this moment
+	// (only-the-return-warehouse-accepts-a-return): any other is refused FailedPrecondition, the message naming where the
+	// parcel goes, and a team with none cannot have a return accepted. It is recorded on the accept's row, and the
+	// courier's charge is owed to it. An order not in `return` reads NotFound unless this team may read it (its two ends,
+	// or its team's configured return warehouse), and the order's own selling team is refused — it claims a return, it
+	// does not accept one.
+	TeamId  uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	OrderId uint64 `protobuf:"varint,2,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// What the courier asked at the door, exact; 0 = nothing, the common case (a-return-may-carry-the-couriers-ask).
+	// Above 0, the order's selling team owes the ACCEPTING warehouse that amount — it paid at its door — and liability
+	// posts it from OrderReturnAccepted.
+	CourierCharge float64 `protobuf:"fixed64,4,opt,name=courier_charge,json=courierCharge,proto3" json:"courier_charge,omitempty"`
+	// What it was for — required when the charge is above 0 (an-incidental-line-must-say-what-it-was-for); the handler
+	// checks, since a rule across two fields is not written here. Ignored when there is no charge.
+	CourierChargeNote string `protobuf:"bytes,5,opt,name=courier_charge_note,json=courierChargeNote,proto3" json:"courier_charge_note,omitempty"`
+	// EVERY LINE OF THE ORDER, ONCE, as the crew counted it (the-return-accept-page-is-accepted). The return is whole
+	// (a-return-is-never-partial): sound = the line's quantity − broken − missing goes onto the racks named.
+	Lines         []*OrderReturnAcceptLine `protobuf:"bytes,6,rep,name=lines,proto3" json:"lines,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderReturnAcceptRequest) Reset() {
+	*x = OrderReturnAcceptRequest{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderReturnAcceptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderReturnAcceptRequest) ProtoMessage() {}
+
+func (x *OrderReturnAcceptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderReturnAcceptRequest.ProtoReflect.Descriptor instead.
+func (*OrderReturnAcceptRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *OrderReturnAcceptRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *OrderReturnAcceptRequest) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *OrderReturnAcceptRequest) GetCourierCharge() float64 {
+	if x != nil {
+		return x.CourierCharge
+	}
+	return 0
+}
+
+func (x *OrderReturnAcceptRequest) GetCourierChargeNote() string {
+	if x != nil {
+		return x.CourierChargeNote
+	}
+	return ""
+}
+
+func (x *OrderReturnAcceptRequest) GetLines() []*OrderReturnAcceptLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+// One line of the returned parcel: what did not come back sound, and where the sound units went.
+type OrderReturnAcceptLine struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The order line (OrderItem.id).
+	OrderItemId uint64 `protobuf:"varint,1,opt,name=order_item_id,json=orderItemId,proto3" json:"order_item_id,omitempty"`
+	// In the parcel but too damaged to sell — thrown away at the door (a-broken-returned-unit-is-thrown-away-at-the-door).
+	Broken uint32 `protobuf:"varint,2,opt,name=broken,proto3" json:"broken,omitempty"`
+	// Not in the parcel — missing at the door (a-short-return-is-missing-at-the-door). broken + missing never exceeds the
+	// line's quantity.
+	Missing uint32 `protobuf:"varint,3,opt,name=missing,proto3" json:"missing,omitempty"`
+	// The crew's optional note on the broken and missing units (a-return-door-row-carries-an-optional-note) — kept on the
+	// line's door rows and copied onto the order's warehouse note. Ignored when both are 0.
+	Note string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	// The sound units' racks of THIS warehouse (there-is-no-unplaced-pile): together exactly the line's quantity − broken
+	// − missing, each rack once.
+	Placements    []*OrderReturnPlacement `protobuf:"bytes,5,rep,name=placements,proto3" json:"placements,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderReturnAcceptLine) Reset() {
+	*x = OrderReturnAcceptLine{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderReturnAcceptLine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderReturnAcceptLine) ProtoMessage() {}
+
+func (x *OrderReturnAcceptLine) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderReturnAcceptLine.ProtoReflect.Descriptor instead.
+func (*OrderReturnAcceptLine) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *OrderReturnAcceptLine) GetOrderItemId() uint64 {
+	if x != nil {
+		return x.OrderItemId
+	}
+	return 0
+}
+
+func (x *OrderReturnAcceptLine) GetBroken() uint32 {
+	if x != nil {
+		return x.Broken
+	}
+	return 0
+}
+
+func (x *OrderReturnAcceptLine) GetMissing() uint32 {
+	if x != nil {
+		return x.Missing
+	}
+	return 0
+}
+
+func (x *OrderReturnAcceptLine) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *OrderReturnAcceptLine) GetPlacements() []*OrderReturnPlacement {
+	if x != nil {
+		return x.Placements
+	}
+	return nil
+}
+
+// Some of a line's sound units on one rack.
+type OrderReturnPlacement struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RackId        uint64                 `protobuf:"varint,1,opt,name=rack_id,json=rackId,proto3" json:"rack_id,omitempty"`
+	Quantity      uint32                 `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderReturnPlacement) Reset() {
+	*x = OrderReturnPlacement{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderReturnPlacement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderReturnPlacement) ProtoMessage() {}
+
+func (x *OrderReturnPlacement) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderReturnPlacement.ProtoReflect.Descriptor instead.
+func (*OrderReturnPlacement) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *OrderReturnPlacement) GetRackId() uint64 {
+	if x != nil {
+		return x.RackId
+	}
+	return 0
+}
+
+func (x *OrderReturnPlacement) GetQuantity() uint32 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
+type OrderReturnAcceptResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The order as it now is — `return_completed`.
+	Order *Order `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"`
+	// The labels to print (a-returned-borrowed-unit-is-relabelled-at-the-accept): one per BORROWED line with units in
+	// hand, in line order. Empty for an order of the team's own products, whose units keep their label.
+	Labels        []*OrderReturnLabel `protobuf:"bytes,2,rep,name=labels,proto3" json:"labels,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderReturnAcceptResponse) Reset() {
+	*x = OrderReturnAcceptResponse{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderReturnAcceptResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderReturnAcceptResponse) ProtoMessage() {}
+
+func (x *OrderReturnAcceptResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderReturnAcceptResponse.ProtoReflect.Descriptor instead.
+func (*OrderReturnAcceptResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *OrderReturnAcceptResponse) GetOrder() *Order {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
+func (x *OrderReturnAcceptResponse) GetLabels() []*OrderReturnLabel {
+	if x != nil {
+		return x.Labels
+	}
+	return nil
+}
+
+// What to print and stick over a returned borrowed unit's label, so a later pick scan matches.
+type OrderReturnLabel struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The order line it is for.
+	OrderItemId uint64 `protobuf:"varint,1,opt,name=order_item_id,json=orderItemId,proto3" json:"order_item_id,omitempty"`
+	// The lender's product, as the line froze it — the label being covered.
+	BorrowedProductId   uint64 `protobuf:"varint,2,opt,name=borrowed_product_id,json=borrowedProductId,proto3" json:"borrowed_product_id,omitempty"`
+	BorrowedProductCode string `protobuf:"bytes,3,opt,name=borrowed_product_code,json=borrowedProductCode,proto3" json:"borrowed_product_code,omitempty"`
+	// The selling team's OWN product the unit comes back as (product_return_maps) — the label to print.
+	OwnProductId   uint64 `protobuf:"varint,4,opt,name=own_product_id,json=ownProductId,proto3" json:"own_product_id,omitempty"`
+	OwnProductCode string `protobuf:"bytes,5,opt,name=own_product_code,json=ownProductCode,proto3" json:"own_product_code,omitempty"`
+	OwnProductName string `protobuf:"bytes,6,opt,name=own_product_name,json=ownProductName,proto3" json:"own_product_name,omitempty"`
+	// How many to print: the line's SOUND units — its quantity less the units broken and missing (OrderDetail's
+	// return_labels, read before the count: the whole quantity).
+	Quantity      uint32 `protobuf:"varint,7,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderReturnLabel) Reset() {
+	*x = OrderReturnLabel{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderReturnLabel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderReturnLabel) ProtoMessage() {}
+
+func (x *OrderReturnLabel) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderReturnLabel.ProtoReflect.Descriptor instead.
+func (*OrderReturnLabel) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *OrderReturnLabel) GetOrderItemId() uint64 {
+	if x != nil {
+		return x.OrderItemId
+	}
+	return 0
+}
+
+func (x *OrderReturnLabel) GetBorrowedProductId() uint64 {
+	if x != nil {
+		return x.BorrowedProductId
+	}
+	return 0
+}
+
+func (x *OrderReturnLabel) GetBorrowedProductCode() string {
+	if x != nil {
+		return x.BorrowedProductCode
+	}
+	return ""
+}
+
+func (x *OrderReturnLabel) GetOwnProductId() uint64 {
+	if x != nil {
+		return x.OwnProductId
+	}
+	return 0
+}
+
+func (x *OrderReturnLabel) GetOwnProductCode() string {
+	if x != nil {
+		return x.OwnProductCode
+	}
+	return ""
+}
+
+func (x *OrderReturnLabel) GetOwnProductName() string {
+	if x != nil {
+		return x.OwnProductName
+	}
+	return ""
+}
+
+func (x *OrderReturnLabel) GetQuantity() uint32 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
+// Write: both ends of an order, as a status move (OrderStatusChangeRequest). The side the note is from follows from
+// the scope: the order's selling team writes from selling, its warehouse from warehouse.
+type OrderNoteCreateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The team writing: the order's selling team, or its warehouse. Any other team reads NotFound.
+	TeamId  uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	OrderId uint64 `protobuf:"varint,2,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// The note itself, 1 to 500 characters. Trimmed; a note of only spaces is refused.
+	Note          string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderNoteCreateRequest) Reset() {
+	*x = OrderNoteCreateRequest{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderNoteCreateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderNoteCreateRequest) ProtoMessage() {}
+
+func (x *OrderNoteCreateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderNoteCreateRequest.ProtoReflect.Descriptor instead.
+func (*OrderNoteCreateRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *OrderNoteCreateRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *OrderNoteCreateRequest) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *OrderNoteCreateRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type OrderNoteCreateResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The row written: no status, the note, its side, the caller as its actor.
+	Log           *OrderTimelineLog `protobuf:"bytes,1,opt,name=log,proto3" json:"log,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderNoteCreateResponse) Reset() {
+	*x = OrderNoteCreateResponse{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderNoteCreateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderNoteCreateResponse) ProtoMessage() {}
+
+func (x *OrderNoteCreateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderNoteCreateResponse.ProtoReflect.Descriptor instead.
+func (*OrderNoteCreateResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *OrderNoteCreateResponse) GetLog() *OrderTimelineLog {
+	if x != nil {
+		return x.Log
+	}
+	return nil
+}
+
+type OrderReceiptUpdateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The order's selling team. Any other team, its warehouse included, reads NotFound.
+	TeamId  uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	OrderId uint64 `protobuf:"varint,2,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// Each of the two is changed ON ITS OWN: unset leaves it as it is. At least one must be set.
+	//
+	// The new tracking number, verbatim; "" removes it.
+	ReceiptCode *string `protobuf:"bytes,3,opt,name=receipt_code,json=receiptCode,proto3,oneof" json:"receipt_code,omitempty"`
+	// The new label file, already uploaded to document_service by the client; an empty `document_id` removes it.
+	Receipt       *OrderReceipt `protobuf:"bytes,4,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderReceiptUpdateRequest) Reset() {
+	*x = OrderReceiptUpdateRequest{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderReceiptUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderReceiptUpdateRequest) ProtoMessage() {}
+
+func (x *OrderReceiptUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderReceiptUpdateRequest.ProtoReflect.Descriptor instead.
+func (*OrderReceiptUpdateRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *OrderReceiptUpdateRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *OrderReceiptUpdateRequest) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *OrderReceiptUpdateRequest) GetReceiptCode() string {
+	if x != nil && x.ReceiptCode != nil {
+		return *x.ReceiptCode
+	}
+	return ""
+}
+
+func (x *OrderReceiptUpdateRequest) GetReceipt() *OrderReceipt {
+	if x != nil {
+		return x.Receipt
+	}
+	return nil
+}
+
+type OrderReceiptUpdateResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The order as it now is. Unchanged, with no note written, when the request named what was already there.
+	Order         *Order `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderReceiptUpdateResponse) Reset() {
+	*x = OrderReceiptUpdateResponse{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderReceiptUpdateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderReceiptUpdateResponse) ProtoMessage() {}
+
+func (x *OrderReceiptUpdateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderReceiptUpdateResponse.ProtoReflect.Descriptor instead.
+func (*OrderReceiptUpdateResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *OrderReceiptUpdateResponse) GetOrder() *Order {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
 // OrderProductActivityItem is what one product has been doing on this team's orders.
 type OrderProductActivityItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2659,7 +3925,7 @@ type OrderProductActivityItem struct {
 
 func (x *OrderProductActivityItem) Reset() {
 	*x = OrderProductActivityItem{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[22]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2671,7 +3937,7 @@ func (x *OrderProductActivityItem) String() string {
 func (*OrderProductActivityItem) ProtoMessage() {}
 
 func (x *OrderProductActivityItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[22]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2684,7 +3950,7 @@ func (x *OrderProductActivityItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderProductActivityItem.ProtoReflect.Descriptor instead.
 func (*OrderProductActivityItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{22}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *OrderProductActivityItem) GetLastOrderUnix() int64 {
@@ -2710,7 +3976,7 @@ type OrderProductActivityMapItem struct {
 
 func (x *OrderProductActivityMapItem) Reset() {
 	*x = OrderProductActivityMapItem{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[23]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2722,7 +3988,7 @@ func (x *OrderProductActivityMapItem) String() string {
 func (*OrderProductActivityMapItem) ProtoMessage() {}
 
 func (x *OrderProductActivityMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[23]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2735,7 +4001,7 @@ func (x *OrderProductActivityMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderProductActivityMapItem.ProtoReflect.Descriptor instead.
 func (*OrderProductActivityMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{23}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *OrderProductActivityMapItem) GetMapData() map[uint64]*OrderProductActivityItem {
@@ -2756,7 +4022,7 @@ type OrderProductActivityByIdsFilter struct {
 
 func (x *OrderProductActivityByIdsFilter) Reset() {
 	*x = OrderProductActivityByIdsFilter{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[24]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2768,7 +4034,7 @@ func (x *OrderProductActivityByIdsFilter) String() string {
 func (*OrderProductActivityByIdsFilter) ProtoMessage() {}
 
 func (x *OrderProductActivityByIdsFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[24]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2781,7 +4047,7 @@ func (x *OrderProductActivityByIdsFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderProductActivityByIdsFilter.ProtoReflect.Descriptor instead.
 func (*OrderProductActivityByIdsFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{24}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *OrderProductActivityByIdsFilter) GetProductIds() []uint64 {
@@ -2802,7 +4068,7 @@ type OrderProductActivityByIdsRequest struct {
 
 func (x *OrderProductActivityByIdsRequest) Reset() {
 	*x = OrderProductActivityByIdsRequest{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[25]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2814,7 +4080,7 @@ func (x *OrderProductActivityByIdsRequest) String() string {
 func (*OrderProductActivityByIdsRequest) ProtoMessage() {}
 
 func (x *OrderProductActivityByIdsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[25]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2827,7 +4093,7 @@ func (x *OrderProductActivityByIdsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderProductActivityByIdsRequest.ProtoReflect.Descriptor instead.
 func (*OrderProductActivityByIdsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{25}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *OrderProductActivityByIdsRequest) GetTeamId() uint64 {
@@ -2863,7 +4129,7 @@ type OrderProductActivityByIdsResponseItem struct {
 
 func (x *OrderProductActivityByIdsResponseItem) Reset() {
 	*x = OrderProductActivityByIdsResponseItem{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[26]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2875,7 +4141,7 @@ func (x *OrderProductActivityByIdsResponseItem) String() string {
 func (*OrderProductActivityByIdsResponseItem) ProtoMessage() {}
 
 func (x *OrderProductActivityByIdsResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[26]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2888,7 +4154,7 @@ func (x *OrderProductActivityByIdsResponseItem) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use OrderProductActivityByIdsResponseItem.ProtoReflect.Descriptor instead.
 func (*OrderProductActivityByIdsResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{26}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *OrderProductActivityByIdsResponseItem) GetD() isOrderProductActivityByIdsResponseItem_D {
@@ -2926,7 +4192,7 @@ type OrderProductActivityByIdsResponseList struct {
 
 func (x *OrderProductActivityByIdsResponseList) Reset() {
 	*x = OrderProductActivityByIdsResponseList{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[27]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2938,7 +4204,7 @@ func (x *OrderProductActivityByIdsResponseList) String() string {
 func (*OrderProductActivityByIdsResponseList) ProtoMessage() {}
 
 func (x *OrderProductActivityByIdsResponseList) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[27]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2951,7 +4217,7 @@ func (x *OrderProductActivityByIdsResponseList) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use OrderProductActivityByIdsResponseList.ProtoReflect.Descriptor instead.
 func (*OrderProductActivityByIdsResponseList) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{27}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *OrderProductActivityByIdsResponseList) GetItems() []*OrderProductActivityByIdsResponseItem {
@@ -2971,7 +4237,7 @@ type OrderProductActivityByIdsResponse struct {
 
 func (x *OrderProductActivityByIdsResponse) Reset() {
 	*x = OrderProductActivityByIdsResponse{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[28]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2983,7 +4249,7 @@ func (x *OrderProductActivityByIdsResponse) String() string {
 func (*OrderProductActivityByIdsResponse) ProtoMessage() {}
 
 func (x *OrderProductActivityByIdsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[28]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2996,7 +4262,7 @@ func (x *OrderProductActivityByIdsResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use OrderProductActivityByIdsResponse.ProtoReflect.Descriptor instead.
 func (*OrderProductActivityByIdsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{28}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *OrderProductActivityByIdsResponse) GetItems() map[uint64]*OrderProductActivityByIdsResponseList {
@@ -3015,7 +4281,7 @@ type OrderActivityStatRequest struct {
 
 func (x *OrderActivityStatRequest) Reset() {
 	*x = OrderActivityStatRequest{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[29]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3027,7 +4293,7 @@ func (x *OrderActivityStatRequest) String() string {
 func (*OrderActivityStatRequest) ProtoMessage() {}
 
 func (x *OrderActivityStatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[29]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3040,7 +4306,7 @@ func (x *OrderActivityStatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderActivityStatRequest.ProtoReflect.Descriptor instead.
 func (*OrderActivityStatRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{29}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *OrderActivityStatRequest) GetTeamId() uint64 {
@@ -3062,7 +4328,7 @@ type OrderActivityPreview struct {
 
 func (x *OrderActivityPreview) Reset() {
 	*x = OrderActivityPreview{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[30]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3074,7 +4340,7 @@ func (x *OrderActivityPreview) String() string {
 func (*OrderActivityPreview) ProtoMessage() {}
 
 func (x *OrderActivityPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[30]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3087,7 +4353,7 @@ func (x *OrderActivityPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderActivityPreview.ProtoReflect.Descriptor instead.
 func (*OrderActivityPreview) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{30}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *OrderActivityPreview) GetLastOrderUnix() int64 {
@@ -3113,7 +4379,7 @@ type OrderActivityStatResponse struct {
 
 func (x *OrderActivityStatResponse) Reset() {
 	*x = OrderActivityStatResponse{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[31]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3125,7 +4391,7 @@ func (x *OrderActivityStatResponse) String() string {
 func (*OrderActivityStatResponse) ProtoMessage() {}
 
 func (x *OrderActivityStatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[31]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3138,7 +4404,7 @@ func (x *OrderActivityStatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderActivityStatResponse.ProtoReflect.Descriptor instead.
 func (*OrderActivityStatResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{31}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *OrderActivityStatResponse) GetPreview() *OrderActivityPreview {
@@ -3172,20 +4438,22 @@ type OrderStatFilter struct {
 	CreatedToUnix   int64  `protobuf:"varint,5,opt,name=created_to_unix,json=createdToUnix,proto3" json:"created_to_unix,omitempty"`
 	CreatedByUserId uint64 `protobuf:"varint,6,opt,name=created_by_user_id,json=createdByUserId,proto3" json:"created_by_user_id,omitempty"`
 	// The warehouse's three filters, as on OrderListFilter.
-	SellerTeamId uint64          `protobuf:"varint,7,opt,name=seller_team_id,json=sellerTeamId,proto3" json:"seller_team_id,omitempty"`
-	Marketplace  v11.Marketplace `protobuf:"varint,8,opt,name=marketplace,proto3,enum=warehouse.marketplace.v1.Marketplace" json:"marketplace,omitempty"`
-	ShippingCode string          `protobuf:"bytes,9,opt,name=shipping_code,json=shippingCode,proto3" json:"shipping_code,omitempty"`
+	SellerTeamId      uint64          `protobuf:"varint,7,opt,name=seller_team_id,json=sellerTeamId,proto3" json:"seller_team_id,omitempty"`
+	Marketplace       v11.Marketplace `protobuf:"varint,8,opt,name=marketplace,proto3,enum=warehouse.marketplace.v1.Marketplace" json:"marketplace,omitempty"`
+	ShipmentChannelId uint64          `protobuf:"varint,13,opt,name=shipment_channel_id,json=shipmentChannelId,proto3" json:"shipment_channel_id,omitempty"`
 	// The seller list's warehouse filter, as on OrderListFilter.
 	WarehouseId uint64 `protobuf:"varint,10,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
 	// Which date the window reads, as on OrderListFilter — so the tab counts total what the table shows.
-	DateField     OrderDateField `protobuf:"varint,11,opt,name=date_field,json=dateField,proto3,enum=warehouse.selling.v1.OrderDateField" json:"date_field,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DateField OrderDateField `protobuf:"varint,11,opt,name=date_field,json=dateField,proto3,enum=warehouse.selling.v1.OrderDateField" json:"date_field,omitempty"`
+	// Only orders whose settlement account has not opened, as on OrderListFilter.
+	SettlementNotOpened bool `protobuf:"varint,12,opt,name=settlement_not_opened,json=settlementNotOpened,proto3" json:"settlement_not_opened,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *OrderStatFilter) Reset() {
 	*x = OrderStatFilter{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[32]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3197,7 +4465,7 @@ func (x *OrderStatFilter) String() string {
 func (*OrderStatFilter) ProtoMessage() {}
 
 func (x *OrderStatFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[32]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3210,7 +4478,7 @@ func (x *OrderStatFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderStatFilter.ProtoReflect.Descriptor instead.
 func (*OrderStatFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{32}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *OrderStatFilter) GetProductId() uint64 {
@@ -3269,11 +4537,11 @@ func (x *OrderStatFilter) GetMarketplace() v11.Marketplace {
 	return v11.Marketplace(0)
 }
 
-func (x *OrderStatFilter) GetShippingCode() string {
+func (x *OrderStatFilter) GetShipmentChannelId() uint64 {
 	if x != nil {
-		return x.ShippingCode
+		return x.ShipmentChannelId
 	}
-	return ""
+	return 0
 }
 
 func (x *OrderStatFilter) GetWarehouseId() uint64 {
@@ -3290,6 +4558,13 @@ func (x *OrderStatFilter) GetDateField() OrderDateField {
 	return OrderDateField_ORDER_DATE_FIELD_UNSPECIFIED
 }
 
+func (x *OrderStatFilter) GetSettlementNotOpened() bool {
+	if x != nil {
+		return x.SettlementNotOpened
+	}
+	return false
+}
+
 type OrderStatRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -3300,7 +4575,7 @@ type OrderStatRequest struct {
 
 func (x *OrderStatRequest) Reset() {
 	*x = OrderStatRequest{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[33]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3312,7 +4587,7 @@ func (x *OrderStatRequest) String() string {
 func (*OrderStatRequest) ProtoMessage() {}
 
 func (x *OrderStatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[33]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3325,7 +4600,7 @@ func (x *OrderStatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderStatRequest.ProtoReflect.Descriptor instead.
 func (*OrderStatRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{33}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *OrderStatRequest) GetTeamId() uint64 {
@@ -3351,15 +4626,17 @@ type OrderStatusCount struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Status OrderStatus            `protobuf:"varint,1,opt,name=status,proto3,enum=warehouse.selling.v1.OrderStatus" json:"status,omitempty"`
 	Count  int64                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
-	// The sum of those orders' `total`, whole rupiah — what the buyers are paying for them.
-	Value int64 `protobuf:"varint,3,opt,name=value,proto3" json:"value,omitempty"`
+	// The sum of those orders' `platform_total` — what the buyers paid the platform for them. Every order in
+	// the pile, measurable or not (an order placed before platform-total-is-required-at-finalize adds its 0). It summed
+	// `total` until selling 00027 dropped that column. A double since selling 00041, a sum of whole-rupiah figures.
+	Value float64 `protobuf:"fixed64,3,opt,name=value,proto3" json:"value,omitempty"`
 	// Σ line quantity over EVERY order in the pile — units, not lines, because units are what UPT counts
 	// (the-summary-follows-the-tab: UPT = item_count ÷ count).
 	ItemCount int64 `protobuf:"varint,4,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`
-	// Σ marketplace_total — what the buyers paid the platform.
-	MpValue int64 `protobuf:"varint,5,opt,name=mp_value,json=mpValue,proto3" json:"mp_value,omitempty"`
-	// Σ cogs — what the goods cost.
-	Cogs int64 `protobuf:"varint,6,opt,name=cogs,proto3" json:"cogs,omitempty"`
+	// Σ platform_total — what the buyers paid the platform. A double, like the figure it sums.
+	MpValue float64 `protobuf:"fixed64,5,opt,name=mp_value,json=mpValue,proto3" json:"mp_value,omitempty"`
+	// Σ goods_cost — what the goods cost the seller, borrowed lines with their markup.
+	GoodsCost float64 `protobuf:"fixed64,6,opt,name=goods_cost,json=goodsCost,proto3" json:"goods_cost,omitempty"`
 	// Σ warehouse_fee — what fulfilling them cost. Unrounded rupiah, like the frozen fees it adds.
 	Fees float64 `protobuf:"fixed64,7,opt,name=fees,proto3" json:"fees,omitempty"`
 	// How many of `count` are NOT measurable, so the reader is told what the three sums above left out.
@@ -3370,7 +4647,7 @@ type OrderStatusCount struct {
 
 func (x *OrderStatusCount) Reset() {
 	*x = OrderStatusCount{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[34]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3382,7 +4659,7 @@ func (x *OrderStatusCount) String() string {
 func (*OrderStatusCount) ProtoMessage() {}
 
 func (x *OrderStatusCount) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[34]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3395,7 +4672,7 @@ func (x *OrderStatusCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderStatusCount.ProtoReflect.Descriptor instead.
 func (*OrderStatusCount) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{34}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *OrderStatusCount) GetStatus() OrderStatus {
@@ -3412,7 +4689,7 @@ func (x *OrderStatusCount) GetCount() int64 {
 	return 0
 }
 
-func (x *OrderStatusCount) GetValue() int64 {
+func (x *OrderStatusCount) GetValue() float64 {
 	if x != nil {
 		return x.Value
 	}
@@ -3426,16 +4703,16 @@ func (x *OrderStatusCount) GetItemCount() int64 {
 	return 0
 }
 
-func (x *OrderStatusCount) GetMpValue() int64 {
+func (x *OrderStatusCount) GetMpValue() float64 {
 	if x != nil {
 		return x.MpValue
 	}
 	return 0
 }
 
-func (x *OrderStatusCount) GetCogs() int64 {
+func (x *OrderStatusCount) GetGoodsCost() float64 {
 	if x != nil {
-		return x.Cogs
+		return x.GoodsCost
 	}
 	return 0
 }
@@ -3464,16 +4741,17 @@ func (x *OrderStatusCount) GetMarginUnknown() int64 {
 // that divides the two numbers it is already displaying cannot disagree with the tiles beside it —
 // whereas a third number computed here could, the moment either definition moved.
 type OrderStatPreview struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Orders_30D    int64                  `protobuf:"varint,1,opt,name=orders_30d,json=orders30d,proto3" json:"orders_30d,omitempty"`
-	Revenue_30D   int64                  `protobuf:"varint,2,opt,name=revenue_30d,json=revenue30d,proto3" json:"revenue_30d,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Orders_30D int64                  `protobuf:"varint,1,opt,name=orders_30d,json=orders30d,proto3" json:"orders_30d,omitempty"`
+	// Σ `platform_total` over the window — what the buyers paid. It summed `total` until selling 00027 dropped it.
+	Revenue_30D   float64 `protobuf:"fixed64,2,opt,name=revenue_30d,json=revenue30d,proto3" json:"revenue_30d,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OrderStatPreview) Reset() {
 	*x = OrderStatPreview{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[35]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3485,7 +4763,7 @@ func (x *OrderStatPreview) String() string {
 func (*OrderStatPreview) ProtoMessage() {}
 
 func (x *OrderStatPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[35]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3498,7 +4776,7 @@ func (x *OrderStatPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderStatPreview.ProtoReflect.Descriptor instead.
 func (*OrderStatPreview) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{35}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *OrderStatPreview) GetOrders_30D() int64 {
@@ -3508,7 +4786,7 @@ func (x *OrderStatPreview) GetOrders_30D() int64 {
 	return 0
 }
 
-func (x *OrderStatPreview) GetRevenue_30D() int64 {
+func (x *OrderStatPreview) GetRevenue_30D() float64 {
 	if x != nil {
 		return x.Revenue_30D
 	}
@@ -3528,7 +4806,7 @@ type OrderStatResponse struct {
 
 func (x *OrderStatResponse) Reset() {
 	*x = OrderStatResponse{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[36]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3540,7 +4818,7 @@ func (x *OrderStatResponse) String() string {
 func (*OrderStatResponse) ProtoMessage() {}
 
 func (x *OrderStatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[36]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3553,7 +4831,7 @@ func (x *OrderStatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderStatResponse.ProtoReflect.Descriptor instead.
 func (*OrderStatResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{36}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *OrderStatResponse) GetPreview() *OrderStatPreview {
@@ -3581,7 +4859,7 @@ type OrderByExternalRefsFilter struct {
 
 func (x *OrderByExternalRefsFilter) Reset() {
 	*x = OrderByExternalRefsFilter{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[37]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3593,7 +4871,7 @@ func (x *OrderByExternalRefsFilter) String() string {
 func (*OrderByExternalRefsFilter) ProtoMessage() {}
 
 func (x *OrderByExternalRefsFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[37]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3606,7 +4884,7 @@ func (x *OrderByExternalRefsFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderByExternalRefsFilter.ProtoReflect.Descriptor instead.
 func (*OrderByExternalRefsFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{37}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *OrderByExternalRefsFilter) GetRefs() []string {
@@ -3627,7 +4905,7 @@ type OrderByExternalRefsRequest struct {
 
 func (x *OrderByExternalRefsRequest) Reset() {
 	*x = OrderByExternalRefsRequest{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[38]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3639,7 +4917,7 @@ func (x *OrderByExternalRefsRequest) String() string {
 func (*OrderByExternalRefsRequest) ProtoMessage() {}
 
 func (x *OrderByExternalRefsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[38]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3652,7 +4930,7 @@ func (x *OrderByExternalRefsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderByExternalRefsRequest.ProtoReflect.Descriptor instead.
 func (*OrderByExternalRefsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{38}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *OrderByExternalRefsRequest) GetTeamId() uint64 {
@@ -3684,13 +4962,16 @@ type OrderRefItem struct {
 	// Who placed it — 0 on an order placed before the creator was recorded.
 	CreatedByUserId uint64      `protobuf:"varint,3,opt,name=created_by_user_id,json=createdByUserId,proto3" json:"created_by_user_id,omitempty"`
 	Status          OrderStatus `protobuf:"varint,4,opt,name=status,proto3,enum=warehouse.selling.v1.OrderStatus" json:"status,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// When it was typed in — the order form's duplicate-ref warning dates each order it names with it
+	// (the-duplicate-ref-warning-is-accepted), in one read rather than an OrderDetail per order.
+	CreatedAtUnix int64 `protobuf:"varint,5,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OrderRefItem) Reset() {
 	*x = OrderRefItem{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[39]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3702,7 +4983,7 @@ func (x *OrderRefItem) String() string {
 func (*OrderRefItem) ProtoMessage() {}
 
 func (x *OrderRefItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[39]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3715,7 +4996,7 @@ func (x *OrderRefItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderRefItem.ProtoReflect.Descriptor instead.
 func (*OrderRefItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{39}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *OrderRefItem) GetOrderId() uint64 {
@@ -3746,6 +5027,13 @@ func (x *OrderRefItem) GetStatus() OrderStatus {
 	return OrderStatus_ORDER_STATUS_UNSPECIFIED
 }
 
+func (x *OrderRefItem) GetCreatedAtUnix() int64 {
+	if x != nil {
+		return x.CreatedAtUnix
+	}
+	return 0
+}
+
 type OrderRefMapItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Keyed by order id. A ref two shops share, or a cancelled order re-recorded, carries several.
@@ -3756,7 +5044,7 @@ type OrderRefMapItem struct {
 
 func (x *OrderRefMapItem) Reset() {
 	*x = OrderRefMapItem{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[40]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3768,7 +5056,7 @@ func (x *OrderRefMapItem) String() string {
 func (*OrderRefMapItem) ProtoMessage() {}
 
 func (x *OrderRefMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[40]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3781,7 +5069,7 @@ func (x *OrderRefMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderRefMapItem.ProtoReflect.Descriptor instead.
 func (*OrderRefMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{40}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *OrderRefMapItem) GetMapData() map[uint64]*OrderRefItem {
@@ -3803,7 +5091,7 @@ type OrderByExternalRefsResponseItem struct {
 
 func (x *OrderByExternalRefsResponseItem) Reset() {
 	*x = OrderByExternalRefsResponseItem{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[41]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3815,7 +5103,7 @@ func (x *OrderByExternalRefsResponseItem) String() string {
 func (*OrderByExternalRefsResponseItem) ProtoMessage() {}
 
 func (x *OrderByExternalRefsResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[41]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3828,7 +5116,7 @@ func (x *OrderByExternalRefsResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderByExternalRefsResponseItem.ProtoReflect.Descriptor instead.
 func (*OrderByExternalRefsResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{41}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *OrderByExternalRefsResponseItem) GetD() isOrderByExternalRefsResponseItem_D {
@@ -3866,7 +5154,7 @@ type OrderByExternalRefsResponseList struct {
 
 func (x *OrderByExternalRefsResponseList) Reset() {
 	*x = OrderByExternalRefsResponseList{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[42]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3878,7 +5166,7 @@ func (x *OrderByExternalRefsResponseList) String() string {
 func (*OrderByExternalRefsResponseList) ProtoMessage() {}
 
 func (x *OrderByExternalRefsResponseList) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[42]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3891,7 +5179,7 @@ func (x *OrderByExternalRefsResponseList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderByExternalRefsResponseList.ProtoReflect.Descriptor instead.
 func (*OrderByExternalRefsResponseList) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{42}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *OrderByExternalRefsResponseList) GetItems() []*OrderByExternalRefsResponseItem {
@@ -3911,7 +5199,7 @@ type OrderByExternalRefsResponse struct {
 
 func (x *OrderByExternalRefsResponse) Reset() {
 	*x = OrderByExternalRefsResponse{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[43]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3923,7 +5211,7 @@ func (x *OrderByExternalRefsResponse) String() string {
 func (*OrderByExternalRefsResponse) ProtoMessage() {}
 
 func (x *OrderByExternalRefsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[43]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3936,7 +5224,7 @@ func (x *OrderByExternalRefsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderByExternalRefsResponse.ProtoReflect.Descriptor instead.
 func (*OrderByExternalRefsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{43}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *OrderByExternalRefsResponse) GetItems() map[string]*OrderByExternalRefsResponseList {
@@ -3955,7 +5243,7 @@ type OrderCreatorListFilter struct {
 
 func (x *OrderCreatorListFilter) Reset() {
 	*x = OrderCreatorListFilter{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[44]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3967,7 +5255,7 @@ func (x *OrderCreatorListFilter) String() string {
 func (*OrderCreatorListFilter) ProtoMessage() {}
 
 func (x *OrderCreatorListFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[44]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3980,7 +5268,7 @@ func (x *OrderCreatorListFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderCreatorListFilter.ProtoReflect.Descriptor instead.
 func (*OrderCreatorListFilter) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{44}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{58}
 }
 
 type OrderCreatorListFilterSort struct {
@@ -3996,7 +5284,7 @@ type OrderCreatorListFilterSort struct {
 
 func (x *OrderCreatorListFilterSort) Reset() {
 	*x = OrderCreatorListFilterSort{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[45]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4008,7 +5296,7 @@ func (x *OrderCreatorListFilterSort) String() string {
 func (*OrderCreatorListFilterSort) ProtoMessage() {}
 
 func (x *OrderCreatorListFilterSort) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[45]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4021,7 +5309,7 @@ func (x *OrderCreatorListFilterSort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderCreatorListFilterSort.ProtoReflect.Descriptor instead.
 func (*OrderCreatorListFilterSort) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{45}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *OrderCreatorListFilterSort) GetSortType() v1.CommonSortType {
@@ -4072,7 +5360,7 @@ type OrderCreatorListRequest struct {
 
 func (x *OrderCreatorListRequest) Reset() {
 	*x = OrderCreatorListRequest{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[46]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4084,7 +5372,7 @@ func (x *OrderCreatorListRequest) String() string {
 func (*OrderCreatorListRequest) ProtoMessage() {}
 
 func (x *OrderCreatorListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[46]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4097,7 +5385,7 @@ func (x *OrderCreatorListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderCreatorListRequest.ProtoReflect.Descriptor instead.
 func (*OrderCreatorListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{46}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *OrderCreatorListRequest) GetTeamId() uint64 {
@@ -4147,7 +5435,7 @@ type OrderCreatorItem struct {
 
 func (x *OrderCreatorItem) Reset() {
 	*x = OrderCreatorItem{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[47]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4159,7 +5447,7 @@ func (x *OrderCreatorItem) String() string {
 func (*OrderCreatorItem) ProtoMessage() {}
 
 func (x *OrderCreatorItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[47]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4172,7 +5460,7 @@ func (x *OrderCreatorItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderCreatorItem.ProtoReflect.Descriptor instead.
 func (*OrderCreatorItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{47}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *OrderCreatorItem) GetUserId() uint64 {
@@ -4199,7 +5487,7 @@ type OrderCreatorMapItem struct {
 
 func (x *OrderCreatorMapItem) Reset() {
 	*x = OrderCreatorMapItem{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[48]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4211,7 +5499,7 @@ func (x *OrderCreatorMapItem) String() string {
 func (*OrderCreatorMapItem) ProtoMessage() {}
 
 func (x *OrderCreatorMapItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[48]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4224,7 +5512,7 @@ func (x *OrderCreatorMapItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderCreatorMapItem.ProtoReflect.Descriptor instead.
 func (*OrderCreatorMapItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{48}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *OrderCreatorMapItem) GetMapData() map[uint64]*OrderCreatorItem {
@@ -4246,7 +5534,7 @@ type OrderCreatorListResponseItem struct {
 
 func (x *OrderCreatorListResponseItem) Reset() {
 	*x = OrderCreatorListResponseItem{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[49]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4258,7 +5546,7 @@ func (x *OrderCreatorListResponseItem) String() string {
 func (*OrderCreatorListResponseItem) ProtoMessage() {}
 
 func (x *OrderCreatorListResponseItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[49]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4271,7 +5559,7 @@ func (x *OrderCreatorListResponseItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderCreatorListResponseItem.ProtoReflect.Descriptor instead.
 func (*OrderCreatorListResponseItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{49}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *OrderCreatorListResponseItem) GetD() isOrderCreatorListResponseItem_D {
@@ -4312,7 +5600,7 @@ type OrderCreatorListResponse struct {
 
 func (x *OrderCreatorListResponse) Reset() {
 	*x = OrderCreatorListResponse{}
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[50]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4324,7 +5612,7 @@ func (x *OrderCreatorListResponse) String() string {
 func (*OrderCreatorListResponse) ProtoMessage() {}
 
 func (x *OrderCreatorListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_selling_v1_order_proto_msgTypes[50]
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4337,7 +5625,7 @@ func (x *OrderCreatorListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderCreatorListResponse.ProtoReflect.Descriptor instead.
 func (*OrderCreatorListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{50}
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *OrderCreatorListResponse) GetItems() []*OrderCreatorListResponseItem {
@@ -4361,29 +5649,219 @@ func (x *OrderCreatorListResponse) GetPageInfo() *v1.PageInfo {
 	return nil
 }
 
+type OrderLabelsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The warehouse — the scope. Each order must ship from it.
+	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// In print order — the list's order. Up to 50, the warehouse list's largest page: the merge holds every file in
+	// memory, and a label may be up to the 15 MiB an upload allows.
+	OrderIds      []uint64 `protobuf:"varint,2,rep,packed,name=order_ids,json=orderIds,proto3" json:"order_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderLabelsRequest) Reset() {
+	*x = OrderLabelsRequest{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderLabelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderLabelsRequest) ProtoMessage() {}
+
+func (x *OrderLabelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderLabelsRequest.ProtoReflect.Descriptor instead.
+func (*OrderLabelsRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *OrderLabelsRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *OrderLabelsRequest) GetOrderIds() []uint64 {
+	if x != nil {
+		return x.OrderIds
+	}
+	return nil
+}
+
+// One asked order, and whether its label is behind the link.
+type OrderLabelResult struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	OrderId  uint64                 `protobuf:"varint,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	Included bool                   `protobuf:"varint,2,opt,name=included,proto3" json:"included,omitempty"`
+	// UNSPECIFIED when included.
+	Reason        OrderLabelReason `protobuf:"varint,3,opt,name=reason,proto3,enum=warehouse.selling.v1.OrderLabelReason" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderLabelResult) Reset() {
+	*x = OrderLabelResult{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderLabelResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderLabelResult) ProtoMessage() {}
+
+func (x *OrderLabelResult) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderLabelResult.ProtoReflect.Descriptor instead.
+func (*OrderLabelResult) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *OrderLabelResult) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *OrderLabelResult) GetIncluded() bool {
+	if x != nil {
+		return x.Included
+	}
+	return false
+}
+
+func (x *OrderLabelResult) GetReason() OrderLabelReason {
+	if x != nil {
+		return x.Reason
+	}
+	return OrderLabelReason_ORDER_LABEL_REASON_UNSPECIFIED
+}
+
+type OrderLabelsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The label file — one order's own, or the merged PDF of several — behind a short-lived signed link. Empty when no
+	// asked order's label is included.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// When the link stops working, unix seconds. 0 with no link.
+	ExpiresAtUnix int64 `protobuf:"varint,2,opt,name=expires_at_unix,json=expiresAtUnix,proto3" json:"expires_at_unix,omitempty"`
+	// One per asked order, in the asked order.
+	Results       []*OrderLabelResult `protobuf:"bytes,3,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderLabelsResponse) Reset() {
+	*x = OrderLabelsResponse{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderLabelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderLabelsResponse) ProtoMessage() {}
+
+func (x *OrderLabelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderLabelsResponse.ProtoReflect.Descriptor instead.
+func (*OrderLabelsResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *OrderLabelsResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *OrderLabelsResponse) GetExpiresAtUnix() int64 {
+	if x != nil {
+		return x.ExpiresAtUnix
+	}
+	return 0
+}
+
+func (x *OrderLabelsResponse) GetResults() []*OrderLabelResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
 var File_warehouse_selling_v1_order_proto protoreflect.FileDescriptor
 
 const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\n" +
-	" warehouse/selling/v1/order.proto\x12\x14warehouse.selling.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\"\xf1\x01\n" +
+	" warehouse/selling/v1/order.proto\x12\x14warehouse.selling.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\"\xc8\x02\n" +
 	"\x10OrderTimelineLog\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x129\n" +
 	"\x06status\x18\x02 \x01(\x0e2!.warehouse.selling.v1.OrderStatusR\x06status\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\x12;\n" +
 	"\x04from\x18\x04 \x01(\x0e2'.warehouse.selling.v1.OrderTimelineFromR\x04from\x12\x19\n" +
 	"\bactor_id\x18\x05 \x01(\x04R\aactorId\x12&\n" +
-	"\x0fcreated_at_unix\x18\x06 \x01(\x03R\rcreatedAtUnix\"\xea\x01\n" +
+	"\x0fcreated_at_unix\x18\x06 \x01(\x03R\rcreatedAtUnix\x124\n" +
+	"\x16accepting_warehouse_id\x18\a \x01(\x04R\x14acceptingWarehouseId\x12\x1f\n" +
+	"\vis_override\x18\b \x01(\bR\n" +
+	"isOverride\"\x95\x03\n" +
 	"\tOrderItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12&\n" +
 	"\n" +
-	"product_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\tproductId\x12\x1b\n" +
-	"\x03sku\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x03sku\x12\x1e\n" +
+	"product_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\tproductId\x12,\n" +
+	"\fproduct_code\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18KR\vproductCode\x12\x1e\n" +
 	"\x04name\x18\x04 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x04name\x12#\n" +
-	"\bquantity\x18\x05 \x01(\rB\a\xbaH\x04*\x02(\x01R\bquantity\x12&\n" +
-	"\n" +
-	"unit_price\x18\x06 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\tunitPrice\x12\x1b\n" +
-	"\tunit_cost\x18\a \x01(\x03R\bunitCost\"\xec\x02\n" +
+	"\bquantity\x18\x05 \x01(\rB\a\xbaH\x04*\x02(\x01R\bquantity\x12\x1b\n" +
+	"\tunit_cost\x18\a \x01(\x01R\bunitCost\x12\x19\n" +
+	"\x05total\x18\b \x01(\x01H\x00R\x05total\x88\x01\x01\x126\n" +
+	"\x15unit_cost_with_markup\x18\t \x01(\x01H\x01R\x12unitCostWithMarkup\x88\x01\x01\x12&\n" +
+	"\fmarkup_total\x18\n" +
+	" \x01(\x01H\x02R\vmarkupTotal\x88\x01\x01B\b\n" +
+	"\x06_totalB\x18\n" +
+	"\x16_unit_cost_with_markupB\x0f\n" +
+	"\r_markup_totalJ\x04\b\x06\x10\aR\n" +
+	"unit_price\"\xec\x02\n" +
 	"\fOrderAddress\x12#\n" +
 	"\rprovinsi_code\x18\x01 \x01(\tR\fprovinsiCode\x12#\n" +
 	"\rprovinsi_name\x18\x02 \x01(\tR\fprovinsiName\x12%\n" +
@@ -4400,27 +5878,24 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\vdocument_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18@R\n" +
 	"documentId\x12$\n" +
 	"\bfilename\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\xff\x01R\bfilename\x12%\n" +
-	"\tmime_type\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\bmimeType\"\x9c\t\n" +
+	"\tmime_type\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\bmimeType\"\x9b\f\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12\x17\n" +
 	"\ashop_id\x18\x03 \x01(\x04R\x06shopId\x129\n" +
 	"\x06status\x18\x04 \x01(\x0e2!.warehouse.selling.v1.OrderStatusR\x06status\x12#\n" +
 	"\rcustomer_name\x18\x05 \x01(\tR\fcustomerName\x12%\n" +
-	"\x0ecustomer_phone\x18\x06 \x01(\tR\rcustomerPhone\x12#\n" +
-	"\rshipping_code\x18\b \x01(\tR\fshippingCode\x12\x1a\n" +
-	"\bsubtotal\x18\t \x01(\x03R\bsubtotal\x12#\n" +
-	"\rshipping_cost\x18\n" +
-	" \x01(\x03R\fshippingCost\x12\x14\n" +
-	"\x05total\x18\v \x01(\x03R\x05total\x12+\n" +
-	"\x11marketplace_total\x18\x11 \x01(\x03R\x10marketplaceTotal\x125\n" +
+	"\x0ecustomer_phone\x18\x06 \x01(\tR\rcustomerPhone\x12%\n" +
+	"\x0eplatform_total\x18\x11 \x01(\x01R\rplatformTotal\x125\n" +
 	"\x05items\x18\f \x03(\v2\x1f.warehouse.selling.v1.OrderItemR\x05items\x12K\n" +
 	"\rtimeline_logs\x18\x17 \x03(\v2&.warehouse.selling.v1.OrderTimelineLogR\ftimelineLogs\x12&\n" +
 	"\x0fcreated_at_unix\x18\r \x01(\x03R\rcreatedAtUnix\x12<\n" +
-	"\aaddress\x18\x0e \x01(\v2\".warehouse.selling.v1.OrderAddressR\aaddress\x12\x12\n" +
-	"\x04cogs\x18\x10 \x01(\x03R\x04cogs\x12<\n" +
-	"\areceipt\x18\x13 \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt\x12\x12\n" +
-	"\x04note\x18\x12 \x01(\tR\x04note\x12!\n" +
+	"\aaddress\x18\x0e \x01(\v2\".warehouse.selling.v1.OrderAddressR\aaddress\x12\x1d\n" +
+	"\n" +
+	"goods_cost\x18\x10 \x01(\x01R\tgoodsCost\x12\x1d\n" +
+	"\n" +
+	"total_cost\x18\x1f \x01(\x01R\ttotalCost\x12<\n" +
+	"\areceipt\x18\x13 \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt\x12!\n" +
 	"\fwarehouse_id\x18\x0f \x01(\x04R\vwarehouseId\x121\n" +
 	"\x15order_external_ref_id\x18\x15 \x01(\tR\x12orderExternalRefId\x12+\n" +
 	"\x12created_by_user_id\x18\x16 \x01(\x04R\x0fcreatedByUserId\x12#\n" +
@@ -4429,30 +5904,45 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x0estatus_at_unix\x18\x1a \x01(\x03R\fstatusAtUnix\x12(\n" +
 	"\rwarehouse_fee\x18\x1b \x01(\x01H\x00R\fwarehouseFee\x88\x01\x01\x127\n" +
 	"\x18platform_created_at_unix\x18\x1c \x01(\x03R\x15platformCreatedAtUnix\x12E\n" +
-	"\x1fplatform_shipment_deadline_unix\x18\x1d \x01(\x03R\x1cplatformShipmentDeadlineUnixB\x10\n" +
-	"\x0e_warehouse_feeJ\x04\b\a\x10\bJ\x04\b\x14\x10\x15R\x10customer_addressR\x06events\"\xba\a\n" +
+	"\x1fplatform_shipment_deadline_unix\x18\x1d \x01(\x03R\x1cplatformShipmentDeadlineUnix\x12%\n" +
+	"\x0ebuyer_username\x18\x1e \x01(\tR\rbuyerUsername\x12/\n" +
+	"\x14date_entered_at_unix\x18  \x01(\x03R\x11dateEnteredAtUnix\x12'\n" +
+	"\x0fidempotency_key\x18! \x01(\tR\x0eidempotencyKey\x12%\n" +
+	"\x0etransaction_id\x18\" \x01(\x04R\rtransactionId\x129\n" +
+	"\x19settlement_opened_at_unix\x18# \x01(\x03R\x16settlementOpenedAtUnix\x12.\n" +
+	"\x13shipment_channel_id\x18$ \x01(\x04R\x11shipmentChannelId\x12.\n" +
+	"\x13return_warehouse_id\x18% \x01(\x04R\x11returnWarehouseId\x122\n" +
+	"\x15return_transaction_id\x18& \x01(\x04R\x13returnTransactionId\x12\x1f\n" +
+	"\vis_override\x18' \x01(\bR\n" +
+	"isOverrideB\x10\n" +
+	"\x0e_warehouse_feeJ\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"J\x04\b\n" +
+	"\x10\vJ\x04\b\v\x10\fJ\x04\b\x14\x10\x15J\x04\b\x12\x10\x13R\x10customer_addressR\rshipping_codeR\bsubtotalR\rshipping_costR\x05totalR\x06eventsR\x04note\"\xa1\b\n" +
 	"\x12OrderCreateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
 	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12*\n" +
 	"\fwarehouse_id\x18\f \x01(\x04B\a\xbaH\x042\x02 \x00R\vwarehouseId\x12/\n" +
 	"\rcustomer_name\x18\x03 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\fcustomerName\x12.\n" +
-	"\x0ecustomer_phone\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x18(R\rcustomerPhone\x12,\n" +
-	"\rshipping_code\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x18(R\fshippingCode\x12#\n" +
-	"\bsubtotal\x18\a \x01(\x03B\a\xbaH\x04\"\x02(\x00R\bsubtotal\x12,\n" +
-	"\rshipping_cost\x18\b \x01(\x03B\a\xbaH\x04\"\x02(\x00R\fshippingCost\x12\x1d\n" +
-	"\x05total\x18\t \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x05total\x124\n" +
-	"\x11marketplace_total\x18\r \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x10marketplaceTotal\x12<\n" +
+	"\x0ecustomer_phone\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x18(R\rcustomerPhone\x127\n" +
+	"\x0eplatform_total\x18\r \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\rplatformTotal\x12<\n" +
 	"\areceipt\x18\x0f \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt\x12\x1c\n" +
-	"\x04note\x18\x0e \x01(\tB\b\xbaH\x05r\x03\x18\xd0\x0fR\x04note\x12;\n" +
-	"\x15order_external_ref_id\x18\x10 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\x12orderExternalRefId\x12*\n" +
+	"\x04note\x18\x0e \x01(\tB\b\xbaH\x05r\x03\x18\xd0\x0fR\x04note\x12=\n" +
+	"\x15order_external_ref_id\x18\x10 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\x12orderExternalRefId\x12*\n" +
 	"\freceipt_code\x18\x11 \x01(\tB\a\xbaH\x04r\x02\x18@R\vreceiptCode\x12@\n" +
 	"\x18platform_created_at_unix\x18\x12 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x15platformCreatedAtUnix\x12N\n" +
-	"\x1fplatform_shipment_deadline_unix\x18\x13 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x1cplatformShipmentDeadlineUnix\x12?\n" +
+	"\x1fplatform_shipment_deadline_unix\x18\x13 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x1cplatformShipmentDeadlineUnix\x12.\n" +
+	"\x0ebuyer_username\x18\x14 \x01(\tB\a\xbaH\x04r\x02\x18dR\rbuyerUsername\x12?\n" +
 	"\x05items\x18\n" +
 	" \x03(\v2\x1f.warehouse.selling.v1.OrderItemB\b\xbaH\x05\x92\x01\x02\b\x01R\x05items\x12<\n" +
-	"\aaddress\x18\v \x01(\v2\".warehouse.selling.v1.OrderAddressR\aaddress:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x03\x04\x05J\x04\b\x05\x10\x06R\x10customer_address\"H\n" +
+	"\aaddress\x18\v \x01(\v2\".warehouse.selling.v1.OrderAddressR\aaddress\x12$\n" +
+	"\x0eorder_draft_id\x18\x15 \x01(\x04R\forderDraftId\x123\n" +
+	"\x0fidempotency_key\x18\x16 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eidempotencyKey\x12.\n" +
+	"\x13shipment_channel_id\x18\x17 \x01(\x04R\x11shipmentChannelId:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"R\x10customer_addressR\rshipping_codeR\bsubtotalR\rshipping_costR\x05total\"H\n" +
 	"\x13OrderCreateResponse\x121\n" +
 	"\x05order\x18\x01 \x01(\v2\x1b.warehouse.selling.v1.OrderR\x05order\"\xd5\x02\n" +
 	"\x10OrderListRequest\x12$\n" +
@@ -4462,7 +5952,7 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\fdata_request\x18\x04 \x03(\x0e2'.warehouse.selling.v1.OrderListDataTypeR\vdataRequest\x12A\n" +
 	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\x0e\x92\xb5\x18\n" +
 	"\n" +
-	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xc9\x04\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xe8\x05\n" +
 	"\x0fOrderListFilter\x12C\n" +
 	"\x06status\x18\x01 \x01(\x0e2!.warehouse.selling.v1.OrderStatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12\x1d\n" +
 	"\n" +
@@ -4473,12 +5963,14 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x0fcreated_to_unix\x18\x06 \x01(\x03R\rcreatedToUnix\x12+\n" +
 	"\x12created_by_user_id\x18\a \x01(\x04R\x0fcreatedByUserId\x12$\n" +
 	"\x0eseller_team_id\x18\b \x01(\x04R\fsellerTeamId\x12Q\n" +
-	"\vmarketplace\x18\t \x01(\x0e2%.warehouse.marketplace.v1.MarketplaceB\b\xbaH\x05\x82\x01\x02\x10\x01R\vmarketplace\x12,\n" +
-	"\rshipping_code\x18\n" +
-	" \x01(\tB\a\xbaH\x04r\x02\x182R\fshippingCode\x12!\n" +
+	"\vmarketplace\x18\t \x01(\x0e2%.warehouse.marketplace.v1.MarketplaceB\b\xbaH\x05\x82\x01\x02\x10\x01R\vmarketplace\x12.\n" +
+	"\x13shipment_channel_id\x18\x0e \x01(\x04R\x11shipmentChannelId\x12!\n" +
 	"\fwarehouse_id\x18\v \x01(\x04R\vwarehouseId\x12M\n" +
 	"\n" +
-	"date_field\x18\f \x01(\x0e2$.warehouse.selling.v1.OrderDateFieldB\b\xbaH\x05\x82\x01\x02\x10\x01R\tdateField\"\xd6\x01\n" +
+	"date_field\x18\f \x01(\x0e2$.warehouse.selling.v1.OrderDateFieldB\b\xbaH\x05\x82\x01\x02\x10\x01R\tdateField\x122\n" +
+	"\x15settlement_not_opened\x18\r \x01(\bR\x13settlementNotOpened\x12R\n" +
+	"\bstatuses\x18\x0f \x03(\x0e2!.warehouse.selling.v1.OrderStatusB\x13\xbaH\x10\x92\x01\r\x10\v\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\bstatusesJ\x04\b\n" +
+	"\x10\vR\rshipping_code\"\xd6\x01\n" +
 	"\x13OrderListFilterSort\x12@\n" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x12:\n" +
@@ -4501,9 +5993,10 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\"\n" +
 	"\border_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\aorderId:\x0e\x92\xb5\x18\n" +
 	"\n" +
-	"\b\x01\x02\x03\x04\x05\x06\t\b\"H\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"\x95\x01\n" +
 	"\x13OrderDetailResponse\x121\n" +
-	"\x05order\x18\x01 \x01(\v2\x1b.warehouse.selling.v1.OrderR\x05order\"k\n" +
+	"\x05order\x18\x01 \x01(\v2\x1b.warehouse.selling.v1.OrderR\x05order\x12K\n" +
+	"\rreturn_labels\x18\x02 \x03(\v2&.warehouse.selling.v1.OrderReturnLabelR\freturnLabels\"k\n" +
 	"\x12OrderCancelRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\"\n" +
 	"\border_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\aorderId:\v\x92\xb5\x18\a\n" +
@@ -4523,7 +6016,34 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x04done\x18\x02 \x01(\x03R\x04done\x12\x14\n" +
 	"\x05total\x18\x03 \x01(\x03R\x05total\x12!\n" +
 	"\fdownload_url\x18\x04 \x01(\tR\vdownloadUrl\x12\x1a\n" +
-	"\bfilename\x18\x05 \x01(\tR\bfilename\"\xdf\x01\n" +
+	"\bfilename\x18\x05 \x01(\tR\bfilename\"n\n" +
+	"\x10OrderImportTally\x12\x14\n" +
+	"\x05moved\x18\x01 \x01(\rR\x05moved\x12#\n" +
+	"\ralready_there\x18\x02 \x01(\rR\falreadyThere\x12\x1f\n" +
+	"\vnot_applied\x18\x03 \x01(\rR\n" +
+	"notApplied\"\xa0\x01\n" +
+	"\x18ShopeeOrderImportRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
+	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12/\n" +
+	"\ffile_content\x18\x03 \x01(\fB\f\xbaH\tz\a\x10\x01\x18\x80\x80\x80\x05R\vfileContent:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"\xde\x01\n" +
+	"\x19ShopeeOrderImportResponse\x12?\n" +
+	"\x05level\x18\x01 \x01(\x0e2).warehouse.selling.v1.OrderImportLogLevelR\x05level\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
+	"\x04step\x18\x03 \x01(\rR\x04step\x12\x14\n" +
+	"\x05count\x18\x04 \x01(\rR\x05count\x12<\n" +
+	"\x05tally\x18\x05 \x01(\v2&.warehouse.selling.v1.OrderImportTallyR\x05tally\"\xa0\x01\n" +
+	"\x18TiktokOrderImportRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
+	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12/\n" +
+	"\ffile_content\x18\x03 \x01(\fB\f\xbaH\tz\a\x10\x01\x18\x80\x80\x80\x05R\vfileContent:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"\xde\x01\n" +
+	"\x19TiktokOrderImportResponse\x12?\n" +
+	"\x05level\x18\x01 \x01(\x0e2).warehouse.selling.v1.OrderImportLogLevelR\x05level\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
+	"\x04step\x18\x03 \x01(\rR\x04step\x12\x14\n" +
+	"\x05count\x18\x04 \x01(\rR\x05count\x12<\n" +
+	"\x05tally\x18\x05 \x01(\v2&.warehouse.selling.v1.OrderImportTallyR\x05tally\"\xdf\x01\n" +
 	"\x18OrderStatusChangeRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x120\n" +
 	"\torder_ids\x18\x02 \x03(\x04B\x13\xbaH\x10\x92\x01\r\b\x01\x10\xc8\x01\x18\x01\"\x042\x02 \x00R\borderIds\x12=\n" +
@@ -4538,7 +6058,54 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\border_id\x18\x01 \x01(\x04R\aorderId\x12\x14\n" +
 	"\x05moved\x18\x02 \x01(\bR\x05moved\x129\n" +
 	"\x06status\x18\x03 \x01(\x0e2!.warehouse.selling.v1.OrderStatusR\x06status\x12%\n" +
-	"\x0erefused_reason\x18\x04 \x01(\tR\rrefusedReason\"d\n" +
+	"\x0erefused_reason\x18\x04 \x01(\tR\rrefusedReason\"\xc9\x02\n" +
+	"\x18OrderReturnAcceptRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\"\n" +
+	"\border_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\aorderId\x127\n" +
+	"\x0ecourier_charge\x18\x04 \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\rcourierCharge\x128\n" +
+	"\x13courier_charge_note\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x11courierChargeNote\x12N\n" +
+	"\x05lines\x18\x06 \x03(\v2+.warehouse.selling.v1.OrderReturnAcceptLineB\v\xbaH\b\x92\x01\x05\b\x01\x10\xc8\x01R\x05lines:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x06\t\bJ\x04\b\x03\x10\x04R\rmissing_lines\"\xea\x01\n" +
+	"\x15OrderReturnAcceptLine\x12+\n" +
+	"\rorder_item_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\vorderItemId\x12\x16\n" +
+	"\x06broken\x18\x02 \x01(\rR\x06broken\x12\x18\n" +
+	"\amissing\x18\x03 \x01(\rR\amissing\x12\x1c\n" +
+	"\x04note\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\x04note\x12T\n" +
+	"\n" +
+	"placements\x18\x05 \x03(\v2*.warehouse.selling.v1.OrderReturnPlacementB\b\xbaH\x05\x92\x01\x02\x102R\n" +
+	"placements\"]\n" +
+	"\x14OrderReturnPlacement\x12 \n" +
+	"\arack_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06rackId\x12#\n" +
+	"\bquantity\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\bquantity\"\x8e\x01\n" +
+	"\x19OrderReturnAcceptResponse\x121\n" +
+	"\x05order\x18\x01 \x01(\v2\x1b.warehouse.selling.v1.OrderR\x05order\x12>\n" +
+	"\x06labels\x18\x02 \x03(\v2&.warehouse.selling.v1.OrderReturnLabelR\x06labels\"\xb0\x02\n" +
+	"\x10OrderReturnLabel\x12\"\n" +
+	"\rorder_item_id\x18\x01 \x01(\x04R\vorderItemId\x12.\n" +
+	"\x13borrowed_product_id\x18\x02 \x01(\x04R\x11borrowedProductId\x122\n" +
+	"\x15borrowed_product_code\x18\x03 \x01(\tR\x13borrowedProductCode\x12$\n" +
+	"\x0eown_product_id\x18\x04 \x01(\x04R\fownProductId\x12(\n" +
+	"\x10own_product_code\x18\x05 \x01(\tR\x0eownProductCode\x12(\n" +
+	"\x10own_product_name\x18\x06 \x01(\tR\x0eownProductName\x12\x1a\n" +
+	"\bquantity\x18\a \x01(\rR\bquantity\"\x92\x01\n" +
+	"\x16OrderNoteCreateRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\"\n" +
+	"\border_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\aorderId\x12\x1e\n" +
+	"\x04note\x18\x03 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xf4\x03R\x04note:\x0e\x92\xb5\x18\n" +
+	"\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"S\n" +
+	"\x17OrderNoteCreateResponse\x128\n" +
+	"\x03log\x18\x01 \x01(\v2&.warehouse.selling.v1.OrderTimelineLogR\x03log\"\xf2\x01\n" +
+	"\x19OrderReceiptUpdateRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\"\n" +
+	"\border_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\aorderId\x12/\n" +
+	"\freceipt_code\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18@H\x00R\vreceiptCode\x88\x01\x01\x12<\n" +
+	"\areceipt\x18\x04 \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05B\x0f\n" +
+	"\r_receipt_code\"O\n" +
+	"\x1aOrderReceiptUpdateResponse\x121\n" +
+	"\x05order\x18\x01 \x01(\v2\x1b.warehouse.selling.v1.OrderR\x05order\"d\n" +
 	"\x18OrderProductActivityItem\x12&\n" +
 	"\x0flast_order_unix\x18\x01 \x01(\x03R\rlastOrderUnix\x12 \n" +
 	"\fsold_qty_30d\x18\x02 \x01(\x03R\n" +
@@ -4575,7 +6142,7 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\n" +
 	"orders_30d\x18\x02 \x01(\x03R\torders30d\"a\n" +
 	"\x19OrderActivityStatResponse\x12D\n" +
-	"\apreview\x18\x01 \x01(\v2*.warehouse.selling.v1.OrderActivityPreviewR\apreview\"\x84\x04\n" +
+	"\apreview\x18\x01 \x01(\v2*.warehouse.selling.v1.OrderActivityPreviewR\apreview\"\xcf\x04\n" +
 	"\x0fOrderStatFilter\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x04R\tproductId\x12\x1f\n" +
@@ -4585,31 +6152,34 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x0fcreated_to_unix\x18\x05 \x01(\x03R\rcreatedToUnix\x12+\n" +
 	"\x12created_by_user_id\x18\x06 \x01(\x04R\x0fcreatedByUserId\x12$\n" +
 	"\x0eseller_team_id\x18\a \x01(\x04R\fsellerTeamId\x12Q\n" +
-	"\vmarketplace\x18\b \x01(\x0e2%.warehouse.marketplace.v1.MarketplaceB\b\xbaH\x05\x82\x01\x02\x10\x01R\vmarketplace\x12,\n" +
-	"\rshipping_code\x18\t \x01(\tB\a\xbaH\x04r\x02\x182R\fshippingCode\x12!\n" +
+	"\vmarketplace\x18\b \x01(\x0e2%.warehouse.marketplace.v1.MarketplaceB\b\xbaH\x05\x82\x01\x02\x10\x01R\vmarketplace\x12.\n" +
+	"\x13shipment_channel_id\x18\r \x01(\x04R\x11shipmentChannelId\x12!\n" +
 	"\fwarehouse_id\x18\n" +
 	" \x01(\x04R\vwarehouseId\x12M\n" +
 	"\n" +
-	"date_field\x18\v \x01(\x0e2$.warehouse.selling.v1.OrderDateFieldB\b\xbaH\x05\x82\x01\x02\x10\x01R\tdateField\"\x87\x01\n" +
+	"date_field\x18\v \x01(\x0e2$.warehouse.selling.v1.OrderDateFieldB\b\xbaH\x05\x82\x01\x02\x10\x01R\tdateField\x122\n" +
+	"\x15settlement_not_opened\x18\f \x01(\bR\x13settlementNotOpenedJ\x04\b\t\x10\n" +
+	"R\rshipping_code\"\x87\x01\n" +
 	"\x10OrderStatRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12=\n" +
 	"\x06filter\x18\x02 \x01(\v2%.warehouse.selling.v1.OrderStatFilterR\x06filter:\x0e\x92\xb5\x18\n" +
 	"\n" +
-	"\b\x01\x02\x03\x04\x05\x06\t\b\"\x82\x02\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"\x8d\x02\n" +
 	"\x10OrderStatusCount\x129\n" +
 	"\x06status\x18\x01 \x01(\x0e2!.warehouse.selling.v1.OrderStatusR\x06status\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x03R\x05count\x12\x14\n" +
-	"\x05value\x18\x03 \x01(\x03R\x05value\x12\x1d\n" +
+	"\x05value\x18\x03 \x01(\x01R\x05value\x12\x1d\n" +
 	"\n" +
 	"item_count\x18\x04 \x01(\x03R\titemCount\x12\x19\n" +
-	"\bmp_value\x18\x05 \x01(\x03R\ampValue\x12\x12\n" +
-	"\x04cogs\x18\x06 \x01(\x03R\x04cogs\x12\x12\n" +
+	"\bmp_value\x18\x05 \x01(\x01R\ampValue\x12\x1d\n" +
+	"\n" +
+	"goods_cost\x18\x06 \x01(\x01R\tgoodsCost\x12\x12\n" +
 	"\x04fees\x18\a \x01(\x01R\x04fees\x12%\n" +
 	"\x0emargin_unknown\x18\b \x01(\x03R\rmarginUnknown\"R\n" +
 	"\x10OrderStatPreview\x12\x1d\n" +
 	"\n" +
 	"orders_30d\x18\x01 \x01(\x03R\torders30d\x12\x1f\n" +
-	"\vrevenue_30d\x18\x02 \x01(\x03R\n" +
+	"\vrevenue_30d\x18\x02 \x01(\x01R\n" +
 	"revenue30d\"\x9a\x01\n" +
 	"\x11OrderStatResponse\x12@\n" +
 	"\apreview\x18\x01 \x01(\v2&.warehouse.selling.v1.OrderStatPreviewR\apreview\x12C\n" +
@@ -4620,12 +6190,13 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12O\n" +
 	"\x06filter\x18\x02 \x01(\v2/.warehouse.selling.v1.OrderByExternalRefsFilterB\x06\xbaH\x03\xc8\x01\x01R\x06filter\x12T\n" +
 	"\fdata_request\x18\x03 \x03(\x0e21.warehouse.selling.v1.OrderByExternalRefsDataTypeR\vdataRequest:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x03\x04\x05\"\xaa\x01\n" +
+	"\x05\x01\x02\x03\x04\x05\"\xd2\x01\n" +
 	"\fOrderRefItem\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\x04R\aorderId\x12\x17\n" +
 	"\ashop_id\x18\x02 \x01(\x04R\x06shopId\x12+\n" +
 	"\x12created_by_user_id\x18\x03 \x01(\x04R\x0fcreatedByUserId\x129\n" +
-	"\x06status\x18\x04 \x01(\x0e2!.warehouse.selling.v1.OrderStatusR\x06status\"\xc0\x01\n" +
+	"\x06status\x18\x04 \x01(\x0e2!.warehouse.selling.v1.OrderStatusR\x06status\x12&\n" +
+	"\x0fcreated_at_unix\x18\x05 \x01(\x03R\rcreatedAtUnix\"\xc0\x01\n" +
 	"\x0fOrderRefMapItem\x12M\n" +
 	"\bmap_data\x18\x01 \x03(\v22.warehouse.selling.v1.OrderRefMapItem.MapDataEntryR\amapData\x1a^\n" +
 	"\fMapDataEntry\x12\x10\n" +
@@ -4670,7 +6241,19 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x18OrderCreatorListResponse\x12H\n" +
 	"\x05items\x18\x01 \x03(\v22.warehouse.selling.v1.OrderCreatorListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
-	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo*\xc7\x03\n" +
+	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"x\n" +
+	"\x12OrderLabelsRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12/\n" +
+	"\torder_ids\x18\x02 \x03(\x04B\x12\xbaH\x0f\x92\x01\f\b\x01\x102\x18\x01\"\x042\x02 \x00R\borderIds:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x06\t\b\"\x89\x01\n" +
+	"\x10OrderLabelResult\x12\x19\n" +
+	"\border_id\x18\x01 \x01(\x04R\aorderId\x12\x1a\n" +
+	"\bincluded\x18\x02 \x01(\bR\bincluded\x12>\n" +
+	"\x06reason\x18\x03 \x01(\x0e2&.warehouse.selling.v1.OrderLabelReasonR\x06reason\"\x91\x01\n" +
+	"\x13OrderLabelsResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12&\n" +
+	"\x0fexpires_at_unix\x18\x02 \x01(\x03R\rexpiresAtUnix\x12@\n" +
+	"\aresults\x18\x03 \x03(\v2&.warehouse.selling.v1.OrderLabelResultR\aresults*\xc7\x03\n" +
 	"\vOrderStatus\x12\x1c\n" +
 	"\x18ORDER_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14ORDER_STATUS_PENDING\x10\x01\x12\x1a\n" +
@@ -4688,23 +6271,34 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x11OrderTimelineFrom\x12#\n" +
 	"\x1fORDER_TIMELINE_FROM_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dORDER_TIMELINE_FROM_WAREHOUSE\x10\x01\x12\x1f\n" +
-	"\x1bORDER_TIMELINE_FROM_SELLING\x10\x02*w\n" +
+	"\x1bORDER_TIMELINE_FROM_SELLING\x10\x02*\xb8\x02\n" +
 	"\x0eOrderDateField\x12 \n" +
 	"\x1cORDER_DATE_FIELD_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18ORDER_DATE_FIELD_CREATED\x10\x01\x12%\n" +
-	"!ORDER_DATE_FIELD_PLATFORM_CREATED\x10\x02*{\n" +
+	"!ORDER_DATE_FIELD_PLATFORM_CREATED\x10\x02\x12&\n" +
+	"\"ORDER_DATE_FIELD_ENTERED_PROCESSED\x10\x03\x12#\n" +
+	"\x1fORDER_DATE_FIELD_ENTERED_PICKED\x10\x04\x12%\n" +
+	"!ORDER_DATE_FIELD_ENTERED_SHIPPING\x10\x05\x12&\n" +
+	"\"ORDER_DATE_FIELD_ENTERED_COMPLETED\x10\x06\x12#\n" +
+	"\x1fORDER_DATE_FIELD_ENTERED_RETURN\x10\a*{\n" +
 	"\x11OrderListDataType\x12$\n" +
 	" ORDER_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cORDER_LIST_DATA_TYPE_GENERAL\x10\x01\x12\x1e\n" +
-	"\x1aORDER_LIST_DATA_TYPE_ORDER\x10\x02*_\n" +
+	"\x1aORDER_LIST_DATA_TYPE_ORDER\x10\x02*\x82\x01\n" +
 	"\fOrderRowSort\x12\x1e\n" +
 	"\x1aORDER_ROW_SORT_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ORDER_ROW_SORT_ID\x10\x01\x12\x18\n" +
-	"\x14ORDER_ROW_SORT_TOTAL\x10\x02*s\n" +
+	"\x14ORDER_ROW_SORT_TOTAL\x10\x02\x12!\n" +
+	"\x1dORDER_ROW_SORT_PLATFORM_TOTAL\x10\x03*s\n" +
 	"\x0fOrderExportView\x12!\n" +
 	"\x1dORDER_EXPORT_VIEW_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18ORDER_EXPORT_VIEW_SELLER\x10\x01\x12\x1f\n" +
-	"\x1bORDER_EXPORT_VIEW_WAREHOUSE\x10\x02*\x7f\n" +
+	"\x1bORDER_EXPORT_VIEW_WAREHOUSE\x10\x02*\xa1\x01\n" +
+	"\x13OrderImportLogLevel\x12&\n" +
+	"\"ORDER_IMPORT_LOG_LEVEL_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bORDER_IMPORT_LOG_LEVEL_INFO\x10\x01\x12\x1f\n" +
+	"\x1bORDER_IMPORT_LOG_LEVEL_WARN\x10\x02\x12 \n" +
+	"\x1cORDER_IMPORT_LOG_LEVEL_ERROR\x10\x03*\x7f\n" +
 	"\x1cOrderProductActivityDataType\x120\n" +
 	",ORDER_PRODUCT_ACTIVITY_DATA_TYPE_UNSPECIFIED\x10\x00\x12-\n" +
 	")ORDER_PRODUCT_ACTIVITY_DATA_TYPE_ACTIVITY\x10\x01*\x7f\n" +
@@ -4716,19 +6310,30 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"$ORDER_CREATOR_LIST_DATA_TYPE_CREATOR\x10\x01*V\n" +
 	"\x10OrderCreatorSort\x12\"\n" +
 	"\x1eORDER_CREATOR_SORT_UNSPECIFIED\x10\x00\x12\x1e\n" +
-	"\x1aORDER_CREATOR_SORT_LAST_AT\x10\x012\xc6\t\n" +
+	"\x1aORDER_CREATOR_SORT_LAST_AT\x10\x01*\xa3\x01\n" +
+	"\x10OrderLabelReason\x12\"\n" +
+	"\x1eORDER_LABEL_REASON_UNSPECIFIED\x10\x00\x12'\n" +
+	"#ORDER_LABEL_REASON_NOT_SHIPPED_HERE\x10\x01\x12\x1f\n" +
+	"\x1bORDER_LABEL_REASON_NO_LABEL\x10\x02\x12!\n" +
+	"\x1dORDER_LABEL_REASON_UNREADABLE\x10\x032\xa1\x0f\n" +
 	"\fOrderService\x12b\n" +
-	"\vOrderCreate\x12(.warehouse.selling.v1.OrderCreateRequest\x1a).warehouse.selling.v1.OrderCreateResponse\x12\\\n" +
-	"\tOrderList\x12&.warehouse.selling.v1.OrderListRequest\x1a'.warehouse.selling.v1.OrderListResponse\x12b\n" +
-	"\vOrderDetail\x12(.warehouse.selling.v1.OrderDetailRequest\x1a).warehouse.selling.v1.OrderDetailResponse\x12b\n" +
+	"\vOrderCreate\x12(.warehouse.selling.v1.OrderCreateRequest\x1a).warehouse.selling.v1.OrderCreateResponse\x12a\n" +
+	"\tOrderList\x12&.warehouse.selling.v1.OrderListRequest\x1a'.warehouse.selling.v1.OrderListResponse\"\x03\x90\x02\x01\x12g\n" +
+	"\vOrderDetail\x12(.warehouse.selling.v1.OrderDetailRequest\x1a).warehouse.selling.v1.OrderDetailResponse\"\x03\x90\x02\x01\x12b\n" +
 	"\vOrderCancel\x12(.warehouse.selling.v1.OrderCancelRequest\x1a).warehouse.selling.v1.OrderCancelResponse\x12d\n" +
 	"\vOrderExport\x12(.warehouse.selling.v1.OrderExportRequest\x1a).warehouse.selling.v1.OrderExportResponse0\x01\x12t\n" +
-	"\x11OrderStatusChange\x12..warehouse.selling.v1.OrderStatusChangeRequest\x1a/.warehouse.selling.v1.OrderStatusChangeResponse\x12\x8c\x01\n" +
-	"\x19OrderProductActivityByIds\x126.warehouse.selling.v1.OrderProductActivityByIdsRequest\x1a7.warehouse.selling.v1.OrderProductActivityByIdsResponse\x12t\n" +
-	"\x11OrderActivityStat\x12..warehouse.selling.v1.OrderActivityStatRequest\x1a/.warehouse.selling.v1.OrderActivityStatResponse\x12\\\n" +
-	"\tOrderStat\x12&.warehouse.selling.v1.OrderStatRequest\x1a'.warehouse.selling.v1.OrderStatResponse\x12z\n" +
-	"\x13OrderByExternalRefs\x120.warehouse.selling.v1.OrderByExternalRefsRequest\x1a1.warehouse.selling.v1.OrderByExternalRefsResponse\x12q\n" +
-	"\x10OrderCreatorList\x12-.warehouse.selling.v1.OrderCreatorListRequest\x1a..warehouse.selling.v1.OrderCreatorListResponseBNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1;sellingv1b\x06proto3"
+	"\x11OrderStatusChange\x12..warehouse.selling.v1.OrderStatusChangeRequest\x1a/.warehouse.selling.v1.OrderStatusChangeResponse\x12t\n" +
+	"\x11OrderReturnAccept\x12..warehouse.selling.v1.OrderReturnAcceptRequest\x1a/.warehouse.selling.v1.OrderReturnAcceptResponse\x12n\n" +
+	"\x0fOrderNoteCreate\x12,.warehouse.selling.v1.OrderNoteCreateRequest\x1a-.warehouse.selling.v1.OrderNoteCreateResponse\x12w\n" +
+	"\x12OrderReceiptUpdate\x12/.warehouse.selling.v1.OrderReceiptUpdateRequest\x1a0.warehouse.selling.v1.OrderReceiptUpdateResponse\x12v\n" +
+	"\x11ShopeeOrderImport\x12..warehouse.selling.v1.ShopeeOrderImportRequest\x1a/.warehouse.selling.v1.ShopeeOrderImportResponse0\x01\x12v\n" +
+	"\x11TiktokOrderImport\x12..warehouse.selling.v1.TiktokOrderImportRequest\x1a/.warehouse.selling.v1.TiktokOrderImportResponse0\x01\x12\x91\x01\n" +
+	"\x19OrderProductActivityByIds\x126.warehouse.selling.v1.OrderProductActivityByIdsRequest\x1a7.warehouse.selling.v1.OrderProductActivityByIdsResponse\"\x03\x90\x02\x01\x12y\n" +
+	"\x11OrderActivityStat\x12..warehouse.selling.v1.OrderActivityStatRequest\x1a/.warehouse.selling.v1.OrderActivityStatResponse\"\x03\x90\x02\x01\x12a\n" +
+	"\tOrderStat\x12&.warehouse.selling.v1.OrderStatRequest\x1a'.warehouse.selling.v1.OrderStatResponse\"\x03\x90\x02\x01\x12\x7f\n" +
+	"\x13OrderByExternalRefs\x120.warehouse.selling.v1.OrderByExternalRefsRequest\x1a1.warehouse.selling.v1.OrderByExternalRefsResponse\"\x03\x90\x02\x01\x12v\n" +
+	"\x10OrderCreatorList\x12-.warehouse.selling.v1.OrderCreatorListRequest\x1a..warehouse.selling.v1.OrderCreatorListResponse\"\x03\x90\x02\x01\x12g\n" +
+	"\vOrderLabels\x12(.warehouse.selling.v1.OrderLabelsRequest\x1a).warehouse.selling.v1.OrderLabelsResponse\"\x03\x90\x02\x01BNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1;sellingv1b\x06proto3"
 
 var (
 	file_warehouse_selling_v1_order_proto_rawDescOnce sync.Once
@@ -4742,8 +6347,8 @@ func file_warehouse_selling_v1_order_proto_rawDescGZIP() []byte {
 	return file_warehouse_selling_v1_order_proto_rawDescData
 }
 
-var file_warehouse_selling_v1_order_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-var file_warehouse_selling_v1_order_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_warehouse_selling_v1_order_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
+var file_warehouse_selling_v1_order_proto_msgTypes = make([]protoimpl.MessageInfo, 74)
 var file_warehouse_selling_v1_order_proto_goTypes = []any{
 	(OrderStatus)(0),                              // 0: warehouse.selling.v1.OrderStatus
 	(OrderTimelineFrom)(0),                        // 1: warehouse.selling.v1.OrderTimelineFrom
@@ -4751,171 +6356,217 @@ var file_warehouse_selling_v1_order_proto_goTypes = []any{
 	(OrderListDataType)(0),                        // 3: warehouse.selling.v1.OrderListDataType
 	(OrderRowSort)(0),                             // 4: warehouse.selling.v1.OrderRowSort
 	(OrderExportView)(0),                          // 5: warehouse.selling.v1.OrderExportView
-	(OrderProductActivityDataType)(0),             // 6: warehouse.selling.v1.OrderProductActivityDataType
-	(OrderByExternalRefsDataType)(0),              // 7: warehouse.selling.v1.OrderByExternalRefsDataType
-	(OrderCreatorListDataType)(0),                 // 8: warehouse.selling.v1.OrderCreatorListDataType
-	(OrderCreatorSort)(0),                         // 9: warehouse.selling.v1.OrderCreatorSort
-	(*OrderTimelineLog)(nil),                      // 10: warehouse.selling.v1.OrderTimelineLog
-	(*OrderItem)(nil),                             // 11: warehouse.selling.v1.OrderItem
-	(*OrderAddress)(nil),                          // 12: warehouse.selling.v1.OrderAddress
-	(*OrderReceipt)(nil),                          // 13: warehouse.selling.v1.OrderReceipt
-	(*Order)(nil),                                 // 14: warehouse.selling.v1.Order
-	(*OrderCreateRequest)(nil),                    // 15: warehouse.selling.v1.OrderCreateRequest
-	(*OrderCreateResponse)(nil),                   // 16: warehouse.selling.v1.OrderCreateResponse
-	(*OrderListRequest)(nil),                      // 17: warehouse.selling.v1.OrderListRequest
-	(*OrderListFilter)(nil),                       // 18: warehouse.selling.v1.OrderListFilter
-	(*OrderListFilterSort)(nil),                   // 19: warehouse.selling.v1.OrderListFilterSort
-	(*OrderRowMapItem)(nil),                       // 20: warehouse.selling.v1.OrderRowMapItem
-	(*OrderListResponseItem)(nil),                 // 21: warehouse.selling.v1.OrderListResponseItem
-	(*OrderListResponse)(nil),                     // 22: warehouse.selling.v1.OrderListResponse
-	(*OrderDetailRequest)(nil),                    // 23: warehouse.selling.v1.OrderDetailRequest
-	(*OrderDetailResponse)(nil),                   // 24: warehouse.selling.v1.OrderDetailResponse
-	(*OrderCancelRequest)(nil),                    // 25: warehouse.selling.v1.OrderCancelRequest
-	(*OrderCancelResponse)(nil),                   // 26: warehouse.selling.v1.OrderCancelResponse
-	(*OrderExportRequest)(nil),                    // 27: warehouse.selling.v1.OrderExportRequest
-	(*OrderExportResponse)(nil),                   // 28: warehouse.selling.v1.OrderExportResponse
-	(*OrderStatusChangeRequest)(nil),              // 29: warehouse.selling.v1.OrderStatusChangeRequest
-	(*OrderStatusChangeResponse)(nil),             // 30: warehouse.selling.v1.OrderStatusChangeResponse
-	(*OrderStatusChangeResult)(nil),               // 31: warehouse.selling.v1.OrderStatusChangeResult
-	(*OrderProductActivityItem)(nil),              // 32: warehouse.selling.v1.OrderProductActivityItem
-	(*OrderProductActivityMapItem)(nil),           // 33: warehouse.selling.v1.OrderProductActivityMapItem
-	(*OrderProductActivityByIdsFilter)(nil),       // 34: warehouse.selling.v1.OrderProductActivityByIdsFilter
-	(*OrderProductActivityByIdsRequest)(nil),      // 35: warehouse.selling.v1.OrderProductActivityByIdsRequest
-	(*OrderProductActivityByIdsResponseItem)(nil), // 36: warehouse.selling.v1.OrderProductActivityByIdsResponseItem
-	(*OrderProductActivityByIdsResponseList)(nil), // 37: warehouse.selling.v1.OrderProductActivityByIdsResponseList
-	(*OrderProductActivityByIdsResponse)(nil),     // 38: warehouse.selling.v1.OrderProductActivityByIdsResponse
-	(*OrderActivityStatRequest)(nil),              // 39: warehouse.selling.v1.OrderActivityStatRequest
-	(*OrderActivityPreview)(nil),                  // 40: warehouse.selling.v1.OrderActivityPreview
-	(*OrderActivityStatResponse)(nil),             // 41: warehouse.selling.v1.OrderActivityStatResponse
-	(*OrderStatFilter)(nil),                       // 42: warehouse.selling.v1.OrderStatFilter
-	(*OrderStatRequest)(nil),                      // 43: warehouse.selling.v1.OrderStatRequest
-	(*OrderStatusCount)(nil),                      // 44: warehouse.selling.v1.OrderStatusCount
-	(*OrderStatPreview)(nil),                      // 45: warehouse.selling.v1.OrderStatPreview
-	(*OrderStatResponse)(nil),                     // 46: warehouse.selling.v1.OrderStatResponse
-	(*OrderByExternalRefsFilter)(nil),             // 47: warehouse.selling.v1.OrderByExternalRefsFilter
-	(*OrderByExternalRefsRequest)(nil),            // 48: warehouse.selling.v1.OrderByExternalRefsRequest
-	(*OrderRefItem)(nil),                          // 49: warehouse.selling.v1.OrderRefItem
-	(*OrderRefMapItem)(nil),                       // 50: warehouse.selling.v1.OrderRefMapItem
-	(*OrderByExternalRefsResponseItem)(nil),       // 51: warehouse.selling.v1.OrderByExternalRefsResponseItem
-	(*OrderByExternalRefsResponseList)(nil),       // 52: warehouse.selling.v1.OrderByExternalRefsResponseList
-	(*OrderByExternalRefsResponse)(nil),           // 53: warehouse.selling.v1.OrderByExternalRefsResponse
-	(*OrderCreatorListFilter)(nil),                // 54: warehouse.selling.v1.OrderCreatorListFilter
-	(*OrderCreatorListFilterSort)(nil),            // 55: warehouse.selling.v1.OrderCreatorListFilterSort
-	(*OrderCreatorListRequest)(nil),               // 56: warehouse.selling.v1.OrderCreatorListRequest
-	(*OrderCreatorItem)(nil),                      // 57: warehouse.selling.v1.OrderCreatorItem
-	(*OrderCreatorMapItem)(nil),                   // 58: warehouse.selling.v1.OrderCreatorMapItem
-	(*OrderCreatorListResponseItem)(nil),          // 59: warehouse.selling.v1.OrderCreatorListResponseItem
-	(*OrderCreatorListResponse)(nil),              // 60: warehouse.selling.v1.OrderCreatorListResponse
-	nil,                                           // 61: warehouse.selling.v1.OrderRowMapItem.MapDataEntry
-	nil,                                           // 62: warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry
-	nil,                                           // 63: warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry
-	nil,                                           // 64: warehouse.selling.v1.OrderRefMapItem.MapDataEntry
-	nil,                                           // 65: warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry
-	nil,                                           // 66: warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry
-	(*v1.CommonPagination)(nil),                   // 67: warehouse.common.v1.CommonPagination
-	(v11.Marketplace)(0),                          // 68: warehouse.marketplace.v1.Marketplace
-	(v1.CommonSortType)(0),                        // 69: warehouse.common.v1.CommonSortType
-	(v1.GeneralSort)(0),                           // 70: warehouse.common.v1.GeneralSort
-	(*v1.GeneralMapItem)(nil),                     // 71: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),                           // 72: warehouse.common.v1.PageInfo
+	(OrderImportLogLevel)(0),                      // 6: warehouse.selling.v1.OrderImportLogLevel
+	(OrderProductActivityDataType)(0),             // 7: warehouse.selling.v1.OrderProductActivityDataType
+	(OrderByExternalRefsDataType)(0),              // 8: warehouse.selling.v1.OrderByExternalRefsDataType
+	(OrderCreatorListDataType)(0),                 // 9: warehouse.selling.v1.OrderCreatorListDataType
+	(OrderCreatorSort)(0),                         // 10: warehouse.selling.v1.OrderCreatorSort
+	(OrderLabelReason)(0),                         // 11: warehouse.selling.v1.OrderLabelReason
+	(*OrderTimelineLog)(nil),                      // 12: warehouse.selling.v1.OrderTimelineLog
+	(*OrderItem)(nil),                             // 13: warehouse.selling.v1.OrderItem
+	(*OrderAddress)(nil),                          // 14: warehouse.selling.v1.OrderAddress
+	(*OrderReceipt)(nil),                          // 15: warehouse.selling.v1.OrderReceipt
+	(*Order)(nil),                                 // 16: warehouse.selling.v1.Order
+	(*OrderCreateRequest)(nil),                    // 17: warehouse.selling.v1.OrderCreateRequest
+	(*OrderCreateResponse)(nil),                   // 18: warehouse.selling.v1.OrderCreateResponse
+	(*OrderListRequest)(nil),                      // 19: warehouse.selling.v1.OrderListRequest
+	(*OrderListFilter)(nil),                       // 20: warehouse.selling.v1.OrderListFilter
+	(*OrderListFilterSort)(nil),                   // 21: warehouse.selling.v1.OrderListFilterSort
+	(*OrderRowMapItem)(nil),                       // 22: warehouse.selling.v1.OrderRowMapItem
+	(*OrderListResponseItem)(nil),                 // 23: warehouse.selling.v1.OrderListResponseItem
+	(*OrderListResponse)(nil),                     // 24: warehouse.selling.v1.OrderListResponse
+	(*OrderDetailRequest)(nil),                    // 25: warehouse.selling.v1.OrderDetailRequest
+	(*OrderDetailResponse)(nil),                   // 26: warehouse.selling.v1.OrderDetailResponse
+	(*OrderCancelRequest)(nil),                    // 27: warehouse.selling.v1.OrderCancelRequest
+	(*OrderCancelResponse)(nil),                   // 28: warehouse.selling.v1.OrderCancelResponse
+	(*OrderExportRequest)(nil),                    // 29: warehouse.selling.v1.OrderExportRequest
+	(*OrderExportResponse)(nil),                   // 30: warehouse.selling.v1.OrderExportResponse
+	(*OrderImportTally)(nil),                      // 31: warehouse.selling.v1.OrderImportTally
+	(*ShopeeOrderImportRequest)(nil),              // 32: warehouse.selling.v1.ShopeeOrderImportRequest
+	(*ShopeeOrderImportResponse)(nil),             // 33: warehouse.selling.v1.ShopeeOrderImportResponse
+	(*TiktokOrderImportRequest)(nil),              // 34: warehouse.selling.v1.TiktokOrderImportRequest
+	(*TiktokOrderImportResponse)(nil),             // 35: warehouse.selling.v1.TiktokOrderImportResponse
+	(*OrderStatusChangeRequest)(nil),              // 36: warehouse.selling.v1.OrderStatusChangeRequest
+	(*OrderStatusChangeResponse)(nil),             // 37: warehouse.selling.v1.OrderStatusChangeResponse
+	(*OrderStatusChangeResult)(nil),               // 38: warehouse.selling.v1.OrderStatusChangeResult
+	(*OrderReturnAcceptRequest)(nil),              // 39: warehouse.selling.v1.OrderReturnAcceptRequest
+	(*OrderReturnAcceptLine)(nil),                 // 40: warehouse.selling.v1.OrderReturnAcceptLine
+	(*OrderReturnPlacement)(nil),                  // 41: warehouse.selling.v1.OrderReturnPlacement
+	(*OrderReturnAcceptResponse)(nil),             // 42: warehouse.selling.v1.OrderReturnAcceptResponse
+	(*OrderReturnLabel)(nil),                      // 43: warehouse.selling.v1.OrderReturnLabel
+	(*OrderNoteCreateRequest)(nil),                // 44: warehouse.selling.v1.OrderNoteCreateRequest
+	(*OrderNoteCreateResponse)(nil),               // 45: warehouse.selling.v1.OrderNoteCreateResponse
+	(*OrderReceiptUpdateRequest)(nil),             // 46: warehouse.selling.v1.OrderReceiptUpdateRequest
+	(*OrderReceiptUpdateResponse)(nil),            // 47: warehouse.selling.v1.OrderReceiptUpdateResponse
+	(*OrderProductActivityItem)(nil),              // 48: warehouse.selling.v1.OrderProductActivityItem
+	(*OrderProductActivityMapItem)(nil),           // 49: warehouse.selling.v1.OrderProductActivityMapItem
+	(*OrderProductActivityByIdsFilter)(nil),       // 50: warehouse.selling.v1.OrderProductActivityByIdsFilter
+	(*OrderProductActivityByIdsRequest)(nil),      // 51: warehouse.selling.v1.OrderProductActivityByIdsRequest
+	(*OrderProductActivityByIdsResponseItem)(nil), // 52: warehouse.selling.v1.OrderProductActivityByIdsResponseItem
+	(*OrderProductActivityByIdsResponseList)(nil), // 53: warehouse.selling.v1.OrderProductActivityByIdsResponseList
+	(*OrderProductActivityByIdsResponse)(nil),     // 54: warehouse.selling.v1.OrderProductActivityByIdsResponse
+	(*OrderActivityStatRequest)(nil),              // 55: warehouse.selling.v1.OrderActivityStatRequest
+	(*OrderActivityPreview)(nil),                  // 56: warehouse.selling.v1.OrderActivityPreview
+	(*OrderActivityStatResponse)(nil),             // 57: warehouse.selling.v1.OrderActivityStatResponse
+	(*OrderStatFilter)(nil),                       // 58: warehouse.selling.v1.OrderStatFilter
+	(*OrderStatRequest)(nil),                      // 59: warehouse.selling.v1.OrderStatRequest
+	(*OrderStatusCount)(nil),                      // 60: warehouse.selling.v1.OrderStatusCount
+	(*OrderStatPreview)(nil),                      // 61: warehouse.selling.v1.OrderStatPreview
+	(*OrderStatResponse)(nil),                     // 62: warehouse.selling.v1.OrderStatResponse
+	(*OrderByExternalRefsFilter)(nil),             // 63: warehouse.selling.v1.OrderByExternalRefsFilter
+	(*OrderByExternalRefsRequest)(nil),            // 64: warehouse.selling.v1.OrderByExternalRefsRequest
+	(*OrderRefItem)(nil),                          // 65: warehouse.selling.v1.OrderRefItem
+	(*OrderRefMapItem)(nil),                       // 66: warehouse.selling.v1.OrderRefMapItem
+	(*OrderByExternalRefsResponseItem)(nil),       // 67: warehouse.selling.v1.OrderByExternalRefsResponseItem
+	(*OrderByExternalRefsResponseList)(nil),       // 68: warehouse.selling.v1.OrderByExternalRefsResponseList
+	(*OrderByExternalRefsResponse)(nil),           // 69: warehouse.selling.v1.OrderByExternalRefsResponse
+	(*OrderCreatorListFilter)(nil),                // 70: warehouse.selling.v1.OrderCreatorListFilter
+	(*OrderCreatorListFilterSort)(nil),            // 71: warehouse.selling.v1.OrderCreatorListFilterSort
+	(*OrderCreatorListRequest)(nil),               // 72: warehouse.selling.v1.OrderCreatorListRequest
+	(*OrderCreatorItem)(nil),                      // 73: warehouse.selling.v1.OrderCreatorItem
+	(*OrderCreatorMapItem)(nil),                   // 74: warehouse.selling.v1.OrderCreatorMapItem
+	(*OrderCreatorListResponseItem)(nil),          // 75: warehouse.selling.v1.OrderCreatorListResponseItem
+	(*OrderCreatorListResponse)(nil),              // 76: warehouse.selling.v1.OrderCreatorListResponse
+	(*OrderLabelsRequest)(nil),                    // 77: warehouse.selling.v1.OrderLabelsRequest
+	(*OrderLabelResult)(nil),                      // 78: warehouse.selling.v1.OrderLabelResult
+	(*OrderLabelsResponse)(nil),                   // 79: warehouse.selling.v1.OrderLabelsResponse
+	nil,                                           // 80: warehouse.selling.v1.OrderRowMapItem.MapDataEntry
+	nil,                                           // 81: warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry
+	nil,                                           // 82: warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry
+	nil,                                           // 83: warehouse.selling.v1.OrderRefMapItem.MapDataEntry
+	nil,                                           // 84: warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry
+	nil,                                           // 85: warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry
+	(*v1.CommonPagination)(nil),                   // 86: warehouse.common.v1.CommonPagination
+	(v11.Marketplace)(0),                          // 87: warehouse.marketplace.v1.Marketplace
+	(v1.CommonSortType)(0),                        // 88: warehouse.common.v1.CommonSortType
+	(v1.GeneralSort)(0),                           // 89: warehouse.common.v1.GeneralSort
+	(*v1.GeneralMapItem)(nil),                     // 90: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),                           // 91: warehouse.common.v1.PageInfo
 }
 var file_warehouse_selling_v1_order_proto_depIdxs = []int32{
-	0,  // 0: warehouse.selling.v1.OrderTimelineLog.status:type_name -> warehouse.selling.v1.OrderStatus
-	1,  // 1: warehouse.selling.v1.OrderTimelineLog.from:type_name -> warehouse.selling.v1.OrderTimelineFrom
-	0,  // 2: warehouse.selling.v1.Order.status:type_name -> warehouse.selling.v1.OrderStatus
-	11, // 3: warehouse.selling.v1.Order.items:type_name -> warehouse.selling.v1.OrderItem
-	10, // 4: warehouse.selling.v1.Order.timeline_logs:type_name -> warehouse.selling.v1.OrderTimelineLog
-	12, // 5: warehouse.selling.v1.Order.address:type_name -> warehouse.selling.v1.OrderAddress
-	13, // 6: warehouse.selling.v1.Order.receipt:type_name -> warehouse.selling.v1.OrderReceipt
-	13, // 7: warehouse.selling.v1.OrderCreateRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
-	11, // 8: warehouse.selling.v1.OrderCreateRequest.items:type_name -> warehouse.selling.v1.OrderItem
-	12, // 9: warehouse.selling.v1.OrderCreateRequest.address:type_name -> warehouse.selling.v1.OrderAddress
-	14, // 10: warehouse.selling.v1.OrderCreateResponse.order:type_name -> warehouse.selling.v1.Order
-	18, // 11: warehouse.selling.v1.OrderListRequest.filter:type_name -> warehouse.selling.v1.OrderListFilter
-	19, // 12: warehouse.selling.v1.OrderListRequest.sort:type_name -> warehouse.selling.v1.OrderListFilterSort
-	3,  // 13: warehouse.selling.v1.OrderListRequest.data_request:type_name -> warehouse.selling.v1.OrderListDataType
-	67, // 14: warehouse.selling.v1.OrderListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	0,  // 15: warehouse.selling.v1.OrderListFilter.status:type_name -> warehouse.selling.v1.OrderStatus
-	68, // 16: warehouse.selling.v1.OrderListFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
-	2,  // 17: warehouse.selling.v1.OrderListFilter.date_field:type_name -> warehouse.selling.v1.OrderDateField
-	69, // 18: warehouse.selling.v1.OrderListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	70, // 19: warehouse.selling.v1.OrderListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
-	4,  // 20: warehouse.selling.v1.OrderListFilterSort.order:type_name -> warehouse.selling.v1.OrderRowSort
-	61, // 21: warehouse.selling.v1.OrderRowMapItem.map_data:type_name -> warehouse.selling.v1.OrderRowMapItem.MapDataEntry
-	71, // 22: warehouse.selling.v1.OrderListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	20, // 23: warehouse.selling.v1.OrderListResponseItem.order:type_name -> warehouse.selling.v1.OrderRowMapItem
-	21, // 24: warehouse.selling.v1.OrderListResponse.items:type_name -> warehouse.selling.v1.OrderListResponseItem
-	72, // 25: warehouse.selling.v1.OrderListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	14, // 26: warehouse.selling.v1.OrderDetailResponse.order:type_name -> warehouse.selling.v1.Order
-	14, // 27: warehouse.selling.v1.OrderCancelResponse.order:type_name -> warehouse.selling.v1.Order
-	18, // 28: warehouse.selling.v1.OrderExportRequest.filter:type_name -> warehouse.selling.v1.OrderListFilter
-	5,  // 29: warehouse.selling.v1.OrderExportRequest.view:type_name -> warehouse.selling.v1.OrderExportView
-	0,  // 30: warehouse.selling.v1.OrderStatusChangeRequest.to:type_name -> warehouse.selling.v1.OrderStatus
-	31, // 31: warehouse.selling.v1.OrderStatusChangeResponse.results:type_name -> warehouse.selling.v1.OrderStatusChangeResult
-	0,  // 32: warehouse.selling.v1.OrderStatusChangeResult.status:type_name -> warehouse.selling.v1.OrderStatus
-	62, // 33: warehouse.selling.v1.OrderProductActivityMapItem.map_data:type_name -> warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry
-	34, // 34: warehouse.selling.v1.OrderProductActivityByIdsRequest.filter:type_name -> warehouse.selling.v1.OrderProductActivityByIdsFilter
-	6,  // 35: warehouse.selling.v1.OrderProductActivityByIdsRequest.data_request:type_name -> warehouse.selling.v1.OrderProductActivityDataType
-	33, // 36: warehouse.selling.v1.OrderProductActivityByIdsResponseItem.activity:type_name -> warehouse.selling.v1.OrderProductActivityMapItem
-	36, // 37: warehouse.selling.v1.OrderProductActivityByIdsResponseList.items:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponseItem
-	63, // 38: warehouse.selling.v1.OrderProductActivityByIdsResponse.items:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry
-	40, // 39: warehouse.selling.v1.OrderActivityStatResponse.preview:type_name -> warehouse.selling.v1.OrderActivityPreview
-	68, // 40: warehouse.selling.v1.OrderStatFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
-	2,  // 41: warehouse.selling.v1.OrderStatFilter.date_field:type_name -> warehouse.selling.v1.OrderDateField
-	42, // 42: warehouse.selling.v1.OrderStatRequest.filter:type_name -> warehouse.selling.v1.OrderStatFilter
-	0,  // 43: warehouse.selling.v1.OrderStatusCount.status:type_name -> warehouse.selling.v1.OrderStatus
-	45, // 44: warehouse.selling.v1.OrderStatResponse.preview:type_name -> warehouse.selling.v1.OrderStatPreview
-	44, // 45: warehouse.selling.v1.OrderStatResponse.by_status:type_name -> warehouse.selling.v1.OrderStatusCount
-	47, // 46: warehouse.selling.v1.OrderByExternalRefsRequest.filter:type_name -> warehouse.selling.v1.OrderByExternalRefsFilter
-	7,  // 47: warehouse.selling.v1.OrderByExternalRefsRequest.data_request:type_name -> warehouse.selling.v1.OrderByExternalRefsDataType
-	0,  // 48: warehouse.selling.v1.OrderRefItem.status:type_name -> warehouse.selling.v1.OrderStatus
-	64, // 49: warehouse.selling.v1.OrderRefMapItem.map_data:type_name -> warehouse.selling.v1.OrderRefMapItem.MapDataEntry
-	50, // 50: warehouse.selling.v1.OrderByExternalRefsResponseItem.order_ref:type_name -> warehouse.selling.v1.OrderRefMapItem
-	51, // 51: warehouse.selling.v1.OrderByExternalRefsResponseList.items:type_name -> warehouse.selling.v1.OrderByExternalRefsResponseItem
-	65, // 52: warehouse.selling.v1.OrderByExternalRefsResponse.items:type_name -> warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry
-	69, // 53: warehouse.selling.v1.OrderCreatorListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	9,  // 54: warehouse.selling.v1.OrderCreatorListFilterSort.creator:type_name -> warehouse.selling.v1.OrderCreatorSort
-	54, // 55: warehouse.selling.v1.OrderCreatorListRequest.filter:type_name -> warehouse.selling.v1.OrderCreatorListFilter
-	55, // 56: warehouse.selling.v1.OrderCreatorListRequest.sort:type_name -> warehouse.selling.v1.OrderCreatorListFilterSort
-	8,  // 57: warehouse.selling.v1.OrderCreatorListRequest.data_request:type_name -> warehouse.selling.v1.OrderCreatorListDataType
-	67, // 58: warehouse.selling.v1.OrderCreatorListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	66, // 59: warehouse.selling.v1.OrderCreatorMapItem.map_data:type_name -> warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry
-	58, // 60: warehouse.selling.v1.OrderCreatorListResponseItem.creator:type_name -> warehouse.selling.v1.OrderCreatorMapItem
-	59, // 61: warehouse.selling.v1.OrderCreatorListResponse.items:type_name -> warehouse.selling.v1.OrderCreatorListResponseItem
-	72, // 62: warehouse.selling.v1.OrderCreatorListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	14, // 63: warehouse.selling.v1.OrderRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.Order
-	32, // 64: warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderProductActivityItem
-	37, // 65: warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponseList
-	49, // 66: warehouse.selling.v1.OrderRefMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderRefItem
-	52, // 67: warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderByExternalRefsResponseList
-	57, // 68: warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderCreatorItem
-	15, // 69: warehouse.selling.v1.OrderService.OrderCreate:input_type -> warehouse.selling.v1.OrderCreateRequest
-	17, // 70: warehouse.selling.v1.OrderService.OrderList:input_type -> warehouse.selling.v1.OrderListRequest
-	23, // 71: warehouse.selling.v1.OrderService.OrderDetail:input_type -> warehouse.selling.v1.OrderDetailRequest
-	25, // 72: warehouse.selling.v1.OrderService.OrderCancel:input_type -> warehouse.selling.v1.OrderCancelRequest
-	27, // 73: warehouse.selling.v1.OrderService.OrderExport:input_type -> warehouse.selling.v1.OrderExportRequest
-	29, // 74: warehouse.selling.v1.OrderService.OrderStatusChange:input_type -> warehouse.selling.v1.OrderStatusChangeRequest
-	35, // 75: warehouse.selling.v1.OrderService.OrderProductActivityByIds:input_type -> warehouse.selling.v1.OrderProductActivityByIdsRequest
-	39, // 76: warehouse.selling.v1.OrderService.OrderActivityStat:input_type -> warehouse.selling.v1.OrderActivityStatRequest
-	43, // 77: warehouse.selling.v1.OrderService.OrderStat:input_type -> warehouse.selling.v1.OrderStatRequest
-	48, // 78: warehouse.selling.v1.OrderService.OrderByExternalRefs:input_type -> warehouse.selling.v1.OrderByExternalRefsRequest
-	56, // 79: warehouse.selling.v1.OrderService.OrderCreatorList:input_type -> warehouse.selling.v1.OrderCreatorListRequest
-	16, // 80: warehouse.selling.v1.OrderService.OrderCreate:output_type -> warehouse.selling.v1.OrderCreateResponse
-	22, // 81: warehouse.selling.v1.OrderService.OrderList:output_type -> warehouse.selling.v1.OrderListResponse
-	24, // 82: warehouse.selling.v1.OrderService.OrderDetail:output_type -> warehouse.selling.v1.OrderDetailResponse
-	26, // 83: warehouse.selling.v1.OrderService.OrderCancel:output_type -> warehouse.selling.v1.OrderCancelResponse
-	28, // 84: warehouse.selling.v1.OrderService.OrderExport:output_type -> warehouse.selling.v1.OrderExportResponse
-	30, // 85: warehouse.selling.v1.OrderService.OrderStatusChange:output_type -> warehouse.selling.v1.OrderStatusChangeResponse
-	38, // 86: warehouse.selling.v1.OrderService.OrderProductActivityByIds:output_type -> warehouse.selling.v1.OrderProductActivityByIdsResponse
-	41, // 87: warehouse.selling.v1.OrderService.OrderActivityStat:output_type -> warehouse.selling.v1.OrderActivityStatResponse
-	46, // 88: warehouse.selling.v1.OrderService.OrderStat:output_type -> warehouse.selling.v1.OrderStatResponse
-	53, // 89: warehouse.selling.v1.OrderService.OrderByExternalRefs:output_type -> warehouse.selling.v1.OrderByExternalRefsResponse
-	60, // 90: warehouse.selling.v1.OrderService.OrderCreatorList:output_type -> warehouse.selling.v1.OrderCreatorListResponse
-	80, // [80:91] is the sub-list for method output_type
-	69, // [69:80] is the sub-list for method input_type
-	69, // [69:69] is the sub-list for extension type_name
-	69, // [69:69] is the sub-list for extension extendee
-	0,  // [0:69] is the sub-list for field type_name
+	0,   // 0: warehouse.selling.v1.OrderTimelineLog.status:type_name -> warehouse.selling.v1.OrderStatus
+	1,   // 1: warehouse.selling.v1.OrderTimelineLog.from:type_name -> warehouse.selling.v1.OrderTimelineFrom
+	0,   // 2: warehouse.selling.v1.Order.status:type_name -> warehouse.selling.v1.OrderStatus
+	13,  // 3: warehouse.selling.v1.Order.items:type_name -> warehouse.selling.v1.OrderItem
+	12,  // 4: warehouse.selling.v1.Order.timeline_logs:type_name -> warehouse.selling.v1.OrderTimelineLog
+	14,  // 5: warehouse.selling.v1.Order.address:type_name -> warehouse.selling.v1.OrderAddress
+	15,  // 6: warehouse.selling.v1.Order.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	15,  // 7: warehouse.selling.v1.OrderCreateRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	13,  // 8: warehouse.selling.v1.OrderCreateRequest.items:type_name -> warehouse.selling.v1.OrderItem
+	14,  // 9: warehouse.selling.v1.OrderCreateRequest.address:type_name -> warehouse.selling.v1.OrderAddress
+	16,  // 10: warehouse.selling.v1.OrderCreateResponse.order:type_name -> warehouse.selling.v1.Order
+	20,  // 11: warehouse.selling.v1.OrderListRequest.filter:type_name -> warehouse.selling.v1.OrderListFilter
+	21,  // 12: warehouse.selling.v1.OrderListRequest.sort:type_name -> warehouse.selling.v1.OrderListFilterSort
+	3,   // 13: warehouse.selling.v1.OrderListRequest.data_request:type_name -> warehouse.selling.v1.OrderListDataType
+	86,  // 14: warehouse.selling.v1.OrderListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	0,   // 15: warehouse.selling.v1.OrderListFilter.status:type_name -> warehouse.selling.v1.OrderStatus
+	87,  // 16: warehouse.selling.v1.OrderListFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	2,   // 17: warehouse.selling.v1.OrderListFilter.date_field:type_name -> warehouse.selling.v1.OrderDateField
+	0,   // 18: warehouse.selling.v1.OrderListFilter.statuses:type_name -> warehouse.selling.v1.OrderStatus
+	88,  // 19: warehouse.selling.v1.OrderListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	89,  // 20: warehouse.selling.v1.OrderListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	4,   // 21: warehouse.selling.v1.OrderListFilterSort.order:type_name -> warehouse.selling.v1.OrderRowSort
+	80,  // 22: warehouse.selling.v1.OrderRowMapItem.map_data:type_name -> warehouse.selling.v1.OrderRowMapItem.MapDataEntry
+	90,  // 23: warehouse.selling.v1.OrderListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	22,  // 24: warehouse.selling.v1.OrderListResponseItem.order:type_name -> warehouse.selling.v1.OrderRowMapItem
+	23,  // 25: warehouse.selling.v1.OrderListResponse.items:type_name -> warehouse.selling.v1.OrderListResponseItem
+	91,  // 26: warehouse.selling.v1.OrderListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	16,  // 27: warehouse.selling.v1.OrderDetailResponse.order:type_name -> warehouse.selling.v1.Order
+	43,  // 28: warehouse.selling.v1.OrderDetailResponse.return_labels:type_name -> warehouse.selling.v1.OrderReturnLabel
+	16,  // 29: warehouse.selling.v1.OrderCancelResponse.order:type_name -> warehouse.selling.v1.Order
+	20,  // 30: warehouse.selling.v1.OrderExportRequest.filter:type_name -> warehouse.selling.v1.OrderListFilter
+	5,   // 31: warehouse.selling.v1.OrderExportRequest.view:type_name -> warehouse.selling.v1.OrderExportView
+	6,   // 32: warehouse.selling.v1.ShopeeOrderImportResponse.level:type_name -> warehouse.selling.v1.OrderImportLogLevel
+	31,  // 33: warehouse.selling.v1.ShopeeOrderImportResponse.tally:type_name -> warehouse.selling.v1.OrderImportTally
+	6,   // 34: warehouse.selling.v1.TiktokOrderImportResponse.level:type_name -> warehouse.selling.v1.OrderImportLogLevel
+	31,  // 35: warehouse.selling.v1.TiktokOrderImportResponse.tally:type_name -> warehouse.selling.v1.OrderImportTally
+	0,   // 36: warehouse.selling.v1.OrderStatusChangeRequest.to:type_name -> warehouse.selling.v1.OrderStatus
+	38,  // 37: warehouse.selling.v1.OrderStatusChangeResponse.results:type_name -> warehouse.selling.v1.OrderStatusChangeResult
+	0,   // 38: warehouse.selling.v1.OrderStatusChangeResult.status:type_name -> warehouse.selling.v1.OrderStatus
+	40,  // 39: warehouse.selling.v1.OrderReturnAcceptRequest.lines:type_name -> warehouse.selling.v1.OrderReturnAcceptLine
+	41,  // 40: warehouse.selling.v1.OrderReturnAcceptLine.placements:type_name -> warehouse.selling.v1.OrderReturnPlacement
+	16,  // 41: warehouse.selling.v1.OrderReturnAcceptResponse.order:type_name -> warehouse.selling.v1.Order
+	43,  // 42: warehouse.selling.v1.OrderReturnAcceptResponse.labels:type_name -> warehouse.selling.v1.OrderReturnLabel
+	12,  // 43: warehouse.selling.v1.OrderNoteCreateResponse.log:type_name -> warehouse.selling.v1.OrderTimelineLog
+	15,  // 44: warehouse.selling.v1.OrderReceiptUpdateRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	16,  // 45: warehouse.selling.v1.OrderReceiptUpdateResponse.order:type_name -> warehouse.selling.v1.Order
+	81,  // 46: warehouse.selling.v1.OrderProductActivityMapItem.map_data:type_name -> warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry
+	50,  // 47: warehouse.selling.v1.OrderProductActivityByIdsRequest.filter:type_name -> warehouse.selling.v1.OrderProductActivityByIdsFilter
+	7,   // 48: warehouse.selling.v1.OrderProductActivityByIdsRequest.data_request:type_name -> warehouse.selling.v1.OrderProductActivityDataType
+	49,  // 49: warehouse.selling.v1.OrderProductActivityByIdsResponseItem.activity:type_name -> warehouse.selling.v1.OrderProductActivityMapItem
+	52,  // 50: warehouse.selling.v1.OrderProductActivityByIdsResponseList.items:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponseItem
+	82,  // 51: warehouse.selling.v1.OrderProductActivityByIdsResponse.items:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry
+	56,  // 52: warehouse.selling.v1.OrderActivityStatResponse.preview:type_name -> warehouse.selling.v1.OrderActivityPreview
+	87,  // 53: warehouse.selling.v1.OrderStatFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	2,   // 54: warehouse.selling.v1.OrderStatFilter.date_field:type_name -> warehouse.selling.v1.OrderDateField
+	58,  // 55: warehouse.selling.v1.OrderStatRequest.filter:type_name -> warehouse.selling.v1.OrderStatFilter
+	0,   // 56: warehouse.selling.v1.OrderStatusCount.status:type_name -> warehouse.selling.v1.OrderStatus
+	61,  // 57: warehouse.selling.v1.OrderStatResponse.preview:type_name -> warehouse.selling.v1.OrderStatPreview
+	60,  // 58: warehouse.selling.v1.OrderStatResponse.by_status:type_name -> warehouse.selling.v1.OrderStatusCount
+	63,  // 59: warehouse.selling.v1.OrderByExternalRefsRequest.filter:type_name -> warehouse.selling.v1.OrderByExternalRefsFilter
+	8,   // 60: warehouse.selling.v1.OrderByExternalRefsRequest.data_request:type_name -> warehouse.selling.v1.OrderByExternalRefsDataType
+	0,   // 61: warehouse.selling.v1.OrderRefItem.status:type_name -> warehouse.selling.v1.OrderStatus
+	83,  // 62: warehouse.selling.v1.OrderRefMapItem.map_data:type_name -> warehouse.selling.v1.OrderRefMapItem.MapDataEntry
+	66,  // 63: warehouse.selling.v1.OrderByExternalRefsResponseItem.order_ref:type_name -> warehouse.selling.v1.OrderRefMapItem
+	67,  // 64: warehouse.selling.v1.OrderByExternalRefsResponseList.items:type_name -> warehouse.selling.v1.OrderByExternalRefsResponseItem
+	84,  // 65: warehouse.selling.v1.OrderByExternalRefsResponse.items:type_name -> warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry
+	88,  // 66: warehouse.selling.v1.OrderCreatorListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	10,  // 67: warehouse.selling.v1.OrderCreatorListFilterSort.creator:type_name -> warehouse.selling.v1.OrderCreatorSort
+	70,  // 68: warehouse.selling.v1.OrderCreatorListRequest.filter:type_name -> warehouse.selling.v1.OrderCreatorListFilter
+	71,  // 69: warehouse.selling.v1.OrderCreatorListRequest.sort:type_name -> warehouse.selling.v1.OrderCreatorListFilterSort
+	9,   // 70: warehouse.selling.v1.OrderCreatorListRequest.data_request:type_name -> warehouse.selling.v1.OrderCreatorListDataType
+	86,  // 71: warehouse.selling.v1.OrderCreatorListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	85,  // 72: warehouse.selling.v1.OrderCreatorMapItem.map_data:type_name -> warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry
+	74,  // 73: warehouse.selling.v1.OrderCreatorListResponseItem.creator:type_name -> warehouse.selling.v1.OrderCreatorMapItem
+	75,  // 74: warehouse.selling.v1.OrderCreatorListResponse.items:type_name -> warehouse.selling.v1.OrderCreatorListResponseItem
+	91,  // 75: warehouse.selling.v1.OrderCreatorListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	11,  // 76: warehouse.selling.v1.OrderLabelResult.reason:type_name -> warehouse.selling.v1.OrderLabelReason
+	78,  // 77: warehouse.selling.v1.OrderLabelsResponse.results:type_name -> warehouse.selling.v1.OrderLabelResult
+	16,  // 78: warehouse.selling.v1.OrderRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.Order
+	48,  // 79: warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderProductActivityItem
+	53,  // 80: warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponseList
+	65,  // 81: warehouse.selling.v1.OrderRefMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderRefItem
+	68,  // 82: warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderByExternalRefsResponseList
+	73,  // 83: warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderCreatorItem
+	17,  // 84: warehouse.selling.v1.OrderService.OrderCreate:input_type -> warehouse.selling.v1.OrderCreateRequest
+	19,  // 85: warehouse.selling.v1.OrderService.OrderList:input_type -> warehouse.selling.v1.OrderListRequest
+	25,  // 86: warehouse.selling.v1.OrderService.OrderDetail:input_type -> warehouse.selling.v1.OrderDetailRequest
+	27,  // 87: warehouse.selling.v1.OrderService.OrderCancel:input_type -> warehouse.selling.v1.OrderCancelRequest
+	29,  // 88: warehouse.selling.v1.OrderService.OrderExport:input_type -> warehouse.selling.v1.OrderExportRequest
+	36,  // 89: warehouse.selling.v1.OrderService.OrderStatusChange:input_type -> warehouse.selling.v1.OrderStatusChangeRequest
+	39,  // 90: warehouse.selling.v1.OrderService.OrderReturnAccept:input_type -> warehouse.selling.v1.OrderReturnAcceptRequest
+	44,  // 91: warehouse.selling.v1.OrderService.OrderNoteCreate:input_type -> warehouse.selling.v1.OrderNoteCreateRequest
+	46,  // 92: warehouse.selling.v1.OrderService.OrderReceiptUpdate:input_type -> warehouse.selling.v1.OrderReceiptUpdateRequest
+	32,  // 93: warehouse.selling.v1.OrderService.ShopeeOrderImport:input_type -> warehouse.selling.v1.ShopeeOrderImportRequest
+	34,  // 94: warehouse.selling.v1.OrderService.TiktokOrderImport:input_type -> warehouse.selling.v1.TiktokOrderImportRequest
+	51,  // 95: warehouse.selling.v1.OrderService.OrderProductActivityByIds:input_type -> warehouse.selling.v1.OrderProductActivityByIdsRequest
+	55,  // 96: warehouse.selling.v1.OrderService.OrderActivityStat:input_type -> warehouse.selling.v1.OrderActivityStatRequest
+	59,  // 97: warehouse.selling.v1.OrderService.OrderStat:input_type -> warehouse.selling.v1.OrderStatRequest
+	64,  // 98: warehouse.selling.v1.OrderService.OrderByExternalRefs:input_type -> warehouse.selling.v1.OrderByExternalRefsRequest
+	72,  // 99: warehouse.selling.v1.OrderService.OrderCreatorList:input_type -> warehouse.selling.v1.OrderCreatorListRequest
+	77,  // 100: warehouse.selling.v1.OrderService.OrderLabels:input_type -> warehouse.selling.v1.OrderLabelsRequest
+	18,  // 101: warehouse.selling.v1.OrderService.OrderCreate:output_type -> warehouse.selling.v1.OrderCreateResponse
+	24,  // 102: warehouse.selling.v1.OrderService.OrderList:output_type -> warehouse.selling.v1.OrderListResponse
+	26,  // 103: warehouse.selling.v1.OrderService.OrderDetail:output_type -> warehouse.selling.v1.OrderDetailResponse
+	28,  // 104: warehouse.selling.v1.OrderService.OrderCancel:output_type -> warehouse.selling.v1.OrderCancelResponse
+	30,  // 105: warehouse.selling.v1.OrderService.OrderExport:output_type -> warehouse.selling.v1.OrderExportResponse
+	37,  // 106: warehouse.selling.v1.OrderService.OrderStatusChange:output_type -> warehouse.selling.v1.OrderStatusChangeResponse
+	42,  // 107: warehouse.selling.v1.OrderService.OrderReturnAccept:output_type -> warehouse.selling.v1.OrderReturnAcceptResponse
+	45,  // 108: warehouse.selling.v1.OrderService.OrderNoteCreate:output_type -> warehouse.selling.v1.OrderNoteCreateResponse
+	47,  // 109: warehouse.selling.v1.OrderService.OrderReceiptUpdate:output_type -> warehouse.selling.v1.OrderReceiptUpdateResponse
+	33,  // 110: warehouse.selling.v1.OrderService.ShopeeOrderImport:output_type -> warehouse.selling.v1.ShopeeOrderImportResponse
+	35,  // 111: warehouse.selling.v1.OrderService.TiktokOrderImport:output_type -> warehouse.selling.v1.TiktokOrderImportResponse
+	54,  // 112: warehouse.selling.v1.OrderService.OrderProductActivityByIds:output_type -> warehouse.selling.v1.OrderProductActivityByIdsResponse
+	57,  // 113: warehouse.selling.v1.OrderService.OrderActivityStat:output_type -> warehouse.selling.v1.OrderActivityStatResponse
+	62,  // 114: warehouse.selling.v1.OrderService.OrderStat:output_type -> warehouse.selling.v1.OrderStatResponse
+	69,  // 115: warehouse.selling.v1.OrderService.OrderByExternalRefs:output_type -> warehouse.selling.v1.OrderByExternalRefsResponse
+	76,  // 116: warehouse.selling.v1.OrderService.OrderCreatorList:output_type -> warehouse.selling.v1.OrderCreatorListResponse
+	79,  // 117: warehouse.selling.v1.OrderService.OrderLabels:output_type -> warehouse.selling.v1.OrderLabelsResponse
+	101, // [101:118] is the sub-list for method output_type
+	84,  // [84:101] is the sub-list for method input_type
+	84,  // [84:84] is the sub-list for extension type_name
+	84,  // [84:84] is the sub-list for extension extendee
+	0,   // [0:84] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_selling_v1_order_proto_init() }
@@ -4923,6 +6574,7 @@ func file_warehouse_selling_v1_order_proto_init() {
 	if File_warehouse_selling_v1_order_proto != nil {
 		return
 	}
+	file_warehouse_selling_v1_order_proto_msgTypes[1].OneofWrappers = []any{}
 	file_warehouse_selling_v1_order_proto_msgTypes[4].OneofWrappers = []any{}
 	file_warehouse_selling_v1_order_proto_msgTypes[9].OneofWrappers = []any{
 		(*OrderListFilterSort_General)(nil),
@@ -4932,16 +6584,17 @@ func file_warehouse_selling_v1_order_proto_init() {
 		(*OrderListResponseItem_General)(nil),
 		(*OrderListResponseItem_Order)(nil),
 	}
-	file_warehouse_selling_v1_order_proto_msgTypes[26].OneofWrappers = []any{
+	file_warehouse_selling_v1_order_proto_msgTypes[34].OneofWrappers = []any{}
+	file_warehouse_selling_v1_order_proto_msgTypes[40].OneofWrappers = []any{
 		(*OrderProductActivityByIdsResponseItem_Activity)(nil),
 	}
-	file_warehouse_selling_v1_order_proto_msgTypes[41].OneofWrappers = []any{
+	file_warehouse_selling_v1_order_proto_msgTypes[55].OneofWrappers = []any{
 		(*OrderByExternalRefsResponseItem_OrderRef)(nil),
 	}
-	file_warehouse_selling_v1_order_proto_msgTypes[45].OneofWrappers = []any{
+	file_warehouse_selling_v1_order_proto_msgTypes[59].OneofWrappers = []any{
 		(*OrderCreatorListFilterSort_Creator)(nil),
 	}
-	file_warehouse_selling_v1_order_proto_msgTypes[49].OneofWrappers = []any{
+	file_warehouse_selling_v1_order_proto_msgTypes[63].OneofWrappers = []any{
 		(*OrderCreatorListResponseItem_Creator)(nil),
 	}
 	type x struct{}
@@ -4949,8 +6602,8 @@ func file_warehouse_selling_v1_order_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_selling_v1_order_proto_rawDesc), len(file_warehouse_selling_v1_order_proto_rawDesc)),
-			NumEnums:      10,
-			NumMessages:   57,
+			NumEnums:      12,
+			NumMessages:   74,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

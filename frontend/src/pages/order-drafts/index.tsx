@@ -12,13 +12,11 @@ import {
   IconButton,
   Menu,
   Portal,
-  Spacer,
-  Spinner,
   Stack,
   Table,
   Text,
 } from "@chakra-ui/react";
-import { Eye, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { Eye, FilePen, MoreHorizontal, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { Pagination } from "../../components/chrome/Pagination";
@@ -26,45 +24,44 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import type { OrderDraft } from "../../gen/warehouse/selling/v1/order_draft_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { useTeam } from "../../features/team/TeamContext";
+import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { draftGaps } from "../../features/orderDrafts/draftReadiness";
 import {
   useDeleteOrderDrafts,
   useOldestOrderDraft,
   useOrderDrafts,
 } from "../../features/orderDrafts/queries";
-import { NO_ORDER_FILTERS, useOrderStat } from "../../features/orders/queries";
-import { summariseOrderStat } from "../../features/orders/stat";
-import { ORDER_STATUS_TABS, orderTab } from "../../features/orders/statusTabs";
-import { OrderTabs } from "../../features/orders/OrderTabs";
-import { DRAFTS_TAB, StageTabs } from "../../features/orders/StageTabs";
-import { ALL_STAGE, ORDER_STAGES, orderStage } from "../../features/orders/stages";
 import { CreatedCell, DateCell, OrderRefCell, OwnerCell } from "../../features/orders/OrderRowCells";
 import { useShopOptions } from "../../features/shops/queries";
 import { useActors } from "../../features/users/queries";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
-import { ORDER_DRAFTS_PENDING } from "./pending";
 import { DraftSummary } from "./components/DraftSummary";
+import { EmptyHint } from "../../components/feedback/EmptyHint";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
+import { useIsMobile } from "../../layouts/shell";
+import { CompactActions } from "../../components/chrome/CompactActions";
+import { personName } from "../../lib/users";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 // OrderDraftsPage lists the CALLER'S OWN drafts (#195) — incomplete orders pushed in by a
 // third-party app or saved from the order form, waiting for somebody here to finish them.
 //
-// IT IS THE DRAFTS TAB OF THE ORDER LIST (owner: *"draft sesuaikan dengan all, tapi jelas tidak
-// selengkap di sana"* — `the-draft-list-is-the-drafts-tab`). Same heading, same tab strip, same row
-// grammar as the seller's `/orders`: the reference with a second line under it, the shop, when it was
-// written and by whom, a kebab. Only the columns a draft can honestly fill — a draft has no status, no
-// resi, no marketplace date, no cost and no marketplace total, so those columns are simply absent
-// rather than a row of dashes. Nothing on the row is invented, so nothing on it carries a ⚠.
+// A LIST OF ITS OWN (owner: *"draft perlu dipisahkan dari list pesanan, dia jadi list sendiri"*,
+// `the-drafts-are-a-list-of-their-own`) — its own title, reached from the menu (Pesanan ▸ Daftar · Draf), no longer a
+// tab of the order list. The ROW keeps the order list's grammar (`the-draft-list-is-the-drafts-tab` decided it): the
+// reference with a second line under it, the shop, when it was written and by whom, a kebab. Only the columns a draft
+// can honestly fill — no status, resi, marketplace date, cost or marketplace total — so nothing on the row is invented.
 //
-// It keeps its OWN ROUTE — deep links, the draft detail's Back and the order form's redirect all point
-// here — and the one thing the order table does not have: selection and bulk delete. Nothing expires,
-// and an app pushing continuously fills this list far faster than a person finishes one, so pruning is
-// load-bearing, not a convenience.
+// A row opens the draft IN THE ORDER FORM (`the-draft-opens-in-the-order-form`). The one thing the order table does
+// not have: selection and bulk delete. Nothing expires, and an app pushing continuously fills this list far faster than
+// a person finishes one, so pruning is load-bearing, not a convenience.
 export function OrderDraftsPage() {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
   const { current } = useTeam();
+  // A draft opens in the order FORM (a write route), so while the admin team monitors the team the list is read in
+  // place: no ticks, no delete, no row that opens a form it cannot submit.
+  const writable = canWrite(current);
   const navigate = useNavigate();
 
   const [page, setPage] = useState(1);
@@ -79,11 +76,6 @@ export function OrderDraftsPage() {
   const oldest = useOldestOrderDraft(teamId);
   const remove = useDeleteOrderDrafts();
 
-  // The counts on the strip's other tabs. The same query the order list runs with no filters, so the
-  // two strips cannot show different numbers for the same team.
-  const statQuery = useOrderStat({ teamId, filters: NO_ORDER_FILTERS });
-  const stat = summariseOrderStat(statQuery.data);
-
   const drafts = query.data?.drafts ?? [];
   const totalItems = query.data?.totalItems ?? 0;
   const loading = query.isPending;
@@ -95,45 +87,8 @@ export function OrderDraftsPage() {
   const shopOf = (id: bigint) => shopOptions.data?.find((shop) => shop.id === id);
   const actors = useActors(drafts.map((d) => d.authorUserId));
 
-  // ⚠ A WAREHOUSE KEEPS THE OLD STRIP. Its own order list still draws the six proto statuses
-  // (`the-two-ends-are-two-screens`); swapping the strip on the way in here would be the same jolt this
-  // page was rebuilt to remove, only from the other side.
+  // A warehouse never has a draft — no summary or marks for it, only the (empty) list.
   const warehouse = current?.teamType === TeamType.WAREHOUSE;
-
-  // A stage sums every proto status it covers — the seller list's rule, copied because it is the same
-  // strip and must count the same way.
-  function stageCount(value: string): number {
-    if (value === ALL_STAGE) {
-      return ORDER_STAGES.reduce(
-        (sum, item) => sum + item.statuses.reduce((n, s) => n + stat.count(s), 0),
-        0,
-      );
-    }
-
-    const item = orderStage(value);
-
-    return item ? item.statuses.reduce((n, s) => n + stat.count(s), 0) : 0;
-  }
-
-  function statusCount(value: string): number {
-    const item = orderTab(value);
-
-    if (item.value === "all") {
-      return ORDER_STATUS_TABS.reduce(
-        (sum, other) => (other.value === "all" ? sum : sum + stat.count(other.status)),
-        0,
-      );
-    }
-
-    return stat.count(item.status);
-  }
-
-  // Any other tab LEAVES, and lands on the tab that was clicked — `?status=` carries it.
-  function leaveTo(value: string) {
-    if (value !== DRAFTS_TAB) {
-      void navigate(`/orders?status=${value}`);
-    }
-  }
 
   // The selection is held as ids rather than as a per-row flag so it survives a refetch — a delete
   // that reorders the page must not silently transfer a tick from one draft to another.
@@ -209,66 +164,60 @@ export function OrderDraftsPage() {
   }
 
   return (
-    <Stack gap="section">
-      {!warehouse && <NotImplementedSummary list={ORDER_DRAFTS_PENDING} />}
+    // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
+    <Stack gap="section" animationStyle="enter">
+      {/* ITS OWN TITLE, the subtitle under it (the-drafts-are-a-list-of-their-own) — no longer the order list's heading over
+          a Drafts tab. */}
+      <Flex align="flex-start" gap="card" wrap={isMobile ? "nowrap" : "wrap"}>
+        <Stack gap="1" flex="1 1 16rem" minW="0">
+          <Flex align="center" gap="2" wrap="wrap">
+            <Heading size="md" data-testid="order-drafts-heading">
+              {t("orderDrafts.title")}
+            </Heading>
+            <Badge colorPalette="brand">
+              {current.teamName || t("orders.teamFallback", { id: current.teamId.toString() })}
+            </Badge>
+          </Flex>
+          <Text color="fg.muted" fontSize="sm" data-testid="order-drafts-subtitle">
+            {t("orderDrafts.intro")}
+          </Text>
+        </Stack>
 
-      {/* The ORDERS heading, not this screen's own (owner). Drafts is a tab of that screen, and a tab
-          that changed the page title would read as having navigated somewhere else. */}
-      <Flex align="center" gap="card" wrap="wrap">
-        <Heading size="md">{t("orders.title")}</Heading>
-        <Badge colorPalette="brand">
-          {current.teamName || t("orders.teamFallback", { id: current.teamId.toString() })}
-        </Badge>
-        <Spacer />
-
-        <Flex gap="2" align="center" wrap="wrap">
-          {selected.size > 0 && (
+        {/* ON A PHONE THE ACTIONS ARE ICONS, AND PAST TWO THEY FOLD INTO ⋯ (a-phone-header-action-is-an-icon) — labelled
+            buttons wrapped onto rows of their own. The desktop keeps its labelled buttons. */}
+        {!writable ? null : isMobile ? (
+          <CompactActions
+            menuLabel={t("orders.actions")}
+            actions={[
+              selected.size > 0 && {
+                id: "delete",
+                label: t("orderDrafts.deleteSelected", { count: selected.size }),
+                icon: Trash2,
+                danger: true,
+                testId: "delete-selected-drafts",
+                onClick: () => setConfirmOpen(true),
+              },
+            ]}
+          />
+        ) : (
+          selected.size > 0 && (
             <Button
               size="xs"
               colorPalette="error"
+              flexShrink={0}
               data-testid="delete-selected-drafts"
               onClick={() => setConfirmOpen(true)}
             >
               <Icon as={Trash2} boxSize="4" />
               {t("orderDrafts.deleteSelected", { count: selected.size })}
             </Button>
-          )}
-
-          {/* The order list's one committing action, in the same place. Export and Import are not
-              here — neither means anything for a draft. */}
-          {!warehouse && (
-            <Button
-              size="xs"
-              colorPalette="brand"
-              data-testid="open-create-order"
-              onClick={() => navigate("/orders/new")}
-            >
-              <Icon as={Plus} boxSize="4" />
-              {t("orders.newOrder")}
-            </Button>
-          )}
-        </Flex>
+          )
+        )}
       </Flex>
 
-      {/* THE SAME STRIP AS THE ORDER LIST, with Drafts active. */}
-      {warehouse ? (
-        <OrderTabs value={DRAFTS_TAB} count={statusCount} draftCount={totalItems} onSelect={leaveTo} />
-      ) : (
-        <StageTabs
-          value={DRAFTS_TAB}
-          count={stageCount}
-          draftCount={totalItems}
-          onSelect={leaveTo}
-        />
-      )}
-
-      <Text color="fg.muted" fontSize="sm">
-        {t("orderDrafts.intro")}
-      </Text>
-
-      {/* Under the strip, where the order list keeps its summary — and, like it, controlling nothing. */}
+      {/* Under the title, as the order list keeps its summary — and, like it, controlling nothing. */}
       {!warehouse && !loading && (
-        <DraftSummary total={totalItems} oldest={oldest.data} page={drafts} />
+        <DraftSummary total={totalItems} oldest={oldest.data} ready={query.data?.readyCount ?? 0} />
       )}
 
       {error && (
@@ -277,9 +226,11 @@ export function OrderDraftsPage() {
         </Text>
       )}
 
+      {/* The first load shows the table's shape and its rows fade in, once (motion-is-small-quick-and-shared). */}
       {loading ? (
-        <Spinner colorPalette="brand" />
+        <ListSkeleton testId="order-drafts-loading" />
       ) : (
+        <Box animationStyle="swap">
         <RefreshOverlay busy={query.isFetching && !query.isPending}>
           {/* A table scrolls inside its own box on a phone; the page never scrolls sideways. */}
           <Box overflowX="auto" w="full" maxW="full" minW="0">
@@ -287,6 +238,7 @@ export function OrderDraftsPage() {
               <Table.Header>
                 <Table.Row>
                   <Table.ColumnHeader width="1">
+                    {writable && (
                     <Checkbox.Root
                       size="sm"
                       checked={allOnPageSelected}
@@ -297,6 +249,7 @@ export function OrderDraftsPage() {
                       <Checkbox.HiddenInput />
                       <Checkbox.Control />
                     </Checkbox.Root>
+                    )}
                   </Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orderDrafts.reference")}</Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orders.shop")}</Table.ColumnHeader>
@@ -311,18 +264,19 @@ export function OrderDraftsPage() {
               <Table.Body>
                 {drafts.map((d) => {
                   const gaps = draftGaps(d);
-                  const author = actors.data?.get(d.authorUserId.toString())?.name ?? "";
+                  const author = personName(actors.data?.get(d.authorUserId.toString()));
 
                   return (
                     <Table.Row
                       key={d.id.toString()}
-                      cursor="pointer"
+                      cursor={writable ? "pointer" : undefined}
                       _hover={{ bg: "bg.muted" }}
                       data-testid={`draft-row-${d.id}`}
-                      onClick={() => navigate(`/order-drafts/${d.id}`)}
+                      onClick={writable ? () => navigate(`/orders/new?draft=${d.id}`) : undefined}
                     >
                       {/* ⚠ STOPS THE ROW'S NAVIGATE — ticking a box must not open the draft. */}
                       <Table.Cell onClick={(e) => e.stopPropagation()}>
+                        {writable && (
                         <Checkbox.Root
                           size="sm"
                           checked={selected.has(d.id.toString())}
@@ -333,6 +287,7 @@ export function OrderDraftsPage() {
                           <Checkbox.HiddenInput />
                           <Checkbox.Control />
                         </Checkbox.Root>
+                        )}
                       </Table.Cell>
 
                       {/* THE REFERENCE, and under it WHAT IS LEFT — where the order list puts the
@@ -367,7 +322,14 @@ export function OrderDraftsPage() {
                       </Table.Cell>
 
                       <Table.Cell>
-                        <CreatedCell unix={d.createdAtUnix} by={author} />
+                        {/* `manual` is the build's form-made draft, not an app, so it names none
+                            (the-draft-row-names-the-person-and-the-app). */}
+                        <CreatedCell
+                          unix={d.createdAtUnix}
+                          by={author}
+                          via={d.source === "manual" ? "" : d.source}
+                          isOverride={d.isOverride}
+                        />
                       </Table.Cell>
 
                       <Table.Cell>
@@ -375,19 +337,13 @@ export function OrderDraftsPage() {
                       </Table.Cell>
 
                       <Table.Cell>
-                        {d.unmappedItemCount > 0 ? (
-                          <Badge colorPalette="warning" data-testid={`draft-unmapped-${d.id}`}>
-                            {t("orderDrafts.unmappedOf", {
-                              unmapped: d.unmappedItemCount,
-                              total: d.itemCount,
-                            })}
-                          </Badge>
-                        ) : (
-                          <Text>{d.itemCount}</Text>
-                        )}
+                        {/* The line count only — a draft stores no mapping, so the list counts none
+                            (the-drafts-list-counts-no-mapping). */}
+                        <Text data-testid={`draft-lines-${d.id}`}>{d.itemCount}</Text>
                       </Table.Cell>
 
                       <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
+                        {writable && (
                         <Menu.Root>
                           <Menu.Trigger asChild>
                             <IconButton
@@ -406,7 +362,7 @@ export function OrderDraftsPage() {
                                 <Menu.Item
                                   value="open"
                                   data-testid={`draft-open-${d.id}`}
-                                  onClick={() => navigate(`/order-drafts/${d.id}`)}
+                                  onClick={() => navigate(`/orders/new?draft=${d.id}`)}
                                 >
                                   <Icon as={Eye} boxSize="4" />
                                   {t("orders.viewDetail")}
@@ -424,6 +380,7 @@ export function OrderDraftsPage() {
                             </Menu.Positioner>
                           </Portal>
                         </Menu.Root>
+                        )}
                       </Table.Cell>
                     </Table.Row>
                   );
@@ -432,12 +389,16 @@ export function OrderDraftsPage() {
             </Table.Root>
           </Box>
         </RefreshOverlay>
+        </Box>
       )}
 
       {!loading && drafts.length === 0 && !error && (
-        <Text color="fg.muted" data-testid="order-drafts-empty">
-          {t("orderDrafts.noDrafts")}
-        </Text>
+        <EmptyHint
+          icon={FilePen}
+          title={t("orderDrafts.noDrafts")}
+          description={t("orderDrafts.noDraftsHint")}
+          testId="order-drafts-empty"
+        />
       )}
 
       {!loading && (

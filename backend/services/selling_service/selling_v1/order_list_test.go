@@ -251,12 +251,15 @@ func TestOrderList_FiltersByProduct(t *testing.T) {
 
 	// An order for the product we are asking about, listing it TWICE.
 	twice, err := svc.OrderCreate(ctx, connect.NewRequest(&sellingv1.OrderCreateRequest{
+		ShipmentChannelId:     testShipmentChannel,
+		IdempotencyKey:        newOrderKey(),
 		PlatformCreatedAtUnix: testPlatformDate,
+		PlatformTotal:         testPlatformTotal,
 		TeamId:                2, ShopId: shop, WarehouseId: testWarehouse,
-		CustomerName: "Budi", Subtotal: 20000, Total: 20000,
+		CustomerName: "Budi",
 		Items: []*sellingv1.OrderItem{
-			{ProductId: wanted, Sku: "SKU1", Name: "Widget", Quantity: 1, UnitPrice: 10000},
-			{ProductId: wanted, Sku: "SKU1", Name: "Widget", Quantity: 1, UnitPrice: 10000},
+			{ProductId: wanted, ProductCode: "SKU1", Name: "Widget", Quantity: 1},
+			{ProductId: wanted, ProductCode: "SKU1", Name: "Widget", Quantity: 1},
 		},
 	}))
 	if err != nil {
@@ -265,11 +268,14 @@ func TestOrderList_FiltersByProduct(t *testing.T) {
 
 	// And one for a different product entirely.
 	_, err = svc.OrderCreate(ctx, connect.NewRequest(&sellingv1.OrderCreateRequest{
+		ShipmentChannelId:     testShipmentChannel,
+		IdempotencyKey:        newOrderKey(),
 		PlatformCreatedAtUnix: testPlatformDate,
+		PlatformTotal:         testPlatformTotal,
 		TeamId:                2, ShopId: shop, WarehouseId: testWarehouse,
-		CustomerName: "Siti", Subtotal: 5000, Total: 5000,
+		CustomerName: "Siti",
 		Items: []*sellingv1.OrderItem{
-			{ProductId: other, Sku: "SKU2", Name: "Gadget", Quantity: 1, UnitPrice: 5000},
+			{ProductId: other, ProductCode: "SKU2", Name: "Gadget", Quantity: 1},
 		},
 	}))
 	if err != nil {
@@ -304,5 +310,39 @@ func TestOrderList_FiltersByProduct(t *testing.T) {
 	all := listOrders(t, svc, 2, sellingv1.OrderStatus_ORDER_STATUS_UNSPECIFIED)
 	if len(orderRows(all)) != 2 {
 		t.Fatalf("unfiltered list holds %d orders, want 2", len(orderRows(all)))
+	}
+}
+
+// THE LIST READS THE OVERRIDE STAMP (an-override-shows-a-platform-badge): the order Root placed from outside team 2 reads
+// is_override beside its creator — the "by Root team" badge on the list's Created cell — and the CS's order does not.
+func TestOrderList_ReadsTheOverrideStamp(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+	shopID := insertShop(t, db, 2, "Shop", "S1", "shopee")
+
+	byRoot, err := svc.OrderCreate(asScoped(1, 2, rootOutside), connect.NewRequest(orderReq(shopID)))
+	if err != nil {
+		t.Fatalf("OrderCreate as root: %v", err)
+	}
+
+	byCS, err := svc.OrderCreate(asScoped(7, 2, sellingCS), connect.NewRequest(orderReq(shopID)))
+	if err != nil {
+		t.Fatalf("OrderCreate as CS: %v", err)
+	}
+
+	want := map[uint64]bool{
+		byRoot.Msg.GetOrder().GetId(): true,
+		byCS.Msg.GetOrder().GetId():   false,
+	}
+
+	rows := orderRows(listOrders(t, svc, 2, sellingv1.OrderStatus_ORDER_STATUS_UNSPECIFIED))
+	if len(rows) != 2 {
+		t.Fatalf("listed %d orders, want 2", len(rows))
+	}
+
+	for _, o := range rows {
+		if o.GetIsOverride() != want[o.GetId()] {
+			t.Errorf("order %d is_override = %v, want %v", o.GetId(), o.GetIsOverride(), want[o.GetId()])
+		}
 	}
 }

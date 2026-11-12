@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { personName } from "../../lib/users";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Button, Flex, Group, Heading, Spacer, Stack, Text } from "@chakra-ui/react";
 
 import { rpcError } from "../../api/clients";
+import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { Pagination } from "../../components/chrome/Pagination";
-import { DateRangePicker } from "../../components/datetime/DateRangePicker";
+import { DateRangePicker, LAST_MONTH } from "../../components/datetime/DateRangePicker";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { PeriodGrainPicker } from "../../components/datetime/PeriodGrainPicker";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
@@ -14,16 +16,23 @@ import {
   useSettlementSummary,
   type SettlementGroupBy,
 } from "../../features/settlement/analytics";
-import { windowOf } from "../../features/settlement/window";
+import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { useShopOptions } from "../../features/shops/queries";
 import { useTeam } from "../../features/team/TeamContext";
 import { useActors } from "../../features/users/queries";
 import type { PeriodGrain } from "../../lib/period";
+import { dateRangeCodec, oneOfCodec, useUrlState } from "../../lib/urlState";
 import { GroupTable } from "./components/GroupTable";
 import { ReportSummary } from "./components/ReportSummary";
 import { SeriesTable } from "./components/SeriesTable";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
+import { MAX_PERIOD_DAYS, spanDays } from "../../lib/period";
+import { formatUnixDateTimeShort } from "../../lib/datetime";
 
 const PAGE_SIZE = 20;
+
+const GRAIN_CODEC = oneOfCodec<PeriodGrain>(["day", "month", "year"]);
+const GROUP_CODEC = oneOfCodec<SettlementGroupBy>(["shop", "user"]);
 
 // SettlementReportPage — what the marketplace actually paid, against what buyers paid, over time
 // (docs/business/settlement/analytic_context.md).
@@ -39,15 +48,20 @@ const PAGE_SIZE = 20;
 // so it is labelled "position to date", and Withdrawn stands beside Received
 // (#the-report-headline-is-position-to-date).
 //
-// ⚠ EVERY FIGURE IS FOLDED, not live. The reports are built from the ledger through the broker, so a
-// post made a moment ago can take a moment to appear here — the order page's ledger tab is the live view.
+// ⚠ EVERY FIGURE IS FOLDED, not live, and SERVED — settlement_service's `metrics/settlement`, the same figures the
+// Analytic screen reads (settlement-serves-its-headline-and-its-breakdown). The reports are built from the ledger
+// through the broker, so a post made a moment ago can take a moment to appear here — the order page's ledger tab is
+// the live view.
 export function SettlementReportPage() {
   const { current } = useTeam();
   const { t } = useTranslation();
 
-  const [grain, setGrain] = useState<PeriodGrain>("day");
-  const [range, setRange] = useState<DateRange>({ kind: "relative", days: 30 });
-  const [groupBy, setGroupBy] = useState<SettlementGroupBy>("shop");
+  // THE WINDOW, THE GRAIN AND THE RANKING LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh opens the same
+  // report. The pages do not.
+  const [grain, setGrain] = useUrlState<PeriodGrain>("grain", "day", GRAIN_CODEC);
+  const [range, setRange] = useUrlState<DateRange>("range", LAST_MONTH, dateRangeCodec);
+  const [groupBy, setGroupBy] = useUrlState<SettlementGroupBy>("group", "shop", GROUP_CODEC);
+  const [shownGroupBy, setShownGroupBy] = useState<SettlementGroupBy>(groupBy);
   const [seriesPage, setSeriesPage] = useState(1);
   const [groupPage, setGroupPage] = useState(1);
 
@@ -69,8 +83,14 @@ export function SettlementReportPage() {
   };
 
   const teamId = current?.teamId;
-  const { from, to } = windowOf(range);
-  const valid = from !== "" && to !== "" && from <= to;
+  // THE WINDOW IS JAKARTA DAYS (backlog #36, the-system-runs-on-jakarta-time): the report buckets by `posted_on`, a
+  // Jakarta day, so a relative range counts back from Jakarta's today — never the viewer's midnight.
+  const { from, to } = jakartaWindowOf(range);
+  // A YEAR AT MOST (a-metric-reads-at-most-a-year) — the server refuses a longer range, so it is not sent, and the line
+  // under the picker says why rather than showing a refusal.
+  const span = spanDays(from, to);
+  const tooLong = span > MAX_PERIOD_DAYS;
+  const valid = from !== "" && to !== "" && from <= to && !tooLong;
 
   const summary = useSettlementSummary({ teamId, from, to, valid });
   const series = useSettlementSeries({
@@ -98,16 +118,14 @@ export function SettlementReportPage() {
   const rankedUsers = groupBy === "user" ? (groups.data?.rows ?? []).map((row) => row.id) : [];
   const actors = useActors(rankedUsers);
 
+  // A row with no person recorded is not a row of the person ranking — the service leaves it out of that group and
+  // counts it everywhere else (one-settlement-metric-reads-both-tables), so the headline still holds it.
   const nameOf = (id: bigint): string => {
     if (groupBy === "shop") {
       return shops.data?.find((shop) => shop.id === id)?.name ?? `#${id}`;
     }
 
-    // 0 is "not recorded" — an order opened with no creator — and it is a row of its own, so user
-    // totals still add up to the team's.
-    if (id === 0n) return t("settlementReport.unattributed");
-
-    return actors.data?.get(id.toString())?.name ?? `#${id}`;
+    return personName(actors.data?.get(id.toString()), `#${id}`);
   };
 
   if (!current) {
@@ -121,8 +139,14 @@ export function SettlementReportPage() {
 
   const error = [summary, series, groups].find((query) => query.isError)?.error;
 
+  // The grouping the rows ON SCREEN are in — what the table's fade is keyed on.
+  if (!groups.isPending && !groups.isPlaceholderData && shownGroupBy !== groupBy) {
+    setShownGroupBy(groupBy);
+  }
+
   return (
-    <Stack gap="section" data-testid="settlement-report-page">
+    // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
+    <Stack gap="section" animationStyle="enter" data-testid="settlement-report-page">
       <Flex align="center" gap="card" wrap="wrap">
         <Heading size="md">{t("settlementReport.title")}</Heading>
         <Badge colorPalette="brand">{current.teamName}</Badge>
@@ -137,7 +161,9 @@ export function SettlementReportPage() {
 
       {!valid && (
         <Text fontSize="sm" color="fg.error" data-testid="report-range-invalid">
-          {t("settlementReport.rangeInvalid")}
+          {tooLong
+            ? t("settlementReport.rangeTooLong", { days: span, max: MAX_PERIOD_DAYS })
+            : t("settlementReport.rangeInvalid")}
         </Text>
       )}
 
@@ -151,12 +177,24 @@ export function SettlementReportPage() {
         <ReportSummary measure={summary.data} />
       </RefreshOverlay>
 
+      {/* AS OF WHEN the figures are (a-money-metric-says-as-of-when) — a fold is a projection, never live. */}
+      {summary.data?.asOfUnix !== undefined && summary.data?.asOfUnix > 0n && (
+        <Text fontSize="xs" color="fg.muted" data-testid="report-as-of">
+          {t("common.asOf", { time: formatUnixDateTimeShort(summary.data?.asOfUnix) })}
+        </Text>
+      )}
+
       <Stack gap="field">
         <Heading size="sm">{t("settlementReport.overTime")}</Heading>
 
-        <RefreshOverlay busy={series.isFetching && !series.isPending}>
-          <SeriesTable grain={grain} points={series.data?.points ?? []} />
-        </RefreshOverlay>
+        {/* The table's shape on the first load, never the empty hint before anything was asked (motion-is-small-quick-and-shared). */}
+        {series.isPending && valid ? (
+          <ListSkeleton testId="report-series-loading" />
+        ) : (
+          <RefreshOverlay busy={series.isFetching && !series.isPending}>
+            <SeriesTable grain={grain} points={series.data?.points ?? []} />
+          </RefreshOverlay>
+        )}
 
         <Box>
           <Pagination
@@ -190,18 +228,28 @@ export function SettlementReportPage() {
           </Group>
         </Flex>
 
-        <RefreshOverlay busy={groups.isFetching && !groups.isPending}>
-          <GroupTable groupBy={groupBy} rows={groups.data?.rows ?? []} nameOf={nameOf} />
-        </RefreshOverlay>
+        {/* Per Toko ⇄ Per Pengguna swaps the table in place: it fades in when the regrouped rows LAND — keyed on the
+            grouping on screen, not the click, since the old rows stay up while the new ones load (HARD RULE 10). */}
+        {groups.isPending && valid ? (
+          <ListSkeleton testId="report-groups-loading" />
+        ) : (
+          <RefreshOverlay busy={groups.isFetching && !groups.isPending}>
+            <Box key={shownGroupBy} animationStyle="swap">
+              <GroupTable groupBy={groupBy} rows={groups.data?.rows ?? []} nameOf={nameOf} />
+            </Box>
+          </RefreshOverlay>
+        )}
 
-        <Box>
-          <Pagination
-            page={groupPage}
-            pageSize={PAGE_SIZE}
-            count={groups.data?.totalItems ?? 0}
-            onPageChange={setGroupPage}
-          />
-        </Box>
+        {/* No total: a metric page says only whether another follows (a-metric-page-has-no-total) — the growing pager
+            (every-list-pages-with-the-growing-pager). */}
+        <GrowingPager
+          page={groupPage}
+          onPageChange={setGroupPage}
+          hasNext={groups.isPlaceholderData ? undefined : groups.data?.hasNext}
+          resetKey={[from, to, groupBy].join("|")}
+          pageSize={PAGE_SIZE}
+          testId="report-groups-pager"
+        />
       </Stack>
     </Stack>
   );

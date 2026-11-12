@@ -11,7 +11,8 @@ import (
 )
 
 // stockPicker joins selling_service to inventory_service (#149/#70): an order takes stock out of a
-// warehouse, and a cancelled order gives it back.
+// warehouse, a create that failed after its take gives it back directly, and a cancel first asks whether a stock count
+// holds it (the cancelled order's stock itself goes back on OrderCancelled, inventory-returns-stock-on-order-cancelled).
 //
 // IT LIVES IN THE COMPOSITION ROOT ON PURPOSE. This is the one place that is allowed to know about
 // two services at once — wiring them together is its entire job. selling_service declares the
@@ -45,8 +46,8 @@ func (p *stockPicker) Pick(
 	ctx context.Context,
 	sellingTeamID, warehouseID uint64,
 	lines []selling_v1.PickLine,
-	ref string,
-) error {
+	key string,
+) (selling_v1.Take, error) {
 	out := make([]*inventoryv1.OrderTransactionLine, 0, len(lines))
 	for _, line := range lines {
 		out = append(out, &inventoryv1.OrderTransactionLine{
@@ -55,58 +56,121 @@ func (p *stockPicker) Pick(
 		})
 	}
 
-	// THE ORDER'S REF IS ITS KEY until the order form mints one per submit (the-order-take-bridges-its-key-per-order):
-	// `order:<order id>` takes once, and the cancel releases by the same key.
-	_, err := p.inventory.OrderTransactionCreate(ctx, connect.NewRequest(&inventoryv1.OrderTransactionCreateRequest{
+	// THE ORDER'S OWN KEY K, passed through as sent (backlog #10 slice 3, the-frontend-mints-the-idempotency-key): the
+	// take runs before the order row exists, so it is filed under K and the release finds it by K
+	// (every-release-goes-by-the-key).
+	res, err := p.inventory.OrderTransactionCreate(ctx, connect.NewRequest(&inventoryv1.OrderTransactionCreateRequest{
 		TeamId:         sellingTeamID,
-		IdempotencyKey: ref,
+		IdempotencyKey: key,
 		WarehouseId:    warehouseID,
 		Lines:          out,
 	}))
+	if err != nil {
+		return selling_v1.Take{}, err
+	}
 
-	return err
+	// WHAT EACH LINE DREW, as the take priced it: the cost of the units that left the shelf — the owner's batches oldest
+	// first (an-order-is-costed-at-what-leaves-the-shelf) — and the total, that cost plus the product's own markup on a
+	// borrowed line (inventory-computes-the-markup) — with the unit price after the markup and the markup itself, the
+	// owner's `unit_cost_with_markup` and `markup_total`. Carried over untouched: the order freezes what inventory
+	// returned. The cost is total − markup_total, which on an own line is the take's value exactly.
+	draw := make(selling_v1.PickDraw, len(res.Msg.GetItems()))
+	for _, item := range res.Msg.GetItems() {
+		draw[item.GetProductId()] = selling_v1.PickedLine{
+			Cost:               item.GetTotal() - item.GetMarkupTotal(),
+			UnitCost:           item.GetUnitCost(),
+			Total:              item.GetTotal(),
+			UnitCostWithMarkup: item.GetUnitCostWithMarkup(),
+			MarkupTotal:        item.GetMarkupTotal(),
+		}
+	}
+
+	// The inventory transaction the take wrote — the order stores it (the-placement-page-reads-racks-by-transaction-id).
+	return selling_v1.Take{TransactionID: res.Msg.GetTransactionId(), Draw: draw}, nil
 }
 
 func (p *stockPicker) Return(
 	ctx context.Context,
 	sellingTeamID, _ uint64,
-	ref string,
+	key string,
 ) error {
 	// A release of a key that never took answers released = false, never an error — an order that drew no stock
 	// cancels cleanly. The warehouse is the take's own; the key finds it.
 	_, err := p.inventory.OrderTransactionRelease(ctx, connect.NewRequest(&inventoryv1.OrderTransactionReleaseRequest{
 		TeamId:         sellingTeamID,
-		IdempotencyKey: ref,
+		IdempotencyKey: key,
 	}))
 
 	return err
 }
 
-func (p *stockPicker) UnitCosts(
+// StockLockCheck asks inventory, in process, whether a stock count holds a rack the take under `key` came from — a read
+// of inventory's own tables (a-cancel-still-meets-the-count-first). The answer is carried over in selling's terms: the
+// count's session and the warehouse's own sentence naming it, the same words the release refuses with.
+func (p *stockPicker) StockLockCheck(
 	ctx context.Context,
 	sellingTeamID, warehouseID uint64,
-	productIDs []uint64,
-) (map[uint64]int64, error) {
-	res, err := p.inventory.StockCost(ctx, connect.NewRequest(&inventoryv1.StockCostRequest{
-		TeamId: sellingTeamID,
-		Filter: &inventoryv1.StockCostFilter{WarehouseId: warehouseID, Ids: productIDs},
-	}))
+	key string,
+) (*selling_v1.StockLock, error) {
+	counted, err := p.inventory.StockLockCheck(ctx, sellingTeamID, warehouseID, key)
 	if err != nil {
 		return nil, err
 	}
 
-	// Only products with a KNOWN cost come back, so the map is naturally missing the rest — which is
-	// the distinction the caller needs (#74). The by-ids response is keyed by product id; each value
-	// carries the COST slice.
-	costs := make(map[uint64]int64, len(res.Msg.GetItems()))
-	for id, list := range res.Msg.GetItems() {
-		for _, item := range list.GetItems() {
-			line := item.GetCost().GetMapData()[id]
-			if line != nil {
-				costs[id] = line.GetUnitCost()
-			}
-		}
+	if counted == nil {
+		return nil, nil
 	}
 
-	return costs, nil
+	return &selling_v1.StockLock{SessionID: counted.SessionID, Reason: counted.Error()}, nil
+}
+
+// ReturnStock puts an accepted return back on the return warehouse's shelves through inventory's OrderTransactionReturn,
+// in process (return_decision.md). Called by the order's return accept before it moves the order, under the WAREHOUSE's
+// scope the accept already passed — the same policy OrderTransactionReturn declares — so the check this path skips is
+// the one that just ran. A refusal comes back as inventory's own Connect error, unchanged.
+func (p *stockPicker) ReturnStock(ctx context.Context, in selling_v1.StockReturn) (selling_v1.ReturnedStock, error) {
+	lines := make([]*inventoryv1.OrderTransactionReturnLine, 0, len(in.Lines))
+	for _, line := range in.Lines {
+		placements := make([]*inventoryv1.OrderTransactionReturnPlacement, 0, len(line.Placements))
+		for _, p := range line.Placements {
+			placements = append(placements, &inventoryv1.OrderTransactionReturnPlacement{
+				PlacementId: p.RackID,
+				Quantity:    p.Quantity,
+			})
+		}
+
+		lines = append(lines, &inventoryv1.OrderTransactionReturnLine{
+			ProductId:       line.ProductID,
+			ReturnProductId: line.ReturnProductID,
+			MarkupRate:      line.MarkupRate,
+			Sound:           line.Sound,
+			Broken:          line.Broken,
+			Missing:         line.Missing,
+			Note:            line.Note,
+			Placements:      placements,
+		})
+	}
+
+	res, err := p.inventory.OrderTransactionReturn(ctx, connect.NewRequest(&inventoryv1.OrderTransactionReturnRequest{
+		TeamId:            in.ReturnWarehouseID,
+		SellingTeamId:     in.SellingTeamID,
+		TakeTransactionId: in.TakeTransactionID,
+		Lines:             lines,
+		Description:       in.Description,
+	}))
+	if err != nil {
+		return selling_v1.ReturnedStock{}, err
+	}
+
+	out := selling_v1.ReturnedStock{TransactionID: res.Msg.GetTransactionId(), Posted: res.Msg.GetPosted()}
+	for _, problem := range res.Msg.GetProblems() {
+		out.Problems = append(out.Problems, selling_v1.ReturnedProblem{
+			ProductID: problem.GetProductId(),
+			Broken:    problem.GetType() == inventoryv1.OrderTransactionReturnProblemType_ORDER_TRANSACTION_RETURN_PROBLEM_TYPE_BROKEN,
+			Count:     problem.GetCount(),
+			Note:      problem.GetNote(),
+		})
+	}
+
+	return out, nil
 }

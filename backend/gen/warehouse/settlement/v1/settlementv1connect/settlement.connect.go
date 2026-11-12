@@ -25,9 +25,6 @@ const (
 	SettlementServiceName = "warehouse.settlement.v1.SettlementService"
 	// SettlementWriteServiceName is the fully-qualified name of the SettlementWriteService service.
 	SettlementWriteServiceName = "warehouse.settlement.v1.SettlementWriteService"
-	// SettlementAnalyticServiceName is the fully-qualified name of the SettlementAnalyticService
-	// service.
-	SettlementAnalyticServiceName = "warehouse.settlement.v1.SettlementAnalyticService"
 	// SettlementAnalyticMaintenanceServiceName is the fully-qualified name of the
 	// SettlementAnalyticMaintenanceService service.
 	SettlementAnalyticMaintenanceServiceName = "warehouse.settlement.v1.SettlementAnalyticMaintenanceService"
@@ -47,18 +44,12 @@ const (
 	// SettlementServiceOrderSettlementDetailProcedure is the fully-qualified name of the
 	// SettlementService's OrderSettlementDetail RPC.
 	SettlementServiceOrderSettlementDetailProcedure = "/warehouse.settlement.v1.SettlementService/OrderSettlementDetail"
+	// SettlementServiceShopSettlementEntryListProcedure is the fully-qualified name of the
+	// SettlementService's ShopSettlementEntryList RPC.
+	SettlementServiceShopSettlementEntryListProcedure = "/warehouse.settlement.v1.SettlementService/ShopSettlementEntryList"
 	// SettlementWriteServiceSettlementPostProcedure is the fully-qualified name of the
 	// SettlementWriteService's SettlementPost RPC.
 	SettlementWriteServiceSettlementPostProcedure = "/warehouse.settlement.v1.SettlementWriteService/SettlementPost"
-	// SettlementAnalyticServiceAnalyticTimeSearchProcedure is the fully-qualified name of the
-	// SettlementAnalyticService's AnalyticTimeSearch RPC.
-	SettlementAnalyticServiceAnalyticTimeSearchProcedure = "/warehouse.settlement.v1.SettlementAnalyticService/AnalyticTimeSearch"
-	// SettlementAnalyticServiceAnalyticGroupSearchProcedure is the fully-qualified name of the
-	// SettlementAnalyticService's AnalyticGroupSearch RPC.
-	SettlementAnalyticServiceAnalyticGroupSearchProcedure = "/warehouse.settlement.v1.SettlementAnalyticService/AnalyticGroupSearch"
-	// SettlementAnalyticServiceAnalyticGroupMetricProcedure is the fully-qualified name of the
-	// SettlementAnalyticService's AnalyticGroupMetric RPC.
-	SettlementAnalyticServiceAnalyticGroupMetricProcedure = "/warehouse.settlement.v1.SettlementAnalyticService/AnalyticGroupMetric"
 	// SettlementAnalyticMaintenanceServiceAnalyticReplayComputeProcedure is the fully-qualified name of
 	// the SettlementAnalyticMaintenanceService's AnalyticReplayCompute RPC.
 	SettlementAnalyticMaintenanceServiceAnalyticReplayComputeProcedure = "/warehouse.settlement.v1.SettlementAnalyticMaintenanceService/AnalyticReplayCompute"
@@ -73,6 +64,10 @@ type SettlementServiceClient interface {
 	OrderSettlementList(context.Context, *connect.Request[v1.OrderSettlementListRequest]) (*connect.Response[v1.OrderSettlementListResponse], error)
 	// The panel on the order detail page — one account plus its whole log, oldest first.
 	OrderSettlementDetail(context.Context, *connect.Request[v1.OrderSettlementDetailRequest]) (*connect.Response[v1.OrderSettlementDetailResponse], error)
+	// Shop Entries — the rows addressed to a SHOP and no order (an-entry-names-an-order-or-a-shop), newest learned first,
+	// each with the statement it came from and whether it is reversed (the-shop-entries-page-is-accepted). A row is
+	// REVERSED through SettlementPost, as on the order's ledger (a-shop-entry-reverses-inline).
+	ShopSettlementEntryList(context.Context, *connect.Request[v1.ShopSettlementEntryListRequest]) (*connect.Response[v1.ShopSettlementEntryListResponse], error)
 }
 
 // NewSettlementServiceClient constructs a client for the warehouse.settlement.v1.SettlementService
@@ -90,12 +85,21 @@ func NewSettlementServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+SettlementServiceOrderSettlementListProcedure,
 			connect.WithSchema(settlementServiceMethods.ByName("OrderSettlementList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		orderSettlementDetail: connect.NewClient[v1.OrderSettlementDetailRequest, v1.OrderSettlementDetailResponse](
 			httpClient,
 			baseURL+SettlementServiceOrderSettlementDetailProcedure,
 			connect.WithSchema(settlementServiceMethods.ByName("OrderSettlementDetail")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		shopSettlementEntryList: connect.NewClient[v1.ShopSettlementEntryListRequest, v1.ShopSettlementEntryListResponse](
+			httpClient,
+			baseURL+SettlementServiceShopSettlementEntryListProcedure,
+			connect.WithSchema(settlementServiceMethods.ByName("ShopSettlementEntryList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -103,8 +107,9 @@ func NewSettlementServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // settlementServiceClient implements SettlementServiceClient.
 type settlementServiceClient struct {
-	orderSettlementList   *connect.Client[v1.OrderSettlementListRequest, v1.OrderSettlementListResponse]
-	orderSettlementDetail *connect.Client[v1.OrderSettlementDetailRequest, v1.OrderSettlementDetailResponse]
+	orderSettlementList     *connect.Client[v1.OrderSettlementListRequest, v1.OrderSettlementListResponse]
+	orderSettlementDetail   *connect.Client[v1.OrderSettlementDetailRequest, v1.OrderSettlementDetailResponse]
+	shopSettlementEntryList *connect.Client[v1.ShopSettlementEntryListRequest, v1.ShopSettlementEntryListResponse]
 }
 
 // OrderSettlementList calls warehouse.settlement.v1.SettlementService.OrderSettlementList.
@@ -117,6 +122,11 @@ func (c *settlementServiceClient) OrderSettlementDetail(ctx context.Context, req
 	return c.orderSettlementDetail.CallUnary(ctx, req)
 }
 
+// ShopSettlementEntryList calls warehouse.settlement.v1.SettlementService.ShopSettlementEntryList.
+func (c *settlementServiceClient) ShopSettlementEntryList(ctx context.Context, req *connect.Request[v1.ShopSettlementEntryListRequest]) (*connect.Response[v1.ShopSettlementEntryListResponse], error) {
+	return c.shopSettlementEntryList.CallUnary(ctx, req)
+}
+
 // SettlementServiceHandler is an implementation of the warehouse.settlement.v1.SettlementService
 // service.
 type SettlementServiceHandler interface {
@@ -124,6 +134,10 @@ type SettlementServiceHandler interface {
 	OrderSettlementList(context.Context, *connect.Request[v1.OrderSettlementListRequest]) (*connect.Response[v1.OrderSettlementListResponse], error)
 	// The panel on the order detail page — one account plus its whole log, oldest first.
 	OrderSettlementDetail(context.Context, *connect.Request[v1.OrderSettlementDetailRequest]) (*connect.Response[v1.OrderSettlementDetailResponse], error)
+	// Shop Entries — the rows addressed to a SHOP and no order (an-entry-names-an-order-or-a-shop), newest learned first,
+	// each with the statement it came from and whether it is reversed (the-shop-entries-page-is-accepted). A row is
+	// REVERSED through SettlementPost, as on the order's ledger (a-shop-entry-reverses-inline).
+	ShopSettlementEntryList(context.Context, *connect.Request[v1.ShopSettlementEntryListRequest]) (*connect.Response[v1.ShopSettlementEntryListResponse], error)
 }
 
 // NewSettlementServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -137,12 +151,21 @@ func NewSettlementServiceHandler(svc SettlementServiceHandler, opts ...connect.H
 		SettlementServiceOrderSettlementListProcedure,
 		svc.OrderSettlementList,
 		connect.WithSchema(settlementServiceMethods.ByName("OrderSettlementList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	settlementServiceOrderSettlementDetailHandler := connect.NewUnaryHandler(
 		SettlementServiceOrderSettlementDetailProcedure,
 		svc.OrderSettlementDetail,
 		connect.WithSchema(settlementServiceMethods.ByName("OrderSettlementDetail")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	settlementServiceShopSettlementEntryListHandler := connect.NewUnaryHandler(
+		SettlementServiceShopSettlementEntryListProcedure,
+		svc.ShopSettlementEntryList,
+		connect.WithSchema(settlementServiceMethods.ByName("ShopSettlementEntryList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/warehouse.settlement.v1.SettlementService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -151,6 +174,8 @@ func NewSettlementServiceHandler(svc SettlementServiceHandler, opts ...connect.H
 			settlementServiceOrderSettlementListHandler.ServeHTTP(w, r)
 		case SettlementServiceOrderSettlementDetailProcedure:
 			settlementServiceOrderSettlementDetailHandler.ServeHTTP(w, r)
+		case SettlementServiceShopSettlementEntryListProcedure:
+			settlementServiceShopSettlementEntryListHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -166,6 +191,10 @@ func (UnimplementedSettlementServiceHandler) OrderSettlementList(context.Context
 
 func (UnimplementedSettlementServiceHandler) OrderSettlementDetail(context.Context, *connect.Request[v1.OrderSettlementDetailRequest]) (*connect.Response[v1.OrderSettlementDetailResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementService.OrderSettlementDetail is not implemented"))
+}
+
+func (UnimplementedSettlementServiceHandler) ShopSettlementEntryList(context.Context, *connect.Request[v1.ShopSettlementEntryListRequest]) (*connect.Response[v1.ShopSettlementEntryListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementService.ShopSettlementEntryList is not implemented"))
 }
 
 // SettlementWriteServiceClient is a client for the warehouse.settlement.v1.SettlementWriteService
@@ -241,137 +270,6 @@ type UnimplementedSettlementWriteServiceHandler struct{}
 
 func (UnimplementedSettlementWriteServiceHandler) SettlementPost(context.Context, *connect.Request[v1.SettlementPostRequest]) (*connect.Response[v1.SettlementPostResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementWriteService.SettlementPost is not implemented"))
-}
-
-// SettlementAnalyticServiceClient is a client for the
-// warehouse.settlement.v1.SettlementAnalyticService service.
-type SettlementAnalyticServiceClient interface {
-	// A metric series over time — daily, monthly or yearly — for a team, one shop, or one user.
-	AnalyticTimeSearch(context.Context, *connect.Request[v1.AnalyticTimeSearchRequest]) (*connect.Response[v1.AnalyticTimeSearchResponse], error)
-	// The RANKING of groups (teams, shops or users) over a window — ids only, sorted.
-	AnalyticGroupSearch(context.Context, *connect.Request[v1.AnalyticGroupSearchRequest]) (*connect.Response[v1.AnalyticGroupSearchResponse], error)
-	// The metrics for a set of groups the caller already ranked.
-	AnalyticGroupMetric(context.Context, *connect.Request[v1.AnalyticGroupMetricRequest]) (*connect.Response[v1.AnalyticGroupMetricResponse], error)
-}
-
-// NewSettlementAnalyticServiceClient constructs a client for the
-// warehouse.settlement.v1.SettlementAnalyticService service. By default, it uses the Connect
-// protocol with the binary Protobuf Codec, asks for gzipped responses, and sends uncompressed
-// requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
-// connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewSettlementAnalyticServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) SettlementAnalyticServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	settlementAnalyticServiceMethods := v1.File_warehouse_settlement_v1_settlement_proto.Services().ByName("SettlementAnalyticService").Methods()
-	return &settlementAnalyticServiceClient{
-		analyticTimeSearch: connect.NewClient[v1.AnalyticTimeSearchRequest, v1.AnalyticTimeSearchResponse](
-			httpClient,
-			baseURL+SettlementAnalyticServiceAnalyticTimeSearchProcedure,
-			connect.WithSchema(settlementAnalyticServiceMethods.ByName("AnalyticTimeSearch")),
-			connect.WithClientOptions(opts...),
-		),
-		analyticGroupSearch: connect.NewClient[v1.AnalyticGroupSearchRequest, v1.AnalyticGroupSearchResponse](
-			httpClient,
-			baseURL+SettlementAnalyticServiceAnalyticGroupSearchProcedure,
-			connect.WithSchema(settlementAnalyticServiceMethods.ByName("AnalyticGroupSearch")),
-			connect.WithClientOptions(opts...),
-		),
-		analyticGroupMetric: connect.NewClient[v1.AnalyticGroupMetricRequest, v1.AnalyticGroupMetricResponse](
-			httpClient,
-			baseURL+SettlementAnalyticServiceAnalyticGroupMetricProcedure,
-			connect.WithSchema(settlementAnalyticServiceMethods.ByName("AnalyticGroupMetric")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// settlementAnalyticServiceClient implements SettlementAnalyticServiceClient.
-type settlementAnalyticServiceClient struct {
-	analyticTimeSearch  *connect.Client[v1.AnalyticTimeSearchRequest, v1.AnalyticTimeSearchResponse]
-	analyticGroupSearch *connect.Client[v1.AnalyticGroupSearchRequest, v1.AnalyticGroupSearchResponse]
-	analyticGroupMetric *connect.Client[v1.AnalyticGroupMetricRequest, v1.AnalyticGroupMetricResponse]
-}
-
-// AnalyticTimeSearch calls warehouse.settlement.v1.SettlementAnalyticService.AnalyticTimeSearch.
-func (c *settlementAnalyticServiceClient) AnalyticTimeSearch(ctx context.Context, req *connect.Request[v1.AnalyticTimeSearchRequest]) (*connect.Response[v1.AnalyticTimeSearchResponse], error) {
-	return c.analyticTimeSearch.CallUnary(ctx, req)
-}
-
-// AnalyticGroupSearch calls warehouse.settlement.v1.SettlementAnalyticService.AnalyticGroupSearch.
-func (c *settlementAnalyticServiceClient) AnalyticGroupSearch(ctx context.Context, req *connect.Request[v1.AnalyticGroupSearchRequest]) (*connect.Response[v1.AnalyticGroupSearchResponse], error) {
-	return c.analyticGroupSearch.CallUnary(ctx, req)
-}
-
-// AnalyticGroupMetric calls warehouse.settlement.v1.SettlementAnalyticService.AnalyticGroupMetric.
-func (c *settlementAnalyticServiceClient) AnalyticGroupMetric(ctx context.Context, req *connect.Request[v1.AnalyticGroupMetricRequest]) (*connect.Response[v1.AnalyticGroupMetricResponse], error) {
-	return c.analyticGroupMetric.CallUnary(ctx, req)
-}
-
-// SettlementAnalyticServiceHandler is an implementation of the
-// warehouse.settlement.v1.SettlementAnalyticService service.
-type SettlementAnalyticServiceHandler interface {
-	// A metric series over time — daily, monthly or yearly — for a team, one shop, or one user.
-	AnalyticTimeSearch(context.Context, *connect.Request[v1.AnalyticTimeSearchRequest]) (*connect.Response[v1.AnalyticTimeSearchResponse], error)
-	// The RANKING of groups (teams, shops or users) over a window — ids only, sorted.
-	AnalyticGroupSearch(context.Context, *connect.Request[v1.AnalyticGroupSearchRequest]) (*connect.Response[v1.AnalyticGroupSearchResponse], error)
-	// The metrics for a set of groups the caller already ranked.
-	AnalyticGroupMetric(context.Context, *connect.Request[v1.AnalyticGroupMetricRequest]) (*connect.Response[v1.AnalyticGroupMetricResponse], error)
-}
-
-// NewSettlementAnalyticServiceHandler builds an HTTP handler from the service implementation. It
-// returns the path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewSettlementAnalyticServiceHandler(svc SettlementAnalyticServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	settlementAnalyticServiceMethods := v1.File_warehouse_settlement_v1_settlement_proto.Services().ByName("SettlementAnalyticService").Methods()
-	settlementAnalyticServiceAnalyticTimeSearchHandler := connect.NewUnaryHandler(
-		SettlementAnalyticServiceAnalyticTimeSearchProcedure,
-		svc.AnalyticTimeSearch,
-		connect.WithSchema(settlementAnalyticServiceMethods.ByName("AnalyticTimeSearch")),
-		connect.WithHandlerOptions(opts...),
-	)
-	settlementAnalyticServiceAnalyticGroupSearchHandler := connect.NewUnaryHandler(
-		SettlementAnalyticServiceAnalyticGroupSearchProcedure,
-		svc.AnalyticGroupSearch,
-		connect.WithSchema(settlementAnalyticServiceMethods.ByName("AnalyticGroupSearch")),
-		connect.WithHandlerOptions(opts...),
-	)
-	settlementAnalyticServiceAnalyticGroupMetricHandler := connect.NewUnaryHandler(
-		SettlementAnalyticServiceAnalyticGroupMetricProcedure,
-		svc.AnalyticGroupMetric,
-		connect.WithSchema(settlementAnalyticServiceMethods.ByName("AnalyticGroupMetric")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/warehouse.settlement.v1.SettlementAnalyticService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case SettlementAnalyticServiceAnalyticTimeSearchProcedure:
-			settlementAnalyticServiceAnalyticTimeSearchHandler.ServeHTTP(w, r)
-		case SettlementAnalyticServiceAnalyticGroupSearchProcedure:
-			settlementAnalyticServiceAnalyticGroupSearchHandler.ServeHTTP(w, r)
-		case SettlementAnalyticServiceAnalyticGroupMetricProcedure:
-			settlementAnalyticServiceAnalyticGroupMetricHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
-}
-
-// UnimplementedSettlementAnalyticServiceHandler returns CodeUnimplemented from all methods.
-type UnimplementedSettlementAnalyticServiceHandler struct{}
-
-func (UnimplementedSettlementAnalyticServiceHandler) AnalyticTimeSearch(context.Context, *connect.Request[v1.AnalyticTimeSearchRequest]) (*connect.Response[v1.AnalyticTimeSearchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementAnalyticService.AnalyticTimeSearch is not implemented"))
-}
-
-func (UnimplementedSettlementAnalyticServiceHandler) AnalyticGroupSearch(context.Context, *connect.Request[v1.AnalyticGroupSearchRequest]) (*connect.Response[v1.AnalyticGroupSearchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementAnalyticService.AnalyticGroupSearch is not implemented"))
-}
-
-func (UnimplementedSettlementAnalyticServiceHandler) AnalyticGroupMetric(context.Context, *connect.Request[v1.AnalyticGroupMetricRequest]) (*connect.Response[v1.AnalyticGroupMetricResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.settlement.v1.SettlementAnalyticService.AnalyticGroupMetric is not implemented"))
 }
 
 // SettlementAnalyticMaintenanceServiceClient is a client for the

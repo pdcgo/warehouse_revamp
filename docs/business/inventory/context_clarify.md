@@ -360,7 +360,7 @@ calculate valid quantity · **set placements**. *(§How Warehouse Team Member Ac
 Arrived)*
 
 🔄 *(2026-10-14)* **That section is deleted.** A restock's receiving is drawn in [restock.md](./restock.md), and a return's
-will be in [return.md](./return.md) ([each-flow-draws-its-own-receiving](./context_decision.md#each-flow-draws-its-own-receiving)).
+will be in [return.md](./return_decision.md#return-md-is-retired) ([each-flow-draws-its-own-receiving](./context_decision.md#each-flow-draws-its-own-receiving)).
 The closure below went with it: [the-receiving-boundary-gap](#the-receiving-boundary-gap).
 
 ✅ **This closes what "at receiving" means.** The word in [selling-team-bears-the-receiving-loss](#selling-team-bears-the-receiving-loss)
@@ -534,6 +534,23 @@ acts in every team. A check of recorder against confirmer closes both, and it co
 
 # Contradiction
 
+## the-doc-links-to-the-ledgers-old-names
+
+**The example.** Links in your doc that point at a file that is not there:
+
+| line | the link | the file now |
+| --- | --- | --- |
+| 52 | `[see this](./placement_ledger.md)` | [placement.md](./placement.md) — renamed |
+| 55 | `[see this](./batch_ledger.md)` | [batch.md](./batch.md) — renamed on 2026-10-08 |
+
+**→ Recommend:** point the two links at `./placement.md` and `./batch.md`. Found by a link check over every doc (2026-11-02); reported, not edited.
+
+```mermaid
+flowchart LR
+  L["a link in the doc"] -.->|"the file moved or went"| X["nothing there"]
+  L -->|"repointed"| F["the file as it is now"]
+```
+
 ## the-link-names-its-team-two-ways
 
 *(2026-10-16)* Your two docs, one table:
@@ -651,6 +668,6 @@ flowchart LR
 
 - 🔄 *(2026-10-08)* **Places, batches and the transaction now exist** — §Placements, §Batches and the two ledger docs.
   Still unsaid: **the unit**, **what "available" means** ([Q11](#question)), and the four empty docs —
-  [opname.md](./opname.md), [order.md](./order.md), [return.md](./return.md), and transfer, which
+  [opname.md](./opname.md), [order.md](./order.md), [return.md](./return_decision.md#return-md-is-retired), and transfer, which
   has a `tx_type` and no doc. 🔄 *(2026-10-14)* opname.md and transfer are written since; return.md now says
   *unplanned* ([return-is-unplanned](./context_decision.md#return-is-unplanned)).

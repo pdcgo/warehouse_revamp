@@ -13,6 +13,7 @@ import (
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/event_source"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_testdb"
+	selling_v1 "github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_v1"
 )
 
 // recorder captures what was published, so a test can assert on the event rather than on a mock's
@@ -77,21 +78,38 @@ func TestOrderCreate_PublishesTheFrozenMoney(t *testing.T) {
 		t.Fatalf("event names team %d, want the SELLING team 2", got.GetTeamId())
 	}
 
-	// Revenue is the order's TOTAL — what the buyer paid — not its subtotal.
-	if got.GetRevenue() != order.GetTotal() {
-		t.Fatalf("event revenue = %d, want the order total %d", got.GetRevenue(), order.GetTotal())
+	// What the buyer paid — the order's platform_total — and the order's frozen goods_cost.
+	if got.GetPlatformTotal() != order.GetPlatformTotal() {
+		t.Fatalf("event platform total = %v, want the order's %v", got.GetPlatformTotal(), order.GetPlatformTotal())
 	}
-	if got.GetCogs() != order.GetCogs() {
-		t.Fatalf("event cogs = %d, want the order's frozen %d", got.GetCogs(), order.GetCogs())
+	if got.GetGoodsCost() != order.GetGoodsCost() {
+		t.Fatalf("event goods_cost = %v, want the order's frozen %v", got.GetGoodsCost(), order.GetGoodsCost())
 	}
-	if got.GetShippingCost() != order.GetShippingCost() {
-		t.Fatalf("event shipping = %d, want %d", got.GetShippingCost(), order.GetShippingCost())
+}
+
+// THE EVENT CARRIES THE FROZEN FEE (the-event-carries-the-warehouse-fee) — the number the order keeps, not a rate, so
+// liability posts what the order froze and computes nothing.
+func TestOrderCreate_TheEventCarriesTheFrozenWarehouseFee(t *testing.T) {
+	db := san_testdb.DB(t)
+	rec := &recorder{}
+	svc := selling_v1.NewService(db, knownCosts(), rec.send, &fakeCatalog{}, &fakeCredit{}, everyoneMayWrite{}, nil, &fakeFees{percent: 2.5}, nil, nil, nil)
+	shop := insertShop(t, db, 2, "Toko A", "TOKO-A", "shopee")
+
+	created, err := svc.OrderCreate(context.Background(), connect.NewRequest(feeOrderReq(shop)))
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	got := rec.placed(t)
+
+	if got.WarehouseFee == nil || got.GetWarehouseFee() != 350 || got.GetWarehouseFee() != created.Msg.GetOrder().GetWarehouseFee() {
+		t.Fatalf("event warehouse_fee = %v (set %v), want the order's frozen 350", got.GetWarehouseFee(), got.WarehouseFee != nil)
 	}
 }
 
 // #153/#74 — the fakePicker reports NO cost for the ordered product, so cost_known must be false.
 //
-// This is the field a report leans on. 0 cogs is ambiguous once written down — "free" and "never
+// This is the field a report leans on. A goods_cost of 0 is ambiguous once written down — "free" and "never
 // recorded" look identical — so if the publisher guessed it from the number rather than from whether
 // the cost was actually found, every uncosted order would read as pure profit and nothing would say so.
 func TestOrderCreate_MarksAnUnknownCostInTheEvent(t *testing.T) {
@@ -111,8 +129,8 @@ func TestOrderCreate_MarksAnUnknownCostInTheEvent(t *testing.T) {
 		t.Fatal("cost_known is true, but the picker reported no cost for the product — " +
 			"this order's margin would read as pure profit with nothing flagging it")
 	}
-	if got.GetCogs() != 0 {
-		t.Fatalf("cogs = %d, want 0 for an uncosted order", got.GetCogs())
+	if got.GetGoodsCost() != 0 {
+		t.Fatalf("goods_cost = %v, want 0 for an uncosted order", got.GetGoodsCost())
 	}
 }
 

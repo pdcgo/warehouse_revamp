@@ -1,12 +1,13 @@
 import { useState } from "react";
+import { personName } from "../../lib/users";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useParams } from "react-router-dom";
-import { Alert, Badge, Flex, HStack, Heading, Link, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Alert, Badge, Box, Flex, Heading, HStack, Link, Stack, Text } from "@chakra-ui/react";
 
 import { rpcError } from "../../api/clients";
 import { FilterBar, FilterField } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
-import { DateRangePicker, type DateRange, ALL_DATES, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
+import { DateRangePicker, type DateRange, ALL_DATES, isAllDates } from "../../components/datetime/DateRangePicker";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import {
   type FinancialAccountChangeType,
@@ -15,30 +16,23 @@ import {
 import { AccountActions } from "../../features/financialAccount/AccountActions";
 import { ProviderBadge } from "../../features/financialAccount/badges";
 import { useAccountBalances, useAccountLogs, useFinancialAccount } from "../../features/financialAccount/queries";
-import { TYPE_KEY, accountName, isUnknown, withShopNames } from "../../features/financialAccount/vocab";
+import { CHANGE_TYPES, TYPE_KEY, accountName, isUnknown, withShopNames } from "../../features/financialAccount/vocab";
 import { useShopOptions } from "../../features/shops/queries";
-import { useTeam } from "../../features/team/TeamContext";
+import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useActors } from "../../features/users/queries";
 import { useIsMobile } from "../../layouts/shell";
-import { toDateInputValue } from "../../lib/datetime";
+import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { canMoveAccountMoney, canTransferMoney } from "../../lib/roles";
+import { dateRangeCodec, enumCodec, listCodec, useUrlState } from "../../lib/urlState";
 import { AccountLogTable } from "./components/AccountLogTable";
 import { AccountSummary } from "./components/AccountSummary";
 import { ChangeTypeFilter } from "./components/ChangeTypeFilter";
 import { ShopLinks } from "./components/ShopLinks";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-// A DateRange → the inclusive `yyyy-mm-dd` pair the log filters on; "" is an open end. Formatted back
-// in LOCAL time, as the settlement report does — `toISOString` would shift the boundary a day.
-function windowOf(range: DateRange): { from: string; to: string } {
-  const { fromUnix, toUnix } = resolveRange(range);
-
-  return {
-    from: fromUnix > 0n ? toDateInputValue(new Date(Number(fromUnix) * 1000)) : "",
-    to: toUnix > 0n ? toDateInputValue(new Date(Number(toUnix) * 1000)) : "",
-  };
-}
+const CHANGE_TYPES_CODEC = listCodec(enumCodec(CHANGE_TYPES));
 
 // FinancialAccountDetailPage — one account: its balance, where its money comes from, and its statement
 // (docs/business/financial_account).
@@ -60,16 +54,18 @@ export function FinancialAccountDetailPage() {
   const isMobile = useIsMobile();
   const accountId = /^\d+$/.test(params.accountId ?? "") ? BigInt(params.accountId!) : 0n;
 
+  // THE STATEMENT'S FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh opens the same statement.
   // Several at once — the contract's `change_types` is a list (`the-statement-filters-several-types`).
-  const [changeTypes, setChangeTypes] = useState<FinancialAccountChangeType[]>([]);
-  const [range, setRange] = useState<DateRange>(ALL_DATES);
+  const [changeTypes, setChangeTypes] = useUrlState<FinancialAccountChangeType[]>("types", [], CHANGE_TYPES_CODEC);
+  const [range, setRange] = useUrlState<DateRange>("range", ALL_DATES, dateRangeCodec);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
   const teamId = current?.teamId;
   const accountQuery = useFinancialAccount(teamId, accountId);
   const balances = useAccountBalances(teamId, accountId > 0n ? [accountId] : []);
-  const { from, to } = windowOf(range);
+  // The log's days are JAKARTA days (the-system-runs-on-jakarta-time, backlog #37) — never the viewer's midnight.
+  const { from, to } = jakartaWindowOf(range);
   const logs = useAccountLogs({
     teamId,
     accountId,
@@ -86,7 +82,8 @@ export function FinancialAccountDetailPage() {
     return <Text color="fg.muted">{t("financialAccounts.selectTeam")}</Text>;
   }
 
-  if (accountQuery.isPending) return <Spinner colorPalette="brand" />;
+  // The page's shape while the account loads, not a spinner on an empty page (motion-is-small-quick-and-shared).
+  if (accountQuery.isPending) return <ListSkeleton heading testId="financial-account-loading" />;
 
   const account = accountQuery.data;
   if (!account) {
@@ -104,18 +101,19 @@ export function FinancialAccountDetailPage() {
   const b = balances.data?.get(id);
   const archived = account.status === FinancialAccountStatus.ARCHIVED;
   const unknown = isUnknown(account);
-  const canMove = canMoveAccountMoney(current.role);
+  const canMove = canWrite(current) && canMoveAccountMoney(current.role);
   const nameOf = (shopId: bigint) => shops.data?.find((s) => s.id === shopId)?.name;
   const shopName = (shopId: bigint) => nameOf(shopId) ?? `#${shopId}`;
   const shopOf = (shopId: bigint) => shops.data?.find((s) => s.id === shopId);
   // An unknown account is named after its shop by id — shown by the shop's name.
   const shown = { ...account, name: accountName(account, nameOf) };
-  const actorName = (actorId: bigint) => actors.data?.get(actorId.toString())?.name ?? `#${actorId}`;
+  const actorName = (actorId: bigint) => personName(actors.data?.get(actorId.toString()), `#${actorId}`);
   // A picked type and a bounded window — each is a filter Clear puts back.
   const filtering = [changeTypes.length > 0, !isAllDates(range)].filter(Boolean).length;
 
   return (
-    <Stack gap="section" data-testid="financial-account-page">
+    // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
+    <Stack gap="section" animationStyle="enter" data-testid="financial-account-page">
       <BackLink />
 
       {/* ON A PHONE THE HEADER IS THE NAME AND ITS MENU (`the-phone-header-is-one-row`) — every action folds into it, so
@@ -230,11 +228,13 @@ export function FinancialAccountDetailPage() {
         )}
 
         {logs.isPending ? (
-          <Spinner colorPalette="brand" />
+          <ListSkeleton rows={4} testId="account-log-loading" />
         ) : (
-          <RefreshOverlay busy={logs.isFetching && !logs.isPending}>
-            <AccountLogTable logs={logs.data?.logs ?? []} actorName={actorName} describe={(text) => withShopNames(text, nameOf)} />
-          </RefreshOverlay>
+          <Box animationStyle="swap">
+            <RefreshOverlay busy={logs.isFetching && !logs.isPending}>
+              <AccountLogTable logs={logs.data?.logs ?? []} actorName={actorName} describe={(text) => withShopNames(text, nameOf)} />
+            </RefreshOverlay>
+          </Box>
         )}
 
         {/* THE PAGES GROW AS THEY ARE OPENED, as on the accounts list (`the-accounts-pager-grows-with-the-pages-opened`). */}

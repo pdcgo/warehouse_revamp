@@ -13,23 +13,20 @@ import (
 
 // setTerms is the call under test, wrapped so each case reads as the thing it is asserting rather
 // than as request plumbing. `limit` is a POINTER on purpose — nil is the "unlimited" case, and a
-// helper taking an int64 could not express it.
+// helper taking a plain number could not express it.
 func putTerms(
 	t *testing.T,
 	svc *liability_v1.Service,
 	teamID, counterpartyID uint64,
-	handlingFee, markupBP int64,
-	limit *int64,
+	limit *float64,
 ) *liabilityv1.LiabilityTerms {
 	t.Helper()
 
 	res, err := svc.LiabilityTermsSet(context.Background(),
 		connect.NewRequest(&liabilityv1.LiabilityTermsSetRequest{
-			TeamId:          teamID,
-			CounterpartyId:  counterpartyID,
-			HandlingFee:     handlingFee,
-			ProductMarkupBp: markupBP,
-			CreditLimit:     limit,
+			TeamId:         teamID,
+			CounterpartyId: counterpartyID,
+			CreditLimit:    limit,
 		}))
 	if err != nil {
 		t.Fatalf("LiabilityTermsSet(%d -> %d): %v", teamID, counterpartyID, err)
@@ -38,27 +35,17 @@ func putTerms(
 	return res.Msg.GetTerms()
 }
 
-func rupiah(v int64) *int64 { return &v }
+func rupiah(v float64) *float64 { return &v }
 
-// THE RATE EXISTS ONLY IF SOMEBODY CAN WRITE IT. `termsFor` has read this table since #186, but
-// until this RPC there was no way to put a row in it — so every handling fee and every markup in the
-// system was silently 0. This is the test that the write path is real.
-func TestTermsSet_WritesARateTheFeesCanRead(t *testing.T) {
+// THE LIMIT EXISTS ONLY IF SOMEBODY CAN WRITE IT — the test that the write path is real.
+func TestTermsSet_WritesTheLimit(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	got := putTerms(t, svc, warehouse, selling, 12000, 2000, rupiah(50_000_000))
-
-	if got.GetHandlingFee() != 12000 {
-		t.Fatalf("handling_fee = %d, want 12000", got.GetHandlingFee())
-	}
-
-	if got.GetProductMarkupBp() != 2000 {
-		t.Fatalf("product_markup_bp = %d, want 2000 (20%%)", got.GetProductMarkupBp())
-	}
+	got := putTerms(t, svc, warehouse, selling, rupiah(50_000_000))
 
 	if got.GetCreditLimit() != 50_000_000 {
-		t.Fatalf("credit_limit = %d, want 50000000", got.GetCreditLimit())
+		t.Fatalf("credit_limit = %v, want 50000000", got.GetCreditLimit())
 	}
 }
 
@@ -68,20 +55,20 @@ func TestTermsSet_WritesARateTheFeesCanRead(t *testing.T) {
 // somebody just froze.
 func TestTermsSet_AbsentLimitIsUnlimitedAndZeroIsNoCredit(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	unlimited := putTerms(t, svc, warehouse, selling, 0, 0, nil)
+	unlimited := putTerms(t, svc, warehouse, selling, nil)
 	if unlimited.CreditLimit != nil {
-		t.Fatalf("an omitted limit stored %d, want ABSENT (unlimited)", unlimited.GetCreditLimit())
+		t.Fatalf("an omitted limit stored %v, want ABSENT (unlimited)", unlimited.GetCreditLimit())
 	}
 
-	frozen := putTerms(t, svc, warehouse, selling, 0, 0, rupiah(0))
+	frozen := putTerms(t, svc, warehouse, selling, rupiah(0))
 	if frozen.CreditLimit == nil {
 		t.Fatal("a limit of 0 stored as ABSENT — that grants unlimited credit to a frozen team")
 	}
 
 	if frozen.GetCreditLimit() != 0 {
-		t.Fatalf("credit_limit = %d, want 0 (no credit at all)", frozen.GetCreditLimit())
+		t.Fatalf("credit_limit = %v, want 0 (no credit at all)", frozen.GetCreditLimit())
 	}
 }
 
@@ -89,14 +76,13 @@ func TestTermsSet_AbsentLimitIsUnlimitedAndZeroIsNoCredit(t *testing.T) {
 // create that failed on the second edit would make the screen's Save button work only once.
 func TestTermsSet_IsAnUpsert(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	putTerms(t, svc, warehouse, selling, 12000, 2000, rupiah(50_000_000))
-	got := putTerms(t, svc, warehouse, selling, 15000, 2500, rupiah(80_000_000))
+	putTerms(t, svc, warehouse, selling, rupiah(50_000_000))
+	got := putTerms(t, svc, warehouse, selling, rupiah(80_000_000))
 
-	if got.GetHandlingFee() != 15000 || got.GetProductMarkupBp() != 2500 {
-		t.Fatalf("after re-set: fee = %d, markup = %d — want 15000 / 2500",
-			got.GetHandlingFee(), got.GetProductMarkupBp())
+	if got.GetCreditLimit() != 80_000_000 {
+		t.Fatalf("after re-set: limit = %v — want 80000000", got.GetCreditLimit())
 	}
 
 	var rows int64
@@ -113,23 +99,18 @@ func TestTermsSet_IsAnUpsert(t *testing.T) {
 	}
 }
 
-// LIFTING A LIMIT MUST BE POSSIBLE WITHOUT DELETING THE FEES. Re-setting with the limit omitted
+// LIFTING A LIMIT MUST BE POSSIBLE WITHOUT DELETING THE ROW. Re-setting with the limit omitted
 // clears it back to unlimited; COALESCE-ing to the stored value would make a limit permanent once set.
 func TestTermsSet_OmittingTheLimitClearsIt(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	putTerms(t, svc, warehouse, selling, 12000, 2000, rupiah(50_000_000))
-	got := putTerms(t, svc, warehouse, selling, 12000, 2000, nil)
+	putTerms(t, svc, warehouse, selling, rupiah(50_000_000))
+	got := putTerms(t, svc, warehouse, selling, nil)
 
 	if got.CreditLimit != nil {
-		t.Fatalf("limit = %d after omitting it, want ABSENT — a limit cannot be lifted",
+		t.Fatalf("limit = %v after omitting it, want ABSENT — a limit cannot be lifted",
 			got.GetCreditLimit())
-	}
-
-	if got.GetHandlingFee() != 12000 {
-		t.Fatalf("handling_fee = %d, want 12000 — clearing the limit must not clear the fees",
-			got.GetHandlingFee())
 	}
 }
 
@@ -137,16 +118,16 @@ func TestTermsSet_OmittingTheLimitClearsIt(t *testing.T) {
 // one of their own. It is the entire override mechanism, so it must be writable.
 func TestTermsSet_CounterpartyZeroWritesTheDefaultRow(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	got := putTerms(t, svc, warehouse, 0, 9000, 1000, nil)
+	got := putTerms(t, svc, warehouse, 0, rupiah(10_000_000))
 
 	if got.GetCounterpartyId() != 0 {
 		t.Fatalf("counterparty_id = %d, want 0 (the default row)", got.GetCounterpartyId())
 	}
 
-	if got.GetHandlingFee() != 9000 {
-		t.Fatalf("default handling_fee = %d, want 9000", got.GetHandlingFee())
+	if got.GetCreditLimit() != 10_000_000 {
+		t.Fatalf("default credit_limit = %v, want 10000000", got.GetCreditLimit())
 	}
 }
 
@@ -154,7 +135,7 @@ func TestTermsSet_CounterpartyZeroWritesTheDefaultRow(t *testing.T) {
 // reaches the caller as an internal error — a mistake worth naming is named.
 func TestTermsSet_RefusesTermsAgainstYourself(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	_, err := svc.LiabilityTermsSet(context.Background(),
 		connect.NewRequest(&liabilityv1.LiabilityTermsSetRequest{
@@ -175,9 +156,9 @@ func TestTermsSet_RefusesTermsAgainstYourself(t *testing.T) {
 // discover (and a bug could apply) somebody else's configuration.
 func TestTermsSet_IsDirectional(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	putTerms(t, svc, warehouse, selling, 12000, 2000, nil)
+	putTerms(t, svc, warehouse, selling, nil)
 
 	var reverse int64
 

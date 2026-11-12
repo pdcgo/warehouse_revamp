@@ -1,12 +1,13 @@
 import { useCallback } from "react";
-import { Alert, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Alert, Stack, Text } from "@chakra-ui/react";
 
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
-import { useTeam } from "../../../features/team/TeamContext";
+import { canWrite, useTeam } from "../../../features/team/TeamContext";
 import { useOrderSettlement, usePostSettlementEntry } from "../../../features/settlement/queries";
 import { OrderLedgerPanel } from "../../order-settlement/components/OrderLedgerPanel";
 import type { EntryDraft } from "../../order-settlement/components/AddEntryDialog";
 import type { PostingRole, SettlementEntry } from "../../order-settlement/model";
+import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 
 // THE SETTLEMENT LEDGER IN ITS REAL SEAT — a third tab on the order detail page.
 //
@@ -15,7 +16,7 @@ import type { PostingRole, SettlementEntry } from "../../order-settlement/model"
 // answers a different question — *which orders lost the most* — and links back here.
 //
 // ⚠ This is where the fields settlement cannot know are filled in. The service never learns the
-// marketplace reference or the order's cogs (HARD RULE 3), so both are handed down from the order
+// marketplace reference or the order's goods_cost (HARD RULE 3), so both are handed down from the order
 // this tab is mounted on — which already holds them.
 
 /** The write set, mapped to the prototype's role union. */
@@ -52,7 +53,7 @@ export interface SettlementTabProps {
    * The page's own "total sistem" — what the order cost, everything included — for the panel's two
    * margins. Undefined when the page does not know it; the margins then stay off.
    */
-  totalBeli?: bigint;
+  totalBeli?: number;
   /** Drop the panel's own card — the host is already one. See `OrderLedgerPanel`. */
   bare?: boolean;
 }
@@ -114,7 +115,7 @@ export function SettlementTab({
   );
 
   if (query.isPending) {
-    return <Spinner data-testid="settlement-loading" />;
+    return <ListSkeleton rows={3} testId="settlement-loading" />;
   }
 
   // ⚠ NEVER SETTLED IS NOT SETTLED TO ZERO. The service returns NotFound rather than a zeroed row,
@@ -150,7 +151,7 @@ export function SettlementTab({
 
       <OrderLedgerPanel
         settlement={query.data}
-        canPost={role !== undefined}
+        canPost={role !== undefined && canWrite(current)}
         role={role}
         onAddEntry={addEntry}
         onReverse={reverse}

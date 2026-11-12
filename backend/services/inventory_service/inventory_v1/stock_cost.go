@@ -2,19 +2,34 @@ package inventory_v1
 
 import (
 	"context"
-	"math"
+	"errors"
 
 	"connectrpc.com/connect"
 
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	role_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/role_base/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 )
 
-// StockCost reports what products cost this warehouse, so an order can freeze its COGS (#74).
+// errStockCostOtherWarehouse is a warehouse asking what another warehouse's stock is worth.
+var errStockCostOtherWarehouse = errors.New("a warehouse reads the value of its own stock only")
+
+// isWarehouseRole is a caller acting for a warehouse team.
+func isWarehouseRole(role role_basev1.Role) bool {
+	switch role {
+	case role_basev1.Role_ROLE_WAREHOUSE_OWNER, role_basev1.Role_ROLE_WAREHOUSE_ADMIN, role_basev1.Role_ROLE_WAREHOUSE_STAFF:
+		return true
+	default:
+		return false
+	}
+}
+
+// StockCost reports what products are WORTH on this warehouse's shelf — the average value of the units held, read from
+// the batch ledger (see unitCosts).
 //
-// THE COST IS THE AVERAGE VALUE OF THE UNITS HELD, read from the batch ledger (see unitCosts).
-//
-// It is safe to change later precisely because the caller FREEZES the answer onto the order line: a
-// different rule changes what future orders record, and never rewrites what past ones already froze.
+// ⚠ IT IS NOT AN ORDER'S COST ANY MORE (an-order-is-costed-at-what-leaves-the-shelf). An order is costed at the units
+// that leave the shelf — the owner's batches oldest first — which the form previews with StockTakeQuote and the order
+// freezes from the take's own answer. The average is for the stock that REMAINS: the rack valuation reads it.
 //
 // Only stock that arrived counts: a pending restock is a price somebody hoped for, not one that was paid, and it has
 // no batch yet.
@@ -22,10 +37,17 @@ import (
 // A product with no batch here is ABSENT from the response rather than reported as 0. "We do not
 // know what this cost" and "this cost nothing" are different facts, and a zero row would let a caller
 // compute a margin as if the goods were free.
+//
+// A WAREHOUSE caller reads its own building only: its policy scope is team_id, so a filter naming another warehouse is
+// refused rather than answered — the same average RackDetail and RackStock give it for its own shelves, and no more.
 func (s *Service) StockCost(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.StockCostRequest],
 ) (*connect.Response[inventoryv1.StockCostResponse], error) {
+	if isWarehouseRole(san_auth.GetCallerRole(ctx)) && req.Msg.GetFilter().GetWarehouseId() != req.Msg.GetTeamId() {
+		return nil, connect.NewError(connect.CodePermissionDenied, errStockCostOtherWarehouse)
+	}
+
 	costs, err := s.unitCosts(ctx, req.Msg.GetFilter().GetWarehouseId(), req.Msg.GetFilter().GetIds())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -45,23 +67,25 @@ func (s *Service) StockCost(
 }
 
 // unitCosts is the unit value of each product's stock in this warehouse, read from the batch ledger — shared by
-// StockCost and by the rack's valuation (#197), so a shelf's value and an order's COGS are never two formulas.
+// StockCost and by the rack's valuation (#197), so the two reads of a shelf's value are never two formulas.
 //
 // It is the WEIGHTED AVERAGE of the units held: Σ stock_valuation ÷ Σ stock_count over the product's batches here. The
 // batches already carry the decided landed price (unit-price-is-line-price-plus-costs-per-unit), freight included. A
 // product with no units left reads its NEWEST batch's price — the last thing it cost here.
 //
-// ⚠ The order's take charges oldest batch first, so its real cost can differ from this average; the take answers its
-// own costs, and this is the preview a form freezes before it.
+// ⚠ An order never reads this. Its take charges the oldest batches first, so what an order costs is the draw itself —
+// StockTakeQuote previews it and the take answers it (an-order-is-costed-at-what-leaves-the-shelf). This average is the
+// value of what stays on the shelf.
 //
 // A product with NO batch here is ABSENT from the map, never present as 0 — "we do not know what this cost" and "this
-// cost nothing" are different facts. Whole rupiah until these reads turn `double` (money-is-double-in-the-api-too).
+// cost nothing" are different facts. The exact double, never rounded (money-is-double-in-the-api-too,
+// the-backend-never-rounds-money).
 func (s *Service) unitCosts(
 	ctx context.Context,
 	warehouseID uint64,
 	productIDs []uint64,
-) (map[uint64]int64, error) {
-	costs := map[uint64]int64{}
+) (map[uint64]float64, error) {
+	costs := map[uint64]float64{}
 
 	// An empty id list would make `IN ?` invalid SQL, and "the cost of nothing" is an empty map rather than an error.
 	if len(productIDs) == 0 {
@@ -95,7 +119,7 @@ func (s *Service) unitCosts(
 	}
 
 	for _, row := range rows {
-		costs[row.ProductID] = int64(math.Round(row.UnitCost))
+		costs[row.ProductID] = row.UnitCost
 	}
 
 	return costs, nil

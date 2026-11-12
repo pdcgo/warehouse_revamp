@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useBlocker, useNavigate, useSearchParams } from "react-router-dom";
+import { useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Alert,
+  Badge,
+  Box,
   Button,
   Card,
   Field,
+  Fieldset,
   Flex,
   Grid,
   GridItem,
@@ -14,53 +17,66 @@ import {
   Icon,
   IconButton,
   SimpleGrid,
+  Spinner,
   Stack,
   Text,
 } from "@chakra-ui/react";
-import { ArrowLeft, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import { rpcError, teamClient } from "../../api/clients";
+import { ArrowLeft, ChevronsDownUp, ChevronsUpDown, Trash2 } from "lucide-react";
+import { type orderClient, rpcError, teamClient } from "../../api/clients";
+import { awaitAnswer } from "../../features/orders/createAnswer";
+import { NoAnswerPanel } from "./components/NoAnswerPanel";
 import { useTeam } from "../../features/team/TeamContext";
+import { useAuth } from "../../features/auth/AuthContext";
 import { useCreateOrder } from "../../features/orders/queries";
-import {
-  useOrderDraft,
-  usePushOrderDraft,
-  useUpdateOrderDraft,
-} from "../../features/orderDrafts/queries";
-import { useStockAvailability, useStockCosts } from "../../features/inventory/queries";
+import { useShopOptions } from "../../features/shops/queries";
+import { useDeleteOrderDrafts, useOrderDraft } from "../../features/orderDrafts/queries";
+import { DraftProductHints } from "./components/DraftProductHints";
+import { DraftAddressText } from "./components/DraftAddressText";
+import { addressOf } from "./draftAddress";
+import { CompactActions } from "../../components/chrome/CompactActions";
+import { useIsMobile } from "../../layouts/shell";
+import { useStockTakeQuote } from "../../features/inventory/queries";
 import {
   MarketplaceInfoForm,
   emptyMarketplaceInfo,
 } from "../../components/orders/MarketplaceInfoForm";
 import type { MarketplaceInfoValue } from "../../components/orders/MarketplaceInfoForm";
 import { OrderItemCard } from "../../components/orders/OrderItemCard";
-import { ProductListExternal } from "../../components/products/ProductListExternal";
-import type { ExternalProduct } from "../../components/products/ProductListExternal";
 import type { PickedProduct } from "../../components/products/ProductSelect";
 import { emptyAddress } from "../../components/customers/AddressPicker";
 import type { AddressValue } from "../../components/customers/AddressPicker";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
+import { RadioPills } from "../../components/inputs/RadioPills";
+
+/** What the order is filled from — its own lines, or bundles — and never both (an-order-holds-items-or-bundles). */
+type OrderContents = "items" | "bundles";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { DatePicker } from "../../components/datetime/DatePicker";
-import { dateTimeInputToUnix, todayDateInput } from "../../lib/datetime";
+import { dateTimeInputToUnix, todayDateInput, unixToDateTimeInput } from "../../lib/datetime";
 import { useProductsByIds } from "../../features/products/queries";
+import { usePresetProduct } from "../../features/products/presetProduct";
+import { cameFrom } from "../../lib/cameFrom";
 import { useTeams } from "../../features/teams/queries";
 import type { BundleDraft } from "../../features/orders/form/bundles";
 import { type PickedBundle, bundleFor, bundleLines, fillFor } from "../../features/orders/form/bundles";
-import { forgetLink, rememberLink, rememberedLink } from "../../features/orders/form/mockData";
 import { useWarehouseFeeQuote } from "../../features/warehouse/queries";
 import { BundleCard } from "../../features/orders/form/BundleCard";
 import { CreditLimitPanel } from "../../features/orders/form/CreditLimitPanel";
 import type { CreditRow } from "../../features/orders/form/CreditLimitPanel";
-import { creditRows, invoiceRows } from "../../features/orders/form/money";
+import { creditReadOf, creditRows, creditorIds, goodsCostOf, invoiceRows } from "../../features/orders/form/money";
+import { useLiabilityCredit } from "../../features/liability/queries";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { ORDER_FORM_PENDING } from "../../features/orders/form/pending";
 import { NoteAndSubmitCard } from "../../features/orders/form/NoteAndSubmitCard";
 import { ProfitEstimatePanel } from "../../features/orders/form/ProfitEstimatePanel";
 import { ReturnMappingCard } from "../../features/orders/form/ReturnMappingCard";
-import type { CrossLine, MappedProduct } from "../../features/orders/form/ReturnMappingCard";
+import type { CrossLine } from "../../features/orders/form/ReturnMappingCard";
+import { useReturnMapping } from "../../features/orders/form/returnMapping";
 import { ShippingReceiptCard } from "../../features/orders/form/ShippingReceiptCard";
 import { WarehouseBand } from "../../features/orders/form/WarehouseBand";
 import { OrderChecksDialog } from "../../features/orders/form/OrderChecksDialog";
+import { DuplicateRefDialog } from "../../features/orders/form/DuplicateRefDialog";
+import { type DuplicateFinding, findDuplicateRef, warns } from "../../features/orders/form/duplicateRef";
 import type { CheckFinding, ReceiptScan } from "../../features/orders/form/checks";
 import { applyScan, runOrderChecks, scanReceipt, suggestMarketplace } from "../../features/orders/form/checks";
 import { MarketplaceBadge, marketplaceLabel } from "../../components/badges/MarketplaceBadge";
@@ -72,14 +88,16 @@ import { CustomerInfoForm } from "../../components/customers/CustomerInfoForm";
 import { emptyReceipt, hasReceipt } from "../../components/orders/ReceiptUpload";
 import type { ReceiptValue } from "../../components/orders/ReceiptUpload";
 import type { LineDraft } from "../../features/orders/lines";
+import { TakeRefusalAlert } from "../../features/orders/TakeRefusalAlert";
+import { type TakeRefusal, takeRefusalOf } from "../../features/orders/takeRefusal";
 import {
+  availabilityOf,
+  byProduct,
   canSubmit,
   lineFor,
   lineStock,
-  lineTotal,
   toQty,
   toRupiah,
-  unitCost,
 } from "../../features/orders/lines";
 
 // The address is OPTIONAL (#118) — exactly as the free text it replaces was: an order can be taken
@@ -89,10 +107,37 @@ function addressTouched(a: AddressValue): boolean {
   return Object.values(a).some((v) => v.trim() !== "");
 }
 
-// Where a draft saved from THIS FORM says it came from. Every other draft in the system was pushed
-// by a scraper naming itself, and the drafts list already filters on this — so a hand-written one
-// must be as identifiable as the rest rather than borrowing an app's name or leaving it blank.
+// The source of a HAND-WRITTEN draft — one saved from this form before Save as Draft was removed
+// (a-draft-becomes-an-order-through-order-create); every other draft names the app that pushed it. Its reference is
+// ours, no marketplace's, so it is not copied into the order's ref (a manual draft has its ref typed).
 const DRAFT_SOURCE = "manual";
+
+// Everything the leave-guard counts as WORK, as one comparable string. On a draft the form opens already filled, so
+// "dirty" means changed since it was seeded, not merely non-empty — leaving a draft untouched loses nothing (the draft
+// is still on the list), and must not ask whether to discard it.
+interface WorkFields {
+  customerName: string;
+  customerPhone: string;
+  shopId: bigint;
+  orderRef: string;
+  shipmentChannelId: string;
+  note: string;
+  receipt: boolean;
+  address: AddressValue;
+  platformTotal: string;
+  lines: LineDraft[];
+  bundles: number;
+  receiptCode: string;
+  orderDate: string;
+  deadline: string;
+  buyerUsername: string;
+}
+
+function workSignature(w: WorkFields): string {
+  return JSON.stringify({ ...w, lines: w.lines.map((l) => [l.productId, l.quantity]) }, (_, v) =>
+    typeof v === "bigint" ? v.toString() : v,
+  );
+}
 
 // `?draft=` comes from a URL, so it is whatever somebody typed. Anything that is not a positive whole
 // number means NO DRAFT — the query is disabled at 0n and the card renders nothing, which is the right
@@ -113,43 +158,49 @@ function parseDraftId(raw: string | null): bigint {
 // transaction that writes it, so this screen is where stock leaves the building. Two consequences run
 // through the whole page — the warehouse is required and visible, and every line shows what that
 // warehouse actually holds.
+//
+// THE COURIER IS REQUIRED (no-order-without-a-courier, the-courier-required-look-is-accepted): the field carries the
+// red `*` and a hint while none is picked, and Create is held until one is — the server's refusal said before Create.
 export function OrderCreatePage() {
   const { t } = useTranslation();
   const { current } = useTeam();
+  // Whose drafts the duplicate warning may link to — only the caller's own open (OrderDraftDetail narrows to the author).
+  const { identity } = useAuth();
   const navigate = useNavigate();
   const createOrder = useCreateOrder();
-  const pushDraft = usePushOrderDraft();
-  const updateDraft = useUpdateOrderDraft();
 
   const teamId = current?.teamId;
 
-  // ── WHAT THE EXTENSION SENT ──────────────────────────────────────────────────────────────────────
+  // ── A DRAFT IS FINISHED HERE (owner: *"order draft detail page itu dilebur dengan order create"*,
+  // `the-draft-opens-in-the-order-form`) ─────────────────────────────────────────────────────────────
   //
-  // `/orders/new?draft=201` opens this form ALONGSIDE the draft a browser extension pushed in, so the
-  // person types the order while reading the marketplace's own words. Without the id the parameter is
-  // absent, the query never runs, and the form is exactly what it was — a hand-written order has no
-  // extension behind it and must not show a card claiming one.
+  // `/orders/new?draft=201` is the draft's page: this form, SEEDED from what the app pushed (the shop, its order id,
+  // the warehouse, the buyer, the address, the courier, the price it read), with the scraped lines as a text list above
+  // the products — read while our products are picked. Create places the order and deletes the draft; the draft can
+  // also be deleted from the header. Without the id the parameter is absent, the query never runs, and the form is
+  // exactly what it was.
   //
-  // ⚠ IT IS READ-ONLY HERE, and nothing on it is copied into the form. The scraped text names no
-  // product of ours (`OrderDraftItem.product_id` is 0 until a person maps it), so there is nothing to
-  // prefill with — auto-picking a catalogue product by matching titles is exactly what the draft
-  // design refused, because a wrong guess is indistinguishable from a person's choice once it is in
-  // the form. Reading the lines and picking the products is the human act, and this card is the half
-  // being read from.
+  // ⚠ THE SCRAPED LINES ARE NOT COPIED IN. A marketplace title names no product of ours, and a draft stores no mapping
+  // (a-draft-stores-no-mapping): the person maps every line HERE, straight into the order's lines. Auto-picking by
+  // matching titles is what the draft design refused: a wrong guess is indistinguishable from a person's choice once it
+  // is in the form.
+  const isMobile = useIsMobile();
   const [searchParams] = useSearchParams();
   const externalDraftId = parseDraftId(searchParams.get("draft"));
   const externalDraft = useOrderDraft({ teamId, draftId: externalDraftId });
-
-  const externalItems: ExternalProduct[] = useMemo(
-    () =>
-      (externalDraft.data?.items ?? []).map((item) => ({
-        id: item.id,
-        name: item.externalName,
-        price: item.unitPrice,
-        quantity: item.quantity,
-      })),
-    [externalDraft.data],
-  );
+  const draft = externalDraft.data ?? null;
+  const draftMode = externalDraftId > 0n;
+  // OPENED FROM A PRODUCT'S PAGE (a-product-page-opens-the-order-and-restock-forms) — `?product=` starts the form with
+  // that product as its first line, and `&warehouse=` with that warehouse. Never on a draft, which seeds its own.
+  const preset = usePresetProduct(draftMode ? undefined : teamId);
+  const presetMode = !draftMode && preset.productId > 0n;
+  // Where Back and Create return to — the product's page that opened the form, else the order screens as before.
+  const location = useLocation();
+  const openedFrom = cameFrom(location);
+  const deleteDrafts = useDeleteOrderDrafts();
+  const [confirmDeleteDraft, setConfirmDeleteDraft] = useState(false);
+  // What the form held right after it was seeded — the leave-guard's "nothing changed" on a draft.
+  const [seedSignature, setSeedSignature] = useState<string | null>(null);
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -167,8 +218,12 @@ export function OrderCreatePage() {
   // the SYSTEM invents would move real goods out of the wrong building; a default the TEAM configured
   // is the team stating where it ships from, and it stays visible and changeable on every order. The
   // server also still refuses an order that names no warehouse, so nothing here can let one through.
-  const [warehouseId, setWarehouseId] = useState<bigint>(0n);
-  const [shippingCode, setShippingCode] = useState("");
+  // A product page's warehouse lens, when it opened the form with one (a-product-page-opens-the-order-and-restock-forms)
+  // — set before the team's default arrives, so the default (which only fills an untouched field) leaves it alone.
+  const [warehouseId, setWarehouseId] = useState<bigint>(() => (draftMode ? 0n : preset.warehouseId));
+  // The courier — a shipment channel id (shipment-channel-is-an-id-into-shipment-service). 0n = none picked; the server
+  // refuses an order without one (no-order-without-a-courier).
+  const [shipmentChannelId, setShipmentChannelId] = useState<bigint>(0n);
   // The resi as TEXT — the number the buyer is given, beside the courier and the file it is printed
   // on. Sent as `receipt_code`, the order's own field for it.
   const [receiptCode, setReceiptCode] = useState("");
@@ -182,6 +237,10 @@ export function OrderCreatePage() {
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   // What the checks found on the last attempt to place. Empty = the dialog is closed.
   const [gate, setGate] = useState<CheckFinding[]>([]);
+  // WHAT THE DUPLICATE-REF CHECK FOUND on the last Create (a-duplicate-ref-is-warned-not-refused). null = the dialog is
+  // closed. `checkingRef` holds Create busy while the lookup runs, so a second press cannot start a second one.
+  const [duplicate, setDuplicate] = useState<DuplicateFinding | null>(null);
+  const [checkingRef, setCheckingRef] = useState(false);
 
   // The shipping receipt — the courier's slip photographed, or the marketplace's PDF (owner). What
   // is held here is a REFERENCE to a document already uploaded, never the file: the bytes went
@@ -204,7 +263,12 @@ export function OrderCreatePage() {
   // marked on its card and listed at the top of the page. The exception is the bundle: its
   // products ARE placed, as ordinary lines (see `allLines`); only the grouping is lost.
   const [bundles, setBundles] = useState<BundleDraft[]>([]);
-  const [mapping, setMapping] = useState<Map<string, MappedProduct>>(new Map());
+  // ITEMS OR BUNDLES, NEVER BOTH (owner: *"order create items dan bundle cuma boleh pilih salah satu"*,
+  // `an-order-holds-items-or-bundles`) — one radio pill chooses which card the order is filled from. Items first: a draft
+  // seeds items, and most orders are typed line by line. Leaving a card that already holds something asks first
+  // (`switchingTo`), because the switch empties it.
+  const [contents, setContents] = useState<OrderContents>("items");
+  const [switchingTo, setSwitchingTo] = useState<OrderContents | null>(null);
   // WHEN THE ORDER HAPPENED — and it starts EMPTY (owner).
   //
   // ⚠ NO DEFAULT OF TODAY. It was pre-filled with now, on the argument that most orders are typed in
@@ -219,20 +283,51 @@ export function OrderCreatePage() {
   const [compact, setCompact] = useState(false);
 
 
-  const [saving, setSaving] = useState(false);
-  const [savingDraft, setSavingDraft] = useState(false);
-  const [error, setError] = useState("");
-
-  // The external reference this form's draft is filed under, minted ONCE per visit.
+  // ── THE FORM LOCK (the-form-locks-until-it-is-answered, no-answer-is-only-a-lost-connection) ─────────────────────
   //
-  // OrderDraftPush is create-or-update on (team_id, source, external_id), so a stable id is what
-  // makes a second Save update the draft this page already made instead of leaving a trail of
-  // near-identical ones. A fresh id per visit is the other half: opening the form again is a
-  // different order, not an edit of the last one.
-  const draftRefRef = useRef(`form-${crypto.randomUUID()}`);
-  // The draft this page has already created, if Save has been pressed. Kept so the line MAPPING can
-  // be written to it — see saveDraft.
-  const draftIdRef = useRef(0n);
+  // From the moment Create sends, the form is LOCKED on what was sent — every input, line and picker — until an answer
+  // comes back. `sent` is that payload, frozen, and where the wait stands:
+  //
+  // - `waiting` — the request is open. There is NO time limit: a slow server keeps the form locked until it answers.
+  // - `noAnswer` — the connection dropped with no reply (createAnswer.ts). The order may or may not exist, so the form
+  //   stays locked on the frozen payload and offers Try Again, which re-checks the shop + ref and resends under a NEW key.
+  //
+  // Why locked: an edit made while the first submit may still land would be a second, different order typed over the
+  // first — the person must first learn what happened to the one they sent.
+  type SentRequest = ReturnType<typeof orderRequest>;
+  const [sent, setSent] = useState<{ phase: "waiting" | "noAnswer"; request: SentRequest } | null>(null);
+  const locked = sent !== null;
+  const saving = sent?.phase === "waiting";
+  // What Try Again's re-check found (a-try-again-always-warns) — null = its warning is closed.
+  const [retry, setRetry] = useState<DuplicateFinding | null>(null);
+  // The locked fieldset: `inert` on top of `disabled`, so the controls a fieldset cannot disable (a file drop zone, a
+  // radio pill, a clickable row) take no click and no focus either.
+  const lockRef = useRef<HTMLFieldSetElement>(null);
+
+  useEffect(() => {
+    if (lockRef.current) lockRef.current.inert = locked;
+  }, [locked]);
+
+  // THE LOCKED LOOK — the cards fade with their controls; Create (with its spinner) and the panels above stay bright.
+  const lockFade = locked ? { opacity: 0.55, transition: "opacity 0.15s" } : { transition: "opacity 0.15s" };
+
+  // Closing the TAB while locked is guarded too — the in-app links are the blocker's (below).
+  useEffect(() => {
+    if (!locked) return;
+
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [locked]);
+
+  const [error, setError] = useState("");
+  // WHY THE WAREHOUSE REFUSED THE LAST CREATE, when it did (a-refusal-names-its-reason-and-every-line) — kept apart
+  // from `error` because it is not a sentence to print but a reason and the lines it names, each one a line on this
+  // form the person has to change.
+  const [refusal, setRefusal] = useState<TakeRefusal | null>(null);
 
   // A REF, not state, and this is load-bearing rather than a style choice. The save navigates in the
   // same tick it records success, and a `setState` has not landed by then — so a state flag would still
@@ -269,11 +364,84 @@ export function OrderCreatePage() {
     };
   }, [teamId]);
 
+  // SEED FROM THE PRODUCT'S PAGE, once — the product as the first line, quantity 1, as a pick would add it. After this
+  // the form is the person's; its "nothing changed" is the form as seeded, so leaving untouched asks nothing.
+  const seededPreset = useRef<string | null>(null);
+  const [capturePreset, setCapturePreset] = useState(false);
+  useEffect(() => {
+    if (!presetMode || !preset.product || seededPreset.current === preset.productId.toString()) return;
+    seededPreset.current = preset.productId.toString();
+    setLines([{ ...lineFor(preset.product), quantity: preset.quantity }]);
+    setCapturePreset(true);
+  }, [presetMode, preset.product, preset.productId, preset.quantity]);
+
+  // SEED FROM THE DRAFT, once per draft — after this the form is the person's. The draft's warehouse wins over the
+  // team's default: the app read where this order ships from. A draft the app pushed carries the marketplace's own
+  // order id; one saved from this form carries a reference of ours, which is no marketplace's and is not copied.
+  const seededDraft = useRef("");
+
+  useEffect(() => {
+    if (!draft || seededDraft.current === draft.id.toString()) return;
+    seededDraft.current = draft.id.toString();
+
+    const orderRef = draft.source !== DRAFT_SOURCE ? draft.externalId : "";
+    // What the buyer paid — the draft's own `platform_total` (the-draft-price-is-platform-total); when the app sent none,
+    // the rows' prices summed (`the-draft-sell-price-starts-from-the-rows`). The CS may type over it either way.
+    const scraped = draft.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+    // ⚠ The draft's figure and the rows' prices are doubles since selling 00041/00042, kept EXACT
+    // (a-draft-keeps-its-platform-total-as-typed, the-backend-never-rounds-money): the seed is the figure itself, a
+    // fraction included, and the order places exactly that.
+    const seededTotal = draft.platformTotal > 0 ? draft.platformTotal : scraped;
+    const platformTotal = Number.isFinite(seededTotal) && seededTotal > 0 ? String(seededTotal) : "";
+    // The platform's own dates and the buyer's username, as the app pushed them — empty when it sent none.
+    const seededOrderDate = draft.platformCreatedAtUnix > 0n ? unixToDateTimeInput(draft.platformCreatedAtUnix) : "";
+    const seededDeadline =
+      draft.platformShipmentDeadlineUnix > 0n ? unixToDateTimeInput(draft.platformShipmentDeadlineUnix) : "";
+    const seededAddress = addressOf(draft);
+    // NO LINE IS SEEDED: a draft stores no mapping (a-draft-stores-no-mapping) — its scraped lines are the text above
+    // the products, and the person picks ours.
+    const seededLines: LineDraft[] = [];
+
+    setCustomerName(draft.customerName);
+    setCustomerPhone(draft.customerPhone);
+    setAddress(seededAddress);
+    setShipmentChannelId(draft.shipmentChannelId);
+    setMarketplace((prev) => ({ ...prev, shopId: draft.shopId, orderExternalRefId: orderRef, platformTotal }));
+    setOrderDate(seededOrderDate);
+    setDeadline(seededDeadline);
+    setBuyerUsername(draft.buyerUsername);
+    if (draft.warehouseId > 0n) setWarehouseId(draft.warehouseId);
+    setLines(seededLines);
+    setSeedSignature(
+      workSignature({
+        customerName: draft.customerName,
+        customerPhone: draft.customerPhone,
+        shopId: draft.shopId,
+        orderRef,
+        shipmentChannelId: draft.shipmentChannelId.toString(),
+        note: "",
+        receipt: false,
+        address: seededAddress,
+        platformTotal,
+        lines: seededLines,
+        bundles: 0,
+        receiptCode: "",
+        orderDate: seededOrderDate,
+        deadline: seededDeadline,
+        buyerUsername: draft.buyerUsername,
+      }),
+    );
+  }, [draft]);
+
   // ⚠ EVERY PRODUCT ON THE ORDER, picked by hand or arrived inside a bundle. One list, because
   // everything downstream — the stock read, the HPP read, the ownership read, the totals, the
   // invoice, the validation AND the order that is written — is about products and has no opinion
   // about how they got here. A bundle is an input device, not a second kind of goods.
   const allLines = useMemo(() => [...lines, ...bundleLines(bundles)], [lines, bundles]);
+  // …and the same goods ONE LINE PER PRODUCT, which is what the order stores: the server merges a product that sits
+  // on two lines (a bundle's slot and a hand-picked line) before the take, and the take costs it once. Every money
+  // figure below is summed over THIS, so the totals on screen are the totals the order keeps.
+  const productLines = useMemo(() => byProduct(allLines), [allLines]);
 
   // ── THE RECEIPT FILE, READ BACK ───────────────────────────────────────────────────────────────
   //
@@ -330,19 +498,19 @@ export function OrderCreatePage() {
     return hit !== undefined && hit !== marketplace.marketplace ? hit : undefined;
   }, [marketplace.orderExternalRefId, marketplace.marketplace]);
 
-  // What the chosen warehouse holds, for every product on the form. ONE batched read for all lines
-  // rather than one per line, and it re-reads when the warehouse changes — which is the point: the
-  // same order is placeable from one building and not from another, so the figures must follow the
-  // warehouse rather than describing whichever one was picked first.
   const productIds = useMemo(() => allLines.map((l) => l.productId), [allLines]);
 
-  const stockQuery = useStockAvailability({ teamId, warehouseId, productIds });
-  const stock = stockQuery.data;
-
-  // The HPP each line is valued at (owner: "we use hpp price"). Its own read, so a cost failure never
-  // blanks the stock figures and vice versa.
-  const costsQuery = useStockCosts({ teamId, warehouseId, productIds });
-  const costs = costsQuery.data;
+  // WHAT THE ORDER WOULD DRAW from the chosen warehouse (an-order-is-costed-at-what-leaves-the-shelf): each line's
+  // cost as the take would draw it — the owner's batches oldest first, the very draw Create then freezes — and what
+  // the warehouse holds against it. ONE batched read for all lines, re-asked when the warehouse or a quantity changes:
+  // the same order is placeable from one building and not from another, and 3 units cost more than 3 × the first one
+  // once they spill into a newer batch. The stock column and the HPP come from the same answer, so they cannot
+  // describe two different reads.
+  const quote = useStockTakeQuote({ teamId, warehouseId, lines: allLines });
+  const costs = quote.data?.costs;
+  const stock = useMemo(() => availabilityOf(costs), [costs]);
+  // A kept answer while a changed quantity is being priced — the lines say so rather than reading as current.
+  const quoteBusy = quote.isFetching && !quote.isPending;
 
   // WHOSE product each line is. The by-ids row carries `teamId`, so cross-team ownership is a FACT
   // rather than a guess — it is what fills the return-mapping card and splits the invoice by team.
@@ -401,6 +569,31 @@ export function OrderCreatePage() {
     setBundles((prev) => prev.map((b) => (b.key === key ? { ...b, quantity } : b)));
   }
 
+  // ── Items or bundles ──────────────────────────────────────────────────────────────────────────
+  //
+  // A switch from an empty card is immediate; from one that holds lines or bundles it waits for the confirm, which then
+  // empties the card being left — an order never carries both (an-order-holds-items-or-bundles).
+  function chooseContents(next: OrderContents) {
+    if (next === contents) return;
+
+    const holding = contents === "items" ? lines.length : bundles.length;
+    if (holding > 0) {
+      setSwitchingTo(next);
+      return;
+    }
+
+    setContents(next);
+  }
+
+  async function confirmSwitch() {
+    if (switchingTo === null) return;
+
+    if (contents === "items") setLines([]);
+    else setBundles([]);
+    setContents(switchingTo);
+    setSwitchingTo(null);
+  }
+
   function removeBundle(key: string) {
     setBundles((prev) => prev.filter((b) => b.key !== key));
   }
@@ -453,15 +646,6 @@ export function OrderCreatePage() {
   }
 
 
-  const subtotal = useMemo(
-    () => allLines.reduce((sum, l) => sum + lineTotal(l, costs), 0n),
-    [allLines, costs],
-  );
-  // The shipping cost is no longer typed on this form (owner), so the total IS the subtotal. The
-  // order still carries a `shipping_cost` — it is simply 0 on everything placed from here, and the
-  // sum is written out rather than collapsed so the missing term is visible when it comes back.
-  const total = subtotal;
-
   // ── Who owns what, and what that costs ────────────────────────────────────────────────────────
 
   // One entry per OTHER team with goods on this order, with what those goods are worth at HPP.
@@ -476,7 +660,7 @@ export function OrderCreatePage() {
 
       seen.set(line.productId.toString(), {
         productId: line.productId,
-        sku: line.sku,
+        productCode: line.productCode,
         name: line.name,
         ownerTeamId,
         ownerName: teamName(ownerTeamId),
@@ -487,33 +671,37 @@ export function OrderCreatePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allLines, owners, teamId, teamNames]);
 
+  // THE GOODS' COST — the order's `goods_cost` as it will be frozen: per PRODUCT, not per line (`productLines`: the
+  // same product on two lines is one draw, priced once), each at what it costs the seller — a borrowed product WITH its
+  // own markup (the-cross-charge-lives-on-the-line). The fee below is asked on exactly this, as Create prices it.
   const productsTotal = useMemo(
-    () => allLines.reduce((sum, l) => sum + lineTotal(l, costs), 0n),
-    [allLines, costs],
+    () => goodsCostOf({ lines: productLines, owners, costs, teamId }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [productLines, owners, costs, teamId],
   );
 
   // THE WAREHOUSE'S FEE, priced by the warehouse itself on the goods' cost — the same call order create makes before
   // it freezes the fee (the-flat-rate-is-dropped-last step 3). 0 while it is being asked, never a guess.
   const feeQuote = useWarehouseFeeQuote({ teamId, warehouseId, goodsCost: productsTotal });
-  const warehouseFee = feeQuote.data?.fee ?? 0n;
+  const warehouseFee = feeQuote.data?.fee ?? 0;
   // A warehouse that never set its fee takes no orders (a-warehouse-with-no-rate-takes-no-orders): its sentence is
   // shown under the picker and Save stays off, because the server would refuse the order anyway.
   const feeRefusal = warehouseId > 0n ? (feeQuote.data?.refusal ?? null) : null;
-  // ⚠ NO SHIPPING TERM (owner hid the field): nothing prices a shipment, so the total is the goods
-  // and the fee. It is listed as a MISSING part rather than quietly summed as zero — the profit
-  // estimate below is computed from this number and therefore reads high until shipping exists.
+  // THE GOODS AND THE FEE, and nothing else. No shipping term, by design: the buyer pays the platform for the
+  // courier and none of that money passes through us (an-order-records-no-shipping-cost,
+  // cod-and-shipping-are-the-platforms) — so the profit below is measured against the whole of our cost.
   const orderTotal = productsTotal + warehouseFee;
-  const sellPrice = toRupiah(marketplace.marketplaceTotal);
+  const sellPrice = toRupiah(marketplace.platformTotal);
 
   // WHAT WE OWE, per creditor. The goods of each owning team at HPP, then their markup on top — the
   // same shape `liability` posts, so the preview and the recorded debt cannot disagree.
   const invoice: InvoiceRow[] = useMemo(
-    () => invoiceRows({ lines: allLines, owners, costs, teamId, warehouseId, warehouseFee, teamName }),
+    () => invoiceRows({ lines: productLines, owners, costs, teamId, warehouseId, warehouseFee, teamName }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allLines, owners, costs, teamId, teamNames, warehouseId, warehouseFee],
+    [productLines, owners, costs, teamId, teamNames, warehouseId, warehouseFee],
   );
 
-  const invoiceTotal = invoice.reduce((sum, row) => sum + row.owed, 0n);
+  const invoiceTotal = invoice.reduce((sum, row) => sum + row.owed, 0);
 
   // One row per creditor this order would put us in debt to — the building that ships it, and every
   // team whose goods are on it. Exactly the set `CheckCredit` is asked about at placement.
@@ -522,76 +710,57 @@ export function OrderCreatePage() {
   // moment a building sells its own goods), and then the fee and the goods are two debts to ONE
   // creditor with ONE limit. Listing them separately would show an order as comfortable against a
   // ceiling that the two halves together cross.
+  //
+  // THE FIGURES ARE EACH CREDITOR'S OWN (the-debtor-sees-the-limits-set-on-it): one read for every creditor on the
+  // order, the same reading the create's check makes. A row still reading, or failed, says so — never "unlimited".
+  const creditQuery = useLiabilityCredit(teamId, creditorIds(invoice, warehouseId));
   const creditRowsList: CreditRow[] = useMemo(
-    () => creditRows({ invoice, warehouseId, warehouseFee, teamName }),
+    () =>
+      creditRows({
+        invoice,
+        teamId,
+        warehouseId,
+        warehouseFee,
+        teamName,
+        credit: creditReadOf(creditQuery),
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [invoice, warehouseId, warehouseFee, teamNames],
+    [invoice, teamId, warehouseId, warehouseFee, teamNames, creditQuery.data, creditQuery.isError],
   );
 
-  // ── The return mapping, and what it remembers ─────────────────────────────────────────────────
+  // ── The return mapping ────────────────────────────────────────────────────────────────────────
 
-  // A CROSS LINE ARRIVES WITH LAST TIME'S ANSWER ALREADY IN IT.
-  //
-  // That is the point of the link: the first order carrying another team's product needs a decision,
-  // every order after it does not. The row says it was remembered (`remembered: true`) rather than
-  // pre-filling silently, because an answer nobody gave must not look like one somebody did.
-  //
-  // ⚠ IT ONLY EVER FILLS AN EMPTY ROW. Reading `prev` inside the updater keeps this a one-shot fill
-  // instead of a rule that fights the person: a row somebody has just cleared stays cleared.
-  // ⚠ IT ALSO PRUNES. The mapping is rebuilt from the order's CURRENT cross lines: an answer for a
-  // product that has been taken off the order does not sit in state waiting to reappear. It comes
-  // back from the LINK instead, badged as remembered — which is the behaviour being reviewed, and is
-  // what the next order will do when the link lives in a table rather than in this module.
-  useEffect(() => {
-    setMapping((prev) => {
-      const next = new Map<string, MappedProduct>();
-
-      for (const line of crossLines) {
-        const key = line.productId.toString();
-        const existing = prev.get(key);
-
-        if (existing) {
-          next.set(key, existing);
-          continue;
-        }
-
-        const link = rememberedLink(line.productId);
-        if (link) next.set(key, { productId: link.productId, name: link.name, remembered: true });
-      }
-
-      // Identity check before committing, or this effect would set state on every render: the kept
-      // entries are the very same objects, so an unchanged map compares equal here.
-      const unchanged =
-        next.size === prev.size && [...next].every(([key, value]) => prev.get(key) === value);
-
-      return unchanged ? prev : next;
-    });
-  }, [crossLines]);
-
-  function mapReturn(crossProductId: bigint, mapped: MappedProduct | undefined) {
-    setMapping((prev) => {
-      const next = new Map(prev);
-      if (mapped) next.set(crossProductId.toString(), mapped);
-      else next.delete(crossProductId.toString());
-      return next;
-    });
-
-    // WRITE IT THROUGH, both ways. Answering a row teaches the link; clearing one forgets it, or the
-    // effect above would put the old pair straight back and the row could never be emptied.
-    if (mapped) rememberLink(crossProductId, mapped);
-    else forgetLink(crossProductId);
-  }
-
-  const unmappedReturns = crossLines.filter(
-    (l) => !mapping.has(l.productId.toString()),
-  ).length;
+  // A CROSS LINE ARRIVES WITH LAST TIME'S ANSWER ALREADY IN IT — read by ProductReturnMapByIds, and locked: the first
+  // order carrying another team's product needs a decision, every order after it does not. A pick made here has been
+  // WRITTEN by the card by the time it shows (the-map-is-written-when-it-is-picked), so it stands whether or not this
+  // order is ever placed, and Create only ever checks. The draft page reads the same hook.
+  const returnMapping = useReturnMapping(teamId, crossLines);
+  const unmappedReturns = returnMapping.unmapped;
 
   // The marketplace's order date is required to place (platform-created-at-is-required-at-finalize) — marked on its
-  // field like the customer's name, so a disabled Create always has a red asterisk to point at.
+  // field like the customer's name, so a disabled Create always has a red asterisk to point at. So is the SELL PRICE,
+  // what the buyer paid there (platform-total-is-required-at-finalize): settlement opens the order's account on it. So
+  // is the MARKETPLACE REF (an-order-ref-is-required-by-the-rpc): the request's validation refuses an empty one.
+  // ⚠ AND EVERY BORROWED PRODUCT NEEDS ITS RETURN MAP (a-borrowed-line-needs-its-map-at-create): the server refuses
+  // the order without one, so Create is held here too, and the line under the button says why.
+  // ⚠ AND THE SHOP IS OPEN (a-closed-shop-refuses-only-new-selling): a waiting draft keeps its shop after the shop was
+  // closed (a-close-leaves-the-drafts-waiting) — ShopSelect `keepClosed` shows it badged rather than clearing it — and
+  // the server refuses the order, so Create is held here and the alert at the top says why and what the ways out are.
+  // The same read ShopSelect's `keepClosed` makes, so it is one request.
+  const closedShops = useShopOptions({ teamId: cardTeamId, status: "closed" });
+  const closedShop = shopId > 0n ? closedShops.data?.find((shop) => shop.id === shopId) : undefined;
+
   const canSave =
+    closedShop === undefined &&
     canSubmit({ customerName, shopId, warehouseId, lines: allLines, stock }) &&
     feeRefusal === null &&
-    orderDate !== "";
+    orderDate !== "" &&
+    sellPrice > 0 &&
+    marketplace.orderExternalRefId.trim() !== "" &&
+    unmappedReturns === 0 &&
+    // No order without a courier (no-order-without-a-courier, the-courier-required-look-is-accepted) — held here, before
+    // the server would refuse it.
+    shipmentChannelId > 0n;
 
   // How many lines the chosen warehouse cannot fill. Summarised at the top as well as marked on each
   // line: on a long order the failing line can be off screen, and "Create is disabled and I cannot see
@@ -604,16 +773,42 @@ export function OrderCreatePage() {
   // Anything typed at all. Used only to decide whether leaving needs a confirmation — the warehouse is
   // excluded on purpose, because it arrives PRE-FILLED and a page nobody has touched must not claim to
   // have unsaved work.
+  const workNow = workSignature({
+    customerName,
+    customerPhone,
+    shopId,
+    orderRef: marketplace.orderExternalRefId,
+    shipmentChannelId: shipmentChannelId.toString(),
+    note,
+    receipt: hasReceipt(receipt),
+    address,
+    platformTotal: marketplace.platformTotal,
+    lines,
+    bundles: bundles.length,
+    receiptCode,
+    orderDate,
+    deadline,
+    buyerUsername,
+  });
+  // The preset form's seed, taken on the render after its line went in — what "untouched" means for it.
+  useEffect(() => {
+    if (capturePreset && lines.length > 0) {
+      setSeedSignature(workNow);
+      setCapturePreset(false);
+    }
+  }, [capturePreset, lines.length, workNow]);
   const dirty =
-    customerName.trim() !== "" ||
+    draftMode || presetMode
+    ? seedSignature !== null && workNow !== seedSignature
+    : customerName.trim() !== "" ||
     customerPhone.trim() !== "" ||
     shopId > 0n ||
     marketplace.orderExternalRefId.trim() !== "" ||
-    shippingCode !== "" ||
+    shipmentChannelId > 0n ||
     note.trim() !== "" ||
     hasReceipt(receipt) ||
     addressTouched(address) ||
-    toRupiah(marketplace.marketplaceTotal) > 0n ||
+    toRupiah(marketplace.platformTotal) > 0 ||
     lines.length > 0 ||
     // The cards that do not submit are still WORK: somebody who typed a deadline and a tracking
     // number has something to lose, whether or not the server will ever see it.
@@ -628,28 +823,57 @@ export function OrderCreatePage() {
   // navigation, and the answer decides whether it proceeds; blocking only while `dirty` means the
   // ordinary "opened it, changed my mind" path is untouched, and `savedRef` is what stops it firing on
   // the one navigation that is the whole point of the form.
+  //
+  // ⚠ AND ALWAYS WHILE LOCKED: an order sent and not yet answered (or never answered) is not "nothing typed" — leaving
+  // does not stop it, and the person must know to check the orders list before typing it again.
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      !savedRef.current && dirty && currentLocation.pathname !== nextLocation.pathname,
+      !savedRef.current && (dirty || locked) && currentLocation.pathname !== nextLocation.pathname,
   );
 
   // ⚠ CREATE IS TWO STEPS NOW (owner): what the order says about itself is checked BEFORE anything
   // is written. An error stops it outright; a warning is shown and can be overruled — see
   // `checks.ts` for which is which, and OrderChecksDialog for how the two read.
-  function save(event: FormEvent) {
+  //
+  // ⚠ AND BEFORE THEM, THE SHOP + REF (a-duplicate-ref-is-warned-not-refused, the-duplicate-warning-reads-drafts-too):
+  // is this order already recorded? A live order on the same shop and ref is NAMED in a warning with Create Anyway —
+  // never a refusal, the server takes the double. So is a DRAFT of the team on them (OrderDraftByExternalRefs). It runs
+  // for a new order and for a draft being finalized alike, and never names that draft. Nothing found → straight on to the checks, with no dialog at all.
+  async function save(event: FormEvent) {
     event.preventDefault();
 
-    if (teamId === undefined || !canSave) {
+    if (teamId === undefined || !canSave || checkingRef || locked) {
       return;
     }
+
+    setCheckingRef(true);
+    const finding = await findDuplicateRef({
+      teamId,
+      shopId,
+      ref: marketplace.orderExternalRefId,
+      // Only when the draft loaded — the same rule `orderDraftId` is sent by below.
+      finalizingDraftId: externalDraft.data ? externalDraftId : 0n,
+    });
+    setCheckingRef(false);
+
+    if (warns(finding)) {
+      setDuplicate(finding);
+      return;
+    }
+
+    runChecks();
+  }
+
+  // THE SECOND STEP — what the order says about itself. Reached straight from Create when the ref is not recorded, or
+  // from the duplicate warning's Create Anyway.
+  function runChecks() {
+    setDuplicate(null);
 
     const findings = runOrderChecks({
       orderRefId: marketplace.orderExternalRefId,
       trackingCode: receiptCode,
-      shippingCode,
-      marketplace: marketplace.marketplace,
       scan,
-      sellPrice: toRupiah(marketplace.marketplaceTotal),
+      sellPrice: toRupiah(marketplace.platformTotal),
       // ⚠ THE FIGURE THE PANEL SHOWS, not the one the RPC carries. They differ by the warehouse fee,
       // and a dialog that quotes a different margin from the card above it is a dialog nobody trusts.
       orderTotal,
@@ -664,61 +888,88 @@ export function OrderCreatePage() {
   }
 
   async function place() {
-    if (teamId === undefined || !canSave) {
+    if (teamId === undefined || !canSave || locked) {
       return;
     }
 
     setGate([]);
-    setSaving(true);
+    await send(orderRequest(teamId));
+  }
+
+  // WHAT CREATE SENDS, minus its key — built once per Create and FROZEN in `sent`, so Try Again resends exactly this.
+  function orderRequest(teamId: bigint) {
+    return {
+      teamId,
+      shopId,
+      warehouseId,
+      customerName,
+      customerPhone,
+      address: addressTouched(address) ? address : undefined,
+      shipmentChannelId,
+      // Trimmed, so a note of nothing but whitespace is stored as no note at all — otherwise the
+      // detail page would render an empty note card for a field somebody tabbed through.
+      note: note.trim(),
+      // Sent only when one was actually attached: an empty reference and no reference say the same
+      // thing, and the shorter one cannot be mistaken for a document whose id got lost.
+      receipt: hasReceipt(receipt) ? receipt : undefined,
+      // What the buyer paid on the platform. The order's OWN money — goods_cost, the warehouse fee, total_cost — is
+      // not sent: the server freezes it from the take (an-order-is-costed-at-what-leaves-the-shelf).
+      // A double on the wire since selling 00041 — sent EXACT, a fraction included, and frozen as sent
+      // (the-backend-never-rounds-money).
+      platformTotal: toRupiah(marketplace.platformTotal),
+      // Trimmed, so a reference of nothing but whitespace is stored as none at all — the same
+      // treatment `note` gets, and for the same reason: "" and "   " must not be two states.
+      orderExternalRefId: marketplace.orderExternalRefId.trim(),
+      // The number printed on the slip (`receipt_code`), trimmed for the same reason. Typed, or filled from the
+      // file's scan — either way what the person confirmed is what is kept.
+      receiptCode: receiptCode.trim(),
+      // The buyer's name on the marketplace — optional, never a reason to refuse (the-buyers-username-is-optional).
+      // Trimmed like the ref; the server trims it again, so spaces alone are none on either side.
+      buyerUsername: buyerUsername.trim(),
+      // WHEN THE BUYER ORDERED — required (platform-created-at-is-required-at-finalize), which `canSave` already
+      // holds the form to — and the marketplace's ship-by time, optional. Local time, to the minute.
+      platformCreatedAtUnix: dateTimeInputToUnix(orderDate),
+      platformShipmentDeadlineUnix: dateTimeInputToUnix(deadline),
+      // ⚠ `allLines`, so a bundle's products are really ordered. The GROUPING is what is not
+      // stored (mark 1) — the goods themselves are ordinary lines and must reach the warehouse,
+      // or the totals above would promise stock the order never draws. A product on two lines is
+      // sent twice and merged by the SERVER into one line (both doors, every client) — the two
+      // carry the same sku and name, and the price is the take's, so nothing is lost in the merge.
+      items: allLines.map((l) => ({
+        id: 0n,
+        productId: l.productId,
+        productCode: l.productCode,
+        name: l.name,
+        quantity: toQty(l.quantity),
+        // NO PRICE: a line carries none (an-order-line-carries-no-marketplace-price). The server freezes every money
+        // figure of the line from the take's REAL draw (#74, an-order-is-costed-at-what-leaves-the-shelf) — the same
+        // selection the form's quote ran, so the two agree unless another order took the same units first.
+      })),
+      // THE DRAFT THIS FORM WAS OPENED BESIDE (`?draft=`), finished by this order and deleted with it
+      // (a-draft-becomes-an-order-through-order-create). Only when it loaded — which already proves it is the
+      // caller's — so a mistyped or foreign `?draft=` never refuses an order typed in full.
+      orderDraftId: externalDraft.data ? externalDraftId : 0n,
+    } satisfies Omit<Parameters<typeof orderClient.orderCreate>[0], "idempotencyKey">;
+  }
+
+  // ONE SEND — Create's, and every Try Again's — of a frozen request, under a key of its own. The form locks first and
+  // stays locked until the answer (createAnswer.ts): the order opens it; the SERVER's error gives the form back as
+  // typed; no answer keeps it locked on `request` and shows the Try Again panel.
+  async function send(request: SentRequest) {
+    setRetry(null);
     setError("");
+    setRefusal(null);
+    setSent({ phase: "waiting", request });
 
-    try {
-      const res = await createOrder.mutateAsync({
-        teamId,
-        shopId,
-        warehouseId,
-        customerName,
-        customerPhone,
-        address: addressTouched(address) ? address : undefined,
-        shippingCode,
-        // Trimmed, so a note of nothing but whitespace is stored as no note at all — otherwise the
-        // detail page would render an empty note card for a field somebody tabbed through.
-        note: note.trim(),
-        // Sent only when one was actually attached: an empty reference and no reference say the same
-        // thing, and the shorter one cannot be mistaken for a document whose id got lost.
-        receipt: hasReceipt(receipt) ? receipt : undefined,
-        subtotal,
-        // 0 from this form — the field was removed from it (owner). Sent explicitly rather than
-        // omitted, so the request still states every term of the money it is placing.
-        shippingCost: 0n,
-        total,
-        marketplaceTotal: toRupiah(marketplace.marketplaceTotal),
-        // Trimmed, so a reference of nothing but whitespace is stored as none at all — the same
-        // treatment `note` gets, and for the same reason: "" and "   " must not be two states.
-        orderExternalRefId: marketplace.orderExternalRefId.trim(),
-        // The number printed on the slip (`receipt_code`), trimmed for the same reason. Typed, or filled from the
-        // file's scan — either way what the person confirmed is what is kept.
-        receiptCode: receiptCode.trim(),
-        // WHEN THE BUYER ORDERED — required (platform-created-at-is-required-at-finalize), which `canSave` already
-        // holds the form to — and the marketplace's ship-by time, optional. Local time, to the minute.
-        platformCreatedAtUnix: dateTimeInputToUnix(orderDate),
-        platformShipmentDeadlineUnix: dateTimeInputToUnix(deadline),
-        // ⚠ `allLines`, so a bundle's products are really ordered. The GROUPING is what is not
-        // stored (mark 1) — the goods themselves are ordinary lines and must reach the warehouse,
-        // or the totals above would promise stock the order never draws.
-        items: allLines.map((l) => ({
-          id: 0n,
-          productId: l.productId,
-          sku: l.sku,
-          name: l.name,
-          quantity: toQty(l.quantity),
-          // The HPP the form displayed. The server still stamps its own `unit_cost` from the
-          // warehouse (#74) — this is what the ORDER is valued at, and the two are read from the
-          // same place so they agree.
-          unitPrice: unitCost(l, costs),
-        })),
-      });
+    // THIS SUBMIT'S OWN KEY (the-frontend-mints-the-idempotency-key, every-submit-mints-a-new-key) — minted HERE, inside
+    // every submit, never when the form opens and never reused: a resubmit after an error, a draft's finalize and a
+    // retry alike send a fresh one, so two attempts never share a key. The order stores it, and the server refuses a key
+    // an order already holds (the-order-refuses-a-used-key) with the take's *key already used* refusal.
+    const idempotencyKey = crypto.randomUUID();
 
+    const answer = await awaitAnswer(() => createOrder.mutateAsync({ ...request, idempotencyKey }));
+
+    if (answer.kind === "order") {
       // The invalidation rode with the write (#177) — this page navigates away, so the list it
       // leaves behind has no other way to learn about the order just created.
       toaster.create({ type: "success", title: t("orders.orderCreated") });
@@ -727,101 +978,71 @@ export function OrderCreatePage() {
       // successfully placed — which is exactly what happened the first time this shipped.
       savedRef.current = true;
 
-      const id = res.order?.id;
-      void navigate(id ? `/orders/${id}` : "/orders");
-    } catch (err) {
-      setError(rpcError(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  // SAVE IT AS A DRAFT instead of placing it (owner) — the half-finished order goes to the drafts
-  // screen, nothing is validated beyond what a draft requires, and NO STOCK MOVES.
-  //
-  // That last part is the whole reason this button exists beside Create: placing an order draws its
-  // goods out of the warehouse in the same transaction (#69/#149). An order that is not ready — no
-  // warehouse chosen yet, waiting on the buyer to confirm an address — must have somewhere to live
-  // that does not touch the shelves.
-  //
-  // TWO CALLS, and the second is not an implementation detail:
-  //
-  //   1. PUSH writes the draft, but IGNORES `product_id` on every line. That rule protects the
-  //      scraper path — an app may not guess our catalogue ids — and it applies to us as well.
-  //   2. UPDATE carries the mapping, which is what OrderDraftUpdate is FOR: a person saying "this
-  //      line is that product". Picking from the catalogue on this form is exactly that act.
-  //
-  // If the mapping call fails, the draft still exists with its lines unmapped — half-saved is the
-  // normal state of a draft, so it is reported rather than rolled back.
-  async function saveDraft() {
-    if (teamId === undefined || !dirty) {
+      const id = answer.value.order?.id;
+      // Back to the product's page it was opened from (a-product-page-opens-the-order-and-restock-forms); else the order.
+      void navigate(openedFrom ?? (id ? `/orders/${id}` : "/orders"));
       return;
     }
 
-    setSavingDraft(true);
-    setError("");
+    if (answer.kind === "none") {
+      // NOTHING CAME BACK — the form stays locked on what was sent, and the person decides (Try Again).
+      setSent({ phase: "noAnswer", request });
+      return;
+    }
+
+    // THE SERVER ANSWERED: the form is the person's again, exactly as typed. The warehouse refusing the take (short
+    // stock, a borrowed product below its reserve) says WHY and names the lines; anything else is a sentence.
+    setSent(null);
+    const refused = takeRefusalOf(answer.error);
+    if (refused) {
+      setRefusal(refused);
+    } else {
+      setError(rpcError(answer.error));
+    }
+  }
+
+  // TRY AGAIN (a-try-again-always-warns): never sends straight away. It re-runs the duplicate check on the FROZEN shop +
+  // ref — the first submit may have landed, so it will usually be named — and always opens the warning: Create Anyway
+  // (or Send Again, when nothing is found yet) resends the frozen payload under a NEW key (every-submit-mints-a-new-key).
+  async function tryAgain() {
+    if (sent?.phase !== "noAnswer" || checkingRef) return;
+
+    const { request } = sent;
+    setCheckingRef(true);
+    const finding = await findDuplicateRef({
+      teamId: request.teamId,
+      shopId: request.shopId,
+      ref: request.orderExternalRefId,
+      finalizingDraftId: request.orderDraftId,
+    });
+    setCheckingRef(false);
+    setRetry(finding);
+  }
+
+  // GO BACK from Try Again's warning: the form is the person's again — as it was sent — and the next Create is a new
+  // submit like any other (its own duplicate check, its own key).
+  function goBackFromRetry() {
+    setRetry(null);
+    setSent(null);
+  }
+
+  // What a refused line is called on THIS form — the name the person picked it by, else its id.
+  function productLabel(productId: bigint): string {
+    const line = allLines.find((l) => l.productId === productId);
+    return line?.name || line?.productCode || `#${productId.toString()}`;
+  }
+
+  // DELETE THE DRAFT — the app's work dropped, from its own page. Confirmed first: it is not undone.
+  async function removeDraft() {
+    if (teamId === undefined || !draftMode) return;
 
     try {
-      const pushed = await pushDraft.mutateAsync({
-        teamId,
-        source: DRAFT_SOURCE,
-        externalId: draftRefRef.current,
-        shopId,
-        warehouseId,
-        customerName,
-        customerPhone,
-        address: addressTouched(address) ? address : undefined,
-        shippingCode,
-        // The platform's two dates travel with the draft now (00020); 0 where nothing was typed.
-        platformCreatedAtUnix: dateTimeInputToUnix(orderDate),
-        platformShipmentDeadlineUnix: dateTimeInputToUnix(deadline),
-        items: lines.map((l) => ({
-          id: 0n,
-          // The catalogue's own SKU and name stand in for what a scrape would have read off the
-          // marketplace. They are the evidence of what was ordered, and on a form-made draft the
-          // evidence is what the person picked.
-          externalSku: l.sku,
-          externalName: l.name,
-          productId: 0n,
-          quantity: toQty(l.quantity),
-          unitPrice: unitCost(l, costs),
-        })),
-      });
-
-      const draft = pushed.draft;
-
-      if (!draft) {
-        throw new Error("The draft was saved but not returned");
-      }
-
-      draftIdRef.current = draft.id;
-
-      // The mapping, line by line, matched back by POSITION — push returns the lines in the order
-      // they were sent, and neither side has anything better to key on: a form line has no draft id
-      // until this moment, and two lines of the same product would be indistinguishable by SKU.
-      if (draft.items.length > 0) {
-        await updateDraft.mutateAsync({
-          teamId,
-          draftId: draft.id,
-          items: {
-            lines: draft.items.map((item, i) => ({
-              id: item.id,
-              productId: lines[i]?.productId ?? 0n,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-            })),
-          },
-        });
-      }
-
-      toaster.create({ type: "success", title: t("orders.draftSaved") });
-
+      await deleteDrafts.mutateAsync({ teamId, draftIds: [externalDraftId] });
+      toaster.create({ type: "success", title: t("orderForm.draft.deleted") });
       savedRef.current = true;
-      void navigate(`/order-drafts/${draft.id}`);
+      void navigate("/order-drafts");
     } catch (err) {
-      setError(rpcError(err));
-    } finally {
-      setSavingDraft(false);
+      toaster.create({ type: "error", title: t("orderForm.draft.deleteFailed"), description: rpcError(err) });
     }
   }
 
@@ -839,24 +1060,91 @@ export function OrderCreatePage() {
   return (
     // No `maxW`: the page fills the content area, the way the list pages do. A two-column grid wants
     // the room — the wider the window, the more of it the lines get.
-    <Stack gap="section" data-testid="order-create-page">
+    // It arrives — a fade and a short rise (motion-is-small-quick-and-shared).
+    <Stack gap="section" animationStyle="enter" data-testid="order-create-page">
       <Flex align="center" gap="card">
         <IconButton
           size="xs"
           variant="ghost"
           aria-label="Back"
           data-testid="order-create-back"
-          onClick={() => navigate("/orders")}
+          onClick={() => navigate(openedFrom ?? "/orders")}
         >
           <Icon as={ArrowLeft} boxSize="4" />
         </IconButton>
-        <Heading size="md">{t("orders.newOrderTitle")}</Heading>
+        <Heading size="md" truncate={isMobile} minW="0">
+          {t("orders.newOrderTitle")}
+        </Heading>
+        {/* FROM A DRAFT — which one, and the way to drop it (the-draft-opens-in-the-order-form). */}
+        {draft && (
+          <>
+            <Badge colorPalette="gray" flexShrink={0} data-testid="order-create-draft-ref">
+              {t("orderForm.draft.badge", { ref: draft.externalId })}
+            </Badge>
+            <Box flex="1" />
+            {isMobile ? (
+              <CompactActions
+                menuLabel={t("common.actions")}
+                actions={[
+                  {
+                    id: "delete",
+                    label: t("orderForm.draft.delete"),
+                    icon: Trash2,
+                    danger: true,
+                    disabled: locked,
+                    testId: "order-create-delete-draft",
+                    onClick: () => setConfirmDeleteDraft(true),
+                  },
+                ]}
+              />
+            ) : (
+              <Button
+                size="xs"
+                variant="outline"
+                colorPalette="error"
+                disabled={locked}
+                data-testid="order-create-delete-draft"
+                onClick={() => setConfirmDeleteDraft(true)}
+              >
+                <Icon as={Trash2} boxSize="4" />
+                {t("orderForm.draft.delete")}
+              </Button>
+            )}
+          </>
+        )}
       </Flex>
 
       {error && (
         <Text color="error.fg" data-testid="order-create-error">
           {error}
         </Text>
+      )}
+
+      {refusal && <TakeRefusalAlert refusal={refusal} labelOf={productLabel} testId="order-create-refusal" />}
+
+      {/* SENT, AND WAITING FOR THE ANSWER — said at the top as well as on Create, which can be a screen away. */}
+      {sent?.phase === "waiting" && (
+        <Alert.Root status="info" data-testid="order-create-waiting">
+          <Alert.Indicator>
+            <Spinner size="sm" />
+          </Alert.Indicator>
+          <Alert.Title>{t("orderForm.lock.waiting")}</Alert.Title>
+        </Alert.Root>
+      )}
+
+      {/* NO ANSWER — outside the locked fieldset, so Try Again is the one thing on the page that still answers. */}
+      {sent?.phase === "noAnswer" && <NoAnswerPanel onTryAgain={() => void tryAgain()} checking={checkingRef} />}
+
+      {/* THE DRAFT'S SHOP IS CLOSED — the draft waits (a-close-leaves-the-drafts-waiting): it cannot become an order until the
+          shop is reopened, or it is deleted. Said at the top, where Create's being held is explained. */}
+      {closedShop && (
+        <Alert.Root status="warning" data-testid="order-create-shop-closed">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t("orderForm.shopClosed.title", { name: closedShop.name })}</Alert.Title>
+            <Alert.Description>{t("orderForm.shopClosed.body")}</Alert.Description>
+          </Alert.Content>
+        </Alert.Root>
       )}
 
       {/* Full width, above both columns: a line the warehouse cannot fill is a fact about the whole
@@ -871,11 +1159,21 @@ export function OrderCreatePage() {
         </Alert.Root>
       )}
 
-      <form onSubmit={save} noValidate>
+      <form onSubmit={(event) => void save(event)} noValidate>
+        {/* THE LOCK — one native fieldset around the whole form: `disabled` reaches every input, button and picker
+            trigger inside it (and Chakra's fields read it through the fieldset context), `inert` the rest. */}
+        <Fieldset.Root
+          ref={lockRef}
+          disabled={locked}
+          minW="0"
+          data-testid="order-create-lock"
+          data-locked={locked ? "" : undefined}
+        >
         <Stack gap="section">
           {/* WHAT THIS SCREEN CANNOT DO, BEFORE ANYTHING ELSE. It is read once, at the top, and
               repeated as a badge on each card that is affected — so somebody who scrolled straight to
-              a card still learns it there. */}
+              a card still learns it there. Empty since ReceiptCheck landed, so it renders nothing; it stays
+              mounted for the next part built ahead of the system. */}
           <NotImplementedSummary list={ORDER_FORM_PENDING} />
 
           {/* ⚠ THE WAREHOUSE LEADS THE FORM, AND IT IS NOT A CARD (owner). Every figure below is
@@ -886,7 +1184,9 @@ export function OrderCreatePage() {
               yet — and it is read before anybody starts. This is the first thing about the ORDER.
               Above it, the warehouse would be answered before the reader knew what they were looking
               at. */}
-          <WarehouseBand value={warehouseId} onChange={setWarehouseId} refusal={feeRefusal} />
+          <Box {...lockFade}>
+            <WarehouseBand value={warehouseId} onChange={setWarehouseId} refusal={feeRefusal} />
+          </Box>
 
       {/* ⚠ `minmax(0, 1fr)` ON A PHONE TOO, not `1fr`. A track's minimum is `auto` — its widest child —
           so a wide lines table pushed the whole column past a 390px screen instead of scrolling inside
@@ -898,7 +1198,7 @@ export function OrderCreatePage() {
         style={{ marginTop: 16 }}
       >
         {/* ── THE ORDER BEING WRITTEN ─────────────────────────────────────── left column ──────── */}
-        <GridItem>
+        <GridItem {...lockFade}>
           <Stack gap="section">
             {/* ── THE RECEIPT FILE, FIRST (owner) ─────────────────────────────────────────────────
                 It carries the order id AND the tracking number, so the file and the two numbers read
@@ -920,9 +1220,9 @@ export function OrderCreatePage() {
               }
               trackingCode={receiptCode}
               onTrackingCodeChange={setReceiptCode}
-              shippingCode={shippingCode}
-              onShippingCodeChange={setShippingCode}
-              marketplace={marketplace.marketplace}
+              shipmentChannelId={shipmentChannelId}
+              onShipmentChannelChange={setShipmentChannelId}
+              courierRequired
               filledFromFile={filledFromFile}
               scanResult={scan?.result}
             />
@@ -981,13 +1281,19 @@ export function OrderCreatePage() {
                         calls the same figure the sell price — two words for one thing on one screen,
                         and the person has to work out they are the same. The sell price wins: it is
                         what the customer paid, which is what the margin is measured against. */}
-                    <Field.Root>
-                      <Field.Label>{t("orderForm.source.sellPrice")}</Field.Label>
+                    {/* REQUIRED (platform-total-is-required-at-finalize) — read off the storefront like the order
+                        date, and Create stays off until it is there. */}
+                    <Field.Root required>
+                      <Field.Label>
+                        {t("orderForm.source.sellPrice")}
+                        <Field.RequiredIndicator />
+                      </Field.Label>
                       <CurrencyInput
-                        value={marketplace.marketplaceTotal}
+                        fraction
+                        value={marketplace.platformTotal}
                         data-testid="order-marketplace-total"
-                        onChange={(marketplaceTotal) =>
-                          setMarketplace({ ...marketplace, marketplaceTotal })
+                        onChange={(platformTotal) =>
+                          setMarketplace({ ...marketplace, platformTotal })
                         }
                       />
                       <Field.HelperText>{t("orderForm.source.sellPriceHelp")}</Field.HelperText>
@@ -1033,54 +1339,66 @@ export function OrderCreatePage() {
               </Card.Body>
             </Card.Root>
 
-            {/* ── WHAT THE EXTENSION SENT ── ABOVE the picker, and only when there is a draft ──
-                This is the text being worked FROM and the picker below is the work, so the screen
-                reads top to bottom: the marketplace's own words first, our catalogue second. It
-                renders NOTHING without `?draft=`, so a hand-written order is the form it always
-                was. */}
-            {externalItems.length > 0 && (
-              <ProductListExternal
-                items={externalItems}
-                source={externalDraft.data?.source}
-                showTotal
+            {/* ── WHAT THE DRAFT SAYS MUST BE SENT ── ABOVE the products, as a list of text (owner,
+                the-draft-opens-in-the-order-form). The marketplace's own words first, our catalogue second —
+                it is read while the products below are picked. Nothing without `?draft=`. */}
+            {draft && draft.items.length > 0 && <DraftProductHints items={draft.items} source={draft.source} />}
+
+            {/* WHAT IS BEING SOLD — as ITEMS or as BUNDLES, never both (an-order-holds-items-or-bundles): one radio
+                pill picks the card, and only that card shows. */}
+            <Stack gap="1.5" data-testid="order-contents-field">
+              <Text fontSize="xs" fontWeight="bold" color="fg.label">
+                {t("orderForm.contents.label")}
+              </Text>
+              <RadioPills
+                value={contents}
+                onChange={chooseContents}
+                ariaLabel={t("orderForm.contents.label")}
+                testId="order-contents"
+                options={[
+                  { value: "items", label: t("orderForm.contents.items"), testId: "order-contents-items" },
+                  { value: "bundles", label: t("orderForm.contents.bundles"), testId: "order-contents-bundles" },
+                ]}
+              />
+            </Stack>
+
+            {contents === "items" ? (
+              <OrderItemCard
+                teamId={cardTeamId}
+                warehouseId={warehouseId}
+                lines={lines}
+                stock={stock}
+                costs={costs}
+                busy={quoteBusy}
+                onPick={pickProducts}
+                onPatch={patchLine}
+                onRemove={removeLine}
+              />
+            ) : (
+              /* THE SAME QUESTION ASKED IN BUNDLES. Its own card: a bundle's slots are edited against a ceiling, and
+                 that does not fit a table of flat lines. The products it contributes are the order's lines. */
+              <BundleCard
+                teamId={cardTeamId}
+                warehouseId={warehouseId}
+                bundles={bundles}
+                stock={stock}
+                costs={costs}
+                onAdd={addBundle}
+                onQuantity={setBundleQuantity}
+                onRemove={removeBundle}
+                onFill={fillSlot}
+                onFillQuantity={setFillQuantity}
               />
             )}
-
-            {/* WHAT IS BEING SOLD — the items card. */}
-            <OrderItemCard
-              teamId={cardTeamId}
-              warehouseId={warehouseId}
-              lines={lines}
-              stock={stock}
-              costs={costs}
-              onPick={pickProducts}
-              onPatch={patchLine}
-              onRemove={removeLine}
-            />
-
-            {/* …AND THE SAME QUESTION ASKED IN BUNDLES. A second card rather than a section of the
-                one above: a bundle's slots are edited against a ceiling, and that does not fit a
-                table of flat lines. The products it contributes are counted with the rest. */}
-            <BundleCard
-              teamId={cardTeamId}
-              warehouseId={warehouseId}
-              bundles={bundles}
-              stock={stock}
-              costs={costs}
-              onAdd={addBundle}
-              onQuantity={setBundleQuantity}
-              onRemove={removeBundle}
-              onFill={fillSlot}
-              onFillQuantity={setFillQuantity}
-            />
 
             {/* WHERE A RETURN WOULD LAND — only for goods belonging to another team, so the card is
                 empty on an ordinary own-catalogue order. */}
             <ReturnMappingCard
               teamId={cardTeamId}
               lines={crossLines}
-              mapping={mapping}
-              onMap={mapReturn}
+              mapping={returnMapping.mapping}
+              onMap={returnMapping.onMap}
+              checking={returnMapping.checking}
             />
 
             {/* WHO IT IS FOR, WHERE IT GOES, WHAT WAS HANDED OVER — reused whole. */}
@@ -1096,6 +1414,9 @@ export function OrderCreatePage() {
               onCustomerPhoneChange={setCustomerPhone}
               address={address}
               onAddressChange={setAddress}
+              // A DRAFT'S ADDRESS AS THE MARKETPLACE WROTE IT (the-cs-edits-the-whole-address-before-create), read beside
+              // the editable picker — every part of which the person may change before Create.
+              addressHint={draft ? <DraftAddressText address={draft.address} /> : undefined}
               teamId={cardTeamId}
               // THE SECOND WAY INTO AN ADDRESS (owner): search the kecamatan by name, which fills
               // everything above it and the postcode when that kecamatan has only one.
@@ -1126,7 +1447,7 @@ export function OrderCreatePage() {
 
                 ONE TOGGLE FOR ALL THREE, not a collapse per card: they are read together, and three
                 separate chevrons would be three states to keep in your head. */}
-            <Flex justify="space-between" align="center" gap="2">
+            <Flex justify="space-between" align="center" gap="2" {...lockFade}>
               <Text fontSize="sm" fontWeight="bold" color="fg.muted">
                 {t("orderForm.rail.title")}
               </Text>
@@ -1142,16 +1463,18 @@ export function OrderCreatePage() {
               </Button>
             </Flex>
 
-            <CreditLimitPanel rows={creditRowsList} compact={compact} />
-            <ProfitEstimatePanel sellPrice={sellPrice} orderTotal={orderTotal} compact={compact} />
-            <TotalsInvoicePanel
-              productsTotal={productsTotal}
-              warehouseFee={warehouseFee}
-              orderTotal={orderTotal}
-              invoice={invoice}
-              invoiceTotal={invoiceTotal}
-              compact={compact}
-            />
+            <Stack gap={compact ? "card" : "section"} {...lockFade}>
+              <CreditLimitPanel rows={creditRowsList} compact={compact} />
+              <ProfitEstimatePanel sellPrice={sellPrice} orderTotal={orderTotal} compact={compact} />
+              <TotalsInvoicePanel
+                productsTotal={productsTotal}
+                warehouseFee={warehouseFee}
+                orderTotal={orderTotal}
+                invoice={invoice}
+                invoiceTotal={invoiceTotal}
+                compact={compact}
+              />
+            </Stack>
 
             {/* ── THE NOTE, AND THE BUTTON AFTER IT ───────────────────────── last in the rail ──
                 One card, because it is one moment: the last thing remembered, then the thing that
@@ -1167,17 +1490,39 @@ export function OrderCreatePage() {
               onNoteChange={setNote}
               unmappedReturns={unmappedReturns}
               compact={compact}
-              saving={saving}
-              savingDraft={savingDraft}
+              saving={saving || checkingRef}
+              savingText={saving ? t("orderForm.lock.placing") : undefined}
               canSave={canSave}
-              canDraft={dirty}
-              onSaveDraft={() => void saveDraft()}
             />
           </Stack>
         </GridItem>
       </Grid>
         </Stack>
+        </Fieldset.Root>
       </form>
+
+      {/* THIS SHOP + REF IS ALREADY RECORDED — asked before the checks below; Go Back keeps the form as typed. */}
+      <DuplicateRefDialog
+        finding={duplicate}
+        selfUserId={identity?.identityId}
+        placing={saving}
+        onGoBack={() => setDuplicate(null)}
+        onCreateAnyway={runChecks}
+      />
+
+      {/* TRY AGAIN'S WARNING (a-try-again-always-warns) — the same dialog, always opened: Create Anyway / Send Again
+          resends the frozen order under a new key; Go Back gives the form back; closing it keeps the lock. */}
+      <DuplicateRefDialog
+        retry
+        finding={retry}
+        selfUserId={identity?.identityId}
+        placing={saving}
+        onGoBack={goBackFromRetry}
+        onDismiss={() => setRetry(null)}
+        onCreateAnyway={() => {
+          if (sent) void send(sent.request);
+        }}
+      />
 
       {/* WHAT THE CHECKS FOUND — the last thing between Create and the write. */}
       <OrderChecksDialog
@@ -1187,11 +1532,44 @@ export function OrderCreatePage() {
         onPlaceAnyway={() => void place()}
       />
 
+      {/* Leaving a card that holds something empties it — asked first (an-order-holds-items-or-bundles). */}
+      <ConfirmDialog
+        open={switchingTo !== null}
+        onOpenChange={(open) => {
+          if (!open) setSwitchingTo(null);
+        }}
+        title={t(switchingTo === "bundles" ? "orderForm.contents.toBundlesTitle" : "orderForm.contents.toItemsTitle")}
+        message={
+          contents === "items"
+            ? t("orderForm.contents.dropItems", { count: lines.length })
+            : t("orderForm.contents.dropBundles", { count: bundles.length })
+        }
+        confirmLabel={t("orderForm.contents.switch")}
+        onConfirm={confirmSwitch}
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteDraft}
+        onOpenChange={setConfirmDeleteDraft}
+        title={t("orderForm.draft.deleteTitle")}
+        message={t("orderForm.draft.deleteConfirm", { ref: draft?.externalId ?? "" })}
+        confirmLabel={t("orderForm.draft.delete")}
+        onConfirm={removeDraft}
+      />
+
       <ConfirmDialog
         open={blocker.state === "blocked"}
-        title={t("orders.discardTitle")}
-        message={t("orders.discardMessage")}
-        confirmLabel={t("orders.discardConfirm")}
+        // LOCKED, the question is not "discard what you typed" but "the order may still be placed" — leaving cannot
+        // stop a request already sent.
+        title={t(locked ? "orderForm.lock.leaveTitle" : "orders.discardTitle")}
+        message={
+          sent?.phase === "waiting"
+            ? t("orderForm.lock.leaveWaiting")
+            : sent?.phase === "noAnswer"
+              ? t("orderForm.lock.leaveNoAnswer")
+              : t("orders.discardMessage")
+        }
+        confirmLabel={t(locked ? "orderForm.lock.leaveConfirm" : "orders.discardConfirm")}
         onConfirm={async () => blocker.proceed?.()}
         // Closing the dialog ANY other way — Cancel, the X, the backdrop, Escape — means "stay", so
         // the navigation is reset rather than left hanging. `reset` is only defined while the blocker

@@ -1,7 +1,7 @@
 import { Badge, Progress, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
-import { formatRupiah } from "../../lib/money";
+import { formatRupiah, isZeroRupiah, type Rupiah, rupiahNumber } from "../../lib/money";
 
 // The threshold at which the screen warns, from
 // docs/business/balance/context_decision.md#the-threshold-warns-at-eighty-percent.
@@ -20,12 +20,12 @@ export const WARN_AT = 0.8;
 // ⚠ `absent` and `0` are OPPOSITES. Rendering a missing limit as "0" would show a team with infinite
 // credit as one that has been frozen, and the reverse is worse: the day somebody genuinely wants to
 // freeze a team, a UI that writes 0 for "no limit" grants them unlimited credit instead. That is why
-// `limit` here is `bigint | undefined` rather than a number with a sentinel.
+// `limit` here is `Rupiah | undefined` rather than a number with a sentinel.
 export type LimitState = "unlimited" | "frozen" | "capped";
 
-export function limitStateOf(limit: bigint | undefined): LimitState {
+export function limitStateOf(limit: Rupiah | undefined): LimitState {
   if (limit === undefined) return "unlimited";
-  if (limit === 0n) return "frozen";
+  if (isZeroRupiah(limit)) return "frozen";
   return "capped";
 }
 
@@ -37,10 +37,10 @@ export function limitStateOf(limit: bigint | undefined): LimitState {
  * re-type `debt * 10000 >= limit * WARN_AT * 10000`, and a second copy of a threshold is a threshold
  * that drifts — the meter would warn at 80% while the row beside it warned at something else.
  *
- * Integer maths up to the comparison: these are rupiah in bigint, and `Number()` on a real balance is
- * exactly where a money bug hides.
+ * On the exact doubles the server stores (the-backend-never-rounds-money) — the same figures, the same comparison the
+ * credit check makes; nothing is rounded first.
  */
-export function creditWarning(limit: bigint | undefined, debt: bigint): {
+export function creditWarning(limit: Rupiah | undefined, debtAmount: Rupiah): {
   near: boolean;
   over: boolean;
 } {
@@ -50,20 +50,21 @@ export function creditWarning(limit: bigint | undefined, debt: bigint): {
     return { near: false, over: false };
   }
 
-  const cap = limit!;
-  const owed = debt > 0n ? debt : 0n;
+  const cap = rupiahNumber(limit!);
+  const debt = rupiahNumber(debtAmount);
+  const owed = debt > 0 ? debt : 0;
 
   return {
-    near: owed * 10000n >= cap * BigInt(Math.round(WARN_AT * 10000)),
+    near: owed >= cap * WARN_AT,
     over: owed >= cap,
   };
 }
 
 interface CreditMeterProps {
-  /** undefined = unlimited, 0n = frozen, n = the ceiling. */
-  limit: bigint | undefined;
+  /** undefined = unlimited, 0 = frozen, n = the ceiling. */
+  limit: Rupiah | undefined;
   /** What this debtor owes the creditor right now. Never negative here — the caller flips the sign. */
-  debt: bigint;
+  debt: Rupiah;
   testId?: string;
   /**
    * Drop the "Near limit" / "Over limit" badge, for a caller that marks the row ITSELF (owner) — e.g.
@@ -73,6 +74,14 @@ interface CreditMeterProps {
    * that shows a meter on its own keeps the badge, which is the only signal it has.
    */
   hideWarningBadge?: boolean;
+  /**
+   * The CREDITOR's name, when the reader is the DEBTOR (the-debtor-sees-the-limits-set-on-it). The same badge at the
+   * same thresholds, worded from the side it is set ON — *"87% of the limit Toko Anggrek set"* — and a frozen limit
+   * names who froze it.
+   *
+   * Omitted, the meter reads as the creditor's own, exactly as before: the creditor's view does not change.
+   */
+  setBy?: string;
 }
 
 // CreditMeter shows how much of a debtor's credit is used, and warns at 80%.
@@ -81,7 +90,7 @@ interface CreditMeterProps {
 // percentage of zero is a division by zero — so those two states are words, not a meter. A bar that
 // renders "100%" for a frozen team and "0%" for an unlimited one would invert the meaning of the
 // screen at a glance.
-export function CreditMeter({ limit, debt, testId, hideWarningBadge }: CreditMeterProps) {
+export function CreditMeter({ limit, debt, testId, hideWarningBadge, setBy }: CreditMeterProps) {
   const { t } = useTranslation();
   const state = limitStateOf(limit);
 
@@ -96,21 +105,30 @@ export function CreditMeter({ limit, debt, testId, hideWarningBadge }: CreditMet
   if (state === "frozen") {
     return (
       <Badge colorPalette="error" data-testid={testId}>
-        {t("terms.limitFrozen")}
+        {setBy === undefined ? t("terms.limitFrozen") : t("terms.debtorFrozen", { name: setBy })}
       </Badge>
     );
   }
 
-  const cap = limit!;
-  const owed = debt > 0n ? debt : 0n;
+  const cap = rupiahNumber(limit!);
+  const debtAmount = rupiahNumber(debt);
+  const owed = debtAmount > 0 ? debtAmount : 0;
 
-  // Integer maths up to the ratio: these are rupiah in bigint, and Number() on a balance large
-  // enough to matter is exactly where a money bug hides. Only the RATIO becomes a float, and only
-  // for the width of a bar.
-  const pct = Number((owed * 10000n) / cap) / 100;
+  // The exact figures (the-backend-never-rounds-money); the RATIO is cut to hundredths of a percent, for the width
+  // of a bar and the words beside it only.
+  const pct = Math.floor((owed * 10000) / cap) / 100;
   // The two thresholds come from the exported helper, so the meter and any row marking itself beside
   // it can never disagree about what "near" means.
   const { near: warning, over } = creditWarning(limit, owed);
+  // The badge's words: the creditor's own ("Near limit"), or the debtor's, naming who set it. One percentage for both
+  // the line above and the badge, so they cannot round apart.
+  const shown = pct.toFixed(0);
+  const badge =
+    setBy === undefined
+      ? over
+        ? t("terms.warnOver")
+        : t("terms.warnNear")
+      : t(over ? "terms.debtorOver" : "terms.debtorNear", { pct: shown, name: setBy });
 
   return (
     <Stack gap="1" minW="36" data-testid={testId}>
@@ -128,7 +146,7 @@ export function CreditMeter({ limit, debt, testId, hideWarningBadge }: CreditMet
         {t("terms.usedOf", { used: formatRupiah(owed), limit: formatRupiah(cap) })}
         {" · "}
         <Text as="span" fontWeight={warning ? "medium" : undefined} data-testid={testId ? `${testId}-pct` : undefined}>
-          {pct.toFixed(0)}%
+          {shown}%
         </Text>
       </Text>
 
@@ -140,7 +158,7 @@ export function CreditMeter({ limit, debt, testId, hideWarningBadge }: CreditMet
           size="sm"
           data-testid={testId ? `${testId}-warn` : undefined}
         >
-          {over ? t("terms.warnOver") : t("terms.warnNear")}
+          {badge}
         </Badge>
       )}
     </Stack>

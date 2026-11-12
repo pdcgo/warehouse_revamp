@@ -14,258 +14,409 @@ Every open question in every `_clarify.md`, rolled up to the seven that block th
 > lifecycle pass outranks one that merely matters. Several rows below are **one question asked in several
 > docs**, and merging those is most of what this file is for.
 
-**113 open questions across 35 files.** The three below are shown; **110 are not** — they are not
-closed, only smaller. The per-file counts are at the bottom.
+**12 open questions across 45 files** on `thoni` — all twelve are stock_thoni's; `backup/inventory` itself is at **0** across 41. The per-file counts are at the bottom.
 
-🔄 **stock_thoni** (2026-10-24) — **113** across **35**. The return decisions are recorded, eight entries in
-[context_decision](business/stock_thoni/context_decision.md). `context_clarify.md`'s *aturan-slot-lama-untuk-retur* is closed:
-good return units now go to a new slot, so the old-slot rules are not needed
-([retur-baik-ke-slot-baru-supplier-disalin](business/stock_thoni/context_decision.md#retur-baik-ke-slot-baru-supplier-disalin)).
-`rekonsiliasi-dihitung-dari-apa` was rewritten to count returns and is still open. 12 → 11. The three shown are unchanged, because
-no stock_thoni question ranks into them. Net −1.
+🔄 *(2026-11-12)* **Merged into `thoni` again.** `backup/inventory` closed every question it had (0 across 41). `thoni` adds stock_thoni's four clarify files — `context_clarify.md` 11, `restock_flow_clarify.md` 1, `order_creation_provide_clarify.md` 0, `rack_flow_clarify.md` 0 — so **12** across **45**. None is ranked into the seven: the restock + rack slice they could block is being built against [mulai-dari-restock-dan-rak](business/stock_thoni/context_decision.md#mulai-dari-restock-dan-rak), and none of the twelve is about restock or racks except `penerimaan-tidak-mengabari-supplier`, which does not stop a screen.
 
-🔄 **Merged into `thoni` again** (2026-10-23) — `backup/inventory` is now at **105** across **39** (bundle, order list and
-technical order closed questions; `product_bundle_clarify.md` added at 0). The same two changes as before give 105 − 4 + 13 =
-**114** across **35**; stock_thoni's clarify files are unchanged since the first merge.
+▼ *(2026-11-03)* **0**: opname Q31 closed — an archived product held here can be picked
+([an-archived-product-held-here-can-be-picked](business/inventory/opname_decision.md#an-archived-product-held-here-can-be-picked)), as recommended. **Every question is answered.** Net −1.
 
-🔄 **Merged into `thoni`** (2026-10-20). This file is `backup/inventory`'s fresh re-rank of 2026-10-19, with two changes for this
-branch. Heri's `business/inventory/` rows are removed — eight files, 4 open, all in `adjustment_clarify.md` — because that
-folder is ignored on `thoni` ([inventory-heri-diabaikan-di-thoni](business/stock_thoni/context_decision.md#inventory-heri-diabaikan-di-thoni)).
-stock_thoni's four rows are added: `context_clarify.md` 12, `restock_flow_clarify.md` 1, `order_creation_provide_clarify.md` 0,
-`rack_flow_clarify.md` 0 — 112 − 4 + 13 = **121** across **34**. ⚠ The three shown were ranked without stock_thoni's 13, and the
-log lines below that name `business/inventory/` are `backup/inventory`'s history, kept as merged. stock_thoni's own log before
-this merge is in commit `4a02dbb8`.
+▲ *(2026-11-03)* **+1**: [opname Q31](business/inventory/opname_clarify.md#question) — an archived product this warehouse
+holds, raised by building [a-warehouse-picks-only-what-it-has-held](business/inventory/opname_decision.md#a-warehouse-picks-only-what-it-has-held).
 
-🔄 **Re-ranked fresh** (2026-10-19), after all seven rows closed. Every live claim in the new seven was checked against the code the same day. ⚠ **Two counted questions are re-routes already decided elsewhere** (ledger Q1 → [a-limit-change-is-recorded](business/balance/context_decision.md#a-limit-change-is-recorded), [the-block-stops-orders-only](business/balance/context_decision.md#the-block-stops-orders-only); excel_readers Q6 → [only-a-successful-withdrawal-is-recorded](business/settlement/settlement_importer_decision.md#only-a-successful-withdrawal-is-recorded)), and **about 13 more look overtaken** by today's decisions — they stay counted until each is closed at source.
+*(Answered in chat, as recommended — the row above.)*
 
-🔄 **Rebuilt fresh** (2026-10-12), after `dev` merged into `backup/inventory`. Every count is recounted from the files, and
-every row of the seven was re-checked against the clarify it names and, where it claims something is live, against the
-code. What changed:
+▼ *(2026-11-03)* **0**: the last, opname Q30, closed — Found Stock sits after Stock Opname with its count
+([found-stock-sits-after-stock-opname-with-its-count](business/inventory/opname_decision.md#found-stock-sits-after-stock-opname-with-its-count)), as recommended. ⛔ Not built. **Every question is answered.** Net −1.
 
-- 🔄 *(2026-10-22)* **105**: bundle — the last critiques closed, none of them a counted question: `owner_team_id` dropped ([a-bundle-line-reads-its-owner-from-the-product](business/product/product_bundle_decision.md#a-bundle-line-reads-its-owner-from-the-product)); names may repeat ([bundle-names-may-repeat](business/product/product_bundle_decision.md#bundle-names-may-repeat)), against my *unique within the team*; a bundle has at least one line ([a-bundle-has-at-least-one-line](business/product/product_bundle_decision.md#a-bundle-has-at-least-one-line)). Net zero.
-- 🔄 *(2026-10-22)* **105**: bundle — anyone may create one, only its creator or an Admin and above may change it, via your new `created_by_user_id` ([the-creator-or-an-admin-edits-a-bundle](business/product/product_bundle_decision.md#the-creator-or-an-admin-edits-a-bundle)), beyond my option A. **Bundle has no open question left.** Net −1.
-- 🔄 *(2026-10-22)* **106**: bundle — another team's product in a bundle never blocks its owner; a locked or deleted one leaves the line unavailable for the CS to fill ([a-borrowed-product-never-blocks-its-owner](business/product/product_bundle_decision.md#a-borrowed-product-never-blocks-its-owner)), as recommended. Net −1.
-- 🔄 *(2026-10-22)* **107**: bundle — the order keeps only product lines, a bundle is hard-deleted ([the-order-keeps-only-product-lines](business/product/product_bundle_decision.md#the-order-keeps-only-product-lines)), as recommended. Net −1.
-- 🔄 *(2026-10-22)* **108**: bundle — a line carries its `quantity` ([a-bundle-line-carries-its-quantity](business/product/product_bundle_decision.md#a-bundle-line-carries-its-quantity)), as recommended. Net −1.
-- 🆕 *(2026-10-22)* **109**: your new [product_bundle.md](business/product/product_bundle.md) — four questions opened in [product_bundle_clarify.md](business/product/product_bundle_clarify.md#question): a line's quantity, whether the order remembers the bundle, a borrowed product that gets locked or deleted, who may write a bundle. None of them ranks into the three: no pass on bundles is in progress, and the order form's bundle card runs on samples. Net +4.
-- 🔄 *(2026-10-22)* **105**: technical order Q5 closed — Edit Resi is the seller's until handover, the number, the file or both ([the-seller-edits-the-resi-until-handover](technical/frontend/order_list_decision.md#the-seller-edits-the-resi-until-handover)); Q9 closed — the urgency bands stay a fixed 6 h and 24 h ([the-urgency-bands-are-6-and-24-hours](technical/frontend/order_list_decision.md#the-urgency-bands-are-6-and-24-hours)), against my per-channel; Q10 closed — an order line keeps no platform title, the draft's is a reference only ([an-order-line-keeps-no-platform-title](technical/frontend/order_detail_decision.md#an-order-line-keeps-no-platform-title)); Q15 closed — the draft's price is its `platform_total` ([the-draft-price-is-platform-total](technical/frontend/order_draft_decision.md#the-draft-price-is-platform-total)); Q14 closed — a draft stores no mapping, the form maps ([a-draft-stores-no-mapping](technical/frontend/order_draft_decision.md#a-draft-stores-no-mapping)); Q2, Q3, Q4 and Q8 closed as overtaken by decisions already made; Q19 and Q20 opened, left open for later — what the order Import may move, and the order list's withdrawal leftovers. Also decided, none of them a counted question: the seller list's warehouse filter, `platform_created_at` required at finalize, `platform_shipment_deadline` the platform's and optional, the date filter's created/platform switch. Net −7.
-- ✅ *(2026-10-21)* **112**: **built** — the eleven statuses with one `OrderStatusChange` for every plain move ([one-status-change-for-every-plain-move](technical/frontend/warehouse_order_list_decision.md#one-status-change-for-every-plain-move)); settlement opens and cancels the sale from the order events ([settlement-opens-the-sale-from-the-order-event](business/settlement/context_decision.md#settlement-opens-the-sale-from-the-order-event)), the emulator now pushing locally ([the-emulator-pushes-locally](technical/event_architecture/context_decision.md#the-emulator-pushes-locally)); root reads every team's orders; the return warehouse table and its Settings card, `team_infos`' two return columns dropped — order_return's Contradiction resolved. The two ⛔/⚠ notes below on the old statuses and `OpenSale` are done. Net zero.
-- 🔄 *(2026-10-21)* **112**: order context's Awaiting emptied — buyer shipping and COD need nothing on the order, COD being only ever the marketplace's ([cod-and-shipping-are-the-platforms](business/order/context_decision.md#cod-and-shipping-are-the-platforms)). **Order context has nothing open, critiqued, contradicted or awaiting.** Net zero.
-- 🔄 *(2026-10-21)* **112**: order context's Awaiting — a parcel back after `lost` is a `found` stock-in naming the order ([a-found-lost-parcel-is-a-found-stock-in](business/order/context_decision.md#a-found-lost-parcel-is-a-found-stock-in)), as recommended. Not a counted question. Net zero.
-- 🔄 *(2026-10-21)* **112**: your settlement §Type `initial_total` now has settlement receive the order events, not be called ([settlement-opens-the-sale-from-the-order-event](business/settlement/context_decision.md#settlement-opens-the-sale-from-the-order-event)); order creation's last contradiction resolved. ⛔ The build still calls `OpenSale`, and `OrderPlaced` lacks `shop_id` and the platform total. Net zero.
-- 🔄 *(2026-10-21)* **112**: your balance §Balance Policy 2 now checks the warehouse and each lending team on every order; order context's `the-debt-check-skips-the-warehouse` resolved. Net zero.
-- 🔄 *(2026-10-21)* **112**: order context's critique `what-an-order-must-prove` closed as covered ([what-an-order-proves-is-already-kept](business/order/context_decision.md#what-an-order-proves-is-already-kept)). Net zero.
-- 🔄 *(2026-10-21)* **112**: the order list gets one tab per status plus All, `return_completed` its own ([one-tab-per-status](technical/frontend/order_list_decision.md#one-tab-per-status)), as recommended; order context's `the-warehouse-steps-rule-met-the-return-status` resolved. ⚠ The tabs and the proto enum still carry the six old statuses. Net zero.
-- 🔄 *(2026-10-21)* **112**: order context's last contradiction row closed — a `return` order's menu drops *Selesaikan Order* until settlement shows the withdrawal ([finish-order-on-a-return-waits-for-the-withdrawal](technical/frontend/order_list_decision.md#finish-order-on-a-return-waits-for-the-withdrawal)), as recommended. Net zero.
-- 🔄 *(2026-10-19)* **112**: #1, an adjustment counts on the day of the expense it fixes, so the wrong month becomes right, visibly ([an-adjustment-counts-on-the-day-it-fixes](business/analytic/context_decision.md#an-adjustment-counts-on-the-day-it-fixes)), as recommended. Left: `ExpenseVoid`, a reducing adjustment. Net zero.
-- 🔄 *(2026-10-19)* **112**: #1, half answered — an expense is never edited; a correction is a new row ([an-expense-is-never-edited](business/analytic/context_decision.md#an-expense-is-never-edited)), against my *edit, logged*. Left: the adjustment's date, `ExpenseVoid`, a reducing adjustment. Net zero.
-- ✅ *(2026-10-19)* **112**: **#1 closed as a row** — export is one `OrderExport(team_id, filter)` for both lists ([one-export-is-the-list-as-a-file](technical/frontend/warehouse_order_list_decision.md#one-export-is-the-list-as-a-file)), as recommended; the workbench contract is settled. Q18 stays open and counted for the barcode alone, ⏸ parked by you. The rest move up one. Three rows shown.
-- 🔄 *(2026-10-19)* **112**: #1, Q18 labels settled — `OrderLabels` merges the labels of orders a warehouse ships into one PDF, access following the order ([a-warehouse-prints-the-labels-of-orders-it-ships](technical/frontend/warehouse_order_list_decision.md#a-warehouse-prints-the-labels-of-orders-it-ships)), as recommended. ⛔ Found live: the warehouse cannot open even one label today. The barcode is ⏸ parked by you. Left: export. Net zero.
-- 🔄 *(2026-10-19)* **112**: #1, Q18 four of seven settled — one `OrderStatusChange` for every plain move, many orders at once, while cancel and return accept keep their own RPCs ([one-status-change-for-every-plain-move](technical/frontend/warehouse_order_list_decision.md#one-status-change-for-every-plain-move)), as recommended; two parts were already overtaken. Left: the barcode, labels printed together, export. Net zero.
-- ▼ *(2026-10-19)* **112**: #1, Q17 closed — `OrderListFilter` gains seller team, marketplace and courier; the shipment-state switch is dropped for the status tabs ([the-filter-gains-seller-marketplace-and-courier](technical/frontend/warehouse_order_list_decision.md#the-filter-gains-seller-marketplace-and-courier)), as recommended. Q18 left.
-- ▼ *(2026-10-19)* **113**: #1, Q16 closed — the warehouse row fills from a new unscoped `ShopByIds` and `UserByIDs`, one call each per page, with `item_quantity` on the list row ([the-warehouse-row-fills-from-shop-and-user-by-ids](technical/frontend/warehouse_order_list_decision.md#the-warehouse-row-fills-from-shop-and-user-by-ids)) — your proposal. Q17 and Q18 left.
-- ✅ *(2026-10-19)* **114**: **#1 closed** — root reads every team's orders: a request scoped to the root team has no team filter, as settlement's reports already do ([root-reads-every-teams-orders](technical/frontend/order_list_decision.md#root-reads-every-teams-orders)), as recommended. ⚠ Not built. The rest move up one. Four rows shown.
-- ✅ *(2026-10-19)* **115**: **#1 closed** — a transfer's door charge is its own type, `TRANSFER_FEE`, keyed by the transfer ([a-transfer-charge-is-a-transfer-fee](business/balance/context_decision.md#a-transfer-charge-is-a-transfer-fee)), as recommended. ⚠ Still booked nowhere until liability subscribes to the event. One contradiction: balance context.md's cause 2 names the restock only. The rest move up one. Five rows shown.
-- ✅ *(2026-10-19)* **116**: **#1 closed** — `OrderPlaced` carries the frozen `warehouse_fee` ([the-event-carries-the-warehouse-fee](business/teams/warehouse/context_decision.md#the-event-carries-the-warehouse-fee)), as recommended. The fee contract is whole: `goods_cost`, one rate per warehouse, a floor and a cap, no rate refuses, one warehouse per call, the flat rate dropped last. The rest move up one. Six rows shown.
-- ▼ *(2026-10-19)* **117**: #1, step 5 closed — `handling_fee` is dropped as the last of five steps ([the-flat-rate-is-dropped-last](business/teams/warehouse/context_decision.md#the-flat-rate-is-dropped-last)), as recommended; technical balance Q8, its rename, closes as moot. #1 has one part left: does `OrderPlaced` carry the amount.
-- ▼ *(2026-10-19)* **119**: #1, step 4 closed — one warehouse per call, as your payload has it ([the-fee-is-priced-one-warehouse-at-a-time](business/teams/warehouse/context_decision.md#the-fee-is-priced-one-warehouse-at-a-time)), as recommended, which reversed my `repeated`.
-- ▼ *(2026-10-19)* **120**: #1, step 3 closed — a warehouse that never set its fee refuses the order ([a-warehouse-with-no-rate-takes-no-orders](business/teams/warehouse/context_decision.md#a-warehouse-with-no-rate-takes-no-orders)), against my *charge nothing, with a `configured` flag*. Your rollback already undoes the take; the refusal goes live after every warehouse has a rate.
-- 🔄 *(2026-10-19)* **121**: #1, step 2 reversed — you changed your mind: `min_fee`, default 0 ([the-fee-has-a-floor-and-a-cap](business/teams/warehouse/context_decision.md#the-fee-has-a-floor-and-a-cap)), as recommended; the old entry is renamed `superseded-`. A warehouse's default flat fee carries over exactly again; only a seller's own flat rate changes. Net zero.
-- ▼ *(2026-10-19)* **121**: #1, step 2 closed — a cap and no floor ([superseded-the-fee-has-a-cap-and-no-floor](business/teams/warehouse/context_decision.md#superseded-the-fee-has-a-cap-and-no-floor)), against my `min_fee`. ⚠ With one rate per warehouse too, today's flat fee has no percent form: the cut-over changes every seller's charge.
-- ▼ *(2026-10-19)* **122**: #1, step 1 closed — one rate per warehouse, the same for every seller ([one-rate-per-warehouse](business/teams/warehouse/context_decision.md#one-rate-per-warehouse)), against my per-seller override; `team_id` stays as the scope only.
-- ▼ *(2026-10-19)* **123**: two of #1's warehouse questions closed at the source — the fee is priced on `goods_cost`, as your order docs already say ([the-fee-is-priced-on-goods-cost](business/teams/warehouse/context_decision.md#the-fee-is-priced-on-goods-cost)), and the refund question was overtaken by the order decisions. `how-does-the-amount-reach-balance` narrows to the event. #1 stands.
-- ✅ *(2026-10-19)* **125**: **#1 closed** — the label samples are not sensitive and stay committed; the repo stays public ([the-label-samples-may-be-committed](technical/packages/receipt_readers/context_decision.md#the-label-samples-may-be-committed)), against my *make it private, untrack the folder*. The six below move up one, and [meta Q2](business/settlement/meta_context_clarify.md#question) — a replay lock nothing releases if the process dies, ⛔ live — enters at #7.
-- 🔄 *(2026-10-19)* **126**: **re-ranked** — a new seven: label PDFs in the public repo, the warehouse fee contract, the transfer's courier charge, root's empty order list, the warehouse workbench, a closed month's expense, TikTok's new layout. Five are live in code, each checked.
-- ✅ *(2026-10-19)* **126**: **#6 closed** — a wrong day is re-folded from the log by an operator command ([a-wrong-day-is-refolded-from-the-log](business/settlement/context_decision.md#a-wrong-day-is-refolded-from-the-log)), as recommended. **All seven rows are closed; a full re-rank is due.** Net zero — the drift item was a section, not a numbered question.
-- ✅ *(2026-10-19)* **126**: **#5 closed** — events only, for now ([a-report-is-fed-by-events-only-for-now](business/analytic/context_decision.md#a-report-is-fed-by-events-only-for-now)), against my two paths. #6 now covers every lost event. One row shown.
-- ▼ *(2026-10-19)* **127**: shop Q6 closed — a grant goes only to a team member ([a-grant-goes-only-to-a-team-member](business/shop/context_decision.md#a-grant-goes-only-to-a-team-member)), as recommended. **Shop has no open question.**
-- ▼ *(2026-10-19)* **128**: shop Q5 closed — no `platform_shop_ref`, the import trusts the picked shop ([the-picked-shop-is-trusted-no-platform-ref](business/shop/context_decision.md#the-picked-shop-is-trusted-no-platform-ref)), against my first recommendation.
-- ▼ *(2026-10-19)* **129**: shop Q4 closed — marketplace and team fixed at creation ([a-shops-marketplace-and-team-are-fixed](business/shop/context_decision.md#a-shops-marketplace-and-team-are-fixed)), as recommended.
-- ✅ *(2026-10-19)* **130**: **#3 closed** — part 3e, owner and admin close and reopen, a closed shop keeps its grants and primary CS editable ([a-closed-shop-locks-all-but-its-grants](business/shop/context_decision.md#a-closed-shop-locks-all-but-its-grants)). All five parts as recommended. Two rows shown.
-- 🔄 *(2026-10-19)* **131**: #3, part 3d — the code is unique among open shops, reopen refused while one holds it ([a-shop-code-is-unique-among-open-shops](business/shop/context_decision.md#a-shop-code-is-unique-among-open-shops)).
-- 🔄 *(2026-10-19)* **131**: #3, part 3c — the close goes through, its drafts stay and cannot be finalized ([a-close-leaves-the-drafts-waiting](business/shop/context_decision.md#a-close-leaves-the-drafts-waiting)).
-- 🔄 *(2026-10-19)* **131**: #3, part 3b — a closed shop refuses only new selling; `ShopAccessCheck` returns the status and each caller decides ([a-closed-shop-refuses-only-new-selling](business/shop/context_decision.md#a-closed-shop-refuses-only-new-selling)). The importer takes a closed shop.
-- 🔄 *(2026-10-19)* **131**: #3, part 3a — a shop is closed, never deleted ([a-shop-is-closed-never-deleted](business/shop/context_decision.md#a-shop-is-closed-never-deleted)), as recommended; the shops already deleted become closed. 3b–3e still open, so #3 stands.
-- ✅ *(2026-10-19)* **131**: **#2 closed** — per product; the ledger posts the frozen line totals and `liability_terms.product_markup_bp` is dropped ([the-ledger-charges-the-frozen-line-total](technical/balance/team_balance_design_decision.md#the-ledger-charges-the-frozen-line-total)). ⚠ Still live in the code until built. Three rows shown.
-- 🔄 *(2026-10-19)* **132**: your guided edits to context.md, order_return.md and order_creation.md resolve six contradictions and two critiques across the three order clarifies. Nothing open or closed. Net zero.
-- ▼ *(2026-10-19)* **132**: order return `return_user_id-is-unread` closed — dropped ([return-user-id-is-dropped](business/order/context_decision.md#return-user-id-is-dropped)). **Order return has no open question.**
-- ▼ *(2026-10-19)* **133**: order return `a-short-delivered-parcel-has-no-home` closed — accepted whole, the gap written off as a `problem` ([a-short-return-is-accepted-and-the-gap-written-off](business/order/context_decision.md#a-short-return-is-accepted-and-the-gap-written-off)), as recommended.
-- ▼ *(2026-10-19)* **134**: order return `the-returned-unit-keeps-the-lenders-label` closed — relabel at the accept ([a-returned-borrowed-unit-is-relabelled-at-the-accept](business/order/context_decision.md#a-returned-borrowed-unit-is-relabelled-at-the-accept)), as recommended.
-- ▼ *(2026-10-19)* **135**: order return `when-must-the-map-exist` closed — at order create ([a-borrowed-line-needs-its-map-at-create](business/order/context_decision.md#a-borrowed-line-needs-its-map-at-create)), as recommended. order_creation.md does not draw it yet.
-- ▲ *(2026-10-19)* **136**: your new §Order Return Flow — a return never clones a product, an unmapped borrowed line is an error ([a-return-never-clones-a-product](business/order/context_decision.md#a-return-never-clones-a-product)). `who-names-a-cloned-product` is moot; opened: [when-must-the-map-exist](business/order/order_return_clarify.md#when-must-the-map-exist) and [the-returned-unit-keeps-the-lenders-label](business/order/order_return_clarify.md#the-returned-unit-keeps-the-lenders-label). Two contradictions.
-- ▼ *(2026-10-19)* **135**: order return `does-the-accept-record-where-it-was-accepted` closed — the accept records its warehouse automatically ([the-accept-records-where-it-was-accepted](business/order/context_decision.md#the-accept-records-where-it-was-accepted)), as recommended.
-- ▼ *(2026-10-17)* **136**: two order return questions closed, both overtaken by the redrawn §Status Move — a forced return follows it ([a-forced-return-follows-the-status-move](business/order/context_decision.md#a-forced-return-follows-the-status-move)), and a claimed return that never arrives goes `lost`.
-- ▼ *(2026-10-17)* **138**: order return `who-moves-the-drifted-stock-back` closed — stock in several warehouses is normal, the team transfers it if it wants ([stock-in-the-return-warehouse-is-not-drift](business/order/context_decision.md#stock-in-the-return-warehouse-is-not-drift)), against my drift report.
-- ▼ *(2026-10-17)* **139**: order return `which-warehouses-may-be-named` closed — any warehouse ([a-team-may-pick-any-return-warehouse](business/order/context_decision.md#a-team-may-pick-any-return-warehouse)), against my *only one it works with*.
-- ✅ *(2026-10-17)* **140**: **#7 closed** — create refuses a team with no `team_return_configurations` row, turned on after every team has one ([create-refuses-a-team-with-no-return-warehouse](business/order/context_decision.md#create-refuses-a-team-with-no-return-warehouse)), as recommended. Four rows shown. One contradiction: order_creation.md's *Check the Request* does not draw it yet.
-- 🔄 *(2026-10-17)* **141**: **#7 rewritten** — the return warehouse lives in `team_return_configurations` and `team_infos.return_warehouse_id` is dropped ([the-return-warehouse-lives-in-team-return-configurations](business/order/context_decision.md#the-return-warehouse-lives-in-team-return-configurations)), against my *no new table*. #7 narrows to the create gate and its rollout. Net zero.
-- 🔄 *(2026-10-17)* **141**: your redrawn order_creation.md and §How We Warn Duplicate Order resolve four contradictions and the debt box; the draft is deleted inside the order's transaction ([the-draft-is-deleted-in-the-orders-transaction](business/order/context_decision.md#the-draft-is-deleted-in-the-orders-transaction)). No question opened or closed. Net zero.
-- ▼ *(2026-10-17)* **141**: your §Status Move redraw and the deleted §Complete Journey close `the-journey-stops-setting-statuses` ([the-status-move-is-the-only-journey](business/order/context_decision.md#the-status-move-is-the-only-journey)), and three contradictions with it — plus inventory order's `two-journeys-for-one-order`. **Order context has no open question.**
-- ▼ *(2026-10-17)* **142**: two order context questions closed in chat, as recommended — only a cancel reverses the sale ([lost-and-return-leave-the-sale-open](business/order/context_decision.md#lost-and-return-leave-the-sale-open)), an order needs its courier ([no-order-without-a-courier](business/order/context_decision.md#no-order-without-a-courier)). Also `return → lost` ([a-return-that-never-arrives-goes-lost](business/order/context_decision.md#a-return-that-never-arrives-goes-lost)), closing a contradiction row. Order context has one open question left.
-- ▼ *(2026-10-17)* **144**: your §Order Shipments item 3 closes `an-unmarked-order-can-leave-shipping` — `shipping → return` exists, customer service from the platform, the warehouse forcing it on the same edge ([shipping-can-go-straight-to-return](business/order/context_decision.md#shipping-can-go-straight-to-return)).
-- 🔄 *(2026-10-17)* **145**: your §Order Shipments answers `nobody-is-named-after-the-handover` — customer service marks `shipped` and `problem` by hand ([customer-service-sets-shipped-and-problem-by-hand](business/order/context_decision.md#customer-service-sets-shipped-and-problem-by-hand)), against my merge. Opened: [an-unmarked-order-can-leave-shipping](business/order/context_clarify.md#an-unmarked-order-can-leave-shipping) — a parcel back before anyone marked it. Net zero.
-- ▲ *(2026-10-17)* **145**: order context [nobody-is-named-after-the-handover](business/order/context_clarify.md#nobody-is-named-after-the-handover) — nothing sets `shipped` or `problem`; if the third-party app cannot see the platform's shipping status, I recommend merging `shipping` and `shipped`. One contradiction: the order-list menu offers three moves §Status Move lacks, one a real hole (`return --> lost`).
-- ▼ *(2026-10-17)* **144**: order context's `the-order-announces-what-shipped-and-what-came-back` closed, as recommended — no new events, since a short pick never ships and a return is whole ([what-shipped-is-what-was-ordered](business/order/context_decision.md#what-shipped-is-what-was-ordered)), and `return` reverses neither fee ([a-return-keeps-both-fees](business/order/context_decision.md#a-return-keeps-both-fees)). Also decided in chat: a cancel refunds the warehouse fee in full, after `picked` too ([a-cancel-refunds-the-warehouse-fee-in-full](business/order/context_decision.md#a-cancel-refunds-the-warehouse-fee-in-full)), against my *keep it once picked*.
-- ▲ *(2026-10-16)* **145**: the cut-over keeps `StockAdjust` and the one-rack `StockOpname` as provisional ledger adjustments ([old-shelf-corrections-move-onto-the-ledgers-provisionally](technical/stock/design_decision.md#old-shelf-corrections-move-onto-the-ledgers-provisionally)), against my *remove until designed*. Opened: [adjustment Q1–Q4](business/inventory/adjustment_clarify.md#question) — the port's choices, for you to confirm or reverse. One contradiction: a recount books money on one screen only. Nothing blocked: the port runs on today's behaviour meanwhile.
-- ▼ *(2026-10-16)* **141**: inventory context Q16 closed, as recommended — only inventory's half of a return is parked; order_return.md's calls into inventory are return.md's brief ([order-returns-calls-are-return-mds-brief](business/inventory/context_decision.md#order-returns-calls-are-return-mds-brief)). **No inventory clarify has an open question.**
-- ▼ *(2026-10-16)* **142**: inventory context Q7 closed, as recommended — expiry is a report; the take keeps oldest-first and a rack does not track batches ([expiry-is-a-report](business/inventory/context_decision.md#expiry-is-a-report)).
-- ▼ *(2026-10-16)* **143**: inventory context Q17 closed, as recommended — a transfer's create links its products to the receiving warehouse ([a-transfer-links-its-products-to-the-receiver](business/inventory/context_decision.md#a-transfer-links-its-products-to-the-receiver)).
-- ▼ *(2026-10-16)* **144**: inventory context Q9 closed, as recommended — five things inventory does not own, each with its owner ([inventory-stops-at-five-lines](business/inventory/context_decision.md#inventory-stops-at-five-lines)).
-- ▼ *(2026-10-16)* **145**: inventory context Q8 closed, as recommended — inventory owns the restock end to end ([inventory-owns-the-restock-end-to-end](business/inventory/context_decision.md#inventory-owns-the-restock-end-to-end)).
-- ▼ *(2026-10-16)* **146**: mutation_and_ledger Q1 closed, option a — the template shrinks to an index of the words, the three shared rules, where each ledger lives and one line on events ([the-template-is-an-index](technical/ledger/mutation_and_ledger_decision.md#the-template-is-an-index)). Its stat-pipeline critique moved to analytic.
-- ✅ *(2026-10-16)* **147**: **#1 closed — the inventory ledgers can be built.** The template's Idempotency Layer question is technical (owner: *"is it technical ?"*) and not a blocker: event dedup — an event processed once per service — is built in the event library, and the order's key is a different thing, keeping create and rollback consistent. Five rows shown.
-- ▼ *(2026-10-16)* **147**: inventory context Q14 closed — 14d against my split: a late cost is the selling team's expense, or a transfer to the warehouse, and inventory does nothing ([a-late-cost-is-an-expense-not-a-revaluation](business/inventory/context_decision.md#a-late-cost-is-an-expense-not-a-revaluation)).
-- 🔄 *(2026-10-16)* **148**: inventory context 14c answered, as recommended — the take that empties a batch takes all its remaining value ([an-emptying-take-takes-all-the-value](business/inventory/context_decision.md#an-emptying-take-takes-all-the-value)); 4 digits stays the precision. Net zero.
-- ▼ *(2026-10-16)* **148**: transaction Q2 closed — items are read by history, the order's line cost, the sample list, shared-product info and reports, first the rack and batch stock flow ([items-are-what-history-and-reports-read](business/inventory/transaction_decision.md#items-are-what-history-and-reports-read)). **Transaction has no open question.**
-- 🔄 *(2026-10-16)* **149**: your design — `opname` leaves `tx_type` for `problem` and `found`, the ledgers carry the reason (`broken`, `lost`, `found`), and the session lists its transactions in `opname_session_final_transactions` ([problem-and-found-replace-opname](business/inventory/transaction_decision.md#problem-and-found-replace-opname), [a-session-lists-its-final-transactions](business/inventory/opname_decision.md#a-session-lists-its-final-transactions)). Transaction Q2c answered. One contradiction: opname.md still draws the old shape in two lines. Net zero.
-- ▼ *(2026-10-16)* **149**: transaction Q9 closed, as recommended — a sample's recipient is its own column ([a-sample-keeps-its-recipient](business/inventory/transaction_decision.md#a-sample-keeps-its-recipient)).
-- 🔄 *(2026-10-16)* **150**: your placement.md and batch.md edits make the three type lists agree; [the-two-type-lists-do-not-line-up](business/inventory/transaction_clarify.md#the-two-type-lists-do-not-line-up) is resolved. Net zero.
-- ▼ *(2026-10-16)* **150**: transaction Q5 closed by your edit — `revaluation` and `opname` added to `tx_type` ([revaluation-and-opname-are-transaction-types](business/inventory/transaction_decision.md#revaluation-and-opname-are-transaction-types)); `opname` was replaced later the same day.
-- ▼ *(2026-10-16)* **151**: transaction Q4 closed, as recommended (reframed) — a rollback only undoes a take, and a wrong stock-in is corrected by an `adjustment` ([a-rollback-only-undoes-a-take](business/inventory/transaction_decision.md#a-rollback-only-undoes-a-take)).
-- 🔄 *(2026-10-16)* **152**: your redrawn rollback reads the placement and batch logs and inverts them — `the-rollback-draws-get-items` resolved. Net zero.
-- ▲ *(2026-10-16)* **152**: your new `warehouse_products` in inventory context.md, upserted by a restock's create before its transaction. Opened: [inventory context Q17](business/inventory/context_clarify.md#question), a transfer brings products into a warehouse too. One contradiction: its team is `team_id` there and `owner_team_id` in the stock design.
-- ▼ *(2026-10-16)* **151**: placement Q5 closed, option b — a placement deletes at 0 stock, and staff and admin talk it over first ([a-placement-deletes-at-zero-stock](business/inventory/placement_decision.md#a-placement-deletes-at-zero-stock)). **Placement has no open question.**
-- ▼ *(2026-10-16)* **152**: order context closes [picked-and-shipping-are-order-statuses](business/order/context_decision.md#picked-and-shipping-are-order-statuses), as recommended; transaction Q8 closes against my `picked_at` — *picked* is logged on `order_timeline_logs` ([picked-lives-on-the-order-timeline](business/inventory/transaction_decision.md#picked-lives-on-the-order-timeline)), superseding [superseded-the-verify-scan-tells-inventory-picked](business/inventory/order_decision.md#superseded-the-verify-scan-tells-inventory-picked). Opened: [placement Q5](business/inventory/placement_clarify.md#question), how the rack delete learns a sold unit still waits.
-- ▼ *(2026-10-16)* **153**: inventory order Q12 closed — several orders on one label are all shown, and the staff ask the selling team or the warehouse admin ([two-orders-on-one-label-are-shown-not-chosen](business/inventory/order_decision.md#two-orders-on-one-label-are-shown-not-chosen)), against my *the picker chooses*. **Inventory order has no open question.**
-- 🔄 *(2026-10-16)* **154**: inventory order Q11 closed, as recommended — one page, opened first by the label ([the-pick-page-opens-first-by-the-label](business/inventory/order_decision.md#the-pick-page-opens-first-by-the-label)); a label scan finds the order by `order_external_ref_id` or `receipt` ([a-label-scan-reads-the-ref-or-the-receipt](business/inventory/order_decision.md#a-label-scan-reads-the-ref-or-the-receipt)). Opened: [inventory order Q12](business/inventory/order_clarify.md#question), which order a code matching two opens. Net zero.
-- ▲ *(2026-10-16)* **154**: your redrawn inventory §How Warehouse Process The Order, and `picked` and `shipping` in the order status list. Opened: [inventory order Q11](business/inventory/order_clarify.md#question) (where the picker reads the racks before the walk) and order context's [picked-and-shipping-are-order-statuses](business/order/context_clarify.md#picked-and-shipping-are-order-statuses) (they reverse [the-warehouse-steps-are-not-order-statuses](business/order/context_decision.md#the-warehouse-steps-are-not-order-statuses) for two steps). Transaction Q8 gains its moment, *Set Picked*; its recommendation is unchanged. Three contradictions reported.
-- ▼ *(2026-10-16)* **152**: transaction Q3 closed, as recommended — a rollback flips each log row ([a-rollback-reverses-its-log-rows](business/inventory/transaction_decision.md#a-rollback-reverses-its-log-rows)). #1 loses *reversing a rollback from the log rows*.
-- ▼ *(2026-10-15)* **153**: inventory order Q5 closed, as recommended — a platform cancel goes back through `pending` ([a-platform-cancel-goes-back-through-pending](business/inventory/order_decision.md#a-platform-cancel-goes-back-through-pending)). **Inventory order has no open question.**
-- ▼ *(2026-10-15)* **154**: order context's timeline question closed — `order_timeline_logs` replaces the built `order_events`, which is dropped ([order-timeline-logs-replaces-order-events](business/order/context_decision.md#order-timeline-logs-replaces-order-events)); ⚠ not built.
-- ▼ *(2026-10-15)* **155**: inventory order Q10 closed against my loss-at-the-report — missing goods are found by the staff's count while they talk it over ([a-missing-unit-is-found-by-opname](business/inventory/order_decision.md#a-missing-unit-is-found-by-opname)); a count before the cancel sees nothing, the next one does.
-- ▼ *(2026-10-15)* **156**: order context's who-may-cancel closed against my *both may* — only the selling team cancels; the warehouse hands back to `pending` so customer service chases it, and usually cancels and re-creates ([only-the-selling-team-cancels](business/order/context_decision.md#only-the-selling-team-cancels)). That ending makes inventory order Q10 a loop if the release puts the missing unit back.
-- ▲ *(2026-10-15)* **157**: inventory order Q2 closed — goods on no rack send the order back to `pending` with a note on your new `order_timeline_logs`, the selling team decides ([missing-goods-send-the-order-back-to-pending](business/inventory/order_decision.md#missing-goods-send-the-order-back-to-pending)). Opened: inventory order Q10 (a cancel would put the missing unit back on the book) and order context's [the-timeline-is-order-events](business/order/context_clarify.md#the-timeline-is-order-events). The status diagram lacks `processed --> pending`.
-- 🔄 *(2026-10-15)* **156**: transaction Q1 re-answered by your edit — option **b**, the key claimed in its own table `idempotency_order_check` and removed from `inventory_transactions` ([the-key-is-claimed-in-its-own-table](business/inventory/transaction_decision.md#the-key-is-claimed-in-its-own-table)); the per-team order key is withdrawn. Counts unchanged.
-- ▼ *(2026-10-15)* **156**: transaction Q1 closed — the key is UNIQUE on inventory's column alone, and an early cancel writes an empty rolled-back row ([superseded-a-key-buys-one-take-by-its-unique-index](business/inventory/transaction_decision.md#superseded-a-key-buys-one-take-by-its-unique-index)); the order's key is unique per team ([superseded-the-order-key-is-unique-within-its-team](business/order/context_decision.md#superseded-the-order-key-is-unique-within-its-team)). Inventory order Q8 closed — the placement page reads racks by `transaction_id` ([the-placement-page-reads-racks-by-transaction-id](business/inventory/order_decision.md#the-placement-page-reads-racks-by-transaction-id)). #1 loses *how one take per key is enforced*.
-- ▼ *(2026-10-15)* **158**: inventory order Q7 closed — one error, three reasons (key used · not allowed · not enough stock), every refused line named ([a-refusal-names-its-reason-and-every-line](business/inventory/order_decision.md#a-refusal-names-its-reason-and-every-line)); the third has no exit in the owner's §Flow yet.
-- ▼ *(2026-10-15)* **159**: settlement_importer Q15 closed — two live orders on one ref post to the **shop**, naming both ([two-live-orders-on-a-ref-post-to-the-shop](business/settlement/settlement_importer_decision.md#two-live-orders-on-a-ref-post-to-the-shop)); ⚠ not built. **#4 is closed and its slot is empty** — six are shown until the next full rank.
-- ▼ *(2026-10-15)* **160**: product Q3 closed — the reserve is a **low-stock line**: `total stock ≥ reserve`, the quantity wanted not counted, other teams only ([the-reserve-stops-other-teams-at-low-stock](business/product/context_decision.md#the-reserve-stops-other-teams-at-low-stock)), against my minus-wanted boundary.
-- ▼ *(2026-10-15)* **161**: inventory order Q6 closed against my under-the-lock — the reserve is checked before the take on a plain read of the product's total stock, **every warehouse** ([the-reserve-is-read-before-the-take](business/inventory/order_decision.md#the-reserve-is-read-before-the-take)); the same-second overlap and a small warehouse emptied are accepted costs. Product Q3 narrows to the boundary and the owner's own orders.
-- ▼ *(2026-10-15)* **162**: the key shortcut is dropped — a used key is refused, never answered with an order ([the-order-refuses-a-used-key](business/order/context_decision.md#the-order-refuses-a-used-key)). **Order creation has no open question.**
-- ▼ *(2026-10-15)* **163**: both teams named apart in the take — the request carries the ordering `team_id`, each line `owner_team_id` ([the-take-names-the-orderer-and-each-owner](business/order/context_decision.md#the-take-names-the-orderer-and-each-owner)), and an order's inventory transaction is the ordering team's ([an-order-transaction-is-the-ordering-teams](business/inventory/transaction_decision.md#an-order-transaction-is-the-ordering-teams)) — order_creation's which-team and transaction Q7 close. #1 loses *whose `team_id` on a cross-team order*.
-- ▼ *(2026-10-15)* **166**: the debt check's three answers, all as recommended — [over-the-limit-refuses-the-create](business/order/context_decision.md#over-the-limit-refuses-the-create), [the-warehouse-is-a-creditor-on-every-order](business/order/context_decision.md#the-warehouse-is-a-creditor-on-every-order), [a-failed-owner-lookup-refuses-the-create](business/order/context_decision.md#a-failed-owner-lookup-refuses-the-create). Order context 7 → 5.
-- 🔄 *(2026-10-15)* **168**: you drew the debt check before the transaction ([the-debt-check-runs-before-the-take](business/order/context_decision.md#the-debt-check-runs-before-the-take)) — order context closes `the-order-consults-the-debt-it-does-not-manage` and `finalize-enforces-every-rule-on-both-doors`, and opens `the-warehouse-is-a-creditor-too` (answered since: [the-warehouse-is-a-creditor-on-every-order](business/order/context_decision.md#the-warehouse-is-a-creditor-on-every-order)) (8 → 7). Order creation recounted at 3, not 2 — `key-already-used-gets-its-own-message` is still open. Net zero.
-- ▼ *(2026-10-15)* **168**: three answers in chat — doubles are mostly one live and one cancelled, the rest for reasons kept out of this repo · *Try Again* always warns ([a-try-again-always-warns](business/order/context_decision.md#a-try-again-always-warns)) · the warning reads drafts ([the-duplicate-warning-reads-drafts-too](business/order/context_decision.md#the-duplicate-warning-reads-drafts-too)). #4 narrows to *which of two live orders gets the money*.
-- ▲ *(2026-10-15)* **170**: a duplicate ref is **warned, not refused** ([a-duplicate-ref-is-warned-not-refused](business/order/context_decision.md#a-duplicate-ref-is-warned-not-refused)), against my partial index — the uniqueness decision is now `superseded-…`. **#4 becomes *a ref on two live orders***: the built importer pays the newest of them (settlement_importer Q15, +1). The order context's uniqueness question narrows to whether the warning reads drafts.
-- ▼ *(2026-10-15)* **169**: your third edit refuses a used key ([a-used-key-is-refused-first](business/inventory/order_decision.md#a-used-key-is-refused-first)) — order Q9 closed — and every submit mints a new key ([every-submit-mints-a-new-key](business/order/context_decision.md#every-submit-mints-a-new-key)), which closes `a-refused-take-sends-no-cancel` by removing its case. **#4 is now *what stops a Try Again double-ordering*** — with the key no longer recognising a resend, the shop + ref index is load-bearing.
-- ▲ *(2026-10-15)* **171**: your second edit of inventory order.md §Flow looks the key up first and **returns** an existing transaction — against [inventory-takes-a-key-once](business/order/context_decision.md#inventory-takes-a-key-once) (`the-take-replays-a-used-key`, order Q9). Following it found that a refused take still fires `InventoryTxCancel` (`a-refused-take-sends-no-cancel`). Both join **#4**, now *what a resent key gets back*.
-- ▲ *(2026-10-15)* **169**: your new inventory order.md §`OrderTransactionCreate` — the take reads product configuration before its transaction and checks private and the reserve ([the-take-checks-the-product-first](business/inventory/order_decision.md#the-take-checks-the-product-first)). It opens three in [order_clarify](business/inventory/order_clarify.md#question): a reserve compared before the lock lets two borrowers past it (Q6), the take's refusals (Q7), where the receipt's racks come from (Q8). Order's finalize question and product Q3 narrowed, counts unchanged.
-- 🔄 *(2026-10-15)* **166**: the order keeps ONE `transaction_id` ([an-order-is-one-inventory-transaction](business/order/context_decision.md#an-order-is-one-inventory-transaction)). #1 moves with it: the key can be UNIQUE on inventory's own column, so `inventory_take_keys` is no longer recommended, and an order's transaction is the ordering team's. Counts unchanged.
-- 🔄 *(2026-10-15)* **166**: the owner fixed three contradictions in order_creation.md and named the compensation `InventoryTxCancel` ([the-compensation-event-is-inventory-tx-cancel](business/order/context_decision.md#the-compensation-event-is-inventory-tx-cancel)). The form's loop was proposed and drawn the same day ([the-form-locks-until-it-is-answered](business/order/context_decision.md#the-form-locks-until-it-is-answered)); what it left open — [key-already-used-gets-its-own-message](business/order/order_creation_clarify.md#key-already-used-gets-its-own-message) — is +1, and a same-second resend never reaches the unique index, so #4's fix has one site, not two.
-- ▼ *(2026-10-15)* **165**: four ledger rules and the money type closed in chat — [the-caller-opens-the-transaction](technical/ledger/mutation_and_ledger_decision.md#the-caller-opens-the-transaction), [ledger-logs-are-append-only](technical/ledger/mutation_and_ledger_decision.md#ledger-logs-are-append-only), [both-ledgers-count-the-same-units](business/inventory/context_decision.md#both-ledgers-count-the-same-units), [a-batch-keeps-its-supplier](business/inventory/context_decision.md#a-batch-keeps-its-supplier), [money-is-double-in-the-api-too](technical/stock/design_decision.md#money-is-double-in-the-api-too). **The restock accept is no longer blocked.**
-- 🔄 *(2026-10-15)* **168**: warehouse transfer Q10 closed, option B — balance posts the transfer's courier debt from the accepted event ([balance-posts-the-transfers-on-site-debt-from-the-event](business/inventory/warehouse_transfer_decision.md#balance-posts-the-transfers-on-site-debt-from-the-event)). **Transfer has no open question.** It raised balance Q13: under `INCIDENTAL_FEE`, a transfer whose id matches a restock's is dropped as a duplicate. Net zero.
-- ▼ *(2026-10-15)* **168**: technical stock Q5 closed — nothing is in production, so the ledgers replace today's tables outright, no switch-over ([no-switch-over-the-ledgers-replace-todays-tables](technical/stock/design_decision.md#no-switch-over-the-ledgers-replace-todays-tables)). #1 loses its cut-over.
-- 🔄 *(2026-10-15)* **169**: restock passed design_accept ([the-restock-prototype-is-accepted](business/inventory/restock_decision.md#the-restock-prototype-is-accepted)); #1 now holds three accepted designs and opname's.
-- ▼ *(2026-10-14)* **169**: restock Q23 closed, b — a box nobody raised comes in by the team's restock, as opname's rule ([a-box-nobody-raised-comes-in-by-the-teams-restock](business/inventory/restock_decision.md#a-box-nobody-raised-comes-in-by-the-teams-restock)). **Restock has no open question.**
-- 🔄 *(2026-10-14)* **170**: restock's accept waits for the ledger switch-over, as you chose ([the-decided-ledgers-come-before-the-restock-accept](business/inventory/restock_decision.md#the-decided-ledgers-come-before-the-restock-accept)) — #1 now blocks four designs: restock, opname, transfer, placement. Restock Q23 now recommends your opname rule.
-- ▼ *(2026-10-14)* **170**: restock Q22 closed in chat, B — *all qty* is every unit ordered, and a broken or missing unit carries the landed price ([all-qty-is-every-unit-ordered](business/inventory/restock_decision.md#all-qty-is-every-unit-ordered)). Product Q2 closes with it.
-- 🔄 *(2026-10-14)* **172**: restock Q22 corrected — my argument mixed a door problem with a rack loss ([q22-mixed-the-door-and-the-rack](business/inventory/restock_clarify.md#q22-mixed-the-door-and-the-rack)); I now lean C and ask what *all qty* meant.
-- ▼ *(2026-10-14)* **172**: technical stock Q3 closed by your restock.md §Calculating Price Unit — the cost share is the whole restock's, by quantity ([unit-price-is-line-price-plus-costs-per-unit](business/inventory/restock_decision.md#unit-price-is-line-price-plus-costs-per-unit)). Restock Q22 narrows to B or C.
-- 🔄 *(2026-10-14)* **173**: you deleted inventory context.md's receiving flow ([each-flow-draws-its-own-receiving](business/inventory/context_decision.md#each-flow-draws-its-own-receiving)). Context Q1 and Q3 moved to restock as Q22 (the divisor, where the prototype counts a receiving loss twice) and Q23 (a box nobody raised). Net zero.
-- ▲ *(2026-10-14)* **173**: your §General item 2 and return.md — return is *unplanned* ([return-is-unplanned](business/inventory/context_decision.md#return-is-unplanned)); inventory context Q16 asks whether [order_return.md](business/order/order_return.md)'s warehouse half is parked too. Context Q1 gains the double count: the prototype divides by good units while problem rows carry the ordered share.
-- ▲ *(2026-10-14)* **172**: warehouse transfer Q10 — does the on-site charge's debt follow restock's out of the accept? Restock's rule was reversed in chat ([balance-posts-the-couriers-debt-from-the-event](business/inventory/restock_decision.md#balance-posts-the-couriers-debt-from-the-event)); restock still has no open question. #1 corrected: restock is prototyped, but no design_accept is recorded for it.
-- ▼ *(2026-10-14)* **171**: inventory context Q10 closed by your §General item 2 (now item 3) — the two designs live on separate branches ([the-two-inventory-designs-live-on-separate-branches](business/inventory/context_decision.md#the-two-inventory-designs-live-on-separate-branches)).
-- ▼ *(2026-10-14)* **172**: opname Q21 closed in chat — a short rack gets a lost draft from the system ([a-short-rack-gets-a-lost-draft-from-the-system](business/inventory/opname_decision.md#a-short-rack-gets-a-lost-draft-from-the-system)). **Opname has no open question.**
-- 🔄 *(2026-10-14)* **173**: your redrawn counting box resolves an opname contradiction; Q21 still open.
-- ▲ *(2026-10-14)* **173**: opname re-checked — Q21, a short rack can be marked counted with no draft.
-- ▼ *(2026-10-14)* **172**: opname Q20 closed in chat — a reason is required on every draft ([a-difference-needs-its-reason-on-the-draft](business/inventory/opname_decision.md#a-difference-needs-its-reason-on-the-draft)). **Opname has no open question.**
-- 🔄 *(2026-10-14)* **173**: opname Q20 narrowed — 20a answered (the system fills the surplus count); 20b left.
-- ▼ *(2026-10-14)* **173**: opname Q19 closed in chat, as recommended — rows at 0 snapshotted, an `all` count visits every rack ([a-snapshot-includes-rows-at-zero](business/inventory/opname_decision.md#a-snapshot-includes-rows-at-zero)).
-- ▼ *(2026-10-14)* **174**: opname Q18 closed in chat — a unit never stocked here comes in by restock ([a-unit-never-stocked-here-comes-in-by-restock](business/inventory/opname_decision.md#a-unit-never-stocked-here-comes-in-by-restock)).
-- ▲ *(2026-10-14)* **175**: your `opname_surplus_drafts` — opname Q20, its number and where notes live.
-- ▼ *(2026-10-14)* **174**: opname Q17 closed in chat — the plan's target is only a filter ([the-plan-target-is-only-a-filter](business/inventory/opname_decision.md#the-plan-target-is-only-a-filter)).
-- ▲ *(2026-10-14)* **175**: your §Stock Opname Flow edit — opname Q19, which `product_placements` rows a snapshot takes.
-- 🔄 *(2026-10-14)* **174**: opname Q17 narrowed by your edit — `plan` recorded, `plan_id` open.
-- ▲ *(2026-10-13)* **174**: opname re-checked — Q17 a session does not store its plan, Q18 a surplus with no price has no way in.
-- ▼ *(2026-10-13)* **172**: opname Q13 closed by your rewrite of the stock-problem flow — **opname has no open question** ([the-problem-flow-opens-at-finalize-and-adjustment](business/inventory/opname_decision.md#the-problem-flow-opens-at-finalize-and-adjustment)).
-- ▼ *(2026-10-13)* **173**: opname Q12 and Q14 closed in chat, as recommended — a counted row is read-only until sent back ([a-counted-row-is-read-only-until-sent-back](business/inventory/opname_decision.md#a-counted-row-is-read-only-until-sent-back)), a surplus carries no reason ([a-surplus-carries-no-reason](business/inventory/opname_decision.md#a-surplus-carries-no-reason)).
-- ▼ *(2026-10-13)* **175**: opname Q16 closed in chat — broken is posted as written, only the rest is netted ([broken-posts-as-written-the-rest-nets](business/inventory/opname_decision.md#broken-posts-as-written-the-rest-nets)).
-- ▼ *(2026-10-13)* **176**: inventory context Q6 closed in chat — a broken unit is thrown away ([a-broken-unit-is-thrown-away](business/inventory/context_decision.md#a-broken-unit-is-thrown-away)).
-- ▼ *(2026-10-13)* **177**: opname Q15 closed by your edit — a problem row names its rack ([a-problem-row-names-its-rack](business/inventory/opname_decision.md#a-problem-row-names-its-rack)).
-- ▲ *(2026-10-13)* **178**: your §How Staff Work On Session and the draft table — Q12 and Q14 narrowed, Q16 opened (the draft names no session or rack).
-- ▲ *(2026-10-13)* **177**: a critique of the finished opname design opens four (Q12–Q15); the fifth, a count that could not record broken, is answered by [a-count-is-of-sellable-units](business/inventory/opname_decision.md#a-count-is-of-sellable-units).
-- ▼ *(2026-10-13)* **173**: opname Q10 closed — **opname has no open question** ([expected-is-the-book-figure](business/inventory/opname_decision.md#expected-is-the-book-figure)).
-- ▼ *(2026-10-13)* **174**: opname Q9 closed — a team asks outside the system ([a-team-asks-for-a-count-outside-the-system](business/inventory/opname_decision.md#a-team-asks-for-a-count-outside-the-system)).
-- ▼ *(2026-10-13)* **175**: opname Q8 closed — a second person for money, never one's own count ([nobody-finalizes-their-own-count](business/inventory/opname_decision.md#nobody-finalizes-their-own-count)).
-- ▼ *(2026-10-13)* **176**: opname Q5 closed — no system check; a count starts after order processing ([a-count-starts-when-order-processing-is-done](business/inventory/opname_decision.md#a-count-starts-when-order-processing-is-done)).
-- ▼ *(2026-10-13)* **177**: opname Q4 closed — a lock stops units moving, never a sale ([a-lock-stops-units-moving-not-sales](business/inventory/opname_decision.md#a-lock-stops-units-moving-not-sales)).
-- ▼ *(2026-10-13)* **178**: opname Q3 closed — the lock is the open snapshot row ([the-lock-is-the-open-snapshot-row](business/inventory/opname_decision.md#the-lock-is-the-open-snapshot-row)).
-- ▼ *(2026-10-13)* **179**: opname Q7 closed — no tolerance ([a-count-has-no-tolerance](business/inventory/opname_decision.md#a-count-has-no-tolerance)); 10e answered inside Q10.
-- ▼ *(2026-10-13, later still)* **180**: opname Q1 closed — a blind count, then a reveal ([a-count-is-blind-then-revealed](business/inventory/opname_decision.md#a-count-is-blind-then-revealed)).
-- ▼ *(2026-10-13, later)* **181**: opname Q11 closed in chat, every part as recommended, and Q6 with it — a product is netted across the session and counted on all its racks ([a-count-nets-each-product-across-the-session](business/inventory/opname_decision.md#a-count-nets-each-product-across-the-session)).
-- 🔄 *(2026-10-13)* **183**: opname.md gained a stock-problem register — context 14b answered in substance by it, and [opname Q11](business/inventory/opname_clarify.md#question) opened (+1).
-- **182, not 183** at the rebuild. The old table carried a stale row: `technical/architecture` said 9 and has 8 (its Q7 was answered in
-  settlement).
-- **The old #1 left** — *how is a half-succeeded order found?* — because it is decided, not open:
-  [a-lost-publish-is-not-tracked-on-the-order](business/order/context_decision.md#a-lost-publish-is-not-tracked-on-the-order).
-- **The ledger questions merge into one row, and it goes to #1.** Three accepted designs wait on it.
-- **🆕 #4 enters** from the merged idempotency key: a key looked up alone hands one team another team's order.
-- **The round-by-round log that grew above the seven is dropped.** Up to this rebuild it is in git:
-  `git show 8252289:docs/biggest_question.md`.
+▼ *(2026-11-03)* **1**: the old #1, opname Q28, closed — the reporter may withdraw their found
+([the-reporter-may-withdraw-their-found](business/inventory/opname_decision.md#the-reporter-may-withdraw-their-found)), as recommended. ⛔ Not built. Net −1.
 
-```mermaid
-flowchart LR
-  E["1 a closed month's expense"] --> M2["last month changes silently"]
-  K["2 TikTok's new layout"] --> M3["adjustments booked twice"]
-  LK["3 a replay that dies holding the lock"] --> M4["every settlement report stops"]
-```
+▼ *(2026-11-03)* **2**: the old #1, opname Q29, closed — a found never stocked here is refused at the report
+([a-found-never-stocked-here-is-refused-at-the-report](business/inventory/opname_decision.md#a-found-never-stocked-here-is-refused-at-the-report)), as recommended. ⛔ Not built. Net −1.
 
-| # | The question | Blocks | Asked in | My recommendation |
-| --- | --- | --- | --- | --- |
-| **1** | **Does an edit to a closed month's expense rewrite that month?** ⛔ **Live:** [expense_update.go](../backend/services/expense_service/expense_v1/expense_update.go) overwrites `amount` and `occurred_at` in place and publishes nothing, and the daily report reads the live rows — last month changes silently | every expense or P&L figure, now that reports are events-only ([a-report-is-fed-by-events-only-for-now](business/analytic/context_decision.md#a-report-is-fed-by-events-only-for-now)) | [analytic Q6](business/analytic/context_clarify.md#question) | a business rule first: restate the old month, or show the change in the month it arrived |
-| **2** | **Do TikTok adjustments get booked twice after its 2026-09 export layout change?** A live risk in the shipped importer, not yet measured | wrong money on a shop's position if a period is downloaded again | [excel_readers Q7](technical/packages/excel_readers/context_clarify.md#question) | measure first — re-download one period already in the samples; if adjustments re-key, map each respelled `Type` to its old spelling before hashing |
-| **3** | **What releases a lock the replay died holding?** ⛔ **Live:** [analytic_replay_compute.go](../backend/services/settlement_service/settlement_v1/analytic_replay_compute.go) sets `process_event_lock` and releases it in a `defer`, with no lease — a process killed mid-replay leaves it set, every settlement fold answers 500, and good events pile into the dead-letter topic until a person resets it by hand. `supplier_service` has the same lock | every settlement report, now that a replay is the range-rebuild path ([the-replay-seeks-the-broker](business/settlement/context_decision.md#the-replay-seeks-the-broker)) | [meta Q2](business/settlement/meta_context_clarify.md#question) | a one-minute lease: the replay stamps the lock, the fold treats an older one as released and logs it loudly |
+▼ *(2026-11-03)* **3**: the old #1, opname Q27, closed — staff may report a found
+([staff-may-report-a-found](business/inventory/opname_decision.md#staff-may-report-a-found)), as recommended. ⛔ Not built. Net −1.
 
-**Runners-up:** the analytic contract ([analytic Q1, Q3, Q4](business/analytic/context_clarify.md#question))
-· [balance Q5](business/balance/context_clarify.md#question) — a dispute can stay open forever ·
-[member Q1, Q2, Q4](business/project/member_clarify.md#question) — who owns ledger · [shipment Q1](business/shipment/context_clarify.md#question)
-— eight couriers live orders use have no channel, and an order now needs one.
+▼ *(2026-11-03)* **4**: the old #1, opname Q26, closed — a count settles the found it counted
+([a-count-settles-the-found-it-counted](business/inventory/opname_decision.md#a-count-settles-the-found-it-counted)), as recommended. ⛔ Not built. Net −1.
 
-## Where the other 110 are
+▲ *(2026-11-03)* **+5** *(0 left — all answered, above)*, all in [the stock count](business/inventory/opname_clarify.md#question), raised by the Storybook
+prototype of [an-adjust-found-waits-for-the-owner-or-admin](business/inventory/opname_decision.md#an-adjust-found-waits-for-the-owner-or-admin). Its design is accepted ([the-found-stock-prototype-is-accepted](business/inventory/opname_decision.md#the-found-stock-prototype-is-accepted)); they block
+only how parts of its backend step behave — each is built the safe way meanwhile.
+
+*(The five were answered in chat, Q26 to Q30, each as recommended — the rows above.)*
+
+▼ *(2026-11-03)* **0**: the last, opname Q25, closed — a rack a count holds cannot be deleted
+([a-rack-a-count-holds-cannot-be-deleted](business/inventory/opname_decision.md#a-rack-a-count-holds-cannot-be-deleted)), as recommended. ⛔ Not built. **Every question is
+answered.** Decided today and not built: [a-lock-stops-sales-and-cancels-too](business/inventory/opname_decision.md#a-lock-stops-sales-and-cancels-too) ·
+[an-adjust-found-waits-for-the-owner-or-admin](business/inventory/opname_decision.md#an-adjust-found-waits-for-the-owner-or-admin) · [a-rack-a-count-holds-cannot-be-deleted](business/inventory/opname_decision.md#a-rack-a-count-holds-cannot-be-deleted). Net −1.
+🔄 *(2026-11-03, later)* Built: a-lock-stops-sales-and-cancels-too and a-rack-a-count-holds-cannot-be-deleted. Left: an-adjust-found-waits-for-the-owner-or-admin, which needs its Storybook prototype and your design
+accept first ([design-accept-blocks](development_lifecycle_decision.md#design-accept-blocks)).
+
+▼ *(2026-11-03)* **1**: the old #1, opname Q23, closed — a count that moves no money is still finalized by a non-counter
+([a-quiet-count-is-finalized-by-a-non-counter](business/inventory/opname_decision.md#a-quiet-count-is-finalized-by-a-non-counter)), as recommended, after *"Explain more q23"*. Already built. Net −1.
+
+▼ *(2026-11-03)* **2**: the old #1, opname Q22, closed — an Adjust found is a claim the Owner or Admin approves
+([an-adjust-found-waits-for-the-owner-or-admin](business/inventory/opname_decision.md#an-adjust-found-waits-for-the-owner-or-admin)), as recommended; it confirms
+[an-adjustment-writes-the-same-problem-row](business/inventory/opname_decision.md#an-adjustment-writes-the-same-problem-row). ⛔ Not built. Net −1.
+
+▼ *(2026-11-03)* **3**: the old #1, opname Q24, closed — a count stops the sale and the cancel too
+([a-lock-stops-sales-and-cancels-too](business/inventory/opname_decision.md#a-lock-stops-sales-and-cancels-too)), **against my recommendation** to correct each count by the
+movements since it. It reverses the sales half of [superseded-a-lock-stops-units-moving-not-sales](business/inventory/opname_decision.md#superseded-a-lock-stops-units-moving-not-sales). ⛔ Not built.
+The rest move up one. Net −1.
+
+▲ *(2026-11-02)* **+4**, all in [the stock count](business/inventory/opname_clarify.md#question), raised by building it after your design accept. None blocks the
+count — each was built the safe way — but each changes what it does.
+
+▼ *(2026-11-02, a build pass — no question opened or closed)* Built since the lines below were written, so their
+*⛔ Not built* is history: the expense correction, the replay lock lease, the one-year cap, *as of*, product archive and
+delete, the product code, the warehouse profile move, closures and the closed-day warning, the recount write-off, the
+payment request, the MCP, the override stamp and the admin team's read-only monitoring. Then, on your answers the same day, the return accept (before its stock half) and the finished stock count. Nothing
+decided is left unbuilt. Net 0.
+
+▼ *(2026-11-02)* **0**: the overtaken list, closed in one answer — all 16 confirmed and recorded as 13 decisions
+(two pairs were one question asked twice): [each-developer-works-on-their-own-branch](business/project/member_decision.md#each-developer-works-on-their-own-branch) ·
+[the-workflow-lives-in-the-development-lifecycle](technical/development/workflow_decision.md#the-workflow-lives-in-the-development-lifecycle) · [an-operating-cost-never-moves-a-team-balance](business/balance/context_decision.md#an-operating-cost-never-moves-a-team-balance) ·
+[an-orders-warehouse-fee-is-read-on-the-order](business/balance/context_decision.md#an-orders-warehouse-fee-is-read-on-the-order) · [an-operating-cost-is-an-expense-row](technical/cost/design_decision.md#an-operating-cost-is-an-expense-row) ·
+[a-cancel-reverses-the-live-sale](business/settlement/context_decision.md#a-cancel-reverses-the-live-sale) · [wderror-is-refused-like-any-unmapped-type](technical/packages/excel_readers/context_decision.md#wderror-is-refused-like-any-unmapped-type) ·
+[a-label-is-read-from-a-pdf-only](technical/packages/receipt_readers/context_decision.md#a-label-is-read-from-a-pdf-only) · [the-shared-lock-is-cross-locked](business/product/context_decision.md#the-shared-lock-is-cross-locked) ·
+[a-team-has-exactly-one-type](business/business_level_decision.md#a-team-has-exactly-one-type) · [placement-is-a-context-of-its-own](business/business_level_decision.md#placement-is-a-context-of-its-own) ·
+[there-is-no-systems-tree](technical/architecture/context_decision.md#there-is-no-systems-tree) · [export-service-is-the-settlement-importer](technical/architecture/context_decision.md#export-service-is-the-settlement-importer).
+Two stale lines found on the way are reported, not fixed: CLAUDE.md §Git workflow
+([claude-md-still-sends-every-commit-to-dev](business/project/member_clarify.md#claude-md-still-sends-every-commit-to-dev)) and settlement context.md line 34
+([the-doc-still-names-export-service](business/settlement/context_clarify.md#the-doc-still-names-export-service)). Net −16.
+
+▼ *(2026-11-02)* **16**: receipt_readers Q14 closed — a reservation label's number is its order id, whatever the label
+is for ([a-reservation-number-is-read-as-the-order-id](technical/packages/receipt_readers/context_decision.md#a-reservation-number-is-read-as-the-order-id)), as built. **Every question that is
+really open is now answered**; what is left is the overtaken list. Net −1.
+
+▼ *(2026-11-02)* **17**: receipt_readers Q13 closed — a picture label is read from its barcodes only, no OCR
+([a-picture-label-is-read-from-its-barcodes-only](technical/packages/receipt_readers/context_decision.md#a-picture-label-is-read-from-its-barcodes-only)), as built. #1 is now Q14 alone. Net −1.
+
+▼ *(2026-11-02)* **18**: the old #1, receipt_readers Q8, Q9 and Q10, closed in one answer, all as built — the phone is
+the recipient's, never the sender's ([the-phone-is-the-recipients-never-the-senders](technical/packages/receipt_readers/context_decision.md#the-phone-is-the-recipients-never-the-senders)), a
+masked value comes back empty ([a-masked-value-comes-back-empty](technical/packages/receipt_readers/context_decision.md#a-masked-value-comes-back-empty)), the address
+is one string ([the-address-is-one-string-joined-by-spaces](technical/packages/receipt_readers/context_decision.md#the-address-is-one-string-joined-by-spaces)). Two rows are left. Net −3.
+
+▼ *(2026-11-02)* **21**: the old #1, settlement analytic Q9, closed — a take rate ranks only the keys that sold at least
+Rp 1.000.000 in the range ([a-take-rate-ranks-above-one-million-of-sales](business/settlement/context_decision.md#a-take-rate-ranks-above-one-million-of-sales)), as recommended, not built yet.
+Three rows are left. Net −1.
+
+▼ *(2026-11-02)* **22**: the old #1, excel_readers Q5, closed — `san_excel_readers` keeps its name and reads settlement
+files only ([the-package-keeps-its-name-and-reads-settlements](technical/packages/excel_readers/context_decision.md#the-package-keeps-its-name-and-reads-settlements)),
+against my earlier rename. Four rows are left. Net −1.
+
+▼ *(2026-11-02)* **23**: the old #1, receipt_readers Q11, closed — a KiriminAja label fills no order id; its `OID-…`
+is the aggregator's ([a-kiriminaja-label-leaves-the-order-id-empty](technical/packages/receipt_readers/context_decision.md#a-kiriminaja-label-leaves-the-order-id-empty)),
+as recommended and as built. Five rows are left. Net −1.
+
+▼ *(2026-11-02)* **24**: the old #1, member Q3 and Q4, closed with Q2 — on each branch its developer decides everything:
+Heri on `backup/inventory`, Toni on `thoni` ([each-branch-decides-its-own-design](business/project/member_decision.md#each-branch-decides-its-own-design)).
+Which design reaches `main` is left aside, not asked: *"im active develop on this branch"*. Member Q2 leaves the overtaken
+list. Six rows are left. Net −3.
+
+▼ *(2026-11-02)* **27**: the old #1, balance Q7, closed — no outsider is ever owed: a supplier is paid at the restock,
+a courier at the door, and a monthly courier bill *"not happen"*
+([no-outsider-is-owed-in-the-system](business/balance/context_decision.md#no-outsider-is-owed-in-the-system)). The
+rest move up one; the overtaken list itself becomes #7. Net −1.
+
+▼ *(2026-11-02)* **28**: the old #1, receipt_readers Q1, closed — `jnttest.pdf` is a TikTok J&T Express label
+([jnttest-is-a-tiktok-jnt-express-label](technical/packages/receipt_readers/context_decision.md#jnttest-is-a-tiktok-jnt-express-label)),
+as recommended. The rest move up one; receipt_readers Q13 and Q14 enter at #7 — **every open question that is not in
+the overtaken list is now in the seven.** Net −1.
+
+▼ *(2026-10-31)* **29**: the old #1, balance Q6, closed — a creditor may send a payment request, a notice that posts
+nothing and blocks nothing ([a-creditor-may-request-payment](business/balance/context_decision.md#a-creditor-may-request-payment)),
+as recommended. ⛔ Not built. The rest move up one; receipt_readers Q8–Q10 enter together at #7. Net −1.
+
+▼ *(2026-10-31)* **30**: the old #1, the warehouse's *Whats Not*, closed — it owns the profile, the closures and the
+fee; stock, money owed, members and orders are not its job
+([the-warehouse-service-owns-the-profile-and-the-fee](business/teams/warehouse/context_decision.md#the-warehouse-service-owns-the-profile-and-the-fee)),
+as recommended. One contradiction: your §Responsbility 1 still says *manage warehouse teams*. **The warehouse context
+has no open question.** The rest move up one; settlement's take rate enters at #7. Net −1.
+
+▼ *(2026-10-31)* **31**: the old #1, architecture Q10, closed — the balance service is `liability_service`, as built
+([the-balance-service-is-liability-service](technical/architecture/context_decision.md#the-balance-service-is-liability-service)),
+as recommended. One contradiction: your list's line 7 still says `balance_service`. The rest move up one;
+excel_readers Q5 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **32**: the old #1, product Q7, closed — the field is `product_code`, composed on write as
+`<team_code>-<the team's part>`, globally unique; `sku` goes
+([the-field-is-product-code-composed-on-write](business/product/context_decision.md#the-field-is-product-code-composed-on-write)),
+as recommended. ⛔ Not built. The rest move up one; receipt_readers Q11 enters at #7. Net −1.
+
+🔄 *(2026-10-31)* **33**: the screen now says *Product code* (*Kode produk*), never "SKU"
+([the-screen-says-product-code](technical/frontend/products_decision.md#the-screen-says-product-code)) — built. Product Q7
+narrows to the field itself and stays #1. Net zero.
+
+▼ *(2026-10-31)* **33**: the old #1, two buildings, closed — one warehouse team is one building; a second site is a
+second team ([one-warehouse-team-is-one-building](business/teams/warehouse/context_decision.md#one-warehouse-team-is-one-building)),
+as recommended; nothing changes. The rest move up one; member Q3 and Q4 enter together at #7. Net −1.
+
+▼ *(2026-10-31)* **34**: the old #1, balance Q4, closed — the return half is in scope: at the return accept the
+warehouse person may enter the courier's ask, optional, posted like the restock's
+([a-return-may-carry-the-couriers-ask](business/balance/context_decision.md#a-return-may-carry-the-couriers-ask)),
+against my *later* — *"courrier rarely ask"*. ⛔ Not built. The rest move up one; balance Q7 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **35**: the old #1, receipt_readers Q17, closed — a label that disagrees with the typed resi only
+warns at submit, and the five mismatched samples are not investigated, for now
+([a-receipt-mismatch-is-only-a-warning](technical/packages/receipt_readers/context_decision.md#a-receipt-mismatch-is-only-a-warning)).
+Nothing to build. The rest move up one; receipt_readers Q1 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **36**: the old #1, member Q1's riders, closed — `category` goes with Products, `team` with Users &
+Roles ([category-goes-with-products-and-team-with-users](business/project/member_decision.md#category-goes-with-products-and-team-with-users)),
+as recommended. Member Q1 is closed in both halves. The rest move up one; balance Q6 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **37**: the old #1, settlement Q2, closed — problem funding is whatever the platform pays, under its
+own label; no type of its own and no claim screen ([problem-funding-is-what-the-platform-pays](business/settlement/context_decision.md#problem-funding-is-what-the-platform-pays)),
+as recommended, after *"tell more"* — which corrected my claim that your worked example was stale: for Shopee it is
+right. Nothing to build. The rest move up one; the warehouse's *Whats Not* enters at #7. Net −1.
+
+▼ *(2026-10-31)* **38**: the old #1, the as-of question, closed — every money metric says *as of* the newest event its
+service has folded ([a-money-metric-says-as-of-when](business/analytic/rpc_provide_decision.md#a-money-metric-says-as-of-when)),
+as recommended, after *"tell more"* — which corrected my claim that it tells a quiet day from a stuck fold: it cannot.
+⛔ Not built. **rpc_provide has no open question.** The rest move up one; architecture Q10 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **39**: the old #1, product Q4, closed — a lock stops new orders only; an order already placed goes on
+([a-lock-stops-new-orders-only](business/product/context_decision.md#a-lock-stops-new-orders-only)), as recommended;
+nothing changes. The rest move up one; product Q7 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **40**: the old #1, architecture Q8, closed — region_service stays its own service
+([region-stays-its-own-service](technical/architecture/context_decision.md#region-stays-its-own-service)), as
+recommended; nothing changes. The rest move up one; one warehouse team, two sites, enters at #7. Net −1.
+
+▼ *(2026-10-31)* **41**: the old #1, one-off closures, closed — a warehouse keeps a list of closures, a date range and a
+reason, read by the closed-day warning ([a-warehouse-records-its-holidays](business/teams/warehouse/context_decision.md#a-warehouse-records-its-holidays)),
+as recommended. ⛔ Not built. The rest move up one; balance Q4 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **42**: the old #1, mcp Q7, closed — buyer data reaches the agent, nothing cleared: *"its company
+system"* ([buyer-data-reaches-the-agent](business/mcp/context_decision.md#buyer-data-reaches-the-agent)), against my
+clearing; the personal-data exposure is recorded as the accepted cost. **mcp has no open question** — every one of
+Q3–Q8 answered today, and the next MCP pass can start. The rest move up one; receipt_readers Q17 enters at #7. Net −1.
+
+🔄 *(2026-10-31)* **43**: mcp Q6 closed — the agent reads through the metric pattern, plus a product search, an order by
+its ref and the balance positions ([the-agent-reads-through-the-metric-pattern](business/mcp/context_decision.md#the-agent-reads-through-the-metric-pattern)),
+as recommended. #1 is now mcp Q7, the last MCP question. Net −1.
+
+🔄 *(2026-10-31)* **44**: mcp Q5 closed — the owner and admin connect an agent; CS and staff once the owner turns it on
+([the-owner-decides-who-connects-an-agent](business/mcp/context_decision.md#the-owner-decides-who-connects-an-agent)),
+as recommended. #1 stays, now two questions. Net −1.
+
+🔄 *(2026-10-31)* **45**: mcp Q4 closed — root's agent keeps the bypass and reads every team; everyone else's reads one
+([a-roots-agent-reads-every-team](business/mcp/context_decision.md#a-roots-agent-reads-every-team)), against my no-bypass.
+#1 stays, now three questions. Net −1.
+
+🔄 *(2026-10-31)* **46**: mcp Q3 closed — the login mints the agent its own credential: named, one team, 90 days, revoked
+on its own ([an-agent-gets-its-own-team-credential](business/mcp/context_decision.md#an-agent-gets-its-own-team-credential)),
+as recommended. ⛔ Not built. #1 stays, now four questions. Net −1.
+
+▼ *(2026-10-31)* **47**: the old #1, business_level Q5, closed — *transparency accounting* is one claim: every charge a
+team bears shows its cause, its frozen amount and who recorded it, never overwritten
+([transparency-is-every-charge-traceable](business/business_level_decision.md#transparency-is-every-charge-traceable)),
+as recommended. The team balance meets it today; the expense correction is the known gap. A new decision file,
+[business_level_decision.md](business/business_level_decision.md). The rest move up one; member Q1's two riders enter
+at #7. Net −1.
+
+▼ *(2026-10-31)* **48**: the old #1, the three confirmations of the temporary Adjust port, withdrawn — after your *"why
+not direct to finished design ?"*, the port is not refined further and the next inventory pass builds the finished
+stock count ([the-finished-count-comes-next-not-a-refined-port](business/inventory/adjustment_decision.md#the-finished-count-comes-next-not-a-refined-port)):
+your design accept of the count prototype, then the stock-problem register. **adjustment has no open question.** Also
+found: retiring `ledger` leaves your settlement doc posting to the retired book — one contradiction there. The rest
+move up one; settlement Q2 enters at #7. Net −3.
+
+▼ *(2026-10-31)* **51**: the old #1, who owns `ledger`, answered by retiring it — no central book; every service keeps
+its own ledger and serves its own metrics ([ledger-is-retired-as-a-context](business/project/member_decision.md#ledger-is-retired-as-a-context)),
+as recommended. Ledger Q5 closed with the book (it leaves the overtaken list); ledger Q7 moved to the metric pattern
+and enters at #7. Member Q1 stays open, narrowed to its two riders — who owns `category` and `team`. One contradiction:
+your ledger/context.md still draws the book. **ledger has no open question.** Net −1.
+
+▼ *(2026-10-31)* **52**: the old #1, supplier Q19, closed — a metric reads at most 366 days, on every metric of every
+service, and a request with no range is refused too
+([a-metric-reads-at-most-a-year](business/analytic/rpc_provide_decision.md#a-metric-reads-at-most-a-year)), recorded
+with the metric pattern, as recommended. ⛔ Not built. **supplier has no open question.** The rest move up one;
+product Q4 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **53**: the old #1, product Q8, closed and **built** — the four product writes drop the warehouse
+roles; no team-type read, because a selling role exists only in a selling team
+([the-product-writes-drop-the-warehouse-roles](business/product/context_decision.md#the-product-writes-drop-the-warehouse-roles)).
+Checking it found the narrowing decided 2026-09-12 had never been built — a warehouse owner could create a product.
+Pinned by `TestProductWrites_AreTheSellingTeamsAlone`. The rest move up one; architecture Q8 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **54**: the old #1, the non-cash payment — balance Q3 and team balance Q2 — closed as one: a payment
+always moves money between accounts, with proof — a bank transfer, a wallet transfer or cash from a cash box — never
+goods, and no netting method, because the pair balance already nets
+([a-payment-always-moves-money](business/balance/context_decision.md#a-payment-always-moves-money)). My `offset` was
+wrong. Nothing to build. **team balance has no open question.** The rest move up one; one-off closures enter at #7.
+Net −2.
+
+▼ *(2026-10-31)* **56**: the old #1, mcp Q8, closed — C: our server hosts the MCP at a public URL behind an OAuth login,
+and the shipped app goes ([our-server-hosts-the-mcp](business/mcp/context_decision.md#our-server-hosts-the-mcp)),
+as recommended; it supersedes the local-app decision. Q3's recommendation moved with it (the login mints the
+credential). One contradiction: your context.md still ships a local app. ⛔ Not built. The rest move up one; the MCP's
+five remaining questions enter together at #7. Net −1.
+
+▼ *(2026-10-31)* **57**: the old #1, product Q9, closed — a product has exactly one category
+([a-product-has-one-category](business/product/context_decision.md#a-product-has-one-category)), reversing your
+*"categories is plural"*; the link table is cancelled and the built `category_id` stands. One contradiction: your
+field list still says `categories`. Nothing to build. The rest move up one; business_level Q5 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **58**: the old #1, adjustment Q2, closed — a recount shortfall is written off and owed, as a stock
+count is ([a-recount-shortfall-is-written-off-and-owed](business/inventory/adjustment_decision.md#a-recount-shortfall-is-written-off-and-owed)),
+as recommended, after *"tell more"*; its contradiction is resolved. A new decision file,
+[adjustment_decision.md](business/inventory/adjustment_decision.md). ⛔ Not built. The rest move up one; the context's
+other three — confirmations of the port — enter together at #7. Net −1.
+
+▼ *(2026-10-31)* **59**: the old #1, what a closed day does, closed — it warns and never refuses; the hours gate no
+restock ([a-closed-day-warns-and-never-refuses](business/teams/warehouse/context_decision.md#a-closed-day-warns-and-never-refuses)),
+against my own first *refuse*: a paid marketplace order must be recorded at any hour. ⛔ Not built. The rest move up
+one; member Q1 enters at #7, its recommendation re-asked. Net −1.
+
+▼ *(2026-10-31)* **60**: the old #1, the warehouse profile, closed — location and both weekly grids move whole to
+`warehouse_service`; a selling team's default warehouse stays in `team_service`
+([the-warehouse-profile-lives-in-warehouse-service](business/teams/warehouse/context_decision.md#the-warehouse-profile-lives-in-warehouse-service)),
+as recommended. ⛔ Not built. The rest move up one; supplier Q19 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **61**: the old #1, balance Q5, closed — an entry stays disputable forever, no window
+([an-entry-stays-disputable-forever](business/balance/context_decision.md#an-entry-stays-disputable-forever)), against my
+window; checking it found no dispute feature anywhere, and a false `found` is bounded by the claim rule once stock
+problems are built. Nothing to build. The rest move up one; product Q8 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **62**: the old #1, excel_readers Q2 (Tokopedia), closed — only Shopee and TikTok for now; a Tokopedia
+order inside a TikTok file is that TikTok shop's row ([only-shopee-and-tiktok-for-now](technical/packages/excel_readers/context_decision.md#only-shopee-and-tiktok-for-now)).
+Nothing to build. The rest move up one; the non-cash payment — two questions in two docs — enters at #7. Net −1.
+
+⏸ *(2026-10-31)* **63**: the old #1, excel_readers Q7 (TikTok's 2026-09 layout), **parked by you** — it needs one period
+downloaded again in the new layout, which only you can fetch. ⚠ Until then a re-imported TikTok period may book its
+adjustments twice. A parked question is not counted. The rest move up one; mcp Q8 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **64**: the old #1, the picker question, closed — a metric is added whole, every field a column, for
+now ([a-metric-is-added-whole-for-now](business/analytic/rpc_provide_decision.md#a-metric-is-added-whole-for-now)),
+against my field level. Nothing to build — it is what runs. **rpc_provide has no open question.** The rest move up
+one; product Q9 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **65**: the old #1, settlement meta Q2, closed — `process_event_lock` is a one-minute lease, for the
+fold and for the next replay, read from the row's own `updated_at`
+([a-dead-replays-lock-expires-after-a-minute](business/settlement/meta_context_decision.md#a-dead-replays-lock-expires-after-a-minute)).
+Your *"make it 5 minute"* was changed back to one minute once five retries were shown to dead-letter at ~2½ minutes.
+Recording it found a second gap — a new replay also refuses a dead one's lock. A new decision file,
+[meta_context_decision.md](business/settlement/meta_context_decision.md). ⛔ Not built, in settlement or supplier. The
+rest move up one; adjustment Q2 enters at #7. Net −1.
+
+▼ *(2026-10-31)* **66**: the old #1, product Q11, closed and then redesigned by you the same day — *"its lead to over
+enginered"*: a never-used product is deleted, a used one is only archived and unarchived, archive allowed even with
+stock on a shelf ([a-used-product-is-archived-never-deleted](business/product/context_decision.md#a-used-product-is-archived-never-deleted)).
+It supersedes both delete rules, answers product Q12 (an archived product resolves by id — it leaves the overtaken
+list) and withdraws Q14 (does a completed order block a delete?), which no longer arises. One contradiction: your
+context.md still renames the code on delete. ⛔ Not built — today's Delete is already a soft delete, so it is mostly a
+rename to Archive / Unarchive, plus a new Delete with the history check. The rest move up one; what a closed day does
+enters at #7. Net −2.
+
+▼ *(2026-10-31)* **68**: the old #1, the expense correction, closed — one kind of correction, a signed adjustment naming
+its expense; Void is dropped, Batalkan writes minus the whole amount
+([every-correction-is-a-signed-adjustment](business/analytic/context_decision.md#every-correction-is-a-signed-adjustment)),
+after your *"whats void, its seems weird"* turned my recommendation. ⛔ **Decided, not built** — `ExpenseUpdate` still
+overwrites in place. One contradiction, in [financial_account](business/financial_account/context_clarify.md#an-expense-void-is-now-a-negative-adjustment).
+The rest move up one; the warehouse profile enters at #7. Net −1.
+
+▼ *(2026-10-31)* **69**: the old #1, shipment Q1, closed — the eight couriers are channels, seeded by `00002`
+([the-channels-are-what-orders-ship-by](business/shipment/context_decision.md#the-channels-are-what-orders-ship-by)),
+as recommended, so [no-order-without-a-courier](business/order/context_decision.md#no-order-without-a-courier) can be
+built. One contradiction: your §Shipment Channel That Exists still lists three. The rest move up one; balance Q5 enters
+at #7. Net −1.
+
+▼ *(2026-10-31)* **70**: the old #1, product Q13, closed — at exactly the reserve a product is open, closed only under
+it ([exactly-the-reserve-stays-open](business/product/context_decision.md#exactly-the-reserve-stays-open)), as
+recommended; the screens now follow `<` ([a-minimum-closes-only-under-it](technical/frontend/products_decision.md#a-minimum-closes-only-under-it)).
+The rest move up one; excel_readers Q2 enters at #7. Net −1.
+
+🔄 **Re-checked question by question** (2026-10-31). Each of the 94 counted questions was read against every
+`_decision.md` and, where it claims something about the code, against the code:
+
+| | |
+| ---: | --- |
+| 22 | **answered** by a recorded decision — closed at source today, each now a ✅ line naming its decision. A 23rd, architecture Q10, was kept open on checking: [liability-stays](technical/balance/team_balance_design_decision.md#liability-stays) calls itself evidence for it, not an answer |
+| 1 | **not open**: technical order design's barcode is ⏸ parked, and a parked question is not counted |
+| 19 | **look overtaken** by the code or by your docs, with no decision saying so — [listed below](#looks-overtaken) |
+| 52 | **really open** |
+
+The old #1 changed meaning on checking: the expense correction does not block "every P&L figure" — no report fed by
+expense events exists yet. The round-by-round log that grew above the seven is dropped; up to this rebuild it is in
+git: `git show eda0ca92:docs/biggest_question.md`.
+
+**None.** Every question is answered.
+
+Until production every ⛔ above is a risk to dev data, not an incident —
+[no-switch-over-the-ledgers-replace-todays-tables](technical/stock/design_decision.md#no-switch-over-the-ledgers-replace-todays-tables).
+
+**Runners-up:** none.
+
+## looks-overtaken
+
+**None left** — all 16 confirmed on 2026-11-02, each recorded as a decision beside the doc that asked it.
+
+## Where they are
 
 ⚠ **This table is every file's FULL open count, not the residue** — the seven above are rolled up *from* these files, so
-the column sums to **113**, the whole set, not to 110. *Feeds* names the row of the seven a file's questions are part of.
+the column sums to **0**, the whole set. *Overtaken* is how many of a file's open questions are in the
+[list above](#looks-overtaken); *Feeds* names the row of the seven a file's questions are part of.
 
-| File | Open | Feeds |
-| --- | ---: | --- |
-| [business/stock_thoni/context_clarify.md](business/stock_thoni/context_clarify.md#question) | 11 |  |
-| [technical/order/design_clarify.md](technical/order/design_clarify.md#question) | 8 |  |
-| [business/teams/warehouse/context_clarify.md](business/teams/warehouse/context_clarify.md#question) | 5 |  |
-| [business/product/context_clarify.md](business/product/context_clarify.md#question) | 9 |  |
-| [business/product/product_bundle_clarify.md](business/product/product_bundle_clarify.md#question) | 0 |  |
-| [technical/packages/receipt_readers/context_clarify.md](technical/packages/receipt_readers/context_clarify.md#question) | 9 |  |
-| [business/order/context_clarify.md](business/order/context_clarify.md#question) | 0 |  |
-| [business/order/order_return_clarify.md](business/order/order_return_clarify.md#question) | 0 |  |
-| [business/analytic/context_clarify.md](business/analytic/context_clarify.md#question) | 7 | #1 |
-| [technical/architecture/context_clarify.md](technical/architecture/context_clarify.md#question) | 8 |  |
-| [business/balance/context_clarify.md](business/balance/context_clarify.md#question) | 7 |  |
-| [business/ledger/context_clarify.md](business/ledger/context_clarify.md#question) | 7 |  |
-| [technical/packages/excel_readers/context_clarify.md](technical/packages/excel_readers/context_clarify.md#question) | 7 | #2 |
-| [business/business_level_clarify.md](business/business_level_clarify.md#question) | 6 |  |
-| [business/mcp/context_clarify.md](business/mcp/context_clarify.md#question) | 6 |  |
-| [technical/balance/team_balance_design_clarify.md](technical/balance/team_balance_design_clarify.md#question) | 4 |  |
-| [business/project/member_clarify.md](business/project/member_clarify.md#question) | 5 |  |
-| [business/settlement/context_clarify.md](business/settlement/context_clarify.md#question) | 4 |  |
-| [business/shop/context_clarify.md](business/shop/context_clarify.md#question) | 0 |  |
-| [technical/development/workflow_clarify.md](technical/development/workflow_clarify.md#question) | 4 |  |
-| [technical/ledger/mutation_and_ledger_clarify.md](technical/ledger/mutation_and_ledger_clarify.md#question) | 0 |  |
-| [technical/stock/design_clarify.md](technical/stock/design_clarify.md#question) | 0 |  |
-| [business/order/order_creation_clarify.md](business/order/order_creation_clarify.md#question) | 0 |  |
-| [business/stock_thoni/order_creation_provide_clarify.md](business/stock_thoni/order_creation_provide_clarify.md#question) | 0 |  |
-| [business/stock_thoni/rack_flow_clarify.md](business/stock_thoni/rack_flow_clarify.md#question) | 0 |  |
-| [technical/cost/design_clarify.md](technical/cost/design_clarify.md#question) | 2 |  |
-| [business/settlement/meta_context_clarify.md](business/settlement/meta_context_clarify.md#question) | 1 | #3 |
-| [business/shipment/context_clarify.md](business/shipment/context_clarify.md#question) | 1 |  |
-| [business/supplier/context_clarify.md](business/supplier/context_clarify.md#question) | 1 |  |
-| [business/stock_thoni/restock_flow_clarify.md](business/stock_thoni/restock_flow_clarify.md#question) | 1 |  |
-| [business/financial_account/context_clarify.md](business/financial_account/context_clarify.md#question) | 0 |  |
-| [business/settlement/analytic_context_clarify.md](business/settlement/analytic_context_clarify.md#question) | 0 |  |
-| [business/settlement/settlement_importer_clarify.md](business/settlement/settlement_importer_clarify.md#question) | 0 |  |
-| [business/user/context_clarify.md](business/user/context_clarify.md#question) | 0 |  |
-| [technical/event_architecture/context_clarify.md](technical/event_architecture/context_clarify.md#question) | 0 |  |
+| File | Open | Overtaken | Feeds |
+| --- | ---: | ---: | --- |
+| [business/stock_thoni/context_clarify.md](business/stock_thoni/context_clarify.md#question) | 11 |  |  |
+| [business/stock_thoni/restock_flow_clarify.md](business/stock_thoni/restock_flow_clarify.md#question) | 1 |  |  |
+| [business/stock_thoni/order_creation_provide_clarify.md](business/stock_thoni/order_creation_provide_clarify.md#question) | 0 |  |  |
+| [business/stock_thoni/rack_flow_clarify.md](business/stock_thoni/rack_flow_clarify.md#question) | 0 |  |  |
+| [technical/packages/receipt_readers/context_clarify.md](technical/packages/receipt_readers/context_clarify.md#question) | 0 |  |  |
+| [business/product/context_clarify.md](business/product/context_clarify.md#question) | 0 |  |  |
+| [business/balance/context_clarify.md](business/balance/context_clarify.md#question) | 0 |  |  |
+| [business/mcp/context_clarify.md](business/mcp/context_clarify.md#question) | 0 |  |  |
+| [business/teams/warehouse/context_clarify.md](business/teams/warehouse/context_clarify.md#question) | 0 |  |  |
+| [business/project/member_clarify.md](business/project/member_clarify.md#question) | 0 |  |  |
+| [business/inventory/adjustment_clarify.md](business/inventory/adjustment_clarify.md#question) | 0 |  |  |
+| [technical/packages/excel_readers/context_clarify.md](technical/packages/excel_readers/context_clarify.md#question) | 0 |  |  |
+| [technical/architecture/context_clarify.md](technical/architecture/context_clarify.md#question) | 0 |  |  |
+| [business/business_level_clarify.md](business/business_level_clarify.md#question) | 0 |  |  |
+| [technical/development/workflow_clarify.md](technical/development/workflow_clarify.md#question) | 0 |  |  |
+| [business/ledger/context_clarify.md](business/ledger/context_clarify.md#question) | 0 |  |  |
+| [business/settlement/context_clarify.md](business/settlement/context_clarify.md#question) | 0 |  |  |
+| [technical/cost/design_clarify.md](technical/cost/design_clarify.md#question) | 0 |  |  |
+| [technical/balance/team_balance_design_clarify.md](technical/balance/team_balance_design_clarify.md#question) | 0 |  |  |
+| [business/analytic/context_clarify.md](business/analytic/context_clarify.md#question) | 0 |  |  |
+| [business/analytic/rpc_provide_clarify.md](business/analytic/rpc_provide_clarify.md#question) | 0 |  |  |
+| [business/settlement/meta_context_clarify.md](business/settlement/meta_context_clarify.md#question) | 0 |  |  |
+| [business/settlement/analytic_context_clarify.md](business/settlement/analytic_context_clarify.md#question) | 0 |  |  |
+| [business/shipment/context_clarify.md](business/shipment/context_clarify.md#question) | 0 |  |  |
+| [business/supplier/context_clarify.md](business/supplier/context_clarify.md#question) | 0 |  |  |
+| [technical/order/design_clarify.md](technical/order/design_clarify.md#question) | 0 |  |  |
+| [business/order/context_clarify.md](business/order/context_clarify.md#question) | 0 |  |  |
+| [business/order/order_creation_clarify.md](business/order/order_creation_clarify.md#question) | 0 |  |  |
+| [business/order/order_return_clarify.md](business/order/order_return_clarify.md#question) | 0 |  |  |
+| [business/order/order_statistic_metric_clarify.md](business/order/order_statistic_metric_clarify.md#question) | 0 |  |  |
+| [business/product/product_bundle_clarify.md](business/product/product_bundle_clarify.md#question) | 0 |  |  |
+| [business/inventory/context_clarify.md](business/inventory/context_clarify.md#question) | 0 |  |  |
+| [business/inventory/opname_clarify.md](business/inventory/opname_clarify.md#question) | 0 |  |  |
+| [business/inventory/order_clarify.md](business/inventory/order_clarify.md#question) | 0 |  |  |
+| [business/inventory/placement_clarify.md](business/inventory/placement_clarify.md#question) | 0 |  |  |
+| [business/inventory/restock_clarify.md](business/inventory/restock_clarify.md#question) | 0 |  |  |
+| [business/inventory/transaction_clarify.md](business/inventory/transaction_clarify.md#question) | 0 |  |  |
+| [business/inventory/warehouse_transfer_clarify.md](business/inventory/warehouse_transfer_clarify.md#question) | 0 |  |  |
+| [business/financial_account/context_clarify.md](business/financial_account/context_clarify.md#question) | 0 |  |  |
+| [business/settlement/settlement_importer_clarify.md](business/settlement/settlement_importer_clarify.md#question) | 0 |  |  |
+| [business/shop/context_clarify.md](business/shop/context_clarify.md#question) | 0 |  |  |
+| [business/user/context_clarify.md](business/user/context_clarify.md#question) | 0 |  |  |
+| [technical/event_architecture/context_clarify.md](technical/event_architecture/context_clarify.md#question) | 0 |  |  |
+| [technical/ledger/mutation_and_ledger_clarify.md](technical/ledger/mutation_and_ledger_clarify.md#question) | 0 |  |  |
+| [technical/stock/design_clarify.md](technical/stock/design_clarify.md#question) | 0 |  |  |
 
 > **Counted from each file's Question section, at either heading level** — a numbered item or a `###` named one. An
-> item marked ✅, moved (➡) or withdrawn is not open, and **a question whose parts are all answered or moved counts as
-> closed** even when its own line carries no ✅ ([inventory context Q11](business/inventory/context_clarify.md#question) is
-> the one case). Rows sum to **113** across **35** files. ⚠ **Worth fixing at the source:** one heading
-> level and one closed-marker across every clarify makes this count mechanical instead of a judgement call.
+> item marked ✅, moved (➡), withdrawn or ⏸ parked is not open, and **a question whose parts are all answered or moved
+> counts as closed** even when its own line carries no ✅. Rows sum to **12** across **45** files (stock_thoni's four rows added on `thoni`).
+>
+> ⚠ **Stale at source, found on this pass and not fixed** — each is a clarify's own text:
+> [product](business/product/context_clarify.md)'s preamble and its decision file cite drifted question numbers (Q9
+> for team type is Q8, Q8 for categories is Q9, Q11 for the ByIds one is Q12) ·
+> [event_architecture](technical/event_architecture/context_clarify.md) still says the library cannot publish the
+> decided envelope, which it now does · [teams/warehouse](business/teams/warehouse/context_clarify.md) links two
+> anchors that do not exist (`#does-the-order-freeze-the-fee`, `#who-owns-the-rate-after-this`) and its *already
+> built* table predates the fee rollout.

@@ -48,9 +48,9 @@ const (
 	// OrderDraftServiceOrderDraftDeleteProcedure is the fully-qualified name of the OrderDraftService's
 	// OrderDraftDelete RPC.
 	OrderDraftServiceOrderDraftDeleteProcedure = "/warehouse.selling.v1.OrderDraftService/OrderDraftDelete"
-	// OrderDraftServiceOrderDraftPromoteProcedure is the fully-qualified name of the
-	// OrderDraftService's OrderDraftPromote RPC.
-	OrderDraftServiceOrderDraftPromoteProcedure = "/warehouse.selling.v1.OrderDraftService/OrderDraftPromote"
+	// OrderDraftServiceOrderDraftByExternalRefsProcedure is the fully-qualified name of the
+	// OrderDraftService's OrderDraftByExternalRefs RPC.
+	OrderDraftServiceOrderDraftByExternalRefsProcedure = "/warehouse.selling.v1.OrderDraftService/OrderDraftByExternalRefs"
 )
 
 // OrderDraftServiceClient is a client for the warehouse.selling.v1.OrderDraftService service.
@@ -67,9 +67,11 @@ type OrderDraftServiceClient interface {
 	OrderDraftUpdate(context.Context, *connect.Request[v1.OrderDraftUpdateRequest]) (*connect.Response[v1.OrderDraftUpdateResponse], error)
 	// Pruning, which is entirely manual (nothing expires) — so it takes several at once.
 	OrderDraftDelete(context.Context, *connect.Request[v1.OrderDraftDeleteRequest]) (*connect.Response[v1.OrderDraftDeleteResponse], error)
-	// A draft becomes an order (#194) — the same validation OrderCreate runs, in one transaction, and
-	// the ONLY point at which anything about a draft reaches revenue.
-	OrderDraftPromote(context.Context, *connect.Request[v1.OrderDraftPromoteRequest]) (*connect.Response[v1.OrderDraftPromoteResponse], error)
+	// The duplicate-ref warning's draft half (the-duplicate-warning-reads-drafts-too, settled in
+	// the-duplicate-ref-warning-is-accepted): the TEAM's drafts in one shop carrying any of these marketplace refs —
+	// shaped like OrderService.OrderByExternalRefs. ⚠ Team-wide, not the caller's own: a colleague's scrape of the
+	// same ref is exactly the double the warning exists to name. The drafts list keeps its own-drafts rule.
+	OrderDraftByExternalRefs(context.Context, *connect.Request[v1.OrderDraftByExternalRefsRequest]) (*connect.Response[v1.OrderDraftByExternalRefsResponse], error)
 }
 
 // NewOrderDraftServiceClient constructs a client for the warehouse.selling.v1.OrderDraftService
@@ -93,12 +95,14 @@ func NewOrderDraftServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+OrderDraftServiceOrderDraftListProcedure,
 			connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		orderDraftDetail: connect.NewClient[v1.OrderDraftDetailRequest, v1.OrderDraftDetailResponse](
 			httpClient,
 			baseURL+OrderDraftServiceOrderDraftDetailProcedure,
 			connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftDetail")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		orderDraftUpdate: connect.NewClient[v1.OrderDraftUpdateRequest, v1.OrderDraftUpdateResponse](
@@ -113,10 +117,11 @@ func NewOrderDraftServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftDelete")),
 			connect.WithClientOptions(opts...),
 		),
-		orderDraftPromote: connect.NewClient[v1.OrderDraftPromoteRequest, v1.OrderDraftPromoteResponse](
+		orderDraftByExternalRefs: connect.NewClient[v1.OrderDraftByExternalRefsRequest, v1.OrderDraftByExternalRefsResponse](
 			httpClient,
-			baseURL+OrderDraftServiceOrderDraftPromoteProcedure,
-			connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftPromote")),
+			baseURL+OrderDraftServiceOrderDraftByExternalRefsProcedure,
+			connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftByExternalRefs")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -124,12 +129,12 @@ func NewOrderDraftServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // orderDraftServiceClient implements OrderDraftServiceClient.
 type orderDraftServiceClient struct {
-	orderDraftPush    *connect.Client[v1.OrderDraftPushRequest, v1.OrderDraftPushResponse]
-	orderDraftList    *connect.Client[v1.OrderDraftListRequest, v1.OrderDraftListResponse]
-	orderDraftDetail  *connect.Client[v1.OrderDraftDetailRequest, v1.OrderDraftDetailResponse]
-	orderDraftUpdate  *connect.Client[v1.OrderDraftUpdateRequest, v1.OrderDraftUpdateResponse]
-	orderDraftDelete  *connect.Client[v1.OrderDraftDeleteRequest, v1.OrderDraftDeleteResponse]
-	orderDraftPromote *connect.Client[v1.OrderDraftPromoteRequest, v1.OrderDraftPromoteResponse]
+	orderDraftPush           *connect.Client[v1.OrderDraftPushRequest, v1.OrderDraftPushResponse]
+	orderDraftList           *connect.Client[v1.OrderDraftListRequest, v1.OrderDraftListResponse]
+	orderDraftDetail         *connect.Client[v1.OrderDraftDetailRequest, v1.OrderDraftDetailResponse]
+	orderDraftUpdate         *connect.Client[v1.OrderDraftUpdateRequest, v1.OrderDraftUpdateResponse]
+	orderDraftDelete         *connect.Client[v1.OrderDraftDeleteRequest, v1.OrderDraftDeleteResponse]
+	orderDraftByExternalRefs *connect.Client[v1.OrderDraftByExternalRefsRequest, v1.OrderDraftByExternalRefsResponse]
 }
 
 // OrderDraftPush calls warehouse.selling.v1.OrderDraftService.OrderDraftPush.
@@ -157,9 +162,9 @@ func (c *orderDraftServiceClient) OrderDraftDelete(ctx context.Context, req *con
 	return c.orderDraftDelete.CallUnary(ctx, req)
 }
 
-// OrderDraftPromote calls warehouse.selling.v1.OrderDraftService.OrderDraftPromote.
-func (c *orderDraftServiceClient) OrderDraftPromote(ctx context.Context, req *connect.Request[v1.OrderDraftPromoteRequest]) (*connect.Response[v1.OrderDraftPromoteResponse], error) {
-	return c.orderDraftPromote.CallUnary(ctx, req)
+// OrderDraftByExternalRefs calls warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs.
+func (c *orderDraftServiceClient) OrderDraftByExternalRefs(ctx context.Context, req *connect.Request[v1.OrderDraftByExternalRefsRequest]) (*connect.Response[v1.OrderDraftByExternalRefsResponse], error) {
+	return c.orderDraftByExternalRefs.CallUnary(ctx, req)
 }
 
 // OrderDraftServiceHandler is an implementation of the warehouse.selling.v1.OrderDraftService
@@ -177,9 +182,11 @@ type OrderDraftServiceHandler interface {
 	OrderDraftUpdate(context.Context, *connect.Request[v1.OrderDraftUpdateRequest]) (*connect.Response[v1.OrderDraftUpdateResponse], error)
 	// Pruning, which is entirely manual (nothing expires) — so it takes several at once.
 	OrderDraftDelete(context.Context, *connect.Request[v1.OrderDraftDeleteRequest]) (*connect.Response[v1.OrderDraftDeleteResponse], error)
-	// A draft becomes an order (#194) — the same validation OrderCreate runs, in one transaction, and
-	// the ONLY point at which anything about a draft reaches revenue.
-	OrderDraftPromote(context.Context, *connect.Request[v1.OrderDraftPromoteRequest]) (*connect.Response[v1.OrderDraftPromoteResponse], error)
+	// The duplicate-ref warning's draft half (the-duplicate-warning-reads-drafts-too, settled in
+	// the-duplicate-ref-warning-is-accepted): the TEAM's drafts in one shop carrying any of these marketplace refs —
+	// shaped like OrderService.OrderByExternalRefs. ⚠ Team-wide, not the caller's own: a colleague's scrape of the
+	// same ref is exactly the double the warning exists to name. The drafts list keeps its own-drafts rule.
+	OrderDraftByExternalRefs(context.Context, *connect.Request[v1.OrderDraftByExternalRefsRequest]) (*connect.Response[v1.OrderDraftByExternalRefsResponse], error)
 }
 
 // NewOrderDraftServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -199,12 +206,14 @@ func NewOrderDraftServiceHandler(svc OrderDraftServiceHandler, opts ...connect.H
 		OrderDraftServiceOrderDraftListProcedure,
 		svc.OrderDraftList,
 		connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	orderDraftServiceOrderDraftDetailHandler := connect.NewUnaryHandler(
 		OrderDraftServiceOrderDraftDetailProcedure,
 		svc.OrderDraftDetail,
 		connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftDetail")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	orderDraftServiceOrderDraftUpdateHandler := connect.NewUnaryHandler(
@@ -219,10 +228,11 @@ func NewOrderDraftServiceHandler(svc OrderDraftServiceHandler, opts ...connect.H
 		connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftDelete")),
 		connect.WithHandlerOptions(opts...),
 	)
-	orderDraftServiceOrderDraftPromoteHandler := connect.NewUnaryHandler(
-		OrderDraftServiceOrderDraftPromoteProcedure,
-		svc.OrderDraftPromote,
-		connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftPromote")),
+	orderDraftServiceOrderDraftByExternalRefsHandler := connect.NewUnaryHandler(
+		OrderDraftServiceOrderDraftByExternalRefsProcedure,
+		svc.OrderDraftByExternalRefs,
+		connect.WithSchema(orderDraftServiceMethods.ByName("OrderDraftByExternalRefs")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/warehouse.selling.v1.OrderDraftService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -237,8 +247,8 @@ func NewOrderDraftServiceHandler(svc OrderDraftServiceHandler, opts ...connect.H
 			orderDraftServiceOrderDraftUpdateHandler.ServeHTTP(w, r)
 		case OrderDraftServiceOrderDraftDeleteProcedure:
 			orderDraftServiceOrderDraftDeleteHandler.ServeHTTP(w, r)
-		case OrderDraftServiceOrderDraftPromoteProcedure:
-			orderDraftServiceOrderDraftPromoteHandler.ServeHTTP(w, r)
+		case OrderDraftServiceOrderDraftByExternalRefsProcedure:
+			orderDraftServiceOrderDraftByExternalRefsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -268,6 +278,6 @@ func (UnimplementedOrderDraftServiceHandler) OrderDraftDelete(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderDraftService.OrderDraftDelete is not implemented"))
 }
 
-func (UnimplementedOrderDraftServiceHandler) OrderDraftPromote(context.Context, *connect.Request[v1.OrderDraftPromoteRequest]) (*connect.Response[v1.OrderDraftPromoteResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderDraftService.OrderDraftPromote is not implemented"))
+func (UnimplementedOrderDraftServiceHandler) OrderDraftByExternalRefs(context.Context, *connect.Request[v1.OrderDraftByExternalRefsRequest]) (*connect.Response[v1.OrderDraftByExternalRefsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs is not implemented"))
 }

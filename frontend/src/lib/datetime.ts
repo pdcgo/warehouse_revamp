@@ -7,12 +7,23 @@
 // the exact bug these helpers exist to prevent, so every parse builds the Date from parts in local time.
 
 import i18next from "i18next";
+import { jakartaDayEndUnix, jakartaDayOfUnix, jakartaDayStartUnix, jakartaDaysSince, jakartaToday } from "./jakartaDay";
+import type { PeriodGrain } from "./period";
 
 // THE APP'S LANGUAGE, NOT THE BROWSER'S, for every human date below (owner: *"yesterday tidak ikut i18n?"*). They all
 // passed `undefined` as the locale, which is the browser's: an English browser printed "yesterday" and "Oct 7, 2026"
 // on a screen switched to Bahasa Indonesia. Read per call, so a switch of language reads the new one on the next
 // render — every caller re-renders on a switch anyway, through its own `t`.
 const appLocale = (): string | undefined => i18next.language || undefined;
+
+// JAKARTA TIME, NOT THE VIEWER'S, for every date and time this file FORMATS (a-table-date-is-short-and-every-time-is-wib).
+// Indonesia has three zones: on the viewer's own clock a customer service agent in Makassar read a deadline as 16:00 while
+// the warehouse in Jakarta read 15:00. The analytic reports already count days in Jakarta time, so a row's "29 Okt" is the
+// report's. The DAY math moved too (backlog #37): a `yyyy-mm-dd` ↔ unix bound (`dateInputToUnix`, `unixToDateInput`), the
+// calendar-day count and every range window are Jakarta days, from lib/jakartaDay.ts. What stays LOCAL is only the
+// calendar GRID (a Date standing for a cell, `parseLocalDate` / `toDateInputValue` / `monthGrid`) and the
+// `datetime-local` inputs, which hold a wall-clock time the viewer typed.
+const APP_TIME_ZONE = "Asia/Jakarta";
 
 export function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
@@ -36,17 +47,29 @@ export function unixSeconds(d: Date): bigint {
  * reading it at 08:00, even though barely nine hours have passed. Flooring the elapsed milliseconds
  * would call that 0 days and report a box that has already survived a shift change as "today".
  *
- * Both ends are taken to LOCAL midnight for the reason this whole module exists — a UTC comparison
- * shifts the boundary by seven hours in Indonesia, which is exactly where the off-by-one lives.
+ * JAKARTA calendar days (the-system-runs-on-jakarta-time) — the warehouse's yesterday, not the viewer's: a laptop on
+ * UTC or in Makassar would move the day boundary by hours, which is exactly where the off-by-one lives.
  */
 export function daysSinceUnix(unix: bigint): number {
-  if (unix <= 0n) return 0;
+  return jakartaDaysSince(unix);
+}
 
-  const then = startOfDay(new Date(Number(unix) * 1000)).getTime();
-  const today = startOfDay(new Date()).getTime();
-  const days = Math.round((today - then) / 86_400_000);
+/**
+ * CALENDAR DAYS FROM TODAY TO `unix`, on Jakarta's calendar — signed: 18 is eighteen days ahead, 0 today, -3 three days
+ * past. For a limit coming up (an expiry, an-expiry-says-how-long-is-left): every reader counts from the same day,
+ * whatever their machine's zone (a-table-date-is-short-and-every-time-is-wib).
+ */
+export function daysUntilUnix(unix: bigint): number {
+  const dayNumber = (at: Date) => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: APP_TIME_ZONE })
+        .formatToParts(at)
+        .map((x) => [x.type, x.value]),
+    );
+    return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day)) / 86_400_000;
+  };
 
-  return days > 0 ? days : 0;
+  return dayNumber(new Date(Number(unix) * 1000)) - dayNumber(new Date());
 }
 
 /** A `<input type="date">` value (`yyyy-mm-dd`) parsed at LOCAL midnight. `""`/malformed → null. */
@@ -92,8 +115,43 @@ export function todayDateInput(): string {
   return toDateInputValue(new Date());
 }
 
+/**
+ * TODAY as a `yyyy-mm-dd` string IN JAKARTA TIME (a-table-date-is-short-and-every-time-is-wib) — the day a form
+ * pre-fills when the day it asks for is the business's, not the viewer's.
+ *
+ * ⚠ Never `new Date().toISOString().slice(0, 10)`: that is the UTC day, which is YESTERDAY in Jakarta from 00:00 to
+ * 07:00 — and on the 1st of a month, last month's last day, so a cost recorded at 06:00 landed in a month the screen
+ * was not showing. `now` is a parameter so the boundary can be pinned without faking the clock.
+ */
+export function todayWibDateInput(now: Date = new Date()): string {
+  return jakartaToday(now);
+}
+
+/**
+ * A CALENDAR DAY (`yyyy-mm-dd`, as an RPC carries a day with no clock) → the table cell's short date, “5 Nov”,
+ * with the year only when it is not this year in Jakarta (“3 Des 2025”) — {@link formatUnixDateTimeShort}'s date
+ * half (a-table-date-is-short-and-every-time-is-wib). The day is a LABEL, not an instant, so it is formatted as it
+ * stands — no timezone can move it. Anything malformed falls back to itself; `""` is the em dash.
+ */
+export function formatDayShort(day: string): string {
+  if (!day) return "—";
+
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return day;
+
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", timeZone: "UTC" })
+      .formatToParts(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))))
+      .map((part) => [part.type, part.value]),
+  );
+  const year = m[1] !== todayWibDateInput().slice(0, 4) ? ` ${m[1]}` : "";
+
+  return `${p.day} ${p.month}${year}`;
+}
+
+/** unix seconds → the JAKARTA day it falls on, as a `type="date"` value; `0n` → `""` (unset). */
 export function unixToDateInput(unix: bigint): string {
-  return unix === 0n ? "" : toDateInputValue(new Date(Number(unix) * 1000));
+  return jakartaDayOfUnix(unix);
 }
 
 /** unix seconds → a `type="datetime-local"` value; `0n` → `""` (unset). */
@@ -102,13 +160,14 @@ export function unixToDateTimeInput(unix: bigint): string {
 }
 
 /**
- * A `type="date"` value → unix seconds. `atEndOfDay` takes 23:59:59 of that day (so a same-day record
- * falls inside a range's upper bound); otherwise 00:00:00. `""` → `0n` (an open end).
+ * A `type="date"` value → unix seconds, the day read as a JAKARTA day. `atEndOfDay` takes 23:59:59 WIB of that day
+ * (so a same-day record falls inside a range's upper bound); otherwise 00:00:00 WIB. `""` → `0n` (an open end).
+ *
+ * ⚠ Jakarta, not the viewer's midnight: `formatUnixDate(dateInputToUnix(day, false))` labels a day on several screens,
+ * and a viewer's midnight in Makassar (WITA) is 23:00 WIB the day before — the label read a day early.
  */
 export function dateInputToUnix(s: string, atEndOfDay: boolean): bigint {
-  const d = parseLocalDate(s);
-  if (!d) return 0n;
-  return unixSeconds(atEndOfDay ? endOfDay(d) : startOfDay(d));
+  return atEndOfDay ? jakartaDayEndUnix(s) : jakartaDayStartUnix(s);
 }
 
 /** A `type="datetime-local"` value → unix seconds (to the minute). `""` → `0n` (an open end). */
@@ -150,6 +209,26 @@ export function monthGrid(viewMonth: Date): Date[] {
  * and renders as an em dash — the same glyph an UNKNOWN uses, because to a reader both mean "there
  * is no date here", and the caller that needs to tell them apart already knows which it is holding.
  */
+/**
+ * A series bucket's label at its grain (owner: *"untuk bulanan tahun dan nama bulan, untuk tahun cuma tahun saja"*,
+ * `a-period-reads-as-its-grain`) — the bucket's first day, `yyyy-mm-dd`, as an RPC series returns it:
+ *
+ *   day     `2026-10-07` → `2026-10-07`     unchanged
+ *   month   `2026-10-01` → `Oktober 2026`   the month's NAME and its year, in the app's language
+ *   year    `2026-01-01` → `2026`           the year alone
+ *
+ * A `yyyy-mm` or `yyyy` bucket reads the same — the month is built from its 1st through the one local-date parser.
+ */
+export function formatPeriod(at: string, grain: PeriodGrain): string {
+  if (grain === "year") return at.slice(0, 4);
+  if (grain === "day") return at;
+
+  const d = parseLocalDate(`${at.slice(0, 7)}-01`);
+  if (!d) return at.slice(0, 7);
+
+  return d.toLocaleDateString(appLocale(), { month: "long", year: "numeric" });
+}
+
 export function formatUnixDate(unix: bigint): string {
   if (unix <= 0n) return "—";
 
@@ -157,6 +236,7 @@ export function formatUnixDate(unix: bigint): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: APP_TIME_ZONE,
   });
 }
 
@@ -167,6 +247,8 @@ export function formatUnixDate(unix: bigint): string {
  * Use it where the CLOCK matters and not only the day: two restocks raised the same morning, or a
  * delivery accepted at 17:55 that somebody remembers arriving "at the end of the day". Where only
  * the day is meaningful, prefer formatUnixDate — a time nobody needs is noise in a table cell.
+ *
+ * ⚠ IN A TABLE CELL use {@link formatUnixDateTimeShort} — this full form is for detail pages, timelines and hover titles.
  */
 export function formatUnixDateTime(unix: bigint): string {
   if (unix <= 0n) return "—";
@@ -177,7 +259,72 @@ export function formatUnixDateTime(unix: bigint): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
   });
+}
+
+/**
+ * The TABLE CELL's date and time — "29 Okt 13:05", with the year only when it is not this year ("3 Des 2025 09:10")
+ * (a-table-date-is-short-and-every-time-is-wib). A filtered order row carries three dates in one cell, and three full
+ * ones wrap. The clock is `HH:mm` with a colon in both languages — Indonesian's own "13.05" reads as a decimal in a
+ * column of numbers. Same "never" contract: `0n` and below render as an em dash.
+ */
+export function formatUnixDateTimeShort(unix: bigint): string {
+  if (unix <= 0n) return "—";
+
+  return shortDateTime(new Date(Number(unix) * 1000));
+}
+
+/**
+ * A table cell's DAY, no clock — `29 Okt`, the year only when it is not this year — for a date whose time means nothing
+ * (an expiry). The short form of {@link formatUnixDate}, as {@link formatUnixDateTimeShort} is of the full date and time
+ * (a-table-date-is-short-and-every-time-is-wib). `0n` and below render as an em dash.
+ */
+export function formatUnixDateShort(unix: bigint): string {
+  if (unix <= 0n) return "—";
+
+  const day = (at: Date) =>
+    Object.fromEntries(
+      new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: APP_TIME_ZONE })
+        .formatToParts(at)
+        .map((p) => [p.type, p.value]),
+    );
+  const p = day(new Date(Number(unix) * 1000));
+  const year = p.year !== day(new Date()).year ? ` ${p.year}` : "";
+
+  return `${p.day} ${p.month}${year}`;
+}
+
+/** {@link formatUnixDateTimeShort} for an RFC3339 string, with {@link formatRfc3339DateTime}'s fallbacks. */
+export function formatRfc3339DateTimeShort(rfc3339: string): string {
+  if (!rfc3339) return "—";
+
+  const d = new Date(rfc3339);
+  if (Number.isNaN(d.getTime())) return rfc3339;
+
+  return shortDateTime(d);
+}
+
+function shortDateTime(d: Date): string {
+  const parts = (at: Date) =>
+    Object.fromEntries(
+      new Intl.DateTimeFormat(appLocale(), {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+        timeZone: APP_TIME_ZONE,
+      })
+        .formatToParts(at)
+        .map((p) => [p.type, p.value]),
+    );
+
+  const p = parts(d);
+  const year = p.year !== parts(new Date()).year ? ` ${p.year}` : "";
+
+  return `${p.day} ${p.month}${year} ${p.hour}:${p.minute}`;
 }
 
 /**
@@ -202,6 +349,7 @@ export function formatRfc3339DateTime(rfc3339: string): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
   });
 }
 
@@ -254,8 +402,9 @@ export function formatUnixRelative(unix: bigint, now: Date = new Date()): string
 export function formatUnixTime(unix: bigint): string {
   if (unix <= 0n) return "—";
 
-  return new Date(Number(unix) * 1000).toLocaleTimeString(undefined, {
+  return new Date(Number(unix) * 1000).toLocaleTimeString(appLocale(), {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
   });
 }

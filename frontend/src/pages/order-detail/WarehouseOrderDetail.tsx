@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Flex, Heading, Icon, Spacer, Spinner, Stack, Tabs, Text } from "@chakra-ui/react";
-import { ArrowLeft, Ban } from "lucide-react";
+import { Button, Flex, Heading, Icon, Spacer, Stack, Tabs, Text } from "@chakra-ui/react";
+import { ArrowLeft, Ban, PackageCheck, Undo2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
-import { useTeam } from "../../features/team/TeamContext";
+import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useOrder, useCancelOrder } from "../../features/orders/queries";
 import { SettlementTab } from "./components/SettlementTab";
 import { useActors } from "../../features/users/queries";
@@ -12,7 +12,11 @@ import { OrderStatusBadge } from "../../components/badges/OrderStatusBadge";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { InfoPanel } from "./components/InfoPanel";
+import { NotesSection, noteWriter } from "./components/NotesSection";
 import { TimelinePanel } from "./components/TimelinePanel";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
+import { useOpenReturnAccept } from "../../features/orders/returnAccept";
+import { canForceReturn, useForceReturn } from "../../features/orders/useForceReturn";
 
 function parseOrderId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -37,13 +41,18 @@ export function WarehouseOrderDetailPage() {
 
   const query = useOrder({ teamId, orderId: id });
   const cancelMutation = useCancelOrder();
+  // THE RETURN, from the warehouse's side (a-return-is-received-by-search-then-forced, A): Force Return for an order that
+  // left the building, confirmed — then the order re-reads in `return` and Accept Return is offered, as on the pick screen.
+  const forceReturn = useForceReturn({ teamId });
+  // …and Accept Return opens its page (the-return-accept-page-is-accepted).
+  const openReturnAccept = useOpenReturnAccept();
 
   const order = query.data ?? null;
   const loading = query.isPending && id !== 0n;
 
-  // THE PEOPLE ON THE TIMELINE. The ids come from the EVENTS (00011) — the order row itself records no
-  // actor at all, which is precisely why the history had to become a table before this tab could exist.
-  // Deduplicated into one lookup: the same person often takes several steps.
+  // THE PEOPLE ON THE TIMELINE AND IN THE NOTES. The ids come from the timeline rows — a note is one too
+  // (a-note-is-a-timeline-row) — and the order row itself records no actor at all. Deduplicated into one
+  // lookup: the same person often takes several steps and writes several notes.
   const actors = useActors(order?.timelineLogs.map((log) => log.actorId) ?? []);
 
   // Names an actor the lookup could not resolve. 0 is "not recorded" — every event backfilled by
@@ -91,8 +100,9 @@ export function WarehouseOrderDetailPage() {
     );
   }
 
+  // The page's shape while the order loads, not a spinner on an empty page (motion-is-small-quick-and-shared).
   if (loading) {
-    return <Spinner colorPalette="brand" />;
+    return <ListSkeleton heading testId="order-detail-loading" />;
   }
 
   if (error || !order) {
@@ -116,7 +126,8 @@ export function WarehouseOrderDetailPage() {
   }
 
   return (
-    <Stack gap="section" data-testid="order-detail-page">
+    // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
+    <Stack gap="section" animationStyle="enter" data-testid="order-detail-page">
       <Button
         size="xs"
         variant="ghost"
@@ -147,7 +158,7 @@ export function WarehouseOrderDetailPage() {
             still this team's decision, from PENDING only: a processed or picked order is handed back to
             pending by the warehouse first (who-may-cancel-a-pending-order). */}
 
-        {order.status === OrderStatus.PENDING && (
+        {order.status === OrderStatus.PENDING && canWrite(current) && (
           <ConfirmDialog
             title={t("orders.cancelOrder")}
             message={t("orders.cancelMessage", { id: order.id.toString() })}
@@ -161,7 +172,29 @@ export function WarehouseOrderDetailPage() {
             }
           />
         )}
+
+        {canForceReturn(order.status) && canWrite(current) && (
+          <Button
+            variant="outline"
+            colorPalette="error"
+            loading={forceReturn.busy}
+            onClick={() => forceReturn.ask({ id: order.id, status: order.status })}
+            data-testid="order-force-return"
+          >
+            <Icon as={Undo2} boxSize="4" />
+            {t("picking.action.forceReturn")}
+          </Button>
+        )}
+
+        {order.status === OrderStatus.RETURN && canWrite(current) && (
+          <Button colorPalette="brand" onClick={() => openReturnAccept(order.id)} data-testid="order-accept-return">
+            <Icon as={PackageCheck} boxSize="4" />
+            {t("picking.action.acceptReturn")}
+          </Button>
+        )}
       </Flex>
+
+      {forceReturn.dialog}
 
       {/* VERTICAL tabs down the left, content beside them (owner) — the same shape the product, rack,
           batch and restock detail pages use, because they are the same kind of screen: one record,
@@ -183,6 +216,8 @@ export function WarehouseOrderDetailPage() {
           <Tabs.Trigger value="settlement" data-testid="order-detail-tab-settlement">
             {t("orders.detail.tab.settlement")}
           </Tabs.Trigger>
+          {/* The line slides down the list to the picked tab, and the panel fades in (motion-is-small-quick-and-shared). */}
+          <Tabs.Indicator />
         </Tabs.List>
 
         {/* minW="0" ON EVERY PANEL. A vertical Tabs.Root is a flex ROW, and a flex child defaults to
@@ -190,18 +225,32 @@ export function WarehouseOrderDetailPage() {
             not overflow its panel, it WIDENS it, and the whole page gains a horizontal scrollbar. The
             table's own scroll area can only work once the panel is allowed to be narrower than what it
             holds. */}
-        <Tabs.Content value="info" flex="1" minW="0">
-          <InfoPanel order={order} teamId={teamId} />
+        <Tabs.Content value="info" flex="1" minW="0" animationStyle="swap">
+          {/* The warehouse writes notes too — with ITS team id, which the server records as `from = warehouse`:
+              "stok kosong di Rak A" is the building telling the seller something. */}
+          <InfoPanel
+            order={order}
+            teamId={teamId}
+            notes={
+              <NotesSection
+                key={order.id.toString()}
+                teamId={noteWriter(teamId, order)}
+                orderId={order.id}
+                logs={order.timelineLogs}
+                actors={actors.data}
+              />
+            }
+          />
         </Tabs.Content>
 
-        <Tabs.Content value="timeline" flex="1" minW="0">
+        <Tabs.Content value="timeline" flex="1" minW="0" animationStyle="swap">
           <TimelinePanel order={order} actors={actors.data} actorFallback={actorFallback} />
         </Tabs.Content>
 
         {/* The four values passed down are the ones settlement is forbidden to know — it never sees
-            the marketplace reference, and the names and cogs belong to selling_service. This page
+            the marketplace reference, and the names and goodsCost belong to selling_service. This page
             already holds all of them. */}
-        <Tabs.Content value="settlement" flex="1" minW="0">
+        <Tabs.Content value="settlement" flex="1" minW="0" animationStyle="swap">
           <SettlementTab
             orderId={order.id}
             shopId={order.shopId}

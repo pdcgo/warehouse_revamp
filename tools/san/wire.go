@@ -30,7 +30,11 @@ func InitializeSan(dsn DatabaseDSN) (*San, error) {
 
 		user_v1.NewService,
 		NewSupplierFigures,
-		NewWarehouseFees,
+		NewTeamCodes,
+		NewShopGrants,
+		NewReleaseInventory,
+		NewSettlementReports,
+		NewDocuments,
 
 		NewSan,
 	)

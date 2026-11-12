@@ -22,10 +22,13 @@ import { ShopSelect } from "../../components/pickers/ShopSelect";
 import { useShopOptions } from "../../features/shops/queries";
 import { UploadedFileStatusBadge } from "../../features/settlementImport/UploadedFileStatusBadge";
 import { useUploadedFiles } from "../../features/settlementImport/queries";
-import { useTeam } from "../../features/team/TeamContext";
+import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useActors } from "../../features/users/queries";
+import { personName } from "../../lib/users";
 import { UploadedFileStatus } from "../../gen/warehouse/settlement_importer/v1/settlement_importer_pb";
+import { idCodec, oneOfCodec, useUrlState } from "../../lib/urlState";
 import { ImportFileDialog } from "./components/ImportFileDialog";
+import { ActorName } from "../../components/entity/ActorName";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -37,6 +40,7 @@ const STATUS_FILTERS: { value: string; statuses: UploadedFileStatus[]; label: st
   { value: "done", statuses: [UploadedFileStatus.DONE], label: "settlementImports.status.done" },
   { value: "failed", statuses: [UploadedFileStatus.FAILED], label: "settlementImports.status.failed" },
 ];
+const STATUS_CODEC = oneOfCodec(STATUS_FILTERS.map((f) => f.value));
 
 // SettlementImportsPage — the platform statements a selling team has imported, and the way in for
 // the next one. Design: docs/business/settlement/settlement_importer_decision.md.
@@ -54,8 +58,9 @@ export function SettlementImportsPage() {
   const { current } = useTeam();
   const teamId = current?.teamId;
 
-  const [shopId, setShopId] = useState(0n);
-  const [status, setStatus] = useState("");
+  // THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back from a file, opens the same list.
+  const [shopId, setShopId] = useUrlState("shop", 0n, idCodec);
+  const [status, setStatus] = useUrlState("status", "", STATUS_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -82,12 +87,14 @@ export function SettlementImportsPage() {
           </Text>
         </Stack>
         <Spacer />
-        <ImportFileDialog teamId={teamId} />
+        {canWrite(current) && <ImportFileDialog teamId={teamId} />}
       </Flex>
 
       <Flex gap="card" wrap="wrap" align="center">
         <HStack maxW="xs" flex="1" minW="56" gap="1" data-testid="imports-shop-filter">
           <ShopSelect
+            // Closed shops too, after the open ones, badged (report-filters-offer-closed-shops).
+            asFilter
             teamId={teamId}
             value={shopId}
             placeholder={t("settlementImports.filter.allShops")}
@@ -155,7 +162,7 @@ export function SettlementImportsPage() {
               <Table.Body>
                 {files.map((file) => {
                   const shop = shopById.get(file.shopId.toString());
-                  const uploader = actors.data?.get(file.createdByUserId.toString())?.name;
+                  const uploader = personName(actors.data?.get(file.createdByUserId.toString()), `#${file.createdByUserId}`);
 
                   return (
                     <Table.Row
@@ -174,7 +181,8 @@ export function SettlementImportsPage() {
                         {file.periodFrom ? `${file.periodFrom} – ${file.periodTo}` : "—"}
                       </Table.Cell>
                       <Table.Cell>
-                        <Text>{uploader ?? `#${file.createdByUserId}`}</Text>
+                        {/* The uploader, with the "by Root team" badge when Root uploaded it from outside the team. */}
+                        <ActorName name={uploader} isOverride={file.isOverride} />
                         <Text fontSize="xs" color="fg.muted">
                           {file.createdAt ? timestampDate(file.createdAt).toLocaleString() : "—"}
                         </Text>

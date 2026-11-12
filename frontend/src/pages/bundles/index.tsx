@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { personName } from "../../lib/users";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Badge, Box, Button, Flex, HStack, Heading, Icon, Spinner, Stack, Table, Text } from "@chakra-ui/react";
@@ -9,7 +10,7 @@ import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useAuth } from "../../features/auth/AuthContext";
 import type { BundleRecord } from "../../features/bundles/adapt";
 import { type BundleSortKey, useBundleProducts, useBundles, useDeleteBundle } from "../../features/bundles/queries";
-import { useTeam } from "../../features/team/TeamContext";
+import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useActors } from "../../features/users/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { formatUnixRelative } from "../../lib/datetime";
@@ -23,6 +24,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import { BundleLinesText } from "./components/BundleLinesText";
 import { BundleSortSelect } from "./components/BundleSortSelect";
+import { ActorName } from "../../components/entity/ActorName";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -53,7 +55,7 @@ export function BundlesPage() {
 
   const isSelling = current?.teamType === TeamType.SELLING;
   const me = identity?.identityId;
-  const mayCreate = isSelling && canCreateBundle(current?.role);
+  const mayCreate = isSelling && canWrite(current) && canCreateBundle(current?.role);
 
   const [q, setQ] = useState("");
   // `null` = the list's own order, the last change first.
@@ -105,9 +107,10 @@ export function BundlesPage() {
   }
 
   const creatorName = (bundle: BundleRecord) =>
-    actors.data?.get(bundle.createdByUserId.toString())?.name ?? `#${bundle.createdByUserId}`;
+    personName(actors.data?.get(bundle.createdByUserId.toString()), `#${bundle.createdByUserId}`);
 
-  const mayChange = (bundle: BundleRecord) => canChangeBundle({ role: current.role, createdByUserId: bundle.createdByUserId, me });
+  const mayChange = (bundle: BundleRecord) =>
+    canWrite(current) && canChangeBundle({ role: current.role, createdByUserId: bundle.createdByUserId, me });
 
   // Edit and Delete — two actions, so they stay inline and labelled, as the supplier list's do.
   function actions(bundle: BundleRecord) {
@@ -231,7 +234,9 @@ export function BundlesPage() {
               <Table.Cell maxW="28rem">
                 <BundleLinesText bundle={bundle} products={products.data} testId={`bundle-row-${bundle.id}-lines`} />
               </Table.Cell>
-              <Table.Cell data-testid={`bundle-row-${bundle.id}-creator`}>{creatorName(bundle)}</Table.Cell>
+              <Table.Cell data-testid={`bundle-row-${bundle.id}-creator`}>
+                <ActorName name={creatorName(bundle)} isOverride={bundle.isOverride} />
+              </Table.Cell>
               <Table.Cell whiteSpace="nowrap">{formatUnixRelative(bundle.updatedAtUnix)}</Table.Cell>
               {/* Stop the row's navigate from firing when a row action is used. */}
               <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>

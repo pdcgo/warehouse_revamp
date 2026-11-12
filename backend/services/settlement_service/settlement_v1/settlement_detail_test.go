@@ -36,7 +36,7 @@ func detail(
 // would show a running total that appears to count backwards, which reads as corrupted data.
 func TestOrderSettlementDetail_ReturnsTheLogOldestFirst(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := settlement_v1.NewService(db, nil, nil, nil)
+	svc := settlement_v1.NewService(db, nil, nil, nil, nil, nil, nil)
 
 	_, err := post(t, svc, initialTotal("order-5001-initial"))
 	if err != nil {
@@ -69,15 +69,15 @@ func TestOrderSettlementDetail_ReturnsTheLogOldestFirst(t *testing.T) {
 
 	// The running balance must climb the way it was built: −120.000 then −10.000.
 	if first.GetBalance() != -sale {
-		t.Errorf("first balance = %d, want %d", first.GetBalance(), -sale)
+		t.Errorf("first balance = %v, want %v", first.GetBalance(), -sale)
 	}
 
 	if got.GetEntries()[1].GetBalance() != -sale+arrived {
-		t.Errorf("second balance = %d, want %d", got.GetEntries()[1].GetBalance(), -sale+arrived)
+		t.Errorf("second balance = %v, want %v", got.GetEntries()[1].GetBalance(), -sale+arrived)
 	}
 
 	if got.GetSettlement().GetInitialTotal() != sale {
-		t.Errorf("initial_total = %d, want the POSITIVE sale %d", got.GetSettlement().GetInitialTotal(), sale)
+		t.Errorf("initial_total = %v, want the POSITIVE sale %v", got.GetSettlement().GetInitialTotal(), sale)
 	}
 }
 
@@ -85,7 +85,7 @@ func TestOrderSettlementDetail_ReturnsTheLogOldestFirst(t *testing.T) {
 // returning a zeroed row would render as a completed settlement that nobody performed.
 func TestOrderSettlementDetail_DistinguishesNeverSettledFromZero(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := settlement_v1.NewService(db, nil, nil, nil)
+	svc := settlement_v1.NewService(db, nil, nil, nil, nil, nil, nil)
 
 	_, err := detail(t, svc, team, 999_999)
 	if err == nil {
@@ -101,7 +101,7 @@ func TestOrderSettlementDetail_DistinguishesNeverSettledFromZero(t *testing.T) {
 // read another team's ledger.
 func TestOrderSettlementDetail_RefusesAnotherTeamsAccount(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := settlement_v1.NewService(db, nil, nil, nil)
+	svc := settlement_v1.NewService(db, nil, nil, nil, nil, nil, nil)
 
 	_, err := post(t, svc, initialTotal("order-5001-initial"))
 	if err != nil {
@@ -115,5 +115,46 @@ func TestOrderSettlementDetail_RefusesAnotherTeamsAccount(t *testing.T) {
 
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("code = %v, want PermissionDenied", connect.CodeOf(err))
+	}
+}
+
+// THE ORDER'S LEDGER READS THE OVERRIDE STAMP (an-override-shows-a-platform-badge): the row Root posted from outside the
+// team reads is_override beside its actor — the "by Root team" badge on the ledger — and the CS's row and the opening
+// row the system wrote do not.
+func TestOrderSettlementDetail_ReadsTheOverrideStamp(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := settlement_v1.NewService(db, nil, nil, nil, nil, nil, nil)
+
+	_, err := post(t, svc, initialTotal("order-5001-initial"))
+	if err != nil {
+		t.Fatalf("initial_total: %v", err)
+	}
+
+	for _, in := range []settlement_v1.PostInput{
+		{UniqueID: "root-fund", SettlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_FUND,
+			SourceType: settlementv1.SourceType_SOURCE_TYPE_MANUAL, Change: arrived, ActorID: 1, IsOverride: true},
+		{UniqueID: "cs-ads", SettlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_EXTERNAL_ADS_FEE,
+			SourceType: settlementv1.SourceType_SOURCE_TYPE_MANUAL, Change: adsFee, ActorID: 7},
+	} {
+		_, err = post(t, svc, in)
+		if err != nil {
+			t.Fatalf("%s: %v", in.UniqueID, err)
+		}
+	}
+
+	got, err := detail(t, svc, team, order)
+	if err != nil {
+		t.Fatalf("OrderSettlementDetail: %v", err)
+	}
+
+	if len(got.GetEntries()) != 3 {
+		t.Fatalf("%d entries, want 3", len(got.GetEntries()))
+	}
+
+	for _, e := range got.GetEntries() {
+		want := e.GetActorId() == 1
+		if e.GetIsOverride() != want {
+			t.Errorf("entry %s by %d: is_override = %v, want %v", e.GetUniqueId(), e.GetActorId(), e.GetIsOverride(), want)
+		}
 	}
 }

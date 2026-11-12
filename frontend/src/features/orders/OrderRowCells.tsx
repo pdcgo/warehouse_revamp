@@ -5,11 +5,12 @@ import { Clock } from "lucide-react";
 
 import { ShopItem } from "../../components/entity/ShopItem";
 import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
-import { ShippingBadge } from "../../components/badges/ShippingBadge";
+import { OrderCourierBadge } from "./OrderCourierBadge";
 import { TeamItem } from "../../components/entity/TeamItem";
+import { RootTeamBadge } from "../../components/entity/ActorName";
 import type { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import type { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { formatUnixDateTime, formatUnixRelative } from "../../lib/datetime";
+import { formatUnixDateTime, formatUnixDateTimeShort, formatUnixRelative } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
 import {
   formatMarginPct,
@@ -45,10 +46,10 @@ import { CopyText } from "../../components/chrome/CopyText";
 // whole empty cell needs a mark or the column reads as broken; a missing half-cell is silence. A
 // column of dashes down twenty rows is what trains people to stop reading a field.
 
-/** A quiet second line under a cell's headline. */
-function Under({ children, testId }: { children: ReactNode; testId?: string }) {
+/** A quiet second line under a cell's headline. `title` is the whole line, for when the clamp cuts it. */
+function Under({ children, testId, title }: { children: ReactNode; testId?: string; title?: string }) {
   return (
-    <Text fontSize="xs" color="fg.muted" lineClamp={1} data-testid={testId}>
+    <Text fontSize="xs" color="fg.muted" lineClamp={1} data-testid={testId} title={title}>
       {children}
     </Text>
   );
@@ -74,8 +75,8 @@ function Nothing({ testId }: { testId?: string }) {
  * ⚠ THE REFERENCE IS COPYABLE (owner). It is pasted into the platform's own dashboard, so it is carried
  * rather than read — see `CopyText`.
  *
- * "" renders an em-dash, not an empty `()`: an order taken over the phone has no marketplace reference
- * and never will (`order.proto`).
+ * "" renders an em-dash, not an empty `()`: only an order placed before the ref was required has none
+ * (an-order-ref-is-required-by-the-rpc, `order.proto`).
  */
 export function OrderRefCell({
   orderRefId,
@@ -152,19 +153,45 @@ export function OwnerCell({
  *
  * THE SYSTEM'S DATE LEADS (owner); the second line is who typed it in — `created_by_user_id`, named by the
  * page (`useTypists`). No line at all when that was never recorded.
+ *
+ * `via` is the app that pushed a DRAFT (the-draft-row-names-the-person-and-the-app): the person and the app
+ * answer the same question, so they share the second line — `oleh Ani via ScraperX` — and the cell stays two
+ * lines. An order has no app, so the order list never passes it.
  */
-export function CreatedCell({ unix, by }: { unix: bigint; by?: string }) {
+export function CreatedCell({
+  unix,
+  by,
+  via,
+  isOverride = false,
+}: {
+  unix: bigint;
+  by?: string;
+  via?: string;
+  /** The placement was Root's or the System Administrator's, from outside the team — the "by Root team" badge. */
+  isOverride?: boolean;
+}) {
   const { t } = useTranslation();
   const author = (by ?? "").trim();
+  const app = (via ?? "").trim();
+
+  let line = "";
+  if (author !== "" && app !== "") line = t("orders.placedByVia", { name: author, via: app });
+  else if (author !== "") line = t("orders.placedBy", { name: author });
+  else if (app !== "") line = t("orders.placedVia", { via: app });
 
   return (
     <Stack gap="0.5" minW="0">
       <Text whiteSpace="nowrap" data-testid="order-placed-at">
-        {formatUnixDateTime(unix)}
+        {formatUnixDateTimeShort(unix)}
       </Text>
 
-      {author !== "" && (
-        <Under testId="order-placed-by">{t("orders.placedBy", { name: author })}</Under>
+      {line !== "" && (
+        <Flex align="center" gap="1" minW="0">
+          <Under testId="order-placed-by" title={line}>
+            {line}
+          </Under>
+          {isOverride && author !== "" && <RootTeamBadge size="xs" />}
+        </Flex>
       )}
     </Stack>
   );
@@ -191,7 +218,7 @@ export function MpDateCell({ unix, deadline }: { unix?: bigint; deadline?: bigin
     <Stack gap="0.5" minW="0" align="start">
       {has ? (
         <Text whiteSpace="nowrap" data-testid="order-placed-mp">
-          {formatUnixDateTime(unix)}
+          {formatUnixDateTimeShort(unix)}
         </Text>
       ) : (
         <Nothing testId="order-placed-mp-none" />
@@ -215,7 +242,7 @@ export function DateCell({ unix, testId }: { unix?: bigint; testId?: string }) {
 
   return (
     <Text whiteSpace="nowrap" data-testid={testId}>
-      {formatUnixDateTime(unix)}
+      {formatUnixDateTimeShort(unix)}
     </Text>
   );
 }
@@ -229,11 +256,11 @@ export function DateCell({ unix, testId }: { unix?: bigint; testId?: string }) {
  *
  * The fee is the order's own, frozen when it was placed (`orderFee`).
  *
- * ⚠ TWO WAYS TO BE UNKNOWN, AND EITHER REFUSES. A `cogs` of 0 is unknown, not free (`order.proto`), and a `null` fee is
+ * ⚠ TWO WAYS TO BE UNKNOWN, AND EITHER REFUSES. A `goods_cost` of 0 is unknown, not free (`order.proto`), and a `null` fee is
  * an order placed before fees were frozen — printing the half that IS known would read as a suspiciously cheap order.
  */
-export function SpendCell({ cogs, fees }: { cogs: bigint; fees: bigint | null }) {
-  const spend = orderSpend(cogs, fees ?? 0n, cogs > 0n && fees !== null);
+export function SpendCell({ goodsCost, fees }: { goodsCost: number; fees: number | null }) {
+  const spend = orderSpend(goodsCost, fees ?? 0, goodsCost > 0 && fees !== null);
 
   return (
     <Text whiteSpace="nowrap" data-testid="order-spend">
@@ -254,30 +281,31 @@ export function SpendCell({ cogs, fees }: { cogs: bigint; fees: bigint | null })
  * Under Beli the percentage read as a share of the cost — a mark-up, which is a different number that
  * looks the same.
  *
- * ⚠ IT NEEDS THREE FACTS, SO IT HAS THREE WAYS TO BE UNKNOWN. A `marketplace_total` of 0 is NOT RECORDED,
- * not a sale of nothing; a `cogs` of 0 is unknown rather than free; a `null` fee was never priced — any one
+ * ⚠ IT NEEDS THREE FACTS, SO IT HAS THREE WAYS TO BE UNKNOWN. A `platform_total` of 0 is NOT RECORDED,
+ * not a sale of nothing; a `goods_cost` of 0 is unknown rather than free; a `null` fee was never priced — any one
  * missing and the margin refuses. A full-price order with no recorded platform payment would otherwise read
  * as −100%. The strip's census leaves out exactly the same orders (`OrderStatusCount.margin_unknown`).
  */
 export function MpTotalCell({
-  marketplaceTotal,
-  cogs,
+  platformTotal,
+  goodsCost,
   fees,
 }: {
-  marketplaceTotal: bigint;
-  cogs: bigint;
+  /** A double since selling 00041, frozen exact at placement. 0 = not recorded. */
+  platformTotal: number;
+  goodsCost: number;
   /** The order's frozen fee, or `null` when it was never priced — then there is no total beli to take a margin from. */
-  fees: bigint | null;
+  fees: number | null;
 }) {
-  const spend = orderSpend(cogs, fees ?? 0n, cogs > 0n && fees !== null);
-  const margin = orderMargin(marketplaceTotal, spend);
-  const pct = formatMarginPct(orderMarginPct(marketplaceTotal, spend));
+  const spend = orderSpend(goodsCost, fees ?? 0, goodsCost > 0 && fees !== null);
+  const margin = orderMargin(platformTotal, spend);
+  const pct = formatMarginPct(orderMarginPct(platformTotal, spend));
 
   return (
     <Stack gap="0.5" minW="0" align="end">
-      {marketplaceTotal > 0n ? (
+      {platformTotal > 0 ? (
         <Text whiteSpace="nowrap" data-testid="order-total-mp">
-          {formatRupiah(marketplaceTotal)}
+          {formatRupiah(platformTotal)}
         </Text>
       ) : (
         <Nothing testId="order-total-mp-none" />
@@ -426,12 +454,12 @@ export function ShopRefCell({
  * THE AIR WAYBILL — the courier over the tracking number (copyable). The column packing and handover are
  * done by: parcels are grouped by courier, and the number is what the courier scans.
  */
-export function AwbCell({ courier, code, mark }: { courier: string; code?: string; mark?: ReactNode }) {
+export function AwbCell({ channelId, code, mark }: { channelId: bigint; code?: string; mark?: ReactNode }) {
   const value = (code ?? "").trim();
 
   return (
     <Stack gap="0.5" minW="0" align="start">
-      {courier ? <ShippingBadge code={courier} /> : <Nothing testId="order-courier-none" />}
+      {channelId > 0n ? <OrderCourierBadge channelId={channelId} /> : <Nothing testId="order-courier-none" />}
       <Flex align="center" gap="1">
         {value === "" ? <Nothing testId="order-receipt-none" /> : <CopyText value={value} mono fontSize="xs" testId="order-receipt" />}
         {mark}
@@ -464,7 +492,7 @@ export function DateAgoCell({
     <Stack gap="0.5" minW="0" align="start">
       <Flex align="center" gap="1">
         <Text whiteSpace="nowrap" data-testid={testId}>
-          {formatUnixDateTime(unix)}
+          {formatUnixDateTimeShort(unix)}
         </Text>
         {mark}
       </Flex>

@@ -15,6 +15,7 @@ import type { SettlementSort, SettlementSortKey } from "../../features/settlemen
 import { useIsMobile } from "../../layouts/shell";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
 import { netReceived, type OrderSettlement } from "./model";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 
 // WHICH ORDERS LOST THE MOST AGAINST THEIR ESTIMATE — the settlement list.
 //
@@ -50,19 +51,19 @@ import { netReceived, type OrderSettlement } from "./model";
 export interface SettlementTotals {
   /** Every account the filters match. */
   count: number;
-  initialTotal: bigint;
-  lastBalance: bigint;
+  initialTotal: number;
+  lastBalance: number;
   /** Accounts with no recorded sale — in `count`, out of both sums. */
   unrecorded: number;
 }
 
 /** The server's sums, computed from rows — the same rules, for a caller holding every row (a story). */
 export function settlementTotalsOf(orders: OrderSettlement[]): SettlementTotals {
-  const recorded = orders.filter((o) => o.initialTotal !== 0n);
+  const recorded = orders.filter((o) => o.initialTotal !== 0);
   return {
     count: orders.length,
-    initialTotal: recorded.reduce((sum, o) => sum + o.initialTotal, 0n),
-    lastBalance: recorded.reduce((sum, o) => sum + o.lastBalance, 0n),
+    initialTotal: recorded.reduce((sum, o) => sum + o.initialTotal, 0),
+    lastBalance: recorded.reduce((sum, o) => sum + o.lastBalance, 0),
     unrecorded: orders.length - recorded.length,
   };
 }
@@ -119,6 +120,11 @@ export interface OrderSettlementPageProps {
    * the next rows load, and which the overlay would otherwise make unclickable.
    */
   busy?: boolean;
+  /**
+   * The first page has not arrived — there are no rows to keep (HARD RULE 10), so the card and the table show their
+   * shape instead of zeroes over an empty table (motion-is-small-quick-and-shared).
+   */
+  loading?: boolean;
 }
 
 export function OrderSettlementPage({
@@ -129,6 +135,7 @@ export function OrderSettlementPage({
   sort,
   totals,
   busy = false,
+  loading = false,
 }: OrderSettlementPageProps) {
   const { t } = useTranslation();
 
@@ -138,7 +145,8 @@ export function OrderSettlementPage({
   const summary = useMemo(() => totals ?? settlementTotalsOf(orders), [totals, orders]);
 
   return (
-    <Stack gap="section" data-testid="order-settlement-page">
+    // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
+    <Stack gap="section" animationStyle="enter" data-testid="order-settlement-page">
       <Heading size="md">{t("orderSettlement.listTitle")}</Heading>
 
       <Text fontSize="sm" color="fg.muted">
@@ -147,8 +155,12 @@ export function OrderSettlementPage({
 
       {filters && <SettlementFilterBar filters={filters} sort={sort} />}
 
+      {loading ? (
+        <ListSkeleton testId="settlement-list-loading" />
+      ) : (
       <RefreshOverlay busy={busy}>
-        <Stack gap="section">
+        {/* The rows fade in where the skeleton was, once. */}
+        <Stack gap="section" animationStyle="swap">
           <SettlementSummary totals={summary} />
 
           <Box overflowX="auto">
@@ -173,6 +185,7 @@ export function OrderSettlementPage({
           </Box>
         </Stack>
       </RefreshOverlay>
+      )}
 
       {paging && (
         <Pagination
@@ -205,10 +218,10 @@ function SettlementSummary({ totals }: { totals: SettlementTotals }) {
 
   // Two decimals, ROUNDED — so a share under 1% does not read "0%", and Received and Lost, which are
   // the two halves of the same sales, add up to 100% instead of 99.99%.
-  const ofSales = (part: bigint) =>
-    totals.initialTotal > 0n
+  const ofSales = (part: number) =>
+    totals.initialTotal > 0
       ? t("orderSettlement.stat.ofSales", {
-          pct: ((Number(part) * 100) / Number(totals.initialTotal)).toFixed(2),
+          pct: ((part * 100) / totals.initialTotal).toFixed(2),
         })
       : "—";
 
@@ -239,11 +252,11 @@ function SettlementSummary({ totals }: { totals: SettlementTotals }) {
       <SummaryCard
         label={t("orderSettlement.stat.lost")}
         value={
-          <Text as="span" color={adjustment < 0n ? "fg.error" : adjustment > 0n ? "fg.success" : undefined}>
+          <Text as="span" color={adjustment < 0 ? "fg.error" : adjustment > 0 ? "fg.success" : undefined}>
             {formatSignedRupiah(adjustment)}
           </Text>
         }
-        line={ofSales(adjustment < 0n ? -adjustment : adjustment)}
+        line={ofSales(Math.abs(adjustment))}
         testId="settlement-stat-lost"
       />
     </SummaryStrip>
@@ -287,7 +300,7 @@ function ListRow({
   onOpen?: (orderId: bigint) => void;
 }) {
   const { t } = useTranslation();
-  const unknown = order.initialTotal === 0n;
+  const unknown = order.initialTotal === 0;
   const adjustment = order.lastBalance;
 
   return (
@@ -329,7 +342,7 @@ function ListRow({
             <Text
               fontSize="sm"
               fontWeight="medium"
-              color={adjustment < 0n ? "fg.error" : adjustment > 0n ? "fg.success" : undefined}
+              color={adjustment < 0 ? "fg.error" : adjustment > 0 ? "fg.success" : undefined}
             >
               {formatSignedRupiah(adjustment)}
             </Text>
@@ -395,6 +408,8 @@ function SettlementFilterBar({
 
       <FilterField testId="settlement-shop-filter">
         <ShopSelect
+          // Closed shops too, after the open ones, badged (report-filters-offer-closed-shops).
+          asFilter
           teamId={filters.teamId}
           value={filters.shopId > 0n ? filters.shopId : undefined}
           placeholder={t("orderSettlement.allShops")}

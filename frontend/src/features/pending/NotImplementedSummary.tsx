@@ -24,7 +24,11 @@ export function NotImplementedSummary<Id extends string>({ list }: { list: Pendi
 
   // Turned off, the strip is gone rather than collapsed — see `PendingMarks`. It is the whole top of
   // the screen, so leaving an empty band would answer the question it was turned off to ask.
-  if (!show) {
+  //
+  // ⚠ AN EMPTY LIST IS NO STRIP AT ALL, not one saying "0 parts". A screen whose last unwired part has landed
+  // keeps its list and its mount (the order form: the draft page extends that list), and the strip comes back
+  // by itself the day an entry does.
+  if (!show || list.parts.length === 0) {
     return null;
   }
 
@@ -110,6 +114,17 @@ export function NotImplementedSummary<Id extends string>({ list }: { list: Pendi
                     <Text as="span" color="fg.subtle">
                       {t(`pending.tag.${part.kind}`)}
                     </Text>
+                    {/* AGAINST A BUSINESS DECISION — said in the row, on a line of its own, so the reader who wonders why
+                        the screen does what a rule forbids finds the answer where the part is explained
+                        (a-conflict-with-a-business-decision-is-said-in-its-mark). */}
+                    {part.conflict && (
+                      <Text as="span" display="block" color="fg.muted" data-testid={`pending-row-${part.id}-conflict`}>
+                        <Text as="span" fontWeight="bold">
+                          {t("pending.conflict")}
+                        </Text>{" "}
+                        {t(`${list.ns}.pending.${part.id}.conflict`)}
+                      </Text>
+                    )}
                   </Text>
                 </Flex>
               ))}

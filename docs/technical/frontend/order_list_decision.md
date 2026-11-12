@@ -28,6 +28,10 @@ each old heading there now points here.
 | [the-seller-list-filters-by-warehouse](#the-seller-list-filters-by-warehouse) | one warehouse narrows the seller list and its tab counts; the warehouse's own list leaves it at any |
 | [the-date-filter-switches-created-or-platform](#the-date-filter-switches-created-or-platform) | the date filter reads created or the platform date, created by default; the tab counts follow it |
 | [the-urgency-bands-are-6-and-24-hours](#the-urgency-bands-are-6-and-24-hours) | urgent within 6 hours, today within 24 — fixed, the same for every channel |
+| [the-order-list-filters-by-seven-dates](#the-order-list-filters-by-seven-dates) | the date filter can mean Dibuat, Tanggal order, or the first entry into Diproses, Sudah diambil, Sudah diserahkan, Selesai or Retur; all seven reach the server *(since 2026-10-30)* |
+| [the-status-tabs-carry-no-counts](#the-status-tabs-carry-no-counts) | the order list's status tabs carry no counts — how many sit in each status is the statistics' to say |
+| [the-statistics-are-shut-and-read-when-opened](#the-statistics-are-shut-and-read-when-opened) | the statistics open shut on every visit, are read only once opened and then follow the filters; open or shut is page state, never kept. Its button's own row under the tabs is REPLACED by [a-statistics-button-ends-the-tab-row](context_decision.md#a-statistics-button-ends-the-tab-row) |
+| [the-import-is-platform-then-shop-and-file-then-log](#the-import-is-platform-then-shop-and-file-then-log) | the Import dialog is three steps: the marketplace, then the shop and the file together, then the import's log |
 
 ## status-colours-are-carried-over-verbatim
 
@@ -591,7 +595,10 @@ flowchart LR
 | the dialog | keeps *"each order it names is moved to the status the marketplace reports"*. The payout line is gone, and in its place: *payouts and withdrawals are not read from this file — import the statement on Settlement Imports* |
 | why not both | the importer refuses a repeated row only by the row's key from the statement. A payout read from a different file would carry a different key and be posted twice |
 | the `withdrawal` pending entry | **stays** — it no longer explains the dialog, but it still explains a completed order's **Edit Withdrawal**: settlement records withdrawals per shop, so an order still has no withdrawal figure ([finish-order-on-a-return-waits-for-the-withdrawal](#finish-order-on-a-return-waits-for-the-withdrawal) waits on the same figure). The strip stays at 12 |
+| 🔄 *(2026-10-26)* | the `withdrawal` entry and *Edit Withdrawal* go — [no-withdrawal-is-typed-on-an-order](order_detail_decision.md#no-withdrawal-is-typed-on-an-order) |
 | the status half | still not built, and which marketplace status maps to which of ours is not decided |
+| 🔄 *(2026-10-29)* | the mapping is decided: only customer service's moves after handover, the rest listed with its reason — [the-import-moves-only-after-handover](../order/design_decision.md#the-import-moves-only-after-handover). Still not built |
+| 🔄 ✅ *(2026-10-30)* | the status half is built for Shopee and TikTok — [the-order-import-is-one-rpc-per-platform](../order/design_decision.md#the-order-import-is-one-rpc-per-platform) |
 | ✅ built *(2026-10-21)* | the dialog line in [ImportOrdersDialog.tsx](../../../frontend/src/pages/orders/components/ImportOrdersDialog.tsx). The stale reasons found with it — the list's Export and Withdrawal, the order detail's Withdrawal — now say what is true |
 
 ---
@@ -628,6 +635,9 @@ flowchart LR
 | the menu | [the-action-menu-is-a-table-keyed-by-status](#the-action-menu-is-a-table-keyed-by-status)'s Edit Resi rows, plus `picked`, which that table predates |
 | ⚠ not decided here | a number changed without its file (or the reverse) can leave the two disagreeing, and a label scan matches on the number ([a-label-scan-reads-the-ref-or-the-receipt](../../business/inventory/order_decision.md#a-label-scan-reads-the-ref-or-the-receipt)). Whether the edit warns when they differ is open |
 | not built | `receipt_code` is written at create only (selling `00018`, uncommitted) |
+| ✅ built *(2026-10-29)* | `OrderReceiptUpdate` ([order_receipt_update.go](../../../backend/services/selling_service/selling_v1/order_receipt_update.go)): `team_id` is the selling team (the warehouse reads NotFound), `optional receipt_code` and `receipt` each changed on its own, at least one required. The order is read `FOR UPDATE`, so an edit racing the handover either lands first or is refused — proved by `TestInterleave_OrderReceiptUpdate_WaitsForTheHandover`. A request naming only what is already there writes nothing. The dialog is [EditReceiptDialog.tsx](../../../frontend/src/features/orders/EditReceiptDialog.tsx), opened from the list's kebab and the detail's buttons through `useOrderActions`, and it sends only what changed |
+| ⚠ my reading, not asked | **the record is a NOTE row** (no status, from `selling`), reading `Resi: JNE-OLD → JNE-NEW · Label: old.pdf → new.pdf`, `—` for an empty side. *"The status unchanged"* was not taken as a row INTO the current status: that would reset the list's status date (`Order.status_at_unix`) on every edit. The note text is the server's, in neither language's sentence form, because a note row is shown as written |
+| 🔄 *(2026-10-29)* | [rowActions.ts](../../../frontend/src/features/orders/rowActions.ts) offered Edit Resi to **either** end; it is now the selling team's only, as **who** above says. No warning is shown when the number and the file disagree, which stays open as written above |
 
 ---
 
@@ -713,3 +723,105 @@ flowchart LR
 | the deadline | `platform_shipment_deadline` ([the-shipment-deadline-is-the-platforms-and-optional](../../business/order/context_decision.md#the-shipment-deadline-is-the-platforms-and-optional)); empty = no band |
 | ⚠ supersedes | the guess note under [a-deadline-is-loud-or-it-is-nothing](#a-deadline-is-loud-or-it-is-nothing) — the values are now the owner's |
 | ✅ built *(2026-10-22)* | `URGENT_WITHIN_HOURS = 6` and `TODAY_WITHIN_HOURS = 24` in [features/orders/deadline.ts](../../../frontend/src/features/orders/deadline.ts), which replaced `deadlineMock.ts`; the badge reads the order's own `platform_shipment_deadline_unix` through `orderDeadline`. The `deadline` marks are gone from the order list, the warehouse list and the order detail |
+
+---
+
+## the-order-list-filters-by-seven-dates
+
+> Owner, in chat (2026-10-23): *"di order list, filter tanggal bisa saja by tipe tanggal dari timeline"*, then, of the dates
+> an order has: *"created_at, order date seperti di form bisa dan per status"* — and *"oke, begitu saja"* to a short status
+> list, dated by the first entry into each, picked inside the range panel
+> ([a-date-type-is-picked-inside-the-range-panel](context_decision.md#a-date-type-is-picked-inside-the-range-panel)).
+
+```mermaid
+flowchart LR
+  P["the range panel - Tanggal row"] --> C["Dibuat"]
+  P --> M["Tanggal order ⚠"]
+  P --> S["Diproses · Sudah diambil · Sudah diserahkan · Selesai · Retur ⚠"]
+  C --> W["the window is sent - created_at"]
+  M --> N["no window is sent - the list is not narrowed"]
+  S --> N
+  S --> K["the extra date column dates that status"]
+```
+
+| | |
+| --- | --- |
+| the types | **Dibuat** (`created_at`), **Tanggal order** (the date the form asks for), and the first entry into **Diproses, Sudah diambil, Sudah diserahkan, Selesai, Retur** — the statuses a person asks *when* about. Menunggu, Dikirim, Bermasalah, Hilang, Retur diterima and Batal are left out: seven pills already wrap twice |
+| a status's date | the FIRST time the order entered it — an order bounced back into Diproses keeps the day it was first processed |
+| what reaches the server | **Dibuat only.** `OrderListFilter` dates `created_at` and nothing else, so any other type sends **no window** — the list is honestly unnarrowed rather than narrowed by the wrong date while the trigger names the right one |
+| the ⚠ | one pending entry, `dateType` (dropped), on all six pills: the order date needs a field (`mpDate`), the status dates need the filter to read the timeline (`stageDate`) |
+| the date column | a status type gets the *Tgl {status}* column (sampled, `stageDate`), as a status tab already did; with Dibuat or Tanggal order — both columns already — it follows the tab |
+| the URL | `?date=<type>`, default `created` ([a-lists-filters-live-in-the-url](context_decision.md#a-lists-filters-live-in-the-url)); Hapus Filter puts it back to Dibuat. A type with no window is not counted as a filter — it narrows nothing |
+| ✅ built *(2026-10-23)* | [SellerOrders.tsx](../../../frontend/src/pages/orders/SellerOrders.tsx), the story `AStatusDateIsOfferedButNarrowsNothingYet` |
+| 🔄 ⚠ stale *(found 2026-10-30)* | *"what reaches the server: Dibuat only"* was already wrong when written: Tanggal order had reached it since the day before ([the-date-filter-switches-created-or-platform](#the-date-filter-switches-created-or-platform)), and the code sent both. A row written against the code of an earlier day, not today's |
+| 🔄 ✅ built *(2026-10-30)* | **all seven reach the server.** `OrderDateField` gained `ENTERED_PROCESSED`, `_PICKED`, `_SHIPPING`, `_COMPLETED`, `_RETURN`. `scopedOrders` narrows by the first `order_timeline_logs` row into the status, so the list, its statistics and the export read the same set. Each row carries `date_entered_at_unix`, the date the column shows, whether or not the order is still in that status. The `dateType` pending entry and its ⚠ are gone; the story is now `AStatusDateNarrowsByItsFirstEntry`. ⚠ The window reads every team's timeline until an index on `(status, created_at)` exists — proposed, not added ([OrderList audit, finding 5](../../../audits/services/selling_service/performances/OrderList.md#5-a-status-date-window-seq-scans-the-timeline-)) |
+
+## the-status-tabs-carry-no-counts
+
+> Owner, in chat (2026-10-23), on the order list: *"tabs gaada angkanya"*.
+
+```
+before   Semua Status 9 · Menunggu 2 · Diproses 3 · …      a census read on every visit, for twelve badges
+after    Semua Status · Menunggu · Diproses · …            the tab picks a status, and only that
+```
+
+| | |
+| --- | --- |
+| the tabs | the label alone — no count badge on any of the twelve |
+| how many per status | the statistics' piles, once opened ([the-statistics-are-shut-and-read-when-opened](#the-statistics-are-shut-and-read-when-opened)) |
+| why | the counts were the one reason the census was read on every visit and every filter change; without them the page costs the list alone |
+| the warehouse's list | keeps its counted tabs ([warehouse_order_list_decision.md](warehouse_order_list_decision.md)) — said of the seller's list only |
+| ✅ built *(2026-10-23)* | `StageTabs` takes no `count`; the e2e read the counts off the opened strip |
+
+## the-statistics-are-shut-and-read-when-opened
+
+> Owner, in chat (2026-10-23), on the order list: *"statistic collapsed default, tidak panggil api dari awal, saat masuk ke
+> page dan baru panggil api dan reaktif saat dibuka, tidak simpan statenya, state cuma di halaman"*.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Shut: entering the page - no census read
+  Shut --> Open: Statistik
+  Open --> Open: a filter or the tab changes - read again
+  Open --> Shut: Statistik
+  Shut --> [*]: leaving - nothing kept
+```
+
+| | |
+| --- | --- |
+| the control | a **Statistik** button with its chart icon and a chevron, under the status tabs; the strip opens below it |
+| entering the page | shut, and **OrderStat is not asked** — only the list is read |
+| opened | the census is read (a skeleton of cards until it lands) and then follows the filter bar and the tab, as the list does |
+| shut again | the strip unmounts and the read stops |
+| where open/shut lives | **page state only** — not the URL, not storage; every visit opens shut, a refresh included |
+| the ⚠ marks | the strip's two (`summaryCost`, `summaryItems`) show only while it is open; the folded summary at the top still lists them |
+| ✅ built *(2026-10-23)* | [SellerOrders.tsx](../../../frontend/src/pages/orders/SellerOrders.tsx) (`useOrderStat` gained `enabled`), the story `TheStatisticsAreShutAndUnreadUntilOpened` counts the census calls |
+
+## the-import-is-platform-then-shop-and-file-then-log
+
+> Owner, in chat (2026-10-30): *"step 1 choose platform, step 2. ShopSelect and file, step 3. log result"* — to *"should
+> the dialog's first step be the shop rather than the marketplace?"*, asked because the import matches a row on shop + ref
+> ([the-import-moves-only-after-handover](../order/design_decision.md#the-import-moves-only-after-handover)) and the
+> dialog never asked for a shop. Not as recommended: the marketplace stays first, and the shop joins the file.
+
+**The verdict.** Three steps. The **marketplace** says which sheet this is, the **shop and the file** together say whose
+orders it names, and the **log** says what the import did with each row.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Marketplace
+  Marketplace --> ShopAndFile: a marketplace picked
+  ShopAndFile --> Marketplace: Another Marketplace - the shop and the file are dropped
+  ShopAndFile --> Log: Import - a shop of that marketplace and a file
+  Log --> [*]: Close
+```
+
+| | |
+| --- | --- |
+| step 1 | the marketplace grid, every marketplace offered, as before |
+| step 2 | `ShopSelect` narrowed to the picked marketplace, above the file's drop zone. **Import** waits for both |
+| step 3 | the log: a bar while the rows are read, the three counts (moved, already there, not applied), the first not-applied rows with their reasons, and every line behind *Show Log* — the settlement import's progress view, said for orders |
+| going back | *Another Marketplace* drops the shop with the file: a shop of the old marketplace is not a shop of the new one |
+| ⚠ until the import is built | *my reading, not asked:* **Import** opens step 3 on one error line — nothing was read — and never on a sample result, because a log that says *moved 41* after a click reads as done. The designed log is reviewed in the story `Pages/Orders/OrderImportLog` |
+| ✅ built *(2026-10-30)* | [ImportOrdersDialog.tsx](../../../frontend/src/pages/orders/components/ImportOrdersDialog.tsx), [OrderImportLog.tsx](../../../frontend/src/pages/orders/components/OrderImportLog.tsx), and a story for each |
+| 🔄 *(2026-10-30, the same day)* | the ⚠ row above is spent: Import now runs the real stream ([the-order-import-is-one-rpc-per-platform](../order/design_decision.md#the-order-import-is-one-rpc-per-platform)). Shopee and TikTok are read; a marketplace with no reader says *not yet* at step 2, in place of the shop and the file. Closing the dialog mid-import stops the log, not the import |

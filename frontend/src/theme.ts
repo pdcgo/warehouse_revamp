@@ -167,6 +167,17 @@ const APP_FONT_STACK = `Lato, ${SYSTEM_FONT_STACK}`;
 // ever appears inside the phone-sized shell.
 const OPTION_PY = { base: "3", md: "1.5" };
 
+// A tree's row as a table's (see `treeView` below): square, a line under it, the hover turning in the hover beat, the
+// main tone's focus ring.
+const TREE_ROW = {
+  rounded: "none",
+  borderBottomWidth: "1px",
+  borderColor: "border",
+  transitionProperty: "background-color",
+  transitionDuration: "hover",
+  focusRingColor: "brand.focusRing",
+} as const;
+
 // What a field does UNDER THE POINTER, shared by every control that takes input (see the field recipes
 // below). The RESTING line stays the neutral `border` — a form at rest should read as a form, not as a
 // row of pink boxes — and only the reacting states carry the main tone:
@@ -192,6 +203,65 @@ const customConfig = defineConfig({
     // Cast to any: Chakra's generic recipe types only type `colorPalette` in defaultVariants
     // (they can't infer per-recipe variant keys from a partial override). The runtime merge
     // into the base recipe is unaffected.
+    // ── MOTION: SMALL, QUICK, THE SAME EVERYWHERE (owner: *"animasi juga atau transisi, sekarang terlihat flat"*,
+    // `motion-is-small-quick-and-shared`) — pure CSS through Chakra, no animation library. Four named styles:
+    //
+    //   enter   a page arriving — a fade and an 8px rise, 180ms
+    //   swap    one thing replaced in the same place (a tab's content, cards ⇄ table, a warehouse's figures) — a fade
+    //           alone, so the same spot does not hop
+    //   appear  a small control arriving — a filter's ×, Hapus Filter — a fade in the hover beat, 120ms
+    //   pop     a count that changed — the phone's Filter button — a little overshoot, so a pick in the sheet is felt
+    //           (owner: *"ada saran untuk animasi di filter?"*, `a-filter-answers-as-it-changes`)
+    //
+    // ⚠ PLAYED ON MOUNT, NEVER ON A REFRESH. Every read refetches (HARD RULE 10), so anything that animated on new
+    // data would flicker all day. An element animates when it appears; a refetch keeps it mounted, and it stays still.
+    // `key` a container on what the person CHANGED (the view, the warehouse) to replay `swap` on purpose.
+    animationStyles: {
+      enter: {
+        value: {
+          animationName: "slide-from-bottom, fade-in",
+          animationDuration: "enter",
+          animationTimingFunction: "ease-out",
+          "--slide-from-bottom-distance": "8px",
+        },
+      },
+      swap: {
+        value: {
+          animationName: "fade-in",
+          animationDuration: "enter",
+          animationTimingFunction: "ease-out",
+        },
+      },
+      appear: {
+        value: {
+          animationName: "fade-in",
+          animationDuration: "hover",
+          animationTimingFunction: "ease-out",
+        },
+      },
+      pop: {
+        value: {
+          animationName: "pop",
+          animationDuration: "enter",
+          animationTimingFunction: "ease-out",
+        },
+      },
+    },
+    keyframes: {
+      // Grows past its size and settles — `pop`'s.
+      pop: {
+        "0%": { scale: "0.6" },
+        "60%": { scale: "1.15" },
+        "100%": { scale: "1" },
+      },
+      // A section a nav click landed on — a soft tint of the main tone comes up and fades, once; no ring (owner: *"ga perlu
+      // border, jangan terlalu mencolok"*, a-nav-jump-blinks-where-it-lands).
+      "section-flash": {
+        "0%": { background: "transparent" },
+        "25%": { background: "var(--chakra-colors-brand-subtle)" },
+        "100%": { background: "transparent" },
+      },
+    },
     // ── A SCROLLING LIST KEEPS AWAY FROM ITS SCROLLBAR (owner) ────────────────────────────────────
     //
     // In a dialog — the product picker is the case that prompted it — the rows ran flush to the right
@@ -239,10 +309,15 @@ const customConfig = defineConfig({
           size: {
             // A SECTION inside a card — "Customer", "Delivery address".
             sm: { fontSize: "0.9375rem", lineHeight: "1.35", fontWeight: "700" }, // 15px
+            // EVERY TITLE ON A PHONE IS 20px (owner, a restock's title row: *"judul kebesaran di mobile"*, then *"20?"* —
+            // for every page title, `every-phone-title-is-20px`). Below `md` (the phone shell, shell.ts) `md` and `lg` are
+            // one size, so a page's title and its sticky bar's never differ; still above an 18px card title.
+            //
             // The PAGE title — `.page-head h1`. The dominant heading in the app.
-            md: { fontSize: "1.375rem", lineHeight: "1.2", fontWeight: "700" }, // 22px
-            // The rare larger page title.
-            lg: { fontSize: "1.625rem", lineHeight: "1.2", fontWeight: "700" }, // 26px
+            md: { fontSize: { base: "1.25rem", md: "1.375rem" }, lineHeight: "1.2", fontWeight: "700" }, // 20px · 22px
+            // The rare larger page title — a detail page's (a restock, a product, a rack, a batch) — larger ONLY from `md`.
+            // Beside the back arrow and the actions, 26px cut an order id after nine characters.
+            lg: { fontSize: { base: "1.25rem", md: "1.625rem" }, lineHeight: "1.2", fontWeight: "700" }, // 20px · 26px
           },
         },
       },
@@ -265,6 +340,9 @@ const customConfig = defineConfig({
           // The field outline, on the part that draws the box (see FIELD_OUTLINE).
           variant: { outline: { trigger: FIELD_OUTLINE } },
         },
+        // The × fades in when a pick makes it appear — Zag shows it from `hidden`, which replays the animation
+        // (`a-filter-answers-as-it-changes`).
+        base: { clearTrigger: { animationStyle: "appear" } },
       },
       combobox: {
         defaultVariants: { size: "sm" },
@@ -273,6 +351,8 @@ const customConfig = defineConfig({
           size: { sm: { item: { py: OPTION_PY } } },
           variant: { outline: { input: FIELD_OUTLINE } },
         },
+        // As the select's.
+        base: { clearTrigger: { animationStyle: "appear" } },
       },
       // Menu is used at its default `md` (every row-action kebab), whose padding already matches.
       menu: {
@@ -281,6 +361,16 @@ const customConfig = defineConfig({
       nativeSelect: {
         defaultVariants: { size: "sm" },
         variants: { variant: { outline: { field: FIELD_OUTLINE } } },
+      },
+      // A TAG'S ICON SITS ON THE LABEL'S CENTRE LINE. Chakra gives a tag's start and end elements a fixed box but leaves
+      // them `display: block`, and `<Icon>` is `inline-block` + `vertical-align: middle` — so inside the box the icon is
+      // laid out like a letter on the tag's 21px line and drops ~4px below the label (the Analytic metric chips). A flex
+      // box centres it whatever the line height.
+      tag: {
+        base: {
+          startElement: { display: "flex", alignItems: "center", justifyContent: "center" },
+          endElement: { display: "flex", alignItems: "center", justifyContent: "center" },
+        },
       },
       // ── THE DATE PICKER'S TRIGGER IS A FIELD, NOT A BUTTON (owner) ──────────────────────────────
       //
@@ -338,8 +428,56 @@ const customConfig = defineConfig({
       // ⚠ THE OVERRIDE HAS TO NAME THE VARIANT. Chakra sets `row: { bg: "bg" }` inside `variant.line`
       // — the default one — and a variant beats `base`, so a base-level override here changed
       // nothing at all and the rows stayed gray-950 in dark. Same trap as `nativeSelect` above.
+      //
+      // A row that lights up under the pointer (a-table-row-lights-up) turns in the hover beat rather than blinking —
+      // set once here on the cell, where every screen's LIGHTS_UP paints, instead of in each copy of it
+      // (`motion-is-small-quick-and-shared`). No variant sets a transition, so base is enough this time.
       table: {
+        base: { cell: { transitionProperty: "background-color", transitionDuration: "hover" } },
         variants: { variant: { line: { row: { bg: "transparent" } } } },
+      },
+      // ── A TREE READS LIKE THE APP'S TABLES (owner, on the category tree: *"secara tema kurang sesuai"*) ─────────
+      //
+      // Chakra's tree is a file explorer: rounded pills 32px tall floating on the page, a grey 2px focus ring. Every
+      // list in this app is a table — rows the full width, a line between them, a table row's height with an `xs`
+      // action in it (48px), lighting up under the pointer in the hover beat, the rose focus ring. So the tree's rows
+      // are those, and a branch's children read as the next rows down, set in by their depth.
+      //
+      // ⚠ THE PADDING IS NAMED ON THE `md` SIZE — the default — because the size variant sets those variables and a
+      // variant beats `base` (the trap `table` above walked into).
+      treeView: {
+        base: {
+          // A BRANCH OPENS ON A CLICK, SO IT SHOWS THE HAND (owner: *"setiap dia ingin membuka detail, dia cuma selector
+          // biasa"*) — as every list row that opens something does. Chakra leaves the tree's rows on the plain arrow. A
+          // leaf opens nothing, so it keeps the arrow: the hand would promise a click that does nothing.
+          branchControl: { ...TREE_ROW, cursor: "pointer" },
+          item: TREE_ROW,
+          // The chevron turns in the arriving beat, with the children it opens.
+          branchIndicator: { transitionDuration: "enter", transitionTimingFunction: "ease-out" },
+        },
+        variants: {
+          // A BRANCH SLIDES OPEN AND SHUT (owner: *"animasi kurang, tidak smooth"*) — Chakra's own height-and-fade, on
+          // a page's `animateContent`, retimed from its `moderate` to the app's 180ms beat
+          // (`motion-is-small-quick-and-shared`). Zag's collapsible waits for the closing one before it hides the
+          // children; where the device asks for less motion there is none, and nothing to wait for.
+          animateContent: {
+            true: {
+              branchContent: {
+                _open: { animationDuration: "enter", animationTimingFunction: "ease-out" },
+                _closed: { animationDuration: "enter", animationTimingFunction: "ease-in" },
+              },
+            },
+          },
+          size: {
+            md: {
+              tree: {
+                "--tree-padding-block": "spacing.2",
+                "--tree-padding-inline": "spacing.2",
+                "--tree-indentation": "spacing.5",
+              },
+            },
+          },
+        },
       },
       // ── A SELECTED TAB IS IN THE MAIN TONE (owner, `a-selected-tab-is-in-the-main-tone`) ─────────────
       //
@@ -350,14 +488,68 @@ const customConfig = defineConfig({
       // tab's count `Badge` would turn pink with it. Named on the `line` variant — the default, and a
       // variant beats `base`, the trap `table` above walked into.
       tabs: {
+        // ⚠ A CLOSING PANEL NEVER ANIMATES (`motion-is-small-quick-and-shared`). A panel given `animationStyle="swap"` is
+        // a Zag presence node, and presence holds a closing node on screen until its animation ends — UNLESS the
+        // animation is the one it already saw start. For the panel open on arrival it saw none (its `mounted` state
+        // records no animation), so the first time that tab was left it waited for an `animationend` that never came, and
+        // the old panel stayed on screen under the new one (owner: *"ketika pindah ke tab rincian, tabel tidak hilang di
+        // awal-awal, baru hilang saat kedua kali"*). With no animation on a closed panel, presence lets it go at once.
+        // `!important` because the panel's own `animationStyle` sits in the utilities layer, which outranks a recipe —
+        // an important declaration in an earlier layer outranks it back.
+        base: { content: { _closed: { animationName: "none !important" } } },
         variants: {
           variant: {
             line: {
               trigger: {
+                transitionProperty: "color",
+                transitionDuration: "hover",
+                // A row WITH a sliding indicator draws no underline of its own — the travelling one replaces it. By the
+                // thickness, which nothing else sets, so this never has to out-rank the colour below.
+                "&:has(~ [data-part=indicator])": { "--indicator-thickness": "0px" },
                 _selected: {
                   color: "brand.fg",
+                  // BOLD TOO (owner, on the restock list: *"tab aktif perlu bold"*, then *"lebih baik iya"* for every
+                  // screen; a-selected-tab-is-bold) — the picked tab reads at a glance, not only by its colour.
+                  fontWeight: "bold",
                   _horizontal: { "--indicator-color": "colors.brand.solid" },
                   _vertical: { "--indicator-color": "colors.brand.solid" },
+                },
+              },
+              // THE LINE THAT SLIDES (`motion-is-small-quick-and-shared`) — put a `<Tabs.Indicator />` last in the list
+              // and ONE underline travels to the picked tab, rather than one per tab switching on and off. A row without
+              // one is drawn as before. On the `line` variant, not a new one: a new variant name needs Chakra's typegen,
+              // which this project does not run.
+              //
+              // The box spans the picked tab and moves with it (Zag reads its pace from --transition-duration); its
+              // ::after is the 2px rose underline, laid on the list's grey rule. It sits above the tabs, so it must not
+              // take their clicks.
+              indicator: {
+                bg: "transparent",
+                shadow: "none",
+                zIndex: "1",
+                pointerEvents: "none",
+                "--transition-duration": "durations.enter",
+                "--transition-timing-function": "ease-out",
+                _horizontal: {
+                  _after: {
+                    content: '""',
+                    position: "absolute",
+                    insetX: "0",
+                    bottom: "-1px",
+                    height: "2px",
+                    bg: "brand.solid",
+                  },
+                },
+                // A vertical row (an order's Info · Timeline · Penyelesaian) — the line on the list's end rule instead.
+                _vertical: {
+                  _after: {
+                    content: '""',
+                    position: "absolute",
+                    insetY: "0",
+                    insetEnd: "-1px",
+                    width: "2px",
+                    bg: "brand.solid",
+                  },
                 },
               },
             },
@@ -410,7 +602,7 @@ const customConfig = defineConfig({
       // Lato ships only 400 and 700 (no 500/600), so the levels are told apart by SIZE and COLOUR,
       // with bold as the single strong weight:
       //
-      //   page title      Heading md          22px  700  fg
+      //   page title      Heading md          22px  700  fg         (20px on a phone, Heading lg too)
       //   card title      Card.Title          18px  700  fg
       //   card subtitle   Card.Description    14px  400  fg.muted
       //   section         Heading sm          15px  700  fg
@@ -422,6 +614,11 @@ const customConfig = defineConfig({
         // Explicit bold: Chakra's `semibold` (600) only BECOMES 700 because Lato has no 600, and a rule
         // that works by accident is one somebody "fixes" into a different weight.
         base: { title: { fontWeight: "bold" } },
+        // A PHONE'S CARD IS PADDED LESS (owner, on Terima: *"padding default kebesaran di mobile"*,
+        // `a-phone-card-is-padded-less`) — Chakra's `md` card pads 24px a side, which on a phone sits inside the shell's
+        // 12px gutter and leaves a field 72px narrower than the screen. Below `md` (the phone shell, shell.ts) it is
+        // Chakra's own `sm` padding, 16px; from `md` the 24px stays. Header, body and footer all read the same variable.
+        variants: { size: { md: { root: { "--card-padding": { base: "spacing.4", md: "spacing.6" } } } } },
       },
       field: {
         base: {
@@ -491,6 +688,12 @@ const customConfig = defineConfig({
       radii: {
         control: { value: "0.5rem" }, //  8px
         card: { value: "0.75rem" }, // 12px
+      },
+      // The app's two beats (`motion-is-small-quick-and-shared`): a hover or a press answers in 120ms; something
+      // arriving takes 180ms.
+      durations: {
+        hover: { value: "120ms" },
+        enter: { value: "180ms" },
       },
     },
     semanticTokens: {
@@ -562,6 +765,29 @@ const customConfig = defineConfig({
             [TAILWIND.gray[800], TAILWIND.gray[300]],
           ),
         },
+        // ── WHAT A DRAFT SAYS MUST BE SENT, IN A COLOUR OF ITS OWN (owner: *"kasih card dan warna yang beda sendiri …
+        // tapi warna yang agak pudar saja"*, then *"jangan ungu"*, `the-draft-opens-in-the-order-form`) ──────────────────
+        //
+        // A faded SAND — a slip of paper from the marketplace, read while our products are picked. A warm neutral that no
+        // role in this app speaks: browner and duller than the warning amber, so it never reads as a ⚠, and nowhere near
+        // rose (acting), indigo (primary), emerald, sky or red. CATEGORICAL, so its own colour is right here.
+        //
+        //   light  bg #fbf7ef · border #eadfc8 · title #8a6d3b (4.9:1 on the bg)
+        //   dark   bg #1f1b14 · border #3d3426 · title #e3c48c
+        //
+        // The list itself stays in the body ink — it is read, word for word, against the marketplace.
+        draftHint: {
+          bg: { value: { _light: "#fbf7ef", _dark: "#1f1b14" } },
+          border: { value: { _light: "#eadfc8", _dark: "#3d3426" } },
+          fg: { value: { _light: "#8a6d3b", _dark: "#e3c48c" } },
+        },
+        // ── A PRICE ON A CARD, IN RED (owner, on Discover: *"keterangan harga kasih warna merah"*,
+        // `a-discover-price-is-red-and-unlabelled`) — the marketplace convention the people using this app sell under,
+        // where the price is the red figure on a product card. Its OWN token and not `error`: a price is not a fault, and
+        // a palette change to the error role must not repaint every price. Red 600 on white, red 400 on the dark ground.
+        price: {
+          fg: { value: { _light: TAILWIND.red[600], _dark: TAILWIND.red[400] } },
+        },
         // `teamType.<type>.badge` / `.avatar` / `.fg` — see TEAM TYPE COLOURS, above.
         teamType: {
           warehouse: teamTypeColour(["#fef3c7", "#fde68a", "#b45309"], ["#78350f", "#92400e", "#fcd34d"]),
@@ -569,6 +795,15 @@ const customConfig = defineConfig({
           root: teamTypeColour(["#dcfce7", "#bbf7d0", "#15803d"], ["#14532d", "#166534", "#86efac"]),
           admin: teamTypeColour(["#fee2e2", "#fecaca", "#b91c1c"], ["#7f1d1d", "#991b1b", "#fca5a5"]),
           others: teamTypeColour(["#f3f4f6", "#e5e7eb", "#374151"], ["#1f2937", "#374151", "#d1d5db"]),
+        },
+        // `rootTeamBadge.bg` / `.fg` — THE "BY ROOT TEAM" BADGE (an-override-shows-a-platform-badge,
+        // the-override-badge-is-accepted-as-by-root-team): a record Root or the System Administrator wrote inside a team
+        // they are not in. The ROOT TEAM's own green from TEAM TYPE COLOURS — the badge names the root team, and the
+        // switcher already paints it so — referenced, not copied, so the two cannot drift. Not a status role: an override
+        // is neither a fault nor a warning. Read only by RootTeamBadge (components/entity/ActorName).
+        rootTeamBadge: {
+          bg: { value: "{colors.teamType.root.badge}" },
+          fg: { value: "{colors.teamType.root.fg}" },
         },
         // Surfaces — page → card → inset. `--bg` / `--surface` / `--surface-2`. The status tints are
         // Chakra's own `bg.error` & co., pointed at the role ramps.
@@ -660,6 +895,20 @@ const customConfig = defineConfig({
     },
   },
   globalCss: {
+    // ── LESS MOTION, WHEN THE DEVICE ASKS (`motion-is-small-quick-and-shared`) — for anyone whose phone or OS is set to
+    // reduce motion, no animation plays, Chakra's own included, and every transition ends at once.
+    //
+    // ⚠ OFF, NOT SHORTENED. A 0.01ms animation still paints its first keyframe for a frame — an entering element at
+    // opacity 0 — and a 0.01ms transition holds the old value for a frame; that frame is exactly where a story reads a
+    // computed style. Worse, it gave a transition to every element that named a property with no duration, which had
+    // been instant. A looping animation (a spinner, a skeleton's pulse) stops either way. Zag's presence reads
+    // `animation-name: none` as "nothing to wait for", so dialogs and popovers still open and close.
+    "*, *::before, *::after": {
+      _motionReduce: {
+        animationName: "none !important",
+        transitionDuration: "0s !important",
+      },
+    },
     // Drive the page off the SEMANTIC tokens, not a hardcoded white/gray (#213). The old value pinned
     // the app to light and defeated dark mode outright; these two flip with the `.dark` class.
     "html, body": {

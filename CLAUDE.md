@@ -557,6 +557,7 @@ frontend/    React + TypeScript (Vite), Connect RPC client
 docs/business/    what the business needs — owner-written (HARD RULE 7)
 docs/technical/   how it gets built — owner-written (HARD RULE 7)
 docs/development_state/  how far each context has got — agent-written (HARD RULE 7)
+docs/acceptances/  the owner's Given-When-Then checklist per small feature (see Development lifecycle)
 guidelines/  programmer-authoritative service + code guidelines
 docs/faq/    the team FAQ — every question already asked, with its answer (see below)
 ```
@@ -621,7 +622,7 @@ it once a real domain service replaces it.
 | Run the whole dev stack (docker + API + UI) | `go run ./tools/san dev run` — one terminal, output prefixed per server, Ctrl-C stops all of it. Starts the Pub/Sub emulator too, and makes its topics and its PUSH subscriptions to the API (:8080) on every start, so every event consumer runs locally |
 | Run the API (`:8080`) | `cd backend && go run ./cmd/app_development` |
 | Build / vet / test Go | `go build ./... && go vet ./... && go test ./...` — **from the repo root**, so it covers `tools/` too |
-| Fetch / test a submodule package | `git submodule update --init` after a clone (the build needs it), then `cd backend/packages/<name> && go test ./...` — root `./...` never enters a nested module. A change there is committed and pushed **in the submodule first**, then committed here as a pointer move |
+| Fetch / test a submodule package | `git submodule update --init` after a clone (the build needs it), then `cd backend/pkgs/san_receipt_readers && go test ./...` — root `./...` never enters a nested module. A change there is committed and pushed **in the submodule first**, then committed here as a pointer move |
 | Migrations | `go run ./tools/san migrate <cmd> --service <svc>` |
 | Operations CLI (`san`) | `go run ./tools/san user reset-password --username <u>` — from the repo root |
 | Create the event topics + subscriptions | `go run ./tools/san pubsub ensure --project warehouse-dev --emulator` — **nothing else creates them** |
@@ -671,6 +672,10 @@ message TeamInfoUpdateRequest {
   request (cached ~1 min, invalidated on every membership change), so revoking a role takes
   effect without reissuing tokens.
 - **ROOT/ADMINISTRATOR in team 1** (the root team) bypass every scope check.
+- **The admin team MONITORS, read-only** — `ROLE_ADMIN_OWNER`/`ROLE_ADMIN_ADMINISTRATOR`, in a team they hold no role in,
+  pass only an RPC marked `option idempotency_level = NO_SIDE_EFFECTS` — in a WAREHOUSE or SELLING team only
+  (`TeamKinds`, never the root or an admin team), never as an AI agent; `san_auth.IsMonitor`). It is the ONE read marker — an agent's credential is held to it too — so a new RPC is marked
+  a read by reading its handler (no row, no event, no file), never by its name; an unmarked read fails closed for both.
 
 **Where it lives:** [backend/services/user_service/access_interceptors/](backend/services/user_service/access_interceptors/)
 — user_service owns identity and roles, so it owns the enforcement. Other services import it.
@@ -691,13 +696,21 @@ The generic primitives (JWT, reading the proto options, descriptor validation) a
   non-uint, nested, or duplicated. Each of those is silent at runtime otherwise.
 - **Server streams are authorized on their request; client and bidi streams are refused.** A server
   stream's token is checked from its headers before the handler runs, and its one request is checked
-  — policy, then scope — as connect-go reads it, before the handler's body sees it. ⚠ Its ctx carries
-  the identity and bearer, **not** the scope: a stream handler reads `team_id` off its own request.
+  — policy, then scope — as connect-go reads it, before the handler's body sees it. Its ctx carries the
+  identity and bearer from the start, and the scope, caller role and monitor mark once that request is
+  authorized — a `san_auth.StreamScope` the read fills — so `GetScope` / `GetCallerRole` / `IsOverride`
+  answer in a stream's body as in a unary call's.
   Client and bidi streams carry many messages and no one request, so they stay `Unimplemented`.
+- **An AI agent's bearer (`wha_…`) only calls a READ** — an RPC declared `option idempotency_level = NO_SIDE_EFFECTS;`
+  ([an-agent-only-reads-for-now](docs/business/mcp/context_decision.md#an-agent-only-reads-for-now)); anything else is refused
+  before the handler, and a one-team credential is held to its team's scope. ⚠ Offering a new read to agents (a tool in
+  [mcp_service](backend/services/mcp_service/)) means marking it — **and every RPC its handler calls with the forwarded
+  bearer**, or the tool fails for agents only. The OAuth that mints the bearer is `user_service/agent_oauth`
+  ([docs/services/mcp_service/rpc.md](docs/services/mcp_service/rpc.md)).
 - The role lookup uses **`.Find()`, never `.First()`** — `First` returns `ErrRecordNotFound` for
   a non-member, and every request resolves the root team, where almost nobody is a member.
 
-## Proto options carry policy — two of them so far
+## Proto options carry policy — five of them so far
 
 A recurring pattern in this system: **behaviour is declared on the proto message and read by
 reflection at runtime**, so the contract is readable from the `.proto` alone.
@@ -706,6 +719,9 @@ reflection at runtime**, so the contract is readable from the `.proto` alone.
 | --- | --- | --- | --- |
 | `warehouse.events.v1.event_config` | `MessageOptions` | 50001 | which Pub/Sub topic an event VARIANT belongs to |
 | `warehouse.role_base.v1.request_policy` *(planned)* | `MessageOptions` | 50002 | who may call an RPC (see the roling section above) |
+| `warehouse.analytic_base.v1.metric` | `MessageOptions` | 50003 | that a message is an analytic METRIC — its id, filters and groups (`docs/business/analytic/rpc_provide.md`); checked at startup by `san_metric.ValidateDescriptors` |
+| `warehouse.analytic_base.v1.metric_sort` | `FieldOptions` | 50003 | that a metric's number field can sort a report, and a rate's minimum sample |
+| `warehouse.analytic_base.v1.field_stat_type` | `FieldOptions` | 50004 | what kind of number a metric's field is — `QTY`, `CURRENCY`, `RATIO` or `POSITION` (a balance, never summed over time). Required on every number field, checked at startup; the screen formats by it and draws one graph per type |
 
 **The generated option package must be linked into the binary**, or `proto.HasExtension`
 silently returns false and the option appears absent. It reads as a logic bug; it is a linking
@@ -777,9 +793,9 @@ frontend/
       Layout.tsx      the picker: a breakpoint chooses desktop or mobile
       shell.ts        the breakpoint + the page canvas — both shells read them
       nav.ts          the menu, the "where am I" match, the bottom bar — SHARED
-      TeamSwitcher.tsx  shared: the sidebar's card, and the mobile top bar's chip
-      desktop/        DesktopLayout (sidebar + breadcrumb top bar), Sidebar
-      mobile/         MobileLayout (compact top bar), BottomNav, MenuSheet
+      TeamSwitcher.tsx  shared: the sidebar's card, and the phone tab bar's centre bubble
+      desktop/        DesktopLayout (sidebar beside the page, no top bar), Sidebar
+      mobile/         MobileLayout (the page and a bottom tab bar, no top bar), BottomNav, MenuSheet
     pages/<page>/
       index.tsx       THE page component — one directory per SCREEN
       components/     used by THIS page and nothing else
@@ -790,10 +806,13 @@ frontend/
 ```
 
 **A phone gets a DIFFERENT SHELL, not the desktop one squeezed.** `Layout` reads one media query
-(`useIsMobile`, Chakra's `md`) and mounts `DesktopLayout` — a persistent 258px sidebar beside a
-breadcrumb top bar — or `MobileLayout`: a compact top bar (team chip, screen name, notifications), and
-navigation moved to a **bottom tab bar** the thumb reaches, carrying this team's three destinations
-plus **More**, which opens the full menu as a full-screen sheet. There is no hamburger on a phone.
+(`useIsMobile`, Chakra's `md`) and mounts `DesktopLayout` — a persistent 258px sidebar beside the page,
+no top bar — or `MobileLayout`: the page with **no top bar either**, and navigation moved to a **bottom
+tab bar** the thumb reaches, carrying this team's destinations, the workspace bubble in its centre, and
+**More**, which opens the full menu as a sheet from the bottom. There is no hamburger on a phone. Neither
+shell names the screen over the page: the page's own title does, and the lit menu item or tab says where you are
+([the-desktop-shell-has-no-top-bar](docs/technical/frontend/context_decision.md#the-desktop-shell-has-no-top-bar),
+[the-phone-shell-has-no-top-bar](docs/technical/frontend/context_decision.md#the-phone-shell-has-no-top-bar)).
 
 - ⚠ **Exactly ONE shell mounts** — a JS breakpoint, never `hideFrom`/`hideBelow`. Hiding one with CSS
   renders both: two `<Outlet/>`s (every page mounted twice), two `navigation` landmarks, and two of
@@ -848,9 +867,10 @@ to see what exists; `graphify query "what shared components exist for <the thing
 | `datetime/` | 6 | the date/time family — the pickers, plus `PeriodGrainPicker`, the resolution a range is read at |
 | `entity/` | 6 | show a product / a team / a shop / a person the same way everywhere |
 | `badges/` | 6 | a status or a kind, in its ONE standard colour |
-| `feedback/` | 3 | what the app says back — `ConfirmDialog`, `RefreshOverlay`, `Toaster` |
-| `chrome/` | 3 | app furniture — `Logo`, `Pagination`, `ColorModeToggle` |
+| `feedback/` | 6 | what the app says back — `ConfirmDialog`, `EmptyHint`, `ListSkeleton`, `ReadyLine` (by a save button: the first thing missing, or ✓ ready), `RefreshOverlay`, `Toaster` |
+| `chrome/` | 9 | app furniture — `FilterBar`, `FilterChips`, `GrowingPager`, `SortableHeader`, `CompactActions` (a phone header's actions), `CopyText`, `Logo`, `Pagination`, `ColorModeToggle` |
 | `inputs/` | 3 | a typed value, formatted or masked — money, a password, a quantity |
+| `charts/` | 1 | a graph — `LineGraph`, on Chakra's `@chakra-ui/charts` ([a-chart-is-chakras-chart](docs/technical/frontend/context_decision.md#a-chart-is-chakras-chart)); a screen never draws Recharts itself |
 
 The **Storybook sidebar mirrors these folders one-for-one**, so "where does this live?" and "where do
 I find it?" have the same answer. A new component goes in the group it belongs to and its story's
@@ -891,7 +911,8 @@ native element is genuinely needed, get an explicit ask first.
 - **A quantity is [`QuantityInput`](frontend/src/components/inputs/QuantityInput.tsx)** — Chakra's
   NumberInput with a − and a + flanking the box. `<input type="number">` draws the browser's own 15px
   spinners, **changes its value when somebody scrolls past it**, and accepts `1e3`. The value stays a
-  STRING, so a cleared box is empty rather than 0.
+  STRING, so a cleared box is empty rather than 0 — and an empty box SHOWS its minimum (0 or 1) as the
+  placeholder ([a-quantity-field-shows-its-minimum-until-typed](docs/technical/frontend/context_decision.md#a-quantity-field-shows-its-minimum-until-typed)).
 
 **A picker over data that GROWS is a SEARCH SELECT** (owner). Chakra's `Combobox` — a field you type
 into — not a `Select` you scroll. The exception is a set that is **static AND small**: it stays a plain
@@ -908,7 +929,9 @@ list, because searching seven options you can already see in full is a keystroke
   screen is one somebody scrolls.
 - **Where the search RUNS depends on the size, not on the control.** A bounded-ish list loads whole and
   filters in the field (`ShopSelect`, `TeamSelect`); an unbounded one searches the server, debounced,
-  with a minimum term (`UserSelect`, `ProductSelect`). Both are the same control to the person using it.
+  with a minimum term (`UserSelect` over everyone, `ProductSelect`). Both are the same control to the person using it.
+  A `UserSelect` scoped to a TEAM is the exception: its members are bounded, so a click shows the first page with
+  nothing typed and typing narrows it on the server (owner, on a shop's access panel).
 - ⚠ **A combobox whose collection fills in LATE renders BLANK when it was prefilled.** Zag derives the
   input's text at machine init and thereafter only when `value` changes — so a value already set while
   the list is still in flight resolves against an empty collection and never recovers. Both search
@@ -917,7 +940,9 @@ list, because searching seven options you can already see in full is a keystroke
 - ⚠ **A search select searches ONLY what is typed** — spread `searchOnlyWhatIsTyped(filter)`
   ([lib/comboboxSearch.ts](frontend/src/lib/comboboxSearch.ts)) on the Root. Filtering on every `onInputValueChange`
   also filters on the picked label the machine writes into the field, so the panel reopens with one option
-  ([a-search-select-reopens-whole](docs/technical/frontend/context_decision.md#a-search-select-reopens-whole)).
+  ([a-search-select-reopens-whole](docs/technical/frontend/context_decision.md#a-search-select-reopens-whole)). That is EVERY
+  combobox, and an unbounded one opens on its first page — `ProductSelect` does
+  ([every-combobox-reopens-whole](docs/technical/frontend/context_decision.md#every-combobox-reopens-whole)).
 - **Clearing emits the "none" sentinel** (`0n`, or `undefined`) — never nothing. #131 again: a field
   that empties while the parent still holds the old id filters on a shop the screen no longer shows.
 
@@ -925,11 +950,13 @@ list, because searching seven options you can already see in full is a keystroke
 not a comment and not a sentence typed into each card. The screen declares a `PendingList` (`{ns, parts}`,
 one `pending.ts` per page); `<NotImplementedSummary list>` renders the folded strip at the top and
 `<NotImplemented list id>` the ⚠ + NUMBER on the control it belongs to. **The number is the position
-in the list**, so a badge and its row cannot drift, and removing an entry removes both. Four kinds,
+in the list**, so a badge and its row cannot drift, and removing an entry removes both. Five kinds,
 and they cost the reader different things: `dropped` (typed and thrown away), `sample` (invented
 figures), `derived` (real figures, unsettled rule), `missing` (not on screen at all, and a total is
-short because of it). The shared copy is the `pending.*` i18n namespace; each screen's own labels are
-`<ns>.pending.<id>.label|reason`.
+short because of it), `interim` (true and working, but read the long way — one call per row until a read for all
+exists, [an-interim-read-is-marked](docs/technical/frontend/context_decision.md#an-interim-read-is-marked)). The shared copy is the `pending.*` i18n namespace; each screen's own labels are
+`<ns>.pending.<id>.label|reason`. A part that goes **against a written business decision** says so in its mark — `conflict: true`, the decision
+in plain words at `<ns>.pending.<id>.conflict` ([a-conflict-with-a-business-decision-is-said-in-its-mark](docs/technical/frontend/context_decision.md#a-conflict-with-a-business-decision-is-said-in-its-mark)).
 
 **The marks can be switched off — in STORYBOOK ONLY** (owner, 2026-09-29). The toolbar's *Pending
 marks* global hides the badges and the strip together, so a layout is reviewable without the
@@ -944,6 +971,9 @@ More UI rules:
   or more), collapse them behind a single overflow trigger (a kebab `IconButton`, `MoreHorizontal`)
   opening a Chakra [`Menu`](https://chakra-ui.com/docs/components/menu) — not a row of buttons. **Every
   menu item carries a leading icon** (lucide via `<Icon>`). One or two actions may stay inline.
+  ⚠ **A disabled `Menu.Item` still fires its `onClick`** — Zag only skips *selecting* it, the DOM click goes through
+  (owner: *"hapus disabled masih bisa ku klik"*). Act through the menu's `onSelect`, or give a disabled item no
+  handler (`onClick={disabled ? undefined : …}`), and pin it with a story that clicks the disabled item.
 - **Destructive actions always confirm.** Delete, suspend, remove, reset — anything not trivially
   reversible — goes through a [`ConfirmDialog`](frontend/src/components/feedback/ConfirmDialog.tsx) (Chakra
   `Dialog`) before it runs. Never a bare one-click destructive button.
@@ -968,8 +998,10 @@ More UI rules:
   [one-context-per-column-and-never-three-lines](docs/technical/frontend/context_decision.md#one-context-per-column-and-never-three-lines).
 - **A phone gets its own arrangement, not the desktop's squeezed** (owner) — three rules, each a JS
   breakpoint (never CSS hiding):
-  - a **sticky header is ONE row** — back, the title, the status, `⋯`. Actions fold into `⋯` (even a
-    single one), and anything else (a deadline, a mark) moves to the first line under it;
+  - a **header is ONE row** — back, the title, the status, the actions. Actions are their **icons**, and
+    past two they all fold into `⋯` ([`CompactActions`](frontend/src/components/chrome/CompactActions.tsx),
+    [a-phone-header-action-is-an-icon](docs/technical/frontend/context_decision.md#a-phone-header-action-is-an-icon));
+    anything else (a deadline, a mark) moves to the first line under it;
   - a **wide table becomes one block per row** — names at full width, the arithmetic as a line
     (`Rp 48.000 × 2 · Toko Melati … Rp 96.000`), never five clamped columns in a scroll box;
   - a **filter strip is the search plus a Filter button** opening a bottom sheet of full-width controls
@@ -1009,6 +1041,11 @@ npm run build-storybook  # the static site (storybook-static/, gitignored)
 against a real Go server and a real Postgres, while a story pins ONE component with the API stubbed.
 A regression in `RackSelect` should fail here in a second, naming the component — not as a mysterious
 timeout in an order-flow spec.
+
+**A big page's stories are folders by the part of the screen** (owner) — `index.stories.tsx` holds Default and Mobile,
+`stories/<Part>.stories.tsx` one part each, `stories/kit.tsx` what they share; every story a short `name`
+([stories-are-grouped-by-the-part-of-the-screen](docs/technical/frontend/context_decision.md#stories-are-grouped-by-the-part-of-the-screen)) — every page over
+15 stories. ⚠ `title` AND `tags` are read statically: write both in each file, never only in the kit's spread.
 
 **Only `Pages/*` stories get the page gutter** (owner) — the shell's own gutter, applied by `preview.tsx` to
 those and to nothing else: `card` (12px) on a phone viewport, as `MobileLayout` has it, and `page` (20px) from
@@ -1050,6 +1087,9 @@ are set. Three things are centralised there on purpose:
   rare (e.g. `size="xs"` on a table row action).
 - **Semantic spacing tokens** — `field` / `card` / `section` / `page`. Components reference
   those, never raw spacing values, so the whole app's density is retuned in one place.
+- **A phone's card pads 16px, not 24px** (owner) — the card recipe's `md` size, below `md`
+  ([a-phone-card-is-padded-less](docs/technical/frontend/context_decision.md#a-phone-card-is-padded-less)). Never
+  re-pad a `Card.Body` per screen to get there.
 - **The palette is seven TONES, each a Tailwind colour** (owner): main **rose** (`brand`), primary
   **indigo** (`primary`), success **emerald**, warning **amber**, info **sky**, error **red**,
   plain **gray**. Each tone is a `colorPalette` of its own name, defined once in theme.ts.
@@ -1063,7 +1103,8 @@ are set. Three things are centralised there on purpose:
   told apart by SIZE and COLOUR with bold as the single strong weight: page title 22, card title 18,
   section 15, **field label 13 bold in `fg.label` with a red `*` when required**, helper text 12
   `fg.muted`. It is set on the `heading`, `card` and `field` recipes — ⚠ under `variants.size`, never
-  `sizes`, which Chakra v3 silently ignores.
+  `sizes`, which Chakra v3 silently ignores. **On a phone every title is 20** — the page title (`md`) and a detail
+  page's larger one (`lg`, 26 from `md`) alike ([every-phone-title-is-20px](docs/technical/frontend/context_decision.md#every-phone-title-is-20px)).
 - **Fields react in the main tone, thinly** (owner): hover and focus change the BORDER to
   `border.fieldHover` / `brand.focusRing`, with `focusVisibleRing: "none"` — Chakra's own ring plus a
   border reads as a 2px double line. `FIELD_OUTLINE` is applied by NAME to every recipe that draws a
@@ -1157,16 +1198,24 @@ says how many are not shown and where they live.
 **At the end of a pass, write the state report** — `docs/development_state/<big>/<small>.md`. It is
 written for the next agent, not for a person: what exists, what does not, what was decided.
 
+**Acceptances are made semi-automatically, and nothing outside that loop changes them** (owner) —
+[docs/acceptances/guide.md](docs/acceptances/guide.md). A row is written only by discussing one given + when with the
+owner, and a status changes only on the owner's instruction. A code change, a refactor, or an edit to a business or
+technical doc never rewrites a row. When the code disagrees with a then, report it in chat and leave the row alone.
+**An acceptance has no test file of its own:** the agent's check for a then goes in the regression spec of the WHEN's
+feature (create restock → `frontend/e2e/restock.spec.ts`).
+
 ## Git workflow
 
-All work happens on a single long-lived **`dev`** branch. Commit straight to `dev` — do **not**
-create a branch or a PR per task. The owner keeps `dev` checked out to preview the running app and
-review as work lands, so branch-switching just gets in the way.
+**Each developer works on a long-lived branch of their own** — Heri on `backup/inventory`, Toni on `thoni`
+([each-developer-works-on-their-own-branch](docs/business/project/member_decision.md#each-developer-works-on-their-own-branch)).
+Commit on the branch that is checked out, and **only when the owner says so** — finish the work, show what changed,
+ask. Do **not** create a branch or a PR per task. `dev` is no longer the shared branch (idle since 2026-10-12).
 
-- Keep `dev` green: `buf lint`, `go build/vet/test`, frontend typecheck, and the Playwright spec for
+- Keep the branch green: `buf lint`, `go build/vet/test`, frontend typecheck, and the Playwright spec for
   the work in hand should pass at each commit. CI runs the full suite.
-- Promote to `main` by merging `dev` → `main` **when the owner asks**. Never force-push `main`;
-  never push `main` or merge without an explicit ask.
+- Work moves between branches by a merge, **when the owner asks**. Never force-push `main`; never push
+  `main` or merge into it without an explicit ask.
 
 CI (`.github/workflows/ci.yml`) runs on push-to-`main` and every PR: buf lint + generated-drift
 check, `go build/vet/test`, frontend build, and Playwright e2e against Postgres + Redis service

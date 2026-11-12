@@ -31,8 +31,8 @@ async function login(page: Page, username: string, password: string) {
 // pushDraft calls OrderDraftPush the way the external app does — over Connect's JSON protocol, with
 // the logged-in person's own token, because the app authenticates as a user (there is no machine
 // identity in this system).
-async function pushDraft(page: Page, externalId: string) {
-  const status = await page.evaluate(async (id: string) => {
+async function pushDraft(page: Page, externalId: string, address?: Record<string, string>) {
+  const status = await page.evaluate(async ({ id, address }: { id: string; address?: Record<string, string> }) => {
     const token =
       window.sessionStorage.getItem("warehouse_revamp.token") ??
       window.localStorage.getItem("warehouse_revamp.token");
@@ -50,7 +50,10 @@ async function pushDraft(page: Page, externalId: string) {
           source: "e2e-scraper",
           externalId: id,
           customerName: "Budi",
-          shippingCost: "15000",
+          // The address as a marketplace writes it — plain names (an-address-is-plain-names); none by default.
+          address,
+          // No `platformTotal` on purpose — the list below names the missing sell price. (A draft carries no
+          // shipping money since selling 00027; the app's old `shippingCost` is gone from the payload.)
           items: [
             { externalSku: "MP-1", externalName: "Kaos Polos Hitam L", quantity: 2, unitPrice: "50000" },
           ],
@@ -59,7 +62,7 @@ async function pushDraft(page: Page, externalId: string) {
     );
 
     return res.status;
-  }, externalId);
+  }, { id: externalId, address });
 
   expect(status).toBe(200);
 }
@@ -80,15 +83,24 @@ test("Order drafts: a pushed draft appears, saying exactly what it still needs (
   const row = page.getByText(EXTERNAL_ID);
   await expect(row).toBeVisible();
 
-  // The scrape could not know our shop, our warehouse, or which product the title refers to — so the
-  // row names what is left rather than a bare "not ready". Under the reference, where the order list
-  // puts the stage: the first gap by name and the rest counted, every one of them on the badge's title
-  // (`the-draft-list-is-the-drafts-tab`).
+  // The scrape could not know our shop or our warehouse, read no address and no courier — so the row names what is
+  // left rather than a bare "not ready". Under the reference, where the order list puts the stage: the first gap by name
+  // and the rest counted, every one of them on the badge's title (`the-draft-list-is-the-drafts-tab`). This push also
+  // read no order date and no sell price, which Create refuses too. NO mapping gap and no "unmapped" count: a draft stores
+  // no mapping (the-drafts-list-counts-no-mapping) — Baris is the line count.
   const draftRow = page.getByTestId(/^draft-row-/).filter({ hasText: EXTERNAL_ID });
   const gaps = draftRow.getByTestId(/^draft-gaps-/);
-  await expect(gaps).toHaveText("Shop +2");
-  await expect(gaps).toHaveAttribute("title", /Warehouse/);
-  await expect(draftRow.getByText("1 of 1 unmapped")).toBeVisible();
+  await expect(gaps).toHaveText("Shop +5");
+  await expect(gaps).toHaveAttribute("title", "Shop · Warehouse · Address · Courier · Order date · Sell price");
+  await expect(draftRow.getByTestId(/^draft-lines-/)).toHaveText("1");
+  await expect(draftRow).not.toContainText(/unmapped/i);
+
+  // #16 — the Ready card is the server's set-wide ready_count, out of the same total as the Drafts card: no ⚠ and no
+  // "on this page". This draft is not ready, so it does not count.
+  const total = (await page.getByTestId("draft-summary-total-value").textContent())?.trim();
+  await expect(page.getByTestId("draft-summary-ready-value")).toHaveText(`0 of ${total}`);
+  await expect(page.getByTestId("draft-summary-ready")).not.toContainText("on this page");
+  await expect(page.locator('[data-testid^="not-implemented-"]')).toHaveCount(0);
 });
 
 // PRUNING IS THE OTHER HALF OF THIS SCREEN. Nothing expires, and an app pushing continuously fills
@@ -115,14 +127,14 @@ test("Order drafts: several are selected and deleted in one action (#195)", asyn
   await expect(page.getByTestId("order-drafts-empty")).toBeVisible();
 });
 
-// #196 — the detail screen, where scraped text becomes a real product.
+// A DRAFT OPENS IN THE ORDER FORM (the-draft-opens-in-the-order-form) — the draft's own page, with its row mapping,
+// Save and Promote (#196), was folded into /orders/new?draft=ID, which it seeds. A draft SAVED FROM THE FORM reopening
+// there is orders.spec.ts's; what only a PUSHED draft brings is checked here: the scrape as text above the products,
+// the buyer it carried, and the way to drop it.
 //
-// Deliberately NOT a full promote-through-the-UI run: promoting deducts stock, so that path needs a
-// category, a shop, a warehouse, a product AND a seeded stock level — the whole fixture chain
-// orders.spec.ts already builds and exercises. The backend's promote rules have their own unit tests
-// (#194). What only a browser can check is what this screen PUTS IN FRONT OF SOMEBODY: the evidence
-// beside the mapping, and a Promote button that says why it is disabled.
-test("Order drafts: the detail shows the scrape beside the mapping, and says why it cannot promote (#196)", async ({
+// Deliberately NOT a Create through the form: that needs a category, a shop, a warehouse, a product AND a seeded stock
+// level — the whole fixture chain orders.spec.ts already builds and exercises.
+test("Order drafts: a pushed draft opens in the order form, its scrape as text, and is deleted from there", async ({
   page,
 }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
@@ -135,23 +147,83 @@ test("Order drafts: the detail shows the scrape beside the mapping, and says why
   // The ROW opens the draft — clicked on its date, because the reference itself is a copy button and
   // copying must not navigate.
   await page.getByTestId(/^draft-row-/).filter({ hasText: ref }).getByTestId(/^draft-updated-/).click();
-  await expect(page.getByTestId("draft-detail-page")).toBeVisible();
+  await expect(page).toHaveURL(/\/orders\/new\?draft=\d+$/);
+  await expect(page.getByTestId("order-create-draft-ref")).toHaveText(`Draft ${ref}`);
 
-  // THE EVIDENCE OF WHAT WAS ORDERED, on screen and not replaced by the mapping. Without it nobody
-  // can tell a wrong match from a right one — which is the whole reason both halves live on the line.
-  await expect(page.getByTestId("draft-line-scraped-0")).toHaveText("Kaos Polos Hitam L");
-  await expect(page.getByTestId("draft-line-unmapped-0")).toBeVisible();
+  // THE EVIDENCE OF WHAT WAS ORDERED — the marketplace's own words, verbatim, above the products, and which app sent
+  // them. Nothing in it is copied into a line: a scraped title names no product of ours.
+  await expect(page.getByTestId("draft-product-hints-source")).toContainText("e2e-scraper");
+  await expect(page.getByTestId("draft-product-hint-0")).toHaveText(/^2 × Kaos Polos Hitam L · Rp\s?50\.000$/);
 
-  // Promote is refused, and the reasons are beside the button rather than behind a click.
-  await expect(page.getByTestId("draft-promote")).toBeDisabled();
-  await expect(page.getByTestId("draft-gaps")).toBeVisible();
+  // Seeded once from the draft; after that the form is the person's.
+  await expect(page.getByTestId("order-create-customer-name")).toHaveValue("Budi");
 
-  // A person's edit lands, and the app may never overwrite that field again.
-  await page.getByTestId("draft-customer-name").fill("Budi Santoso");
-  await page.getByTestId("draft-save").click();
-  await expect(page.getByTestId("draft-save")).toBeDisabled();
+  // A draft is finished here or left on the list as it is — no Save as Draft on it.
+  await expect(page.getByTestId("order-create-save-draft")).toHaveCount(0);
 
-  await pushDraft(page, ref);
-  await page.reload();
-  await expect(page.getByTestId("draft-customer-name")).toHaveValue("Budi Santoso");
+  // Dropping it confirms (destructive actions always confirm), then lands back on the list without it.
+  await page.getByTestId("order-create-delete-draft").click();
+  await expect(page.getByText(`Delete draft ${ref}?`)).toBeVisible();
+  await page.getByTestId("confirm-action").click();
+
+  await expect(page).toHaveURL(/\/order-drafts$/);
+  await expect(page.getByTestId(/^draft-row-/).filter({ hasText: ref })).toHaveCount(0);
+});
+
+// THE DRAFT'S ADDRESS IN THE FORM, through the real server (the-cs-edits-the-whole-address-before-create): the draft keeps
+// names only, and OrderDraftDetail asks region_service's RegionMatch in-process. "Kab. Aceh Selatan" names the e2e region
+// fixture's one place, so the dropdowns open PRE-FILLED in the region list's spelling; "Kota Aceh Selatan" (the place is
+// a Kabupaten) names none, so they open EMPTY. Either way the marketplace's text is shown beside them, and the street
+// line is seeded.
+test("Order drafts: a draft's address pre-fills the form when its names match one place, and stays empty otherwise", async ({
+  page,
+}) => {
+  await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+
+  const level = (name: string) => page.getByTestId(`address-${name}`).getByRole("combobox");
+
+  const certain = `${EXTERNAL_ID}-ADDR`;
+  await pushDraft(page, certain, {
+    provinsiName: "ACEH",
+    kabupatenName: "Kab. Aceh Selatan",
+    kecamatanName: "Bakongan",
+    desaName: "Keude Bakongan",
+    kodePos: "23773",
+    addressLine: "Jl. Merdeka 1",
+  });
+  await page.goto("/order-drafts");
+  await page.getByTestId(/^draft-row-/).filter({ hasText: certain }).getByTestId(/^draft-updated-/).click();
+
+  await expect(level("desa")).toHaveValue("Keude Bakongan");
+  await expect(level("provinsi")).toHaveValue("Aceh");
+  await expect(level("kabupaten")).toHaveValue("Kabupaten Aceh Selatan");
+  await expect(level("kecamatan")).toHaveValue("Bakongan");
+  await expect(page.getByTestId("address-line")).toHaveValue("Jl. Merdeka 1");
+  await expect(page.getByTestId("draft-address-text-place")).toHaveText(
+    "Keude Bakongan, Bakongan, Kab. Aceh Selatan, ACEH 23773",
+  );
+
+  const unsure = `${EXTERNAL_ID}-NOADDR`;
+  await pushDraft(page, unsure, {
+    provinsiName: "Aceh",
+    kabupatenName: "Kota Aceh Selatan",
+    kecamatanName: "Bakongan",
+    desaName: "Keude Bakongan",
+    addressLine: "Jl. Merdeka 2",
+  });
+  await page.goto("/order-drafts");
+  await page.getByTestId(/^draft-row-/).filter({ hasText: unsure }).getByTestId(/^draft-updated-/).click();
+
+  await expect(page.getByTestId("draft-address-text-street")).toHaveText("Jl. Merdeka 2");
+  await expect(page.getByTestId("address-line")).toHaveValue("Jl. Merdeka 2");
+  for (const name of ["provinsi", "kabupaten", "kecamatan", "desa"]) {
+    await expect(level(name)).toHaveValue("");
+  }
+
+  // Root's drafts are left as this spec found them — none.
+  await page.goto("/order-drafts");
+  await page.getByTestId("select-all-drafts").click();
+  await page.getByTestId("delete-selected-drafts").click();
+  await page.getByTestId("confirm-action").click();
+  await expect(page.getByTestId("order-drafts-empty")).toBeVisible();
 });

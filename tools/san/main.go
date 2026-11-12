@@ -8,9 +8,11 @@
 //	san region     reference data
 //	san user       operations on real data, through the real services
 //	san supplier   supplier_service one-shots — the move, the figures backfill
-//	san warehouse  warehouse_service one-shots — the fee carry-over
+//	san product    product_service one-shots — the product-code recompose
+//	san shop       selling_service one-shots — the rollout grant of every current CS
 //	san remote     serve this checkout to a coding agent (Connect RPC + MCP)
 //	san dev        set up and run the local stack — docker, the API and the UI, in one terminal
+//	san deploy     ship one service to Cloud Run — Cloud Build compiles it, nothing is migrated
 //
 // # Why one binary and not two
 //
@@ -79,9 +81,15 @@ func main() {
 			// Operations on real data, and the workspace server.
 			userCommand(),
 			supplierCommand(),
-			warehouseCommand(),
+			productCommand(),
+			shopCommand(),
+			reportCommand(),
+			documentCommand(),
 			pubsubCommand(),
 			remoteCommand(),
+
+			// Shipping a service to Cloud Run. It touches no database, so it never asks Local/Production.
+			deployCommand(),
 
 			// The local stack.
 			devCommand(),

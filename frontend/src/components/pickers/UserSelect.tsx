@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Combobox, Portal, useListCollection } from "@chakra-ui/react";
 import { useUserSearch } from "../../features/users/queries";
+import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 import { useDebounced } from "../../lib/useDebounced";
 import { UserItem } from "../entity/UserItem";
 
@@ -27,8 +28,11 @@ export interface UserSelectProps {
   // This is the "scope by team or all user" option (#56). Both are role-gated on the server. A list's
   // "who" filter is neither: it is PersonFilterSelect (a-who-filter-lists-the-people-on-its-rows).
   teamId?: bigint;
+  // Leave out suspended and erased members — for a picker that GIVES something inside a team (a shop grant), which
+  // never offers them (a-suspended-user-is-never-picked). Off by default: picking within a team to READ keeps them.
+  excludeSuspended?: boolean;
   // Drop the picker's OWN border and corner rounding so it can sit INSIDE a bordered group — a type
-  // segment fused to it, the way DateRangePicker fuses its date-field segment to its trigger. Without
+  // segment fused to it, as the restock list's [ Raised by ▾ │ person ] group has it. Without
   // it the group draws a box and the picker draws a second one inside it.
   //
   // The focus ring deliberately STAYS. It is the only thing that says which half of a fused control
@@ -37,9 +41,10 @@ export interface UserSelectProps {
 }
 
 // UserSelect is the shared user picker (#56): a Chakra Combobox whose options render with the
-// shared UserItem. Search is SERVER-side (min 2 characters) so it scales; it emits the selected
-// user id. Pass `teamId` to scope the search to one team's members, or omit it to search everyone.
-export const description = "Searchable user picker (Chakra Combobox, server-side) — options render with UserItem, emits a user id. Scopes to all users (SearchUser at the root team, for Root and the Administrator) by default, or to one team's members when given a teamId (UserList). Not for a list's who filter — that is PersonFilterSelect. Pass `flush` to drop its own border so it can sit inside a bordered group, e.g. fused to a role segment.";
+// shared UserItem. Search is SERVER-side so it scales; it emits the selected user id. Pass `teamId`
+// to scope the search to one team's members — offered on a click, nothing typed — or omit it to
+// search everyone, from 2 characters.
+export const description = "Searchable user picker (Chakra Combobox, server-side) — options render with UserItem, emits a user id. Scopes to all users (SearchUser at the root team, for Root and the Administrator, from 2 characters) by default, or to one team's members when given a teamId (UserList) — then a click shows the first 20 members with nothing typed, narrowed as you type. Not for a list's who filter — that is PersonFilterSelect. Pass `excludeSuspended` where the pick GIVES something (a shop grant) to leave out suspended and erased members. Pass `flush` to drop its own border so it can sit inside a bordered group, e.g. fused to a role segment.";
 
 export function UserSelect({
   value,
@@ -47,6 +52,7 @@ export function UserSelect({
   placeholder = "Search users by name or username",
   disabled,
   teamId,
+  excludeSuspended,
   flush,
 }: UserSelectProps) {
   const [input, setInput] = useState("");
@@ -64,16 +70,22 @@ export function UserSelect({
   // hand-rolled version turned any hiccup into "no users found", which is a different and wrong
   // answer to the question asked.
   const q = useDebounced(input.trim());
-  const results = useUserSearch({ teamId, q });
+  const results = useUserSearch({ teamId, q, excludeSuspended });
+
+  // A team's members are offered with nothing typed (useUserSearch); everyone needs 2 characters first.
+  const inTeam = teamId !== undefined && teamId > 0n;
+  const asks = inTeam || q.length >= 2;
 
   useEffect(() => {
-    set(q.length >= 2 ? (results.data ?? []) : []);
-  }, [q, results.data, set]);
+    set(asks ? (results.data ?? []) : []);
+  }, [asks, results.data, set]);
 
   return (
     <Combobox.Root
       collection={collection}
       disabled={disabled}
+      // A click opens the list — a team's members are already there.
+      openOnClick
       value={value !== undefined ? [value.toString()] : []}
       onValueChange={(e) => {
         // ⚠ CLEARING EMITS `undefined` — it does not do nothing (ShippingSelect's #131 lesson).
@@ -82,7 +94,9 @@ export function UserSelect({
         const picked = e.value[0];
         onChange?.(picked !== undefined ? BigInt(picked) : undefined);
       }}
-      onInputValueChange={(e) => setInput(e.inputValue)}
+      // Searches only what is typed — reopened after a pick, it offers every member again, not the picked one alone
+      // (a-search-select-reopens-whole).
+      {...searchOnlyWhatIsTyped(setInput)}
       data-testid="user-select"
     >
       <Combobox.Control>
@@ -101,7 +115,7 @@ export function UserSelect({
         <Combobox.Positioner>
           <Combobox.Content>
             <Combobox.Empty>
-              {input.trim().length < 2 ? "Type at least 2 characters" : "No users found"}
+              {!inTeam && input.trim().length < 2 ? "Type at least 2 characters" : "No users found"}
             </Combobox.Empty>
             {collection.items.map((user) => (
               <Combobox.Item

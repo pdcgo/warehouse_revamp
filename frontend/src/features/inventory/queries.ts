@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { personName } from "../../lib/users";
 import {
   inventoryClient,
   orderClient,
@@ -9,13 +10,10 @@ import {
   teamClient,
   userClient,
 } from "../../api/clients";
-import { key } from "../../api/queryClient";
-import {
-  productByIdsRowData,
-  productListRowData,
-  productsFromByIds,
-  productsFromList,
-} from "../products/adapt";
+import { create } from "@bufbuild/protobuf";
+import { key, listQuery } from "../../api/queryClient";
+import { productByIdsRowData, productsFromByIds } from "../products/adapt";
+import { ownerNames } from "../products/queries";
 import { teamByIdsRowData, teamsByIds } from "../teams/adapt";
 import { supplierByIdsRowData, suppliersFromByIds } from "../suppliers/adapt";
 import { publicUsersByIds, userByIdsRowData } from "../users/adapt";
@@ -37,62 +35,79 @@ import {
   stockCostLines,
   stockCostRowData,
   stockHistoryRowData,
-  stockListRowData,
-  stockLevelsFromList,
+  warehouseStockFromList,
+  warehouseStockListRowData,
 } from "./adapt";
 import type {
-  BatchReceiptResponse,
   StockBatch,
 } from "../../gen/warehouse/inventory/v1/inventory_pb";
-import type { Product } from "../../gen/warehouse/product/v1/product_pb";
+import { type Product, ProductSchema } from "../../gen/warehouse/product/v1/product_pb";
+import type { Team } from "../../gen/warehouse/team/v1/team_pb";
+import type { Costs } from "../orders/lines";
+import { useDebounced } from "../../lib/useDebounced";
 
 // The inventory screens' reads (#176).
 
-// One page of a warehouse's catalogue, with the on-hand level for each row.
+/** One row of the Stock screen, ready to draw: the product (as the Adjust and Move dialogs take it), its owner's name, and its units here. */
+export interface StockScreenRow {
+  product: Product;
+  /** The selling team that owns it — "" when the name could not be read; the row keeps its code. */
+  ownerName: string;
+  /** Its seller archived it; units of it may still sit here, so it stays listed, labelled. */
+  archived: boolean;
+  onHand: bigint;
+}
+
+// THE STOCK SCREEN (the-stock-screen-lists-what-the-warehouse-has-held): one page of every product with a batch in this
+// warehouse — any team's, at 0 or not, archived ones flagged — each with its units on hand here, searched by name or code
+// ON THE SERVER (`q`: "" lists all; the caller sends a term only from its second character), by name. ONE read,
+// InventoryService.WarehouseStockList: inventory knows what has been here and how much is left, product_service names it.
 //
-// Both calls in one query function, as the old effect had them: a product row without its count is
-// not a stock screen, and rendering the names first would show a column of blanks that reads as
-// "zero" rather than "still loading".
+// It used to be the warehouse TEAM's own catalogue (ProductList scoped to the warehouse) joined to a fixed page of levels —
+// always empty for a real warehouse, which owns no products.
 //
-// The levels call asks for ONE large page rather than matching the product pager — it is a lookup
-// table for the rows on screen, not a list in its own right.
+// The owners are named best-effort through the shared team-name cache (ownerNames, as the warehouse picker does): a name
+// is a label, so a failed lookup leaves the column blank rather than the page.
+//
+// `listQuery`: a page, a term and a page size refine the same question, so the rows stay up behind a RefreshOverlay.
 export function useWarehouseStock(args: {
   warehouseId: bigint | undefined;
   q: string;
   page: number;
   pageSize: number;
-  levelLimit: number;
 }) {
-  const { warehouseId, q, page, pageSize, levelLimit } = args;
+  const { warehouseId, q, page, pageSize } = args;
+  const client = useQueryClient();
 
   return useQuery({
-    queryKey: key.inventory(warehouseId, { q, page, pageSize }),
+    ...listQuery,
+    queryKey: key.inventory(warehouseId, { stock: "held", q, page, pageSize }),
     enabled: warehouseId !== undefined,
     queryFn: async () => {
-      const [productRes, stockRes] = await Promise.all([
-        productClient.productList({
-          teamId: warehouseId!,
-          filter: { q },
-          dataRequest: productListRowData(),
-          page: { page, limit: pageSize },
-        }),
-        inventoryClient.stockList({
-          warehouseId: warehouseId!,
-          dataRequest: stockListRowData(),
-          page: { page: 1, limit: levelLimit },
-        }),
-      ]);
+      const res = await inventoryClient.warehouseStockList({
+        warehouseId: warehouseId!,
+        filter: { q },
+        dataRequest: warehouseStockListRowData(),
+        page: { page, limit: pageSize },
+      });
 
-      const onHand = new Map<string, bigint>();
-      for (const level of stockLevelsFromList(stockRes)) {
-        onHand.set(level.productId.toString(), level.onHand);
-      }
+      const held = warehouseStockFromList(res);
+      const owners = await ownerNames(client, held.map((row) => row.product.teamId));
 
-      return {
-        products: productsFromList(productRes.items, productRes.ids),
+      const rows: StockScreenRow[] = held.map(({ product, onHand }) => ({
+        product: create(ProductSchema, {
+          id: product.id,
+          teamId: product.teamId,
+          productCode: product.productCode,
+          name: product.name,
+          archived: product.archived,
+        }),
+        ownerName: owners[product.teamId.toString()] ?? "",
+        archived: product.archived,
         onHand,
-        totalItems: Number(productRes.pageInfo?.totalItems ?? 0n),
-      };
+      }));
+
+      return { rows, totalItems: Number(res.pageInfo?.totalItems ?? 0n) };
     },
   });
 }
@@ -216,7 +231,7 @@ export function useWarehouseProduct(args: {
         try {
           const users = publicUsersByIds(await userClient.userByIDs({ filter: { ids: actorIds }, dataRequest: userByIdsRowData() }));
           for (const [id, u] of Object.entries(users)) {
-            actorNames.set(id, u.name || u.username);
+            actorNames.set(id, personName(u));
           }
         } catch {
           // leave the map empty — the By column falls back to "#id".
@@ -227,7 +242,7 @@ export function useWarehouseProduct(args: {
         product,
         ownerName,
         places: productPlacesFlat(placesRes),
-        unitCost: cost?.unitCost ?? 0n,
+        unitCost: cost?.unitCost ?? 0,
         costKnown: cost !== undefined,
         lastOpname: opnameRows[0] ?? null,
         history: historyRows,
@@ -309,8 +324,9 @@ export function useProductPlaces(args: { warehouseId: bigint | undefined; produc
   });
 }
 
-// How many of each product a pick from THIS warehouse would find right now — what the order form
-// shows beside each line before it promises goods to a buyer.
+// How many of each product a pick from THIS warehouse would find right now — what the transfer form
+// shows beside each line. (The order form and the draft page read `useStockTakeQuote` below instead: one
+// answer for the stock AND the cost of what the take would draw, an-order-is-costed-at-what-leaves-the-shelf.)
 //
 // ⚠ `StockAvailability`, deliberately NOT `OwnerStockByIds`. The owner figure derives ownership from
 // the restock a unit arrived on, so stock that reached a shelf any other way (a direct receive, an
@@ -388,36 +404,90 @@ export function useAvailabilityByWarehouse(args: {
   });
 }
 
-// The HPP — what each product COST at a warehouse — for a whole set of products at once.
+/** The order form's draw, and the warehouse it was asked of — a previous answer is never another building's. */
+export interface TakeQuote {
+  warehouseId: bigint;
+  costs: Costs;
+}
+
+// StockTakeQuote takes at most this many lines; a longer form is asked in pieces, each product in exactly one.
+const QUOTE_LINES_MAX = 100;
+
+// How long a quantity must sit still before it is priced. A person typing "12" passes through "1" — one ask, not two.
+const QUOTE_SETTLE_MS = 300;
+
+// WHAT THE ORDER ON SCREEN WOULD DRAW, line by line (an-order-is-costed-at-what-leaves-the-shelf): each product's
+// cost as the take would draw it — the owner's batches oldest first — the batches behind it, and what the warehouse
+// holds for it. The take's own selection, read-only, so the form's line costs, invoice, margin and warehouse fee are
+// the figures the order will freeze, unless another order takes the same units first. The shelf's AVERAGE
+// (`StockCost`) is never an order's cost any more; it values the stock that stays.
 //
-// The same read `OrderCreate` uses to freeze `unit_cost` on every line (#74), so what the order form
-// shows before placing is what the order records after. A separate hook from `useStockAvailability`
-// rather than one call returning both: they answer different questions and fail independently, and a
-// cost read failing must not blank the stock figures beside it.
+// ONE PRODUCT, ONE ASK: the take wants each product once, so lines of the same product (by hand and inside a bundle,
+// or two draft rows mapped to it) are asked for as their sum — `lineTotal` then gives each line its share.
 //
-// ⚠ A cost of 0 means UNKNOWN — the warehouse has no restock history for that product — never "free".
-// Callers must show it as unknown rather than as a price, or an order books goods as if they cost
-// nothing.
-export function useStockCosts(args: {
+// KEYED ON THE QUANTITIES, SETTLED FIRST. A changed quantity is a different draw, so it is a different question; it is
+// asked once the typing pauses (`useDebounced`, the app's one delay), not per keystroke.
+//
+// ⚠ NOT `listQuery`, NOT PLAIN: the fee quote's own rule. While a new quantity is being priced the PREVIOUS draw stays
+// on screen — the same question asked of a new basis, so the lines do not blank under the person typing — but never
+// across warehouses, where the previous figures would be another building's. The caller marks the kept answer busy.
+//
+// UNKNOWN is not zero: no warehouse, still loading or failed leaves `data` undefined, and a product the answer does
+// not name was not asked about yet. Neither is ever drawn as a confident Rp 0.
+export function useStockTakeQuote(args: {
   teamId: bigint | undefined;
   warehouseId: bigint;
-  productIds: bigint[];
+  lines: { productId: bigint; quantity: string }[];
 }) {
-  const { teamId, warehouseId, productIds } = args;
+  const { teamId, warehouseId } = args;
 
-  const ids = Array.from(new Set(productIds.filter((id) => id > 0n).map((id) => id.toString()))).sort();
+  const merged = new Map<string, number>();
+  for (const line of args.lines) {
+    const qty = Number(line.quantity);
+    if (line.productId <= 0n || !Number.isInteger(qty) || qty < 1) continue;
+
+    const id = line.productId.toString();
+    merged.set(id, (merged.get(id) ?? 0) + qty);
+  }
+
+  // The question as a string, sorted: the same lines in another order are the same draw.
+  const asked = [...merged.entries()]
+    .sort(([a], [b]) => (BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0))
+    .map(([id, qty]) => `${id}x${qty}`)
+    .join(",");
+  const settled = useDebounced(asked, QUOTE_SETTLE_MS);
 
   return useQuery({
-    queryKey: key.inventory(teamId, { costs: warehouseId.toString(), ids }),
-    enabled: teamId !== undefined && warehouseId > 0n && ids.length > 0,
-    queryFn: async () => {
-      const res = await inventoryClient.stockCost({
-        teamId: teamId!,
-        filter: { warehouseId, ids: ids.map((id) => BigInt(id)) },
-        dataRequest: stockCostRowData(),
+    queryKey: key.inventory(teamId, { takeQuote: warehouseId.toString(), lines: settled }),
+    enabled: teamId !== undefined && warehouseId > 0n && settled !== "",
+    placeholderData: (previous: TakeQuote | undefined) =>
+      previous?.warehouseId === warehouseId ? previous : undefined,
+    queryFn: async (): Promise<TakeQuote> => {
+      const lines = settled.split(",").map((part) => {
+        const [id, qty] = part.split("x");
+        return { productId: BigInt(id!), quantity: BigInt(qty!) };
       });
 
-      return new Map(stockCostLines(res).map((line) => [line.productId.toString(), line.unitCost]));
+      const pieces: (typeof lines)[] = [];
+      for (let i = 0; i < lines.length; i += QUOTE_LINES_MAX) pieces.push(lines.slice(i, i + QUOTE_LINES_MAX));
+
+      const answers = await Promise.all(
+        pieces.map((piece) => inventoryClient.stockTakeQuote({ teamId: teamId!, warehouseId, lines: piece })),
+      );
+
+      const costs: Costs = new Map();
+
+      for (const item of answers.flatMap((answer) => answer.items)) {
+        costs.set(item.productId.toString(), {
+          quantity: item.quantity,
+          available: item.available,
+          total: item.totalCost,
+          unitCost: item.unitCost,
+          batches: item.batches.map((b) => ({ quantity: b.quantity, unitCost: b.unitCost })),
+        });
+      }
+
+      return { warehouseId, costs };
     },
   });
 }
@@ -483,6 +553,8 @@ export function useWarehouseBatches(args: {
   const { warehouseId, search, supplierId, expiry, dateField, fromUnix, toUnix, page, pageSize } = args;
 
   return useQuery({
+    // A page turn, a search or a filter REFINES the same list, so the previous rows stay while it refetches (RULE 10).
+    ...listQuery,
     queryKey: key.inventory(warehouseId, {
       batchList: "all",
       search,
@@ -513,6 +585,8 @@ export function useWarehouseBatches(args: {
       // Resolve the owning team NAME for each row's product, best-effort — product → team, both
       // batched into one call each. An unresolved id simply leaves the cell blank.
       const ownerByProduct = new Map<string, string>();
+      // The owning team itself, for TeamItem — avatar, name and type, the way a team is shown everywhere.
+      const teamByProductId = new Map<string, Team>();
       const productIds = [...new Set(res.batches.map((b) => b.productId).filter((id) => id > 0n))];
       if (productIds.length > 0) {
         try {
@@ -531,8 +605,9 @@ export function useWarehouseBatches(args: {
               await teamClient.teamByIds({ filter: { ids: teamIds }, dataRequest: teamByIdsRowData() }),
             );
             for (const [productId, teamId] of teamByProduct) {
-              const name = teams[teamId.toString()]?.name;
-              if (name) ownerByProduct.set(productId, name);
+              const team = teams[teamId.toString()];
+              if (team?.name) ownerByProduct.set(productId, team.name);
+              if (team) teamByProductId.set(productId, team);
             }
           }
         } catch {
@@ -540,7 +615,7 @@ export function useWarehouseBatches(args: {
         }
       }
 
-      return { res, ownerByProduct };
+      return { res, ownerByProduct, teamByProductId };
     },
   });
 }
@@ -558,6 +633,8 @@ export interface BatchDetail {
   // The catalogue entry, for the header's Move / Adjust dialogs (they take a full Product). Best-effort.
   product: Product | null;
   ownerName: string;
+  // The owning team itself, for TeamItem's small avatar beside its name (a-team-of-a-known-type-shows-no-badge).
+  owner: Team | null;
   rackCodes: Map<string, string>;
   // NB: the placements themselves are their OWN paged read (useBatchPlacements, #218), so they can page
   // independently of this aggregate — rackCodes still lives here to resolve their labels.
@@ -584,6 +661,7 @@ export function useBatchDetail(args: { warehouseId: bigint | undefined; batchId:
           batch: null,
           product: null,
           ownerName: "",
+          owner: null,
           rackCodes: new Map(),
           supplierName: "",
           acceptedByName: "",
@@ -608,6 +686,7 @@ export function useBatchDetail(args: { warehouseId: bigint | undefined; batchId:
       // kept for the header's Move / Adjust dialogs.
       let product: Product | null = null;
       let ownerName = "";
+      let owner: Team | null = null;
       try {
         const found = await productClient.productByIds({
           teamId: warehouseId!,
@@ -623,11 +702,13 @@ export function useBatchDetail(args: { warehouseId: bigint | undefined; batchId:
               dataRequest: teamByIdsRowData(),
             }),
           );
-          ownerName = teams[ownerTeamId.toString()]?.name ?? "";
+          owner = teams[ownerTeamId.toString()] ?? null;
+          ownerName = owner?.name ?? "";
         }
       } catch {
         product = null;
         ownerName = "";
+        owner = null;
       }
 
       // Restock info (#218): the supplier who delivered it, and who accepted it — names resolved
@@ -659,7 +740,7 @@ export function useBatchDetail(args: { warehouseId: bigint | undefined; batchId:
           const users = publicUsersByIds(await userClient.userByIDs({ filter: { ids: [actorId] }, dataRequest: userByIdsRowData() }));
           const u = users[actorId.toString()];
           // "Name (username)"; fall back to the username alone when no display name is set.
-          acceptedByName = u ? (u.name ? `${u.name} (${u.username})` : u.username) : "";
+          acceptedByName = u ? (u.name ? `${u.name} (${u.username})` : personName(u)) : "";
         } catch {
           acceptedByName = "";
         }
@@ -669,6 +750,7 @@ export function useBatchDetail(args: { warehouseId: bigint | undefined; batchId:
         batch,
         product,
         ownerName,
+        owner,
         rackCodes,
         supplierName,
         acceptedByName,
@@ -740,70 +822,6 @@ export function useBatchHistory(args: {
         page: { page, limit: pageSize },
       });
       return { movements: movementsFromList(res), pageInfo: res.pageInfo };
-    },
-  });
-}
-
-// The goods-received receipt for one delivery (#219) — the printable document. The read returns ids;
-// the page needs names, so resolve the destination warehouse (a team) and the two actors here,
-// best-effort. Supplier and the restock CREATOR are not resolvable/captured yet — see the page.
-export interface BatchReceipt {
-  data: BatchReceiptResponse | null;
-  warehouseName: string;
-  actorNames: Map<string, string>;
-  rackCodes: Map<string, string>;
-}
-
-export function useBatchReceipt(args: { warehouseId: bigint | undefined; deliveryId: bigint }) {
-  const { warehouseId, deliveryId } = args;
-
-  return useQuery<BatchReceipt>({
-    queryKey: key.inventory(warehouseId, { receipt: deliveryId.toString() }),
-    enabled: warehouseId !== undefined && deliveryId > 0n,
-    queryFn: async () => {
-      const res = await inventoryClient.batchReceipt({ teamId: warehouseId!, deliveryId });
-
-      const rackCodes = new Map<string, string>();
-      try {
-        const racks = await rackClient.rackList({
-          teamId: warehouseId!,
-          dataRequest: rackListRowData(),
-          page: { page: 1, limit: 200 },
-        });
-        for (const r of racksFromList(racks.items, racks.ids)) {
-          rackCodes.set(r.id.toString(), r.code);
-        }
-      } catch {
-        // leave empty — a line's rack falls back to "#id".
-      }
-
-      let warehouseName = "";
-      try {
-        const teams = teamsByIds(
-          await teamClient.teamByIds({
-            filter: { ids: [res.warehouseId] },
-            dataRequest: teamByIdsRowData(),
-          }),
-        );
-        warehouseName = teams[res.warehouseId.toString()]?.name ?? "";
-      } catch {
-        warehouseName = "";
-      }
-
-      const actorNames = new Map<string, string>();
-      const actorIds = [...new Set([res.createdBy, res.acceptedBy].filter((id) => id > 0n))];
-      if (actorIds.length > 0) {
-        try {
-          const users = publicUsersByIds(await userClient.userByIDs({ filter: { ids: actorIds }, dataRequest: userByIdsRowData() }));
-          for (const [id, u] of Object.entries(users)) {
-            actorNames.set(id, u.name || u.username);
-          }
-        } catch {
-          // leave empty — the page falls back to "#id".
-        }
-      }
-
-      return { data: res, warehouseName, actorNames, rackCodes };
     },
   });
 }

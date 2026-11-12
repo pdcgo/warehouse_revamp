@@ -10,6 +10,7 @@
 import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { ExpenseKind } from "../src/gen/warehouse/expense/v1/expense_pb";
 import { Marketplace } from "../src/gen/warehouse/marketplace/v1/marketplace_pb";
+import { ShopStatus } from "../src/gen/warehouse/selling/v1/selling_pb";
 import { OrderStatus } from "../src/gen/warehouse/selling/v1/order_pb";
 import { SettlementType } from "../src/gen/warehouse/settlement/v1/settlement_pb";
 import {
@@ -18,6 +19,7 @@ import {
   UploadedFileStatus,
 } from "../src/gen/warehouse/settlement_importer/v1/settlement_importer_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
+import { addDays, jakartaToday } from "../src/lib/jakartaDay";
 
 // ── Teams ───────────────────────────────────────────────────────────────────────────────────────
 //
@@ -44,15 +46,15 @@ export const teams = [
 
 // ── Shops ───────────────────────────────────────────────────────────────────────────────────────
 export const shops = [
-  { id: 21n, teamId: 12n, name: "Melati Official", shopCode: "MEL-SHP", marketplace: Marketplace.SHOPEE, description: "", deleted: false },
-  { id: 22n, teamId: 12n, name: "Melati Store", shopCode: "MEL-TOK", marketplace: Marketplace.TOKOPEDIA, description: "", deleted: false },
-  { id: 23n, teamId: 12n, name: "Melati Grosir", shopCode: "MEL-LAZ", marketplace: Marketplace.LAZADA, description: "", deleted: false },
+  { id: 21n, teamId: 12n, name: "Melati Official", shopCode: "MEL-SHP", marketplace: Marketplace.SHOPEE, description: "", status: ShopStatus.OPEN, closedAtUnix: 0n },
+  { id: 22n, teamId: 12n, name: "Melati Store", shopCode: "MEL-TOK", marketplace: Marketplace.TOKOPEDIA, description: "", status: ShopStatus.OPEN, closedAtUnix: 0n },
+  { id: 23n, teamId: 12n, name: "Melati Grosir", shopCode: "MEL-LAZ", marketplace: Marketplace.LAZADA, description: "", status: ShopStatus.OPEN, closedAtUnix: 0n },
   // Kenanga's storefront, so the OTHER selling team's orders can name a shop that exists rather than
   // a dangling id. Appended for the same reason as the team above.
-  { id: 24n, teamId: 13n, name: "Kenanga Official", shopCode: "KEN-TOK", marketplace: Marketplace.TOKOPEDIA, description: "", deleted: false },
+  { id: 24n, teamId: 13n, name: "Kenanga Official", shopCode: "KEN-TOK", marketplace: Marketplace.TOKOPEDIA, description: "", status: ShopStatus.OPEN, closedAtUnix: 0n },
   // Melati's TikTok storefront — the settlement importer reads Shopee and TikTok statements, and this is
   // the only way a story reaches the TikTok import. Appended, so every index above still holds.
-  { id: 25n, teamId: 12n, name: "Melati TikTok", shopCode: "MEL-TIK", marketplace: Marketplace.TIKTOK, description: "", deleted: false },
+  { id: 25n, teamId: 12n, name: "Melati TikTok", shopCode: "MEL-TIK", marketplace: Marketplace.TIKTOK, description: "", status: ShopStatus.OPEN, closedAtUnix: 0n },
 ];
 
 // ── Suppliers ───────────────────────────────────────────────────────────────────────────────────
@@ -92,6 +94,16 @@ export const users = [
   // A SECOND Ani, in no team — two people one name apart, told apart only by the phone ending
   // (a-result-shows-the-phones-last-four-digits).
   { id: 68n, username: "anil", name: "Ani Lestari", email: "anil@example.test", phoneNumber: "081377778888", isSuspended: false, avatarUrl: "" },
+];
+
+// A FORMER USER (erase-keeps-the-row): Gudang Pusat's staff member removed two days ago (userStub's BASE_LOG) and since
+// erased — the name blanked, the username replaced with `erased<id>`. Kept OUT of `users`, so no list, search or count
+// above changes: only a name lookup (UserByIDs) finds them, which is exactly where a record still names them. Every
+// screen must read them as "Former user #69", never `erased69`. A story points a record at them with the stub's
+// `…ForStory` helper.
+export const FORMER_USER_ID = 69n;
+export const formerUsers = [
+  { id: FORMER_USER_ID, username: `erased${FORMER_USER_ID}`, name: "", email: "", phoneNumber: "", isSuspended: true, avatarUrl: "" },
 ];
 
 // PublicUser is the narrower shape a name lookup and the search return — no email, and of the phone only its last
@@ -149,13 +161,13 @@ const anggrek = ANGGREK_NAMES.flatMap((name, i) =>
   (["Satuan", "Karton"] as const).map((pack, j) => ({
     id: BigInt(700 + i * 2 + j),
     teamId: 15n,
-    sku: `SKU-ANG-${String(i * 2 + j + 1).padStart(3, "0")}`,
+    productCode: `SL-03-ANG-${String(i * 2 + j + 1).padStart(3, "0")}`,
     name: `${name} — ${pack}`,
     description: "",
     categoryId: 54n,
     defaultImageUrl: "",
     defaultImageThumbnailUrl: "",
-    deleted: false,
+    archived: false,
     crossMarkupBps: 0,
     crossLocked: false,
     reservedStock: 0,
@@ -181,20 +193,23 @@ const RICE_PICTURE = `data:image/svg+xml;utf8,${encodeURIComponent(
 )}`;
 
 export const products = [
+  // A 10% CROSS MARKUP (the-cross-markup-belongs-to-the-product) — so a team selling Gudang Pusat's Kopi is invoiced
+  // over its HPP, and the order form's invoice can be pinned to the PRODUCT's rate. Teh beside it carries none, which
+  // makes a draft holding both (202) one owner at two rates.
   {
-    id: 71n, teamId: 11n, sku: "SKU-KOPI-250", name: "Kopi Arabika 250g",
+    id: 71n, teamId: 11n, productCode: "SKU-KOPI-250", name: "Kopi Arabika 250g",
     description: "", categoryId: 51n, defaultImageUrl: "", defaultImageThumbnailUrl: "",
-    deleted: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 2,
+    archived: false, crossMarkupBps: 1000, crossLocked: false, reservedStock: 2,
   },
   {
-    id: 72n, teamId: 11n, sku: "SKU-TEH-100", name: "Teh Melati 100g",
+    id: 72n, teamId: 11n, productCode: "SKU-TEH-100", name: "Teh Melati 100g",
     description: "", categoryId: 51n, defaultImageUrl: "", defaultImageThumbnailUrl: "",
-    deleted: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0,
+    archived: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0,
   },
   {
-    id: 73n, teamId: 13n, sku: "SKU-GULA-1K", name: "Gula Pasir 1kg",
+    id: 73n, teamId: 13n, productCode: "SKU-GULA-1K", name: "Gula Pasir 1kg",
     description: "", categoryId: 54n, defaultImageUrl: "", defaultImageThumbnailUrl: "",
-    deleted: false, crossMarkupBps: 150, crossLocked: false, reservedStock: 0,
+    archived: false, crossMarkupBps: 150, crossLocked: false, reservedStock: 0,
   },
   // ⚠ APPENDED, like the teams above — several stories index this list positionally.
   //
@@ -202,14 +217,30 @@ export const products = [
   // makes the picker's three tabs provable as a PARTITION: without a non-priority other-team product,
   // "Other" and "Priority" would be indistinguishable from "everyone else" and "everyone else".
   {
-    id: 74n, teamId: 12n, sku: "SKU-BERAS-5K", name: "Beras Pandan Wangi 5kg",
+    id: 74n, teamId: 12n, productCode: "SKU-BERAS-5K", name: "Beras Pandan Wangi 5kg",
     description: "", categoryId: 54n, defaultImageUrl: RICE_PICTURE, defaultImageThumbnailUrl: RICE_PICTURE,
-    deleted: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0,
+    archived: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0,
   },
   // ⚠ LAST, and that is load-bearing rather than tidiness. The stub filters this array in order, so
   // the four named products above keep the first rows of every page-1 they appear on — a story that
   // ticks product 74 on the "Other" tab would otherwise have to page to find it.
   ...anggrek,
+  // MORE OF TEAM 12'S OWN CATALOGUE — with Beras alone, a restock's picker offered one product and a restock of several
+  // could not be built in a story (owner: *"di halaman ini aku tidak bisa multi produk … maksudku di storynya"*).
+  // After Anggrek, so every row above keeps its place.
+  //
+  // ⚠ THE WHOLE LIST IS 50 NOW, and the discover page's `FiftyPerPageHoldsTheCatalogue` holds it on one page of 50. A
+  // product added past this one is a second page there — change that story with it.
+  {
+    id: 75n, teamId: 12n, productCode: "SKU-TEPUNG-1K", name: "Tepung Terigu 1kg",
+    description: "", categoryId: 54n, defaultImageUrl: "", defaultImageThumbnailUrl: "",
+    archived: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0,
+  },
+  {
+    id: 76n, teamId: 12n, productCode: "SKU-KECAP-600", name: "Kecap Manis 600ml",
+    description: "", categoryId: 54n, defaultImageUrl: "", defaultImageThumbnailUrl: "",
+    archived: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0,
+  },
 ];
 
 // ── Courier catalogue — shipment_service (docs/business/shipment) ────────────────────────────────
@@ -221,8 +252,8 @@ export const products = [
 // ⚠ Codes are LOWERCASE, matching ShippingBadge's colour map. A badge looks up its palette by code, so an
 // uppercase fixture would quietly fall through to the unknown-courier gray.
 //
-// Some order fixtures below use `anteraja`, which is NOT here on purpose: it is the old-data case the
-// code bridge renders as the raw code (the-old-catalogue-bridges-by-code).
+// Some order fixtures below name channel 95, which is NOT here on purpose: an id the catalogue does not hold renders
+// as `#95`, never a borrowed name (ShipmentChannelBadge).
 export const shipmentChannels = [
   { id: 91n, code: "jne", name: "JNE", desc: "Pickup daily at 15:00", isDeleted: false },
   { id: 92n, code: "jnt", name: "J&T", desc: "", isDeleted: false },
@@ -244,7 +275,8 @@ export const receiptLabel = {
 
 /**
  * A fake label PDF for a story. `result` names the answer the stub gives (`not_shipping_label`,
- * `multiple_labels`, `unknown_label`, `unreadable`); without it, the file reads as `receiptLabel`.
+ * `multiple_labels`, `unknown_label`, `unreadable`, or `busy` — refused, two checks already running); without it,
+ * the file reads as `receiptLabel`.
  */
 export function receiptLabelFile(result?: string): File {
   const body = `%PDF-1.4\n${result ? `stub-result:${result}\n` : ""}%%EOF\n`;
@@ -311,16 +343,64 @@ export const warehouseStock: Record<string, bigint> = {
   "74": 25n,
 };
 
-// HPP, in whole rupiah.
+// HPP — the AVERAGE value of what the shelf holds, in whole rupiah: what StockCost and the owner's stock
+// value read. No order reads it (an-order-is-costed-at-what-leaves-the-shelf) — an order line is costed
+// from `productBatches` below, as the take would draw them.
 //
 // ⚠ 0 means UNKNOWN — the warehouse has no restock history for that product — never "free". Product
 // 73 carries a 0 deliberately, so a story can pin that the form renders it as unknown rather than
 // booking goods at no cost.
-export const productCosts: Record<string, bigint> = {
-  "71": 18500n,
-  "72": 9000n,
-  "73": 0n,
+export const productCosts: Record<string, number> = {
+  "71": 18500,
+  "72": 9000,
+  "73": 0,
 };
+
+// THE BATCHES ON THE SHELF, oldest first — what a take draws, and therefore what an order line costs
+// (an-order-is-costed-at-what-leaves-the-shelf). Each product's agree with the two maps above: the units sum to
+// `warehouseStock`, and their value over the units is `productCosts`.
+//
+// ⚠ TEH (72) ARRIVED TWICE, at two prices — 1 at 8.000, then 2 at 9.500 (an average of 9.000) — so one line can
+// span two batches: 1 Teh costs 8.000, 2 cost 1 × 8.000 + 1 × 9.500 = 17.500 (never the average's 18.000), and all 3
+// cost the 27.000 the shelf is worth.
+export const productBatches: Record<string, { quantity: bigint; unitCost: number }[]> = {
+  "71": [{ quantity: 40n, unitCost: 18_500 }],
+  "72": [
+    { quantity: 1n, unitCost: 8_000 },
+    { quantity: 2n, unitCost: 9_500 },
+  ],
+  "73": [{ quantity: 12n, unitCost: 0 }],
+  "74": [{ quantity: 25n, unitCost: 0 }],
+};
+
+/**
+ * What a take of `quantity` would draw of one product from the fixture warehouse — StockTakeQuote's answer, shared by
+ * the stub and the stories that hand a component its costs directly, so the two cannot disagree. Not enough on the
+ * shelf draws NOTHING: no cost, no batches.
+ */
+export function drawFrom(productId: string, quantity: bigint) {
+  const batches = productBatches[productId] ?? [];
+  const available = batches.reduce((sum, b) => sum + b.quantity, 0n);
+
+  if (quantity < 1n || available < quantity) {
+    return { quantity, available, total: undefined, unitCost: undefined, batches: [] };
+  }
+
+  let left = quantity;
+  const drawn: { quantity: bigint; unitCost: number }[] = [];
+
+  for (const b of batches) {
+    if (left === 0n) break;
+
+    const n = b.quantity < left ? b.quantity : left;
+    drawn.push({ quantity: n, unitCost: b.unitCost });
+    left -= n;
+  }
+
+  const total = drawn.reduce((sum, b) => sum + Number(b.quantity) * b.unitCost, 0);
+
+  return { quantity, available, total, unitCost: total / Number(quantity), batches: drawn };
+}
 
 // ── Time ────────────────────────────────────────────────────────────────────────────────────────
 //
@@ -363,22 +443,25 @@ export const daysAgo = (days: number): bigint => BigInt(Math.floor(Date.now() / 
 //       this is the row that proves it: the order plainly came from a storefront, and nobody wrote
 //       down what the storefront took. 0 is "not recorded", never "sold for nothing" (order.proto).
 //
-// ⚠ `marketplaceTotal` DISAGREES WITH `total` on every row that has one, on purpose: `total` is what
-// WE quoted and the marketplace figure is what the buyer paid the platform after its own vouchers and
-// subsidies. A fixture where they matched would make every settlement screen look right by accident.
+// ⚠ `platformTotal` DISAGREES WITH `totalCost` on every row that has both, on purpose: `totalCost` is what the order
+// cost US (goods + the warehouse's fee) and the platform figure is what the buyer paid the platform after its own
+// vouchers and subsidies. A fixture where they matched would make every settlement screen look right by accident.
+//
+// Only 101 and 110 carry a BUYER USERNAME — one on each detail page (the seller's and the warehouse's). Every other
+// row has none, which is the ordinary case (the-buyers-username-is-optional) and must show nothing at all.
 const orderRows = [
-  { id: 101n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.PENDING, customerName: "Bu Ani", customerPhone: "0812-3456-0001", subtotal: 235_000n, shippingCost: 15_000n, total: 250_000n, marketplaceTotal: 245_000n, cogs: 148_000n, orderExternalRefId: "SP-2409-8841", shippingCode: "jne", createdByUserId: 65n, createdAtUnix: daysAgo(1) },
-  { id: 102n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PENDING, customerName: "Pak Budi", customerPhone: "0812-3456-0002", subtotal: 168_000n, shippingCost: 12_000n, total: 180_000n, marketplaceTotal: 176_500n, cogs: 107_520n, orderExternalRefId: "TK-88120347", shippingCode: "sicepat", createdByUserId: 62n, createdAtUnix: daysAgo(2) },
-  { id: 103n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.PROCESSED, customerName: "Ibu Citra", customerPhone: "0812-3456-0003", subtotal: 86_000n, shippingCost: 9_000n, total: 95_000n, marketplaceTotal: 92_000n, cogs: 55_040n, orderExternalRefId: "SP-2409-8852", shippingCode: "jne", createdByUserId: 65n, createdAtUnix: daysAgo(3) },
-  { id: 104n, teamId: 12n, warehouseId: 11n, shopId: 23n, status: OrderStatus.PROCESSED, customerName: "Pak Dedi", customerPhone: "0812-3456-0004", subtotal: 402_000n, shippingCost: 18_000n, total: 420_000n, marketplaceTotal: 413_000n, cogs: 257_280n, orderExternalRefId: "LZ-4471902", shippingCode: "anteraja", createdByUserId: 63n, createdAtUnix: daysAgo(4) },
-  { id: 105n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PICKED, customerName: "Bu Eka", customerPhone: "0812-3456-0005", subtotal: 296_000n, shippingCost: 14_000n, total: 310_000n, marketplaceTotal: 303_500n, cogs: 189_440n, orderExternalRefId: "TK-88120388", shippingCode: "jne", createdByUserId: 65n, createdAtUnix: daysAgo(5) },
-  { id: 106n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.SHIPPING, customerName: "Pak Firman", customerPhone: "0812-3456-0006", subtotal: 129_000n, shippingCost: 11_000n, total: 140_000n, marketplaceTotal: 137_000n, cogs: 82_560n, orderExternalRefId: "SP-2409-8877", shippingCode: "sicepat", createdByUserId: 62n, createdAtUnix: daysAgo(6) },
-  { id: 107n, teamId: 12n, warehouseId: 14n, shopId: 21n, status: OrderStatus.CANCEL, customerName: "Bu Gita", customerPhone: "0812-3456-0007", subtotal: 66_000n, shippingCost: 9_000n, total: 75_000n, shippingCode: "jne", createdByUserId: 0n, createdAtUnix: daysAgo(8) },
-  { id: 108n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.SHIPPING, customerName: "Pak Hasan", customerPhone: "0812-3456-0008", subtotal: 480_000n, shippingCost: 20_000n, total: 500_000n, cogs: 307_200n, orderExternalRefId: "TK-88120411", shippingCode: "anteraja", createdByUserId: 62n, createdAtUnix: daysAgo(120) },
-  { id: 109n, teamId: 12n, warehouseId: 14n, shopId: 23n, status: OrderStatus.PROCESSED, customerName: "Bu Indah", customerPhone: "0812-3456-0009", subtotal: 252_000n, shippingCost: 13_000n, total: 265_000n, marketplaceTotal: 258_000n, cogs: 161_280n, orderExternalRefId: "LZ-4471955", shippingCode: "jne", createdByUserId: 65n, createdAtUnix: daysAgo(1) },
+  { id: 101n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.PENDING, customerName: "Bu Ani", customerPhone: "0812-3456-0001", buyerUsername: "ani.melati88", platformTotal: 245_000, goodsCost: 148_000, orderExternalRefId: "SP-2409-8841", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(1) },
+  { id: 102n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PENDING, customerName: "Pak Budi", customerPhone: "0812-3456-0002", platformTotal: 176_500, goodsCost: 107_520, orderExternalRefId: "TK-88120347", shipmentChannelId: 93n, createdByUserId: 62n, createdAtUnix: daysAgo(2) },
+  { id: 103n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.PROCESSED, customerName: "Ibu Citra", customerPhone: "0812-3456-0003", platformTotal: 92_000, goodsCost: 55_040, orderExternalRefId: "SP-2409-8852", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(3) },
+  { id: 104n, teamId: 12n, warehouseId: 11n, shopId: 23n, status: OrderStatus.PROCESSED, customerName: "Pak Dedi", customerPhone: "0812-3456-0004", platformTotal: 413_000, goodsCost: 257_280, orderExternalRefId: "LZ-4471902", shipmentChannelId: 95n, createdByUserId: 63n, createdAtUnix: daysAgo(4) },
+  { id: 105n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PICKED, customerName: "Bu Eka", customerPhone: "0812-3456-0005", platformTotal: 303_500, goodsCost: 189_440, orderExternalRefId: "TK-88120388", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(5) },
+  { id: 106n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.SHIPPING, customerName: "Pak Firman", customerPhone: "0812-3456-0006", platformTotal: 137_000, goodsCost: 82_560, orderExternalRefId: "SP-2409-8877", shipmentChannelId: 93n, createdByUserId: 62n, createdAtUnix: daysAgo(6) },
+  { id: 107n, teamId: 12n, warehouseId: 14n, shopId: 21n, status: OrderStatus.CANCEL, customerName: "Bu Gita", customerPhone: "0812-3456-0007", shipmentChannelId: 91n, createdByUserId: 0n, createdAtUnix: daysAgo(8) },
+  { id: 108n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.SHIPPING, customerName: "Pak Hasan", customerPhone: "0812-3456-0008", goodsCost: 307_200, orderExternalRefId: "TK-88120411", shipmentChannelId: 95n, createdByUserId: 62n, createdAtUnix: daysAgo(120) },
+  { id: 109n, teamId: 12n, warehouseId: 14n, shopId: 23n, status: OrderStatus.PROCESSED, customerName: "Bu Indah", customerPhone: "0812-3456-0009", platformTotal: 258_000, goodsCost: 161_280, orderExternalRefId: "LZ-4471955", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(1) },
 
-  { id: 110n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PENDING, customerName: "Pak Joko", customerPhone: "0813-9999-0001", subtotal: 618_000n, shippingCost: 22_000n, total: 640_000n, marketplaceTotal: 628_000n, cogs: 395_520n, orderExternalRefId: "SP-2410-1002", shippingCode: "anteraja", createdByUserId: 61n, createdAtUnix: daysAgo(2) },
-  { id: 111n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PICKED, customerName: "Bu Kartika", customerPhone: "0813-9999-0002", subtotal: 198_000n, shippingCost: 12_000n, total: 210_000n, shippingCode: "jne", createdByUserId: 61n, createdAtUnix: daysAgo(3) },
+  { id: 110n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PENDING, customerName: "Pak Joko", customerPhone: "0813-9999-0001", buyerUsername: "joko_kenanga", platformTotal: 628_000, goodsCost: 395_520, orderExternalRefId: "SP-2410-1002", shipmentChannelId: 95n, createdByUserId: 61n, createdAtUnix: daysAgo(2) },
+  { id: 111n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PICKED, customerName: "Bu Kartika", customerPhone: "0813-9999-0002", shipmentChannelId: 91n, createdByUserId: 61n, createdAtUnix: daysAgo(3) },
 ];
 
 // ── The three facts a row has carried since 00018/00019 ─────────────────────────────────────────
@@ -392,7 +475,7 @@ const orderRows = [
 // be found, which is the point of a fixture.
 const CARRIERS = ["JP", "SPX", "AJ"];
 
-const STATUS_OFFSET: Partial<Record<OrderStatus, number>> = {
+export const STATUS_OFFSET: Partial<Record<OrderStatus, number>> = {
   [OrderStatus.PROCESSED]: 3 * 3600,
   [OrderStatus.PICKED]: 5 * 3600,
   [OrderStatus.SHIPPING]: 20 * 3600,
@@ -425,10 +508,22 @@ function rowFacts(row: { id: bigint; status: OrderStatus; createdAtUnix: bigint;
     warehouseFee: 2000 + (n % 5) * 500,
     // A pending order entered pending the moment it was placed; every other status some hours or days later.
     statusAtUnix: row.createdAtUnix + BigInt(offset === undefined ? 0 : offset + (n % 7) * 1800),
+    // When its settlement account opened (a-missing-account-is-found-by-its-opened-at) — seconds after it was placed,
+    // except 103 and 109, whose opening never happened: the two the order list's *Settlement not opened* preview finds.
+    settlementOpenedAtUnix: SETTLEMENT_NEVER_OPENED.has(row.id) ? 0n : row.createdAtUnix + 4n,
   };
 }
 
-export const orders = orderRows.map((row) => ({ ...row, ...rowFacts(row) }));
+/** The fixture orders whose settlement account never opened — 0 on `settlement_opened_at_unix`. */
+export const SETTLEMENT_NEVER_OPENED = new Set([103n, 109n]);
+
+// `totalCost` is frozen on the server as goods_cost + warehouse_fee (selling 00027) — derived here the same way, so a
+// story reading it reads the sum the list and the detail compute.
+export const orders = orderRows.map((row) => {
+  const facts = rowFacts(row);
+
+  return { ...row, ...facts, totalCost: (row.goodsCost ?? 0) + facts.warehouseFee };
+});
 
 // ── What a DETAIL read adds, and a list row never carries ───────────────────────────────────────
 //
@@ -443,43 +538,69 @@ export const orders = orderRows.map((row) => ({ ...row, ...rowFacts(row) }));
 //   - only a handful of orders are ever OPENED, so writing lines for all eleven is work that buys
 //     nothing. `orderDetailFor` fills the rest from the row itself.
 //
-// 101 is the one written out in full — three lines, a real address, a note, an attached receipt and
-// a marketplace total that DIFFERS from ours. Every one of those is a branch on the Info tab that a
-// bare order would leave untested.
+// 101 is the one written out in full — three lines, a real address, notes from BOTH sides, an attached
+// receipt and a marketplace total that DIFFERS from ours. Every one of those is a branch on the Info tab
+// that a bare order would leave untested. 102 carries a hand-back to pending WITH ITS REASON, beside a note:
+// the one status row whose `note` stays on the Timeline while a note row goes to Catatan.
 export const orderDetailExtras: Record<
   string,
   {
-    marketplaceTotal?: bigint;
-    cogs?: bigint;
-    note?: string;
+    platformTotal?: number;
+    goodsCost?: number;
     orderExternalRefId?: string;
-    items?: { id: bigint; productId: bigint; sku: string; name: string; quantity: number; unitPrice: bigint; unitCost: bigint }[];
-    /** The timeline (order-timeline-logs-replaces-order-events): status 0 = a note; from 1 = warehouse, 2 = selling. */
-    timelineLogs?: { id: bigint; status: number; note?: string; from: number; actorId: bigint; createdAtUnix: bigint }[];
+    items?: {
+      id: bigint;
+      productId: bigint;
+      productCode: string;
+      name: string;
+      quantity: number;
+      unitCost: number;
+      /** A borrowed line's frozen figures — absent on an own line here, as on a line frozen before 00023/00025. */
+      unitCostWithMarkup?: number;
+      markupTotal?: number;
+      total?: number;
+    }[];
+    /**
+     * The timeline (order-timeline-logs-replaces-order-events): status 0 = a NOTE row (a-note-is-a-timeline-row), any
+     * other = a status row whose `note` is its reason; from 1 = warehouse, 2 = selling. There is no `Order.note`.
+     */
+    timelineLogs?: {
+      id: bigint;
+      status: number;
+      note?: string;
+      from: number;
+      actorId: bigint;
+      createdAtUnix: bigint;
+      /** Root or the System Administrator wrote it from outside the team (`is_override`); absent reads false. */
+      isOverride?: boolean;
+    }[];
     address?: Record<string, string>;
     receipt?: { documentId: string; filename: string; mimeType: string };
   }
 > = {
-  // ⚠ 245.000 ON A 250.000 ORDER. `marketplace_total` is what the BUYER PAID THE PLATFORM and
-  // `total` is what WE quoted — they are two different facts and they routinely disagree. Liability
+  // ⚠ 245.000 ON AN ORDER THAT COST US 150.500. `platform_total` is what the BUYER PAID THE PLATFORM and
+  // `total_cost` is what the order cost US — they are two different facts and they routinely disagree. Liability
   // opens its account from the marketplace figure, never from ours, so a fixture where the two were
   // equal would hide the one number that matters and make every liability screen look right by
   // accident.
-  // ⚠ IT NO LONGER RESTATES THE MONEY. `marketplace_total` and `cogs` are on the ROW, and repeating
+  // ⚠ IT NO LONGER RESTATES THE MONEY. `platform_total` and `goods_cost` are on the ROW, and repeating
   // them here — nor the marketplace reference — is how the same order came to read 150.400 on the
   // list and 148.000 on its own detail, under two different marketplace ids.
-  // The list reads `order.cogs` while the detail SUMS THE LINES, and `order.proto` says those are the
+  // The list reads `order.goodsCost` while the detail SUMS THE LINES, and `order.proto` says those are the
   // same number ("the lines it was computed from are frozen too").
   "101": {
-    note: "Titip bubble wrap tambahan, barang pecah belah.",
     items: [
-      { id: 1n, productId: 301n, sku: "KPH-M", name: "Kaos Polos Hitam — M", quantity: 2, unitPrice: 75_000n, unitCost: 48_000n },
-      { id: 2n, productId: 302n, sku: "KPP-L", name: "Kaos Polos Putih — L", quantity: 1, unitPrice: 75_000n, unitCost: 46_000n },
-      { id: 3n, productId: 303n, sku: "TOP-01", name: "Topi Rajut", quantity: 1, unitPrice: 10_000n, unitCost: 6_000n },
+      { id: 1n, productId: 301n, productCode: "KPH-M", name: "Kaos Polos Hitam — M", quantity: 2, unitCost: 48_000 },
+      { id: 2n, productId: 302n, productCode: "KPP-L", name: "Kaos Polos Putih — L", quantity: 1, unitCost: 46_000 },
+      { id: 3n, productId: 303n, productCode: "TOP-01", name: "Topi Rajut", quantity: 1, unitCost: 6_000 },
     ],
+    // TWO NOTES, ONE PER SIDE (a-note-is-a-timeline-row). The seller's is the one typed on the create form — the
+    // order's first note row, written with the order — and the warehouse's came later, so it is listed FIRST.
     timelineLogs: [
       { id: 1n, status: 1, from: 2, actorId: 61n, createdAtUnix: daysAgo(1) },
-      { id: 2n, status: 2, from: 1, actorId: 62n, createdAtUnix: daysAgo(1) + 3_600n },
+      { id: 2n, status: 0, note: "Titip bubble wrap tambahan, barang pecah belah.", from: 2, actorId: 61n, createdAtUnix: daysAgo(1) },
+      { id: 3n, status: 2, from: 1, actorId: 62n, createdAtUnix: daysAgo(1) + 3_600n },
+      { id: 4n, status: 0, note: "Topi Rajut tinggal 1 di Rak A, sudah kami sisihkan untuk pesanan ini.", from: 1, actorId: 62n, createdAtUnix: daysAgo(1) + 5_400n },
     ],
     address: {
       provinsiCode: "32", provinsiName: "Jawa Barat",
@@ -490,6 +611,48 @@ export const orderDetailExtras: Record<
       addressLine: "Jl. Ir. H. Juanda No. 12, RT 03 / RW 05",
     },
     receipt: { documentId: "doc-101", filename: "resi-101.pdf", mimeType: "application/pdf" },
+  },
+
+  // HANDED BACK TO PENDING, WITH THE REASON — a STATUS row carrying a `note`, which is not a note row: it explains its
+  // step and stays on the Timeline. The warehouse's note before it (status 0) is a note row, and goes to Catatan. Eko
+  // (65) works the building; the order ends PENDING, as its row says.
+  "102": {
+    timelineLogs: [
+      { id: 1n, status: 1, from: 2, actorId: 62n, createdAtUnix: daysAgo(2) },
+      { id: 2n, status: 2, from: 1, actorId: 65n, createdAtUnix: daysAgo(2) + 3_600n },
+      { id: 3n, status: 0, note: "Rak A kosong, kami cek gudang belakang dulu.", from: 1, actorId: 65n, createdAtUnix: daysAgo(2) + 7_200n },
+      { id: 4n, status: 1, note: "Stok Topi Rajut habis di Rak A — menunggu restock.", from: 1, actorId: 65n, createdAtUnix: daysAgo(2) + 10_800n },
+    ],
+  },
+
+  // A BORROWED LINE — another team's product, frozen WITH its owner's markup (the-cross-charge-lives-on-the-line). The
+  // goods cost the seller 189.440 (the row's `goodsCost`, Σ the line totals), of which 31.573 is the owner's markup on
+  // a drawn cost of 157.867. One unit, as the row's units say, so the census is unchanged. The detail's harga beli is
+  // the price WITH the markup, so the line adds up to the goods_cost and total sistem is it plus the fee.
+  "105": {
+    items: [
+      {
+        id: 1n,
+        productId: 401n,
+        productCode: "SEP-KNS-42",
+        name: "Sepatu Kanvas — 42",
+        quantity: 1,
+        unitCost: 157_867,
+        unitCostWithMarkup: 189_440,
+        markupTotal: 31_573,
+        total: 189_440,
+      },
+    ],
+  },
+
+  // A LINE ON A CATALOGUE PRODUCT THAT HAS A PICTURE — Melati's own Beras (74), the one fixture product drawn with
+  // one. Every other order's lines name products the catalogue fixtures do not hold, so ProductByIds answers nothing
+  // for them and they keep the placeholder; this is the order whose line shows its product's picture. One unit at the
+  // row's own `goodsCost`, exactly as the default line would be, so the list and the detail still agree about it.
+  "106": {
+    items: [
+      { id: 1n, productId: 74n, productCode: "SKU-BERAS-5K", name: "Beras Pandan Wangi 5kg", quantity: 1, unitCost: 82_560 },
+    ],
   },
 
   // A CANCELLED order, and the only fixture whose timeline ENDS badly. The Timeline tab colours the
@@ -507,8 +670,8 @@ export const orderDetailExtras: Record<
   // NO ACTOR AT ALL — 0 is "not recorded", not "user zero". The page must show the step and stay silent
   // about who took it, rather than inventing a name or hiding the step.
   "108": {
-    marketplaceTotal: 0n,
-    cogs: 310_000n,
+    platformTotal: 0,
+    goodsCost: 310_000,
     timelineLogs: [
       { id: 1n, status: 1, from: 2, actorId: 0n, createdAtUnix: daysAgo(120) },
       { id: 2n, status: 6, from: 1, actorId: 0n, createdAtUnix: daysAgo(119) },
@@ -531,35 +694,56 @@ export function orderDetailFor(id: bigint) {
 
   return {
     ...row,
-    // ⚠ THE ROW WINS OVER A DERIVED GUESS. These three used to fall back to `row.total`, to 60% of
-    // the subtotal and to `""` — so the detail page contradicted the list about the same order:
+    // ⚠ THE ROW WINS OVER A DERIVED GUESS. These three used to fall back to the order's old `total`, to 60% of
+    // its old subtotal and to `""` — so the detail page contradicted the list about the same order:
     // a different marketplace figure, a different cost, and a reference that vanished on opening it.
-    // The extras add what a list row cannot carry (lines, events, address, receipt, note); the money
+    // The extras add what a list row cannot carry (lines, the timeline and its notes, address, receipt); the money
     // and the reference belong to the row.
-    marketplaceTotal: extra.marketplaceTotal ?? row.marketplaceTotal ?? 0n,
-    cogs: extra.cogs ?? row.cogs ?? 0n,
-    note: extra.note ?? "",
+    platformTotal: extra.platformTotal ?? row.platformTotal ?? 0,
+    goodsCost: extra.goodsCost ?? row.goodsCost ?? 0,
     orderExternalRefId: extra.orderExternalRefId ?? row.orderExternalRefId ?? "",
+    // The take's inventory transaction — what the pick page asks stockPickLocations by
+    // (the-placement-page-reads-racks-by-transaction-id). See `pickTransactionOf` below.
+    transactionId: pickTransactionOf(id),
     address: extra.address,
     receipt: extra.receipt,
     items: extra.items ?? [
       {
         id: 1n,
         productId: 301n,
-        sku: "KPH-M",
+        productCode: "KPH-M",
         name: "Kaos Polos Hitam — M",
         quantity: 1,
-        unitPrice: row.subtotal,
-        // ⚠ THE ROW'S OWN `cogs`, not an invented 60%. The detail page SUMS its lines while the list
-        // reads `order.cogs`, and `order.proto` says those are one number — so a made-up line cost made
+        // ⚠ THE ROW'S OWN `goods_cost`, not an invented 60%. The detail page SUMS its lines while the list
+        // reads `order.goodsCost`, and `order.proto` says those are one number — so a made-up line cost made
         // the same order read Rp 310.700 on the list and Rp 291.500 on its detail, and gave a cancelled
         // order the list calls unpriced a cost on its detail. `0` stays unknown, as on the row.
-        unitCost: row.cogs ?? 0n,
+        unitCost: row.goodsCost ?? 0,
       },
     ],
     timelineLogs: extra.timelineLogs ?? [{ id: 1n, status: 1, from: 2, actorId: 61n, createdAtUnix: row.createdAtUnix }],
   };
 }
+
+// ── A draft's ONE address row (selling 00046, one-address-per-order-and-per-draft) — NAMES only, as the app read them
+// (an-address-is-plain-names); the four codes are always empty on a draft. The list and the detail both carry it.
+//
+//   201  names the region list's ONE place exactly (Kota Bandung › Sukajadi › Sukawarna) — the form opens pre-filled
+//   202  "Kab. Bandung" over Cicendo — Cicendo is Kota Bandung's, so the prefix disagrees and NOTHING matches: the
+//        dropdowns open empty and the person picks, reading the text (the-cs-edits-the-whole-address-before-create)
+const draftAddressNames = (
+  provinsiName: string, kabupatenName: string, kecamatanName: string, desaName: string, kodePos: string, addressLine: string,
+) => ({
+  provinsiCode: "", provinsiName, kabupatenCode: "", kabupatenName, kecamatanCode: "", kecamatanName, desaCode: "", desaName,
+  kodePos, addressLine,
+});
+
+export const draftAddresses: Record<string, ReturnType<typeof draftAddressNames>> = {
+  "201": draftAddressNames("JAWA BARAT", "Kota Bandung", "Sukajadi", "Sukawarna", "40162", "Jl. Sukajadi No. 45"),
+  "202": draftAddressNames("Jawa Barat", "Kab. Bandung", "Cicendo", "Pajajaran", "40173", "Jl. Pajajaran No. 12"),
+  "203": draftAddressNames("", "", "", "", "", "Jl. Melati No. 3, Bandung"),
+  "204": draftAddressNames("Jawa Barat", "Kota Bandung", "", "", "", "Jl. Cicendo No. 8"),
+};
 
 // ── Order drafts ────────────────────────────────────────────────────────────────────────────────
 //
@@ -567,58 +751,111 @@ export function orderDetailFor(id: bigint) {
 // warehouse never types one. It is what the Drafts tab's badge counts, so the two versions of the
 // list differ there too — a number for Melati, a zero for Gudang Pusat.
 export const orderDrafts = [
-  { id: 201n, teamId: 12n, authorUserId: 61n, source: "manual", externalId: "MEL-9001", shopId: 21n, warehouseId: 11n, customerName: "Bu Lestari", customerPhone: "0812-3456-0101", shippingCode: "jne", shippingCost: 15_000n, itemCount: 3, unmappedItemCount: 1, touchedFields: [], createdAtUnix: daysAgo(2), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: 0n, platformShipmentDeadlineUnix: 0n },
-  { id: 202n, teamId: 12n, authorUserId: 61n, source: "manual", externalId: "MEL-9002", shopId: 22n, warehouseId: 11n, customerName: "Pak Mamat", customerPhone: "0812-3456-0102", shippingCode: "sicepat", shippingCost: 12_000n, itemCount: 2, unmappedItemCount: 0, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: daysAgo(1) - 3_600n, platformShipmentDeadlineUnix: 0n },
+  { id: 201n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9001", shopId: 21n, warehouseId: 11n, customerName: "Bu Lestari", customerPhone: "0812-3456-0101", buyerUsername: "lestari.shop", shipmentChannelId: 91n, itemCount: 3, touchedFields: [], createdAtUnix: daysAgo(2), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: 0n, platformShipmentDeadlineUnix: 0n, platformTotal: 0, address: draftAddresses["201"] },
+  { id: 202n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9002", shopId: 22n, warehouseId: 11n, customerName: "Pak Mamat", customerPhone: "0812-3456-0102", buyerUsername: "", shipmentChannelId: 93n, itemCount: 2, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: daysAgo(1) - 3_600n, platformShipmentDeadlineUnix: 0n, platformTotal: 130_000, address: draftAddresses["202"] },
+  // TWO DRAFTS ONE FIELD SHORT OF READY — each missing exactly one of the things Create refuses that the list can read:
+  // 203 the marketplace order date (and, a `manual` draft, its ref), 204 the stored sell price. Without them the list
+  // could call a draft ready that Create turns away, and no story would notice. No draft stores a mapping
+  // (a-draft-stores-no-mapping), so no line keeps any of them from Ready (the-drafts-list-counts-no-mapping).
+  { id: 203n, teamId: 12n, authorUserId: 61n, source: "manual", externalId: "MEL-9003", shopId: 21n, warehouseId: 11n, customerName: "Bu Rina", customerPhone: "0812-3456-0103", buyerUsername: "", shipmentChannelId: 91n, itemCount: 1, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: 0n, platformShipmentDeadlineUnix: 0n, platformTotal: 55_000, address: draftAddresses["203"] },
+  { id: 204n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9004", shopId: 22n, warehouseId: 11n, customerName: "Pak Yusuf", customerPhone: "0812-3456-0104", buyerUsername: "", shipmentChannelId: 93n, itemCount: 1, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: daysAgo(1) - 7_200n, platformShipmentDeadlineUnix: 0n, platformTotal: 0, address: draftAddresses["204"] },
 ];
 
 // ── What a draft DETAIL read adds — its lines ───────────────────────────────────────────────────
 //
-// Same split as `orderDetailExtras`: `OrderDraftList` returns a summary with only the COUNTS, and
-// `OrderDraftDetail` is the one read that populates `items`. The line counts here must agree with
-// `itemCount` / `unmappedItemCount` above, or the list and the detail disagree about the same draft.
+// Same split as `orderDetailExtras`: `OrderDraftList` returns a summary with only the COUNT, and
+// `OrderDraftDetail` is the one read that populates `items` (and `regionMatch`). The line counts here must agree with
+// `itemCount` above, or the list and the detail disagree about the same draft. The lines are the platform's reference —
+// a draft stores no mapping (a-draft-stores-no-mapping); the person picks our products in the form.
 //
-//   201  three lines, ONE UNMAPPED (productId 0) — Promote is disabled and says why.
-//   202  two lines, all mapped, all within the warehouse's stock, its marketplace order date set — the draft that is READY.
-//        201 has no order date, the other thing Promote names (platform-created-at-is-required-at-finalize).
+//   201  three scraped lines, the mug a bonus the platform listed.
+//   202  two lines, its marketplace order date set and its sell price STORED (130.000, the rows' own sum) — the draft
+//        that is READY on the list; in the form the person still maps its lines.
+//        201 has no order date and no stored sell price, the other things Promote names
+//        (platform-created-at-is-required-at-finalize, platform-total-is-required-at-finalize) — its field follows the
+//        rows' 155.000, which is not stored until it is saved.
+//   203  204  list rows only — no lines here, so their detail opens empty. The list reads only their counts.
 //
-// Mapped lines point at products 71 and 72, which Gudang Pusat holds (`warehouseStock`), so the
-// availability column has a real figure to show rather than a dash.
-const draftAddress = {
-  provinsiCode: "32", provinsiName: "Jawa Barat",
-  kabupatenCode: "3273", kabupatenName: "Kota Bandung",
-  kecamatanCode: "327301", kecamatanName: "Sukajadi",
-  desaCode: "3273011001", desaName: "Sukawarna",
-  kodePos: "40162",
-  addressLine: "Jl. Sukajadi No. 45",
-};
-
 export const orderDraftItems: Record<
   string,
-  { id: bigint; externalSku: string; externalName: string; productId: bigint; quantity: number; unitPrice: bigint }[]
+  { id: bigint; externalSku: string; externalName: string; quantity: number; unitPrice: number }[]
 > = {
   "201": [
-    { id: 2011n, externalSku: "SHP-KOPI-250", externalName: "Kopi Arabika Gayo 250gr Biji Sangrai", productId: 71n, quantity: 2, unitPrice: 55_000n },
-    { id: 2012n, externalSku: "SHP-TEH-100", externalName: "Teh Melati Wangi 100 gram", productId: 72n, quantity: 1, unitPrice: 25_000n },
-    // THE UNMAPPED ONE — the scrape read it, nobody has said which product it is yet.
-    { id: 2013n, externalSku: "SHP-MUG-01", externalName: "Mug Keramik Motif Batik (bonus)", productId: 0n, quantity: 1, unitPrice: 20_000n },
+    { id: 2011n, externalSku: "SHP-KOPI-250", externalName: "Kopi Arabika Gayo 250gr Biji Sangrai", quantity: 2, unitPrice: 55_000 },
+    { id: 2012n, externalSku: "SHP-TEH-100", externalName: "Teh Melati Wangi 100 gram", quantity: 1, unitPrice: 25_000 },
+    // A bonus the platform listed — the person decides in the form whether anything of ours goes with it.
+    { id: 2013n, externalSku: "SHP-MUG-01", externalName: "Mug Keramik Motif Batik (bonus)", quantity: 1, unitPrice: 20_000 },
   ],
   "202": [
-    { id: 2021n, externalSku: "TK-KOPI-250", externalName: "Kopi Arabika 250g", productId: 71n, quantity: 1, unitPrice: 55_000n },
-    // EXACTLY what the warehouse holds (product 72 has 3) — ready as it stands, and ONE click on the
-    // + away from short. That is the edge the short-stock alert is judged against.
-    { id: 2022n, externalSku: "TK-TEH-100", externalName: "Teh Melati Kemasan 100gr", productId: 72n, quantity: 3, unitPrice: 25_000n },
+    { id: 2021n, externalSku: "TK-KOPI-250", externalName: "Kopi Arabika 250g", quantity: 1, unitPrice: 55_000 },
+    { id: 2022n, externalSku: "TK-TEH-100", externalName: "Teh Melati Kemasan 100gr", quantity: 3, unitPrice: 25_000 },
   ],
 };
 
-/** One draft as `OrderDraftDetail` returns it — the list row plus its lines and a frozen address. */
+/** One draft as `OrderDraftDetail` returns it — the list row plus its lines and its address pre-fill. */
 export function orderDraftDetailFor(id: bigint) {
   const row = orderDrafts.find((d) => d.id === id);
   if (!row) return undefined;
 
-  return { ...row, address: draftAddress, items: orderDraftItems[id.toString()] ?? [] };
+  return { ...row, items: orderDraftItems[id.toString()] ?? [], regionMatch: regionMatchFor(row.address) };
+}
+
+// THE REGION MATCH, as region_service's RegionMatch answers it (the-cs-edits-the-whole-address-before-create) over the
+// fixture tree: exact on all four levels after normalising case and spacing, the kabupaten level's Kabupaten / Kab. /
+// Kota prefix agreeing when one is written; ONE desa = its place, several or none = undefined.
+const normaliseRegion = (name: string) => name.trim().split(/\s+/).join(" ").toLowerCase();
+
+function splitKabupaten(name: string): { kind: string; base: string } {
+  const n = normaliseRegion(name);
+  for (const [prefix, kind] of [["kabupaten ", "kab"], ["kab. ", "kab"], ["kab.", "kab"], ["kab ", "kab"], ["kota ", "kota"]]) {
+    if (n.startsWith(prefix!)) return { kind: kind!, base: n.slice(prefix!.length).trim().replace(/^administrasi /, "") };
+  }
+
+  return { kind: "", base: n };
+}
+
+export function regionMatchFor(address?: { provinsiName: string; kabupatenName: string; kecamatanName: string; desaName: string }) {
+  if (!address || !address.provinsiName || !address.kabupatenName || !address.kecamatanName || !address.desaName) return undefined;
+
+  const byCode = new Map(regionTree.map((r) => [r.code, r]));
+  const asked = splitKabupaten(address.kabupatenName);
+  const hits = regionTree.filter((desa) => {
+    const kec = byCode.get(desa.parentCode);
+    const kab = kec && byCode.get(kec.parentCode);
+    const prov = kab && byCode.get(kab.parentCode);
+    if (desa.level !== 4 || !kec || !kab || !prov) return false;
+
+    const place = splitKabupaten(kab.name);
+
+    return (
+      normaliseRegion(desa.name) === normaliseRegion(address.desaName) &&
+      normaliseRegion(kec.name) === normaliseRegion(address.kecamatanName) &&
+      normaliseRegion(prov.name) === normaliseRegion(address.provinsiName) &&
+      asked.base === place.base &&
+      (asked.kind === "" || asked.kind === place.kind)
+    );
+  });
+  if (hits.length !== 1) return undefined;
+
+  const desa = hits[0]!;
+  const kec = byCode.get(desa.parentCode)!;
+  const kab = byCode.get(kec.parentCode)!;
+  const prov = byCode.get(kab.parentCode)!;
+
+  return {
+    provinsiCode: prov.code, provinsiName: prov.name,
+    kabupatenCode: kab.code, kabupatenName: kab.name,
+    kecamatanCode: kec.code, kecamatanName: kec.name,
+    desaCode: desa.code, desaName: desa.name,
+    kodePos: desa.kodePos,
+    addressLine: "",
+  };
 }
 
 // ── Where an order's goods were drawn from — `StockPickLocations` ───────────────────────────────
+//
+// The server reads them by the take's TRANSACTION id, which the order carries (`transactionId`). The fixtures give
+// order N the transaction `PICK_TX_BASE + N`, so the table below stays keyed by the order id a story reads in its URL.
 //
 // Keyed by order id. 101 is the pick list worth looking at, because its three lines land on the
 // three things the shelf column can say:
@@ -640,6 +877,18 @@ export function pickLocationsFor(orderId: bigint) {
   return pickLocations[orderId.toString()] ?? [{ productId: 301n, rackId: 43n, rackCode: "B-02-1", quantity: 1n }];
 }
 
+/** The fixture order's take — the inventory transaction its goods were drawn under. */
+export const PICK_TX_BASE = 70_000n;
+export const pickTransactionOf = (orderId: bigint): bigint => PICK_TX_BASE + orderId;
+
+/** The shelves of a take, by its transaction id — empty for a transaction no fixture order holds, as the server
+ * answers an unknown transaction (nothing was drawn under it). */
+export function pickLocationsByTransaction(transactionId: bigint) {
+  const orderId = transactionId - PICK_TX_BASE;
+
+  return orderId > 0n && orders.some((o) => o.id === orderId) ? pickLocationsFor(orderId) : [];
+}
+
 // ── The daily statement's money ─────────────────────────────────────────────────────────────────
 //
 // Three sparse day-series, one per service the statement subtracts:
@@ -657,13 +906,8 @@ export function pickLocationsFor(orderId: bigint) {
 // `2026-08-14` would slide out of the default window the moment the calendar moved past it, and the
 // statement stories would then fail on the date rather than on a change to the screen.
 
-/** `days` ago as the LOCAL `yyyy-mm-dd` the Daily RPCs bucket on — the same day the picker resolves. */
-export const dayKey = (days: number): string => {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+/** `days` ago as the JAKARTA `yyyy-mm-dd` the Daily RPCs bucket on — the same day the picker resolves (lib/jakartaDay). */
+export const dayKey = (days: number): string => addDays(jakartaToday(), -days);
 
 // Toko Melati's orders, four days of them inside the last fortnight.
 //
@@ -691,9 +935,9 @@ export const revenueDays = [
 // than it earns, so a screen that counted COD as income would report roughly three times the profit
 // it made. The statement excludes it and says why — this fixture is what makes that assertable.
 export const liabilityDays = [
-  { teamId: 11n, ago: 1, handlingFee: 500_000n, codFee: 1_200_000n },
-  { teamId: 11n, ago: 3, handlingFee: 400_000n, codFee: 800_000n },
-  { teamId: 11n, ago: 8, handlingFee: 200_000n, codFee: 0n },
+  { teamId: 11n, ago: 1, handlingFee: 500_000, codFee: 1_200_000 },
+  { teamId: 11n, ago: 3, handlingFee: 400_000, codFee: 800_000 },
+  { teamId: 11n, ago: 8, handlingFee: 200_000, codFee: 0 },
 ];
 
 // What each team spent, one record per kind per day — so the stub derives both the day's total and
@@ -702,20 +946,20 @@ export const liabilityDays = [
 // The SELLING team has no stock loss and the WAREHOUSE does, which is not a detail of the fixture but
 // of the system: inventory posts every write-off against the warehouse's own team (#211). It is what
 // makes the summary's "of which … stock written off" line appear on one statement and not the other.
-export const expenseDays: { teamId: bigint; ago: number; byKind: Record<number, bigint> }[] = [
-  { teamId: 12n, ago: 2, byKind: { [ExpenseKind.ADS]: 250_000n } },
-  { teamId: 12n, ago: 5, byKind: { [ExpenseKind.ADS]: 180_000n, [ExpenseKind.OPERATIONAL]: 320_000n } },
+export const expenseDays: { teamId: bigint; ago: number; byKind: Record<number, number> }[] = [
+  { teamId: 12n, ago: 2, byKind: { [ExpenseKind.ADS]: 250_000 } },
+  { teamId: 12n, ago: 5, byKind: { [ExpenseKind.ADS]: 180_000, [ExpenseKind.OPERATIONAL]: 320_000 } },
   // NOTHING WAS SOLD THAT DAY, and payroll went out anyway — the row that proves a day can be a loss
   // with no income series on it at all.
-  { teamId: 12n, ago: 12, byKind: { [ExpenseKind.PAYROLL]: 200_000n } },
+  { teamId: 12n, ago: 12, byKind: { [ExpenseKind.PAYROLL]: 200_000 } },
   // The spending half of the two out-of-window months above — a rollup has to carry both sides of the
   // subtraction back, not just the income.
-  { teamId: 12n, ago: 45, byKind: { [ExpenseKind.OPERATIONAL]: 400_000n } },
-  { teamId: 12n, ago: 200, byKind: { [ExpenseKind.ADS]: 120_000n } },
+  { teamId: 12n, ago: 45, byKind: { [ExpenseKind.OPERATIONAL]: 400_000 } },
+  { teamId: 12n, ago: 200, byKind: { [ExpenseKind.ADS]: 120_000 } },
 
-  { teamId: 11n, ago: 1, byKind: { [ExpenseKind.STOCK_LOSS]: 90_000n } },
-  { teamId: 11n, ago: 3, byKind: { [ExpenseKind.OPERATIONAL]: 500_000n, [ExpenseKind.STOCK_LOSS]: 40_000n } },
-  { teamId: 11n, ago: 8, byKind: { [ExpenseKind.PAYROLL]: 100_000n } },
+  { teamId: 11n, ago: 1, byKind: { [ExpenseKind.STOCK_LOSS]: 90_000 } },
+  { teamId: 11n, ago: 3, byKind: { [ExpenseKind.OPERATIONAL]: 500_000, [ExpenseKind.STOCK_LOSS]: 40_000 } },
+  { teamId: 11n, ago: 8, byKind: { [ExpenseKind.PAYROLL]: 100_000 } },
 ];
 
 // ── CREDIT TERMS (#189) ─────────────────────────────────────────────────────────────────────────
@@ -732,19 +976,51 @@ export const expenseDays: { teamId: bigint; ago: number; byKind: Record<number, 
 //   team 14         → capped, and 124% used  → OVER
 //   team 15         → no row at all          → it appears in the "set terms" options, not the table
 export const liabilityTerms = [
-  { teamId: 11n, counterpartyId: 0n, handlingFee: 25_000n, productMarkupBp: 500n, creditLimit: undefined, reason: "" },
-  { teamId: 11n, counterpartyId: 12n, handlingFee: 30_000n, productMarkupBp: 750n, creditLimit: 10_000_000n, reason: "" },
-  { teamId: 11n, counterpartyId: 13n, handlingFee: 25_000n, productMarkupBp: 500n, creditLimit: 0n, reason: "" },
-  { teamId: 11n, counterpartyId: 14n, handlingFee: 0n, productMarkupBp: 0n, creditLimit: 5_000_000n, reason: "" },
+  { teamId: 11n, counterpartyId: 0n, creditLimit: undefined, reason: "" },
+  { teamId: 11n, counterpartyId: 12n, creditLimit: 10_000_000, reason: "" },
+  { teamId: 11n, counterpartyId: 13n, creditLimit: 0, reason: "" },
+  { teamId: 11n, counterpartyId: 14n, creditLimit: 5_000_000, reason: "" },
 ];
 
 // What each debtor owes team 11 right now. Positive = they owe us, so these are what the limits cap.
+//
+// ⚠ EVERY PAIR THAT OWES HAS AN OLDEST UNSETTLED DAY. The server stamps it whenever the balance is off zero, so a
+// position owing 8.7m with no stamp is a state that cannot happen — and the list drew it as "Square" in the Oldest
+// column. Relative days (daysAgo), so the ageing colour reads the same on any day: 13 is the red one (30+), 14 amber.
 export const liabilityPositions = [
   // 12 has one payment waiting for team 11 to confirm — liabilityPayments' 602.
-  { counterpartyId: 12n, balance: 8_700_000n, oldestUnsettledAtUnix: 0n, awaitingConfirmation: 1 },
-  { counterpartyId: 13n, balance: 1_000_000n, oldestUnsettledAtUnix: 0n, awaitingConfirmation: 0 },
-  { counterpartyId: 14n, balance: 6_200_000n, oldestUnsettledAtUnix: 0n, awaitingConfirmation: 0 },
-  { counterpartyId: 15n, balance: 250_000n, oldestUnsettledAtUnix: 0n, awaitingConfirmation: 0 },
+  { counterpartyId: 12n, balance: 8_700_000, oldestUnsettledAtUnix: daysAgo(12), awaitingConfirmation: 1 },
+  { counterpartyId: 13n, balance: 1_000_000, oldestUnsettledAtUnix: daysAgo(41), awaitingConfirmation: 0 },
+  { counterpartyId: 14n, balance: 6_200_000, oldestUnsettledAtUnix: daysAgo(18), awaitingConfirmation: 0 },
+  { counterpartyId: 15n, balance: 250_000, oldestUnsettledAtUnix: daysAgo(3), awaitingConfirmation: 0 },
+];
+
+// THE OPEN PAYMENT REQUESTS (a-creditor-may-request-payment) — Gudang Pusat (11) asked Toko Melati (12) to pay what it
+// owed that day. Toko Kenanga (13) owes too and has not been asked, so the creditor's story has a pair to ask.
+export const liabilityPaymentRequests = [
+  {
+    creditorTeamId: 11n,
+    debtorTeamId: 12n,
+    amount: 8_700_000,
+    requestedByUserId: 1n,
+    requestedAtUnix: BigInt(Date.UTC(2026, 9, 20, 3, 0) / 1000),
+  },
+];
+
+// THE LIMITS SET ON A TEAM, from the DEBTOR's side — what LiabilityCreditByIds answers
+// (the-debtor-sees-the-limits-set-on-it). Toko Melati (12) is the team ordering in the order-form stories.
+//
+// ⚠ GUDANG PUSAT (11) IS NOT HERE. Its limit on a team and that team's debt are read off `liabilityTerms` and
+// `liabilityPositions` above — the very rows the creditor's own screens show — so the two sides of one pair cannot
+// disagree in a story: Melati owes Gudang Pusat 8.700.000 of its 10.000.000, the 87% the creditor sees too.
+//
+//   13 Toko Kenanga  → capped, 20% used     → OK
+//   14 Gudang Cabang → no limit, owed 860k  → UNLIMITED, which must read as words, not as a full bar
+//   15 Toko Anggrek  → capped, 87% used     → NEAR — the spec's own example
+export const liabilityCredits = [
+  { debtorTeamId: 12n, creditorTeamId: 13n, creditLimit: 2_000_000 as number | undefined, debt: 400_000 },
+  { debtorTeamId: 12n, creditorTeamId: 14n, creditLimit: undefined as number | undefined, debt: 860_000 },
+  { debtorTeamId: 12n, creditorTeamId: 15n, creditLimit: 1_000_000 as number | undefined, debt: 870_000 },
 ];
 
 // The change log. ⚠ Read the LIMIT columns of change 3 and 4 together — they are the two acts a
@@ -759,33 +1035,29 @@ export const liabilityPositions = [
 export const liabilityTermsChanges = [
   {
     id: 4n, counterpartyId: 13n, actorId: 1n,
-    oldCreditLimit: undefined, newCreditLimit: 0n,
-    oldHandlingFee: 25_000n, newHandlingFee: 25_000n,
-    oldProductMarkupBp: 500n, newProductMarkupBp: 500n,
+    oldCreditLimit: undefined, newCreditLimit: 0,
+    oldHandlingFee: 25_000, newHandlingFee: 25_000,
     reason: "Repeated unpaid restock outlays — frozen pending payment.",
     override: false, changedAtUnix: 1_756_000_000n,
   },
   {
     id: 3n, counterpartyId: 12n, actorId: 2n,
-    oldCreditLimit: 5_000_000n, newCreditLimit: undefined,
-    oldHandlingFee: 30_000n, newHandlingFee: 30_000n,
-    oldProductMarkupBp: 750n, newProductMarkupBp: 750n,
+    oldCreditLimit: 5_000_000, newCreditLimit: undefined,
+    oldHandlingFee: 30_000, newHandlingFee: 30_000,
     reason: "Cap lifted for the ramadan push — agreed with the owner.",
     override: true, changedAtUnix: 1_755_600_000n,
   },
   {
     id: 2n, counterpartyId: 12n, actorId: 1n,
-    oldCreditLimit: undefined, newCreditLimit: 10_000_000n,
-    oldHandlingFee: 25_000n, newHandlingFee: 30_000n,
-    oldProductMarkupBp: 500n, newProductMarkupBp: 750n,
+    oldCreditLimit: undefined, newCreditLimit: 10_000_000,
+    oldHandlingFee: 25_000, newHandlingFee: 30_000,
     reason: "",
     override: false, changedAtUnix: 1_755_200_000n,
   },
   {
     id: 1n, counterpartyId: 14n, actorId: 1n,
-    oldCreditLimit: 20_000_000n, newCreditLimit: 5_000_000n,
-    oldHandlingFee: 0n, newHandlingFee: 0n,
-    oldProductMarkupBp: 0n, newProductMarkupBp: 0n,
+    oldCreditLimit: 20_000_000, newCreditLimit: 5_000_000,
+    oldHandlingFee: 0, newHandlingFee: 0,
     reason: "",
     override: false, changedAtUnix: 1_754_800_000n,
   },
@@ -797,11 +1069,34 @@ export const liabilityTermsChanges = [
 // broken-goods reimbursement is negative, because that is the one cause where the WAREHOUSE is the
 // debtor. A fixture with only positive rows would make the payable tab permanently empty and the
 // screen's two-column direction rule untestable.
+//
+// ⚠ ONE ROW OF EVERY CAUSE A WAREHOUSE PAIR CAN POST, newest first, and the running balance TIES row to row (each
+// `balanceAfter` is the one below it plus its own amount), ending at the pair's 8.700.000 — so a reviewer reading the
+// ledger sees the business word for each event and a balance that adds up. The product fee is a SELLING↔SELLING cause
+// and has no row here (the-ledger-speaks-the-business-words); the Ledger Table story carries it. Relative days, like
+// the position's oldest unsettled day (12 days ago).
+//
+// WHO RECORDED EACH ROW (the-team-balance-recorded-by-is-accepted) — `actorId`, and `isOverride` when Root or the
+// System Administrator did it from outside the team. Dewi (64) owns both teams, Budi (62) is an admin of both, Eko (65)
+// is Gudang Pusat's staff and Melati's CS; Fajar (66) is a second Root and not a member. ONE override row: 502, the
+// courier's charge at restock #7001, signed for by Fajar from outside the warehouse.
 export const liabilityEntries = [
-  { id: 501n, teamId: 11n, counterpartyId: 12n, amount: 30_000n, sourceType: 2, sourceId: 9001n, reversal: false, groupId: 1n, balanceAfter: 8_700_000n, createdAtUnix: 1_756_000_000n },
-  { id: 502n, teamId: 11n, counterpartyId: 12n, amount: 1_200_000n, sourceType: 5, sourceId: 7001n, reversal: false, groupId: 2n, balanceAfter: 8_670_000n, createdAtUnix: 1_755_900_000n },
-  { id: 503n, teamId: 11n, counterpartyId: 12n, amount: -450_000n, sourceType: 6, sourceId: 6001n, reversal: false, groupId: 3n, balanceAfter: 7_470_000n, createdAtUnix: 1_755_800_000n },
-  { id: 504n, teamId: 11n, counterpartyId: 12n, amount: 30_000n, sourceType: 2, sourceId: 9000n, reversal: false, groupId: 4n, balanceAfter: 7_920_000n, createdAtUnix: 1_755_700_000n },
+  { id: 501n, teamId: 11n, counterpartyId: 12n, amount: 30_000, sourceType: 2, sourceId: 9001n, reversal: false, groupId: 1n, balanceAfter: 8_700_000, actorId: 65n, isOverride: false, createdAtUnix: daysAgo(1) },
+  { id: 502n, teamId: 11n, counterpartyId: 12n, amount: 1_200_000, sourceType: 5, sourceId: 7001n, reversal: false, groupId: 2n, balanceAfter: 8_670_000, actorId: 66n, isOverride: true, createdAtUnix: daysAgo(2) },
+  { id: 503n, teamId: 11n, counterpartyId: 12n, amount: -450_000, sourceType: 6, sourceId: 6001n, reversal: false, groupId: 3n, balanceAfter: 7_470_000, actorId: 62n, isOverride: false, createdAtUnix: daysAgo(4) },
+  { id: 504n, teamId: 11n, counterpartyId: 12n, amount: 30_000, sourceType: 2, sourceId: 9000n, reversal: false, groupId: 4n, balanceAfter: 7_920_000, actorId: 65n, isOverride: false, createdAtUnix: daysAgo(5) },
+  // The courier Gudang Pusat paid at its door for a transfer in (a-transfer-charge-is-a-transfer-fee).
+  { id: 505n, teamId: 11n, counterpartyId: 12n, amount: 15_000, sourceType: 10, sourceId: 3101n, reversal: false, groupId: 5n, balanceAfter: 7_890_000, actorId: 62n, isOverride: false, createdAtUnix: daysAgo(6) },
+  // The courier's ask at a return's door, keyed by the order (a-return-may-carry-the-couriers-ask).
+  { id: 506n, teamId: 11n, counterpartyId: 12n, amount: 10_000, sourceType: 9, sourceId: 8811n, reversal: false, groupId: 6n, balanceAfter: 7_875_000, actorId: 62n, isOverride: false, createdAtUnix: daysAgo(7) },
+  // A unit lost in the warehouse's custody, then found: the find gives the charge back, marked a reversal.
+  { id: 507n, teamId: 11n, counterpartyId: 12n, amount: 120_000, sourceType: 8, sourceId: 6102n, reversal: true, groupId: 7n, balanceAfter: 7_865_000, actorId: 62n, isOverride: false, createdAtUnix: daysAgo(8) },
+  { id: 508n, teamId: 11n, counterpartyId: 12n, amount: -120_000, sourceType: 7, sourceId: 6101n, reversal: false, groupId: 8n, balanceAfter: 7_745_000, actorId: 62n, isOverride: false, createdAtUnix: daysAgo(9) },
+  // An order placed and cancelled: its fee posts, then reverses (the-order-fee-posts-at-creation-and-reverses-on-cancel).
+  { id: 509n, teamId: 11n, counterpartyId: 12n, amount: -30_000, sourceType: 2, sourceId: 8990n, reversal: true, groupId: 9n, balanceAfter: 7_865_000, actorId: 64n, isOverride: false, createdAtUnix: daysAgo(10) },
+  { id: 510n, teamId: 11n, counterpartyId: 12n, amount: 30_000, sourceType: 2, sourceId: 8990n, reversal: false, groupId: 10n, balanceAfter: 7_895_000, actorId: 65n, isOverride: false, createdAtUnix: daysAgo(11) },
+  // Payment 601, accepted: Gudang Pusat paid what it owed Melati for an earlier loss.
+  { id: 511n, teamId: 11n, counterpartyId: 12n, amount: 500_000, sourceType: 4, sourceId: 601n, reversal: false, groupId: 11n, balanceAfter: 7_865_000, actorId: 64n, isOverride: false, createdAtUnix: daysAgo(12) },
 ];
 
 // One payment from each side, so both the "my payments" and "their payments" tabs have a row — and
@@ -811,54 +1106,71 @@ export const liabilityEntries = [
 // would have refused, and it would let a story pass against a screen that cannot happen.
 // And each names the account it LEFT (a-team-payment-posts-on-accept) — 1307 BCA Gudang is team 11's,
 // 1301 BCA Operasional team 12's — and, once accepted, the one it LANDED in; 0 until then.
+// WHO RECORDED EACH (the-team-balance-recorded-by-is-accepted): 601 Budi, Gudang Pusat's admin; 603 Dewi, Melati's owner;
+// 602 Gita (67), the System Administrator, from outside Melati — the one override.
 export const liabilityPayments = [
-  { id: 601n, payerTeamId: 11n, creditorTeamId: 12n, amount: 500_000n, status: 2, note: "Transfer BCA", recordedBy: 1n, confirmedBy: 2n, createdAtUnix: 1_755_600_000n, confirmedAtUnix: 1_755_610_000n, documentIds: ["doc-601"], reason: "", fromAccountId: 1307n, toAccountId: 1301n },
-  { id: 602n, payerTeamId: 12n, creditorTeamId: 11n, amount: 2_000_000n, status: 1, note: "Transfer Mandiri", recordedBy: 2n, confirmedBy: 0n, createdAtUnix: 1_755_500_000n, confirmedAtUnix: 0n, documentIds: ["doc-602a", "doc-602b"], reason: "", fromAccountId: 1301n, toAccountId: 0n },
+  { id: 601n, payerTeamId: 11n, creditorTeamId: 12n, amount: 500_000, status: 2, note: "Transfer BCA", recordedBy: 62n, recordedIsOverride: false, confirmedBy: 2n, createdAtUnix: daysAgo(12) - 3_600n, confirmedAtUnix: daysAgo(12), documentIds: ["doc-601"], reason: "", fromAccountId: 1307n, toAccountId: 1301n },
+  { id: 602n, payerTeamId: 12n, creditorTeamId: 11n, amount: 2_000_000, status: 1, note: "Transfer Mandiri", recordedBy: 67n, recordedIsOverride: true, confirmedBy: 0n, createdAtUnix: daysAgo(1), confirmedAtUnix: 0n, documentIds: ["doc-602a", "doc-602b"], reason: "", fromAccountId: 1301n, toAccountId: 0n },
   // A REFUSED CLAIM — status 4, nothing posted, and the reason the payer has to read.
-  { id: 603n, payerTeamId: 12n, creditorTeamId: 11n, amount: 750_000n, status: 4, note: "Transfer BNI", recordedBy: 2n, confirmedBy: 0n, createdAtUnix: 1_755_400_000n, confirmedAtUnix: 0n, documentIds: ["doc-603"], reason: "no transfer of this amount reached our account", fromAccountId: 1301n, toAccountId: 0n },
+  { id: 603n, payerTeamId: 12n, creditorTeamId: 11n, amount: 750_000, status: 4, note: "Transfer BNI", recordedBy: 64n, recordedIsOverride: false, confirmedBy: 0n, createdAtUnix: daysAgo(3), confirmedAtUnix: 0n, documentIds: ["doc-603"], reason: "no transfer of this amount reached our account", fromAccountId: 1301n, toAccountId: 0n },
 ];
 
 // ── The settlement reports ──────────────────────────────────────────────────────────────────────
 //
-// ONE consistent book for Toko Melati (12), so every figure on the report can be checked against
-// another: the days fold into the summary, and the shops and the people each partition it.
+// ONE consistent LEDGER BOOK for Toko Melati (12), as the fold would file it: a day, the team, the shop the row names
+// and the person it counts for, in the log's sign (positive is money toward us). The stub
+// (settlementAnalyticStub.ts) folds it the way settlement_service does, so the headline, every period, every shop and
+// every person are cut from the same rows and can be checked against each other.
 //
-//   5 days ago   a sale of 300.000                                      shortfall −300.000
-//   3 days ago   250.000 arrives, a 15.000 ads fee is charged           shortfall  −65.000
-//   2 days ago   200.000 is withdrawn to the bank                       position  −265.000
-//   1 day ago    a 120.000 sale is placed AND cancelled, +5.000 claim   position  −260.000
+//   5 days ago   sales of 300.000 — 180.000 + 20.000 in Melati Official, 100.000 in Melati Store    position 300.000
+//   3 days ago   250.000 arrives, 15.000 of ads fees charged                                       position  65.000
+//   2 days ago   Melati Official withdraws 200.000 to the bank                                     position 265.000
+//   1 day ago    a 120.000 sale is placed AND cancelled in Melati Store, and a 5.000 claim arrives position 260.000
 //
-// So over the default 30 days: sold 300.000, received 240.000, a gap of 60.000 — a 20% take rate —
-// 200.000 withdrawn, and a position to date of 260.000: the gap PLUS the withdrawal, which counts in it
-// (#withdrawal-counts-in-the-position) and is never part of what was received.
-export const settlementReportDays: {
+// So over the default 30 days: sold 300.000, received 240.000, a gap of 60.000 — a 20% take rate — 200.000 withdrawn,
+// and a position to date of 260.000: the gap PLUS the withdrawal, which counts in it (#withdrawal-counts-in-the-position)
+// and is never part of what was received.
+//
+//                      sold      received   withdrawn   gap      position
+//   Melati Official    200.000   150.000    200.000     50.000   250.000
+//   Melati Store       100.000    90.000          0     10.000    10.000
+//   Ani (61)           180.000   135.000    200.000     45.000   245.000
+//   Budi (62)          120.000   105.000          0     15.000    15.000
+// The money is in doubles, as settlement serves it since settlement 00010 (every-ledger-moves-to-double-rounded-when-frozen).
+export interface SettlementBookRow {
   teamId: bigint;
   ago: number;
-  initialTotal: bigint;
-  initialTotalCancel: bigint;
-  fund: bigint;
-  externalAdsFee: bigint;
-  marketplaceAdjustment: bigint;
-  withdrawal: bigint;
-}[] = [
-  { teamId: 12n, ago: 5, initialTotal: -300_000n, initialTotalCancel: 0n, fund: 0n, externalAdsFee: 0n, marketplaceAdjustment: 0n, withdrawal: 0n },
-  { teamId: 12n, ago: 3, initialTotal: 0n, initialTotalCancel: 0n, fund: 250_000n, externalAdsFee: -15_000n, marketplaceAdjustment: 0n, withdrawal: 0n },
-  { teamId: 12n, ago: 2, initialTotal: 0n, initialTotalCancel: 0n, fund: 0n, externalAdsFee: 0n, marketplaceAdjustment: 0n, withdrawal: -200_000n },
-  { teamId: 12n, ago: 1, initialTotal: -120_000n, initialTotalCancel: 120_000n, fund: 0n, externalAdsFee: 0n, marketplaceAdjustment: 5_000n, withdrawal: 0n },
-];
+  shopId: bigint;
+  userId: bigint;
+  initialTotal: number;
+  initialTotalCancel: number;
+  fund: number;
+  externalAdsFee: number;
+  marketplaceAdjustment: number;
+  withdrawal: number;
+}
 
-// The same book split by SHOP and by PERSON. Each split sums to the team: 300.000 sold, 240.000
-// received, a 60.000 shortfall. Ranked by the shortfall, Melati Official and Ani come first.
-export const settlementReportGroups = {
-  shop: [
-    { id: 21n, sales: 200_000n, received: 150_000n },
-    { id: 22n, sales: 100_000n, received: 90_000n },
-  ],
-  user: [
-    { id: 61n, sales: 180_000n, received: 135_000n },
-    { id: 62n, sales: 120_000n, received: 105_000n },
-  ],
-};
+const bookRow = (row: Partial<SettlementBookRow> & Pick<SettlementBookRow, "ago" | "shopId" | "userId">): SettlementBookRow => ({
+  teamId: 12n,
+  initialTotal: 0,
+  initialTotalCancel: 0,
+  fund: 0,
+  externalAdsFee: 0,
+  marketplaceAdjustment: 0,
+  withdrawal: 0,
+  ...row,
+});
+
+export const settlementBook: SettlementBookRow[] = [
+  bookRow({ ago: 5, shopId: 21n, userId: 61n, initialTotal: -180_000 }),
+  bookRow({ ago: 5, shopId: 21n, userId: 62n, initialTotal: -20_000 }),
+  bookRow({ ago: 5, shopId: 22n, userId: 62n, initialTotal: -100_000 }),
+  bookRow({ ago: 3, shopId: 21n, userId: 61n, fund: 145_000, externalAdsFee: -10_000 }),
+  bookRow({ ago: 3, shopId: 21n, userId: 62n, fund: 15_000 }),
+  bookRow({ ago: 3, shopId: 22n, userId: 62n, fund: 90_000, externalAdsFee: -5_000 }),
+  bookRow({ ago: 2, shopId: 21n, userId: 61n, withdrawal: -200_000 }),
+  bookRow({ ago: 1, shopId: 22n, userId: 62n, initialTotal: -120_000, initialTotalCancel: 120_000, marketplaceAdjustment: 5_000 }),
+];
 
 // ── Settlement imports ──────────────────────────────────────────────────────────────────────────
 //
@@ -901,7 +1213,7 @@ export const settlementImports: ImportFile[] = [
     periodTo: "2026-09-27",
     status: UploadedFileStatus.DONE,
     failure: "",
-    tally: { total: 124, posted: 120, existing: 0, held: 2, skipped: 2, postedToShop: 2 },
+    tally: { total: 124, posted: 120, existing: 0, held: 2, skipped: 2, postedToShop: 3 },
     createdByUserId: 62n,
     createdAt: importedAt("2026-09-28T09:10:00+07:00"),
     updatedAt: importedAt("2026-09-28T09:10:40+07:00"),
@@ -970,33 +1282,44 @@ type ImportLine = {
   platformType: string;
   description: string;
   settlementType: SettlementType;
-  change: bigint;
+  /** A double since settlement_importer 00004 — whole rupiah, as the importer passes it on. */
+  change: number;
   occurredOn: string;
   orderId: bigint;
   outcome: UploadedFileLineOutcome;
   reason: UploadedFileLineReason;
   detail: string;
   settlementLogId: bigint;
+  /** SEVERAL_ORDERS: the live orders the ref found (two-live-orders-on-a-ref-post-to-the-shop). */
+  foundOrderIds?: bigint[];
 };
 
 const SHOPEE_SHEET = "Rincian Transaksi";
 
 export const settlementImportLines: ImportLine[] = [
   // 901 — Shopee. Held: a type nobody mapped, and a key another account already holds.
-  { id: 9011n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "", platformType: "Biaya Program Baru", description: "Biaya program promosi September", settlementType: SettlementType.UNSPECIFIED, change: -15_000n, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.HELD, reason: UploadedFileLineReason.UNMAPPED_TYPE, detail: "", settlementLogId: 0n },
-  { id: 9012n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "240927QRST", platformType: "Penghasilan dari Pesanan", description: "Penghasilan dari pesanan 240927QRST", settlementType: SettlementType.FUND, change: 212_000n, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.HELD, reason: UploadedFileLineReason.REFUSED, detail: "unique_id already names an entry on another account", settlementLogId: 0n },
+  { id: 9011n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "", platformType: "Biaya Program Baru", description: "Biaya program promosi September", settlementType: SettlementType.UNSPECIFIED, change: -15_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.HELD, reason: UploadedFileLineReason.UNMAPPED_TYPE, detail: "", settlementLogId: 0n },
+  { id: 9012n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "240927QRST", platformType: "Penghasilan dari Pesanan", description: "Penghasilan dari pesanan 240927QRST", settlementType: SettlementType.FUND, change: 212_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.HELD, reason: UploadedFileLineReason.REFUSED, detail: "unique_id already names an entry on another account", settlementLogId: 0n },
   // Skipped: a withdrawal that failed, and the refund that returned it (only-a-successful-withdrawal-is-recorded).
-  { id: 9013n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "", platformType: "Penarikan Dana", description: "Penarikan dana ke rekening — Gagal", settlementType: SettlementType.UNSPECIFIED, change: -5_899_085n, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.FAILED_WITHDRAWAL, detail: "", settlementLogId: 0n },
-  { id: 9014n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "", platformType: "Penarikan Dana", description: "Pengembalian Dana untuk Penarikan Gagal", settlementType: SettlementType.UNSPECIFIED, change: 5_899_085n, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.FAILED_WITHDRAWAL, detail: "", settlementLogId: 0n },
+  { id: 9013n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "", platformType: "Penarikan Dana", description: "Penarikan dana ke rekening — Gagal", settlementType: SettlementType.UNSPECIFIED, change: -5_899_085, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.FAILED_WITHDRAWAL, detail: "", settlementLogId: 0n },
+  { id: 9014n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "", platformType: "Penarikan Dana", description: "Pengembalian Dana untuk Penarikan Gagal", settlementType: SettlementType.UNSPECIFIED, change: 5_899_085, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.FAILED_WITHDRAWAL, detail: "", settlementLogId: 0n },
   // Posted to the shop: their refs found no order (an-unmatched-ref-posts-to-the-shop).
-  { id: 9015n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "240927ABCD", platformType: "Penghasilan dari Pesanan", description: "Penghasilan dari pesanan 240927ABCD", settlementType: SettlementType.FUND, change: 185_000n, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.POSTED, reason: UploadedFileLineReason.NO_ORDER, detail: "", settlementLogId: 7001n },
-  { id: 9016n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "240927EFGH", platformType: "Penghasilan dari Pesanan", description: "Penghasilan dari pesanan 240927EFGH", settlementType: SettlementType.FUND, change: 92_500n, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.POSTED, reason: UploadedFileLineReason.NO_ORDER, detail: "", settlementLogId: 7002n },
+  { id: 9015n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "240927ABCD", platformType: "Penghasilan dari Pesanan", description: "Penghasilan dari pesanan 240927ABCD", settlementType: SettlementType.FUND, change: 185_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.POSTED, reason: UploadedFileLineReason.NO_ORDER, detail: "", settlementLogId: 7001n },
+  { id: 9016n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "240927EFGH", platformType: "Penghasilan dari Pesanan", description: "Penghasilan dari pesanan 240927EFGH", settlementType: SettlementType.FUND, change: 92_500, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.POSTED, reason: UploadedFileLineReason.NO_ORDER, detail: "", settlementLogId: 7002n },
+  // Posted to the shop: its ref is on two live orders, both named (two-live-orders-on-a-ref-post-to-the-shop).
+  { id: 9017n, uploadedFileId: 901n, sheet: SHOPEE_SHEET, orderRef: "240927DUPE", platformType: "Penghasilan dari Pesanan", description: "Penghasilan dari pesanan 240927DUPE", settlementType: SettlementType.FUND, change: 64_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.POSTED, reason: UploadedFileLineReason.SEVERAL_ORDERS, detail: "", settlementLogId: 7004n, foundOrderIds: [5001n, 5002n] },
 
   // 902 — TikTok. Held: an adjustment type nobody mapped.
-  { id: 9021n, uploadedFileId: 902n, sheet: "Order details", orderRef: "577001234567", platformType: "Seller shipping fee compensation", description: "Seller shipping fee compensation", settlementType: SettlementType.UNSPECIFIED, change: 8_000n, occurredOn: "2026-09-26", orderId: 0n, outcome: UploadedFileLineOutcome.HELD, reason: UploadedFileLineReason.UNMAPPED_TYPE, detail: "", settlementLogId: 0n },
+  { id: 9021n, uploadedFileId: 902n, sheet: "Order details", orderRef: "577001234567", platformType: "Seller shipping fee compensation", description: "Seller shipping fee compensation", settlementType: SettlementType.UNSPECIFIED, change: 8_000, occurredOn: "2026-09-26", orderId: 0n, outcome: UploadedFileLineOutcome.HELD, reason: UploadedFileLineReason.UNMAPPED_TYPE, detail: "", settlementLogId: 0n },
   // Skipped: Earnings and GMV Pay Deduction repeat money the Order details rows already carry.
-  { id: 9022n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "Earnings", description: "Earnings", settlementType: SettlementType.UNSPECIFIED, change: 4_210_000n, occurredOn: "2026-09-26", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.REPEATS_ORDER_DETAILS, detail: "", settlementLogId: 0n },
-  { id: 9023n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "Earnings", description: "Earnings", settlementType: SettlementType.UNSPECIFIED, change: 3_985_000n, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.REPEATS_ORDER_DETAILS, detail: "", settlementLogId: 0n },
-  { id: 9024n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "GMV Pay Deduction", description: "GMV Pay Deduction", settlementType: SettlementType.UNSPECIFIED, change: -412_500n, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.REPEATS_ORDER_DETAILS, detail: "", settlementLogId: 0n },
-  { id: 9025n, uploadedFileId: 902n, sheet: "Order details", orderRef: "577009876543", platformType: "Order", description: "Order", settlementType: SettlementType.FUND, change: 156_000n, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.POSTED, reason: UploadedFileLineReason.NO_ORDER, detail: "", settlementLogId: 7003n },
+  { id: 9022n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "Earnings", description: "Earnings", settlementType: SettlementType.UNSPECIFIED, change: 4_210_000, occurredOn: "2026-09-26", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.REPEATS_ORDER_DETAILS, detail: "", settlementLogId: 0n },
+  { id: 9023n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "Earnings", description: "Earnings", settlementType: SettlementType.UNSPECIFIED, change: 3_985_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.REPEATS_ORDER_DETAILS, detail: "", settlementLogId: 0n },
+  { id: 9024n, uploadedFileId: 902n, sheet: "Withdrawal records", orderRef: "", platformType: "GMV Pay Deduction", description: "GMV Pay Deduction", settlementType: SettlementType.UNSPECIFIED, change: -412_500, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.SKIPPED, reason: UploadedFileLineReason.REPEATS_ORDER_DETAILS, detail: "", settlementLogId: 0n },
+  { id: 9025n, uploadedFileId: 902n, sheet: "Order details", orderRef: "577009876543", platformType: "Order", description: "Order", settlementType: SettlementType.FUND, change: 156_000, occurredOn: "2026-09-27", orderId: 0n, outcome: UploadedFileLineOutcome.POSTED, reason: UploadedFileLineReason.NO_ORDER, detail: "", settlementLogId: 7003n },
 ];
+
+/**
+ * When the stubbed analytic services last folded an event — 7 Oct 2026, 14:04 WIB — answered on every MetricData as
+ * `as_of_unix` (a-money-metric-says-as-of-when), so a report story can read its "As of" line.
+ */
+export const FOLDED_AS_OF = BigInt(Date.UTC(2026, 9, 7, 7, 4) / 1000);

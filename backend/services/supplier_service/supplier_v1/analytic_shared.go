@@ -20,13 +20,9 @@ var jakarta = time.FixedZone("WIB", 7*60*60)
 
 const dateLayout = "2006-01-02"
 
-// rateMinUnits is how many units a supplier needs in a window to be ranked by its broken rate
-// (rate-ranking-needs-50-units). Sent to the screen on every ranking, so it is stated here once.
-const rateMinUnits = 50
-
-// figureColumns are the six figures (each-figure-is-read-at-the-accept), in SupplierMetric order. Every summed read
-// renders its SELECT list from this, so a column cannot be summed in one read and forgotten in the next.
-var figureColumns = []string{
+// restockColumns are the six figures (each-figure-is-read-at-the-accept), in SupplierMetric order — the columns of
+// `supplier_product_daily_reports`.
+var restockColumns = []string{
 	"restock_count",
 	"restock_valuation",
 	"shipping_lost_count",
@@ -35,15 +31,70 @@ var figureColumns = []string{
 	"shipping_broken_valuation",
 }
 
-// figureSums renders "COALESCE(SUM(r.restock_count), 0) AS restock_count, …" over a report alias.
-func figureSums(alias string) string {
-	parts := make([]string, 0, len(figureColumns))
+// salesColumns are Penjualan's two (penjualan-is-the-selling-value-on-the-order-day) — the columns of
+// `supplier_sale_daily_reports`.
+var salesColumns = []string{
+	"sales_count",
+	"sales_value",
+}
 
-	for _, column := range figureColumns {
+// sumsOf renders "COALESCE(SUM(r.restock_count), 0) AS restock_count, …" over a report alias. Every summed read renders
+// its SELECT list from restockColumns or salesColumns, so a column cannot be summed in one read and forgotten in the next.
+func sumsOf(alias string, columns []string) string {
+	parts := make([]string, 0, len(columns))
+
+	for _, column := range columns {
 		parts = append(parts, fmt.Sprintf("COALESCE(SUM(%s.%s), 0) AS %s", alias, column, column))
 	}
 
 	return strings.Join(parts, ", ")
+}
+
+// figureSums are the six restock figures over `supplier_product_daily_reports`.
+func figureSums(alias string) string {
+	return sumsOf(alias, restockColumns)
+}
+
+// salesSums are Penjualan's two over `supplier_sale_daily_reports`.
+func salesSums(alias string) string {
+	return sumsOf(alias, salesColumns)
+}
+
+// zerosOf renders "0::bigint AS restock_count, 0::double precision AS restock_valuation, …" — the columns the other
+// table does not have, so a UNION ALL of the two grouped reads lines up. A count is a bigint, a value a double.
+func zerosOf(columns []string) string {
+	parts := make([]string, 0, len(columns))
+
+	for _, column := range columns {
+		kind := "bigint"
+		if !strings.HasSuffix(column, "_count") {
+			kind = "double precision"
+		}
+
+		parts = append(parts, fmt.Sprintf("0::%s AS %s", kind, column))
+	}
+
+	return strings.Join(parts, ", ")
+}
+
+// addRestock folds a restock read into a sum of the same key — a sales read carries zeros here, so it adds nothing.
+func addRestock(sums, read supplier_service_models.SupplierFigureSums) supplier_service_models.SupplierFigureSums {
+	sums.RestockCount += read.RestockCount
+	sums.RestockValuation += read.RestockValuation
+	sums.ShippingLostCount += read.ShippingLostCount
+	sums.ShippingLostValuation += read.ShippingLostValuation
+	sums.ShippingBrokenCount += read.ShippingBrokenCount
+	sums.ShippingBrokenValuation += read.ShippingBrokenValuation
+
+	return sums
+}
+
+// withSales folds a sales read into a restock read of the same key — a restock read carries zero sales.
+func withSales(sums supplier_service_models.SupplierFigureSums, sales supplier_service_models.SupplierFigureSums) supplier_service_models.SupplierFigureSums {
+	sums.SalesCount += sales.SalesCount
+	sums.SalesValue += sales.SalesValue
+
+	return sums
 }
 
 // int64Array renders a Postgres array literal — "{1,2,3}" — passed as ONE parameter and cast in SQL. ⚠ Not a Go slice:
@@ -57,12 +108,34 @@ func int64Array(values []int64) string {
 	return "{" + strings.Join(parts, ",") + "}"
 }
 
+// float64Array is int64Array for money: a Postgres double precision[] literal, each value written in full
+// (strconv 'g', -1 — the shortest text that reads back as the same double).
+func float64Array(values []float64) string {
+	parts := make([]string, 0, len(values))
+	for _, v := range values {
+		parts = append(parts, strconv.FormatFloat(v, 'g', -1, 64))
+	}
+
+	return "{" + strings.Join(parts, ",") + "}"
+}
+
 // unitsSum is every unit that came off the supplier — restocked + lost + broken — the broken rate's denominator.
 func unitsSum(alias string) string {
 	return fmt.Sprintf("COALESCE(SUM(%[1]s.restock_count + %[1]s.shipping_lost_count + %[1]s.shipping_broken_count), 0)", alias)
 }
 
-func metricToProto(m supplier_service_models.SupplierMetricColumns) *supplierv1.SupplierMetric {
+// metricToProto is a summed row as the wire carries it, its broken rate computed from the same sums — never averaged
+// from smaller rows' rates (every-metric-has-a-summary).
+func metricToProto(sums supplier_service_models.SupplierFigureSums) *supplierv1.SupplierMetric {
+	m := sums.SupplierMetricColumns
+
+	var rate float64
+
+	units := m.RestockCount + m.ShippingLostCount + m.ShippingBrokenCount
+	if units > 0 {
+		rate = float64(m.ShippingBrokenCount) / float64(units)
+	}
+
 	return &supplierv1.SupplierMetric{
 		RestockCount:            m.RestockCount,
 		RestockValuation:        m.RestockValuation,
@@ -70,19 +143,13 @@ func metricToProto(m supplier_service_models.SupplierMetricColumns) *supplierv1.
 		ShippingLostValuation:   m.ShippingLostValuation,
 		ShippingBrokenCount:     m.ShippingBrokenCount,
 		ShippingBrokenValuation: m.ShippingBrokenValuation,
+		BrokenRate:              rate,
+		SalesCount:              sums.SalesCount,
+		SalesValue:              sums.SalesValue,
 	}
 }
 
-var (
-	errBadDate = connect.NewError(connect.CodeInvalidArgument, errors.New("a date must be YYYY-MM-DD"))
-
-	errRangeBackwards = connect.NewError(
-		connect.CodeInvalidArgument,
-		errors.New("start_date must not be after end_date"),
-	)
-
-	errBadTimeframe = connect.NewError(connect.CodeInvalidArgument, errors.New("unknown timeframe"))
-)
+var errBadDate = connect.NewError(connect.CodeInvalidArgument, errors.New("a date must be YYYY-MM-DD"))
 
 func parseDate(raw string) (time.Time, error) {
 	t, err := time.Parse(dateLayout, raw)
@@ -93,27 +160,14 @@ func parseDate(raw string) (time.Time, error) {
 	return t, nil
 }
 
-// parseRange reads a figures window. Both ends are required and inclusive.
-func parseRange(r *supplierv1.AnalyticDateRange) (time.Time, time.Time, error) {
-	start, err := parseDate(r.GetStartDate())
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-
-	end, err := parseDate(r.GetEndDate())
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-
-	if start.After(end) {
-		return time.Time{}, time.Time{}, errRangeBackwards
-	}
-
-	return start, end, nil
-}
-
-// window narrows the report table to a window, and to one restocking team when one is picked
-// (the-team-filter-picks-any-selling-team).
+// window narrows ONE report table — the restock rows, or Penjualan's (00004), which share their key: day, supplier,
+// product, team — to a window, and to one restocking team when one is picked (the-team-filter-picks-any-selling-team).
+// The team of a sale is the team that owns the goods, the restocking team.
+//
+// ⚠ EACH TABLE IS READ ON ITS OWN and the two summed after — in Go for a fill, in one UNION ALL of the two GROUPED reads
+// for a ranking — never as a UNION ALL of their rows: under one aggregate Postgres plans that as a Parallel Append, and
+// on a 30-day headline the workers' start-up alone took it from 9 to 40 ms (audits/services/supplier_service/
+// performances/SalesFold.md).
 //
 // ⚠ THE TWO DATES ARE LITERALS, NOT PARAMETERS
 // (audits/services/supplier_service/performances/AnalyticGroupSearch.md, finding 2). The driver prepares every
@@ -122,9 +176,9 @@ func parseRange(r *supplierv1.AnalyticDateRange) (time.Time, time.Time, error) {
 // second instead of a tenth of one. A literal gives each window its own plan. SAFE: both strings are formatted HERE from
 // a parsed time.Time, so they can only be digits and dashes — nothing typed reaches the SQL. And they are dates, never
 // a Go time.Time, which would compare as a timestamptz and move the boundary by the session's offset.
-func window(tx *gorm.DB, start, end time.Time, restockTeamID uint64) *gorm.DB {
+func window(tx *gorm.DB, table string, start, end time.Time, restockTeamID uint64) *gorm.DB {
 	query := tx.
-		Table("supplier_product_daily_reports AS r").
+		Table(table+" AS r").
 		Where(fmt.Sprintf("r.day BETWEEN DATE '%s' AND DATE '%s'", start.Format(dateLayout), end.Format(dateLayout)))
 
 	if restockTeamID != 0 {
@@ -134,60 +188,7 @@ func window(tx *gorm.DB, start, end time.Time, restockTeamID uint64) *gorm.DB {
 	return query
 }
 
-// bucket is one point of a series: `at` is the bucket's own first day.
-type bucket struct {
-	at time.Time
-}
-
-// timeBuckets lays out EVERY bucket of the window, the quiet ones included. The span is capped per grain, so a
-// coarser grain reaches further back: 366 days, 60 months, 20 years — settlement's caps, one rule for every report.
-func timeBuckets(timeframe supplierv1.AnalyticTimeframe, start, end time.Time) ([]bucket, error) {
-	var (
-		first time.Time
-		step  func(time.Time) time.Time
-		limit int
-	)
-
-	switch timeframe {
-	case supplierv1.AnalyticTimeframe_ANALYTIC_TIMEFRAME_DAILY:
-		first = start
-		step = func(t time.Time) time.Time { return t.AddDate(0, 0, 1) }
-		limit = 366
-	case supplierv1.AnalyticTimeframe_ANALYTIC_TIMEFRAME_MONTHLY:
-		first = time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC)
-		step = func(t time.Time) time.Time { return t.AddDate(0, 1, 0) }
-		limit = 60
-	case supplierv1.AnalyticTimeframe_ANALYTIC_TIMEFRAME_YEARLY:
-		first = time.Date(start.Year(), time.January, 1, 0, 0, 0, 0, time.UTC)
-		step = func(t time.Time) time.Time { return t.AddDate(1, 0, 0) }
-		limit = 20
-	default:
-		return nil, errBadTimeframe
-	}
-
-	out := []bucket{}
-
-	for at := first; !at.After(end); at = step(at) {
-		if len(out) == limit {
-			return nil, connect.NewError(connect.CodeInvalidArgument,
-				fmt.Errorf("the window holds more than %d %s points — narrow it or read a coarser timeframe",
-					limit, strings.ToLower(strings.TrimPrefix(timeframe.String(), "ANALYTIC_TIMEFRAME_"))))
-		}
-
-		out = append(out, bucket{at: at})
-	}
-
-	return out, nil
-}
-
-// truncUnit is the Postgres date_trunc unit of a timeframe — the bucket a day rolls up into.
-func truncUnit(timeframe supplierv1.AnalyticTimeframe) string {
-	switch timeframe {
-	case supplierv1.AnalyticTimeframe_ANALYTIC_TIMEFRAME_MONTHLY:
-		return "month"
-	case supplierv1.AnalyticTimeframe_ANALYTIC_TIMEFRAME_YEARLY:
-		return "year"
-	default:
-		return "day"
-	}
-}
+const (
+	restockTable = "supplier_product_daily_reports"
+	salesTable   = "supplier_sale_daily_reports"
+)

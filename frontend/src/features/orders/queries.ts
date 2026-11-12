@@ -1,10 +1,13 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { orderClient, teamReturnConfigurationClient } from "../../api/clients";
+import { orderClient, productClient, teamReturnConfigurationClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import type { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderDateField } from "../../gen/warehouse/selling/v1/order_pb";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { useInvalidateStock } from "../inventory/queries";
+import { productByIdsRowData, productsFromByIds } from "../products/adapt";
+import { useProductsByIds } from "../products/queries";
 import { peopleFor, WHO_FILTER_SIZE } from "../users/queries";
 import { orderListRowData, ordersFromList } from "./adapt";
 
@@ -30,8 +33,8 @@ export interface OrderFilters {
   sellerTeamId?: bigint;
   /** Only orders whose shop is on this marketplace. UNSPECIFIED or absent = any. */
   marketplace?: Marketplace;
-  /** Only orders with this courier (`shipping_code`). "" or absent = any. */
-  shippingCode?: string;
+  /** Only orders with this courier — its `shipment_channel_id`. 0n or absent = any. */
+  shipmentChannelId?: bigint;
   /** Only orders shipping from this warehouse — the seller list's filter. 0n or absent = any. */
   warehouseId?: bigint;
   /**
@@ -39,6 +42,12 @@ export interface OrderFilters {
    * storefront (the-date-filter-switches-created-or-platform). Absent = created.
    */
   dateField?: OrderDateField;
+  /**
+   * Only orders whose settlement account never opened — `settlement_opened_at IS NULL`
+   * (a-missing-account-is-found-by-its-opened-at). Absent or false = no filter. ⚠ PROTOTYPE: only the Storybook
+   * preview of the order list sets it until its design is accepted.
+   */
+  settlementNotOpened?: boolean;
 }
 
 export const NO_ORDER_FILTERS: OrderFilters = {
@@ -58,9 +67,10 @@ const filterKey = (f: OrderFilters) => ({
   createdByUserId: (f.createdByUserId ?? 0n).toString(),
   sellerTeamId: (f.sellerTeamId ?? 0n).toString(),
   marketplace: f.marketplace ?? Marketplace.UNSPECIFIED,
-  shippingCode: f.shippingCode ?? "",
+  shipmentChannelId: (f.shipmentChannelId ?? 0n).toString(),
   warehouseId: (f.warehouseId ?? 0n).toString(),
   dateField: f.dateField ?? OrderDateField.UNSPECIFIED,
+  settlementNotOpened: f.settlementNotOpened ?? false,
 });
 
 const filterMsg = (f: OrderFilters) => orderListFilterMsg(f);
@@ -74,9 +84,10 @@ export const orderListFilterMsg = (f: OrderFilters) => ({
   createdByUserId: f.createdByUserId ?? 0n,
   sellerTeamId: f.sellerTeamId ?? 0n,
   marketplace: f.marketplace ?? Marketplace.UNSPECIFIED,
-  shippingCode: f.shippingCode ?? "",
+  shipmentChannelId: f.shipmentChannelId ?? 0n,
   warehouseId: f.warehouseId ?? 0n,
   dateField: f.dateField ?? OrderDateField.UNSPECIFIED,
+  settlementNotOpened: f.settlementNotOpened ?? false,
 });
 
 export function useOrders(args: {
@@ -84,9 +95,11 @@ export function useOrders(args: {
   page: number;
   pageSize: number;
   status: OrderStatus;
+  /** A tab that is more than one status — the warehouse's Returns (the-warehouse-list-has-a-returns-tab). */
+  statuses?: OrderStatus[];
   filters?: OrderFilters;
 }) {
-  const { teamId, page, pageSize, status, filters = NO_ORDER_FILTERS } = args;
+  const { teamId, page, pageSize, status, statuses = [], filters = NO_ORDER_FILTERS } = args;
 
   return useQuery({
     // `listQuery`: the status tab, the filter bar and the pager all REFINE the same question — "this
@@ -95,12 +108,12 @@ export function useOrders(args: {
     // and a table that blanked between keystrokes would be unusable however fast the server answered.
     // The page pairs it with a RefreshOverlay, which is the other half.
     ...listQuery,
-    queryKey: key.orders(teamId, { page, pageSize, status, ...filterKey(filters) }),
+    queryKey: key.orders(teamId, { page, pageSize, status, statuses: statuses.join(","), ...filterKey(filters) }),
     enabled: teamId !== undefined,
     queryFn: async () => {
       const res = await orderClient.orderList({
         teamId: teamId!,
-        filter: { status, ...filterMsg(filters) },
+        filter: { status, statuses, ...filterMsg(filters) },
         dataRequest: orderListRowData(),
         page: { page, limit: pageSize },
       });
@@ -127,8 +140,10 @@ export function useOrderStat(args: {
   teamId: bigint | undefined;
   productId?: bigint;
   filters?: OrderFilters;
+  /** False holds the read — the seller's list asks only while its statistics are open. */
+  enabled?: boolean;
 }) {
-  const { teamId, productId = 0n, filters = NO_ORDER_FILTERS } = args;
+  const { teamId, productId = 0n, filters = NO_ORDER_FILTERS, enabled = true } = args;
 
   return useQuery({
     queryKey: key.orders(teamId, {
@@ -136,7 +151,7 @@ export function useOrderStat(args: {
       productId: productId.toString(),
       ...filterKey(filters),
     }),
-    enabled: teamId !== undefined,
+    enabled: enabled && teamId !== undefined,
     queryFn: () =>
       orderClient.orderStat({ teamId: teamId!, filter: { productId, ...filterMsg(filters) } }),
   });
@@ -148,13 +163,13 @@ export function useOrderStat(args: {
 // (whoever-reads-a-list-may-filter-it).
 //
 // `referenceQuery`: it LABELS a picker, and is re-read whenever one mounts.
-export function useOrderCreators(args: { teamId: bigint | undefined }) {
-  const { teamId } = args;
+export function useOrderCreators(args: { teamId: bigint | undefined; enabled?: boolean }) {
+  const { teamId, enabled = true } = args;
 
   return useQuery({
     queryKey: key.orders(teamId, { creators: 1 }),
     ...referenceQuery,
-    enabled: teamId !== undefined,
+    enabled: enabled && teamId !== undefined,
     queryFn: async () => {
       const res = await orderClient.orderCreatorList({
         teamId: teamId!,
@@ -227,6 +242,17 @@ export function useCancelOrder() {
   });
 }
 
+// EDIT RESI (the-seller-edits-the-resi-until-handover) — the tracking number, the label file, or both, while the parcel
+// is still in the building. It moves no status and no stock, so only the order domain goes stale.
+export function useUpdateOrderReceipt() {
+  const invalidate = useInvalidateOrders();
+
+  return useMutation({
+    mutationFn: (vars: Parameters<typeof orderClient.orderReceiptUpdate>[0]) => orderClient.orderReceiptUpdate(vars),
+    onSuccess: () => invalidate(),
+  });
+}
+
 // ONE MOVE FOR MANY ORDERS (one-status-change-for-every-plain-move) — the warehouse's confirm, pick, hand
 // back and handover, and customer service's shipped, completed, problem, lost and forced return. Cancel
 // keeps `useCancelOrder`: it does more than move a status.
@@ -246,6 +272,57 @@ export function useOrderStatusChange() {
     mutationFn: async (vars: Parameters<typeof orderClient.orderStatusChange>[0]) =>
       (await orderClient.orderStatusChange(vars)).results,
     onSuccess: () => Promise.all([invalidateOrders(), invalidateStock()]),
+  });
+}
+
+// THE RETURN ACCEPT (the-accept-is-the-status-return-completed) — the order's warehouse has the returned parcel in its
+// hands: `return → return_completed`, with the missing units noted and the courier's charge, if any, announced. It resolves
+// to the response, whose `labels` are what the crew prints for a borrowed line
+// (a-returned-borrowed-unit-is-relabelled-at-the-accept).
+//
+// ⚠ IT INVALIDATES THE ORDERS ONLY. It moves no stock (the-return-accept-is-built-before-its-stock-half), and the
+// courier's charge reaches the balance through an event, after this resolves — re-reading the ledger here would read it
+// before the charge lands.
+export function useAcceptReturn() {
+  const invalidate = useInvalidateOrders();
+
+  return useMutation({
+    mutationFn: (vars: Parameters<typeof orderClient.orderReturnAccept>[0]) => orderClient.orderReturnAccept(vars),
+    onSuccess: () => invalidate(),
+  });
+}
+
+// THE ACCEPT PAGE'S READ (the-return-accept-page-is-accepted): the order, and — for an order in `return` — the code each
+// borrowed line's units are relabelled with (a-returned-borrowed-unit-is-relabelled-at-the-accept), both from
+// OrderDetail. The order says where its return goes (`returnWarehouseId`, only-the-return-warehouse-accepts-a-return).
+export function useReturnAcceptOrder(args: { teamId: bigint | undefined; orderId: bigint }) {
+  const { teamId, orderId } = args;
+
+  return useQuery({
+    queryKey: key.orders(teamId, { orderId: orderId.toString(), returnAccept: "1" }),
+    enabled: teamId !== undefined && orderId > 0n,
+    queryFn: async () => {
+      const res = await orderClient.orderDetail({ teamId: teamId!, orderId });
+
+      return { order: res.order ?? null, returnLabels: res.returnLabels };
+    },
+  });
+}
+
+// ADD A NOTE TO AN ORDER (a-note-is-a-timeline-row) — a timeline row with no status, written by either end: the
+// selling team's `team_id` writes `from = selling`, its warehouse's writes `from = warehouse`. There is no edit and
+// no delete, so this is the only note write there is: a correction is a new note.
+//
+// It resolves to the written row. It INVALIDATES the order domain rather than splicing the row into the cached
+// detail: the note list is a read of `OrderDetail`'s `timeline_logs`, and the pick screen reads the same rows under
+// its own key — re-reading both is what keeps them showing the same notes.
+export function useCreateOrderNote() {
+  const invalidate = useInvalidateOrders();
+
+  return useMutation({
+    mutationFn: async (vars: Parameters<typeof orderClient.orderNoteCreate>[0]) =>
+      (await orderClient.orderNoteCreate(vars)).log,
+    onSuccess: () => invalidate(),
   });
 }
 
@@ -296,5 +373,113 @@ export function useTeamsWithReturnWarehouse(args: { teamIds: bigint[]; enabled: 
 
       return new Set(Object.keys(res.items).map((id) => BigInt(id)));
     },
+  });
+}
+
+// ── The return map (the-return-map-is-selling-services-and-read-by-ids) ─────────────────────────────────────────
+//
+// Which of the team's OWN products a borrowed product comes back as. Written once, at the confirmed pick on the order
+// form (the-map-is-written-when-it-is-picked); read by the borrowed products' ids so a row already mapped arrives locked.
+
+/** A standing pair: our product, NAMED from the product read — `name` is undefined while that read is in flight. */
+export interface StandingReturnMap {
+  productId: bigint;
+  name?: string;
+}
+
+/**
+ * The team's standing maps for these BORROWED products, keyed by the borrowed id as a string. A product the team has
+ * not mapped is absent — the row the form asks about. `data` is undefined until the pairs are read. A pair's `name`
+ * comes from `ProductByIds`, the read that names a product everywhere else — the map stores no name.
+ */
+export function useProductReturnMaps(args: { teamId: bigint | undefined; sharedProductIds: bigint[] }) {
+  const { teamId } = args;
+  const ids = [...new Set(args.sharedProductIds.filter((id) => id > 0n))].sort();
+  const enabled = teamId !== undefined && teamId > 0n && ids.length > 0;
+
+  const pairs = useQuery({
+    queryKey: key.returnMaps(teamId, { ids: ids.map(String).join(",") }),
+    enabled,
+    queryFn: async () => {
+      const res = await teamReturnConfigurationClient.productReturnMapByIds({ teamId: teamId!, filter: { ids } });
+      const out = new Map<string, bigint>();
+
+      for (const [id, list] of Object.entries(res.items)) {
+        for (const item of list.items) {
+          if (item.d.case !== "pair") continue;
+          const pair = item.d.value.mapData[id];
+          if (pair) out.set(id, pair.ownProductId);
+        }
+      }
+
+      return out;
+    },
+  });
+
+  const ownIds = useMemo(() => [...(pairs.data?.values() ?? [])], [pairs.data]);
+  const names = useProductsByIds({ teamId, productIds: ownIds });
+
+  const data = useMemo(() => {
+    if (!pairs.data) return undefined;
+
+    const out = new Map<string, StandingReturnMap>();
+    for (const [shared, own] of pairs.data) {
+      out.set(shared, { productId: own, name: names.data?.get(own.toString())?.name });
+    }
+
+    return out;
+  }, [pairs.data, names.data]);
+
+  // A disabled query stays "pending" in TanStack v5 — only a read actually asked for is still being answered.
+  return { data, isPending: enabled && pairs.isPending, isError: pairs.isError };
+}
+
+/** What the write left standing: our product, its name, and whether THIS call wrote it. */
+export interface WrittenReturnMap {
+  productId: bigint;
+  name: string;
+  created: boolean;
+}
+
+/**
+ * Map a borrowed product to one of ours — its own call, never part of OrderCreate. A pair that already stands is not
+ * overwritten: it comes back with `created = false`, and when it names a different product from the one picked, that
+ * product is named here from `ProductByIds`, so the card shows what stands rather than what was asked for.
+ */
+export function useCreateProductReturnMap() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (vars: {
+      teamId: bigint;
+      sharedProductId: bigint;
+      ownProductId: bigint;
+      /** The picked product's name — the answer's name too, unless a different pair already stands. */
+      ownName: string;
+    }): Promise<WrittenReturnMap> => {
+      const res = await teamReturnConfigurationClient.productReturnMapCreate({
+        teamId: vars.teamId,
+        sharedProductId: vars.sharedProductId,
+        ownProductId: vars.ownProductId,
+      });
+      const standing = res.map?.ownProductId ?? vars.ownProductId;
+
+      if (standing === vars.ownProductId) {
+        return { productId: standing, name: vars.ownName, created: res.created };
+      }
+
+      const named = await productClient.productByIds({
+        teamId: vars.teamId,
+        filter: { ids: [standing] },
+        dataRequest: productByIdsRowData(),
+      });
+
+      return {
+        productId: standing,
+        name: productsFromByIds(named)[0]?.name ?? `#${standing.toString()}`,
+        created: res.created,
+      };
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ["returnMaps"] }),
   });
 }

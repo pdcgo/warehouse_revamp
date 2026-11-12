@@ -116,22 +116,7 @@ func logToProto(l m.FinancialAccountLog) *financial_accountv1.FinancialAccountLo
 		CreatedAt:        timestamppb.New(l.CreatedAt),
 		GroupId:          l.GroupID,
 		CounterAccountId: l.CounterAccountID,
-	}
-}
-
-func metricToProto(c m.MetricColumns) *financial_accountv1.FinancialAccountMetric {
-	return &financial_accountv1.FinancialAccountMetric{
-		Expense:        c.Expense,
-		AdsExpense:     c.AdsExpense,
-		Adjustment:     c.Adjustment,
-		Withdrawal:     c.Withdrawal,
-		Restock:        c.Restock,
-		OpeningBalance: c.OpeningBalance,
-		Transfer:       c.Transfer,
-		TeamPayment:    c.TeamPayment,
-		Capital:        c.Capital,
-		Change:         c.Change,
-		OpenBalance:    c.OpenBalance,
-		CloseBalance:   c.CloseBalance,
+		// The "by Root team" badge beside the actor (an-override-shows-a-platform-badge).
+		IsOverride: l.IsOverride,
 	}
 }

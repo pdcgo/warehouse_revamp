@@ -46,8 +46,9 @@ type orderMoveRule struct {
 // owner's §Status Move with who makes it.
 //
 // Two edges are NOT here, because they do more than move a status and keep their own RPCs:
-// pending → cancel (OrderCancel: stock back, the sale cancelled) and return → return_completed (the
-// return accept: the warehouse recorded, borrowed units relabelled, stock back).
+// pending → cancel (OrderCancel: stock back, the sale cancelled) and return → return_completed
+// (OrderReturnAccept: the missing units noted, borrowed units relabelled, the courier's charge announced — and, once
+// inventory's return is designed, the stock back).
 var orderMoves = map[orderMove]orderMoveRule{
 	// The warehouse.
 	{orderStatusPending, orderStatusProcessed}: {by: sideWarehouse},
@@ -95,18 +96,22 @@ func loadScopedOrder(tx *gorm.DB, teamID, orderID uint64, dst *selling_service_m
 // timeline nothing else can reconstruct — the row keeps only its current status — and that gap is
 // invisible until somebody opens the order weeks later and finds a step missing.
 //
-// `actor` is the caller (eventActor), 0 when unidentifiable. It is a parameter rather than read from a
-// context in here because this function has no ctx and should not grow one for a field: the handler
-// knows who is asking.
+// `actor` is the caller (eventActor), 0 when unidentifiable, and `override` whether they acted from outside the
+// scoped team (eventOverride, an-override-is-stamped-in-every-service). Both are parameters rather than read from a
+// context in here because this function has no ctx and should not grow one for a field: the handler knows who is
+// asking.
 func setOrderStatus(
 	tx *gorm.DB,
 	order *selling_service_models.Order,
 	status string,
 	from string,
 	actor uint64,
+	override bool,
 	note string,
 ) error {
-	return setOrdersStatus(tx, []timelineMove{{order: order, from: from}}, status, actor, note)
+	_, err := setOrdersStatus(tx, []timelineMove{{order: order, from: from}}, status, actor, override, note)
+
+	return err
 }
 
 // timelineMove is one order of a batch move, and the side its timeline row is written from — per order, because
@@ -114,20 +119,27 @@ func setOrderStatus(
 type timelineMove struct {
 	order *selling_service_models.Order
 	from  string
+	// The warehouse that accepted a return (the-accept-records-where-it-was-accepted) — set by the return accept alone,
+	// onto its return_completed row; 0 for every other move.
+	acceptingWarehouseID uint64
 }
 
 // setOrdersStatus is setOrderStatus for a batch that all moves INTO the same status: one UPDATE and one
 // multi-row timeline INSERT, whatever the size of the batch (a-batch-move-saves-in-one-transaction). The
 // orders must be distinct and already locked by the caller. An empty batch writes nothing.
+//
+// It returns the timeline rows it wrote, in the batch's order and with their ids — what each move's
+// OrderStatusChanged is derived from.
 func setOrdersStatus(
 	tx *gorm.DB,
 	moves []timelineMove,
 	status string,
 	actor uint64,
+	override bool,
 	note string,
-) error {
+) ([]selling_service_models.OrderTimelineLog, error) {
 	if len(moves) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	// The moment is taken ONCE and written to the rows, the in-memory models AND the events, so a caller
@@ -142,12 +154,15 @@ func setOrdersStatus(
 	for _, move := range moves {
 		ids = append(ids, move.order.ID)
 		logs = append(logs, selling_service_models.OrderTimelineLog{
-			OrderID:   move.order.ID,
-			Status:    status,
-			Note:      note,
-			From:      move.from,
-			ActorID:   actor,
-			CreatedAt: now,
+			OrderID:    move.order.ID,
+			Status:     status,
+			Note:       note,
+			From:       move.from,
+			ActorID:    actor,
+			IsOverride: override,
+			// 0 except on the return accept's row (00034).
+			AcceptingWarehouseID: move.acceptingWarehouseID,
+			CreatedAt:            now,
 		})
 	}
 
@@ -157,13 +172,13 @@ func setOrdersStatus(
 		Updates(map[string]any{"status": status, "updated_at": now}).
 		Error
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// The timeline row names the status moved INTO (order-timeline-logs-replaces-order-events).
 	err = recordTimelineLogs(tx, logs)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	for _, move := range moves {
@@ -171,7 +186,7 @@ func setOrdersStatus(
 		move.order.UpdatedAt = now
 	}
 
-	return nil
+	return logs, nil
 }
 
 // mapOrderErr turns the internal transition errors into the right Connect codes.

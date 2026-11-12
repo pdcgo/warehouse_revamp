@@ -12,7 +12,7 @@
 //
 // ── The one idea the whole screen is built on ───────────────────────────────────────────────────
 //
-// `initial_total` is a frozen copy of `order.marketplace_total` — **what the buyer actually paid**.
+// `initial_total` is a frozen copy of `order.platform_total` — **what the buyer actually paid**.
 // ⚠ It is a FACT, not a prediction (`marketplace-total-is-a-fact-not-an-estimate`). What is estimated
 // is only the EXPECTATION that all of it will reach us; the estimate lives in the comparison, never
 // in the column.
@@ -142,13 +142,15 @@ export interface SettlementEntry {
    */
   uniqueId: string;
   settlementType: SettlementType;
-  /** Signed. Positive is money toward us. Whole rupiah. */
-  change: bigint;
+  /** Signed. Positive is money toward us. An exact double, as posted (the-backend-never-rounds-money). */
+  change: number;
   /** The running position AFTER this row. */
-  balance: bigint;
+  balance: number;
   sourceType: SourceType;
   /** Who is answerable — the PIC (`actor-id-is-the-pic`). Resolved to a name for display. */
   actorName: string;
+  /** The actor was Root or the System Administrator, from outside the team — the "by Root team" badge. */
+  isOverride?: boolean;
   /** The day the platform says it belongs to. */
   occurredOn: string;
   /** The day we learned it. Equal to `occurredOn` on same-day rows; later on a late fee. */
@@ -168,7 +170,7 @@ export interface OrderSettlement {
   shopName: string;
   teamName: string;
   /**
-   * What the buyer paid — a frozen copy of `order.marketplace_total`. Stored POSITIVE.
+   * What the buyer paid — a frozen copy of `order.platform_total`. Stored POSITIVE.
    *
    * ⚠ 0 means NOT RECORDED, not "sold for nothing" (`order.proto:224`). A missing fact, not a zero
    * one — so nothing can be measured against it and the screens refuse rather than compute.
@@ -177,11 +179,15 @@ export interface OrderSettlement {
    * this column holds the sale (+120.000). Positive makes `netReceived = lastBalance + initialTotal`
    * read as an addition and matches what the field is named after.
    */
-  initialTotal: bigint;
+  initialTotal: number;
   /** The current position. Negative means part of what the buyer paid never reached us. */
-  lastBalance: bigint;
-  /** What the goods cost us, frozen on the order. Needed for true margin; settlement never stores it. */
-  cogs: bigint;
+  lastBalance: number;
+  /**
+   * What the goods cost us, frozen on the order. Needed for true margin; settlement never stores it.
+   * A double since selling 00042, frozen exact at placement (the-backend-never-rounds-money), so it meets the ledger's
+   * figures without a conversion.
+   */
+  goodsCost: number;
   entries: SettlementEntry[];
 }
 
@@ -193,7 +199,7 @@ export interface OrderSettlement {
  * A SINGLE-ROW READ, which is the whole reason `order_settlements` keeps the estimate beside the
  * balance. On the worked example: `−10.000 + 120.000 = 110.000`, which is `100 − 10 + 20`.
  */
-export function netReceived(s: OrderSettlement): bigint {
+export function netReceived(s: OrderSettlement): number {
   return s.lastBalance + s.initialTotal;
 }
 
@@ -203,7 +209,7 @@ export function netReceived(s: OrderSettlement): bigint {
  * The headline. `a-residual-balance-is-normal` says this is almost never zero and that is fine — so
  * it is presented as a fact about the order, never as a queue item or something to clear.
  */
-export function loss(s: OrderSettlement): bigint {
+export function loss(s: OrderSettlement): number {
   return -s.lastBalance;
 }
 
@@ -214,7 +220,7 @@ export function loss(s: OrderSettlement): bigint {
  * `hidden-cost-is-left-in-the-balance` it is the closest thing to a take-rate this system can
  * produce. Summed across a shop's orders it answers *"what does this marketplace actually cost us"*.
  */
-export function hiddenCost(s: OrderSettlement): bigint {
+export function hiddenCost(s: OrderSettlement): number {
   const funded = sumOf(s, "fund");
   return s.initialTotal - funded;
 }
@@ -225,17 +231,17 @@ export function hiddenCost(s: OrderSettlement): bigint {
  * Signed: negative is a charge, positive a reimbursement. `loss = hiddenCost − namedAdjustments`,
  * which is what lets the panel show the loss as a breakdown rather than a single unexplained figure.
  */
-export function namedAdjustments(s: OrderSettlement): bigint {
+export function namedAdjustments(s: OrderSettlement): number {
   return s.entries
     .filter((e) => e.settlementType !== "initial_total" && e.settlementType !== "fund")
-    .reduce((total, e) => total + e.change, 0n);
+    .reduce((total, e) => total + e.change, 0);
 }
 
 
-function sumOf(s: OrderSettlement, type: SettlementType): bigint {
+function sumOf(s: OrderSettlement, type: SettlementType): number {
   return s.entries
     .filter((e) => e.settlementType === type)
-    .reduce((total, e) => total + e.change, 0n);
+    .reduce((total, e) => total + e.change, 0);
 }
 
 // ── Presentation rules that are decisions, not styling ──────────────────────────────────────────
@@ -249,7 +255,7 @@ function sumOf(s: OrderSettlement, type: SettlementType): bigint {
  */
 export function direction(e: SettlementEntry): "in" | "out" | "opening" {
   if (e.settlementType === "initial_total") return "opening";
-  return e.change >= 0n ? "in" : "out";
+  return e.change >= 0 ? "in" : "out";
 }
 
 /** A late fee is one that arrived after the day it belongs to — `two-dates-occurred-and-posted`. */

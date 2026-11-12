@@ -1,9 +1,41 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  ArrowLeftRight, Boxes, Building2, CalendarRange, ChartColumn, CircleUser, ClipboardCheck, ClipboardList, Compass, Factory, FileUp, FolderTree, Grid3x3, House, Layers, Package, PackageOpen, Handshake, Landmark, Receipt, Scale, Settings, ShoppingCart, Store, TrendingDown, Truck, Undo2, Users } from "lucide-react";
+  ArrowLeftRight,
+  Boxes,
+  Building2,
+  CalendarRange,
+  ChartColumn,
+  ChartLine,
+  CircleUser,
+  ClipboardCheck,
+  ClipboardList,
+  Compass,
+  Factory,
+  FilePen,
+  FileUp,
+  FolderTree,
+  Grid3x3,
+  Handshake,
+  House,
+  Landmark,
+  Layers,
+  Package,
+  PackageOpen,
+  PackageSearch,
+  Receipt,
+  Scale,
+  Settings,
+  ShoppingCart,
+  Store,
+  TrendingDown,
+  Truck,
+  Undo2,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../gen/warehouse/team/v1/team_pb";
-import { canImportSettlement, canManageUsers, isTeamManager } from "../lib/roles";
+import { canImportSettlement, canManageUsers, canReportFound, isTeamManager } from "../lib/roles";
 
 export interface MenuItem {
   to: string;
@@ -91,19 +123,27 @@ const CATEGORIES: MenuItem = { to: "/categories", label: "nav.categories", icon:
 const SHIPPING: MenuItem = { to: "/shipping", label: "nav.shipping", icon: Truck };
 const PRODUCTS: MenuItem = { to: "/products", label: "nav.products", icon: Package };
 const SHOPS: MenuItem = { to: "/shops", label: "nav.shops", icon: Store };
-// Orders, and DRAFTS IS INSIDE IT — a tab on that screen rather than a menu item of its own (owner).
+// The selling team's Orders. The phone's bottom bar carries it as one tab.
+const ORDERS: MenuItem = { to: "/orders", label: "nav.orders", icon: ShoppingCart };
+const ORDER_DRAFTS: MenuItem = { to: "/order-drafts", label: "nav.orderDrafts", icon: FilePen };
+// The phone's Orders tab CLAIMS the drafts (`alsoMatches`): the bar has no Drafts tab — the list is reached from More —
+// and with no top bar the lit tab is the shell's one statement of where you are, so standing on Drafts lights the tab of
+// the group it belongs to. The sidebar does not need it: Drafts is an item of its own there.
+const ORDERS_TAB: MenuItem = { ...ORDERS, alsoMatches: [ORDER_DRAFTS.to] };
+
+// ORDERS AND ITS DRAFTS, ONE SUB-MENU (owner: *"draft perlu dipisahkan dari list pesanan, dia jadi list sendiri"*,
+// `the-drafts-are-a-list-of-their-own`). The drafts were a TAB of the order list; now they are a list of their own, and
+// a list of its own needs a way in. Beside Orders as a second top-level item would repeat "Pesanan" and lengthen the
+// sidebar (`the-sidebar-stays-short`), so the two are one group whose children name only their screen:
 //
-// It used to sit beside this one, on the argument that a draft was never an order. That is still
-// true of the schema and the route, and neither changed; what was wrong was the MENU. Nobody goes
-// looking for "drafts" — they go looking for the order they were half-way through, and that search
-// starts at Orders. A second top-level item made the sidebar answer a question about our tables.
-const ORDERS: MenuItem = {
-  to: "/orders",
+//   Pesanan ▸  Daftar · Draf
+const ORDERS_GROUP: MenuGroup = {
   label: "nav.orders",
   icon: ShoppingCart,
-  // The drafts screen keeps its own route, so Orders has to claim it — otherwise standing on Drafts
-  // highlights nothing and the phone's top bar goes blank.
-  alsoMatches: ["/order-drafts"],
+  children: [
+    { ...ORDERS, label: "nav.ordersList" },
+    { ...ORDER_DRAFTS, label: "nav.orderDraftsShort" },
+  ],
 };
 
 // The WAREHOUSE's Orders — the orders shipping FROM this building (#151), which is the work its crew
@@ -123,6 +163,12 @@ const WAREHOUSE_ORDERS: MenuItem = {
   icon: ShoppingCart,
 };
 const INVENTORY: MenuItem = { to: "/inventory", label: "nav.inventory", icon: Boxes };
+// THE ANALYTIC SCREEN (docs/business/analytic/rpc_provide.md) — offered with its first served metric, the order metrics
+// (the-analytic-screen-is-accepted: "route and menu entry, with the first real metric"). Every member of a selling or a
+// warehouse team reads every metric of the team (every-member-reads-every-metric-of-their-team), so it is not
+// role-gated; what each reader sees is the service's answer (a-warehouse-reads-the-orders-it-ships). It sits right
+// after Home, in the lead section (the-analytic-entry-follows-home).
+const ANALYTIC: MenuItem = { to: "/analytic", label: "nav.analytic", icon: ChartLine };
 const EXPENSES: MenuItem = { to: "/expenses", label: "nav.expenses", icon: Receipt };
 // The WAREHOUSE's money screen, read day by day: the handling fees it charged, less its expenses.
 // ⚠ It used to serve a SELLING team too, reading expected margin from `revenue_service`. That service
@@ -150,10 +196,71 @@ const SETTLEMENT_IMPORTS: MenuItem = {
   label: "nav.settlementImports",
   icon: FileUp,
 };
+// A shop's OWN settlement rows — withdrawals, shop-level fees, statement lines no order matched
+// (the-shop-entries-page-is-accepted: "Entri Toko, the fourth child of the Penyelesaian group"; "the menu line follows the
+// list's and report's").
+const SETTLEMENT_SHOP_ENTRIES: MenuItem = {
+  to: "/settlement/shop-entries",
+  label: "nav.settlementShopEntries",
+  icon: Wallet,
+};
+
+// THE THREE AS ONE SUB-MENU (owner: *"aku ingin menu keuangan lebih simpel"* — on the proposal: *"penyelesaian oke gitu"*,
+// `settlement-is-one-sub-menu`): the payouts, their report and their imports are one subject — what the marketplace paid
+// — and as three siblings they repeated "Penyelesaian" three times. Under the group heading the children need only say
+// which screen: Daftar · Laporan · Impor. The routes are unchanged; only the menu moved, as Suppliers' did.
+function settlementFor(role: Role | undefined): MenuEntry | undefined {
+  const children: MenuItem[] = [];
+  if (isTeamManager(role)) {
+    children.push({ ...SETTLEMENT, label: "nav.settlementList" });
+    children.push({ ...SETTLEMENT_REPORT, label: "nav.settlementReportShort" });
+  }
+  if (canImportSettlement(role)) {
+    children.push({ ...SETTLEMENT_IMPORTS, label: "nav.settlementImportsShort" });
+  }
+  if (isTeamManager(role)) {
+    children.push({ ...SETTLEMENT_SHOP_ENTRIES, label: "nav.settlementShopEntriesShort" });
+  }
+
+  // A group of one is a heading over a single link — a CS, who only imports, gets that link flat, its full name.
+  if (children.length === 0) return undefined;
+  if (children.length === 1) return children[0]!.to === SETTLEMENT_IMPORTS.to ? SETTLEMENT_IMPORTS : SETTLEMENT;
+  return { label: "nav.settlement", icon: Scale, children };
+}
 // The money a team actually HOLDS — its bank, wallet and cash accounts (docs/business/financial_account).
 // Every member of a selling or warehouse team sees it (seeing-is-team-wide-moving-is-admin-and-up); the
 // page hides the buttons that move money from anyone below admin, and the server refuses them anyway.
 const FINANCIAL_ACCOUNTS: MenuItem = { to: "/financial-accounts", label: "nav.financialAccounts", icon: Landmark };
+
+// THE ACCOUNTS AND WHAT MOVES THEM, ONE SUB-MENU (owner: *"ketiganya jadi 1 menu dan submenu apa bisa?"* — on the
+// proposal: *"pakai usulanmu, kedepannya kita ingin menu di samping tidak kepanjangan"*, `the-accounts-hold-what-moves-them`).
+// An account is where the money sits; an expense is paid FROM one and a team payment moves money between two
+// (an-expense-must-name-the-account-that-paid, a-team-payment-posts-on-accept) — so Biaya and Kewajiban sit under it,
+// with the account report the menu never offered before:
+//
+//   Akun Keuangan ▸  Daftar Akun · Laporan Akun · Biaya · Kewajiban
+//
+// Every member sees the accounts and their report (seeing-is-team-wide-moving-is-admin-and-up); Biaya is a selling
+// team's manager's, Kewajiban both team types' managers' — their gates are unchanged, only where they sit moved.
+// Settlement stays a group of its own: its withdrawals do reach an account, but its job — matching what a
+// marketplace paid per order — is another.
+function accountsFor(teamType: TeamType | undefined, role: Role | undefined): MenuGroup {
+  const children: MenuItem[] = [
+    { ...FINANCIAL_ACCOUNTS, label: "nav.accountsList" },
+    { to: "/financial-accounts/report", label: "nav.accountsReport", icon: ChartColumn },
+  ];
+  // Costs (#170) are the MANAGER's: CostList is scoped to the team's managers on the server too.
+  if (teamType === TeamType.SELLING && isTeamManager(role)) {
+    children.push(EXPENSES);
+  }
+  // Liability is back office for both team types that can be a counterparty — a selling team owes its warehouse, a
+  // warehouse is owed by the teams it fulfils for; isTeamManager is the role set the RPCs are policed on.
+  if (isTeamManager(role)) {
+    children.push(LIABILITY);
+  }
+
+  return { label: "nav.financialAccounts", icon: Landmark, children };
+}
 const USERS: MenuItem = { to: "/users", label: "nav.users", icon: Users };
 const SETTINGS: MenuItem = { to: "/settings", label: "nav.settings", icon: Settings };
 // The person's own page. On a desktop it is offered from the user card, not the menu (`the-sidebar-is-in-sections`).
@@ -207,7 +314,11 @@ const SUPPLIERS_GROUP: MenuGroup = {
 // ⚠ The warehouse's ORDER QUEUE is NOT in here. It was briefly, as "Picking", and that was wrong on
 // both counts (owner): the screen is a list of ORDERS, so it says Orders, and orders are not a kind
 // of inventory — they are the work that consumes it. It is a TOP-LEVEL item, see menuFor below.
-function inventoriesFor(teamType: TeamType | undefined): MenuGroup {
+// Found Stock — the found requests a found at the shelf waits in (an-adjust-found-waits-for-the-owner-or-admin). Exported
+// for the sidebar, whose count rides this item.
+export const FOUND_STOCK: MenuItem = { to: "/inventories/found-stock", label: "nav.foundStock", icon: PackageSearch };
+
+function inventoriesFor(teamType: TeamType | undefined, role: Role | undefined): MenuGroup {
   const children: MenuItem[] = [
     { to: "/inventories/restock", label: "nav.restock", icon: ClipboardList },
     // Both sides: the selling team opens a transfer, the warehouses send and receive it
@@ -234,7 +345,15 @@ function inventoriesFor(teamType: TeamType | undefined): MenuGroup {
 
   // Opname — a physical stock count reconciled against the system (stock-take). A warehouse's own job.
   if (teamType === TeamType.WAREHOUSE) {
-    children.push({ to: "/inventories/opname", label: "nav.opname", icon: ClipboardCheck });
+    children.push({ to: "/inventories/opname/sessions", label: "nav.opname", icon: ClipboardCheck });
+  }
+
+  // FOUND STOCK sits right after the stock count (owner, `found-stock-sits-after-stock-opname-with-its-count`): the
+  // Owner and Admin decide there, Staff read and withdraw their own reports (the-reporter-may-withdraw-their-found). The
+  // admin team's monitor reads it as it reads Stock Opname — its screen role is the warehouse Owner. Its count of the
+  // waiting requests is the sidebar's (Sidebar.tsx), for the deciders only.
+  if (teamType === TeamType.WAREHOUSE && canReportFound(role)) {
+    children.push(FOUND_STOCK);
   }
 
   return { label: "nav.inventories", icon: Boxes, children };
@@ -285,7 +404,7 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     // Inventories — restock, racks, batches, opname (#95) — closes the warehouse's operations. It sat below the
     // money section while the menu was one column; in sections it is where a warehouse's work is, beside its
     // orders (`the-sidebar-is-in-sections`).
-    operations.push(inventoriesFor(teamType));
+    operations.push(inventoriesFor(teamType, role));
   }
   if (teamType === TeamType.SELLING) {
     operations.push(PRODUCTS_GROUP);
@@ -293,23 +412,23 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     // one subject read in one sitting: the product list now shows the stock behind each row (ready,
     // ongoing, oldest batch), and every answer to "why is this empty" — the restock, the placement,
     // the supplier — is in this menu.
-    operations.push(inventoriesFor(teamType));
+    operations.push(inventoriesFor(teamType, role));
     // Suppliers right under it — who the restocks in Inventories come from. A selling team's alone: a warehouse
     // does not own the suppliers a selling team orders from (#212).
     operations.push(SUPPLIERS_GROUP);
-    // Shops and orders are SELLING-team concepts (#66/#68).
+    // Shops and orders are SELLING-team concepts (#66/#68). Orders is a group with its drafts.
     operations.push(SHOPS);
-    operations.push(ORDERS);
+    operations.push(ORDERS_GROUP);
 
-    // Costs (#170) are the MANAGER's: CostList is scoped to the team's managers on the server too — a person
-    // taking orders has no business seeing the payroll number.
-    //
     // ⚠ NO Revenue, Profit or Statement item for a selling team any more. All three were made
     // ENTIRELY of `revenue_service`'s expected margin, and that service has been removed with its
-    // statistics deferred. Expenses stands alone because it never read revenue at all.
-    if (isTeamManager(role)) {
-      finance.push(EXPENSES);
-    }
+    // statistics deferred. Expenses stays because it never read revenue at all — it is in the accounts group.
+  }
+
+  // THE MONEY SECTION IS TWO GROUPS FOR A SELLING TEAM (`the-accounts-hold-what-moves-them`, `the-sidebar-stays-short`):
+  // the accounts with what moves them, then settlement. The accounts lead — where the money is, before the flows.
+  if (teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) {
+    finance.push(accountsFor(teamType, role));
   }
 
   // A WAREHOUSE gets the daily statement too (owner, 2026-08-14), even though it has none of the
@@ -322,28 +441,10 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     finance.push(STATEMENT);
   }
 
-  // Liability is BACK OFFICE, and it is offered to both team types that can be a counterparty: a
-  // selling team owes its warehouse, a warehouse is owed by the teams it fulfils for. isTeamManager
-  // is exactly the role set the RPCs are policed on — staff and customer service never chase debt.
-  if (
-    (teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) &&
-    isTeamManager(role)
-  ) {
-    finance.push(LIABILITY);
-  }
-
-  if (teamType === TeamType.SELLING && isTeamManager(role)) {
-    finance.push(SETTLEMENT);
-    finance.push(SETTLEMENT_REPORT);
-  }
-
-  if (teamType === TeamType.SELLING && canImportSettlement(role)) {
-    finance.push(SETTLEMENT_IMPORTS);
-  }
-
-  // The accounts close the money section, for EVERY member — the one money screen not gated on a role.
-  if (teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) {
-    finance.push(FINANCIAL_ACCOUNTS);
+  // Settlement — the payouts, their report, their imports — one sub-menu (`settlement-is-one-sub-menu`). Selling only.
+  if (teamType === TeamType.SELLING) {
+    const settlement = settlementFor(role);
+    if (settlement) finance.push(settlement);
   }
 
   // Users is offered to anyone who could plausibly manage a team's membership. The backend
@@ -358,8 +459,21 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     team.push(SETTINGS);
   }
 
+  // THE LEAD SECTION is Home, then Analytic (owner, the-analytic-entry-follows-home) — the figures of the whole team, read across every
+  // section below, so they sit above all of them. Every team type that has metrics gets it: root reads every team's,
+  // a warehouse the orders it ships — counts only (a-warehouse-sees-no-seller-money) — a selling team its own.
+  const lead: MenuEntry[] = [HOME];
+  if (
+    teamType === TeamType.ROOT ||
+    teamType === TeamType.ADMIN ||
+    teamType === TeamType.WAREHOUSE ||
+    teamType === TeamType.SELLING
+  ) {
+    lead.push(ANALYTIC);
+  }
+
   const sections: MenuSection[] = [
-    { entries: [HOME] },
+    { entries: lead },
     { label: "nav.sectionOperations", entries: operations },
     { label: "nav.sectionFinance", entries: finance },
     { label: "nav.sectionTeam", entries: team },
@@ -400,7 +514,7 @@ function bottomBarCandidates(teamType: TeamType | undefined): MenuItem[] {
       ];
     // A selling team's: the orders they are taking, and the catalogue they take them from.
     case TeamType.SELLING:
-      return [HOME, ORDERS, PRODUCTS];
+      return [HOME, ORDERS_TAB, PRODUCTS];
     // Root/admin oversee — the teams, and the stock those teams hold.
     case TeamType.ROOT:
     case TeamType.ADMIN:

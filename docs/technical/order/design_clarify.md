@@ -388,15 +388,48 @@ flowchart LR
 
 ---
 
+## two branches designed the order list and the drafts apart, and the merge combined them
+
+**The example.** `frada` (screen work, 2026-10-13 → 10-30) and `backup/inventory` (2026-10-21 → 10-30) decided the same
+screens in parallel; `frada` was merged into `backup/inventory` on 2026-10-30. Where they disagreed, the merge built
+this — one cause, so one entry:
+
+| site | `backup/inventory` | `frada` | the merge built |
+| --- | --- | --- | --- |
+| the order list's date filter | Dibuat or the platform date ([the-date-filter-switches-created-or-platform](../frontend/order_list_decision.md#the-date-filter-switches-created-or-platform), 10-22) | seven dates, the timeline's five included ([the-order-list-filters-by-seven-dates](../frontend/order_list_decision.md#the-order-list-filters-by-seven-dates), 10-23) | the seven pills; Dibuat and Tanggal order narrow the list (`date_field`), the five status dates carry ⚠ and send no window |
+| the status tabs | counts that follow the warehouse and the date filter ([the-seller-list-filters-by-warehouse](../frontend/order_list_decision.md#the-seller-list-filters-by-warehouse)) | no counts, the statistics read only when opened ([the-status-tabs-carry-no-counts](../frontend/order_list_decision.md#the-status-tabs-carry-no-counts), 10-23) | no counts |
+| the status-date column | the current status's `status_at_unix`, under a status tab | the picked date type's stage, sampled | real for the rows still in that stage, blank for the rest |
+| a draft | its own page, Promote sends `OrderCreate` + `order_draft_id` ([a-draft-becomes-an-order-through-order-create](../../business/order/context_decision.md#a-draft-becomes-an-order-through-order-create), 10-29) | opens IN the order form, the page deleted ([the-draft-opens-in-the-order-form](../frontend/order_draft_decision.md#the-draft-opens-in-the-order-form), 10-15) | `frada`'s screen on our wire: `/orders/new?draft=ID`, its Create sends `order_draft_id` and the server deletes the draft |
+| Save as Draft | removed (10-29) | kept on a new order | removed |
+| adding a bundle | a search box over `BundleList(q)` (HARD RULE 9) | a dialog of ticked rows over SAMPLE bundles ([bundles-are-added-like-items](../frontend/order_create_decision.md#bundles-are-added-like-items), 10-23) | `frada`'s dialog, on the server's search |
+| a locked product in Discover | left out (`product_discover.go`) | shown with *Selalu dikunci* in two stories | ✅ shown, as `frada` — your call ([a-locked-product-shows-on-discover](../frontend/products_decision.md#a-locked-product-shows-on-discover)); the pickers still leave it out |
+| the Supplier Report's search | dropped ([superseded-the-supplier-report-drops-its-search](../../business/analytic/rpc_provide_decision.md#superseded-the-supplier-report-drops-its-search)) | a search box | ✅ kept, as `frada` — your call ([the-supplier-report-keeps-its-search](../../business/analytic/rpc_provide_decision.md#the-supplier-report-keeps-its-search)) |
+
+**→ Recommend** confirm the last column. The decision files are append-only, so what the merge superseded stays written,
+and two entries need your word to be marked superseded:
+- the *"tab counts follow"* half of [the-seller-list-filters-by-warehouse](../frontend/order_list_decision.md#the-seller-list-filters-by-warehouse) and of [the-date-filter-switches-created-or-platform](../frontend/order_list_decision.md#the-date-filter-switches-created-or-platform) → [the-status-tabs-carry-no-counts](../frontend/order_list_decision.md#the-status-tabs-carry-no-counts);
+- *"the draft page's Promote"* in [a-draft-becomes-an-order-through-order-create](../../business/order/context_decision.md#a-draft-becomes-an-order-through-order-create) → the order form's Create.
+
+What stops it recurring: two lines designing one screen merge before both build on it — here both built the order list
+and the drafts in the same week.
+
+```mermaid
+flowchart LR
+  F["frada - the screens"] --> M["the merge, 2026-10-30"]
+  B["backup/inventory - the wire and the data"] --> M
+  M --> L["order list - seven date pills, two real, no tab counts"]
+  M --> D["a draft opens in the form - Create sends order_draft_id"]
+  M --> U["bundle dialog - on BundleList"]
+  M --> X["Discover - a locked product shown, never offered"]
+```
+
+---
+
 ## Question
 
-1. **Does the per-period report extend `/settlement/report`, or become a second screen?** That page
-   ships today with the period grains, the shop/team/user groupings and four of the moved measures
-   already on it.
-   **→ Recommend extending it.** Two screens would compute "sales" from different sources — orders
-   versus the settlement ledger — and both answers would be correct and different, which is a
-   sentence somebody has to write on the screen forever.
-   ⚠ Its three Analytic RPCs are already audited 🔴 HEAVY and the fix is not applied.
+1. ✅ *(2026-10-29)* **Overtaken: neither — the order figures are metrics on the one analytic screen** —
+   [the-period-report-is-the-analytic-screen](./design_decision.md#the-period-report-is-the-analytic-screen).
+   Kept as a line so the numbers hold.
 
 2. ✅ *(2026-10-22)* **Overtaken: a shop-level settlement row, its cash side deferred** —
    [withdrawal-is-a-settlement-type](../../business/settlement/context_decision.md#withdrawal-is-a-settlement-type); the order list's leftovers are Q20.
@@ -418,13 +451,10 @@ flowchart LR
    [root-reads-every-teams-orders](../frontend/order_list_decision.md#root-reads-every-teams-orders). As recommended.
    Kept as a line so the numbers hold.
 
-7. **Does a date on a row show the year, and whose clock formats it?** A filtered row now carries
-   three timestamps in one cell, each rendered `formatUnixDateTime` — *"Sep 27, 2026, 03:18 PM"* on
-   this machine. The format follows the VIEWER's operating system, so the same screen reads
-   `27 Sep 2026, 15.18` for one person and `Sep 27, 2026, 03:18 PM` for another.
-   **→ Recommend a fixed locale and a compact table form:** `27 Sep 15:18`, with the year only when
-   it is not the current one. Three of those fit where three of the current form do not.
-   ⚠ This is app-wide — `formatUnixDateTime` is shared — so it is asked rather than changed here.
+7. ✅ *(2026-10-29)* **Answered: a table cell's date is short, and every time is WIB** —
+   [a-table-date-is-short-and-every-time-is-wib](../frontend/context_decision.md#a-table-date-is-short-and-every-time-is-wib),
+   for every screen. The locale half had already been settled: dates follow the app's language. As recommended.
+   Kept as a line so the numbers hold.
 
 8. ✅ *(2026-10-22)* **Overtaken: no such order — every order needs a platform ref and `platform_total`** —
    [platform-total-is-required-at-finalize](../../business/order/context_decision.md#platform-total-is-required-at-finalize).
@@ -438,25 +468,13 @@ flowchart LR
     [an-order-line-keeps-no-platform-title](../frontend/order_detail_decision.md#an-order-line-keeps-no-platform-title).
     Kept as a line so the numbers hold.
 
-11. **What is a return shipment?** A parcel can travel twice (owner: *"resi bisa 2 dan jejak pengiriman
-    juga bisa 2, dari order dan return"*), each leg with its own courier, number and trail. Today there is
-    no return record at all — no status, no number, no trail. The preview shows two legs, the return one
-    invented for order 108.
-    **→ Recommend** one shipment-leg shape used twice (`direction: outbound | return`), rather than a
-    second set of `return_*` columns on the order — a third leg (a re-send after a lost parcel) then costs
-    nothing.
+11. ✅ *(2026-10-26)* **Answered: no return record now — it waits for tracking** —
+    [the-return-leg-waits-for-tracking](../frontend/order_detail_decision.md#the-return-leg-waits-for-tracking).
+    Kept as a line so the numbers hold.
 
-12. **Who may edit a user note, and can one be deleted?** Notes are now a list with two kinds (owner:
-    *"catatan … bisa lebih dari 1 dan … ada tipenya, dari sistem dan dari user"*), and user notes are
-    editable. The preview lets anyone edit any user note and offers no delete.
-    **→ Recommend** only the note's AUTHOR may edit it, every edit keeps the earlier text (an "edited"
-    marker with the original one click away), and **no delete** — a note is an instruction somebody may
-    already have acted on, so removing it removes the reason for what they did.
-    ⚠ And are system notes the same stream as the status timeline? **→ Recommend no**: the timeline is
-    status changes only; a system note is anything else the app wants a person to know (a remap, a label
-    printed, a return received). Merging them buries the status history in chatter.
-    ⚠ Contract: `Order.note` is one string; this needs an `order_notes` table (`kind`, `author_user_id`,
-    `text`, `created_at`, `edited_at`) and create/update RPCs.
+12. ✅ *(2026-10-26)* **Answered: a note is a timeline row, never edited** —
+    [a-note-is-a-timeline-row](../frontend/order_detail_decision.md#a-note-is-a-timeline-row). Its contract was accepted the same day.
+    Kept as a line so the numbers hold.
 
 14. ✅ *(2026-10-22)* **Answered: nothing — the form maps, the draft stores no mapping** —
     [a-draft-stores-no-mapping](../frontend/order_draft_decision.md#a-draft-stores-no-mapping).
@@ -491,43 +509,15 @@ flowchart LR
     | ✅ labels printed together | `OrderLabels(team_id, order_ids)`, one merged PDF; a warehouse reads the labels of the orders it ships ([a-warehouse-prints-the-labels-of-orders-it-ships](../frontend/warehouse_order_list_decision.md#a-warehouse-prints-the-labels-of-orders-it-ships)) |
     | ✅ export | one `OrderExport(team_id, filter)` for both lists, .xlsx, streamed ([one-export-is-the-list-as-a-file](../frontend/warehouse_order_list_decision.md#one-export-is-the-list-as-a-file)) |
 
-13. **Where does a draft's pushing app go on the row?** The draft list used to show `source` under the reference;
-    [the-draft-list-is-the-drafts-tab](../frontend/order_draft_decision.md#the-draft-list-is-the-drafts-tab) gave that line to
-    *what is left*, so the app's name is now on the detail only. Two apps can scrape the same marketplace, and
-    the reference alone does not say whose it is.
-    **→ Recommend** it takes the author's line in the *Dibuat* cell — `via <app>` instead of `oleh <name>`. Per
-    [drafts-exist-only-for-the-third-party-app](../../business/order/context_decision.md#drafts-exist-only-for-the-third-party-app)
-    the app IS the author, and the user id on the draft is only whoever owns the token it pushed with.
+13. ✅ *(2026-10-29)* **Answered: both, on one line — `oleh <name> via <app>`** —
+    [the-draft-row-names-the-person-and-the-app](../frontend/order_draft_decision.md#the-draft-row-names-the-person-and-the-app).
+    Your counter to my `via` alone. Built the same day. Kept as a line so the numbers hold.
 
-19. **What may the order Import move?** [the-order-import-moves-statuses-only](../frontend/order_list_decision.md#the-order-import-moves-statuses-only)
-    left one thing open: which marketplace status maps to which of ours. The Import is §Order Shipments' manual CS check done
-    in bulk, so the risk is in three places — a **cancel** (releases stock, reverses the fee, cancels the settlement), any
-    move **before handover** (the file cannot see the building), and a **ref matching two orders**
-    ([a-duplicate-ref-is-warned-not-refused](../../business/order/context_decision.md#a-duplicate-ref-is-warned-not-refused)).
-    **→ Recommend A — only the CS moves after handover**, along the status diagram's edges; everything else is listed in
-    the import's result with its reason, never applied:
+19. ✅ *(2026-10-29)* **Answered: A — only customer service's moves after handover; the rest is listed, never applied** —
+    [the-import-moves-only-after-handover](./design_decision.md#the-import-moves-only-after-handover). As recommended.
+    Kept as a line so the numbers hold.
 
-    | platform says | → ours | when ours is |
-    | --- | --- | --- |
-    | awaiting / ready to ship | no move | — that state is the warehouse's |
-    | in transit | `shipped` | `shipping` |
-    | delivered / completed | `completed` | `shipped`, `problem` |
-    | failed delivery / dispute | `problem` | `shipped` |
-    | return | `return` | `shipping`, `shipped`, `problem`, `completed` |
-    | cancelled | listed | the CS cancels a `pending` one; a later one goes back through the warehouse |
-    | — | `lost` | never from a file |
-
-    The alternatives: **B** also cancels a `pending` order the platform cancelled; **C** applies whatever the file says.
-    Each marketplace's own words become a per-marketplace parser table, drafted for review rather than asked word by word.
-
-20. **What happens to the order list's withdrawal leftovers?** Both meanings of "withdrawal" have left the order: the
-    per-order figure is settlement's payout row
-    ([settlement-replaces-withdrawal-on-the-order](../frontend/order_detail_decision.md#settlement-replaces-withdrawal-on-the-order)),
-    and wallet → bank is a shop-level settlement row
-    ([withdrawal-is-a-settlement-type](../../business/settlement/context_decision.md#withdrawal-is-a-settlement-type)), its
-    cash side deferred (order context §Whats Not). Two menu items still assume the old per-order `wd_total`.
-    **→ Recommend:** remove *Edit Withdrawal* from a completed order, and the `withdrawal` mark with it — Settlement Imports
-    posts the payout, and a typed figure would be a second record of the same money. And bring *Selesaikan Order* back on a
-    `return` when settlement shows a payout above zero for that order
-    ([finish-order-on-a-return-waits-for-the-withdrawal](../frontend/order_list_decision.md#finish-order-on-a-return-waits-for-the-withdrawal)
-    was waiting on exactly that figure) — which needs `return → completed` in the owner's status diagram.
+20. ✅ *(2026-10-26)* **Answered: Edit Withdrawal and the mark go** —
+    [no-withdrawal-is-typed-on-an-order](../frontend/order_detail_decision.md#no-withdrawal-is-typed-on-an-order).
+    *Selesaikan Order* on a return still waits on `return → completed` in the status diagram.
+    Kept as a line so the numbers hold.

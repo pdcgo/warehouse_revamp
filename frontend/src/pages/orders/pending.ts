@@ -3,28 +3,23 @@ import type { PendingList, PendingPart } from "../../features/pending/registry";
 // WHAT THIS SCREEN CANNOT DO YET — in ONE list, the same way the order form carries its own.
 //
 // This is the orders list the owner specified: an export, a per-marketplace import, and four filters. The
-// export, the filters and every column are real; what is left is the import's file and the withdrawal figure,
-// both waiting on a decision (technical order Q19 and Q20).
+// export, the filters — the date filter's seven dates included (the-order-list-filters-by-seven-dates) — every column
+// and Edit Resi are real; what is left is the import's reading of each platform's file
+// (the-import-moves-only-after-handover). An order carries no withdrawal figure to mark: nobody types one onto an order
+// (no-withdrawal-is-typed-on-an-order).
 //
 // The list shrinks by one entry each time something behind it lands. See `features/pending` for the
 // four kinds and for why the badge's number is the position in this array.
 
 /** One unwired part of the screen. The id is also its i18n key (`orders.pending.<id>`). */
-export type PendingId = "import" | "withdrawal";
+export type PendingId = "import";
 
 const PARTS: PendingPart<PendingId>[] = [
-  // ⚠ THE FILE IS READ BY NOTHING. The dialog takes a marketplace and a file and stops there: no
-  // upload, no parse, no status written back. Each marketplace prints a different sheet, so the
-  // PARSER is per-marketplace too — that is the work behind this entry, not the button. Which
-  // marketplace status maps to which of ours is not decided either (the-order-import-moves-statuses-only).
-  { id: "import", kind: "dropped" },
-  // ⚠ AN ORDER STILL HAS NO WITHDRAWAL FIGURE — the mark on a completed order's Edit Withdrawal.
-  //
-  // A withdrawal is WALLET → BANK, a shop-level cash event that names no order, and Settlement Imports now
-  // records it on the shop (withdrawal-is-a-settlement-type). The order list's Import no longer promises it
-  // (the-order-import-moves-statuses-only), so this entry backs only the row action — and
-  // finish-order-on-a-return-waits-for-the-withdrawal, which waits on the same per-order figure.
-  { id: "withdrawal", kind: "missing" },
+  // ⚠ READ BY A RULE NOT SETTLED YET. Shopee and TikTok exports are read (the-order-import-is-one-rpc-per-platform), but
+  // laid out as the MOCKS in examples/order_samples are — no real export has been tried — and what each platform word
+  // means is a draft for the owner's review. Every other marketplace is told "not yet" at step 2. Which moves an order
+  // may make is decided (the-import-moves-only-after-handover).
+  { id: "import", kind: "derived" },
 ];
 
 /** What the badges and the summary on this screen read. `ns` is where its copy lives. */

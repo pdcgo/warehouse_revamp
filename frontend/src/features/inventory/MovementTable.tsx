@@ -1,9 +1,13 @@
-import { Stack, Table, Text } from "@chakra-ui/react";
+import type { ElementType, ReactNode } from "react";
+import { HStack, Stack, Table, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
+import { EmptyHint } from "../../components/feedback/EmptyHint";
+import { ActorName } from "../../components/entity/ActorName";
+import { useIsMobile } from "../../layouts/shell";
 import type { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
-import { formatRfc3339DateTime } from "../../lib/datetime";
-import { kindLabel } from "./movementKind";
+import { formatRfc3339DateTimeShort } from "../../lib/datetime";
+import { kindLabel, transactionLabel } from "./movementKind";
 
 // THE stock ledger. One movement reads identically wherever it is shown — a warehouse product's
 // history, a shelf's history, a batch's history — because it is one component, not three copies.
@@ -46,6 +50,8 @@ export interface MovementRow {
   delta: bigint;
   balance: bigint;
   actorUserId: bigint;
+  /** The movement's transaction was an override — Root or the System Administrator, outside the team. */
+  isOverride?: boolean;
   batchId: bigint;
   productId: bigint;
   /** Absent on a ledger that has no shelves in it — see the `warehouse` column. */
@@ -75,6 +81,15 @@ export interface MovementTableProps {
   /** Shown instead of rows when there are none. Page-specific: a shelf, a batch and a product each
    *  have their own honest way of saying "nothing happened here". */
   emptyText: string;
+  /**
+   * OPT-IN, per screen: with an icon the empty ledger is an `EmptyHint` — the icon, `emptyText` as its title and this
+   * line under it (an-empty-list-shows-a-hint) — its rows light up under the pointer (a-table-row-lights-up), and on a
+   * phone each movement is two lines instead of a table wider than the screen (a-phone-reads-each-line-as-a-block). A
+   * screen takes all three the day it is reworked; without the icon it keeps the plain grey line, resting rows and the
+   * table.
+   */
+  emptyIcon?: ElementType;
+  emptyDescription?: ReactNode;
   /** Required by the `by` column. */
   actorNames?: Map<string, string>;
   /** Required by the `place` column. */
@@ -84,6 +99,13 @@ export interface MovementTableProps {
   /** Used by the `product` column; without it a product shows as `#id`. */
   productLabel?: (productId: bigint) => string;
   striped?: boolean;
+  /**
+   * HOW THE KIND IS SAID. `warehouse` (the default) names what happened at the shelf — Diterima, Diambil — under
+   * *Kegiatan*: the warehouse's own screens. `transaction` names the transaction that moved the stock — Restok, Pesanan —
+   * under *Transaksi*: the product's pages, read by the selling team (owner: *"diterima diambil itu type transaksi
+   * harusnya"*, the-product-history-names-the-transaction).
+   */
+  wording?: "warehouse" | "transaction";
 }
 
 export function MovementTable({
@@ -92,13 +114,20 @@ export function MovementTable({
   columns = [],
   afterLabel,
   emptyText,
+  emptyIcon,
+  emptyDescription,
   actorNames,
   rackLabel,
   warehouseLabel,
   productLabel,
   striped,
+  wording = "warehouse",
 }: MovementTableProps) {
   const { t } = useTranslation();
+  const kindOf = (kind: MovementKind) => (wording === "transaction" ? transactionLabel(t, kind) : kindLabel(t, kind));
+  const isMobile = useIsMobile();
+  // A reworked screen's ledger — the hint, the lit rows and the phone's lines come together (see `emptyIcon`).
+  const reworked = emptyIcon !== undefined;
 
   const header: Record<MovementContextColumn, string> = {
     by: t("inventory.movement.by"),
@@ -110,12 +139,17 @@ export function MovementTable({
 
   function cell(column: MovementContextColumn, m: MovementRow) {
     switch (column) {
-      case "by":
+      case "by": {
         // A movement the system made on its own has no actor, and an em dash says that better than
         // a "#0" nobody can look up.
-        return m.actorUserId > 0n
-          ? actorNames?.get(m.actorUserId.toString()) ?? `#${m.actorUserId}`
-          : "—";
+        if (m.actorUserId <= 0n) return "—";
+
+        const name = actorNames?.get(m.actorUserId.toString()) ?? `#${m.actorUserId}`;
+
+        // The shared ActorName: an override carries the "by Root team" badge beside the name
+        // (an-override-shows-a-platform-badge) — every stock ledger with a By column at once.
+        return <ActorName name={name} isOverride={m.isOverride} size={isMobile ? "xs" : "sm"} />;
+      }
       case "batch":
         // A batch-less shelf recount lands on the oldest batch by FIFO but names none (#211).
         return m.batchId > 0n ? `#${m.batchId}` : "—";
@@ -130,13 +164,73 @@ export function MovementTable({
     }
   }
 
+  if (reworked && movements.length === 0) {
+    return (
+      <EmptyHint size="sm" icon={emptyIcon} title={emptyText} description={emptyDescription} testId={`${testId}-empty`} />
+    );
+  }
+
+  // Signed AND coloured: +9 and -9 are different events, so the sign carries the fact and the colour makes a page of
+  // them scannable. Zero gets neither — a movement that moved nothing is not an increase.
+  const deltaColor = (m: MovementRow) => (m.delta > 0n ? "success.fg" : m.delta < 0n ? "error.fg" : undefined);
+  const deltaText = (m: MovementRow) => (m.delta > 0n ? `+${m.delta}` : m.delta.toString());
+
+  if (reworked && isMobile) {
+    // A PHONE READS EACH MOVEMENT AS TWO LINES (a-phone-reads-each-line-as-a-block) — seven columns do not fit 400px,
+    // and a table that scrolls sideways cuts off the two numbers the ledger is read for:
+    //
+    //   Diterima · Gudang Pusat · #7003                     +24
+    //   7 Okt 2026, 07.00                 Sisa di gudang itu 76
+    return (
+      <Stack gap="0" data-testid={`${testId}-table`}>
+        {movements.map((m) => (
+          <Stack
+            key={m.id.toString()}
+            gap="0.5"
+            py="2"
+            borderBottomWidth="1px"
+            borderColor="border.muted"
+            data-testid={`${testId}-row-${m.id}`}
+          >
+            <HStack justify="space-between" gap="2" fontSize="sm">
+              <Text truncate minW="0">
+                <Text as="span" fontWeight="bold">
+                  {kindOf(m.kind)}
+                </Text>
+                {columns.map((c) => (
+                  <Text as="span" key={c} color="fg.muted">
+                    {" · "}
+                    {cell(c, m)}
+                  </Text>
+                ))}
+              </Text>
+              <Text fontWeight="bold" color={deltaColor(m)} flexShrink={0}>
+                {deltaText(m)}
+              </Text>
+            </HStack>
+            <HStack justify="space-between" gap="2" fontSize="xs" color="fg.muted">
+              <Text truncate minW="0">
+                {formatRfc3339DateTimeShort(m.createdAt)}
+              </Text>
+              <Text flexShrink={0}>
+                {afterLabel} {m.balance.toString()}
+              </Text>
+            </HStack>
+          </Stack>
+        ))}
+      </Stack>
+    );
+  }
+
   return (
     <Stack gap="card">
       <Table.Root size="sm" striped={striped} data-testid={`${testId}-table`}>
         <Table.Header>
           <Table.Row>
             <Table.ColumnHeader>{t("inventory.movement.when")}</Table.ColumnHeader>
-            <Table.ColumnHeader>{t("inventory.movement.what")}</Table.ColumnHeader>
+            <Table.ColumnHeader>
+              {wording === "transaction" ? t("inventory.movement.transaction") : t("inventory.movement.what")}
+            </Table.ColumnHeader>
             {columns.map((c) => (
               <Table.ColumnHeader key={c}>{header[c]}</Table.ColumnHeader>
             ))}
@@ -149,20 +243,18 @@ export function MovementTable({
 
         <Table.Body>
           {movements.map((m) => (
-            <Table.Row key={m.id.toString()} data-testid={`${testId}-row-${m.id}`}>
-              <Table.Cell>{formatRfc3339DateTime(m.createdAt)}</Table.Cell>
-              <Table.Cell>{kindLabel(t, m.kind)}</Table.Cell>
+            <Table.Row
+              key={m.id.toString()}
+              data-testid={`${testId}-row-${m.id}`}
+              css={reworked ? { _hover: { "& > td": { bg: "bg.muted" } } } : undefined}
+            >
+              <Table.Cell>{formatRfc3339DateTimeShort(m.createdAt)}</Table.Cell>
+              <Table.Cell>{kindOf(m.kind)}</Table.Cell>
               {columns.map((c) => (
                 <Table.Cell key={c}>{cell(c, m)}</Table.Cell>
               ))}
-              {/* Signed AND coloured: +9 and -9 are different events, so the sign carries the fact and
-                  the colour makes a page of them scannable. Zero gets neither — a movement that moved
-                  nothing is not an increase. */}
-              <Table.Cell
-                textAlign="end"
-                color={m.delta > 0n ? "success.fg" : m.delta < 0n ? "error.fg" : undefined}
-              >
-                {m.delta > 0n ? `+${m.delta}` : m.delta.toString()}
+              <Table.Cell textAlign="end" color={deltaColor(m)}>
+                {deltaText(m)}
               </Table.Cell>
               <Table.Cell textAlign="end">{m.balance.toString()}</Table.Cell>
             </Table.Row>

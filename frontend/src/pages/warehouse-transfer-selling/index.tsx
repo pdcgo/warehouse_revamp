@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { personName } from "../../lib/users";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, Flex, HStack, Icon, Spacer, Spinner, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
@@ -7,7 +8,7 @@ import { ArrowRight } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { useTeam } from "../../features/team/TeamContext";
+import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { useShipmentChannelsByIds } from "../../features/shipment/queries";
 import { useWarehouseTransfers } from "../../features/warehouseTransfer/queries";
@@ -15,18 +16,21 @@ import { TRANSFER_STATUS_TABS, transferTab } from "../../features/warehouseTrans
 import { problemUnits } from "../../features/warehouseTransfer/summary";
 import { TransferItemsCell } from "../../features/warehouseTransfer/TransferItemsCell";
 import { SellingTransferActions } from "../../features/warehouseTransfer/SellingTransferActions";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { Pagination } from "../../components/chrome/Pagination";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { WarehouseTransferStatusBadge } from "../../components/badges/WarehouseTransferStatusBadge";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
+import { RootTeamBadge } from "../../components/entity/ActorName";
 import { TeamSelect } from "../../components/teams/TeamSelect";
-import { formatUnixDateTime } from "../../lib/datetime";
+import { formatUnixDateTimeShort } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
-import { TRANSFER_SELLING_PENDING } from "./pending";
+import { idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+// The status tab as the URL carries it — only a tab this list offers is read back.
+const STATUS_CODEC = oneOfCodec(TRANSFER_STATUS_TABS.map((item) => item.value));
 
 // WarehouseTransferSellingPage — THE TEAM'S OWN TRANSFERS: stock it is moving between the warehouses that hold it
 // (the-team-opens-the-sender-ships-the-receiver-accepts). It answers "where is my stock going, and has it got there":
@@ -45,11 +49,13 @@ export function WarehouseTransferSellingPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
 
-  const [tab, setTab] = useState("all");
+  // THE FILTERS AND THE STATUS TAB LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back from a
+  // transfer, opens the same narrowed list. The page number stays on screen only.
+  const [tab, setTab] = useUrlState("status", "all", STATUS_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const [search, setSearch] = useState("");
-  const [warehouseFilter, setWarehouseFilter] = useState(0n);
+  const [search, setSearch] = useUrlState("q", "", textCodec);
+  const [warehouseFilter, setWarehouseFilter] = useUrlState("warehouse", 0n, idCodec);
 
   const teamId = current?.teamId;
   const activeTab = transferTab(tab);
@@ -87,7 +93,7 @@ export function WarehouseTransferSellingPage() {
     if (id === 0n) return "";
     const user = actors?.get(id.toString());
 
-    return user ? user.name || user.username : t("warehouseTransfer.table.userRef", { id: id.toString() });
+    return personName(user, t("warehouseTransfer.table.userRef", { id: id.toString() }));
   }
 
   if (!current) {
@@ -100,19 +106,20 @@ export function WarehouseTransferSellingPage() {
 
   return (
     <Stack gap="section">
-      <NotImplementedSummary list={TRANSFER_SELLING_PENDING} />
 
-      <Flex align="center" gap="card">
-        <Spacer />
-        <Button
-          size="xs"
-          colorPalette="brand"
-          data-testid="open-create-transfer"
-          onClick={() => navigate("/inventories/transfer/new")}
-        >
-          {t("warehouseTransfer.newTransfer")}
-        </Button>
-      </Flex>
+      {canWrite(current) && (
+        <Flex align="center" gap="card">
+          <Spacer />
+          <Button
+            size="xs"
+            colorPalette="brand"
+            data-testid="open-create-transfer"
+            onClick={() => navigate("/inventories/transfer/new")}
+          >
+            {t("warehouseTransfer.newTransfer")}
+          </Button>
+        </Flex>
+      )}
 
       <FilterBar
         active={filtered}
@@ -193,11 +200,19 @@ export function WarehouseTransferSellingPage() {
                               <Stack gap="0">
                                 <Span fontWeight="medium">#{transfer.id.toString()}</Span>
                                 <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap">
-                                  {formatUnixDateTime(transfer.createdAtUnix)}
+                                  {formatUnixDateTimeShort(transfer.createdAtUnix)}
                                 </Span>
+                                {/* Who opened it — with the "by Root team" badge when Root opened it from outside the
+                                    team (an-override-shows-a-platform-badge). */}
                                 {createdBy && (
-                                  <Span fontSize="xs" color="fg.muted">
+                                  <Span
+                                    fontSize="xs"
+                                    color="fg.muted"
+                                    whiteSpace={transfer.createdByIsOverride ? "nowrap" : undefined}
+                                    data-testid={`transfer-created-by-${transfer.id}`}
+                                  >
                                     {t("warehouseTransfer.table.by", { name: createdBy })}
+                                    {transfer.createdByIsOverride && <RootTeamBadge size="xs" ms="1.5" />}
                                   </Span>
                                 )}
                               </Stack>
@@ -244,7 +259,6 @@ export function WarehouseTransferSellingPage() {
                                   transfer={transfer}
                                   teamId={teamId}
                                   variant="menu"
-                                  pending={TRANSFER_SELLING_PENDING}
                                 />
                               )}
                             </Table.Cell>

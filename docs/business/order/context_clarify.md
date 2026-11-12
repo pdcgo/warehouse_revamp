@@ -93,8 +93,8 @@ are deleted, so this file is always the current open set; what was settled is in
 > ✅ `finalize-enforces-every-rule-on-both-doors` — **nothing left in it**, deleted: the debt is the new box, the reserve and
 > the shared lock are the take's ([the-take-checks-the-product-first](../inventory/order_decision.md#the-take-checks-the-product-first)),
 > there is one door now (the app only drafts), and the team is the request's own scoped `team_id`.
-> 🔄 [a-blocked-line-refuses-the-whole-order](#a-blocked-line-refuses-the-whole-order) — the box has no refusal branch.
-> 🆕 [the-warehouse-is-a-creditor-too](#the-warehouse-is-a-creditor-too), with its
+> 🔄 [a-blocked-line-refuses-the-whole-order](./context_decision.md#over-the-limit-refuses-the-create) — the box has no refusal branch.
+> 🆕 [the-warehouse-is-a-creditor-too](./context_decision.md#the-warehouse-is-a-creditor-on-every-order), with its
 > [Contradiction](#the-debt-check-skips-the-warehouse), and the critique `the-owners-are-needed-before-the-take`.
 >
 > 🔄 **Re-examined 2026-10-15 — a duplicate ref is warned, not refused**
@@ -288,48 +288,21 @@ flowchart LR
 
 ## the-build-still-treats-an-empty-ref-as-a-phone-order
 
-*"its cannot empty"* (§Table That Must Have) — while
-[00012_order_external_ref.sql](../../../backend/services/selling_service/db_migrations/00012_order_external_ref.sql)
-says *"'' = there is NO marketplace reference. That is the ordinary state of an order taken over the phone"*, the
-reversed [every-marketplace-order-carries-a-unique-platform-ref](../settlement/context_decision.md#every-marketplace-order-carries-a-unique-platform-ref)
-allowed `""` for a phone order, and `openSettlement` skips a platform total of 0 for the same reason. ⚠ The column itself is renamed to `platform_total` ([the-total-is-ours-the-platform-total-is-theirs](./context_decision.md#the-total-is-ours-the-platform-total-is-theirs)).
-**Which is wrong:** the build — the doc is the owner's current statement. **→ Recommend** a `CHECK` + handler
-check when this context is built, and deciding
-[a-lost-publish-is-not-tracked-on-the-order](./context_decision.md#a-lost-publish-is-not-tracked-on-the-order) item 3 in the same
-pass, since it is the same assumption.
+✅ *(2026-10-29)* **Resolved** — the create request's validation refuses an empty ref, with no database rule, and
+old orders keep their `''` ([an-order-ref-is-required-by-the-rpc](./context_decision.md#an-order-ref-is-required-by-the-rpc)).
+Building it found a second door: Promote never copied the draft's ref, so every promoted order had `''`. Fixed the
+same day. Kept as a heading so the links into it hold.
 
 ## the-build-lets-a-person-draft-and-promotes-on-the-server
 
-[drafts-exist-only-for-the-third-party-app](./context_decision.md#drafts-exist-only-for-the-third-party-app) — *a person
-never drafts* — and [the-frontend-finalizes-a-draft-not-the-backend](./context_decision.md#the-frontend-finalizes-a-draft-not-the-backend)
-— *the draft seeds the create form, there is no promote RPC* — while the build has **Save as Draft** on the order
-form (source `manual`) and an `OrderDraftPromote` RPC that the draft detail's Promote button calls. Found while
-aligning the draft list to the order list (2026-09-30); the list is unaffected, since every column on it holds
-either way.
-
-| | decided | built |
-| --- | --- | --- |
-| who creates a draft | the third-party app only | the app, **and** a person from the order form |
-| how a draft becomes an order | the create form, seeded from the draft, sends `order_draft_id` | `OrderDraftPromote` on the server |
-
-**Which is wrong:** the build — the decisions are the owner's current statement.
-**→ Recommend** removing Save as Draft and replacing Promote with *Open in the order form* (the form seeded from
-the draft, `OrderCreate` deleting it), in one pass with a migration of any `manual` drafts. ⚠ Until then the
-draft screens carry the build's behaviour, and the list's intro text still says drafts are *"saved from the
-order form"*.
-
-⚠ **Tried and reverted (2026-09-30):** the draft was opened IN the order create form for one round; the owner
-asked for the separate draft page back at `/order-drafts/:id`. The contradiction therefore stands as written.
-
-```mermaid
-flowchart LR
-  subgraph "decided"
-    A1["third-party app"] --> D1["draft"] --> F1["create form, seeded"] --> O1["OrderCreate + order_draft_id"]
-  end
-  subgraph "built"
-    A2["app, or Save as Draft"] --> D2["draft"] --> P2["OrderDraftPromote"]
-  end
-```
+✅ *(2026-10-29, the screen settled 2026-10-30)* **Resolved** — a draft opens IN the order form, seeded from it
+([the-draft-opens-in-the-order-form](../../technical/frontend/order_draft_decision.md#the-draft-opens-in-the-order-form)),
+and its Create sends `OrderCreate` with `order_draft_id`, so the draft is deleted inside the order's own transaction;
+`OrderDraftPromote` and the create form's Save as Draft are removed
+([a-draft-becomes-an-order-through-order-create](./context_decision.md#a-draft-becomes-an-order-through-order-create)).
+The draft page and its Promote button are gone with the merge of `frada`. The drafts list's intro no longer says drafts
+are saved from the order form. `manual` drafts already stored stay listed and open in the form. Kept as a heading so
+the links into it hold.
 
 ## the-warehouse-steps-rule-met-the-return-status
 
@@ -359,7 +332,7 @@ The other two rows were closed by your §Status Move redraw. Kept as a heading s
 # Awaiting
 
 - ✅ **The money of a return** beyond settlement: balance reverses nothing ([a-return-keeps-both-fees](./context_decision.md#a-return-keeps-both-fees)).
-  ➡ The value the units re-enter stock at is inventory's ([order-returns-calls-are-return-mds-brief](../inventory/context_decision.md#order-returns-calls-are-return-mds-brief), [return.md](../inventory/return.md)).
+  ➡ The value the units re-enter stock at is inventory's ([order-returns-calls-are-return-mds-brief](../inventory/context_decision.md#order-returns-calls-are-return-mds-brief), [return.md](../inventory/return_decision.md#return-md-is-retired)).
 - ✅ *(2026-10-21)* **A parcel found after `lost`** — a `found` stock-in naming the order
   ([a-found-lost-parcel-is-a-found-stock-in](./context_decision.md#a-found-lost-parcel-is-a-found-stock-in)).
 - ✅ *(2026-10-21)* **Buyer shipping and COD** — nothing on the order; COD is only ever the marketplace's

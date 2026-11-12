@@ -249,7 +249,11 @@ type BundleRowItem struct {
 	CreatedAtUnix   int64  `protobuf:"varint,6,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
 	UpdatedAtUnix   int64  `protobuf:"varint,7,opt,name=updated_at_unix,json=updatedAtUnix,proto3" json:"updated_at_unix,omitempty"`
 	// In the order they were saved. Never empty (a-bundle-has-at-least-one-line).
-	Lines         []*BundleLine `protobuf:"bytes,8,rep,name=lines,proto3" json:"lines,omitempty"`
+	Lines []*BundleLine `protobuf:"bytes,8,rep,name=lines,proto3" json:"lines,omitempty"`
+	// THE MAKER WAS AN OVERRIDE — `created_by_user_id` is Root or the System Administrator and made it inside a team they hold no role in (an-override-is-stamped-in-every-service);
+	// the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
+	// From `bundles.is_override`, set once at create.
+	IsOverride    bool `protobuf:"varint,9,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -338,6 +342,13 @@ func (x *BundleRowItem) GetLines() []*BundleLine {
 		return x.Lines
 	}
 	return nil
+}
+
+func (x *BundleRowItem) GetIsOverride() bool {
+	if x != nil {
+		return x.IsOverride
+	}
+	return false
 }
 
 type BundleRowMapItem struct {
@@ -1349,7 +1360,7 @@ const file_warehouse_product_v1_bundle_proto_rawDesc = "" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\tproductId\x12&\n" +
 	"\bquantity\x18\x02 \x01(\rB\n" +
-	"\xbaH\a*\x05\x18\x8fN(\x01R\bquantity\"\xa3\x02\n" +
+	"\xbaH\a*\x05\x18\x8fN(\x01R\bquantity\"\xc4\x02\n" +
 	"\rBundleRowItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12\x12\n" +
@@ -1358,7 +1369,9 @@ const file_warehouse_product_v1_bundle_proto_rawDesc = "" +
 	"\x12created_by_user_id\x18\x05 \x01(\x04R\x0fcreatedByUserId\x12&\n" +
 	"\x0fcreated_at_unix\x18\x06 \x01(\x03R\rcreatedAtUnix\x12&\n" +
 	"\x0fupdated_at_unix\x18\a \x01(\x03R\rupdatedAtUnix\x126\n" +
-	"\x05lines\x18\b \x03(\v2 .warehouse.product.v1.BundleLineR\x05lines\"\xc3\x01\n" +
+	"\x05lines\x18\b \x03(\v2 .warehouse.product.v1.BundleLineR\x05lines\x12\x1f\n" +
+	"\vis_override\x18\t \x01(\bR\n" +
+	"isOverride\"\xc3\x01\n" +
 	"\x10BundleRowMapItem\x12N\n" +
 	"\bmap_data\x18\x01 \x03(\v23.warehouse.product.v1.BundleRowMapItem.MapDataEntryR\amapData\x1a_\n" +
 	"\fMapDataEntry\x12\x10\n" +
@@ -1440,11 +1453,11 @@ const file_warehouse_product_v1_bundle_proto_rawDesc = "" +
 	"\x13BundleByIdsDataType\x12'\n" +
 	"#BUNDLE_BY_IDS_DATA_TYPE_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fBUNDLE_BY_IDS_DATA_TYPE_GENERAL\x10\x01\x12\"\n" +
-	"\x1eBUNDLE_BY_IDS_DATA_TYPE_BUNDLE\x10\x022\x89\x04\n" +
-	"\rBundleService\x12_\n" +
+	"\x1eBUNDLE_BY_IDS_DATA_TYPE_BUNDLE\x10\x022\x93\x04\n" +
+	"\rBundleService\x12d\n" +
 	"\n" +
-	"BundleList\x12'.warehouse.product.v1.BundleListRequest\x1a(.warehouse.product.v1.BundleListResponse\x12b\n" +
-	"\vBundleByIds\x12(.warehouse.product.v1.BundleByIdsRequest\x1a).warehouse.product.v1.BundleByIdsResponse\x12e\n" +
+	"BundleList\x12'.warehouse.product.v1.BundleListRequest\x1a(.warehouse.product.v1.BundleListResponse\"\x03\x90\x02\x01\x12g\n" +
+	"\vBundleByIds\x12(.warehouse.product.v1.BundleByIdsRequest\x1a).warehouse.product.v1.BundleByIdsResponse\"\x03\x90\x02\x01\x12e\n" +
 	"\fBundleCreate\x12).warehouse.product.v1.BundleCreateRequest\x1a*.warehouse.product.v1.BundleCreateResponse\x12e\n" +
 	"\fBundleUpdate\x12).warehouse.product.v1.BundleUpdateRequest\x1a*.warehouse.product.v1.BundleUpdateResponse\x12e\n" +
 	"\fBundleDelete\x12).warehouse.product.v1.BundleDeleteRequest\x1a*.warehouse.product.v1.BundleDeleteResponseBNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1b\x06proto3"

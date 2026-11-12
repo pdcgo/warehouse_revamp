@@ -18,7 +18,7 @@ func recordPayment(
 	t *testing.T,
 	svc *liability_v1.Service,
 	payer, creditor uint64,
-	amount int64,
+	amount float64,
 ) *liabilityv1.LiabilityPayment {
 	t.Helper()
 
@@ -56,7 +56,7 @@ func confirmPayment(
 }
 
 // owed reads what `team` owes `counterparty`, as a positive number.
-func owed(t *testing.T, db *gorm.DB, team, counterparty uint64) int64 {
+func owed(t *testing.T, db *gorm.DB, team, counterparty uint64) float64 {
 	t.Helper()
 
 	return -balanceOf(t, db, team, counterparty)
@@ -66,13 +66,13 @@ func owed(t *testing.T, db *gorm.DB, team, counterparty uint64) int64 {
 // that moved on a claim would let any team write off its own debt by typing a number.
 func TestPaymentRecord_MovesNoMoney(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	oweThem(t, svc, db, 15000, 1)
 	recordPayment(t, svc, selling, warehouse, 15000)
 
 	if got := owed(t, db, selling, warehouse); got != 15000 {
-		t.Fatalf("debt = %d after merely RECORDING a payment, want 15000 — recording must not post",
+		t.Fatalf("debt = %v after merely RECORDING a payment, want 15000 — recording must not post",
 			got)
 	}
 }
@@ -81,7 +81,7 @@ func TestPaymentRecord_MovesNoMoney(t *testing.T) {
 // would be arithmetically consistent and completely wrong: paying would double the debt.
 func TestPaymentConfirm_SettlesTheDebt(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	oweThem(t, svc, db, 15000, 1)
 	payment := recordPayment(t, svc, selling, warehouse, 15000)
@@ -96,12 +96,12 @@ func TestPaymentConfirm_SettlesTheDebt(t *testing.T) {
 	}
 
 	if debt := owed(t, db, selling, warehouse); debt != 0 {
-		t.Fatalf("debt = %d after paying it in full, want 0", debt)
+		t.Fatalf("debt = %v after paying it in full, want 0", debt)
 	}
 
 	// And the creditor's mirror leg moved too — both sides or neither.
 	if got := balanceOf(t, db, warehouse, selling); got != 0 {
-		t.Fatalf("the creditor still reads a receivable of %d, want 0", got)
+		t.Fatalf("the creditor still reads a receivable of %v, want 0", got)
 	}
 }
 
@@ -109,7 +109,7 @@ func TestPaymentConfirm_SettlesTheDebt(t *testing.T) {
 // break if the posting used the payment's amount for one leg and the balance for the other.
 func TestPaymentConfirm_PartialPaymentLeavesTheRemainder(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	oweThem(t, svc, db, 15000, 1)
 	payment := recordPayment(t, svc, selling, warehouse, 5000)
@@ -120,7 +120,7 @@ func TestPaymentConfirm_PartialPaymentLeavesTheRemainder(t *testing.T) {
 	}
 
 	if debt := owed(t, db, selling, warehouse); debt != 10000 {
-		t.Fatalf("debt = %d after paying 5000 of 15000, want 10000", debt)
+		t.Fatalf("debt = %v after paying 5000 of 15000, want 10000", debt)
 	}
 }
 
@@ -128,7 +128,7 @@ func TestPaymentConfirm_PartialPaymentLeavesTheRemainder(t *testing.T) {
 // their own payment could write off any debt they liked by agreeing with themselves.
 func TestPaymentConfirm_ThePayerCannotConfirmTheirOwnPayment(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	oweThem(t, svc, db, 15000, 1)
 	payment := recordPayment(t, svc, selling, warehouse, 15000)
@@ -145,7 +145,7 @@ func TestPaymentConfirm_ThePayerCannotConfirmTheirOwnPayment(t *testing.T) {
 	}
 
 	if debt := owed(t, db, selling, warehouse); debt != 15000 {
-		t.Fatalf("debt = %d, want 15000 — the refused confirm still moved money", debt)
+		t.Fatalf("debt = %v, want 15000 — the refused confirm still moved money", debt)
 	}
 }
 
@@ -154,7 +154,7 @@ func TestPaymentConfirm_ThePayerCannotConfirmTheirOwnPayment(t *testing.T) {
 // ordinary event here, not a hypothetical.
 func TestPaymentConfirm_CannotBeConfirmedTwice(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	oweThem(t, svc, db, 15000, 1)
 	payment := recordPayment(t, svc, selling, warehouse, 15000)
@@ -174,7 +174,7 @@ func TestPaymentConfirm_CannotBeConfirmedTwice(t *testing.T) {
 	}
 
 	if debt := owed(t, db, selling, warehouse); debt != 0 {
-		t.Fatalf("debt = %d, want 0 — a double confirm overpaid the debt", debt)
+		t.Fatalf("debt = %v, want 0 — a double confirm overpaid the debt", debt)
 	}
 }
 
@@ -182,7 +182,7 @@ func TestPaymentConfirm_CannotBeConfirmedTwice(t *testing.T) {
 // settled it, the same way a fee traces back to its order.
 func TestPaymentConfirm_TheEntryNamesThePayment(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	oweThem(t, svc, db, 15000, 1)
 	payment := recordPayment(t, svc, selling, warehouse, 15000)
@@ -231,7 +231,7 @@ func confirmInto(svc *liability_v1.Service, creditor, paymentID, toAccount uint6
 func TestPaymentConfirm_PublishesWhereTheMoneyLeftAndLanded(t *testing.T) {
 	db := san_testdb.DB(t)
 	sent := &recordingSender{}
-	svc := liability_v1.NewService(db, sent.send, bothBanks)
+	svc := liability_v1.NewService(db, sent.send, bothBanks, nil)
 
 	oweThem(t, svc, db, 15000, 1)
 
@@ -287,7 +287,7 @@ func TestPaymentConfirm_PublishesWhereTheMoneyLeftAndLanded(t *testing.T) {
 func TestPaymentConfirm_RefusesAnAccountThatIsNotTheCreditors(t *testing.T) {
 	db := san_testdb.DB(t)
 	sent := &recordingSender{}
-	svc := liability_v1.NewService(db, sent.send, bothBanks)
+	svc := liability_v1.NewService(db, sent.send, bothBanks, nil)
 
 	oweThem(t, svc, db, 15000, 1)
 
@@ -302,7 +302,7 @@ func TestPaymentConfirm_RefusesAnAccountThatIsNotTheCreditors(t *testing.T) {
 	}
 
 	if debt := owed(t, db, selling, warehouse); debt != 15000 {
-		t.Fatalf("debt = %d, want 15000 — a refused accept moved money", debt)
+		t.Fatalf("debt = %v, want 15000 — a refused accept moved money", debt)
 	}
 
 	if len(sent.sent) != 0 {
@@ -319,7 +319,7 @@ func TestPaymentConfirm_RefusesAnAccountThatIsNotTheCreditors(t *testing.T) {
 func TestPaymentConfirm_ARejectPublishesNothing(t *testing.T) {
 	db := san_testdb.DB(t)
 	sent := &recordingSender{}
-	svc := liability_v1.NewService(db, sent.send, bothBanks)
+	svc := liability_v1.NewService(db, sent.send, bothBanks, nil)
 
 	oweThem(t, svc, db, 15000, 1)
 

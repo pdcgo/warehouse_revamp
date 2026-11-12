@@ -48,7 +48,7 @@ export interface OrderDetailPreviewProps {
   onAddEntry?: (draft: EntryDraft) => void;
   today?: string;
   /** What the order cost us, everything included — the panel's two margins. See `OrderLedgerPanel`. */
-  totalBeli?: bigint;
+  totalBeli?: number;
 }
 
 export function OrderDetailPreview({
@@ -102,20 +102,22 @@ export function OrderDetailPreview({
           <Tabs.Trigger value="settlement" data-testid="preview-tab-settlement">
             {t("orderSettlement.tab")}
           </Tabs.Trigger>
+          {/* The line slides to the picked tab, and the panel fades in (motion-is-small-quick-and-shared). */}
+          <Tabs.Indicator />
         </Tabs.List>
 
         {/* minW="0" on every panel — a vertical Tabs.Root is a flex ROW, and without it the wide
             tables inside widen the panel instead of scrolling within it. Same reason as the real
             page. */}
-        <Tabs.Content value="info" flex="1" minW="0">
+        <Tabs.Content value="info" flex="1" minW="0" animationStyle="swap">
           <InfoPanel order={order} teamId={12n} />
         </Tabs.Content>
 
-        <Tabs.Content value="timeline" flex="1" minW="0">
+        <Tabs.Content value="timeline" flex="1" minW="0" animationStyle="swap">
           <TimelinePanel order={order} actorFallback={() => ""} />
         </Tabs.Content>
 
-        <Tabs.Content value="settlement" flex="1" minW="0">
+        <Tabs.Content value="settlement" flex="1" minW="0" animationStyle="swap">
           <OrderLedgerPanel
             settlement={settlement}
             totalBeli={totalBeli}
@@ -147,14 +149,14 @@ export function OrderDetailPreview({
 
 // ── The order behind the settlement ─────────────────────────────────────────────────────────────
 //
-// ⚠ `marketplaceTotal` IS `initialTotal`, and the preview exists partly to make that visible.
+// ⚠ `platformTotal` IS `initialTotal`, and the preview exists partly to make that visible.
 // `the-sale-is-recorded-once-and-copied-verbatim` says settlement opens its account from a frozen
-// copy of `order.marketplace_total` — so the figure the Info tab prints as "Marketplace total" and
+// copy of `order.platform_total` — so the figure the Info tab prints as "Platform order total" and
 // the figure the Settlement tab measures every loss against are the SAME NUMBER seen twice. On one
 // screen, a disagreement between them is a bug anybody can spot.
 //
-// `total` is ours and `marketplaceTotal` is the platform's, and they differ on purpose: the buyer
-// pays the platform's figure, we quoted our own. Neither is wrong.
+// `totalCost` is ours (goods + the warehouse's fee) and `platformTotal` is the platform's, and they differ on purpose:
+// the buyer pays the platform's figure, the goods cost us our own. Neither is wrong.
 function orderFor(settlement: OrderSettlement): Order {
   return create(OrderSchema, {
     id: settlement.orderId,
@@ -164,23 +166,21 @@ function orderFor(settlement: OrderSettlement): Order {
     status: OrderStatus.SHIPPED,
     customerName: "Bu Ani",
     customerPhone: "0812-3456-0001",
-    shippingCode: "jne",
+    shipmentChannelId: 91n,
     orderExternalRefId: settlement.orderRef,
-    subtotal: settlement.initialTotal > 0n ? settlement.initialTotal - 15_000n : 0n,
-    shippingCost: 15_000n,
-    total: settlement.initialTotal,
-    marketplaceTotal: settlement.initialTotal,
-    cogs: settlement.cogs,
-    note: "",
+    platformTotal: settlement.initialTotal,
+    goodsCost: settlement.goodsCost,
+    // The fee is a sample — a flat 2.500 — and total_cost is the two, as the server freezes it.
+    warehouseFee: 2_500,
+    totalCost: settlement.goodsCost + 2_500,
     items: [
       {
         id: 1n,
         productId: 301n,
-        sku: "SKU-301",
+        productCode: "SKU-301",
         name: "Kaos Polos Hitam",
         quantity: 2,
-        unitPrice: settlement.initialTotal > 0n ? (settlement.initialTotal - 15_000n) / 2n : 0n,
-        unitCost: settlement.cogs / 2n,
+        unitCost: settlement.goodsCost / 2,
       },
     ],
     timelineLogs: [

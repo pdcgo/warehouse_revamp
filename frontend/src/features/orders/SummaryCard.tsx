@@ -33,13 +33,17 @@ export function SummaryStrip({ children, testId }: { children: ReactNode; testId
   const cap = useBreakpointValue(MAX_SHARE) ?? MAX_SHARE.base;
   const count = Children.toArray(children).length;
 
+  const crowded = count > cap;
+
   return (
     <Box
       display="grid"
       gap="3"
-      gridTemplateColumns={
-        count > cap ? "repeat(auto-fit, minmax(8.5rem, 1fr))" : `repeat(${cap}, minmax(0, 1fr))`
-      }
+      gridTemplateColumns={crowded ? "repeat(auto-fit, minmax(8.5rem, 1fr))" : `repeat(${cap}, minmax(0, 1fr))`}
+      // A crowded strip's cards are as narrow as 8.5rem: a card marked `double` takes two of them, so its figure — the
+      // lead one, a size up — is never cut (a nine-digit Rp at 1440, the-finance-prototype-is-accepted). A strip with
+      // room gives every card its full share already.
+      css={crowded ? { "& > [data-double]": { gridColumn: "span 2" } } : undefined}
       data-testid={testId}
     >
       {children}
@@ -54,9 +58,11 @@ export function SummaryCard({
   value,
   line,
   note,
+  keepNote = false,
   muted = false,
   emphasis = false,
   wide = false,
+  double = false,
   testId,
 }: {
   /** The card's name. Given instead of a badge — for a pile that is not a status. */
@@ -69,8 +75,14 @@ export function SummaryCard({
   value: ReactNode;
   /** The quiet line under it. */
   line?: ReactNode;
-  /** A second quiet line, under `line` — how the figure is made, where it is not obvious. */
+  /**
+   * A second quiet line, under `line` — how the figure is made, where it is not obvious. NOT DRAWN ON A PHONE
+   * (a-phone-card-shows-no-note): two cards share a row there and a note was always cut mid-word. A figure's own data
+   * belongs in `line`, which a phone keeps.
+   */
   note?: ReactNode;
+  /** The note is DATA, not how the figure is made — a date a phone splits off its count — so a phone keeps it. */
+  keepNote?: boolean;
   /** Grey the figure — a pile the contract cannot count. */
   muted?: boolean;
   /**
@@ -84,8 +96,13 @@ export function SummaryCard({
    * a row as an afterthought.
    */
   wide?: boolean;
+  /** Take two columns of a crowded strip, so a long figure is never cut — the lead card of a wide table's headline. */
+  double?: boolean;
   testId?: string;
 }) {
+  // A phone drops the note — a JS breakpoint, as the shells read it.
+  const phone = useBreakpointValue({ base: true, md: false }) ?? false;
+
   return (
     // A GREY GROUND AND A THIN LINE (owner: *"background subtle / border tipis"*). `bg.subtle` is white in
     // this theme — the same as the page and the card it sits on — so the card read as an outline only.
@@ -100,6 +117,7 @@ export function SummaryCard({
       minW="0"
       data-testid={testId}
       data-emphasis={emphasis || undefined}
+      data-double={double || undefined}
     >
       {label ? (
         <Flex gap="1" align="center">
@@ -129,7 +147,7 @@ export function SummaryCard({
         </Text>
       )}
 
-      {note !== undefined && (
+      {note !== undefined && (keepNote || !phone) && (
         <Text fontSize="xs" color="fg.subtle" lineClamp={1} data-testid={testId ? `${testId}-note` : undefined}>
           {note}
         </Text>

@@ -28,12 +28,12 @@ func checkCredit(
 
 // oweThem makes the debtor owe the creditor `amount`, through the ledger rather than by writing a
 // balance row — the check must agree with the books, not with a fixture.
-func oweThem(t *testing.T, svc *liability_v1.Service, db *gorm.DB, amount int64, sourceID uint64) {
+func oweThem(t *testing.T, svc *liability_v1.Service, db *gorm.DB, amount float64, sourceID uint64) {
 	t.Helper()
 
 	_, err := svc.PostEntry(context.Background(), db, codFee(amount, sourceID))
 	if err != nil {
-		t.Fatalf("post %d: %v", amount, err)
+		t.Fatalf("post %v: %v", amount, err)
 	}
 }
 
@@ -41,7 +41,7 @@ func oweThem(t *testing.T, svc *liability_v1.Service, db *gorm.DB, amount int64,
 // this is the day-one state of every pair in the system, so it must not block anything.
 func TestCheckCredit_UnconfiguredCreditorAllows(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	oweThem(t, svc, db, 99_000_000, 1)
 
@@ -51,14 +51,14 @@ func TestCheckCredit_UnconfiguredCreditorAllows(t *testing.T) {
 	}
 }
 
-// ⚠ AN ABSENT LIMIT IS UNLIMITED EVEN WHEN THE OTHER TERMS EXIST. A warehouse that set a handling fee
-// but no limit is charging, not capping — reading the missing limit as 0 would freeze every team it
-// has ever configured a rate for.
+// ⚠ AN ABSENT LIMIT IS UNLIMITED EVEN WHEN A TERMS ROW EXISTS. A pair's row with no limit — the one
+// TermsSet writes when the limit is omitted — is not capping, and reading the missing limit as 0 would
+// freeze every team that ever had a row.
 func TestCheckCredit_TermsWithoutALimitAllow(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	putTerms(t, svc, warehouse, selling, 12000, 2000, nil)
+	putTerms(t, svc, warehouse, selling, nil)
 	oweThem(t, svc, db, 99_000_000, 1)
 
 	if block := checkCredit(t, svc, selling, warehouse); block != nil {
@@ -70,9 +70,9 @@ func TestCheckCredit_TermsWithoutALimitAllow(t *testing.T) {
 // it, allowed. Exposure reaching limit-plus-one-order is what the rule permits, not a bug.
 func TestCheckCredit_BlocksAtTheLimitNotBeforeIt(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	putTerms(t, svc, warehouse, selling, 0, 0, rupiah(50_000_000))
+	putTerms(t, svc, warehouse, selling, rupiah(50_000_000))
 
 	oweThem(t, svc, db, 49_999_999, 1)
 
@@ -88,7 +88,7 @@ func TestCheckCredit_BlocksAtTheLimitNotBeforeIt(t *testing.T) {
 	}
 
 	if block.Debt != 50_000_000 || block.Limit != 50_000_000 {
-		t.Fatalf("block reported debt %d of limit %d, want 50000000 / 50000000",
+		t.Fatalf("block reported debt %v of limit %v, want 50000000 / 50000000",
 			block.Debt, block.Limit)
 	}
 }
@@ -97,9 +97,9 @@ func TestCheckCredit_BlocksAtTheLimitNotBeforeIt(t *testing.T) {
 // This is the case the whole absent-vs-zero distinction was built for: somebody freezing a team.
 func TestCheckCredit_ZeroLimitBlocksImmediately(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	putTerms(t, svc, warehouse, selling, 0, 0, rupiah(0))
+	putTerms(t, svc, warehouse, selling, rupiah(0))
 
 	block := checkCredit(t, svc, selling, warehouse)
 	if block == nil {
@@ -107,7 +107,7 @@ func TestCheckCredit_ZeroLimitBlocksImmediately(t *testing.T) {
 	}
 
 	if block.Debt != 0 {
-		t.Fatalf("debt = %d, want 0 — frozen with nothing owed is still frozen", block.Debt)
+		t.Fatalf("debt = %v, want 0 — frozen with nothing owed is still frozen", block.Debt)
 	}
 }
 
@@ -115,25 +115,25 @@ func TestCheckCredit_ZeroLimitBlocksImmediately(t *testing.T) {
 // receivable must not be treated as having borrowed it.
 func TestCheckCredit_BeingOwedIsNotDebt(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	putTerms(t, svc, selling, warehouse, 0, 0, rupiah(1))
+	putTerms(t, svc, selling, warehouse, rupiah(1))
 
 	// The warehouse is owed 15.000 by the selling team, so from the WAREHOUSE's side this is a
 	// receivable — it has borrowed nothing from the selling team.
 	oweThem(t, svc, db, 15000, 1)
 
 	if block := checkCredit(t, svc, warehouse, selling); block != nil {
-		t.Fatalf("a receivable of %d counted as debt against a limit of 1", block.Debt)
+		t.Fatalf("a receivable of %v counted as debt against a limit of 1", block.Debt)
 	}
 }
 
 // THE DEFAULT ROW APPLIES TO A TEAM WITH NO OVERRIDE — that is the whole point of having one.
 func TestCheckCredit_FallsBackToTheDefaultRow(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	putTerms(t, svc, warehouse, 0, 0, 0, rupiah(10_000))
+	putTerms(t, svc, warehouse, 0, rupiah(10_000))
 	oweThem(t, svc, db, 10_000, 1)
 
 	if checkCredit(t, svc, selling, warehouse) == nil {
@@ -145,15 +145,15 @@ func TestCheckCredit_FallsBackToTheDefaultRow(t *testing.T) {
 // cap for that one debtor — "override" means override, not "override only if stricter".
 func TestCheckCredit_OverrideWithoutALimitLiftsTheDefault(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
-	putTerms(t, svc, warehouse, 0, 0, 0, rupiah(10_000))
-	putTerms(t, svc, warehouse, selling, 0, 0, nil)
+	putTerms(t, svc, warehouse, 0, rupiah(10_000))
+	putTerms(t, svc, warehouse, selling, nil)
 
 	oweThem(t, svc, db, 99_000_000, 1)
 
 	if block := checkCredit(t, svc, selling, warehouse); block != nil {
-		t.Fatalf("blocked at %d despite an unlimited override on this pair", block.Limit)
+		t.Fatalf("blocked at %v despite an unlimited override on this pair", block.Limit)
 	}
 }
 
@@ -162,11 +162,11 @@ func TestCheckCredit_OverrideWithoutALimitLiftsTheDefault(t *testing.T) {
 // and a block nobody can attribute is a block nobody can clear.
 func TestCheckCredit_NamesWhichCreditorBlocked(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	// The warehouse is generous; the product's owner has frozen this team.
-	putTerms(t, svc, warehouse, selling, 0, 0, rupiah(99_000_000))
-	putTerms(t, svc, productOwner, selling, 0, 0, rupiah(0))
+	putTerms(t, svc, warehouse, selling, rupiah(99_000_000))
+	putTerms(t, svc, productOwner, selling, rupiah(0))
 
 	block := checkCredit(t, svc, selling, warehouse, productOwner)
 	if block == nil {
@@ -182,7 +182,7 @@ func TestCheckCredit_NamesWhichCreditorBlocked(t *testing.T) {
 // owes nobody — and a self-referential terms row cannot exist anyway (the DB refuses it).
 func TestCheckCredit_IgnoresYourselfAndUnresolvedOwners(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := liability_v1.NewService(db, nil, nil)
+	svc := liability_v1.NewService(db, nil, nil, nil)
 
 	// 0 is "the owner could not be resolved" on an order line — nobody to owe, so nobody to check.
 	if block := checkCredit(t, svc, selling, selling, 0); block != nil {

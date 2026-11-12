@@ -26,29 +26,61 @@ cd frontend && npm run test:stories -- src/pages/settings
 
 | step | what exists |
 | --- | --- |
-| 2 | `san warehouse carry-over-fees` (and a `dev setup` step): each WAREHOUSE team's default `liability_terms` row → `0%`, floor = cap = its `handling_fee` (a 0 → `0%`, no floor, no cap); an existing rate is never replaced; idempotent. `liability_v1.DefaultHandlingFees` + `team_v1.WarehouseTeamIDs` read, `warehouse_v1.CarryOverFlatFees` writes. `seed dev` gives Dev Warehouse its own flat fee, or 2.5% / 2.000 / 20.000 without one ([docs/tools/san.md](../../../tools/san.md)) |
-| 3 | `placeOrder` (OrderCreate and OrderDraftPromote) calls `WarehouseFeeCalculate` in-process on `cogs`, before its transaction, and freezes `orders.warehouse_fee` (selling `00019`); a warehouse with no rate is refused before any stock moves. The order form and the draft page price it live (`useWarehouseFeeQuote`) and keep Save / Promote off on a refusal. The Settings card's copy says new orders are priced at the fee while the ledger still posts the flat one |
+| 2 | ⛔ *removed at step 5* — `san warehouse carry-over-fees` (and a `dev setup` step): each WAREHOUSE team's default `liability_terms` row → `0%`, floor = cap = its `handling_fee` (a 0 → `0%`, no floor, no cap); an existing rate is never replaced; idempotent. `liability_v1.DefaultHandlingFees` + `team_v1.WarehouseTeamIDs` read, `warehouse_v1.CarryOverFlatFees` writes. `seed dev` gives Dev Warehouse its own flat fee, or 2.5% / 2.000 / 20.000 without one ([docs/tools/san.md](../../../tools/san.md)) |
+| 3 | `placeOrder` (OrderCreate, which a draft's Promote now is) calls `WarehouseFeeCalculate` in-process on `cogs`, before its transaction, and freezes `orders.warehouse_fee` (selling `00019`); a warehouse with no rate is refused before any stock moves. The order form and the draft page price it live (`useWarehouseFeeQuote`) and keep Save / Promote off on a refusal. The Settings card's copy says new orders are priced at the fee while the ledger still posts the flat one |
 
-⚠ **The window between 3 and 4 is real.** The order keeps the warehouse's fee; liability still posts the flat
-`handling_fee` from `OrderPlaced`. For a carried-over warehouse the two are the same amount; for one that set its own
-percent they differ until step 4.
+~~⚠ **The window between 3 and 4 is real.**~~ Closed by step 4 below.
+
+## Step 4 — built 2026-10-29, the switch-over
+
+| | |
+| --- | --- |
+| the event | `OrderPlaced.warehouse_fee` (`optional double`, 12) = `orders.warehouse_fee` as stored, set by `placeOrder`'s publish |
+| liability | `chargeWarehouseFee` posts it as the `ORDER_FEE`, rounded half-up once (its entries are `BIGINT`, as the product fee and courier charge already round). Unset (an order before `00019`) and 0 post nothing. `chargeHandlingFee` and `termsFor` are gone — **`liability_terms.handling_fee` is read only by step 2's carry-over now** |
+| screens | Credit Terms: the handling fee's help says it is no longer charged. Warehouse Fee card: *not charged yet* → an order keeps the fee it was placed at (`warehouse-fee-frozen`) |
+| tests | `TestOrderCreate_TheEventCarriesTheFrozenWarehouseFee`; liability's order-fee tests now read the fee from the order, `TestChargeOrder_TheFlatRateIsNoLongerRead` pins the switch-over, plus `NoFrozenFeeChargesTheWarehouseNothing` and `AZeroFeePostsNothing` |
+| audits | no new lock, no new statement — one FEWER (the terms read is gone); the posting path and its idempotency key are unchanged |
 
 ⚠ **Dev DB:** only Dev Warehouse (13) had a default flat fee, so it is the only warehouse with a rate. Every other
 warehouse there refuses orders until it sets one on Settings.
 
-## Decided, not built — the rest of the rollout
+## ✅ The rollout is built — nothing decided is left
 
 | step | what |
 | --- | --- |
-| 4 | `OrderPlaced` carries the frozen `warehouse_fee` ([the-event-carries-the-warehouse-fee](../../../business/teams/warehouse/context_decision.md#the-event-carries-the-warehouse-fee)); liability posts it and stops reading `handling_fee` — the switch-over day |
-| 5 | `liability_terms.handling_fee` dropped, with its Credit Terms field |
+| 5 | ✅ built 2026-10-29 — `liability_terms.handling_fee` dropped (liability `00011_drop_terms_handling_fee.sql`), with its Credit Terms field; see *Step 5* below |
 
 ## Open
 
 | | |
 | --- | --- |
-| the warehouse profile | does `warehouse_infos` move from team_service into this service — [does-the-warehouse-profile-move-out-of-team-service](../../../business/teams/warehouse/context_clarify.md#does-the-warehouse-profile-move-out-of-team-service) |
-| rounding | when a frozen fee is rounded to whole rupiah — [rupiah-is-floating-point](../../../business/order/context_decision.md#rupiah-is-floating-point)'s mitigations are not decided |
+| rounding | decided 2026-11-06: never — the fee is stored and posted exact, only the screen rounds ([the-backend-never-rounds-money](../../../business/order/context_decision.md#the-backend-never-rounds-money)) |
 
-**Next agent:** step 4 — the event field and liability's switch to it. Each step ships on its own commit; steps 1–3 are
-in the working tree, uncommitted, waiting on the owner's yes.
+## Step 5 — built 2026-10-29, the rollout is complete
+
+| | |
+| --- | --- |
+| liability | `00011` drops `liability_terms.handling_fee` and rebuilds the non-negative CHECK over `credit_limit` alone (Down brings the column back at 0). Proto field 3 reserved on `LiabilityTerms` and `LiabilityTermsSetRequest`; `LiabilityTermsChange.old_/new_handling_fee` kept as history |
+| removed with it | `san warehouse carry-over-fees` and its `dev setup` step (the `san warehouse` group is gone), `liability_v1.DefaultHandlingFees`, `team_v1.WarehouseTeamIDs`, `warehouse_v1.CarryOverFlatFees` (its `insertUnlessSet` moved to `warehouse_fee_set_if_absent.go`). `San` lost its `warehouses` dependency — Wire regenerated |
+| seed | `seed dev` writes Dev Warehouse's worked example (2.5% / 2.000 / 20.000) only while it has no rate |
+| screens | Credit Terms: the limit only. The pair detail's terms panel: the meter only |
+| ⚠ | a database that never ran the carry-over loses its flat fees at `00011`; its warehouses take no orders until each sets a rate on Settings |
+| dev DB | ⚠ **not migrated by this pass** — the owner's review database. `go run ./tools/san migrate up --service liability_service` applies `00011`; the code runs against it either way, since nothing writes the column |
+
+**Next agent:** the fee rollout is done. Open in this context: when a frozen fee is rounded (above).
+
+## The profile, closures and the closed-day warning — built 2026-11-02
+
+| | |
+| --- | --- |
+| the move | [the-warehouse-profile-lives-in-warehouse-service](../../../business/teams/warehouse/context_decision.md#the-warehouse-profile-lives-in-warehouse-service) — `WarehouseInfoService` ([warehouse_info.proto](../../../../proto/warehouse/warehouse/v1/warehouse_info.proto)): `WarehouseInfoDetail` / `WarehouseInfoUpdate`, policies unchanged. Warehouse `00002` creates `warehouse_infos` keyed `warehouse_id`; team `00010` drops team's (rows are not copied across services — dev data, re-entered on the edit page) |
+| closures | [a-warehouse-records-its-holidays](../../../business/teams/warehouse/context_decision.md#a-warehouse-records-its-holidays) — `warehouse_closures` (`00002`), `WarehouseClosureAdd` / `WarehouseClosureDelete`, the ones still to come on the detail; a *Closures* card on the warehouse edit page, each saved on its own |
+| the warning | [a-closed-day-warns-and-never-refuses](../../../business/teams/warehouse/context_decision.md#a-closed-day-warns-and-never-refuses) — `WarehouseReceivingStatus` ([receiving.go](../../../../backend/services/warehouse_service/warehouse_v1/receiving.go)): Asia/Jakarta, open inclusive / close exclusive, 60 days ahead. The order form's `WarehouseBand` says it under the picker and badges the option through `TeamSelect`'s new `optionNote`; Save is never held |
+| ⚠ build detail | the update no longer asks whether the team IS a warehouse (that read team_service's table) — the warehouse roles in its policy exist only on a warehouse team |
+| tests | `receiving_test.go` (the grid and closure cases as pure functions), `warehouse_info_test.go` (handlers on Postgres), stories `Features/Orders/WarehouseBand` and `TeamSelect/WithAnOptionNote`, e2e `warehouses.spec.ts` |
+| dev DB | ⚠ **not migrated by this pass** — `go run ./tools/san migrate up --service warehouse_service` then `--service team_service` |
+
+```sh
+go test ./backend/services/warehouse_service/... ./backend/services/team_service/...
+cd frontend && npx vitest run --project=storybook src/features/orders/form src/components/teams
+```

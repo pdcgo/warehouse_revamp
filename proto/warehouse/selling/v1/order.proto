@@ -16,8 +16,16 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/sel
 // like the rest of selling_service; OrderCreate does NOT touch inventory (that is #69).
 service OrderService {
   rpc OrderCreate(OrderCreateRequest) returns (OrderCreateResponse);
-  rpc OrderList(OrderListRequest) returns (OrderListResponse);
-  rpc OrderDetail(OrderDetailRequest) returns (OrderDetailResponse);
+  rpc OrderList(OrderListRequest) returns (OrderListResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc OrderDetail(OrderDetailRequest) returns (OrderDetailResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // Cancel: PENDING -> CANCEL (terminal), and only the SELLING team (who-may-cancel-a-pending-order). The
   // warehouse hands a processed or picked order back to PENDING first. It returns the stock, publishes
@@ -32,11 +40,37 @@ service OrderService {
   //   pending → processed → picked → shipping → shipped → completed
   //   shipping / shipped / problem / completed → return · shipped / problem / return → lost
   //
-  // Cancel and the return accept do more than move a status, so they keep their own RPCs.
+  // Cancel and the return accept do more than move a status, so they keep their own RPCs (OrderCancel,
+  // OrderReturnAccept).
   // THE LIST AS A FILE (one-export-is-the-list-as-a-file): the list's own filter, every page, the reader's columns,
   // .xlsx. A server stream — progress, then an expiring link.
   rpc OrderExport(OrderExportRequest) returns (stream OrderExportResponse);
   rpc OrderStatusChange(OrderStatusChangeRequest) returns (OrderStatusChangeResponse);
+  // THE RETURN ACCEPT (the-accept-is-the-status-return-completed): the selling team's configured RETURN WAREHOUSE has
+  // the returned parcel in its hands, so `return → return_completed` — and only it may
+  // (only-the-return-warehouse-accepts-a-return); any other building is refused, told where the parcel goes. The accept
+  // is recorded on its timeline row (the-accept-records-where-it-was-accepted). It does more than move a status, which
+  // is why OrderStatusChange refuses that move: the return is whole (a-return-is-never-partial); per line the crew
+  // counts what is broken and missing and names the racks of the sound units, and inventory puts them back on the shelf
+  // FIRST — one `return` transaction (OrderTransactionReturn), refused whole under a count lock or a bad rack, the order
+  // then still `return`; broken and missing units are named, with the crew's notes, on a timeline note from the
+  // warehouse for customer service's platform claim (a-return-door-row-carries-an-optional-note); a borrowed line
+  // answers the mapped own product's code to print over the lender's label
+  // (a-returned-borrowed-unit-is-relabelled-at-the-accept); and the courier's ask at the door, if any, rides
+  // OrderReturnAccepted to liability (a-return-may-carry-the-couriers-ask).
+  rpc OrderReturnAccept(OrderReturnAcceptRequest) returns (OrderReturnAcceptResponse);
+  // A NOTE ON THE ORDER (a-note-is-a-timeline-row): one order_timeline_logs row with no status, written by either end.
+  // Never edited and never deleted — a correction is a new note.
+  rpc OrderNoteCreate(OrderNoteCreateRequest) returns (OrderNoteCreateResponse);
+  // EDIT RESI (the-seller-edits-the-resi-until-handover): the selling team replaces the tracking number, the label
+  // file, or both, while the parcel is still in the building — pending, processed, picked. From shipping on the
+  // courier has scanned the number, so it is refused. Each edit leaves a note row naming the old and the new.
+  rpc OrderReceiptUpdate(OrderReceiptUpdateRequest) returns (OrderReceiptUpdateResponse);
+  // THE ORDER IMPORT (the-import-moves-only-after-handover, the-order-import-is-one-rpc-per-platform): one shop's order
+  // export from the platform moves each order it names along customer service's moves after handover, and every other
+  // order is listed with its reason. One RPC per platform, each a stream of leveled log lines.
+  rpc ShopeeOrderImport(ShopeeOrderImportRequest) returns (stream ShopeeOrderImportResponse);
+  rpc TiktokOrderImport(TiktokOrderImportRequest) returns (stream TiktokOrderImportResponse);
 
   // ── What the CATALOGUE has been doing ──────────────────────────────────────────────────────────
   //
@@ -46,8 +80,16 @@ service OrderService {
   //
   // Both are team-scoped like every other read here, so they can only ever describe the caller's own
   // orders.
-  rpc OrderProductActivityByIds(OrderProductActivityByIdsRequest) returns (OrderProductActivityByIdsResponse);
-  rpc OrderActivityStat(OrderActivityStatRequest) returns (OrderActivityStatResponse);
+  rpc OrderProductActivityByIds(OrderProductActivityByIdsRequest) returns (OrderProductActivityByIdsResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc OrderActivityStat(OrderActivityStatRequest) returns (OrderActivityStatResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // ── The ORDER LIST's own stat ──────────────────────────────────────────────────────────────────
   //
@@ -59,7 +101,11 @@ service OrderService {
   // on every page turn and every sort, for numbers that do not change when you turn a page — and it
   // would be scoped to the tab, so switching to "Cancelled" would empty the very counts you use to
   // decide which tab to open.
-  rpc OrderStat(OrderStatRequest) returns (OrderStatResponse);
+  rpc OrderStat(OrderStatRequest) returns (OrderStatResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // ── A statement's refs, resolved ───────────────────────────────────────────────────────────────
   //
@@ -67,11 +113,32 @@ service OrderService {
   // file (settlement_importer critique 4): the order, its shop — a ref in another shop fails the file
   // (a-file-with-another-shops-orders-is-refused) — and its creator, whom the row counts for
   // (user-id-is-the-orders-creator-else-the-shops-primary-cs).
-  rpc OrderByExternalRefs(OrderByExternalRefsRequest) returns (OrderByExternalRefsResponse);
+  rpc OrderByExternalRefs(OrderByExternalRefsRequest) returns (OrderByExternalRefsResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // The people the list's "created by" filter offers: everyone who typed in an order this team may list
   // (a-who-filter-lists-the-people-on-its-rows).
-  rpc OrderCreatorList(OrderCreatorListRequest) returns (OrderCreatorListResponse);
+  rpc OrderCreatorList(OrderCreatorListRequest) returns (OrderCreatorListResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // THE LABELS A WAREHOUSE PRINTS (a-warehouse-prints-the-labels-of-orders-it-ships): the shipping labels of orders that
+  // ship from the caller's warehouse, behind one expiring link. The order service checks each order itself and reads
+  // the files under its own identity, so a label is never shared document by document.
+  //
+  // One id is the same call: its link is that order's own file. Several are merged into ONE PDF, in the order of the
+  // ids — a PDF label adds its pages, a label photo one page — stored as a private ORDER_LABELS document of the
+  // warehouse, and the link is that file. A label that cannot be read is refused for its order, and the rest merge.
+  rpc OrderLabels(OrderLabelsRequest) returns (OrderLabelsResponse) {
+    // A READ — it changes no order and no label (an-agent-only-reads-for-now, the-admin-team-monitors-read-only). The
+    // merged PDF it stores is its answer, the way an export's file is, not a record of anything.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // An order's status: the eleven of the order context's status diagram
@@ -130,36 +197,69 @@ message OrderTimelineLog {
   // snapshotted — a person's name is theirs to change.
   uint64 actor_id = 5;
   int64 created_at_unix = 6;
+  // WHERE A RETURN WAS ACCEPTED (the-accept-records-where-it-was-accepted) — the warehouse team whose staff accepted it,
+  // on the `return_completed` row only; 0 on every other row. When it is not the selling team's configured return
+  // warehouse, the parcel came to an old address — visible here, fixed by a warehouse transfer.
+  uint64 accepting_warehouse_id = 7;
+  // THIS ROW'S ACTOR WAS AN OVERRIDE — Root or the System Administrator wrote it inside a team they hold no role in (an-override-is-stamped-in-every-service);
+  // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
+  // From `order_timeline_logs.is_override`; false when no person is recorded.
+  bool is_override = 8;
 }
 
-// OrderItem is one order line. product_id is an OPAQUE product_service id; sku/name/unit_price are a
-// SNAPSHOT taken at order time, so later catalogue edits never rewrite an order's history. Money is
-// whole rupiah (int64). Used for both input (create; `id` ignored) and output.
+// OrderItem is one order line. product_id is an OPAQUE product_service id; product code/name are a SNAPSHOT
+// taken at order time, so later catalogue edits never rewrite an order's history. Used for both input
+// (create; `id` and every money field ignored) and output.
+//
+// ⚠ A LINE CARRIES NO MARKETPLACE PRICE (an-order-line-carries-no-marketplace-price). Every money field
+// is what inventory's take drew and priced the line at, frozen when the order was placed; what the
+// marketplace charged lives on the draft's platform rows only.
 message OrderItem {
   uint64 id = 1;
   uint64 product_id = 2 [(buf.validate.field).uint64.gt = 0];
-  string sku = 3 [(buf.validate.field).string = {
+  // At most 75: a team code (10) + "-" + the team's part (64) — the composed code (the-field-is-product-code-composed-on-write).
+  string product_code = 3 [(buf.validate.field).string = {
     min_len: 1
-    max_len: 64
+    max_len: 75
   }];
   string name = 4 [(buf.validate.field).string = {
     min_len: 1
     max_len: 200
   }];
   uint32 quantity = 5 [(buf.validate.field).uint32.gte = 1];
-  int64 unit_price = 6 [(buf.validate.field).int64.gte = 0];
+  // 6 was `unit_price` — a line carries no price of its own (an-order-line-carries-no-marketplace-price, corrected
+  // 2026-10-23); its readers moved to `unit_cost` and `unit_cost_with_markup`. Selling 00028 dropped the column.
+  reserved 6;
+  reserved "unit_price";
 
-  // What this product COST us, per unit, frozen when the order was placed (#74). `unit_price` is what
-  // the buyer pays; this is what we paid, and the gap between them is the margin.
+  // What this product COST us, per unit, frozen when the order was placed (#74) — the owner's
+  // `unit_cost`: the units the take drew ÷ the quantity (an-order-is-costed-at-what-leaves-the-shelf),
+  // exact (the-backend-never-rounds-money).
   //
-  // SERVER-SET AND IGNORED ON INPUT. The cost is looked up from the warehouse's restock history at
-  // order time — a client supplying it would be writing its own margin, which is the one number
-  // nobody placing an order should get to choose.
+  // SERVER-SET AND IGNORED ON INPUT. A client supplying it would be writing its own margin, which is
+  // the one number nobody placing an order should get to choose.
   //
   // 0 means "unknown", not "free": a product that was never restocked (received straight into stock,
   // say) has no recorded cost. Margin on such a line reads as if the goods were free, so 0 here is a
   // flag that the number is not to be trusted rather than a value to compute with.
-  int64 unit_cost = 7;
+  double unit_cost = 7;
+
+  // The line's frozen TOTAL — the owner's `total`, `unit_cost_with_markup × quantity`: the goods the take
+  // drew plus, on another team's product, that product's own cross markup (inventory-computes-the-markup).
+  // What the product fee is posted from (the-ledger-charges-the-frozen-line-total). Unrounded rupiah
+  // (rupiah-is-floating-point). SERVER-SET AND IGNORED ON INPUT. Absent = never frozen (a line placed
+  // before selling 00023, or a product the take named no draw for) — never a 0.
+  optional double total = 8;
+
+  // One unit at the owner's markup — the owner's `unit_cost_with_markup`: on a borrowed product the
+  // price after its cross markup, on an own product the unit cost. Unrounded rupiah, as the take
+  // returned it. SERVER-SET AND IGNORED ON INPUT. Absent = never frozen (before selling 00025).
+  optional double unit_cost_with_markup = 9;
+
+  // What the markup added — the owner's `markup_total`, `total − unit_cost × quantity` (within the
+  // rounding of the whole-rupiah `unit_cost`). 0 on an own product. Unrounded rupiah. SERVER-SET AND
+  // IGNORED ON INPUT. Absent = never frozen (before selling 00025).
+  optional double markup_total = 10;
 }
 
 // A customer's delivery address, FROZEN onto the order (#118).
@@ -220,29 +320,30 @@ message Order {
   // was `string customer_address` — free text, replaced by the structured snapshot `address` (#118).
   reserved 7;
   reserved "customer_address";
-  // A courier code (opaque; no FK) — a shipment_service channel's `code`. Moves to
-  // shipment_channel_id with the order redesign (the-old-catalogue-bridges-by-code).
-  string shipping_code = 8;
+  // 8 was `shipping_code` — the courier CODE the bridge stored (the-old-catalogue-bridges-by-code), replaced by
+  // `shipment_channel_id` below (selling 00044).
+  reserved 8;
+  reserved "shipping_code";
 
-  // The frozen money (whole rupiah). subtotal = sum(line quantity*unit_price); total includes
-  // shipping_cost. COGS/margin/fees are the revenue side (#74), not here.
-  int64 subtotal = 9;
-  int64 shipping_cost = 10;
-  int64 total = 11;
+  // 9, 10, 11 were `subtotal`, `shipping_cost` and `total`. The owner's `orders` has none of them: our side of the
+  // trade is `goods_cost` and `total_cost` below, and an order records no shipping (an-order-records-no-shipping-cost).
+  // Selling 00027 dropped the columns.
+  reserved 9, 10, 11;
+  reserved "subtotal", "shipping_cost", "total";
 
-  // What this order SOLD FOR on the marketplace — a NOTE, and nothing computes from it (owner).
+  // WHAT THE BUYER PAID on the platform — the owner's `platform_total` (the-total-is-ours-the-platform-total-is-theirs),
+  // after the marketplace's vouchers, coin subsidies and promotions. A FACT read off the storefront, not an estimate
+  // (marketplace-total-is-a-fact-not-an-estimate); stored because nothing here CAN derive it. Settlement opens the
+  // order's account on it (`initial_total`).
   //
-  // `total` remains `subtotal + shipping_cost`. This sits beside it recording what the storefront
-  // actually took: after the marketplace's vouchers, coin subsidies and promotions, what the buyer
-  // paid there is a different figure from what these lines add up to, and neither is a correction of
-  // the other. Stored rather than derived because nothing here CAN derive it — a person reads it off
-  // the storefront and types it in.
+  // REQUIRED at placement since selling 00022 (platform-total-is-required-at-finalize), on both doors — so 0 only
+  // survives on an order placed before that, and means "not recorded", never "sold for nothing".
   //
-  // 0 = not recorded, not "sold for nothing": an order taken over the phone has no marketplace figure.
+  //   margin = platform_total − total_cost        (an-order-records-no-shipping-cost)
   //
-  // ⚠ Never add it to margin or revenue. `margin = total - cogs - shipping_cost` still holds, and
-  // folding this in would count the same sale twice.
-  int64 marketplace_total = 17;
+  // A double, frozen EXACT when the order is placed (the-backend-never-rounds-money) — settlement's `initial_total`
+  // carries that same figure.
+  double platform_total = 17;
 
   // The lines — populated by OrderDetail (OrderList returns a summary without them).
   repeated OrderItem items = 12;
@@ -259,36 +360,34 @@ message Order {
   // The frozen delivery address (#118).
   OrderAddress address = 14;
 
-  // What the whole order's goods COST us, frozen at order time (#74) — the sum of every line's
-  // quantity × unit_cost.
+  // WHAT THE GOODS COST THE SELLER — the owner's `goods_cost`, "goods only, used for warehouse fee charge
+  // calculation": Σ the lines' frozen `total`, so a borrowed line counts WITH its owner's markup
+  // (the-cross-charge-lives-on-the-line). The warehouse fee is priced on it (the-fee-is-priced-on-goods-cost). Exact,
+  // never rounded (the-backend-never-rounds-money). Frozen at create (a-lines-money-is-frozen-at-finalize); an order placed before selling 00027
+  // keeps the drawn cost it was frozen with, the same figure on any order with no borrowed line.
   //
-  // Denormalised onto the header on purpose: OrderList returns a summary WITHOUT lines, so a list that
-  // wants to show margin would otherwise have to load every order's items. It is frozen exactly like
-  // `subtotal` and `total` beside it, so it cannot drift — the lines it was computed from are frozen too.
+  // Denormalised onto the header on purpose: OrderList returns a summary WITHOUT lines, so a list that wants to show
+  // margin would otherwise have to load every order's items.
   //
-  //   margin = total − cogs − shipping_cost
+  // 0 means the goods' cost is unknown (the take valued nothing), not that they were free.
+  double goods_cost = 16;
+
+  // GOODS + THE WAREHOUSE'S FEE — the owner's `total_cost`, what the order cost the seller ("total beli"). Frozen at
+  // create beside the two it adds; unrounded rupiah, like the fee (rupiah-is-floating-point). An order whose fee was
+  // never priced counts it as nothing here, so a reader that needs to know reads `warehouse_fee`'s absence.
   //
-  // 0 means the goods' cost is unknown (nothing was ever restocked), not that they were free.
-  int64 cogs = 16;
+  //   total_cost = goods_cost + warehouse_fee        margin = platform_total − total_cost
+  double total_cost = 31;
 
   // The shipping receipt attached to this order, if one was. Always present as a message; an order
   // with no receipt carries an empty `document_id` rather than a nil field, so a client renders it
   // without null-checking — the same convention `address` already follows.
   OrderReceipt receipt = 19;
 
-  // A free-text NOTE about this order, written by whoever took it (owner).
-  //
-  // The one field on an order that the system never reads. It carries what the structured fields
-  // cannot: "buyer asks for it after 5pm", "wrap the glass one", "second attempt, first parcel came
-  // back". Those are instructions to a PERSON — the CS who rings back, the crew who packs it — and
-  // every attempt to turn that class of remark into an enum ends with a list nobody's actual case
-  // fits.
-  //
-  // ⚠ Nothing branches on it. It is not a status, not a tag, and not a place to encode a rule the
-  // system should be holding — the moment something reads it, that something needs a real field.
-  //
-  // "" = nothing was written down, which is the ordinary case.
-  string note = 18;
+  // The order's NOTES are timeline rows with no status (a-note-is-a-timeline-row) — OrderDetailResponse.timeline_logs.
+  // The one free-text note this field held moved there as the order's first note row.
+  reserved 18;
+  reserved "note";
 
   // WHICH WAREHOUSE fulfils this order (#72) — chosen per order by whoever types it in, and stored
   // here rather than inferred. An opaque team_service id (a WAREHOUSE team); no FK across services.
@@ -309,12 +408,11 @@ message Order {
   // never parsed — every marketplace formats its reference differently, and any structure we imposed
   // would be a rule that the next storefront breaks.
   //
-  // "" = there is no marketplace reference, which is the ordinary state of an order taken over the
-  // phone. Not "unknown": an order that never had one never will.
+  // REQUIRED on every new order (an-order-ref-is-required-by-the-rpc). "" only on an order placed
+  // before that rule — not a phone order, and not "unknown": it was simply never asked for.
   //
-  // ⚠ NOT unique, and nothing joins on it. It is evidence of where an order came from, not a key —
-  // whether two orders may share one is an open question (see the migration), and enforcing it before
-  // that is decided would refuse legitimate re-entry.
+  // ⚠ NOT unique, and nothing joins on it. Two orders may share one — a duplicate is warned about,
+  // never refused (a-duplicate-ref-is-warned-not-refused), because cancel-and-re-enter is legitimate.
   string order_external_ref_id = 21;
 
   // WHO TYPED IT IN — read from the authenticated caller at placement, never from the request, and never
@@ -350,8 +448,8 @@ message Order {
   // once by warehouse_service's WarehouseFeeCalculate on the order's goods cost (the-fee-is-priced-on-goods-cost) and
   // never recomputed, so a rate changed later cannot rewrite what an order cost. The owner's `warehouse_fee`.
   //
-  // Unrounded rupiah, a double like the rate it came from (rupiah-is-floating-point) — when a frozen figure is rounded
-  // is not decided, so it is not rounded.
+  // Exact rupiah, a double like the rate it came from (rupiah-is-floating-point) — never rounded
+  // (the-backend-never-rounds-money): 2,5% of 12.666,99 is 316,67475.
   //
   // ABSENT = never priced: an order placed before fees were frozen. Never 0 for that — 0 is a warehouse that chose to
   // charge nothing, which is a price.
@@ -370,6 +468,60 @@ message Order {
   //
   // 0 = none, which is allowed: an order with no deadline shows no urgency.
   int64 platform_shipment_deadline_unix = 29;
+
+  // THE BUYER'S USERNAME on the marketplace — the name the buyer goes by in the marketplace chat
+  // (the-buyers-username-is-optional). Not `customer_name`, which is who the parcel is addressed to: the two can differ.
+  //
+  // "" = none, which is a valid order on both doors. Stored as typed, trimmed.
+  string buyer_username = 30;
+
+  // WHEN IT FIRST ENTERED THE STATUS THE LIST'S DATE FILTER READS (the-order-list-filters-by-seven-dates) — set by
+  // OrderList only when the filter's `date_field` names a status (ORDER_DATE_FIELD_ENTERED_*), so the date column can
+  // show the date the window was applied to. The FIRST row into that status: an order bounced back into Diproses
+  // keeps the day it was first processed. Unlike `status_at_unix`, the order need not be IN that status now.
+  //
+  // 0 = the filter reads no status, or no timeline row records the order entering it.
+  int64 date_entered_at_unix = 32;
+
+  // THE KEY THIS ORDER WAS CREATED WITH — minted by the form at the submit that placed it
+  // (the-frontend-mints-the-idempotency-key, every-submit-mints-a-new-key) and kept on the order
+  // (the-order-stores-its-idempotency-key), UNIQUE across all orders (the-idempotency-key-is-unique).
+  //
+  // A row from a developer's database that predates the column reads `order:<id>` — the migration's fill
+  // (revamp-has-no-real-orders-yet); no new order can carry that shape.
+  string idempotency_key = 33;
+
+  // THE INVENTORY TRANSACTION ITS STOCK WAS TAKEN IN — the take's answer, stored with the order
+  // (the-placement-page-reads-racks-by-transaction-id). 0 = none recorded: an order from a developer's database that
+  // predates the column (revamp-has-no-real-orders-yet).
+  uint64 transaction_id = 34;
+
+  // WHEN THE ORDER'S SETTLEMENT ACCOUNT OPENED (a-missing-account-is-found-by-its-opened-at) — stamped by settlement,
+  // through an in-process seam, the first time an `initial_total` is posted for the order (from Order Placed, by hand on
+  // the order page, or from an imported statement). 0 = NOT YET: the open failed, is dead-lettered, or never ran — the
+  // order still committed. OrderListFilter.settlement_not_opened lists exactly those.
+  int64 settlement_opened_at_unix = 35;
+
+  // THE COURIER carrying it — an OPAQUE id into shipment_service (shipment-channel-is-an-id-into-shipment-service), no FK
+  // and nothing else about the channel stored (the-channel-name-is-not-frozen): a screen resolves the name by
+  // ShipmentChannelByIds, which answers a deleted channel too, flagged (a-deleted-channel-still-resolves-by-id).
+  // Required at create (no-order-without-a-courier); 0 only on a developer's order from before selling 00044.
+  uint64 shipment_channel_id = 36;
+
+  // WHERE A RETURN OF THIS ORDER GOES — the selling team's configured return warehouse, read NOW
+  // (the-return-warehouse-is-read-when-the-return-happens), the only building that may accept it
+  // (only-the-return-warehouse-accepts-a-return). OrderList and OrderDetail fill it, so Receive a Return and the accept
+  // page can say where a parcel goes. 0 = the team has none, and nobody can accept its return.
+  uint64 return_warehouse_id = 37;
+
+  // THE RETURN'S INVENTORY TRANSACTION — the `return` transaction its accepted return was put back on the shelf in
+  // (OrderTransactionReturn), stored by the accept beside `transaction_id`. 0 = not accepted back.
+  uint64 return_transaction_id = 38;
+
+  // THE PLACEMENT WAS AN OVERRIDE — the person in `created_by_user_id` is Root or the System Administrator and placed it inside a team they hold no role in (an-override-is-stamped-in-every-service);
+  // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
+  // From `orders.is_override`, set at placement and never updated.
+  bool is_override = 39;
 }
 
 // WHICH DATE a list's date window reads (the-date-filter-switches-created-or-platform). The two answer different
@@ -381,6 +533,16 @@ enum OrderDateField {
   ORDER_DATE_FIELD_CREATED = 1;
   // `platform_created_at` — when the buyer ordered on the storefront.
   ORDER_DATE_FIELD_PLATFORM_CREATED = 2;
+
+  // THE FIRST TIME THE ORDER ENTERED A STATUS (the-order-list-filters-by-seven-dates), read from its timeline — an
+  // order bounced back into Diproses keeps the day it was first processed. An order that never entered the status
+  // matches no window. The five statuses a person asks "when" about: Diproses, Sudah diambil, Sudah diserahkan,
+  // Selesai, Retur. The rest are not offered, and are not here.
+  ORDER_DATE_FIELD_ENTERED_PROCESSED = 3;
+  ORDER_DATE_FIELD_ENTERED_PICKED = 4;
+  ORDER_DATE_FIELD_ENTERED_SHIPPING = 5;
+  ORDER_DATE_FIELD_ENTERED_COMPLETED = 6;
+  ORDER_DATE_FIELD_ENTERED_RETURN = 7;
 }
 
 message OrderCreateRequest {
@@ -415,15 +577,22 @@ message OrderCreateRequest {
   // was `string customer_address` — free text, replaced by `address` below (#118).
   reserved 5;
   reserved "customer_address";
-  string shipping_code = 6 [(buf.validate.field).string.max_len = 40];
+  // 6 was `shipping_code`, the courier CODE (the-old-catalogue-bridges-by-code) — replaced by `shipment_channel_id`.
+  reserved 6;
+  reserved "shipping_code";
 
-  int64 subtotal = 7 [(buf.validate.field).int64.gte = 0];
-  int64 shipping_cost = 8 [(buf.validate.field).int64.gte = 0];
-  int64 total = 9 [(buf.validate.field).int64.gte = 0];
+  // 7, 8, 9 were `subtotal`, `shipping_cost` and `total` — the order's money is the take's, frozen by the server
+  // (goods_cost, warehouse_fee, total_cost), and it records no shipping (an-order-records-no-shipping-cost).
+  reserved 7, 8, 9;
+  reserved "subtotal", "shipping_cost", "total";
 
-  // What it SOLD FOR on the marketplace — a note, stored and never computed from. Optional: 0 means
-  // nobody wrote it down. See Order.marketplace_total.
-  int64 marketplace_total = 13 [(buf.validate.field).int64.gte = 0];
+  // What the buyer PAID on the platform. REQUIRED at finalize (platform-total-is-required-at-finalize) — refused
+  // when 0 by the placement rule both doors share, so the message names what is missing rather than a field number.
+  // See Order.platform_total. A fraction is kept exact as the order is placed; NaN and infinities are refused.
+  double platform_total = 13 [(buf.validate.field).double = {
+    gte: 0
+    finite: true
+  }];
 
   // The shipping receipt, already uploaded to document_service by the client. Optional.
   //
@@ -434,18 +603,24 @@ message OrderCreateRequest {
   OrderReceipt receipt = 15;
 
   // A free-text note about the order, for the people who handle it. Optional; "" is the ordinary
-  // case. See Order.note — nothing in the system reads it.
+  // case. Written as the order's FIRST NOTE ROW (a-note-is-a-timeline-row): from selling, by the caller, in the
+  // order's own transaction. Nothing in the system branches on it.
   //
   // Capped at 2000 characters: long enough for the several sentences a difficult order really does
   // need, short enough that the field cannot become a document store.
   string note = 14 [(buf.validate.field).string.max_len = 2000];
 
-  // The marketplace's own id for this order, as the person read it off the storefront. Optional; ""
-  // is the ordinary case for an order taken over the phone. See Order.order_external_ref_id.
+  // The marketplace's own id for this order, as the person read it off the storefront. REQUIRED
+  // (an-order-ref-is-required-by-the-rpc): every order comes from a marketplace, and the ref is what the
+  // duplicate warning and the order Import match on. Refused here, by the request's validation, before
+  // any handler runs. Orders placed before the rule keep their "". See Order.order_external_ref_id.
   //
   // Capped at 128 to match OrderDraft.external_id — the two hold the same kind of thing, and a
   // reference that fits in a draft must fit in the order that draft becomes.
-  string order_external_ref_id = 16 [(buf.validate.field).string.max_len = 128];
+  string order_external_ref_id = 16 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 128
+  }];
 
   // The tracking number printed on the slip, as the person read it — off the storefront or off the label. Optional;
   // "" = not known yet. See Order.receipt_code.
@@ -458,6 +633,11 @@ message OrderCreateRequest {
   // The marketplace's ship-by time. Optional; 0 = none. See Order.platform_shipment_deadline_unix.
   int64 platform_shipment_deadline_unix = 19 [(buf.validate.field).int64.gte = 0];
 
+  // The buyer's username on the marketplace. Optional; "" = none, and nothing refuses it
+  // (the-buyers-username-is-optional). Trimmed by the handler, so spaces alone are stored as none. See
+  // Order.buyer_username.
+  string buyer_username = 20 [(buf.validate.field).string.max_len = 100];
+
   // At least one line; `id` on each is ignored.
   repeated OrderItem items = 10 [(buf.validate.field).repeated.min_items = 1];
 
@@ -465,6 +645,31 @@ message OrderCreateRequest {
   // replaces was: an order can be taken before the address is known, and forcing four region levels
   // to place one would be a new rule, not a port of the old one.
   OrderAddress address = 11;
+
+  // THE DRAFT THIS ORDER FINISHES — what the draft page's Promote sends
+  // (a-draft-becomes-an-order-through-order-create). Optional; 0 = an order typed from scratch. When set, the draft
+  // must be the scoped team's and the caller's, and it is DELETED in the order's own transaction: a refused order
+  // leaves it, and a draft already turned into an order refuses the second one. Everything the order says comes from
+  // the fields above, never from the draft — the page sends what is on its screen.
+  uint64 order_draft_id = 21;
+
+  // THE SUBMIT'S OWN KEY — minted by the browser inside every submit and never reused
+  // (the-frontend-mints-the-idempotency-key, every-submit-mints-a-new-key). REQUIRED from the start
+  // (revamp-has-no-real-orders-yet): the order stores it, and it is UNIQUE (the-idempotency-key-is-unique).
+  //
+  // A key already on an order is REFUSED as a used key — AlreadyExists with inventory's OrderTransactionRefusal
+  // KEY_USED detail — never answered with that order (the-order-refuses-a-used-key). A key starting `order:` is
+  // refused too: that shape is reserved for the rows the migration filled. Capped at 128, like the ref.
+  string idempotency_key = 22 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 128
+  }];
+
+  // THE COURIER — a shipment channel's id (shipment-channel-is-an-id-into-shipment-service), as the form's courier picker
+  // emits it or the draft carried it. REQUIRED (no-order-without-a-courier): the placement rule both doors share refuses
+  // 0, naming what is missing, so the proto leaves it unconstrained the way it does `platform_total`. Opaque: the
+  // server does not look the channel up — the picker offers live channels only.
+  uint64 shipment_channel_id = 23;
 }
 
 message OrderCreateResponse {
@@ -478,6 +683,9 @@ message OrderListRequest {
   // One RPC rather than two, following RestockRequestList: it is the same order approached from
   // whichever end you stand at, and two RPCs would drift apart. So `team_id` means "the team you hold a
   // role in", and the handler matches it against EITHER side — not "the team whose orders you get".
+  //
+  // …and one narrow third reader: a selling team's CONFIGURED RETURN WAREHOUSE sees that team's orders in `return` and
+  // `return_completed` — the parcels coming back to it, which it accepts (a-return-may-land-in-another-warehouse).
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
@@ -556,8 +764,11 @@ message OrderListFilter {
   uint64 seller_team_id = 8;
   // Only orders whose shop is on this marketplace. UNSPECIFIED = any.
   warehouse.marketplace.v1.Marketplace marketplace = 9 [(buf.validate.field).enum.defined_only = true];
-  // Only orders with this courier — `shipping_code` (jne, jnt …). Empty = any.
-  string shipping_code = 10 [(buf.validate.field).string.max_len = 50];
+  // 10 was `shipping_code`, the courier CODE — replaced by `shipment_channel_id` (selling 00044).
+  reserved 10;
+  reserved "shipping_code";
+  // Only orders with this courier — the order's `shipment_channel_id`. 0 = any.
+  uint64 shipment_channel_id = 14;
 
   // Only orders shipping FROM this warehouse — the order's `warehouse_id`. 0 = any.
   //
@@ -570,6 +781,28 @@ message OrderListFilter {
   // their names; this says which column they are measured against. An order with no platform date never matches a
   // platform-date window — it has no date there to fall inside.
   OrderDateField date_field = 12 [(buf.validate.field).enum.defined_only = true];
+
+  // Only orders whose settlement account has NOT opened — `settlement_opened_at IS NULL`
+  // (a-missing-account-is-found-by-its-opened-at). false = no filter. A person fixes each by hand on the order page
+  // (a-missing-account-is-fixed-by-hand). Mirrored on OrderStatFilter, so the tabs count the same set.
+  bool settlement_not_opened = 13;
+
+  // Only orders in ANY of these statuses — a tab that is more than one status. Empty = no filter. ANDed with `status`
+  // like every other filter, so a caller sets one or the other.
+  //
+  // The warehouse list's Returns tab is `return` and `return_completed` together — the parcels on their way back and the
+  // ones accepted (the-warehouse-list-has-a-returns-tab). NOT mirrored on OrderStatFilter, for the reason `status` is
+  // not: the stat groups by status, and the tab's count is the sum of its statuses' counts.
+  repeated OrderStatus statuses = 15 [(buf.validate.field).repeated = {
+    max_items: 11
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        not_in: [0]
+      }
+    }
+  }];
 }
 
 // OrderListDataType selects which slices the response carries per order.
@@ -579,11 +812,16 @@ enum OrderListDataType {
   ORDER_LIST_DATA_TYPE_ORDER = 2;
 }
 
-// OrderRowSort is the sort selection paired with the ORDER slice.
+// OrderRowSort is the sort selection paired with the ORDER slice. Ties on a figure fall back to the order id, in the
+// same direction (the-total-sort-is-ours-and-the-platform-total-sorts-apart).
 enum OrderRowSort {
   ORDER_ROW_SORT_UNSPECIFIED = 0;
   ORDER_ROW_SORT_ID = 1;
+  // TOTAL — `total_cost`: what the order cost the seller, goods cost + warehouse fee. Ours, never the platform's.
   ORDER_ROW_SORT_TOTAL = 2;
+  // PLATFORM TOTAL — `platform_total`: what the storefront took from the buyer. Its own sort, never mixed with TOTAL
+  // (the-total-is-ours-the-platform-total-is-theirs).
+  ORDER_ROW_SORT_PLATFORM_TOTAL = 3;
 }
 
 message OrderListFilterSort {
@@ -638,6 +876,11 @@ message OrderDetailRequest {
 
 message OrderDetailResponse {
   Order order = 1;
+  // For an order in `return`: the label each BORROWED line's units are relabelled with at the accept
+  // (a-returned-borrowed-unit-is-relabelled-at-the-accept) — the selling team's mapped own product, `quantity` the
+  // line's whole quantity — so the accept page shows the code to print before the crew accepts. An own line, an
+  // unmapped one (the accept refuses it) and any other status answer none.
+  repeated OrderReturnLabel return_labels = 2;
 }
 
 // OrderCancel moves a PENDING order to CANCEL (terminal), returning its stock and cancelling its sale.
@@ -724,6 +967,97 @@ message OrderExportResponse {
   string filename = 5;
 }
 
+// ── The order import ─────────────────────────────────────────────────────────────────────────────
+//
+// The platform is the RPC (the-order-import-is-one-rpc-per-platform): the dialog picks it first, then a shop of it.
+// The shop must be this team's, not deleted and on the RPC's platform — otherwise one ERROR line ends the stream and
+// nothing is read.
+
+// What a line says about its order — the screen colours it, and lists the WARN ones as not applied.
+enum OrderImportLogLevel {
+  ORDER_IMPORT_LOG_LEVEL_UNSPECIFIED = 0;
+  // A step, a move, or an order already where the file says.
+  ORDER_IMPORT_LOG_LEVEL_INFO = 1;
+  // An order NOT applied, with its reason — customer service's to-do list.
+  ORDER_IMPORT_LOG_LEVEL_WARN = 2;
+  // The import ended without touching an order: the shop, or the file.
+  ORDER_IMPORT_LOG_LEVEL_ERROR = 3;
+}
+
+// What became of the file's orders. The three sum to the orders in the file.
+message OrderImportTally {
+  uint32 moved = 1;
+  // Already where the file says — nothing written, so importing the same file twice changes nothing.
+  uint32 already_there = 2;
+  uint32 not_applied = 3;
+}
+
+message ShopeeOrderImportRequest {
+  // Who may make customer service's moves by hand.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The shop the file was exported from — its orders are the ones a ref is matched against.
+  uint64 shop_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The export as downloaded, .xlsx or .csv. 10 MB, as the settlement import.
+  bytes file_content = 3 [(buf.validate.field).bytes = {
+    min_len: 1
+    max_len: 10485760
+  }];
+}
+
+// One step of the import (code-implementation-guideline.md): a leveled line, the progress, and on the last the tally.
+message ShopeeOrderImportResponse {
+  OrderImportLogLevel level = 1;
+  string message = 2;
+  // Orders handled so far, of the orders in the file — 0 until the file has been read.
+  uint32 step = 3;
+  uint32 count = 4;
+  // Set on the LAST message only.
+  OrderImportTally tally = 5;
+}
+
+message TiktokOrderImportRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 shop_id = 2 [(buf.validate.field).uint64.gt = 0];
+  bytes file_content = 3 [(buf.validate.field).bytes = {
+    min_len: 1
+    max_len: 10485760
+  }];
+}
+
+message TiktokOrderImportResponse {
+  OrderImportLogLevel level = 1;
+  string message = 2;
+  uint32 step = 3;
+  uint32 count = 4;
+  OrderImportTally tally = 5;
+}
+
 // OrderStatusChange makes one plain move for many orders (one-status-change-for-every-plain-move).
 message OrderStatusChangeRequest {
   // Write: both ends of an order. The warehouse crew makes its moves (staff included — they are the
@@ -754,7 +1088,8 @@ message OrderStatusChangeRequest {
     unique: true,
     items: {uint64: {gt: 0}}
   }];
-  // The status to move INTO. Cancel and return_completed have their own actions and are refused here.
+  // The status to move INTO. Cancel and return_completed have their own actions (OrderCancel, OrderReturnAccept) and
+  // are refused here.
   OrderStatus to = 3 [(buf.validate.field).enum = {
     defined_only: true,
     not_in: [0]
@@ -777,6 +1112,166 @@ message OrderStatusChangeResult {
   OrderStatus status = 3;
   // Why it did not move, for a person to read. Empty when moved.
   string refused_reason = 4;
+}
+
+// OrderReturnAccept — the warehouse has the returned parcel in its hands (the-accept-is-the-status-return-completed).
+message OrderReturnAcceptRequest {
+  // Write: a WAREHOUSE's crew — the people holding the goods (both-cs-and-the-warehouse-can-return-an-order). Customer
+  // service claims the return; it cannot say the goods are here.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The ACCEPTING warehouse — which must be the order's selling team's configured return warehouse, read at this moment
+  // (only-the-return-warehouse-accepts-a-return): any other is refused FailedPrecondition, the message naming where the
+  // parcel goes, and a team with none cannot have a return accepted. It is recorded on the accept's row, and the
+  // courier's charge is owed to it. An order not in `return` reads NotFound unless this team may read it (its two ends,
+  // or its team's configured return warehouse), and the order's own selling team is refused — it claims a return, it
+  // does not accept one.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 order_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // 3 was `missing_lines` — the units missing from the parcel, with no rack and no broken count. Every line now says
+  // all three in `lines` (the-return-accept-page-is-accepted).
+  reserved 3;
+  reserved "missing_lines";
+  // What the courier asked at the door, exact; 0 = nothing, the common case (a-return-may-carry-the-couriers-ask).
+  // Above 0, the order's selling team owes the ACCEPTING warehouse that amount — it paid at its door — and liability
+  // posts it from OrderReturnAccepted.
+  double courier_charge = 4 [(buf.validate.field).double = {
+    gte: 0
+    finite: true
+  }];
+  // What it was for — required when the charge is above 0 (an-incidental-line-must-say-what-it-was-for); the handler
+  // checks, since a rule across two fields is not written here. Ignored when there is no charge.
+  string courier_charge_note = 5 [(buf.validate.field).string.max_len = 200];
+  // EVERY LINE OF THE ORDER, ONCE, as the crew counted it (the-return-accept-page-is-accepted). The return is whole
+  // (a-return-is-never-partial): sound = the line's quantity − broken − missing goes onto the racks named.
+  repeated OrderReturnAcceptLine lines = 6 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+  }];
+}
+
+// One line of the returned parcel: what did not come back sound, and where the sound units went.
+message OrderReturnAcceptLine {
+  // The order line (OrderItem.id).
+  uint64 order_item_id = 1 [(buf.validate.field).uint64.gt = 0];
+  // In the parcel but too damaged to sell — thrown away at the door (a-broken-returned-unit-is-thrown-away-at-the-door).
+  uint32 broken = 2;
+  // Not in the parcel — missing at the door (a-short-return-is-missing-at-the-door). broken + missing never exceeds the
+  // line's quantity.
+  uint32 missing = 3;
+  // The crew's optional note on the broken and missing units (a-return-door-row-carries-an-optional-note) — kept on the
+  // line's door rows and copied onto the order's warehouse note. Ignored when both are 0.
+  string note = 4 [(buf.validate.field).string.max_len = 200];
+  // The sound units' racks of THIS warehouse (there-is-no-unplaced-pile): together exactly the line's quantity − broken
+  // − missing, each rack once.
+  repeated OrderReturnPlacement placements = 5 [(buf.validate.field).repeated.max_items = 50];
+}
+
+// Some of a line's sound units on one rack.
+message OrderReturnPlacement {
+  uint64 rack_id = 1 [(buf.validate.field).uint64.gt = 0];
+  uint32 quantity = 2 [(buf.validate.field).uint32.gt = 0];
+}
+
+message OrderReturnAcceptResponse {
+  // The order as it now is — `return_completed`.
+  Order order = 1;
+  // The labels to print (a-returned-borrowed-unit-is-relabelled-at-the-accept): one per BORROWED line with units in
+  // hand, in line order. Empty for an order of the team's own products, whose units keep their label.
+  repeated OrderReturnLabel labels = 2;
+}
+
+// What to print and stick over a returned borrowed unit's label, so a later pick scan matches.
+message OrderReturnLabel {
+  // The order line it is for.
+  uint64 order_item_id = 1;
+  // The lender's product, as the line froze it — the label being covered.
+  uint64 borrowed_product_id = 2;
+  string borrowed_product_code = 3;
+  // The selling team's OWN product the unit comes back as (product_return_maps) — the label to print.
+  uint64 own_product_id = 4;
+  string own_product_code = 5;
+  string own_product_name = 6;
+  // How many to print: the line's SOUND units — its quantity less the units broken and missing (OrderDetail's
+  // return_labels, read before the count: the whole quantity).
+  uint32 quantity = 7;
+}
+
+// Write: both ends of an order, as a status move (OrderStatusChangeRequest). The side the note is from follows from
+// the scope: the order's selling team writes from selling, its warehouse from warehouse.
+message OrderNoteCreateRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The team writing: the order's selling team, or its warehouse. Any other team reads NotFound.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 order_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The note itself, 1 to 500 characters. Trimmed; a note of only spaces is refused.
+  string note = 3 [(buf.validate.field).string = {
+    min_len: 1,
+    max_len: 500
+  }];
+}
+
+message OrderNoteCreateResponse {
+  // The row written: no status, the note, its side, the caller as its actor.
+  OrderTimelineLog log = 1;
+}
+
+message OrderReceiptUpdateRequest {
+  // The selling team's action only: the marketplace issues the number on the seller's label, so the warehouse does
+  // not edit it (the-seller-edits-the-resi-until-handover).
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  // The order's selling team. Any other team, its warehouse included, reads NotFound.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 order_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // Each of the two is changed ON ITS OWN: unset leaves it as it is. At least one must be set.
+  //
+  // The new tracking number, verbatim; "" removes it.
+  optional string receipt_code = 3 [(buf.validate.field).string.max_len = 64];
+  // The new label file, already uploaded to document_service by the client; an empty `document_id` removes it.
+  OrderReceipt receipt = 4;
+}
+
+message OrderReceiptUpdateResponse {
+  // The order as it now is. Unchanged, with no note written, when the request named what was already there.
+  Order order = 1;
 }
 
 // ── Order activity, per product ──────────────────────────────────────────────────────────────────
@@ -910,13 +1405,19 @@ message OrderStatFilter {
   // The warehouse's three filters, as on OrderListFilter.
   uint64 seller_team_id = 7;
   warehouse.marketplace.v1.Marketplace marketplace = 8 [(buf.validate.field).enum.defined_only = true];
-  string shipping_code = 9 [(buf.validate.field).string.max_len = 50];
+  // 9 was `shipping_code` — replaced by `shipment_channel_id`, as on OrderListFilter.
+  reserved 9;
+  reserved "shipping_code";
+  uint64 shipment_channel_id = 13;
 
   // The seller list's warehouse filter, as on OrderListFilter.
   uint64 warehouse_id = 10;
 
   // Which date the window reads, as on OrderListFilter — so the tab counts total what the table shows.
   OrderDateField date_field = 11 [(buf.validate.field).enum.defined_only = true];
+
+  // Only orders whose settlement account has not opened, as on OrderListFilter.
+  bool settlement_not_opened = 12;
 }
 
 message OrderStatRequest {
@@ -951,8 +1452,10 @@ message OrderStatRequest {
 message OrderStatusCount {
   OrderStatus status = 1;
   int64 count = 2;
-  // The sum of those orders' `total`, whole rupiah — what the buyers are paying for them.
-  int64 value = 3;
+  // The sum of those orders' `platform_total` — what the buyers paid the platform for them. Every order in
+  // the pile, measurable or not (an order placed before platform-total-is-required-at-finalize adds its 0). It summed
+  // `total` until selling 00027 dropped that column. A double since selling 00041, a sum of whole-rupiah figures.
+  double value = 3;
 
   // Σ line quantity over EVERY order in the pile — units, not lines, because units are what UPT counts
   // (the-summary-follows-the-tab: UPT = item_count ÷ count).
@@ -960,17 +1463,17 @@ message OrderStatusCount {
 
   // ── The margin's inputs (the-margin-is-mp-minus-total-beli) ───────────────────────────────────────────────────
   //
-  // ⚠ SUMMED OVER THE MEASURABLE ORDERS ONLY — an order with a cost (`cogs` > 0), a marketplace figure
-  // (`marketplace_total` > 0) and a frozen `warehouse_fee`. The margin needs all three, and summing every order's
+  // ⚠ SUMMED OVER THE MEASURABLE ORDERS ONLY — an order with a cost (`goods_cost` > 0), a platform figure
+  // (`platform_total` > 0) and a frozen `warehouse_fee`. The margin needs all three, and summing every order's
   // revenue against only the costed orders' cost is what once put a 36% margin at 48%. Only the server knows the size
   // of what it leaves out, so it does the leaving out.
   //
-  //   total beli = cogs + fees        margin = mp_value − total beli        % = margin ÷ mp_value
+  //   total beli = goods_cost + fees        margin = mp_value − total beli        % = margin ÷ mp_value
 
-  // Σ marketplace_total — what the buyers paid the platform.
-  int64 mp_value = 5;
-  // Σ cogs — what the goods cost.
-  int64 cogs = 6;
+  // Σ platform_total — what the buyers paid the platform. A double, like the figure it sums.
+  double mp_value = 5;
+  // Σ goods_cost — what the goods cost the seller, borrowed lines with their markup.
+  double goods_cost = 6;
   // Σ warehouse_fee — what fulfilling them cost. Unrounded rupiah, like the frozen fees it adds.
   double fees = 7;
   // How many of `count` are NOT measurable, so the reader is told what the three sums above left out.
@@ -988,7 +1491,8 @@ message OrderStatusCount {
 // whereas a third number computed here could, the moment either definition moved.
 message OrderStatPreview {
   int64 orders_30d = 1;
-  int64 revenue_30d = 2;
+  // Σ `platform_total` over the window — what the buyers paid. It summed `total` until selling 00027 dropped it.
+  double revenue_30d = 2;
 }
 
 message OrderStatResponse {
@@ -1050,6 +1554,9 @@ message OrderRefItem {
   // Who placed it — 0 on an order placed before the creator was recorded.
   uint64 created_by_user_id = 3;
   OrderStatus status = 4;
+  // When it was typed in — the order form's duplicate-ref warning dates each order it names with it
+  // (the-duplicate-ref-warning-is-accepted), in one read rather than an OrderDetail per order.
+  int64 created_at_unix = 5;
 }
 
 message OrderRefMapItem {
@@ -1152,4 +1659,67 @@ message OrderCreatorListResponse {
   // User ids, in the sort's order.
   repeated uint64 ids = 2;
   warehouse.common.v1.PageInfo page_info = 3;
+}
+
+// ── The labels a warehouse prints (a-warehouse-prints-the-labels-of-orders-it-ships) ───────────────────────────────
+
+message OrderLabelsRequest {
+  // The warehouse that ships the orders — and Root and the Administrator, who open any order's label. The seller keeps
+  // reading its own labels with document_service's GetDownloadUrl.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The warehouse — the scope. Each order must ship from it.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // In print order — the list's order. Up to 50, the warehouse list's largest page: the merge holds every file in
+  // memory, and a label may be up to the 15 MiB an upload allows.
+  repeated uint64 order_ids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 50
+    unique: true
+    items: {
+      uint64: {gt: 0}
+    }
+  }];
+}
+
+// Why an order's label is not behind the link.
+enum OrderLabelReason {
+  ORDER_LABEL_REASON_UNSPECIFIED = 0;
+  // The order does not ship from this warehouse — or there is no such order. The two read alike, so ids cannot be
+  // probed.
+  ORDER_LABEL_REASON_NOT_SHIPPED_HERE = 1;
+  // The seller has not attached a label file to the order.
+  ORDER_LABEL_REASON_NO_LABEL = 2;
+  // The label file is there but cannot be read — not a PDF or a picture, broken, or gone from storage. Only a print of
+  // several labels reads the files; one label is linked as it is.
+  ORDER_LABEL_REASON_UNREADABLE = 3;
+}
+
+// One asked order, and whether its label is behind the link.
+message OrderLabelResult {
+  uint64 order_id = 1;
+  bool included = 2;
+  // UNSPECIFIED when included.
+  OrderLabelReason reason = 3;
+}
+
+message OrderLabelsResponse {
+  // The label file — one order's own, or the merged PDF of several — behind a short-lived signed link. Empty when no
+  // asked order's label is included.
+  string url = 1;
+  // When the link stops working, unix seconds. 0 with no link.
+  int64 expires_at_unix = 2;
+  // One per asked order, in the asked order.
+  repeated OrderLabelResult results = 3;
 }

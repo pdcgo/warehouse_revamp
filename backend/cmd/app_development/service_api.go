@@ -11,6 +11,7 @@ import (
 
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_grpc"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
 	category_service "github.com/pdcgo/warehouse_revamp/backend/services/category_service"
 	category_v1 "github.com/pdcgo/warehouse_revamp/backend/services/category_service/category_v1"
 	document_service "github.com/pdcgo/warehouse_revamp/backend/services/document_service"
@@ -42,6 +43,7 @@ import (
 	team_v1 "github.com/pdcgo/warehouse_revamp/backend/services/team_service/team_v1"
 	user_service "github.com/pdcgo/warehouse_revamp/backend/services/user_service"
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
+	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/agent_credentials"
 	user_v1 "github.com/pdcgo/warehouse_revamp/backend/services/user_service/user_v1"
 	warehouse_service "github.com/pdcgo/warehouse_revamp/backend/services/warehouse_service"
 	warehouse_v1 "github.com/pdcgo/warehouse_revamp/backend/services/warehouse_service/warehouse_v1"
@@ -59,6 +61,7 @@ func NewServeMux(
 	shipmentService *shipment_v1.Service,
 	productService *product_v1.Service,
 	sellingService *selling_v1.Service,
+	sellingAnalytic *selling_v1.Analytic,
 	categoryService *category_v1.Service,
 	documentService *document_v1.Service,
 	inventoryService *inventory_v1.Service,
@@ -70,6 +73,10 @@ func NewServeMux(
 	accountService *financial_account_v1.Service,
 	supplierService *supplier_v1.Service,
 	warehouseService *warehouse_v1.Service,
+	agentService *user_v1.AgentService,
+	agentStore *agent_credentials.Store,
+	agents *AgentEndpoints,
+	teamKinds access_interceptors.TeamKinds,
 	docCfg docstore.Config,
 	resolver access_interceptors.RoleResolver,
 	signer *san_auth.Signer,
@@ -77,6 +84,13 @@ func NewServeMux(
 	// FAIL FAST on a malformed policy. A use_scope tag that is non-uint, nested, or duplicated
 	// is silent at runtime — it must stop the process, not serve traffic.
 	err := san_auth.ValidateDescriptors()
+	if err != nil {
+		return nil, err
+	}
+
+	// The same for every analytic metric: a metric_id two services claim, or a metric with no headline, is silent
+	// until a report quietly disagrees with itself.
+	err = san_metric.ValidateDescriptors()
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +105,13 @@ func NewServeMux(
 	// interceptor at all — their request_policy options were written down and never enforced.
 	opts := connect.WithInterceptors(
 		validator,
-		access_interceptors.NewInterceptor(signer, resolver),
+		// An AI agent's own credential is checked against user_service's store (an-agent-gets-its-own-team-credential):
+		// read-only, its one team — enforced here, for every RPC, not by the MCP's tool list.
+		access_interceptors.NewInterceptor(signer, resolver,
+			access_interceptors.WithAgentVerifier(agentStore),
+			// The admin team monitors warehouse and selling teams only (the-admin-team-monitors-all-and-manages-its-own).
+			access_interceptors.WithTeamKinds(teamKinds),
+		),
 	)
 
 	mux := http.NewServeMux()
@@ -104,11 +124,11 @@ func NewServeMux(
 	// mounts them and advertises exactly those over gRPC reflection. Adding a service is one line
 	// here plus its register.go — reflection can never drift from what is actually served.
 	san_grpc.Register(mux,
-		user_service.NewRegister(mux, authService, userService, opts),
+		user_service.NewRegister(mux, authService, userService, agentService, opts),
 		team_service.NewRegister(mux, teamService, opts),
 		shipment_service.NewRegister(mux, shipmentService, opts),
 		product_service.NewRegister(mux, productService, opts),
-		selling_service.NewRegister(mux, sellingService, opts),
+		selling_service.NewRegister(mux, sellingService, sellingAnalytic, opts),
 		category_service.NewRegister(mux, categoryService, opts),
 		document_service.NewRegister(mux, documentService, docCfg, opts),
 		inventory_service.NewRegister(mux, inventoryService, opts),
@@ -121,6 +141,10 @@ func NewServeMux(
 		supplier_service.NewRegister(mux, supplierService, opts),
 		warehouse_service.NewRegister(mux, warehouseService, opts),
 	)
+
+	// The AI agents' doors (our-server-hosts-the-mcp): the OAuth that connects one, and /mcp. Plain HTTP — an agent
+	// speaks OAuth and MCP, not Connect — so they are mounted beside the services rather than through san_grpc.
+	agents.Mount(mux)
 
 	return mux, nil
 }
@@ -163,5 +187,17 @@ func withCORS(cfg *Config, handler http.Handler) http.Handler {
 		ExposedHeaders: connectcors.ExposedHeaders(),
 	})
 
-	return middleware.Handler(handler)
+	app := middleware.Handler(handler)
+
+	// An AGENT's requests are not our app's — ChatGPT, Claude — so they bypass the app's origin list and answer their own
+	// CORS. The bearer, or PKCE, is what authorizes them, never an origin.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isAgentPath(r.URL.Path) {
+			handler.ServeHTTP(w, r)
+
+			return
+		}
+
+		app.ServeHTTP(w, r)
+	})
 }

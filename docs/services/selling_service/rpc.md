@@ -28,9 +28,9 @@ stateDiagram-v2
     problem --> lost: customer service
     problem --> return: customer service, or the warehouse
     completed --> return: customer service, or the warehouse
-    return --> return_completed: the return accept - not built
+    return --> return_completed: return warehouse - OrderReturnAccept, the stock back on its racks
     return --> lost: customer service
-    pending --> cancel: OrderCancel (selling) - returns the stock (#70)
+    pending --> cancel: OrderCancel (selling) - inventory returns the stock on OrderCancelled
     cancel --> [*]
     lost --> [*]
     return_completed --> [*]
@@ -41,8 +41,53 @@ stateDiagram-v2
 Every edge above except two goes through **`OrderStatusChange(team_id, order_ids, to, note)`**
 ([one-status-change-for-every-plain-move](../../technical/frontend/warehouse_order_list_decision.md#one-status-change-for-every-plain-move)).
 It replaced `OrderConfirm`, `OrderPick`, `OrderPack` and `OrderShip`, which only ever changed the status.
-The two that keep their own RPC do more than move a status: `OrderCancel` returns the stock and cancels
-the sale, and the return accept (not built) records the warehouse and relabels borrowed units.
+The two that keep their own RPC do more than move a status: `OrderCancel` checks the count first and announces the
+cancel that gives the stock back and cancels the sale, and the return accept (`OrderReturnAccept`, [below](#the-return-warehouse-accepts-a-return--orderreturnaccept)) puts the
+parcel back on the return warehouse's racks, notes the broken and missing units, answers the labels for borrowed lines
+and announces the courier's charge.
+
+### `OrderCancel` — the count first, then the status, then the event (backlog #10 slice 4)
+
+The cancel **no longer releases the stock inside its own flow**. Inventory releases it when `OrderCancelled` reaches it
+([inventory-returns-stock-on-order-cancelled](../../business/order/context_decision.md#inventory-returns-stock-on-order-cancelled)),
+by the order's key K ([every-release-goes-by-the-key](../../business/order/context_decision.md#every-release-goes-by-the-key)).
+What the person meets is unchanged: a stock count holding a rack the take came from still refuses the cancel, naming the
+count, who started it and when, and the order stays pending
+([a-cancel-still-meets-the-count-first](../../business/order/context_decision.md#a-cancel-still-meets-the-count-first),
+[a-lock-stops-sales-and-cancels-too](../../business/inventory/opname_decision.md#a-lock-stops-sales-and-cancels-too)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant CS as customer service
+    participant S as OrderCancel (selling)
+    participant DB as orders, order_timeline_logs
+    participant INV as inventory - in process
+    participant PS as Pub/Sub order-cancelled
+
+    CS->>S: team_id, order_id
+    S->>DB: BEGIN, SELECT the order FOR UPDATE - pending only
+    S->>INV: StockLockCheck(team, warehouse, K) - a read of inventory's own tables
+    alt a count holds a rack the take came from
+        INV-->>S: the count, in the warehouse's words
+        S-->>CS: FailedPrecondition naming the count - nothing changed, still pending
+    else nothing holds it
+        S->>DB: status cancel + its timeline row, COMMIT
+        S->>PS: OrderCancelled with idempotency_key K and warehouse_id
+        S-->>CS: the cancelled order
+        PS->>INV: inventory-order-cancelled - releaseByKey(team, K)
+        Note over INV: a count that began after the check refuses the release - an error, redelivered until the count ends
+    end
+```
+
+| | |
+| --- | --- |
+| the check | `StockPicker.StockLockCheck(ctx, team, warehouse, K)` → `*StockLock{SessionID, Reason}` or nil; the bridge (`cmd/app_development/stock_picker.go`) calls `inventory_v1.StockLockCheck`, which reads `idempotency_order_check` → the take (team-checked) → its rack rows → the open count snapshots. Inside the cancel's transaction, after the order row is locked and before its status moves |
+| refused | `FailedPrecondition` whose message is the warehouse's own `CountedError` sentence — the same words the release used to refuse with, so the screen and the e2e read the same text. A check that could not be made refuses `Unavailable` (try again); nothing moves |
+| no stock to check | an order with no warehouse or no key took none: no check, and the event carries an empty key, which inventory acknowledges |
+| the event | `OrderCancelled` gains `idempotency_key` (6) and `warehouse_id` (7). Published after the commit; a failed publish is logged as *STOCK IS STILL TAKEN* with K — release it by hand (`OrderTransactionRelease`) — besides the revenue row it leaves |
+| the race | a count planned between the check and the release is the decided fallback: the listener's release is refused by the lock itself, errors, and is redelivered until the count ends — proved in [inventory's race](../../../audits/services/inventory_service/concurrency/lock-order.md) |
+| ⚠ the person is not told | the stock comes back a moment after the cancel answers; whether to say so on screen is the owner's open question (#10 Q11) — no message changed |
 
 ```mermaid
 sequenceDiagram
@@ -62,6 +107,7 @@ sequenceDiagram
     end
     S->>DB: setOrdersStatus - one UPDATE of the movable orders, one INSERT of their history rows
     S-->>C: one result per order, in the order sent
+    Note over S: after the commit - one OrderStatusChanged per moved order, 16 at a time, a failure only logged
 ```
 
 | | |
@@ -73,6 +119,7 @@ sequenceDiagram
 | `to: cancel`, `to: return_completed` | refused here: each has its own action |
 | a note | required for a move back to `pending`; written to the history row with the move |
 | two crew, one parcel, one second | the row lock serialises them: the second reads the status the first wrote and is refused as *"already shipping"* |
+| the event | after the commit, one `OrderStatusChanged` per moved order (from, to, actor, the timeline row) — the order metrics' feed ([the-status-changes-publish-nothing](../../business/order/order_statistic_metric_clarify.md#the-status-changes-publish-nothing)). Its `event_id` is `order-status-changed:<timeline row id>`, so a redelivery collides. Up to 16 publishes wait on the broker at once, so a 200-parcel handover is not 200 round trips in a row. A failed publish is logged and the move stands |
 | the save | one transaction of four statements for any batch ([a-batch-move-saves-in-one-transaction](../../technical/frontend/warehouse_order_list_decision.md#a-batch-move-saves-in-one-transaction)). Locked in **id order**, so two batches over the same orders queue rather than deadlock. A database failure rolls the batch back and every order answers *"could not be saved — try again"* |
 
 ### Who may move it, and why the scope differs
@@ -80,6 +127,7 @@ sequenceDiagram
 | Move | Scoped to | Because |
 | --- | --- | --- |
 | Create / Cancel | the **selling team** | the team that owns the order decides whether it stands |
+| the return accept | **the warehouse holding the parcel** — any, for an order in `return` | only the person holding the goods can say they are here, and the parcel may come back to a warehouse that did not ship it ([both-cs-and-the-warehouse-can-return-an-order](../../business/order/context_decision.md#both-cs-and-the-warehouse-can-return-an-order)) |
 | confirm, Set Picked, back to pending, the handover | the **order's warehouse** (#72) | the crew doing the work holds no role in the selling team |
 | shipped, completed, problem, lost | the **selling team** | customer service reads the platform |
 | a forced return | either | customer service claims it, or the warehouse forces it |
@@ -96,7 +144,7 @@ say **when** an order was confirmed, **how long** it then sat before the crew pi
 either — the row carries `status`, `created_at` and `updated_at`, and no actor at all. So each
 transition appends a row to `order_timeline_logs`, saying which side made it
 ([order-timeline-logs-replaces-order-events](../../business/order/context_decision.md#order-timeline-logs-replaces-order-events)),
-and the detail page's **Timeline** tab reads those.
+and the detail page reads those — the status rows in its **Timeline**, the note rows in *Catatan*.
 
 **The append happens at the single choke point**, not in the handlers:
 
@@ -120,6 +168,13 @@ sequenceDiagram
   transition on different days depending on who looked.
 - **`placeOrder` appends its own `pending` row, from `selling`**, so an order typed into the form and one
   promoted from a draft start the same timeline — the two doors cannot differ.
+- **A note is a row with no status** ([a-note-is-a-timeline-row](../../technical/frontend/order_detail_decision.md#a-note-is-a-timeline-row)),
+  never edited and never deleted. Two writers, neither through `setOrdersStatus` — a note moves nothing:
+  - `placeOrder` writes the form's trimmed note, when there is one, in the SAME INSERT as the `pending` row: from
+    `selling`, by the person placing the order, at the order's own `created_at` — so it reads straight after `pending`.
+  - `OrderNoteCreate(team_id, order_id, note)` appends one from either end, `from` following the scope (the order's
+    team `selling`, a team that is both ends included, its warehouse `warehouse`, any other team NotFound). A
+    single-table insert after a scoped read — no lock, no transaction.
 - **The actor is `eventActor(ctx)` — 0 when unidentifiable, and that never fails the call.** This is a
   deliberate contrast with `draftAuthor`, which refuses the request outright: a draft is personal, so an
   unidentifiable caller has no correct answer to receive, whereas an event is a byproduct and the
@@ -139,8 +194,9 @@ would take the goods twice.
 
 ### The cancel window (#70/#150)
 
-Cancel is allowed from **`pending` only**, and returns the stock **exactly where it came from** — same racks, same batches, because the release (`OrderTransactionRelease`, by the order's key) reverses the
-take's own ledger rows rather than trusting quantities (a-rollback-reverses-its-log-rows).
+Cancel is allowed from **`pending` only**, and the stock goes back **exactly where it came from** — same racks, same
+batches, because inventory's release on `OrderCancelled` (`releaseByKey`, by the order's key) reverses the take's own
+ledger rows rather than trusting quantities (a-rollback-reverses-its-log-rows).
 
 A `processed` or `picked` order is first handed back to `pending` by the warehouse — the moment the goods
 are unpacked and re-shelved — so the stock a cancel returns is really on a shelf. **After the handover a
@@ -152,16 +208,117 @@ would hide that rather than record it.
 > The hand-back to `pending` is what keeps the shelf honest: the books return the goods only once a
 > person has put them back. Re-shelving onto a different rack is `RackMove`'s job (#136).
 
+<a id="the-warehouse-accepts-a-return--orderreturnaccept"></a>
+
+## The return warehouse accepts a return — `OrderReturnAccept`
+
+`return` is a **claim** that the goods are coming back; `return_completed` is the goods **in the warehouse's hands**
+([the-accept-is-the-status-return-completed](../../business/order/context_decision.md#the-accept-is-the-status-return-completed)).
+The move between them is the **selling team's return warehouse**'s own RPC, and it carries the **stock half**
+([inventory/return_decision.md](../../business/inventory/return_decision.md)): per line the broken and missing units,
+the crew's optional note and the racks of the sound units, put back on the shelf by inventory's
+[`OrderTransactionReturn`](../inventory_service/rpc.md#an-order-comes-back--ordertransactionreturn) through the
+in-process `StockPicker.ReturnStock` seam (`cmd/app_development/stock_picker.go`) — **before** the status moves.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant W as the crew - the Accept Return page
+    participant S as OrderReturnAccept
+    participant DB as orders, order_items, team_return_configurations, product_return_maps
+    participant P as product_service - ProductByIds
+    participant I as inventory - OrderTransactionReturn, in process
+    participant B as Pub/Sub - order-return-accepted
+    participant L as liability_service
+
+    W->>S: team_id = the accepting warehouse, order_id, lines - broken, missing, note, racks - courier charge and its note
+    S->>S: the root team, or a charge above 0 with no note - InvalidArgument
+    S->>DB: the order and its lines WHERE id, and in return or read by the caller - not locked
+    S->>S: the selling team - PermissionDenied, not return - FailedPrecondition
+    S->>DB: the selling team's return warehouse, read now
+    alt not the accepting warehouse, or none
+        S-->>W: FailedPrecondition - this return goes to Gudang C, or the team has none - nothing written
+    end
+    S->>S: every line once, broken + missing within it, racks holding exactly the sound units - InvalidArgument
+    S->>DB: the selling team's maps of the lines' products
+    S->>P: one call - each line's owner, and each mapped own product's code
+    alt a borrowed line with no map, or no take recorded
+        S-->>W: FailedPrecondition - nothing written
+    end
+    S->>I: the take, per line its sound units on racks, broken, missing, note - the return warehouse's scope
+    alt inventory refuses - a count holds a rack, a rack of another building
+        I-->>S: FailedPrecondition or InvalidArgument
+        S-->>W: the refusal as it came - the order stays in return
+    end
+    I-->>S: the return transaction and its door rows - once per take, a retry answers the first
+    Note over S,DB: ONE transaction
+    S->>DB: the order FOR UPDATE, re-check return - a second accept waits here, then is refused
+    S->>DB: UPDATE status return_completed and return_transaction_id, INSERT the accept row - charge note, accepting_warehouse_id
+    opt broken or missing units
+        S->>DB: INSERT one note row from warehouse - each missing and broken product, how many, the crew's note
+    end
+    S-->>W: the order, and the labels to print for borrowed lines - one per sound unit
+    S->>B: OrderReturnAccepted - after the commit, a failure only logged
+    B->>L: liability-order-return-accepted - a charge above 0 posts return_incidental_fee, keyed by the order
+```
+
+| | |
+| --- | --- |
+| who | **the selling team's configured return warehouse**, read at this moment from `team_return_configurations` ([only-the-return-warehouse-accepts-a-return](../../business/order/context_decision.md#only-the-return-warehouse-accepts-a-return), [the-return-warehouse-is-read-when-the-return-happens](../../business/order/context_decision.md#the-return-warehouse-is-read-when-the-return-happens)) — `ROOT`, `ADMINISTRATOR`, `WAREHOUSE_OWNER`, `WAREHOUSE_ADMIN`, `WAREHOUSE_STAFF`, scoped on it. Any other warehouse is `FailedPrecondition` *"this return goes to Gudang C — only the selling team's return warehouse accepts it; the parcel waits here until it is carried there"* (the name read through the `TeamNamer` seam, `liabilityTeamNames`); a team with none, *"the selling team has no return warehouse"*. An order in any other status reads `NotFound` unless the caller reads it ([orderReaders](#a-return-reads-to-its-return-warehouse--orderreaders)); the order's own selling team is `PermissionDenied`; the root team `InvalidArgument` |
+| where | the accepting warehouse is written on the `return_completed` row, `order_timeline_logs.accepting_warehouse_id`, and travels as `OrderReturnAccepted.warehouse_id` ([the-accept-records-where-it-was-accepted](../../business/order/context_decision.md#the-accept-records-where-it-was-accepted)) — now always the return warehouse |
+| from | `return` only. A parcel whose order is not claimed is forced to `return` first ([a-forced-return-follows-the-status-move](../../business/order/context_decision.md#a-forced-return-follows-the-status-move)); an accepted one answers *"this return is already accepted"* |
+| the lines | `lines` (field 6; `missing_lines` is reserved): **every** line of the order once, each `broken` + `missing` within its quantity, and `placements` — racks of this warehouse, each once — holding exactly `quantity − broken − missing` ([the-return-accept-page-is-accepted](../../business/inventory/return_decision.md#the-return-accept-page-is-accepted)). `note` (≤ 200) only matters on a line with broken or missing units |
+| the stock half | `StockPicker.ReturnStock` → inventory's `OrderTransactionReturn`, called **before** the lock and the move: a refusal there refuses the whole accept and the order stays `return`. It is **once per take** (`order_return_checks`), so an accept whose move failed after the stock went in is retried to the same transaction. An order with no `transaction_id` (placed before takes were recorded) is refused plainly: *"this order has no stock take recorded…"* ([revamp-has-no-real-orders-yet](../../business/order/context_decision.md#revamp-has-no-real-orders-yet)) |
+| `return_transaction_id` | the return's inventory transaction, on the order beside `transaction_id` (selling `00049`, nullable, no FK — another service's id) and on the wire as `Order.return_transaction_id` |
+| broken / missing | inventory's door rows, the **selling team's** — never the warehouse's payable, claim or Inventory Lost ([a-short-return-is-missing-at-the-door](../../business/inventory/return_decision.md#a-short-return-is-missing-at-the-door), [a-broken-returned-unit-is-thrown-away-at-the-door](../../business/inventory/return_decision.md#a-broken-returned-unit-is-thrown-away-at-the-door)) — named on ONE note row from the warehouse at the accept's moment, for customer service's platform claim: *"Missing from the returned parcel: 1 × KPH-M Kaos Polos Hitam. Broken, thrown away: 1 × TOP-01 Topi Rajut (sobek di jahitan)"* ([a-return-door-row-carries-an-optional-note](../../business/inventory/return_decision.md#a-return-door-row-carries-an-optional-note)) |
+| a borrowed line | a line whose owner is known and is not the selling team. It comes back as the mapped own product (inventory relabels it, [a-returned-borrowed-unit-is-relabelled-at-the-accept](../../business/order/context_decision.md#a-returned-borrowed-unit-is-relabelled-at-the-accept)) and answers a label per **sound** unit; `OrderDetail` answers the same labels (`return_labels`) while the order is in `return`, so the page shows the code to print before the accept. An unmapped one refuses the whole accept ([a-return-never-clones-a-product](../../business/order/context_decision.md#a-return-never-clones-a-product)) |
+| the courier | `courier_charge` (a double, frozen exact; 0 = none) and its note, required above 0 — unchanged: the accept row's note *"Courier charge Rp 15.000: ongkir retur"*, carried by `OrderReturnAccepted`, posted by liability ([liability_service](../liability_service/rpc.md#the-courier-at-a-return--chargereturncourier)) |
+| the override | `is_override` on both rows it writes, and `actor_is_override` on the event |
+| no call under the lock | the catalogue and the stock half are read/written before the order's lock; the lines and maps cannot change under them, and the status is re-read under the lock |
+| the event | `OrderReturnAccepted` on `order-return-accepted`, `event_id` = `order-return-accepted:<order_id>` — terminal, so once |
+| two crew, one parcel | ✅ safe — the stock half stocks the parcel once (the take's row lock + `order_return_checks`) and the order's row lock refuses the second move: 8 accepts at once over the real stack leave one return transaction, the units on the rack once, one `return_completed` row (`cmd/app_development/order_return_accept_race_test.go`); 8 at the selling side alone, and the shipping warehouse racing the return warehouse 4 + 4, one accept at the return warehouse (`order_return_accept_race_test.go`) |
+| cost | 11 queries, 3.9–4.8 ms over 50 000 orders with the stock half faked, every read an index scan (`order_return_accept_perf_test.go`) — over the 5-statement line by the count alone, no fix proposed: [OrderReturnAccept.md](../../../audits/services/selling_service/performances/OrderReturnAccept.md); the stock half is 20 statements flat for 1 and 20 lines, 7.7 / 15.3 ms ([OrderTransactionReturn.md](../../../audits/services/inventory_service/performances/OrderTransactionReturn.md)) |
+| ⚠ not built | **a way for a stale-label warehouse to FIND the order** — moot for the accept now (only the return warehouse accepts), but its Receive a Return search finds nothing for an order it neither shipped nor receives; a screen showing where a return was accepted (it is on the wire); a reprint of the labels after the page |
+
+### A return reads to its return warehouse — `orderReaders`
+
+Every read of an order — `OrderList`, `OrderStat`, `OrderExport`, `OrderCreatorList`, `OrderDetail` — shares one
+condition, `orderReaders`: the order's selling team, its warehouse, and **narrowly** the selling team's configured return
+warehouse, for an order in `return` or `return_completed` only — read from `team_return_configurations` at that moment
+([the-return-warehouse-is-read-when-the-return-happens](../../business/order/context_decision.md#the-return-warehouse-is-read-when-the-return-happens)).
+It is how the pick queue's **Returns** tab lists the parcels coming back to a warehouse that never shipped them, and how
+the pick screen opens one to accept it. Nothing else of that team's is read, and nothing it may WRITE changes.
+
+```mermaid
+flowchart LR
+  O["an order of Toko Melati - ships from Gudang Cabang"] --> E["Melati and Gudang Cabang read it - always"]
+  O --> R{"in return or return_completed?"}
+  R -->|"yes"| C["Gudang Pusat reads it too - Melati's configured return warehouse"]
+  R -->|"no"| N["Gudang Pusat reads NotFound"]
+```
+
+| | |
+| --- | --- |
+| the SQL | `team_id = @team OR warehouse_id = @team OR (status IN ('return','return_completed') AND team_id = ANY(ARRAY(SELECT team_id FROM team_return_configurations WHERE warehouse_id = @team)))` — `ANY(ARRAY(…))`, an InitPlan computed once, so the arm is an index condition |
+| the index | `orders_return_team_idx` (selling `00034`) — `(team_id) WHERE status IN ('return','return_completed')`. Without it the third arm read every order of the configured teams and the planner chose a sequential scan of the table (9 ms over 50 000); with it the three arms are one BitmapOr, 2–4 ms — the two-arm scope's own figure (`TestPerf_OrderList_ReturnWarehouse`) |
+| the stale label | a third warehouse reads nothing of the order; it can accept it by id, and after the accept it still reads nothing — a gap, above |
+
 ---
 
-## The create form asks before it takes — `StockAvailability` (#90)
+## The create form asks before it takes — `StockTakeQuote` (#90, an-order-is-costed-at-what-leaves-the-shelf)
 
 `OrderCreate` draws the goods in the same transaction that writes the order, so **not enough stock is
 not a warning — it is a failed order**. Before this, the person typing found that out from a red error
 after filling in the customer, the address and every line.
 
-The form now reads `inventory.v1.InventoryService/StockAvailability` for the products on it, whenever a
-warehouse is chosen, and marks any line the warehouse cannot fill.
+The order form and the draft page read `inventory.v1.InventoryService/StockTakeQuote` for the lines on them — each
+product once, its quantities summed — whenever a warehouse is chosen and once a quantity settles. One answer carries
+both halves: what the warehouse holds against each line (the stock column, the short-line alert) and **what those units
+cost as the take would draw them**, the owner's batches oldest first
+([an-order-is-costed-at-what-leaves-the-shelf](../../business/order/context_decision.md#an-order-is-costed-at-what-leaves-the-shelf)).
+Each line's HPP, its split over two batches, the invoice, the margin and the warehouse fee's preview all follow from it.
+*(It replaced `StockAvailability` + `StockCost` on these two pages, 2026-10-23; `StockCost`'s average values the stock
+that stays, and no order reads it.)*
 
 ```mermaid
 sequenceDiagram
@@ -171,70 +328,407 @@ sequenceDiagram
     participant INV as inventory_service
     participant SELL as selling_service
 
-    CS->>UI: pick a warehouse, pick products
-    UI->>INV: StockAvailability(team, warehouse, product_ids)
-    INV-->>UI: available per product — one row per id, zeros included
-    Note over UI: wanted is summed PER PRODUCT across lines,<br/>because the warehouse is drawn down once per order
+    CS->>UI: pick a warehouse, pick products, type quantities
+    UI->>INV: StockTakeQuote(team, warehouse, lines) — once the quantity settles
+    INV-->>UI: per product - available, enough, cost of the draw, its batches oldest first
+    Note over UI: a product on two lines is asked for as their sum,<br/>because the take draws it once per order
     alt a line asks for more than is there
-        UI-->>CS: line goes red, Create is disabled
+        UI-->>CS: line goes red, its HPP unknown, Create is disabled
     else it fits
+        UI-->>CS: HPP per line, e.g. 1 x Rp 8.000 + 1 x Rp 9.500, invoice, margin, fee
         CS->>UI: Create
         UI->>SELL: OrderCreate
-        SELL->>INV: OrderTransactionCreate - key order:id, before the order commits
-        INV-->>SELL: taken, or insufficient
-        SELL-->>UI: the order, or the refusal
+        SELL->>INV: OrderTransactionCreate - under the order's key K, before the order row
+        INV-->>SELL: the draw it really made, or insufficient
+        SELL-->>UI: the order, frozen at that draw, or the refusal
     end
 ```
 
-**The check is ADVISORY. The take remains the authority** — two people can place orders against one
-shelf in the same second, so anything read beforehand is already historical. The pre-check exists to
-stop somebody wasting five minutes of typing, not to guarantee the pick.
+**The quote is ADVISORY. The take remains the authority** — two people can place orders against one
+shelf in the same second, so anything read beforehand is already historical. If another order takes the same units
+first, the order freezes the draw its own take made; the preview is never charged.
 
 ### What it reads
 
-The product's batches in the warehouse, summed — the rows the order's take counts (`inventory_ledgers.LockBatches`). A product has
-one owner, so they are its owner's batches whoever asks; the take's other refusals (a locked product, the reserve) are
-its own and are not repeated here.
+The take's own selection, read-only — see
+[inventory_service: StockTakeQuote](../inventory_service/rpc.md#stocktakequote--what-the-take-would-draw). The
+product's owner's batches in the warehouse, the rows the order's take counts and draws (`inventory_ledgers.ReadBatches`
+is `LockBatches` without the lock), and the take's refusals of a borrowed line (private, below its reserve) read as
+nothing available.
 
 ## The warehouse prices the order, and the order keeps the price — `WarehouseFeeCalculate` (step 3)
 
 Step 3 of [the-flat-rate-is-dropped-last](../../business/teams/warehouse/context_decision.md#the-flat-rate-is-dropped-last):
-`placeOrder` — both doors, `OrderCreate` and `OrderDraftPromote` — asks warehouse_service what the fulfilling
+`placeOrder` — behind `OrderCreate`, the one door for a typed order and a promoted draft alike — asks warehouse_service what the fulfilling
 warehouse charges for the order's goods, and freezes the answer as `orders.warehouse_fee`. The order form asks the same
-RPC while the order is typed, so the figure on screen is the figure kept.
+RPC while the order is typed, on the quote's goods cost, so the figure on screen is the figure kept.
+
+✅ *(2026-10-23)* **Every money figure is frozen from ONE draw — the take's**
+([an-order-is-costed-at-what-leaves-the-shelf](../../business/order/context_decision.md#an-order-is-costed-at-what-leaves-the-shelf)).
+Each line's `unit_cost` and `total`, the header's `goods_cost`, the fee's basis and `total_cost` all come from what the
+take answers, inside the order's transaction. Nothing reads the shelf's average before the take any more.
+
+🔄 *(2026-10-23, the alignment pass)* **The basis is `goods_cost` = Σ the lines' frozen `total`** — a borrowed line WITH
+its owner's markup ([the-fee-is-priced-on-goods-cost](../../business/teams/warehouse/context_decision.md#the-fee-is-priced-on-goods-cost),
+[the-cross-charge-lives-on-the-line](../../business/order/context_decision.md#the-cross-charge-lives-on-the-line)). The
+first build priced it on the drawn cost without the markup (the build's `cogs`); selling `00027` renamed the column and
+`placeOrder` now sums the totals. The form's preview (`goodsCostOf`) adds each borrowed line's own markup the same way.
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant UI as order form
     participant SELL as selling_service
-    participant WH as warehouse_service
     participant INV as inventory_service
+    participant WH as warehouse_service
 
-    UI->>WH: WarehouseFeeCalculate(team, warehouse, goods cost) — the preview
+    UI->>INV: StockTakeQuote — each line's draw, the preview
+    UI->>WH: WarehouseFeeCalculate(team, warehouse, the quote's goods cost) — the preview
     WH-->>UI: the fee, or FailedPrecondition — Save stays off
     UI->>SELL: OrderCreate
-    SELL->>INV: UnitCosts — what each line cost, so cogs
-    SELL->>SELL: credit check
-    SELL->>WH: WarehouseFeeCalculate(team, warehouse, cogs) — in-process
-    alt the warehouse never set its fee
-        WH-->>SELL: FailedPrecondition, naming it
-        SELL-->>UI: the same refusal — nothing taken, nothing written
+    SELL->>SELL: each line's owner, then every borrowed line's return map — see the return map
+    SELL->>SELL: credit check — before the transaction
+    SELL->>INV: take the stock — under the order's key K, before the transaction (slice 3)
+    INV-->>SELL: the transaction id, and per product the draw's cost, unit cost, and total with the product's markup
+    SELL->>SELL: open tx, insert the order header with K, transaction_id and goods_cost = the exact sum of the lines' totals, its first timeline row, plus the typed note as its first note row
+    SELL->>WH: WarehouseFeeCalculate(team, warehouse, goods_cost) — in-process, inside the tx
+    alt the warehouse never set its fee, or cannot be reached
+        WH-->>SELL: FailedPrecondition naming it, or an error
+        SELL->>SELL: roll the tx back
+        SELL->>INV: release the take by K, then publish InventoryTxCancel — the compensation
+        SELL-->>UI: the same refusal — no order, the stock back on the shelf
     else priced
         WH-->>SELL: the fee
-        SELL->>SELL: open tx, insert the order with warehouse_fee frozen
-        SELL->>INV: take the stock — key order:id
-        SELL-->>UI: the order, its fee on it
+        SELL->>SELL: UPDATE the header's warehouse_fee and total_cost, insert the lines, commit
+        SELL-->>UI: the order, its cost and fee frozen from the one draw
     end
 ```
 
 | | |
 | --- | --- |
-| the basis | `cogs` — Σ quantity × the line's frozen unit cost ([the-fee-is-priced-on-goods-cost](../../business/teams/warehouse/context_decision.md#the-fee-is-priced-on-goods-cost)). A cost nobody recorded is 0, so a percent warehouse charges its floor on it |
-| when | before the transaction, beside the cost read and the credit check — another service's read, never under the order's row lock. The refusal therefore lands before any stock moves; the owner's flow rolls a taken stock back on a failed step, and refusing first reaches the same end with nothing to roll back |
+| the basis | `goods_cost` — Σ the lines' frozen `total` (the draw's cost plus, on a borrowed product, its owner's markup), exact — never rounded ([the-fee-is-priced-on-goods-cost](../../business/teams/warehouse/context_decision.md#the-fee-is-priced-on-goods-cost), [an-order-is-costed-at-what-leaves-the-shelf](../../business/order/context_decision.md#an-order-is-costed-at-what-leaves-the-shelf)). A line the take named no draw for adds 0, so a percent warehouse charges its floor on it |
+| when | AFTER the take, inside the order's transaction — its basis is the draw, which exists only once the take answers. The fee is warehouse_service's to compute, never selling's ([warehouse-prices-balance-records](../../business/teams/warehouse/context_decision.md#warehouse-prices-balance-records)), so it is asked rather than worked out from a rate read earlier. A refusal fails the transaction and the compensation releases the take — the owner's own flow ([a-warehouse-with-no-rate-takes-no-orders](../../business/teams/warehouse/context_decision.md#a-warehouse-with-no-rate-takes-no-orders) *"the take is rolled back like any failed step"*). The form refuses such a warehouse before Create, so it is the rare path |
+| the header | inserted AFTER the take (slice 3), with its `goods_cost` from the draw; `warehouse_fee` and `total_cost` (= the two added) are written by one UPDATE of that row once priced, in the same transaction — no reader sees the order without them |
+| concurrency | the fee read takes no lock; the order's KEY SHARE on its shop is held across it. The take is no longer inside the transaction (slice 3) — [lock-order](../../../audits/services/selling_service/concurrency/lock-order.md) |
 | the refusal | `FailedPrecondition`, the warehouse's own sentence passed through unchanged ([a-warehouse-with-no-rate-takes-no-orders](../../business/teams/warehouse/context_decision.md#a-warehouse-with-no-rate-takes-no-orders)). An unreachable warehouse_service is `Unavailable` — no order at a fee nobody computed |
 | the wiring | `selling_v1.WarehouseFeePricer`, adapted in the composition root (`warehouse_fee_pricer.go`) to the handler itself |
-| not yet | the event. `OrderPlaced` does not carry the fee until step 4 ([the-event-carries-the-warehouse-fee](../../business/teams/warehouse/context_decision.md#the-event-carries-the-warehouse-fee)), so liability still posts its flat `handling_fee` |
+| the event | `OrderPlaced.warehouse_fee` carries the frozen fee as stored (step 4, [the-event-carries-the-warehouse-fee](../../business/teams/warehouse/context_decision.md#the-event-carries-the-warehouse-fee)); liability posts it and reads no rate. Unset only for an order placed before fees were frozen |
+
+## One line per product, and the take's refusal as it came — `placeOrder` (both doors)
+
+**A product named on two lines is merged into ONE order line** before anything else reads the lines. The order form
+adds a bundle's products as ordinary lines, so the same product can arrive once by hand and once from a bundle; a
+draft's two rows can map to one product. The order keeps only product lines
+([the-order-keeps-only-product-lines](../../business/product/product_bundle_decision.md#the-order-keeps-only-product-lines)),
+the take refuses a product listed twice, and every money figure of a line is the take's one draw
+([an-order-is-costed-at-what-leaves-the-shelf](../../business/order/context_decision.md#an-order-is-costed-at-what-leaves-the-shelf)) —
+so `placeOrder` folds them, quantities summed, and stores the one line. In the server, so every door and every client is
+covered.
+
+**A refused take reaches the caller as the take answered it** — its Connect code and its `OrderTransactionRefusal`
+detail (the reason and every line it names). It used to be wrapped as a database error and reach the form as
+`Internal`. The order form and the draft page decode the detail and name the reason and the products.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as order form or draft page
+    participant SELL as selling_service placeOrder
+    participant INV as inventory_service take
+
+    UI->>SELL: lines - Kopi x 2 by hand, Kopi x 1 from a bundle
+    SELL->>SELL: validate each line, then merge by product - Kopi x 3, the price never compared
+    alt two lines of one product disagree on product code or name
+        SELL-->>UI: InvalidArgument naming the product - nothing checked, nothing taken
+    else merged
+        SELL->>SELL: owners, return maps, credit - on the merged lines
+        SELL->>INV: take - Kopi x 3, one line
+        alt refused - short stock, a borrowed product private or below its reserve
+            INV-->>SELL: FailedPrecondition with an OrderTransactionRefusal detail
+            SELL->>INV: release by the key
+            SELL-->>UI: the same error - code and detail unchanged
+            UI-->>UI: the reason, and each named line - Kopi wants 3, the warehouse holds 1
+        else drawn
+            INV-->>SELL: one draw for Kopi
+            SELL->>SELL: store ONE line - Kopi x 3, its cost, cost with markup, markup and total from that draw
+        end
+    end
+```
+
+| | |
+| --- | --- |
+| merged on | the product id. The merged line keeps the first line's product code and name, and the request is not modified |
+| the price | **not compared, and not read** ([an-order-line-carries-no-marketplace-price](../../business/order/context_decision.md#an-order-line-carries-no-marketplace-price)). Every money field of a line is stamped from the take after the merge, and a line has no price of its own (`unit_price` was dropped by `00028`). So two draft rows of one product at two marketplace prices promote as ONE line and lose nothing: the prices stay on the draft's rows |
+| refused instead | two lines of one product under a different `product_code` or `name` — merging would keep one label and drop the other. The form never sends that (the catalogue's label, per product) and Promote reads one catalogue snapshot per product, so only a client sending one product under two labels to `OrderCreate` meets it |
+| the form's totals | the order form and the draft page sum their money **per product** (`byProduct`), so a product on two lines is costed as one draw — the figures on screen are the ones the order stores. The rows themselves still show where each came from |
+| passed through | any Connect error the take answers with — its code, message and details. A take that never answered in its own terms (not a Connect error) is still `Internal` |
+| the release | unchanged: a refused take is still released by its key, as every failed placement is |
+
+## A team with no return warehouse places nothing — `placeOrder` (2026-11-11)
+
+Order create refuses a team that has **no `team_return_configurations` row**
+([create-refuses-a-team-with-no-return-warehouse](../../business/order/context_decision.md#create-refuses-a-team-with-no-return-warehouse),
+rollout step 3 — switched on once the dev teams had one). Nobody could accept such a team's return
+([only-the-return-warehouse-accepts-a-return](../../business/order/context_decision.md#only-the-return-warehouse-accepts-a-return)),
+so it is stopped at the door, not at the return. The request names no return warehouse and the order stores none
+([the-return-warehouse-is-read-when-the-return-happens](../../business/order/context_decision.md#the-return-warehouse-is-read-when-the-return-happens)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as order form or draft page
+    participant SELL as selling_service placeOrder
+    participant DB as selling DB
+    participant TEAM as team_service names
+
+    UI->>SELL: OrderCreate - typed, or a draft's Promote
+    SELL->>SELL: the key, the request, the lines merged, the shop gate
+    SELL->>DB: team_return_configurations - this team's row
+    alt no row
+        SELL->>TEAM: TeamNamer - the team's name, in process
+        SELL-->>UI: FailedPrecondition - Toko Melati has no return warehouse set, set it on Settings
+        UI-->>UI: the sentence under Create, the form as typed, a draft kept
+    else a row - any warehouse
+        SELL->>SELL: owners, return maps, credit, the take, the order
+    end
+```
+
+| | |
+| --- | --- |
+| where | `placeOrder` → `requireReturnWarehouseToOrder` (`order_place.go`): after the request's checks and the shop gate (a shop that is not the caller's stays `NotFound`), before the owner lookup, the credit check and the take — a refused team costs one indexed read and moves nothing |
+| who | every team that orders — the typed form and a draft's Promote are this one door. `OrderDraftPush` is not an order create: a draft of a team with none still lands, and its Promote is refused |
+| the refusal | `FailedPrecondition` *"Toko Melati has no return warehouse set — set it on Settings › Return Warehouse before creating an order"* — the team named through the `TeamNamer` seam (*"team #14"* when it cannot be named). The order form shows it under Create (`order-create-error`) and keeps what was typed |
+| what passes | a row naming ANY warehouse ([a-team-may-pick-any-return-warehouse](../../business/order/context_decision.md#a-team-may-pick-any-return-warehouse)) — not necessarily the one the order ships from |
+| before the transaction | as the decision places it. Safe there: a row is never deleted (`TeamReturnConfigurationSet` only inserts or moves it; nothing else writes the table), so *"has one"* cannot turn false before the commit — [lock-order](../../../audits/services/selling_service/concurrency/lock-order.md) |
+| tests | `order_create_return_warehouse_test.go` — refused without (the message, no take, no order) and placed once set, any warehouse passes, a Promote refused with its draft kept, the id fallback; e2e `the_order_needs_a_return_warehouse.spec.ts` |
+
+## The courier is a channel id, and no order goes without one — `placeOrder` (2026-11-06)
+
+`orders.shipment_channel_id` and `order_drafts.shipment_channel_id` (selling `00044`) replace the courier CODE the
+bridge stored ([the-old-catalogue-bridges-by-code](../../business/shipment/context_decision.md#the-old-catalogue-bridges-by-code)).
+The id is shipment_service's and OPAQUE here
+([shipment-channel-is-an-id-into-shipment-service](../../business/order/context_decision.md#shipment-channel-is-an-id-into-shipment-service)):
+selling stores it and nothing else about the channel
+([the-channel-name-is-not-frozen](../../business/order/context_decision.md#the-channel-name-is-not-frozen)), and every screen
+names it through `ShipmentChannelByIds`, which answers a deleted channel too, flagged. Create refuses an order with none
+([no-order-without-a-courier](../../business/order/context_decision.md#no-order-without-a-courier)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant APP as third-party app
+    participant UI as order form
+    participant SELL as selling_service
+    participant SHIP as shipment_service
+
+    APP->>SHIP: ShipmentChannelList - the ids it maps onto
+    APP->>SELL: OrderDraftPush - shipment_channel_id, or 0 when it could not map the courier
+    UI->>SELL: OrderCreate - shipment_channel_id from the picker, seeded from the draft
+    alt shipment_channel_id is 0
+        SELL-->>UI: InvalidArgument - an order must say which courier carries it, nothing taken
+    else a channel id
+        SELL->>SELL: validate, then the take and the row - the id stored as sent, never looked up
+        SELL-->>UI: the order, with its shipment_channel_id
+    end
+    UI->>SHIP: ShipmentChannelByIds - the badge names the courier at read time
+```
+
+| | |
+| --- | --- |
+| the rule | `orderPlacement.validate` (`errOrderNoCourier`) — both doors, before the shop, the owners and the take. The request carries no `gt = 0`, so the refusal names what is missing, as `platform_total`'s does |
+| looked up | never — the id is opaque here; the picker (`ShipmentChannelSelect`) offers live channels only |
+| a draft | may hold 0 (the app could not convert the platform's courier). Push writes it unless a person touched `shipment_channel_id`; `OrderDraftUpdate.shipment_channel_id` (optional) sets it and marks it |
+| the filters | `OrderListFilter.shipment_channel_id` / `OrderStatFilter.shipment_channel_id` — 0 = any, an equality ANDed with the scope (≈6 ms over 50 000 orders, `TestPerf_OrderList_Courier`) |
+| the file | `OrderExport`'s courier column is the channel's CODE, through `OrderExportStore.ChannelCodes` (composition root → `ShipmentChannelByIds`); an id that resolves to nothing is written `#id` |
+| older rows | a developer's order from before `00044` holds 0 — the codes were not filled in, since a selling migration may not read shipment's table ([revamp-has-no-real-orders-yet](../../business/order/context_decision.md#revamp-has-no-real-orders-yet)) |
+
+## An order's address is its own row, names only — `placeOrder` (2026-11-06)
+
+The customer and the address leave `orders` for the order's ONE `order_addresses` row (selling `00045`,
+[one-address-per-order-and-per-draft](../../business/order/context_decision.md#one-address-per-order-and-per-draft)),
+names only ([an-address-is-plain-names](../../business/order/context_decision.md#an-address-is-plain-names)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as order form
+    participant SELL as selling_service placeOrder
+    participant DB as orders, order_addresses
+
+    UI->>SELL: OrderCreate - customer, phone, the picker's address with codes and names
+    SELL->>DB: one transaction - INSERT orders, then INSERT order_addresses - names, postcode, line, the codes discarded
+    SELL-->>UI: the order - customer and address read from that row
+    UI->>SELL: OrderList, OrderDetail, OrderExport
+    SELL->>DB: the orders, then their address rows - one read per page or batch
+```
+
+| | |
+| --- | --- |
+| written | `placeOrder`, after the order row, in its transaction — an order without its row is never reachable; the response carries it |
+| read | `OrderDetail` preloads it; `OrderList`, `OrderExport` (per batch), `OrderCancel`, `OrderReceiptUpdate`, `OrderReturnAccept` and the re-read by key attach it (`attachAddresses`, one `order_id IN` read) |
+| the wire | unchanged: `Order.customer_name` / `customer_phone` / `address` are filled from the row; an order's `address` carries no `_code` (always empty now), `kode_pos` is the row's `postal_code` |
+| the search | the name and phone match `orders.id IN (SELECT order_id FROM order_addresses WHERE …)`, beside the ref and the receipt, served by the GIN trigram indexes of selling `00048` (`order_addresses_customer_trgm_idx`, `orders_ref_receipt_trgm_idx` — the [OrderList audit](../../../audits/services/selling_service/performances/OrderList.md)'s finding 1; its re-measure is there) |
+| a draft | its own ONE `order_draft_addresses` row, names only (selling `00046`) — see *A draft's address* below |
+
+## A draft's address — `order_draft_addresses` and the form's pre-fill (2026-11-06)
+
+A draft's buyer and address are its ONE `order_draft_addresses` row (selling `00046`,
+[one-address-per-order-and-per-draft](../../business/order/context_decision.md#one-address-per-order-and-per-draft)),
+names only and best effort ([a-draft-carries-the-scraped-address](../../business/order/context_decision.md#a-draft-carries-the-scraped-address)).
+The order form's region picker works by code, so `OrderDraftDetail` asks region_service, in-process, for the ONE place
+the draft's four names match — the address picker's pre-fill
+([the-cs-edits-the-whole-address-before-create](../../business/order/context_decision.md#the-cs-edits-the-whole-address-before-create),
+*Pre-filled when certain*).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant APP as third-party app
+    participant UI as order form
+    participant SELL as selling_service OrderDraft RPCs
+    participant DB as order_drafts, order_draft_addresses
+    participant REG as region_service RegionMatch, in-process
+
+    APP->>SELL: OrderDraftPush - customer, phone, address names, codes ignored
+    SELL->>DB: one transaction - the draft row, then its ONE address row - insert, or update of untouched parts
+    UI->>SELL: OrderDraftDetail
+    SELL->>DB: the draft, its address row, its lines
+    alt all four region names present
+        SELL->>REG: MatchRegion - the four names as the draft holds them
+        REG-->>SELL: the one place, or none - several or none both answer none
+    end
+    SELL-->>UI: draft - address as text, region_match when certain
+    UI->>UI: dropdowns pre-filled from region_match, else empty - postcode and street seeded - all editable
+    UI->>SELL: OrderCreate - what the person left in the form, the codes discarded
+```
+
+| | |
+| --- | --- |
+| written | `OrderDraftPush` creates the row with the draft (always, empty fields and all) and a re-push updates its untouched parts (`customer_name`, `customer_phone`, `address` — the address one touched field); `OrderDraftUpdate` writes the present parts and marks them. Under the draft's `FOR UPDATE` lock, in its transaction |
+| read | `OrderDraftDetail` (one row), `OrderDraftList` (`attachDraftAddresses`, one `order_draft_id IN` read for the page), `OrderDraftUpdate` / push responses |
+| the wire | unchanged: `OrderDraft.customer_name` / `customer_phone` / `address` from the row; the address's `_code` fields always empty |
+| the matcher | region_service `RegionMatch`: exact on all four levels after normalising case and spacing and the kabupaten level's Kabupaten / Kab. / Kab / Kota (Administrasi) prefix — a written prefix must agree with the place's, none matches either; several desa matched (a prefix-less name fitting a Kota and a Kabupaten, two desa of one name in one kecamatan) = no match. Two queries (the desa candidates through `regions_name_lower_idx`, their ancestors by key), 0.5–2.1 ms over the 91 599-row seed (`TestPerf_RegionMatch`) |
+| the seam | `selling_v1.RegionMatcher` → `cmd/app_development/order_draft_regions.go` (`protovalidate` first; a name the request refuses is no match) → `region_v1.RegionMatch`. A blank level is never asked; a failed lookup is logged and leaves `region_match` unset — the read never fails over a pre-fill |
+| `region_match` | `OrderDraft.region_match` (24), an `OrderAddress` with codes, the region list's spelling and the desa's kode pos; `OrderDraftDetail` only, never stored. The form takes the draft's own postcode over the place's |
+| the list's Ready | `readyDrafts` needs the row's `customer_name` and `address_line` and the draft's `shipment_channel_id` — no mapping ([the-drafts-list-counts-no-mapping](../../technical/frontend/order_draft_decision.md#the-drafts-list-counts-no-mapping)); ≈10 ms over 50 000 drafts (`TestPerf_OrderDraftListReadyCount`) |
+
+## The submit's own key — `OrderCreate.idempotency_key` (backlog #10, slice 1)
+
+Every submit of the order form — a new order, a resubmit after an error, a draft's finalize — mints a fresh key with
+`crypto.randomUUID()` **inside the submit** and sends it as `idempotency_key`
+([the-frontend-mints-the-idempotency-key](../../business/order/context_decision.md#the-frontend-mints-the-idempotency-key),
+[every-submit-mints-a-new-key](../../business/order/context_decision.md#every-submit-mints-a-new-key)). It is
+**required** from the start ([revamp-has-no-real-orders-yet](../../business/order/context_decision.md#revamp-has-no-real-orders-yet)),
+stored on `orders.idempotency_key` and UNIQUE ([the-idempotency-key-is-unique](../../business/order/context_decision.md#the-idempotency-key-is-unique)).
+A key already on an order is **refused**, never answered with that order
+([the-order-refuses-a-used-key](../../business/order/context_decision.md#the-order-refuses-a-used-key)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as order form or draft page
+    participant SELL as selling_service OrderCreate
+    participant DB as orders
+    participant INV as inventory_service take
+
+    UI->>UI: mint K inside this submit
+    UI->>SELL: OrderCreate with K
+    SELL->>SELL: K empty or starting order: - InvalidArgument
+    SELL->>DB: does an order hold K - one index read
+    alt an order holds K
+        SELL-->>UI: AlreadyExists with the KEY_USED refusal - nothing read further, nothing taken
+    else K is free
+        SELL->>SELL: draft, owners, return maps, credit
+        SELL->>INV: take under K (slice 3)
+        alt a same-second twin took under K first
+            INV-->>SELL: AlreadyExists KEY_USED - inventory's claim of K
+            SELL-->>UI: the same KEY_USED refusal - nothing released, the key is the twin's
+        else taken
+            SELL->>DB: INSERT the order with K - orders_idempotency_key_idx stays the backstop
+            SELL-->>UI: the order, carrying K
+        end
+    end
+```
+
+| | |
+| --- | --- |
+| the shape | `min_len 1`, `max_len 128` (proto); the handler re-checks empty and refuses a key starting `order:` — the shape the migration filled older developer rows with, which was their take's key too — as `InvalidArgument` |
+| ⚠ where it is checked | **first** — before the draft, the owner lookup, the credit check and the take; the unique index is the backstop. The owner's recommended default, **awaiting the owner (#10 Q10)** |
+| ⚠ how a used key is refused | `AlreadyExists` carrying inventory's `OrderTransactionRefusal{reason: KEY_USED}` with no lines — the detail the take answers a used key with, so the form shows its one *key already used* alert. The recommended default, **awaiting the owner (#10 Q9)** |
+| what it discloses | nothing: no order id, no team. A key held by another team's order is refused the same way |
+| the twin | two submits of one key at the same second both pass the lookup; since slice 3 the second is refused KEY_USED **at the take**, at once — inventory's claim of K committed with the first's take — and releases nothing (`TestInterleave_OrderCreateSameKey_TheTakeRefusesTheTwin`). The unique index stays the backstop |
+| since slice 3 | K is also the key the order's stock take is filed under and released by — see [the take before the order](#the-take-before-the-order-and-its-compensation--backlog-10-slice-3) |
+
+## The take before the order, and its compensation — backlog #10 slice 3
+
+`placeOrder` (both doors) takes the stock **before the order row exists and outside selling's transaction**, under the
+order's own key K, then writes the order with K and the take's `transaction_id`. Any failure once the take was called
+is **compensated**: the take is released by K directly, under a context the browser cannot cancel, and then
+`InventoryTxCancel{K, team_id, warehouse_id, actor}` is published as the backup
+([the-compensation-event-is-inventory-tx-cancel](../../business/order/context_decision.md#the-compensation-event-is-inventory-tx-cancel),
+[the-release-is-direct-then-the-event](../../business/order/context_decision.md#the-release-is-direct-then-the-event),
+[every-release-goes-by-the-key](../../business/order/context_decision.md#every-release-goes-by-the-key)). A take refused
+because K is **already used** is never compensated — the key is another submit's live take
+([a-used-key-is-never-cancelled](../../business/order/context_decision.md#a-used-key-is-never-cancelled)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as order form or draft page
+    participant SELL as selling_service placeOrder
+    participant INV as inventory_service
+    participant DB as selling DB
+    participant PS as Pub/Sub
+
+    UI->>SELL: OrderCreate with K
+    SELL->>SELL: the key, the shop, owners, return maps, credit - nothing taken yet
+    SELL->>INV: OrderTransactionCreate under K - the request's context, no deadline of its own
+    alt refused as KEY_USED
+        INV-->>SELL: AlreadyExists with KEY_USED
+        SELL-->>UI: the refusal as it came - nothing released, nothing published
+    else any other failure of the take - a refusal, an error, the person leaving
+        INV-->>SELL: the failure - it may still have committed
+        SELL->>INV: release by K - context.WithoutCancel
+        SELL->>PS: InventoryTxCancel K - the backup
+        SELL-->>UI: the take's answer as it came
+    else taken
+        INV-->>SELL: transaction_id and the draw
+        SELL->>DB: BEGIN, INSERT the order with K and transaction_id, timeline rows, the draft's delete, the fee, the lines
+        alt any step fails - the fee, the draft already promoted, the database, the person leaving
+            DB-->>SELL: rolled back
+            SELL->>INV: release by K - context.WithoutCancel
+            SELL->>PS: InventoryTxCancel K - the backup
+            SELL-->>UI: that step's answer
+        else the COMMIT reports an error - it may have landed
+            SELL->>DB: a fresh read of the order by K
+            alt the order is there
+                SELL->>PS: OrderPlaced - nothing released
+                SELL-->>UI: the order, as placed
+            else it is not
+                SELL->>INV: release by K, then InventoryTxCancel K
+                SELL-->>UI: the error
+            else the read fails too
+                SELL-->>UI: Unavailable - nothing released, K logged
+            end
+        else committed
+            SELL->>PS: OrderPlaced with idempotency_key and transaction_id
+            SELL-->>UI: the order, carrying K and transaction_id
+        end
+    end
+```
+
+| | |
+| --- | --- |
+| the take | `StockPicker.Pick(ctx, team, warehouse, lines, K)` → `Take{TransactionID, Draw}`; the bridge (`cmd/app_development/stock_picker.go`) passes K through as `OrderTransactionCreate.idempotency_key`. Runs under the request's context with no deadline of its own ([no-answer-is-only-a-lost-connection](../../business/order/context_decision.md#no-answer-is-only-a-lost-connection)) |
+| what the order stores | `orders.idempotency_key = K` and `orders.transaction_id` (selling `00036`, `BIGINT NULL`); `Order.transaction_id` exposes it, `OrderPlaced` carries both |
+| the compensation | `compensateTake` (`order_take_compensation.go`): `StockPicker.Return(K)` first, then the event — ALWAYS both, since a released take makes the listener's release a no-op. Neither fails the caller, who hears the order's own failure. A failed release logs and leaves the event to do it; a failed publish is logged loudly; both failing logs *STOCK STILL TAKEN* with K, the key to release by hand |
+| the context | `context.WithoutCancel(ctx)` — keeps the identity (the release's ledger rows name who placed the order), drops the cancellation and any deadline |
+| KEY_USED | read off the refusal's `OrderTransactionRefusal` detail (`isKeyUsedRefusal`), never the code alone |
+| a refusal for stock | compensated too, as decided — the release of a key nothing was taken under claims it, so a take that lands late is refused |
+| a commit that reports an error (#10c) | the error came after every step ran, so the commit may have landed. `placedOrderByKey` re-reads `orders` by K on the service's own handle (never the failed transaction), under `context.WithoutCancel`: found → answered as placed and `OrderPlaced` published, nothing released; not found → compensated as above; the read failing too → `Unavailable`, nothing released, logged *STOCK MAY STILL BE TAKEN* with K. An error from inside the transaction's body is a rollback and compensates without the read. Test seam `SetOrderCommitResult` (`export_test.go`) |
+| the cancel | slice 4 — see [`OrderCancel`](#ordercancel--the-count-first-then-the-status-then-the-event-backlog-10-slice-4): no release in the cancel; inventory releases by K on `OrderCancelled` |
+| the event | `InventoryTxCancel` = envelope field 204, topic `inventory-tx-cancel`, `event_id` `inventory-tx-cancel:<K>` ([inventory-tx-cancel-is-an-order-event](../../business/order/context_decision.md#inventory-tx-cancel-is-an-order-event)); inventory's listener — [inventory_service rpc](../inventory_service/rpc.md#inventorytxcancel--the-compensations-listener) |
+| proved | `selling_v1/order_create_compensation_test.go`, `order_create_commit_test.go` (#10c); races in [lock-order](../../../audits/services/selling_service/concurrency/lock-order.md) |
 
 ## The pick screen's reads (#151)
 
@@ -268,6 +762,35 @@ flowchart LR
 Server-side, because the list is paginated: a client-side filter narrows the loaded page only and
 still reports the unfiltered total.
 
+…and **`statuses`** *(2026-11-09)* — any of several, for a tab that is more than one status: the warehouse list's
+*Retur* reads `return` and `return_completed` together
+([the-warehouse-list-has-a-returns-tab](../../technical/frontend/warehouse_order_list_decision.md#the-warehouse-list-has-a-returns-tab)).
+One `statusFilter` serves `OrderList` and `OrderExport`, so the tab's file holds the tab's rows; both fields AND, like
+every filter. `status IN (…)` stays on the status index — `TestPerf_OrderList_Statuses`: a warehouse's *Retur* over
+50 000 orders ≈ 4.9 ms, 3 queries, the same as one status.
+
+### Which order a scanned label is — `OrderList`'s `q`, narrowed on the screen
+
+*Scan Label* and the handover scan ask one lookup (`features/picking/labelLookup.ts`), per scan, as the warehouse
+([scan-label-opens-the-pick-page](../../technical/frontend/warehouse_order_list_decision.md#scan-label-opens-the-pick-page),
+[two-orders-on-one-label-are-shown-not-chosen](../../business/inventory/order_decision.md#two-orders-on-one-label-are-shown-not-chosen)).
+No new read: `q` already matches the tracking number, the ref and — all digits — the id, inside the reader's scope.
+It is a SUBSTRING search, so the screen keeps only the rows whose tracking number, ref or id EQUALS the code.
+
+```mermaid
+sequenceDiagram
+    participant UI as Scan Label or the handover
+    participant S as selling_service
+    UI->>S: OrderList(team_id=warehouse, search=code, page of 100)
+    S-->>UI: rows matching the code anywhere, inside the scope
+    Note over UI: kept - receipt, ref or id EQUALS the code, any case
+    opt an all-digit code, more than 100 rows, its id not among them
+        UI->>S: OrderDetail(team_id=warehouse, order_id=code)
+        S-->>UI: the order, or NotFound - not this warehouse's
+    end
+    Note over UI: cancelled skipped - one live opens or hands over, several are shown, none is a wrong sound
+```
+
 ### Which shelf to walk to — `StockPickLocations`
 
 The screen's one hard question: a product can sit on several racks (#135), so which does the picker
@@ -279,21 +802,21 @@ sequenceDiagram
     participant S as selling_service
     participant I as inventory_service
 
-    Note over UI: the two reads are issued together —<br/>lines without shelves are useless, and<br/>shelves without lines are meaningless
-    par
-        UI->>S: OrderDetail(team_id=warehouse, order_id)
-        S-->>UI: the order + its lines
-    and
-        UI->>I: StockPickLocations(warehouse_id, ref="order:<id>")
-        I-->>UI: per product, per rack, how much
-    end
+    Note over UI: one query function returns both —<br/>lines without shelves are useless, and<br/>shelves without lines are meaningless
+    UI->>S: OrderDetail(team_id=warehouse, order_id)
+    S-->>UI: the order + its lines + its transaction_id
+    UI->>I: StockPickLocations(warehouse_id, transaction_id)
+    I-->>UI: per product, per rack, how much
 
     Note over UI: joined on product_id —<br/>a product drawn from 3 shelves = 3 stops
 ```
 
 **From the take, not from the racks now — this is the whole design.** The goods were drawn at placement (#149) and the
-take recorded, per rack, exactly how much it took under the order's key (`order:<id>`, found through
-`idempotency_order_check`). Those rows are what the order *holds*. Current levels answer a question whose answer
+take recorded, per rack, exactly how much it took, as placement log rows of one inventory transaction — the
+`transaction_id` the order stores ([the-placement-page-reads-racks-by-transaction-id](../../business/inventory/order_decision.md#the-placement-page-reads-racks-by-transaction-id),
+✅ backlog #10 slice 5). The detail is read first for that id, so the two reads are sequential; an order with no
+transaction took nothing and the page asks nothing. Inventory reads the rows only within the caller's `warehouse_id`,
+so one building never reads another's take. Those rows are what the order *holds*. Current levels answer a question whose answer
 keeps moving — another order draws from the same shelf, a stock-take shifts goods — and a picker sent
 by current levels can arrive at a shelf whose stock is spoken for.
 
@@ -310,7 +833,39 @@ that are back on the rack. The walk is ordered by rack label.
 ## Placing an order announces it (#153)
 
 After `OrderCreate` commits, selling_service publishes an **`Event` carrying the `OrderPlaced` variant**
-with the frozen money. `liability_service` consumes it and charges the order's fees.
+with the frozen money — `goods_cost` (`cogs` until 2026-10-23, same field number) and `platform_total`
+(`marketplace_total`, same number); `revenue` (the dropped `total`) and `shipping_cost` are reserved, neither had a
+consumer. `liability_service` consumes it and charges the order's fees; settlement opens the sale from `platform_total`.
+
+**`platform_total` is a double, frozen exact at placement** (selling 00041, 2026-11-06,
+[every-ledger-moves-to-double-rounded-when-frozen](../../business/order/context_decision.md#every-ledger-moves-to-double-rounded-when-frozen)):
+`orders.platform_total`, `order_drafts.platform_total` and `order_daily_reports.mp_total` are `double precision`; the wire's
+`platform_total` (Order, OrderCreateRequest, OrderDraft, OrderDraftUpdateRequest, the push line, `OrderPlaced`),
+`OrderStatusCount.value`/`mp_value`, `OrderStatPreview.revenue_30d` and the order metrics' `mp_total` fields are `double`.
+A draft keeps what was typed; `placeOrder` refuses a figure that is NaN, infinite or not above 0 (`san_money.Positive` —
+float dust is as missing as 0) and writes it EXACT onto the row ([the-backend-never-rounds-money](../../business/order/context_decision.md#the-backend-never-rounds-money), 2026-11-06; it rounded with
+`san_money.Whole` before, so the decision `a-draft-keeps-its-platform-total-as-typed`'s *"rounded once when the order is
+placed"* no longer happens) — the event, the detail, the census and settlement's `initial_total` all carry that one
+exact figure.
+
+**The order's costs are doubles too** (selling 00042, 2026-11-06 — part 2): `orders.goods_cost`, `order_items.unit_cost`
+and `order_draft_items.unit_price` are `double precision`, and `goods_cost` (Order, `OrderPlaced`), `unit_cost` (OrderItem,
+`OrderPlacedLine`), `unit_price` (OrderDraftItem, the push line) and `OrderReturnAcceptRequest.courier_charge` (`gte 0`,
+finite; `OrderReturnAccepted` carries it) are `double`. `placeOrder` freezes each line's `unit_cost` (the take's drawn
+unit cost) and the order's `goods_cost` (Σ the lines' totals) EXACT — never rounded; the warehouse fee is the pricer's
+exact answer on that basis (2,5% of Rp 12.666,99 = Rp 316,67475) and `total_cost` their exact sum. `OrderReturnAccept`
+freezes the courier's charge as typed before its note check, its event and the liability posting read it. A draft's
+`unit_price` is information, kept as read. The order form previews the same exact figures — the line figures summed,
+nothing rounded (`features/orders/form/money.ts`, the fee quote as the warehouse answers it) — so the preview, the fee's
+basis and the frozen order are one figure; only the screen rounds, to 3 decimals. The credit block's message writes
+its figures with `san_money.Text` ("Rp 52.000.000", a fraction to 3 places).
+
+**Each line carries its frozen `total`** (`00023`) — what inventory's take priced it at, the goods plus the product's own
+markup ([inventory-computes-the-markup](../../business/order/context_decision.md#inventory-computes-the-markup)). The
+take answers it (`StockPicker.Pick` returns it per product), `placeOrder` writes the lines only after it, with it, and
+the event copies it as stored. Liability's product fee is Σ an owner's line totals and reads no markup
+([the-ledger-charges-the-frozen-line-total](../../technical/balance/team_balance_design_decision.md#the-ledger-charges-the-frozen-line-total)).
+A line the take named no total for stores NULL and rides as 0 — not known, charged nothing.
 
 Published **after** the commit and **never inside** it, and a publish failure does **not** fail the
 order — revenue is downstream, and a shop must keep selling while it is down.
@@ -324,7 +879,48 @@ The envelope carries `event_id` (derived from the order, so a redelivery and a r
 which is a record of who published, never something a consumer authorises from.
 
 > The full flow, the delivery trade-off, and why the event carries the money rather than just an order
-> id are in [revenue_service/rpc.md](../revenue_service/rpc.md).
+> id are in `revenue_service/rpc.md` (removed with the service on 2026-08-29 — `git show 0d4cbc49^:docs/services/revenue_service/rpc.md`).
+
+## The order metrics — the fold and `OrderAnalyticService`
+
+The five order metrics of [order_statistic_metric.md](../../business/order/order_statistic_metric.md) — Created, Cancel,
+Return Created, Return Arrived, Lost Created — and **Warehouse Fee** (`metrics/warehouse_fee`,
+[the-warehouse-fee-prototype-is-accepted](../../business/analytic/rpc_provide_decision.md#the-warehouse-fee-prototype-is-accepted))
+through the analytic pattern
+([rpc_provide.md](../../business/analytic/rpc_provide.md)): a folded report, ranked by `MetricSearch` and filled by
+`MetricData`. Served by `selling_v1.Analytic`, its own struct: its one outside question, whether the reader is a
+warehouse, is asked of team_service through `TeamTypeReader` (`selling_team_types.go` in the composition root).
+
+```mermaid
+sequenceDiagram
+    participant S as selling_service - an order write
+    participant B as Pub/Sub
+    participant F as the fold - FoldHandler
+    participant R as order_daily_reports
+    participant A as MetricSearch and MetricData
+    participant T as team_service
+
+    S->>B: OrderPlaced, OrderCancelled, OrderStatusChanged, OrderReturnAccepted - after each commit
+    B->>F: four push subscriptions, one per topic, one handler
+    Note over F: created, cancelled, a move to return or lost, or a return accepted - anything else is ACKED
+    F->>R: one transaction - claim the event id in order_event_logs, read the order, upsert its day row
+    F->>R: placed or cancelled with a fee - then the day's warehouse_fee row, +1 and +fee or -1 and -fee
+    A->>T: is the reader a warehouse - TeamByIds
+    A->>R: the reader rows - root all, a warehouse by warehouse_id, a seller by team_id
+    Note over A: a warehouse gets counts only on the five order metrics - money unset, a sort on it refused
+    Note over A: Warehouse Fee - the amount is set and sortable for a warehouse too
+```
+
+| | |
+| --- | --- |
+| the subscriptions | `selling-order-fold-placed` (order-placed), `selling-order-fold-cancelled` (order-cancelled), `selling-order-fold-moved` (order-status-changed), `selling-order-fold-return-accepted` (order-return-accepted — Return Arrived, since `return_completed` is the accept's own event) — each its OWN subscription on a topic liability and settlement also read |
+| the day | the event's `occurred_at` as a Jakarta date — the placement, the cancel, the move's timeline row ([a-fact-counts-on-the-day-it-happened](../../business/order/order_statistic_metric_decision.md#a-fact-counts-on-the-day-it-happened)) |
+| the row | (day, metric, seller, shop, warehouse, creator) += 1 order, its `total_cost`, its `platform_total`, read off the order |
+| Warehouse Fee | a sixth `metric` value, `warehouse_fee` (00038), written by the SAME claim: a placement adds +1 and the order's frozen `warehouse_fee` to the placement day's fee row, a cancel −1 and the fee to the CANCEL day's row ([a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day](../../business/analytic/rpc_provide_decision.md#a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day)) — an earlier day is never re-folded, so a period can read negative. `order_count` = Fee transactions, `total` = Fee amount, `mp_total` 0. An order with no fee writes no fee row. The keys and filters are the order metrics' ([warehouse-fee-groups-like-the-order-metrics](../../business/analytic/rpc_provide_decision.md#warehouse-fee-groups-like-the-order-metrics)); `amount` is set for a warehouse ([a-warehouse-sees-its-own-fee-amount](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-its-own-fee-amount), `orderMetric.warehouseMoney`). Why a metric row and not a column: the signed row reuses every read (search, fill, summary, sort) unchanged, where a column on `created`/`cancelled` would need a cross-row net in each. The fee row is always the transaction's second report lock, so a placement and a cancel meeting on it queue (raced ×10, 0 deadlocks) |
+| a redelivery | the claim is the write: a second claim finds the row and folds nothing. Raced 40/40 |
+| the reads | one statement each, after the team-type lookup. A seller's or a warehouse's read uses its scope index (1–8 ms over 100 000 rows); root's scans (13–30 ms) |
+| an id of 0 | left out of an id group: `IDList` takes ids above 0 ([a-no-user-row-cannot-be-a-key](../../business/order/order_statistic_metric_clarify.md#a-no-user-row-cannot-be-a-key)) |
+| ⚠ not built | a refold of Warehouse Fee for orders folded before 00038 (none in production, [revamp-has-no-real-orders-yet](../../business/order/context_decision.md#revamp-has-no-real-orders-yet), [the-order-metrics-count-from-the-fold-onward](../../business/order/order_statistic_metric_decision.md#the-order-metrics-count-from-the-fold-onward) — a dev order placed before it and cancelled after nets its seller below zero); a backfill of the orders before the fold ([are-past-orders-folded](../../business/order/order_statistic_metric_decision.md#the-order-metrics-count-from-the-fold-onward)), a replay and a dedup prune — supplier's fold has all three |
 
 ## Draft orders — `OrderDraftPush` and the blanks-only merge (#190, #191)
 
@@ -353,6 +949,24 @@ sequenceDiagram
     end
 ```
 
+**The push's money, by JSON name.** A client posting Connect JSON names each field in lowerCamelCase. Money is a JSON
+number (protobuf `double`), a fraction allowed — a draft keeps it as sent
+([a-draft-keeps-its-platform-total-as-typed](../../business/order/context_decision.md#a-draft-keeps-its-platform-total-as-typed)).
+A quoted number from a client written for the old `int64` still parses.
+
+| JSON field | proto | what it is |
+| --- | --- | --- |
+| `platformTotal` | `platform_total = 15` | what the buyer paid the platform, as the app read it. Optional on a push (0 = could not see one); Promote refuses a draft still at 0 ([platform-total-is-required-at-finalize](../../business/order/context_decision.md#platform-total-is-required-at-finalize)). A person's typed figure is touched and wins |
+| `items[].unitPrice` | `OrderDraftItem.unit_price = 6` | what the platform charged per unit for that row — the owner's `platform_price`. Information beside the mapping; deleted with the draft, never copied onto the order |
+
+> ⚠ **Changed 2026-10-23** (selling `00026`/`00027`). `marketplaceTotal` was renamed **`platformTotal`** (same field
+> number 15, so a binary-protobuf client is unaffected) and `shippingCost` (10) was **dropped** — a draft carries no
+> shipping money ([an-order-records-no-shipping-cost](../../business/order/context_decision.md#an-order-records-no-shipping-cost)).
+> A JSON client must send `platformTotal` and stop sending `shippingCost`. Connect DISCARDS unknown JSON fields
+> rather than refusing them, so a client still sending `marketplaceTotal` gets a 200 and a draft at 0 — which then
+> fails Promote with *"an order must say what the buyer paid on the marketplace"*. The same rename applies to
+> `OrderDraft.platformTotal` on every read and to `OrderDraftUpdate`.
+
 **Why the RPC name carries the rule.** The app and the person authenticate as the **same user** — the
 app logs in as one, because there is no machine identity in this system — so *identity cannot tell
 them apart*. `OrderDraftPush` yields to a human; `OrderDraftUpdate` (#193) always wins and marks what
@@ -362,16 +976,18 @@ Four details that are decisions rather than implementation:
 
 - **It is "untouched fields only", NOT "empty fields only".** An untouched field the app has changed
   its mind about *is* updated — the app remains the authority on everything nobody here has claimed.
-- **The address is one touched field, not ten columns.** Somebody who corrects a kecamatan has
-  corrected the address, and rewriting the nine columns around their fix would leave a hybrid address
-  that was never true anywhere.
+- **The address is one touched field, not six names.** Somebody who corrects a kecamatan has
+  corrected the address, and rewriting the other parts of the draft's address row around their fix would leave a
+  hybrid address that was never true anywhere.
 - **`items` is one touched field too.** Once a person has edited any line, the app stops rewriting
   the lines altogether. Per-line merging would need a per-line touched mark; the rule that matters —
-  a re-scrape never destroys a mapping — holds without one. While untouched, the lines are replaced
+  a re-scrape never destroys a person's correction — holds without one. While untouched, the lines are replaced
   **wholesale**, so a line the app no longer sees disappears rather than lingering.
-- **`product_id` is ignored on push.** The app does not know our catalogue ids, and a client matching
-  titles against our catalogue on its own would guess wrong silently. Mapping is a human act. This is
-  the same instinct as `OrderItem.unit_cost`, which `OrderCreate` also refuses from the client.
+- **A draft stores no mapping** (selling `00047`,
+  [a-draft-stores-no-mapping](../../technical/frontend/order_draft_decision.md#a-draft-stores-no-mapping)). The app does
+  not know our catalogue ids, and a client matching titles against our catalogue would guess wrong silently, so a line
+  is the platform's reference only (`OrderDraftItem.product_id` / `OrderDraftLineEdit.product_id` reserved); the CS maps
+  each one in the order form, straight into the order's lines.
 
 **The author follows the push.** A draft is personal, and a colleague cannot pick one up — so
 re-pushing under the right person's login is the only way to hand a draft over. That makes
@@ -399,11 +1015,30 @@ A colleague's draft reads as **NotFound**, not PermissionDenied: the caller hold
 role in the team, and "exists but is not yours" would leak that a given external ref has already been
 scraped by somebody else.
 
-**The list carries counts, not lines.** `item_count` and `unmapped_item_count` are aggregated in one
-`GROUP BY` for the whole page — they are the only thing on the list screen (#195) that says how much
-work is left on a draft, and computing them client-side would mean loading every draft's lines to
-render one page of a list. A non-zero `unmapped_item_count` is exactly what makes a draft still a
-draft.
+**The list carries a count, not lines.** `item_count` is aggregated in one `GROUP BY` for the whole page — computing
+it client-side would mean loading every draft's lines to render one page of a list. 🔄 *(2026-11-06)*
+`unmapped_item_count` is gone (reserved 18): a draft stores no mapping, so the list counts none
+([the-drafts-list-counts-no-mapping](../../technical/frontend/order_draft_decision.md#the-drafts-list-counts-no-mapping)).
+The page's buyers come from their address rows in one more `order_draft_id IN` read.
+
+**The list carries the set's ready count** (#16, 2026-11-04) — `ready_count`, the drafts of the WHOLE filtered set (every
+page) with nothing left before Promote, so the drafts screen's *Ready* card reads the backlog and not the page on screen
+([the-draft-summary-is-three-cards](../../technical/frontend/order_draft_decision.md#the-draft-summary-is-three-cards)). It is
+`readyDrafts` (order_draft_list.go), the SQL twin of the frontend's `draftGaps`, rule for rule: a shop, a warehouse, a
+customer name and an address line (the draft's `order_draft_addresses` row, an `EXISTS`), a courier, an order date, a
+sell price, at least one line, and not a `manual` draft — no mapping (2026-11-06). Stock is not in it — only the order
+form reads the warehouse's availability. One extra `COUNT(*)` on the same narrowed query, run before the page's own
+reads (a GORM `Session` copies the statement, so it must not see their ORDER/OFFSET). Perf: 5 queries, ≈10 ms median
+at 5 000 drafts for one author (`TestPerf_OrderDraftListReadyCount`, re-measured 2026-11-06) — fast, no audit file.
+
+```mermaid
+flowchart LR
+  Q["team_id + author_user_id + source"] --> C["COUNT - total_items"]
+  Q --> R["readyDrafts - COUNT - ready_count"]
+  Q --> P["ORDER, OFFSET, LIMIT - the page"]
+  P --> G["GROUP BY draft_id - item counts"]
+  P --> A["order_draft_addresses - the page's buyers"]
+```
 
 ### The human edit path — `OrderDraftUpdate` (#193)
 
@@ -440,72 +1075,120 @@ id would make a bulk prune unusable exactly when the list is long enough to need
 the author are in the `WHERE` rather than checked beforehand, so there is no window in which the ids
 stop being the caller's.
 
-### A draft becomes an order — `OrderDraftPromote` (#194)
+### A draft becomes an order — `OrderCreate` with `order_draft_id`
+
+There is no promote RPC ([a-draft-becomes-an-order-through-order-create](../../business/order/context_decision.md#a-draft-becomes-an-order-through-order-create)).
+The draft page's **Promote** sends the same `OrderCreate` the create form sends, built from what is on its screen,
+plus `order_draft_id`. `OrderDraftPromote` was removed: it rebuilt the order from the stored draft by hand, and that
+copy had already drifted (it never set the marketplace ref).
 
 ```mermaid
 sequenceDiagram
     participant CS as CS person
-    participant D as OrderDraftService
-    participant P as product_service
+    participant UI as the draft page
+    participant S as OrderService
     participant I as inventory_service
-    participant R as revenue_service
+    participant R as consumers
 
-    CS->>D: OrderDraftPromote — team_id, draft_id
-    D->>D: every line mapped? shop, warehouse, customer, the marketplace order date?
-    D->>P: ProductByIds — the mapped ids
-    P-->>D: sku + name for each that still exists
-    Note over D: an id that resolves to nothing is a<br/>DEAD REFERENCE — the answer names it
+    CS->>UI: Promote
+    UI->>S: OrderCreate — what is on screen + order_draft_id
+    S->>S: the draft is this team's and this caller's? else NotFound
     rect rgb(240, 240, 240)
-        Note over D,I: one transaction
-        D->>D: INSERT the order and its lines
-        D->>D: DELETE the draft
-        D->>I: OrderTransactionCreate — the order's lines leave the warehouse
+        Note over S,I: one transaction
+        S->>S: INSERT the order header
+        S->>S: DELETE the draft — nothing deleted means another Promote won, so roll back
+        S->>I: OrderTransactionCreate — the order's lines leave the warehouse
+        I-->>S: each line's cost, cost with markup, markup and total
+        S->>S: INSERT the lines with that money only
     end
-    D->>R: Event with OrderPlaced, after the commit
-    D-->>CS: the order
+    S->>R: Event with OrderPlaced, after the commit
+    S-->>UI: the order
 ```
 
-**It runs the same code path `OrderCreate` runs**, not a copy of it — `placeOrder` in
-[order_place.go](../../../backend/services/selling_service/selling_v1/order_place.go). That is the
-payoff the separate drafts table was chosen for: what counts as a placeable order is defined once, so
-the draft door cannot quietly accept an order the form would refuse. `placeOrder` re-checks the field
-rules that proto validation covers for `OrderCreate`, because promote's request carries only a draft
-id and none of those rules ran.
+**One door.** Everything the order says comes from the request — the request's validation and `placeOrder` in
+[order_place.go](../../../backend/services/selling_service/selling_v1/order_place.go) — so a promoted order meets every
+rule a typed one does, by construction. The page sends what is on screen, not what is saved: unsaved edits, bundle and
+split rows as their products, and what a draft cannot store (receipt, tracking number, note), which now reach the order.
 
-**The platform's two dates travel with the draft** (`00020`). The app pushes them; a person may correct either on the
-draft page, which marks it touched so the next push leaves it alone; Promote copies both. The ORDER DATE is required by
-`placeOrder`'s shared rule ([platform-created-at-is-required-at-finalize](../../business/order/context_decision.md#platform-created-at-is-required-at-finalize))
-— so a draft may sit without one, and is refused at Promote, and an `OrderCreate` without one is refused the same way
-with the same sentence. The deadline is never required
-([the-shipment-deadline-is-the-platforms-and-optional](../../business/order/context_decision.md#the-shipment-deadline-is-the-platforms-and-optional)).
+**The draft's facts reach the order through the page.** The app's pushed values — the platform's two dates (`00020`),
+what the buyer paid (`00022`, `platform_total`), the buyer's username — seed the page, a person may correct them, and
+Promote sends them. The marketplace REF is the draft's `external_id`, seeded the same way; a `manual` draft's
+`external_id` is a minted `form-…` id, so its ref is typed
+([an-order-ref-is-required-by-the-rpc](../../business/order/context_decision.md#an-order-ref-is-required-by-the-rpc)).
+The catalogue label (`product_code`, `name`) is the page's, from the products it mapped.
 
-**One transaction, not two.** `orders` and `order_drafts` are the same service in the same database,
-so the order is written and the draft deleted together. A refused promote leaves the draft intact to
-be fixed — which is the behaviour that makes retrying safe.
+**One transaction, and one order per draft.** `orders` and `order_drafts` are the same service in the same database,
+so the order is written and the draft deleted together (`placeOrder`'s `inTx`). A refused order — no stock, no fee
+rate, a missing field — rolls the deletion back and leaves the draft to fix. Two Promotes of one draft: the second's
+DELETE waits on the first's row lock, then finds nothing, answers `Aborted` and rolls its order back; done one after
+the other, the second is `NotFound` at the lookup.
 
-**The money is recomputed from the mapped lines**, not carried over. A draft's totals are whatever the
-marketplace page said, and the lines somebody actually mapped may not add up to that — a line removed,
-a quantity corrected. An order's totals must agree with its own lines, because margin comes from them.
-
-**The line freezes the CATALOGUE's label, not the scrape.** `external_name` is what the buyer clicked
-on; `sku`/`name` on the order line say what we shipped. They come from `ProductByIds` because
-promote's request names a draft, not a basket — there is nowhere honest for them to come from except
-the catalogue. (`OrderCreate` takes them from the request because the person typing has the catalogue
-open in front of them.)
-
-**Stale references are named, not lumped together.** A draft names products by id with no FK, so one
-can be deleted between the mapping and the promote. Every dead id is reported at once — somebody who
-must re-map three lines should learn that in one attempt, not by promoting three times. The `shop_id`
-check falls out of `placeOrder`'s existing shop lookup.
+**The line carries no marketplace price**
+([an-order-line-carries-no-marketplace-price](../../business/order/context_decision.md#an-order-line-carries-no-marketplace-price)).
+A draft row's `unit_price` stays on the row and is deleted with the draft; the order's money is the take's, as on any
+order.
 
 > ⚠ **The warehouse id is NOT re-checked.** `team_service` has no by-id existence RPC selling_service
 > could call, and inventing one for this was out of scope. A warehouse deleted underneath a draft
 > surfaces as the stock pick failing, which is late and reads as a stock problem. Worth fixing when
 > something else needs that lookup.
 
-**This is where the `OrderPlaced` event fires, and the only place a draft ever reaches a consumer.** Pushing
-and editing publish nothing at all — there is a test asserting exactly that, because "a draft must
-never publish" is the kind of rule that is only ever violated by accident.
+**This is where the `OrderPlaced` event fires for a draft, and the only place a draft ever reaches a consumer.**
+Pushing and editing publish nothing at all — there is a test asserting exactly that, because "a draft must never
+publish" is the kind of rule that is only ever violated by accident.
+
+**A borrowed line needs its return map** — the check is `placeOrder`'s, the same for both buttons. See
+[the return map](#a-borrowed-products-return-map--productreturnmapcreate-and-productreturnmapbyids).
+
+## A borrowed product's return map — `ProductReturnMapCreate` and `ProductReturnMapByIds`
+
+[the-return-map-is-selling-services-and-read-by-ids](../../technical/frontend/order_create_decision.md#the-return-map-is-selling-services-and-read-by-ids):
+`product_return_maps` (`00024`) records which of a selling team's **own** products a **borrowed** product — another
+team's, sold by this one — comes back as when its order is returned. Both RPCs are on `TeamReturnConfigurationService`,
+beside the return warehouse: the owner's [order_return.md](../../business/order/order_return.md) §Table Must Have lists
+the two tables together, and order create reads both without calling another service.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as Return Mapping card
+    participant SELL as selling_service
+    participant P as product_service
+
+    UI->>SELL: ProductReturnMapByIds(team, the borrowed products on the order)
+    SELL-->>UI: the pairs already standing — shown locked, named from ProductByIds
+    UI->>SELL: ProductReturnMapCreate(team, borrowed, ours) — at the confirmed pick
+    SELL->>P: ProductByIds — who owns each of the two
+    alt borrowed is ours, or ours is another team's, or borrowed does not exist
+        SELL-->>UI: FailedPrecondition or NotFound — nothing written
+    else owners as expected
+        SELL->>SELL: INSERT … ON CONFLICT (team_id, shared_product_id) DO NOTHING
+        opt a pair already stands
+            SELL->>SELL: read the standing row
+        end
+        SELL-->>UI: the pair that stands, created true or false
+    end
+    UI->>SELL: OrderCreate — from the form or a draft's Promote
+    SELL->>P: ProductByIds — each line's owner, looked up once
+    alt the lookup failed
+        SELL-->>UI: Unavailable — not placed, try again
+    else a borrowed line has no pair
+        SELL-->>UI: FailedPrecondition, naming every unmapped product by its product code
+    else every borrowed line is mapped
+        SELL->>SELL: the cost read, the credit check, the fee, then the transaction
+    end
+```
+
+| | |
+| --- | --- |
+| the write | `ProductReturnMapCreate(team_id, shared_product_id, own_product_id)` — its own call, never part of `OrderCreate` ([the-map-is-written-when-it-is-picked](../../technical/frontend/order_create_decision.md#the-map-is-written-when-it-is-picked)). One `INSERT … ON CONFLICT DO NOTHING` on the unique source; a pair already standing is **never overwritten** ([a-return-map-is-written-once](../../business/order/context_decision.md#a-return-map-is-written-once)) — it is read back and returned with `created = false`, and may name a different own product from the one asked for. Two queries at most. Nothing ever `UPDATE`s a row |
+| its refusals | `FailedPrecondition` when the "borrowed" product is the team's own ([an-own-line-never-touches-the-map](../../business/order/context_decision.md#an-own-line-never-touches-the-map)) or "our" product is not the team's ([a-return-never-clones-a-product](../../business/order/context_decision.md#a-return-never-clones-a-product)); `NotFound` when the borrowed product does not exist; `Unavailable` when the owners cannot be looked up — a pair written unchecked could not be taken back |
+| the read | `ProductReturnMapByIds(team_id, filter.ids)` — the `ByIds` shape, 1–100 borrowed ids, keyed by borrowed id, the `PAIR` slice (`own_product_id`, `created_at_unix`). An unmapped product is absent. The team is the filter as well as the scope: another team's map of the same product is never seen. One query, not paged |
+| order create | `placeOrder` — both doors — looks up each line's owner **once** (`lineOwners`, the same `ProductCatalog` port), then refuses a line whose owner is known and is not the ordering team when the team holds no pair for it, naming every such product at once ([a-borrowed-line-needs-its-map-at-create](../../business/order/context_decision.md#a-borrowed-line-needs-its-map-at-create)). One query on the unique index, before the cost read, the credit check and the transaction. An own-only order reads nothing. The credit check reads the same owners |
+| ⚠ a failed owners lookup | **refuses the create** (`Unavailable`), as [a-failed-owner-lookup-refuses-the-create](../../business/order/context_decision.md#a-failed-owner-lookup-refuses-the-create) decided. Until this pass the credit check failed open on it; the map check cannot — without owners a borrowed line cannot be told from an own one |
+| policy | all three requests: Root, Administrator, Selling Owner, Selling Admin, Selling CS — the roles that create orders |
+| names | not stored — the form names our product from `ProductByIds`, the read it already makes |
+| concurrency | ✅ safe — the phantom insert is closed by the unique index: N concurrent maps of one product leave one row and every caller is handed it; the interleave shows the second insert waiting on the first and reading its pair (`product_return_map_create_race_test.go`) |
 
 ## The shop, asked by other services — `ShopAccessCheck`
 
@@ -522,15 +1205,15 @@ sequenceDiagram
     participant DB as shops, shop_users
     participant R as user_service's role resolver
     C->>S: team_id, shop_id, user_id — under the caller's token
-    S->>DB: a live shop of this team?
-    alt none — another team's, or deleted
+    S->>DB: a shop of this team — open or closed
+    alt none — another team's, or never existed
         S-->>C: NotFound
-    else found
+    else found — open, or closed and flagged
         S->>DB: the primary grant, and the user's own grant — one read
         opt the user holds no grant
             S->>R: the user's role in the team, and in the root team — cached
         end
-        S-->>C: the shop, primary_user_id, is_have_access
+        S-->>C: the shop with status, closed_at_unix, primary_user_id, is_have_access
     end
 ```
 
@@ -539,7 +1222,82 @@ sequenceDiagram
 | `is_have_access` | granted the shop, or the team's owner or admin, or root or admin ([a-write-needs-a-grant-or-a-manager](../../business/shop/context_decision.md#a-write-needs-a-grant-or-a-manager)). A grant answers it without asking for a role |
 | `primary_user_id` | the grant flagged `is_primary` — 0 = none |
 | the roles | `RoleReader`, an interface selling owns; the composition root answers it with the access interceptor's resolver, so it is the same cached lookup every request pays for |
-| a deleted shop | `NotFound`, like every shop read — its last statements cannot be imported ([shop Q3](../../business/shop/context_clarify.md#question)) |
+| a closed shop | **answered**, `shop.status = SHOP_STATUS_CLOSED` with its `closed_at_unix` — each caller decides ([a-closed-shop-refuses-only-new-selling](../../business/shop/context_decision.md#a-closed-shop-refuses-only-new-selling)). The settlement importer and settlement's primary-CS lookup accept it, so a closed shop's last statements import; financial_account's `ShopOfTeam` adapter (`cmd/app_development/financial_account_deps.go`) refuses it as `NotFound` — no new account link ([a-closed-shop-takes-no-new-account-link](../../business/shop/context_decision.md#a-closed-shop-takes-no-new-account-link)); the order writes refuse it (below). *(2026-11-06: `status` replaced `deleted`, selling `00043`)* |
+| in-process | the body is `shopAccess` (`selling_v1/shop_write_gate.go`) — the same answer this service's own order writes read, with no RPC hop |
+
+### The write gate on new selling — `refuseShopWrite` (2026-11-05)
+
+`OrderCreate` (and so a draft's Promote), `OrderDraftPush` naming a shop, and `OrderDraftUpdate` setting one ask
+`shopAccess` **in-process**, before any stock moves or any row is written
+([a-write-needs-a-grant-or-a-manager](../../business/shop/context_decision.md#a-write-needs-a-grant-or-a-manager)). The
+caller is the request's identity; a call with none holds no grant and no role, so it is refused like a stranger.
+
+```mermaid
+flowchart TD
+  W["OrderCreate, a draft's Promote, OrderDraftPush with a shop, OrderDraftUpdate setting a shop"] --> A["shopAccess - the shop, the caller's grant, the role if no grant"]
+  A -->|"another team's, or none"| NF["NotFound - shop not found"]
+  A -->|"closed"| FP["FailedPrecondition - NAME: the shop is closed"]
+  A -->|"no grant, not owner or admin, not root or admin"| PD["PermissionDenied - You have no access to NAME"]
+  A -->|"granted, or a manager"| OK["the write goes on - the take, the row"]
+```
+
+| | |
+| --- | --- |
+| refused | `PermissionDenied`, *"You have no access to <shop> — ask the team's owner or admin for it"* — the importer's words · a closed shop `FailedPrecondition`, *"<shop>: the shop is closed — it takes no new orders"* ([a-closed-shop-refuses-only-new-selling](../../business/shop/context_decision.md#a-closed-shop-refuses-only-new-selling)) |
+| not gated | reads (`ShopList`, `OrderList`, reports) · a draft push with no shop yet · an edit that leaves or clears the shop · the order moves and the order imports (`OrderStatusChange`, `ShopeeOrderImport`, `TiktokOrderImport`) — a closed shop's placed orders run to their end ([order-moves-stay-team-wide](../../business/shop/context_decision.md#order-moves-stay-team-wide)) |
+| the picker | `ShopList` `writable` (below) — the order form's `ShopSelect` (the draft page is the same form) and the statement import dialog ask it |
+| cost | 2 indexed reads (the shop by PK, `shop_users` by `(shop_id, user_id)`) + the cached role; `OrderCreate`'s whole create is 8 queries ≈3.2 ms (`TestPerf_OrderCreateKeyLookup`), was 7 |
+| concurrency | the gate itself takes no lock — a revoke landing between it and the write lets that one write through, serializable as *write, then revoke*. A **close** cannot: `placeOrder` re-reads the shop `FOR SHARE` inside its transaction (`refuseClosedShopInTx`), which ShopClose's `FOR NO KEY UPDATE` waits on — the order commits before the close, or reads it closed and is refused, its take returned (`TestRace_ShopClose_OrderCreate`; [lock-order](../../../audits/services/selling_service/concurrency/lock-order.md)) |
+| tests | `shop_write_gate_test.go` — `TestOrderCreate_NeedsAGrantOrAManager` · `TestOrderCreate_AClosedShopOrAnotherTeamsIsRefused` · `TestOrderCreate_AShopClosedDuringTheTakeIsRefused` · `TestOrderDraftPush_NeedsAGrantOrAManager` · `TestOrderDraftUpdate_SettingTheShopNeedsAGrantOrAManager` · `TestShopList_WritableIsTheCallersShops`; `shop_access_check_test.go` (a closed shop answered flagged); e2e `writes_need_a_shop_grant.spec.ts`, `the_closed_shop.spec.ts` |
+
+## A shop is closed, never deleted — `ShopClose` and `ShopReopen` (2026-11-06)
+
+There is no delete: `ShopDelete` is gone, and a shop made by mistake is closed too
+([a-shop-is-closed-never-deleted](../../business/shop/context_decision.md#a-shop-is-closed-never-deleted)). `shops.status`
+(`open` | `closed`) and `closed_at` replaced `deleted` (selling `00043`, which filled every deleted shop in as closed at its
+`updated_at`). Both RPCs are the team's owner or admin, or root or admin; both answer the shop as it now stands, with its
+primary CS.
+
+```mermaid
+flowchart TD
+  C["ShopClose"] --> L1["lockShopRow - the shop FOR NO KEY UPDATE"]
+  L1 -->|"another team's, or none"| NF1["NotFound"]
+  L1 -->|"already closed"| I1["answered as it is - closed_at untouched"]
+  L1 -->|"open"| U1["UPDATE status closed, closed_at now"]
+  R["ShopReopen"] --> L2["lockShopRow - the shop FOR NO KEY UPDATE"]
+  L2 -->|"another team's, or none"| NF2["NotFound"]
+  L2 -->|"already open"| I2["answered as it is"]
+  L2 -->|"closed"| H["an OPEN shop of the team with its code?"]
+  H -->|"yes"| FP["FailedPrecondition - NAME cannot reopen: the open shop HOLDER holds the code CODE"]
+  H -->|"no"| U2["UPDATE status open, closed_at NULL"]
+  U2 -->|"one took the code in the same instant - the partial unique index"| FP2["FailedPrecondition - by the code"]
+```
+
+| | a closed shop |
+| --- | --- |
+| refused | a new order (`OrderCreate`, a draft's Promote), a draft pushed onto it or edited to it — *"<shop>: the shop is closed — it takes no new orders"* ([a-closed-shop-refuses-only-new-selling](../../business/shop/context_decision.md#a-closed-shop-refuses-only-new-selling)) · `ShopUpdate` — FailedPrecondition, *"the shop is closed — reopen the shop first"* ([a-closed-shop-locks-all-but-its-grants](../../business/shop/context_decision.md#a-closed-shop-locks-all-but-its-grants)) · a new withdrawal-account link (`ShopOfTeam` → NotFound, [a-closed-shop-takes-no-new-account-link](../../business/shop/context_decision.md#a-closed-shop-takes-no-new-account-link)) |
+| still served | `ShopDetail`, `ShopAccessCheck` (flagged) · the grants and the primary CS (`ShopUserAdd`/`Remove`/`SetPrimary`) · its statements (the settlement importer) · its placed orders' moves and the order imports · its drafts, which stay listed and wait — after a reopen they promote again ([a-close-leaves-the-drafts-waiting](../../business/shop/context_decision.md#a-close-leaves-the-drafts-waiting)) |
+| the code | unique among OPEN shops only — `shops_team_code_open_unique (team_id, shop_code) WHERE status = 'open'` — so the close frees it and `ShopCreate` may reuse it; the reopen is refused while an open shop holds it, naming that shop ([a-shop-code-is-unique-among-open-shops](../../business/shop/context_decision.md#a-shop-code-is-unique-among-open-shops)). The `00043` fill renames nothing: a deleted shop whose code was reused reopens only after one is renamed |
+| idempotent | a second close keeps the first `closed_at`; a reopen of an open shop changes nothing — two managers at once is one close (`TestRace_ShopClose_SameShopAtOnce`) |
+| concurrency | the row lock queues a close with an edit, a reopen and a grant write on the same shop; an order being placed holds the row `FOR SHARE` from its in-transaction re-check, so it commits before the close or is refused after it (`TestRace_ShopClose_OrderCreate`, mutation-checked). Two closed shops of one code reopened at once: exactly one wins (`TestRace_ShopReopen_TwoShopsOneCode`). Safe — [lock-order](../../../audits/services/selling_service/concurrency/lock-order.md) |
+| cost | ShopClose 4 statements, ≈1.1 ms median; ShopReopen 5 (the holder by `shops_team_code_open_unique`), ≈1.2 ms — every read by index (`TestPerf_ShopClose`, `TestPerf_ShopReopen`, `-tags perfaudit`) — fast |
+| tests | `shop_close_test.go`, `shop_reopen_test.go` (roles, idempotency, NotFound, the code freed and the clash naming its holder, drafts waiting then promoting) · `shop_update_test.go` `TestShopUpdate_AClosedShopIsRefused` · `shop_user_test.go` (grants editable on a closed shop) · `shop_detail_test.go` · `shop_list_test.go` (status) · `shop_status_migration_test.go` (the `00043` fill) · `shop_close_race_test.go` (`-tags raceaudit`) · e2e `shops.spec.ts`, `the_closed_shop.spec.ts` |
+
+## The shop list's filters — `ShopList` (#16)
+
+`ShopListFilter` carries `q`, `marketplace`, `primary_user_id` and `no_primary` (2026-11-04), and `status`
+(2026-11-06); each narrows the whole set on the server, so the count and the pages agree with the rows. The primary is a flag on a grant
+([the-primary-cs-is-a-flag-on-a-grant](../../business/shop/context_decision.md#the-primary-cs-is-a-flag-on-a-grant)), never a
+column of `shops`, so the two CS filters ask `shop_users` (by `shop_users_one_primary_idx`). A person and *nobody* at once
+is refused, InvalidArgument. Perf: 3 queries, ≤ 4.3 ms median over 500 shops a team (`TestPerf_ShopListFilters`) — fast.
+
+| filter | WHERE |
+| --- | --- |
+| `status` *(2026-11-06)* | UNSPECIFIED and `OPEN` → `status = 'open'` — **the default**, so every picker and the list read open shops unless they ask · `CLOSED` → `status = 'closed'` · `ALL` → none ([a-shop-is-closed-never-deleted](../../business/shop/context_decision.md#a-shop-is-closed-never-deleted)). By `shops_team_status_idx (team_id, status)`; 3 queries, ≤ 2.2 ms median for closed or all over 500 shops (one in five closed) — fast |
+| `marketplace` ≠ UNSPECIFIED | `marketplace = <text>` |
+| `primary_user_id` > 0 | `id IN (SELECT shop_id FROM shop_users WHERE is_primary AND user_id = ?)` |
+| `no_primary` | `NOT EXISTS (SELECT 1 FROM shop_users WHERE shop_id = shops.id AND is_primary)` |
+| `writable` *(2026-11-05)* | none for a manager (the team's owner or admin, root or admin); anyone else `EXISTS (SELECT 1 FROM shop_users su WHERE su.shop_id = shops.id AND su.user_id = <caller>)` — the picker of a write. ⚠ planned as a `Seq Scan` on `shop_users` (≈5 ms at 30 000 grants): [ShopList.md](../../../audits/services/selling_service/performances/ShopList.md) recommends an index on `user_id` |
 
 ## The primary CS — `ShopUserAdd` and `ShopUserSetPrimary`
 
@@ -550,8 +1308,13 @@ a new grant on a shop with no primary becomes it; **Make primary** moves it; rem
 sequenceDiagram
     participant M as owner or admin
     participant S as ShopService
+    participant R as user_service's role resolver
     participant DB as shops, shop_users
     M->>S: ShopUserAdd, or ShopUserSetPrimary
+    S->>R: the person's role in the shop's team, and their suspension — cached, before the transaction
+    alt not a member, or suspended
+        S-->>M: FailedPrecondition, naming the user id — nothing written
+    end
     S->>DB: the shop's row FOR UPDATE — Add and Make primary run one at a time, a removal takes no such lock
     alt ShopUserAdd
         S->>DB: insert the grant, nothing if it exists
@@ -566,6 +1329,17 @@ sequenceDiagram
         end
     end
 ```
+
+**Who may be given a shop** (built 2026-11-04): only a member of the shop's team, and never a suspended or erased
+account — for a new grant and for Make primary alike
+([a-grant-goes-only-to-a-team-member](../../business/shop/context_decision.md#a-grant-goes-only-to-a-team-member),
+[a-suspended-user-is-never-picked](../../business/user/context_decision.md#a-suspended-user-is-never-picked)). Membership
+is user_service's, so it is asked through `RoleReader.Member` (an interface selling owns; the composition root answers it
+with the access interceptor's resolver, the same cached lookup as `ShopAccessCheck`) — never a read of its tables. Make
+primary asks too: a grant outlives a suspension, and a leaver's grants go only when `MemberRemoved` lands. The grant
+picker (`UserSelect excludeSuspended` → `UserList` `filter.exclude_suspended`) offers no one else. The check runs before
+the shop lock — a residual cross-service window, see
+[ShopUserAdd](../../../audits/services/selling_service/concurrency/ShopUserAdd.md).
 
 ⚠ **Clear, then set.** The partial unique index is checked row by row, so one `UPDATE` flipping both flags
 could meet the new one before the old one is gone. And **the shop's row is locked first**: without it, two
@@ -600,6 +1374,102 @@ counts: the order in its own shop — live first — and a ref found only in ano
 ([a-file-with-another-shops-orders-is-refused](../../business/settlement/settlement_importer_decision.md#a-file-with-another-shops-orders-is-refused)).
 It reads `orders_team_external_ref_idx` (`00014`); up to 2,000 refs a call.
 
+🔄 *(2026-11-04)* Each `OrderRefItem` also carries **`created_at_unix`** — when the order was typed in. The order form's
+duplicate-ref warning ([the-duplicate-ref-warning-is-accepted](../../business/order/context_decision.md#the-duplicate-ref-warning-is-accepted))
+dates every order it names from it, so the form no longer reads an `OrderDetail` per found order.
+
+### The duplicate-ref warning's two reads — `OrderByExternalRefs` + `OrderDraftByExternalRefs`
+
+Before *Create* (a new order, or a draft finalized through the form) the form asks both at once for the shop + ref
+([a-duplicate-ref-is-warned-not-refused](../../business/order/context_decision.md#a-duplicate-ref-is-warned-not-refused),
+[the-duplicate-warning-reads-drafts-too](../../business/order/context_decision.md#the-duplicate-warning-reads-drafts-too)).
+A find is a warning with *Create Anyway*; the server refuses nothing for a repeated ref.
+
+```mermaid
+sequenceDiagram
+  participant F as order form
+  participant O as OrderService
+  participant D as OrderDraftService
+  F->>O: OrderByExternalRefs(team, refs=[ref])
+  F->>D: OrderDraftByExternalRefs(team, shop, refs=[ref])
+  O-->>F: every order of the team on the ref, with status and created_at_unix
+  D-->>F: the team's drafts in that shop on the ref, never a manual one
+  Note over F: keeps live orders of this shop, drops the draft being finalized
+  F->>F: nothing left - straight on, else the warning names each with a link and its date
+```
+
+`OrderDraftService.OrderDraftByExternalRefs(team_id use_scope, filter {shop_id > 0, refs 1..50 unique})` →
+`items: map<ref, list{ draft_ref: map<draft_id, {draft_id, shop_id, author_user_id, created_at_unix}> }>`, a ref no
+draft carries absent. Same roles as `OrderCreate` (ROOT, ADMINISTRATOR, SELLING_OWNER/ADMIN/CS); `NO_SIDE_EFFECTS`.
+
+| | |
+| --- | --- |
+| whose drafts | the **team's**, any author's — a colleague's scrape of the ref is the double worth naming. The drafts list and detail keep their own-drafts rule |
+| the ref | a draft's `external_id`, with `source <> 'manual'`: a draft saved from the form carries a minted form id, not a marketplace ref |
+| the draft being finalized | answered like any other; the form drops it (`otherDrafts`) |
+| index | `order_drafts_team_shop_external_idx` `(team_id, shop_id, external_id)` (selling `00037`, 2026-11-05) — the lookup's own key, one seek per ref. 1 query: ≈0.5 ms at 50 000 drafts in one team for 1 ref and for 50 (was ≈6 ms / ≈15 ms on the unique `(team_id, source, external_id)`, which could not seek without `source`). [Audit](../../../audits/services/selling_service/performances/OrderDraftByExternalRefs.md) |
+| the warning's links | the read answers `author_user_id`; the dialog links only the caller's OWN drafts to `/orders/new?draft=id` — a colleague's is named *"A colleague's draft #id"* with no link, since a draft opens only for its author |
+
+## The labels a warehouse prints — `OrderLabels`
+
+A shipping label is the SELLER's document — uploaded under its team — so the warehouse that ships the order cannot read
+it with `GetDownloadUrl` (NotFound: owner or share only). It asks the ORDER
+([a-warehouse-prints-the-labels-of-orders-it-ships](../../technical/frontend/warehouse_order_list_decision.md#a-warehouse-prints-the-labels-of-orders-it-ships)).
+One id links that order's own file; several are merged into ONE PDF (2026-11-09, backlog #16e):
+
+```mermaid
+sequenceDiagram
+  participant W as warehouse screen - the ticked rows
+  participant O as selling_service OrderLabels
+  participant L as LabelLinker - order_label_linker.go
+  participant D as document_v1
+  participant M as san_pdf_merge
+  W->>O: team_id = the warehouse, order_ids = 1 to 50, in the list's order
+  O->>O: orders WHERE id IN ids AND warehouse_id = team - root reads all
+  O-->>W: none found - NOT_SHIPPED_HERE, no label file - NO_LABEL
+  alt one id
+    O->>L: LabelURL - the order's team as owner, its receipt document id
+    L->>D: in-process call, not an RPC
+    D-->>O: signed URL of the order's own file, or NotFound - NO_LABEL
+  else several ids
+    O->>L: LabelFiles - each label with its owner
+    L->>D: one documents query, then one read per file
+    D-->>O: the bytes and type of each active order_receipt of its owner
+    O->>M: Merge - the distinct files in the asked order
+    M-->>O: one PDF and a result per file - pages, or the file can't be read
+    O->>L: StoreOrderLabels - the warehouse's team, labels-date-time.pdf
+    L->>D: an active private order_labels document, then its signed URL
+  end
+  O-->>W: url, expires_at, a result per order - included or its reason
+```
+
+| | |
+| --- | --- |
+| policy | WAREHOUSE_OWNER / ADMIN / STAFF, ROOT, ADMINISTRATOR — `NO_SIDE_EFFECTS`: it changes no order and no label; the merged PDF it stores is its answer, the way an export's file is. The seller keeps `GetDownloadUrl` |
+| the check | the order's `warehouse_id` is the scoped team; another warehouse's order and a missing id both read `NOT_SHIPPED_HERE`, and document_service is never asked for its file |
+| the cap | `order_ids` 1 to 50, unique — the warehouse list's largest page; the merge holds every file in memory and a label may be up to 15 MiB |
+| one id | as step 1: the link is the order's own file (a photo stays a photo, the download keeps its name) — nothing is read, merged or stored |
+| several ids | the files are read once each (two orders naming one file print it once), merged in the asked order — a PDF label adds its pages, a label photo one page of its own size — and stored as a private `order_labels` document of the CALLER's team (the warehouse, or root's team 1), its creator the caller, override-stamped like any upload. A run with nothing printable stores nothing and answers no link |
+| the reasons | `NOT_SHIPPED_HERE`, `NO_LABEL` (none attached, or the file is not the seller's / not there), `UNREADABLE` (several only: not a PDF or a picture, broken, gone from storage, or over the upload limit). One refusal never blocks the rest |
+| a hostile file | [san_pdf_merge](../../../backend/pkgs/san_pdf_merge/merge.go) (pdfcpu v0.15.0, pure Go, Apache-2.0) reads each file on its own, rewrites it once and reads it back (pdfcpu reads lazily, so a broken stream otherwise surfaces only in the merged file), and recovers a library panic per file. The result is written without object streams (a classic xref) for any viewer or printer. `TestMerge_CorruptedFilesNeverCrash` overwrites every sample at 24 places |
+| a sideways photo | a JPEG label photo is placed the way its EXIF `Orientation` (1–8) says it is seen — turned or mirrored, then re-encoded at quality 92 (`san_pdf_merge/orientation.go`, a small reader of the APP1 segment; no new dependency). A photo with no readable tag is placed byte for byte, and one past 50 megapixels is placed unturned rather than decoded. ≈ 0.3 s for a 12-megapixel photo taken in portrait, 1 ms for one already upright (`TestPerf_MergeTurnedPhoto`). `TestMerge_AJPEGIsPlacedTheWayItsEXIFSaysItIsSeen` — all eight orientations, both byte orders, each corner's colour (backlog #39, 2026-11-11) |
+| the seam | selling's `LabelLinker` (`LabelURL`, `LabelFiles`, `StoreOrderLabels`) → composition root `NewOrderLabelLinker` → `document_v1.Service` plain methods over document_service's own table and store. No `document_shares` row is ever written; `RequestUpload` refuses the `ORDER_LABELS` type |
+| errors | document_service's NotFound on one id becomes `NO_LABEL` (and a WARN log); any other read or store failure is the call's error |
+| cost | 3 queries (the orders by key, the documents by key, the stored row), ≈85 ms for 50 real labels (4.9 MB) end to end, ≈70 ms of it the merge; one id is one primary-key read, 0.5 ms at 50 000 orders — not heavy |
+
+## The order list's money sorts and its *settlement not opened* filter — `OrderList` (2026-11-05)
+
+| | |
+| --- | --- |
+| **the two sorts** ([the-total-sort-is-ours-and-the-platform-total-sorts-apart](../../business/order/context_decision.md#the-total-sort-is-ours-and-the-platform-total-sorts-apart)) | `ORDER_ROW_SORT_TOTAL` orders by `total_cost` (goods cost + warehouse fee — what the order cost the seller); the new `ORDER_ROW_SORT_PLATFORM_TOTAL` by `platform_total` (what the buyer paid). Each `… <dir>, id <dir>`, so equal figures keep one stable order across pages. The column comes from a closed set in `orderOrderClause` (`list_slices.go`), never from input. Before this the TOTAL sort named a `total` column that 00027 had replaced. No screen offers sorting today |
+| **settlement not opened** ([a-missing-account-is-found-by-its-opened-at](../../business/settlement/context_decision.md#a-missing-account-is-found-by-its-opened-at)) | `OrderListFilter.settlement_not_opened` → `settlement_opened_at IS NULL` in `scopedOrders`, so OrderStat (`OrderStatFilter.settlement_not_opened`) and OrderExport read the same set. Served by the partial index `orders_settlement_not_opened_idx` (00040). Each row carries `settlement_opened_at_unix` (0 = not yet). The screen's filter and badge are a Storybook prototype awaiting the owner (`SellerOrdersPage settlementMissingPrototype`) |
+| **who stamps it** | settlement, in-process, after a committed `initial_total` — `selling_v1.SettlementOpened(order, at)`: one `UPDATE … WHERE settlement_opened_at IS NULL`, so the first opening wins and an unknown order is no error. Not an RPC: no browser may claim an account opened. Seam and flow: [settlement rpc.md](../settlement_service/rpc.md#order_service--settlement_service-cross-service-by-event) |
+
+Tests: `order_list_sort_test.go`, `settlement_opened_test.go`, `settlement_opened_race_test.go` (`-tags raceaudit`), and
+through the composition root `cmd/app_development/settlement_opened_marker_test.go` (a real order, its Order Placed
+opening the account, and a refused open leaving NULL). Perf: [OrderList.md](../../../audits/services/selling_service/performances/OrderList.md)
+findings 3 and 6.
+
 ## The list as a file — `OrderExport`
 
 [one-export-is-the-list-as-a-file](../../technical/frontend/warehouse_order_list_decision.md#one-export-is-the-list-as-a-file):
@@ -612,7 +1482,7 @@ sequenceDiagram
     participant C as a list's Export - seller or warehouse
     participant S as OrderExport
     participant DB as orders, order_items, shops
-    participant T as team_service and user_service
+    participant T as team_service, user_service and shipment_service
     participant D as document_service
 
     C->>S: team_id, the list's filter and tab, the view, the ticked ids if any
@@ -620,7 +1490,7 @@ sequenceDiagram
     S-->>C: exporting orders - 0 of N
     loop 200 rows at a time, newest first, keyset on id
         S->>DB: the page, with each row's item_quantity, and its shops
-        S->>T: TeamByIds and UserByIDs - the sellers' and creators' names, as the caller
+        S->>T: TeamByIds, UserByIDs and ShipmentChannelByIds - the sellers' and creators' names and the couriers' codes, as the caller
         S->>S: write the rows - ids and phones as text
         S-->>C: rows written - done of N
     end
@@ -637,3 +1507,59 @@ sequenceDiagram
 | the clock | WIB (UTC+7), the people reading it keep that time |
 | as the caller | the names and the upload go through clients that forward the caller's token (`san_auth.ForwardBearer`): the file is stored under the caller's team, as them, as a private `order_export` document behind an expiring signed link |
 | the stream | the guideline's long-task shape ([code-implementation-guideline.md](../../../guidelines/code-implementation-guideline.md)): every step a slog line sent as `message`, with `done` and `total` on each, the link on the last |
+
+## A marketplace's order export, imported — `ShopeeOrderImport` and `TiktokOrderImport`
+
+One shop's order export moves each order it names along customer service's moves after handover, and lists every other
+order with its reason ([the-import-moves-only-after-handover](../../technical/order/design_decision.md#the-import-moves-only-after-handover),
+[the-order-import-is-one-rpc-per-platform](../../technical/order/design_decision.md#the-order-import-is-one-rpc-per-platform)).
+Both RPCs run `importOrders`; only the reader differs ([order_import_readers](../../../backend/services/selling_service/order_import_readers/)).
+
+```mermaid
+sequenceDiagram
+  participant fe as Import dialog
+  participant imp as importOrders
+  participant rd as order_import_readers
+  participant mv as moveOrders
+  fe->>imp: team_id, shop_id, file_content
+  imp->>imp: the shop - this team's, open or closed, on this platform
+  imp-->>fe: ERROR and end, when it is not
+  imp->>rd: the file
+  rd-->>imp: one order per ref, the platform's words and what they mean
+  imp-->>fe: ERROR and end, when it is not this platform's order export
+  imp->>imp: the shop's live orders with those refs, 200 a query - no lock
+  imp->>imp: each order - cancelled, unknown words, no match, two matches, behind ours, not handed over, already there, or a move
+  loop each target status, 200 orders a call
+    imp->>mv: the orders, the target, note "Shopee order import"
+    mv->>mv: FOR UPDATE in id order, re-check each move against the status diagram, UPDATE, timeline rows
+    mv-->>imp: moved, or refused with why
+    imp->>imp: publish OrderStatusChanged for each move, after the commit
+  end
+  imp-->>fe: one line per order - INFO moved or already there, WARN not applied
+  imp-->>fe: the tally - moved, already there, not applied
+```
+
+| | |
+| --- | --- |
+| the decision | made on an UNLOCKED read, then re-checked by `moveOrders` under the lock — a move made by someone else in between comes back refused or "already", never written twice ([lock-order](../../../audits/services/selling_service/concurrency/lock-order.md)) |
+| a refusal | a WARN line, never an error of the RPC. Only the database failing fails it |
+| cancelled on the platform | listed only while a live order holds the ref; with none it is already there ([a-cancelled-order-with-nothing-live-is-already-there](../../technical/order/design_decision.md#a-cancelled-order-with-nothing-live-is-already-there)) |
+| two moves for one order | completed on the platform while `shipping` here is `shipped`, then `completed` — one round per step, the second only after the first commits ([a-completed-shipping-order-passes-through-shipped](../../technical/order/design_decision.md#a-completed-shipping-order-passes-through-shipped)). The status diagram gains no edge |
+| a closed tab | stops the lines, not the import: the work runs on `context.WithoutCancel`, as the settlement import does |
+| ⚠ the readers | built against the MOCK exports in [examples/order_samples](../../../examples/order_samples/README.md) — a real export may disagree |
+| ⚠ cost | 373 ms for 1 000 orders on a Windows dev machine, most of it a ~50 ms step per large statement traced to the local database connection, not the code — to be re-measured on Linux ([the audit](../../../audits/services/selling_service/performances/ShopeeOrderImport.md)) |
+
+## The override stamp on the reads — the "by Root team" badge (built 2026-11-11)
+
+[an-override-shows-a-platform-badge](../../business/user/context_decision.md#an-override-shows-a-platform-badge), accepted as
+[the-override-badge-is-accepted-as-by-root-team](../../business/user/context_decision.md#the-override-badge-is-accepted-as-by-root-team):
+every read a screen names a person from now carries the record's own `is_override` (stamped at the write by
+`san_auth.IsOverride`, [an-override-is-stamped-in-every-service](../../business/user/context_decision.md#an-override-is-stamped-in-every-service)),
+and the screen draws the shared `ActorName` / `RootTeamBadge` beside the person. Never sent by a caller; a row from
+before the column reads false.
+
+| read | field | read from | performance |
+| --- | --- | --- | --- |
+| `OrderDetail`, `OrderList` (and every write answering an `Order`) | `Order.is_override` (39) — the placement | `orders.is_override`, a column of the row already read (`orders.*`) | nil — no query, no join |
+| `OrderDetail` (and every write answering the timeline) | `OrderTimelineLog.is_override` (8) — that row's own actor | `order_timeline_logs.is_override`, same row | nil |
+| `OrderDraftList` (and the draft writes) | `OrderDraft.is_override` (25) — the last push | `order_drafts.is_override`, same row | nil |

@@ -3,11 +3,11 @@ package liability_service_models
 import "time"
 
 // LiabilityTerms is a row of `liability_terms` — a CREDITOR'S terms toward one debtor (#186/#189):
-// what it charges them, and how far it will let them run.
+// how far it will let them run.
 //
 // `CounterpartyID = 0` is the DEFAULT row, applying to every team without one of their own. The
-// lookup is "this debtor's row, else the default, else nothing" — and "nothing" means charge nothing
-// and allow anything, because a creditor that has configured nothing is neither billing nor limiting.
+// lookup is "this debtor's row, else the default, else nothing" — and "nothing" means allow anything,
+// because a creditor that has configured nothing is not limiting.
 type LiabilityTerms struct {
 	ID uint64 `gorm:"primaryKey"`
 
@@ -15,15 +15,12 @@ type LiabilityTerms struct {
 	TeamID         uint64
 	CounterpartyID uint64
 
-	// Flat per order, whole rupiah. 0 = charge nothing.
-	HandlingFee int64
-
-	// Basis points over the goods' cost (2000 = 20%). Basis points rather than a float for the same
-	// reason money is int64.
-	ProductMarkupBP int64 `gorm:"column:product_markup_bp"`
+	// ⛔ No fee here any more (00011). The flat `handling_fee` was dropped at step 5 of the-flat-rate-is-dropped-last:
+	// the warehouse's fee is warehouse_service's, frozen on each order and posted from `OrderPlaced`. No markup either:
+	// it is the PRODUCT's, frozen on each order line's total (the-ledger-charges-the-frozen-line-total).
 
 	// ⚠ nil is UNLIMITED; 0 is NO CREDIT AT ALL. Removing a limit deletes the row.
-	CreditLimit *int64
+	CreditLimit *float64
 
 	CreatedAt time.Time
 	UpdatedAt time.Time

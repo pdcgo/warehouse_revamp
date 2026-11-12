@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Flex, HStack, Heading, Icon, Spinner, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Button, Flex, HStack, Heading, Icon, Stack, Tabs, Text } from "@chakra-ui/react";
 import { ArrowLeft } from "lucide-react";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { useTeam } from "../../features/team/TeamContext";
+import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useSupplier, useSupplierChannels } from "../../features/suppliers/queries";
 import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
@@ -15,6 +17,20 @@ import { useIsMobile } from "../../layouts/shell";
 import { SUPPLIER_DETAIL_PENDING } from "./pending";
 import { SupplierMeta } from "../../features/suppliers/SupplierMeta";
 import { SupplierHeaderActions } from "./components/SupplierHeaderActions";
+import type { FigureMarks } from "../../features/suppliers/SupplierFigures";
+import { RelatedWarehouses } from "../../features/suppliers/RelatedWarehouses";
+import { useSupplierWarehouses } from "../../features/suppliers/goods";
+
+// Each PRODUCT's Terjual and Siap on the Produk tab carry THIS page's marks (`the-detail-tabs-show-sold-and-ready`) —
+// invented with the tab's rows. A store's on the Toko tab are real and unmarked.
+const FIGURE_MARKS: FigureMarks = {
+  sold: <NotImplemented list={SUPPLIER_DETAIL_PENDING} id="sold" />,
+  ready: <NotImplemented list={SUPPLIER_DETAIL_PENDING} id="ready" />,
+};
+
+// The Produk tab's Export carries THIS page's mark (`each-supplier-tab-exports-its-own-table`): its rows are invented, so
+// its file waits for real ones. The Toko and Statistik tabs export (SupplierChannelExport, SupplierFigureExport).
+const EXPORT_MARK = <NotImplemented list={SUPPLIER_DETAIL_PENDING} id="export" />;
 
 function parseSupplierId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -55,11 +71,15 @@ export function SupplierDetailPage() {
 
   const id = parseSupplierId(supplierId);
   const teamId = current?.teamId;
+  // The warehouse the page is scoped to — 0n is every one (a-supplier-page-is-scoped-by-its-warehouses).
+  const [warehouseId, setWarehouseId] = useState(0n);
 
   // Two queries, not one. They failed independently before — a channel-list error did not blank the
   // supplier — and folding them together would let one request's failure hide the other's result.
   const supplierQuery = useSupplier({ teamId, supplierId: id });
   const channelsQuery = useSupplierChannels({ teamId, supplierId: id });
+  // Gudang terkait — where this supplier's goods were received, and what they did there (every team's).
+  const warehouses = useSupplierWarehouses(current?.teamType === TeamType.WAREHOUSE ? undefined : teamId, id);
 
   const supplier = supplierQuery.data ?? null;
   const loading = supplierQuery.isPending && id !== 0n;
@@ -81,7 +101,10 @@ export function SupplierDetailPage() {
   // only a selling team keeps suppliers (only-a-selling-team-has-suppliers). The server is the real boundary
   // either way; this keeps the page from offering what it would refuse.
   const canManage =
-    current?.teamType === TeamType.SELLING && supplier !== null && supplier.teamId === current.teamId;
+    canWrite(current) &&
+    current?.teamType === TeamType.SELLING &&
+    supplier !== null &&
+    supplier.teamId === current.teamId;
 
   const back = (
     <Button
@@ -107,8 +130,9 @@ export function SupplierDetailPage() {
     );
   }
 
+  // The page's shape while the supplier loads, not a spinner on an empty page (`motion-is-small-quick-and-shared`).
   if (loading) {
-    return <Spinner colorPalette="brand" />;
+    return <ListSkeleton heading testId="supplier-detail-loading" />;
   }
 
   if (error || !supplier) {
@@ -123,7 +147,8 @@ export function SupplierDetailPage() {
   }
 
   return (
-    <Stack gap="section" data-testid="supplier-detail-page">
+    // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
+    <Stack gap="section" animationStyle="enter" data-testid="supplier-detail-page">
       {back}
 
       {/* THE NAME AND ITS ACTIONS — one row; on a phone it stays one row, the actions in ⋯ (`the-phone-header-is-one-row`).
@@ -140,6 +165,20 @@ export function SupplierDetailPage() {
 
       <NotImplementedSummary list={SUPPLIER_DETAIL_PENDING} />
 
+      {/* GUDANG TERKAIT — the warehouses its restocks were received at, and the page's scope: a chip picked narrows every
+          tab (`a-supplier-page-is-scoped-by-its-warehouses`). Over the tabs, since a tab cannot narrow the tabs beside it.
+          Each chip is a warehouse's name; under them, what this supplier's goods did in the chosen one or in all
+          (`a-warehouse-chip-is-its-name-and-the-summary-follows-it`). Real warehouses and figures
+          (InventoryService.SupplierGoods by warehouse); a pick only switches that summary — marked. */}
+      <RelatedWarehouses
+        warehouses={warehouses.warehouses}
+        value={warehouseId}
+        onChange={setWarehouseId}
+        marks={<NotImplemented list={SUPPLIER_DETAIL_PENDING} id="warehouseFilter" />}
+      />
+
+      {/* The underline SLIDES to the picked tab, and the tab's content fades in where the last one was
+          (`motion-is-small-quick-and-shared`). A fade, not a rise: on first paint the page itself is already rising. */}
       <Tabs.Root defaultValue="channels" lazyMount unmountOnExit data-testid="supplier-tabs">
         <Tabs.List>
           <Tabs.Trigger value="channels" data-testid="supplier-tab-channels">
@@ -154,17 +193,18 @@ export function SupplierDetailPage() {
           <Tabs.Trigger value="statistics" data-testid="supplier-tab-statistics">
             {t("supplierChannel.tab.statistics")}
           </Tabs.Trigger>
+          <Tabs.Indicator />
         </Tabs.List>
 
-        <Tabs.Content value="channels">
+        <Tabs.Content value="channels" animationStyle="swap">
           <ChannelsPanel teamId={teamId} supplierId={supplier.id} canManage={canManage} />
         </Tabs.Content>
 
-        <Tabs.Content value="products">
-          <ProductBrowser channels={channels} />
+        <Tabs.Content value="products" animationStyle="swap">
+          <ProductBrowser channels={channels} figureMarks={FIGURE_MARKS} exportMark={EXPORT_MARK} />
         </Tabs.Content>
 
-        <Tabs.Content value="statistics">
+        <Tabs.Content value="statistics" animationStyle="swap">
           <SupplierStatistics supplierId={supplier.id} />
         </Tabs.Content>
       </Tabs.Root>

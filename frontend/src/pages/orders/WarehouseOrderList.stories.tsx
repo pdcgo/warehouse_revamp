@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { orders, teams } from "../../../.storybook/fixtures";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrdersPage } from "./index";
@@ -69,6 +69,25 @@ export const Mobile: Story = {
 };
 
 // ── The rules worth failing on ──────────────────────────────────────────────────────────────────
+
+// ON THE NARROWEST PHONE THE STATUS TABS SCROLL SIDEWAYS (a-date-range-panel-fits-a-phone, found beside it) — the row
+// stays inside the screen and scrolls; the last tabs had run past its edge.
+export const OnAPhoneTheTabsScrollSideways: Story = {
+  globals: { viewport: { value: "mobile1" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("orders-tab-all", {}, { timeout: 4000 });
+    const row = canvas.getAllByRole("tablist")[0]!;
+
+    await expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+
+    // …and the table scrolls inside its own box rather than dragging the page sideways.
+    const table = await canvas.findByTestId("orders-table", {}, { timeout: 4000 });
+    await expect(table.parentElement!.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
 
 // ⚠ THE SCOPE IS THE BUILDING, NOT THE SELLER. Every order shipping from here is here — including
 // the ones belonging to a selling team whose own list this crew can never see — and an order placed
@@ -148,6 +167,29 @@ export const TheStatusTabNarrowsToOneStageOfTheCrewsWork: Story = {
   },
 };
 
+// THE FILTERS AND THE STATUS TAB LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the tab and the
+// search are its own; a tab click is written back with the search kept.
+const AtFilteredUrl = routedPage(
+  [{ path: "/orders", element: <><OrdersPage /><LocationProbe /></> }],
+  "/orders?status=picked&q=Ani",
+);
+
+export const FiltersLiveInTheUrl: Story = {
+  render: () => <AtFilteredUrl />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const search = await canvas.findByTestId("orders-search", {}, { timeout: 4000 });
+    const location = canvas.getByTestId("location-search");
+
+    await expect(search).toHaveValue("Ani");
+    await expect(canvas.getByTestId("orders-tab-picked")).toHaveAttribute("aria-selected", "true");
+
+    await userEvent.click(canvas.getByTestId("orders-tab-shipping"));
+    await waitFor(() => expect(location).toHaveTextContent("status=shipping"));
+    await expect(location).toHaveTextContent("q=Ani");
+  },
+};
+
 // A status the queue currently has nothing in says so as a statement about THAT STATUS, not about
 // the warehouse — "no orders yet" over an empty Cancelled tab would read as if the building had
 // never shipped anything.
@@ -185,16 +227,14 @@ export const SearchReachesTheOtherTeamsOrderToo: Story = {
   },
 };
 
-// The DRAFTS tab is still here, and its badge reads 0 — a draft belongs to the team that typed it,
-// and a warehouse types none. The tab is not hidden for a warehouse, so the number is what says the
-// pile is empty rather than the tab's absence.
-export const TheDraftsBadgeIsZeroForAWarehouse: Story = {
+// NO DRAFTS TAB — a warehouse never has a draft, and the drafts are a list of their own now
+// (the-drafts-are-a-list-of-their-own).
+export const NoDraftsTab: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await waitFor(() =>
-      expect(canvas.getByTestId("orders-tab-count-drafts")).toHaveTextContent("0"),
-    );
+    await waitFor(() => expect(canvas.getByTestId("orders-tab-all")).toBeInTheDocument());
+    await expect(canvas.queryByTestId("orders-tab-drafts")).toBeNull();
   },
 };
 

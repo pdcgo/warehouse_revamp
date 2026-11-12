@@ -9,6 +9,8 @@ import type { CommonPagination, CommonSortType, GeneralMapItem } from "../../com
 import { file_warehouse_common_v1_list } from "../../common/v1/list_pb";
 import type { PageInfo } from "../../common/v1/page_pb";
 import { file_warehouse_common_v1_page } from "../../common/v1/page_pb";
+import type { Marketplace } from "../../marketplace/v1/marketplace_pb";
+import { file_warehouse_marketplace_v1_marketplace } from "../../marketplace/v1/marketplace_pb";
 import { file_warehouse_role_base_v1_role } from "../../role_base/v1/role_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -16,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/settlement/v1/settlement.proto.
  */
 export const file_warehouse_settlement_v1_settlement: GenFile = /*@__PURE__*/
-  fileDesc("Cih3YXJlaG91c2Uvc2V0dGxlbWVudC92MS9zZXR0bGVtZW50LnByb3RvEhd3YXJlaG91c2Uuc2V0dGxlbWVudC52MSKDAwoPU2V0dGxlbWVudEVudHJ5EgoKAmlkGAEgASgEEhEKCXVuaXF1ZV9pZBgCIAEoCRIQCghvcmRlcl9pZBgDIAEoBBIPCgdzaG9wX2lkGAQgASgEEg8KB3RlYW1faWQYBSABKAQSEAoIYWN0b3JfaWQYBiABKAQSOAoLc291cmNlX3R5cGUYByABKA4yIy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5Tb3VyY2VUeXBlEkAKD3NldHRsZW1lbnRfdHlwZRgIIAEoDjInLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNldHRsZW1lbnRUeXBlEg4KBmNoYW5nZRgJIAEoAxIPCgdiYWxhbmNlGAogASgDEhMKC29jY3VycmVkX29uGAsgASgJEhEKCXBvc3RlZF9vbhgMIAEoCRITCgtyZXZlcnNlc19pZBgNIAEoBBIMCgRub3RlGA4gASgJEhIKCmFjdG9yX25hbWUYDyABKAkSDwoHdXNlcl9pZBgQIAEoBCKOAQoPT3JkZXJTZXR0bGVtZW50EhAKCG9yZGVyX2lkGAEgASgEEhUKDWluaXRpYWxfdG90YWwYAiABKAMSFAoMbGFzdF9iYWxhbmNlGAMgASgDEg8KB3RlYW1faWQYBCABKAQSDwoHc2hvcF9pZBgFIAEoBBIaChJjcmVhdGVkX2J5X3VzZXJfaWQYBiABKAQitAMKFVNldHRsZW1lbnRQb3N0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIQCghvcmRlcl9pZBgCIAEoBBIYCgdzaG9wX2lkGAogASgEQge6SAQyAiAAEh0KCXVuaXF1ZV9pZBgDIAEoCUIKukgHcgUQARiAARJMCg9zZXR0bGVtZW50X3R5cGUYBCABKA4yJy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50VHlwZUIKukgHggEEEAEgABJECgtzb3VyY2VfdHlwZRgFIAEoDjIjLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNvdXJjZVR5cGVCCrpIB4IBBBABIAASDgoGY2hhbmdlGAYgASgDEjgKC29jY3VycmVkX29uGAcgASgJQiO6SCByHjIcXlswLTldezR9LVswLTldezJ9LVswLTldezJ9JBITCgtyZXZlcnNlc19pZBgIIAEoBBIWCgRub3RlGAkgASgJQgi6SAVyAxj0AxIaChJjcmVhdGVkX2J5X3VzZXJfaWQYCyABKAQ6C5K1GAcKBQECAwQFIqABChZTZXR0bGVtZW50UG9zdFJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudEVudHJ5EjwKCnNldHRsZW1lbnQYAiABKAsyKC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnQSDwoHY3JlYXRlZBgDIAEoCCJRChlPcmRlclNldHRsZW1lbnRMaXN0RmlsdGVyEg8KB3Nob3BfaWQYASABKAQSDAoEZnJvbRgCIAEoCRIKCgJ0bxgDIAEoCRIJCgFxGAQgASgJIpMBCh1PcmRlclNldHRsZW1lbnRMaXN0RmlsdGVyU29ydBI6CgRzb3J0GAEgASgOMiwud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50U29ydBI2Cglzb3J0X3R5cGUYAiABKA4yIy53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblNvcnRUeXBlIuICChpPcmRlclNldHRsZW1lbnRMaXN0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARJKCgZmaWx0ZXIYAiABKAsyMi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0RmlsdGVyQga6SAPIAQESSgoMZGF0YV9yZXF1ZXN0GAMgAygOMjQud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TGlzdERhdGFUeXBlEjsKBHBhZ2UYBCABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBARJECgRzb3J0GAUgASgLMjYud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TGlzdEZpbHRlclNvcnQ6C5K1GAcKBQECAwQFIsIBChZPcmRlclNldHRsZW1lbnRNYXBJdGVtEk4KCG1hcF9kYXRhGAEgAygLMjwud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TWFwSXRlbS5NYXBEYXRhRW50cnkaWAoMTWFwRGF0YUVudHJ5EgsKA2tleRgBIAEoBBI3CgV2YWx1ZRgCIAEoCzIoLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudDoCOAEipQEKH09yZGVyU2V0dGxlbWVudExpc3RSZXNwb25zZUl0ZW0SNgoHZ2VuZXJhbBgBIAEoCzIjLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbE1hcEl0ZW1IABJFCgpzZXR0bGVtZW50GAIgASgLMi8ud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TWFwSXRlbUgAQgMKAWQi+AEKG09yZGVyU2V0dGxlbWVudExpc3RSZXNwb25zZRJHCgVpdGVtcxgBIAMoCzI4LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudExpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8SGwoTdG90YWxfaW5pdGlhbF90b3RhbBgEIAEoAxIaChJ0b3RhbF9sYXN0X2JhbGFuY2UYBSABKAMSGAoQdG90YWxfdW5yZWNvcmRlZBgGIAEoBCJkChxPcmRlclNldHRsZW1lbnREZXRhaWxSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhkKCG9yZGVyX2lkGAIgASgEQge6SAQyAiAAOguStRgHCgUBAgMEBSKYAQodT3JkZXJTZXR0bGVtZW50RGV0YWlsUmVzcG9uc2USPAoKc2V0dGxlbWVudBgBIAEoCzIoLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudBI5CgdlbnRyaWVzGAIgAygLMigud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudEVudHJ5IpsDChBTZXR0bGVtZW50TWV0cmljEhUKDWluaXRpYWxfdG90YWwYASABKAMSHAoUaW5pdGlhbF90b3RhbF9jYW5jZWwYAiABKAMSDQoFb3RoZXIYAyABKAMSDAoEZnVuZBgEIAEoAxIYChBleHRlcm5hbF9hZHNfZmVlGAUgASgDEhUKDWFmZmlsaWF0ZV9mZWUYBiABKAMSHgoWbWFya2V0cGxhY2VfYWRqdXN0bWVudBgHIAEoAxIZChFzeXN0ZW1fYWRqdXN0bWVudBgIIAEoAxIOCgZjaGFuZ2UYCSABKAMSFAoMb3Blbl9iYWxhbmNlGAogASgDEhUKDWNsb3NlX2JhbGFuY2UYCyABKAMSEgoKd2l0aGRyYXdhbBgMIAEoAxIbChNzaGlwbWVudF9hZGp1c3RtZW50GA0gASgDEh4KFmxvZ2lzdGljX3JlaW1idXJzZW1lbnQYDiABKAMSHgoWcGxhdGZvcm1fcmVpbWJ1cnNlbWVudBgPIAEoAxIbChNtYXJrZXRwbGFjZV9wcm9ncmFtGBAgASgDIoMBChFBbmFseXRpY0RhdGVSYW5nZRI3CgpzdGFydF9kYXRlGAEgASgJQiO6SCByHjIcXlswLTldezR9LVswLTldezJ9LVswLTldezJ9JBI1CghlbmRfZGF0ZRgCIAEoCUIjukggch4yHF5bMC05XXs0fS1bMC05XXsyfS1bMC05XXsyfSQihAEKGEFuYWx5dGljVGltZVNlYXJjaEZpbHRlchJGCgpkYXRlX3JhbmdlGAEgASgLMioud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNEYXRlUmFuZ2VCBrpIA8gBARIPCgd1c2VyX2lkGAIgASgEEg8KB3Nob3BfaWQYAyABKAQi0QIKGUFuYWx5dGljVGltZVNlYXJjaFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESSQoJdGltZWZyYW1lGAIgASgOMioud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNUaW1lZnJhbWVCCrpIB4IBBBABIAASSQoGZmlsdGVyGAMgASgLMjEud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNUaW1lU2VhcmNoRmlsdGVyQga6SAPIAQESNgoJc29ydF90eXBlGAQgASgOMiMud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25Tb3J0VHlwZRI7CgRwYWdlGAUgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQE6C5K1GAcKBQECAwQFIlgKD1RpbWVmcmFtZU1ldHJpYxIKCgJhdBgBIAEoCRI5CgZtZXRyaWMYAiABKAsyKS53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50TWV0cmljIocBChpBbmFseXRpY1RpbWVTZWFyY2hSZXNwb25zZRI3CgVkYXRhcxgBIAMoCzIoLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlRpbWVmcmFtZU1ldHJpYxIwCglwYWdlX2luZm8YAiABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvIqkBChNBbmFseXRpY0dyb3VwRmlsdGVyEkYKCmRhdGVfcmFuZ2UYASABKAsyKi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY0RhdGVSYW5nZUIGukgDyAEBEkoKCmdyb3VwX3R5cGUYAiABKA4yKi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY0dyb3VwVHlwZUIKukgHggEEEAEgACLHAgoaQW5hbHl0aWNHcm91cFNlYXJjaFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESRAoGZmlsdGVyGAIgASgLMiwud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNHcm91cEZpbHRlckIGukgDyAEBEkMKBHNvcnQYAyABKA4yKy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY01ldHJpY1NvcnRCCLpIBYIBAhABEjYKCXNvcnRfdHlwZRgEIAEoDjIjLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uU29ydFR5cGUSOwoEcGFnZRgFIAEoCzIlLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uUGFnaW5hdGlvbkIGukgDyAEBOguStRgHCgUBAgMEBSJcChtBbmFseXRpY0dyb3VwU2VhcmNoUmVzcG9uc2USCwoDaWRzGAEgAygEEjAKCXBhZ2VfaW5mbxgCIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8ipwEKGkFuYWx5dGljR3JvdXBNZXRyaWNSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEkQKBmZpbHRlchgCIAEoCzIsLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLkFuYWx5dGljR3JvdXBGaWx0ZXJCBrpIA8gBARIYCgNpZHMYAyADKARCC7pICJIBBQgBEMgBOguStRgHCgUBAgMEBSLMAQobQW5hbHl0aWNHcm91cE1ldHJpY1Jlc3BvbnNlElIKB21ldHJpY3MYASADKAsyQS53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY0dyb3VwTWV0cmljUmVzcG9uc2UuTWV0cmljc0VudHJ5GlkKDE1ldHJpY3NFbnRyeRILCgNrZXkYASABKAQSOAoFdmFsdWUYAiABKAsyKS53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50TWV0cmljOgI4ASJhChxBbmFseXRpY1JlcGxheUNvbXB1dGVSZXF1ZXN0EjcKCnN0YXJ0X2RhdGUYASABKAlCI7pIIHIeMhxeWzAtOV17NH0tWzAtOV17Mn0tWzAtOV17Mn0kOgiStRgECgIBAiKeAQodQW5hbHl0aWNSZXBsYXlDb21wdXRlUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEhkKEWRlbGV0ZWRfc2hvcF9kYXlzGAIgASgDEhkKEWRlbGV0ZWRfdXNlcl9kYXlzGAMgASgDEhoKEmRlbGV0ZWRfZXZlbnRfbG9ncxgEIAEoAxIbChNlYXJsaWVzdF9zdGFydF9kYXRlGAUgASgJIikKHUFuYWx5dGljTWFpbnRlbmFuY2VSdW5SZXF1ZXN0OgiStRgECgIBAiJMCh5BbmFseXRpY01haW50ZW5hbmNlUnVuUmVzcG9uc2USGgoSZGVsZXRlZF9ldmVudF9sb2dzGAEgASgDEg4KBmN1dG9mZhgCIAEoCSqZBAoOU2V0dGxlbWVudFR5cGUSHwobU0VUVExFTUVOVF9UWVBFX1VOU1BFQ0lGSUVEEAASIQodU0VUVExFTUVOVF9UWVBFX0lOSVRJQUxfVE9UQUwQARIYChRTRVRUTEVNRU5UX1RZUEVfRlVORBACEiQKIFNFVFRMRU1FTlRfVFlQRV9FWFRFUk5BTF9BRFNfRkVFEAMSIQodU0VUVExFTUVOVF9UWVBFX0FGRklMSUFURV9GRUUQBBIqCiZTRVRUTEVNRU5UX1RZUEVfTUFSS0VUUExBQ0VfQURKVVNUTUVOVBAFEhkKFVNFVFRMRU1FTlRfVFlQRV9PVEhFUhAGEigKJFNFVFRMRU1FTlRfVFlQRV9JTklUSUFMX1RPVEFMX0NBTkNFTBAHEiUKIVNFVFRMRU1FTlRfVFlQRV9TWVNURU1fQURKVVNUTUVOVBAIEh4KGlNFVFRMRU1FTlRfVFlQRV9XSVRIRFJBV0FMEAkSJwojU0VUVExFTUVOVF9UWVBFX1NISVBNRU5UX0FESlVTVE1FTlQQChIqCiZTRVRUTEVNRU5UX1RZUEVfTE9HSVNUSUNfUkVJTUJVUlNFTUVOVBALEioKJlNFVFRMRU1FTlRfVFlQRV9QTEFURk9STV9SRUlNQlVSU0VNRU5UEAwSJwojU0VUVExFTUVOVF9UWVBFX01BUktFVFBMQUNFX1BST0dSQU0QDSpyCgpTb3VyY2VUeXBlEhsKF1NPVVJDRV9UWVBFX1VOU1BFQ0lGSUVEEAASGAoUU09VUkNFX1RZUEVfSU1QT1JURVIQARIWChJTT1VSQ0VfVFlQRV9NQU5VQUwQAhIVChFTT1VSQ0VfVFlQRV9PUkRFUhADKs0BChNPcmRlclNldHRsZW1lbnRTb3J0EiUKIU9SREVSX1NFVFRMRU1FTlRfU09SVF9VTlNQRUNJRklFRBAAEh4KGk9SREVSX1NFVFRMRU1FTlRfU09SVF9MT1NTEAESIgoeT1JERVJfU0VUVExFTUVOVF9TT1JUX09SREVSX0lEEAISJwojT1JERVJfU0VUVExFTUVOVF9TT1JUX0lOSVRJQUxfVE9UQUwQAxIiCh5PUkRFUl9TRVRUTEVNRU5UX1NPUlRfUkVDRUlWRUQQBCqrAQobT3JkZXJTZXR0bGVtZW50TGlzdERhdGFUeXBlEi8KK09SREVSX1NFVFRMRU1FTlRfTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIrCidPUkRFUl9TRVRUTEVNRU5UX0xJU1RfREFUQV9UWVBFX0dFTkVSQUwQARIuCipPUkRFUl9TRVRUTEVNRU5UX0xJU1RfREFUQV9UWVBFX1NFVFRMRU1FTlQQAiqUAQoRQW5hbHl0aWNUaW1lZnJhbWUSIgoeQU5BTFlUSUNfVElNRUZSQU1FX1VOU1BFQ0lGSUVEEAASHAoYQU5BTFlUSUNfVElNRUZSQU1FX0RBSUxZEAESHgoaQU5BTFlUSUNfVElNRUZSQU1FX01PTlRITFkQAhIdChlBTkFMWVRJQ19USU1FRlJBTUVfWUVBUkxZEAMqkgEKEUFuYWx5dGljR3JvdXBUeXBlEiMKH0FOQUxZVElDX0dST1VQX1RZUEVfVU5TUEVDSUZJRUQQABIcChhBTkFMWVRJQ19HUk9VUF9UWVBFX1RFQU0QARIcChhBTkFMWVRJQ19HUk9VUF9UWVBFX1NIT1AQAhIcChhBTkFMWVRJQ19HUk9VUF9UWVBFX1VTRVIQAyrTBQoSQW5hbHl0aWNNZXRyaWNTb3J0EiQKIEFOQUxZVElDX01FVFJJQ19TT1JUX1VOU1BFQ0lGSUVEEAASJgoiQU5BTFlUSUNfTUVUUklDX1NPUlRfSU5JVElBTF9UT1RBTBABEi0KKUFOQUxZVElDX01FVFJJQ19TT1JUX0lOSVRJQUxfVE9UQUxfQ0FOQ0VMEAISHgoaQU5BTFlUSUNfTUVUUklDX1NPUlRfT1RIRVIQAxIdChlBTkFMWVRJQ19NRVRSSUNfU09SVF9GVU5EEAQSKQolQU5BTFlUSUNfTUVUUklDX1NPUlRfRVhURVJOQUxfQURTX0ZFRRAFEiYKIkFOQUxZVElDX01FVFJJQ19TT1JUX0FGRklMSUFURV9GRUUQBhIvCitBTkFMWVRJQ19NRVRSSUNfU09SVF9NQVJLRVRQTEFDRV9BREpVU1RNRU5UEAcSKgomQU5BTFlUSUNfTUVUUklDX1NPUlRfU1lTVEVNX0FESlVTVE1FTlQQCBIfChtBTkFMWVRJQ19NRVRSSUNfU09SVF9DSEFOR0UQCRIlCiFBTkFMWVRJQ19NRVRSSUNfU09SVF9PUEVOX0JBTEFOQ0UQChImCiJBTkFMWVRJQ19NRVRSSUNfU09SVF9DTE9TRV9CQUxBTkNFEAsSIwofQU5BTFlUSUNfTUVUUklDX1NPUlRfV0lUSERSQVdBTBAMEiwKKEFOQUxZVElDX01FVFJJQ19TT1JUX1NISVBNRU5UX0FESlVTVE1FTlQQDRIvCitBTkFMWVRJQ19NRVRSSUNfU09SVF9MT0dJU1RJQ19SRUlNQlVSU0VNRU5UEA4SLworQU5BTFlUSUNfTUVUUklDX1NPUlRfUExBVEZPUk1fUkVJTUJVUlNFTUVOVBAPEiwKKEFOQUxZVElDX01FVFJJQ19TT1JUX01BUktFVFBMQUNFX1BST0dSQU0QEDKfAgoRU2V0dGxlbWVudFNlcnZpY2USgAEKE09yZGVyU2V0dGxlbWVudExpc3QSMy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0UmVxdWVzdBo0LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudExpc3RSZXNwb25zZRKGAQoVT3JkZXJTZXR0bGVtZW50RGV0YWlsEjUud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50RGV0YWlsUmVxdWVzdBo2LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudERldGFpbFJlc3BvbnNlMosBChZTZXR0bGVtZW50V3JpdGVTZXJ2aWNlEnEKDlNldHRsZW1lbnRQb3N0Ei4ud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudFBvc3RSZXF1ZXN0Gi8ud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudFBvc3RSZXNwb25zZTKgAwoZU2V0dGxlbWVudEFuYWx5dGljU2VydmljZRJ9ChJBbmFseXRpY1RpbWVTZWFyY2gSMi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY1RpbWVTZWFyY2hSZXF1ZXN0GjMud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNUaW1lU2VhcmNoUmVzcG9uc2USgAEKE0FuYWx5dGljR3JvdXBTZWFyY2gSMy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY0dyb3VwU2VhcmNoUmVxdWVzdBo0LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLkFuYWx5dGljR3JvdXBTZWFyY2hSZXNwb25zZRKAAQoTQW5hbHl0aWNHcm91cE1ldHJpYxIzLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLkFuYWx5dGljR3JvdXBNZXRyaWNSZXF1ZXN0GjQud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNHcm91cE1ldHJpY1Jlc3BvbnNlMrsCCiRTZXR0bGVtZW50QW5hbHl0aWNNYWludGVuYW5jZVNlcnZpY2UShgEKFUFuYWx5dGljUmVwbGF5Q29tcHV0ZRI1LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLkFuYWx5dGljUmVwbGF5Q29tcHV0ZVJlcXVlc3QaNi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY1JlcGxheUNvbXB1dGVSZXNwb25zZRKJAQoWQW5hbHl0aWNNYWludGVuYW5jZVJ1bhI2LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLkFuYWx5dGljTWFpbnRlbmFuY2VSdW5SZXF1ZXN0Gjcud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNNYWludGVuYW5jZVJ1blJlc3BvbnNlQlRaUmdpdGh1Yi5jb20vcGRjZ28vd2FyZWhvdXNlX3JldmFtcC9iYWNrZW5kL2dlbi93YXJlaG91c2Uvc2V0dGxlbWVudC92MTtzZXR0bGVtZW50djFiBnByb3RvMw", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
+  fileDesc("Cih3YXJlaG91c2Uvc2V0dGxlbWVudC92MS9zZXR0bGVtZW50LnByb3RvEhd3YXJlaG91c2Uuc2V0dGxlbWVudC52MSKYAwoPU2V0dGxlbWVudEVudHJ5EgoKAmlkGAEgASgEEhEKCXVuaXF1ZV9pZBgCIAEoCRIQCghvcmRlcl9pZBgDIAEoBBIPCgdzaG9wX2lkGAQgASgEEg8KB3RlYW1faWQYBSABKAQSEAoIYWN0b3JfaWQYBiABKAQSOAoLc291cmNlX3R5cGUYByABKA4yIy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5Tb3VyY2VUeXBlEkAKD3NldHRsZW1lbnRfdHlwZRgIIAEoDjInLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNldHRsZW1lbnRUeXBlEg4KBmNoYW5nZRgJIAEoARIPCgdiYWxhbmNlGAogASgBEhMKC29jY3VycmVkX29uGAsgASgJEhEKCXBvc3RlZF9vbhgMIAEoCRITCgtyZXZlcnNlc19pZBgNIAEoBBIMCgRub3RlGA4gASgJEhIKCmFjdG9yX25hbWUYDyABKAkSDwoHdXNlcl9pZBgQIAEoBBITCgtpc19vdmVycmlkZRgRIAEoCCKOAQoPT3JkZXJTZXR0bGVtZW50EhAKCG9yZGVyX2lkGAEgASgEEhUKDWluaXRpYWxfdG90YWwYAiABKAESFAoMbGFzdF9iYWxhbmNlGAMgASgBEg8KB3RlYW1faWQYBCABKAQSDwoHc2hvcF9pZBgFIAEoBBIaChJjcmVhdGVkX2J5X3VzZXJfaWQYBiABKAQivQMKFVNldHRsZW1lbnRQb3N0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIQCghvcmRlcl9pZBgCIAEoBBIYCgdzaG9wX2lkGAogASgEQge6SAQyAiAAEh0KCXVuaXF1ZV9pZBgDIAEoCUIKukgHcgUQARiAARJMCg9zZXR0bGVtZW50X3R5cGUYBCABKA4yJy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50VHlwZUIKukgHggEEEAEgABJECgtzb3VyY2VfdHlwZRgFIAEoDjIjLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNvdXJjZVR5cGVCCrpIB4IBBBABIAASFwoGY2hhbmdlGAYgASgBQge6SAQSAkABEjgKC29jY3VycmVkX29uGAcgASgJQiO6SCByHjIcXlswLTldezR9LVswLTldezJ9LVswLTldezJ9JBITCgtyZXZlcnNlc19pZBgIIAEoBBIWCgRub3RlGAkgASgJQgi6SAVyAxj0AxIaChJjcmVhdGVkX2J5X3VzZXJfaWQYCyABKAQ6C5K1GAcKBQECAwQFIqABChZTZXR0bGVtZW50UG9zdFJlc3BvbnNlEjcKBWVudHJ5GAEgASgLMigud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudEVudHJ5EjwKCnNldHRsZW1lbnQYAiABKAsyKC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnQSDwoHY3JlYXRlZBgDIAEoCCJRChlPcmRlclNldHRsZW1lbnRMaXN0RmlsdGVyEg8KB3Nob3BfaWQYASABKAQSDAoEZnJvbRgCIAEoCRIKCgJ0bxgDIAEoCRIJCgFxGAQgASgJIpMBCh1PcmRlclNldHRsZW1lbnRMaXN0RmlsdGVyU29ydBI6CgRzb3J0GAEgASgOMiwud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50U29ydBI2Cglzb3J0X3R5cGUYAiABKA4yIy53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblNvcnRUeXBlIuICChpPcmRlclNldHRsZW1lbnRMaXN0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARJKCgZmaWx0ZXIYAiABKAsyMi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0RmlsdGVyQga6SAPIAQESSgoMZGF0YV9yZXF1ZXN0GAMgAygOMjQud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TGlzdERhdGFUeXBlEjsKBHBhZ2UYBCABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBARJECgRzb3J0GAUgASgLMjYud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TGlzdEZpbHRlclNvcnQ6C5K1GAcKBQECAwQFIsIBChZPcmRlclNldHRsZW1lbnRNYXBJdGVtEk4KCG1hcF9kYXRhGAEgAygLMjwud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TWFwSXRlbS5NYXBEYXRhRW50cnkaWAoMTWFwRGF0YUVudHJ5EgsKA2tleRgBIAEoBBI3CgV2YWx1ZRgCIAEoCzIoLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudDoCOAEipQEKH09yZGVyU2V0dGxlbWVudExpc3RSZXNwb25zZUl0ZW0SNgoHZ2VuZXJhbBgBIAEoCzIjLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbE1hcEl0ZW1IABJFCgpzZXR0bGVtZW50GAIgASgLMi8ud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TWFwSXRlbUgAQgMKAWQi+AEKG09yZGVyU2V0dGxlbWVudExpc3RSZXNwb25zZRJHCgVpdGVtcxgBIAMoCzI4LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudExpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8SGwoTdG90YWxfaW5pdGlhbF90b3RhbBgEIAEoARIaChJ0b3RhbF9sYXN0X2JhbGFuY2UYBSABKAESGAoQdG90YWxfdW5yZWNvcmRlZBgGIAEoBCJkChxPcmRlclNldHRsZW1lbnREZXRhaWxSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhkKCG9yZGVyX2lkGAIgASgEQge6SAQyAiAAOguStRgHCgUBAgMEBSKYAQodT3JkZXJTZXR0bGVtZW50RGV0YWlsUmVzcG9uc2USPAoKc2V0dGxlbWVudBgBIAEoCzIoLndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudBI5CgdlbnRyaWVzGAIgAygLMigud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudEVudHJ5IoICCh1TaG9wU2V0dGxlbWVudEVudHJ5TGlzdEZpbHRlchIPCgdzaG9wX2lkGAEgASgEElgKEHNldHRsZW1lbnRfdHlwZXMYAiADKA4yJy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50VHlwZUIVukgSkgEPEAsiC4IBCBABIAAgASAHEjsKC3Bvc3RlZF9mcm9tGAMgASgJQia6SCNyITIfXihbMC05XXs0fS1bMC05XXsyfS1bMC05XXsyfSk/JBI5Cglwb3N0ZWRfdG8YBCABKAlCJrpII3IhMh9eKFswLTldezR9LVswLTldezJ9LVswLTldezJ9KT8kIqgCCh5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESTgoGZmlsdGVyGAIgASgLMjYud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcFNldHRsZW1lbnRFbnRyeUxpc3RGaWx0ZXJCBrpIA8gBARJOCgxkYXRhX3JlcXVlc3QYAyADKA4yOC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdERhdGFUeXBlEjsKBHBhZ2UYBCABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToLkrUYBwoFAQIDBAUi+gIKElNob3BFbnRyeVN0YXRlbWVudBIYChB1cGxvYWRlZF9maWxlX2lkGAEgASgEEjcKCHBsYXRmb3JtGAIgASgOMiUud2FyZWhvdXNlLm1hcmtldHBsYWNlLnYxLk1hcmtldHBsYWNlEhMKC3BlcmlvZF9mcm9tGAMgASgJEhEKCXBlcmlvZF90bxgEIAEoCRINCgVzaGVldBgFIAEoCRITCgtkZXNjcmlwdGlvbhgGIAEoCRIRCglvcmRlcl9yZWYYByABKAkSQQoGcmVhc29uGAggASgOMjEud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcEVudHJ5U3RhdGVtZW50UmVhc29uEhcKD2ZvdW5kX29yZGVyX2lkcxgJIAMoBBIbChN1cGxvYWRlZF9ieV91c2VyX2lkGAogASgEEhgKEHVwbG9hZGVkX2J5X25hbWUYCyABKAkSHwoXdXBsb2FkZWRfYnlfaXNfb3ZlcnJpZGUYDCABKAgipgEKE1Nob3BTZXR0bGVtZW50RW50cnkSNwoFZW50cnkYASABKAsyKC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TZXR0bGVtZW50RW50cnkSFgoOcmV2ZXJzZWRfYnlfaWQYAiABKAQSPgoJc3RhdGVtZW50GAMgASgLMisud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcEVudHJ5U3RhdGVtZW50Is4BChpTaG9wU2V0dGxlbWVudEVudHJ5TWFwSXRlbRJSCghtYXBfZGF0YRgBIAMoCzJALndhcmVob3VzZS5zZXR0bGVtZW50LnYxLlNob3BTZXR0bGVtZW50RW50cnlNYXBJdGVtLk1hcERhdGFFbnRyeRpcCgxNYXBEYXRhRW50cnkSCwoDa2V5GAEgASgEEjsKBXZhbHVlGAIgASgLMiwud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcFNldHRsZW1lbnRFbnRyeToCOAEicAojU2hvcFNldHRsZW1lbnRFbnRyeUxpc3RSZXNwb25zZUl0ZW0SRAoFZW50cnkYASABKAsyMy53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TWFwSXRlbUgAQgMKAWQi3gEKH1Nob3BTZXR0bGVtZW50RW50cnlMaXN0UmVzcG9uc2USSwoFaXRlbXMYASADKAsyPC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5TaG9wU2V0dGxlbWVudEVudHJ5TGlzdFJlc3BvbnNlSXRlbRILCgNpZHMYAiADKAQSMAoJcGFnZV9pbmZvGAMgASgLMh0ud2FyZWhvdXNlLmNvbW1vbi52MS5QYWdlSW5mbxIWCg50b3RhbF9yZWNlaXZlZBgEIAEoARIXCg90b3RhbF93aXRoZHJhd24YBSABKAEiYQocQW5hbHl0aWNSZXBsYXlDb21wdXRlUmVxdWVzdBI3CgpzdGFydF9kYXRlGAEgASgJQiO6SCByHjIcXlswLTldezR9LVswLTldezJ9LVswLTldezJ9JDoIkrUYBAoCAQIingEKHUFuYWx5dGljUmVwbGF5Q29tcHV0ZVJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRIZChFkZWxldGVkX3Nob3BfZGF5cxgCIAEoAxIZChFkZWxldGVkX3VzZXJfZGF5cxgDIAEoAxIaChJkZWxldGVkX2V2ZW50X2xvZ3MYBCABKAMSGwoTZWFybGllc3Rfc3RhcnRfZGF0ZRgFIAEoCSIpCh1BbmFseXRpY01haW50ZW5hbmNlUnVuUmVxdWVzdDoIkrUYBAoCAQIiTAoeQW5hbHl0aWNNYWludGVuYW5jZVJ1blJlc3BvbnNlEhoKEmRlbGV0ZWRfZXZlbnRfbG9ncxgBIAEoAxIOCgZjdXRvZmYYAiABKAkqmQQKDlNldHRsZW1lbnRUeXBlEh8KG1NFVFRMRU1FTlRfVFlQRV9VTlNQRUNJRklFRBAAEiEKHVNFVFRMRU1FTlRfVFlQRV9JTklUSUFMX1RPVEFMEAESGAoUU0VUVExFTUVOVF9UWVBFX0ZVTkQQAhIkCiBTRVRUTEVNRU5UX1RZUEVfRVhURVJOQUxfQURTX0ZFRRADEiEKHVNFVFRMRU1FTlRfVFlQRV9BRkZJTElBVEVfRkVFEAQSKgomU0VUVExFTUVOVF9UWVBFX01BUktFVFBMQUNFX0FESlVTVE1FTlQQBRIZChVTRVRUTEVNRU5UX1RZUEVfT1RIRVIQBhIoCiRTRVRUTEVNRU5UX1RZUEVfSU5JVElBTF9UT1RBTF9DQU5DRUwQBxIlCiFTRVRUTEVNRU5UX1RZUEVfU1lTVEVNX0FESlVTVE1FTlQQCBIeChpTRVRUTEVNRU5UX1RZUEVfV0lUSERSQVdBTBAJEicKI1NFVFRMRU1FTlRfVFlQRV9TSElQTUVOVF9BREpVU1RNRU5UEAoSKgomU0VUVExFTUVOVF9UWVBFX0xPR0lTVElDX1JFSU1CVVJTRU1FTlQQCxIqCiZTRVRUTEVNRU5UX1RZUEVfUExBVEZPUk1fUkVJTUJVUlNFTUVOVBAMEicKI1NFVFRMRU1FTlRfVFlQRV9NQVJLRVRQTEFDRV9QUk9HUkFNEA0qcgoKU291cmNlVHlwZRIbChdTT1VSQ0VfVFlQRV9VTlNQRUNJRklFRBAAEhgKFFNPVVJDRV9UWVBFX0lNUE9SVEVSEAESFgoSU09VUkNFX1RZUEVfTUFOVUFMEAISFQoRU09VUkNFX1RZUEVfT1JERVIQAyrNAQoTT3JkZXJTZXR0bGVtZW50U29ydBIlCiFPUkRFUl9TRVRUTEVNRU5UX1NPUlRfVU5TUEVDSUZJRUQQABIeChpPUkRFUl9TRVRUTEVNRU5UX1NPUlRfTE9TUxABEiIKHk9SREVSX1NFVFRMRU1FTlRfU09SVF9PUkRFUl9JRBACEicKI09SREVSX1NFVFRMRU1FTlRfU09SVF9JTklUSUFMX1RPVEFMEAMSIgoeT1JERVJfU0VUVExFTUVOVF9TT1JUX1JFQ0VJVkVEEAQqqwEKG09yZGVyU2V0dGxlbWVudExpc3REYXRhVHlwZRIvCitPUkRFUl9TRVRUTEVNRU5UX0xJU1RfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASKwonT1JERVJfU0VUVExFTUVOVF9MSVNUX0RBVEFfVFlQRV9HRU5FUkFMEAESLgoqT1JERVJfU0VUVExFTUVOVF9MSVNUX0RBVEFfVFlQRV9TRVRUTEVNRU5UEAIqhwEKH1Nob3BTZXR0bGVtZW50RW50cnlMaXN0RGF0YVR5cGUSNAowU0hPUF9TRVRUTEVNRU5UX0VOVFJZX0xJU1RfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASLgoqU0hPUF9TRVRUTEVNRU5UX0VOVFJZX0xJU1RfREFUQV9UWVBFX0VOVFJZEAEqzAEKGFNob3BFbnRyeVN0YXRlbWVudFJlYXNvbhIrCidTSE9QX0VOVFJZX1NUQVRFTUVOVF9SRUFTT05fVU5TUEVDSUZJRUQQABIpCiVTSE9QX0VOVFJZX1NUQVRFTUVOVF9SRUFTT05fU0hPUF9MSU5FEAESKAokU0hPUF9FTlRSWV9TVEFURU1FTlRfUkVBU09OX05PX09SREVSEAISLgoqU0hPUF9FTlRSWV9TVEFURU1FTlRfUkVBU09OX1NFVkVSQUxfT1JERVJTEAMyvQMKEVNldHRsZW1lbnRTZXJ2aWNlEoUBChNPcmRlclNldHRsZW1lbnRMaXN0EjMud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50TGlzdFJlcXVlc3QaNC53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5PcmRlclNldHRsZW1lbnRMaXN0UmVzcG9uc2UiA5ACARKLAQoVT3JkZXJTZXR0bGVtZW50RGV0YWlsEjUud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuT3JkZXJTZXR0bGVtZW50RGV0YWlsUmVxdWVzdBo2LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLk9yZGVyU2V0dGxlbWVudERldGFpbFJlc3BvbnNlIgOQAgESkQEKF1Nob3BTZXR0bGVtZW50RW50cnlMaXN0Ejcud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcFNldHRsZW1lbnRFbnRyeUxpc3RSZXF1ZXN0Gjgud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2hvcFNldHRsZW1lbnRFbnRyeUxpc3RSZXNwb25zZSIDkAIBMosBChZTZXR0bGVtZW50V3JpdGVTZXJ2aWNlEnEKDlNldHRsZW1lbnRQb3N0Ei4ud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudFBvc3RSZXF1ZXN0Gi8ud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuU2V0dGxlbWVudFBvc3RSZXNwb25zZTK7AgokU2V0dGxlbWVudEFuYWx5dGljTWFpbnRlbmFuY2VTZXJ2aWNlEoYBChVBbmFseXRpY1JlcGxheUNvbXB1dGUSNS53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY1JlcGxheUNvbXB1dGVSZXF1ZXN0GjYud2FyZWhvdXNlLnNldHRsZW1lbnQudjEuQW5hbHl0aWNSZXBsYXlDb21wdXRlUmVzcG9uc2USiQEKFkFuYWx5dGljTWFpbnRlbmFuY2VSdW4SNi53YXJlaG91c2Uuc2V0dGxlbWVudC52MS5BbmFseXRpY01haW50ZW5hbmNlUnVuUmVxdWVzdBo3LndhcmVob3VzZS5zZXR0bGVtZW50LnYxLkFuYWx5dGljTWFpbnRlbmFuY2VSdW5SZXNwb25zZUJUWlJnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL3NldHRsZW1lbnQvdjE7c2V0dGxlbWVudHYxYgZwcm90bzM", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_marketplace_v1_marketplace, file_warehouse_role_base_v1_role]);
 
 /**
  * One row of the log. IMMUTABLE.
@@ -74,19 +76,20 @@ export type SettlementEntry = Message<"warehouse.settlement.v1.SettlementEntry">
   settlementType: SettlementType;
 
   /**
-   * Signed, whole rupiah. POSITIVE IS MONEY TOWARD US — see SettlementType.
+   * Signed rupiah, a double, stored EXACT as posted — never rounded (the-backend-never-rounds-money). POSITIVE IS
+   * MONEY TOWARD US — see SettlementType.
    *
-   * @generated from field: int64 change = 9;
+   * @generated from field: double change = 9;
    */
-  change: bigint;
+  change: number;
 
   /**
-   * The running position AFTER this row. Derived and kept for the panel; the log stays what it is
-   * derived from.
+   * The running position AFTER this row — a sum of exact doubles, equal to the log within the tolerance. Derived and kept for the panel; the log
+   * stays what it is derived from.
    *
-   * @generated from field: int64 balance = 10;
+   * @generated from field: double balance = 10;
    */
-  balance: bigint;
+  balance: number;
 
   /**
    * TWO DATES, and they are not the same question. `occurred_on` is the day the platform says the
@@ -129,6 +132,15 @@ export type SettlementEntry = Message<"warehouse.settlement.v1.SettlementEntry">
    * @generated from field: uint64 user_id = 16;
    */
   userId: bigint;
+
+  /**
+   * THE ACTOR WAS AN OVERRIDE — `actor_id` is Root or the System Administrator and posted it inside a team they hold no role in (an-override-is-stamped-in-every-service);
+   * the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
+   * From `settlement_logs.is_override`; an order event's row carries the act's own flag.
+   *
+   * @generated from field: bool is_override = 17;
+   */
+  isOverride: boolean;
 };
 
 /**
@@ -154,18 +166,18 @@ export type OrderSettlement = Message<"warehouse.settlement.v1.OrderSettlement">
    * zeroes it (#cancel-zeroes-the-live-sale).
    *
    * ⚠ 0 MEANS NOT RECORDED, never "sold for nothing". A missing fact, not a zero one — so the screens
-   * refuse to compute against it rather than reporting a total loss.
+   * refuse to compute against it rather than reporting a total loss. A double: the exact sum of posted rows.
    *
-   * @generated from field: int64 initial_total = 2;
+   * @generated from field: double initial_total = 2;
    */
-  initialTotal: bigint;
+  initialTotal: number;
 
   /**
    * The current position. Negative means part of what the buyer paid never reached us.
    *
-   * @generated from field: int64 last_balance = 3;
+   * @generated from field: double last_balance = 3;
    */
-  lastBalance: bigint;
+  lastBalance: number;
 
   /**
    * @generated from field: uint64 team_id = 4;
@@ -227,7 +239,7 @@ export type SettlementPostRequest = Message<"warehouse.settlement.v1.SettlementP
    * ⚠ THE CALLER SUPPLIES IT, because settlement cannot look it up: the shop lives in
    * selling_service's tables and a service does not read another's (HARD RULE 3). It is frozen onto
    * both rows so every list filters by shop without a cross-service call — the same denormalisation
-   * `order.cogs` already is, and safe for the same reason: an order does not move between shops.
+   * `order.goods_cost` already is, and safe for the same reason: an order does not move between shops.
    *
    * On the FIRST post it establishes the account's shop. Later posts must agree — see the handler.
    *
@@ -251,11 +263,14 @@ export type SettlementPostRequest = Message<"warehouse.settlement.v1.SettlementP
   sourceType: SourceType;
 
   /**
-   * Signed. May be 0 — a zero-value adjustment is a real thing a platform reports.
+   * Signed rupiah. May be 0 — a zero-value adjustment is a real thing a platform reports.
    *
-   * @generated from field: int64 change = 6;
+   * A double, posted EXACT — a fraction is stored as it is sent, never rounded (the-backend-never-rounds-money). NaN
+   * and infinities are refused.
+   *
+   * @generated from field: double change = 6;
    */
-  change: bigint;
+  change: number;
 
   /**
    * The day the money belongs to. Required: without it a late fee cannot be told from a backdated one.
@@ -507,14 +522,14 @@ export type OrderSettlementListResponse = Message<"warehouse.settlement.v1.Order
    * balance is its payouts with nothing to measure them against, and adding it would shrink the loss
    * by money that was never a gain. They are counted instead, in `total_unrecorded`.
    *
-   * @generated from field: int64 total_initial_total = 4;
+   * @generated from field: double total_initial_total = 4;
    */
-  totalInitialTotal: bigint;
+  totalInitialTotal: number;
 
   /**
-   * @generated from field: int64 total_last_balance = 5;
+   * @generated from field: double total_last_balance = 5;
    */
-  totalLastBalance: bigint;
+  totalLastBalance: number;
 
   /**
    * How many accounts in the filtered set have no recorded sale — counted in `page_info.total_items`,
@@ -584,392 +599,282 @@ export const OrderSettlementDetailResponseSchema: GenMessage<OrderSettlementDeta
   messageDesc(file_warehouse_settlement_v1_settlement, 11);
 
 /**
- * SettlementMetric is analytic_context.md §Field that tracked — ONE list, read by every report RPC, so a
- * tracked field is added in one place.
- *
- * ⚠ SIGN CONVENTION IS THE LOG's: positive is money toward us, so `initial_total` is NEGATIVE and
- * `initial_total_cancel` positive. The screen derives `sales = −(initial_total + initial_total_cancel)`.
- *
- * ⚠ `open_balance` / `close_balance` are the POSITION at the window's edges — Σ change over every row,
- * withdrawals included (#withdrawal-counts-in-the-position): the shortfall PLUS what was withdrawn. Never a
- * wallet, never a receivable. Label the end "Position to date" (#the-report-headline-is-position-to-date).
- *
- * @generated from message warehouse.settlement.v1.SettlementMetric
+ * @generated from message warehouse.settlement.v1.ShopSettlementEntryListFilter
  */
-export type SettlementMetric = Message<"warehouse.settlement.v1.SettlementMetric"> & {
+export type ShopSettlementEntryListFilter = Message<"warehouse.settlement.v1.ShopSettlementEntryListFilter"> & {
   /**
-   * @generated from field: int64 initial_total = 1;
-   */
-  initialTotal: bigint;
-
-  /**
-   * @generated from field: int64 initial_total_cancel = 2;
-   */
-  initialTotalCancel: bigint;
-
-  /**
-   * @generated from field: int64 other = 3;
-   */
-  other: bigint;
-
-  /**
-   * @generated from field: int64 fund = 4;
-   */
-  fund: bigint;
-
-  /**
-   * @generated from field: int64 external_ads_fee = 5;
-   */
-  externalAdsFee: bigint;
-
-  /**
-   * @generated from field: int64 affiliate_fee = 6;
-   */
-  affiliateFee: bigint;
-
-  /**
-   * @generated from field: int64 marketplace_adjustment = 7;
-   */
-  marketplaceAdjustment: bigint;
-
-  /**
-   * @generated from field: int64 system_adjustment = 8;
-   */
-  systemAdjustment: bigint;
-
-  /**
-   * The window's net movement — the sum of every type column. `close_balance − open_balance` equals it.
+   * One shop, or 0 for every shop the scope reads. NOT the scope — `team_id` is.
    *
-   * @generated from field: int64 change = 9;
+   * @generated from field: uint64 shop_id = 1;
    */
-  change: bigint;
+  shopId: bigint;
 
   /**
-   * The position at the START of the window, and at its END. Both carried across days with no movement.
+   * Empty = every kind. Only the eleven a shop row can carry: never the sale or its cancel, which need an order.
    *
-   * @generated from field: int64 open_balance = 10;
+   * @generated from field: repeated warehouse.settlement.v1.SettlementType settlement_types = 2;
    */
-  openBalance: bigint;
+  settlementTypes: SettlementType[];
 
   /**
-   * @generated from field: int64 close_balance = 11;
-   */
-  closeBalance: bigint;
-
-  /**
-   * The five of 2026-09-24. `withdrawal` is NOT part of what the screen calls Received — it is our own
-   * money moving on (#the-report-headline-is-position-to-date).
+   * The LEARNED day — `posted_on`, a Jakarta day (posted-on-buckets-the-report) — inclusive, YYYY-MM-DD. Empty ends are
+   * open. The report buckets by the same day, so a shop's entries add up to what the report folded for it.
    *
-   * @generated from field: int64 withdrawal = 12;
+   * @generated from field: string posted_from = 3;
    */
-  withdrawal: bigint;
+  postedFrom: string;
 
   /**
-   * @generated from field: int64 shipment_adjustment = 13;
+   * @generated from field: string posted_to = 4;
    */
-  shipmentAdjustment: bigint;
-
-  /**
-   * @generated from field: int64 logistic_reimbursement = 14;
-   */
-  logisticReimbursement: bigint;
-
-  /**
-   * @generated from field: int64 platform_reimbursement = 15;
-   */
-  platformReimbursement: bigint;
-
-  /**
-   * @generated from field: int64 marketplace_program = 16;
-   */
-  marketplaceProgram: bigint;
+  postedTo: string;
 };
 
 /**
- * Describes the message warehouse.settlement.v1.SettlementMetric.
- * Use `create(SettlementMetricSchema)` to create a new message.
+ * Describes the message warehouse.settlement.v1.ShopSettlementEntryListFilter.
+ * Use `create(ShopSettlementEntryListFilterSchema)` to create a new message.
  */
-export const SettlementMetricSchema: GenMessage<SettlementMetric> = /*@__PURE__*/
+export const ShopSettlementEntryListFilterSchema: GenMessage<ShopSettlementEntryListFilter> = /*@__PURE__*/
   messageDesc(file_warehouse_settlement_v1_settlement, 12);
 
 /**
- * A window over `posted_on` (#posted-on-buckets-the-report), inclusive at both ends, as YYYY-MM-DD.
+ * The settlement read set (the-write-set-is-cs-and-up names who writes; every settlement read takes the same five).
+ * The root team reads every team's rows, as the report's own reads do.
  *
- * @generated from message warehouse.settlement.v1.AnalyticDateRange
+ * @generated from message warehouse.settlement.v1.ShopSettlementEntryListRequest
  */
-export type AnalyticDateRange = Message<"warehouse.settlement.v1.AnalyticDateRange"> & {
+export type ShopSettlementEntryListRequest = Message<"warehouse.settlement.v1.ShopSettlementEntryListRequest"> & {
   /**
-   * @generated from field: string start_date = 1;
+   * @generated from field: uint64 team_id = 1;
    */
-  startDate: string;
+  teamId: bigint;
 
   /**
-   * @generated from field: string end_date = 2;
+   * @generated from field: warehouse.settlement.v1.ShopSettlementEntryListFilter filter = 2;
    */
-  endDate: string;
+  filter?: ShopSettlementEntryListFilter | undefined;
+
+  /**
+   * @generated from field: repeated warehouse.settlement.v1.ShopSettlementEntryListDataType data_request = 3;
+   */
+  dataRequest: ShopSettlementEntryListDataType[];
+
+  /**
+   * @generated from field: warehouse.common.v1.CommonPagination page = 4;
+   */
+  page?: CommonPagination | undefined;
 };
 
 /**
- * Describes the message warehouse.settlement.v1.AnalyticDateRange.
- * Use `create(AnalyticDateRangeSchema)` to create a new message.
+ * Describes the message warehouse.settlement.v1.ShopSettlementEntryListRequest.
+ * Use `create(ShopSettlementEntryListRequestSchema)` to create a new message.
  */
-export const AnalyticDateRangeSchema: GenMessage<AnalyticDateRange> = /*@__PURE__*/
+export const ShopSettlementEntryListRequestSchema: GenMessage<ShopSettlementEntryListRequest> = /*@__PURE__*/
   messageDesc(file_warehouse_settlement_v1_settlement, 13);
 
 /**
- * @generated from message warehouse.settlement.v1.AnalyticTimeSearchFilter
+ * THE STATEMENT A ROW CAME FROM — the importer's line whose `settlement_log_id` is the row, asked of the importer
+ * in-process (settlement holds no file id and reads none of the importer's tables).
+ *
+ * @generated from message warehouse.settlement.v1.ShopEntryStatement
  */
-export type AnalyticTimeSearchFilter = Message<"warehouse.settlement.v1.AnalyticTimeSearchFilter"> & {
+export type ShopEntryStatement = Message<"warehouse.settlement.v1.ShopEntryStatement"> & {
   /**
-   * @generated from field: warehouse.settlement.v1.AnalyticDateRange date_range = 1;
+   * @generated from field: uint64 uploaded_file_id = 1;
    */
-  dateRange?: AnalyticDateRange | undefined;
+  uploadedFileId: bigint;
 
   /**
-   * One user, or 0. A user reads the USER grain — who created the order, or who posted a shop row
-   * (#a-shop-addressed-row-is-attributed-to-its-actor) — and cannot be combined with a shop, because the
-   * user table has no shop dimension.
-   *
-   * @generated from field: uint64 user_id = 2;
+   * @generated from field: warehouse.marketplace.v1.Marketplace platform = 2;
    */
-  userId: bigint;
+  platform: Marketplace;
 
   /**
-   * One shop, or 0 for every shop in the team.
+   * The statement's own range, YYYY-MM-DD.
    *
-   * @generated from field: uint64 shop_id = 3;
+   * @generated from field: string period_from = 3;
    */
-  shopId: bigint;
+  periodFrom: string;
+
+  /**
+   * @generated from field: string period_to = 4;
+   */
+  periodTo: string;
+
+  /**
+   * The file's sheet and the platform's own words for the line.
+   *
+   * @generated from field: string sheet = 5;
+   */
+  sheet: string;
+
+  /**
+   * @generated from field: string description = 6;
+   */
+  description: string;
+
+  /**
+   * The order ref the line carried — empty for a line that names none.
+   *
+   * @generated from field: string order_ref = 7;
+   */
+  orderRef: string;
+
+  /**
+   * @generated from field: warehouse.settlement.v1.ShopEntryStatementReason reason = 8;
+   */
+  reason: ShopEntryStatementReason;
+
+  /**
+   * @generated from field: repeated uint64 found_order_ids = 9;
+   */
+  foundOrderIds: bigint[];
+
+  /**
+   * Who uploaded the file, and their name.
+   *
+   * @generated from field: uint64 uploaded_by_user_id = 10;
+   */
+  uploadedByUserId: bigint;
+
+  /**
+   * @generated from field: string uploaded_by_name = 11;
+   */
+  uploadedByName: string;
+
+  /**
+   * THE UPLOAD WAS AN OVERRIDE — the uploader is Root or the System Administrator and uploaded it inside a team they hold no role in (an-override-is-stamped-in-every-service);
+   * the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
+   * From the file's `uploaded_files.is_override`, asked of the importer with the line.
+   *
+   * @generated from field: bool uploaded_by_is_override = 12;
+   */
+  uploadedByIsOverride: boolean;
 };
 
 /**
- * Describes the message warehouse.settlement.v1.AnalyticTimeSearchFilter.
- * Use `create(AnalyticTimeSearchFilterSchema)` to create a new message.
+ * Describes the message warehouse.settlement.v1.ShopEntryStatement.
+ * Use `create(ShopEntryStatementSchema)` to create a new message.
  */
-export const AnalyticTimeSearchFilterSchema: GenMessage<AnalyticTimeSearchFilter> = /*@__PURE__*/
+export const ShopEntryStatementSchema: GenMessage<ShopEntryStatement> = /*@__PURE__*/
   messageDesc(file_warehouse_settlement_v1_settlement, 14);
 
 /**
- * @generated from message warehouse.settlement.v1.AnalyticTimeSearchRequest
+ * @generated from message warehouse.settlement.v1.ShopSettlementEntry
  */
-export type AnalyticTimeSearchRequest = Message<"warehouse.settlement.v1.AnalyticTimeSearchRequest"> & {
+export type ShopSettlementEntry = Message<"warehouse.settlement.v1.ShopSettlementEntry"> & {
   /**
-   * @generated from field: uint64 team_id = 1;
-   */
-  teamId: bigint;
-
-  /**
-   * @generated from field: warehouse.settlement.v1.AnalyticTimeframe timeframe = 2;
-   */
-  timeframe: AnalyticTimeframe;
-
-  /**
-   * @generated from field: warehouse.settlement.v1.AnalyticTimeSearchFilter filter = 3;
-   */
-  filter?: AnalyticTimeSearchFilter | undefined;
-
-  /**
-   * Over the bucket's date. Unspecified reads ASCENDING, oldest first.
+   * The row, `actor_name` resolved.
    *
-   * @generated from field: warehouse.common.v1.CommonSortType sort_type = 4;
+   * @generated from field: warehouse.settlement.v1.SettlementEntry entry = 1;
    */
-  sortType: CommonSortType;
+  entry?: SettlementEntry | undefined;
 
   /**
-   * Pages over BUCKETS, not rows — every bucket in the window is a point, including one with no movement,
-   * which carries the position forward.
+   * The row that reverses this one, or 0 — a row is reversed once (a-shop-entry-reverses-inline).
    *
-   * @generated from field: warehouse.common.v1.CommonPagination page = 5;
+   * @generated from field: uint64 reversed_by_id = 2;
    */
-  page?: CommonPagination | undefined;
+  reversedById: bigint;
+
+  /**
+   * Unset for a row posted by hand.
+   *
+   * @generated from field: warehouse.settlement.v1.ShopEntryStatement statement = 3;
+   */
+  statement?: ShopEntryStatement | undefined;
 };
 
 /**
- * Describes the message warehouse.settlement.v1.AnalyticTimeSearchRequest.
- * Use `create(AnalyticTimeSearchRequestSchema)` to create a new message.
+ * Describes the message warehouse.settlement.v1.ShopSettlementEntry.
+ * Use `create(ShopSettlementEntrySchema)` to create a new message.
  */
-export const AnalyticTimeSearchRequestSchema: GenMessage<AnalyticTimeSearchRequest> = /*@__PURE__*/
+export const ShopSettlementEntrySchema: GenMessage<ShopSettlementEntry> = /*@__PURE__*/
   messageDesc(file_warehouse_settlement_v1_settlement, 15);
 
 /**
- * @generated from message warehouse.settlement.v1.TimeframeMetric
+ * @generated from message warehouse.settlement.v1.ShopSettlementEntryMapItem
  */
-export type TimeframeMetric = Message<"warehouse.settlement.v1.TimeframeMetric"> & {
+export type ShopSettlementEntryMapItem = Message<"warehouse.settlement.v1.ShopSettlementEntryMapItem"> & {
   /**
-   * The bucket's first day, YYYY-MM-DD — the 1st of a month, 1 January of a year.
-   *
-   * @generated from field: string at = 1;
+   * @generated from field: map<uint64, warehouse.settlement.v1.ShopSettlementEntry> map_data = 1;
    */
-  at: string;
-
-  /**
-   * @generated from field: warehouse.settlement.v1.SettlementMetric metric = 2;
-   */
-  metric?: SettlementMetric | undefined;
+  mapData: { [key: string]: ShopSettlementEntry };
 };
 
 /**
- * Describes the message warehouse.settlement.v1.TimeframeMetric.
- * Use `create(TimeframeMetricSchema)` to create a new message.
+ * Describes the message warehouse.settlement.v1.ShopSettlementEntryMapItem.
+ * Use `create(ShopSettlementEntryMapItemSchema)` to create a new message.
  */
-export const TimeframeMetricSchema: GenMessage<TimeframeMetric> = /*@__PURE__*/
+export const ShopSettlementEntryMapItemSchema: GenMessage<ShopSettlementEntryMapItem> = /*@__PURE__*/
   messageDesc(file_warehouse_settlement_v1_settlement, 16);
 
 /**
- * @generated from message warehouse.settlement.v1.AnalyticTimeSearchResponse
+ * @generated from message warehouse.settlement.v1.ShopSettlementEntryListResponseItem
  */
-export type AnalyticTimeSearchResponse = Message<"warehouse.settlement.v1.AnalyticTimeSearchResponse"> & {
+export type ShopSettlementEntryListResponseItem = Message<"warehouse.settlement.v1.ShopSettlementEntryListResponseItem"> & {
   /**
-   * @generated from field: repeated warehouse.settlement.v1.TimeframeMetric datas = 1;
+   * @generated from oneof warehouse.settlement.v1.ShopSettlementEntryListResponseItem.d
    */
-  datas: TimeframeMetric[];
-
-  /**
-   * @generated from field: warehouse.common.v1.PageInfo page_info = 2;
-   */
-  pageInfo?: PageInfo | undefined;
+  d: {
+    /**
+     * @generated from field: warehouse.settlement.v1.ShopSettlementEntryMapItem entry = 1;
+     */
+    value: ShopSettlementEntryMapItem;
+    case: "entry";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
- * Describes the message warehouse.settlement.v1.AnalyticTimeSearchResponse.
- * Use `create(AnalyticTimeSearchResponseSchema)` to create a new message.
+ * Describes the message warehouse.settlement.v1.ShopSettlementEntryListResponseItem.
+ * Use `create(ShopSettlementEntryListResponseItemSchema)` to create a new message.
  */
-export const AnalyticTimeSearchResponseSchema: GenMessage<AnalyticTimeSearchResponse> = /*@__PURE__*/
+export const ShopSettlementEntryListResponseItemSchema: GenMessage<ShopSettlementEntryListResponseItem> = /*@__PURE__*/
   messageDesc(file_warehouse_settlement_v1_settlement, 17);
 
 /**
- * @generated from message warehouse.settlement.v1.AnalyticGroupFilter
+ * @generated from message warehouse.settlement.v1.ShopSettlementEntryListResponse
  */
-export type AnalyticGroupFilter = Message<"warehouse.settlement.v1.AnalyticGroupFilter"> & {
+export type ShopSettlementEntryListResponse = Message<"warehouse.settlement.v1.ShopSettlementEntryListResponse"> & {
   /**
-   * @generated from field: warehouse.settlement.v1.AnalyticDateRange date_range = 1;
+   * @generated from field: repeated warehouse.settlement.v1.ShopSettlementEntryListResponseItem items = 1;
    */
-  dateRange?: AnalyticDateRange | undefined;
+  items: ShopSettlementEntryListResponseItem[];
 
   /**
-   * @generated from field: warehouse.settlement.v1.AnalyticGroupType group_type = 2;
-   */
-  groupType: AnalyticGroupType;
-};
-
-/**
- * Describes the message warehouse.settlement.v1.AnalyticGroupFilter.
- * Use `create(AnalyticGroupFilterSchema)` to create a new message.
- */
-export const AnalyticGroupFilterSchema: GenMessage<AnalyticGroupFilter> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 18);
-
-/**
- * @generated from message warehouse.settlement.v1.AnalyticGroupSearchRequest
- */
-export type AnalyticGroupSearchRequest = Message<"warehouse.settlement.v1.AnalyticGroupSearchRequest"> & {
-  /**
-   * @generated from field: uint64 team_id = 1;
-   */
-  teamId: bigint;
-
-  /**
-   * @generated from field: warehouse.settlement.v1.AnalyticGroupFilter filter = 2;
-   */
-  filter?: AnalyticGroupFilter | undefined;
-
-  /**
-   * @generated from field: warehouse.settlement.v1.AnalyticMetricSort sort = 3;
-   */
-  sort: AnalyticMetricSort;
-
-  /**
-   * Unspecified with CLOSE_BALANCE reads ASCENDING — most negative, the largest shortfall, first.
+   * Newest learned first (`posted_on`, then `id`).
    *
-   * @generated from field: warehouse.common.v1.CommonSortType sort_type = 4;
-   */
-  sortType: CommonSortType;
-
-  /**
-   * @generated from field: warehouse.common.v1.CommonPagination page = 5;
-   */
-  page?: CommonPagination | undefined;
-};
-
-/**
- * Describes the message warehouse.settlement.v1.AnalyticGroupSearchRequest.
- * Use `create(AnalyticGroupSearchRequestSchema)` to create a new message.
- */
-export const AnalyticGroupSearchRequestSchema: GenMessage<AnalyticGroupSearchRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 19);
-
-/**
- * @generated from message warehouse.settlement.v1.AnalyticGroupSearchResponse
- */
-export type AnalyticGroupSearchResponse = Message<"warehouse.settlement.v1.AnalyticGroupSearchResponse"> & {
-  /**
-   * The groups, RANKED. A shop id, a user id or a team id, per the filter's group_type.
-   *
-   * @generated from field: repeated uint64 ids = 1;
+   * @generated from field: repeated uint64 ids = 2;
    */
   ids: bigint[];
 
   /**
-   * @generated from field: warehouse.common.v1.PageInfo page_info = 2;
+   * `total_items` is the Entries total — the whole filtered set.
+   *
+   * @generated from field: warehouse.common.v1.PageInfo page_info = 3;
    */
   pageInfo?: PageInfo | undefined;
-};
-
-/**
- * Describes the message warehouse.settlement.v1.AnalyticGroupSearchResponse.
- * Use `create(AnalyticGroupSearchResponseSchema)` to create a new message.
- */
-export const AnalyticGroupSearchResponseSchema: GenMessage<AnalyticGroupSearchResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 20);
-
-/**
- * @generated from message warehouse.settlement.v1.AnalyticGroupMetricRequest
- */
-export type AnalyticGroupMetricRequest = Message<"warehouse.settlement.v1.AnalyticGroupMetricRequest"> & {
-  /**
-   * @generated from field: uint64 team_id = 1;
-   */
-  teamId: bigint;
 
   /**
-   * @generated from field: warehouse.settlement.v1.AnalyticGroupFilter filter = 2;
-   */
-  filter?: AnalyticGroupFilter | undefined;
-
-  /**
-   * The page AnalyticGroupSearch returned. Capped like a page, because it is one.
+   * The WHOLE FILTERED SET, not the page (the-report-headline-is-position-to-date): Σ change of every row but the
+   * withdrawals, and −Σ change of the withdrawals (positive) — the report's own Received and Withdrawn.
    *
-   * @generated from field: repeated uint64 ids = 3;
+   * @generated from field: double total_received = 4;
    */
-  ids: bigint[];
-};
+  totalReceived: number;
 
-/**
- * Describes the message warehouse.settlement.v1.AnalyticGroupMetricRequest.
- * Use `create(AnalyticGroupMetricRequestSchema)` to create a new message.
- */
-export const AnalyticGroupMetricRequestSchema: GenMessage<AnalyticGroupMetricRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 21);
-
-/**
- * @generated from message warehouse.settlement.v1.AnalyticGroupMetricResponse
- */
-export type AnalyticGroupMetricResponse = Message<"warehouse.settlement.v1.AnalyticGroupMetricResponse"> & {
   /**
-   * Keyed by the group's id. An id with no movement in the window still gets a metric — its position
-   * carried in from before the window.
-   *
-   * @generated from field: map<uint64, warehouse.settlement.v1.SettlementMetric> metrics = 1;
+   * @generated from field: double total_withdrawn = 5;
    */
-  metrics: { [key: string]: SettlementMetric };
+  totalWithdrawn: number;
 };
 
 /**
- * Describes the message warehouse.settlement.v1.AnalyticGroupMetricResponse.
- * Use `create(AnalyticGroupMetricResponseSchema)` to create a new message.
+ * Describes the message warehouse.settlement.v1.ShopSettlementEntryListResponse.
+ * Use `create(ShopSettlementEntryListResponseSchema)` to create a new message.
  */
-export const AnalyticGroupMetricResponseSchema: GenMessage<AnalyticGroupMetricResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 22);
+export const ShopSettlementEntryListResponseSchema: GenMessage<ShopSettlementEntryListResponse> = /*@__PURE__*/
+  messageDesc(file_warehouse_settlement_v1_settlement, 18);
 
 /**
  * @generated from message warehouse.settlement.v1.AnalyticReplayComputeRequest
@@ -989,7 +894,7 @@ export type AnalyticReplayComputeRequest = Message<"warehouse.settlement.v1.Anal
  * Use `create(AnalyticReplayComputeRequestSchema)` to create a new message.
  */
 export const AnalyticReplayComputeRequestSchema: GenMessage<AnalyticReplayComputeRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 23);
+  messageDesc(file_warehouse_settlement_v1_settlement, 19);
 
 /**
  * @generated from message warehouse.settlement.v1.AnalyticReplayComputeResponse
@@ -1033,7 +938,7 @@ export type AnalyticReplayComputeResponse = Message<"warehouse.settlement.v1.Ana
  * Use `create(AnalyticReplayComputeResponseSchema)` to create a new message.
  */
 export const AnalyticReplayComputeResponseSchema: GenMessage<AnalyticReplayComputeResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 24);
+  messageDesc(file_warehouse_settlement_v1_settlement, 20);
 
 /**
  * @generated from message warehouse.settlement.v1.AnalyticMaintenanceRunRequest
@@ -1046,7 +951,7 @@ export type AnalyticMaintenanceRunRequest = Message<"warehouse.settlement.v1.Ana
  * Use `create(AnalyticMaintenanceRunRequestSchema)` to create a new message.
  */
 export const AnalyticMaintenanceRunRequestSchema: GenMessage<AnalyticMaintenanceRunRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 25);
+  messageDesc(file_warehouse_settlement_v1_settlement, 21);
 
 /**
  * @generated from message warehouse.settlement.v1.AnalyticMaintenanceRunResponse
@@ -1072,7 +977,7 @@ export type AnalyticMaintenanceRunResponse = Message<"warehouse.settlement.v1.An
  * Use `create(AnalyticMaintenanceRunResponseSchema)` to create a new message.
  */
 export const AnalyticMaintenanceRunResponseSchema: GenMessage<AnalyticMaintenanceRunResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_settlement_v1_settlement, 26);
+  messageDesc(file_warehouse_settlement_v1_settlement, 22);
 
 /**
  * WHAT A ROW IS (#the-log-is-order-scoped-with-six-types, widened to seven by
@@ -1093,7 +998,7 @@ export enum SettlementType {
   UNSPECIFIED = 0,
 
   /**
-   * The sale, frozen from `order.marketplace_total` when the order is created. `change` is NEGATIVE.
+   * The sale, frozen from `order.platform_total` when the order is created. `change` is NEGATIVE.
    * Written only by `order_service` (source `order`) or by hand
    * (#initial-total-is-postable-by-cs-and-owners).
    *
@@ -1325,179 +1230,64 @@ export const OrderSettlementListDataTypeSchema: GenEnum<OrderSettlementListDataT
   enumDesc(file_warehouse_settlement_v1_settlement, 3);
 
 /**
- * The grain a time series is read at.
- *
- * @generated from enum warehouse.settlement.v1.AnalyticTimeframe
+ * @generated from enum warehouse.settlement.v1.ShopSettlementEntryListDataType
  */
-export enum AnalyticTimeframe {
+export enum ShopSettlementEntryListDataType {
   /**
-   * @generated from enum value: ANALYTIC_TIMEFRAME_UNSPECIFIED = 0;
+   * @generated from enum value: SHOP_SETTLEMENT_ENTRY_LIST_DATA_TYPE_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * One point per day. SPAN capped at 366 days.
-   *
-   * @generated from enum value: ANALYTIC_TIMEFRAME_DAILY = 1;
+   * @generated from enum value: SHOP_SETTLEMENT_ENTRY_LIST_DATA_TYPE_ENTRY = 1;
    */
-  DAILY = 1,
-
-  /**
-   * One point per calendar month, rolled up from the daily rows. SPAN capped at 60 months.
-   *
-   * @generated from enum value: ANALYTIC_TIMEFRAME_MONTHLY = 2;
-   */
-  MONTHLY = 2,
-
-  /**
-   * One point per calendar year, rolled up from the daily rows. SPAN capped at 20 years.
-   *
-   * @generated from enum value: ANALYTIC_TIMEFRAME_YEARLY = 3;
-   */
-  YEARLY = 3,
+  ENTRY = 1,
 }
 
 /**
- * Describes the enum warehouse.settlement.v1.AnalyticTimeframe.
+ * Describes the enum warehouse.settlement.v1.ShopSettlementEntryListDataType.
  */
-export const AnalyticTimeframeSchema: GenEnum<AnalyticTimeframe> = /*@__PURE__*/
+export const ShopSettlementEntryListDataTypeSchema: GenEnum<ShopSettlementEntryListDataType> = /*@__PURE__*/
   enumDesc(file_warehouse_settlement_v1_settlement, 4);
 
 /**
- * What a grouped report groups by.
+ * Why an imported line went to the SHOP rather than to an order — the importer's own record of it.
  *
- * @generated from enum warehouse.settlement.v1.AnalyticGroupType
+ * @generated from enum warehouse.settlement.v1.ShopEntryStatementReason
  */
-export enum AnalyticGroupType {
+export enum ShopEntryStatementReason {
   /**
-   * @generated from enum value: ANALYTIC_GROUP_TYPE_UNSPECIFIED = 0;
+   * @generated from enum value: SHOP_ENTRY_STATEMENT_REASON_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * ⚠ ACROSS TEAMS only when the scope is the ROOT team — the one scope ROOT/ADMIN hold. Any other scope
-   * yields its own team alone, because a team user is never authorised past it.
+   * A line that names no order — a withdrawal, a shop-level fee.
    *
-   * @generated from enum value: ANALYTIC_GROUP_TYPE_TEAM = 1;
+   * @generated from enum value: SHOP_ENTRY_STATEMENT_REASON_SHOP_LINE = 1;
    */
-  TEAM = 1,
+  SHOP_LINE = 1,
 
   /**
-   * @generated from enum value: ANALYTIC_GROUP_TYPE_SHOP = 2;
+   * Its ref found no order (an-unmatched-ref-posts-to-the-shop).
+   *
+   * @generated from enum value: SHOP_ENTRY_STATEMENT_REASON_NO_ORDER = 2;
    */
-  SHOP = 2,
+  NO_ORDER = 2,
 
   /**
-   * @generated from enum value: ANALYTIC_GROUP_TYPE_USER = 3;
+   * Its ref found several live orders (two-live-orders-on-a-ref-post-to-the-shop) — `found_order_ids` names them.
+   *
+   * @generated from enum value: SHOP_ENTRY_STATEMENT_REASON_SEVERAL_ORDERS = 3;
    */
-  USER = 3,
+  SEVERAL_ORDERS = 3,
 }
 
 /**
- * Describes the enum warehouse.settlement.v1.AnalyticGroupType.
+ * Describes the enum warehouse.settlement.v1.ShopEntryStatementReason.
  */
-export const AnalyticGroupTypeSchema: GenEnum<AnalyticGroupType> = /*@__PURE__*/
+export const ShopEntryStatementReasonSchema: GenEnum<ShopEntryStatementReason> = /*@__PURE__*/
   enumDesc(file_warehouse_settlement_v1_settlement, 5);
-
-/**
- * Which tracked field ranks the groups — one value per SettlementMetric field.
- *
- * @generated from enum warehouse.settlement.v1.AnalyticMetricSort
- */
-export enum AnalyticMetricSort {
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_INITIAL_TOTAL = 1;
-   */
-  INITIAL_TOTAL = 1,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_INITIAL_TOTAL_CANCEL = 2;
-   */
-  INITIAL_TOTAL_CANCEL = 2,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_OTHER = 3;
-   */
-  OTHER = 3,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_FUND = 4;
-   */
-  FUND = 4,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_EXTERNAL_ADS_FEE = 5;
-   */
-  EXTERNAL_ADS_FEE = 5,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_AFFILIATE_FEE = 6;
-   */
-  AFFILIATE_FEE = 6,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_MARKETPLACE_ADJUSTMENT = 7;
-   */
-  MARKETPLACE_ADJUSTMENT = 7,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_SYSTEM_ADJUSTMENT = 8;
-   */
-  SYSTEM_ADJUSTMENT = 8,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_CHANGE = 9;
-   */
-  CHANGE = 9,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_OPEN_BALANCE = 10;
-   */
-  OPEN_BALANCE = 10,
-
-  /**
-   * The default: the groups holding the largest shortfall first.
-   *
-   * @generated from enum value: ANALYTIC_METRIC_SORT_CLOSE_BALANCE = 11;
-   */
-  CLOSE_BALANCE = 11,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_WITHDRAWAL = 12;
-   */
-  WITHDRAWAL = 12,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_SHIPMENT_ADJUSTMENT = 13;
-   */
-  SHIPMENT_ADJUSTMENT = 13,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_LOGISTIC_REIMBURSEMENT = 14;
-   */
-  LOGISTIC_REIMBURSEMENT = 14,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_PLATFORM_REIMBURSEMENT = 15;
-   */
-  PLATFORM_REIMBURSEMENT = 15,
-
-  /**
-   * @generated from enum value: ANALYTIC_METRIC_SORT_MARKETPLACE_PROGRAM = 16;
-   */
-  MARKETPLACE_PROGRAM = 16,
-}
-
-/**
- * Describes the enum warehouse.settlement.v1.AnalyticMetricSort.
- */
-export const AnalyticMetricSortSchema: GenEnum<AnalyticMetricSort> = /*@__PURE__*/
-  enumDesc(file_warehouse_settlement_v1_settlement, 6);
 
 /**
  * SettlementService is the ledger of WHAT THE MARKETPLACE PAYS US for an order.
@@ -1507,7 +1297,7 @@ export const AnalyticMetricSortSchema: GenEnum<AnalyticMetricSort> = /*@__PURE__
  * (docs/business/settlement/context_decision.md#the-name-settlement-moves-to-the-payout).
  *
  * THE ONE IDEA THE WHOLE DESIGN RESTS ON. `initial_total` is a frozen copy of
- * `order.marketplace_total` — what the buyer ACTUALLY PAID, a fact and not a prediction
+ * `order.platform_total` — what the buyer ACTUALLY PAID, a fact and not a prediction
  * (#marketplace-total-is-a-fact-not-an-estimate). What is estimated is only the EXPECTATION that all
  * of it reaches us. So the running balance is not "drift from a guess", it is exactly:
  *
@@ -1551,6 +1341,18 @@ export const SettlementService: GenService<{
     input: typeof OrderSettlementDetailRequestSchema;
     output: typeof OrderSettlementDetailResponseSchema;
   },
+  /**
+   * Shop Entries — the rows addressed to a SHOP and no order (an-entry-names-an-order-or-a-shop), newest learned first,
+   * each with the statement it came from and whether it is reversed (the-shop-entries-page-is-accepted). A row is
+   * REVERSED through SettlementPost, as on the order's ledger (a-shop-entry-reverses-inline).
+   *
+   * @generated from rpc warehouse.settlement.v1.SettlementService.ShopSettlementEntryList
+   */
+  shopSettlementEntryList: {
+    methodKind: "unary";
+    input: typeof ShopSettlementEntryListRequestSchema;
+    output: typeof ShopSettlementEntryListResponseSchema;
+  },
 }> = /*@__PURE__*/
   serviceDesc(file_warehouse_settlement_v1_settlement, 0);
 
@@ -1578,50 +1380,6 @@ export const SettlementWriteService: GenService<{
   },
 }> = /*@__PURE__*/
   serviceDesc(file_warehouse_settlement_v1_settlement, 1);
-
-/**
- * The REPORTS folded from the ledger (docs/business/settlement/analytic_context.md).
- *
- * ⚠ EVERY NUMBER HERE IS READ FROM A FOLDED TABLE, never summed from `settlement_logs` at request time
- * (#the-report-is-the-pipeline-from-day-one). The tables are built by settlement's own webhook consuming
- * `SettlementLogPosted` (#the-fold-owns-the-report-not-the-writer), so a report can lag the ledger by the
- * broker's delivery time — and never by more than that.
- *
- * @generated from service warehouse.settlement.v1.SettlementAnalyticService
- */
-export const SettlementAnalyticService: GenService<{
-  /**
-   * A metric series over time — daily, monthly or yearly — for a team, one shop, or one user.
-   *
-   * @generated from rpc warehouse.settlement.v1.SettlementAnalyticService.AnalyticTimeSearch
-   */
-  analyticTimeSearch: {
-    methodKind: "unary";
-    input: typeof AnalyticTimeSearchRequestSchema;
-    output: typeof AnalyticTimeSearchResponseSchema;
-  },
-  /**
-   * The RANKING of groups (teams, shops or users) over a window — ids only, sorted.
-   *
-   * @generated from rpc warehouse.settlement.v1.SettlementAnalyticService.AnalyticGroupSearch
-   */
-  analyticGroupSearch: {
-    methodKind: "unary";
-    input: typeof AnalyticGroupSearchRequestSchema;
-    output: typeof AnalyticGroupSearchResponseSchema;
-  },
-  /**
-   * The metrics for a set of groups the caller already ranked.
-   *
-   * @generated from rpc warehouse.settlement.v1.SettlementAnalyticService.AnalyticGroupMetric
-   */
-  analyticGroupMetric: {
-    methodKind: "unary";
-    input: typeof AnalyticGroupMetricRequestSchema;
-    output: typeof AnalyticGroupMetricResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_warehouse_settlement_v1_settlement, 2);
 
 /**
  * The two operations a DEVELOPER runs on the fold. Split from the reads because the policy is different
@@ -1653,5 +1411,5 @@ export const SettlementAnalyticMaintenanceService: GenService<{
     output: typeof AnalyticMaintenanceRunResponseSchema;
   },
 }> = /*@__PURE__*/
-  serviceDesc(file_warehouse_settlement_v1_settlement, 3);
+  serviceDesc(file_warehouse_settlement_v1_settlement, 2);
 

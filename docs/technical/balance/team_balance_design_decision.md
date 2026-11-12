@@ -14,6 +14,10 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [the-summary-is-tiles-on-the-list](../frontend/liability_list_decision.md#the-summary-is-tiles-on-the-list) | *Summarize All Balance* is the **tiles on `/liability`** — and the totals must come from the SERVER, not the loaded page |
 | [the-default-terms-row-is-a-dialog-on-the-list](../frontend/liability_list_decision.md#the-default-terms-row-is-a-dialog-on-the-list) | `counterparty_id = 0` is edited in a **dialog opened from the list**. ⚠ against recommendation. Fixes a live regression |
 | [the-ledger-charges-the-frozen-line-total](#the-ledger-charges-the-frozen-line-total) | the markup is the product's, applied once at the take — the ledger posts the frozen line totals and reads no markup; `liability_terms.product_markup_bp` is dropped |
+| [the-debtor-sees-the-limits-set-on-it](#the-debtor-sees-the-limits-set-on-it) | a team sees each limit set ON it, its debt and its 80% warning — on the order form and the pair detail; never anybody else's |
+| [the-team-balance-screens-are-accepted](#the-team-balance-screens-are-accepted) | the Team Balance desktop screens pass design_accept; the balance log gains an All tab first | owner, as recommended | — |
+| [the-team-balance-phone-layout-is-accepted](#the-team-balance-phone-layout-is-accepted) | Team Balance on a phone: blocks, filters in a sheet, the tabs scroll in one row | owner, as recommended | — |
+| [the-team-balance-recorded-by-is-accepted](#the-team-balance-recorded-by-is-accepted) | the Team Balance ledger and payments gain a "Recorded by" column, the badge on a Root-written row | owner, as recommended | — |
 
 ---
 
@@ -382,3 +386,100 @@ flowchart LR
 | `order_fees.go` | stops reading `terms.ProductMarkupBP`; sums the event's line totals |
 | dropped together | `liability_terms.product_markup_bp`, its proto field and the frontend's pass-through — in one change, or the fee breaks |
 | old fees | none in production to reinterpret ([no-switch-over-the-ledgers-replace-todays-tables](../stock/design_decision.md#no-switch-over-the-ledgers-replace-todays-tables)) |
+| ✅ built *(2026-10-23)* | the take's line `total` was returned and discarded, so it is now kept: `StockPicker.Pick` returns it per product and `placeOrder` freezes it on `order_items.total` (selling `00023`, `DOUBLE PRECISION`, NULL before it) · `OrderPlacedLine.total = 5` (`double`) · `order_fees.go` sums the owner's totals and rounds the sum once to whole rupiah · liability `00010` drops `product_markup_bp` and the terms log's `old_/new_product_markup_bp`, rebuilding `liability_terms_non_negative`; proto fields reserved · the terms dialog's pass-through and the bridge e2e removed |
+
+## the-debtor-sees-the-limits-set-on-it
+
+> Owner, in chat (2026-10-23): **"yes, choose a"** — to *"can the ordering team see the limits other teams set for it?
+> A, the limit itself; B, nothing; C, only the state"*. As recommended. Answers [Q9](./team_balance_design_clarify.md#question),
+> *"is the 80% warning the creditor's view only?"* — no: the debtor sees it too.
+
+**The verdict.** A team sees, for each team it owes, **the limit that team set on it**, the debt it already carries, and
+how close it stands. A limit that can stop your orders is not kept from you. A team still never sees a limit set on
+anybody else.
+
+```mermaid
+flowchart LR
+  C["Toko Anggrek sets its limit on Toko Melati - Rp 1.000.000"] --> L["liability_terms - the creditor's row"]
+  L --> R["the new read - asked by Toko Melati, the debtor"]
+  D["the committed debt - Rp 980.000"] --> R
+  R --> F["the order form's Debt limits - real figures, close at 80%"]
+  R --> P["the pair detail - the same badge, worded from the debtor's side"]
+  X["a limit Toko Anggrek set on a third team"] -.->|"never"| R
+```
+
+**The spec.**
+
+| | |
+| --- | --- |
+| who sees it | the debtor team — the one the limit is set ON |
+| the limit read | the creditor's row for this debtor, else the creditor's default row (`counterparty_id = 0`), else none — unlimited ([the-threshold-defaults-to-unlimited](../../business/balance/context_decision.md#the-threshold-defaults-to-unlimited)) |
+| the debt read | the committed balance on the pair — the same figure the create check compares ([the-debt-check-runs-before-the-take](../../business/order/context_decision.md#the-debt-check-runs-before-the-take)) |
+| the state | `ok`, `near` at 80% and above ([the-threshold-warns-at-eighty-percent](../../business/balance/context_decision.md#the-threshold-warns-at-eighty-percent)), `at_limit` when the debt has reached it |
+| on the order form | the Debt limits panel shows the real figures; its `creditLimit` mark goes |
+| on the pair detail | the debtor's view carries the same badge, worded from its side — *"87% of the limit Toko Anggrek set"* |
+| still the creditor's | setting and changing the limit ([terms-are-team-scoped-root-is-global](../../business/balance/context_decision.md#terms-are-team-scoped-root-is-global)) |
+| ✅ built *(2026-10-23)* | `LiabilityCreditByIds` on `LiabilityService` — `team_id` (the debtor, `use_scope`) stays TOP-LEVEL beside `filter.ids` (1–50, distinct, `> 0`), because the interceptor refuses a nested scope field · it reads through `CheckCredit`'s own `creditLimits` and `debtsToward`, and AT_LIMIT is `refusesCredit`, the comparison the create blocks on — two queries for any number of creditors (1,3 ms at 10 000 terms rows, not heavy) · every creditor asked about is present, unlimited included; the asking team is dropped · NEAR is `debt × 5 ≥ limit × 4`, a limit of 0 is always AT_LIMIT · `GENERAL` asks team_service for the names, under the caller's token, only when requested · the order form's Debt limits read it (one call, every creditor), its `creditLimit` mark and `mockTerms` gone, a row still reading or failed never shown as unlimited · the pair detail's debtor view: `LimitSetOnYou`, `CreditMeter` with `setBy` |
+
+**The contract — ✅ accepted** ([contract-accepted-with-the-screens](../../development_lifecycle_decision.md#contract-accepted-with-the-screens)).
+A `ByIds` read, per the service guideline.
+
+> Owner, in chat (2026-10-23): **"yes"** — `design_accept` for this read; the backend pass may start.
+
+| | |
+| --- | --- |
+| the RPC | `LiabilityCreditByIds` on liability_service |
+| the filter | `team_id` — the DEBTOR, and the scope (`use_scope`); `ids` — the creditor teams asked about, 1 to 50 |
+| policy | the roles that place an order or read a balance: ROOT, ADMINISTRATOR, SELLING_OWNER, SELLING_ADMIN, SELLING_CS, WAREHOUSE_OWNER, WAREHOUSE_ADMIN |
+| data types | `GENERAL` (the creditor's name) and `CREDIT` |
+| a `CREDIT` item, per creditor | `credit_limit` — optional, unset is unlimited; `debt`; `state` — `OK`, `NEAR`, `AT_LIMIT` |
+| not paged | bounded by the ids asked for, like every `ByIds` |
+
+---
+
+## the-team-balance-screens-are-accepted
+
+> In chat *(owner, 2026-11-07)* — *"A"*, as recommended, replying to the screenshots `balance_review/01…11` (the pairs list with the 80 % / over / frozen badges, a pair's detail, the ledger in its business words, the debtor's side, Make Payment, Accept with *Received into*, the order form at the limit, the limit edit), asked with: the ledger's *Receivable* / *Payable* cuts split by sign, so a payment lands under *Payable* and *Balance after* skips rows — while §Detail Pair Team Balance asked for *"change balance log"*.
+
+**The verdict.** The **desktop** Team Balance screens are accepted — the `design_accept` gate is passed. One change to [the-pair-detail-shows-both-logs](#the-pair-detail-shows-both-logs)'s *four cuts*: the balance log gains an **All** tab, **first and the default**, showing the pair's whole running ledger in order with *Balance after* on every row; *Receivable*, *Payable*, *My payments* and *Their payments* stay as they are. The **phone** layout is not part of this accept (it has none yet — backlog #32, a prototype first). ⚠ The All tab is not built.
+
+✅ Built 2026-11-07 — the **All** tab, first and the default on the pair detail: every movement of the pair in the ledger's order with *Balance after* on every row; the four cuts unchanged ([development_state](../../development_state/balance/context.md)). The phone layout is a Storybook prototype only (#32), not built.
+
+---
+
+## the-team-balance-phone-layout-is-accepted
+
+> In chat *(owner, 2026-11-07)* — *"A"*, as recommended, replying to the Storybook screenshots `balance_phone/01…08` (`features/liability/phonePrototype.tsx`).
+
+**The verdict.** The phone layout of `/liability` and `/liability/:id` is the design, after [a-phone-reads-each-line-as-a-block](../frontend/context_decision.md#a-phone-reads-each-line-as-a-block) and [a-phone-filters-from-a-sheet](../frontend/context_decision.md#a-phone-filters-from-a-sheet):
+
+| | |
+| --- | --- |
+| the list | each counterparty a block with its badges; the search in the row, the other filters in a bottom sheet; Default Terms a header icon |
+| the pair page | a one-row header; the position card full width; the date range in the sheet |
+| the tabs | the seven **scroll in one row**, the picked one kept in view — like the order page's section chips ([the-phone-header-is-one-row](../frontend/context_decision.md#the-phone-header-is-one-row)), not a *View* dropdown |
+| every log | ledger entries, payments and limit changes each a block |
+
+Closes the phone half left open by [the-team-balance-screens-are-accepted](#the-team-balance-screens-are-accepted). ⚠ Not live (the Storybook switch).
+
+✅ Built 2026-11-07 — the phone layout is live: `/liability` and `/liability/:id` read `useIsMobile()` (the Storybook-only switch `features/liability/phonePrototype.tsx` is deleted), and the `PhonePrototype*` stories are the pages' `Mobile*` stories now ([development_state](../../development_state/balance/context.md)).
+
+✅ Built 2026-11-07 — the list's search / type / awaiting and the pair's date range / direction / side are applied on the server before paging (backlog #34), so every tab, the All ledger included, reads the whole history; Balance after stays the true running balance.
+
+---
+
+## the-team-balance-recorded-by-is-accepted
+
+> Owner (Heri), in chat (2026-11-12): *"A"*, as recommended — to the Storybook prototype (`Pages/Prototypes/TeamBalanceRecordedBy`, screenshots of the ledger and payments tables, desktop and phone) of [an-override-shows-a-platform-badge](../../business/user/context_decision.md#an-override-shows-a-platform-badge)'s *a record that names nobody today gains the name and the badge*, for the two Team Balance tables that named nobody.
+
+**The verdict.** Accepted as shown. The Team Balance **ledger** and **payments** tables gain a **Recorded by** column on desktop and a muted *Recorded by …* line on phones — the same shape as the Expenses list's ([the-override-badge-is-accepted-as-by-root-team](../../business/user/context_decision.md#the-override-badge-is-accepted-as-by-root-team)) — naming the person (`ActorName`), with **by Root team** beside a row Root or the System Administrator wrote from outside the team. The wording follows [every-entry-names-who-posted-it](#every-entry-names-who-posted-it).
+
+| | |
+| --- | --- |
+| ledger | `LiabilityLog.actor_id` (stored, never filled) is served; `is_override` added |
+| payments | `recorded_by` (served) is shown; `recorded_is_override` added |
+| a person from the other team | named like any other — the ledger is shared by both teams |
+
+⚠ Not built.
+
+✅ Built 2026-11-12 — live: `LiabilityLogList` serves `actor_id` and the new `is_override` (12), `LiabilityPaymentList` `recorded_by` and the new `recorded_is_override` (15), both read off the row already loaded; the pair page's ledger and payments draw the **Recorded by** column on desktop and the *Recorded by …* line on phones with `ActorName` and the *by Root team* badge, the Storybook switch is deleted and its stories are the page's own ([development_state](../../development_state/balance/context.md)). e2e `the_team_balance_names_who_recorded.spec.ts`: root pays a debt from inside a seller and accepts it from inside the warehouse; the owner sees her own name on the courier's row and Root with the badge on the payment's.

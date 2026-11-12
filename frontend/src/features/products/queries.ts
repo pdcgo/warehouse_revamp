@@ -1,7 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { categoryClient, inventoryClient, orderClient, productClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
-import { ProductListDataType, ProductStatus } from "../../gen/warehouse/product/v1/product_pb";
+import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
+import {
+  WarehouseProductSearchDataType,
+  type WarehouseProductSearchItem,
+  type WarehouseProductSearchResponse,
+} from "../../gen/warehouse/inventory/v1/inventory_pb";
+import { ProductListDataType, ProductRowSort, ProductStatus } from "../../gen/warehouse/product/v1/product_pb";
+import type { SortState } from "../../components/chrome/SortableHeader";
+import { teamsByIdsQuery } from "../teams/queries";
 import {
   activityFromByIds,
   batchesFromList,
@@ -22,7 +31,6 @@ import type { OwnerStockRow, ProductActivityRow } from "./adapt";
 
 interface ProductListArgs {
   teamId: bigint | undefined;
-  isWarehouse: boolean;
   q: string;
   page: number;
   pageSize: number;
@@ -35,59 +43,51 @@ interface ProductListArgs {
    * that day changes the queryFn only.
    */
   warehouseId?: bigint;
+  /** `null` = the list's own order, newest first; otherwise by name, A to Z or back (the server sorts). */
+  sort?: SortState<ProductSortKey> | null;
 }
 
-// The team's catalogue — or, for a WAREHOUSE, what it has been asked to hold.
+/** The column the product list sorts from its heading — the one the contract orders the catalogue by that the row shows first. */
+export type ProductSortKey = "name";
+
+const SORT_COLUMN: Record<ProductSortKey, ProductRowSort> = { name: ProductRowSort.NAME };
+
+// The team's catalogue, with the stock and the sales behind each row.
 //
-// A warehouse owns no products (they belong to selling teams), so `ProductList` scoped to it
-// correctly returns nothing. What it should see is inventory's arrangement list, resolved to names
-// by product_service. Two calls on purpose: mirroring the catalogue into inventory would put a
-// product's name in two places, and the copy would go stale the first time anyone renamed it.
-//
-// `isWarehouse` is in the key even though it is derived from the team. It changes WHICH RPC answers,
-// so two cache entries that disagree about that must not collide — and a key that reads
-// `{ isWarehouse: true }` says why the entry exists without tracing it back through team type.
+// A WAREHOUSE never asks this: it owns no products, and its Products is what it holds — useWarehouseStock
+// (a-warehouses-products-is-what-it-holds).
 export function useProducts({
   teamId,
-  isWarehouse,
   q,
   page,
   pageSize,
   status = ProductStatus.ACTIVE,
   warehouseId = 0n,
+  sort = null,
 }: ProductListArgs) {
   return useQuery({
     // `status` is in the key because the two tabs are two different answers: caching the archived
     // page under the active one would show a dead SKU where the live catalogue belongs.
-    queryKey: key.products(teamId, { isWarehouse, q, page, pageSize, status, warehouseId: warehouseId.toString() }),
+    queryKey: key.products(teamId, {
+      q,
+      page,
+      pageSize,
+      status,
+      warehouseId: warehouseId.toString(),
+      sort: sort ? `${sort.by}:${sort.dir}` : "",
+    }),
     ...listQuery,
     enabled: teamId !== undefined,
     queryFn: async () => {
-      if (isWarehouse) {
-        const arrangement = await inventoryClient.warehouseProductList({
-          warehouseId: teamId!,
-          page: { page, limit: pageSize },
-        });
-
-        const totalItems = Number(arrangement.pageInfo?.totalItems ?? 0n);
-
-        // No ids means no second call — ProductByIds with an empty list is a request for nothing.
-        if (arrangement.ids.length === 0) {
-          return { products: [], totalItems };
-        }
-
-        const resolved = await productClient.productByIds({
-          teamId: teamId!,
-          filter: { ids: arrangement.ids },
-          dataRequest: productByIdsRowData(),
-        });
-
-        return { products: productsFromByIds(resolved), totalItems };
-      }
-
       const res = await productClient.productList({
         teamId: teamId!,
         filter: { q, status },
+        sort: sort
+          ? {
+              sortType: sort.dir === "asc" ? CommonSortType.ASC : CommonSortType.DESC,
+              s: { case: "product", value: SORT_COLUMN[sort.by] },
+            }
+          : undefined,
         dataRequest: productListRowData(),
         page: { page, limit: pageSize },
       });
@@ -184,29 +184,79 @@ export function useProductStats(args: { teamId: bigint | undefined; warehouseId?
 //
 // Its own key rather than a flag on useProducts: it answers a different question against a different
 // RPC, and sharing an entry would let one team's catalogue render under the cross-team heading.
+//
+// THE CALLER'S OWN PRODUCTS CARRY THEIR COST (owner: *"khusus untuk team yang login … boleh menampilkan harga asli dan
+// harga cross"*, `discover-shows-the-cross-price`): OwnerStockByIds for the ids on this page that the caller owns — one
+// batch per page, as the product list's, and only those ids, because the read is owner-scoped and another team's
+// product would answer "none of yours" rather than its cost. Inside this entry, so a card never shows its price a beat
+// after its name.
+export type DiscoverSort = "newest" | "name" | "sku";
+
+// "sku" is the sort's KEY — its i18n label and the select's value — and keeps that name; it sorts by the product code.
+const DISCOVER_SORT: Record<Exclude<DiscoverSort, "newest">, ProductRowSort> = {
+  name: ProductRowSort.NAME,
+  sku: ProductRowSort.PRODUCT_CODE,
+};
+
 export function useDiscoverProducts(args: {
   teamId: bigint | undefined;
   q: string;
   page: number;
   pageSize: number;
+  /** Only this team's products — 0n is every team. */
+  ownerTeamId?: bigint;
+  /** Leave the caller's own products out — only what other teams hold. */
+  excludeOwnTeam?: boolean;
+  /** "newest" is the server's own order, newest first; name and SKU read A to Z. */
+  sort?: DiscoverSort;
 }) {
-  const { teamId, q, page, pageSize } = args;
+  const { teamId, q, page, pageSize, ownerTeamId = 0n, excludeOwnTeam = false, sort = "newest" } = args;
 
   return useQuery({
-    queryKey: key.products(teamId, { discover: true, q, page, pageSize }),
+    queryKey: key.products(teamId, {
+      discover: true,
+      q,
+      page,
+      pageSize,
+      ownerTeamId: ownerTeamId.toString(),
+      excludeOwnTeam,
+      sort,
+    }),
+    // A new team, page or sort refines the same browse — the cards stay up behind the overlay (HARD RULE 10).
+    ...listQuery,
     enabled: teamId !== undefined,
     queryFn: async () => {
       const res = await productClient.productDiscover({
         teamId: teamId!,
         filter: { q },
+        sort:
+          sort === "newest"
+            ? undefined
+            : { sortType: CommonSortType.ASC, s: { case: "product", value: DISCOVER_SORT[sort] } },
+        ownerTeamId,
+        excludeOwnTeam,
+        // The Discover PAGE sees a locked product too, with its lock (a-locked-product-shows-on-discover). Only here:
+        // every picker leaves it out, since it cannot be ordered.
+        includeLocked: true,
         dataRequest: productListRowData(),
         page: { page, limit: pageSize },
       });
 
-      return {
-        products: productsFromList(res.items, res.ids),
-        totalItems: Number(res.pageInfo?.totalItems ?? 0n),
-      };
+      const products = productsFromList(res.items, res.ids);
+      const totalItems = Number(res.pageInfo?.totalItems ?? 0n);
+      const own = products.filter((p) => p.teamId === teamId).map((p) => p.id);
+
+      if (own.length === 0) {
+        return { products, totalItems, ownStock: emptyStock };
+      }
+
+      const stock = await inventoryClient.ownerStockByIds({
+        teamId: teamId!,
+        // 0n = every warehouse holding the caller's goods — the cost across all of them.
+        filter: { productIds: own, warehouseId: 0n },
+      });
+
+      return { products, totalItems, ownStock: ownerStockFromByIds(stock) };
     },
   });
 }
@@ -353,6 +403,34 @@ export function useProductActivity(args: {
   });
 }
 
+// WHAT THE TEAM'S OWN PRODUCT COST IN EACH WAREHOUSE — the discover detail's price per warehouse (owner: *"harga tiap
+// gudang bisa berbeda, dan bisa range juga per gudang"*, each-warehouse-says-ready-and-its-price). OwnerStockByIds in each
+// warehouse's lens, asked once per warehouse as useAvailabilityByWarehouse asks StockAvailability: the fan-out is bounded
+// by the warehouse list, and the answers arrive together, so the table never shows half its prices.
+//
+// The owner's figures — no other team may read them — so the caller asks only for its OWN product (`productId` 0n for
+// anybody else's disables it). A warehouse the read says nothing about stays undefined: unknown, never a zero cost.
+export function useOwnerStockByWarehouse(args: { teamId: bigint | undefined; productId: bigint; warehouseIds: bigint[] }) {
+  const { teamId, productId } = args;
+  const warehouses = Array.from(new Set(args.warehouseIds.map((id) => id.toString()))).sort();
+
+  return useQuery({
+    queryKey: key.products(teamId, { ownerStockOf: productId.toString(), warehouses }),
+    enabled: teamId !== undefined && productId > 0n && warehouses.length > 0,
+    queryFn: async () => {
+      const answers = await Promise.all(
+        warehouses.map((w) =>
+          inventoryClient.ownerStockByIds({ teamId: teamId!, filter: { productIds: [productId], warehouseId: BigInt(w) } }),
+        ),
+      );
+
+      return new Map<string, OwnerStockRow | undefined>(
+        warehouses.map((w, i) => [w, ownerStockFromByIds(answers[i]!).get(productId.toString())]),
+      );
+    },
+  });
+}
+
 // ── The detail page's three ROW-level reads (#232) ──────────────────────────────────────────────
 //
 // Price, Batch and Stock history. Each is its OWN entry rather than one call per tab-switch: the three
@@ -482,7 +560,7 @@ export function useOwnerStockHistory(args: {
 // `["inventory"]` entry that no `["products"]` invalidation would touch. The rows on that screen ARE
 // products.
 //
-// It does NOT cross into orders: an order line SNAPSHOTS sku/name/unit_price at order time precisely
+// It does NOT cross into orders: an order line SNAPSHOTS sku/name and freezes its money at order time precisely
 // so later catalogue edits never rewrite history, which is the whole point of freezing them.
 export function useSaveProduct() {
   const invalidate = useInvalidateProducts();
@@ -500,15 +578,24 @@ export function useSaveProduct() {
   });
 }
 
-// ARCHIVE. The RPC is still called ProductDelete on the wire, but nothing is deleted: the row keeps
-// its id, its stock outlives it, and its past orders still name it — so every word the user reads
-// says Archive, and the Archived tab is where it goes.
+// ARCHIVE (a-used-product-is-archived-never-deleted) — any time, even with stock on a shelf: the row keeps its id, its
+// stock outlives it, and its past orders still name it. The Archived tab is where it goes.
 export function useArchiveProduct() {
   const invalidate = useInvalidateProducts();
 
   return useMutation({
-    mutationFn: (vars: Parameters<typeof productClient.productDelete>[0]) =>
-      productClient.productDelete(vars),
+    mutationFn: (vars: Parameters<typeof productClient.productArchive>[0]) => productClient.productArchive(vars),
+    onSuccess: () => invalidate(),
+  });
+}
+
+// DELETE — for good, and ONLY a product with no history: never stocked, ordered or restocked. The server refuses any
+// other with FailedPrecondition, and its reason is what the screen shows: archive it instead.
+export function useDeleteProduct() {
+  const invalidate = useInvalidateProducts();
+
+  return useMutation({
+    mutationFn: (vars: Parameters<typeof productClient.productDelete>[0]) => productClient.productDelete(vars),
     onSuccess: () => invalidate(),
   });
 }
@@ -518,38 +605,40 @@ export function useArchiveProduct() {
 // It is a plain ProductUpdate carrying only `cross_locked`, which works because every other field on
 // that message is absent-means-untouched. A dedicated RPC would have bought nothing except a second
 // place for the scope check to be got wrong.
-export function useSetProductLocked() {
+// THE LOCK, as one write (`one-lock-three-ways`): whether another team may order the product — `crossLocked` — and the
+// minimum total stock under which it may not — `reservedStock`. Both are ProductUpdate's optional fields, so the rest of
+// the product is left alone; a `reservedStock` left out keeps the minimum the product already had.
+export function useSetProductLock() {
   const invalidate = useInvalidateProducts();
 
   return useMutation({
-    mutationFn: (vars: { teamId: bigint; productId: bigint; locked: boolean }) =>
+    mutationFn: (vars: { teamId: bigint; productId: bigint; crossLocked: boolean; reservedStock?: number }) =>
       productClient.productUpdate({
         teamId: vars.teamId,
         productId: vars.productId,
-        crossLocked: vars.locked,
+        crossLocked: vars.crossLocked,
+        reservedStock: vars.reservedStock,
       }),
     onSuccess: () => invalidate(),
   });
 }
 
-// RESTORE — the way back out of the Archived tab, and the one write on these screens that can fail
-// for a reason the user must act on: archiving FREES the SKU, so another product may hold it by now.
-// The server refuses and names the holder; `sku` is how the caller then restores under a free one.
-export function useRestoreProduct() {
+// UNARCHIVE — the way back out of the Archived tab. It cannot collide: an archived product KEEPS its code, which nothing
+// else can take while it is away (the-field-is-product-code-composed-on-write), so it comes back under the same one.
+export function useUnarchiveProduct() {
   const invalidate = useInvalidateProducts();
 
   return useMutation({
-    mutationFn: (vars: Parameters<typeof productClient.productRestore>[0]) =>
-      productClient.productRestore(vars),
+    mutationFn: (vars: Parameters<typeof productClient.productUnarchive>[0]) => productClient.productUnarchive(vars),
     onSuccess: () => invalidate(),
   });
 }
 
 // The product PICKER's search (ProductSelect).
 //
-// `scope` chooses the RPC — the team's own catalogue, or every team's (#106) — and is in the key for
-// the same reason `isWarehouse` is above: it decides which question was asked, and one answer must
-// not be served under the other.
+// `scope` chooses the RPC — the team's own catalogue, every team's (#106), or what a WAREHOUSE has held
+// (a-warehouse-picks-only-what-it-has-held) — and is in the key because it decides which question was asked, and one
+// answer must not be served under the other.
 //
 // A catalogue is too large to load whole, which is why this searches rather than listing. Through
 // the cache a transient failure retries instead of turning into "no products found", and backing up
@@ -557,15 +646,44 @@ export function useRestoreProduct() {
 export function useProductSearch(args: {
   teamId: bigint;
   q: string;
-  scope: "team" | "all";
+  scope: ProductSearchScope;
 }) {
   const { teamId, q, scope } = args;
+  const client = useQueryClient();
 
   return useQuery({
     queryKey: key.products(teamId, { search: q, scope }),
     ...referenceQuery,
-    enabled: q.length >= 2 && teamId > 0n,
-    queryFn: async () => {
+    // Nothing typed is a browse of the first page (a-search-select-reopens-whole), and ONE character is a search
+    // (a-product-picker-needs-no-two-letters). ⚠ Except a warehouse's: its server still refuses fewer than two
+    // characters, so the picker does not ask and says so (ProductSelect, pickerPending.ts).
+    enabled: teamId > 0n && (scope !== "warehouse" || q.length >= 2),
+    queryFn: async (): Promise<SearchedProduct[]> => {
+      // A warehouse picks only what has had a batch in it — inventory's read, named by product_service on the server. A
+      // warehouse role may not call ProductDiscover, and a warehouse never browses every team's catalogue.
+      if (scope === "warehouse") {
+        const res = await inventoryClient.warehouseProductSearch({
+          warehouseId: teamId,
+          filter: { q },
+          dataRequest: [WarehouseProductSearchDataType.PRODUCT],
+          page: { page: 1, limit: 10 },
+        });
+        const found = productsFromWarehouseSearch(res);
+        const [owners, covers] = await Promise.all([
+          ownerNames(client, found.map((p) => p.teamId)),
+          coversOf(teamId, found.map((p) => p.id)),
+        ]);
+
+        return found.map((p) => ({
+          id: p.id,
+          productCode: p.productCode,
+          name: p.name,
+          imageUrl: covers.get(p.id.toString()) ?? "",
+          ownerName: owners[p.teamId.toString()] ?? "",
+          archived: p.archived,
+        }));
+      }
+
       const req = {
         teamId,
         filter: { q },
@@ -577,17 +695,90 @@ export function useProductSearch(args: {
           ? await productClient.productDiscover(req)
           : await productClient.productList(req);
 
-      return productsFromList(res.items, res.ids);
+      return productsFromList(res.items, res.ids).map((p) => ({
+        id: p.id,
+        productCode: p.productCode,
+        name: p.name,
+        imageUrl: p.defaultImageThumbnailUrl || p.defaultImageUrl,
+      }));
     },
   });
+}
+
+// THE COVERS OF A WAREHOUSE SEARCH'S PRODUCTS — the picker shows each option's picture (owner: *"select product ada
+// gambarnya"*, a-product-option-shows-its-picture), and WarehouseProductSearch names a product without one. ONE ProductByIds
+// for the page of options, as a warehouse resolves its shelf (the rack page); best-effort — a failed read leaves the
+// options with the placeholder, never without their names.
+async function coversOf(warehouseId: bigint, ids: bigint[]): Promise<Map<string, string>> {
+  const covers = new Map<string, string>();
+  const wanted = [...new Set(ids.filter((id) => id > 0n))];
+  if (wanted.length === 0) return covers;
+
+  try {
+    const res = await productClient.productByIds({
+      teamId: warehouseId,
+      filter: { ids: wanted },
+      dataRequest: productByIdsRowData(),
+    });
+    for (const p of productsFromByIds(res)) {
+      covers.set(p.id.toString(), p.defaultImageThumbnailUrl || p.defaultImageUrl);
+    }
+  } catch {
+    // The placeholder stands in.
+  }
+
+  return covers;
+}
+
+/** Which catalogue a picker searches: the team's own, every team's, or what this warehouse has held. */
+export type ProductSearchScope = "team" | "all" | "warehouse";
+
+/**
+ * A product a picker search found. `ownerName` — the selling team that owns it — and `archived` only in the warehouse
+ * scope: a warehouse is offered an archived product it holds, labelled (an-archived-product-held-here-can-be-picked).
+ */
+export interface SearchedProduct {
+  id: bigint;
+  productCode: string;
+  name: string;
+  /** Its cover — the thumbnail, else the full image; "" when it has none (the option shows the placeholder). */
+  imageUrl?: string;
+  ownerName?: string;
+  archived?: boolean;
+}
+
+// The PRODUCT slice of a warehouse search, in the server's order (by name, then code).
+function productsFromWarehouseSearch(res: WarehouseProductSearchResponse): WarehouseProductSearchItem[] {
+  let map: { [id: string]: WarehouseProductSearchItem } = {};
+  for (const item of res.items) {
+    if (item.d.case === "product") map = item.d.value.mapData;
+  }
+
+  return res.ids.map((id) => map[id.toString()]).filter((p): p is WarehouseProductSearchItem => p !== undefined);
+}
+
+// Owner team id → name, best-effort: a name is a label, so a failed lookup leaves the option with its code alone rather
+// than failing the search. Through teamsByIdsQuery, so it shares the team-name cache. The warehouse Stock screen names
+// its rows' owners with it too (features/inventory/queries.ts, useWarehouseStock).
+export async function ownerNames(client: QueryClient, teamIds: bigint[]): Promise<{ [id: string]: string }> {
+  if (!teamIds.some((id) => id > 0n)) return {};
+
+  try {
+    const teams = await client.fetchQuery(teamsByIdsQuery(teamIds));
+    const out: { [id: string]: string } = {};
+    for (const [id, team] of Object.entries(teams)) out[id] = team.name;
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 // Broad on purpose, for the same reason as expenses: a delete changes the page it was on and every
 // page after it, and the counts with them.
 //
 // It also clears `["inventory"]`, for the reason given above the writes: the warehouse stock screen
-// loads the product list INSIDE its inventory query, so the catalogue rows it renders would otherwise
-// survive a rename or a delete that every other screen had already noticed.
+// reads its products' names and codes INSIDE its inventory query, so the rows it renders would otherwise
+// survive a rename or an archive that every other screen had already noticed.
 export function useInvalidateProducts() {
   const client = useQueryClient();
 

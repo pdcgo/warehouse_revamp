@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Box, Combobox, Portal, Spinner, Text, useListCollection } from "@chakra-ui/react";
 import { useTeams } from "../../features/teams/queries";
 import type { Team } from "../../gen/warehouse/team/v1/team_pb";
@@ -26,11 +26,22 @@ export interface TeamSelectProps {
    */
   excludeTeamIds?: bigint[];
   /**
+   * Whether the picked team's face carries its type badge — on by default (`name [Selling]`). Off where the picker
+   * offers ONE type and the badge would only repeat what the field is for: the supplier screens' warehouse filter
+   * (owner: *"select gudang tidak perlu badge di select activenya"*).
+   */
+  showType?: boolean;
+  /**
    * Render the list in a portal (the default) or inline. Pass `false` inside a modal Dialog: a portalled listbox
    * renders OUTSIDE the dialog, where the modal makes it inert and aria-hidden — unclickable, and absent from the a11y
    * tree (the reason RackSelect and ShopSelect never portal). Kept on by default so every page-level use is unchanged.
    */
   portalled?: boolean;
+  /**
+   * A short note beside an OPTION — the order form marks a warehouse that is closed now, still selectable
+   * (a-closed-day-warns-and-never-refuses). Nothing by default.
+   */
+  optionNote?: (teamId: bigint) => ReactNode;
 }
 
 // TeamSelect is the shared team picker (#49): a Chakra Combobox so the list is searchable, matching
@@ -39,7 +50,7 @@ export interface TeamSelectProps {
 // name with its type badge beside it — rather than collapsing to a bare name (owner). It fetches the
 // team list itself and emits the selected team id. Pass the optional teamType prop to restrict the
 // list to one team type (filtered server-side by TeamList).
-export const description = "Searchable team picker (Chakra Combobox) — search by name or code. Options render with TeamItem; the selected team shows as its name plus its type badge, so the picked team's type stays readable. Emits a team id. Optional teamType prop restricts it to one team type, and excludeTeamIds leaves teams out — an exclusion covering the current value clears it.";
+export const description = "Searchable team picker (Chakra Combobox) — search by name or code. Options render with TeamItem; the selected team shows as its name plus its type badge, so the picked team's type stays readable — `showType={false}` drops the badge where the picker offers one type and it would only repeat the field's purpose. Emits a team id. Optional teamType prop restricts it to one team type, and excludeTeamIds leaves teams out — an exclusion covering the current value clears it.";
 
 // A Team as TeamItem wants it — the option rows' shape, kept out of the JSX.
 function teamItemProps(team: Team) {
@@ -58,7 +69,9 @@ export function TeamSelect({
   disabled,
   teamType,
   excludeTeamIds,
+  showType = true,
   portalled = true,
+  optionNote,
 }: TeamSelectProps) {
 
 
@@ -169,9 +182,9 @@ export function TeamSelect({
       // that window anyway, and a blank REQUIRED field is far worse.
       key={loading ? "loading" : "ready"}
       // OPEN ON CLICK (#146's lesson, applied here too). The teams are already loaded, so making
-      // somebody type before they can see which ones exist is asking them to guess. Every bounded
-      // picker in the app now behaves this way; only ProductSelect withholds its list, because it
-      // searches the server over a catalogue too large to show.
+      // somebody type before they can see which ones exist is asking them to guess. Every picker in
+      // the app now behaves this way — ProductSelect too, which opens on its catalogue's first page
+      // because the whole catalogue is too large to show (every-combobox-reopens-whole).
       openOnClick
       collection={collection}
       disabled={disabled}
@@ -233,7 +246,7 @@ export function TeamSelect({
             <Text lineClamp={1} minW="0">
               {selected.name}
             </Text>
-            <TeamTypeBadge type={selected.type} size="sm" flexShrink={0} />
+            {showType && <TeamTypeBadge type={selected.type} size="sm" flexShrink={0} />}
           </Box>
         )}
 
@@ -260,6 +273,7 @@ export function TeamSelect({
                     data-testid={`team-select-option-${team.teamCode}`}
                   >
                     <TeamItem team={teamItemProps(team)} />
+                    {optionNote?.(team.id)}
                     <Combobox.ItemIndicator />
                   </Combobox.Item>
                 ))}

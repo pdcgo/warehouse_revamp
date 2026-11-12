@@ -40,7 +40,7 @@ renamed and its references grepped (RULE 12), never quietly edited away. The ope
 | [a-late-correction-lands-in-the-six-columns](#a-late-correction-lands-in-the-six-columns) | a figure wrong past the 30-day replay is corrected by an adjustment event whose six deltas land in the six columns — no `system_adjustment` | in chat, 2026-10-07 — answers Q15d as recommended |
 | [a-deleted-supplier-is-kept-for-its-figures](#a-deleted-supplier-is-kept-for-its-figures) | delete is SOFT: a deleted supplier leaves every list and picker, and every past restock and figure still reads its name | in chat, 2026-10-07 — reverses the hard-delete half of [no-province-or-city](#no-province-or-city), answers Q15c |
 | [the-team-filter-picks-any-selling-team](#the-team-filter-picks-any-selling-team) | the figures' team filter is a selling-team picker, empty = every team — on the Supplier Report and the Statistics tab alike | in chat, 2026-10-07 — answers the first reading of Q17, against my *two buttons* |
-| [the-supplier-report-searches-like-discover](#the-supplier-report-searches-like-discover) | the Supplier Report has a search — supplier name, address, contact, store names — and its headline totals what it finds | in chat, 2026-10-07 |
+| ⛔ [superseded-the-supplier-report-searches-like-discover](#superseded-the-supplier-report-searches-like-discover) | ~~the Supplier Report has a search~~ — superseded by [superseded-the-supplier-report-drops-its-search](../analytic/rpc_provide_decision.md#superseded-the-supplier-report-drops-its-search) — itself superseded 2026-10-30 by [the-supplier-report-keeps-its-search](../analytic/rpc_provide_decision.md#the-supplier-report-keeps-its-search), the search back | in chat, 2026-10-07 |
 | [discover-filters-by-the-team-that-keeps-it](#discover-filters-by-the-team-that-keeps-it) | Discover Supplier has a Team filter — the team that keeps the supplier, sent as `owner_team_id`; the search does not read team names | in chat, 2026-10-07 — answers Q16 as recommended |
 | [the-figures-screens-are-accepted](#the-figures-screens-are-accepted) | the Statistics tab and the Supplier Report are accepted, and the reads derived from them; the figures are built for real | in chat, 2026-10-07 — answers Q17 as recommended |
 | [the-supplier-comes-from-the-restock-until-lines-name-a-store](#the-supplier-comes-from-the-restock-until-lines-name-a-store) | a line's figures go to the RESTOCK's supplier while restock lines name no store; the fold switches to the line's store when they do | in chat, 2026-10-07 — as recommended |
@@ -170,7 +170,7 @@ flowchart LR
 ```
 
 **The spec.** `SupplierCreate` refuses a team whose type is not SELLING, with one lookup in `team_service`. Today it
-writes into any team it is given ([supplier_create.go:12](../../../backend/services/inventory_service/inventory_v1/supplier_create.go#L12)).
+writes into any team it is given ([supplier_create.go:12](../../../backend/services/supplier_service/supplier_v1/supplier_create.go)).
 The selling roles on its policy keep out a warehouse's own people, but Root and the Administrator bypass the scope, and
 they can create one in a warehouse team.
 
@@ -554,6 +554,9 @@ flowchart LR
 | the menu | ⚠ my spec: **My Supplier** and **Discover Supplier** under Inventories for a selling team — the same pair as My Product and Discover Product |
 | ⚠ the data | **SAMPLE** (`features/suppliers/discover.ts`): no server searches every team's suppliers yet. supplier_service's `SupplierList` needs a cross-team scope and `SupplierDetail` / `SupplierChannelList` must answer for another team's supplier |
 
+✅ **Built 2026-10-07** (verified in code 2026-11-05) — the data is real: `features/suppliers/discover.ts` calls `SupplierList` with `SupplierListScope.EVERY_TEAM`, and `SupplierDetail` / `SupplierChannelList` answer for any team's supplier.
+
+
 ## restock-accepted-links-the-product-to-its-channel
 
 🔄 **Its readings are decided** (2026-10-07): [every-accepted-line-links-its-own-product](#every-accepted-line-links-its-own-product) · [a-store-delete-is-soft-too](#a-store-delete-is-soft-too) · [a-link-remembers-its-last-restock](#a-link-remembers-its-last-restock) — a redelivered event now raises `last_restocked_at` at most, instead of writing nothing.
@@ -783,6 +786,8 @@ sequenceDiagram
 | run twice | inserts nothing it already has |
 | ⚠ the drop | **a later pass**, after the move has run on every database. Shipped together, a fresh `migrate up-all` would drop the rows before the command could copy them |
 
+✅ Built 2026-11-06 — a row an earlier run moved is recognised by its origin (same team, or a store's same supplier, and the same `created_at`), so one edited in supplier_service since is skipped and named, never overwritten and never a failure; only an unrelated row under a moving id still refuses (backlog #26, `tools/san/supplier_move.go`).
+
 ## every-accepted-line-links-its-own-product
 
 > Owner, in chat *(2026-10-07)*: *"for q11, we are linking at restock"*, confirmed as *"at accept — all of Q11 yes"* —
@@ -1003,7 +1008,11 @@ flowchart LR
 | the read | `team_id` on the daily rows, `0` = every team — [every-selling-team-sees-every-teams-figures](#every-selling-team-sees-every-teams-figures)'s filter, unchanged |
 | a team picked | the Statistics tab's by-product table drops its Team column — it would name that team on every row |
 
-## the-supplier-report-searches-like-discover
+## superseded-the-supplier-report-searches-like-discover
+
+⛔ **Superseded 2026-10-28** by [superseded-the-supplier-report-drops-its-search](../analytic/rpc_provide_decision.md#superseded-the-supplier-report-drops-its-search) — itself superseded 2026-10-30 by [the-supplier-report-keeps-its-search](../analytic/rpc_provide_decision.md#the-supplier-report-keeps-its-search), the search back:
+the keyword filter left the analytic contract ([the-generic-keyword-is-removed](../analytic/rpc_provide_decision.md#the-generic-keyword-is-removed)),
+and the search went with it. Renamed per RULE 12; kept below as it was recorded.
 
 > Owner, in chat *(2026-10-07)*: *"in supplier report, add search, team filter"*.
 

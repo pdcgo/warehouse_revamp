@@ -18,6 +18,9 @@
 //   the-couriers-charge-stays-out-of-total                  total = goods + shipping.
 //   every-status-change-is-logged, edits-are-in-the-same-trail   every change appends a trail row.
 //   a-product-appears-once-per-restock                      a product twice on one restock is refused.
+//   a-restock-names-its-paying-account                      Create, and an ongoing Update that CHANGES the account,
+//                                                           refuse one that is not the team's active operational
+//                                                           account (payingAccountRefusal, the server's words).
 //
 // WRITEABLE: a restock raised in one step is on the list in the next. preview.tsx resets it in its `beforeEach`.
 
@@ -32,6 +35,7 @@ import {
   RestockRequestStatus as S,
 } from "../src/gen/warehouse/inventory/v1/restock_request_pb";
 import { unitHpp } from "../src/features/restock/counting";
+import { payingAccountRefusal } from "./financialAccountStub";
 import { racks } from "./fixtures";
 import { type LineFixture, type RestockFixture, restockFixtures } from "./restockFixtures";
 import { SELF_ID } from "./userStub";
@@ -43,6 +47,35 @@ export function resetRestockStub() {
 }
 
 resetRestockStub();
+
+/** For a story: who raised restock `id` — e.g. a former user, to show the list naming them (erase-keeps-the-row). */
+export function restockRaisedByForStory(id: bigint, userId: bigint) {
+  const row = rows.find((r) => r.id === id);
+  if (!row) throw new Error(`no restock ${id} in the stub`);
+  row.createdByUserId = userId;
+}
+
+/**
+ * For a story: who signed for (`arrived`) or counted in (`accepted`) restock `id` — the person the lists' by-lines name.
+ * Pair it with `restockLogByForStory` on that step's trail row for its override flag.
+ */
+export function restockStepByForStory(id: bigint, step: "arrived" | "accepted", userId: bigint) {
+  const row = rows.find((r) => r.id === id);
+  if (!row) throw new Error(`no restock ${id} in the stub`);
+  if (step === "arrived") row.arrivedByUserId = userId;
+  else row.acceptedByUserId = userId;
+}
+
+/**
+ * For a story: who took ONE step of restock `id`'s timeline (the trail row `logId`), and whether it was Root or the
+ * System Administrator from outside the team — served as `is_override`, the "by Root team" badge.
+ */
+export function restockLogByForStory(id: bigint, logId: bigint, userId: bigint, isOverride: boolean) {
+  const log = rows.find((r) => r.id === id)?.logs.find((l) => l.id === logId);
+  if (!log) throw new Error(`no trail row ${logId} on restock ${id} in the stub`);
+  log.actorUserId = userId;
+  log.isOverride = isOverride;
+}
 
 const now = () => BigInt(Math.floor(Date.now() / 1000));
 
@@ -65,6 +98,13 @@ function pageOf<R>(all: R[], page: PageReq) {
 const notFound = () => new ConnectError("restock request not found", Code.NotFound);
 const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
 const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
+
+// a-restock-names-its-paying-account: the account must be one of the team's active operational ones — the server's
+// FailedPrecondition sentence, from the financial account stub's live table (so a story may unmark one mid-flight).
+function refuseAccount(teamId: bigint, accountId: bigint) {
+  const refused = payingAccountRefusal(teamId, accountId);
+  if (refused) throw precondition(refused);
+}
 
 // Either side may READ a restock; a third team reads NotFound.
 function visible(teamId: bigint, id: bigint): RestockFixture {
@@ -110,6 +150,9 @@ function landedOf(r: RestockFixture, l: LineFixture): number {
   return unitHpp(l.total, l.count, r.shipmentCost + r.warehouseAdditionalCost, allQty);
 }
 
+// The trail row that moved restock `r` INTO `to` — never an edit, which keeps the status.
+const stepLog = (r: RestockFixture, to: S) => r.logs.find((l) => l.toStatus === to && l.fromStatus !== l.toStatus);
+
 // The restock as the wire carries it — prices worked out, totals summed, the trail only when asked. Money is a
 // double, unrounded, as the server stores it (money-is-double-in-the-api-too).
 function toWire(r: RestockFixture, withLogs: boolean) {
@@ -130,12 +173,18 @@ function toWire(r: RestockFixture, withLogs: boolean) {
     subtotal,
     total: subtotal + r.shipmentCost,
     logs: withLogs ? r.logs : [],
+    // Each by-line's flag, as the server reads it for the list (an-override-shows-a-platform-badge): the create's is the
+    // trail's FIRST row; the arrive's is the row that moved it to arrived — or, counted straight from ongoing, the
+    // accept's; the accept's is the row that moved it to accepted. An edit keeps the status and is no step.
+    createdByIsOverride: r.logs[0]?.isOverride === true,
+    arrivedByIsOverride: (stepLog(r, S.ARRIVED) ?? stepLog(r, S.ACCEPTED))?.isOverride === true,
+    acceptedByIsOverride: stepLog(r, S.ACCEPTED)?.isOverride === true,
   };
 }
 
 type LineIn = {
   productId: bigint;
-  sku: string;
+  productCode: string;
   name: string;
   count: bigint;
   total: number;
@@ -157,7 +206,7 @@ function newLines(r: { id: bigint }, items: LineIn[], startAt: number): LineFixt
   return items.map((it, i) => ({
     id: r.id * 10n + BigInt(startAt + i + 1),
     productId: it.productId,
-    sku: it.sku,
+    productCode: it.productCode,
     name: it.name,
     count: it.count,
     total: it.total,
@@ -194,13 +243,24 @@ export function restockWire(id: bigint) {
   return toWire(found, true);
 }
 
-const rupiah = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
+// Change one restock for a story — a case the fixtures do not hold (a restock with no order id). Call it from the
+// story's `beforeEach`, which runs after preview's reset, so the change lasts that story only.
+export function patchRestock(id: bigint, fields: Partial<Pick<RestockFixture, "invoiceRefId" | "receipt" | "logs">>) {
+  const found = rows.find((r) => r.id === id);
+  if (!found) throw new Error(`no restock ${id}`);
+
+  Object.assign(found, fields);
+}
+
+// The words the server writes (san_money.Text): the exact figure, up to 3 decimals — never rounded to the rupiah.
+const rupiah = (n: number) => `Rp ${n.toLocaleString("id-ID", { maximumFractionDigits: 3 })}`;
 
 export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestService>> = {
   restockRequestCreate(req) {
     if (req.items.length === 0) throw invalid("items: at least one line is required");
     if (req.financeAccountId === 0n) throw invalid("finance_account_id: value is required");
     onceEach(req.items);
+    refuseAccount(req.teamId, req.financeAccountId);
 
     const id = rows.reduce((max, r) => (r.id > max ? r.id : max), 0n) + 1n;
     const r: RestockFixture = {
@@ -264,7 +324,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
           r.id.toString() === idQuery ||
           r.receipt.toLowerCase().includes(q) ||
           r.invoiceRefId.toLowerCase().includes(q) ||
-          r.items.some((l) => l.sku.toLowerCase().includes(q) || l.name.toLowerCase().includes(q)),
+          r.items.some((l) => l.productCode.toLowerCase().includes(q) || l.name.toLowerCase().includes(q)),
       )
       .sort((a, b) => (a.id > b.id ? -1 : 1));
 
@@ -312,6 +372,8 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
     onceEach(req.items);
 
     if (r.status === S.ONGOING) {
+      // Only a CHANGED account is judged — an unchanged one is the restock keeping what it holds.
+      if (req.financeAccountId !== r.financeAccountId) refuseAccount(req.teamId, req.financeAccountId);
       r.warehouseId = req.warehouseId;
       r.receipt = req.receipt;
       r.receiptFile = req.receiptFile;
@@ -483,7 +545,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
 
       return l.placements.map((p) => ({
         productId: l.productId,
-        sku: l.sku,
+        productCode: l.productCode,
         name: l.name,
         batchId: l.id,
         quantity: p.quantity,
@@ -494,6 +556,19 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
     const excluded = r.items.reduce((s, l) => s + l.problems.reduce((t, p) => t + p.count, 0n), 0n);
 
     return { restockId: r.id, receivedAtUnix: r.acceptedAtUnix, labels, excludedCount: excluded };
+  },
+
+  // the-restocks-warehouse-opens-its-label-photo — the server's rules: the restock must be going to the calling warehouse
+  // (another's reads NotFound, as an unknown id), and one with no photo is FailedPrecondition. The URL names the route
+  // so a story can tell this link from the owner's GetDownloadUrl one.
+  restockReceiptPhoto(req) {
+    const r = comingTo(req.teamId, req.requestId);
+    if (!r.receiptFile) throw precondition("this restock has no label photo");
+
+    return {
+      url: `https://example.invalid/restock-photo/${r.receiptFile}`,
+      expiresAtUnix: BigInt(Math.floor(Date.now() / 1000) + 900),
+    };
   },
 
   restockInboundStat(req) {
