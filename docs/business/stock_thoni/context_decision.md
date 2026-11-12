@@ -5984,5 +5984,7 @@ flowchart LR
   R --"tidak"--> S["kembalikan ke slot asal, taken jadi released"]
 ```
 
-⚠ **Yang TIDAK ikut diputuskan:** kalau retur itu **kemudian** dibatalkan, webhook yang sudah dilewati tidak diulang, jadi map K-78
-tetap `taken`. Boleh tidaknya order dibatalkan selama returnya berjalan diatur di Order Service.
+✅ **Celah yang semula dicatat di sini tertutup (2026-11-12).** Kasus *webhook dilewati, lalu returnya dibatalkan* tidak bisa terjadi di
+alur order: order hanya bisa dibatalkan dari `pending` ([order/context.md](../order/context.md) baris 162), retur hanya dari `shipping` ke
+atas. Webhook yang sampai di cabang ini berarti Order Service mengirim pesan yang salah, dan error yang dicatat menjadi jejaknya —
+tertulis di [order_creation_provide.md](./order_creation_provide.md) *Mencari di ORDER SLOT MAP*.

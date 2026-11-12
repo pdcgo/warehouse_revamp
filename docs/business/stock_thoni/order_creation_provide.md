@@ -135,7 +135,7 @@ flowchart TB
 
 - **Mencari di ORDER SLOT MAP**
 
-    Cari `ORDER_TAKES` dengan `id == transaction_id` (jika ada) atau `take_ref == idempotency_key`, lalu ambil baris `ORDER_SLOT_MAP`-nya. Jika take ini sudah punya transaksi `return` yang status terakhirnya bukan `cancelled`, jangan kembalikan stok, catat error lalu balas sukses, karena stoknya sudah diurus retur.
+    Cari `ORDER_TAKES` dengan `id == transaction_id` (jika ada) atau `take_ref == idempotency_key`, lalu ambil baris `ORDER_SLOT_MAP`-nya. Jika take ini sudah punya transaksi `return` yang status terakhirnya bukan `cancelled`, jangan kembalikan stok, catat error lalu balas sukses, karena stoknya sudah diurus retur. Kasus ini seharusnya tidak pernah terjadi, karena order hanya bisa dibatalkan dari `pending` dan retur hanya dari `shipping` ke atas. Jadi error ini tanda Order Service mengirim pesan yang salah, dan perlu diperiksa.
 
 - **Kembalikan ke slot asal**
 
