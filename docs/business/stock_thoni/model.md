@@ -54,6 +54,8 @@ TRANSACTIONS {
     int warehouse_id
     string type "restock | return"
     string receipt
+    string receipt_image_url "foto resi, nullable"
+
     bigint shipping_fee "default 0"
     bigint additional_shipping_fee "default 0"
     string additional_shipping_proof_url  "foto nota kurir, nullable"
@@ -92,6 +94,7 @@ TRANSACTION_ITEMS {
     int origin_slot_id fk "slot asal — hanya retur, nullable"
     int team_id
     int supplier_id
+    int supplier_channel_id "toko supplier tempat beli, nullable"
     int count
     bigint total
 }

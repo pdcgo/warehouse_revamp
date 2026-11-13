@@ -1,0 +1,333 @@
+syntax = "proto3";
+
+package warehouse.stock.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "warehouse/common/v1/list.proto";
+import "warehouse/common/v1/page.proto";
+import "warehouse/role_base/v1/role.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/stock/v1;stockv1";
+
+// RestockService is the restock of stock_service — Thoni's design, docs/business/stock_thoni/restock_flow.md.
+// The four writes are the owner's payloads, renamed to <Rpc>Request for buf's STANDARD lint. RestockList and
+// RestockDetail are DERIVED from the screens (implementation_analysis) — the flow doc names no read.
+//
+// Served by backend/services/stock_service; Storybook plays it with .storybook/stockStub.ts.
+service RestockService {
+  rpc RestockCreate(RestockCreateRequest) returns (RestockCreateResponse);
+  rpc RestockList(RestockListRequest) returns (RestockListResponse);
+  rpc RestockCreatorList(RestockCreatorListRequest) returns (RestockCreatorListResponse);
+  rpc RestockDetail(RestockDetailRequest) returns (RestockDetailResponse);
+  rpc RestockArrive(RestockArriveRequest) returns (RestockArriveResponse);
+  rpc RestockPlace(RestockPlaceRequest) returns (RestockPlaceResponse);
+  rpc RestockCancel(RestockCancelRequest) returns (RestockCancelResponse);
+}
+
+// The LAST status log. ongoing → arrived → approved, or ongoing → cancelled (context.md Notes 1).
+enum RestockStatus {
+  RESTOCK_STATUS_UNSPECIFIED = 0;
+  RESTOCK_STATUS_ONGOING = 1;
+  RESTOCK_STATUS_ARRIVED = 2;
+  RESTOCK_STATUS_APPROVED = 3;
+  RESTOCK_STATUS_CANCELLED = 4;
+}
+
+message Restock {
+  uint64 id = 1;
+  // The selling team that owns the goods.
+  uint64 team_id = 2;
+  uint64 warehouse_id = 3;
+  uint64 shipping_id = 4;
+  string receipt = 5;
+  uint64 payment_id = 6;
+  uint64 shipping_fee = 7;
+  uint64 additional_shipping_fee = 8;
+  optional string additional_shipping_proof_url = 9;
+  // The supplier's order number — not one of our orders (order-id-adalah-nomor-pesanan-restock).
+  optional string order_id = 10;
+  optional string notes = 11;
+  RestockStatus status = 12;
+  uint64 created_by = 13;
+  google.protobuf.Timestamp created_at = 14;
+  // Σ transaction_items.count, the number of lines, and Σ transaction_items.total.
+  uint64 unit_count = 15;
+  uint64 line_count = 16;
+  uint64 items_total = 17;
+  // When the status moved to arrived / approved / cancelled — from the status log, so a list can show and filter
+  // on the step it is about without reading every log.
+  google.protobuf.Timestamp arrived_at = 18;
+  google.protobuf.Timestamp approved_at = 19;
+  google.protobuf.Timestamp cancelled_at = 20;
+  // The distinct SKUs and suppliers on its lines, in line order — the list names them without a detail read.
+  repeated uint64 sku_ids = 21;
+  repeated uint64 supplier_ids = 22;
+  // The photo of the receipt — a private document_service id, shared with the warehouse at create; a link is minted on
+  // click. Unset = none.
+  optional string receipt_image_url = 23;
+}
+
+// ---------------------------------------------------------------------------- create
+
+message RestockCreateItem {
+  uint64 sku_id = 1 [(buf.validate.field).uint64.gt = 0];
+  uint64 supplier_id = 2 [(buf.validate.field).uint64.gt = 0];
+  uint64 count = 3 [(buf.validate.field).uint64.gt = 0];
+  // What was paid for the line, shipping excluded.
+  uint64 total = 4;
+  // The supplier's store it was bought from; unset = bought offline. Must be a store of supplier_id (restock_flow.md).
+  optional uint64 supplier_channel_id = 5;
+}
+
+// CS or the team's admin. Every item must be the team's own (checked against Product Service), and a
+// receipt already used by a restock that is not cancelled is refused (kunci resi).
+message RestockCreateRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_SELLING_OWNER, ROLE_SELLING_ADMIN, ROLE_SELLING_CS]
+  };
+
+  uint64 team_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 warehouse_id = 2 [(buf.validate.field).uint64.gt = 0];
+  uint64 shipping_id = 3 [(buf.validate.field).uint64.gt = 0];
+  string receipt = 4 [(buf.validate.field).string.min_len = 1];
+  uint64 payment_id = 5 [(buf.validate.field).uint64.gt = 0];
+  uint64 shipping_fee = 6;
+  optional string order_id = 7;
+  repeated RestockCreateItem items = 8 [(buf.validate.field).repeated.min_items = 1];
+  // In context.md's field list and in TRANSACTIONS.notes, absent from the flow's payload — added here.
+  optional string notes = 9 [(buf.validate.field).string.max_len = 500];
+  // foto resi (opsional) — the private document id the screen uploaded.
+  optional string receipt_image_url = 10 [(buf.validate.field).string.max_len = 200];
+}
+
+message RestockCreateResponse {
+  uint64 tx_id = 1;
+}
+
+// ---------------------------------------------------------------------------- list
+
+// `team_id` is the CURRENT team, and its type decides what it sees: a selling team its own restocks
+// (transactions.team_id), a warehouse the restocks coming to it (transactions.warehouse_id).
+message RestockListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  RestockListFilter filter = 2;
+  warehouse.common.v1.CommonPagination page = 3 [(buf.validate.field).required = true];
+}
+
+message RestockListFilter {
+  // Matches the receipt or the supplier's order number.
+  string q = 1 [(buf.validate.field).string.max_len = 100];
+  // Empty = every status.
+  repeated RestockStatus statuses = 2 [(buf.validate.field).repeated.items.enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // The selling team the restock belongs to — a warehouse narrowing its inbound list. 0 = every team.
+  uint64 from_team_id = 3;
+  // The destination warehouse — a selling team narrowing its own list. 0 = every warehouse.
+  uint64 warehouse_id = 4;
+  // The next three match a restock when ANY of its lines carries the id (restock_flow.md "Cari restock"). 0 = any.
+  uint64 sku_id = 5;
+  uint64 supplier_id = 6;
+  uint64 supplier_channel_id = 7;
+  // Paid from this account. 0 = any.
+  uint64 payment_id = 8;
+  // Raised by this user. 0 = anybody.
+  uint64 created_by = 9;
+  // The courier (shipment channel). 0 = any.
+  uint64 shipping_id = 10;
+  // created_at window in unix seconds, both ends inclusive. 0 = no bound on that side.
+  int64 from_unix = 11;
+  int64 to_unix = 12;
+  // On (created_at, id): DESC (the default, UNSPECIFIED too) = newest first, ASC = oldest first.
+  warehouse.common.v1.CommonSortType sort_type = 13 [(buf.validate.field).enum.defined_only = true];
+}
+
+// Sorted by filter.sort_type — newest first by default — then id.
+message RestockListResponse {
+  repeated Restock items = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// The people the "dibuat oleh" filter offers — the distinct created_by on the restocks this team may list, latest first
+// (a-who-filter-lists-the-people-on-its-rows). Ids only; the screen resolves the names.
+message RestockCreatorListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  warehouse.common.v1.CommonPagination page = 2 [(buf.validate.field).required = true];
+}
+
+message RestockCreatorListResponse {
+  repeated uint64 user_ids = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// ---------------------------------------------------------------------------- detail
+
+message RestockDetailRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 tx_id = 2 [(buf.validate.field).uint64.gt = 0];
+}
+
+message RestockItem {
+  // transaction_items.id — what a placement names.
+  uint64 id = 1;
+  uint64 sku_id = 2;
+  uint64 supplier_id = 3;
+  uint64 count = 4;
+  uint64 total = 5;
+  // Frozen at the placement, each rounded down (unset before `approved`).
+  optional uint64 unit_price = 6;
+  optional uint64 unit_shipping_cost = 7;
+  optional uint64 unit_additional_shipping_cost = 8;
+  // The supplier's store the line was bought from; unset = offline.
+  optional uint64 supplier_channel_id = 9;
+}
+
+message RestockStatusLog {
+  RestockStatus status = 1;
+  uint64 created_by = 2;
+  google.protobuf.Timestamp created_at = 3;
+}
+
+enum PlacedKind {
+  PLACED_KIND_UNSPECIFIED = 0;
+  PLACED_KIND_GOOD = 1;
+  PLACED_KIND_BROKEN = 2;
+  PLACED_KIND_LOST = 3;
+}
+
+// Where an item's units went at the placement — a slot, a broken slot, or a lost slot.
+message PlacedLine {
+  uint64 item_id = 1;
+  PlacedKind kind = 2;
+  uint64 count = 3;
+  // Unset for lost: a lost unit is on no rack (hilang-punya-tabel-tanpa-rak).
+  optional uint64 rack_id = 4;
+  optional string rack_name = 5;
+  optional string notes = 6;
+  optional string image_of_proof_url = 7;
+}
+
+message RestockDetailResponse {
+  Restock restock = 1;
+  repeated RestockItem items = 2;
+  // Oldest first.
+  repeated RestockStatusLog logs = 3;
+  // Empty until `approved`.
+  repeated PlacedLine placements = 4;
+}
+
+// ---------------------------------------------------------------------------- arrive
+
+message AdditionalShippingFee {
+  uint64 value = 1;
+  // The courier's note — optional: the warehouse and the team are one management.
+  optional string image_of_proof_url = 2;
+}
+
+// A member of the warehouse marks the parcel arrived: ongoing → arrived.
+message RestockArriveRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN, ROLE_WAREHOUSE_STAFF]
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 tx_id = 2 [(buf.validate.field).uint64.gt = 0];
+  optional AdditionalShippingFee additional_shipping_fee = 3;
+}
+
+message RestockArriveResponse {}
+
+// ---------------------------------------------------------------------------- place
+
+message SlotPlacement {
+  uint64 item_id = 1 [(buf.validate.field).uint64.gt = 0];
+  uint64 count = 2 [(buf.validate.field).uint64.gt = 0];
+  uint64 rack_id = 3 [(buf.validate.field).uint64.gt = 0];
+}
+
+message BrokenSlotPlacement {
+  uint64 item_id = 1 [(buf.validate.field).uint64.gt = 0];
+  uint64 count = 2 [(buf.validate.field).uint64.gt = 0];
+  uint64 rack_id = 3 [(buf.validate.field).uint64.gt = 0];
+  optional string notes = 4;
+  optional string image_of_proof_url = 5;
+}
+
+message LostSlotPlacement {
+  uint64 item_id = 1 [(buf.validate.field).uint64.gt = 0];
+  uint64 count = 2 [(buf.validate.field).uint64.gt = 0];
+  optional string notes = 3;
+}
+
+message Placement {
+  oneof placement {
+    option (buf.validate.oneof).required = true;
+
+    SlotPlacement slot = 1;
+    BrokenSlotPlacement broken = 2;
+    LostSlotPlacement lost = 3;
+  }
+}
+
+// arrived → approved. Per item, the placed units must equal the count it was created with, and every
+// rack must be this warehouse's — anything else refuses the whole request.
+message RestockPlaceRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN, ROLE_WAREHOUSE_STAFF]
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 tx_id = 2 [(buf.validate.field).uint64.gt = 0];
+  repeated Placement placements = 3 [(buf.validate.field).repeated.min_items = 1];
+}
+
+message RestockPlaceResponse {}
+
+// ---------------------------------------------------------------------------- cancel
+
+// Only while `ongoing`, only by the owning team's CS or admin — never the warehouse.
+message RestockCancelRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_SELLING_OWNER, ROLE_SELLING_ADMIN, ROLE_SELLING_CS]
+  };
+
+  uint64 team_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 tx_id = 2 [(buf.validate.field).uint64.gt = 0];
+}
+
+message RestockCancelResponse {}

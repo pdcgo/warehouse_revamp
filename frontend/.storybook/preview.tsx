@@ -33,6 +33,7 @@ import { resetShopEntries } from "./shopEntriesStub";
 import { resetCategoryStub } from "./categoryStub";
 import { resetProductStub } from "./productStub";
 import { resetRestockStub } from "./restockStub";
+import { resetStockStub } from "./stockStub";
 import { resetWarehouseTransferStub } from "./warehouseTransferStub";
 import { resetOpnameStub } from "./opnameStub";
 import { resetFoundRequestStub } from "./foundRequestStub";
@@ -423,6 +424,7 @@ const preview: Preview = {
     resetProductStub();
     // …and the restocks, which every create, edit, sign-for, accept, lost and cancel writes to.
     resetRestockStub();
+    resetStockStub();
     resetWarehouseTransferStub();
     // …and the stock count, which every count, send-back and finalize writes to.
     resetOpnameStub();

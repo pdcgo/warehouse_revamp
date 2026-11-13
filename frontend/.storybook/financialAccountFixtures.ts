@@ -129,6 +129,16 @@ export const financialAccounts: AccountFixture[] = [
     accountNumber: "1370012345678", name: "Mandiri Usaha", holderName: "PT Melati Sejahtera",
     description: "Mandiri — a bank outside the provider list.", operational: false, shopIds: [], reconciledAgo: 6,
   },
+  // ── Toko Anggrek (15) — what stock_thoni's restock is paid from (stockFixtures.ts). Appended, never reordered. ──
+  {
+    id: 1501n, teamId: 15n, type: FinancialAccountType.BANK_ACCOUNT, provider: P.BCA, status: ACTIVE,
+    accountNumber: "5550001111", name: "BCA Anggrek", holderName: "CV Anggrek", description: "Pays the suppliers.",
+    operational: true, shopIds: [],
+  },
+  {
+    id: 1502n, teamId: 15n, type: FinancialAccountType.CASH, provider: P.CASH, status: ACTIVE,
+    accountNumber: "", name: "Kas Anggrek", holderName: "", description: "", operational: false, shopIds: [],
+  },
 ];
 
 // ── The rows ────────────────────────────────────────────────────────────────────────────────────

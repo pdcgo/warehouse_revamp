@@ -142,6 +142,8 @@ export const key = {
   // prefix: an approval moves stock, so it refreshes `inventory` too.
   foundRequests: (teamId: bigint | undefined, params?: Params) => scope("foundRequests", teamId, params),
   suppliers: (teamId: bigint | undefined, params?: Params) => scope("suppliers", teamId, params),
+  stockRacks: (teamId: bigint | undefined, params?: Params) => scope("stockRacks", teamId, params),
+  stockRestocks: (teamId: bigint | undefined, params?: Params) => scope("stockRestocks", teamId, params),
   users: (teamId: bigint | undefined, params?: Params) => scope("users", teamId, params),
   teams: (teamId: bigint | undefined, params?: Params) => scope("teams", teamId, params),
   liability: (teamId: bigint | undefined, params?: Params) => scope("liability", teamId, params),

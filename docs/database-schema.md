@@ -2624,6 +2624,125 @@ whether it is the team's before linking it, and the withdrawal listener trusts s
 
 ---
 
+## stock_service
+
+`backend/services/stock_service/db_migrations/` — design: [business/stock_thoni/model.md](business/stock_thoni/model.md),
+[restock_flow.md](business/stock_thoni/restock_flow.md), [rack_flow.md](business/stock_thoni/rack_flow.md). Thoni's stock design;
+`inventory_service` is a different one and shares no table with it.
+
+```mermaid
+erDiagram
+    stock_transactions ||--|{ stock_transaction_items : "lines"
+    stock_transactions ||--|{ stock_transaction_status_logs : "steps"
+    stock_transaction_items ||--o{ stock_sku_slots : "placed good"
+    stock_transaction_items ||--o{ stock_sku_broken_slots : "placed broken"
+    stock_transaction_items ||--o{ stock_sku_lost_slots : "lost on the way"
+    stock_racks ||--o{ stock_sku_slots : "holds"
+    stock_racks ||--o{ stock_sku_broken_slots : "holds"
+
+    stock_racks {
+        bigserial   id           PK
+        bigint      warehouse_id "a warehouse team"
+        text        name         "UNIQUE (warehouse_id, lower(name))"
+        text        image_url    "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    stock_transactions {
+        bigserial   id                            PK
+        text        type                          "restock or return - only restock is written"
+        bigint      created_by                    "the user who raised it"
+        bigint      team_id                       "the selling team"
+        bigint      warehouse_id                  "where it goes"
+        bigint      shipping_id                   "the courier"
+        text        receipt                       "kunci resi - one live restock per receipt, case-blind"
+        bigint      shipping_fee
+        bigint      additional_shipping_fee       "the courier's extra charge, at Mark Arrived"
+        text        additional_shipping_proof_url "nullable"
+        text        receipt_image_url             "the receipt photo - a private document id, nullable"
+        text        order_id                      "the supplier's order number, nullable"
+        text        notes                         "nullable"
+        bigint      payment_id                    "nullable"
+        boolean     publish_created               "never set yet - events not published"
+        boolean     publish_cancelled
+        boolean     publish_billed
+        timestamptz created_at
+    }
+    stock_transaction_status_logs {
+        bigserial   id         PK
+        bigint      tx_id      FK
+        text        status     "ongoing, arrived, approved, cancelled - the newest row is the status"
+        bigint      created_by "the PIC"
+        timestamptz created_at
+    }
+    stock_transaction_items {
+        bigserial id          PK
+        bigint    tx_id       FK
+        bigint    sku_id      "a product id"
+        bigint    team_id
+        bigint    supplier_id
+        bigint    supplier_channel_id "the supplier store it was bought from, nullable = offline"
+        bigint    count       "greater than 0"
+        bigint    total       "what the units cost together, shipping excluded"
+    }
+    stock_sku_statements {
+        bigserial   id            PK
+        bigint      sku_id        "UNIQUE (sku_id, warehouse_id)"
+        bigint      warehouse_id
+        bigint      stock_ongoing
+        bigint      stock_ready
+        bigint      stock_lost
+        bigint      stock_broken
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    stock_sku_slots {
+        bigserial id                            PK
+        bigint    count
+        bigint    sku_id
+        bigint    supplier_id
+        bigint    tx_id                         FK
+        bigint    tx_item_id                    FK
+        bigint    warehouse_id
+        bigint    rack_id                       FK
+        bigint    team_id
+        bigint    unit_price                    "line total / line count, floor"
+        bigint    unit_shipping_cost            "shipping fee / all units, floor"
+        bigint    unit_additional_shipping_cost "extra charge / all units, floor"
+    }
+    stock_sku_broken_slots {
+        bigserial id                 PK
+        bigint    tx_item_id         FK
+        bigint    rack_id            FK
+        bigint    count
+        text      notes              "nullable"
+        text      image_of_proof_url "nullable"
+    }
+    stock_sku_lost_slots {
+        bigserial id         PK
+        bigint    tx_item_id FK
+        bigint    count
+        text      notes      "nullable"
+    }
+```
+
+- **Every table is prefixed `stock_`.** All services share one database, and model.md's own names (`racks`, `transactions`)
+  are too generic to be safe there.
+- **The status is the newest `stock_transaction_status_logs` row** — there is no status column on the transaction.
+- **The receipt / order-number search has a trigram index** (`00003`, GIN on `lower(receipt)` and `lower(order_id)`), so
+  RestockList's `LIKE '%term%'` does not read every restock in scope. The extension `pg_trgm` is created `IF NOT EXISTS`
+  and never dropped — it is the database's, not this service's
+  ([cari-resi-memakai-indeks-trigram](business/stock_thoni/context_decision.md#cari-resi-memakai-indeks-trigram)).
+- **`stock_sku_statements` is a summary**, written one statement per SKU in `sku_id` order with the arithmetic in SQL
+  (kunci sku_statement). Create adds to `stock_ongoing`; Place moves the units to ready / broken / lost; Cancel takes
+  them off. No CHECK on its figures: it may drift until the reconcile (not built) corrects it.
+- **`tx_item_id` on the three slot tables is not in model.md.** One restock may carry the same SKU from the same supplier
+  on two lines, so a slot names the line it was placed from. The broken and lost slots carry the same sku/team/supplier/
+  warehouse/unit-cost columns as `stock_sku_slots` (left out of the diagram).
+- **Not here yet:** the return-only columns (`ref_order_id`, `return_source`, `take_ref`, `origin_sku_id`,
+  `origin_slot_id`, `publish_approved`) and `ORDER_TAKES` / `ORDER_SLOT_MAP` — they come with the return and order-take
+  slices ([mulai-dari-restock-dan-rak](business/stock_thoni/context_decision.md#mulai-dari-restock-dan-rak)).
+
 ## supplier_service
 
 `backend/services/supplier_service/db_migrations/` — the suppliers a selling team buys from, and the online stores

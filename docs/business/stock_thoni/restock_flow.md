@@ -128,6 +128,7 @@ flowchart TB
         uint64 supplier_id = 2 [(buf.validate.field).uint64.gt = 0];
         uint64 count = 3 [(buf.validate.field).uint64.gt = 0];
         uint64 total = 4 [(buf.validate.field).uint64.gte = 0]; // total saat belanja exclude ongkir
+        optional uint64 supplier_channel_id = 5;   // toko supplier tempat beli, kosong = offline
     }
 
     message CreateRestockPayload {
@@ -141,6 +142,8 @@ flowchart TB
         uint64          shipping_fee = 6 [(buf.validate.field).uint64.gte = 0];
         optional string order_id = 7;
         repeated Item   items = 8 [(buf.validate.field).repeated.min_items = 1];
+        optional string notes = 9;                 // sudah ada di context.md, tapi belum di payload
+        optional string receipt_image_url = 10;    // foto resi
     }
     ```
 
@@ -155,6 +158,8 @@ flowchart TB
 
     Pada tahap ini periksa satu per satu item yang dibawa oleh payload, pastikan semua item yang di-restock milik team si pembuat request. Jika ada salah satu saja item bukan milik team nya maka tolak. Mekanisme pengecekan dengan membandingkan response dari product service dengan `CreateRestockPayload.team_id`.
 
+    kalau `supplier_channel_id` diisi, toko itu harus milik `supplier_id` di baris yang sama; tanyakan ke Supplier Service, kalau bukan maka tolak
+
 - Resi sedang dipakai?
 
     Buat DB Transaction dengan `kunci resi`. Pastikan jika resi belum pernah ada maka loloskan, jika resi sudah pernah ada maka check pada table log jika status terakhir transaksi yang ditemukan adalah `cancelled` maka loloskan selain status itu maka tolak.
@@ -166,6 +171,7 @@ flowchart TB
     - buat relasi ke table `TRANSACTION_ITEMS` dengan item terlampir `team_id` = `payload.team_id`.
     - `kunci sku_statement`, jika data terkait belum ada maka buat baru, jika sudah ada maka increment `stock_ongoing`
       dengan masing-masing `Item.count`
+    - simpan `receipt_image_url` di `transactions`, dan `supplier_channel_id` di `transaction_items`
 
 - DB Transaction — kunci resi
 
@@ -464,3 +470,24 @@ flowchart TB
     // kalau publish_created masih false: jangan kirim sekarang — tugas berkala
     // akan mengirim created dulu, baru cancelled
     ```
+
+- Cari restock
+
+    Bisa dilakukan semua anggota tim (CS, admin, owner) dan semua anggota gudang. Tambahkan support paginasi.
+
+    Filter yang diperlukan:
+    - resi atau order id supplier (sudah ada)
+    - status (sudah ada)
+    - tim pengirim — hanya sisi gudang (sudah ada)
+    - gudang tujuan — hanya sisi tim
+    - produk — restock yang memuat sku ini di salah satu barisnya
+    - supplier — restock yang memuat supplier ini di salah satu barisnya
+    - toko supplier — restock yang memuat toko ini di salah satu barisnya
+    - dibayar dari (rekening)
+    - dibuat oleh
+    - kurir
+    - rentang tanggal dibuat
+
+    Sorting yang diperlukan:
+    - `(created_at, id)` terbaru dulu (default)
+    - `(created_at, id)` terlama dulu — untuk mengejar kiriman yang lama belum sampai

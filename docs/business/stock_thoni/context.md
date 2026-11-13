@@ -37,6 +37,7 @@ Pemilik SKU membuat transaksi restock, kemudian mengisi field yang dibutuhkan:
 - jasa kirim
 - metode pembayaran (ketika belanja barang yang akan di restock)
 - resi
+- foto resi (opsional)
 - order id (opsional)
 - ongkir (opsional)
 - catatan (opsional)

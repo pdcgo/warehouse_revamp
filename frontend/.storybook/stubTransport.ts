@@ -18,6 +18,7 @@ import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 
 import { CategoryService } from "../src/gen/warehouse/category/v1/category_pb";
 import { DocumentResourceType, DocumentService } from "../src/gen/warehouse/document/v1/document_pb";
+import { documentShares } from "./documentShares";
 import { ExpenseKind, ExpenseService } from "../src/gen/warehouse/expense/v1/expense_pb";
 import { InventoryService } from "../src/gen/warehouse/inventory/v1/inventory_pb";
 import { RackService } from "../src/gen/warehouse/inventory/v1/rack_pb";
@@ -124,6 +125,9 @@ import { warehouseProductSearch } from "./warehouseProductSearchStub";
 import { warehouseStockList } from "./warehouseStockListStub";
 import { FoundRequestService } from "../src/gen/warehouse/inventory/v1/found_request_pb";
 import { rackService } from "./rackStub";
+import { stockRackService, stockRestockService } from "./stockStub";
+import { RackService as StockRackService } from "../src/gen/warehouse/stock/v1/rack_pb";
+import { RestockService as StockRestockService } from "../src/gen/warehouse/stock/v1/restock_pb";
 import { returnConfigurationService } from "./returnConfigurationStub";
 import { orderReturnAccept, orderStatusChange, readsOrder, returnLabelsOf, scenarioStatus } from "./returnAcceptStub";
 import { orderByExternalRefs, orderDraftByExternalRefs } from "./duplicateRefStub";
@@ -761,6 +765,7 @@ export function stubUploads() {
   }
   pendingUploads.clear();
   uploadedDocs.clear();
+  documentShares.length = 0;
   uploadSeq = 0;
 
   // Wrapped ONCE and kept: re-wrapping per story would nest a wrapper around a wrapper each time.
@@ -1126,6 +1131,9 @@ export const transport = createRouterTransport(({ service }) => {
   // The rack registry (scoped by the warehouse, as the server is), Rack detail's reads and the two prototype writes —
   // rackStub.ts plays them, writeable, with the placement decisions.
   service(RackService, rackService);
+  // stock_service — Thoni's design (docs/business/stock_thoni), a PROTOTYPE: stockStub.ts is its only implementation.
+  service(StockRackService, stockRackService);
+  service(StockRestockService, stockRestockService);
   service(TeamReturnConfigurationService, returnConfigurationService);
   service(WarehouseFeeService, warehouseFeeService);
   service(WarehouseInfoService, warehouseInfoService);
@@ -2191,8 +2199,11 @@ export const transport = createRouterTransport(({ service }) => {
       };
     },
     // A payment's proof is SHARED with the creditor as it is uploaded (useProofUpload). The stub has
-    // no reader ACL to widen, so the share only has to succeed.
-    shareDocument: () => ({}),
+    // no reader ACL to widen, so the share only has to succeed — and is noted, for a stub that asks (stockStub).
+    shareDocument: (req) => {
+      documentShares.push({ documentId: req.documentId, withTeamId: req.withTeamId });
+      return {};
+    },
     // A document uploaded in this story opens its own bytes; a fixture id (a proof the fixtures name)
     // gets a placeholder, as before.
     getDownloadUrl: (req) => ({

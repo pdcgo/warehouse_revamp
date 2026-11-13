@@ -100,3 +100,26 @@ export const AShortValueUnderACapHasNoTooltip: Story = {
     await expect(within(document.body).queryByTestId("copy-whole")).toBeNull();
   },
 };
+
+/**
+ * THE SEARCHED PIECE IS MARKED (owner, on the restock list: *"huruf2 nya ada di kolom pencarian dia ter highlight"*) —
+ * every place it sits, case-blind, the same contains-match the list searched.
+ */
+export const HighlightsEveryPlaceTheTermSits: Story = {
+  args: { value: "AB-ab-xab", mono: true, highlight: "ab" },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect([...canvasElement.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["AB", "ab", "ab"]),
+    );
+    // Bold as well as yellow (owner: *"buat highlight nya bold"*).
+    await expect(getComputedStyle(canvasElement.querySelector("mark")!).fontWeight).toBe("700");
+  },
+};
+
+/** A term with `/` or `-` is matched as typed, never read as a pattern — an order id is full of them. */
+export const ATermWithSlashesIsMatchedAsTyped: Story = {
+  args: { value: "INV/2026/11/0042", highlight: "6/11" },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect([...canvasElement.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["6/11"]));
+  },
+};

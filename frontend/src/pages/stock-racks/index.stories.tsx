@@ -1,0 +1,158 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+
+import { asTeam } from "../../../.storybook/pageStory";
+import { asRole } from "../../../.storybook/sessionScenario";
+import { STOCK_TEAM, STOCK_WAREHOUSE } from "../../../.storybook/stockFixtures";
+import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { StockRacksPage } from "./index";
+
+// ⚠ PROTOTYPE for design_accept — stock_thoni's racks (docs/business/stock_thoni/rack_flow.md), served by stock_service's
+// RackService, which only .storybook/stockStub.ts answers. Gudang Pusat (11): A-01 holds 60, A-02 holds 38 good + 2 broken,
+// B-01 holds 29 — all from restock 603's placement; A-03, B-02 and A-1 are empty. Gudang Cabang's A-01 (511) never shows.
+
+function standingIn(teamId: bigint, role: Role) {
+  return () => {
+    asTeam(teamId)();
+    asRole(role)();
+  };
+}
+
+const meta = {
+  title: "Pages/Stock/Racks",
+  component: StockRacksPage,
+  parameters: { signedIn: true },
+  beforeEach: standingIn(STOCK_WAREHOUSE, Role.WAREHOUSE_ADMIN),
+} satisfies Meta<typeof StockRacksPage>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+async function loaded(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await canvas.findByTestId("rack-row-501", {}, { timeout: 4000 });
+  return canvas;
+}
+
+const rowIds = (canvas: ReturnType<typeof within>) =>
+  canvas.getAllByTestId(/^rack-row-\d+$/).map((el: HTMLElement) => el.getAttribute("data-testid")!.replace("rack-row-", ""));
+
+// ── The states worth looking at ─────────────────────────────────────────────────────────────────
+
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    // Another warehouse's rack of the same name is never here (nama-rak-unik-per-gudang is per warehouse).
+    await expect(canvas.queryByTestId("rack-row-511")).toBeNull();
+    // An empty rack says so under its name; one holding something does not.
+    await expect(canvas.getByTestId("rack-empty-505")).toBeVisible();
+    await expect(canvas.queryByTestId("rack-empty-501")).toBeNull();
+  },
+};
+
+// A phone reads each rack as a block — its name, then what it holds as one line; the sort moves to the filter sheet.
+export const Mobile: Story = {
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(within(canvas.getByTestId("racks-table")).queryAllByRole("columnheader")).toHaveLength(0);
+    await expect(canvas.getByTestId("rack-holds-502")).toHaveTextContent("1 SKU · 40 units");
+    await expect(canvas.getByTestId("rack-holds-505")).toHaveTextContent("0 SKUs · 0 units");
+    await expect(canvas.getByTestId("rack-empty-505")).toHaveTextContent("Empty");
+  },
+};
+
+// A staff member searches racks but never adds or renames one (only the warehouse admin does).
+export const StaffOnlySearches: Story = {
+  beforeEach: standingIn(STOCK_WAREHOUSE, Role.WAREHOUSE_STAFF),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.queryByTestId("open-create-rack")).toBeNull();
+    await expect(canvas.queryByTestId("edit-rack-501")).toBeNull();
+  },
+};
+
+// Racks belong to a warehouse — a selling team is told so instead of shown an empty list.
+export const ASellingTeamHasNoRacks: Story = {
+  beforeEach: standingIn(STOCK_TEAM, Role.SELLING_OWNER),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByTestId("racks-warehouse-only");
+  },
+};
+
+// ── The rules worth failing on ──────────────────────────────────────────────────────────────────
+
+// isi-rak-menjumlah-baik-dan-rusak: A-02 holds 38 good and 2 broken — it shows 40.
+export const BrokenUnitsCountOnTheirRack: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.getByTestId("rack-sku-sum-502")).toHaveTextContent("40");
+    await expect(canvas.getByTestId("rack-sku-count-502")).toHaveTextContent("1");
+  },
+};
+
+// "Hanya rak kosong": the three empty racks, nothing else.
+export const EmptyOnlyFindsTheEmptyRacks: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByText("Empty racks only"));
+    await waitFor(() => expect(canvas.queryByTestId("rack-row-501")).toBeNull());
+    await expect(rowIds(canvas).sort()).toEqual(["503", "505", "506"]);
+  },
+};
+
+// Sorted by units, the fullest rack comes first; ties end on id (urutan-rak-diakhiri-id).
+export const SortByUnitsPutsTheFullestFirst: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("rack-sort-sku-sum"));
+    await waitFor(() => expect(rowIds(canvas).slice(0, 3)).toEqual(["501", "502", "504"]));
+  },
+};
+
+// nama-rak-unik-per-gudang: "a-01" is A-01 whatever its case — refused, and the form says why.
+export const ANameIsUniqueInItsWarehouse: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("open-create-rack"));
+
+    const name = await screen.findByTestId("rack-name");
+    await waitFor(() => expect(name).toBeVisible());
+    await userEvent.type(name, "a-01", { delay: 40 });
+    await userEvent.click(screen.getByTestId("submit-rack"));
+
+    await expect(await screen.findByTestId("rack-form-error")).toHaveTextContent("already exists");
+  },
+};
+
+export const ANewRackAppears: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("open-create-rack"));
+
+    const name = await screen.findByTestId("rack-name");
+    await waitFor(() => expect(name).toBeVisible());
+    await userEvent.type(name, "C-01", { delay: 40 });
+    await userEvent.click(screen.getByTestId("submit-rack"));
+
+    await waitFor(() => expect(canvas.getByText("C-01")).toBeVisible());
+  },
+};
+
+// Renaming keeps the rack — what it holds stays with it.
+export const RenamingKeepsWhatItHolds: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("edit-rack-502"));
+
+    const name = await screen.findByTestId("rack-name");
+    await waitFor(() => expect(name).toBeVisible());
+    await userEvent.clear(name);
+    await userEvent.type(name, "A-02-ATAS", { delay: 40 });
+    await userEvent.click(screen.getByTestId("submit-rack"));
+
+    const row = canvas.getByTestId("rack-row-502");
+    await waitFor(() => expect(row).toHaveTextContent("A-02-ATAS"));
+    await expect(canvas.getByTestId("rack-sku-sum-502")).toHaveTextContent("40");
+  },
+};

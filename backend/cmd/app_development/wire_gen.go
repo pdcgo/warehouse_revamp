@@ -19,6 +19,7 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/settlement_importer_service/settlement_importer_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/settlement_service/settlement_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/shipment_service/shipment_v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/stock_service/stock_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/supplier_service/supplier_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/team_service/team_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/user_v1"
@@ -114,11 +115,16 @@ func InitializeApp() (*App, error) {
 	goodsReader := NewSupplierGoodsReader(inventory_v1Service)
 	supplier_v1ExportStore := NewSupplierExportStore(config, mainInternalHTTPClient, documentServiceClient, product_v1Service)
 	supplier_v1Service := supplier_v1.NewService(db, sellingTeams, supplier_v1ReplayBroker, goodsReader, supplier_v1ExportStore)
+	productOwners := NewStockProductOwners(product_v1Service)
+	stock_v1TeamTypeReader := NewStockTeamTypes(teamServiceClient)
+	stock_v1PayingAccounts := NewStockPayingAccounts(financial_account_v1Service)
+	supplierStores := NewStockSupplierStores(supplierClients)
+	stock_v1Service := stock_v1.NewService(db, productOwners, stock_v1TeamTypeReader, stock_v1PayingAccounts, supplierStores)
 	store := NewAgentStore(db)
 	agentService := user_v1.NewAgentService(db, store, roleResolver)
 	agentEndpoints := NewAgentEndpoints(config, store, mainInternalHTTPClient)
 	access_interceptorsTeamKinds := NewTeamKinds(db)
-	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, supplier_v1Service, warehouse_v1Service, agentService, store, agentEndpoints, access_interceptorsTeamKinds, docstoreConfig, roleResolver, signer)
+	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, supplier_v1Service, warehouse_v1Service, stock_v1Service, agentService, store, agentEndpoints, access_interceptorsTeamKinds, docstoreConfig, roleResolver, signer)
 	if err != nil {
 		return nil, err
 	}

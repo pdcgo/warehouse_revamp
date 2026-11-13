@@ -21,6 +21,8 @@ import { RestockRequestService } from "../gen/warehouse/inventory/v1/restock_req
 import { WarehouseTransferService } from "../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { OpnameService } from "../gen/warehouse/inventory/v1/opname_pb";
 import { FoundRequestService } from "../gen/warehouse/inventory/v1/found_request_pb";
+import { RackService as StockRackService } from "../gen/warehouse/stock/v1/rack_pb";
+import { RestockService as StockRestockService } from "../gen/warehouse/stock/v1/restock_pb";
 import { SupplierService } from "../gen/warehouse/supplier/v1/supplier_pb";
 import { SupplierChannelService } from "../gen/warehouse/supplier/v1/supplier_channel_pb";
 import { SupplierAnalyticService } from "../gen/warehouse/supplier/v1/supplier_analytic_pb";
@@ -88,6 +90,9 @@ export const opnameClient = createClient(OpnameService, transport);
 // A found at the shelf waiting for the warehouse Owner or Admin (an-adjust-found-waits-for-the-owner-or-admin) — a
 // PROTOTYPE until design_accept: the server answers Unimplemented, Storybook's stub (foundRequestStub.ts) plays it.
 export const foundRequestClient = createClient(FoundRequestService, transport);
+// stock_service — Thoni's design (docs/business/stock_thoni), served by backend/services/stock_service.
+export const stockRackClient = createClient(StockRackService, transport);
+export const stockRestockClient = createClient(StockRestockService, transport);
 // Global reference data — regions are the same for everyone, so no team travels with these calls.
 export const regionClient = createClient(RegionService, transport);
 export const expenseClient = createClient(ExpenseService, transport);

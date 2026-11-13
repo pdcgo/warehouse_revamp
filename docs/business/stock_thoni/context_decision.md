@@ -202,6 +202,16 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [retur-dibatalkan-oleh-order-service](#retur-dibatalkan-oleh-order-service) | retur dibatalkan Order Service, hanya saat `ongoing`, tanpa kabar — sesudahnya order boleh dibuatkan retur baru |
 | [rpc-hanya-menerima-type-miliknya](#rpc-hanya-menerima-type-miliknya) | setiap RPC mencari transaksi dengan `type` miliknya, `type` lain dijawab `NotFound` |
 | [webhook-batal-melewati-take-yang-diretur](#webhook-batal-melewati-take-yang-diretur) | webhook batal order tidak mengembalikan stok take yang punya retur bukan `cancelled` — catat error, balas sukses |
+| [kode-di-stock-service-baru](#kode-di-stock-service-baru) | kode stock_thoni di `stock_service` dan `warehouse.stock.v1`; `inventory_service` tidak disentuh |
+| [layar-dulu-di-storybook](#layar-dulu-di-storybook) | layar dan stub di Storybook lebih dulu; backend sesudah layar diterima |
+| [mulai-dari-restock-dan-rak](#mulai-dari-restock-dan-rak) | potongan pertama restock dan rak; retur, take, adjustment menyusul |
+| [tampilan-ikut-layar-yang-ada](#tampilan-ikut-layar-yang-ada) | layar stock_thoni memakai bentuk layar restock dan rak yang sudah ada, logikanya tetap alur Anda |
+| [dibayar-dari-rekening-operasional-tim](#dibayar-dari-rekening-operasional-tim) | `payment_id` = id rekening operasional aktif milik tim, sama dengan restock yang sudah ada |
+| [baris-menyebut-toko-dan-restock-menyimpan-foto-resi](#baris-menyebut-toko-dan-restock-menyimpan-foto-resi) | toko supplier per baris dan foto resi per restock, keduanya opsional |
+| [cari-restock-memfilter-dan-mengurutkan](#cari-restock-memfilter-dan-mengurutkan) | daftar restock: 11 filter, urut terbaru atau terlama dulu |
+| [cari-resi-memakai-indeks-trigram](#cari-resi-memakai-indeks-trigram) | pencarian resi / order id diberi indeks trigram, dibuat sekarang selagi tabel kecil |
+| [resi-dicari-persis-bukan-mirip](#resi-dicari-persis-bukan-mirip) | pencarian resi / order id mencocokkan potongan persis, tidak tahan salah ketik |
+| [pencarian-menyorot-potongan-yang-cocok](#pencarian-menyorot-potongan-yang-cocok) | di daftar restock, potongan resi / order id yang dicari ditandai kuning |
 
 ---
 
@@ -5988,3 +5998,250 @@ flowchart LR
 alur order: order hanya bisa dibatalkan dari `pending` ([order/context.md](../order/context.md) baris 162), retur hanya dari `shipping` ke
 atas. Webhook yang sampai di cabang ini berarti Order Service mengirim pesan yang salah, dan error yang dicatat menjadi jejaknya —
 tertulis di [order_creation_provide.md](./order_creation_provide.md) *Mencari di ORDER SLOT MAP*.
+
+---
+
+## kode-di-stock-service-baru
+
+> Chat 2026-11-12 — *"point 1 buat folder baru "stock_service""*. Sesuai rekomendasi (A).
+
+**Putusannya.** Kode stock_thoni tinggal di `backend/services/stock_service/`, proto di `proto/warehouse/stock/v1/`. `inventory_service`
+tidak disentuh, dan order tetap memakainya sampai tim memutuskan pindah.
+
+| | `inventory_service` | `stock_service` |
+| --- | --- | --- |
+| desain | lain, bukan stock_thoni | [context.md](./context.md) dan alur-alurnya |
+| dipakai order | ya, hari ini | belum — pindahnya keputusan tim |
+
+---
+
+## layar-dulu-di-storybook
+
+> Chat 2026-11-12 — *"poin 2 saya ikut yang sudah ada"*: [development_lifecycle.md](../../development_lifecycle.md), *Implementation Analysis*.
+
+**Putusannya.** Layar dibangun lebih dulu di Storybook dengan stub, kontraknya diturunkan dari layar itu. Backend dan migration baru
+dibuat sesudah Anda menerima layarnya.
+
+```mermaid
+flowchart LR
+  A["layar + stub di Storybook"] --> B{"Anda terima?"}
+  B --"ya"--> C["backend + migration stock_service"]
+  B --"tidak"--> A
+```
+
+---
+
+## mulai-dari-restock-dan-rak
+
+> Chat 2026-11-12 — *"poin 3 saya ikut flow kamu"*. Sesuai rekomendasi.
+
+**Putusannya.** Potongan pertama: [restock_flow.md](./restock_flow.md) dan [rack_flow.md](./rack_flow.md). Retur, take order, dan adjustment
+menyusul — retur menunggu kontrak Order Service, take menunggu order pindah service, adjustment belum ditulis.
+
+---
+
+## tampilan-ikut-layar-yang-ada
+
+> Chat 2026-11-12 — *"saya ingin tampilannya ikut yang sudah ada, tugas kamu menyesuaikan UI yang sudah ada dengan Logic Flow saya"*.
+> Ini mengubah sebagian [inventory-heri-diabaikan-di-thoni](#inventory-heri-diabaikan-di-thoni): **bentuk layar** boleh diambil,
+> **logika** tetap tidak.
+
+**Putusannya.** Layar stock_thoni dibangun dari bentuk layar restock dan rak yang sudah ada di aplikasi — daftar, halaman detail
+bersection, form, dan layar penerimaan. Yang mengisi layar itu adalah alur Anda: status `ongoing → arrived → approved` atau `cancelled`,
+kunci resi, Tandai Tiba dengan ongkir tambahan, dan Penempatan baik / rusak / hilang per rak.
+
+| diambil dari layar yang ada | tetap dari alur Anda |
+| --- | --- |
+| tata letak, kolom, section, komponen bersama | status, aturan, payload, siapa boleh apa |
+| | RPC `stock_service` — layar yang ada tetap memakai `inventory_service` |
+
+Yang tidak ada di alur Anda tidak ikut dibawa: ubah restock, tandai hilang, label, COD, struk, detail rak.
+Layar `inventory` yang lama tidak diubah, supaya merge dari `backup/inventory` tidak berbenturan.
+
+```mermaid
+flowchart LR
+  A["bentuk layar restock + rak yang ada"] --> C["layar stock_thoni"]
+  B["restock_flow.md + rack_flow.md"] --> C
+  C --> D["stock_service"]
+```
+
+---
+
+## dibayar-dari-rekening-operasional-tim
+
+> Chat 2026-11-12 — *"samakan dengan mekanisme restock yang sudah ada bisa?? bagian "Dibayar dari" - nya."* Menjawab bagian yang
+> belum diputuskan di [cara-bayar-dirujuk-lewat-payment-id](#cara-bayar-dirujuk-lewat-payment-id): id itu merujuk ke mana.
+
+**Putusannya.** `payment_id` adalah id **rekening keuangan tim** (Finance → Accounts), dan hanya rekening yang **aktif dan
+operasional** milik tim itu yang boleh membayar restock — sama dengan restock yang sudah ada.
+
+| | aturan |
+| --- | --- |
+| form | hanya rekening operasional yang ditawarkan; kalau cuma satu, langsung terpilih |
+| `RestockCreate` | rekening tim lain, tidak dikenal, diarsip, atau bukan operasional → ditolak (`FailedPrecondition`) |
+| saldo rekening | berkurang lewat kabar *restock created* — ⛔ belum dibangun, ikut `kirim kabar` |
+
+```mermaid
+flowchart LR
+  CS["CS memilih rekening"] --> R["RestockCreate"]
+  R -->|"tanya"| F["financial_account_service"]
+  F -->|"aktif + operasional"| OK["restock dibuat, payment_id disimpan"]
+  F -->|"selain itu"| NO["ditolak"]
+  OK -.->|"kirim kabar — belum"| SALDO["saldo rekening berkurang"]
+```
+
+---
+
+## baris-menyebut-toko-dan-restock-menyimpan-foto-resi
+
+> Chat 2026-11-13 — *"saya ingin menyimpan referensi toko supplier id dan image dari resi"*, lalu Anda menulisnya di
+> [restock_flow.md](./restock_flow.md) (`Item.supplier_channel_id`, `receipt_image_url`, aturan toko), [model.md](./model.md) dan
+> [context.md](./context.md).
+
+**Putusannya.**
+
+| | isi | aturan |
+| --- | --- | --- |
+| `transaction_items.supplier_channel_id` | toko supplier tempat beli | opsional — kosong = beli offline; kalau diisi, harus toko milik `supplier_id` baris itu, ditanyakan ke Supplier Service |
+| `transactions.receipt_image_url` | foto resi | opsional |
+
+**Cara pembuatannya** (bukan keputusan bisnis, dicatat supaya tidak ditebak ulang):
+
+- Foto resi diunggah sebagai **dokumen privat** (resi memuat alamat), lalu dibagikan ke gudang tujuan sebelum restock dibuat.
+  Kolom `receipt_image_url` berisi **id dokumen**, bukan URL. Link dibuat saat diklik.
+- Toko yang sudah dihapus dianggap tidak dikenal, jadi barisnya ditolak.
+
+```mermaid
+flowchart LR
+  CS["CS memilih supplier + toko, melampirkan foto resi"] --> U["foto diunggah, dibagikan ke gudang"]
+  U --> R["RestockCreate"]
+  R -->|"tanya"| SU["Supplier Service: toko milik supplier baris itu?"]
+  SU -->|"ya"| OK["disimpan"]
+  SU -->|"bukan"| NO["ditolak"]
+```
+
+---
+
+## cari-restock-memfilter-dan-mengurutkan
+
+> Chat 2026-11-13 — *"filter apa saja yang mungkin berguna di halaman restock thoni bagian selling?"*, lalu *"oke tambahkan
+> semuanya"*, dan Anda menulis bagian **Cari restock** di [restock_flow.md](./restock_flow.md).
+
+**Putusannya.** Satu RPC daftar untuk kedua sisi, semua filter opsional (kosong = semua):
+
+| filter | arti |
+| --- | --- |
+| resi / order id, status, tim pengirim | sudah ada sebelumnya; tim pengirim hanya sisi gudang |
+| gudang tujuan | hanya sisi tim |
+| produk, supplier, toko supplier | restock yang memuat nilai itu di **salah satu** barisnya |
+| dibayar dari, dibuat oleh, kurir | kolom di `transactions` |
+| rentang tanggal | `created_at`, kedua ujung ikut |
+| urutan | `(created_at, id)` terbaru dulu (default) atau terlama dulu |
+
+**Cara pembuatannya** (bukan keputusan bisnis, dicatat supaya tidak ditebak ulang):
+
+- "Dibuat oleh" menawarkan orang yang **ada di baris** daftar itu, termasuk mantan anggota — aturan sistem
+  [a-who-filter-lists-the-people-on-its-rows](../user/context_decision.md#a-who-filter-lists-the-people-on-its-rows). Untuk itu
+  ditambah satu RPC kecil, `RestockCreatorList`.
+- Filter supplier memakai pemilih supplier **milik tim sendiri**. Baris yang dibeli dari supplier tim lain belum bisa dicari
+  lewat filter ini (`shortcut:` di kode).
+- Filter toko baru muncul setelah supplier dipilih, berisi toko supplier itu.
+- Urutan: di layar lebar lewat judul kolom *Dibuat*; di HP lewat lembar Filter.
+- Kolom *Supplier* di daftar kini hanya nama supplier. Baris daftar tidak membawa toko, jadi tulisan "beli offline" di sana
+  selalu menebak; toko setiap baris ada di halaman detail.
+
+```mermaid
+flowchart LR
+  L["layar daftar restock"] -->|"filter + urutan"| R["RestockList"]
+  L -->|"siapa saja pembuatnya"| C["RestockCreatorList"]
+  R --> T["stock_transactions"]
+  R -->|"produk, supplier, toko: ada di salah satu baris"| I["stock_transaction_items"]
+  C --> T
+```
+
+---
+
+## cari-resi-memakai-indeks-trigram
+
+> Chat 2026-11-13 — *"pencarian by resi / order id berpotensi lemot?"*, lalu *"jika pakai pg_trgm apakah aman?"*, lalu
+> *"apa kamu bisa implementasi sekarang, dan catat di decision?"*
+
+**Putusannya.** Pencarian resi / order id di daftar restock ("mengandung", `LIKE '%kata%'`) diberi **indeks trigram**
+(`pg_trgm`, GIN pada `lower(receipt)` dan `lower(order_id)`) — migration `00003` stock_service. Cara mencarinya tidak
+berubah; hasilnya sama, hanya lebih cepat.
+
+**Kenapa.** Tanpa indeks, setiap pencarian membaca semua restock tim itu satu per satu. Diukur pada 500 ribu restock palsu
+(Postgres lokal, tabel coba-coba yang lalu dihapus):
+
+| kasus | tanpa indeks | dengan indeks |
+| --- | --- | --- |
+| tim selling, 50 ribu restock, kata spesifik | ±45 ms | ±0,6 ms |
+| gudang, 200 ribu restock masuk, kata spesifik | ±150 ms | ±0,7 ms |
+| kata yang cocok ke hampir semua (`jx0`) | 19 / 150 ms | sama — Postgres tidak memakai indeks |
+| tambah 1.000 restock | — | +77 ms total (±0,08 ms per restock) |
+| ukuran | — | indeks 66 MB untuk tabel 80 MB |
+
+**Kenapa sekarang, bukan nanti.** Selama indeks dibangun, restock baru menunggu. Sekarang tabelnya hampir kosong
+(milidetik); di 500 ribu baris ±10 detik, dan migration-nya harus ditulis dengan `CREATE INDEX CONCURRENTLY` di luar
+transaksi goose.
+
+**Batasnya.** Kata kurang dari 3 huruf tidak terbantu indeks — tetap benar, hanya cara lama. `pg_trgm` dibuat
+`IF NOT EXISTS` dan tidak pernah dihapus saat rollback: ia milik database, layanan lain (selling_service) juga memakainya.
+Belum dicek di produksi: versi Postgres (perlu 13+), apakah `pg_trgm` tersedia, dan hak akun migration.
+
+```mermaid
+flowchart LR
+  K["kata yang diketik"] --> P{"3 huruf atau lebih, dan cukup spesifik?"}
+  P -->|"ya"| G["indeks trigram - langsung ke restock yang cocok"]
+  P -->|"tidak"| T["indeks tim - baca restock tim itu satu per satu, seperti dulu"]
+  G --> H["hasil yang sama"]
+  T --> H
+```
+
+---
+
+## resi-dicari-persis-bukan-mirip
+
+> Chat 2026-11-13 — *"ada data resi "SICEPAT-DEV-0003" ketika saya cari "sicept" kok gak ketemu?"*; saran: tetap cocok
+> persis — *"ok saya setuju"*.
+
+**Putusannya.** Pencarian resi / order id di daftar restock mencari **potongan yang persis** (huruf besar/kecil tidak
+dibedakan). Salah ketik tidak ketemu: "sicept" tidak menemukan SICEPAT-DEV-0003, "sicepat" menemukannya. Indeks
+[cari-resi-memakai-indeks-trigram](#cari-resi-memakai-indeks-trigram) hanya mempercepat, tidak mengubah apa yang cocok.
+
+**Kenapa tidak "mirip".** Resi adalah nomor pengenal, biasanya di-scan atau di-paste. Pencarian kemiripan (`pg_trgm`)
+juga mengembalikan resi lain yang hampir sama — mengetik persis "jne-dev-0001" di data dev ikut memunculkan JNE-DEV-0004
+(0,85) dan JNT-DEV-0002 (0,60) pada batas bawaan 0,6 — dan orang bisa membuka restock yang salah.
+
+**Tidak diambil (bisa dibuka lagi kalau salah ketik sering terjadi di lapangan):** saran *"Mungkin maksud Anda …?"* hanya
+ketika hasil persis kosong.
+
+```mermaid
+flowchart LR
+  K["kata yang diketik"] --> M{"potongan persis dari resi atau order id?"}
+  M -->|"ya"| Y["restock muncul"]
+  M -->|"tidak, termasuk salah ketik"| N["tidak muncul"]
+```
+
+---
+
+## pencarian-menyorot-potongan-yang-cocok
+
+> Chat 2026-11-13 — *"apakah kamu bisa membuat UI list restockan yang huruf2 nya ada di kolom pencarian dia ter highlight?"*
+
+**Putusannya.** Di daftar restock (sisi tim dan sisi gudang), potongan resi dan order id yang cocok dengan kolom pencarian
+**ditandai kuning** — di setiap tempat ia muncul, huruf besar/kecil tidak dibedakan, sama dengan cara
+[resi-dicari-persis-bukan-mirip](#resi-dicari-persis-bukan-mirip) mencocokkan. Yang disalin tetap resi utuh.
+
+**Cara pembuatannya.** `CopyText` (komponen bersama untuk nilai yang bisa disalin) mendapat prop `highlight`, memakai
+`Highlight` bawaan Chakra. Kuningnya warna stabilo, bukan status — jadi tidak dibaca sebagai "peringatan". Dipin oleh story
+`Components/Chrome/CopyText` (*Highlights Every Place the Term Sits*, *A Term with Slashes Is Matched as Typed*) dan
+`Pages/Stock/…/SearchMarksTheMatch`.
+
+```mermaid
+flowchart LR
+  K["kolom pencarian: dev-000"] --> L["RestockList - restock yang resinya memuat dev-000"]
+  L --> C["kolom Reference: JNE-[DEV-000]4 - potongan itu ditandai"]
+```
+
+**Tambahan** — chat 2026-11-13, *"buat highlight nya bold"*: potongan yang ditandai juga **tebal**, selain kuning.

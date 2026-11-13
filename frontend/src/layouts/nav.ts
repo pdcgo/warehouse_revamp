@@ -321,6 +321,9 @@ export const FOUND_STOCK: MenuItem = { to: "/inventories/found-stock", label: "n
 function inventoriesFor(teamType: TeamType | undefined, role: Role | undefined): MenuGroup {
   const children: MenuItem[] = [
     { to: "/inventories/restock", label: "nav.restock", icon: ClipboardList },
+    // stock_thoni (docs/business/stock_thoni) — Thoni's restock flow on stock_service, in the existing screens' look
+    // (tampilan-ikut-layar-yang-ada). Beside the inventory one while both designs live on this branch.
+    { to: "/stock/restock", label: "nav.stockThoniRestock", icon: ClipboardList },
     // Both sides: the selling team opens a transfer, the warehouses send and receive it
     // (the-team-opens-the-sender-ships-the-receiver-accepts). A prototype until design_accept.
     { to: "/inventories/transfer", label: "nav.warehouseTransfer", icon: ArrowLeftRight },
@@ -336,6 +339,7 @@ function inventoriesFor(teamType: TeamType | undefined, role: Role | undefined):
   // (the-racks-page-is-the-placement-list): a selling team never reads a rack, so it has no placement screen at all.
   if (teamType === TeamType.WAREHOUSE) {
     children.push({ to: "/inventories/racks", label: "nav.racks", icon: Grid3x3 });
+    children.push({ to: "/stock/racks", label: "nav.stockThoniRacks", icon: Grid3x3 });
   }
 
   // Batches — the deliveries of stock as cost layers (#209), a warehouse's own view of its inventory.

@@ -37,6 +37,8 @@ import (
 	settlement_v1 "github.com/pdcgo/warehouse_revamp/backend/services/settlement_service/settlement_v1"
 	shipment_service "github.com/pdcgo/warehouse_revamp/backend/services/shipment_service"
 	shipment_v1 "github.com/pdcgo/warehouse_revamp/backend/services/shipment_service/shipment_v1"
+	stock_service "github.com/pdcgo/warehouse_revamp/backend/services/stock_service"
+	stock_v1 "github.com/pdcgo/warehouse_revamp/backend/services/stock_service/stock_v1"
 	supplier_service "github.com/pdcgo/warehouse_revamp/backend/services/supplier_service"
 	supplier_v1 "github.com/pdcgo/warehouse_revamp/backend/services/supplier_service/supplier_v1"
 	team_service "github.com/pdcgo/warehouse_revamp/backend/services/team_service"
@@ -73,6 +75,7 @@ func NewServeMux(
 	accountService *financial_account_v1.Service,
 	supplierService *supplier_v1.Service,
 	warehouseService *warehouse_v1.Service,
+	stockService *stock_v1.Service,
 	agentService *user_v1.AgentService,
 	agentStore *agent_credentials.Store,
 	agents *AgentEndpoints,
@@ -140,6 +143,7 @@ func NewServeMux(
 		financial_account_service.NewRegister(mux, accountService, opts),
 		supplier_service.NewRegister(mux, supplierService, opts),
 		warehouse_service.NewRegister(mux, warehouseService, opts),
+		stock_service.NewRegister(mux, stockService, opts),
 	)
 
 	// The AI agents' doors (our-server-hosts-the-mcp): the OAuth that connects one, and /mcp. Plain HTTP — an agent

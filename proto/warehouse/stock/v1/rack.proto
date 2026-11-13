@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package warehouse.stock.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "warehouse/common/v1/list.proto";
+import "warehouse/common/v1/page.proto";
+import "warehouse/role_base/v1/role.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/stock/v1;stockv1";
+
+// RackService owns `racks` of stock_service — Thoni's design, docs/business/stock_thoni/rack_flow.md.
+// It is NOT warehouse.inventory.v1.RackService (another design, another service).
+//
+// Served by backend/services/stock_service; Storybook plays it with .storybook/stockStub.ts.
+service RackService {
+  rpc RackList(RackListRequest) returns (RackListResponse);
+  rpc RackCreate(RackCreateRequest) returns (RackCreateResponse);
+  rpc RackUpdate(RackUpdateRequest) returns (RackUpdateResponse);
+}
+
+message Rack {
+  uint64 id = 1;
+  uint64 warehouse_id = 2;
+  string name = 3;
+  optional string image_url = 4;
+  // count(distinct sku) on the rack, good and broken, zero rows ignored (isi-rak-menjumlah-baik-dan-rusak).
+  uint64 sku_count = 5;
+  // Σ units on the rack, good and broken.
+  uint64 sku_sum = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+// ---------------------------------------------------------------------------- list
+
+// Every member of the warehouse, any level, may search its racks (rack_flow.md).
+message RackListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN, ROLE_WAREHOUSE_STAFF]
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  RackListFilter filter = 2;
+  RackListFilterSort sort = 3;
+  repeated RackListDataType data_request = 4;
+  warehouse.common.v1.CommonPagination page = 5 [(buf.validate.field).required = true];
+}
+
+message RackListFilter {
+  // Matches the name.
+  string q = 1 [(buf.validate.field).string.max_len = 100];
+  // Only racks holding nothing (sku_sum = 0).
+  bool empty_only = 2;
+}
+
+enum RackListDataType {
+  RACK_LIST_DATA_TYPE_UNSPECIFIED = 0;
+  RACK_LIST_DATA_TYPE_GENERAL = 1;
+  RACK_LIST_DATA_TYPE_RACK = 2;
+}
+
+// Every sort ends on `id`, so a page never shuffles (urutan-rak-diakhiri-id).
+enum RackRowSort {
+  RACK_ROW_SORT_UNSPECIFIED = 0;
+  RACK_ROW_SORT_SKU_COUNT = 1;
+  RACK_ROW_SORT_SKU_SUM = 2;
+  RACK_ROW_SORT_CREATED_AT = 3;
+  RACK_ROW_SORT_NAME = 4;
+}
+
+message RackListFilterSort {
+  warehouse.common.v1.CommonSortType sort_type = 1;
+  oneof s {
+    warehouse.common.v1.GeneralSort general = 2;
+    RackRowSort rack = 3;
+  }
+}
+
+message RackRowMapItem {
+  map<uint64, Rack> map_data = 1;
+}
+
+message RackListResponseItem {
+  oneof d {
+    warehouse.common.v1.GeneralMapItem general = 1;
+    RackRowMapItem rack = 2;
+  }
+}
+
+message RackListResponse {
+  repeated RackListResponseItem items = 1;
+  repeated uint64 ids = 2;
+  warehouse.common.v1.PageInfo page_info = 3;
+}
+
+// ---------------------------------------------------------------------------- create / update
+
+// Only the warehouse's admin makes or renames a rack. A name is unique per warehouse, case-blind
+// (nama-rak-unik-per-gudang) — a clash answers AlreadyExists. There is no delete (rak-tidak-bisa-dihapus).
+message RackCreateRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN]
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  optional string image_url = 3;
+}
+
+message RackCreateResponse {
+  uint64 id = 1;
+}
+
+message RackUpdateRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN]
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  uint64 rack_id = 2 [(buf.validate.field).uint64.gt = 0];
+  string name = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  // Unset = the picture is removed.
+  optional string image_url = 4;
+}
+
+message RackUpdateResponse {}

@@ -18,6 +18,7 @@ import (
 	settlement_importer_v1 "github.com/pdcgo/warehouse_revamp/backend/services/settlement_importer_service/settlement_importer_v1"
 	settlement_v1 "github.com/pdcgo/warehouse_revamp/backend/services/settlement_service/settlement_v1"
 	shipment_v1 "github.com/pdcgo/warehouse_revamp/backend/services/shipment_service/shipment_v1"
+	stock_v1 "github.com/pdcgo/warehouse_revamp/backend/services/stock_service/stock_v1"
 	supplier_v1 "github.com/pdcgo/warehouse_revamp/backend/services/supplier_service/supplier_v1"
 	team_v1 "github.com/pdcgo/warehouse_revamp/backend/services/team_service/team_v1"
 	user_v1 "github.com/pdcgo/warehouse_revamp/backend/services/user_service/user_v1"
@@ -159,6 +160,13 @@ func InitializeApp() (*App, error) {
 		NewSellingTeamTypes,
 		// Its figures' replay seeks the fold's own subscription — see replay_broker.go.
 		NewSupplierReplayBroker,
+		// Thoni's stock design (stock_thoni) — racks and restocks. Its two outside questions, who owns a product and
+		// whether a team is a warehouse, are asked in-process and of team_service — see stock_deps.go.
+		stock_v1.NewService,
+		NewStockProductOwners,
+		NewStockTeamTypes,
+		NewStockPayingAccounts,
+		NewStockSupplierStores,
 
 		NewServeMux,
 		NewServer,

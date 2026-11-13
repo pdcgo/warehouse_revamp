@@ -145,6 +145,14 @@ const SupplierReportPage = lazy(() =>
   import("./pages/supplier-report").then((m) => ({ default: m.SupplierReportPage })),
 );
 const RacksPage = lazy(() => import("./pages/racks").then((m) => ({ default: m.RacksPage })));
+// stock_thoni (docs/business/stock_thoni) — Thoni's restock + rack flow on stock_service (tampilan-ikut-layar-yang-ada).
+const StockRestockSellingPage = lazy(() => import("./pages/stock-restock-selling").then((m) => ({ default: m.StockRestockSellingPage })));
+const StockRestockWarehousePage = lazy(() => import("./pages/stock-restock-warehouse").then((m) => ({ default: m.StockRestockWarehousePage })));
+const StockRestockSellingDetailPage = lazy(() => import("./pages/stock-restock-selling-detail").then((m) => ({ default: m.StockRestockSellingDetailPage })));
+const StockRestockWarehouseDetailPage = lazy(() => import("./pages/stock-restock-warehouse-detail").then((m) => ({ default: m.StockRestockWarehouseDetailPage })));
+const StockRestockCreatePage = lazy(() => import("./pages/stock-restock-create").then((m) => ({ default: m.StockRestockCreatePage })));
+const StockRestockPlacementPage = lazy(() => import("./pages/stock-restock-placement").then((m) => ({ default: m.StockRestockPlacementPage })));
+const StockRacksPage = lazy(() => import("./pages/stock-racks").then((m) => ({ default: m.StockRacksPage })));
 const BatchesPage = lazy(() => import("./pages/batches").then((m) => ({ default: m.BatchesPage })));
 const BatchDetailPage = lazy(() =>
   import("./pages/batch-detail").then((m) => ({ default: m.BatchDetailPage })),
@@ -302,6 +310,21 @@ function RestockDetailRoute() {
     <RestockWarehouseDetailPage />
   ) : (
     <RestockSellingDetailPage />
+  );
+}
+
+// /stock/restock and /stock/restock/:txId — stock_thoni's two sides behind one path each, on RestockRoute's rule.
+function StockRestockRoute() {
+  const { current } = useTeam();
+  return current?.teamType === TeamType.WAREHOUSE ? <StockRestockWarehousePage /> : <StockRestockSellingPage />;
+}
+
+function StockRestockDetailRoute() {
+  const { current } = useTeam();
+  return current?.teamType === TeamType.WAREHOUSE ? (
+    <StockRestockWarehouseDetailPage />
+  ) : (
+    <StockRestockSellingDetailPage />
   );
 }
 
@@ -480,6 +503,12 @@ export const router = createBrowserRouter([
       },
       // A selling team moving its own stock between warehouses — one path, two screens (WarehouseTransferRoute).
       // `new` is static, so it ranks above :transferId whatever the order here. Create only: lines are never edited.
+      // stock_thoni — see StockRestockRoute. `new` is static, so it ranks above `:txId`.
+      { path: "stock/restock", element: <StockRestockRoute /> },
+      { path: "stock/restock/new", element: write(<StockRestockCreatePage />) },
+      { path: "stock/restock/:txId", element: <StockRestockDetailRoute /> },
+      { path: "stock/restock/:txId/placement", element: write(<StockRestockPlacementPage />) },
+      { path: "stock/racks", element: <StockRacksPage /> },
       { path: "inventories/transfer", element: <WarehouseTransferRoute /> },
       { path: "inventories/transfer/new", element: write(<WarehouseTransferFormPage />) },
       { path: "inventories/transfer/:transferId", element: <WarehouseTransferDetailRoute /> },

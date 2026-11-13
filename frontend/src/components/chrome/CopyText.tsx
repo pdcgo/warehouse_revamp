@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { Icon, Portal, Tooltip, chakra } from "@chakra-ui/react";
+import { Highlight, Icon, Portal, Tooltip, chakra } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Check, Copy, TriangleAlert } from "lucide-react";
 
@@ -30,8 +30,12 @@ import { writeClipboard } from "../../lib/clipboard";
 // ada pembatasan tapi juga harus ada cara lihat fullnya"*). `maxW` cuts the shown text with an ellipsis, and a tooltip
 // says the WHOLE value — only while it is cut, measured when the pointer or the focus arrives. The copy is always the
 // whole value.
+//
+// THE SEARCHED PIECE IS MARKED (owner, on the restock list: *"huruf2 nya ada di kolom pencarian dia ter highlight"*).
+// `highlight` marks every place the term sits in the shown value, case-blind — the same contains-match the list searched —
+// in yellow and bold (owner: *"buat highlight nya bold"*).
 export const description =
-  "A value somebody has to paste somewhere else — a marketplace order id, a tracking number, an amount. Click copies it, and the icon says ✓ only when the browser accepted the write (⚠ when it refused, leaving the text selectable). It stops the click from reaching a clickable row, so copying never also navigates. With `maxW`, a long value is cut with an ellipsis and a tooltip shows it whole; the copy is always the whole value.";
+  "A value somebody has to paste somewhere else — a marketplace order id, a tracking number, an amount. Click copies it, and the icon says ✓ only when the browser accepted the write (⚠ when it refused, leaving the text selectable). It stops the click from reaching a clickable row, so copying never also navigates. With `maxW`, a long value is cut with an ellipsis and a tooltip shows it whole; the copy is always the whole value. With `highlight`, the searched piece is marked.";
 
 export function CopyText({
   value,
@@ -39,6 +43,7 @@ export function CopyText({
   mono = false,
   fontSize,
   maxW,
+  highlight,
   testId,
 }: {
   /** What lands on the clipboard. */
@@ -54,6 +59,8 @@ export function CopyText({
   fontSize?: string;
   /** The widest the shown text may be — longer is cut with an ellipsis, and a tooltip shows it whole. */
   maxW?: string;
+  /** The list's search term — every place it sits in the value is marked, case-blind. Ignored when `display` is set. */
+  highlight?: string;
   testId?: string;
 }) {
   const { t } = useTranslation();
@@ -80,6 +87,22 @@ export function CopyText({
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setState("idle"), ok ? 1500 : 3000);
   }
+
+  // A marker pen, not a status — Chakra's own yellow, so it never reads as "warning".
+  const text =
+    display ??
+    (highlight ? (
+      <Highlight
+        query={highlight}
+        ignoreCase
+        matchAll
+        styles={{ bg: "yellow.subtle", color: "inherit", fontWeight: "bold", rounded: "xs" }}
+      >
+        {value}
+      </Highlight>
+    ) : (
+      value
+    ));
 
   const label =
     state === "copied" ? t("common.copied") : state === "failed" ? t("common.copyFailed") : t("common.copy");
@@ -114,10 +137,10 @@ export function CopyText({
     >
       {maxW ? (
         <chakra.span ref={shown} truncate minW="0" maxW={maxW} data-testid={testId ? `${testId}-shown` : undefined}>
-          {display ?? value}
+          {text}
         </chakra.span>
       ) : (
-        (display ?? value)
+        text
       )}
       {state === "copied" ? (
         <Icon as={Check} boxSize="3" color="success.fg" />

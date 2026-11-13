@@ -49,7 +49,9 @@
     "bundles": "Bundel",
     "ordersList": "Daftar",
     "orderDraftsShort": "Draf",
-    "foundStock": "Stok Ditemukan"
+    "foundStock": "Stok Ditemukan",
+    "stockThoniRestock": "Restok (Thoni)",
+    "stockThoniRacks": "Rak (Thoni)"
   },
   "menu": {
     "theme": "Tema",
@@ -5732,5 +5734,388 @@
   "override": {
     "byRootTeam": "oleh tim Root",
     "byRootTeamHint": "Root atau System Administrator melakukannya di dalam tim ini — mereka bukan anggota tim ini."
+  },
+  "stock": {
+    "status": {
+      "ongoing": "Dalam perjalanan",
+      "arrived": "Tiba",
+      "approved": "Diterima",
+      "cancelled": "Dibatalkan"
+    },
+    "placedKind": {
+      "good": "Baik",
+      "broken": "Rusak",
+      "lost": "Hilang"
+    },
+    "racks": {
+      "title": "Rak",
+      "lead": "Rak di gudang ini — nama yang tertulis di tiap rak, dan apa isinya. Hanya admin gudang yang menambah atau mengganti nama rak.",
+      "warehouseOnly": "Rak milik gudang. Pindah ke tim gudang untuk melihatnya.",
+      "search": "Cari nama rak",
+      "emptyOnly": "Hanya rak kosong",
+      "empty": "Belum ada rak",
+      "none": "Tidak ada rak yang cocok.",
+      "emptyBadge": "Kosong",
+      "table": {
+        "rack": "Rak",
+        "skuCount": "SKU",
+        "skuSum": "Unit",
+        "createdAt": "Dibuat",
+        "actions": "Aksi"
+      },
+      "sort": {
+        "label": "Urutkan",
+        "default": "Nama, A ke Z",
+        "skuCount": {
+          "desc": "SKU terbanyak dulu"
+        },
+        "skuSum": {
+          "desc": "Unit terbanyak dulu"
+        },
+        "createdAt": {
+          "desc": "Terbaru dulu"
+        },
+        "name": {
+          "asc": "Nama, A ke Z",
+          "desc": "Nama, Z ke A"
+        }
+      },
+      "form": {
+        "newRack": "Tambah Rak",
+        "newTitle": "Tambah Rak",
+        "editTitle": "Ubah Rak",
+        "name": "Nama rak",
+        "namePlaceholder": "Contoh: A-01",
+        "nameHelp": "Unik di gudang ini — A-01 dan a-01 dianggap sama, A-01 dan A-1 berbeda.",
+        "image": "Gambar",
+        "chooseImage": "Pilih Gambar",
+        "imageHelp": "Opsional — foto yang membantu petugas mengenali raknya.",
+        "cancel": "Batal",
+        "create": "Tambah Rak",
+        "save": "Simpan",
+        "created": "Rak {{name}} ditambahkan",
+        "saved": "Rak disimpan",
+        "duplicateName": "Rak bernama {{name}} sudah ada di gudang ini."
+      },
+      "pending": {
+        "image": {
+          "label": "Gambar",
+          "reason": "belum ada kontrak upload — file yang dipilih tidak disimpan"
+        }
+      },
+      "emptyHint": "Daftarkan rak yang ada di gudang ini, dengan nama yang tertulis di tiap rak.",
+      "editOne": "Ubah nama rak {{name}}",
+      "skuCount_one": "{{count}} SKU",
+      "skuCount_other": "{{count}} SKU",
+      "unitCount_one": "{{count}} unit",
+      "unitCount_other": "{{count}} unit"
+    },
+    "restockCreate": {
+      "title": "Restok Baru",
+      "lead": "Barang yang dibeli dari supplier, sedang dikirim ke gudang.",
+      "selectTeam": "Pilih tim penjual terlebih dahulu.",
+      "shipment": {
+        "title": "Pembayaran dan Paket"
+      },
+      "warehouse": "Gudang tujuan",
+      "warehousePlaceholder": "Pilih gudang",
+      "courier": "Kurir",
+      "courierPlaceholder": "Pilih kurir",
+      "receipt": "Nomor resi",
+      "receiptPlaceholder": "Contoh: JNE0012345678",
+      "orderId": "Nomor order supplier",
+      "orderIdPlaceholder": "Contoh: INV/2026/11/0042",
+      "orderIdHelp": "Opsional — nomor di nota supplier, bukan pesanan kita.",
+      "payment": "Dibayar dari",
+      "paymentPlaceholder": "Pilih akun",
+      "shippingFee": "Ongkir",
+      "shippingFeeHelp": "Dibagi rata ke setiap unit saat barang ditempatkan.",
+      "notes": "Catatan",
+      "notesPlaceholder": "Contoh: Minta supplier kirim sebelum Jumat",
+      "items": {
+        "title": "Produk",
+        "help": "Hanya produk tim Anda sendiri — pilih, lalu isi jumlah dan total setiap produk.",
+        "product": "Produk",
+        "productPlaceholder": "Contoh: Minyak Goreng",
+        "supplier": "Supplier",
+        "supplierPlaceholder": "Pilih supplier",
+        "count": "Jumlah",
+        "countMin": "Minimal 1",
+        "total": "Total dibayar",
+        "totalHelp": "Tanpa ongkir",
+        "add": "Tambah Baris",
+        "remove": "Hapus produk",
+        "line": "Baris {{n}}",
+        "perPiece": "{{price}} per pcs"
+      },
+      "summary": {
+        "title": "Ringkasan",
+        "units": "Unit",
+        "itemsTotal": "Barang",
+        "shipping": "Ongkir",
+        "grandTotal": "Total",
+        "products": "Produk",
+        "none": "Belum ada produk."
+      },
+      "required": "Wajib diisi",
+      "incomplete": "Lengkapi semua kolom wajib sebelum membuat restock.",
+      "submit": "Buat Restok",
+      "cancel": "Batal",
+      "created": "Restok #{{id}} dibuat",
+      "back": "Kembali",
+      "addProduct": "Pilih Produk",
+      "supplierTitle": "Supplier untuk Semua Produk",
+      "supplierHelp": "Opsional — semua produk mengikutinya sampai Anda memilih supplier sendiri di produk itu.",
+      "noProducts": "Belum ada produk",
+      "followsAll": "Ikut semua",
+      "warehouseHelp": "Tempat barang dikirim — gudang menandainya tiba lalu menaruhnya di rak.",
+      "receiptHelp": "Nomor resi dari kurir. Satu resi untuk satu restok, kecuali restok itu dibatalkan.",
+      "missing": {
+        "products": "Pilih minimal satu produk",
+        "count": "Isi jumlah setiap produk",
+        "total": "Isi total setiap produk",
+        "supplier": "Pilih supplier setiap produk",
+        "warehouse": "Pilih gudang",
+        "payment": "Pilih akun pembayar",
+        "courier": "Pilih kurir",
+        "receipt": "Isi nomor resi"
+      },
+      "paymentHelp": "Rekening operasional tim yang membayar restok ini.",
+      "changeSupplier": "Ganti",
+      "pickSupplier": "Pilih Supplier",
+      "supplierNone": "Belum dipilih",
+      "clearAllSupplier": "Hapus supplier semua produk",
+      "receiptPhoto": "Foto resi"
+    },
+    "placement": {
+      "title": "Penempatan Restock #{{id}}",
+      "back": "Kembali ke restok",
+      "more": "Aksi",
+      "save": "Simpan Penempatan",
+      "saved": "Restok #{{id}} ditempatkan — diterima gudang",
+      "failed": "Penempatan gagal",
+      "notFound": "Restok ini tidak ditemukan.",
+      "notArrived": {
+        "title": "Restok #{{id}} tidak bisa ditempatkan",
+        "description": "Hanya restok yang sudah ditandai tiba yang bisa ditempatkan di rak. Tandai tiba dulu, atau buka restoknya untuk melihat statusnya."
+      },
+      "receipt": "Resi {{receipt}}",
+      "progress": "{{done}} dari {{total}} item tertata",
+      "supplier": "Supplier",
+      "sent": "Dikirim",
+      "rack": "Rak",
+      "rackPlaceholder": "Contoh: A-01",
+      "rackEmpty": "Tidak ada rak yang cocok",
+      "count": "Jumlah",
+      "notes": "Catatan",
+      "notesPlaceholder": {
+        "broken": "Contoh: botol penyok di dalam dus",
+        "lost": "Contoh: kurang 1 dari surat jalan"
+      },
+      "photo": "Lampirkan Foto",
+      "remove": "Hapus baris",
+      "addGood": "Tambah Rak",
+      "addBroken": "Tambah Rusak",
+      "addLost": "Tambah Hilang",
+      "difference": "Selisih",
+      "balanced": "{{n}} ditempatkan",
+      "short": "{{n}} belum ditempatkan",
+      "over": "{{n}} kelebihan",
+      "needRack": "Pilih rak",
+      "pending": {
+        "photo": {
+          "label": "Foto barang rusak",
+          "reason": "belum ada kontrak unggah di stock_service — file yang dipilih tidak dikirim"
+        }
+      },
+      "heading": "Tempatkan di Rak",
+      "action": "Tempatkan",
+      "warehouseOnly": "Hanya gudang penerima yang menempatkan restok di raknya.",
+      "openRestock": "Buka Restok",
+      "progressPcs": "{{placed}} dari {{units}} pcs",
+      "progressPlaced": "ditempatkan",
+      "ready": "Siap ditempatkan",
+      "missing": {
+        "count": "{{name}}: jumlah baris belum sama dengan yang dikirim",
+        "rack": "{{name}}: pilih rak",
+        "emptyRow": "{{name}}: ada baris yang jumlahnya 0"
+      },
+      "productRef": "Produk #{{id}}",
+      "photoNotKept": "Foto barang rusak tidak disimpan — belum ada unggahan.",
+      "confirm": {
+        "title": "Tempatkan Restok Ini?",
+        "label": "Tempatkan",
+        "count": "{{good}} baik, {{broken}} rusak, {{lost}} hilang.",
+        "message": "Biaya setiap unit dibekukan dan restok diterima gudang. Ini tidak bisa dibatalkan."
+      },
+      "pcs": "{{n}} pcs",
+      "kind": {
+        "good": "Baik",
+        "broken": "Rusak",
+        "lost": "Hilang"
+      },
+      "unitCost": "Per unit saat ditempatkan: {{price}} + ongkir {{shipping}} + ongkir tambahan {{additional}}",
+      "putaway": "Ditaruh ke Mana",
+      "optional": "(opsional)",
+      "photoAlt": "Foto barang rusak",
+      "add": {
+        "good": "Tambah Rak",
+        "broken": "Tambah Rusak",
+        "lost": "Tambah Hilang"
+      },
+      "emptyRow": "Ada baris berjumlah 0",
+      "summary": {
+        "restock": "Restok",
+        "team": "Tim",
+        "parcel": "Paket",
+        "receipt": "Resi",
+        "courier": "Kurir",
+        "orderId": "Nomor order supplier",
+        "created": "Dibuat",
+        "arrived": "Tiba",
+        "shippingFee": "Ongkir",
+        "additionalShippingFee": "Ongkir tambahan",
+        "notes": "Catatan"
+      }
+    },
+    "restockDetail": {
+      "title": "Restok",
+      "back": "Kembali ke restok",
+      "navLabel": "Bagian restok",
+      "notFound": "Restok ini tidak ditemukan.",
+      "failed": "Gagal menyimpan",
+      "userRef": "Pengguna #{{id}}",
+      "accountRef": "Akun #{{id}}",
+      "noNotes": "Tidak ada catatan.",
+      "place": "Tempatkan di Rak",
+      "facts": {
+        "destination": "Tujuan",
+        "from": "Dari",
+        "courier": "Kurir",
+        "extraFee": "Ongkir tambahan",
+        "proof": "Lihat foto nota",
+        "created": "Dibuat",
+        "arrived": "Tiba",
+        "approved": "Diterima",
+        "cancelled": "Dibatalkan",
+        "paidFrom": "Dibayar dari",
+        "goods": "Barang",
+        "shipping": "Ongkir",
+        "total": "Total",
+        "receiptPhoto": "Foto resi"
+      },
+      "lines": {
+        "product": "Produk",
+        "supplier": "Pemasok",
+        "count": "Jumlah",
+        "placement": "Penempatan",
+        "unitPrice": "Harga/pcs",
+        "total": "Total",
+        "landed": "Modal/pcs",
+        "notPlaced": "Belum ditempatkan",
+        "allGood": "Semua baik · {{count}}",
+        "placementOpen": "Penempatan {{name}}",
+        "onRack": "di {{rack}}",
+        "noRack": "tanpa rak",
+        "units_one": "{{count}} unit",
+        "units_other": "{{count}} unit"
+      },
+      "timeline": {
+        "created": "Dibuat",
+        "arrived": "Tiba di gudang",
+        "approved": "Ditempatkan dan diterima",
+        "cancelled": "Dibatalkan",
+        "awaitingArrival": "Menunggu tiba di gudang",
+        "awaitingPlacement": "Menunggu ditempatkan di rak"
+      },
+      "cancel": {
+        "action": "Batalkan Restok",
+        "title": "Batalkan Restok",
+        "confirm": "Batalkan restok {{receipt}}? Barangnya masih dalam perjalanan; gudang tidak lagi menunggunya, dan resinya bisa dipakai lagi.",
+        "keep": "Jangan Batalkan",
+        "done": "Restok {{receipt}} dibatalkan"
+      },
+      "arrive": {
+        "action": "Tandai Tiba",
+        "title": "Tandai Restok Tiba",
+        "lead": "Resi {{receipt}} — pastikan paketnya sudah di gudang. Stok baru bergerak saat ditempatkan.",
+        "fee": "Ongkir tambahan",
+        "feeHelp": "Hanya jika kurir meminta tambahan saat tiba. Ditagihkan ke tim dan dibagi ke setiap unit.",
+        "proof": "Foto nota kurir",
+        "proofHelp": "Tidak wajib.",
+        "choosePhoto": "Pilih Foto",
+        "back": "Kembali",
+        "confirm": "Tandai Tiba",
+        "done": "Restok {{receipt}} ditandai tiba"
+      },
+      "pending": {
+        "proof": {
+          "label": "Foto nota kurir",
+          "reason": "dipilih tapi tidak dikirim — stock_service belum punya kontrak unggah"
+        }
+      }
+    },
+    "restockList": {
+      "sellingTitle": "Restok",
+      "inboundTitle": "Restok Masuk",
+      "inboundSubtitle": "Kiriman yang menuju gudang ini — tandai tiba, lalu tempatkan di rak.",
+      "selectTeam": "Pilih tim untuk melihat restoknya.",
+      "new": "Restok Baru",
+      "actions": "Aksi restok",
+      "search": "Cari resi atau order ID",
+      "fromAll": "Dari semua tim",
+      "allStatus": "Semua Status",
+      "receiptLabel": "Resi",
+      "orderIdLabel": "Order ID",
+      "by": "oleh {{name}}",
+      "pcs": "{{n}} pcs",
+      "teamRef": "Tim #{{id}}",
+      "productRef": "Produk #{{id}}",
+      "itemsSummary_one": "{{count}} produk · {{pieces}} pcs",
+      "itemsSummary_other": "{{count}} produk · {{pieces}} pcs",
+      "firstAndMore_one": "{{name}} +{{count}} lainnya",
+      "firstAndMore_other": "{{name}} +{{count}} lainnya",
+      "moreSuppliers_one": "+{{count}} lainnya",
+      "moreSuppliers_other": "+{{count}} lainnya",
+      "empty": "Belum ada restok",
+      "emptyHint": "Restok adalah barang yang dibeli tim ini, dalam perjalanan ke gudang.",
+      "emptyStatus": "Tidak ada restok {{status}}",
+      "none": "Tidak ada restok yang cocok",
+      "inboundEmpty": "Tidak ada kiriman ke gudang ini",
+      "inboundEmptyHint": "Restok tim selling muncul di sini begitu dibuat.",
+      "col": {
+        "reference": "Referensi",
+        "restock": "Restok",
+        "supplier": "Pemasok",
+        "warehouse": "Gudang",
+        "from": "Dari",
+        "products": "Produk",
+        "total": "Total",
+        "courier": "Pengiriman",
+        "extraFee": "Ongkir tambahan",
+        "status": "Status",
+        "created": "Dibuat",
+        "arrived": "Tiba",
+        "approved": "Diterima",
+        "actions": "Aksi"
+      },
+      "pending": {
+        "proof": {
+          "label": "Foto nota kurir",
+          "reason": "dipilih tapi tidak dikirim — stock_service belum punya kontrak unggah"
+        }
+      },
+      "filter": {
+        "warehouseAll": "Semua gudang",
+        "productAll": "Semua produk",
+        "supplierAll": "Semua supplier",
+        "storeAll": "Semua toko",
+        "paidFromAll": "Semua rekening",
+        "createdByAll": "Semua pembuat",
+        "courierAll": "Semua kurir",
+        "newestFirst": "Terbaru dulu",
+        "oldestFirst": "Terlama dulu"
+      }
+    }
   }
 }

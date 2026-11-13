@@ -49,7 +49,9 @@
     "bundles": "Bundles",
     "ordersList": "List",
     "orderDraftsShort": "Drafts",
-    "foundStock": "Found Stock"
+    "foundStock": "Found Stock",
+    "stockThoniRestock": "Restock (Thoni)",
+    "stockThoniRacks": "Racks (Thoni)"
   },
   "menu": {
     "theme": "Theme",
@@ -5764,5 +5766,388 @@
   "override": {
     "byRootTeam": "by Root team",
     "byRootTeamHint": "Root or the System Administrator did this inside this team — they are not one of its members."
+  },
+  "stock": {
+    "status": {
+      "ongoing": "On the way",
+      "arrived": "Arrived",
+      "approved": "Received",
+      "cancelled": "Cancelled"
+    },
+    "placedKind": {
+      "good": "Good",
+      "broken": "Broken",
+      "lost": "Lost"
+    },
+    "racks": {
+      "title": "Racks",
+      "lead": "This warehouse's racks — the name on each, and what it holds. Only the warehouse admin adds or renames one.",
+      "warehouseOnly": "Racks belong to a warehouse. Switch to a warehouse team to see them.",
+      "search": "Search a rack name",
+      "emptyOnly": "Empty racks only",
+      "empty": "No racks yet",
+      "none": "No racks found.",
+      "emptyBadge": "Empty",
+      "table": {
+        "rack": "Rack",
+        "skuCount": "SKUs",
+        "skuSum": "Units",
+        "createdAt": "Created",
+        "actions": "Actions"
+      },
+      "sort": {
+        "label": "Sort by",
+        "default": "Name, A to Z",
+        "skuCount": {
+          "desc": "Most SKUs first"
+        },
+        "skuSum": {
+          "desc": "Most units first"
+        },
+        "createdAt": {
+          "desc": "Newest first"
+        },
+        "name": {
+          "asc": "Name, A to Z",
+          "desc": "Name, Z to A"
+        }
+      },
+      "form": {
+        "newRack": "New Rack",
+        "newTitle": "New Rack",
+        "editTitle": "Edit Rack",
+        "name": "Rack name",
+        "namePlaceholder": "e.g. A-01",
+        "nameHelp": "Unique in this warehouse — A-01 and a-01 are the same name, A-01 and A-1 are not.",
+        "image": "Picture",
+        "chooseImage": "Choose Picture",
+        "imageHelp": "Optional — a photo that helps a picker recognise the rack.",
+        "cancel": "Cancel",
+        "create": "Add Rack",
+        "save": "Save",
+        "created": "Rack {{name}} added",
+        "saved": "Rack saved",
+        "duplicateName": "A rack named {{name}} already exists in this warehouse."
+      },
+      "pending": {
+        "image": {
+          "label": "Picture",
+          "reason": "no upload contract yet — the chosen file is not saved"
+        }
+      },
+      "emptyHint": "Register the racks this warehouse has, by the name written on each.",
+      "editOne": "Rename rack {{name}}",
+      "skuCount_one": "{{count}} SKU",
+      "skuCount_other": "{{count}} SKUs",
+      "unitCount_one": "{{count}} unit",
+      "unitCount_other": "{{count}} units"
+    },
+    "restockCreate": {
+      "title": "New Restock",
+      "lead": "Goods bought from your suppliers, on their way to a warehouse.",
+      "selectTeam": "Pick a selling team first.",
+      "shipment": {
+        "title": "Payment and Parcel"
+      },
+      "warehouse": "Destination warehouse",
+      "warehousePlaceholder": "Select a warehouse",
+      "courier": "Courier",
+      "courierPlaceholder": "Select a courier",
+      "receipt": "Receipt number",
+      "receiptPlaceholder": "e.g. JNE0012345678",
+      "orderId": "Supplier order number",
+      "orderIdPlaceholder": "e.g. INV/2026/11/0042",
+      "orderIdHelp": "Optional — the number on the supplier's invoice, not one of our orders.",
+      "payment": "Paid from",
+      "paymentPlaceholder": "Select an account",
+      "shippingFee": "Shipping fee",
+      "shippingFeeHelp": "Split evenly over every unit when the goods are received.",
+      "notes": "Notes",
+      "notesPlaceholder": "e.g. Ask the supplier to ship before Friday",
+      "items": {
+        "title": "Products",
+        "help": "Your team's own products only — pick them, then type each one's count and total.",
+        "product": "Product",
+        "productPlaceholder": "e.g. Minyak Goreng",
+        "supplier": "Supplier",
+        "supplierPlaceholder": "Select a supplier",
+        "count": "Quantity",
+        "countMin": "At least 1",
+        "total": "Total paid",
+        "totalHelp": "Excluding shipping",
+        "add": "Add Line",
+        "remove": "Remove product",
+        "line": "Line {{n}}",
+        "perPiece": "{{price}} per piece"
+      },
+      "summary": {
+        "title": "Summary",
+        "units": "Units",
+        "itemsTotal": "Goods",
+        "shipping": "Shipping fee",
+        "grandTotal": "Total",
+        "products": "Products",
+        "none": "No products yet."
+      },
+      "required": "Required",
+      "incomplete": "Fill in every required field before creating the restock.",
+      "submit": "Create Restock",
+      "cancel": "Cancel",
+      "created": "Restock #{{id}} created",
+      "back": "Back",
+      "addProduct": "Pick Products",
+      "supplierTitle": "Supplier for All Products",
+      "supplierHelp": "Optional — every product follows it until you pick its own supplier on the product.",
+      "noProducts": "No products yet",
+      "followsAll": "Follows all",
+      "warehouseHelp": "Where the goods are sent — the warehouse marks them arrived and puts them on its racks.",
+      "receiptHelp": "The courier's tracking number. One restock per receipt, unless that restock was cancelled.",
+      "missing": {
+        "products": "Pick at least one product",
+        "count": "Type each product's count",
+        "total": "Type each product's total",
+        "supplier": "Pick each product's supplier",
+        "warehouse": "Pick the warehouse",
+        "payment": "Pick the paying account",
+        "courier": "Pick the courier",
+        "receipt": "Type the receipt number"
+      },
+      "paymentHelp": "The team's operational account that paid for this restock.",
+      "changeSupplier": "Change",
+      "pickSupplier": "Choose Supplier",
+      "supplierNone": "Not chosen yet",
+      "clearAllSupplier": "Clear the supplier for all products",
+      "receiptPhoto": "Photo of the receipt"
+    },
+    "placement": {
+      "title": "Place Restock #{{id}}",
+      "back": "Back to the restock",
+      "more": "Actions",
+      "save": "Save Placement",
+      "saved": "Restock #{{id}} placed — received by the warehouse",
+      "failed": "Placement failed",
+      "notFound": "This restock was not found.",
+      "notArrived": {
+        "title": "Restock #{{id}} cannot be placed",
+        "description": "Only a restock marked arrived can be placed on racks. Mark it arrived first, or open it to see where it stands."
+      },
+      "receipt": "Receipt {{receipt}}",
+      "progress": "{{done}} of {{total}} items placed",
+      "supplier": "Supplier",
+      "sent": "Sent",
+      "rack": "Rack",
+      "rackPlaceholder": "e.g. A-01",
+      "rackEmpty": "No rack matches",
+      "count": "Count",
+      "notes": "Notes",
+      "notesPlaceholder": {
+        "broken": "e.g. bottle dented in the box",
+        "lost": "e.g. 1 short of the delivery note"
+      },
+      "photo": "Attach Photo",
+      "remove": "Remove row",
+      "addGood": "Add Rack",
+      "addBroken": "Add Broken",
+      "addLost": "Add Lost",
+      "difference": "Difference",
+      "balanced": "{{n}} placed",
+      "short": "{{n}} still to place",
+      "over": "{{n}} too many",
+      "needRack": "Pick a rack",
+      "pending": {
+        "photo": {
+          "label": "Photo of broken units",
+          "reason": "stock_service has no upload contract yet — the picked file is not sent"
+        }
+      },
+      "heading": "Place on Racks",
+      "action": "Place",
+      "warehouseOnly": "Only the receiving warehouse places a restock on its racks.",
+      "openRestock": "Open Restock",
+      "progressPcs": "{{placed}} of {{units}} pcs",
+      "progressPlaced": "placed",
+      "ready": "Ready to place",
+      "missing": {
+        "count": "{{name}}: the rows do not add up to what was sent",
+        "rack": "{{name}}: pick a rack",
+        "emptyRow": "{{name}}: a row counts nothing"
+      },
+      "productRef": "Product #{{id}}",
+      "photoNotKept": "The broken units' photo was not kept — there is no upload yet.",
+      "confirm": {
+        "title": "Place This Restock?",
+        "label": "Place",
+        "count": "{{good}} good, {{broken}} broken, {{lost}} lost.",
+        "message": "Each unit's cost is frozen and the restock is received by the warehouse. This cannot be undone."
+      },
+      "pcs": "{{n}} pcs",
+      "kind": {
+        "good": "Good",
+        "broken": "Broken",
+        "lost": "Lost"
+      },
+      "unitCost": "Per unit when placed: {{price}} + shipping {{shipping}} + extra shipping {{additional}}",
+      "putaway": "Where It Goes",
+      "optional": "(optional)",
+      "photoAlt": "Photo of the broken units",
+      "add": {
+        "good": "Add Rack",
+        "broken": "Add Broken",
+        "lost": "Add Lost"
+      },
+      "emptyRow": "A row counts nothing",
+      "summary": {
+        "restock": "Restock",
+        "team": "Team",
+        "parcel": "Parcel",
+        "receipt": "Receipt",
+        "courier": "Courier",
+        "orderId": "Supplier order number",
+        "created": "Created",
+        "arrived": "Arrived",
+        "shippingFee": "Shipping fee",
+        "additionalShippingFee": "Extra shipping",
+        "notes": "Notes"
+      }
+    },
+    "restockDetail": {
+      "title": "Restock",
+      "back": "Back to restocks",
+      "navLabel": "Restock sections",
+      "notFound": "This restock was not found.",
+      "failed": "Could not save",
+      "userRef": "User #{{id}}",
+      "accountRef": "Account #{{id}}",
+      "noNotes": "No note.",
+      "place": "Place on Racks",
+      "facts": {
+        "destination": "Destination",
+        "from": "From",
+        "courier": "Courier",
+        "extraFee": "Extra courier fee",
+        "proof": "View note photo",
+        "created": "Created",
+        "arrived": "Arrived",
+        "approved": "Received",
+        "cancelled": "Cancelled",
+        "paidFrom": "Paid from",
+        "goods": "Goods",
+        "shipping": "Shipping",
+        "total": "Total",
+        "receiptPhoto": "Photo of the receipt"
+      },
+      "lines": {
+        "product": "Product",
+        "supplier": "Supplier",
+        "count": "Count",
+        "placement": "Placement",
+        "unitPrice": "Price/pcs",
+        "total": "Total",
+        "landed": "Cost/pcs",
+        "notPlaced": "Not placed yet",
+        "allGood": "All good · {{count}}",
+        "placementOpen": "Where {{name}} was placed",
+        "onRack": "on {{rack}}",
+        "noRack": "on no rack",
+        "units_one": "{{count}} unit",
+        "units_other": "{{count}} units"
+      },
+      "timeline": {
+        "created": "Created",
+        "arrived": "Arrived at the warehouse",
+        "approved": "Placed and received",
+        "cancelled": "Cancelled",
+        "awaitingArrival": "Waiting to arrive at the warehouse",
+        "awaitingPlacement": "Waiting to be placed on racks"
+      },
+      "cancel": {
+        "action": "Cancel Restock",
+        "title": "Cancel Restock",
+        "confirm": "Cancel restock {{receipt}}? It is still on the way; the warehouse will no longer expect it, and the receipt becomes free again.",
+        "keep": "Keep Restock",
+        "done": "Restock {{receipt}} cancelled"
+      },
+      "arrive": {
+        "action": "Mark Arrived",
+        "title": "Mark Restock Arrived",
+        "lead": "Receipt {{receipt}} — confirm the parcel is in the warehouse. Stock moves only when it is placed.",
+        "fee": "Extra courier fee",
+        "feeHelp": "Only if the courier asked for more on arrival. It is billed to the team and spread over every unit.",
+        "proof": "Photo of the courier's note",
+        "proofHelp": "Optional.",
+        "choosePhoto": "Choose Photo",
+        "back": "Back",
+        "confirm": "Mark Arrived",
+        "done": "Restock {{receipt}} marked arrived"
+      },
+      "pending": {
+        "proof": {
+          "label": "Courier's note photo",
+          "reason": "picked but not sent — stock_service has no upload contract yet"
+        }
+      }
+    },
+    "restockList": {
+      "sellingTitle": "Restock",
+      "inboundTitle": "Incoming Restocks",
+      "inboundSubtitle": "Deliveries on their way to this warehouse — mark them arrived, then place them on racks.",
+      "selectTeam": "Pick a team to see its restocks.",
+      "new": "New Restock",
+      "actions": "Restock actions",
+      "search": "Search receipt or order ID",
+      "fromAll": "From every team",
+      "allStatus": "All Status",
+      "receiptLabel": "Receipt",
+      "orderIdLabel": "Order ID",
+      "by": "by {{name}}",
+      "pcs": "{{n}} pcs",
+      "teamRef": "Team #{{id}}",
+      "productRef": "Product #{{id}}",
+      "itemsSummary_one": "{{count}} product · {{pieces}} pcs",
+      "itemsSummary_other": "{{count}} products · {{pieces}} pcs",
+      "firstAndMore_one": "{{name}} +{{count}} more",
+      "firstAndMore_other": "{{name}} +{{count}} more",
+      "moreSuppliers_one": "+{{count}} more",
+      "moreSuppliers_other": "+{{count}} more",
+      "empty": "No restocks yet",
+      "emptyHint": "A restock is goods this team bought, on their way to a warehouse.",
+      "emptyStatus": "No {{status}} restocks",
+      "none": "No restocks match",
+      "inboundEmpty": "Nothing is coming to this warehouse",
+      "inboundEmptyHint": "A selling team's restock shows here as soon as it is created.",
+      "col": {
+        "reference": "Reference",
+        "restock": "Restock",
+        "supplier": "Supplier",
+        "warehouse": "Warehouse",
+        "from": "From",
+        "products": "Products",
+        "total": "Total",
+        "courier": "Courier",
+        "extraFee": "Extra fee",
+        "status": "Status",
+        "created": "Created",
+        "arrived": "Arrived",
+        "approved": "Received",
+        "actions": "Actions"
+      },
+      "pending": {
+        "proof": {
+          "label": "Courier's note photo",
+          "reason": "picked but not sent — stock_service has no upload contract yet"
+        }
+      },
+      "filter": {
+        "warehouseAll": "All warehouses",
+        "productAll": "All products",
+        "supplierAll": "All suppliers",
+        "storeAll": "All stores",
+        "paidFromAll": "Any account",
+        "createdByAll": "Raised by anyone",
+        "courierAll": "All couriers",
+        "newestFirst": "Newest first",
+        "oldestFirst": "Oldest first"
+      }
+    }
   }
 }
