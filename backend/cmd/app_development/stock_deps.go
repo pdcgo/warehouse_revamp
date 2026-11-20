@@ -95,3 +95,35 @@ func (c *stockSupplierStores) Suppliers(ctx context.Context, teamID uint64, stor
 
 	return out, nil
 }
+
+// SearchAmong answers RestockProductSearch: stock_service hands over the products on its restocks, product_service names
+// and searches them — the same plain method inventory's warehouse search uses, so the id list never comes from a browser.
+func (o *stockProductOwners) SearchAmong(
+	ctx context.Context,
+	productIDs []uint64,
+	q string,
+	offset, limit int,
+) ([]stock_v1.ProductMatch, int64, error) {
+	rows, total, err := o.reader.products.SearchAmong(ctx, product_v1.ProductSearchAmong{
+		IDs:    productIDs,
+		Q:      q,
+		Offset: offset,
+		Limit:  limit,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+
+	out := make([]stock_v1.ProductMatch, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, stock_v1.ProductMatch{
+			ID:          row.GetId(),
+			TeamID:      row.GetTeamId(),
+			ProductCode: row.GetProductCode(),
+			Name:        row.GetName(),
+			Archived:    row.GetArchived(),
+		})
+	}
+
+	return out, total, nil
+}

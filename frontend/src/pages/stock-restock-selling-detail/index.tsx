@@ -170,7 +170,7 @@ export function StockRestockSellingDetailPage() {
         <ReceiptPhoto documentId={r.receiptImageUrl ?? ""} teamId={teamId} requestId={r.id} opensAs="owner" />
       </Fact>
       <Fact label={t("stock.restockDetail.facts.extraFee")}>
-        {r.additionalShippingFee > 0n ? <ExtraFee restock={r} /> : undefined}
+        {r.additionalShippingFee > 0n ? <ExtraFee restock={r} teamId={teamId} /> : undefined}
       </Fact>
       <Fact label={t("stock.restockDetail.facts.created")}>{formatUnixDateTime(unix(r.createdAt))}</Fact>
       <Fact label={t("stock.restockDetail.facts.arrived")}>

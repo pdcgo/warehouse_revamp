@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/stock/v1/restock.proto.
  */
 export const file_warehouse_stock_v1_restock: GenFile = /*@__PURE__*/
-  fileDesc("CiB3YXJlaG91c2Uvc3RvY2svdjEvcmVzdG9jay5wcm90bxISd2FyZWhvdXNlLnN0b2NrLnYxIuEFCgdSZXN0b2NrEgoKAmlkGAEgASgEEg8KB3RlYW1faWQYAiABKAQSFAoMd2FyZWhvdXNlX2lkGAMgASgEEhMKC3NoaXBwaW5nX2lkGAQgASgEEg8KB3JlY2VpcHQYBSABKAkSEgoKcGF5bWVudF9pZBgGIAEoBBIUCgxzaGlwcGluZ19mZWUYByABKAQSHwoXYWRkaXRpb25hbF9zaGlwcGluZ19mZWUYCCABKAQSKgodYWRkaXRpb25hbF9zaGlwcGluZ19wcm9vZl91cmwYCSABKAlIAIgBARIVCghvcmRlcl9pZBgKIAEoCUgBiAEBEhIKBW5vdGVzGAsgASgJSAKIAQESMQoGc3RhdHVzGAwgASgOMiEud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tTdGF0dXMSEgoKY3JlYXRlZF9ieRgNIAEoBBIuCgpjcmVhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1bml0X2NvdW50GA8gASgEEhIKCmxpbmVfY291bnQYECABKAQSEwoLaXRlbXNfdG90YWwYESABKAQSLgoKYXJyaXZlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLYXBwcm92ZWRfYXQYEyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGNhbmNlbGxlZF9hdBgUIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHc2t1X2lkcxgVIAMoBBIUCgxzdXBwbGllcl9pZHMYFiADKAQSHgoRcmVjZWlwdF9pbWFnZV91cmwYFyABKAlIA4gBAUIgCh5fYWRkaXRpb25hbF9zaGlwcGluZ19wcm9vZl91cmxCCwoJX29yZGVyX2lkQggKBl9ub3Rlc0IUChJfcmVjZWlwdF9pbWFnZV91cmwiqwEKEVJlc3RvY2tDcmVhdGVJdGVtEhcKBnNrdV9pZBgBIAEoBEIHukgEMgIgABIcCgtzdXBwbGllcl9pZBgCIAEoBEIHukgEMgIgABIWCgVjb3VudBgDIAEoBEIHukgEMgIgABINCgV0b3RhbBgEIAEoBBIgChNzdXBwbGllcl9jaGFubmVsX2lkGAUgASgESACIAQFCFgoUX3N1cHBsaWVyX2NoYW5uZWxfaWQijgMKFFJlc3RvY2tDcmVhdGVSZXF1ZXN0EhUKB3RlYW1faWQYASABKARCBJC1GAESHQoMd2FyZWhvdXNlX2lkGAIgASgEQge6SAQyAiAAEhwKC3NoaXBwaW5nX2lkGAMgASgEQge6SAQyAiAAEhgKB3JlY2VpcHQYBCABKAlCB7pIBHICEAESGwoKcGF5bWVudF9pZBgFIAEoBEIHukgEMgIgABIUCgxzaGlwcGluZ19mZWUYBiABKAQSFQoIb3JkZXJfaWQYByABKAlIAIgBARI+CgVpdGVtcxgIIAMoCzIlLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrQ3JlYXRlSXRlbUIIukgFkgECCAESHAoFbm90ZXMYCSABKAlCCLpIBXIDGPQDSAGIAQESKAoRcmVjZWlwdF9pbWFnZV91cmwYCiABKAlCCLpIBXIDGMgBSAKIAQE6CZK1GAUKAwMEBUILCglfb3JkZXJfaWRCCAoGX25vdGVzQhQKEl9yZWNlaXB0X2ltYWdlX3VybCImChVSZXN0b2NrQ3JlYXRlUmVzcG9uc2USDQoFdHhfaWQYASABKAQirQEKElJlc3RvY2tMaXN0UmVxdWVzdBIVCgd0ZWFtX2lkGAEgASgEQgSQtRgBEjUKBmZpbHRlchgCIAEoCzIlLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrTGlzdEZpbHRlchI7CgRwYWdlGAMgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQE6DJK1GAgKBgMEBQYJCCL+AgoRUmVzdG9ja0xpc3RGaWx0ZXISEgoBcRgBIAEoCUIHukgEcgIYZBJECghzdGF0dXNlcxgCIAMoDjIhLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrU3RhdHVzQg+6SAySAQkiB4IBBBABIAASFAoMZnJvbV90ZWFtX2lkGAMgASgEEhQKDHdhcmVob3VzZV9pZBgEIAEoBBIOCgZza3VfaWQYBSABKAQSEwoLc3VwcGxpZXJfaWQYBiABKAQSGwoTc3VwcGxpZXJfY2hhbm5lbF9pZBgHIAEoBBISCgpwYXltZW50X2lkGAggASgEEhIKCmNyZWF0ZWRfYnkYCSABKAQSEwoLc2hpcHBpbmdfaWQYCiABKAQSEQoJZnJvbV91bml4GAsgASgDEg8KB3RvX3VuaXgYDCABKAMSQAoJc29ydF90eXBlGA0gASgOMiMud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25Tb3J0VHlwZUIIukgFggECEAEicwoTUmVzdG9ja0xpc3RSZXNwb25zZRIqCgVpdGVtcxgBIAMoCzIbLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrEjAKCXBhZ2VfaW5mbxgCIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8ifQoZUmVzdG9ja0NyZWF0b3JMaXN0UmVxdWVzdBIVCgd0ZWFtX2lkGAEgASgEQgSQtRgBEjsKBHBhZ2UYAiABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToMkrUYCAoGAwQFBgkIImAKGlJlc3RvY2tDcmVhdG9yTGlzdFJlc3BvbnNlEhAKCHVzZXJfaWRzGAEgAygEEjAKCXBhZ2VfaW5mbxgCIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8iUwoUUmVzdG9ja0RldGFpbFJlcXVlc3QSFQoHdGVhbV9pZBgBIAEoBEIEkLUYARIWCgV0eF9pZBgCIAEoBEIHukgEMgIgADoMkrUYCAoGAwQFBgkIIsQCCgtSZXN0b2NrSXRlbRIKCgJpZBgBIAEoBBIOCgZza3VfaWQYAiABKAQSEwoLc3VwcGxpZXJfaWQYAyABKAQSDQoFY291bnQYBCABKAQSDQoFdG90YWwYBSABKAQSFwoKdW5pdF9wcmljZRgGIAEoBEgAiAEBEh8KEnVuaXRfc2hpcHBpbmdfY29zdBgHIAEoBEgBiAEBEioKHXVuaXRfYWRkaXRpb25hbF9zaGlwcGluZ19jb3N0GAggASgESAKIAQESIAoTc3VwcGxpZXJfY2hhbm5lbF9pZBgJIAEoBEgDiAEBQg0KC191bml0X3ByaWNlQhUKE191bml0X3NoaXBwaW5nX2Nvc3RCIAoeX3VuaXRfYWRkaXRpb25hbF9zaGlwcGluZ19jb3N0QhYKFF9zdXBwbGllcl9jaGFubmVsX2lkIokBChBSZXN0b2NrU3RhdHVzTG9nEjEKBnN0YXR1cxgBIAEoDjIhLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrU3RhdHVzEhIKCmNyZWF0ZWRfYnkYAiABKAQSLgoKY3JlYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi+AEKClBsYWNlZExpbmUSDwoHaXRlbV9pZBgBIAEoBBIsCgRraW5kGAIgASgOMh4ud2FyZWhvdXNlLnN0b2NrLnYxLlBsYWNlZEtpbmQSDQoFY291bnQYAyABKAQSFAoHcmFja19pZBgEIAEoBEgAiAEBEhYKCXJhY2tfbmFtZRgFIAEoCUgBiAEBEhIKBW5vdGVzGAYgASgJSAKIAQESHwoSaW1hZ2Vfb2ZfcHJvb2ZfdXJsGAcgASgJSAOIAQFCCgoIX3JhY2tfaWRCDAoKX3JhY2tfbmFtZUIICgZfbm90ZXNCFQoTX2ltYWdlX29mX3Byb29mX3VybCLdAQoVUmVzdG9ja0RldGFpbFJlc3BvbnNlEiwKB3Jlc3RvY2sYASABKAsyGy53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9jaxIuCgVpdGVtcxgCIAMoCzIfLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrSXRlbRIyCgRsb2dzGAMgAygLMiQud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tTdGF0dXNMb2cSMgoKcGxhY2VtZW50cxgEIAMoCzIeLndhcmVob3VzZS5zdG9jay52MS5QbGFjZWRMaW5lIl4KFUFkZGl0aW9uYWxTaGlwcGluZ0ZlZRINCgV2YWx1ZRgBIAEoBBIfChJpbWFnZV9vZl9wcm9vZl91cmwYAiABKAlIAIgBAUIVChNfaW1hZ2Vfb2ZfcHJvb2ZfdXJsIsIBChRSZXN0b2NrQXJyaXZlUmVxdWVzdBIaCgx3YXJlaG91c2VfaWQYASABKARCBJC1GAESFgoFdHhfaWQYAiABKARCB7pIBDICIAASTwoXYWRkaXRpb25hbF9zaGlwcGluZ19mZWUYAyABKAsyKS53YXJlaG91c2Uuc3RvY2sudjEuQWRkaXRpb25hbFNoaXBwaW5nRmVlSACIAQE6CZK1GAUKAwYJCEIaChhfYWRkaXRpb25hbF9zaGlwcGluZ19mZWUiFwoVUmVzdG9ja0Fycml2ZVJlc3BvbnNlIlsKDVNsb3RQbGFjZW1lbnQSGAoHaXRlbV9pZBgBIAEoBEIHukgEMgIgABIWCgVjb3VudBgCIAEoBEIHukgEMgIgABIYCgdyYWNrX2lkGAMgASgEQge6SAQyAiAAIrcBChNCcm9rZW5TbG90UGxhY2VtZW50EhgKB2l0ZW1faWQYASABKARCB7pIBDICIAASFgoFY291bnQYAiABKARCB7pIBDICIAASGAoHcmFja19pZBgDIAEoBEIHukgEMgIgABISCgVub3RlcxgEIAEoCUgAiAEBEh8KEmltYWdlX29mX3Byb29mX3VybBgFIAEoCUgBiAEBQggKBl9ub3Rlc0IVChNfaW1hZ2Vfb2ZfcHJvb2ZfdXJsImMKEUxvc3RTbG90UGxhY2VtZW50EhgKB2l0ZW1faWQYASABKARCB7pIBDICIAASFgoFY291bnQYAiABKARCB7pIBDICIAASEgoFbm90ZXMYAyABKAlIAIgBAUIICgZfbm90ZXMixAEKCVBsYWNlbWVudBIxCgRzbG90GAEgASgLMiEud2FyZWhvdXNlLnN0b2NrLnYxLlNsb3RQbGFjZW1lbnRIABI5CgZicm9rZW4YAiABKAsyJy53YXJlaG91c2Uuc3RvY2sudjEuQnJva2VuU2xvdFBsYWNlbWVudEgAEjUKBGxvc3QYAyABKAsyJS53YXJlaG91c2Uuc3RvY2sudjEuTG9zdFNsb3RQbGFjZW1lbnRIAEISCglwbGFjZW1lbnQSBbpIAggBIpEBChNSZXN0b2NrUGxhY2VSZXF1ZXN0EhoKDHdhcmVob3VzZV9pZBgBIAEoBEIEkLUYARIWCgV0eF9pZBgCIAEoBEIHukgEMgIgABI7CgpwbGFjZW1lbnRzGAMgAygLMh0ud2FyZWhvdXNlLnN0b2NrLnYxLlBsYWNlbWVudEIIukgFkgECCAE6CZK1GAUKAwYJCCIWChRSZXN0b2NrUGxhY2VSZXNwb25zZSJQChRSZXN0b2NrQ2FuY2VsUmVxdWVzdBIVCgd0ZWFtX2lkGAEgASgEQgSQtRgBEhYKBXR4X2lkGAIgASgEQge6SAQyAiAAOgmStRgFCgMDBAUiFwoVUmVzdG9ja0NhbmNlbFJlc3BvbnNlKqIBCg1SZXN0b2NrU3RhdHVzEh4KGlJFU1RPQ0tfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGgoWUkVTVE9DS19TVEFUVVNfT05HT0lORxABEhoKFlJFU1RPQ0tfU1RBVFVTX0FSUklWRUQQAhIbChdSRVNUT0NLX1NUQVRVU19BUFBST1ZFRBADEhwKGFJFU1RPQ0tfU1RBVFVTX0NBTkNFTExFRBAEKm0KClBsYWNlZEtpbmQSGwoXUExBQ0VEX0tJTkRfVU5TUEVDSUZJRUQQABIUChBQTEFDRURfS0lORF9HT09EEAESFgoSUExBQ0VEX0tJTkRfQlJPS0VOEAISFAoQUExBQ0VEX0tJTkRfTE9TVBADMuAFCg5SZXN0b2NrU2VydmljZRJkCg1SZXN0b2NrQ3JlYXRlEigud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tDcmVhdGVSZXF1ZXN0Gikud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tDcmVhdGVSZXNwb25zZRJeCgtSZXN0b2NrTGlzdBImLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrTGlzdFJlcXVlc3QaJy53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja0xpc3RSZXNwb25zZRJzChJSZXN0b2NrQ3JlYXRvckxpc3QSLS53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja0NyZWF0b3JMaXN0UmVxdWVzdBouLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrQ3JlYXRvckxpc3RSZXNwb25zZRJkCg1SZXN0b2NrRGV0YWlsEigud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tEZXRhaWxSZXF1ZXN0Gikud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tEZXRhaWxSZXNwb25zZRJkCg1SZXN0b2NrQXJyaXZlEigud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tBcnJpdmVSZXF1ZXN0Gikud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tBcnJpdmVSZXNwb25zZRJhCgxSZXN0b2NrUGxhY2USJy53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja1BsYWNlUmVxdWVzdBooLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrUGxhY2VSZXNwb25zZRJkCg1SZXN0b2NrQ2FuY2VsEigud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tDYW5jZWxSZXF1ZXN0Gikud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tDYW5jZWxSZXNwb25zZUJKWkhnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL3N0b2NrL3YxO3N0b2NrdjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
+  fileDesc("CiB3YXJlaG91c2Uvc3RvY2svdjEvcmVzdG9jay5wcm90bxISd2FyZWhvdXNlLnN0b2NrLnYxIuEFCgdSZXN0b2NrEgoKAmlkGAEgASgEEg8KB3RlYW1faWQYAiABKAQSFAoMd2FyZWhvdXNlX2lkGAMgASgEEhMKC3NoaXBwaW5nX2lkGAQgASgEEg8KB3JlY2VpcHQYBSABKAkSEgoKcGF5bWVudF9pZBgGIAEoBBIUCgxzaGlwcGluZ19mZWUYByABKAQSHwoXYWRkaXRpb25hbF9zaGlwcGluZ19mZWUYCCABKAQSKgodYWRkaXRpb25hbF9zaGlwcGluZ19wcm9vZl91cmwYCSABKAlIAIgBARIVCghvcmRlcl9pZBgKIAEoCUgBiAEBEhIKBW5vdGVzGAsgASgJSAKIAQESMQoGc3RhdHVzGAwgASgOMiEud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tTdGF0dXMSEgoKY3JlYXRlZF9ieRgNIAEoBBIuCgpjcmVhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1bml0X2NvdW50GA8gASgEEhIKCmxpbmVfY291bnQYECABKAQSEwoLaXRlbXNfdG90YWwYESABKAQSLgoKYXJyaXZlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLYXBwcm92ZWRfYXQYEyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGNhbmNlbGxlZF9hdBgUIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHc2t1X2lkcxgVIAMoBBIUCgxzdXBwbGllcl9pZHMYFiADKAQSHgoRcmVjZWlwdF9pbWFnZV91cmwYFyABKAlIA4gBAUIgCh5fYWRkaXRpb25hbF9zaGlwcGluZ19wcm9vZl91cmxCCwoJX29yZGVyX2lkQggKBl9ub3Rlc0IUChJfcmVjZWlwdF9pbWFnZV91cmwiqwEKEVJlc3RvY2tDcmVhdGVJdGVtEhcKBnNrdV9pZBgBIAEoBEIHukgEMgIgABIcCgtzdXBwbGllcl9pZBgCIAEoBEIHukgEMgIgABIWCgVjb3VudBgDIAEoBEIHukgEMgIgABINCgV0b3RhbBgEIAEoBBIgChNzdXBwbGllcl9jaGFubmVsX2lkGAUgASgESACIAQFCFgoUX3N1cHBsaWVyX2NoYW5uZWxfaWQijgMKFFJlc3RvY2tDcmVhdGVSZXF1ZXN0EhUKB3RlYW1faWQYASABKARCBJC1GAESHQoMd2FyZWhvdXNlX2lkGAIgASgEQge6SAQyAiAAEhwKC3NoaXBwaW5nX2lkGAMgASgEQge6SAQyAiAAEhgKB3JlY2VpcHQYBCABKAlCB7pIBHICEAESGwoKcGF5bWVudF9pZBgFIAEoBEIHukgEMgIgABIUCgxzaGlwcGluZ19mZWUYBiABKAQSFQoIb3JkZXJfaWQYByABKAlIAIgBARI+CgVpdGVtcxgIIAMoCzIlLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrQ3JlYXRlSXRlbUIIukgFkgECCAESHAoFbm90ZXMYCSABKAlCCLpIBXIDGPQDSAGIAQESKAoRcmVjZWlwdF9pbWFnZV91cmwYCiABKAlCCLpIBXIDGMgBSAKIAQE6CZK1GAUKAwMEBUILCglfb3JkZXJfaWRCCAoGX25vdGVzQhQKEl9yZWNlaXB0X2ltYWdlX3VybCImChVSZXN0b2NrQ3JlYXRlUmVzcG9uc2USDQoFdHhfaWQYASABKAQirQEKElJlc3RvY2tMaXN0UmVxdWVzdBIVCgd0ZWFtX2lkGAEgASgEQgSQtRgBEjUKBmZpbHRlchgCIAEoCzIlLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrTGlzdEZpbHRlchI7CgRwYWdlGAMgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQE6DJK1GAgKBgMEBQYJCCLAAwoRUmVzdG9ja0xpc3RGaWx0ZXISEgoBcRgBIAEoCUIHukgEcgIYZBJECghzdGF0dXNlcxgCIAMoDjIhLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrU3RhdHVzQg+6SAySAQkiB4IBBBABIAASFAoMZnJvbV90ZWFtX2lkGAMgASgEEhQKDHdhcmVob3VzZV9pZBgEIAEoBBIOCgZza3VfaWQYBSABKAQSEwoLc3VwcGxpZXJfaWQYBiABKAQSGwoTc3VwcGxpZXJfY2hhbm5lbF9pZBgHIAEoBBISCgpwYXltZW50X2lkGAggASgEEhIKCmNyZWF0ZWRfYnkYCSABKAQSEwoLc2hpcHBpbmdfaWQYCiABKAQSEQoJZnJvbV91bml4GAsgASgDEg8KB3RvX3VuaXgYDCABKAMSQAoJc29ydF90eXBlGA0gASgOMiMud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25Tb3J0VHlwZUIIukgFggECEAESQAoJZGF0ZV90eXBlGA4gASgOMiMud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tEYXRlVHlwZUIIukgFggECEAEicwoTUmVzdG9ja0xpc3RSZXNwb25zZRIqCgVpdGVtcxgBIAMoCzIbLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrEjAKCXBhZ2VfaW5mbxgCIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8ifQoZUmVzdG9ja0NyZWF0b3JMaXN0UmVxdWVzdBIVCgd0ZWFtX2lkGAEgASgEQgSQtRgBEjsKBHBhZ2UYAiABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToMkrUYCAoGAwQFBgkIImAKGlJlc3RvY2tDcmVhdG9yTGlzdFJlc3BvbnNlEhAKCHVzZXJfaWRzGAEgAygEEjAKCXBhZ2VfaW5mbxgCIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8ikwEKG1Jlc3RvY2tQcm9kdWN0U2VhcmNoUmVxdWVzdBIVCgd0ZWFtX2lkGAEgASgEQgSQtRgBEhIKAXEYAiABKAlCB7pIBHICGGQSOwoEcGFnZRgDIAEoCzIlLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uUGFnaW5hdGlvbkIGukgDyAEBOgyStRgICgYDBAUGCQgihgEKHFJlc3RvY2tQcm9kdWN0U2VhcmNoUmVzcG9uc2USNAoIcHJvZHVjdHMYASADKAsyIi53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja1Byb2R1Y3QSMAoJcGFnZV9pbmZvGAIgASgLMh0ud2FyZWhvdXNlLmNvbW1vbi52MS5QYWdlSW5mbyJjCg5SZXN0b2NrUHJvZHVjdBIKCgJpZBgBIAEoBBIPCgd0ZWFtX2lkGAIgASgEEhQKDHByb2R1Y3RfY29kZRgDIAEoCRIMCgRuYW1lGAQgASgJEhAKCGFyY2hpdmVkGAUgASgIIlMKFFJlc3RvY2tEZXRhaWxSZXF1ZXN0EhUKB3RlYW1faWQYASABKARCBJC1GAESFgoFdHhfaWQYAiABKARCB7pIBDICIAA6DJK1GAgKBgMEBQYJCCLEAgoLUmVzdG9ja0l0ZW0SCgoCaWQYASABKAQSDgoGc2t1X2lkGAIgASgEEhMKC3N1cHBsaWVyX2lkGAMgASgEEg0KBWNvdW50GAQgASgEEg0KBXRvdGFsGAUgASgEEhcKCnVuaXRfcHJpY2UYBiABKARIAIgBARIfChJ1bml0X3NoaXBwaW5nX2Nvc3QYByABKARIAYgBARIqCh11bml0X2FkZGl0aW9uYWxfc2hpcHBpbmdfY29zdBgIIAEoBEgCiAEBEiAKE3N1cHBsaWVyX2NoYW5uZWxfaWQYCSABKARIA4gBAUINCgtfdW5pdF9wcmljZUIVChNfdW5pdF9zaGlwcGluZ19jb3N0QiAKHl91bml0X2FkZGl0aW9uYWxfc2hpcHBpbmdfY29zdEIWChRfc3VwcGxpZXJfY2hhbm5lbF9pZCKJAQoQUmVzdG9ja1N0YXR1c0xvZxIxCgZzdGF0dXMYASABKA4yIS53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja1N0YXR1cxISCgpjcmVhdGVkX2J5GAIgASgEEi4KCmNyZWF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIvgBCgpQbGFjZWRMaW5lEg8KB2l0ZW1faWQYASABKAQSLAoEa2luZBgCIAEoDjIeLndhcmVob3VzZS5zdG9jay52MS5QbGFjZWRLaW5kEg0KBWNvdW50GAMgASgEEhQKB3JhY2tfaWQYBCABKARIAIgBARIWCglyYWNrX25hbWUYBSABKAlIAYgBARISCgVub3RlcxgGIAEoCUgCiAEBEh8KEmltYWdlX29mX3Byb29mX3VybBgHIAEoCUgDiAEBQgoKCF9yYWNrX2lkQgwKCl9yYWNrX25hbWVCCAoGX25vdGVzQhUKE19pbWFnZV9vZl9wcm9vZl91cmwi3QEKFVJlc3RvY2tEZXRhaWxSZXNwb25zZRIsCgdyZXN0b2NrGAEgASgLMhsud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2sSLgoFaXRlbXMYAiADKAsyHy53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja0l0ZW0SMgoEbG9ncxgDIAMoCzIkLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrU3RhdHVzTG9nEjIKCnBsYWNlbWVudHMYBCADKAsyHi53YXJlaG91c2Uuc3RvY2sudjEuUGxhY2VkTGluZSJeChVBZGRpdGlvbmFsU2hpcHBpbmdGZWUSDQoFdmFsdWUYASABKAQSHwoSaW1hZ2Vfb2ZfcHJvb2ZfdXJsGAIgASgJSACIAQFCFQoTX2ltYWdlX29mX3Byb29mX3VybCLCAQoUUmVzdG9ja0Fycml2ZVJlcXVlc3QSGgoMd2FyZWhvdXNlX2lkGAEgASgEQgSQtRgBEhYKBXR4X2lkGAIgASgEQge6SAQyAiAAEk8KF2FkZGl0aW9uYWxfc2hpcHBpbmdfZmVlGAMgASgLMikud2FyZWhvdXNlLnN0b2NrLnYxLkFkZGl0aW9uYWxTaGlwcGluZ0ZlZUgAiAEBOgmStRgFCgMGCQhCGgoYX2FkZGl0aW9uYWxfc2hpcHBpbmdfZmVlIhcKFVJlc3RvY2tBcnJpdmVSZXNwb25zZSJbCg1TbG90UGxhY2VtZW50EhgKB2l0ZW1faWQYASABKARCB7pIBDICIAASFgoFY291bnQYAiABKARCB7pIBDICIAASGAoHcmFja19pZBgDIAEoBEIHukgEMgIgACK3AQoTQnJva2VuU2xvdFBsYWNlbWVudBIYCgdpdGVtX2lkGAEgASgEQge6SAQyAiAAEhYKBWNvdW50GAIgASgEQge6SAQyAiAAEhgKB3JhY2tfaWQYAyABKARCB7pIBDICIAASEgoFbm90ZXMYBCABKAlIAIgBARIfChJpbWFnZV9vZl9wcm9vZl91cmwYBSABKAlIAYgBAUIICgZfbm90ZXNCFQoTX2ltYWdlX29mX3Byb29mX3VybCJjChFMb3N0U2xvdFBsYWNlbWVudBIYCgdpdGVtX2lkGAEgASgEQge6SAQyAiAAEhYKBWNvdW50GAIgASgEQge6SAQyAiAAEhIKBW5vdGVzGAMgASgJSACIAQFCCAoGX25vdGVzIsQBCglQbGFjZW1lbnQSMQoEc2xvdBgBIAEoCzIhLndhcmVob3VzZS5zdG9jay52MS5TbG90UGxhY2VtZW50SAASOQoGYnJva2VuGAIgASgLMicud2FyZWhvdXNlLnN0b2NrLnYxLkJyb2tlblNsb3RQbGFjZW1lbnRIABI1CgRsb3N0GAMgASgLMiUud2FyZWhvdXNlLnN0b2NrLnYxLkxvc3RTbG90UGxhY2VtZW50SABCEgoJcGxhY2VtZW50EgW6SAIIASKRAQoTUmVzdG9ja1BsYWNlUmVxdWVzdBIaCgx3YXJlaG91c2VfaWQYASABKARCBJC1GAESFgoFdHhfaWQYAiABKARCB7pIBDICIAASOwoKcGxhY2VtZW50cxgDIAMoCzIdLndhcmVob3VzZS5zdG9jay52MS5QbGFjZW1lbnRCCLpIBZIBAggBOgmStRgFCgMGCQgiFgoUUmVzdG9ja1BsYWNlUmVzcG9uc2UiUAoUUmVzdG9ja0NhbmNlbFJlcXVlc3QSFQoHdGVhbV9pZBgBIAEoBEIEkLUYARIWCgV0eF9pZBgCIAEoBEIHukgEMgIgADoJkrUYBQoDAwQFIhcKFVJlc3RvY2tDYW5jZWxSZXNwb25zZSqiAQoNUmVzdG9ja1N0YXR1cxIeChpSRVNUT0NLX1NUQVRVU19VTlNQRUNJRklFRBAAEhoKFlJFU1RPQ0tfU1RBVFVTX09OR09JTkcQARIaChZSRVNUT0NLX1NUQVRVU19BUlJJVkVEEAISGwoXUkVTVE9DS19TVEFUVVNfQVBQUk9WRUQQAxIcChhSRVNUT0NLX1NUQVRVU19DQU5DRUxMRUQQBCqzAQoPUmVzdG9ja0RhdGVUeXBlEiEKHVJFU1RPQ0tfREFURV9UWVBFX1VOU1BFQ0lGSUVEEAASHQoZUkVTVE9DS19EQVRFX1RZUEVfQ1JFQVRFRBABEh0KGVJFU1RPQ0tfREFURV9UWVBFX0FSUklWRUQQAhIeChpSRVNUT0NLX0RBVEVfVFlQRV9BUFBST1ZFRBADEh8KG1JFU1RPQ0tfREFURV9UWVBFX0NBTkNFTExFRBAEKm0KClBsYWNlZEtpbmQSGwoXUExBQ0VEX0tJTkRfVU5TUEVDSUZJRUQQABIUChBQTEFDRURfS0lORF9HT09EEAESFgoSUExBQ0VEX0tJTkRfQlJPS0VOEAISFAoQUExBQ0VEX0tJTkRfTE9TVBADMtsGCg5SZXN0b2NrU2VydmljZRJkCg1SZXN0b2NrQ3JlYXRlEigud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tDcmVhdGVSZXF1ZXN0Gikud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tDcmVhdGVSZXNwb25zZRJeCgtSZXN0b2NrTGlzdBImLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrTGlzdFJlcXVlc3QaJy53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja0xpc3RSZXNwb25zZRJzChJSZXN0b2NrQ3JlYXRvckxpc3QSLS53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja0NyZWF0b3JMaXN0UmVxdWVzdBouLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrQ3JlYXRvckxpc3RSZXNwb25zZRJ5ChRSZXN0b2NrUHJvZHVjdFNlYXJjaBIvLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrUHJvZHVjdFNlYXJjaFJlcXVlc3QaMC53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja1Byb2R1Y3RTZWFyY2hSZXNwb25zZRJkCg1SZXN0b2NrRGV0YWlsEigud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tEZXRhaWxSZXF1ZXN0Gikud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tEZXRhaWxSZXNwb25zZRJkCg1SZXN0b2NrQXJyaXZlEigud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tBcnJpdmVSZXF1ZXN0Gikud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tBcnJpdmVSZXNwb25zZRJhCgxSZXN0b2NrUGxhY2USJy53YXJlaG91c2Uuc3RvY2sudjEuUmVzdG9ja1BsYWNlUmVxdWVzdBooLndhcmVob3VzZS5zdG9jay52MS5SZXN0b2NrUGxhY2VSZXNwb25zZRJkCg1SZXN0b2NrQ2FuY2VsEigud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tDYW5jZWxSZXF1ZXN0Gikud2FyZWhvdXNlLnN0b2NrLnYxLlJlc3RvY2tDYW5jZWxSZXNwb25zZUJKWkhnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL3N0b2NrL3YxO3N0b2NrdjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
 
 /**
  * @generated from message warehouse.stock.v1.Restock
@@ -389,7 +389,7 @@ export type RestockListFilter = Message<"warehouse.stock.v1.RestockListFilter"> 
   shippingId: bigint;
 
   /**
-   * created_at window in unix seconds, both ends inclusive. 0 = no bound on that side.
+   * A window in unix seconds on the date `date_type` names, both ends inclusive. 0 = no bound on that side.
    *
    * @generated from field: int64 from_unix = 11;
    */
@@ -406,6 +406,13 @@ export type RestockListFilter = Message<"warehouse.stock.v1.RestockListFilter"> 
    * @generated from field: warehouse.common.v1.CommonSortType sort_type = 13;
    */
   sortType: CommonSortType;
+
+  /**
+   * Which date from_unix/to_unix read — created_at by default. A restock that never reached that step is outside any window.
+   *
+   * @generated from field: warehouse.stock.v1.RestockDateType date_type = 14;
+   */
+  dateType: RestockDateType;
 };
 
 /**
@@ -487,6 +494,99 @@ export const RestockCreatorListResponseSchema: GenMessage<RestockCreatorListResp
   messageDesc(file_warehouse_stock_v1_restock, 8);
 
 /**
+ * The products the product filter offers — those on a line of the restocks this team may list, any team's, named and
+ * searched by product_service (name or product code, contains, case-blind), by name. A filter offers what is on its rows
+ * (a-who-filter-lists-the-people-on-its-rows): a warehouse may not browse every catalogue, and finds here exactly what was
+ * sent to it. An empty `q` lists them all, page by page.
+ *
+ * @generated from message warehouse.stock.v1.RestockProductSearchRequest
+ */
+export type RestockProductSearchRequest = Message<"warehouse.stock.v1.RestockProductSearchRequest"> & {
+  /**
+   * @generated from field: uint64 team_id = 1;
+   */
+  teamId: bigint;
+
+  /**
+   * @generated from field: string q = 2;
+   */
+  q: string;
+
+  /**
+   * @generated from field: warehouse.common.v1.CommonPagination page = 3;
+   */
+  page?: CommonPagination | undefined;
+};
+
+/**
+ * Describes the message warehouse.stock.v1.RestockProductSearchRequest.
+ * Use `create(RestockProductSearchRequestSchema)` to create a new message.
+ */
+export const RestockProductSearchRequestSchema: GenMessage<RestockProductSearchRequest> = /*@__PURE__*/
+  messageDesc(file_warehouse_stock_v1_restock, 9);
+
+/**
+ * @generated from message warehouse.stock.v1.RestockProductSearchResponse
+ */
+export type RestockProductSearchResponse = Message<"warehouse.stock.v1.RestockProductSearchResponse"> & {
+  /**
+   * @generated from field: repeated warehouse.stock.v1.RestockProduct products = 1;
+   */
+  products: RestockProduct[];
+
+  /**
+   * @generated from field: warehouse.common.v1.PageInfo page_info = 2;
+   */
+  pageInfo?: PageInfo | undefined;
+};
+
+/**
+ * Describes the message warehouse.stock.v1.RestockProductSearchResponse.
+ * Use `create(RestockProductSearchResponseSchema)` to create a new message.
+ */
+export const RestockProductSearchResponseSchema: GenMessage<RestockProductSearchResponse> = /*@__PURE__*/
+  messageDesc(file_warehouse_stock_v1_restock, 10);
+
+/**
+ * A product as the filter shows it; team_id is its owner, archived kept so a retired product sent here is still found.
+ *
+ * @generated from message warehouse.stock.v1.RestockProduct
+ */
+export type RestockProduct = Message<"warehouse.stock.v1.RestockProduct"> & {
+  /**
+   * @generated from field: uint64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: uint64 team_id = 2;
+   */
+  teamId: bigint;
+
+  /**
+   * @generated from field: string product_code = 3;
+   */
+  productCode: string;
+
+  /**
+   * @generated from field: string name = 4;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bool archived = 5;
+   */
+  archived: boolean;
+};
+
+/**
+ * Describes the message warehouse.stock.v1.RestockProduct.
+ * Use `create(RestockProductSchema)` to create a new message.
+ */
+export const RestockProductSchema: GenMessage<RestockProduct> = /*@__PURE__*/
+  messageDesc(file_warehouse_stock_v1_restock, 11);
+
+/**
  * @generated from message warehouse.stock.v1.RestockDetailRequest
  */
 export type RestockDetailRequest = Message<"warehouse.stock.v1.RestockDetailRequest"> & {
@@ -506,7 +606,7 @@ export type RestockDetailRequest = Message<"warehouse.stock.v1.RestockDetailRequ
  * Use `create(RestockDetailRequestSchema)` to create a new message.
  */
 export const RestockDetailRequestSchema: GenMessage<RestockDetailRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 9);
+  messageDesc(file_warehouse_stock_v1_restock, 12);
 
 /**
  * @generated from message warehouse.stock.v1.RestockItem
@@ -569,7 +669,7 @@ export type RestockItem = Message<"warehouse.stock.v1.RestockItem"> & {
  * Use `create(RestockItemSchema)` to create a new message.
  */
 export const RestockItemSchema: GenMessage<RestockItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 10);
+  messageDesc(file_warehouse_stock_v1_restock, 13);
 
 /**
  * @generated from message warehouse.stock.v1.RestockStatusLog
@@ -596,7 +696,7 @@ export type RestockStatusLog = Message<"warehouse.stock.v1.RestockStatusLog"> & 
  * Use `create(RestockStatusLogSchema)` to create a new message.
  */
 export const RestockStatusLogSchema: GenMessage<RestockStatusLog> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 11);
+  messageDesc(file_warehouse_stock_v1_restock, 14);
 
 /**
  * Where an item's units went at the placement — a slot, a broken slot, or a lost slot.
@@ -647,7 +747,7 @@ export type PlacedLine = Message<"warehouse.stock.v1.PlacedLine"> & {
  * Use `create(PlacedLineSchema)` to create a new message.
  */
 export const PlacedLineSchema: GenMessage<PlacedLine> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 12);
+  messageDesc(file_warehouse_stock_v1_restock, 15);
 
 /**
  * @generated from message warehouse.stock.v1.RestockDetailResponse
@@ -683,7 +783,7 @@ export type RestockDetailResponse = Message<"warehouse.stock.v1.RestockDetailRes
  * Use `create(RestockDetailResponseSchema)` to create a new message.
  */
 export const RestockDetailResponseSchema: GenMessage<RestockDetailResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 13);
+  messageDesc(file_warehouse_stock_v1_restock, 16);
 
 /**
  * @generated from message warehouse.stock.v1.AdditionalShippingFee
@@ -707,7 +807,7 @@ export type AdditionalShippingFee = Message<"warehouse.stock.v1.AdditionalShippi
  * Use `create(AdditionalShippingFeeSchema)` to create a new message.
  */
 export const AdditionalShippingFeeSchema: GenMessage<AdditionalShippingFee> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 14);
+  messageDesc(file_warehouse_stock_v1_restock, 17);
 
 /**
  * A member of the warehouse marks the parcel arrived: ongoing → arrived.
@@ -736,7 +836,7 @@ export type RestockArriveRequest = Message<"warehouse.stock.v1.RestockArriveRequ
  * Use `create(RestockArriveRequestSchema)` to create a new message.
  */
 export const RestockArriveRequestSchema: GenMessage<RestockArriveRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 15);
+  messageDesc(file_warehouse_stock_v1_restock, 18);
 
 /**
  * @generated from message warehouse.stock.v1.RestockArriveResponse
@@ -749,7 +849,7 @@ export type RestockArriveResponse = Message<"warehouse.stock.v1.RestockArriveRes
  * Use `create(RestockArriveResponseSchema)` to create a new message.
  */
 export const RestockArriveResponseSchema: GenMessage<RestockArriveResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 16);
+  messageDesc(file_warehouse_stock_v1_restock, 19);
 
 /**
  * @generated from message warehouse.stock.v1.SlotPlacement
@@ -776,7 +876,7 @@ export type SlotPlacement = Message<"warehouse.stock.v1.SlotPlacement"> & {
  * Use `create(SlotPlacementSchema)` to create a new message.
  */
 export const SlotPlacementSchema: GenMessage<SlotPlacement> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 17);
+  messageDesc(file_warehouse_stock_v1_restock, 20);
 
 /**
  * @generated from message warehouse.stock.v1.BrokenSlotPlacement
@@ -813,7 +913,7 @@ export type BrokenSlotPlacement = Message<"warehouse.stock.v1.BrokenSlotPlacemen
  * Use `create(BrokenSlotPlacementSchema)` to create a new message.
  */
 export const BrokenSlotPlacementSchema: GenMessage<BrokenSlotPlacement> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 18);
+  messageDesc(file_warehouse_stock_v1_restock, 21);
 
 /**
  * @generated from message warehouse.stock.v1.LostSlotPlacement
@@ -840,7 +940,7 @@ export type LostSlotPlacement = Message<"warehouse.stock.v1.LostSlotPlacement"> 
  * Use `create(LostSlotPlacementSchema)` to create a new message.
  */
 export const LostSlotPlacementSchema: GenMessage<LostSlotPlacement> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 19);
+  messageDesc(file_warehouse_stock_v1_restock, 22);
 
 /**
  * @generated from message warehouse.stock.v1.Placement
@@ -875,7 +975,7 @@ export type Placement = Message<"warehouse.stock.v1.Placement"> & {
  * Use `create(PlacementSchema)` to create a new message.
  */
 export const PlacementSchema: GenMessage<Placement> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 20);
+  messageDesc(file_warehouse_stock_v1_restock, 23);
 
 /**
  * arrived → approved. Per item, the placed units must equal the count it was created with, and every
@@ -905,7 +1005,7 @@ export type RestockPlaceRequest = Message<"warehouse.stock.v1.RestockPlaceReques
  * Use `create(RestockPlaceRequestSchema)` to create a new message.
  */
 export const RestockPlaceRequestSchema: GenMessage<RestockPlaceRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 21);
+  messageDesc(file_warehouse_stock_v1_restock, 24);
 
 /**
  * @generated from message warehouse.stock.v1.RestockPlaceResponse
@@ -918,7 +1018,7 @@ export type RestockPlaceResponse = Message<"warehouse.stock.v1.RestockPlaceRespo
  * Use `create(RestockPlaceResponseSchema)` to create a new message.
  */
 export const RestockPlaceResponseSchema: GenMessage<RestockPlaceResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 22);
+  messageDesc(file_warehouse_stock_v1_restock, 25);
 
 /**
  * Only while `ongoing`, only by the owning team's CS or admin — never the warehouse.
@@ -942,7 +1042,7 @@ export type RestockCancelRequest = Message<"warehouse.stock.v1.RestockCancelRequ
  * Use `create(RestockCancelRequestSchema)` to create a new message.
  */
 export const RestockCancelRequestSchema: GenMessage<RestockCancelRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 23);
+  messageDesc(file_warehouse_stock_v1_restock, 26);
 
 /**
  * @generated from message warehouse.stock.v1.RestockCancelResponse
@@ -955,7 +1055,7 @@ export type RestockCancelResponse = Message<"warehouse.stock.v1.RestockCancelRes
  * Use `create(RestockCancelResponseSchema)` to create a new message.
  */
 export const RestockCancelResponseSchema: GenMessage<RestockCancelResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_stock_v1_restock, 24);
+  messageDesc(file_warehouse_stock_v1_restock, 27);
 
 /**
  * The LAST status log. ongoing → arrived → approved, or ongoing → cancelled (context.md Notes 1).
@@ -996,6 +1096,45 @@ export const RestockStatusSchema: GenEnum<RestockStatus> = /*@__PURE__*/
   enumDesc(file_warehouse_stock_v1_restock, 0);
 
 /**
+ * Which date a list window reads (Cari restock): when it was raised, or when it ENTERED arrived, approved or cancelled —
+ * that step's log row. UNSPECIFIED reads as CREATED.
+ *
+ * @generated from enum warehouse.stock.v1.RestockDateType
+ */
+export enum RestockDateType {
+  /**
+   * @generated from enum value: RESTOCK_DATE_TYPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: RESTOCK_DATE_TYPE_CREATED = 1;
+   */
+  CREATED = 1,
+
+  /**
+   * @generated from enum value: RESTOCK_DATE_TYPE_ARRIVED = 2;
+   */
+  ARRIVED = 2,
+
+  /**
+   * @generated from enum value: RESTOCK_DATE_TYPE_APPROVED = 3;
+   */
+  APPROVED = 3,
+
+  /**
+   * @generated from enum value: RESTOCK_DATE_TYPE_CANCELLED = 4;
+   */
+  CANCELLED = 4,
+}
+
+/**
+ * Describes the enum warehouse.stock.v1.RestockDateType.
+ */
+export const RestockDateTypeSchema: GenEnum<RestockDateType> = /*@__PURE__*/
+  enumDesc(file_warehouse_stock_v1_restock, 1);
+
+/**
  * @generated from enum warehouse.stock.v1.PlacedKind
  */
 export enum PlacedKind {
@@ -1024,7 +1163,7 @@ export enum PlacedKind {
  * Describes the enum warehouse.stock.v1.PlacedKind.
  */
 export const PlacedKindSchema: GenEnum<PlacedKind> = /*@__PURE__*/
-  enumDesc(file_warehouse_stock_v1_restock, 1);
+  enumDesc(file_warehouse_stock_v1_restock, 2);
 
 /**
  * RestockService is the restock of stock_service — Thoni's design, docs/business/stock_thoni/restock_flow.md.
@@ -1059,6 +1198,14 @@ export const RestockService: GenService<{
     methodKind: "unary";
     input: typeof RestockCreatorListRequestSchema;
     output: typeof RestockCreatorListResponseSchema;
+  },
+  /**
+   * @generated from rpc warehouse.stock.v1.RestockService.RestockProductSearch
+   */
+  restockProductSearch: {
+    methodKind: "unary";
+    input: typeof RestockProductSearchRequestSchema;
+    output: typeof RestockProductSearchResponseSchema;
   },
   /**
    * @generated from rpc warehouse.stock.v1.RestockService.RestockDetail

@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Box, Button, Icon } from "@chakra-ui/react";
-import { Plus } from "lucide-react";
-import { expect, userEvent, within } from "storybook/test";
+import { Box, Button, Icon, Input, Stack } from "@chakra-ui/react";
+import { Plus, Warehouse } from "lucide-react";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { ALL_DATES, DateRangePicker, isAllDates } from "../datetime/DateRangePicker";
 import type { DateRange } from "../datetime/DateRangePicker";
@@ -18,18 +18,23 @@ function ListFilters({
   width,
   actions,
   initialQuery = "",
+  withMore = false,
+  initialMore = 0n,
 }: {
   width?: string;
   actions?: ReactNode;
   initialQuery?: string;
+  withMore?: boolean;
+  initialMore?: bigint;
 }) {
   const [q, setQ] = useState(initialQuery);
   const [teamId, setTeamId] = useState(0n);
   const [range, setRange] = useState<DateRange>(ALL_DATES);
+  const [moreTeam, setMoreTeam] = useState(initialMore);
 
   // What "filtering" means is the PAGE's answer, not the bar's: only the page knows which of its
   // controls are at rest. The bar just renders Clear when told the list is narrowed.
-  const active = q.trim() !== "" || teamId > 0n || !isAllDates(range);
+  const active = q.trim() !== "" || teamId > 0n || !isAllDates(range) || moreTeam > 0n;
 
   return (
     <Box w={width ?? "full"}>
@@ -40,7 +45,16 @@ function ListFilters({
           setQ("");
           setTeamId(0n);
           setRange(ALL_DATES);
+          setMoreTeam(0n);
         }}
+        moreCount={moreTeam > 0n ? 1 : 0}
+        more={
+          withMore ? (
+            <FilterField testId="bar-more-team" icon={Warehouse}>
+              <TeamSelect value={moreTeam > 0n ? moreTeam : undefined} onChange={setMoreTeam} placeholder="Any warehouse" />
+            </FilterField>
+          ) : undefined
+        }
       >
         <FilterSearch value={q} onChange={setQ} placeholder="Search orders" testId="bar-search" />
 
@@ -230,5 +244,78 @@ export const SearchHasAnIconAndClears: Story = {
     await expect(canvas.queryByTestId("bar-search-clear")).not.toBeInTheDocument();
     // The search was the only filter, so the strip is at rest again.
     await expect(canvas.queryByTestId("filter-bar-clear")).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * MANY FILTERS KEEP ONE ROW (owner, on the restock list: *"deretan filter … terlalu panjang sampai overflow ke bawah"*) —
+ * the filters used now and then wait behind More Filters, counted, and open in a column under it. Clear empties them too.
+ */
+export const MoreFiltersWaitBehindAButton: Story = {
+  render: () => <ListFilters withMore initialMore={2n} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId("bar-more-team")).toBeNull();
+    await expect(canvas.getByTestId("filter-bar-more-count")).toHaveTextContent("1");
+
+    await userEvent.click(canvas.getByTestId("filter-bar-more"));
+    await waitFor(() => expect(screen.getByTestId("bar-more-team")).toBeVisible());
+    // Its icon says what it filters, at the start of the control, and the text starts after it.
+    await expect(screen.getByTestId("bar-more-team-icon")).toBeVisible();
+    await expect(getComputedStyle(screen.getByTestId("bar-more-team").querySelector("input")!).paddingLeft).toBe("32px");
+
+    await userEvent.click(canvas.getByTestId("filter-bar-clear"));
+    await waitFor(() => expect(canvas.queryByTestId("filter-bar-more-count")).toBeNull());
+  },
+};
+
+// A strip with two folding pickers, at a fixed width — nothing narrows the list, so Clear's room is kept, hidden.
+function FoldFilters({ width }: { width: string }) {
+  const [q, setQ] = useState("");
+  return (
+    <Box w={width}>
+      <FilterBar
+        active={q !== ""}
+        onClear={() => setQ("")}
+        fold={["a", "b"].map((id) => ({
+          active: false,
+          node: (
+            <FilterField w="12rem" testId={`bar-fold-${id}`}>
+              <Input placeholder={id} />
+            </FilterField>
+          ),
+        }))}
+      >
+        <FilterSearch value={q} onChange={setQ} testId="bar-search" />
+      </FilterBar>
+    </Box>
+  );
+}
+
+/**
+ * WHAT DOES NOT FIT FOLDS (owner, on the restock list: *"pada layar yang kondisinya dia wrap kebawah maka masukan ke Filter
+ * Lainnya agar tetap 1 baris"*) — wide, both pickers sit in the strip; narrower, the LAST folds under More Filters first;
+ * narrowest, both. The strip is one row at every width.
+ */
+export const WhatDoesNotFitFolds: Story = {
+  render: () => (
+    <Stack gap="6">
+      <Box data-testid="wide">
+        <FoldFilters width="60rem" />
+      </Box>
+      <Box data-testid="medium">
+        <FoldFilters width="45rem" />
+      </Box>
+      <Box data-testid="narrow">
+        <FoldFilters width="36rem" />
+      </Box>
+    </Stack>
+  ),
+  play: async ({ canvasElement }) => {
+    const inStrip = (box: string) =>
+      ["a", "b"].filter((id) => canvasElement.querySelector(`[data-testid="${box}"] [data-testid="bar-fold-${id}"]`));
+    await waitFor(() => expect(inStrip("wide")).toEqual(["a", "b"]));
+    await waitFor(() => expect(inStrip("medium")).toEqual(["a"]));
+    await waitFor(() => expect(inStrip("narrow")).toEqual([]));
   },
 };

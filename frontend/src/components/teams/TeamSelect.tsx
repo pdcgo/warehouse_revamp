@@ -233,7 +233,8 @@ export function TeamSelect({
             bottom="1px"
             insetStart="1px"
             insetEnd="16"
-            ps="3"
+            // Inside a FilterField with an icon, the name starts after the icon (--filter-icon-room).
+            ps="var(--filter-icon-room, var(--chakra-spacing-3))"
             display="flex"
             alignItems="center"
             gap="2"

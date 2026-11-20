@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package warehouse.stock.v1;
+
+import "buf/validate/validate.proto";
+import "warehouse/common/v1/list.proto";
+import "warehouse/common/v1/page.proto";
+import "warehouse/role_base/v1/role.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/stock/v1;stockv1";
+
+// SkuService reads `stock_sku_statements` of stock_service — Thoni's design (docs/business/stock_thoni/model.md): what
+// a warehouse holds, per SKU. It is NOT warehouse.inventory.v1's stock (another design, another service).
+//
+// Served by backend/services/stock_service; Storybook plays it with .storybook/stockStub.ts.
+service SkuService {
+  rpc SkuList(SkuListRequest) returns (SkuListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// Every member of the warehouse may read what it holds — the "Produk (Thoni)" list.
+message SkuListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_WAREHOUSE_OWNER, ROLE_WAREHOUSE_ADMIN, ROLE_WAREHOUSE_STAFF]
+  };
+
+  uint64 warehouse_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  // Matches the product's name or code, anywhere (product_service's SearchAmong). Empty lists every SKU held.
+  string q = 2 [(buf.validate.field).string.max_len = 100];
+  warehouse.common.v1.CommonPagination page = 3 [(buf.validate.field).required = true];
+}
+
+// The SKUs this warehouse has a statement for — any team's, at 0 too — by product name.
+message SkuListResponse {
+  repeated SkuRow skus = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// One SKU_STATEMENT row with its product. team_id is the product's owner.
+message SkuRow {
+  uint64 sku_id = 1;
+  uint64 team_id = 2;
+  string product_code = 3;
+  string name = 4;
+  bool archived = 5;
+  int64 stock_ready = 6;
+  int64 stock_ongoing = 7;
+  int64 stock_broken = 8;
+  int64 stock_lost = 9;
+}

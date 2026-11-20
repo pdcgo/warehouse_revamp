@@ -2,6 +2,9 @@ package stock_v1_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -26,6 +29,26 @@ const (
 )
 
 type fakeProducts map[uint64]uint64
+
+// SearchAmong names each id "P<id>", owned as the map says, and keeps those whose name holds q — enough to see which ids
+// stock_service handed over.
+func (f fakeProducts) SearchAmong(_ context.Context, ids []uint64, q string, offset, limit int) ([]stock_v1.ProductMatch, int64, error) {
+	slices.Sort(ids)
+	all := []stock_v1.ProductMatch{}
+	for _, id := range ids {
+		name := fmt.Sprintf("P%d", id)
+		if strings.Contains(name, q) {
+			all = append(all, stock_v1.ProductMatch{ID: id, TeamID: f[id], ProductCode: name, Name: name})
+		}
+	}
+
+	end := min(offset+limit, len(all))
+	if offset > end {
+		return nil, int64(len(all)), nil
+	}
+
+	return all[offset:end], int64(len(all)), nil
+}
 
 func (f fakeProducts) Owners(_ context.Context, _ uint64, ids []uint64) (map[uint64]uint64, error) {
 	out := map[uint64]uint64{}

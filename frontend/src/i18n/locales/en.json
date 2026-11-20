@@ -51,7 +51,8 @@
     "orderDraftsShort": "Drafts",
     "foundStock": "Found Stock",
     "stockThoniRestock": "Restock (Thoni)",
-    "stockThoniRacks": "Racks (Thoni)"
+    "stockThoniRacks": "Racks (Thoni)",
+    "stockThoniProducts": "Products (Thoni)"
   },
   "menu": {
     "theme": "Theme",
@@ -250,7 +251,8 @@
       "ready": "Export ready — the file is downloading",
       "failed": "The export could not be finished",
       "noFile": "The export ended without a file"
-    }
+    },
+    "moreFilters": "More Filters"
   },
   "readyLine": {
     "missing": "Not filled in:",
@@ -6147,6 +6149,36 @@
         "courierAll": "All couriers",
         "newestFirst": "Newest first",
         "oldestFirst": "Oldest first"
+      },
+      "dateType": {
+        "created": "Date created",
+        "arrived": "Date arrived",
+        "approved": "Date received",
+        "cancelled": "Date cancelled"
+      }
+    },
+    "products": {
+      "lead": "Every product with stock in this warehouse on stock_service — any team's, at 0 too.",
+      "emptyHint": "A product shows here once a restock to this warehouse is raised — and stays, at 0 too.",
+      "figure": {
+        "ready": "Ready",
+        "ongoing": "On the way",
+        "broken": "Broken",
+        "lost": "Lost"
+      },
+      "pending": {
+        "adjust": {
+          "label": "Adjust",
+          "reason": "Shown only — stock_service has no adjustment yet."
+        },
+        "move": {
+          "label": "Move",
+          "reason": "Shown only — stock_service has no move between racks yet."
+        }
+      },
+      "view": {
+        "table": "Table view",
+        "card": "Card view"
       }
     }
   }

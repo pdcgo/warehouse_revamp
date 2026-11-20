@@ -128,9 +128,15 @@ sequenceDiagram
 - **`RestockList`** — the scope matches the restock's `team_id` OR `warehouse_id` (a team is one or the other), newest
   first (or oldest first, `sort_type` ASC), filtered by receipt or order number (a contains-match, served by a trigram
   index), by LAST status, by the selling team, the
-  destination, the paying account, the raiser, the courier and a `created_at` window — and by a SKU, supplier or store that
+  destination, the paying account, the raiser, the courier and a date window — on `created_at`, or (`date_type`) on when the restock ENTERED arrived, approved or cancelled, an `EXISTS` on its log — and by a SKU, supplier or store that
   ANY line carries (an `EXISTS` on the lines). A page is three reads (the rows with their last status, every line of the
   page, the date of each step), never one per restock.
+- **`RestockProductSearch`** — the products on a line of the restocks the team may list (`sku_id`, distinct), handed to
+  product_service's `SearchAmong` (a plain method, in-process — the id list never comes from a browser), which searches their
+  names and codes and pages them by name: the product filter's options, so a warehouse finds what was sent to it.
+- **`SkuList`** — what a warehouse holds (`SkuService`): the `sku_id`s of its `stock_sku_statements`, handed to
+  product_service's `SearchAmong` (name or code, paged by name), then the four figures of the page's statements — ready,
+  ongoing, broken, lost. A SKU at 0 stays. The "Produk (Thoni)" list.
 - **`RestockCreatorList`** — the distinct `created_by` on the restocks the team may list, the latest raiser first: the
   "dibuat oleh" filter's people (a-who-filter-lists-the-people-on-its-rows). Ids only; the screen resolves names.
 - **`RestockDetail`** — the same row, its lines (with the unit costs frozen by the placement, once approved), every step,

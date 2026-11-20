@@ -153,6 +153,7 @@ const StockRestockWarehouseDetailPage = lazy(() => import("./pages/stock-restock
 const StockRestockCreatePage = lazy(() => import("./pages/stock-restock-create").then((m) => ({ default: m.StockRestockCreatePage })));
 const StockRestockPlacementPage = lazy(() => import("./pages/stock-restock-placement").then((m) => ({ default: m.StockRestockPlacementPage })));
 const StockRacksPage = lazy(() => import("./pages/stock-racks").then((m) => ({ default: m.StockRacksPage })));
+const StockProductsPage = lazy(() => import("./pages/stock-products").then((m) => ({ default: m.StockProductsPage })));
 const BatchesPage = lazy(() => import("./pages/batches").then((m) => ({ default: m.BatchesPage })));
 const BatchDetailPage = lazy(() =>
   import("./pages/batch-detail").then((m) => ({ default: m.BatchDetailPage })),
@@ -509,6 +510,7 @@ export const router = createBrowserRouter([
       { path: "stock/restock/:txId", element: <StockRestockDetailRoute /> },
       { path: "stock/restock/:txId/placement", element: write(<StockRestockPlacementPage />) },
       { path: "stock/racks", element: <StockRacksPage /> },
+      { path: "stock/products", element: <StockProductsPage /> },
       { path: "inventories/transfer", element: <WarehouseTransferRoute /> },
       { path: "inventories/transfer/new", element: write(<WarehouseTransferFormPage />) },
       { path: "inventories/transfer/:transferId", element: <WarehouseTransferDetailRoute /> },

@@ -146,6 +146,15 @@ export const ALineShowsItsStore: Story = {
   },
 };
 
+// Foto nota kurir: the extra fee's proof, offered when the warehouse attached one — #602 did, minted on click.
+export const TheCourierNotePhotoIsOfferedWhenSet: Story = {
+  render: () => <Arrived />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.getByTestId("restock-detail-extra-fee-proof")).toBeVisible();
+  },
+};
+
 // Foto resi: offered when the restock has one — #602 does, as a link minted on click.
 export const TheReceiptPhotoIsOfferedWhenSet: Story = {
   render: () => <Arrived />,

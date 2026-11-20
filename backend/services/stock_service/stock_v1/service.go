@@ -21,10 +21,21 @@ import (
 	m "github.com/pdcgo/warehouse_revamp/backend/services/stock_service/stock_service_models"
 )
 
-// ProductOwners answers the one question a restock asks of product_service (restock_flow.md, *Request data produk
-// terlampir*): which team owns each product. A product the catalogue does not know is absent from the map.
+// ProductOwners is what stock_service asks of product_service: which team owns each product (restock_flow.md, *Request
+// data produk terlampir*) — a product the catalogue does not know is absent from the map — and, for the list's product
+// filter, a search of names and codes AMONG the products on its restocks, never the rest of the catalogue.
 type ProductOwners interface {
 	Owners(ctx context.Context, callerTeamID uint64, productIDs []uint64) (map[uint64]uint64, error)
+	SearchAmong(ctx context.Context, productIDs []uint64, q string, offset, limit int) ([]ProductMatch, int64, error)
+}
+
+// ProductMatch is one product found by SearchAmong, with how many match in all beside it.
+type ProductMatch struct {
+	ID          uint64
+	TeamID      uint64
+	ProductCode string
+	Name        string
+	Archived    bool
 }
 
 // TeamTypeReader answers whether a team is a warehouse — a restock may only go to one.

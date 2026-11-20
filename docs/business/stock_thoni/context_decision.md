@@ -212,6 +212,12 @@ kelak dibalik diganti namanya dan referensinya di-grep (RULE 12), tidak pernah d
 | [cari-resi-memakai-indeks-trigram](#cari-resi-memakai-indeks-trigram) | pencarian resi / order id diberi indeks trigram, dibuat sekarang selagi tabel kecil |
 | [resi-dicari-persis-bukan-mirip](#resi-dicari-persis-bukan-mirip) | pencarian resi / order id mencocokkan potongan persis, tidak tahan salah ketik |
 | [pencarian-menyorot-potongan-yang-cocok](#pencarian-menyorot-potongan-yang-cocok) | di daftar restock, potongan resi / order id yang dicari ditandai kuning |
+| [tandai-tiba-langsung-ke-penempatan](#tandai-tiba-langsung-ke-penempatan) | setelah Tandai Tiba berhasil, gudang langsung dibawa ke halaman penempatan restock itu |
+| [foto-nota-kurir-dikirim-dan-dibagikan](#foto-nota-kurir-dikirim-dan-dibagikan) | foto nota ongkir tambahan di Tandai Tiba benar-benar dikirim, dibagikan ke tim yang ditagih; kolomnya muncul setelah ongkir diisi |
+| [tanggal-restock-bisa-dipilih-jenisnya](#tanggal-restock-bisa-dipilih-jenisnya) | filter tanggal kedua daftar restock memilih tanggal dibuat, tiba, diterima atau batal |
+| [daftar-gudang-memfilter-seperti-selling](#daftar-gudang-memfilter-seperti-selling) | daftar restock gudang memakai filter selling, minus gudang, rekening dan supplier; produknya dari baris restock sendiri |
+| [produk-gudang-dibaca-dari-statement](#produk-gudang-dibaca-dari-statement) | Produk (Thoni) gudang membaca SKU_STATEMENT stock_service; Sesuaikan dan Pindahkan hanya tampilan dulu |
+| [pindah-rak-mengambil-slot-tertua](#pindah-rak-mengambil-slot-tertua) | pindah rak memindah SKU sejumlah yang diminta dari rak asal, slot tertua dulu; tanggal dan harga ikut slot asal |
 
 ---
 
@@ -6245,3 +6251,171 @@ flowchart LR
 ```
 
 **Tambahan** — chat 2026-11-13, *"buat highlight nya bold"*: potongan yang ditandai juga **tebal**, selain kuning.
+
+---
+
+## tandai-tiba-langsung-ke-penempatan
+
+> Chat 2026-11-13 — *"pada saat penandaan tiba oleh pihak gudang, saat di klik tandai tiba dia close dialog, saya ingin dia di
+> arahkan ke halaman placement langsung saja!"*
+
+**Putusannya.** Setelah **Tandai Tiba** berhasil, dialog tertutup dan gudang **langsung dibawa ke halaman penempatan**
+restock itu (`/stock/restock/<id>/placement`) — dari daftar gudang maupun dari detail. Menempatkan barang adalah langkah
+berikutnya untuk paket yang sama, jadi tidak perlu kembali ke daftar lalu mencari restock itu lagi. Kalau Tandai Tiba gagal,
+dialog tetap terbuka dengan pesan galatnya, seperti sebelumnya.
+
+```mermaid
+flowchart LR
+  D["daftar atau detail gudang"] -->|"Tandai Tiba"| G["dialog: ongkir tambahan, foto"]
+  G -->|"berhasil"| P["halaman penempatan restock itu"]
+  G -->|"gagal"| G
+```
+
+---
+
+## foto-nota-kurir-dikirim-dan-dibagikan
+
+> Chat 2026-11-13 — *"apa maksudmu?"* (tentang tanda *Foto nota kurir — dipilih tapi tidak dikirim*), lalu *"kalau itu salahmu,
+> tolong koreksi sekarang ya"*.
+
+**Putusannya.** Foto nota ongkir tambahan di **Tandai Tiba** kini benar-benar tersimpan. Tanda "belum diimplementasikan" itu
+salah alasan: jalur unggahnya sudah ada sejak [baris-menyebut-toko-dan-restock-menyimpan-foto-resi](#baris-menyebut-toko-dan-restock-menyimpan-foto-resi).
+
+| | |
+| --- | --- |
+| unggah | dokumen privat milik **gudang** (document_service), lewat pengunggah yang sama dengan foto resi |
+| dibagikan | ke **tim selling** pemilik restock — yang ditagih ongkir itu — sebelum Tandai Tiba dikirim |
+| disimpan | `additional_shipping_proof_url` = id dokumen (bukan URL), lewat `image_of_proof_url` |
+| kolomnya | baru muncul setelah ongkir tambahan diisi: backend hanya menyimpan foto di samping ongkir di atas 0 |
+| membuka | detail kedua sisi: **Lihat foto nota** di bawah ongkir tambahan, tautannya dibuat saat diklik |
+
+```mermaid
+sequenceDiagram
+    participant G as gudang
+    participant D as document_service
+    participant S as RestockArrive
+    G->>D: unggah foto nota, milik gudang
+    G->>D: bagikan ke tim selling pemilik restock
+    G->>S: ongkir tambahan dan id dokumen
+    Note over S: disimpan hanya bila ongkir di atas 0
+```
+
+---
+
+## tanggal-restock-bisa-dipilih-jenisnya
+
+> Chat 2026-11-13 — *"di filter range tanggal restock thoni, sebagai selling dan sebagai warehouse, tolong tambahkan tipe
+> tanggalnya "tanggal dibuat", "tanggal tiba", "tanggal diterima", "tanggal batal"."*
+
+**Putusannya.** Filter tanggal di **daftar restock sisi tim dan sisi gudang** memilih tanggal mana yang dibaca — dipilih di
+dalam panel tanggal itu sendiri ([a-date-type-is-picked-inside-the-range-panel](../../technical/frontend/context_decision.md#a-date-type-is-picked-inside-the-range-panel)):
+
+| jenis | yang dibaca |
+| --- | --- |
+| tanggal dibuat (default) | `transactions.created_at` |
+| tanggal tiba | saat restock **masuk** status arrived — baris log-nya |
+| tanggal diterima | saat masuk status approved |
+| tanggal batal | saat masuk status cancelled |
+
+Restock yang belum pernah sampai langkah itu tidak masuk jendela mana pun. Jenis tanpa rentang tidak menyaring apa pun.
+Daftar sisi gudang sebelumnya **tidak punya** filter tanggal; kini punya. Kontraknya `RestockListFilter.date_type`.
+
+⚠ **Bertentangan dengan dokumen Anda:** [restock_flow.md](./restock_flow.md) bagian *Cari restock* masih menulis "rentang tanggal
+dibuat". Keputusan ini yang terbaru — kalau setuju, kalimat itu perlu Anda ubah di dokumen Anda.
+
+```mermaid
+flowchart LR
+  P["panel tanggal: jenis + rentang"] --> K{"jenis"}
+  K -->|"dibuat"| C["transactions.created_at"]
+  K -->|"tiba, diterima, batal"| L["status_logs: baris saat masuk status itu"]
+```
+
+---
+
+## daftar-gudang-memfilter-seperti-selling
+
+> Chat 2026-11-13 — *"di halaman restock thoni bagian warehouse filterannya samakan dengan yang ada di selling serta tambahkan
+> filter tim dan cs yang membuat restockan, yang tidak ikut ke warehouse adalah filteran "gudang", "rekening", "supplier""*.
+
+**Putusannya.** Daftar restock **sisi gudang** memakai filter yang sama dengan sisi tim:
+
+| filter | sisi tim | sisi gudang |
+| --- | --- | --- |
+| resi / order id, status, tanggal (4 jenis), urutan | ✓ | ✓ |
+| kurir, produk | ✓ (di depan selama muat) | ✓ (di depan selama muat) |
+| tim pengirim | — | ✓ di Filter Lainnya |
+| dibuat oleh (CS tim) | ✓ di Filter Lainnya | ✓ di Filter Lainnya |
+| gudang tujuan, dibayar dari, supplier, toko supplier | ✓ di Filter Lainnya | **tidak** — toko ikut supplier |
+
+**Cara pembuatannya.** Gudang tidak boleh menjelajah katalog tim lain, jadi filter produknya memakai RPC kecil baru,
+`RestockProductSearch`: produk yang ada di baris restock yang boleh dilihat tim itu, nama dan kodenya dicari oleh product_service
+(`SearchAmong`, cara yang sama dengan pencarian gudang di inventory). Filter menawarkan apa yang ada di barisnya — seperti
+[a-who-filter-lists-the-people-on-its-rows](../user/context_decision.md#a-who-filter-lists-the-people-on-its-rows).
+
+```mermaid
+sequenceDiagram
+    participant L as daftar restock gudang
+    participant S as RestockProductSearch
+    participant P as product_service
+    L->>S: team_id, kata yang diketik
+    S->>S: sku_id di baris restock yang boleh dilihat tim itu
+    S->>P: SearchAmong - nama dan kode, hanya di antara id itu
+    P-->>L: produk dan pemiliknya
+```
+
+---
+
+## produk-gudang-dibaca-dari-statement
+
+> Chat 2026-11-18 — *"halaman produk bagian warehouse saya lihat dia masih terkonek dengan servisnya heri"*, lalu *"oke buat
+> Produk (Thoni) action nya samakan dulu tapi sekedar di UI, untuk logic action nanti kita lanjut nanti"*.
+
+**Putusannya.** Gudang punya layar **Produk (Thoni)** (`/stock/products`, menu tepat di bawah Produk), tampilannya ikut Produk
+gudang yang ada ([tampilan-ikut-layar-yang-ada](#tampilan-ikut-layar-yang-ada)), datanya dari stock_service:
+
+| | |
+| --- | --- |
+| baris | setiap SKU yang punya `SKU_STATEMENT` di gudang ini — milik tim mana pun, juga yang 0 (restock batal tetap tampil) |
+| kolom | kode, produk, pemilik, **Siap · Dalam perjalanan · Rusak · Hilang** — empat angka statement |
+| cari | nama atau kode, oleh product_service (`SearchAmong`) — sama seperti filter produk restock gudang |
+| Sesuaikan, Pindahkan | ada di menu baris seperti layar aslinya, **nonaktif** dan bertanda ⚠ — logikanya belum dirancang |
+| klik baris | belum membuka apa pun — detail produk menyusul |
+| segar saat kembali | daftar dibaca ulang setiap kali kembali — dari **tab lain** maupun dari **aplikasi lain** (`refetchOnWindowFocus: true`, hanya di daftar ini; TanStack v5 hanya mendengar `visibilitychange`, jadi `api/queryClient.ts` menambahkan `focus` jendela) — pengecualian dari bawaan app yang mematikannya ([CLAUDE.md HARD RULE 10](../../../CLAUDE.md)) (chat 2026-11-18: *"aktifkan refetch on window focus pada halaman produk"*) |
+| ikon angka | Siap (hijau), Dalam perjalanan (biru), Rusak (kuning tua), Hilang (merah) — di judul kolom, dan di depan tiap angka pada HP dan kartu (chat 2026-11-18: *"setiap status terlihat sama di mata"*) |
+| tampilan | **tabel** atau **kartu**, dipilih dengan tombol di kanan kotak cari, disimpan di URL (`?view=card`). Kartu: **masonry**, foto produk di atas dalam kotak **tetap 4:3** (dipotong *cover*) dengan tiga keadaan — *loading* (skeleton), *fetched* (foto, muncul halus), *error* (paket abu-abu, juga bila tak ada foto) — sehingga tinggi kartu tak berubah saat keadaannya berganti; tinggi kartu kini hanya beda karena judul 1 atau 2 baris (chat 2026-11-18: *"buatkan state loading | fetched | error, dan kasih width x height yang fixed agar tidak ada flicker"*), kartu dibagi ke kolom bergiliran kiri ke kanan supaya urutan A–Z terbaca menyamping; kartu kecil, **2 / 3 / 4 / 5 / 6 kolom** dari HP ke layar sangat lebar, empat angkanya **sebaris**, ikon + bilangan saja, namanya muncul di **tooltip** saat di-hover (chat 2026-11-18: *"icon nya bikin sebaris, dan ketika di hover ada tooltipnya"*) (chat 2026-11-18: *"cardnya terlalu besar, perkecil tambah grid col nya"*). Tetap **berhalaman** — infinite scroll dibatalkan (chat 2026-11-18: *"batalkan infite scroll tapi tetap pakai masonry grid, dan setiap card ada image produknya"*) |
+
+```mermaid
+sequenceDiagram
+    participant L as Produk (Thoni)
+    participant S as SkuList
+    participant P as product_service
+    L->>S: warehouse_id, kata yang diketik, halaman
+    S->>S: sku_id dari SKU_STATEMENT gudang ini
+    S->>P: SearchAmong - nama dan kode, hanya di antara id itu, urut nama
+    S->>S: empat angka statement untuk halaman itu
+    S-->>L: baris produk dan angkanya
+```
+
+---
+
+## pindah-rak-mengambil-slot-tertua
+
+> Chat 2026-11-18 — *"perpindahan itu object utamanya adalah sku, artinya jika yang berpindah sebanyak 100 pcs, maka ambil
+> 100pcs tidak peduli dari slot mana yang penting genap 100, lalu catat di SLOT_MOVES"*, lalu *"oke kalau gitu SLOT_MOVES
+> diambil dari yang tertua"*.
+
+**Putusannya.** Pindah rak (di dalam satu gudang) memindah **SKU**, bukan slot: staf menyebut SKU, rak asal, rak tujuan dan
+jumlahnya; sistem mengambil sebanyak itu dari slot-slot SKU tersebut **di rak asal**, **tertua dulu** (`created_at`, lalu
+`id`), dan mencatatnya di `SLOT_MOVES`.
+
+| | |
+| --- | --- |
+| tanggal dan harga | slot di rak tujuan **mewarisi** `created_at`, harga per unit dan ongkir slot asal — FIFO dan harga pokok tak berubah |
+| kenapa tertua | order mengambil slot tertua dan picker mengambil dari rak slot itu; memindah lapisan tertua berarti picker diarahkan ke rak tempat barang baru ditaruh. Juga satu aturan pasti, bisa diulang dan dites |
+| belum diputuskan | unit yang sudah diambil order tapi belum dipacking; slot kembar digabung atau tidak; bentuk catatan (kepala + baris); barang rusak ikut dipindah atau tidak |
+
+```mermaid
+flowchart LR
+  A["A-01: slot Okt 50, slot Nov 50"] -->|"pindah 50 Kaos, tertua dulu"| B["A-01: slot Nov 50"]
+  A -->|"lapisan Okt pindah, tanggal dan harga ikut"| C["B-02: slot Okt 50"]
+```

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, HStack, Icon, IconButton, Menu, Portal } from "@chakra-ui/react";
@@ -44,7 +43,6 @@ export function RestockActions({
   restock,
   teamId,
   variant,
-  proofMark,
   idSuffix = "",
 }: {
   side: StockRestockSide;
@@ -53,8 +51,6 @@ export function RestockActions({
   teamId: bigint;
   /** `row` small named buttons · `buttons` a desktop header · `menu` one ⋯ · `compact` a phone header's icons. */
   variant: "row" | "buttons" | "menu" | "compact";
-  /** The page's `dropped` mark for the arrival dialog's photo. */
-  proofMark?: ReactNode;
   /** Appended to every test id — the sticky bar's copy, so a test finds the page's once. */
   idSuffix?: string;
 }) {
@@ -159,7 +155,7 @@ export function RestockActions({
       />
 
       {arriving && (
-        <MarkArrivedDialog warehouseId={teamId} restock={restock} proofMark={proofMark} onClose={() => setArriving(false)} />
+        <MarkArrivedDialog warehouseId={teamId} restock={restock} onClose={() => setArriving(false)} />
       )}
     </Box>
   );

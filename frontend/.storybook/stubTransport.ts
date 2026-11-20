@@ -125,9 +125,10 @@ import { warehouseProductSearch } from "./warehouseProductSearchStub";
 import { warehouseStockList } from "./warehouseStockListStub";
 import { FoundRequestService } from "../src/gen/warehouse/inventory/v1/found_request_pb";
 import { rackService } from "./rackStub";
-import { stockRackService, stockRestockService } from "./stockStub";
+import { stockRackService, stockRestockService, stockSkuService } from "./stockStub";
 import { RackService as StockRackService } from "../src/gen/warehouse/stock/v1/rack_pb";
 import { RestockService as StockRestockService } from "../src/gen/warehouse/stock/v1/restock_pb";
+import { SkuService as StockSkuService } from "../src/gen/warehouse/stock/v1/sku_pb";
 import { returnConfigurationService } from "./returnConfigurationStub";
 import { orderReturnAccept, orderStatusChange, readsOrder, returnLabelsOf, scenarioStatus } from "./returnAcceptStub";
 import { orderByExternalRefs, orderDraftByExternalRefs } from "./duplicateRefStub";
@@ -1134,6 +1135,7 @@ export const transport = createRouterTransport(({ service }) => {
   // stock_service — Thoni's design (docs/business/stock_thoni), a PROTOTYPE: stockStub.ts is its only implementation.
   service(StockRackService, stockRackService);
   service(StockRestockService, stockRestockService);
+  service(StockSkuService, stockSkuService);
   service(TeamReturnConfigurationService, returnConfigurationService);
   service(WarehouseFeeService, warehouseFeeService);
   service(WarehouseInfoService, warehouseInfoService);

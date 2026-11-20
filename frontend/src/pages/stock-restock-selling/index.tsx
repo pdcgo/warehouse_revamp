@@ -14,7 +14,18 @@ import {
   Tabs,
   Text,
 } from "@chakra-ui/react";
-import { ClipboardList, Plus, SearchX } from "lucide-react";
+import {
+  ClipboardList,
+  Factory,
+  Package,
+  Landmark,
+  Plus,
+  SearchX,
+  Store,
+  Truck,
+  UserRound,
+  Warehouse,
+} from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import type { Restock } from "../../gen/warehouse/stock/v1/restock_pb";
@@ -70,6 +81,12 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
 import { TeamItem } from "../../components/entity/TeamItem";
+import {
+  RESTOCK_DATE_TYPE_CODEC,
+  type RestockDateTypeKey,
+  restockDateTypeProto,
+  useRestockDateFields,
+} from "../../features/stock/restockDateTypes";
 import { useIsMobile } from "../../layouts/shell";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
@@ -98,7 +115,8 @@ const valueOf = (r: Restock) => r.itemsTotal + r.shippingFee;
 // look of the restock list as a buyer sees it (tampilan-ikut-layar-yang-ada):
 //
 //   Restock                                                                   [+ New Restock]
-//   [⌕ Search receipt or order ID]
+//   [⌕ Search receipt or order ID] [All products ⌄] [📅 All dates ⌄] [⚙ More Filters · 2]   Clear Filters
+//                                    warehouse · supplier · store · paid from · raised by · courier — under More Filters
 //   All Status · On the way · Arrived · Received · Cancelled
 //   Reference      Supplier   Warehouse   Products   Total   Courier   Status   Created       Received   ⋯
 //   Order ID … ⧉                                                                 2 Nov 14:47   —
@@ -143,6 +161,12 @@ export function StockRestockSellingPage() {
     ALL_DATES,
     dateRangeCodec,
   );
+  const [dateType, setDateType] = useUrlState<RestockDateTypeKey>(
+    "date",
+    "created",
+    RESTOCK_DATE_TYPE_CODEC,
+  );
+  const dateFields = useRestockDateFields();
   // Newest first by default; oldest first is for chasing a delivery that is late.
   const [sortDir, setSortDir] = useUrlState("sort", "desc", SORT_CODEC);
   const term = useDebounced(search.trim());
@@ -164,6 +188,7 @@ export function StockRestockSellingPage() {
       shippingId: courierFilter,
       fromUnix,
       toUnix,
+      dateType: restockDateTypeProto[dateType],
       sortType: sortDir === "asc" ? CommonSortType.ASC : CommonSortType.DESC,
     },
     page,
@@ -214,6 +239,13 @@ export function StockRestockSellingPage() {
     (search.trim() !== "" ? 1 : 0) +
     ids.filter((id) => id !== 0n).length +
     (isAllDates(range) ? 0 : 1);
+  const moreCount = [
+    warehouseFilter,
+    supplierFilter,
+    storeFilter,
+    paidFromFilter,
+    creatorFilter,
+  ].filter((id) => id !== 0n).length;
   // What the rows on screen were asked with, which is what "nothing matches" is about.
   const narrowed =
     term !== "" || ids.some((id) => id !== 0n) || !isAllDates(range);
@@ -228,6 +260,7 @@ export function StockRestockSellingPage() {
       setCreatorFilter(0n);
       setCourierFilter(0n);
       setRange(ALL_DATES);
+      setDateType("created");
     });
   const sortBy = (dir: SortDirection) => refilter(() => setSortDir(dir));
   const newRestock = () => navigate("/stock/restock/new");
@@ -637,6 +670,126 @@ export function StockRestockSellingPage() {
         active={filtering > 0}
         count={filtering}
         onClear={clearFilters}
+        // In the strip while the row has room — the product folds under More Filters first, then the courier (owner: *"pada
+        // layar yang kondisinya dia wrap kebawah maka masukan ke Filter Lainnya"*). The courier is never put there for good
+        // (owner: *"filter pilihan kurir jangan diletakkan di Filter lainnya"*).
+        fold={[
+          {
+            active: courierFilter > 0n,
+            node: (
+              <FilterField
+                w="15rem"
+                testId="restock-courier-filter"
+                icon={Truck}
+              >
+                <ShipmentChannelSelect
+                  value={courierFilter > 0n ? courierFilter : undefined}
+                  placeholder={t("stock.restockList.filter.courierAll")}
+                  onChange={(id) => refilter(() => setCourierFilter(id))}
+                />
+              </FilterField>
+            ),
+          },
+          {
+            active: productFilter > 0n,
+            node: (
+              <FilterField
+                w="15rem"
+                testId="restock-product-filter"
+                icon={Package}
+              >
+                {/* A restock carries only this team's own products (Periksa item terlampir), so the team's catalogue. */}
+                <ProductSelect
+                  teamId={current.teamId}
+                  value={productFilter}
+                  placeholder={t("stock.restockList.filter.productAll")}
+                  onChange={(p) =>
+                    refilter(() => setProductFilter(p?.id ?? 0n))
+                  }
+                />
+              </FilterField>
+            ),
+          },
+        ]}
+        // Used now and then — behind More Filters, so the strip keeps one row of what is used every visit.
+        moreCount={moreCount}
+        more={
+          <>
+            <FilterField
+              w="15rem"
+              testId="restock-warehouse-filter"
+              icon={Warehouse}
+            >
+              <TeamSelect
+                value={warehouseFilter > 0n ? warehouseFilter : undefined}
+                teamType={TeamType.WAREHOUSE}
+                showType={false}
+                placeholder={t("stock.restockList.filter.warehouseAll")}
+                onChange={(id) => refilter(() => setWarehouseFilter(id))}
+              />
+            </FilterField>
+            <FilterField
+              w="15rem"
+              testId="restock-supplier-filter"
+              icon={Factory}
+            >
+              {/* shortcut: this team's own suppliers only — a line bought from another team's supplier cannot be picked here;
+              upgrade to an every-team search once SupplierSearchSelect can clear and show a prefilled pick. */}
+              <SupplierSelect
+                teamId={current.teamId}
+                value={supplierFilter}
+                placeholder={t("stock.restockList.filter.supplierAll")}
+                onChange={(id) =>
+                  refilter(() => {
+                    setSupplierFilter(id);
+                    setStoreFilter(0n);
+                  })
+                }
+              />
+            </FilterField>
+            {supplierFilter > 0n && (
+              <FilterField w="13rem" testId="restock-store-filter" icon={Store}>
+                <ChoiceFilter
+                  value={storeFilter > 0n ? storeFilter.toString() : undefined}
+                  options={stores.map((s) => ({
+                    value: s.id.toString(),
+                    label: s.name,
+                  }))}
+                  placeholder={t("stock.restockList.filter.storeAll")}
+                  onChange={(v) =>
+                    refilter(() => setStoreFilter(v ? BigInt(v) : 0n))
+                  }
+                  testId="restock-store"
+                />
+              </FilterField>
+            )}
+            <FilterField
+              w="15rem"
+              testId="restock-paid-from-filter"
+              icon={Landmark}
+            >
+              <FinancialAccountSelect
+                teamId={current.teamId}
+                value={paidFromFilter}
+                placeholder={t("stock.restockList.filter.paidFromAll")}
+                onChange={(id) => refilter(() => setPaidFromFilter(id))}
+              />
+            </FilterField>
+            <FilterField
+              w="15rem"
+              testId="restock-created-by-filter"
+              icon={UserRound}
+            >
+              <PersonFilterSelect
+                people={creators.data}
+                error={creators.isError}
+                value={creatorFilter > 0n ? creatorFilter : undefined}
+                placeholder={t("stock.restockList.filter.createdByAll")}
+                onChange={(id) => refilter(() => setCreatorFilter(id ?? 0n))}
+              />
+            </FilterField>
+          </>
+        }
       >
         <FilterSearch
           value={search}
@@ -644,83 +797,13 @@ export function StockRestockSellingPage() {
           placeholder={t("stock.restockList.search")}
           testId="restock-search"
         />
-        <FilterField w="15rem" testId="restock-warehouse-filter">
-          <TeamSelect
-            value={warehouseFilter > 0n ? warehouseFilter : undefined}
-            teamType={TeamType.WAREHOUSE}
-            showType={false}
-            placeholder={t("stock.restockList.filter.warehouseAll")}
-            onChange={(id) => refilter(() => setWarehouseFilter(id))}
-          />
-        </FilterField>
-        <FilterField w="15rem" testId="restock-product-filter">
-          {/* A restock carries only this team's own products (Periksa item terlampir), so the team's catalogue. */}
-          <ProductSelect
-            teamId={current.teamId}
-            value={productFilter}
-            placeholder={t("stock.restockList.filter.productAll")}
-            onChange={(p) => refilter(() => setProductFilter(p?.id ?? 0n))}
-          />
-        </FilterField>
-        <FilterField w="15rem" testId="restock-supplier-filter">
-          {/* shortcut: this team's own suppliers only — a line bought from another team's supplier cannot be picked here;
-              upgrade to an every-team search once SupplierSearchSelect can clear and show a prefilled pick. */}
-          <SupplierSelect
-            teamId={current.teamId}
-            value={supplierFilter}
-            placeholder={t("stock.restockList.filter.supplierAll")}
-            onChange={(id) =>
-              refilter(() => {
-                setSupplierFilter(id);
-                setStoreFilter(0n);
-              })
-            }
-          />
-        </FilterField>
-        {supplierFilter > 0n && (
-          <FilterField w="13rem" testId="restock-store-filter">
-            <ChoiceFilter
-              value={storeFilter > 0n ? storeFilter.toString() : undefined}
-              options={stores.map((s) => ({
-                value: s.id.toString(),
-                label: s.name,
-              }))}
-              placeholder={t("stock.restockList.filter.storeAll")}
-              onChange={(v) =>
-                refilter(() => setStoreFilter(v ? BigInt(v) : 0n))
-              }
-              testId="restock-store"
-            />
-          </FilterField>
-        )}
-        <FilterField w="15rem" testId="restock-paid-from-filter">
-          <FinancialAccountSelect
-            teamId={current.teamId}
-            value={paidFromFilter}
-            placeholder={t("stock.restockList.filter.paidFromAll")}
-            onChange={(id) => refilter(() => setPaidFromFilter(id))}
-          />
-        </FilterField>
-        <FilterField w="15rem" testId="restock-created-by-filter">
-          <PersonFilterSelect
-            people={creators.data}
-            error={creators.isError}
-            value={creatorFilter > 0n ? creatorFilter : undefined}
-            placeholder={t("stock.restockList.filter.createdByAll")}
-            onChange={(id) => refilter(() => setCreatorFilter(id ?? 0n))}
-          />
-        </FilterField>
-        <FilterField w="15rem" testId="restock-courier-filter">
-          <ShipmentChannelSelect
-            value={courierFilter > 0n ? courierFilter : undefined}
-            placeholder={t("stock.restockList.filter.courierAll")}
-            onChange={(id) => refilter(() => setCourierFilter(id))}
-          />
-        </FilterField>
         <FilterField w="auto">
-          <DateRangePicker
+          <DateRangePicker<RestockDateTypeKey>
             value={range}
             onChange={(r) => refilter(() => setRange(r))}
+            fields={dateFields}
+            field={dateType}
+            onFieldChange={(v) => refilter(() => setDateType(v))}
             testId="restock-date"
           />
         </FilterField>
@@ -791,6 +874,7 @@ export function StockRestockSellingPage() {
                 term,
                 ...ids,
                 dateRangeCodec.encode(range),
+                dateType,
                 sortDir,
                 pageSize,
               ].join("|")}

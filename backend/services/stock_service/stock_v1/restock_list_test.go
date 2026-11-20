@@ -129,5 +129,40 @@ func TestRestockList(t *testing.T) {
 				t.Fatalf("%s: got %v, want %v", c.name, ids, c.want)
 			}
 		}
+
+		// A date type reads when the restock ENTERED that step: second arrived, third is cancelled now, none approved.
+		_, err = svc.RestockCancel(as(cs), connect.NewRequest(&stockv1.RestockCancelRequest{TeamId: seller, TxId: third}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		holdsNow := func(dt stockv1.RestockDateType) *stockv1.RestockListFilter {
+			return &stockv1.RestockListFilter{DateType: dt, FromUnix: now - 3600, ToUnix: now + 3600}
+		}
+		dated := []struct {
+			name   string
+			filter *stockv1.RestockListFilter
+			want   []uint64
+		}{
+			{"arrived now", holdsNow(stockv1.RestockDateType_RESTOCK_DATE_TYPE_ARRIVED), []uint64{second}},
+			{"cancelled now", holdsNow(stockv1.RestockDateType_RESTOCK_DATE_TYPE_CANCELLED), []uint64{third}},
+			{"approved now: none reached it", holdsNow(stockv1.RestockDateType_RESTOCK_DATE_TYPE_APPROVED), []uint64{}},
+			{"created now", holdsNow(stockv1.RestockDateType_RESTOCK_DATE_TYPE_CREATED), []uint64{third, second, first}},
+			{
+				"arrived in the past",
+				&stockv1.RestockListFilter{DateType: stockv1.RestockDateType_RESTOCK_DATE_TYPE_ARRIVED, ToUnix: now - 3600},
+				[]uint64{},
+			},
+			{
+				"a date type with no window narrows nothing",
+				&stockv1.RestockListFilter{DateType: stockv1.RestockDateType_RESTOCK_DATE_TYPE_APPROVED},
+				[]uint64{third, second, first},
+			},
+		}
+		for _, c := range dated {
+			if ids := idsOf(listRestocks(t, svc, seller, c.filter)); !slices.Equal(ids, c.want) {
+				t.Fatalf("%s: got %v, want %v", c.name, ids, c.want)
+			}
+		}
 	})
 }

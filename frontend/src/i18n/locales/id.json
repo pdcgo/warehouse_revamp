@@ -51,7 +51,8 @@
     "orderDraftsShort": "Draf",
     "foundStock": "Stok Ditemukan",
     "stockThoniRestock": "Restok (Thoni)",
-    "stockThoniRacks": "Rak (Thoni)"
+    "stockThoniRacks": "Rak (Thoni)",
+    "stockThoniProducts": "Produk (Thoni)"
   },
   "menu": {
     "theme": "Tema",
@@ -250,7 +251,8 @@
       "ready": "Ekspor siap — file sedang diunduh",
       "failed": "Ekspor tidak dapat diselesaikan",
       "noFile": "Ekspor berakhir tanpa file"
-    }
+    },
+    "moreFilters": "Filter Lainnya"
   },
   "readyLine": {
     "missing": "Belum diisi:",
@@ -6115,6 +6117,36 @@
         "courierAll": "Semua kurir",
         "newestFirst": "Terbaru dulu",
         "oldestFirst": "Terlama dulu"
+      },
+      "dateType": {
+        "created": "Tanggal dibuat",
+        "arrived": "Tanggal tiba",
+        "approved": "Tanggal diterima",
+        "cancelled": "Tanggal batal"
+      }
+    },
+    "products": {
+      "lead": "Semua produk yang punya stok di gudang ini di stock_service — milik tim mana pun, juga yang 0.",
+      "emptyHint": "Produk muncul di sini begitu ada restock ke gudang ini — dan tetap ada, juga saat stoknya 0.",
+      "figure": {
+        "ready": "Siap",
+        "ongoing": "Dalam perjalanan",
+        "broken": "Rusak",
+        "lost": "Hilang"
+      },
+      "pending": {
+        "adjust": {
+          "label": "Sesuaikan",
+          "reason": "Hanya tampilan — stock_service belum punya penyesuaian."
+        },
+        "move": {
+          "label": "Pindahkan",
+          "reason": "Hanya tampilan — stock_service belum punya pindah antar rak."
+        }
+      },
+      "view": {
+        "table": "Tampilan tabel",
+        "card": "Tampilan kartu"
       }
     }
   }

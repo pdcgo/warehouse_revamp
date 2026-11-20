@@ -81,6 +81,63 @@ func (RestockStatus) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{0}
 }
 
+// Which date a list window reads (Cari restock): when it was raised, or when it ENTERED arrived, approved or cancelled —
+// that step's log row. UNSPECIFIED reads as CREATED.
+type RestockDateType int32
+
+const (
+	RestockDateType_RESTOCK_DATE_TYPE_UNSPECIFIED RestockDateType = 0
+	RestockDateType_RESTOCK_DATE_TYPE_CREATED     RestockDateType = 1
+	RestockDateType_RESTOCK_DATE_TYPE_ARRIVED     RestockDateType = 2
+	RestockDateType_RESTOCK_DATE_TYPE_APPROVED    RestockDateType = 3
+	RestockDateType_RESTOCK_DATE_TYPE_CANCELLED   RestockDateType = 4
+)
+
+// Enum value maps for RestockDateType.
+var (
+	RestockDateType_name = map[int32]string{
+		0: "RESTOCK_DATE_TYPE_UNSPECIFIED",
+		1: "RESTOCK_DATE_TYPE_CREATED",
+		2: "RESTOCK_DATE_TYPE_ARRIVED",
+		3: "RESTOCK_DATE_TYPE_APPROVED",
+		4: "RESTOCK_DATE_TYPE_CANCELLED",
+	}
+	RestockDateType_value = map[string]int32{
+		"RESTOCK_DATE_TYPE_UNSPECIFIED": 0,
+		"RESTOCK_DATE_TYPE_CREATED":     1,
+		"RESTOCK_DATE_TYPE_ARRIVED":     2,
+		"RESTOCK_DATE_TYPE_APPROVED":    3,
+		"RESTOCK_DATE_TYPE_CANCELLED":   4,
+	}
+)
+
+func (x RestockDateType) Enum() *RestockDateType {
+	p := new(RestockDateType)
+	*p = x
+	return p
+}
+
+func (x RestockDateType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RestockDateType) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_stock_v1_restock_proto_enumTypes[1].Descriptor()
+}
+
+func (RestockDateType) Type() protoreflect.EnumType {
+	return &file_warehouse_stock_v1_restock_proto_enumTypes[1]
+}
+
+func (x RestockDateType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RestockDateType.Descriptor instead.
+func (RestockDateType) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{1}
+}
+
 type PlacedKind int32
 
 const (
@@ -117,11 +174,11 @@ func (x PlacedKind) String() string {
 }
 
 func (PlacedKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_stock_v1_restock_proto_enumTypes[1].Descriptor()
+	return file_warehouse_stock_v1_restock_proto_enumTypes[2].Descriptor()
 }
 
 func (PlacedKind) Type() protoreflect.EnumType {
-	return &file_warehouse_stock_v1_restock_proto_enumTypes[1]
+	return &file_warehouse_stock_v1_restock_proto_enumTypes[2]
 }
 
 func (x PlacedKind) Number() protoreflect.EnumNumber {
@@ -130,7 +187,7 @@ func (x PlacedKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PlacedKind.Descriptor instead.
 func (PlacedKind) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{1}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{2}
 }
 
 type Restock struct {
@@ -685,11 +742,13 @@ type RestockListFilter struct {
 	CreatedBy uint64 `protobuf:"varint,9,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// The courier (shipment channel). 0 = any.
 	ShippingId uint64 `protobuf:"varint,10,opt,name=shipping_id,json=shippingId,proto3" json:"shipping_id,omitempty"`
-	// created_at window in unix seconds, both ends inclusive. 0 = no bound on that side.
+	// A window in unix seconds on the date `date_type` names, both ends inclusive. 0 = no bound on that side.
 	FromUnix int64 `protobuf:"varint,11,opt,name=from_unix,json=fromUnix,proto3" json:"from_unix,omitempty"`
 	ToUnix   int64 `protobuf:"varint,12,opt,name=to_unix,json=toUnix,proto3" json:"to_unix,omitempty"`
 	// On (created_at, id): DESC (the default, UNSPECIFIED too) = newest first, ASC = oldest first.
-	SortType      v1.CommonSortType `protobuf:"varint,13,opt,name=sort_type,json=sortType,proto3,enum=warehouse.common.v1.CommonSortType" json:"sort_type,omitempty"`
+	SortType v1.CommonSortType `protobuf:"varint,13,opt,name=sort_type,json=sortType,proto3,enum=warehouse.common.v1.CommonSortType" json:"sort_type,omitempty"`
+	// Which date from_unix/to_unix read — created_at by default. A restock that never reached that step is outside any window.
+	DateType      RestockDateType `protobuf:"varint,14,opt,name=date_type,json=dateType,proto3,enum=warehouse.stock.v1.RestockDateType" json:"date_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -813,6 +872,13 @@ func (x *RestockListFilter) GetSortType() v1.CommonSortType {
 		return x.SortType
 	}
 	return v1.CommonSortType(0)
+}
+
+func (x *RestockListFilter) GetDateType() RestockDateType {
+	if x != nil {
+		return x.DateType
+	}
+	return RestockDateType_RESTOCK_DATE_TYPE_UNSPECIFIED
 }
 
 // Sorted by filter.sort_type — newest first by default — then id.
@@ -974,6 +1040,199 @@ func (x *RestockCreatorListResponse) GetPageInfo() *v1.PageInfo {
 	return nil
 }
 
+// The products the product filter offers — those on a line of the restocks this team may list, any team's, named and
+// searched by product_service (name or product code, contains, case-blind), by name. A filter offers what is on its rows
+// (a-who-filter-lists-the-people-on-its-rows): a warehouse may not browse every catalogue, and finds here exactly what was
+// sent to it. An empty `q` lists them all, page by page.
+type RestockProductSearchRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	Q             string                 `protobuf:"bytes,2,opt,name=q,proto3" json:"q,omitempty"`
+	Page          *v1.CommonPagination   `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockProductSearchRequest) Reset() {
+	*x = RestockProductSearchRequest{}
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockProductSearchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockProductSearchRequest) ProtoMessage() {}
+
+func (x *RestockProductSearchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockProductSearchRequest.ProtoReflect.Descriptor instead.
+func (*RestockProductSearchRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RestockProductSearchRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *RestockProductSearchRequest) GetQ() string {
+	if x != nil {
+		return x.Q
+	}
+	return ""
+}
+
+func (x *RestockProductSearchRequest) GetPage() *v1.CommonPagination {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type RestockProductSearchResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Products      []*RestockProduct      `protobuf:"bytes,1,rep,name=products,proto3" json:"products,omitempty"`
+	PageInfo      *v1.PageInfo           `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockProductSearchResponse) Reset() {
+	*x = RestockProductSearchResponse{}
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockProductSearchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockProductSearchResponse) ProtoMessage() {}
+
+func (x *RestockProductSearchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockProductSearchResponse.ProtoReflect.Descriptor instead.
+func (*RestockProductSearchResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RestockProductSearchResponse) GetProducts() []*RestockProduct {
+	if x != nil {
+		return x.Products
+	}
+	return nil
+}
+
+func (x *RestockProductSearchResponse) GetPageInfo() *v1.PageInfo {
+	if x != nil {
+		return x.PageInfo
+	}
+	return nil
+}
+
+// A product as the filter shows it; team_id is its owner, archived kept so a retired product sent here is still found.
+type RestockProduct struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	TeamId        uint64                 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ProductCode   string                 `protobuf:"bytes,3,opt,name=product_code,json=productCode,proto3" json:"product_code,omitempty"`
+	Name          string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	Archived      bool                   `protobuf:"varint,5,opt,name=archived,proto3" json:"archived,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockProduct) Reset() {
+	*x = RestockProduct{}
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockProduct) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockProduct) ProtoMessage() {}
+
+func (x *RestockProduct) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockProduct.ProtoReflect.Descriptor instead.
+func (*RestockProduct) Descriptor() ([]byte, []int) {
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *RestockProduct) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *RestockProduct) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *RestockProduct) GetProductCode() string {
+	if x != nil {
+		return x.ProductCode
+	}
+	return ""
+}
+
+func (x *RestockProduct) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RestockProduct) GetArchived() bool {
+	if x != nil {
+		return x.Archived
+	}
+	return false
+}
+
 type RestockDetailRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -984,7 +1243,7 @@ type RestockDetailRequest struct {
 
 func (x *RestockDetailRequest) Reset() {
 	*x = RestockDetailRequest{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[9]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -996,7 +1255,7 @@ func (x *RestockDetailRequest) String() string {
 func (*RestockDetailRequest) ProtoMessage() {}
 
 func (x *RestockDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[9]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1009,7 +1268,7 @@ func (x *RestockDetailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockDetailRequest.ProtoReflect.Descriptor instead.
 func (*RestockDetailRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{9}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RestockDetailRequest) GetTeamId() uint64 {
@@ -1046,7 +1305,7 @@ type RestockItem struct {
 
 func (x *RestockItem) Reset() {
 	*x = RestockItem{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[10]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1058,7 +1317,7 @@ func (x *RestockItem) String() string {
 func (*RestockItem) ProtoMessage() {}
 
 func (x *RestockItem) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[10]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1071,7 +1330,7 @@ func (x *RestockItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockItem.ProtoReflect.Descriptor instead.
 func (*RestockItem) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{10}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RestockItem) GetId() uint64 {
@@ -1148,7 +1407,7 @@ type RestockStatusLog struct {
 
 func (x *RestockStatusLog) Reset() {
 	*x = RestockStatusLog{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[11]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1160,7 +1419,7 @@ func (x *RestockStatusLog) String() string {
 func (*RestockStatusLog) ProtoMessage() {}
 
 func (x *RestockStatusLog) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[11]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1173,7 +1432,7 @@ func (x *RestockStatusLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockStatusLog.ProtoReflect.Descriptor instead.
 func (*RestockStatusLog) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{11}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RestockStatusLog) GetStatus() RestockStatus {
@@ -1214,7 +1473,7 @@ type PlacedLine struct {
 
 func (x *PlacedLine) Reset() {
 	*x = PlacedLine{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[12]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1226,7 +1485,7 @@ func (x *PlacedLine) String() string {
 func (*PlacedLine) ProtoMessage() {}
 
 func (x *PlacedLine) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[12]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1239,7 +1498,7 @@ func (x *PlacedLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlacedLine.ProtoReflect.Descriptor instead.
 func (*PlacedLine) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{12}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PlacedLine) GetItemId() uint64 {
@@ -1305,7 +1564,7 @@ type RestockDetailResponse struct {
 
 func (x *RestockDetailResponse) Reset() {
 	*x = RestockDetailResponse{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[13]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1317,7 +1576,7 @@ func (x *RestockDetailResponse) String() string {
 func (*RestockDetailResponse) ProtoMessage() {}
 
 func (x *RestockDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[13]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1330,7 +1589,7 @@ func (x *RestockDetailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockDetailResponse.ProtoReflect.Descriptor instead.
 func (*RestockDetailResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{13}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RestockDetailResponse) GetRestock() *Restock {
@@ -1372,7 +1631,7 @@ type AdditionalShippingFee struct {
 
 func (x *AdditionalShippingFee) Reset() {
 	*x = AdditionalShippingFee{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[14]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1384,7 +1643,7 @@ func (x *AdditionalShippingFee) String() string {
 func (*AdditionalShippingFee) ProtoMessage() {}
 
 func (x *AdditionalShippingFee) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[14]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1397,7 +1656,7 @@ func (x *AdditionalShippingFee) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdditionalShippingFee.ProtoReflect.Descriptor instead.
 func (*AdditionalShippingFee) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{14}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AdditionalShippingFee) GetValue() uint64 {
@@ -1426,7 +1685,7 @@ type RestockArriveRequest struct {
 
 func (x *RestockArriveRequest) Reset() {
 	*x = RestockArriveRequest{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[15]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1438,7 +1697,7 @@ func (x *RestockArriveRequest) String() string {
 func (*RestockArriveRequest) ProtoMessage() {}
 
 func (x *RestockArriveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[15]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1451,7 +1710,7 @@ func (x *RestockArriveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockArriveRequest.ProtoReflect.Descriptor instead.
 func (*RestockArriveRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{15}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RestockArriveRequest) GetWarehouseId() uint64 {
@@ -1483,7 +1742,7 @@ type RestockArriveResponse struct {
 
 func (x *RestockArriveResponse) Reset() {
 	*x = RestockArriveResponse{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[16]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1495,7 +1754,7 @@ func (x *RestockArriveResponse) String() string {
 func (*RestockArriveResponse) ProtoMessage() {}
 
 func (x *RestockArriveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[16]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1508,7 +1767,7 @@ func (x *RestockArriveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockArriveResponse.ProtoReflect.Descriptor instead.
 func (*RestockArriveResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{16}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{19}
 }
 
 type SlotPlacement struct {
@@ -1522,7 +1781,7 @@ type SlotPlacement struct {
 
 func (x *SlotPlacement) Reset() {
 	*x = SlotPlacement{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[17]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1534,7 +1793,7 @@ func (x *SlotPlacement) String() string {
 func (*SlotPlacement) ProtoMessage() {}
 
 func (x *SlotPlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[17]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1547,7 +1806,7 @@ func (x *SlotPlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlotPlacement.ProtoReflect.Descriptor instead.
 func (*SlotPlacement) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{17}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SlotPlacement) GetItemId() uint64 {
@@ -1584,7 +1843,7 @@ type BrokenSlotPlacement struct {
 
 func (x *BrokenSlotPlacement) Reset() {
 	*x = BrokenSlotPlacement{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[18]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1596,7 +1855,7 @@ func (x *BrokenSlotPlacement) String() string {
 func (*BrokenSlotPlacement) ProtoMessage() {}
 
 func (x *BrokenSlotPlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[18]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1609,7 +1868,7 @@ func (x *BrokenSlotPlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrokenSlotPlacement.ProtoReflect.Descriptor instead.
 func (*BrokenSlotPlacement) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{18}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *BrokenSlotPlacement) GetItemId() uint64 {
@@ -1658,7 +1917,7 @@ type LostSlotPlacement struct {
 
 func (x *LostSlotPlacement) Reset() {
 	*x = LostSlotPlacement{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[19]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +1929,7 @@ func (x *LostSlotPlacement) String() string {
 func (*LostSlotPlacement) ProtoMessage() {}
 
 func (x *LostSlotPlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[19]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +1942,7 @@ func (x *LostSlotPlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LostSlotPlacement.ProtoReflect.Descriptor instead.
 func (*LostSlotPlacement) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{19}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *LostSlotPlacement) GetItemId() uint64 {
@@ -1721,7 +1980,7 @@ type Placement struct {
 
 func (x *Placement) Reset() {
 	*x = Placement{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[20]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1733,7 +1992,7 @@ func (x *Placement) String() string {
 func (*Placement) ProtoMessage() {}
 
 func (x *Placement) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[20]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1746,7 +2005,7 @@ func (x *Placement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Placement.ProtoReflect.Descriptor instead.
 func (*Placement) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{20}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Placement) GetPlacement() isPlacement_Placement {
@@ -1818,7 +2077,7 @@ type RestockPlaceRequest struct {
 
 func (x *RestockPlaceRequest) Reset() {
 	*x = RestockPlaceRequest{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[21]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1830,7 +2089,7 @@ func (x *RestockPlaceRequest) String() string {
 func (*RestockPlaceRequest) ProtoMessage() {}
 
 func (x *RestockPlaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[21]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1843,7 +2102,7 @@ func (x *RestockPlaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockPlaceRequest.ProtoReflect.Descriptor instead.
 func (*RestockPlaceRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{21}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RestockPlaceRequest) GetWarehouseId() uint64 {
@@ -1875,7 +2134,7 @@ type RestockPlaceResponse struct {
 
 func (x *RestockPlaceResponse) Reset() {
 	*x = RestockPlaceResponse{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[22]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1887,7 +2146,7 @@ func (x *RestockPlaceResponse) String() string {
 func (*RestockPlaceResponse) ProtoMessage() {}
 
 func (x *RestockPlaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[22]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1900,7 +2159,7 @@ func (x *RestockPlaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockPlaceResponse.ProtoReflect.Descriptor instead.
 func (*RestockPlaceResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{22}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{25}
 }
 
 // Only while `ongoing`, only by the owning team's CS or admin — never the warehouse.
@@ -1914,7 +2173,7 @@ type RestockCancelRequest struct {
 
 func (x *RestockCancelRequest) Reset() {
 	*x = RestockCancelRequest{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[23]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1926,7 +2185,7 @@ func (x *RestockCancelRequest) String() string {
 func (*RestockCancelRequest) ProtoMessage() {}
 
 func (x *RestockCancelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[23]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1939,7 +2198,7 @@ func (x *RestockCancelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockCancelRequest.ProtoReflect.Descriptor instead.
 func (*RestockCancelRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{23}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RestockCancelRequest) GetTeamId() uint64 {
@@ -1964,7 +2223,7 @@ type RestockCancelResponse struct {
 
 func (x *RestockCancelResponse) Reset() {
 	*x = RestockCancelResponse{}
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[24]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1976,7 +2235,7 @@ func (x *RestockCancelResponse) String() string {
 func (*RestockCancelResponse) ProtoMessage() {}
 
 func (x *RestockCancelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[24]
+	mi := &file_warehouse_stock_v1_restock_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1989,7 +2248,7 @@ func (x *RestockCancelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockCancelResponse.ProtoReflect.Descriptor instead.
 func (*RestockCancelResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{24}
+	return file_warehouse_stock_v1_restock_proto_rawDescGZIP(), []int{27}
 }
 
 var File_warehouse_stock_v1_restock_proto protoreflect.FileDescriptor
@@ -2067,7 +2326,7 @@ const file_warehouse_stock_v1_restock_proto_rawDesc = "" +
 	"\ateam_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\x06teamId\x12=\n" +
 	"\x06filter\x18\x02 \x01(\v2%.warehouse.stock.v1.RestockListFilterR\x06filter\x12A\n" +
 	"\x04page\x18\x03 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\f\x92\xb5\x18\b\n" +
-	"\x06\x03\x04\x05\x06\t\b\"\x88\x04\n" +
+	"\x06\x03\x04\x05\x06\t\b\"\xd4\x04\n" +
 	"\x11RestockListFilter\x12\x15\n" +
 	"\x01q\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x12N\n" +
 	"\bstatuses\x18\x02 \x03(\x0e2!.warehouse.stock.v1.RestockStatusB\x0f\xbaH\f\x92\x01\t\"\a\x82\x01\x04\x10\x01 \x00R\bstatuses\x12 \n" +
@@ -2087,7 +2346,8 @@ const file_warehouse_stock_v1_restock_proto_rawDesc = "" +
 	"shippingId\x12\x1b\n" +
 	"\tfrom_unix\x18\v \x01(\x03R\bfromUnix\x12\x17\n" +
 	"\ato_unix\x18\f \x01(\x03R\x06toUnix\x12J\n" +
-	"\tsort_type\x18\r \x01(\x0e2#.warehouse.common.v1.CommonSortTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\bsortType\"\x84\x01\n" +
+	"\tsort_type\x18\r \x01(\x0e2#.warehouse.common.v1.CommonSortTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\bsortType\x12J\n" +
+	"\tdate_type\x18\x0e \x01(\x0e2#.warehouse.stock.v1.RestockDateTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\bdateType\"\x84\x01\n" +
 	"\x13RestockListResponse\x121\n" +
 	"\x05items\x18\x01 \x03(\v2\x1b.warehouse.stock.v1.RestockR\x05items\x12:\n" +
 	"\tpage_info\x18\x02 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\x8b\x01\n" +
@@ -2097,7 +2357,21 @@ const file_warehouse_stock_v1_restock_proto_rawDesc = "" +
 	"\x06\x03\x04\x05\x06\t\b\"s\n" +
 	"\x1aRestockCreatorListResponse\x12\x19\n" +
 	"\buser_ids\x18\x01 \x03(\x04R\auserIds\x12:\n" +
-	"\tpage_info\x18\x02 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"a\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xa4\x01\n" +
+	"\x1bRestockProductSearchRequest\x12\x1d\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\x06teamId\x12\x15\n" +
+	"\x01q\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x12A\n" +
+	"\x04page\x18\x03 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\f\x92\xb5\x18\b\n" +
+	"\x06\x03\x04\x05\x06\t\b\"\x9a\x01\n" +
+	"\x1cRestockProductSearchResponse\x12>\n" +
+	"\bproducts\x18\x01 \x03(\v2\".warehouse.stock.v1.RestockProductR\bproducts\x12:\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\x8c\x01\n" +
+	"\x0eRestockProduct\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
+	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
+	"\fproduct_code\x18\x03 \x01(\tR\vproductCode\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\x12\x1a\n" +
+	"\barchived\x18\x05 \x01(\bR\barchived\"a\n" +
 	"\x14RestockDetailRequest\x12\x1d\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\x04\x90\xb5\x18\x01R\x06teamId\x12\x1c\n" +
 	"\x05tx_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x04txId:\f\x92\xb5\x18\b\n" +
@@ -2197,17 +2471,24 @@ const file_warehouse_stock_v1_restock_proto_rawDesc = "" +
 	"\x16RESTOCK_STATUS_ONGOING\x10\x01\x12\x1a\n" +
 	"\x16RESTOCK_STATUS_ARRIVED\x10\x02\x12\x1b\n" +
 	"\x17RESTOCK_STATUS_APPROVED\x10\x03\x12\x1c\n" +
-	"\x18RESTOCK_STATUS_CANCELLED\x10\x04*m\n" +
+	"\x18RESTOCK_STATUS_CANCELLED\x10\x04*\xb3\x01\n" +
+	"\x0fRestockDateType\x12!\n" +
+	"\x1dRESTOCK_DATE_TYPE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19RESTOCK_DATE_TYPE_CREATED\x10\x01\x12\x1d\n" +
+	"\x19RESTOCK_DATE_TYPE_ARRIVED\x10\x02\x12\x1e\n" +
+	"\x1aRESTOCK_DATE_TYPE_APPROVED\x10\x03\x12\x1f\n" +
+	"\x1bRESTOCK_DATE_TYPE_CANCELLED\x10\x04*m\n" +
 	"\n" +
 	"PlacedKind\x12\x1b\n" +
 	"\x17PLACED_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10PLACED_KIND_GOOD\x10\x01\x12\x16\n" +
 	"\x12PLACED_KIND_BROKEN\x10\x02\x12\x14\n" +
-	"\x10PLACED_KIND_LOST\x10\x032\xe0\x05\n" +
+	"\x10PLACED_KIND_LOST\x10\x032\xdb\x06\n" +
 	"\x0eRestockService\x12d\n" +
 	"\rRestockCreate\x12(.warehouse.stock.v1.RestockCreateRequest\x1a).warehouse.stock.v1.RestockCreateResponse\x12^\n" +
 	"\vRestockList\x12&.warehouse.stock.v1.RestockListRequest\x1a'.warehouse.stock.v1.RestockListResponse\x12s\n" +
-	"\x12RestockCreatorList\x12-.warehouse.stock.v1.RestockCreatorListRequest\x1a..warehouse.stock.v1.RestockCreatorListResponse\x12d\n" +
+	"\x12RestockCreatorList\x12-.warehouse.stock.v1.RestockCreatorListRequest\x1a..warehouse.stock.v1.RestockCreatorListResponse\x12y\n" +
+	"\x14RestockProductSearch\x12/.warehouse.stock.v1.RestockProductSearchRequest\x1a0.warehouse.stock.v1.RestockProductSearchResponse\x12d\n" +
 	"\rRestockDetail\x12(.warehouse.stock.v1.RestockDetailRequest\x1a).warehouse.stock.v1.RestockDetailResponse\x12d\n" +
 	"\rRestockArrive\x12(.warehouse.stock.v1.RestockArriveRequest\x1a).warehouse.stock.v1.RestockArriveResponse\x12a\n" +
 	"\fRestockPlace\x12'.warehouse.stock.v1.RestockPlaceRequest\x1a(.warehouse.stock.v1.RestockPlaceResponse\x12d\n" +
@@ -2225,87 +2506,97 @@ func file_warehouse_stock_v1_restock_proto_rawDescGZIP() []byte {
 	return file_warehouse_stock_v1_restock_proto_rawDescData
 }
 
-var file_warehouse_stock_v1_restock_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_warehouse_stock_v1_restock_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_warehouse_stock_v1_restock_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_warehouse_stock_v1_restock_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_warehouse_stock_v1_restock_proto_goTypes = []any{
-	(RestockStatus)(0),                 // 0: warehouse.stock.v1.RestockStatus
-	(PlacedKind)(0),                    // 1: warehouse.stock.v1.PlacedKind
-	(*Restock)(nil),                    // 2: warehouse.stock.v1.Restock
-	(*RestockCreateItem)(nil),          // 3: warehouse.stock.v1.RestockCreateItem
-	(*RestockCreateRequest)(nil),       // 4: warehouse.stock.v1.RestockCreateRequest
-	(*RestockCreateResponse)(nil),      // 5: warehouse.stock.v1.RestockCreateResponse
-	(*RestockListRequest)(nil),         // 6: warehouse.stock.v1.RestockListRequest
-	(*RestockListFilter)(nil),          // 7: warehouse.stock.v1.RestockListFilter
-	(*RestockListResponse)(nil),        // 8: warehouse.stock.v1.RestockListResponse
-	(*RestockCreatorListRequest)(nil),  // 9: warehouse.stock.v1.RestockCreatorListRequest
-	(*RestockCreatorListResponse)(nil), // 10: warehouse.stock.v1.RestockCreatorListResponse
-	(*RestockDetailRequest)(nil),       // 11: warehouse.stock.v1.RestockDetailRequest
-	(*RestockItem)(nil),                // 12: warehouse.stock.v1.RestockItem
-	(*RestockStatusLog)(nil),           // 13: warehouse.stock.v1.RestockStatusLog
-	(*PlacedLine)(nil),                 // 14: warehouse.stock.v1.PlacedLine
-	(*RestockDetailResponse)(nil),      // 15: warehouse.stock.v1.RestockDetailResponse
-	(*AdditionalShippingFee)(nil),      // 16: warehouse.stock.v1.AdditionalShippingFee
-	(*RestockArriveRequest)(nil),       // 17: warehouse.stock.v1.RestockArriveRequest
-	(*RestockArriveResponse)(nil),      // 18: warehouse.stock.v1.RestockArriveResponse
-	(*SlotPlacement)(nil),              // 19: warehouse.stock.v1.SlotPlacement
-	(*BrokenSlotPlacement)(nil),        // 20: warehouse.stock.v1.BrokenSlotPlacement
-	(*LostSlotPlacement)(nil),          // 21: warehouse.stock.v1.LostSlotPlacement
-	(*Placement)(nil),                  // 22: warehouse.stock.v1.Placement
-	(*RestockPlaceRequest)(nil),        // 23: warehouse.stock.v1.RestockPlaceRequest
-	(*RestockPlaceResponse)(nil),       // 24: warehouse.stock.v1.RestockPlaceResponse
-	(*RestockCancelRequest)(nil),       // 25: warehouse.stock.v1.RestockCancelRequest
-	(*RestockCancelResponse)(nil),      // 26: warehouse.stock.v1.RestockCancelResponse
-	(*timestamppb.Timestamp)(nil),      // 27: google.protobuf.Timestamp
-	(*v1.CommonPagination)(nil),        // 28: warehouse.common.v1.CommonPagination
-	(v1.CommonSortType)(0),             // 29: warehouse.common.v1.CommonSortType
-	(*v1.PageInfo)(nil),                // 30: warehouse.common.v1.PageInfo
+	(RestockStatus)(0),                   // 0: warehouse.stock.v1.RestockStatus
+	(RestockDateType)(0),                 // 1: warehouse.stock.v1.RestockDateType
+	(PlacedKind)(0),                      // 2: warehouse.stock.v1.PlacedKind
+	(*Restock)(nil),                      // 3: warehouse.stock.v1.Restock
+	(*RestockCreateItem)(nil),            // 4: warehouse.stock.v1.RestockCreateItem
+	(*RestockCreateRequest)(nil),         // 5: warehouse.stock.v1.RestockCreateRequest
+	(*RestockCreateResponse)(nil),        // 6: warehouse.stock.v1.RestockCreateResponse
+	(*RestockListRequest)(nil),           // 7: warehouse.stock.v1.RestockListRequest
+	(*RestockListFilter)(nil),            // 8: warehouse.stock.v1.RestockListFilter
+	(*RestockListResponse)(nil),          // 9: warehouse.stock.v1.RestockListResponse
+	(*RestockCreatorListRequest)(nil),    // 10: warehouse.stock.v1.RestockCreatorListRequest
+	(*RestockCreatorListResponse)(nil),   // 11: warehouse.stock.v1.RestockCreatorListResponse
+	(*RestockProductSearchRequest)(nil),  // 12: warehouse.stock.v1.RestockProductSearchRequest
+	(*RestockProductSearchResponse)(nil), // 13: warehouse.stock.v1.RestockProductSearchResponse
+	(*RestockProduct)(nil),               // 14: warehouse.stock.v1.RestockProduct
+	(*RestockDetailRequest)(nil),         // 15: warehouse.stock.v1.RestockDetailRequest
+	(*RestockItem)(nil),                  // 16: warehouse.stock.v1.RestockItem
+	(*RestockStatusLog)(nil),             // 17: warehouse.stock.v1.RestockStatusLog
+	(*PlacedLine)(nil),                   // 18: warehouse.stock.v1.PlacedLine
+	(*RestockDetailResponse)(nil),        // 19: warehouse.stock.v1.RestockDetailResponse
+	(*AdditionalShippingFee)(nil),        // 20: warehouse.stock.v1.AdditionalShippingFee
+	(*RestockArriveRequest)(nil),         // 21: warehouse.stock.v1.RestockArriveRequest
+	(*RestockArriveResponse)(nil),        // 22: warehouse.stock.v1.RestockArriveResponse
+	(*SlotPlacement)(nil),                // 23: warehouse.stock.v1.SlotPlacement
+	(*BrokenSlotPlacement)(nil),          // 24: warehouse.stock.v1.BrokenSlotPlacement
+	(*LostSlotPlacement)(nil),            // 25: warehouse.stock.v1.LostSlotPlacement
+	(*Placement)(nil),                    // 26: warehouse.stock.v1.Placement
+	(*RestockPlaceRequest)(nil),          // 27: warehouse.stock.v1.RestockPlaceRequest
+	(*RestockPlaceResponse)(nil),         // 28: warehouse.stock.v1.RestockPlaceResponse
+	(*RestockCancelRequest)(nil),         // 29: warehouse.stock.v1.RestockCancelRequest
+	(*RestockCancelResponse)(nil),        // 30: warehouse.stock.v1.RestockCancelResponse
+	(*timestamppb.Timestamp)(nil),        // 31: google.protobuf.Timestamp
+	(*v1.CommonPagination)(nil),          // 32: warehouse.common.v1.CommonPagination
+	(v1.CommonSortType)(0),               // 33: warehouse.common.v1.CommonSortType
+	(*v1.PageInfo)(nil),                  // 34: warehouse.common.v1.PageInfo
 }
 var file_warehouse_stock_v1_restock_proto_depIdxs = []int32{
 	0,  // 0: warehouse.stock.v1.Restock.status:type_name -> warehouse.stock.v1.RestockStatus
-	27, // 1: warehouse.stock.v1.Restock.created_at:type_name -> google.protobuf.Timestamp
-	27, // 2: warehouse.stock.v1.Restock.arrived_at:type_name -> google.protobuf.Timestamp
-	27, // 3: warehouse.stock.v1.Restock.approved_at:type_name -> google.protobuf.Timestamp
-	27, // 4: warehouse.stock.v1.Restock.cancelled_at:type_name -> google.protobuf.Timestamp
-	3,  // 5: warehouse.stock.v1.RestockCreateRequest.items:type_name -> warehouse.stock.v1.RestockCreateItem
-	7,  // 6: warehouse.stock.v1.RestockListRequest.filter:type_name -> warehouse.stock.v1.RestockListFilter
-	28, // 7: warehouse.stock.v1.RestockListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	31, // 1: warehouse.stock.v1.Restock.created_at:type_name -> google.protobuf.Timestamp
+	31, // 2: warehouse.stock.v1.Restock.arrived_at:type_name -> google.protobuf.Timestamp
+	31, // 3: warehouse.stock.v1.Restock.approved_at:type_name -> google.protobuf.Timestamp
+	31, // 4: warehouse.stock.v1.Restock.cancelled_at:type_name -> google.protobuf.Timestamp
+	4,  // 5: warehouse.stock.v1.RestockCreateRequest.items:type_name -> warehouse.stock.v1.RestockCreateItem
+	8,  // 6: warehouse.stock.v1.RestockListRequest.filter:type_name -> warehouse.stock.v1.RestockListFilter
+	32, // 7: warehouse.stock.v1.RestockListRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	0,  // 8: warehouse.stock.v1.RestockListFilter.statuses:type_name -> warehouse.stock.v1.RestockStatus
-	29, // 9: warehouse.stock.v1.RestockListFilter.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	2,  // 10: warehouse.stock.v1.RestockListResponse.items:type_name -> warehouse.stock.v1.Restock
-	30, // 11: warehouse.stock.v1.RestockListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	28, // 12: warehouse.stock.v1.RestockCreatorListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	30, // 13: warehouse.stock.v1.RestockCreatorListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	0,  // 14: warehouse.stock.v1.RestockStatusLog.status:type_name -> warehouse.stock.v1.RestockStatus
-	27, // 15: warehouse.stock.v1.RestockStatusLog.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 16: warehouse.stock.v1.PlacedLine.kind:type_name -> warehouse.stock.v1.PlacedKind
-	2,  // 17: warehouse.stock.v1.RestockDetailResponse.restock:type_name -> warehouse.stock.v1.Restock
-	12, // 18: warehouse.stock.v1.RestockDetailResponse.items:type_name -> warehouse.stock.v1.RestockItem
-	13, // 19: warehouse.stock.v1.RestockDetailResponse.logs:type_name -> warehouse.stock.v1.RestockStatusLog
-	14, // 20: warehouse.stock.v1.RestockDetailResponse.placements:type_name -> warehouse.stock.v1.PlacedLine
-	16, // 21: warehouse.stock.v1.RestockArriveRequest.additional_shipping_fee:type_name -> warehouse.stock.v1.AdditionalShippingFee
-	19, // 22: warehouse.stock.v1.Placement.slot:type_name -> warehouse.stock.v1.SlotPlacement
-	20, // 23: warehouse.stock.v1.Placement.broken:type_name -> warehouse.stock.v1.BrokenSlotPlacement
-	21, // 24: warehouse.stock.v1.Placement.lost:type_name -> warehouse.stock.v1.LostSlotPlacement
-	22, // 25: warehouse.stock.v1.RestockPlaceRequest.placements:type_name -> warehouse.stock.v1.Placement
-	4,  // 26: warehouse.stock.v1.RestockService.RestockCreate:input_type -> warehouse.stock.v1.RestockCreateRequest
-	6,  // 27: warehouse.stock.v1.RestockService.RestockList:input_type -> warehouse.stock.v1.RestockListRequest
-	9,  // 28: warehouse.stock.v1.RestockService.RestockCreatorList:input_type -> warehouse.stock.v1.RestockCreatorListRequest
-	11, // 29: warehouse.stock.v1.RestockService.RestockDetail:input_type -> warehouse.stock.v1.RestockDetailRequest
-	17, // 30: warehouse.stock.v1.RestockService.RestockArrive:input_type -> warehouse.stock.v1.RestockArriveRequest
-	23, // 31: warehouse.stock.v1.RestockService.RestockPlace:input_type -> warehouse.stock.v1.RestockPlaceRequest
-	25, // 32: warehouse.stock.v1.RestockService.RestockCancel:input_type -> warehouse.stock.v1.RestockCancelRequest
-	5,  // 33: warehouse.stock.v1.RestockService.RestockCreate:output_type -> warehouse.stock.v1.RestockCreateResponse
-	8,  // 34: warehouse.stock.v1.RestockService.RestockList:output_type -> warehouse.stock.v1.RestockListResponse
-	10, // 35: warehouse.stock.v1.RestockService.RestockCreatorList:output_type -> warehouse.stock.v1.RestockCreatorListResponse
-	15, // 36: warehouse.stock.v1.RestockService.RestockDetail:output_type -> warehouse.stock.v1.RestockDetailResponse
-	18, // 37: warehouse.stock.v1.RestockService.RestockArrive:output_type -> warehouse.stock.v1.RestockArriveResponse
-	24, // 38: warehouse.stock.v1.RestockService.RestockPlace:output_type -> warehouse.stock.v1.RestockPlaceResponse
-	26, // 39: warehouse.stock.v1.RestockService.RestockCancel:output_type -> warehouse.stock.v1.RestockCancelResponse
-	33, // [33:40] is the sub-list for method output_type
-	26, // [26:33] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	33, // 9: warehouse.stock.v1.RestockListFilter.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	1,  // 10: warehouse.stock.v1.RestockListFilter.date_type:type_name -> warehouse.stock.v1.RestockDateType
+	3,  // 11: warehouse.stock.v1.RestockListResponse.items:type_name -> warehouse.stock.v1.Restock
+	34, // 12: warehouse.stock.v1.RestockListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	32, // 13: warehouse.stock.v1.RestockCreatorListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	34, // 14: warehouse.stock.v1.RestockCreatorListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	32, // 15: warehouse.stock.v1.RestockProductSearchRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	14, // 16: warehouse.stock.v1.RestockProductSearchResponse.products:type_name -> warehouse.stock.v1.RestockProduct
+	34, // 17: warehouse.stock.v1.RestockProductSearchResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	0,  // 18: warehouse.stock.v1.RestockStatusLog.status:type_name -> warehouse.stock.v1.RestockStatus
+	31, // 19: warehouse.stock.v1.RestockStatusLog.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 20: warehouse.stock.v1.PlacedLine.kind:type_name -> warehouse.stock.v1.PlacedKind
+	3,  // 21: warehouse.stock.v1.RestockDetailResponse.restock:type_name -> warehouse.stock.v1.Restock
+	16, // 22: warehouse.stock.v1.RestockDetailResponse.items:type_name -> warehouse.stock.v1.RestockItem
+	17, // 23: warehouse.stock.v1.RestockDetailResponse.logs:type_name -> warehouse.stock.v1.RestockStatusLog
+	18, // 24: warehouse.stock.v1.RestockDetailResponse.placements:type_name -> warehouse.stock.v1.PlacedLine
+	20, // 25: warehouse.stock.v1.RestockArriveRequest.additional_shipping_fee:type_name -> warehouse.stock.v1.AdditionalShippingFee
+	23, // 26: warehouse.stock.v1.Placement.slot:type_name -> warehouse.stock.v1.SlotPlacement
+	24, // 27: warehouse.stock.v1.Placement.broken:type_name -> warehouse.stock.v1.BrokenSlotPlacement
+	25, // 28: warehouse.stock.v1.Placement.lost:type_name -> warehouse.stock.v1.LostSlotPlacement
+	26, // 29: warehouse.stock.v1.RestockPlaceRequest.placements:type_name -> warehouse.stock.v1.Placement
+	5,  // 30: warehouse.stock.v1.RestockService.RestockCreate:input_type -> warehouse.stock.v1.RestockCreateRequest
+	7,  // 31: warehouse.stock.v1.RestockService.RestockList:input_type -> warehouse.stock.v1.RestockListRequest
+	10, // 32: warehouse.stock.v1.RestockService.RestockCreatorList:input_type -> warehouse.stock.v1.RestockCreatorListRequest
+	12, // 33: warehouse.stock.v1.RestockService.RestockProductSearch:input_type -> warehouse.stock.v1.RestockProductSearchRequest
+	15, // 34: warehouse.stock.v1.RestockService.RestockDetail:input_type -> warehouse.stock.v1.RestockDetailRequest
+	21, // 35: warehouse.stock.v1.RestockService.RestockArrive:input_type -> warehouse.stock.v1.RestockArriveRequest
+	27, // 36: warehouse.stock.v1.RestockService.RestockPlace:input_type -> warehouse.stock.v1.RestockPlaceRequest
+	29, // 37: warehouse.stock.v1.RestockService.RestockCancel:input_type -> warehouse.stock.v1.RestockCancelRequest
+	6,  // 38: warehouse.stock.v1.RestockService.RestockCreate:output_type -> warehouse.stock.v1.RestockCreateResponse
+	9,  // 39: warehouse.stock.v1.RestockService.RestockList:output_type -> warehouse.stock.v1.RestockListResponse
+	11, // 40: warehouse.stock.v1.RestockService.RestockCreatorList:output_type -> warehouse.stock.v1.RestockCreatorListResponse
+	13, // 41: warehouse.stock.v1.RestockService.RestockProductSearch:output_type -> warehouse.stock.v1.RestockProductSearchResponse
+	19, // 42: warehouse.stock.v1.RestockService.RestockDetail:output_type -> warehouse.stock.v1.RestockDetailResponse
+	22, // 43: warehouse.stock.v1.RestockService.RestockArrive:output_type -> warehouse.stock.v1.RestockArriveResponse
+	28, // 44: warehouse.stock.v1.RestockService.RestockPlace:output_type -> warehouse.stock.v1.RestockPlaceResponse
+	30, // 45: warehouse.stock.v1.RestockService.RestockCancel:output_type -> warehouse.stock.v1.RestockCancelResponse
+	38, // [38:46] is the sub-list for method output_type
+	30, // [30:38] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_stock_v1_restock_proto_init() }
@@ -2316,13 +2607,13 @@ func file_warehouse_stock_v1_restock_proto_init() {
 	file_warehouse_stock_v1_restock_proto_msgTypes[0].OneofWrappers = []any{}
 	file_warehouse_stock_v1_restock_proto_msgTypes[1].OneofWrappers = []any{}
 	file_warehouse_stock_v1_restock_proto_msgTypes[2].OneofWrappers = []any{}
-	file_warehouse_stock_v1_restock_proto_msgTypes[10].OneofWrappers = []any{}
-	file_warehouse_stock_v1_restock_proto_msgTypes[12].OneofWrappers = []any{}
-	file_warehouse_stock_v1_restock_proto_msgTypes[14].OneofWrappers = []any{}
+	file_warehouse_stock_v1_restock_proto_msgTypes[13].OneofWrappers = []any{}
 	file_warehouse_stock_v1_restock_proto_msgTypes[15].OneofWrappers = []any{}
+	file_warehouse_stock_v1_restock_proto_msgTypes[17].OneofWrappers = []any{}
 	file_warehouse_stock_v1_restock_proto_msgTypes[18].OneofWrappers = []any{}
-	file_warehouse_stock_v1_restock_proto_msgTypes[19].OneofWrappers = []any{}
-	file_warehouse_stock_v1_restock_proto_msgTypes[20].OneofWrappers = []any{
+	file_warehouse_stock_v1_restock_proto_msgTypes[21].OneofWrappers = []any{}
+	file_warehouse_stock_v1_restock_proto_msgTypes[22].OneofWrappers = []any{}
+	file_warehouse_stock_v1_restock_proto_msgTypes[23].OneofWrappers = []any{
 		(*Placement_Slot)(nil),
 		(*Placement_Broken)(nil),
 		(*Placement_Lost)(nil),
@@ -2332,8 +2623,8 @@ func file_warehouse_stock_v1_restock_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_stock_v1_restock_proto_rawDesc), len(file_warehouse_stock_v1_restock_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   25,
+			NumEnums:      3,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

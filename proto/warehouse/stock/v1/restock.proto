@@ -19,6 +19,7 @@ service RestockService {
   rpc RestockCreate(RestockCreateRequest) returns (RestockCreateResponse);
   rpc RestockList(RestockListRequest) returns (RestockListResponse);
   rpc RestockCreatorList(RestockCreatorListRequest) returns (RestockCreatorListResponse);
+  rpc RestockProductSearch(RestockProductSearchRequest) returns (RestockProductSearchResponse);
   rpc RestockDetail(RestockDetailRequest) returns (RestockDetailResponse);
   rpc RestockArrive(RestockArriveRequest) returns (RestockArriveResponse);
   rpc RestockPlace(RestockPlaceRequest) returns (RestockPlaceResponse);
@@ -32,6 +33,16 @@ enum RestockStatus {
   RESTOCK_STATUS_ARRIVED = 2;
   RESTOCK_STATUS_APPROVED = 3;
   RESTOCK_STATUS_CANCELLED = 4;
+}
+
+// Which date a list window reads (Cari restock): when it was raised, or when it ENTERED arrived, approved or cancelled —
+// that step's log row. UNSPECIFIED reads as CREATED.
+enum RestockDateType {
+  RESTOCK_DATE_TYPE_UNSPECIFIED = 0;
+  RESTOCK_DATE_TYPE_CREATED = 1;
+  RESTOCK_DATE_TYPE_ARRIVED = 2;
+  RESTOCK_DATE_TYPE_APPROVED = 3;
+  RESTOCK_DATE_TYPE_CANCELLED = 4;
 }
 
 message Restock {
@@ -148,11 +159,13 @@ message RestockListFilter {
   uint64 created_by = 9;
   // The courier (shipment channel). 0 = any.
   uint64 shipping_id = 10;
-  // created_at window in unix seconds, both ends inclusive. 0 = no bound on that side.
+  // A window in unix seconds on the date `date_type` names, both ends inclusive. 0 = no bound on that side.
   int64 from_unix = 11;
   int64 to_unix = 12;
   // On (created_at, id): DESC (the default, UNSPECIFIED too) = newest first, ASC = oldest first.
   warehouse.common.v1.CommonSortType sort_type = 13 [(buf.validate.field).enum.defined_only = true];
+  // Which date from_unix/to_unix read — created_at by default. A restock that never reached that step is outside any window.
+  RestockDateType date_type = 14 [(buf.validate.field).enum.defined_only = true];
 }
 
 // Sorted by filter.sort_type — newest first by default — then id.
@@ -182,6 +195,41 @@ message RestockCreatorListRequest {
 message RestockCreatorListResponse {
   repeated uint64 user_ids = 1;
   warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// The products the product filter offers — those on a line of the restocks this team may list, any team's, named and
+// searched by product_service (name or product code, contains, case-blind), by name. A filter offers what is on its rows
+// (a-who-filter-lists-the-people-on-its-rows): a warehouse may not browse every catalogue, and finds here exactly what was
+// sent to it. An empty `q` lists them all, page by page.
+message RestockProductSearchRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [(warehouse.role_base.v1.use_scope) = true];
+  string q = 2 [(buf.validate.field).string.max_len = 100];
+  warehouse.common.v1.CommonPagination page = 3 [(buf.validate.field).required = true];
+}
+
+message RestockProductSearchResponse {
+  repeated RestockProduct products = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// A product as the filter shows it; team_id is its owner, archived kept so a retired product sent here is still found.
+message RestockProduct {
+  uint64 id = 1;
+  uint64 team_id = 2;
+  string product_code = 3;
+  string name = 4;
+  bool archived = 5;
 }
 
 // ---------------------------------------------------------------------------- detail

@@ -21,11 +21,13 @@ import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { RackRowSort, type Rack, type RackService } from "../src/gen/warehouse/stock/v1/rack_pb";
 import {
   PlacedKind,
+  RestockDateType,
   RestockStatus,
   type Restock,
   type RestockListFilter,
   type RestockService,
 } from "../src/gen/warehouse/stock/v1/restock_pb";
+import type { SkuService } from "../src/gen/warehouse/stock/v1/sku_pb";
 import { products, teams } from "./fixtures";
 import { financialAccounts } from "./financialAccountFixtures";
 import {
@@ -35,6 +37,7 @@ import {
   stockRestockSeed,
 } from "./stockFixtures";
 import { SELF_ID } from "./userStub";
+import { allProducts } from "./productStub";
 import { channelFixtures } from "./supplierFixtures";
 import { isSharedWith } from "./documentShares";
 
@@ -44,6 +47,7 @@ let nextId = 9000n;
 
 /** The restock the last create stored — for a story to read what the screen sent. */
 export const lastStockRestock = () => restocks[restocks.length - 1]!;
+export const stockRestock = (id: bigint) => restocks.find((r) => r.id === id)!;
 
 export function resetStockStub() {
   racks = stockRackSeed.map((r) => ({ ...r }));
@@ -298,6 +302,17 @@ export const stockRestockService: Partial<ServiceImpl<typeof RestockService>> = 
     return { userIds, pageInfo: { currentPage: 1, totalPage: 1, totalItems: BigInt(userIds.length) } };
   },
 
+  // stock_v1/restock_product_search.go — the products on the lines this team may list, by name, `q` in the name or code.
+  restockProductSearch(req) {
+    const q = req.q.trim().toLowerCase();
+    const ids = new Set(restocks.filter((r) => visibleTo(req.teamId, r)).flatMap((r) => r.items.map((i) => i.skuId)));
+    const found = allProducts()
+      .filter((p) => ids.has(p.id) && (q === "" || p.name.toLowerCase().includes(q) || p.productCode.toLowerCase().includes(q)))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((p) => ({ id: p.id, teamId: p.teamId, productCode: p.productCode, name: p.name, archived: p.archived }));
+    return { products: found, pageInfo: { currentPage: 1, totalPage: 1, totalItems: BigInt(found.length) } };
+  },
+
   restockDetail(req) {
     const r = find(req.txId);
     if (!visibleTo(req.teamId, r)) throw fail(Code.NotFound, "restock not found");
@@ -385,7 +400,11 @@ export const stockRestockService: Partial<ServiceImpl<typeof RestockService>> = 
 // stock_v1/restock_list.go's filters: a 0 id is "any", a 0 unix bound is "none", a line filter matches ANY line.
 function matchesFilter(r: RestockRecord, f: RestockListFilter | undefined): boolean {
   if (!f) return true;
-  const created = BigInt(Math.floor(r.createdAt.getTime() / 1000));
+  // date_type: when it ENTERED that step (its log row), created_at by default; never reached = outside any window.
+  const step = STEP_OF_DATE_TYPE[f.dateType];
+  const at = step === undefined ? r.createdAt : r.logs.find((l) => l.status === step)?.createdAt;
+  const when = at ? BigInt(Math.floor(at.getTime() / 1000)) : undefined;
+  const windowed = f.fromUnix !== 0n || f.toUnix !== 0n;
   const line = (pick: (i: RestockRecord["items"][number]) => bigint | undefined, id: bigint) =>
     id === 0n || r.items.some((i) => pick(i) === id);
   return (
@@ -397,7 +416,65 @@ function matchesFilter(r: RestockRecord, f: RestockListFilter | undefined): bool
     line((i) => i.skuId, f.skuId) &&
     line((i) => i.supplierId, f.supplierId) &&
     line((i) => i.supplierChannelId, f.supplierChannelId) &&
-    (f.fromUnix === 0n || created >= f.fromUnix) &&
-    (f.toUnix === 0n || created <= f.toUnix)
+    (!windowed || (when !== undefined && (f.fromUnix === 0n || when >= f.fromUnix) && (f.toUnix === 0n || when <= f.toUnix)))
   );
 }
+
+const STEP_OF_DATE_TYPE: Partial<Record<RestockDateType, RestockStatus>> = {
+  [RestockDateType.ARRIVED]: RestockStatus.ARRIVED,
+  [RestockDateType.APPROVED]: RestockStatus.APPROVED,
+  [RestockDateType.CANCELLED]: RestockStatus.CANCELLED,
+};
+
+// ── what a warehouse holds ───────────────────────────────────────────────────────────────────────
+
+// SKU_STATEMENT, DERIVED from the restocks as the server writes it: a raised restock adds its counts to ongoing (and
+// keeps them there once arrived), a placement moves them to ready, broken and lost, a cancel takes them back off —
+// the row staying, at 0. Gudang Pusat: 700 (ongoing 100, ready 98, broken 2), 702 (50 on the way), 704, 706, 708 (ready
+// 29, lost 1), 710 (cancelled, all 0) and Toko Melati's 74.
+function statementsOf(warehouseId: bigint) {
+  const out = new Map<bigint, { ready: bigint; ongoing: bigint; broken: bigint; lost: bigint }>();
+  const row = (sku: bigint) => {
+    if (!out.has(sku)) out.set(sku, { ready: 0n, ongoing: 0n, broken: 0n, lost: 0n });
+    return out.get(sku)!;
+  };
+
+  for (const r of restocks.filter((x) => x.warehouseId === warehouseId)) {
+    const status = lastStatus(r);
+    for (const item of r.items) {
+      const st = row(item.skuId);
+      if (status === RestockStatus.ONGOING || status === RestockStatus.ARRIVED) st.ongoing += item.count;
+    }
+    if (status !== RestockStatus.APPROVED) continue;
+    for (const p of r.placements) {
+      const st = row(r.items.find((i) => i.id === p.itemId)!.skuId);
+      if (p.kind === PlacedKind.GOOD) st.ready += p.count;
+      else if (p.kind === PlacedKind.BROKEN) st.broken += p.count;
+      else st.lost += p.count;
+    }
+  }
+  return out;
+}
+
+export const stockSkuService: Partial<ServiceImpl<typeof SkuService>> = {
+  skuList(req) {
+    const q = req.q.trim().toLowerCase();
+    const held = statementsOf(req.warehouseId);
+    const found = allProducts()
+      .filter((p) => held.has(p.id) && (q === "" || p.name.toLowerCase().includes(q) || p.productCode.toLowerCase().includes(q)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const limit = Math.max(req.page?.limit ?? 20, 1);
+    const page = Math.max(req.page?.page ?? 1, 1);
+    const skus = found.slice((page - 1) * limit, page * limit).map((p) => {
+      const st = held.get(p.id)!;
+      return {
+        skuId: p.id, teamId: p.teamId, productCode: p.productCode, name: p.name, archived: p.archived,
+        stockReady: st.ready, stockOngoing: st.ongoing, stockBroken: st.broken, stockLost: st.lost,
+      };
+    });
+    return {
+      skus,
+      pageInfo: { currentPage: page, totalPage: Math.ceil(found.length / limit), totalItems: BigInt(found.length) },
+    };
+  },
+};

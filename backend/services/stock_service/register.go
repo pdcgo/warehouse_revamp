@@ -10,7 +10,7 @@ import (
 	stock_v1 "github.com/pdcgo/warehouse_revamp/backend/services/stock_service/stock_v1"
 )
 
-// NewRegister mounts stock_service's two Connect handlers — RackService and RestockService, both served by the one
+// NewRegister mounts stock_service's Connect handlers — RackService, RestockService and SkuService, all served by the one
 // stock_v1 impl — under the shared interceptor chain, and reports them for reflection.
 func NewRegister(
 	mux *http.ServeMux,
@@ -20,10 +20,12 @@ func NewRegister(
 	return func() san_grpc.ServiceReflectNames {
 		mux.Handle(stockv1connect.NewRackServiceHandler(stock, opts))
 		mux.Handle(stockv1connect.NewRestockServiceHandler(stock, opts))
+		mux.Handle(stockv1connect.NewSkuServiceHandler(stock, opts))
 
 		return san_grpc.ServiceReflectNames{
 			stockv1connect.RackServiceName,
 			stockv1connect.RestockServiceName,
+			stockv1connect.SkuServiceName,
 		}
 	}
 }

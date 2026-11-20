@@ -112,6 +112,8 @@ export const stockRestockSeed: RestockRecord[] = [
     id: 602n, teamId: STOCK_TEAM, warehouseId: STOCK_WAREHOUSE, shippingId: 92n, receipt: "JT7781000222",
     // A photo of the receipt, and the first line bought from the supplier's Shopee store.
     receiptImageUrl: "stock-receipt-602",
+    // The courier's note for the extra fee, photographed by the warehouse at Tandai Tiba.
+    additionalShippingProofUrl: "stock-note-602",
     paymentId: 1501n, shippingFee: 20_000n, additionalShippingFee: 5_000n, createdBy: ANI, createdAt: daysAgo(3, 14),
     items: [
       { id: 6021n, skuId: 704n, supplierId: 36n, supplierChannelId: 373n, count: 40n, total: 800_000n },

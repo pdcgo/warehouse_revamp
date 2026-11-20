@@ -34,7 +34,8 @@ export interface ProductSelectProps {
   /** "team" (default) searches this team's catalogue (ProductList); "all" discovers products across
    * ALL teams (ProductDiscover, #110) — the selling roles' only; "warehouse" searches only what THIS warehouse holds or
    * has held, any team's, at 0 or not (WarehouseProductSearch, a-warehouse-picks-only-what-it-has-held) — the picker for
-   * every warehouse screen, since a warehouse role may not discover. */
+   * every warehouse screen, since a warehouse role may not discover; "restock" searches the products on this team's
+   * stock_thoni restocks, any team's (RestockProductSearch) — a restock list's product filter. */
   scope?: ProductSearchScope;
   /** Selected product id (for the checkmark); 0n = none. */
   value?: bigint;
@@ -61,7 +62,7 @@ export interface ProductSelectProps {
 // satu"*, a-search-select-reopens-whole). The picked label the machine writes into the field used to be sent as the
 // search, so the list opened again held the one product picked. A catalogue cannot be loaded whole, so "everything" is
 // its first page — and the picked product stays on the list, so its label never goes blank.
-export const description = "Searchable product picker (Chakra Combobox, server-side). Opened with nothing typed it lists the first page; typing searches it from one letter, and only what is typed (⚠ a warehouse's search still needs two, marked in the panel) — opened again after a pick it shows the list, not the one picked. Each option shows its picture (the cover, or the package placeholder). Emits the picked product's id + product code + name snapshot, and `null` when the × empties it (a caller holding `value` clears it, so the × goes). `scope`: \"team\" (default, this team's catalogue), \"all\" (cross-team discovery, #110 — selling roles only) or \"warehouse\" (only what this warehouse holds or has held, each with its owner — a-warehouse-picks-only-what-it-has-held).";
+export const description = "Searchable product picker (Chakra Combobox, server-side). Opened with nothing typed it lists the first page; typing searches it from one letter, and only what is typed (⚠ a warehouse's search still needs two, marked in the panel) — opened again after a pick it shows the list, not the one picked. Each option shows its picture (the cover, or the package placeholder). Emits the picked product's id + product code + name snapshot, and `null` when the × empties it (a caller holding `value` clears it, so the × goes). `scope`: \"team\" (default, this team's catalogue), \"all\" (cross-team discovery, #110 — selling roles only) or \"warehouse\" (only what this warehouse holds or has held, each with its owner — a-warehouse-picks-only-what-it-has-held) or \"restock\" (the products on this team's stock_thoni restocks, each with its owner — a restock list's product filter).";
 
 export function ProductSelect({
   teamId,

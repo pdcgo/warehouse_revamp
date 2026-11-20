@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { stockRackClient, stockRestockClient } from "../../api/clients";
+import { stockRackClient, stockRestockClient, stockSkuClient } from "../../api/clients";
+import { coversOf, ownerNames } from "../products/queries";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
@@ -159,6 +160,64 @@ export function useStockRestocks(args: {
   });
 }
 
+// ── what a warehouse holds ────────────────────────────────────────────────────────────────────────
+
+/** One SKU of the warehouse's Produk (Thoni) list, with its owner's name. */
+export interface StockSkuRow {
+  skuId: bigint;
+  teamId: bigint;
+  productCode: string;
+  name: string;
+  archived: boolean;
+  ownerName: string;
+  /** The product picture (the card view shows it); empty when it has none. */
+  imageUrl: string;
+  ready: bigint;
+  ongoing: bigint;
+  broken: bigint;
+  lost: bigint;
+}
+
+/** Every SKU the warehouse has a statement for (SkuList), by name, paged — each with its owner. */
+export function useStockSkus(args: { warehouseId: bigint | undefined; q: string; page: number; pageSize: number }) {
+  const { warehouseId, q, page, pageSize } = args;
+  const client = useQueryClient();
+
+  return useQuery({
+    ...listQuery,
+    // Refetched when the window regains focus, too (owner, 2026-11-18: *"aktifkan refetch on window focus pada halaman
+    // produk"*) — the one list that overrides the app's default (HARD RULE 10): coming back to the tab shows the shelf now.
+    refetchOnWindowFocus: true,
+    queryKey: key.stockSkus(warehouseId, { q, page, pageSize }),
+    enabled: warehouseId !== undefined,
+    queryFn: async () => {
+      const res = await stockSkuClient.skuList({ warehouseId: warehouseId!, q, page: { page, limit: pageSize } });
+      const [owners, covers] = await Promise.all([
+        ownerNames(client, res.skus.map((s) => s.teamId)),
+        // Read in BOTH views: one key for the table and the cards, so switching view refetches nothing and never shows
+        // the cards first without their pictures (it flickered: package, skeleton, picture).
+        coversOf(warehouseId!, res.skus.map((s) => s.skuId), true),
+      ]);
+
+      const rows: StockSkuRow[] = res.skus.map((s) => ({
+        skuId: s.skuId,
+        teamId: s.teamId,
+        productCode: s.productCode,
+        name: s.name,
+        archived: s.archived,
+        ownerName: owners[s.teamId.toString()] ?? "",
+        imageUrl: covers.get(s.skuId.toString()) ?? "",
+        ready: s.stockReady,
+        ongoing: s.stockOngoing,
+        broken: s.stockBroken,
+        lost: s.stockLost,
+      }));
+
+      return { rows, totalItems: Number(res.pageInfo?.totalItems ?? 0n) };
+    },
+  });
+}
+
 // The "dibuat oleh" filter's people — whoever raised a restock this team may list (a-who-filter-lists-the-people-on-its-rows).
 export function useStockRestockCreators(teamId: bigint | undefined) {
   return useQuery({
@@ -189,6 +248,7 @@ function useInvalidateStock() {
     Promise.all([
       client.invalidateQueries({ queryKey: ["stockRestocks"] }),
       client.invalidateQueries({ queryKey: ["stockRacks"] }),
+      client.invalidateQueries({ queryKey: ["stockSkus"] }),
     ]);
 }
 

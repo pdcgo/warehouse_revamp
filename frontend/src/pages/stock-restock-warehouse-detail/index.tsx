@@ -18,8 +18,6 @@ import { RestockStatusBadge } from "../../features/stock/RestockStatusBadge";
 import { RestockTimeline } from "../../features/stock/RestockTimeline";
 import { RestockTitleRow } from "../../features/stock/RestockTitleRow";
 import { type RestockSectionKey, restockSection, restockSectionDomId } from "../../features/restock/sections";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
 import { Fact, Section } from "../../components/chrome/DetailSection";
@@ -29,7 +27,6 @@ import { useIsMobile } from "../../layouts/shell";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
-import { WAREHOUSE_DETAIL_PENDING } from "./pending";
 
 // The box first, then where it came from. No Pembayaran: the warehouse reads the box, not the purchase.
 const WAREHOUSE_ORDER: RestockSectionKey[] = ["products", "delivery", "note", "timeline"];
@@ -110,7 +107,6 @@ export function StockRestockWarehouseDetailPage() {
   const r: Restock = restock;
   const approved = r.status === RestockStatus.APPROVED;
   const fromName = teams[r.teamId.toString()]?.name ?? t("stock.restockList.teamRef", { id: r.teamId.toString() });
-  const proofMark = <NotImplemented list={WAREHOUSE_DETAIL_PENDING} id="proof" />;
 
   const titleRow = (stuck: boolean) => (
     <RestockTitleRow
@@ -126,14 +122,13 @@ export function StockRestockWarehouseDetailPage() {
       }
       actions={
         stuck ? (
-          <RestockActions side="warehouse" restock={r} teamId={teamId} variant="compact" proofMark={proofMark} idSuffix="-sticky" />
+          <RestockActions side="warehouse" restock={r} teamId={teamId} variant="compact" idSuffix="-sticky" />
         ) : (
           <RestockActions
             side="warehouse"
             restock={r}
             teamId={teamId}
             variant={isMobile ? "compact" : "buttons"}
-            proofMark={proofMark}
           />
         )
       }
@@ -180,7 +175,7 @@ export function StockRestockWarehouseDetailPage() {
         <ReceiptPhoto documentId={r.receiptImageUrl ?? ""} teamId={teamId} requestId={r.id} opensAs="owner" />
       </Fact>
       <Fact label={t("stock.restockDetail.facts.extraFee")}>
-        {r.additionalShippingFee > 0n ? <ExtraFee restock={r} /> : undefined}
+        {r.additionalShippingFee > 0n ? <ExtraFee restock={r} teamId={teamId} /> : undefined}
       </Fact>
       <Fact label={t("stock.restockDetail.facts.created")}>{formatUnixDateTime(unix(r.createdAt))}</Fact>
       <Fact label={t("stock.restockDetail.facts.arrived")}>
@@ -215,7 +210,6 @@ export function StockRestockWarehouseDetailPage() {
 
   return (
     <Stack gap="section" animationStyle="enter" data-testid="restock-detail-page" style={{ ["--detail-header-h" as string]: `${stick.height}px` }}>
-      <NotImplementedSummary list={WAREHOUSE_DETAIL_PENDING} />
 
       <ProductStickyStrip
         prefix="restock-detail"

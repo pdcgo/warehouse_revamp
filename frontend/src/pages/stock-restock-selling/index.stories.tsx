@@ -182,7 +182,50 @@ export const SupplierMatchesAnyLine: Story = {
     await waitFor(() =>
       expect(rowIds(canvas).sort()).toEqual(["601", "603", "604"]),
     );
-    await expect(canvas.getByTestId("restock-store-filter")).toBeVisible();
+    // The supplier waits under More Filters, counted there; its stores appear beside it.
+    await expect(
+      canvas.getByTestId("restock-filter-more-count"),
+    ).toHaveTextContent("1");
+    await userEvent.click(canvas.getByTestId("restock-filter-more"));
+    await waitFor(() =>
+      expect(screen.getByTestId("restock-store-filter")).toBeVisible(),
+    );
+  },
+};
+
+// The strip keeps the search, the product, the courier and the date — one row; the other five wait under More Filters
+// (owner: *"deretan filter … terlalu panjang sampai overflow ke bawah"*, then *"filter pilihan kurir jangan diletakkan di
+// Filter lainnya"*).
+export const RareFiltersWaitUnderMoreFilters: Story = {
+  render: openedAt(""),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.queryByTestId("restock-warehouse-filter")).toBeNull();
+    // One row at any width — what has no room (the product, then the courier) folds under More Filters.
+    const strip = canvas.getByTestId("restock-filter");
+    const centres = [...strip.children]
+      .map((c) => c.getBoundingClientRect())
+      .filter((r) => r.width > 0)
+      .map((r) => r.top + r.height / 2);
+    await expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(8);
+    await expect(canvas.queryByTestId("restock-filter-more-count")).toBeNull();
+    await userEvent.click(canvas.getByTestId("restock-filter-more"));
+    for (const id of [
+      "warehouse",
+      "supplier",
+      "paid-from",
+      "created-by",
+      "product",
+      "courier",
+    ]) {
+      await waitFor(() =>
+        expect(screen.getByTestId(`restock-${id}-filter`)).toBeVisible(),
+      );
+      // Each says what it filters with its icon (owner: *"ada icon yang merepresentasikannya"*).
+      await expect(
+        screen.getByTestId(`restock-${id}-filter-icon`),
+      ).toBeVisible();
+    }
   },
 };
 
@@ -259,5 +302,19 @@ export const SearchMarksTheMatch: Story = {
           ?.textContent,
       ).toBe("JNE00");
     }
+  },
+};
+
+// Tanggal diterima: the window reads when the restock was RECEIVED — 603, a week ago; the trigger names the date it reads.
+export const ADateTypeReadsItsStep: Story = {
+  render: openedAt("date=approved&range=1m"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(rowIds(canvas)).toEqual(["603"]), {
+      timeout: 4000,
+    });
+    await expect(canvas.getByTestId("restock-date")).toHaveTextContent(
+      "Date received",
+    );
   },
 };

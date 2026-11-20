@@ -42,6 +42,9 @@ const (
 	// RestockServiceRestockCreatorListProcedure is the fully-qualified name of the RestockService's
 	// RestockCreatorList RPC.
 	RestockServiceRestockCreatorListProcedure = "/warehouse.stock.v1.RestockService/RestockCreatorList"
+	// RestockServiceRestockProductSearchProcedure is the fully-qualified name of the RestockService's
+	// RestockProductSearch RPC.
+	RestockServiceRestockProductSearchProcedure = "/warehouse.stock.v1.RestockService/RestockProductSearch"
 	// RestockServiceRestockDetailProcedure is the fully-qualified name of the RestockService's
 	// RestockDetail RPC.
 	RestockServiceRestockDetailProcedure = "/warehouse.stock.v1.RestockService/RestockDetail"
@@ -61,6 +64,7 @@ type RestockServiceClient interface {
 	RestockCreate(context.Context, *connect.Request[v1.RestockCreateRequest]) (*connect.Response[v1.RestockCreateResponse], error)
 	RestockList(context.Context, *connect.Request[v1.RestockListRequest]) (*connect.Response[v1.RestockListResponse], error)
 	RestockCreatorList(context.Context, *connect.Request[v1.RestockCreatorListRequest]) (*connect.Response[v1.RestockCreatorListResponse], error)
+	RestockProductSearch(context.Context, *connect.Request[v1.RestockProductSearchRequest]) (*connect.Response[v1.RestockProductSearchResponse], error)
 	RestockDetail(context.Context, *connect.Request[v1.RestockDetailRequest]) (*connect.Response[v1.RestockDetailResponse], error)
 	RestockArrive(context.Context, *connect.Request[v1.RestockArriveRequest]) (*connect.Response[v1.RestockArriveResponse], error)
 	RestockPlace(context.Context, *connect.Request[v1.RestockPlaceRequest]) (*connect.Response[v1.RestockPlaceResponse], error)
@@ -96,6 +100,12 @@ func NewRestockServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(restockServiceMethods.ByName("RestockCreatorList")),
 			connect.WithClientOptions(opts...),
 		),
+		restockProductSearch: connect.NewClient[v1.RestockProductSearchRequest, v1.RestockProductSearchResponse](
+			httpClient,
+			baseURL+RestockServiceRestockProductSearchProcedure,
+			connect.WithSchema(restockServiceMethods.ByName("RestockProductSearch")),
+			connect.WithClientOptions(opts...),
+		),
 		restockDetail: connect.NewClient[v1.RestockDetailRequest, v1.RestockDetailResponse](
 			httpClient,
 			baseURL+RestockServiceRestockDetailProcedure,
@@ -125,13 +135,14 @@ func NewRestockServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // restockServiceClient implements RestockServiceClient.
 type restockServiceClient struct {
-	restockCreate      *connect.Client[v1.RestockCreateRequest, v1.RestockCreateResponse]
-	restockList        *connect.Client[v1.RestockListRequest, v1.RestockListResponse]
-	restockCreatorList *connect.Client[v1.RestockCreatorListRequest, v1.RestockCreatorListResponse]
-	restockDetail      *connect.Client[v1.RestockDetailRequest, v1.RestockDetailResponse]
-	restockArrive      *connect.Client[v1.RestockArriveRequest, v1.RestockArriveResponse]
-	restockPlace       *connect.Client[v1.RestockPlaceRequest, v1.RestockPlaceResponse]
-	restockCancel      *connect.Client[v1.RestockCancelRequest, v1.RestockCancelResponse]
+	restockCreate        *connect.Client[v1.RestockCreateRequest, v1.RestockCreateResponse]
+	restockList          *connect.Client[v1.RestockListRequest, v1.RestockListResponse]
+	restockCreatorList   *connect.Client[v1.RestockCreatorListRequest, v1.RestockCreatorListResponse]
+	restockProductSearch *connect.Client[v1.RestockProductSearchRequest, v1.RestockProductSearchResponse]
+	restockDetail        *connect.Client[v1.RestockDetailRequest, v1.RestockDetailResponse]
+	restockArrive        *connect.Client[v1.RestockArriveRequest, v1.RestockArriveResponse]
+	restockPlace         *connect.Client[v1.RestockPlaceRequest, v1.RestockPlaceResponse]
+	restockCancel        *connect.Client[v1.RestockCancelRequest, v1.RestockCancelResponse]
 }
 
 // RestockCreate calls warehouse.stock.v1.RestockService.RestockCreate.
@@ -147,6 +158,11 @@ func (c *restockServiceClient) RestockList(ctx context.Context, req *connect.Req
 // RestockCreatorList calls warehouse.stock.v1.RestockService.RestockCreatorList.
 func (c *restockServiceClient) RestockCreatorList(ctx context.Context, req *connect.Request[v1.RestockCreatorListRequest]) (*connect.Response[v1.RestockCreatorListResponse], error) {
 	return c.restockCreatorList.CallUnary(ctx, req)
+}
+
+// RestockProductSearch calls warehouse.stock.v1.RestockService.RestockProductSearch.
+func (c *restockServiceClient) RestockProductSearch(ctx context.Context, req *connect.Request[v1.RestockProductSearchRequest]) (*connect.Response[v1.RestockProductSearchResponse], error) {
+	return c.restockProductSearch.CallUnary(ctx, req)
 }
 
 // RestockDetail calls warehouse.stock.v1.RestockService.RestockDetail.
@@ -174,6 +190,7 @@ type RestockServiceHandler interface {
 	RestockCreate(context.Context, *connect.Request[v1.RestockCreateRequest]) (*connect.Response[v1.RestockCreateResponse], error)
 	RestockList(context.Context, *connect.Request[v1.RestockListRequest]) (*connect.Response[v1.RestockListResponse], error)
 	RestockCreatorList(context.Context, *connect.Request[v1.RestockCreatorListRequest]) (*connect.Response[v1.RestockCreatorListResponse], error)
+	RestockProductSearch(context.Context, *connect.Request[v1.RestockProductSearchRequest]) (*connect.Response[v1.RestockProductSearchResponse], error)
 	RestockDetail(context.Context, *connect.Request[v1.RestockDetailRequest]) (*connect.Response[v1.RestockDetailResponse], error)
 	RestockArrive(context.Context, *connect.Request[v1.RestockArriveRequest]) (*connect.Response[v1.RestockArriveResponse], error)
 	RestockPlace(context.Context, *connect.Request[v1.RestockPlaceRequest]) (*connect.Response[v1.RestockPlaceResponse], error)
@@ -203,6 +220,12 @@ func NewRestockServiceHandler(svc RestockServiceHandler, opts ...connect.Handler
 		RestockServiceRestockCreatorListProcedure,
 		svc.RestockCreatorList,
 		connect.WithSchema(restockServiceMethods.ByName("RestockCreatorList")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockServiceRestockProductSearchHandler := connect.NewUnaryHandler(
+		RestockServiceRestockProductSearchProcedure,
+		svc.RestockProductSearch,
+		connect.WithSchema(restockServiceMethods.ByName("RestockProductSearch")),
 		connect.WithHandlerOptions(opts...),
 	)
 	restockServiceRestockDetailHandler := connect.NewUnaryHandler(
@@ -237,6 +260,8 @@ func NewRestockServiceHandler(svc RestockServiceHandler, opts ...connect.Handler
 			restockServiceRestockListHandler.ServeHTTP(w, r)
 		case RestockServiceRestockCreatorListProcedure:
 			restockServiceRestockCreatorListHandler.ServeHTTP(w, r)
+		case RestockServiceRestockProductSearchProcedure:
+			restockServiceRestockProductSearchHandler.ServeHTTP(w, r)
 		case RestockServiceRestockDetailProcedure:
 			restockServiceRestockDetailHandler.ServeHTTP(w, r)
 		case RestockServiceRestockArriveProcedure:
@@ -264,6 +289,10 @@ func (UnimplementedRestockServiceHandler) RestockList(context.Context, *connect.
 
 func (UnimplementedRestockServiceHandler) RestockCreatorList(context.Context, *connect.Request[v1.RestockCreatorListRequest]) (*connect.Response[v1.RestockCreatorListResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.stock.v1.RestockService.RestockCreatorList is not implemented"))
+}
+
+func (UnimplementedRestockServiceHandler) RestockProductSearch(context.Context, *connect.Request[v1.RestockProductSearchRequest]) (*connect.Response[v1.RestockProductSearchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.stock.v1.RestockService.RestockProductSearch is not implemented"))
 }
 
 func (UnimplementedRestockServiceHandler) RestockDetail(context.Context, *connect.Request[v1.RestockDetailRequest]) (*connect.Response[v1.RestockDetailResponse], error) {

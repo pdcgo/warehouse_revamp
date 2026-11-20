@@ -1,4 +1,4 @@
-import { keepPreviousData, QueryClient } from "@tanstack/react-query";
+import { focusManager, keepPreviousData, QueryClient } from "@tanstack/react-query";
 
 // The app's ONE QueryClient, and the conventions every query in it follows (#174).
 //
@@ -38,6 +38,24 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// WHAT "FOCUS" MEANS for the few queries that opt into `refetchOnWindowFocus` (Produk (Thoni), owner 2026-11-18).
+// TanStack v5 listens for `visibilitychange` only — it fires when a browser TAB is hidden and shown, and NEVER when the
+// person alt-tabs from another application (the scanner tool, a spreadsheet, the editor) back to the browser: the tab was
+// visible the whole time. The window's `focus` is added back so that return counts too. Every query left on the default
+// above ignores both, so this changes nothing for them.
+if (typeof window !== "undefined") {
+  focusManager.setEventListener((onFocus) => {
+    // Coming back to a tab fires both events; TanStack runs one refetch for them (it joins a fetch already in flight).
+    const refocused = () => onFocus();
+    window.addEventListener("visibilitychange", refocused, false);
+    window.addEventListener("focus", refocused, false);
+    return () => {
+      window.removeEventListener("visibilitychange", refocused);
+      window.removeEventListener("focus", refocused);
+    };
+  });
+}
 
 // ── Two opt-ins, because "always fresh" is not free everywhere ──────────────────────────────────
 //
@@ -144,6 +162,7 @@ export const key = {
   suppliers: (teamId: bigint | undefined, params?: Params) => scope("suppliers", teamId, params),
   stockRacks: (teamId: bigint | undefined, params?: Params) => scope("stockRacks", teamId, params),
   stockRestocks: (teamId: bigint | undefined, params?: Params) => scope("stockRestocks", teamId, params),
+  stockSkus: (teamId: bigint | undefined, params?: Params) => scope("stockSkus", teamId, params),
   users: (teamId: bigint | undefined, params?: Params) => scope("users", teamId, params),
   teams: (teamId: bigint | undefined, params?: Params) => scope("teams", teamId, params),
   liability: (teamId: bigint | undefined, params?: Params) => scope("liability", teamId, params),

@@ -12,9 +12,17 @@ import {
   Tabs,
   Text,
 } from "@chakra-ui/react";
-import { PackageOpen, SearchX } from "lucide-react";
+import {
+  Building2,
+  Package,
+  PackageOpen,
+  SearchX,
+  Truck,
+  UserRound,
+} from "lucide-react";
 
 import { rpcError } from "../../api/clients";
+import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
 import type { Restock } from "../../gen/warehouse/stock/v1/restock_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
@@ -22,7 +30,10 @@ import { useTeamsByIds } from "../../features/teams/queries";
 import { useShipmentChannelsByIds } from "../../features/shipment/queries";
 import { useProductsByIds } from "../../features/products/queries";
 import { useActors } from "../../features/users/queries";
-import { useStockRestocks } from "../../features/stock/queries";
+import {
+  useStockRestockCreators,
+  useStockRestocks,
+} from "../../features/stock/queries";
 import {
   RestockActions,
   stockRestockActions,
@@ -33,9 +44,14 @@ import {
   STOCK_RESTOCK_TABS,
   stockRestockTab,
 } from "../../features/stock/restockTabs";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { CopyText } from "../../components/chrome/CopyText";
+import {
+  ALL_DATES,
+  DateRangePicker,
+  type DateRange,
+  isAllDates,
+  resolveRange,
+} from "../../components/datetime/DateRangePicker";
 import {
   FilterBar,
   FilterField,
@@ -47,6 +63,20 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
 import { TeamSelect } from "../../components/teams/TeamSelect";
+import { ProductSelect } from "../../components/products/ProductSelect";
+import { ChoiceFilter } from "../../components/pickers/ChoiceFilter";
+import { PersonFilterSelect } from "../../components/pickers/PersonFilterSelect";
+import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
+import {
+  SortableHeader,
+  type SortDirection,
+} from "../../components/chrome/SortableHeader";
+import {
+  RESTOCK_DATE_TYPE_CODEC,
+  type RestockDateTypeKey,
+  restockDateTypeProto,
+  useRestockDateFields,
+} from "../../features/stock/restockDateTypes";
 import { useIsMobile } from "../../layouts/shell";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
@@ -54,22 +84,25 @@ import { PRESSABLE } from "../../lib/motion";
 import { personName } from "../../lib/users";
 import { useDebounced } from "../../lib/useDebounced";
 import {
+  dateRangeCodec,
   idCodec,
   oneOfCodec,
   textCodec,
   useUrlState,
 } from "../../lib/urlState";
-import { RESTOCK_INBOUND_PENDING } from "./pending";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 const STATUS_CODEC = oneOfCodec(STOCK_RESTOCK_TABS.map((item) => item.value));
+const SORT_CODEC = oneOfCodec<SortDirection>(["desc", "asc"]);
 
 // StockRestockWarehousePage — the stock_thoni restocks coming TO this warehouse (docs/business/stock_thoni/
 // restock_flow.md), in the look of the inbound restock list (tampilan-ikut-layar-yang-ada):
 //
 //   Incoming Restocks
-//   [⌕ Search receipt or order ID] [From every team ⌄]
+//   [⌕ Search receipt or order ID] [🚚 All couriers ⌄] [📦 All products ⌄] [📅 Date created · All dates ⌄] [More Filters]
+//                                   from team · raised by — under More Filters; the courier, then the product, fold there too
+//                                   when the row has no room (FilterBar `fold`)
 //   All Status · On the way · Arrived · Received · Cancelled
 //   Restock  From          Products   Courier         Extra fee   Status       Created       Arrived     Actions
 //   #601     Toko Anggrek  …          [JNE] JNE00… ⧉  —           [On the way] 2 Nov 14:47   —           [Mark Arrived]
@@ -87,17 +120,43 @@ export function StockRestockWarehousePage() {
   const [tab, setTab] = useUrlState("status", "all", STATUS_CODEC);
   const [search, setSearch] = useUrlState("q", "", textCodec);
   const [fromTeam, setFromTeam] = useUrlState("from", 0n, idCodec);
+  const [productFilter, setProductFilter] = useUrlState("product", 0n, idCodec);
+  const [creatorFilter, setCreatorFilter] = useUrlState("creator", 0n, idCodec);
+  const [courierFilter, setCourierFilter] = useUrlState("courier", 0n, idCodec);
+  // Newest first by default; oldest first is for the box that has waited longest.
+  const [sortDir, setSortDir] = useUrlState("sort", "desc", SORT_CODEC);
+  const [range, setRange] = useUrlState<DateRange>(
+    "range",
+    ALL_DATES,
+    dateRangeCodec,
+  );
+  const [dateType, setDateType] = useUrlState<RestockDateTypeKey>(
+    "date",
+    "created",
+    RESTOCK_DATE_TYPE_CODEC,
+  );
+  const dateFields = useRestockDateFields();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const term = useDebounced(search.trim());
   const teamId = current?.teamId;
   const activeTab = stockRestockTab(tab);
 
+  const { fromUnix, toUnix } = resolveRange(range);
   const query = useStockRestocks({
     teamId,
     q: term,
     statuses: activeTab.statuses,
-    filter: { fromTeamId: fromTeam },
+    filter: {
+      fromTeamId: fromTeam,
+      skuId: productFilter,
+      createdBy: creatorFilter,
+      shippingId: courierFilter,
+      fromUnix,
+      toUnix,
+      dateType: restockDateTypeProto[dateType],
+      sortType: sortDir === "asc" ? CommonSortType.ASC : CommonSortType.DESC,
+    },
     page,
     pageSize,
   });
@@ -115,9 +174,16 @@ export function StockRestockWarehousePage() {
     productIds: restocks.flatMap((r) => r.skuIds),
   }).data;
   const actors = useActors(restocks.map((r) => r.createdBy)).data;
+  const creators = useStockRestockCreators(teamId);
 
-  const filtering = (search.trim() !== "" ? 1 : 0) + (fromTeam !== 0n ? 1 : 0);
-  const narrowed = term !== "" || fromTeam !== 0n;
+  const ids = [fromTeam, productFilter, creatorFilter, courierFilter];
+  const filtering =
+    (search.trim() !== "" ? 1 : 0) +
+    ids.filter((id) => id !== 0n).length +
+    (isAllDates(range) ? 0 : 1);
+  const moreCount = [fromTeam, creatorFilter].filter((id) => id !== 0n).length;
+  const narrowed =
+    term !== "" || ids.some((id) => id !== 0n) || !isAllDates(range);
 
   function refilter(apply: () => void) {
     apply();
@@ -127,7 +193,13 @@ export function StockRestockWarehousePage() {
     refilter(() => {
       setSearch("");
       setFromTeam(0n);
+      setProductFilter(0n);
+      setCreatorFilter(0n);
+      setCourierFilter(0n);
+      setRange(ALL_DATES);
+      setDateType("created");
     });
+  const sortBy = (dir: SortDirection) => refilter(() => setSortDir(dir));
   const open = (r: Restock) => navigate(`/stock/restock/${r.id}`);
   const teamName = (id: bigint) =>
     teams[id.toString()]?.name ??
@@ -138,9 +210,6 @@ export function StockRestockWarehousePage() {
       t("stock.restockDetail.userRef", { id: r.createdBy.toString() }),
     );
   const unix = (ts?: { seconds: bigint }) => ts?.seconds ?? 0n;
-  const proofMark = (
-    <NotImplemented list={RESTOCK_INBOUND_PENDING} id="proof" />
-  );
 
   if (!current) {
     return (
@@ -197,7 +266,6 @@ export function StockRestockWarehousePage() {
         restock={r}
         teamId={teamId}
         variant={variant}
-        proofMark={proofMark}
       />
     );
 
@@ -320,9 +388,13 @@ export function StockRestockWarehousePage() {
               <Table.ColumnHeader>
                 {t("stock.restockList.col.status")}
               </Table.ColumnHeader>
-              <Table.ColumnHeader>
-                {t("stock.restockList.col.created")}
-              </Table.ColumnHeader>
+              <SortableHeader
+                column="createdAt"
+                label={t("stock.restockList.col.created")}
+                sort={{ by: "createdAt", dir: sortDir }}
+                onSortChange={(next) => sortBy(next.dir)}
+                testId="restock-inbound-sort-created"
+              />
               <Table.ColumnHeader>
                 {t("stock.restockList.col.arrived")}
               </Table.ColumnHeader>
@@ -398,13 +470,86 @@ export function StockRestockWarehousePage() {
         </Text>
       </Stack>
 
-      <NotImplementedSummary list={RESTOCK_INBOUND_PENDING} />
-
       <FilterBar
         testId="restock-inbound-filter"
         active={filtering > 0}
         count={filtering}
         onClear={clearFilters}
+        // The selling list's filters, less its destination, paying account and supplier (owner: *"filterannya samakan
+        // dengan yang ada di selling serta tambahkan filter tim dan cs yang membuat restockan"*). The courier and the
+        // product stay in the strip while it has room, the product folding first.
+        fold={[
+          {
+            active: courierFilter > 0n,
+            node: (
+              <FilterField
+                w="15rem"
+                testId="restock-inbound-courier-filter"
+                icon={Truck}
+              >
+                <ShipmentChannelSelect
+                  value={courierFilter > 0n ? courierFilter : undefined}
+                  placeholder={t("stock.restockList.filter.courierAll")}
+                  onChange={(id) => refilter(() => setCourierFilter(id))}
+                />
+              </FilterField>
+            ),
+          },
+          {
+            active: productFilter > 0n,
+            node: (
+              <FilterField
+                w="15rem"
+                testId="restock-inbound-product-filter"
+                icon={Package}
+              >
+                {/* The products on the restocks sent here, any team's — never a catalogue a warehouse may not browse. */}
+                <ProductSelect
+                  teamId={current.teamId}
+                  scope="restock"
+                  value={productFilter}
+                  placeholder={t("stock.restockList.filter.productAll")}
+                  onChange={(p) =>
+                    refilter(() => setProductFilter(p?.id ?? 0n))
+                  }
+                />
+              </FilterField>
+            ),
+          },
+        ]}
+        moreCount={moreCount}
+        more={
+          <>
+            {/* WHO THE GOODS ARE COMING FROM — selling teams only; restock_flow.md's `team_id`. */}
+            <FilterField
+              w="15rem"
+              testId="restock-inbound-from"
+              icon={Building2}
+            >
+              <TeamSelect
+                value={fromTeam > 0n ? fromTeam : undefined}
+                teamType={TeamType.SELLING}
+                showType={false}
+                placeholder={t("stock.restockList.fromAll")}
+                onChange={(id) => refilter(() => setFromTeam(id))}
+              />
+            </FilterField>
+            {/* The team's CS who raised it — the people on these rows (a-who-filter-lists-the-people-on-its-rows). */}
+            <FilterField
+              w="15rem"
+              testId="restock-inbound-created-by-filter"
+              icon={UserRound}
+            >
+              <PersonFilterSelect
+                people={creators.data}
+                error={creators.isError}
+                value={creatorFilter > 0n ? creatorFilter : undefined}
+                placeholder={t("stock.restockList.filter.createdByAll")}
+                onChange={(id) => refilter(() => setCreatorFilter(id ?? 0n))}
+              />
+            </FilterField>
+          </>
+        }
       >
         <FilterSearch
           value={search}
@@ -412,16 +557,33 @@ export function StockRestockWarehousePage() {
           placeholder={t("stock.restockList.search")}
           testId="restock-inbound-search"
         />
-        {/* WHO THE GOODS ARE COMING FROM — selling teams only; restock_flow.md's `team_id`. */}
-        <FilterField w="15rem" testId="restock-inbound-from">
-          <TeamSelect
-            value={fromTeam > 0n ? fromTeam : undefined}
-            teamType={TeamType.SELLING}
-            showType={false}
-            placeholder={t("stock.restockList.fromAll")}
-            onChange={(id) => refilter(() => setFromTeam(id))}
+        <FilterField w="auto">
+          <DateRangePicker<RestockDateTypeKey>
+            value={range}
+            onChange={(r) => refilter(() => setRange(r))}
+            fields={dateFields}
+            field={dateType}
+            onFieldChange={(v) => refilter(() => setDateType(v))}
+            testId="restock-inbound-date"
           />
         </FilterField>
+        {/* No headings to tap on a phone, so the sort moves into the filter sheet (a-table-sorts-from-its-headings). */}
+        {isMobile && (
+          <FilterField testId="restock-inbound-sort-field">
+            <ChoiceFilter
+              value={sortDir === "asc" ? "asc" : undefined}
+              options={[
+                {
+                  value: "asc",
+                  label: t("stock.restockList.filter.oldestFirst"),
+                },
+              ]}
+              placeholder={t("stock.restockList.filter.newestFirst")}
+              onChange={(v) => sortBy(v ?? "desc")}
+              testId="restock-inbound-sort"
+            />
+          </FilterField>
+        )}
       </FilterBar>
 
       <Tabs.Root
@@ -467,7 +629,15 @@ export function StockRestockWarehousePage() {
                   ? undefined
                   : page * pageSize < totalItems
               }
-              resetKey={[tab, term, fromTeam, pageSize].join("|")}
+              resetKey={[
+                tab,
+                term,
+                ...ids,
+                dateRangeCodec.encode(range),
+                dateType,
+                sortDir,
+                pageSize,
+              ].join("|")}
               pageSize={pageSize}
               pageSizeOptions={PAGE_SIZE_OPTIONS}
               onPageSizeChange={(n) => {

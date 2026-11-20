@@ -104,6 +104,7 @@ when it applies one of these.
 | [a-product-picker-needs-no-two-letters](#a-product-picker-needs-no-two-letters) | a product picker has no two-letter minimum — opened, it lists its first page; one letter is a search. ⚠ A warehouse's picker still needs two (its server refuses fewer): it says so, marked | every `ProductSelect` — from Temuan, 2026-11-09 |
 | [a-product-option-shows-its-picture](#a-product-option-shows-its-picture) | every option of the product picker shows the product's picture beside its code and name — the package placeholder when it has none | every `ProductSelect` — from Temuan, 2026-11-09 |
 | [every-screen-says-product-code](#every-screen-says-product-code) | no screen says "SKU" — it is *Kode produk* / *Product code*, on the product screens and every other | the product form, restock statistics, Cetak Label, the product picker — 2026-11-09 |
+| [many-filters-keep-one-row](#many-filters-keep-one-row) | a desktop filter strip stays ONE row: the filters used every visit sit in it, the ones used now and then wait behind a counted **Filter Lainnya** button (`FilterBar` `more`); on a phone they all stay in the sheet | the Restock (Thoni) list, 2026-11-13 — on trial |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -2382,3 +2383,67 @@ Search products by name or SKU                Search products by name or product
 | pinned by | ProductEdit `Save` — *Not filled in: product code* |
 
 What it replaces: the five strings and one placeholder above, which still said SKU.
+
+## many-filters-keep-one-row
+
+> Owner, in chat (2026-11-13): *"deretan filter di halaman restock (Thoni) bagian selling dia terlalu panjang sampai overflow
+> ke bawah, saya lihat kurang oke"* — then, to the proposal: *"oke coba, jika nanti setelah saya preview tidak puas, akan saya
+> reverse"*. **On trial**: the owner previews it and may revert it.
+
+```
+before (1440px)
+[⌕ Search             ] [All warehouses ⌄] [All products ⌄] [All suppliers ⌄]
+[Any account ⌄] [Raised by anyone ⌄] [All couriers ⌄] [📅 All dates ⌄]  Clear Filters
+
+now
+[⌕ Search             ] [All products ⌄] [📅 All dates ⌄] [⚙ Filter Lainnya ①]  Clear Filters
+                                                           ┌──────────────────────┐
+                                                           │ [All warehouses    ⌄] │
+                                                           │ [Konveksi Sumber… ×⌄] │
+                                                           │ [All stores        ⌄] │
+                                                           │ [Any account       ⌄] │
+                                                           │ [Raised by anyone  ⌄] │
+                                                           │ [All couriers      ⌄] │
+                                                           └──────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the rule | a desktop filter strip is ONE row. The filters used every visit stay in it; the ones used now and then go behind **Filter Lainnya** (*More Filters*), a column under the button, each control full width |
+| the count | the button carries how many of ITS filters narrow the list — so a list that looks short says why. Hapus Filter clears both |
+| a phone | unchanged — every filter is in the sheet ([a-phone-filters-from-a-sheet](#a-phone-filters-from-a-sheet)), the strip's first, then the rest |
+| how | `FilterBar`'s `more` + `moreCount` — the caller decides which filters are "every visit"; a pick inside keeps the panel open, Escape or a click outside closes it |
+| Restock (Thoni) | in the strip: search, product, date. Behind the button: destination warehouse, supplier, supplier store, paid from, raised by, courier |
+| pinned by | FilterBar `More Filters Wait Behind a Button`; Restock (Thoni) selling `Rare Filters Wait Under More Filters`, `Supplier Matches Any Line` |
+
+What it replaces: a strip of nine controls that wrapped to two rows — [FilterBar](../../../frontend/src/components/chrome/FilterBar.tsx)'s
+rule *"controls wrap, they do not squeeze"* stays; this keeps the row from needing to.
+
+**Added** — owner, in chat (2026-11-13): *"setiap comp select di 'Filter Lainnya', ada icon yang merepresentasikannya, letaknya
+di awal comp select"* (after turning down a filter sidebar: the table already needs 1209px of the 1142px a 1440px screen gives it).
+Every control behind Filter Lainnya carries an **icon at its start** — `FilterField`'s `icon` — so a pick that replaced the
+placeholder still says what it filters. The icon is the menu's for the same thing:
+
+| filter | icon | the menu's |
+| --- | --- | --- |
+| destination warehouse | `Warehouse` | — |
+| supplier | `Factory` | Suppliers |
+| supplier store | `Store` | Shops |
+| paid from | `Landmark` | Accounts |
+| raised by | `UserRound` | Users (one person) |
+| courier | `Truck` | Shipping |
+
+Pinned by FilterBar `More Filters Wait Behind a Button` (the icon, and the text starting 32px in) and Restock (Thoni) selling
+`Rare Filters Wait Under More Filters` (all six icons).
+
+**Added** — owner, in chat (2026-11-13): *"menurut saya filter pilihan kurir jangan diletakkan di Filter lainnya"*, then
+*"pada layar yang kondisinya dia wrap kebawah maka masukan ke Filter Lainnya agar tetap 1 baris"*. A filter used often
+enough to be in the strip may still not FIT there on a narrower screen — so it **folds**:
+
+| | |
+| --- | --- |
+| the rule | `FilterBar`'s `fold` — pickers right after the search, kept in the strip while it is ONE row; when it would wrap, they move under Filter Lainnya, the LAST of them first. Search and date never fold |
+| no jumping | Clear's room is kept (hidden) while nothing narrows the list: otherwise picking a filter brings Clear in and folds away the very control just used |
+| the count | a folded filter that narrows the list counts on the button with the rest |
+| Restock (Thoni), both lists | `fold` = courier, then product — the **product folds first**, the courier stays longest. 1920px: both in front; 1440 / 1366px: the courier; 1100px: neither. One row at all four, idle and filtering |
+| pinned by | FilterBar `What Does Not Fit Folds` (three widths); the two lists' one-row stories |

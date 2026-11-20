@@ -401,6 +401,8 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
   // Product + Discover Product (#106). Root/admin teams have no products of their own.
   if (teamType === TeamType.WAREHOUSE) {
     operations.push(PRODUCTS);
+    // stock_thoni — what the warehouse holds on stock_service, beside the inventory one while both designs live here.
+    operations.push({ to: "/stock/products", label: "nav.stockThoniProducts", icon: Package });
     // Orders sits HIGH and TOP-LEVEL for a warehouse, because it is the day's work rather than a
     // reference screen: the crew opens it first and returns to it after every order. Below Products
     // so the catalogue still reads as the subject and the orders as what is happening to it.

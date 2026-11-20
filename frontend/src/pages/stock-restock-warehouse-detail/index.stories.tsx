@@ -91,9 +91,8 @@ export const MarkArrivedWithAnExtraFee: Story = {
     await userEvent.type(fee, "7000", { delay: 40 });
     await userEvent.click(screen.getByTestId("stock-arrive-confirm"));
 
-    await waitFor(() => expect(canvas.getByTestId("restock-detail-status")).toHaveTextContent("Arrived"));
-    await expect(canvas.getByTestId("restock-detail-extra-fee")).toHaveTextContent("7.000");
-    await expect(canvas.getByTestId("restock-action-place-601")).toBeVisible();
+    // Arrived, so straight on to putting it away — the placement page, not back to the detail.
+    await canvas.findByTestId("at-placement");
   },
 };
 

@@ -1,13 +1,14 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Dialog, Field, FileUpload, HStack, Icon, Portal, Stack, Text } from "@chakra-ui/react";
+import { useNavigate } from "react-router-dom";
+import { Button, Dialog, Field, FileUpload, Icon, Portal, Stack, Text } from "@chakra-ui/react";
 import { Camera, PackageOpen } from "lucide-react";
 
-import { rpcError } from "../../api/clients";
+import { documentClient, rpcError } from "../../api/clients";
 import type { Restock } from "../../gen/warehouse/stock/v1/restock_pb";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { toaster } from "../../components/feedback/Toaster";
+import { type ReceiptValue, emptyReceipt, hasReceipt, useReceiptUpload } from "../../components/orders/ReceiptUpload";
 import { useArriveStockRestock } from "./queries";
 
 // TANDAI TIBA (restock_flow.md, *Tandai Tiba di Gudang*): the warehouse confirms the parcel is here, ongoing → arrived.
@@ -15,39 +16,60 @@ import { useArriveStockRestock } from "./queries";
 // optional too, because the warehouse and the team are one management. Not destructive, so the confirm is the brand
 // colour; it cannot be taken back, so it asks.
 //
-// ⚠ The photo is picked and NOT SENT — there is no upload contract for stock_service yet. Each page passes its own
-// `dropped` mark (`proofMark`), numbered in its own pending list.
+// THE NOTE'S PHOTO IS SENT (owner: *"kalau itu salahmu, tolong koreksi sekarang"*) — uploaded as the WAREHOUSE's private
+// document, SHARED with the selling team that is billed the fee (so it can open its proof), then sent as
+// `image_of_proof_url`. Its field appears only once a fee is typed: RestockArrive keeps the photo only beside a fee above 0,
+// so a photo with no fee would be dropped without a word.
+//
+// ONCE ARRIVED, STRAIGHT TO PLACEMENT (owner: *"saat di klik tandai tiba … saya ingin dia di arahkan ke halaman placement
+// langsung saja"*) — putting it away is the next step for the same box, so the dialog does not drop the person back on the list.
 export function MarkArrivedDialog({
   warehouseId,
   restock,
-  proofMark,
   onClose,
 }: {
   warehouseId: bigint;
   restock: Restock;
-  proofMark?: ReactNode;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const arrive = useArriveStockRestock();
   const [fee, setFee] = useState("");
-  const [photo, setPhoto] = useState("");
+  const [proof, setProof] = useState<ReceiptValue>(emptyReceipt);
+  const { upload, busy: uploading, pickerKey } = useReceiptUpload({ teamId: warehouseId, onChange: setProof });
+  const [sharing, setSharing] = useState(false);
   const [error, setError] = useState("");
   const receipt = restock.receipt;
+  const value = /^\d+$/.test(fee) ? BigInt(fee) : 0n;
+  const withProof = value > 0n && hasReceipt(proof);
 
   async function submit() {
     setError("");
-    const value = /^\d+$/.test(fee) ? BigInt(fee) : 0n;
+
+    // Shared BEFORE the arrive, so a restock never names a note its team cannot open.
+    if (withProof) {
+      setSharing(true);
+      try {
+        await documentClient.shareDocument({ teamId: warehouseId, documentId: proof.documentId, withTeamId: restock.teamId });
+      } catch (err) {
+        setError(rpcError(err));
+        return;
+      } finally {
+        setSharing(false);
+      }
+    }
 
     try {
-      // shortcut: the photo is not sent — no upload contract yet (the page's `proof` mark); send it once one exists.
       await arrive.mutateAsync({
         warehouseId,
         txId: restock.id,
-        additionalShippingFee: value > 0n ? { value } : undefined,
+        additionalShippingFee:
+          value > 0n ? { value, imageOfProofUrl: withProof ? proof.documentId : undefined } : undefined,
       });
       toaster.create({ type: "success", title: t("stock.restockDetail.arrive.done", { receipt }) });
       onClose();
+      navigate(`/stock/restock/${restock.id}/placement`);
     } catch (err) {
       setError(rpcError(err));
     }
@@ -76,22 +98,32 @@ export function MarkArrivedDialog({
                   <Field.HelperText>{t("stock.restockDetail.arrive.feeHelp")}</Field.HelperText>
                 </Field.Root>
 
-                <Field.Root>
-                  <HStack gap="2">
+                {value > 0n && (
+                  <Field.Root data-testid="stock-arrive-proof-field">
                     <Field.Label>{t("stock.restockDetail.arrive.proof")}</Field.Label>
-                    {proofMark}
-                  </HStack>
-                  <FileUpload.Root accept="image/*" onFileChange={(d) => setPhoto(d.acceptedFiles[0]?.name ?? "")}>
-                    <FileUpload.HiddenInput />
-                    <FileUpload.Trigger asChild>
-                      <Button variant="outline" data-testid="stock-arrive-proof">
-                        <Icon as={Camera} boxSize="4" />
-                        {t("stock.restockDetail.arrive.choosePhoto")}
-                      </Button>
-                    </FileUpload.Trigger>
-                  </FileUpload.Root>
-                  <Field.HelperText>{photo || t("stock.restockDetail.arrive.proofHelp")}</Field.HelperText>
-                </Field.Root>
+                    <FileUpload.Root
+                      key={pickerKey}
+                      accept="image/*,application/pdf"
+                      maxFiles={1}
+                      disabled={uploading}
+                      onFileChange={(d) => {
+                        const file = d.acceptedFiles[0];
+                        if (file) void upload(file);
+                      }}
+                    >
+                      <FileUpload.HiddenInput />
+                      <FileUpload.Trigger asChild>
+                        <Button variant="outline" loading={uploading} data-testid="stock-arrive-proof">
+                          <Icon as={Camera} boxSize="4" />
+                          {t("stock.restockDetail.arrive.choosePhoto")}
+                        </Button>
+                      </FileUpload.Trigger>
+                    </FileUpload.Root>
+                    <Field.HelperText data-testid="stock-arrive-proof-name">
+                      {proof.filename || t("stock.restockDetail.arrive.proofHelp")}
+                    </Field.HelperText>
+                  </Field.Root>
+                )}
 
                 {error && (
                   <Text color="error.fg" fontSize="sm" data-testid="stock-arrive-error">
@@ -105,7 +137,13 @@ export function MarkArrivedDialog({
               <Button variant="outline" onClick={onClose}>
                 {t("stock.restockDetail.arrive.back")}
               </Button>
-              <Button colorPalette="brand" loading={arrive.isPending} data-testid="stock-arrive-confirm" onClick={submit}>
+              <Button
+                colorPalette="brand"
+                loading={arrive.isPending || sharing}
+                disabled={uploading}
+                data-testid="stock-arrive-confirm"
+                onClick={submit}
+              >
                 <Icon as={PackageOpen} boxSize="4" />
                 {t("stock.restockDetail.arrive.confirm")}
               </Button>

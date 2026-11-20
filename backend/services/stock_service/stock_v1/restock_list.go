@@ -79,12 +79,31 @@ func (s *Service) RestockList(
 		}
 	}
 
-	if from := filter.GetFromUnix(); from > 0 {
-		query = query.Where("stock_transactions.created_at >= ?", time.Unix(from, 0))
-	}
+	// The window reads the date date_type names: created_at, or when the restock ENTERED that step — its log row. A restock
+	// that never reached the step has no such row, so it is outside any window on it.
+	from, to := filter.GetFromUnix(), filter.GetToUnix()
+	if step, ok := stepOfDateType[filter.GetDateType()]; ok && (from > 0 || to > 0) {
+		cond, args := "l.status = ?", []any{step}
+		if from > 0 {
+			cond, args = cond+" AND l.created_at >= ?", append(args, time.Unix(from, 0))
+		}
 
-	if to := filter.GetToUnix(); to > 0 {
-		query = query.Where("stock_transactions.created_at <= ?", time.Unix(to, 0))
+		if to > 0 {
+			cond, args = cond+" AND l.created_at <= ?", append(args, time.Unix(to, 0))
+		}
+
+		query = query.Where(
+			"EXISTS (SELECT 1 FROM stock_transaction_status_logs l WHERE l.tx_id = stock_transactions.id AND "+cond+")",
+			args...,
+		)
+	} else {
+		if from > 0 {
+			query = query.Where("stock_transactions.created_at >= ?", time.Unix(from, 0))
+		}
+
+		if to > 0 {
+			query = query.Where("stock_transactions.created_at <= ?", time.Unix(to, 0))
+		}
 	}
 
 	var total int64
@@ -127,4 +146,11 @@ func (s *Service) RestockList(
 			TotalItems:  uint64(total),
 		},
 	}), nil
+}
+
+// The step a date type reads; CREATED and UNSPECIFIED read created_at instead.
+var stepOfDateType = map[stockv1.RestockDateType]string{
+	stockv1.RestockDateType_RESTOCK_DATE_TYPE_ARRIVED:   m.StatusArrived,
+	stockv1.RestockDateType_RESTOCK_DATE_TYPE_APPROVED:  m.StatusApproved,
+	stockv1.RestockDateType_RESTOCK_DATE_TYPE_CANCELLED: m.StatusCancelled,
 }

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { categoryClient, inventoryClient, orderClient, productClient } from "../../api/clients";
+import { categoryClient, inventoryClient, orderClient, productClient, stockRestockClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
 import {
@@ -661,6 +661,25 @@ export function useProductSearch(args: {
     queryFn: async (): Promise<SearchedProduct[]> => {
       // A warehouse picks only what has had a batch in it — inventory's read, named by product_service on the server. A
       // warehouse role may not call ProductDiscover, and a warehouse never browses every team's catalogue.
+      // The products on this team's stock_thoni restocks (RestockProductSearch) — what a restock list's product filter
+      // offers: a filter offers what is on its rows, and a warehouse may not browse every catalogue.
+      if (scope === "restock") {
+        const res = await stockRestockClient.restockProductSearch({ teamId, q, page: { page: 1, limit: 10 } });
+        const [owners, covers] = await Promise.all([
+          ownerNames(client, res.products.map((p) => p.teamId)),
+          coversOf(teamId, res.products.map((p) => p.id)),
+        ]);
+
+        return res.products.map((p) => ({
+          id: p.id,
+          productCode: p.productCode,
+          name: p.name,
+          imageUrl: covers.get(p.id.toString()) ?? "",
+          ownerName: owners[p.teamId.toString()] ?? "",
+          archived: p.archived,
+        }));
+      }
+
       if (scope === "warehouse") {
         const res = await inventoryClient.warehouseProductSearch({
           warehouseId: teamId,
@@ -709,7 +728,8 @@ export function useProductSearch(args: {
 // gambarnya"*, a-product-option-shows-its-picture), and WarehouseProductSearch names a product without one. ONE ProductByIds
 // for the page of options, as a warehouse resolves its shelf (the rack page); best-effort — a failed read leaves the
 // options with the placeholder, never without their names.
-async function coversOf(warehouseId: bigint, ids: bigint[]): Promise<Map<string, string>> {
+// `full` prefers the whole picture over its thumbnail — a card shows it at its own height (Produk (Thoni)).
+export async function coversOf(warehouseId: bigint, ids: bigint[], full = false): Promise<Map<string, string>> {
   const covers = new Map<string, string>();
   const wanted = [...new Set(ids.filter((id) => id > 0n))];
   if (wanted.length === 0) return covers;
@@ -721,7 +741,7 @@ async function coversOf(warehouseId: bigint, ids: bigint[]): Promise<Map<string,
       dataRequest: productByIdsRowData(),
     });
     for (const p of productsFromByIds(res)) {
-      covers.set(p.id.toString(), p.defaultImageThumbnailUrl || p.defaultImageUrl);
+      covers.set(p.id.toString(), full ? p.defaultImageUrl || p.defaultImageThumbnailUrl : p.defaultImageThumbnailUrl || p.defaultImageUrl);
     }
   } catch {
     // The placeholder stands in.
@@ -731,7 +751,7 @@ async function coversOf(warehouseId: bigint, ids: bigint[]): Promise<Map<string,
 }
 
 /** Which catalogue a picker searches: the team's own, every team's, or what this warehouse has held. */
-export type ProductSearchScope = "team" | "all" | "warehouse";
+export type ProductSearchScope = "team" | "all" | "warehouse" | "restock";
 
 /**
  * A product a picker search found. `ownerName` — the selling team that owns it — and `archived` only in the warehouse
