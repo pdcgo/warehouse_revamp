@@ -81,7 +81,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:owner` · `selling:admin` wants to compare periods · [change report period](settlement/report.md) (2 thens: ✅ 2)
 - `selling:owner` · `selling:admin` wants to know who carries the gap · [group report by person](settlement/report.md) (3 thens: ✅ 2, ⬜ 1)
 - `selling:owner` · `selling:admin` wants to check a shop's entries · [open shop entries from report](settlement/report.md) (1 then: ✅ 1)
-- `selling:all` · `warehouse:all` wants to see statistics · [open analytic](analytic/report.md) (2 thens: ✅ 2)
+- `selling:all` wants to see statistics · [open analytic](analytic/report.md) (2 thens: ✅ 2)
 - `selling:all` · `warehouse:all` wants to see statistics · [add analytic metric](analytic/report.md) (6 thens: ✅ 6)
 - `selling:all` wants to see statistics · [change analytic group](analytic/report.md) (2 thens: ✅ 2)
 - `selling:all` wants to see statistics · [sort analytic report](analytic/report.md) (1 then: ✅ 1)
