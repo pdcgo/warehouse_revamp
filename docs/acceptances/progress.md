@@ -125,9 +125,9 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to fix an account's details · [edit account](financial_account/account.md#set-up) (1 then: ✅ 1)
 - `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to close an account · [archive account](financial_account/account.md#set-up) (2 thens: ✅ 2)
 - `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to use a closed account again · [restore account](financial_account/account.md#set-up) (1 then: ✅ 1)
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to choose which accounts pay · [mark operational](financial_account/account.md#set-up) (3 thens: ✅ 2, ⬜ 1)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to choose which accounts pay · [mark operational](financial_account/account.md#set-up) (3 thens: ✅ 3)
 - `selling:owner` · `selling:admin` wants to name where a withdrawal landed · [set account](financial_account/account.md#set-up) (4 thens: ✅ 4)
-- `selling:owner` · `selling:admin` wants a shop's withdrawals to land in an account · [point a shop here](financial_account/account.md#set-up) (4 thens: ⬜ 4)
+- `selling:owner` · `selling:admin` wants a shop's withdrawals to land in an account · [point a shop here](financial_account/account.md#set-up) (4 thens: ✅ 4)
 - `selling:cs` · `warehouse:staff` wants to add an account · [create account](financial_account/account.md#set-up) (9 thens: ✅ 9)
 - `selling:all` · `warehouse:all` wants to read an account's rows · [open account](financial_account/account.md#account) (4 thens: ✅ 4)
 - `selling:all` wants to read an account's rows · [filter account rows](financial_account/account.md#account) (1 then: ✅ 1)
@@ -135,8 +135,8 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:owner` · `selling:admin` wants to move a withdrawal into its real account · [transfer out](financial_account/transfer.md) (2 thens: ✅ 2)
 - `warehouse:admin` wants to move money between accounts · [transfer](financial_account/transfer.md) (13 thens: ✅ 13)
 - `selling:cs` · `warehouse:staff` wants to move money between accounts · [transfer](financial_account/transfer.md) (13 thens: ✅ 13)
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants the books to match the bank · [match balance](financial_account/reconcile.md) (16 thens: ✅ 15, ⬜ 1)
-- `selling:cs` · `warehouse:staff` wants the books to match the bank · [match balance](financial_account/reconcile.md) (16 thens: ✅ 15, ⬜ 1)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants the books to match the bank · [match balance](financial_account/reconcile.md) (16 thens: ✅ 16)
+- `selling:cs` · `warehouse:staff` wants the books to match the bank · [match balance](financial_account/reconcile.md) (16 thens: ✅ 16)
 
 ## 2026-11-23
 
@@ -155,7 +155,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-24
 
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to choose which accounts pay · [unmark operational](financial_account/account.md#set-up) (3 thens: ✅ 2, ⬜ 1)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to choose which accounts pay · [unmark operational](financial_account/account.md#set-up) (3 thens: ✅ 3)
 - `selling:all` wants to move stock to another warehouse · [create transfer](inventory/warehouse_transfer.md#create) (12 thens: ✅ 12)
 - `selling:all` wants to record the shipping cost · [edit transfer cost](inventory/warehouse_transfer.md#create) (8 thens: ✅ 8)
 - `selling:all` wants to call a transfer off · [cancel transfer](inventory/warehouse_transfer.md#create) (5 thens: ✅ 5)
