@@ -60,9 +60,17 @@ export const OnePageOfSections: Story = {
     await expect(["heading", "figures", "placements", "history"].map(delay)).toEqual(["0s", "0.05s", "0.1s", "0.15s"]);
     await expect(["0.1s", "0.2s"]).toContain(delay("info"));
     await expect(getComputedStyle(canvas.getByTestId("batch-detail-enter-heading")).animationFillMode).toBe("backwards");
+  },
+};
 
-    // A pager with nothing to do steps aside (the-batch-page-hides-a-pager-that-fits) — 5031 sits on 2 racks and has 2
-    // movements, under the smallest page size, 10.
+// A PAGER WITH NOTHING TO DO STEPS ASIDE (the-batch-page-hides-a-pager-that-fits) — 5031 sits on 2 racks and has 2
+// movements, under the smallest page size, 10. Its own story since 2026-11-30: inside *One page of sections* the whole
+// play ran past the runner's 5 s under a full run's load.
+export const APagerThatFitsStepsAside: Story = {
+  name: "Pager steps aside",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
     await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-41")).toBeInTheDocument());
     await waitFor(() => expect(canvas.getAllByTestId(/^batch-detail-history-row-\d+$/)).toHaveLength(2));
     await expect(canvas.queryByTestId("batch-detail-placements-pager")).toBeNull();
@@ -77,9 +85,20 @@ export const OnePageOfSections: Story = {
       // Only the last — the rows above keep the line between them.
       await expect(getComputedStyle(first).borderBottomWidth).not.toBe("0px");
     }
+  },
+};
 
-    // A nav click jumps there and lights it (a-nav-jump-blinks-where-it-lands). Given the file's long wait: under a full
-    // run's load the jump and the spy's next frame took past the default second, and the story read red.
+// A NAV CLICK JUMPS THERE AND LIGHTS IT (a-nav-jump-blinks-where-it-lands). Given the file's long wait: under a full run's
+// load the jump and the spy's next frame took past the default second, and the story read red.
+export const ANavClickLightsItsSection: Story = {
+  name: "Nav click lights",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    // ⚠ THE PAGE AT ITS FULL HEIGHT FIRST. Clicked while the racks and Riwayat are still loading, the jump lands on a short
+    // page; when the rows arrive the page grows, the scroll moves, and the spy rightly lights the section now under the line.
+    await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-41")).toBeInTheDocument());
+    await waitFor(() => expect(canvas.getAllByTestId(/^batch-detail-history-row-\d+$/)).toHaveLength(2));
     await userEvent.click(canvas.getByTestId("section-nav-history"));
     await waitFor(
       () => expect(canvas.getByTestId("section-nav-history")).toHaveAttribute("aria-current", "location"),

@@ -42,7 +42,7 @@ import { NO_SHOPS, useShopsByIds } from "../../features/shops/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useIsMobile } from "../../layouts/shell";
 import { cameFrom } from "../../lib/cameFrom";
-import { WarehouseStatusBadge } from "../pick-queue/components/WarehouseStatusBadge";
+import { WarehouseStatusBadge } from "../../features/picking/WarehouseStatusBadge";
 import { printIdsOf, printReceiptsPath } from "./path";
 import { loadUnboxing, saveUnboxing } from "./unboxing";
 // CETAK ULANG LABEL (a-changed-label-asks-the-warehouse-to-reprint): a marked order's badge under its label and its

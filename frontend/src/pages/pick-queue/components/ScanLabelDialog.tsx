@@ -12,7 +12,7 @@ import { useShopsByIds } from "../../../features/shops/queries";
 import { useIsMobile } from "../../../layouts/shell";
 import { beep } from "../../../lib/beep";
 import { formatUnixDateTimeShort } from "../../../lib/datetime";
-import { WarehouseStatusBadge } from "./WarehouseStatusBadge";
+import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 
 export const description =
   "Scan Label: the crew scans a parcel's label — its tracking number, marketplace ref or order id — and the code is looked up on the server among this warehouse's orders. One live order opens its pick page; several are listed and none opens; none, or only cancelled ones, is the wrong sound and a message.";

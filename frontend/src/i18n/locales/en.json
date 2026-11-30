@@ -4242,7 +4242,8 @@
       "open": "Open Pick List",
       "noReceipt": "No Receipt File",
       "select": "Select order {{id}}",
-      "selectAll": "Select every order on this page"
+      "selectAll": "Select every order on this page",
+      "detail": "Order Detail"
     },
     "back": {
       "title": "Back to To Confirm",
@@ -4297,6 +4298,19 @@
       "units_other": "{{count}} units"
     },
     "emptyReturns": "No returns to this warehouse."
+  },
+  "warehouseOrderDetail": {
+    "section": {
+      "items": "Items",
+      "info": "Info"
+    },
+    "itemsLine_one": "{{count}} unit goes in this parcel — and the rack it was taken from",
+    "itemsLine_other": "{{count}} units go in this parcel — and the racks each was taken from",
+    "orderRef": "Order ID",
+    "seller": "Seller",
+    "shopRef": "Shop #{{id}}",
+    "courier": "Courier",
+    "labelFile": "Label file"
   },
   "settlementImports": {
     "title": "Settlement Imports",

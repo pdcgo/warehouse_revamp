@@ -7,7 +7,7 @@ import { OrderCourierBadge } from "../../../features/orders/OrderCourierBadge";
 import { AddressField, Field } from "../../../features/orders/components/OrderFields";
 import { lineTotalBeli, lineUnitBeli, orderFee } from "../../../features/orders/margin";
 import { formatRupiah } from "../../../lib/money";
-import { ReceiptCard } from "./ReceiptCard";
+import { ReceiptCard } from "../../../features/orders/ReceiptCard";
 import { ItemBlocks, lineProductOf } from "./ItemBlocks";
 import { useProductsByIds } from "../../../features/products/queries";
 import { useIsMobile } from "../../../layouts/shell";

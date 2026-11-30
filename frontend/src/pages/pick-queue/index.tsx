@@ -74,7 +74,7 @@ import { FindParcelDialog } from "./components/FindParcelDialog";
 import { ReceiveReturnDialog } from "../../features/orders/ReceiveReturnDialog";
 import { ScanLabelDialog } from "./components/ScanLabelDialog";
 import { printReceiptsPath } from "../print-receipts/path";
-import { WarehouseStatusBadge } from "./components/WarehouseStatusBadge";
+import { WarehouseStatusBadge } from "../../features/picking/WarehouseStatusBadge";
 // CETAK ULANG LABEL (a-changed-label-asks-the-warehouse-to-reprint): the badge beside the status, the phone block's line
 // and the *Perlu cetak ulang* filter — drawn from the server's `reprint_label` (the-reprint-label-prototype-is-accepted).
 import { ReprintLabelBlockLine, ReprintLabelFilter, StatusWithReprint } from "../../features/orders/ReprintLabel";
@@ -303,6 +303,8 @@ export function PickQueuePage() {
         onFind={() => setFindOrder(order)}
         onPrint={() => printOne(order)}
         onOpen={() => navigate(`/warehouse-orders/${order.id}`)}
+        // With the way back to the list as it was — its tab and filters (a-form-returns-where-it-was-opened).
+        onDetail={() => navigate(`/warehouse-orders/${order.id}/detail`, { state: fromHere(location) })}
       />
     );
   }

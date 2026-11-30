@@ -11,8 +11,13 @@ import { Box, Stack, Text } from "@chakra-ui/react";
 //   Diterima oleh
 //   Dev Superuser
 //
-// The shared `Fact` (a bold 12px label over a plain value) is every other page's, and stays — this is the batch's Info.
+// EVERY DETAIL PAGE'S INFO reads this way (a-detail-info-is-label-over-value) — the batch's first, then the warehouse's
+// order page, which is when it moved here from the batch page's own folder. The shared `Fact` (a bold 12px label over a
+// plain value) stays for the pages not yet reworked.
 // A value that is absent is a dash, as `Fact`'s: a missing value and an empty string read differently.
+export const description =
+  "One fact of a detail page's Info: a quiet label over its value in bold. Absent values read as a dash. Stack several with a thin line between them.";
+
 export function InfoFact({ label, children }: { label: string; children?: ReactNode }) {
   const empty = children === undefined || children === null || children === "";
 

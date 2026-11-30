@@ -75,7 +75,7 @@ const AtShipped = Routed(`/warehouse-orders/${SHIPPED.id}`);
 const AtElsewhere = Routed(`/warehouse-orders/${ELSEWHERE.id}`);
 
 const meta = {
-  title: "Pages/Order/PickOrderPage",
+  title: "Pages/Warehouse Order/Pick",
   component: PickOrderPage,
   parameters: {
     signedIn: true,

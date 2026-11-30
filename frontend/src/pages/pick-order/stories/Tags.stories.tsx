@@ -20,7 +20,7 @@ const Routed = (path: string) =>
 const At101 = Routed("/warehouse-orders/101");
 
 const meta = {
-  title: "Pages/Order/PickOrderPage/Tags",
+  title: "Pages/Warehouse Order/Pick/Tags",
   component: PickOrderPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: asTeam(11n),

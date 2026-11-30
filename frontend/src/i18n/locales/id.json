@@ -4213,7 +4213,8 @@
       "open": "Buka Daftar Ambil",
       "noReceipt": "Tidak Ada File Resi",
       "select": "Pilih order {{id}}",
-      "selectAll": "Pilih semua order di halaman ini"
+      "selectAll": "Pilih semua order di halaman ini",
+      "detail": "Detail Pesanan"
     },
     "back": {
       "title": "Kembalikan ke Perlu Konfirmasi",
@@ -4267,6 +4268,19 @@
       "units_other": "{{count}} unit"
     },
     "emptyReturns": "Tidak ada retur ke gudang ini."
+  },
+  "warehouseOrderDetail": {
+    "section": {
+      "items": "Barang",
+      "info": "Info"
+    },
+    "itemsLine_one": "{{count}} unit masuk paket ini — dan rak tempat diambil",
+    "itemsLine_other": "{{count}} unit masuk paket ini — dan rak tempat masing-masing diambil",
+    "orderRef": "Order ID",
+    "seller": "Penjual",
+    "shopRef": "Toko #{{id}}",
+    "courier": "Kurir",
+    "labelFile": "File resi"
   },
   "settlementImports": {
     "title": "Impor Penyelesaian",

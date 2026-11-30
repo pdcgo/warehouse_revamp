@@ -8,7 +8,7 @@ each old heading there now points here.
 
 | decision | what it settles |
 | --- | --- |
-| [the-two-ends-are-two-screens](#the-two-ends-are-two-screens) | the warehouse keeps its old list — almost nothing on the seller's row is a fact a picker acts on |
+| [the-two-ends-are-two-screens](#the-two-ends-are-two-screens) | the warehouse keeps its old list — almost nothing on the seller's row is a fact a picker acts on — 🔄 the old list retired since, its screen is `/warehouse-orders` ([the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired)) |
 | [the-warehouse-row-is-the-old-systems-columns](#the-warehouse-row-is-the-old-systems-columns) | the warehouse list's row: created by, marketplace shop, AWB, qty, status, date, MP date — the deadline replaces the MP date's "ago" when there is one |
 | [the-warehouse-tabs-are-the-processed-steps](#the-warehouse-tabs-are-the-processed-steps) | the warehouse's tabs are Perlu konfirmasi, the four steps of Diproses and Semua — not the order's statuses; a row's badge says its tab's word |
 | [the-confirmed-step-reads-dikonfirmasi](#the-confirmed-step-reads-dikonfirmasi) | the CONFIRMED step is named "Dikonfirmasi", not "Perlu konfirmasi" |
@@ -32,6 +32,9 @@ each old heading there now points here.
 | [the-unboxing-warning-is-one-sentence-on-each-label](#the-unboxing-warning-is-one-sentence-on-each-label) | the unboxing switch prints one fixed sentence — *Wajib video unboxing saat membuka paket* (🔄 A) on every label page; the switch is remembered on the device |
 | [a-rows-print-label-opens-the-print-page](#a-rows-print-label-opens-the-print-page) | a list row's Print Label opens the print page with that one order (printing confirms it); the order page's label card only views the file |
 | [the-reprint-label-prototype-is-accepted](#the-reprint-label-prototype-is-accepted) | the Cetak ulang label design is accepted, with the filter and on Daftar Ambil |
+| [the-warehouse-order-pages-share-one-folder](#the-warehouse-order-pages-share-one-folder) | every warehouse order screen but the returns' is one Storybook folder, `Pages/Warehouse Order` — List, Detail, Print Labels, Bulk Pick, Pick |
+| [the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired) | the old warehouse list at `/orders` is deleted; a warehouse team on `/orders` lands on `/warehouse-orders` |
+| [the-list-stories-are-in-folders-by-part](#the-list-stories-are-in-folders-by-part) | the warehouse list's stories are split by the part of the screen — each dialog its own folder |
 
 ## the-two-ends-are-two-screens
 
@@ -715,3 +718,76 @@ Wording: README's table (en / id) — *Cetak ulang label* is the decision's own 
 | seller's Edit Resi | one line when `label_printed_at_unix` > 0 | `edit-receipt-reprint-hint` |
 
 Stories (the prototype's, folded live): `Pages/Warehouse/PickQueuePage/ReprintLabel`, `Pages/Order/PickOrderPage/ReprintLabel`, `Pages/Warehouse/PrintReceipts/ReprintLabel`, `Features/Orders/EditReceiptDialog/ReprintLabel`, and new `Pages/Warehouse/BulkPick/ReprintLabel` (Daftar Ambil); the stub keeps the two stamps and the rule in `.storybook/reprintLabelScenario.ts`.
+
+---
+
+## the-warehouse-order-pages-share-one-folder
+
+> Owner, in chat (2026-11-30) — asked which warehouse order pages were missing, the agent recommended gathering the
+> scattered stories into one folder; *"yaps, selain return …"*, then, seeing only the new order page moved:
+> *"cuma detail aja? halaman lainnya mana? aku mau semua order warehouse atau warehouse order, lalu di dalamnya ada
+> detail dan halaman-halaman lain"*.
+
+**Why.** The warehouse's order screens sat in three Storybook folders under four names — the list in
+`Pages/Warehouse/PickQueuePage`, the pick page in `Pages/Order/PickOrderPage` beside the SELLER's screens, the print and
+bulk pick pages in `Pages/Warehouse` with the returns' — so the folder did not say which screens make up the warehouse's
+order work, and the pick page read as a seller's screen.
+
+```mermaid
+flowchart TB
+  F["Pages / Warehouse Order"] --> L["List — /warehouse-orders"]
+  F --> D["Detail — /warehouse-orders/:id/detail"]
+  F --> P["Print Labels — /warehouse-orders/print"]
+  F --> B["Bulk Pick — /warehouse-orders/bulk-pick"]
+  F --> K["Pick — /warehouse-orders/:id"]
+  W["Pages / Warehouse"] --> R1["OrderReturnAccept"]
+  W --> R2["ReturnsPage"]
+```
+
+| | |
+| --- | --- |
+| the folder | `Pages/Warehouse Order` — the owner's words |
+| inside it | **List** (`pages/pick-queue`), **Detail** (`pages/warehouse-order-detail`), **Print Labels** (`pages/print-receipts`), **Bulk Pick** (`pages/bulk-pick`), **Pick** (`pages/pick-order`) — each page's own sub-folders under it (*List/Tags*, *Detail/Header*, …) |
+| the order | the crew's: the list, one order's page, then print, pick for many, pick one — `storySort` in `.storybook/preview.tsx`; the folder leads *Pages* |
+| not in it | the returns' screens (*"selain return"*) — `Pages/Warehouse/OrderReturnAccept`, `Pages/Warehouse/ReturnsPage`. The OLD warehouse list (`Pages/Order/WarehouseOrderListPage`) is retired, not moved ([the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired)) |
+| the List's stories | in folders by the part of the screen, like Detail's ([the-list-stories-are-in-folders-by-part](#the-list-stories-are-in-folders-by-part)) |
+| unchanged | the code's folders and routes; only the stories' `title`s moved. Older entries in this file and in the development state name the old titles as they were then |
+
+---
+
+## the-old-warehouse-list-is-retired
+
+> Owner, in chat (2026-11-30): *"ya, pensiunkan yang lama"* — to the agent's recommendation: send a warehouse team on
+> `/orders` to `/warehouse-orders`, and delete the old list and its stories.
+
+**Why.** [the-two-ends-are-two-screens](#the-two-ends-are-two-screens) kept the warehouse's old list at `/orders` until
+its own was designed. Its own went live on 2026-11-09 ([the-warehouse-order-list-is-accepted](#the-warehouse-order-list-is-accepted));
+the warehouse's menu leads there, and the old one was reachable only by typing `/orders` — a second list nobody
+maintained, opening the old tabbed detail.
+
+```mermaid
+flowchart LR
+  O["/orders"] --> T{"team type"}
+  T -->|"WAREHOUSE"| W["/warehouse-orders — replace, no history entry"]
+  T -->|"SELLING, ROOT, ADMIN"| S["SellerOrders — unchanged"]
+```
+
+| | |
+| --- | --- |
+| `/orders` for a warehouse | a `<Navigate replace>` to `/warehouse-orders` (`pages/orders/index.tsx`) — a component, not a loader redirect, because which list is the team's type, read from the team context |
+| deleted | `pages/orders/WarehouseOrders.tsx`, its story `Pages/Order/WarehouseOrderListPage`, and `components/OrderStatRow.tsx` (it had no other reader) |
+| pinned | `AWarehouseOnOrdersLandsOnItsList` (`Pages/Order/SellerOrderListPage`) |
+| NOT retired | the old tabbed warehouse detail at `/orders/:orderId` (`pages/order-detail/WarehouseOrderDetail.tsx`) — acceptance e2e specs read its timeline; it goes when the owner retires it, with those specs ([the-warehouse-order-has-its-own-page](warehouse_order_detail_decision.md#the-warehouse-order-has-its-own-page)) |
+| e2e | none reads the old list as a warehouse — every `/orders` visit in `frontend/e2e` runs as a seller or Root |
+
+---
+
+## the-list-stories-are-in-folders-by-part
+
+> Owner, in chat (2026-11-30): *"lalu pecah story list"* — to the agent's note that the list's 40-odd stories, its dialogs
+> among them, sat in one file.
+
+**The verdict.** `Pages/Warehouse Order/List` follows
+[stories-are-grouped-by-the-part-of-the-screen](context_decision.md#stories-are-grouped-by-the-part-of-the-screen):
+`index.stories.tsx` holds Default and Mobile; `stories/<Part>.stories.tsx` one part each, every dialog its own;
+`stories/kit.tsx` what they share. The parts and their stories are listed in `index.stories.tsx`'s head.

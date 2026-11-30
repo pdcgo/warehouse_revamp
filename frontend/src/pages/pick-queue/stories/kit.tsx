@@ -1,0 +1,113 @@
+import { screen, userEvent, waitFor, within, expect } from "storybook/test";
+
+import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
+import { orders, teams } from "../../../../.storybook/fixtures";
+import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { deadlineUrgency, hoursFromNow, orderDeadline } from "../../../features/orders/deadline";
+import { PrintReceiptsPage } from "../../print-receipts/index";
+import { PickQueuePage } from "../index";
+
+// WHAT EVERY STORY FILE OF THE WAREHOUSE'S ORDER LIST SHARES — the list's stories are split by the part of the screen
+// they are about (stories-are-grouped-by-the-part-of-the-screen): `../index.stories.tsx` is what the list leads with,
+// this folder one file per part, every dialog its own. Each file keeps its own `title` literal — Storybook reads it
+// statically — and spreads the rest from here. Tags and ReprintLabel keep their own routes and helpers.
+
+export const WAREHOUSE = teams[0]!; // Gudang Pusat (11)
+export const SELLER = teams[1]!; // Toko Melati (12)
+
+export const HERE = orders.filter((o) => o.warehouseId === WAREHOUSE.id);
+export const NEW_HERE = HERE.filter((o) => o.status === OrderStatus.PENDING);
+export const OVERDUE = NEW_HERE.find((o) => {
+  const deadline = orderDeadline(o);
+  return deadline !== undefined && deadlineUrgency(hoursFromNow(deadline)) === "overdue";
+});
+export const WITH_REF = NEW_HERE.find((o) => (o.orderExternalRefId ?? "") !== "")!;
+export const PICKED_HERE = HERE.find((o) => o.status === OrderStatus.PICKED)!;
+export const PROCESSED_HERE = HERE.find((o) => o.status === OrderStatus.PROCESSED)!;
+export const resiOf = (o: { receiptCode: string }) => o.receiptCode;
+export const REF = WITH_REF.orderExternalRefId ?? "";
+
+const Routed = routedPage(
+  [
+    { path: "/warehouse-orders", element: <PickQueuePage /> },
+    // Cetak Resi and a row's Print Label open the print page (Pages/Warehouse Order/Print Labels) — mounted for real,
+    // so a story
+    // shows the way in lands.
+    { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
+    marker("/warehouse-orders/:orderId", "at-pick-order"),
+    // Receive a Return's Accept opens the accept page (the-return-accept-page-is-accepted) — its own stories are
+    // Pages/Warehouse/OrderReturnAccept.
+    marker("/warehouse-orders/:orderId/accept-return", "at-return-accept"),
+  ],
+  "/warehouse-orders",
+);
+
+/** Everything in a file's meta but its title. */
+export const LIST_META = {
+  component: PickQueuePage,
+  parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
+  beforeEach: asTeam(WAREHOUSE.id),
+  render: () => <Routed />,
+};
+
+/**
+ * WHERE THE FILTER CONTROLS ARE. On a phone every control but the search sits in a bottom sheet behind
+ * the Filter button, and the runner's canvas is phone-width — so open it when it is there.
+ */
+export async function filterControls(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const open = canvas.queryByTestId("warehouse-orders-filters-open");
+
+  if (!open) return canvas;
+
+  await userEvent.click(open);
+  const sheet = await screen.findByTestId("warehouse-orders-filters-sheet");
+  await waitFor(() => expect(sheet).toBeVisible());
+
+  return within(sheet);
+}
+
+/** The row's own element — a table row on a desktop canvas, a block on a phone (the runner is one). */
+export async function rowOf(canvasElement: HTMLElement, id: bigint) {
+  const canvas = within(canvasElement);
+  return waitFor(() => canvas.queryByTestId(`pick-queue-row-${id}`) ?? canvas.getByTestId(`pick-queue-block-${id}`));
+}
+
+/** No row of this order on screen — neither a table row nor a phone block. */
+export async function noRowOf(canvasElement: HTMLElement, id: bigint) {
+  const canvas = within(canvasElement);
+  await waitFor(() =>
+    expect(canvas.queryByTestId(`pick-queue-row-${id}`) ?? canvas.queryByTestId(`pick-queue-block-${id}`)).toBeNull(),
+  );
+}
+
+/**
+ * A HEADER ACTION — its labelled button on a desktop, its icon on a phone, or, past two of them, a line of the ⋯ menu
+ * (a-phone-header-action-is-an-icon). The menu's lines are portalled, so the header's own is looked for in the canvas.
+ */
+export async function headerAction(canvasElement: HTMLElement, testId: string) {
+  const canvas = within(canvasElement);
+  await canvas.findByTestId("warehouse-orders-header", {}, { timeout: 4000 });
+
+  const inline = canvas.queryByTestId(testId);
+  if (inline) {
+    await userEvent.click(inline);
+    return;
+  }
+
+  await userEvent.click(canvas.getByTestId("warehouse-orders-actions"));
+  const item = await screen.findByTestId(testId);
+  await waitFor(() => expect(item).toBeVisible());
+  await userEvent.click(item);
+}
+
+export async function tick(canvasElement: HTMLElement, id: bigint) {
+  const canvas = within(canvasElement);
+  await rowOf(canvasElement, id);
+  await userEvent.click(within(canvas.getByTestId(`pick-queue-select-${id}`)).getByRole("checkbox", { hidden: true }));
+}
+
+/** What a handheld scanner does: types the whole code, then presses Enter. */
+export async function scan(input: HTMLElement, code: string) {
+  await userEvent.type(input, `${code}{Enter}`, { delay: 10 });
+}

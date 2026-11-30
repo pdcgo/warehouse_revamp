@@ -9,7 +9,7 @@ import { formatUnixDateTime } from "../../../lib/datetime";
 import { CopyText } from "../../../components/chrome/CopyText";
 import type { TrailEvent } from "../shipmentMock";
 import { Fact, SectionEmpty } from "../../../components/chrome/DetailSection";
-import { Rail } from "./Rail";
+import { Rail } from "../../../features/orders/Rail";
 
 // THE ORDER'S LEG OF THE PARCEL'S JOURNEY — out to the buyer: a courier, a tracking number, the ship-by
 // deadline, and the trail the courier reported.

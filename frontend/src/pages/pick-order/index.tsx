@@ -7,6 +7,7 @@ import {
   Flex,
   Heading,
   Icon,
+  IconButton,
   SimpleGrid,
   Spacer,
   Spinner,
@@ -14,7 +15,7 @@ import {
   Table,
   Text,
 } from "@chakra-ui/react";
-import { ArrowLeft, PackageCheck, PackageSearch, StickyNote, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowLeft, FileText, PackageCheck, PackageSearch, StickyNote, TriangleAlert, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 import { rpcError } from "../../api/clients";
@@ -46,6 +47,7 @@ import { tagsOfOrder } from "../../features/orders/tags/orderTags";
 import { OrderTagsBox } from "../../features/orders/tags/OrderTagsBox";
 import { fromHere } from "../../lib/cameFrom";
 import { printReceiptsPath } from "../print-receipts/path";
+import { useIsMobile } from "../../layouts/shell";
 
 function parseOrderId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -91,7 +93,7 @@ export function PickOrderPage() {
   const { t } = useTranslation();
 
   const orderId = parseOrderId(rawOrderId);
-
+  const mobile = useIsMobile();
 
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
@@ -220,6 +222,8 @@ export function PickOrderPage() {
   }
 
   const step = NEXT_STEP[order.status];
+  // The order's own page, with the way back here.
+  const openDetail = () => navigate(`/warehouse-orders/${order.id}/detail`, { state: fromHere(location) });
   // The order's notes, newest first — timeline rows with no status (a-note-is-a-timeline-row).
   const notes = orderNotes(order.timelineLogs);
   // THE ITEM SCAN — a processed order, being picked, by someone who may write (a monitor reads the page only).
@@ -235,6 +239,26 @@ export function PickOrderPage() {
         <Heading size="md">{t("picking.detail.title", { id: String(order.id) })}</Heading>
         <OrderStatusBadge status={order.status} />
         <Spacer />
+        {/* THE ORDER'S OWN PAGE (the-warehouse-order-has-its-own-page) — to read it whole: its timeline, shipping and
+            record. A read, so a monitor has it too; opened with the way back here. On a phone its icon alone
+            (a-phone-header-action-is-an-icon), or the row runs past the screen's edge. */}
+        {mobile ? (
+          <IconButton
+            variant="outline"
+            flexShrink={0}
+            aria-label={t("warehouseOrders.row.detail")}
+            title={t("warehouseOrders.row.detail")}
+            onClick={openDetail}
+            data-testid="pick-order-detail"
+          >
+            <Icon as={FileText} boxSize="4" />
+          </IconButton>
+        ) : (
+          <Button variant="outline" onClick={openDetail} data-testid="pick-order-detail">
+            <Icon as={FileText} boxSize="4" />
+            {t("warehouseOrders.row.detail")}
+          </Button>
+        )}
         {step && canWrite(current) && (
           <Button
             colorPalette="brand"

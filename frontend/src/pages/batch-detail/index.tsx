@@ -56,7 +56,7 @@ import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { BatchTitleRow } from "./components/BatchTitleRow";
 import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
-import { InfoFact } from "./components/InfoFact";
+import { InfoFact } from "../../components/chrome/InfoFact";
 import { LastCountBadge } from "./components/LastCountBadge";
 import {
   BATCH_MAIN_SECTIONS,

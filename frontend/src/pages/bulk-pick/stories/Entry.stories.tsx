@@ -10,7 +10,7 @@ import { DESKTOP, ListThenPage, PHONE, SCENE, VIEWPORTS, bulkPickScene, fitsTheS
 // Over skips what is not picked. Every action the bar had before stays beside it.
 
 const meta = {
-  title: "Pages/Warehouse/BulkPick/Entry",
+  title: "Pages/Warehouse Order/Bulk Pick/Entry",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: VIEWPORTS } },
   beforeEach: bulkPickScene,

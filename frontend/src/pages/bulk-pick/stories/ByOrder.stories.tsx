@@ -35,7 +35,7 @@ const FromTheList = bulkPickPage({
 const NoIds = bulkPickPage("/warehouse-orders/bulk-pick");
 
 const meta = {
-  title: "Pages/Warehouse/BulkPick/By order",
+  title: "Pages/Warehouse Order/Bulk Pick/By order",
   component: BulkPickPage,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: VIEWPORTS } },
   beforeEach: bulkPickScene,

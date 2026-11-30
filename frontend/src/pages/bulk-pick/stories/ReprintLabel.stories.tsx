@@ -21,7 +21,7 @@ const MARKED = 103n;
 const ByOrderPage = bulkPickPage(`${SCENE_PATH}&view=order`);
 
 const meta = {
-  title: "Pages/Warehouse/BulkPick/ReprintLabel",
+  title: "Pages/Warehouse Order/Bulk Pick/ReprintLabel",
   component: BulkPickPage,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: VIEWPORTS } },
   beforeEach: () => {

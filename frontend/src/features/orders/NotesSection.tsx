@@ -3,18 +3,18 @@ import { Box, Button, Flex, Icon, Stack, Text, Textarea } from "@chakra-ui/react
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 
-import { rpcError } from "../../../api/clients";
-import { toaster } from "../../../components/feedback/Toaster";
-import type { OrderTimelineLog } from "../../../gen/warehouse/selling/v1/order_pb";
-import { OrderTimelineFrom } from "../../../gen/warehouse/selling/v1/order_pb";
-import type { PublicUser } from "../../../gen/warehouse/user/v1/user_pb";
-import { useCreateOrderNote } from "../../../features/orders/queries";
-import { orderNotes, timelineFromKey } from "../../../features/orders/timelineLogs";
-import { formatUnixDateTime } from "../../../lib/datetime";
-import { SectionEmpty } from "../../../components/chrome/DetailSection";
-import { useCanWrite } from "../../../features/team/TeamContext";
-import { personName } from "../../../lib/users";
-import { ActorName } from "../../../components/entity/ActorName";
+import { rpcError } from "../../api/clients";
+import { toaster } from "../../components/feedback/Toaster";
+import type { OrderTimelineLog } from "../../gen/warehouse/selling/v1/order_pb";
+import { OrderTimelineFrom } from "../../gen/warehouse/selling/v1/order_pb";
+import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
+import { useCreateOrderNote } from "./queries";
+import { orderNotes, timelineFromKey } from "./timelineLogs";
+import { formatUnixDateTime } from "../../lib/datetime";
+import { SectionEmpty } from "../../components/chrome/DetailSection";
+import { useCanWrite } from "../team/TeamContext";
+import { personName } from "../../lib/users";
+import { ActorName } from "../../components/entity/ActorName";
 
 /** The contract's limit (`OrderNoteCreateRequest.note`): 1 to 500 characters, trimmed. */
 export const NOTE_MAX = 500;

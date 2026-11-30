@@ -17,7 +17,7 @@ const Page = bulkPickPage(SCENE_PATH);
 const WithAnotherBuildingsOrder = bulkPickPage("/warehouse-orders/bulk-pick?ids=103,109");
 
 const meta = {
-  title: "Pages/Warehouse/BulkPick/Reads",
+  title: "Pages/Warehouse Order/Bulk Pick/Reads",
   component: BulkPickPage,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: VIEWPORTS } },
   beforeEach: bulkPickScene,

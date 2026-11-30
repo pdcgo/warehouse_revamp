@@ -29,7 +29,7 @@ import {
 const Page = bulkPickPage(SCENE_PATH);
 
 const meta = {
-  title: "Pages/Warehouse/BulkPick/By product",
+  title: "Pages/Warehouse Order/Bulk Pick/By product",
   component: BulkPickPage,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: VIEWPORTS } },
   beforeEach: bulkPickScene,

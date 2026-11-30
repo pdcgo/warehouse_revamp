@@ -172,6 +172,9 @@ const PickQueuePage = lazy(() =>
 const PickOrderPage = lazy(() =>
   import("./pages/pick-order").then((m) => ({ default: m.PickOrderPage })),
 );
+const WarehouseOrderDetailPage = lazy(() =>
+  import("./pages/warehouse-order-detail").then((m) => ({ default: m.WarehouseOrderDetailPage })),
+);
 const BulkPickPage = lazy(() =>
   import("./pages/bulk-pick").then((m) => ({ default: m.BulkPickPage })),
 );
@@ -453,6 +456,10 @@ export const router = createBrowserRouter([
       // warehouse role reaches it: printing is a read, and a monitor's page moves nothing. A static segment, above `:orderId`.
       { path: "warehouse-orders/print", element: <PrintReceiptsPage /> },
       { path: "warehouse-orders/:orderId", element: <PickOrderPage /> },
+      // THE ORDER'S PAGE, as the building reads it (the-warehouse-order-has-its-own-page): its lines and racks, notes,
+      // timeline, shipping and record — no money. A read, so every warehouse role reaches it; the pick page above stays the
+      // crew's work page.
+      { path: "warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
       // ACCEPT RETURN (the-return-accept-page-is-accepted): the return warehouse's crew counts the parcel and racks its
       // sound units — a write, so a read-only role is turned away at the door.
       { path: "warehouse-orders/:orderId/accept-return", element: write(<OrderReturnAcceptPage />) },

@@ -23,7 +23,7 @@ import { DESKTOP, KAOS_HITAM, KAOS_PUTIH, KEMEJA, PHONE, SCENE_PATH, TOPI, VIEWP
 const Page = bulkPickPage(SCENE_PATH);
 
 const meta = {
-  title: "Pages/Warehouse/BulkPick",
+  title: "Pages/Warehouse Order/Bulk Pick",
   component: BulkPickPage,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: VIEWPORTS } },
   beforeEach: bulkPickScene,

@@ -1,37 +1,25 @@
+import { Navigate } from "react-router-dom";
+
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { SellerOrdersPage } from "./SellerOrders";
-import { WarehouseOrdersPage } from "./WarehouseOrders";
 
-// ONE ROUTE, TWO SCREENS — and the team decides which (owner, 2026-09-29).
+// `/orders` IS THE SELLING TEAM'S LIST. It is read from both ends (#151) — a selling team reads the orders it PLACED, a
+// warehouse the orders it has to SHIP — and the two were two screens chosen here by team type (owner, 2026-09-29,
+// the-two-ends-are-two-screens): the seller's rebuilt around the money, the warehouse keeping its old list.
 //
-// `/orders` is read from both ends (#151): a selling team reads the orders it PLACED, a warehouse
-// reads the orders it has to SHIP. That was one screen with a few columns swapped, until the owner
-// rebuilt the seller's around the money — the marketplace reference, total beli, the margin against
-// what the platform paid, the storefront's clock — and said of the other end: *"warehouse order list
-// page kembalikan, aku belum mau menyentuh itu, konteksnya beda soalnya"*.
+// THE WAREHOUSE'S OLD LIST IS RETIRED (owner, 2026-11-30, the-old-warehouse-list-is-retired). Its own screen has lived at
+// `/warehouse-orders` since 2026-11-09 and the warehouse's menu leads there; the old one was only reachable by typing
+// `/orders`. A warehouse team that does — an old bookmark, a link in a chat — lands on its list rather than a dead end.
 //
-// ⚠ AND THE CONTEXT REALLY IS DIFFERENT, which is why this is a split rather than a flag. Almost
-// nothing on the seller's row is a fact a picker acts on:
+// ⚠ A <Navigate>, not a loader redirect: which list is the TEAM's type, and a loader cannot read the team context.
 //
-//   ID Order · Tgl MP · Total MP · Beli · Margin    what a shop is owed and what it earned
-//   what to pick, from which shelf, and by when      what a crew is holding
-//
-// A warehouse showing another team's margin would also be showing it a number that is none of its
-// business. So the warehouse keeps the screen it had until its own is designed.
-//
-// ⚠ IT IS A JS BRANCH, NOT CSS. Same rule as the app shell (`layouts/Layout.tsx`): rendering both and
-// hiding one would mount two tables, two sets of queries and two of every `data-testid` the e2e reach
-// for.
-//
-// ⚠ THE TEAM TYPE, NOT A ROLE. Who you are inside a team does not change which list this is — a
-// warehouse admin and a warehouse picker both read the building's queue. Root and admin fall through
-// to the seller's screen, which is where the Tim column lives.
+// ⚠ THE TEAM TYPE, NOT A ROLE. Root and admin fall through to the seller's screen, which is where the Tim column lives.
 export function OrdersPage() {
   const { current } = useTeam();
 
   if (current?.teamType === TeamType.WAREHOUSE) {
-    return <WarehouseOrdersPage />;
+    return <Navigate to="/warehouse-orders" replace />;
   }
 
   return <SellerOrdersPage />;

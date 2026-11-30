@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import { Button, Card, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { ExternalLink, FileText, Image as ImageIcon } from "lucide-react";
 
-import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
-import { useOrderLabels } from "../../../features/orders/labels";
-import { useTeam } from "../../../features/team/TeamContext";
+import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
+import { useOrderLabels } from "./labels";
+import { useTeam } from "../team/TeamContext";
 
 // The shipping receipt attached to the order, when one was — the courier's slip or the marketplace's
 // PDF. Stays a CARD in the Info tab rather than becoming a Documents tab of its own (owner): an order

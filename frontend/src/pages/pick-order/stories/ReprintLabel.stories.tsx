@@ -39,7 +39,7 @@ const AtChangedBefore = Routed(`/warehouse-orders/${REPRINT.changedBeforeThePrin
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
-  title: "Pages/Order/PickOrderPage/ReprintLabel",
+  title: "Pages/Warehouse Order/Pick/ReprintLabel",
   component: PickOrderPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {

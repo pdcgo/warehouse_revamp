@@ -5,7 +5,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { users } from "../../../../.storybook/fixtures";
 import { OrderTimelineLogSchema } from "../../../gen/warehouse/selling/v1/order_pb";
-import { NotesSection, noteWriter } from "../components/NotesSection";
+import { NotesSection, noteWriter } from "../../../features/orders/NotesSection";
 import { AtCancelled, FULL, ORDER_DETAIL_META, SELLER, WAREHOUSE } from "./kit";
 
 // ONE ORDER — Catatan — the notes, newest first, and Add Note.
