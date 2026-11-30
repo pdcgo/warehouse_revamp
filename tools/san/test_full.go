@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -88,6 +89,10 @@ type fullOptions struct {
 	Workers  int      // e2e workers, each on its own database, ports and events project; 1 (the default) = one
 	Times    string   // an old e2e_batches.sh summary.txt to read per-spec times from
 	SharedDB bool     // the old single-database e2e on warehouse_test, :8081/:5175 — it blocks the live tree's runs
+
+	// Place is where the workers run (devConfig.Place: e2eSSH the e2e PC, e2eLocal this machine) — it picks their cap
+	// (workerCap, #164); empty is this machine's.
+	Place string
 }
 
 func (o fullOptions) skips(part string) bool {
@@ -241,7 +246,7 @@ func planFull(root string, opts fullOptions, now time.Time) (*fullPlan, error) {
 
 			frontends := []string{filepath.Join(root, "frontend"), filepath.Join(filepath.Dir(p.CopyDir))}
 
-			wp, err := planWorkers(root, specs, n, opts.Times, foreignPortBusy(frontends))
+			wp, err := planWorkers(root, specs, n, opts.Place, opts.Times, foreignPortBusy(frontends))
 			if err != nil {
 				return nil, err
 			}
@@ -356,6 +361,12 @@ func (p *fullPlan) print(out io.Writer, fp *Fingerprint, m *Measurement) {
 		"a failed check never is (a-file-that-fails-to-load-is-re-run-once)\n")
 	fmt.Fprintf(out, "  record       e2e_report/runs/<stamp>/ (run.json, summary.md, fingerprint.json, logs, failures/), latest.md\n")
 
+	if p.Batches != nil || p.Workers != nil {
+		fmt.Fprintf(out, "  html report  each e2e batch's blob (blob/<batch>.zip in the run's folder) merged at the end into ONE "+
+			"HTML report, %s, replacing the last run's; the blobs deleted (go run ./tools/san test report-html)\n",
+			filepath.ToSlash(htmlReportDir(p.Root)))
+	}
+
 	if p.Partial {
 		fmt.Fprintf(out, "  last green   NOT moved — a partial run (%s)\n", p.Why)
 	} else {
@@ -453,7 +464,20 @@ func linkNodeModules(src, dst string) (int, error) {
 			return os.MkdirAll(target, 0o755)
 		}
 
-		// A link inside node_modules (an npm workspace) is not followed: it could lead anywhere.
+		// A symlink is made again only where npm makes them — on Linux, node_modules/.bin/* (vite, playwright, …)
+		// and a workspace's links: relative, staying inside node_modules (the copy's own then). Any other link, and
+		// every link on Windows (junctions; .bin holds .cmd shims there), is not followed: it could lead anywhere.
+		if d.Type()&fs.ModeSymlink != 0 && runtime.GOOS != "windows" {
+			to, err := os.Readlink(p)
+			if err != nil || !linkStaysInside(src, p, to) {
+				return nil
+			}
+
+			n++
+
+			return os.Symlink(to, target)
+		}
+
 		if !d.Type().IsRegular() {
 			return nil
 		}
@@ -475,6 +499,22 @@ func linkNodeModules(src, dst string) (int, error) {
 	return n, err
 }
 
+// linkStaysInside says whether a symlink at path, pointing to target, is relative and resolves inside root — the kind
+// a copy may hold, since it leads into the copy itself (node_modules/.bin/vite → ../vite/bin/vite.js).
+func linkStaysInside(root, path, target string) bool {
+	if target == "" || filepath.IsAbs(target) || filepath.VolumeName(target) != "" ||
+		strings.HasPrefix(target, "/") || strings.HasPrefix(target, `\`) {
+		return false
+	}
+
+	rel, err := filepath.Rel(root, filepath.Join(filepath.Dir(path), target))
+	if err != nil {
+		return false
+	}
+
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
 // loadedBinary says whether a node_modules file is a program or native module a process LOADS (esbuild.exe, rollup's
 // .node — five files, ~18 MB). Those are copied, not linked: Windows refuses to delete any link of a file a process
 // has loaded, so a Vite running in the live tree meanwhile (its smoke, a dev server) pinned the copy's links and the
@@ -485,14 +525,27 @@ func loadedBinary(name string) bool {
 	return ext == ".exe" || ext == ".node" || ext == ".dll"
 }
 
+// ownLink says whether a link in a copy is one the copy made for itself: a symlink (never a junction) that stays
+// inside the copy.
+func ownLink(dir, p string, info fs.FileInfo) bool {
+	if info.Mode()&os.ModeSymlink == 0 || runtime.GOOS == "windows" {
+		return false
+	}
+
+	to, err := os.Readlink(p)
+
+	return err == nil && linkStaysInside(dir, p, to)
+}
+
 // isLink says whether an entry is a junction or symlink — Go reports a junction as irregular.
 func isLink(info fs.FileInfo) bool {
 	return info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0
 }
 
 // removeCopy deletes a frozen copy — only a folder carrying the copy marker, and none holding a
-// junction or symlink (a delete must never follow one into the live folder). Hard links are safe:
-// removing one leaves the live file as it was.
+// junction or symlink (a delete must never follow one into the live folder) — except a relative symlink that resolves
+// inside the copy (node_modules/.bin on Linux, made by linkNodeModules). Hard links are safe: removing one leaves the
+// live file as it was.
 func removeCopy(dir string) error {
 	_, err := os.Stat(filepath.Join(dir, copyMarker))
 	if err != nil {
@@ -507,7 +560,7 @@ func removeCopy(dir string) error {
 		}
 
 		info, err := os.Lstat(p)
-		if err == nil && p != dir && isLink(info) {
+		if err == nil && p != dir && isLink(info) && !ownLink(dir, p, info) {
 			links = append(links, p)
 		}
 
@@ -750,6 +803,11 @@ func runFull(ctx context.Context, root string, opts fullOptions, out io.Writer) 
 		rec.Stopped = "interrupted"
 	}
 
+	// The one HTML report (#165), merged while the copy (the files its snippets quote) still stands.
+	if rec.E2E != nil {
+		keepHTMLReport(ctx, copyFrontend, root, dir, htmlRunOf(rec, fullGreen(rec, plan)), out)
+	}
+
 	// The .proto files tested, kept for the next measurement — taken before the copy goes.
 	_ = copyDirFiles(filepath.Join(plan.CopyDir, "proto"), filepath.Join(dir, "proto"))
 
@@ -801,18 +859,7 @@ func finishFull(root string, rec *RunRecord, dir string, fp *Fingerprint, plan *
 	rec.Finished = time.Now()
 	rec.Secs = int(rec.Finished.Sub(rec.Started).Seconds())
 
-	green := rec.Stopped == ""
-	if plan.GoArgv != nil {
-		green = green && rec.Go.green()
-	}
-
-	if plan.Stories != nil {
-		green = green && rec.storiesGreen()
-	}
-
-	if plan.Batches != nil || plan.Workers != nil {
-		green = green && rec.E2E.green()
-	}
+	green := fullGreen(rec, plan)
 
 	rec.Green = green
 
@@ -862,6 +909,24 @@ func finishFull(root string, rec *RunRecord, dir string, fp *Fingerprint, plan *
 	}
 
 	return rec, err
+}
+
+// fullGreen is a full run's verdict: not stopped, and every part it planned green.
+func fullGreen(rec *RunRecord, plan *fullPlan) bool {
+	green := rec.Stopped == ""
+	if plan.GoArgv != nil {
+		green = green && rec.Go.green()
+	}
+
+	if plan.Stories != nil {
+		green = green && rec.storiesGreen()
+	}
+
+	if plan.Batches != nil || plan.Workers != nil {
+		green = green && rec.E2E.green()
+	}
+
+	return green
 }
 
 // holdLiveE2ELock writes one of the live tree's run locks (frontend/.e2e-lock.w1, or .e2e-lock for --shared-db) with

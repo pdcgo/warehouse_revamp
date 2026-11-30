@@ -166,6 +166,10 @@ func TestAcceptRunRefuses(t *testing.T) {
 }
 
 func TestAcceptRunMovesLastGreenToTheRunsFingerprint(t *testing.T) {
+	// Here, outside the runner: the e2e PC's go step runs inside it, whose SAN_E2E_IN_RUNNER makes the acceptance
+	// name the other PC instead (TestAcceptRunNamesWhereItReRan pins both).
+	t.Setenv(inRunnerEnv, "")
+
 	root, dir := acceptRepo(t, nil)
 	calls := map[string]int{}
 

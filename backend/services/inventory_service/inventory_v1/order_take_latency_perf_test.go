@@ -33,7 +33,8 @@ func TestPerf_OrderTakeLatency(t *testing.T) {
 // takeLatencyTables is every table the committed probe writes, children first; one absent (before the fold, the report
 // tables) is skipped.
 var takeLatencyTables = []string{
-	"inventory_stock_daily_changes", "inventory_door_daily_reports", "idempotency_order_check", "inventory_transaction_items",
+	"inventory_supplier_sold_totals", "inventory_stock_daily_changes", "inventory_door_daily_reports", "idempotency_order_check",
+	"inventory_transaction_items",
 	"batch_price_logs", "batch_logs", "product_placement_logs", "product_placements", "batches", "restock_problem_items",
 	"restock_logs", "restock_items", "restocks", "inventory_transactions", "placements",
 }

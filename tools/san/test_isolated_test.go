@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -55,13 +56,29 @@ func TestParseWorktreeList(t *testing.T) {
 func TestOtherCheckoutsLeavesOutItself(t *testing.T) {
 	defer func(f func(string) ([]string, error)) { worktreeRoots = f }(worktreeRoots)
 
-	worktreeRoots = func(string) ([]string, error) {
-		return []string{filepath.Clean("D:/pdcgo/warehouse_revamp"), filepath.Clean("D:/pdcgo/warehouse_revamp_e2e")}, nil
+	// The e2e PC (Linux): the same checkout however its path is written — a trailing slash, a "." — and a path
+	// differing only in case is ANOTHER checkout, as the file system has it.
+	dev, e2e, self := "/home/e2e/warehouse_revamp", "/home/e2e/warehouse_revamp_e2e", "/home/e2e/./warehouse_revamp_e2e/"
+
+	if runtime.GOOS == "windows" {
+		// Windows: any case, either slash — the drive letter too.
+		dev, e2e, self = "D:/pdcgo/warehouse_revamp", "D:/pdcgo/warehouse_revamp_e2e", "d:\\PDCGO\\warehouse_revamp_e2e"
 	}
 
-	got := otherCheckouts("d:\\PDCGO\\warehouse_revamp_e2e")
-	if len(got) != 1 || !sameCheckout(got[0], "D:/pdcgo/warehouse_revamp") {
-		t.Errorf("otherCheckouts = %q — want the dev checkout only", got)
+	worktreeRoots = func(string) ([]string, error) {
+		return []string{filepath.Clean(dev), filepath.Clean(e2e)}, nil
+	}
+
+	got := otherCheckouts(self)
+	if len(got) != 1 || !sameCheckout(got[0], dev) {
+		t.Errorf("otherCheckouts(%s) = %q — want the dev checkout only", self, got)
+	}
+
+	if runtime.GOOS != "windows" {
+		got = otherCheckouts("/home/e2e/Warehouse_revamp_e2e")
+		if len(got) != 2 {
+			t.Errorf("otherCheckouts = %q — on Linux a path in another case is another checkout", got)
+		}
 	}
 
 	worktreeRoots = func(string) ([]string, error) { return nil, errors.New("not a git repository") }

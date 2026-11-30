@@ -21,6 +21,10 @@ import (
 //	latest.md              the last result, and whether today's files are covered
 //	runs/<stamp>/          one full run: run.json, summary.md, fingerprint.json, the logs, failures/
 //	level2/<stamp>-<kind>/ one smoke or affected run
+//	html/                  THE Playwright HTML report: the last run's, any kind, whoever ran it — run.txt names it
+//	                       (test_html_report.go; the main checkout's, also for a run from the tester's worktree)
+//	html.new/, html.old/   a merge in progress and the report it replaces, for the instant of the swap
+//	html.lock              a merge and swap in progress (pid)
 //	slice_log.md           the files each slice changed (san test slice), so a failure traces to a slice
 //	slice_mark.json        the fingerprint at the last slice mark
 //	state.json             when the full run first became due (the overdue rule)

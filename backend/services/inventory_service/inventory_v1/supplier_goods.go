@@ -35,8 +35,10 @@ import (
 //	restock the distinct RESTOCK transactions that minted them; the newest batch is the last restock. A transfer-in
 //	        mints a batch with the supplier too, and is not a restock.
 //
-// Three aggregates keyed by (supplier, group key), merged here — each a plain GROUP BY over the supplier's batches
-// (`batches_supplier_idx`).
+// Three aggregates keyed by (supplier, group key), merged here. Ready and restocks are plain GROUP BYs over the
+// supplier's batches (`batches_supplier_idx`); the sold figures are read from the supplier's RUNNING SOLD TOTALS
+// (`inventory_supplier_sold_totals`, a-supplier-keeps-running-sold-totals) — the same three figures, kept by every take
+// and every rollback in its own stock transaction, so a read no longer re-adds every order line (soldFromTotals).
 //
 // ── One warehouse ───────────────────────────────────────────────────────────────────────────────
 //
@@ -65,7 +67,7 @@ func (s *Service) SupplierGoods(
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
-	err = rows.sold(db, key, ids)
+	err = rows.sold(db, ids)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -204,54 +206,78 @@ func (r *supplierGoodsRows) restocks(db *gorm.DB, key string, ids []uint64) erro
 	return nil
 }
 
-// sold — the order rows of the supplier's batches. A cancel rolls its take back with flipped rows, so per transaction
-// the rows net to 0: an order is a transaction whose rows still net below 0, and the last order the newest take row
-// of one. Netting per transaction needs no join to inventory_transactions, and the LATERAL reads batch_logs through
-// its (batch_id, id) index one batch at a time — a plain join (or a LATERAL the planner pulls up) hashed the whole of
-// batch_logs; the OFFSET 0 keeps it a per-batch lookup.
-func (r *supplierGoodsRows) sold(db *gorm.DB, key string, ids []uint64) error {
-	var scans []struct {
-		SupplierID uint64
-		K          uint64
-		Sold       int64
-		Orders     int64
-		LastOrder  *time.Time
+// supplierSoldScan is one (supplier, group key)'s sold figures: units, orders and the newest order still standing.
+type supplierSoldScan struct {
+	SupplierID uint64
+	K          uint64
+	Sold       int64
+	Orders     int64
+	LastOrder  *time.Time
+}
+
+// supplierGoodsSold is the sold read SupplierGoods runs: soldFromTotals. A variable only so that the equality and
+// timing tests can run the REAL handler over the old ledger read too (export_test.go WithSupplierGoodsSold).
+var supplierGoodsSold = soldFromTotals
+
+// soldTotalsGrain is the totals' column a group keys by, and the order counter of its grain. *dari N transaksi* counts
+// an ORDER once per supplier (or store), however many of its products it took — so the supplier and the warehouse group
+// sum `orders_supplier` (an order counted once per supplier and warehouse; a take draws in ONE warehouse, so the
+// warehouses add up to the supplier's whole), the store group sums `orders_store`. Constants per group, never caller
+// text, so they are safe to splice into the SELECT; the group was checked by supplierGoodsKey.
+func soldTotalsGrain(group inventoryv1.SupplierGoodsGroup) (key, orders string) {
+	switch group {
+	case inventoryv1.SupplierGoodsGroup_SUPPLIER_GOODS_GROUP_STORE:
+		return "store_id", "orders_store"
+	case inventoryv1.SupplierGoodsGroup_SUPPLIER_GOODS_GROUP_WAREHOUSE:
+		return "warehouse_id", "orders_supplier"
 	}
 
-	inWarehouse := ""
-	args := []any{string(inventory_service_models.TxOrder), ids}
+	return "0", "orders_supplier"
+}
 
-	if r.warehouseID > 0 {
-		inWarehouse = " AND b.warehouse_id = ?"
-		args = append(args, r.warehouseID)
+// soldFromTotals — Terjual, *dari N transaksi* and *Pesanan terakhir* per (supplier, group key), from the running sold
+// totals (inventory 00066, kept by inventory_ledgers/sold_totals.go): per supplier × store × product × warehouse the
+// units the standing orders took, the orders counted at three grains, and the newest standing order. Summed over the
+// group's keys — under the chip, that warehouse's rows only — by the table's primary key (supplier first): a supplier's
+// few hundred rows, never its order lines. The figures are the old ledger read's exactly (it netted every order
+// transaction's `order` rows on the supplier's batches; the equality tests keep it verbatim): a key whose every order
+// was rolled back keeps a row of zeros, as the old read kept a row netting to 0.
+func soldFromTotals(
+	db *gorm.DB,
+	group inventoryv1.SupplierGoodsGroup,
+	warehouseID uint64,
+	ids []uint64,
+) ([]supplierSoldScan, error) {
+	key, orders := soldTotalsGrain(group)
+
+	query := db.
+		Table(inventory_service_models.SupplierSoldTotal{}.TableName()).
+		Select("supplier_id, "+key+" AS k, SUM(sold_units) AS sold, SUM("+orders+") AS orders, MAX(last_order_at) AS last_order").
+		Where("supplier_id IN ?", ids)
+
+	if warehouseID > 0 {
+		query = query.Where("warehouse_id = ?", warehouseID)
 	}
 
-	err := db.
-		Raw(`
-			SELECT supplier_id, k,
-			       -SUM(net) AS sold,
-			       COUNT(*) FILTER (WHERE net < 0) AS orders,
-			       MAX(taken_at) FILTER (WHERE net < 0) AS last_order
-			FROM (
-				SELECT b.supplier_id, `+key+` AS k, l.transaction_id,
-				       SUM(l.change_count) AS net,
-				       MAX(l.created_at) FILTER (WHERE l.change_count < 0) AS taken_at
-				FROM batches b
-				CROSS JOIN LATERAL (
-					SELECT transaction_id, change_count, created_at
-					FROM batch_logs
-					WHERE batch_id = b.id AND change_type = ?
-					OFFSET 0
-				) l
-				WHERE b.supplier_id IN ?`+inWarehouse+`
-				GROUP BY b.supplier_id, k, l.transaction_id
-			) per_order
-			GROUP BY supplier_id, k
-			ORDER BY supplier_id, k`, args...).
+	var scans []supplierSoldScan
+
+	err := query.
+		Group("supplier_id, k").
+		Order("supplier_id, k").
 		Scan(&scans).
 		Error
 	if err != nil {
-		return fmt.Errorf("supplier goods sold: %w", err)
+		return nil, fmt.Errorf("supplier goods sold: %w", err)
+	}
+
+	return scans, nil
+}
+
+// sold — the sold figures of the group's keys (supplierGoodsSold), merged into the rows.
+func (r *supplierGoodsRows) sold(db *gorm.DB, ids []uint64) error {
+	scans, err := supplierGoodsSold(db, r.group, r.warehouseID, ids)
+	if err != nil {
+		return err
 	}
 
 	for _, sc := range scans {

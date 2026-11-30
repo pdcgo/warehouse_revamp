@@ -13,6 +13,7 @@ import (
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_testdb"
+	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_ledgers"
 	inventory_v1 "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 )
 
@@ -115,6 +116,22 @@ func sgSell(t *testing.T, f sgFixture, team, warehouse, product uint64, qty int6
 	return res.Msg.GetTransactionId()
 }
 
+// sgSellAt is sgSell on the stock writes' clock (inventory_ledgers.WithNow): the take's rows — and the running sold
+// totals its stock transaction keeps beside them — carry `at`, as a take made then does.
+func sgSellAt(t *testing.T, f sgFixture, team, warehouse, product uint64, qty int64, key string, at time.Time) uint64 {
+	t.Helper()
+
+	res, err := f.svc.OrderTransactionCreate(inventory_ledgers.WithNow(ctxUser(8), at), connect.NewRequest(&inventoryv1.OrderTransactionCreateRequest{
+		TeamId: team, IdempotencyKey: key, WarehouseId: warehouse,
+		Lines: []*inventoryv1.OrderTransactionLine{{ProductId: product, Quantity: qty}},
+	}))
+	if err != nil {
+		t.Fatalf("take %s: %v", key, err)
+	}
+
+	return res.Msg.GetTransactionId()
+}
+
 func sgCancel(t *testing.T, f sgFixture, team uint64, key string) {
 	t.Helper()
 
@@ -123,16 +140,6 @@ func sgCancel(t *testing.T, f sgFixture, team uint64, key string) {
 	}))
 	if err != nil {
 		t.Fatalf("release %s: %v", key, err)
-	}
-}
-
-// sgStamp dates a transaction's batch rows — the whole test is one database transaction, so NOW() never moves.
-func sgStamp(t *testing.T, db *gorm.DB, transactionID uint64, at time.Time) {
-	t.Helper()
-
-	err := db.Exec("UPDATE batch_logs SET created_at = ? WHERE transaction_id = ?", at, transactionID).Error
-	if err != nil {
-		t.Fatalf("stamp transaction %d: %v", transactionID, err)
 	}
 }
 
@@ -283,14 +290,12 @@ func TestSupplierGoods_OneWarehouseOnly(t *testing.T) {
 func TestSupplierGoods_TheLastOrderSkipsACancelledOne(t *testing.T) {
 	f := sgStocked(t)
 
-	kept := sgSell(t, f, sgMelati, sgGudang5, sgKaos, 1, "sg-1")
-	cancelled := sgSell(t, f, sgMelati, sgGudang5, sgKaos, 1, "sg-2")
-	sgCancel(t, f, sgMelati, "sg-2")
-
-	// 23:30 WIB on 1 Nov is 16:30 UTC — the instant travels, the screen names the Jakarta day.
+	// 23:30 WIB on 1 Nov is 16:30 UTC — the instant travels, the screen names the Jakarta day. The takes are made on the
+	// stock writes' clock, so the ledger rows and the running sold totals both carry their day.
 	keptAt := time.Date(2026, 11, 1, 23, 30, 0, 0, sgJakarta)
-	sgStamp(t, f.db, kept, keptAt)
-	sgStamp(t, f.db, cancelled, time.Date(2026, 11, 5, 9, 0, 0, 0, sgJakarta))
+	sgSellAt(t, f, sgMelati, sgGudang5, sgKaos, 1, "sg-1", keptAt)
+	sgSellAt(t, f, sgMelati, sgGudang5, sgKaos, 1, "sg-2", time.Date(2026, 11, 5, 9, 0, 0, 0, sgJakarta))
+	sgCancel(t, f, sgMelati, "sg-2")
 
 	restockAt := time.Date(2026, 10, 20, 8, 0, 0, 0, sgJakarta)
 	err := f.db.Exec("UPDATE batches SET created_at = ? WHERE supplier_id = ?", restockAt, sgSumber).Error

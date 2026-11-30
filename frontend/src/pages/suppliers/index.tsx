@@ -7,6 +7,7 @@ import { rpcError } from "../../api/clients";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { canManageSuppliers } from "../../lib/roles";
 import { ChannelTypes } from "../../features/suppliers/ChannelTypes";
 import {
   type ManagedSupplier,
@@ -81,8 +82,10 @@ export function SuppliersPage() {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const canManage = current?.teamType === TeamType.SELLING;
-  // canManage also decides what the list READS (the filters, the figures); the writes need canWrite as well.
-  const mayWrite = canManage && canWrite(current);
+  // canManage also decides what the list READS (the filters, the figures); the writes need canWrite as well, and a role
+  // the supplier writes take (canManageSuppliers — the CS reads the suppliers and keeps none, #159: the page offered it
+  // New Supplier, Edit and Delete, which SupplierCreate / Update / Delete refuse it).
+  const mayWrite = canManage && canWrite(current) && canManageSuppliers(current?.role);
 
   // THE FILTERS AND THE SORT LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back from a supplier,
   // opens the same narrowed list.

@@ -1,6 +1,12 @@
 # SupplierIDsByFigure — performance audit
 
-**Verdict:** 🟡 Terjual's band **≈ 0.27–0.30 s** at 1 000 000 order rows since 2026-11-15 — read from inventory's daily
+**Since 2026-11-28 (#132):** 🟢 Terjual's band reads the running sold totals
+([a-supplier-keeps-running-sold-totals](../../../../docs/business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals)) —
+`SUM(sold_units)` per supplier over `inventory_supplier_sold_totals`, one row per supplier × store × product × warehouse
+that ever sold — **≈ 8 ms** at 1.13 M order rows against the fold's ≈ 0.26–0.37 s on the same seed, the same ids (finding
+1). Siap untouched.
+
+**Verdict (2026-11-15):** 🟡 Terjual's band **≈ 0.27–0.30 s** at 1 000 000 order rows since 2026-11-15 — read from inventory's daily
 stock fold (`inventory_stock_daily_changes`) instead of the order ledger
 ([the-terjual-band-reads-the-daily-sold-fold](../../../../docs/business/supplier/context_decision.md#the-terjual-band-reads-the-daily-sold-fold)),
 the same ids, supplier for supplier; still one pass over every `order` row of the fold, whatever the band, on a seed that
@@ -43,7 +49,7 @@ per supplier → `Gather Merge` → the `HAVING`. No index helps: every row of t
 
 ## Findings
 
-### 1. Terjual is all-time, so a band reads the whole order ledger
+### 1. Terjual is all-time, so a band reads the whole order ledger ✅ fixed 2026-11-28 (#132)
 
 The figure is every unit ever sold, a cancel counted back, so the statement aggregates every `order` row of
 `batch_logs` per supplier before the `HAVING` can cut — its cost grows with the ledger, not with the band or the page.
@@ -65,6 +71,25 @@ still a full pass over the fold's `order` rows: that grows with distinct sale-da
 `(supplier_id, change_type, warehouse_id)` was probed (the decision's probe) and made the band slower (312 ms) — not added. The running totals
 stay parked for `SupplierGoods`.
 
+**→ Applied 2026-11-28, the recommendation itself** (#116 P1 the totals, #132 the read —
+[a-supplier-keeps-running-sold-totals](../../../../docs/business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals)):
+the Sold branch sums `sold_units` of `inventory_supplier_sold_totals` per supplier — rows that grow with a supplier's
+store × product × warehouse keys, not with orders or sale-days; over every warehouse, as before. Kept because faster:
+`TestPerf_SoldTotals_Reads` (`supplier_sold_totals_reads_perf_test.go`, `-tags perfaudit`) on the #116 probe's seed —
+1 132 200 `order` rows, 968 257 fold rows, 37 002 totals rows, 1 802 suppliers — the fold query kept verbatim
+(`sstOldFoldBand`, `supplier_sold_totals_test.go`) against production, old → new → new → old, medians of 5 after a
+warm-up, 3 processes; min–max of the medians:
+
+| band | before — the fold | after — the totals |
+| --- | --- | --- |
+| Terjual ≥ 500 (the complement of `< 500`) | 298–366 ms | **7.6–8.9 ms** |
+| Terjual 500–1.000 | 272–316 ms | **7.6–8.7 ms** |
+| Terjual 2.500–5.000 | 256–276 ms | **7.8–8.2 ms** |
+
+The same ids at volume for every pill's question and 0–∞ (1 802 suppliers): ledger = fold = totals. Plan: `Seq Scan on
+inventory_supplier_sold_totals` (37 002 rows, 457 buffers, all hit) → HashAggregate per supplier → the `HAVING`, 8.6 ms —
+no join, no index needed.
+
 ### 2. Siap is fine
 
 `SUM(stock_count)` over the batches still holding stock, grouped by supplier — ≈ 50–60 ms at 200 000 batches.
@@ -74,4 +99,5 @@ stay parked for `SupplierGoods`.
 | Date | Median (Terjual 500–1.000 · Siap 50–100) | Statements | Change |
 | --- | --- | --- | --- |
 | 2026-11-07 | 585 ms (902 ms colder) · 58 ms | 1 | first audit — the band from the `order` rows of `batch_logs` joined to `batches` |
+| 2026-11-28 | **272–316 → 7.6–8.7 ms** (the fold and the totals on one seed — the #116 probe's, 1.13 M order rows — three processes; ≥ 500: 298–366 → 7.6–8.9 ms) · — (untouched) | 1 | Terjual reads the running sold totals (`inventory_supplier_sold_totals`, #132) — [a-supplier-keeps-running-sold-totals](../../../../docs/business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals); same ids at volume and on every fixture (the fold and the ledger queries kept verbatim) |
 | 2026-11-15 | **481–487 → 272–282 ms** (old and new on one seed, two processes) · 49–50 ms | 1 | Terjual reads the daily stock fold (`inventory_stock_daily_changes`) — [the-terjual-band-reads-the-daily-sold-fold](../../../../docs/business/supplier/context_decision.md#the-terjual-band-reads-the-daily-sold-fold); same ids (0 of 1 801 suppliers differ at volume; the equality tests); Siap untouched |

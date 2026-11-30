@@ -442,11 +442,14 @@ export const batchStubService: Partial<ServiceImpl<typeof InventoryService>> = {
   },
 
   stockHistory(req) {
-    // Without a batch: the story's product history (productHistoryForStory), narrowed to a kind as the server narrows it.
+    // Without a batch: the story's product history (productHistoryForStory), narrowed to the kinds asked as the server
+    // narrows it — the one `kind` and the several `kinds` together (askedKinds, stock_history.go), none = every kind.
     if (!req.filter?.batchId) {
-      const asked = req.filter?.kind ?? MovementKind.UNSPECIFIED;
+      const asked = [req.filter?.kind ?? MovementKind.UNSPECIFIED, ...(req.filter?.kinds ?? [])].filter(
+        (k) => k !== MovementKind.UNSPECIFIED,
+      );
       const mine = (productHistoryNow?.get((req.filter?.productId ?? 0n).toString()) ?? []).filter(
-        (m) => asked === MovementKind.UNSPECIFIED || kindReaches(asked, m.kind),
+        (m) => asked.length === 0 || asked.some((k) => kindReaches(k, m.kind)),
       );
       const { rows: page, pageInfo } = pageOf(mine, req.page);
       const mapData: Record<string, object> = {};

@@ -33,6 +33,7 @@ import (
 // Parents' children cascade; the ledgers are listed children first.
 var orderRaceTables = []string{
 	"orders",
+	"inventory_supplier_sold_totals",
 	"inventory_stock_daily_changes",
 	"inventory_door_daily_reports",
 	"order_drafts",

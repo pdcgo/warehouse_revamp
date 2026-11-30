@@ -1,0 +1,241 @@
+# The stable build — a-stable-build-is-app-development-exe-in-bin (docs/technical/development/workflow_decision.md).
+#
+#   go run ./tools/san pipeline run ./pipeline/stable.yaml
+#
+# ONE app_development.exe in bin/stable/ with the frontend's production build inside, serving the API and the screens
+# on its own port beside the dev server — built from a COMMIT exported out of git (HEAD by default, never the working
+# tree's edits), on its own database and Pub/Sub project. It runs only when someone runs this command.
+#
+# It NEVER creates, migrates or seeds the database (owner, "B"): the preflight stops before anything is swapped and
+# prints the commands when the database is missing or lacks a migration the commit carries.
+#
+# Settings — each can be set by the caller, e.g. STABLE_COMMIT=<sha> go run ./tools/san pipeline run …:
+#   STABLE_COMMIT          HEAD               the commit to build (any name `git rev-parse` takes)
+#   STABLE_PORT            8095               the exe's port: the API, /mcp, the documents and the screens
+#   STABLE_DATABASE        warehouse_stable   on the docker-compose Postgres (POSTGRES_HOST/PORT/USER/PASSWORD as san reads them)
+#   STABLE_PUBSUB_PROJECT  warehouse-stable   its own emulator project: no dev event reaches it, none of its reaches dev
+#
+# What it leaves: bin/stable/app_development.exe (running, detached), prev/ (the exe it replaced), COMMIT, app.log,
+# app.pid, stable.env + start.cmd (its settings), data/documents/, and .build/<sha>/ (the export it was built from).
+name: stable
+jobs:
+  export:
+    steps:
+      # The settings this run resolves, written for the later steps (each step is its own bash).
+      - run: |
+          set -euo pipefail
+          mkdir -p bin/stable
+          commit="${STABLE_COMMIT:-HEAD}"
+          sha=$(git rev-parse --verify --quiet "$commit^{commit}") || { echo "✗ STABLE_COMMIT=$commit names no commit"; exit 1; }
+          db="${STABLE_DATABASE:-warehouse_stable}"
+          case "$db" in
+            postgres|warehouse_test*) echo "✗ STABLE_DATABASE=$db is the dev or a test database — the stable build has its own"; exit 1 ;;
+          esac
+          port="${STABLE_PORT:-8095}"
+          url="http://localhost:$port"
+          pg_password="${POSTGRES_PASSWORD:-password}"
+          shown_password=password
+          [ -z "${POSTGRES_PASSWORD:-}" ] || shown_password='<your POSTGRES_PASSWORD>'
+          dsn="host=${POSTGRES_HOST:-localhost} port=${POSTGRES_PORT:-5433} user=${POSTGRES_USER:-user} password=$pg_password dbname=$db sslmode=disable"
+          {
+            echo "# Written by pipeline/stable.yaml's first step — this run's settings, sourced by every later step."
+            printf 'ROOT=%q\n' "$PWD"
+            printf 'SHA=%q\nSHORT=%q\n' "$sha" "${sha:0:12}"
+            printf 'STABLE_DIR=%q\nBUILD=%q\nEXPORT=%q\n' "$PWD/bin/stable" "$PWD/bin/stable/.build" "$PWD/bin/stable/.build/$sha"
+            printf 'PORT=%q\nURL=%q\nDB=%q\n' "$port" "$url" "$db"
+            printf 'PROJECT=%q\n' "${STABLE_PUBSUB_PROJECT:-warehouse-stable}"
+            printf 'DSN=%q\n' "$dsn"
+            printf 'SHOWN_DSN=%q\n' "${dsn/password=$pg_password /password=$shown_password }"
+            printf 'PG_CONTAINER=%q\nPG_USER=%q\n' "${STABLE_PG_CONTAINER:-warehouse_revamp_postgres}" "${POSTGRES_USER:-user}"
+            cat <<'EOF'
+          # unlink_modules <frontend dir>: takes away the node_modules JUNCTION there and nothing it points at. Deleting
+          # THROUGH it (rm -rf of the build folder) would empty the live frontend/node_modules — so it goes first.
+          unlink_modules() {
+            local nm="$1/node_modules"
+            [ -e "$nm" ] || return 0
+            local w
+            w=$(cygpath -w "$nm")
+            powershell.exe -NoProfile -NonInteractive -Command "if ((Get-Item -LiteralPath '$w' -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { [System.IO.Directory]::Delete('$w') }"
+            if [ -e "$nm" ] && powershell.exe -NoProfile -NonInteractive -Command "exit -not ((Get-Item -LiteralPath '$w' -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)"; then
+              echo "✗ $nm is still a junction — not removing anything"
+              return 1
+            fi
+          }
+          EOF
+          } > bin/stable/run_settings.sh
+          source bin/stable/run_settings.sh
+          echo "commit $SHA ($commit) → $URL, database $DB, events project $PROJECT"
+      # Clean the build folder — junctions first — and export the commit into it.
+      - run: |
+          set -euo pipefail
+          source bin/stable/run_settings.sh
+          git cat-file -e "$SHA:backend/cmd/app_development/stable/embed_stable.go" 2>/dev/null || {
+            echo "✗ commit $SHORT has no stable build (backend/cmd/app_development/stable/) — it predates it; build a later commit"
+            exit 1
+          }
+          for fe in "$BUILD"/*/frontend; do
+            [ -d "$fe" ] && unlink_modules "$fe"
+          done
+          rm -rf "$BUILD"/*/
+          mkdir -p "$EXPORT"
+          git archive --format=tar "$SHA" | tar -x -C "$EXPORT"
+          echo "exported $SHORT into bin/stable/.build/$SHA/"
+          # git archive leaves every submodule folder EMPTY: fill each from its own repo, at the commit this one records.
+          while read -r _ path; do
+            link=$(git ls-tree "$SHA" -- "$path" | awk '$2 == "commit" { print $3 }')
+            if [ -z "$link" ]; then
+              echo "  $path: no submodule at $SHORT — skipped"
+              continue
+            fi
+            git -C "$path" cat-file -e "$link^{commit}" 2>/dev/null || {
+              echo "✗ $path lacks commit $link — run: git submodule update --init $path"
+              exit 1
+            }
+            mkdir -p "$EXPORT/$path"
+            git -C "$path" archive --format=tar "$link" | tar -x -C "$EXPORT/$path"
+            echo "  $path @ ${link:0:12}"
+          done < <(git config --blob "$SHA:.gitmodules" --get-regexp '^submodule\..*\.path$' 2>/dev/null || true)
+
+  # The database must exist and hold every migration the commit carries. Read-only: it is never created, migrated or
+  # seeded here.
+  preflight:
+    needs: [export]
+    steps:
+      - run: |
+          set -euo pipefail
+          source bin/stable/run_settings.sh
+          ask() { docker exec -i "$PG_CONTAINER" psql -U "$PG_USER" -d "$DB" -At -v ON_ERROR_STOP=1 -c "$1"; }
+          if ! out=$(ask 'SELECT 1' 2>&1); then
+            if grep -q "database \"$DB\" does not exist" <<<"$out"; then
+              echo "✗ the stable database $DB does not exist."
+              echo "  The pipeline never creates, migrates or seeds it. Once, by hand — then run the pipeline again:"
+              echo "    docker exec -i $PG_CONTAINER psql -U $PG_USER -d postgres -c \"CREATE DATABASE $DB\""
+              echo "    go run ./tools/san migrate up-all --dsn \"$SHOWN_DSN\""
+              echo "    go run ./tools/san seed dev --dsn \"$SHOWN_DSN\""
+              echo "    go run ./tools/san seed categories --dsn \"$SHOWN_DSN\""
+              exit 1
+            fi
+            echo "✗ cannot read $DB on $PG_CONTAINER: $out"
+            exit 1
+          fi
+          pending=()
+          services=0
+          for dir in "$EXPORT"/backend/services/*/db_migrations; do
+            svc=$(basename "$(dirname "$dir")")
+            files=$(ls "$dir" | grep -E '^[0-9]+_.*\.(sql|go)$' || true)
+            [ -n "$files" ] || continue
+            services=$((services + 1))
+            applied=$(ask "SELECT version_id FROM (SELECT DISTINCT ON (version_id) version_id, is_applied FROM ${svc}_version ORDER BY version_id, id DESC) v WHERE is_applied" 2>/dev/null || true)
+            for f in $files; do
+              v=$((10#${f%%_*}))
+              grep -qx "$v" <<<"$applied" || pending+=("$svc ${f%%_*}")
+            done
+          done
+          if [ "${#pending[@]}" -gt 0 ]; then
+            echo "✗ $DB lacks ${#pending[@]} migration(s) that commit $SHORT carries:"
+            printf '    %s\n' "${pending[@]}"
+            echo "  The pipeline never migrates. Migrate it by hand — then run the pipeline again:"
+            echo "    go run ./tools/san migrate up-all --dsn \"$SHOWN_DSN\""
+            exit 1
+          fi
+          echo "✓ $DB holds every migration of $SHORT ($services services)"
+
+  # The frontend's production build, calling the server that loaded it, copied into the EXPORT's embed folder.
+  frontend:
+    needs: [preflight]
+    steps:
+      - run: |
+          set -euo pipefail
+          source bin/stable/run_settings.sh
+          fe="$EXPORT/frontend"
+          if [ -d frontend/node_modules ] && [ "$(git rev-parse "$SHA:frontend/package-lock.json")" = "$(git hash-object frontend/package-lock.json)" ]; then
+            trap 'unlink_modules "$fe"' EXIT
+            powershell.exe -NoProfile -NonInteractive -Command "New-Item -ItemType Junction -Path '$(cygpath -w "$fe/node_modules")' -Target '$(cygpath -w "$ROOT/frontend/node_modules")' | Out-Null"
+            echo "node_modules: a junction to the live frontend/node_modules (the same package-lock.json)"
+          else
+            echo "node_modules: npm ci (the commit's package-lock.json is not the live one)"
+            (cd "$fe" && npm ci --no-audit --no-fund)
+          fi
+          (cd "$fe" && VITE_API_URL=same-origin VITE_CACHE_DIR="$fe/.vite-cache" npm run build)
+          unlink_modules "$fe"
+          trap - EXIT
+          web="$EXPORT/backend/cmd/app_development/stable/web"
+          rm -rf "$web"
+          mkdir -p "$web"
+          cp -R "$fe/dist/." "$web/"
+          echo "✓ frontend built with VITE_API_URL=same-origin, $(find "$web" -type f | wc -l) files in backend/cmd/app_development/stable/web/"
+
+  # The exe, from the export's root: the screens embedded (-tags stable), the commit stamped. And the commit's own san,
+  # for its events.
+  build:
+    needs: [frontend]
+    steps:
+      - run: |
+          set -euo pipefail
+          source bin/stable/run_settings.sh
+          cd "$EXPORT"
+          go build -tags stable -trimpath \
+            -ldflags "-X github.com/pdcgo/warehouse_revamp/backend/cmd/app_development/stable.Commit=$SHA" \
+            -o "$(cygpath -m "$STABLE_DIR")/app_development.new.exe" ./backend/cmd/app_development
+          echo "✓ bin/stable/app_development.new.exe — commit $SHA"
+      - run: |
+          set -euo pipefail
+          source bin/stable/run_settings.sh
+          cd "$EXPORT"
+          go build -trimpath -o "$(cygpath -m "$BUILD")/san.exe" ./tools/san
+          echo "✓ bin/stable/.build/san.exe — the commit's san"
+
+  # Its own topics and PUSH subscriptions on the emulator, pushing to its own port. Idempotent — not a migration.
+  events:
+    needs: [build]
+    steps:
+      - run: |
+          set -euo pipefail
+          source bin/stable/run_settings.sh
+          timeout 180 "$BUILD/san.exe" pubsub ensure --project "$PROJECT" --emulator --push-base-url "http://host.docker.internal:$PORT"
+
+  # Stop the running stable exe (only that one), keep it in prev/, put the new one in place, start it detached.
+  swap:
+    needs: [events]
+    steps:
+      - run: |
+          set -euo pipefail
+          source bin/stable/run_settings.sh
+          mkdir -p "$STABLE_DIR/data/documents"
+          {
+            echo "# The stable exe's settings — written by pipeline/stable.yaml, read by its swap step into start.cmd."
+            echo "ADDR=localhost:$PORT"
+            echo "DATABASE_URL=$DSN"
+            echo "ALLOWED_ORIGINS=$URL"
+            echo "INTERNAL_BASE_URL=$URL"
+            echo "PUBLIC_URL=$URL"
+            echo "APP_URL=$URL"
+            echo "DOCUMENT_BASE_URL=$URL/local-storage"
+            echo "DOCUMENT_STORAGE_DIR=$(cygpath -w "$STABLE_DIR/data/documents")"
+            echo "PUBSUB_PROJECT=$PROJECT"
+            echo "PUBSUB_EMULATOR_HOST=${PUBSUB_EMULATOR_HOST:-localhost:8085}"
+            echo "REDIS_ADDR="
+          } > "$STABLE_DIR/stable.env"
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File pipeline/stable/swap.ps1 \
+            -Dir "$(cygpath -w "$STABLE_DIR")" -Port "$PORT" -Commit "$SHA"
+
+  # It answers /healthz with the new commit.
+  health:
+    needs: [swap]
+    steps:
+      - run: |
+          set -euo pipefail
+          source bin/stable/run_settings.sh
+          want="{\"commit\":\"$SHA\"}"
+          body=
+          for _ in $(seq 1 90); do
+            body=$(curl -fsS --max-time 2 "$URL/healthz" 2>/dev/null || true)
+            if [ "$body" = "$want" ]; then
+              echo "✓ the stable build is up: $URL — commit $SHA"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "✗ $URL/healthz never answered commit $SHORT (last answer: ${body:-none}). The end of bin/stable/app.log:"
+          tail -n 20 "$STABLE_DIR/app.log" || true
+          exit 1

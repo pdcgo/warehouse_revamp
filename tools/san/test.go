@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -27,6 +26,7 @@ import (
 //	go run ./tools/san test smoke       run the smoke set (~5 flows, under 5 min)
 //	go run ./tools/san test full        the full go test, Storybook and e2e on a frozen copy
 //	go run ./tools/san test report      latest.md and the recent runs
+//	go run ./tools/san test report-html the one Playwright HTML report — the last run's: its run.txt, then served
 //	go run ./tools/san test slice       log the files this slice changed
 //	go run ./tools/san test accept-run  make an ended full run the baseline when it only failed to LOAD files
 //
@@ -42,6 +42,7 @@ func testCommand() *cli.Command {
 			testSmokeCommand(),
 			testFullCommand(),
 			testReportCommand(),
+			testReportHTMLCommand(),
 			testSliceCommand(),
 			testAcceptRunCommand(),
 		},
@@ -207,8 +208,9 @@ func testAffectedCommand() *cli.Command {
 
 			if remote && cmd.Bool("run") && !cmd.Bool("dry-run") {
 				fmt.Fprintf(out, "→ %d changed files (%s), traced and run on the other PC\n", len(changed), source)
+				remoteIgnoresIsolated(isolated, out)
 
-				return runRemote(ctx, root, cfg, remoteRequest{Kind: "affected", Args: affectedRemoteArgs(changed, isolated),
+				return sendRemote(ctx, root, cfg, remoteRequest{Kind: "affected", Args: affectedRemoteArgs(changed),
 					Commit: cmd.String("commit")}, out)
 			}
 
@@ -246,7 +248,7 @@ func testAffectedCommand() *cli.Command {
 				wholeSpecs = append(wholeSpecs, s)
 			}
 
-			sort.Strings(wholeSpecs)
+			sortSpecs(wholeSpecs)
 
 			// Each batch is capped by the estimate of the specs it runs whole, as a full run's are (#75).
 			times, err := estimateSpecTimes(root, wholeSpecs, "",
@@ -363,12 +365,9 @@ func testSmokeCommand() *cli.Command {
 			}
 
 			if remote && !cmd.Bool("dry-run") {
-				var args []string
-				if isolated {
-					args = append(args, "--isolated")
-				}
+				remoteIgnoresIsolated(isolated, out)
 
-				return runRemote(ctx, root, cfg, remoteRequest{Kind: "smoke", Args: args, Commit: cmd.String("commit")}, out)
+				return sendRemote(ctx, root, cfg, remoteRequest{Kind: "smoke", Commit: cmd.String("commit")}, out)
 			}
 
 			applyLocalHeadless(cfg)
@@ -426,8 +425,11 @@ func testFullCommand() *cli.Command {
 			&cli.StringSliceFlag{Name: "go", Usage: "only these go packages (./backend/services/x/...) — partial"},
 			&cli.StringSliceFlag{Name: "skip", Usage: "skip a part: go, stories or e2e — partial"},
 			&cli.IntFlag{Name: "workers", Value: defaultWorkers, Usage: "e2e workers, each with its own database (a " +
-				"clone of a template), API and UI ports and events project — 1 (the default) runs the name-ordered " +
-				"batches on warehouse_test_w1, :8181/:5181, so the live tree's tests go on beside it"},
+				"clone of a template), API and UI ports and events project — default: development.yaml's worker_test " +
+				"of the place it runs (the other PC's ssh.worker_test, this machine's local.worker_test), else 1, which " +
+				"runs the name-ordered batches on warehouse_test_w1, :8181/:5181, so the live tree's tests go on beside it"},
+			&cli.StringFlag{Name: "commit", Usage: "with development.yaml e2e_test.type ssh: the commit the other PC " +
+				"tests (default HEAD — it never sees uncommitted files)"},
 			&cli.BoolFlag{Name: "shared-db", Hidden: true, Usage: "the old single-database e2e on warehouse_test, " +
 				":8081/:5175 — it blocks smoke, affected --run and Go DB tests in the live tree while it runs"},
 			&cli.StringFlag{Name: "times", Usage: "an old e2e_batches.sh summary.txt (its b<N>.log beside it) to read " +
@@ -441,6 +443,12 @@ func testFullCommand() *cli.Command {
 
 			out := cmd.Root().Writer
 
+			// development.yaml e2e_test.type ssh: the whole run happens on the other PC (test_remote_full.go, #154).
+			cfg, remote, err := remoteHere(root)
+			if err != nil {
+				return err
+			}
+
 			opts := fullOptions{
 				DryRun:   cmd.Bool("dry-run"),
 				KeepCopy: cmd.Bool("keep-copy"),
@@ -449,13 +457,17 @@ func testFullCommand() *cli.Command {
 				Stories:  cmd.StringSlice("story"),
 				GoPkgs:   cmd.StringSlice("go"),
 				Skip:     cmd.StringSlice("skip"),
-				Workers:  int(cmd.Int("workers")),
+				Workers:  fullWorkers(cfg, cmd.IsSet("workers"), int(cmd.Int("workers"))),
+				Place:    cfg.Place(),
 				Times:    cmd.String("times"),
 				SharedDB: cmd.Bool("shared-db"),
 			}
 
-			if opts.Workers < 1 || opts.Workers > maxWorkers {
-				return fmt.Errorf("--workers %d: want 1 to %d", opts.Workers, maxWorkers)
+			// the cap of the place the workers run: the e2e PC's when sent there or inside its runner, else this
+			// machine's (#164)
+			err = checkWorkers(opts.Workers, opts.Place)
+			if err != nil {
+				return err
 			}
 
 			if opts.SharedDB && opts.Workers > 1 {
@@ -468,15 +480,13 @@ func testFullCommand() *cli.Command {
 				}
 			}
 
-			if !opts.DryRun {
-				err = refuseRemoteNotBuilt(root, "full")
-				if err != nil {
-					return err
-				}
+			if cmd.String("commit") != "" && !remote {
+				return errors.New("--commit names what the other PC tests — it needs development.yaml e2e_test.type: ssh")
+			}
 
-				cfg, err := readDevConfig(root)
-				if err != nil {
-					return err
+			if !opts.DryRun {
+				if remote {
+					return runFullRemote(ctx, root, cfg, opts, cmd.String("commit"), out)
 				}
 
 				applyLocalHeadless(cfg)
@@ -504,6 +514,13 @@ func testFullCommand() *cli.Command {
 			}
 
 			fmt.Fprintln(out, "(dry run: nothing is copied or run)")
+
+			if remote {
+				fmt.Fprintf(out, "(development.yaml e2e_test.type ssh: a real run goes to %s, on the commit — the plan "+
+					"below is this checkout's; there the copy is %s, the e2e on %d workers)\n", cfg.Where(),
+					remoteFrozenCopy, opts.Workers)
+			}
+
 			plan.print(out, m.Current, m)
 
 			if busy := refuseFullIfBusy(root, plan.Shared, plan.workerNames()); busy != nil {
@@ -529,6 +546,27 @@ func testReportCommand() *cli.Command {
 			}
 
 			return printReport(root, cmd.Root().Writer, int(cmd.Int("runs")))
+		},
+	}
+}
+
+// testReportHTMLCommand is `san test report-html` (#165): which run the one HTML report is, then the report served.
+func testReportHTMLCommand() *cli.Command {
+	return &cli.Command{
+		Name: "report-html",
+		Usage: "open the one Playwright HTML report — the last run's (smoke, affected --run, full or accept-run, " +
+			"whoever ran it) in the main checkout's e2e_report/html: print its run.txt, serve it and open the " +
+			"browser; Ctrl+C stops it",
+		Flags: []cli.Flag{
+			&cli.IntFlag{Name: "port", Value: defaultReportPort, Usage: "the port it is served on"},
+		},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			root, err := testRoot()
+			if err != nil {
+				return err
+			}
+
+			return openHTMLReport(ctx, root, int(cmd.Int("port")), cmd.Root().Writer)
 		},
 	}
 }

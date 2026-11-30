@@ -25,7 +25,8 @@ export function ChannelsPanel({
 }: {
   teamId: bigint;
   supplierId: bigint;
-  /** The current team keeps this supplier — only then may it add, edit or delete a store. */
+  /** The current team keeps this supplier and the role writes suppliers (canManageSuppliers — never the CS, #160) — only
+   *  then may it add, edit or delete a store. */
   canManage: boolean;
   /** Marks for each store's Terjual and Siap — none: they are real (InventoryService.SupplierGoods). */
   figureMarks?: FigureMarks;

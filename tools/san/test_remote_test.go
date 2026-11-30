@@ -60,12 +60,18 @@ func TestPlanBundleLeavesOutOnlyCommitsBothSidesHave(t *testing.T) {
 	}
 }
 
-func TestBundleCarriesOneRefNamedByItsCommit(t *testing.T) {
-	args := bundleArgs(testSHA, bundlePlan{Needed: true, Exclude: []string{"aaa"}})
+func TestBundleCarriesOneRefNamedBySenderAndCommit(t *testing.T) {
+	args := bundleArgs("PC-warehouse_revamp", testSHA, bundlePlan{Needed: true, Exclude: []string{"aaa"}})
 
-	want := []string{"bundle", "create", "-", "refs/san-send/" + testSHA, "^aaa"}
+	want := []string{"bundle", "create", "-", "refs/san-send/PC-warehouse_revamp/" + testSHA, "^aaa"}
 	if strings.Join(args, " ") != strings.Join(want, " ") {
 		t.Fatalf("got %v, want %v", args, want)
+	}
+
+	// The tester's checkout is a worktree of this repo — one ref store: two senders of one commit never share the
+	// temporary ref one of them deletes when it is done.
+	if sendRef("PC-warehouse_revamp", testSHA) == sendRef("PC-warehouse_revamp_e2e", testSHA) {
+		t.Fatal("the temporary bundle ref must be keyed per sender")
 	}
 }
 
@@ -96,10 +102,11 @@ func TestJobScriptLocksFetchesBySHAAndReportsIntoItsRunFolder(t *testing.T) {
 		"until flock -w 300 9;",
 		`cp "$RUNDIR/info.json" "$BASE/run.lock.json"`,
 		"docker ps -aq --filter 'name=^san-e2e-'",
-		"'refs/san-send/" + testSHA + ":refs/san/commits/" + testSHA + "'",
+		"'refs/san-send/PC-warehouse_revamp/" + testSHA + ":refs/san/commits/" + testSHA + "'",
 		`[ "$(git rev-parse 'refs/san/commits/` + testSHA + `^{commit}')" = "$SHA" ]`,
 		`git checkout -q --force --detach "$SHA"`,
-		`-v "$RUNDIR/e2e_report:/work/e2e_report"`,
+		"REPORTDIR='/home/pdc/warehouse_revamp_e2e/runs/20261127-190000-smoke-PC-warehouse_revamp/e2e_report'",
+		`-v "$REPORTDIR:/work/e2e_report"`,
 		"HEADED=0",
 	} {
 		if !strings.Contains(s, want) {
@@ -257,7 +264,7 @@ func TestHeadlessFalseAddsHeadedToPlaywright(t *testing.T) {
 	t.Setenv(headedEnv, "1")
 
 	got := strings.Join(playwrightBatchArgs([]string{"a.spec.ts"}, "x"), " ")
-	if got != "a.spec.ts --grep x --reporter=line,json --headed" {
+	if got != "a.spec.ts --grep x --reporter=line,json,blob --headed" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -293,14 +300,14 @@ func TestWorkerBindsLoopbackExceptInTheRunner(t *testing.T) {
 	}
 }
 
-func TestCommandsNotYetRemoteRefuseUnderTypeSSH(t *testing.T) {
+func TestTypeSSHSendsTheRunExceptInsideTheRunner(t *testing.T) {
 	root := t.TempDir()
 
 	t.Setenv(inRunnerEnv, "")
 
-	err := refuseRemoteNotBuilt(root, "full")
-	if err != nil {
-		t.Fatalf("no development.yaml: runs here — %v", err)
+	_, remote, err := remoteHere(root)
+	if err != nil || remote {
+		t.Fatalf("no development.yaml: runs here — remote=%v err=%v", remote, err)
 	}
 
 	err = os.WriteFile(filepath.Join(root, devConfigFile), []byte(ownerShapeYAML), 0o600)
@@ -308,14 +315,14 @@ func TestCommandsNotYetRemoteRefuseUnderTypeSSH(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = refuseRemoteNotBuilt(root, "full")
-	if err == nil || !strings.Contains(err.Error(), "set type: local") {
-		t.Fatalf("type ssh: full must refuse, not run on this machine — %v", err)
+	_, remote, err = remoteHere(root)
+	if err != nil || !remote {
+		t.Fatalf("type ssh: the run goes to the other PC — remote=%v err=%v", remote, err)
 	}
 
 	t.Setenv(inRunnerEnv, "1")
 
-	_, remote, err := remoteHere(root)
+	_, remote, err = remoteHere(root)
 	if err != nil || remote {
 		t.Fatalf("inside the runner a run is never sent on: remote=%v err=%v", remote, err)
 	}
@@ -359,12 +366,12 @@ func TestPreflightInTheRunnerChecksPostgresNotDocker(t *testing.T) {
 }
 
 func TestAffectedSendsTheChangeMeasuredHere(t *testing.T) {
-	got := strings.Join(affectedRemoteArgs([]string{"a.go", "b.tsx"}, true), " ")
-	if got != "--run --files a.go,b.tsx --isolated" {
+	got := strings.Join(affectedRemoteArgs([]string{"a.go", "b.tsx"}), " ")
+	if got != "--run --files a.go,b.tsx" {
 		t.Fatalf("got %q", got)
 	}
 
-	got = strings.Join(affectedRemoteArgs(nil, false), " ")
+	got = strings.Join(affectedRemoteArgs(nil), " ")
 	if got != "--run --files ," {
 		t.Fatalf("no change is an empty --files list (the smoke set alone), got %q", got)
 	}

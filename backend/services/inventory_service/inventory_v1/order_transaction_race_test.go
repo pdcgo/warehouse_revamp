@@ -32,6 +32,7 @@ var ledgerTables = []string{
 	"custom_shipment_logs",
 	"custom_shipment_items",
 	"custom_shipments",
+	"inventory_supplier_sold_totals",
 	"inventory_stock_daily_changes",
 	"inventory_door_daily_reports",
 	"inventory_lost_daily_reports",

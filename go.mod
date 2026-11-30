@@ -22,6 +22,7 @@ require (
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/manifoldco/promptui v0.9.0
 	github.com/modelcontextprotocol/go-sdk v1.7.0
+	github.com/pdcgo/san_ops_pipeline v0.0.0-00010101000000-000000000000
 	github.com/pdcgo/san_receipt_readers v0.0.0-00010101000000-000000000000
 	github.com/pdfcpu/pdfcpu v0.15.0
 	github.com/pressly/goose/v3 v3.27.2
@@ -69,6 +70,7 @@ require (
 	go.opentelemetry.io/otel/sdk/metric v1.44.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	golang.org/x/term v0.45.0 // indirect
 	golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1 // indirect
 )
 
@@ -138,3 +140,8 @@ tool (
 // (backend/pkgs/san_receipt_readers — its own module, so root `./...` never enters it). The replace builds
 // against that checkout, so an edit there is seen here at once, without a tag.
 replace github.com/pdcgo/san_receipt_readers => ./backend/pkgs/san_receipt_readers
+
+// san_ops_pipeline is its own repo too, checked out as the submodule backend/pkgs/san_ops_pipeline (its own module;
+// root `./...` never enters it) — `san pipeline run` runs a pipeline file with it (san-runs-a-pipeline-file-later).
+// The same replace: an edit there is seen here at once, without a tag.
+replace github.com/pdcgo/san_ops_pipeline => ./backend/pkgs/san_ops_pipeline

@@ -4,3 +4,6 @@
 [submodule "backend/pkgs/san_pgpartition"]
 	path = backend/pkgs/san_pgpartition
 	url = https://github.com/pdcgo/san_pgpartition.git
+[submodule "backend/pkgs/san_ops_pipeline"]
+	path = backend/pkgs/san_ops_pipeline
+	url = https://github.com/pdcgo/san_ops_pipeline.git

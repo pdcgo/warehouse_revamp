@@ -48,7 +48,9 @@ func saTransferIn(t *testing.T, f sgFixture, warehouse, team, product, supplier 
 	return batchID
 }
 
-// saSoldFrom writes an order's take row on a batch — what a sale out of it leaves in batch_logs.
+// saSoldFrom writes an order's take row on a batch — what a sale out of it leaves in batch_logs — and the running sold
+// totals row its stock transaction keeps beside it (inventory_ledgers/sold_totals.go: one order, counted once at the key,
+// the store and the supplier; a batch from nobody keeps none).
 func saSoldFrom(t *testing.T, f sgFixture, warehouse, team, batchID uint64, units int64) {
 	t.Helper()
 
@@ -68,6 +70,19 @@ func saSoldFrom(t *testing.T, f sgFixture, warehouse, team, batchID uint64, unit
 		warehouse, team, batchID, txID, -units, float64(-units)*10000).Error
 	if err != nil {
 		t.Fatalf("seed take row: %v", err)
+	}
+
+	err = f.db.Exec(`
+		INSERT INTO inventory_supplier_sold_totals AS t
+		    (supplier_id, store_id, product_id, warehouse_id, sold_units, orders, orders_store, orders_supplier, last_order_at)
+		SELECT b.supplier_id, b.supplier_channel_id, b.product_id, b.warehouse_id, ?, 1, 1, 1, NOW()
+		FROM batches b WHERE b.id = ? AND b.supplier_id <> 0
+		ON CONFLICT (supplier_id, store_id, product_id, warehouse_id) DO UPDATE SET
+		    sold_units = t.sold_units + EXCLUDED.sold_units, orders = t.orders + 1, orders_store = t.orders_store + 1,
+		    orders_supplier = t.orders_supplier + 1, last_order_at = GREATEST(t.last_order_at, EXCLUDED.last_order_at)`,
+		units, batchID).Error
+	if err != nil {
+		t.Fatalf("seed the take's sold totals: %v", err)
 	}
 }
 

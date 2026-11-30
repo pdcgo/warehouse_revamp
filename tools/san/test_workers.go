@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -46,10 +47,19 @@ import (
 // alone, the restock family together); only where each batch runs changed — and since #75 each batch's cap is three
 // times its estimate, at least its old fixed cap (estimatedCap).
 
+// THE CAP IS PER PLACE (backlog #164, workflow_decision.md#e2e-runs-locally-or-on-another-pc, owner 2026-11-28: "B"):
+// development.yaml's worker_test, and --workers, are checked against the cap of the place the workers run (workerCap).
 const (
-	defaultWorkers  = 1
-	maxWorkers      = 6
-	maxTimedWorkers = 3 // a run on more workers than this shares the CPU too thinly for its spec times to plan with
+	defaultWorkers = 1
+	// maxLocalWorkers is THIS machine's cap — local.worker_test and a local `san test full --workers N`: the owner works
+	// on it beside the run and 3 is the most measured on it (above); 6 × ~1.5 GB still leaves room in its ~18.7 GB free.
+	maxLocalWorkers = 6
+	// maxRemoteWorkers is the e2e PC's cap — ssh.worker_test, and the --workers its own san is handed in the runner:
+	// nobody works on that PC, so its count is the owner's (10 since 2026-11-28). 16 is a typo guard well above that,
+	// not a measured limit; the e2e PC's ports (workerPortSpan) and Postgres connections are what 10 there needs
+	// (docs/tools/san.md#workers-on-the-e2e-pc).
+	maxRemoteWorkers = 16
+	maxTimedWorkers  = 3 // a run on more workers than this shares the CPU too thinly for its spec times to plan with
 
 	templateDB       = "warehouse_test_tpl"
 	workerAPIPortMin = 8181
@@ -285,7 +295,7 @@ func testsInLog(path string) map[string]int {
 	for _, line := range strings.Split(string(b), "\n") {
 		m := logTestRe.FindStringSubmatch(strings.TrimSpace(line))
 		if m != nil {
-			out[m[1]]++
+			out[specKey(m[1])]++
 		}
 	}
 
@@ -295,7 +305,8 @@ func testsInLog(path string) map[string]int {
 var listLineRe = regexp.MustCompile(`^\s*\[chromium\] › (\S+\.spec\.ts):\d+:\d+ › `)
 
 // testCounts asks Playwright how many tests each spec holds (`--list` starts no server and runs no setup); a spec
-// it cannot tell (Playwright failed) falls back to its test( calls.
+// it cannot tell (Playwright failed) falls back to its test( calls. A --list line names the file by its path under
+// e2e/, with the OS's separator — read as the spec's key (specKey).
 func testCounts(ctx context.Context, frontend string, specs []string) map[string]int {
 	out := map[string]int{}
 
@@ -305,18 +316,26 @@ func testCounts(ctx context.Context, frontend string, specs []string) map[string
 	res, err := runCapped(ctx, frontend, playwrightArgv(frontend, "--list"), nil, logPath, 2*time.Minute, nil)
 	if err == nil && res.Exit == 0 {
 		b, _ := os.ReadFile(logPath)
-
-		for _, line := range strings.Split(string(b), "\n") {
-			m := listLineRe.FindStringSubmatch(strings.TrimRight(line, "\r"))
-			if m != nil {
-				out[filepath.Base(filepath.FromSlash(m[1]))]++
-			}
-		}
+		out = listedCounts(string(b))
 	}
 
 	for _, s := range specs {
 		if out[s] == 0 {
 			out[s] = countTests(frontend, s)
+		}
+	}
+
+	return out
+}
+
+// listedCounts counts a `--list` output's tests per spec key.
+func listedCounts(list string) map[string]int {
+	out := map[string]int{}
+
+	for _, line := range strings.Split(list, "\n") {
+		m := listLineRe.FindStringSubmatch(strings.TrimRight(line, "\r"))
+		if m != nil {
+			out[specKey(m[1])]++
 		}
 	}
 
@@ -380,13 +399,15 @@ func estimateSpecTimes(root string, specs []string, timesFile string, counts map
 	return out, nil
 }
 
-// parentRate finds the spec a split file came from (restock_x.spec.ts ← restock.spec.ts) and its seconds per test —
-// from a record of the parent BEFORE the split (more tests than it holds now: the whole file's rate), else any record.
+// parentRate finds the spec a split file came from (restock_x.spec.ts ← restock.spec.ts, in the same folder) and its
+// seconds per test — from a record of the parent BEFORE the split (more tests than it holds now: the whole file's
+// rate), else any record.
 func parentRate(spec string, counts map[string]int, sources ...map[string]recordedTime) (string, float64, bool) {
-	base := strings.TrimSuffix(spec, ".spec.ts")
+	dir, file := path.Split(spec)
+	base := strings.TrimSuffix(file, ".spec.ts")
 
 	for i := strings.LastIndex(base, "_"); i > 0; i = strings.LastIndex(base[:i], "_") {
-		parent := base[:i] + ".spec.ts"
+		parent := dir + base[:i] + ".spec.ts"
 
 		var fallback *recordedTime
 
@@ -416,7 +437,8 @@ func parentRate(spec string, counts map[string]int, sources ...map[string]record
 // ── coupled specs ─────────────────────────────────────────────────────────────────────────────────
 
 // readCoupled reads frontend/e2e/coupled.txt: one group per line, the specs that must share ONE database
-// (name-ordered, one worker, one batch); `#` starts a comment. A missing file is no groups.
+// (name-ordered, one worker, one batch), each named by its path under e2e/; `#` starts a comment. A missing file is no
+// groups; a line naming a spec by a path it no longer has is refused.
 func readCoupled(root string) ([][]string, error) {
 	f, err := os.Open(filepath.Join(root, "frontend", "e2e", "coupled.txt"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -429,11 +451,47 @@ func readCoupled(root string) ([][]string, error) {
 
 	defer func() { _ = f.Close() }()
 
-	return parseCoupled(f)
+	groups, lines, err := parseCoupledLines(f)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(groups) == 0 {
+		return groups, nil
+	}
+
+	specs, err := specFiles(filepath.Join(root, "frontend"))
+	if err != nil {
+		return nil, err
+	}
+
+	var refs []runListRef
+
+	for i, g := range groups {
+		for _, s := range g {
+			refs = append(refs, runListRef{Line: lines[i], Spec: s})
+		}
+	}
+
+	err = refuseMovedSpecs("coupled.txt", refs, specs)
+	if err != nil {
+		return nil, err
+	}
+
+	return groups, nil
 }
 
 func parseCoupled(r io.Reader) ([][]string, error) {
+	groups, _, err := parseCoupledLines(r)
+
+	return groups, err
+}
+
+// parseCoupledLines is parseCoupled with each group's line.
+func parseCoupledLines(r io.Reader) ([][]string, []int, error) {
 	var groups [][]string
+
+	var lines []int
 
 	seen := map[string]int{}
 	sc := bufio.NewScanner(r)
@@ -450,25 +508,27 @@ func parseCoupled(r io.Reader) ([][]string, error) {
 		}
 
 		if len(specs) == 1 {
-			return nil, fmt.Errorf("coupled.txt line %d: a group needs two specs or more, got %q", n, specs[0])
+			return nil, nil, fmt.Errorf("coupled.txt line %d: a group needs two specs or more, got %q", n, specs[0])
 		}
 
 		for _, s := range specs {
 			if !strings.HasSuffix(s, ".spec.ts") {
-				return nil, fmt.Errorf("coupled.txt line %d: %q is not a spec file", n, s)
+				return nil, nil, fmt.Errorf("coupled.txt line %d: %q is not a spec file", n, s)
 			}
 
 			if prev, dup := seen[s]; dup {
-				return nil, fmt.Errorf("coupled.txt line %d: %s is already in the group of line %d — merge the two lines", n, s, prev)
+				return nil, nil, fmt.Errorf("coupled.txt line %d: %s is already in the group of line %d — merge the two lines",
+					n, s, prev)
 			}
 
 			seen[s] = n
 		}
 
 		groups = append(groups, specs)
+		lines = append(lines, n)
 	}
 
-	return groups, sc.Err()
+	return groups, lines, sc.Err()
 }
 
 // groupUnits makes the units to place: each coupled group whose specs are in the run as one unit (its specs that are
@@ -495,7 +555,7 @@ func groupUnits(specs []string, coupled [][]string, times map[string]specTime) [
 		}
 
 		if len(u.Specs) > 0 {
-			sort.Strings(u.Specs)
+			sortSpecs(u.Specs)
 			units = append(units, u)
 		}
 	}
@@ -524,7 +584,7 @@ func assignWorkers(units []specUnit, n int) [][]specUnit {
 			return order[i].Secs > order[j].Secs
 		}
 
-		return order[i].name() < order[j].name()
+		return specLess(order[i].name(), order[j].name())
 	})
 
 	out := make([][]specUnit, n)
@@ -544,14 +604,14 @@ func assignWorkers(units []specUnit, n int) [][]specUnit {
 	}
 
 	for _, us := range out {
-		sort.Slice(us, func(i, j int) bool { return us[i].Specs[0] < us[j].Specs[0] })
+		sort.Slice(us, func(i, j int) bool { return specLess(us[i].Specs[0], us[j].Specs[0]) })
 	}
 
 	return out
 }
 
-// workerBatches cuts one worker's units, name-ordered, into batches of up to size specs — a unit is never cut, and
-// orders.spec.ts still runs alone. Each batch is one Playwright run on one fresh clone of the template.
+// workerBatches cuts one worker's units, in run order, into batches of up to size specs — a unit is never cut, and
+// orders.spec.ts (by file name) still runs alone. Each batch is one Playwright run on one fresh clone of the template.
 func workerBatches(units []specUnit, size int) ([][]string, []float64) {
 	var batches [][]string
 
@@ -571,7 +631,7 @@ func workerBatches(units []specUnit, size int) ([][]string, []float64) {
 	}
 
 	for _, u := range units {
-		alone := len(u.Specs) == 1 && aloneSpecs[u.Specs[0]]
+		alone := len(u.Specs) == 1 && aloneSpecs[specName(u.Specs[0])]
 
 		if alone || len(cur)+len(u.Specs) > size {
 			flush()
@@ -631,10 +691,36 @@ func (p *workerPlan) singleWall(specs []string) time.Duration {
 // portBusy says whether a program that is not this checkout's e2e holds a port (nil: anything listening).
 type portBusy func(port int) bool
 
-// planWorkers shares specs out over n workers and picks each worker's database, ports and events project.
-func planWorkers(root string, specs []string, n int, timesFile string, busy portBusy) (*workerPlan, error) {
-	if n < 1 || n > maxWorkers {
-		return nil, fmt.Errorf("--workers %d: want 1 to %d", n, maxWorkers)
+// workerCap is the most e2e workers a place takes: the e2e PC (e2eSSH) its maxRemoteWorkers, this machine
+// (e2eLocal, or no place named) its maxLocalWorkers.
+func workerCap(place string) int {
+	if place == e2eSSH {
+		return maxRemoteWorkers
+	}
+
+	return maxLocalWorkers
+}
+
+// checkWorkers refuses a worker count outside the place's 1 to workerCap.
+func checkWorkers(n int, place string) error {
+	if n >= 1 && n <= workerCap(place) {
+		return nil
+	}
+
+	where := "on this machine"
+	if place == e2eSSH {
+		where = "on the e2e PC"
+	}
+
+	return fmt.Errorf("--workers %d: want 1 to %d %s", n, workerCap(place), where)
+}
+
+// planWorkers shares specs out over n workers — at most the place's workerCap — and picks each worker's database,
+// ports and events project.
+func planWorkers(root string, specs []string, n int, place, timesFile string, busy portBusy) (*workerPlan, error) {
+	err := checkWorkers(n, place)
+	if err != nil {
+		return nil, err
 	}
 
 	times, err := estimateSpecTimes(root, specs, timesFile, testCounts(context.Background(), filepath.Join(root, "frontend"), specs))
@@ -712,7 +798,7 @@ func keepCoupled(batches [][]string, coupled [][]string) [][]string {
 
 	for _, g := range coupled {
 		group := append([]string(nil), g...)
-		sort.Strings(group)
+		sortSpecs(group)
 
 		first := -1
 
@@ -734,7 +820,7 @@ func keepCoupled(batches [][]string, coupled [][]string) [][]string {
 
 			out[i] = dropSpec(out[i], s)
 			out[first] = append(out[first], s)
-			sort.Strings(out[first])
+			sortSpecs(out[first])
 			at[s] = first
 		}
 	}

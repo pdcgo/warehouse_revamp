@@ -199,7 +199,7 @@ sequenceDiagram
 | the filters | `product_team_id` (whose product, 0 = every team), `store_id` (one store) or `no_store` (the links of lines naming the supplier alone) — never both, a CEL rule ([the-products-tab-filters-by-team-and-store](../../technical/frontend/suppliers_decision.md#the-products-tab-filters-by-team-and-store)) |
 | the search | the product's name or SKU — product_service's `IDsMatchingAmong` over the supplier's OWN product ids, one bound array, LIKE wildcards escaped — or the store's name ([the-products-tab-searches-and-pages](../../business/supplier/context_decision.md#the-products-tab-searches-and-pages)) |
 | the names | ONE `ProductCards` (product_service `ProductByIds`) per page; an unresolved product keeps its id; archived and locked products are named too — a link is history |
-| the figures | ONE `StoreProductGoods` (inventory `SupplierStoreProductGoods`) per page, keyed by (store, product): Terjual = the units out on orders net of their returns, with the orders and the last order's day; Siap = the units on a shelf; every team's goods of that product at that store. None of its goods arrived → no figures (the tab's dash). No restock date — the row's *Terakhir dibeli* is that date |
+| the figures | ONE `StoreProductGoods` (inventory `SupplierStoreProductGoods`) per page, keyed by (store, product): Terjual = the units out on orders net of their returns, with the orders and the last order's day; Siap = the units on a shelf; every team's goods of that product at that store. None of its goods arrived → no figures (the tab's dash). No restock date — the row's *Terakhir dibeli* is that date. Since #132 inventory reads the sold half from its running sold totals ([a-supplier-keeps-running-sold-totals](../../business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals)) — the same figures, never the order rows |
 | the scope | **every selling team reads the same rows and figures** — the supplier's own and any other on Discover ([another-team-sees-everything-of-a-supplier](../../business/supplier/context_decision.md#another-team-sees-everything-of-a-supplier), [every-selling-team-sees-every-teams-figures](../../business/supplier/context_decision.md#every-selling-team-sees-every-teams-figures)): `team_id` authorises, never narrows. Root, the Administrator and the selling roles; `NO_SIDE_EFFECTS`, so a monitor and an agent read it. **No price, no cost** — the link holds none, the figures are counts and dates |
 | missing seams | a GoodsReader without `ProductGoods` is an `Internal` error naming it — never dashes passed off as figures |
 | the chip | `warehouse_id` — only the rows with goods received at that warehouse, each with that warehouse's figures ([§ The Gudang terkait chip](#the-gudang-terkait-chip--the-toko-and-produk-tabs-under-a-warehouse)) |
@@ -222,7 +222,9 @@ array, and a control statement binding the same array (`SELECT length($1)`) cost
 loopback; the statements themselves execute in ≈ 3.5 ms. The figures read is the page's: its batches looked up pair by
 pair through `batches_supplier_idx` (a LATERAL per pair) and read once (MATERIALIZED), then their order logs; ready and
 sold meet in ONE aggregate over a UNION ALL — a join of the two aggregates planned a nested loop re-reading the sold side
-per row, 200 pairs 78 ms → 48 ms. A `(product_id, supplier_id, supplier_channel_id)` index on batches was probed and
+per row, 200 pairs 78 ms → 48 ms. Since #132 (2026-11-28) the sold side is the pairs' running sold totals rows (one
+primary-key range per pair) instead of their order logs: 200 pairs of a big supplier 42–48 → 6.1–6.9 ms on the #116
+probe's volume (inventory `TestPerf_SoldTotals_Reads`). A `(product_id, supplier_id, supplier_channel_id)` index on batches was probed and
 **not added**: no case moved (page 1 × 20 12.5 → 11.7 ms), and a cached generic plan scores it a tie with
 `batches_supplier_idx`. No problem, so no audit file. Since **`00063`** (2026-11-21, `batches_supplier_product_idx ON
 batches (supplier_id, supplier_channel_id, product_id, warehouse_id)`, a pure index) each pair is found through it, custom
@@ -285,7 +287,8 @@ sequenceDiagram
 ## The range pills — SupplierList's `sold` and `ready`
 
 The fixed bands ([the-range-pills-are-a-fixed-set](../../technical/frontend/suppliers_decision.md#the-range-pills-are-a-fixed-set)):
-Terjual and Siap as `SupplierGoods` reads them, over every team's goods. `SupplierFigureBand{min, max}` — `min`
+Terjual and Siap as `SupplierGoods` reads them, over every team's goods — Terjual from inventory's running sold totals
+since #132 (≈ 8 ms at 1.13 M order rows, the daily fold's ≈ 0.3 s before). `SupplierFigureBand{min, max}` — `min`
 inclusive, `max` exclusive, `max` 0 open-ended (protovalidate: `max` 0 or above `min`, neither negative). Narrowed
 BEFORE the count and the page, so a supplier on page 2 is found and the pager counts only the band.
 
@@ -351,7 +354,7 @@ statements). With one, ONE more statement before the count:
 | Discover, big warehouse · page 50 by name | 20 of 2 000 | 35 · 36 ms |
 | own list, big · small warehouse + `q` | 20 of 200 · 20 of 60 | 43 · 22 ms |
 | Discover, big warehouse + Siap < 50 | 20 of 43 | 56 ms |
-| Discover, big warehouse + Terjual 500–1.000 | 0 | 137 ms — the band's own read (≈ 100 ms here, 0.6–0.9 s at 1 M order rows); **80 ms since 2026-11-15**, the band (51 ms) reading inventory's daily sold fold — ≈ 0.28 s at 1 M ([the-terjual-band-reads-the-daily-sold-fold](../../business/supplier/context_decision.md#the-terjual-band-reads-the-daily-sold-fold)) |
+| Discover, big warehouse + Terjual 500–1.000 | 0 | 137 ms — the band's own read (≈ 100 ms here, 0.6–0.9 s at 1 M order rows); **80 ms since 2026-11-15**, the band (51 ms) reading inventory's daily sold fold — ≈ 0.28 s at 1 M ([the-terjual-band-reads-the-daily-sold-fold](../../business/supplier/context_decision.md#the-terjual-band-reads-the-daily-sold-fold)); since #132 the band reads the running sold totals — ≈ 8 ms at 1.13 M ([a-supplier-keeps-running-sold-totals](../../business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals)) |
 | Discover, a warehouse with no goods + Terjual band | 0 | 12 ms — the band is never asked |
 
 The 2 000-id array is ≈ 10 KB (control `SELECT length($1)` 0.6 ms — under this host's ≈ 25 KB loopback stall). The restock
@@ -412,7 +415,7 @@ everything after it:
 | --- | --- | --- |
 | Toko · typical · no chip / chip | 2 of 2 | 1.1 / 1.6 ms |
 | Toko · big supplier · chip | 8 of 8 | 2.3 ms |
-| Toko figures (`SupplierGoods` STORE) · big · no chip / chip | 9 stores | 79 / **15 ms** — the chip reads one warehouse's order rows |
+| Toko figures (`SupplierGoods` STORE) · big · no chip / chip | 9 stores | 79 / **15 ms** — the chip reads one warehouse's order rows (since #132 its running sold totals rows: inventory's big supplier by store under a chip 94–177 → 25–31 ms on the #116 probe's volume) |
 | Produk · typical · chip · page 1 × 20 | 6 of 6 | 3.5 ms |
 | Produk · big · chip · page 1 × 20 · × 50 · page 30 × 20 | 20 · 50 · 20 of 1 500 | 8.4 · 10.9 · 9.5 ms (no chip: 13.0 ms) |
 | Produk · big · chip · one store | 20 of 100 | 6.3 ms |

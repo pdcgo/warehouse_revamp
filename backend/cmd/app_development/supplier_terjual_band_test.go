@@ -23,8 +23,8 @@ import (
 // THE TERJUAL BAND UNDER THE GUDANG FILTER (docs/business/supplier/context_decision.md —
 // the-terjual-band-reads-the-daily-sold-fold): SupplierList — own and Discover, with no warehouse and with each
 // warehouse picked, under every Terjual pill — answers the same suppliers, total and order whether the band reads
-// inventory's daily sold fold (the seam today) or the `order` rows of the ledger (ledgerTerjualBand, the query it
-// replaced). The takes go through inventory's real stock writes, on three days. With a warehouse picked the band still
+// inventory's running sold totals (the seam since #132, a-supplier-keeps-running-sold-totals; the daily sold fold
+// before it) or the `order` rows of the ledger (ledgerTerjualBand, the query the fold replaced). The takes go through inventory's real stock writes, on three days. With a warehouse picked the band still
 // tests the supplier's WHOLE Terjual (the-warehouse-filter-narrows-only-the-rows): the warehouse only narrows the
 // candidates.
 

@@ -202,6 +202,10 @@ type Measurement struct {
 	Ready      bool
 	EndOfDay   bool
 	NoBaseline bool
+	// NoAsk is development.yaml's e2e_test.ask_first: false — a due full run is started, not asked (Ask says so), on
+	// Where — the place e2e_test.type names (the other PC, or this machine).
+	NoAsk bool
+	Where string
 }
 
 // countingAreas is the number of areas with a non-test change.
@@ -239,6 +243,13 @@ func measure(root string, opts measureOptions) (*Measurement, error) {
 
 	rep := reportDir(root)
 	m := &Measurement{Root: root, Current: cur, Ready: opts.Ready, EndOfDay: opts.EndOfDay, Estimate: estimateDefault}
+
+	// ask_first: false in development.yaml — a broken file never breaks a measurement: it asks, as always.
+	cfg, err := readDevConfig(root)
+	if err == nil {
+		m.NoAsk = !cfg.AskFirst()
+		m.Where = cfg.Where()
+	}
 
 	m.LastRun, err = lastRun(rep, false)
 	if err != nil {
@@ -477,7 +488,18 @@ func (m *Measurement) Ask() string {
 		prefix = "ASK (OVERDUE): "
 	}
 
+	// ask_first: false — the owner's standing yes: the line says to start the run, and asks nothing.
+	start := "ask_first: false — start the full run on " + m.Where + ": "
+	if m.Overdue {
+		start = "ask_first: false (OVERDUE) — start the full run on " + m.Where + ": "
+	}
+
 	if m.NoBaseline && m.Diff.Empty() {
+		if m.NoAsk {
+			return fmt.Sprintf("%sno green full run is recorded yet (e2e_report/last_green.json); about %d min "+
+				"(go run ./tools/san test full).", start, mins)
+		}
+
 		return fmt.Sprintf("%sno green full run is recorded yet (e2e_report/last_green.json) — run the full go test, Storybook "+
 			"and e2e on a frozen copy now? about %d min; work goes on meanwhile.", prefix, mins)
 	}
@@ -502,6 +524,11 @@ func (m *Measurement) Ask() string {
 		since = "since the last green run (" + m.Baseline.TakenAt.Format("2 Jan 15:04") + ")"
 	case !m.Since.IsZero():
 		since = "since " + m.Since.Format("2 Jan 15:04") + " (no green baseline yet)"
+	}
+
+	if m.NoAsk {
+		return fmt.Sprintf("%s%s changed %s; why: %s; about %d min (go run ./tools/san test full).", start, what, since,
+			strings.Join(m.Why, "; "), mins)
 	}
 
 	return fmt.Sprintf("%sfull run due — %s changed %s; why: %s; about %d min on a frozen copy, work goes on. Run it now?",

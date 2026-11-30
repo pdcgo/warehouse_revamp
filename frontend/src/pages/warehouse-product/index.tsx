@@ -28,6 +28,7 @@ import { isExpiringSoon } from "../../lib/expiry";
 import { formatRupiah } from "../../lib/money";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { MovementTable } from "../../features/inventory/MovementTable";
+import { PLACEMENT_KINDS } from "../../features/inventory/movementKind";
 import {
   useCostLayers,
   usePlacementList,
@@ -89,7 +90,7 @@ export function WarehouseProductPage() {
     warehouseId,
     productId,
     adjustKind: MovementKind.ADJUST,
-    moveKind: MovementKind.MOVE,
+    placementKinds: PLACEMENT_KINDS,
   });
   const activityQuery = useWarehouseProductActivity({
     warehouseId,
@@ -157,9 +158,15 @@ export function WarehouseProductPage() {
   const [phRack, setPhRack] = useState("");
   const [phBatch, setPhBatch] = useState("");
 
-  // The batch options both filters offer — this product's deliveries, labelled by delivery number.
-  const batchOptions = batchRows.map((b) => ({ value: b.id.toString(), label: `#${b.deliveryId}` }));
-  // The rack options Placement History offers — every rack a move in view touched, resolved to its code.
+  // The batch options both filters offer — this product's batches, each named by ITS OWN number (#157,
+  // docs/acceptances/inventory/transaction.md given 5, *"filter: batch #12"*): the number the Batch column beside it
+  // (MovementTable) and the batch's own page (*Batch #12*) give it, never its restock's (`deliveryId` — the Batches tab's
+  // *Delivery* column), which read one batch as #12 in the column and #8 in the filter. The value is the batch id the
+  // filtering already compares. The restock's number does not ride beside it: the option reads exactly what the column
+  // reads, and the select stays narrow on a phone.
+  const batchOptions = batchRows.map((b) => ({ value: b.id.toString(), label: `#${b.id}` }));
+  // The rack options Placement History offers — every rack a row in view touched (a put-away's rack too), resolved to its
+  // code.
   const phRackIds = [...new Set(placementHistory.map((m) => m.rackId))];
 
   const filteredHistory = historyBatch
@@ -495,7 +502,8 @@ export function WarehouseProductPage() {
           </Stack>
         </Tabs.Content>
 
-        {/* Tab 5 — only the shelf-to-shelf moves (#136), filterable by rack AND batch (#209). */}
+        {/* Tab 5 — the put-aways and the shelf-to-shelf moves (#136; the put-aways since #158 — transaction.md given 6),
+            never the pick; filterable by rack AND batch (#209). */}
         <Tabs.Content value="placementHistory" flex="1">
           <Stack gap="card">
             <Flex gap="card" wrap="wrap">

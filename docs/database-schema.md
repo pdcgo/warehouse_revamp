@@ -2386,6 +2386,52 @@ erDiagram
 
 ---
 
+### A supplier's running sold totals (`00066`)
+
+Built 2026-11-28, backlog #116 P1 —
+[a-supplier-keeps-running-sold-totals](business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals). One new
+table, nothing else altered. Written **in the order take's and every rollback's own stock transaction, as its very last
+statements** (`inventory_ledgers.StockTransaction`, after the two report tables above): every `order` batch row the
+ledger writes is noted per order transaction and key, then ONE upsert, keys sorted, and — when a rollback removed a
+key's last order — one re-read of it ([rpc.md](services/inventory_service/rpc.md#a-suppliers-running-sold-totals--the-last-statement-of-every-take-and-rollback-built-2026-11-28-backlog-116-p1)).
+Read since #132 (2026-11-28) by the sold figures (`SupplierGoods`), the Produk tab's sold half (`SupplierStoreProductGoods`)
+and the Terjual band (`SupplierIDsByFigure`) — the first two by the primary key (`supplier_id` first), the band in one
+pass over the table — never the order rows.
+
+```mermaid
+erDiagram
+    inventory_supplier_sold_totals {
+        bigint      supplier_id     PK "the batch's supplier - CHECK above 0, a batch naming none is not counted"
+        bigint      store_id        PK "the batch's supplier_channel_id - 0 = no store"
+        bigint      product_id      PK "the batch's product"
+        bigint      warehouse_id    PK "where the batch sits - a take draws in one warehouse"
+        bigint      sold_units      "units the standing orders took - Terjual"
+        bigint      orders          "standing orders on this key"
+        bigint      orders_store    "the same, counted once per order on the first product of its supplier, store and warehouse"
+        bigint      orders_supplier "the same, counted once per order on the first store and product of its supplier and warehouse"
+        timestamptz last_order_at   "the newest standing order's take time - Pesanan terakhir, NULL when none stands"
+    }
+    batch_logs }o--|| inventory_supplier_sold_totals : "its order rows sum into"
+```
+
+- **The figures are the old reads'**: per ORDER TRANSACTION its `order` rows on the key's batches net below 0 while it
+  stands and to 0 once rolled back; `sold_units` = − Σ those nets, `orders` = the transactions still below 0. A take
+  of two products of one supplier is ONE of its *transaksi*: summing per-key `orders` over a store or the supplier
+  would count it twice, so `orders_store` / `orders_supplier` count it once, on the lowest product of its (supplier,
+  store, warehouse) and the lowest (store, product) of its (supplier, warehouse). A take draws in ONE warehouse, so a
+  store's or a supplier's whole count is these summed over warehouses.
+- **The backfill** (in the migration, once): the same netting over the order rows already in the ledger, the same marks
+  — equal to the writer's rows (`TestSoldTotals_TheBackfillEqualsTheWriter` runs the migration's own statement). A key
+  whose every order was rolled back keeps a row of zeros and no last order, as the writer leaves it.
+- **Primary key only**, no surrogate id and no second index: one index on every take's and rollback's path; the
+  updated columns are in no index, so its updates are HOT (8 371 of 8 382 in the committed probe). No CHECK on the
+  counters: a report row never refuses a cancel.
+- **The last order** only rises on a take (`GREATEST`); a rollback whose take was a key's last order re-reads that key's
+  newest standing order from the ledger, in its own statement after the upsert holds the row
+  (`batches_supplier_product_idx`, then each batch's order rows by `batch_logs_batch_idx`).
+
+---
+
 ## region_service
 
 `backend/services/region_service/db_migrations/`

@@ -146,9 +146,10 @@ export function useWarehouseProduct(args: {
   warehouseId: bigint | undefined;
   productId: bigint;
   adjustKind: number;
-  moveKind: number;
+  // Placement History's kinds — the put-aways and the moves (PLACEMENT_KINDS), asked in ONE read (#158).
+  placementKinds: number[];
 }) {
-  const { warehouseId, productId, adjustKind, moveKind } = args;
+  const { warehouseId, productId, adjustKind, placementKinds } = args;
 
   return useQuery({
     queryKey: key.inventory(warehouseId, { productId: productId.toString() }),
@@ -188,7 +189,10 @@ export function useWarehouseProduct(args: {
         }
       });
 
-      // The two history tabs' ledgers — the people who made them are named once both are in.
+      // The two history tabs' ledgers — the people who made them are named once both are in. Placement History is the
+      // put-aways AND the moves between racks (docs/acceptances/inventory/transaction.md given 6: *"a row: received onto
+      // rack A, +10, with who and when"*), as the rack page's placement lens reads them — ONE request with both kinds
+      // (StockHistoryFilter.kinds, #158), never the pick.
       const ledgerRead = Promise.all([
         inventoryClient.stockHistory({
           warehouseId: warehouseId!,
@@ -198,25 +202,25 @@ export function useWarehouseProduct(args: {
         }),
         inventoryClient.stockHistory({
           warehouseId: warehouseId!,
-          filter: { productId, kind: moveKind },
+          filter: { productId, kinds: placementKinds },
           dataRequest: stockHistoryRowData(),
           page: { page: 1, limit: 50 },
         }),
-      ]).then(([historyRes, moveRes]) => ({
+      ]).then(([historyRes, placementRes]) => ({
         // The map response, rebuilt into ordered rows once, then read below.
         historyRows: movementsFromList(historyRes),
-        moveRows: movementsFromList(moveRes),
+        placementRows: movementsFromList(placementRes),
       }));
 
       // The two history tabs show a "By" and a rack CODE per event (#209): the actor's name from user_service, once the
       // ledger is in hand, and the rack code from the warehouse's rack registry (which covers shelves the product has
       // since LEFT, unlike `places`) — that one needs no ledger. Both are best-effort — an unknown id falls back to "#id",
       // never a blank.
-      const actorsRead = ledgerRead.then(async ({ historyRows, moveRows }) => {
+      const actorsRead = ledgerRead.then(async ({ historyRows, placementRows }) => {
         const actorNames = new Map<string, string>();
         // The people themselves too: a price correction's own lines name who corrected it (priceChangeOf).
         const people = new Map<string, PublicUser>();
-        const events = [...historyRows, ...moveRows];
+        const events = [...historyRows, ...placementRows];
         const actorIds = [...new Set(events.map((m) => m.actorUserId).filter((id) => id > 0n))];
         if (actorIds.length > 0) {
           try {
@@ -249,7 +253,7 @@ export function useWarehouseProduct(args: {
         return rackCodes;
       })();
 
-      const [product, ownerName, placesRes, costRes, opnameRes, { historyRows, moveRows }, { actorNames, people }, rackCodes] =
+      const [product, ownerName, placesRes, costRes, opnameRes, { historyRows, placementRows }, { actorNames, people }, rackCodes] =
         await Promise.all([
           productRead,
           ownerRead,
@@ -299,7 +303,7 @@ export function useWarehouseProduct(args: {
         costKnown: cost !== undefined,
         lastOpname: opnameRows[0] ?? null,
         history,
-        placementHistory: moveRows,
+        placementHistory: placementRows,
         rackCodes,
         actorNames,
       };

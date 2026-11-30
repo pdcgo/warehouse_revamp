@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -31,9 +32,10 @@ import (
 //     runner's compose file and Dockerfile;
 //  2. a job script starts there DETACHED (a dropped connection does not stop it) and does the rest behind a lock —
 //     one run at a time on that PC (test_remote_job.go);
-//  3. this side streams its log, and copies its report back into e2e_report/level2/<stamp>-<kind>/ — the same folder
-//     a local run writes — with remote.json (where, which commit, how long) and the job's log in
-//     e2e_report/remote/<run id>/.
+//  3. this side streams its log, and copies its report back into e2e_report/level2/<stamp>-<kind>/ (smoke, affected)
+//     or e2e_report/runs/<stamp>/ (full, accept-run) — the same folder a local run writes — with remote.json (where,
+//     which commit, how long) and the job's log in e2e_report/remote/<run id>/. A green whole full run (or a green
+//     accept-run of one) moves THIS checkout's last_green.json to the fingerprint the runner took of the commit.
 //
 // SSH logs in with the file's password (owner: "password is okay, i gitignored it"); the password goes only into the
 // SSH handshake — never onto a command line, into a log or another file. The other PC's host key must match
@@ -42,9 +44,28 @@ import (
 
 // remoteRequest is one run to send.
 type remoteRequest struct {
-	Kind   string   // smoke
+	Kind   string   // smoke, affected, full, accept-run
 	Args   []string // san test arguments after the kind (--isolated)
 	Commit string   // a git revision; "" is HEAD
+
+	// ReportOf is accept-run's: the run id there whose e2e_report/ the job mounts — the ended run's own folder.
+	ReportOf string
+	// Only names the report to bring back (accept-run: the run's stamp); "" brings back every report san wrote.
+	Only string
+	// Seed is a tar unpacked into the run's report folder there before san starts (full: this checkout's recorded
+	// spec times), and Seeded the report names in it, which never come back.
+	Seed   *bytes.Buffer
+	Seeded []string
+}
+
+// reportsFolder is where a kind's report lives under e2e_report/: level2/ for smoke and affected, runs/ for full and
+// accept-run.
+func reportsFolder(kind string) string {
+	if kind == "full" || kind == "accept-run" {
+		return "runs"
+	}
+
+	return "level2"
 }
 
 // remoteRunFiles are the sender's files the job runs the runner from.
@@ -74,7 +95,34 @@ type sshRemote struct {
 	c    *ssh.Client
 }
 
-// dialRemote opens the connection: password auth, host key checked.
+// exitRemoteUnreachable is san test's exit code when development.yaml's e2e PC cannot be used — its SSH dial, its
+// login or its docker failed — and NOTHING ran, there or here (owner, 2026-11-28: under type ssh a run never falls
+// back to this machine). A red run exits 1, so a caller (the tester) tells "the PC is off" from "the tests failed".
+// 69 is sysexits.h's EX_UNAVAILABLE.
+const exitRemoteUnreachable = 69
+
+// remoteDialTimeout bounds the TCP dial, and again the SSH handshake with its login: a PC that is off, or takes the
+// connection and never answers, stops the run within it.
+var remoteDialTimeout = 10 * time.Second
+
+// remoteUnreachable is the e2e PC that could not be used: one line naming the PC and why, and exitRemoteUnreachable
+// (urfave/cli's ExitCoder — returned unwrapped by the command's action, cli exits with it).
+type remoteUnreachable struct {
+	Where  string
+	Reason string
+}
+
+func (e *remoteUnreachable) Error() string {
+	return fmt.Sprintf("the e2e PC %s is not reachable: %s — nothing ran; type: local in development.yaml runs here",
+		e.Where, e.Reason)
+}
+
+// ExitCode is urfave/cli's ExitCoder.
+func (e *remoteUnreachable) ExitCode() int {
+	return exitRemoteUnreachable
+}
+
+// dialRemote opens the connection: password auth, host key checked. A failed dial or login is remoteUnreachable.
 func dialRemote(root string, p e2eSSHPlace, out io.Writer) (*sshRemote, error) {
 	cb, err := hostKeyCallback(root, p.Addr(), out)
 	if err != nil {
@@ -85,26 +133,141 @@ func dialRemote(root string, p e2eSSHPlace, out io.Writer) (*sshRemote, error) {
 		User:            p.User,
 		Auth:            []ssh.AuthMethod{ssh.Password(p.Password)},
 		HostKeyCallback: cb,
-		Timeout:         15 * time.Second,
+		Timeout:         remoteDialTimeout,
 	}}
 
 	err = r.dial()
 	if err != nil {
-		return nil, err
+		return nil, &remoteUnreachable{Where: p.String(), Reason: dialReason(err)}
 	}
 
 	return r, nil
 }
 
 func (r *sshRemote) dial() error {
-	c, err := ssh.Dial("tcp", r.addr, r.conf)
+	conn, err := net.DialTimeout("tcp", r.addr, remoteDialTimeout)
 	if err != nil {
 		return fmt.Errorf("ssh %s@%s: %w", r.conf.User, r.addr, err)
 	}
 
-	r.c = c
+	// The handshake and the login get the same bound (ssh.Dial bounds only the TCP dial).
+	err = conn.SetDeadline(time.Now().Add(remoteDialTimeout))
+	if err != nil {
+		_ = conn.Close()
+
+		return err
+	}
+
+	cc, chans, reqs, err := ssh.NewClientConn(conn, r.addr, r.conf)
+	if err != nil {
+		_ = conn.Close()
+
+		return fmt.Errorf("ssh %s@%s: %w", r.conf.User, r.addr, err)
+	}
+
+	err = conn.SetDeadline(time.Time{})
+	if err != nil {
+		_ = cc.Close()
+
+		return err
+	}
+
+	r.c = ssh.NewClient(cc, chans, reqs)
 
 	return nil
+}
+
+// dialReason is a failed dial or login in a few words, for remoteUnreachable's line.
+func dialReason(err error) string {
+	msg := err.Error()
+
+	var ne net.Error
+
+	timeout := errors.As(err, &ne) && ne.Timeout() || strings.Contains(msg, "i/o timeout")
+
+	switch {
+	case strings.Contains(msg, "unable to authenticate"):
+		return "the login was refused (e2e_test.ssh.user / password in development.yaml)"
+	case strings.Contains(msg, "the host key of"):
+		_, rest, _ := strings.Cut(msg, "the host key of")
+
+		return "the host key of" + rest
+	case timeout && strings.Contains(msg, "handshake"):
+		return fmt.Sprintf("it took the connection but its SSH did not answer within %s", remoteDialTimeout)
+	case timeout:
+		return fmt.Sprintf("no answer within %s (dial timeout)", remoteDialTimeout)
+	}
+
+	var oe *net.OpError
+	if errors.As(err, &oe) && oe.Err != nil {
+		msg = oe.Err.Error()
+	}
+
+	msg = strings.TrimPrefix(strings.TrimPrefix(msg, "connectex: "), "connect: ")
+	if strings.Contains(msg, "actively refused") || strings.Contains(strings.ToLower(msg), "connection refused") {
+		msg = "connection refused (nothing answers SSH on that port)"
+	}
+
+	return clip(strings.TrimSuffix(msg, "."), 200)
+}
+
+// remoteDockerCheck is the e2e PC's docker, asked before anything is built or sent: its server's version.
+const remoteDockerCheck = "timeout 20 docker info --format '{{.ServerVersion}}'"
+
+// reachRemote opens the connection to the e2e PC and checks that its docker answers — first, before anything is built
+// or sent. A PC that cannot be used is remoteUnreachable: one line, exitRemoteUnreachable, nothing ran.
+func reachRemote(root string, cfg devConfig, out io.Writer) (*sshRemote, error) {
+	r, err := dialRemote(root, cfg.E2E.SSH, out)
+	if err != nil {
+		return nil, err
+	}
+
+	v, err := r.output(remoteDockerCheck)
+	if err != nil || strings.TrimSpace(v) == "" {
+		r.close()
+
+		return nil, &remoteUnreachable{Where: cfg.Where(), Reason: dockerReason(cfg.E2E.SSH.User, err)}
+	}
+
+	return r, nil
+}
+
+// dockerReason is a failed docker check in a few words: the telling line of what docker printed.
+func dockerReason(user string, err error) string {
+	if err == nil {
+		return fmt.Sprintf("docker there answered %s with no server version", user)
+	}
+
+	lines := strings.Split(err.Error(), "\n")
+	line := lines[0]
+
+	for _, l := range lines {
+		low := strings.ToLower(l)
+		if strings.Contains(low, "permission") || strings.Contains(low, "denied") || strings.Contains(low, "cannot") ||
+			strings.Contains(low, "not found") || strings.Contains(low, "error") {
+			line = l
+
+			break
+		}
+	}
+
+	// sshRemote.run's error is "Process exited with status N: <stderr>".
+	if strings.HasPrefix(line, "Process exited with status ") {
+		status, rest, ok := strings.Cut(strings.TrimPrefix(line, "Process exited with status "), ": ")
+		switch {
+		case ok:
+			line = rest
+		case status == "124":
+			line = "no answer within 20s"
+		}
+	}
+
+	why := fmt.Sprintf("docker does not answer there for %s (%s)", user, clip(strings.TrimSpace(line), 200))
+	if strings.Contains(strings.ToLower(line), "permission denied") {
+		why += " — the owner's one-time step there: sudo usermod -aG docker " + user
+	}
+
+	return why
 }
 
 func (r *sshRemote) close() {
@@ -152,7 +315,16 @@ func (r *sshRemote) output(cmd string) (string, error) {
 
 // upload writes stdin to path there, atomically (a .tmp renamed), and optionally makes it executable.
 func (r *sshRemote) upload(path string, data io.Reader, executable bool) error {
-	cmd := fmt.Sprintf("mkdir -p %s && cat > %s && ", shq(dirOf(path)), shq(path+".tmp"))
+	return r.uploadVia("cat", path, data, executable)
+}
+
+// uploadGz is upload for a gzipped stream, unpacked there.
+func (r *sshRemote) uploadGz(path string, data io.Reader, executable bool) error {
+	return r.uploadVia("gzip -dc", path, data, executable)
+}
+
+func (r *sshRemote) uploadVia(reader, path string, data io.Reader, executable bool) error {
+	cmd := fmt.Sprintf("mkdir -p %s && %s > %s && ", shq(dirOf(path)), reader, shq(path+".tmp"))
 	if executable {
 		cmd += fmt.Sprintf("chmod +x %s && ", shq(path+".tmp"))
 	}
@@ -340,7 +512,7 @@ func remoteRunCap(kind string) time.Duration {
 	switch kind {
 	case "smoke":
 		return smokeCap + templateCost + 20*time.Minute // + a cold npm ci and Go build on the first run
-	case "affected":
+	case "affected", "accept-run":
 		return 3 * time.Hour
 	default:
 		return 24 * time.Hour
@@ -349,22 +521,38 @@ func remoteRunCap(kind string) time.Duration {
 
 // affectedRemoteArgs is `affected --run` for the other PC: the files measured HERE, as --files (the other PC has no
 // last_green.json of this checkout). No changed file is "--files ," — an empty list, which still runs the smoke set.
-func affectedRemoteArgs(changed []string, isolated bool) []string {
+// --isolated never travels (remoteIgnoresIsolated).
+func affectedRemoteArgs(changed []string) []string {
 	files := strings.Join(changed, ",")
 	if files == "" {
 		files = ","
 	}
 
-	args := []string{"--run", "--files", files}
-	if isolated {
-		args = append(args, "--isolated")
-	}
-
-	return args
+	return []string{"--run", "--files", files}
 }
 
-// runRemote sends one san test run to the other PC, waits for it, and brings its report back.
+// sendRemote is how a command sends its run — runRemote; a test stands in for it to see what would travel.
+var sendRemote = runRemote
+
+// remoteIgnoresIsolated says, in one line, that --isolated means nothing on the other PC, where the run has the PC to
+// itself (its lock) — the tester's command forms carry it, and they must run there unchanged.
+func remoteIgnoresIsolated(isolated bool, out io.Writer) {
+	if isolated {
+		fmt.Fprintln(out, "  (--isolated ignored: on the other PC the run holds the PC's lock — nothing shares its "+
+			"database or ports)")
+	}
+}
+
+// runRemote sends one san test run to the other PC, waits for it, and brings its report back. The PC is reached
+// first — its SSH and its docker — so an unreachable one stops the run before anything is built or sent.
 func runRemote(ctx context.Context, root string, cfg devConfig, req remoteRequest, out io.Writer) error {
+	r, err := reachRemote(root, cfg, out)
+	if err != nil {
+		return err
+	}
+
+	defer r.close()
+
 	rev := req.Commit
 	if rev == "" {
 		rev = "HEAD"
@@ -426,14 +614,19 @@ func runRemote(ctx context.Context, root string, cfg devConfig, req remoteReques
 
 	defer func() { _ = os.Remove(sanPath) }()
 
-	r, err := dialRemote(root, cfg.E2E.SSH, out)
+	// The connection sat idle through the build: one redial if it dropped meanwhile.
+	home, err := r.output(`printf %s "$HOME"`)
 	if err != nil {
-		return err
+		r.close()
+
+		err = r.dial()
+		if err != nil {
+			return &remoteUnreachable{Where: cfg.Where(), Reason: dialReason(err)}
+		}
+
+		home, err = r.output(`printf %s "$HOME"`)
 	}
 
-	defer r.close()
-
-	home, err := r.output(`printf %s "$HOME"`)
 	if err != nil {
 		return err
 	}
@@ -480,7 +673,22 @@ func runRemote(ctx context.Context, root string, cfg devConfig, req remoteReques
 
 	plan := planBundle(sha, remoteHas, remoteCommits, func(c string) bool { return known[c] })
 
-	err = sendBundle(ctx, root, r, L, sha, plan, out)
+	reportThere := L.Report()
+	if req.ReportOf != "" {
+		reportThere = remoteLayout{Base: base, Run: req.ReportOf}.Report()
+
+		have, err := r.output(fmt.Sprintf("[ -d %s ] && echo yes || true", shq(reportThere+"/runs/"+req.Only)))
+		if err != nil {
+			return err
+		}
+
+		if strings.TrimSpace(have) != "yes" {
+			return fmt.Errorf("run %s's folder is gone from the other PC (%s — only the newest %d runs are kept there)",
+				req.Only, reportThere, remoteKeepRuns)
+		}
+	}
+
+	err = sendBundle(ctx, root, r, L, sender, sha, plan, out)
 	if err != nil {
 		return err
 	}
@@ -507,10 +715,18 @@ func runRemote(ctx context.Context, root string, cfg devConfig, req remoteReques
 		return fmt.Errorf("sending the runner's compose file: %w", err)
 	}
 
+	if req.Seed != nil {
+		err = r.run(fmt.Sprintf("mkdir -p %s && tar -xf - -C %s", shq(reportThere), shq(reportThere)), req.Seed, io.Discard)
+		if err != nil {
+			return fmt.Errorf("sending the recorded spec times: %w", err)
+		}
+	}
+
 	p := jobParams{
 		L: L, SHA: sha, Kind: req.Kind, Args: req.Args, San: sanName, Subs: subs, Headed: !cfg.Headless(),
 		Display: cfg.E2E.SSH.Display, PWVersion: pw, GoVersion: goVersion,
 		ImageTag: imageTag(dockerfile, pw, goVersion), Sender: sender, Cap: int(remoteRunCap(req.Kind).Seconds()),
+		ReportDir: reportThere, ReportOf: req.ReportOf, Keep: remoteKeepRuns, KeepImages: remoteKeepImages,
 	}
 
 	if p.Display == "" {
@@ -550,10 +766,13 @@ func runRemote(ctx context.Context, root string, cfg devConfig, req remoteReques
 	headed, _ := r.output("cat " + shq(L.RunDir()+"/headed") + " 2>/dev/null || true")
 	rec.Headed = strings.TrimSpace(headed) == "1"
 
-	rec.Reports, err = copyBack(r, L, root)
+	rec.Reports, err = copyBack(r, reportThere, reportGlobs(req), req.Seeded, root)
 	if err != nil {
 		fmt.Fprintf(out, "⚠ copying the report back: %v\n", err)
 	}
+
+	// the one HTML report the run merged there (#165): swapped in here, in the main checkout's e2e_report/html
+	pullRemoteHTML(r, reportThere, root, sender+" via "+cfg.Where(), out)
 
 	err = writeRemoteRecords(root, local, rec)
 	if err != nil {
@@ -564,7 +783,7 @@ func runRemote(ctx context.Context, root string, cfg devConfig, req remoteReques
 }
 
 // sendBundle sends the commit as a bundle, or nothing when the other PC has it.
-func sendBundle(ctx context.Context, root string, r *sshRemote, L remoteLayout, sha string, plan bundlePlan,
+func sendBundle(ctx context.Context, root string, r *sshRemote, L remoteLayout, sender, sha string, plan bundlePlan,
 	out io.Writer) error {
 	if !plan.Needed {
 		fmt.Fprintf(out, "→ the other PC has commit %.12s already — no bundle\n", sha)
@@ -572,14 +791,14 @@ func sendBundle(ctx context.Context, root string, r *sshRemote, L remoteLayout, 
 		return nil
 	}
 
-	_, err := gitText(root, "update-ref", sendRef(sha), sha)
+	_, err := gitText(root, "update-ref", sendRef(sender, sha), sha)
 	if err != nil {
 		return err
 	}
 
-	defer func() { _, _ = gitText(root, "update-ref", "-d", sendRef(sha)) }()
+	defer func() { _, _ = gitText(root, "update-ref", "-d", sendRef(sender, sha)) }()
 
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", root}, bundleArgs(sha, plan)...)...)
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", root}, bundleArgs(sender, sha, plan)...)...)
 
 	var stderr bytes.Buffer
 
@@ -638,7 +857,8 @@ func sendSubmodules(root string, r *sshRemote, L remoteLayout, subs []submodule,
 
 	var check []string
 	for _, s := range subs {
-		check = append(check, fmt.Sprintf("[ -s %s ] && echo %s", shq(L.Subs()+"/"+s.TarName()), shq(s.TarName())))
+		tar := shq(L.Subs() + "/" + s.TarName())
+		check = append(check, fmt.Sprintf("[ -s %s ] && touch %s && echo %s", tar, tar, shq(s.TarName())))
 	}
 
 	have, err := r.output(strings.Join(check, "; ") + "; true")
@@ -676,9 +896,11 @@ func sendSubmodules(root string, r *sshRemote, L remoteLayout, subs []submodule,
 	return nil
 }
 
-// sendSan sends this checkout's Linux san unless the other PC has that very build.
+// sendSan sends this checkout's Linux san unless the other PC has that very build (then touched: pruning keeps the
+// newest). It travels gzipped — about half the bytes, on that PC's slow link.
 func sendSan(r *sshRemote, L remoteLayout, path, name string, out io.Writer) error {
-	have, err := r.output(fmt.Sprintf("[ -x %s ] && echo yes || true", shq(L.Bin()+"/"+name)))
+	have, err := r.output(fmt.Sprintf("[ -x %s ] && touch %s && echo yes || true", shq(L.Bin()+"/"+name),
+		shq(L.Bin()+"/"+name)))
 	if err != nil {
 		return err
 	}
@@ -694,14 +916,41 @@ func sendSan(r *sshRemote, L remoteLayout, path, name string, out io.Writer) err
 
 	defer func() { _ = f.Close() }()
 
-	err = r.upload(L.Bin()+"/"+name, f, true)
+	t0 := time.Now()
+	counted := &countingReader{r: gzipped(f)}
+
+	err = r.uploadGz(L.Bin()+"/"+name, counted, true)
 	if err != nil {
 		return fmt.Errorf("sending san: %w", err)
 	}
 
-	fmt.Fprintf(out, "→ sent this checkout's san (%s)\n", name)
+	fmt.Fprintf(out, "→ sent this checkout's san (%s, %.1f MB gzipped, %s)\n", name, float64(counted.n)/1e6,
+		time.Since(t0).Round(time.Second))
 
 	return nil
+}
+
+// gzipped streams r compressed (fastest level: the link, not the CPU, is the limit).
+func gzipped(r io.Reader) io.Reader {
+	pr, pw := io.Pipe()
+
+	go func() {
+		zw, err := gzip.NewWriterLevel(pw, gzip.BestSpeed)
+		if err != nil {
+			_ = pw.CloseWithError(err)
+
+			return
+		}
+
+		_, err = io.Copy(zw, r)
+		if err == nil {
+			err = zw.Close()
+		}
+
+		_ = pw.CloseWithError(err)
+	}()
+
+	return pr
 }
 
 // sendJob writes run.sh, inner.sh and info.json into the run's folder.
@@ -797,31 +1046,77 @@ func followRemote(ctx context.Context, r *sshRemote, L remoteLayout, logPath str
 	}
 }
 
-// copyBack brings the run's level2 reports into this checkout's e2e_report/level2/ and returns their names.
-func copyBack(r *sshRemote, L remoteLayout, root string) ([]string, error) {
-	names, err := r.output(fmt.Sprintf("ls -1 %s 2>/dev/null; true", shq(L.Report()+"/level2")))
+// reportGlobs are the paths, under the report folder there, that come back: every report san wrote (level2/* or
+// runs/*), or for accept-run only what it changes in the run's folder — run.json, summary.md and its accept-* logs
+// (the rest is here already).
+func reportGlobs(req remoteRequest) []string {
+	folder := reportsFolder(req.Kind)
+
+	if req.Only != "" {
+		d := folder + "/" + req.Only
+
+		return []string{d + "/run.json", d + "/summary.md", d + "/accept-*"}
+	}
+
+	return []string{folder + "/*"}
+}
+
+// pickReports reads the paths ls found there: the members to tar (seeded reports left out) and the reports they are.
+func pickReports(listed string, seeded []string) ([]string, []string) {
+	var members, reports []string
+
+	seen := map[string]bool{}
+
+	for _, m := range strings.Split(strings.TrimSpace(listed), "\n") {
+		m = strings.TrimSpace(m)
+
+		parts := strings.Split(m, "/")
+		if m == "" || len(parts) < 2 || contains(seeded, parts[1]) {
+			continue
+		}
+
+		members = append(members, m)
+
+		if !seen[parts[1]] {
+			seen[parts[1]] = true
+			reports = append(reports, parts[1])
+		}
+	}
+
+	return members, reports
+}
+
+// copyBack brings the run's reports from the report folder there into this checkout's e2e_report/ (level2/<name>/
+// or runs/<stamp>/) and returns their names.
+func copyBack(r *sshRemote, there string, globs, seeded []string, root string) ([]string, error) {
+	listed, err := r.output(fmt.Sprintf("cd %s 2>/dev/null && ls -1d %s 2>/dev/null; true", shq(there),
+		strings.Join(globs, " ")))
 	if err != nil {
 		return nil, err
 	}
 
-	var reports []string
-
-	for _, n := range strings.Split(strings.TrimSpace(names), "\n") {
-		n = strings.TrimSpace(n)
-		if n != "" {
-			reports = append(reports, n)
-		}
-	}
-
-	if len(reports) == 0 {
+	members, reports := pickReports(listed, seeded)
+	if len(members) == 0 {
 		return nil, nil
 	}
 
+	quoted := make([]string, len(members))
+	for i, m := range members {
+		quoted[i] = shq(m)
+	}
+
+	err = r.pullTar(fmt.Sprintf("tar -C %s -cf - %s", shq(there), strings.Join(quoted, " ")), reportDir(root))
+
+	return reports, err
+}
+
+// pullTar runs cmd there, a tar written to its stdout, and unpacks the stream into dst.
+func (r *sshRemote) pullTar(cmd, dst string) error {
 	pr, pw := io.Pipe()
 	done := make(chan error, 1)
 
 	go func() {
-		_, err := extractTar(pr, reportDir(root))
+		_, err := extractTar(pr, dst)
 		// tar pads its stream past the end-of-archive marker: read the padding too, or the sending side's last
 		// writes meet a closed pipe and the copy reads as failed.
 		_, _ = io.Copy(io.Discard, pr)
@@ -829,33 +1124,65 @@ func copyBack(r *sshRemote, L remoteLayout, root string) ([]string, error) {
 		done <- err
 	}()
 
-	err = r.run(fmt.Sprintf("tar -C %s -cf - level2", shq(L.Report())), nil, pw)
+	err := r.run(cmd, nil, pw)
 	_ = pw.CloseWithError(err)
 
 	exErr := <-done
 	if err != nil {
-		return reports, err
+		return err
 	}
 
-	return reports, exErr
+	return exErr
 }
 
-// writeRemoteRecords writes remote.json into e2e_report/remote/<run>/ and beside each report that came back.
+// pullRemoteHTML brings the HTML report a run merged on the other PC (its e2e_report/html, run.txt in it) into this
+// repo's one report: copied into the main checkout's e2e_report/html.new and swapped in whole, as a local run's is —
+// then deletes it there, so nothing is kept per run on either side. A run that merged none (no Playwright batch, or its
+// merge failed there, which its log says) leaves the report here as it was.
+func pullRemoteHTML(r *sshRemote, there, root, from string, out io.Writer) {
+	dir := there + "/" + htmlReportName
+
+	have, err := r.output(fmt.Sprintf("[ -f %s ] && echo yes || true", shq(dir+"/index.html")))
+	if err != nil {
+		fmt.Fprintf(out, "⚠ HTML report: could not look for it on the other PC (%v) — e2e_report/html keeps %s\n", err,
+			lastReport(root))
+
+		return
+	}
+
+	if strings.TrimSpace(have) != "yes" {
+		return
+	}
+
+	defer func() { _, _ = r.output("rm -rf " + shq(dir)) }()
+
+	adoptHTMLReport(root, func(dst string) error {
+		return r.pullTar(fmt.Sprintf("tar -C %s -cf - .", shq(dir)), dst)
+	}, from, out)
+}
+
+// writeRemoteRecords writes remote.json into e2e_report/remote/<run>/ and beside each report that came back — for
+// accept-run as remote-accept.json, since the run's own remote.json names the run and commit accept-run re-ran.
 func writeRemoteRecords(root, local string, rec remoteRecord) error {
 	err := writeJSON(filepath.Join(local, "remote.json"), rec)
 	if err != nil {
 		return err
 	}
 
-	for _, rep := range rec.Reports {
-		dir := filepath.Join(reportDir(root), "level2", rep)
+	name := "remote"
+	if rec.Kind == "accept-run" {
+		name = "remote-accept"
+	}
 
-		err = writeJSON(filepath.Join(dir, "remote.json"), rec)
+	for _, rep := range rec.Reports {
+		dir := filepath.Join(reportDir(root), reportsFolder(rec.Kind), rep)
+
+		err = writeJSON(filepath.Join(dir, name+".json"), rec)
 		if err != nil {
 			return err
 		}
 
-		err = copyFile(filepath.Join(local, "run.log"), filepath.Join(dir, "remote-run.log"))
+		err = copyFile(filepath.Join(local, "run.log"), filepath.Join(dir, name+"-run.log"))
 		if err != nil {
 			return err
 		}
@@ -870,16 +1197,25 @@ func remoteVerdict(root string, rec remoteRecord, out io.Writer) error {
 	where := fmt.Sprintf("on %s in %s", rec.Where, (time.Duration(rec.Secs) * time.Second).String())
 
 	if len(rec.Reports) == 0 {
+		// The job's own docker check (run.sh's first step) failed: nothing ran there either.
+		if rec.Exit == remoteJobExitDocker {
+			return &remoteUnreachable{Where: rec.Where, Reason: "its docker did not answer the job's check — " +
+				"e2e_report/remote/" + rec.Run + "/run.log"}
+		}
+
 		return fmt.Errorf("the run on the other PC stopped before san reported (exit %d, %s) — its log: "+
 			"e2e_report/remote/%s/run.log", rec.Exit, where, rec.Run)
 	}
 
 	green := rec.Exit == 0
+	folder := reportsFolder(rec.Kind)
 
 	for _, rep := range rec.Reports {
 		var run RunRecord
 
-		b, err := os.ReadFile(filepath.Join(reportDir(root), "level2", rep, "run.json"))
+		dir := filepath.Join(reportDir(root), folder, rep)
+
+		b, err := os.ReadFile(filepath.Join(dir, "run.json"))
 		if err == nil {
 			err = json.Unmarshal(b, &run)
 		}
@@ -892,27 +1228,117 @@ func remoteVerdict(root string, rec remoteRecord, out io.Writer) error {
 			continue
 		}
 
-		fmt.Fprintf(out, "\n%s (%s)\n", runLine(&run), where)
+		if rec.Kind == "accept-run" {
+			a := newestAcceptance(&run)
+			if a == nil {
+				green = false
 
-		for _, bt := range run.E2E.Batches {
-			for _, f := range bt.Failures {
-				fmt.Fprintf(out, "  ✗ %s\n", f)
+				fmt.Fprintf(out, "\n%s: no acceptance was recorded there (%s) — the other PC's san answered in the "+
+					"log above\n", rep, where)
+
+				continue
 			}
+
+			fmt.Fprintf(out, "\n%s (%s)\n", acceptanceLine(a, &run), where)
+			green = green && a.Green
+		} else {
+			fmt.Fprintf(out, "\n%s (%s)\n", runLine(&run), where)
+			printRunFailures(out, &run)
+			green = green && run.Green
 		}
 
-		if !run.Green {
-			green = false
+		err = adoptRemoteGreen(root, dir, &run, out)
+		if err != nil {
+			return err
 		}
 
-		fmt.Fprintf(out, "report: e2e_report/level2/%s/summary.md\n", rep)
+		fmt.Fprintf(out, "report: e2e_report/%s/%s/summary.md\n", folder, rep)
+	}
+
+	if !green && rec.Kind == "accept-run" {
+		return fmt.Errorf("not accepted on the other PC — last_green.json not moved (e2e_report/remote/%s/run.log)",
+			rec.Run)
 	}
 
 	if !green {
-		return fmt.Errorf("%s run on the other PC is not green — e2e_report/level2/%s/summary.md", rec.Kind,
+		return fmt.Errorf("%s run on the other PC is not green — e2e_report/%s/%s/summary.md", rec.Kind, folder,
 			rec.Reports[len(rec.Reports)-1])
 	}
 
 	return nil
+}
+
+// newestAcceptance is the run's last accept-run.
+func newestAcceptance(run *RunRecord) *Acceptance {
+	if len(run.Acceptances) == 0 {
+		return nil
+	}
+
+	return run.Acceptances[len(run.Acceptances)-1]
+}
+
+// printRunFailures lists a returned run's failed tests and parts.
+func printRunFailures(out io.Writer, run *RunRecord) {
+	for _, p := range []*PartResult{run.Go, run.Stories} {
+		if p == nil {
+			continue
+		}
+
+		for i, f := range p.Failures {
+			if i == 10 {
+				fmt.Fprintf(out, "  ✗ … %d more\n", len(p.Failures)-i)
+
+				break
+			}
+
+			fmt.Fprintf(out, "  ✗ %s\n", f)
+		}
+	}
+
+	if run.E2E == nil {
+		return
+	}
+
+	for _, bt := range run.E2E.Batches {
+		for _, f := range bt.Failures {
+			fmt.Fprintf(out, "  ✗ %s\n", f)
+		}
+	}
+
+	if run.Stopped != "" {
+		fmt.Fprintf(out, "  stopped: %s\n", run.Stopped)
+	}
+}
+
+// adoptRemoteGreen moves THIS checkout's last_green.json to a returned full run's fingerprint when the run made itself
+// the baseline there — a whole full run all green, or one a green accept-run accepted — as a local run moves it. The
+// fingerprint is the runner's, taken of the commit's checkout on the other PC (its tracked files and submodule trees,
+// CRLF read as LF), so it equals this checkout's whenever the files here are that commit's.
+func adoptRemoteGreen(root, dir string, run *RunRecord, out io.Writer) error {
+	if run.Kind != "full" || run.Partial || !run.Green || !run.MovedGreen {
+		return nil
+	}
+
+	fp, err := readFingerprint(filepath.Join(dir, "fingerprint.json"))
+	if err != nil {
+		return fmt.Errorf("run %s is green on the other PC, but its fingerprint did not come back (%w) — "+
+			"last_green.json not moved", run.ID, err)
+	}
+
+	err = moveLastGreen(reportDir(root), dir, fp, run.ID)
+	if err != nil {
+		return err
+	}
+
+	fmt.Fprintf(out, "last_green.json moved to run %s's fingerprint %s — taken on the other PC of the commit's "+
+		"checkout\n", run.ID, run.Fingerprint)
+
+	m, err := measure(root, measureOptions{})
+	if err == nil {
+		err = recordMeasurement(m)
+	}
+
+	return err
 }
 
 // remoteHere decides a run's place: the other PC when development.yaml says ssh — except inside the runner itself.
@@ -923,23 +1349,6 @@ func remoteHere(root string) (devConfig, bool, error) {
 	}
 
 	return cfg, cfg.Remote() && os.Getenv(inRunnerEnv) == "", nil
-}
-
-// refuseRemoteNotBuilt stops a command that does not run on the other PC yet when development.yaml says ssh —
-// rather than running it on this machine against the file.
-func refuseRemoteNotBuilt(root, what string) error {
-	_, remote, err := remoteHere(root)
-	if err != nil {
-		return err
-	}
-
-	if remote {
-		return fmt.Errorf("development.yaml says e2e_test.type: ssh, but `san test %s` does not run on the other PC "+
-			"yet (backlog #154 phase 2: smoke and affected --run do) — set type: local in development.yaml to run it here",
-			what)
-	}
-
-	return nil
 }
 
 // applyLocalHeadless makes a run on THIS machine headed when development.yaml says headless: false.

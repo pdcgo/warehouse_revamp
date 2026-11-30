@@ -16,6 +16,7 @@ import { SupplierHeaderActions } from "./components/SupplierHeaderActions";
 import { RelatedWarehouses } from "../../features/suppliers/RelatedWarehouses";
 import { useSupplierWarehouses } from "../../features/suppliers/goods";
 import { idCodec, useUrlState } from "../../lib/urlState";
+import { canManageSuppliers } from "../../lib/roles";
 
 function parseSupplierId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -50,8 +51,9 @@ function parseSupplierId(raw: string | undefined): bigint {
 // (the-supplier-reports-carry-the-warehouse) — as it does the summary under it (a-supplier-page-is-scoped-by-its-warehouses).
 //
 // Reached by clicking a supplier row. ⚠ SupplierDetail answers for ANY team's live supplier (reads cross
-// teams), so this page does not assume the supplier is ours: the store actions are offered only when the
-// current team keeps it — another team's, reached by a typed URL, reads like the discover detail.
+// teams), so this page does not assume the supplier is ours: the store actions are offered only when the current team
+// keeps it, and only to a role that writes suppliers (canManageSuppliers, #160) — another team's, reached by a typed
+// URL, reads like the discover detail, and so does ours for the CS.
 export function SupplierDetailPage() {
   const { supplierId } = useParams();
   const navigate = useNavigate();
@@ -90,11 +92,15 @@ export function SupplierDetailPage() {
   const channels = channelsQuery.data ?? [];
 
   // Only the team that KEEPS the supplier writes to it — supplier_service answers NotFound to anyone else — and
-  // only a selling team keeps suppliers (only-a-selling-team-has-suppliers). The server is the real boundary
-  // either way; this keeps the page from offering what it would refuse.
+  // only a selling team keeps suppliers (only-a-selling-team-has-suppliers). Inside that team only a role the supplier
+  // writes take (canManageSuppliers — SupplierUpdate / Delete and SupplierChannelCreate / Update / Delete: the Owner and
+  // Admin, Root and the Administrator): the CS reads the page, its stores and figures, and is offered no Edit, no Delete
+  // and no store's Add / Edit / Delete (#160). The server is the real boundary either way; this keeps the page from
+  // offering what it would refuse.
   const canManage =
     canWrite(current) &&
     current?.teamType === TeamType.SELLING &&
+    canManageSuppliers(current.role) &&
     supplier !== null &&
     supplier.teamId === current.teamId;
 

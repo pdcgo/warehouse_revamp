@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-
-	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_service_models"
 )
 
 // StoreProduct is one row of a supplier's Produk tab: a store of the supplier (0 = bought with no store) and a product.
@@ -38,10 +36,14 @@ type StoreProductGoods struct {
 // The figures are SupplierGoods' (supplier_goods.go), keyed by (store, product) instead of the supplier, store or
 // warehouse: the batches minted with the supplier's id AND the store's (0 = a line naming the supplier alone) AND the
 // product — every team's (every-selling-team-sees-every-teams-figures), a transfer-in carrying both ids counted where it
-// went. `sold` nets each order transaction's rows (a cancel's flipped rows bring it to 0), `orders` counts the
-// transactions still below 0, `ready` sums stock_count. Counts and dates only — never a price or a cost.
+// went. `ready` sums their stock_count; `sold`, `orders` and the last order are the pair's RUNNING SOLD TOTALS
+// (`inventory_supplier_sold_totals`, a-supplier-keeps-running-sold-totals — the same netting of each order transaction's
+// rows the ledger read did, kept by every take and rollback), summed over the pair's warehouses: the orders counted
+// per key (`orders`), since a pair IS the key less its warehouse and a take draws in one. Counts and dates only — never
+// a price or a cost.
 //
-// A pair none of whose batches exists — every unit broke on the way — is absent.
+// A pair none of whose batches exists — every unit broke on the way — is absent (a totals row is only ever written for
+// a batch's key, so a pair with totals always has its batches).
 //
 // `warehouseID` is a supplier page's Gudang terkait chip (a-supplier-page-is-scoped-by-its-warehouses): every figure then
 // counts only the batches in that warehouse — the row's goods THERE. 0 = every warehouse.
@@ -67,8 +69,8 @@ func SupplierStoreProductGoods(
 	storeArray := "{" + strings.Join(stores, ",") + "}"
 	productArray := "{" + strings.Join(products, ",") + "}"
 
-	// The chip, as one more predicate inside the per-pair lookup — the SQL stays one statement either way.
-	inWarehouse := ""
+	// The chip, as one more predicate inside each per-pair lookup — the SQL stays one statement either way.
+	inWarehouse, totalsInWarehouse := "", ""
 	args := []any{storeArray, productArray, supplierID}
 
 	if warehouseID > 0 {
@@ -76,7 +78,12 @@ func SupplierStoreProductGoods(
 		args = append(args, warehouseID)
 	}
 
-	args = append(args, string(inventory_service_models.TxOrder))
+	args = append(args, supplierID)
+
+	if warehouseID > 0 {
+		totalsInWarehouse = " AND t.warehouse_id = ?"
+		args = append(args, warehouseID)
+	}
 
 	var scans []struct {
 		StoreID   uint64
@@ -87,14 +94,14 @@ func SupplierStoreProductGoods(
 		LastOrder *time.Time
 	}
 
-	// The page's batches first, looked up PAIR BY PAIR through batches_supplier_product_idx (supplier, store, product,
+	// The page's batches, looked up PAIR BY PAIR through batches_supplier_product_idx (supplier, store, product,
 	// warehouse — 00063; under a chip the cached generic plan still picks batches_supplier_idx: SupplierGoods.md Finding 3
 	// in audits/services/inventory_service/performances) — the LATERAL's OFFSET 0 keeps it a lookup per pair, never a
-	// hash of the whole supplier's batches — and MATERIALIZED, read once for both figures; then the order rows of exactly
-	// those batches, through batch_logs' (batch_id, id) index one batch at a time (SupplierGoods' sold). Ready and sold
-	// meet in ONE aggregate over a UNION ALL, never a join of the two: the
-	// planner reads the materialized page as one row, and a join of two such aggregates became a nested loop re-reading
-	// the sold side once per row — quadratic in the page (200 pairs 78 ms, against 48 ms now).
+	// hash of the whole supplier's batches; and the page's totals rows, PAIR BY PAIR through the totals' primary key
+	// (supplier, store, product, warehouse) — one row per warehouse the pair sold from, never its order lines. Ready and
+	// sold meet in ONE aggregate over a UNION ALL, never a join of the two: the planner reads a materialized page as one
+	// row, and a join of two such aggregates became a nested loop re-reading one side once per row — quadratic in the
+	// page (200 pairs 78 ms).
 	err := db.
 		WithContext(ctx).
 		Raw(`
@@ -111,27 +118,23 @@ func SupplierStoreProductGoods(
 					OFFSET 0
 				) b
 			),
-			per_order AS (
-				SELECT pb.store_id, pb.product_id, l.transaction_id,
-				       SUM(l.change_count) AS net,
-				       MAX(l.created_at) FILTER (WHERE l.change_count < 0) AS taken_at
-				FROM page_batches pb
+			page_totals AS (
+				SELECT p.store_id, p.product_id, t.sold_units, t.orders, t.last_order_at
+				FROM pairs p
 				CROSS JOIN LATERAL (
-					SELECT transaction_id, change_count, created_at
-					FROM batch_logs
-					WHERE batch_id = pb.id AND change_type = ?
+					SELECT t.sold_units, t.orders, t.last_order_at
+					FROM inventory_supplier_sold_totals t
+					WHERE t.supplier_id = ? AND t.store_id = p.store_id AND t.product_id = p.product_id`+totalsInWarehouse+`
 					OFFSET 0
-				) l
-				GROUP BY pb.store_id, pb.product_id, l.transaction_id
+				) t
 			),
 			parts AS (
 				SELECT store_id, product_id, GREATEST(stock_count, 0) AS ready,
 				       0::bigint AS sold, 0::bigint AS orders, NULL::timestamptz AS last_order
 				FROM page_batches
 				UNION ALL
-				SELECT store_id, product_id, 0, -net, CASE WHEN net < 0 THEN 1 ELSE 0 END,
-				       CASE WHEN net < 0 THEN taken_at END
-				FROM per_order
+				SELECT store_id, product_id, 0, sold_units, orders, last_order_at
+				FROM page_totals
 			)
 			SELECT store_id, product_id,
 			       SUM(ready) AS ready, SUM(sold) AS sold, SUM(orders) AS orders, MAX(last_order) AS last_order

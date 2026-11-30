@@ -279,7 +279,8 @@ func (p *acceptPlan) planStories(req acceptRequest) error {
 	return nil
 }
 
-func (p *acceptPlan) print(out io.Writer, frontend string) {
+// print shows the plan; where says where the files re-run ("in the live tree (<frontend>)").
+func (p *acceptPlan) print(out io.Writer, where string) {
 	rec := p.Run
 
 	fmt.Fprintf(out, "accept-run %s — %s\n", rec.ID, runLine(rec))
@@ -319,7 +320,7 @@ func (p *acceptPlan) print(out io.Writer, frontend string) {
 		files += len(b.Specs)
 	}
 
-	fmt.Fprintf(out, "  re-run       %d files, each ONCE by itself, now, in the live tree (%s)\n", files, frontend)
+	fmt.Fprintf(out, "  re-run       %d files, each ONCE by itself, now, %s\n", files, where)
 }
 
 // acceptExec runs the re-runs; tests replace it.
@@ -353,7 +354,7 @@ func runAccept(ctx context.Context, root string, req acceptRequest, dryRun bool,
 		return nil, err
 	}
 
-	p.print(out, frontend)
+	p.print(out, "in the live tree ("+frontend+")")
 
 	if dryRun {
 		fmt.Fprintln(out, "\n(dry run: nothing re-run, last_green.json not moved)")
@@ -376,12 +377,15 @@ func runAccept(ctx context.Context, root string, req acceptRequest, dryRun bool,
 		return nil, err
 	}
 
+	// the re-runs' blobs, merged into the one HTML report at the end (keepHTMLReport) — gone on every path
+	defer func() { _ = os.RemoveAll(filepath.Join(logDir, blobFolder)) }()
+
 	cur, err := takeFingerprint(root)
 	if err != nil {
 		return nil, err
 	}
 
-	a := &Acceptance{At: now, Command: command, Where: "the live tree", TreeFingerprint: cur.Sum(),
+	a := &Acceptance{At: now, Command: command, Where: acceptWhere(), TreeFingerprint: cur.Sum(),
 		Reason: strings.TrimSpace(req.Reason)}
 
 	for _, n := range req.Named {
@@ -405,12 +409,16 @@ func runAccept(ctx context.Context, root string, req acceptRequest, dryRun bool,
 
 	n := 0
 
+	// the fresh Playwright batches, for the one HTML report (#165)
+	var e2eBatches []*BatchResult
+
 	for _, b := range p.E2E {
 		if ctx.Err() != nil {
 			break
 		}
 
-		_, rs := runE2ERerunGroups(ctx, b, singleSeat(), a.Where, &n, exec.E2E(logDir), out)
+		bs, rs := runE2ERerunGroups(ctx, b, singleSeat(), a.Where, &n, exec.E2E(logDir), out)
+		e2eBatches = append(e2eBatches, bs...)
 
 		for _, r := range rs {
 			r.SameAsRun = sameFile(p.Fp, cur, "frontend/e2e/"+r.File)
@@ -454,6 +462,9 @@ func runAccept(ctx context.Context, root string, req acceptRequest, dryRun bool,
 		return a, err
 	}
 
+	// the one HTML report: this acceptance's re-runs, when it re-ran any spec (#165)
+	keepHTMLReport(ctx, frontend, root, logDir, acceptHTMLRun(rec, a, e2eBatches), out)
+
 	m, err := measure(root, measureOptions{})
 	if err == nil {
 		err = recordMeasurement(m)
@@ -470,6 +481,28 @@ func runAccept(ctx context.Context, root string, req acceptRequest, dryRun bool,
 	}
 
 	return a, nil
+}
+
+// acceptHTMLRun is run.txt's account of an accept-run: the run it accepted (or not), and its fresh batches.
+func acceptHTMLRun(rec *RunRecord, a *Acceptance, batches []*BatchResult) htmlRun {
+	run := htmlRun{ID: rec.ID + " (accept-run " + stamp(a.At) + ")", Kind: "accept-run", Green: a.Green}
+
+	for _, b := range batches {
+		run.Counts.add(b.Counts)
+		run.Batches = append(run.Batches, b.name())
+	}
+
+	return run
+}
+
+// acceptWhere names where accept-run re-runs: the live tree — or, inside the runner on the other PC, the checkout of
+// the run's own commit there (#154).
+func acceptWhere() string {
+	if os.Getenv(inRunnerEnv) != "" {
+		return "the other PC, on the run's commit"
+	}
+
+	return "the live tree"
 }
 
 // moveLastGreen makes a run's fingerprint (and its .proto files) the baseline.
@@ -585,6 +618,8 @@ func testAcceptRunCommand() *cli.Command {
 			&cli.StringFlag{Name: "reason", Usage: "why the files named with --rerun may be re-run — recorded in run.json, " +
 				"summary.md and latest.md"},
 			&cli.BoolFlag{Name: "dry-run", Usage: "check the run and print what would be re-run; re-run nothing, move nothing"},
+			&cli.BoolFlag{Name: "there", Hidden: true, Usage: "development.yaml e2e_test.type ssh: skip this checkout's " +
+				"check and let the other PC's san decide (a refusal comes from there) — to prove the path"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			root, err := testRoot()
@@ -592,14 +627,17 @@ func testAcceptRunCommand() *cli.Command {
 				return err
 			}
 
-			if !cmd.Bool("dry-run") {
-				err = refuseRemoteNotBuilt(root, "accept-run")
-				if err != nil {
-					return err
-				}
+			req := acceptRequest{Stamp: cmd.Args().First(), Named: cmd.StringSlice("rerun"), Reason: cmd.String("reason")}
+
+			// development.yaml e2e_test.type ssh: a run of the other PC re-runs there (test_remote_full.go, #154).
+			cfg, remote, err := remoteHere(root)
+			if err != nil {
+				return err
 			}
 
-			req := acceptRequest{Stamp: cmd.Args().First(), Named: cmd.StringSlice("rerun"), Reason: cmd.String("reason")}
+			if remote {
+				return acceptRemote(ctx, root, cfg, req, cmd.Bool("dry-run"), cmd.Bool("there"), cmd.Root().Writer)
+			}
 
 			command := "san test accept-run " + req.Stamp
 			for _, n := range req.Named {

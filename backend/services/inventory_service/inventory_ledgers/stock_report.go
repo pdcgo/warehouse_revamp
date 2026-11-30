@@ -31,6 +31,9 @@ import (
 //	inventory_stock_daily_changes  — every change, netted per day, key and type: Restock, Transfer, Returned stock and
 //	                                  Ready stock all read it
 //
+// and, last, a supplier's running sold totals from the transaction's `order` rows (inventory_supplier_sold_totals —
+// sold_totals.go: the take's and every rollback's).
+//
 // A ledger write OUTSIDE a StockTransaction is refused (ErrNoStockReport): a new stock writer cannot skip the report by
 // forgetting it — its first test fails instead. So Σ change_count / change_value = Σ batch_logs per key and day, by
 // construction, and the logs and the report share one clock (the transaction's `now`, stamped on every log row it
@@ -143,6 +146,9 @@ type StockReport struct {
 	now     time.Time
 	changes map[ChangeKey]*ChangeSum
 	door    map[DoorKey]*DoorSum
+	// The `order` rows per order transaction, and the take time of each take a rollback reversed (sold_totals.go).
+	sold       map[uint64]*soldNote
+	reversedAt map[uint64]time.Time
 }
 
 // Now is the transaction's time — the day its rows land on.
@@ -161,7 +167,13 @@ func (r *StockReport) Changes() map[ChangeKey]ChangeSum {
 }
 
 func newStockReport(now time.Time) *StockReport {
-	return &StockReport{now: now, changes: map[ChangeKey]*ChangeSum{}, door: map[DoorKey]*DoorSum{}}
+	return &StockReport{
+		now:        now,
+		changes:    map[ChangeKey]*ChangeSum{},
+		door:       map[DoorKey]*DoorSum{},
+		sold:       map[uint64]*soldNote{},
+		reversedAt: map[uint64]time.Time{},
+	}
 }
 
 func reportOf(tx *gorm.DB) *StockReport {
@@ -237,6 +249,8 @@ func noteLogs(tx *gorm.DB, logs []inventory_service_models.BatchLog, batchOf fun
 
 		sum.Count += l.ChangeCount
 		sum.Value += l.ChangeValuation
+
+		report.noteSold(l, b)
 	}
 
 	return nil
@@ -354,7 +368,7 @@ func NoteRestockFacts(tx *gorm.DB, facts ...RestockFact) error {
 }
 
 // write is the transaction's last statements: the door rows, then the change rows — each sorted, each one upsert per
-// thousand keys.
+// thousand keys — and, the very last, the supplier's sold totals (sold_totals.go).
 func (r *StockReport) write(tx *gorm.DB) error {
 	day := r.now.In(wib).Format(reportDayLayout)
 
@@ -363,7 +377,12 @@ func (r *StockReport) write(tx *gorm.DB) error {
 		return err
 	}
 
-	return r.writeChanges(tx, day)
+	err = r.writeChanges(tx, day)
+	if err != nil {
+		return err
+	}
+
+	return r.writeSold(tx)
 }
 
 func (r *StockReport) writeDoor(tx *gorm.DB, day string) error {

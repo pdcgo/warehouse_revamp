@@ -102,6 +102,8 @@ func TestSupplierProductCatalog_TheProduktabReadsTheRealRows(t *testing.T) {
 		t.Fatalf("batch log: %v", err)
 	}
 
+	soldTotalsRow(t, db, sumber.ID, shopee.ID, katun, gudang, 3) // the totals row the take writes beside it
+
 	at := time.Date(2026, 11, 10, 3, 0, 0, 0, time.UTC)
 	link := func(team, productID uint64, store *uint64, daysAgo int) {
 		t.Helper()
@@ -272,6 +274,8 @@ func TestSupplierGoodsReader_TheWarehouseChipNarrowsTheTabs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("batch log: %v", err)
 	}
+
+	soldTotalsRow(t, db, sumber.ID, shopee.ID, katun, gudangA, 3) // the totals row the take writes beside it
 
 	at := time.Date(2026, 11, 10, 3, 0, 0, 0, time.UTC)
 	link := func(team, productID uint64, store *uint64, daysAgo int) {

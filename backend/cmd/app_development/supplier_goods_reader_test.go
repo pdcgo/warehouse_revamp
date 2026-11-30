@@ -5,8 +5,10 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+	"gorm.io/gorm"
 
 	commonv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/common/v1"
 	supplierv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1"
@@ -63,6 +65,10 @@ func TestSupplierGoodsReader_AnswersFromInventory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("daily change: %v", err)
 	}
+
+	// …and its totals row (inventory_ledgers' sold totals, a-supplier-keeps-running-sold-totals), which Terjual, the
+	// band and the Toko tab read.
+	soldTotalsRow(t, db, 77, 701, 901, 5, 3)
 
 	parts, err := reader.OrderTakeSuppliers(ctx, take.ID)
 	if err != nil {
@@ -203,5 +209,22 @@ func TestSupplierGoodsReader_TheWarehouseFilterReadsTheBatches(t *testing.T) {
 
 	if got, want := list(own, 0), []uint64{kosong, sinarJaya, sumber}; !slices.Equal(got, want) {
 		t.Fatalf("own, any warehouse = %v, want %v", got, want)
+	}
+}
+
+// soldTotalsRow writes the running sold totals row a take of `units` on ONE order writes in its own stock transaction
+// (inventory_ledgers/sold_totals.go) — for a test that seeds an `order` batch row by hand, past the writer: the order
+// counted once at the key, the store and the supplier, its time the last order.
+func soldTotalsRow(t *testing.T, db *gorm.DB, supplierID, storeID, productID, warehouseID uint64, units int64) {
+	t.Helper()
+
+	now := time.Now()
+
+	err := db.Create(&inventory_service_models.SupplierSoldTotal{
+		SupplierID: supplierID, StoreID: storeID, ProductID: productID, WarehouseID: warehouseID,
+		SoldUnits: units, Orders: 1, OrdersStore: 1, OrdersSupplier: 1, LastOrderAt: &now,
+	}).Error
+	if err != nil {
+		t.Fatalf("sold totals row: %v", err)
 	}
 }

@@ -207,11 +207,135 @@ export const StockHistoryNamesEachBatchAndKind: Story = {
     await waitFor(() => expect(canvas.queryByTestId("wp-history-row-907")).toBeNull());
     await expect(canvas.getByTestId("wp-history-row-906")).toBeVisible();
 
-    // Placement History is the moves alone — never the pick (givens 6–7) — each naming its batch too.
+    // Placement History is the put-aways and the moves — never the pick (givens 6–7, #158) — each naming its batch too.
     await userEvent.click(canvas.getByTestId("wp-tab-placement-history"));
     await waitFor(() => expect(canvas.getByTestId("wp-placement-history-row-904")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByTestId("wp-placement-history-row-903")).toBeVisible();
+    await expect(canvas.getByTestId("wp-placement-history-row-902")).toBeVisible();
     await expect(canvas.queryByTestId("wp-placement-history-row-905")).toBeNull();
     await expect(canvas.getByTestId("wp-placement-history-row-904")).toHaveTextContent(`#${BERAS_BATCH}`);
+  },
+};
+
+// THE BATCH FILTER NAMES A BATCH BY ITS OWN NUMBER (#157 — docs/acceptances/inventory/transaction.md given 5, *"filter:
+// batch #12"*; Errors entry the-batch-filter-names-a-batch-by-its-restock): an option reads what the Batch column beside
+// it and the batch's own page (*Batch #12*) call the batch — never its restock's number, which read one batch #9 in the
+// column and #1009 in the filter. A person picks the option that reads what the column reads, and gets that batch's rows.
+// Placement History's batch filter offers the same options. Beras's batches 7 and 9 are restocks #1007 and #1009 here.
+export const TheBatchFilterNamesTheBatchByItsNumber: Story = {
+  name: "Batch filter · the batch's own number",
+  beforeEach: () => {
+    const row = (id: bigint, kind: MovementKind, delta: bigint, balance: bigint, rackId: bigint, minutesAgo: number, batchId: bigint) =>
+      ({ id, kind, delta, balance, rackId, batchId, actorUserId: 61n, minutesAgo });
+    productHistoryForStory(74n, [
+      row(913n, MovementKind.BROKEN, -1n, 1n, 43n, 1, OTHER_BATCH),
+      row(912n, MovementKind.SAMPLE, -1n, 5n, 41n, 2, BERAS_BATCH),
+      row(911n, MovementKind.RECEIVE, 2n, 2n, 43n, 3, OTHER_BATCH),
+      row(910n, MovementKind.RECEIVE, 6n, 6n, 41n, 4, BERAS_BATCH),
+    ]);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("wp-tab-history"));
+    await waitFor(() => expect(canvas.getByTestId("wp-history-row-911")).toBeVisible(), { timeout: 5000 });
+
+    // Every option but "All" reads its batch's own number — its value is that batch, as the filtering compares.
+    const named = (select: HTMLSelectElement) =>
+      [...select.options].filter((o) => o.value !== "").map((o) => [o.value, o.text.trim()]);
+    const filter = canvas.getByTestId("wp-history-batch-filter") as HTMLSelectElement;
+    await waitFor(() => expect(named(filter)).toEqual([["7", "#7"], ["9", "#9"]]));
+    await expect(filter).not.toHaveTextContent("#1009");
+
+    // What the Batch column calls batch 9 is an option's name — picking it leaves batch 9's rows only.
+    const column = canvas.getByTestId("wp-history-row-911").querySelectorAll(":scope > td")[3]!.textContent?.trim();
+    await expect(column).toBe(`#${OTHER_BATCH}`);
+    const option = [...filter.options].find((o) => o.text.trim() === column);
+    await expect(option?.value).toBe(OTHER_BATCH.toString());
+    await userEvent.selectOptions(filter, option!);
+    await waitFor(() => expect(canvas.queryByTestId("wp-history-row-912")).toBeNull());
+    await expect(canvas.queryByTestId("wp-history-row-910")).toBeNull();
+    await expect(canvas.getByTestId("wp-history-row-911")).toBeVisible();
+    await expect(canvas.getByTestId("wp-history-row-913")).toBeVisible();
+
+    // Placement History's batch filter: the same names.
+    await userEvent.click(canvas.getByTestId("wp-tab-placement-history"));
+    await waitFor(() => expect(canvas.getByTestId("wp-placement-history-row-910")).toBeVisible(), { timeout: 5000 });
+    await expect(named(canvas.getByTestId("wp-ph-batch-filter") as HTMLSelectElement)).toEqual([["7", "#7"], ["9", "#9"]]);
+  },
+};
+
+// PLACEMENT HISTORY IS THE PUT-AWAYS AND THE MOVES, IN ONE READ (#158 — transaction.md given 6, *"a row: received onto
+// rack A, +10, with who and when"*; Errors entry placement-history-leaves-out-the-receipt): the tab asks StockHistory
+// for RECEIVE + MOVE together (`kinds`, the rack page's placement lens) — one request, never the pick or a sample. A
+// receipt reads there as the Stock History tab words it (what, by, batch, rack, units, the rack after, when), and a rack
+// only received onto is offered by the Rack filter (given 7 relies on it).
+export const PlacementHistoryListsThePutAwaysAndTheMoves: Story = {
+  name: "Placement History · put-aways and moves",
+  beforeEach: () => {
+    const row = (id: bigint, kind: MovementKind, delta: bigint, balance: bigint, rackId: bigint, minutesAgo: number) =>
+      ({ id, kind, delta, balance, rackId, batchId: BERAS_BATCH, actorUserId: 61n, minutesAgo });
+    productHistoryForStory(74n, [
+      row(926n, MovementKind.SAMPLE, -1n, 1n, 43n, 1),
+      row(925n, MovementKind.PICK, -2n, 2n, 43n, 2),
+      row(924n, MovementKind.MOVE, 4n, 4n, 43n, 3),
+      row(923n, MovementKind.MOVE, -4n, 2n, 41n, 3),
+      row(922n, MovementKind.RECEIVE, 3n, 3n, 42n, 4),
+      row(921n, MovementKind.RECEIVE, 6n, 6n, 41n, 5),
+    ]);
+    const spy = spyOn(inventoryClient, "stockHistory");
+
+    return () => spy.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    // ONE read asks the put-aways and the moves — `kinds`, no single kind — beside the Stock History's own read (and the
+    // last stock-take's): one placement request per load of the page, never a second one for the receipts.
+    type Req = { filter?: { kind?: MovementKind; kinds?: MovementKind[] } };
+    const asked = callsOf(inventoryClient.stockHistory).map((c) => (c[0] as Req).filter ?? {});
+    const placement = asked.filter((f) => (f.kinds ?? []).length > 0);
+    const everything = asked.filter((f) => (f.kinds ?? []).length === 0 && (f.kind ?? MovementKind.UNSPECIFIED) === MovementKind.UNSPECIFIED);
+    await expect(placement.length).toBeGreaterThan(0);
+    await expect(placement).toHaveLength(everything.length);
+    await expect(asked.filter((f) => f.kind === MovementKind.MOVE || f.kind === MovementKind.RECEIVE)).toHaveLength(0);
+    for (const f of placement) {
+      await expect(f.kinds).toEqual([MovementKind.RECEIVE, MovementKind.MOVE]);
+      await expect(f.kind).toBeUndefined();
+    }
+
+    await userEvent.click(canvas.getByTestId("wp-tab-placement-history"));
+    await waitFor(() => expect(canvas.getByTestId("wp-placement-history-row-921")).toBeVisible(), { timeout: 5000 });
+
+    // The receipts and the move's two legs, newest first — no pick, no sample.
+    const ids = [...canvas.getByTestId("wp-placement-history-table").querySelectorAll("tbody > tr")].map((tr) =>
+      tr.getAttribute("data-testid"),
+    );
+    await expect(ids).toEqual([924n, 923n, 922n, 921n].map((id) => `wp-placement-history-row-${id}`));
+
+    // A receipt reads as Stock History words it: When · What · By · Batch · Place · Change · After.
+    const cells = (testId: string) =>
+      [...canvas.getByTestId(testId).querySelectorAll(":scope > td")].map((td) => td.textContent?.trim() ?? "");
+    const receipt = cells("wp-placement-history-row-921");
+    await expect(receipt[1]).toBe("Received");
+    await expect(receipt[4]).toBe("A-01-1");
+    await expect(receipt[5]).toBe("+6");
+    await expect(receipt[2]).not.toBe("");
+    await expect(receipt[0]).not.toBe("");
+
+    // The Rack filter offers the rack only received onto (A-01-2), and picking it leaves that receipt alone.
+    const racks = canvas.getByTestId("wp-ph-rack-filter") as HTMLSelectElement;
+    const a012 = [...racks.options].find((o) => o.text.trim() === "A-01-2");
+    await expect(a012?.value).toBe("42");
+    await userEvent.selectOptions(racks, a012!);
+    await waitFor(() => expect(canvas.queryByTestId("wp-placement-history-row-921")).toBeNull());
+    await expect(canvas.getByTestId("wp-placement-history-row-922")).toBeVisible();
+
+    // The same receipt on Stock History reads the same, cell for cell — its When only as present: the stub stamps each
+    // read at its own instant, and two reads may straddle a minute.
+    await userEvent.click(canvas.getByTestId("wp-tab-history"));
+    await waitFor(() => expect(canvas.getByTestId("wp-history-row-921")).toBeVisible(), { timeout: 5000 });
+    const onHistory = cells("wp-history-row-921");
+    await expect(onHistory.slice(1)).toEqual(receipt.slice(1));
+    await expect(onHistory[0]).not.toBe("");
   },
 };

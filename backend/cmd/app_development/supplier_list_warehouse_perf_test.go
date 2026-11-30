@@ -98,6 +98,9 @@ func perfSwVolume(t *testing.T, db *gorm.DB) {
 		 GROUP BY 1, 2, 3, 4, 5, 6`,
 	}
 
+	// …and into the running sold totals, which the Terjual band reads since #132 (a-supplier-keeps-running-sold-totals).
+	statements = append(statements, perfSoldTotalsStatements(t)...)
+
 	for _, statement := range statements {
 		err := quiet.Exec(statement).Error
 		if err != nil {
@@ -106,7 +109,7 @@ func perfSwVolume(t *testing.T, db *gorm.DB) {
 	}
 
 	for _, table := range []string{"suppliers", "inventory_transactions", "batches", "batch_logs",
-		"inventory_stock_daily_changes"} {
+		"inventory_stock_daily_changes", "inventory_supplier_sold_totals"} {
 		err := quiet.Exec("ANALYZE " + table).Error
 		if err != nil {
 			t.Fatalf("analyze %s: %v", table, err)

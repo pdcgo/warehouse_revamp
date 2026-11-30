@@ -492,6 +492,15 @@ third question. The app is used with a scanner and a spreadsheet beside it, so f
 regained constantly; a refetch per alt-tab is a request storm, and staleness is already handled by
 refetching whenever the screen actually asks something.
 
+**One buy-out, by name:** a picker with NOTHING to offer whose helper opens the page that fills it in a new tab re-reads
+that one query when the person comes back, and only while it is still empty — `rereadOnReturnWhileEmpty`
+([api/rereadOnReturn.ts](frontend/src/api/rereadOnReturn.ts),
+[a-helper-link-opens-a-new-tab](docs/business/inventory/restock_decision.md#a-helper-link-opens-a-new-tab)): the restock
+form's supplier popup and account box, the accept page's placement picker. A picker with something in it never re-reads
+on a tab switch. ⚠ Storybook's per-story QueryClient (`.storybook/preview.tsx`) leaves the rule at TanStack's default
+(`true` — every stale query re-reads on a tab switch), so a story about what a return re-reads mounts
+`withTheAppsFocusRule` (`.storybook/appFocusRule.tsx`), or an opt-in proves nothing.
+
 ### 11. A contradiction found in a design doc is RECORDED, not just fixed
 
 Every design doc carries a **`# Contradiction`** section. When a decision is found to contradict

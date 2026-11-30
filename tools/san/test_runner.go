@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -43,7 +42,7 @@ const (
 )
 
 // aloneSpecs run in a batch of their own: orders.spec.ts counts every order root can see (an earlier
-// spec's order breaks it).
+// spec's order breaks it). Matched on a spec's file name (specName), so it holds in whichever folder the file sits.
 var aloneSpecs = map[string]bool{"orders.spec.ts": true}
 
 // restockFamily is the old restock.spec.ts (62 tests, ~12 min, a third of the suite), split by its describe blocks
@@ -51,22 +50,25 @@ var aloneSpecs = map[string]bool{"orders.spec.ts": true}
 // default, --workers 1) and in the --shared-db batches the family still runs as ONE batch of its own — exactly what
 // the one file did. That is all the grouping keeps: no member reads another's data (each seeds its own ground —
 // frontend/e2e/coupled.txt, restock_helpers.ts), and parallel workers spread them out. Its CAP is not the grouping's:
-// it grows with the family (estimatedCap), so a spec added to it cannot push the batch into a cap hit (#75).
+// it grows with the family (estimatedCap), so a spec added to it cannot push the batch into a cap hit (#75). Matched
+// on the file name (specName), in any folder.
 func restockFamily(spec string) bool {
-	return spec == "restock.spec.ts" || strings.HasPrefix(spec, "restock_") && strings.HasSuffix(spec, ".spec.ts")
+	name := specName(spec)
+
+	return name == "restock.spec.ts" || strings.HasPrefix(name, "restock_") && strings.HasSuffix(name, ".spec.ts")
 }
 
-// planBatches splits the spec files, name-ordered, into batches of size, the alone specs on their own and the
-// restock family together on its own.
+// planBatches splits the spec files, in run order (specLess — name order on the flat tree), into batches of size, the
+// alone specs on their own and the restock family together on its own.
 func planBatches(specs []string, size int) [][]string {
 	return planBatchesWith(specs, size, aloneSpecs, restockFamily)
 }
 
-// planBatchesWith is planBatches with its own set of specs that run alone, and its own family (nil: none) whose
-// members run together in one batch of their own, placed where its first member sorts.
+// planBatchesWith is planBatches with its own set of specs that run alone (by file name), and its own family (nil:
+// none) whose members run together in one batch of their own, placed where its first member sorts.
 func planBatchesWith(specs []string, size int, alone map[string]bool, family func(string) bool) [][]string {
 	sorted := append([]string(nil), specs...)
-	sort.Strings(sorted)
+	sortSpecs(sorted)
 
 	var batches [][]string
 
@@ -91,7 +93,7 @@ func planBatchesWith(specs []string, size int, alone map[string]bool, family fun
 			continue
 		}
 
-		if alone[s] {
+		if alone[specName(s)] {
 			if len(cur) > 0 {
 				batches = append(batches, cur)
 			}
@@ -125,7 +127,7 @@ func capFor(batch []string) time.Duration {
 		}
 	}
 
-	if len(batch) > 1 || len(batch) == 1 && batch[0] == "restock.spec.ts" {
+	if len(batch) > 1 || len(batch) == 1 && specName(batch[0]) == "restock.spec.ts" {
 		return longSpecCap
 	}
 
@@ -138,26 +140,6 @@ func capFor(batch []string) time.Duration {
 // specs' ordinary batch past 590 s (#75); a cap hit is a timeout that turns the run red without a failed check.
 func estimatedCap(batch []string, secs float64) time.Duration {
 	return time.Duration(max(capFor(batch).Seconds(), capHeadroom*secs)) * time.Second
-}
-
-// specFiles lists frontend/e2e/*.spec.ts.
-func specFiles(frontend string) ([]string, error) {
-	entries, err := os.ReadDir(filepath.Join(frontend, "e2e"))
-	if err != nil {
-		return nil, err
-	}
-
-	var specs []string
-
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".spec.ts") {
-			specs = append(specs, e.Name())
-		}
-	}
-
-	sort.Strings(specs)
-
-	return specs, nil
 }
 
 // ── processes and ports ───────────────────────────────────────────────────────────────────────────
@@ -633,9 +615,10 @@ func playwrightArgv(frontend string, args ...string) []string {
 	return append([]string{"node", cli, "test"}, args...)
 }
 
-// runPlaywrightBatch runs one batch with a line reporter for the log and a JSON reporter for the
-// per-spec record. A parallel worker's batch (b.Worker set) gets the worker's environment (extraEnv) and its own
-// file names (w1-b2.log); its cap is the batch's own (b.Cap) when set.
+// runPlaywrightBatch runs one batch with a line reporter for the log, a JSON reporter for the per-spec record and a
+// blob reporter for the run's one HTML report (dir/blob/<name>.zip, merged at the run's end — test_html_report.go). A
+// parallel worker's batch (b.Worker set) gets the worker's environment (extraEnv) and its own file names (w1-b2.log,
+// w1-b2.json, w1-b2.zip); its cap is the batch's own (b.Cap) when set.
 func runPlaywrightBatch(ctx context.Context, frontend string, b *BatchResult, grep string, dir string,
 	echo io.Writer, extraEnv ...string) error {
 	name := b.name()
@@ -645,7 +628,7 @@ func runPlaywrightBatch(ctx context.Context, frontend string, b *BatchResult, gr
 
 	args := playwrightBatchArgs(b.Specs, grep)
 
-	env := append([]string{"PLAYWRIGHT_JSON_OUTPUT_FILE=" + jsonPath, "PLAYWRIGHT_JSON_OUTPUT_NAME=" + jsonPath}, extraEnv...)
+	env := append(batchReportEnv(dir, name), extraEnv...)
 
 	if echo != nil {
 		echo = &progressFilter{out: echo}
@@ -705,16 +688,17 @@ func runnerPostgresAnswers(dial func(string) error) error {
 	return nil
 }
 
-// playwrightBatchArgs is a batch's Playwright arguments: its specs, the grep, the reporters — and --headed when
-// development.yaml says headless: false (SAN_E2E_HEADED, set by applyLocalHeadless here or by the remote job in the
-// runner, backlog #154), so the browsers show on the screen of the machine that runs them.
+// playwrightBatchArgs is a batch's Playwright arguments: its specs, the grep, the reporters (line for the log, json
+// for the per-spec record, blob for the run's one HTML report, #165) — and --headed when development.yaml says
+// headless: false (SAN_E2E_HEADED, set by applyLocalHeadless here or by the remote job in the runner, backlog #154), so
+// the browsers show on the screen of the machine that runs them.
 func playwrightBatchArgs(specs []string, grep string) []string {
 	args := append([]string{}, specs...)
 	if grep != "" {
 		args = append(args, "--grep", grep)
 	}
 
-	args = append(args, "--reporter=line,json")
+	args = append(args, "--reporter=line,json,blob")
 
 	if os.Getenv(headedEnv) == "1" {
 		args = append(args, "--headed")
@@ -812,16 +796,18 @@ func parsePlaywrightJSON(path string) (*playwrightSummary, error) {
 	var walk func(s pwSuite, file string, titles []string)
 
 	walk = func(s pwSuite, file string, titles []string) {
+		// A spec is keyed by its path under e2e/ — the report's `file`, posix (specKey); the file suite's title writes
+		// it with the OS's separator.
 		if s.File != "" && file == "" {
-			file = filepath.Base(filepath.FromSlash(s.File))
-		} else if s.Title != "" && s.Title != file && file != "" {
+			file = specKey(s.File)
+		} else if s.Title != "" && specKey(s.Title) != file && file != "" {
 			titles = append(titles, s.Title)
 		}
 
 		for _, sp := range s.Specs {
 			f := file
 			if sp.File != "" {
-				f = filepath.Base(filepath.FromSlash(sp.File))
+				f = specKey(sp.File)
 			}
 
 			spec := sum.Specs[f]
@@ -935,8 +921,11 @@ var (
 	vitestFailRe  = regexp.MustCompile(`(?m)^\s*(?:FAIL|×)\s+(.+)$`)
 )
 
-// vitestCounts reads vitest's summary: tests passed / failed, and the failing files.
+// vitestCounts reads vitest's summary: tests passed / failed, and the failing files. Its colours go first: vitest
+// colours its summary when it thinks a terminal reads it (the runner on the other PC did — "stories ✓ 0 passed").
 func vitestCounts(log string) (passed, failed int, failures []string) {
+	log = ansiRe.ReplaceAllString(log, "")
+
 	m := vitestTestsRe.FindStringSubmatch(log)
 	if m != nil {
 		failed, _ = strconv.Atoi(m[1])

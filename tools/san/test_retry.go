@@ -707,11 +707,13 @@ func classifyPlaywrightLoad(specs []string, rep *playwrightSummary) ([]FileFailu
 		msg := ansiRe.ReplaceAllString(e.Message, "")
 		first, _, _ := strings.Cut(msg, "\n")
 
+		// The error names the file by its absolute path (or, in a missing import's message, as Playwright resolved it):
+		// the batch's spec it ends with is the one that failed (specKeyIn — a spec in a folder by its whole key).
 		file := ""
 		if e.Location != nil && e.Location.File != "" {
-			file = filepath.Base(filepath.FromSlash(strings.ReplaceAll(e.Location.File, `\`, "/")))
+			file = specKeyIn(e.Location.File, specs)
 		} else if m := cannotFindRe.FindStringSubmatch(first); m != nil {
-			file = filepath.Base(filepath.FromSlash(strings.ReplaceAll(m[1], `\`, "/")))
+			file = specKeyIn(m[1], specs)
 		}
 
 		if !inBatch[file] {

@@ -2,6 +2,7 @@ package inventory_v1
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,6 +62,24 @@ func (s *Service) StockHistory(
 	}), nil
 }
 
+// askedKinds is the kinds a StockHistory filter asks for: its one `kind` and its several `kinds` together — the
+// warehouse product page's Placement History asks the put-aways and the moves (RECEIVE + MOVE) in ONE read, as the
+// rack page's placement lens asks RackHistory. None asked (or only UNSPECIFIED) means every kind.
+func askedKinds(filter *inventoryv1.StockHistoryFilter) []inventoryv1.MovementKind {
+	asked := append([]inventoryv1.MovementKind{filter.GetKind()}, filter.GetKinds()...)
+
+	kinds := make([]inventoryv1.MovementKind, 0, len(asked))
+	for _, kind := range asked {
+		if kind == inventoryv1.MovementKind_MOVEMENT_KIND_UNSPECIFIED || slices.Contains(kinds, kind) {
+			continue
+		}
+
+		kinds = append(kinds, kind)
+	}
+
+	return kinds
+}
+
 // batchHistory is a history narrowed to one batch: each batch row with the rack it moved on — one row per rack when the
 // movement split over racks (batchRackJoin).
 func batchHistory(
@@ -76,8 +95,9 @@ func batchHistory(
 		Where("l.warehouse_id = ? AND b.product_id = ? AND l.batch_id = ?",
 			warehouseID, filter.GetProductId(), filter.GetBatchId())
 
-	if kind := filter.GetKind(); kind != inventoryv1.MovementKind_MOVEMENT_KIND_UNSPECIFIED {
-		cond, args := kindsWhere("l", "change_count", kind)
+	kinds := askedKinds(filter)
+	if len(kinds) > 0 {
+		cond, args := kindsWhere("l", "change_count", kinds...)
 		query = query.Where(cond, args...)
 	}
 
@@ -113,12 +133,13 @@ func batchHistory(
 }
 
 // productHistory is a product's history in a warehouse read WITHOUT a batch — the warehouse product page's Stock History
-// (backlog #142/#143), its Placement History (narrowed to MOVE) and its last stock-take (ADJUST, one row):
+// (backlog #142/#143), its Placement History (narrowed to the put-aways and the moves, RECEIVE + MOVE — #158) and its
+// last stock-take (ADJUST, one row):
 //
 //   - the RACK rows, as before — the units, the rack's count after, who, the rack — each now naming its batch
 //     (rackBatchJoin: one row per batch when a movement drew from several that add up to it; moveBatchExpr for a move);
 //   - the PRICE CORRECTIONS, which write a batch row and no rack row (priceCorrectionSelect) — only when no kind, or
-//     the REVALUATION kind, is asked for.
+//     the REVALUATION kind among others, is asked for (askedKinds).
 //
 // Two statements, as before: the count over both, and the page — ordered and cut over both first, then each of the
 // page's rows names its reference, override stamp, sample recipient and a move's batch (per page row, never per row
@@ -129,7 +150,7 @@ func productHistory(
 	filter *inventoryv1.StockHistoryFilter,
 	page pager,
 ) ([]historyRow, int64, error) {
-	kind := filter.GetKind()
+	kinds := askedKinds(filter)
 
 	racks := []string{"l.warehouse_id = ?", "l.product_id = ?"}
 	rackArgs := []any{warehouseID, filter.GetProductId()}
@@ -137,10 +158,15 @@ func productHistory(
 	prices := []string{"l.warehouse_id = ?", "b.product_id = ?", "l.change_type = 'revaluation'"}
 	priceArgs := []any{warehouseID, filter.GetProductId()}
 
-	if kind != inventoryv1.MovementKind_MOVEMENT_KIND_UNSPECIFIED {
-		cond, args := kindsWhere("l", "stock_change", kind)
+	// The kinds asked narrow the rack rows — and, the same kinds over `bl`, the batch rows rackBatchJoin names their batch
+	// from (rackBatchJoinOfKinds: the same result, planned as the one pass it is meant to be).
+	batchKinds, batchArgs := "", []any(nil)
+
+	if len(kinds) > 0 {
+		cond, args := kindsWhere("l", "stock_change", kinds...)
 		racks = append(racks, cond)
 		rackArgs = append(rackArgs, args...)
+		batchKinds, batchArgs = kindsWhere("bl", "change_count", kinds...)
 	}
 
 	if from := filter.GetFromUnix(); from > 0 {
@@ -157,12 +183,14 @@ func productHistory(
 		priceArgs = append(priceArgs, time.Unix(to, 0))
 	}
 
-	rows := "SELECT " + placementBatchSelect + "\n\tFROM product_placement_logs AS l\n\t" + rackBatchJoin +
+	rows := "SELECT " + placementBatchSelect + "\n\tFROM product_placement_logs AS l\n\t" + rackBatchJoinOfKinds(batchKinds) +
 		"\n\tWHERE " + strings.Join(racks, " AND ")
-	args := append([]any{warehouseID, filter.GetProductId()}, rackArgs...) // rackBatchJoin's two, then the rack rows'
+	// rackBatchJoin's two and its kinds', then the rack rows'.
+	args := append([]any{warehouseID, filter.GetProductId()}, batchArgs...)
+	args = append(args, rackArgs...)
 
 	// A price correction moved no unit and touched no rack: it answers no kind but its own.
-	if kind == inventoryv1.MovementKind_MOVEMENT_KIND_UNSPECIFIED || kind == inventoryv1.MovementKind_MOVEMENT_KIND_REVALUATION {
+	if len(kinds) == 0 || slices.Contains(kinds, inventoryv1.MovementKind_MOVEMENT_KIND_REVALUATION) {
 		rows += "\nUNION ALL\nSELECT " + priceCorrectionSelect +
 			"\n\tFROM batch_logs AS l\n\tJOIN batches b ON b.id = l.batch_id\n\tWHERE " + strings.Join(prices, " AND ")
 		args = append(args, priceArgs...)

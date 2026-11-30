@@ -145,7 +145,7 @@ type specIndex struct {
 	prefixP []string // paths read from URL regexes: a prefix match
 	ids     testidSet
 	strs    map[string]bool // every quoted literal
-	imports []string
+	imports []string        // the e2e modules it and its folded helpers import, as keys under e2e/ (e2eImports)
 }
 
 var (
@@ -284,7 +284,7 @@ func indexFrontend(root string) (*frontendIndex, error) {
 
 	e2e := filepath.Join(root, "frontend", "e2e")
 
-	entries, err := os.ReadDir(e2e)
+	specs, err := specFiles(filepath.Join(root, "frontend"))
 	if err != nil {
 		return nil, err
 	}
@@ -292,41 +292,41 @@ func indexFrontend(root string) (*frontendIndex, error) {
 	// A spec's own helper module (restock_helpers.ts, since restock.spec.ts was split — backlog #51) holds RPCs, pages
 	// and test ids the spec reaches through it, so it is read as part of each spec importing it. The suite-wide setup
 	// every spec imports (global-setup, env, session, db, lock, pubsub) is not: it would make every spec reach Login.
-	helpers := map[string]string{}
-
-	for _, e := range entries {
-		n := e.Name()
-		if e.IsDir() || !strings.HasSuffix(n, ".ts") || strings.HasSuffix(n, ".spec.ts") || suiteSetupHelpers[n] {
-			continue
-		}
-
-		b, err := os.ReadFile(filepath.Join(e2e, n))
-		if err != nil {
-			return nil, err
-		}
-
-		helpers[strings.TrimSuffix(n, ".ts")] = string(b)
+	// The helpers sit at e2e/'s root or in e2e/shared/ (#161); each import resolves from the importing file's own
+	// folder (e2eImports), and a suite-setup helper keeps its rule by file name wherever it sits.
+	modules, err := e2eModules(e2e)
+	if err != nil {
+		return nil, err
 	}
 
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".spec.ts") {
-			continue
-		}
-
-		b, err := os.ReadFile(filepath.Join(e2e, e.Name()))
+	for _, key := range specs {
+		b, err := os.ReadFile(filepath.Join(e2e, filepath.FromSlash(key)))
 		if err != nil {
 			return nil, err
 		}
 
 		text := string(b)
+		direct := e2eImports(key, text)
+		imports := append([]string(nil), direct...)
 
-		for _, imp := range indexSpec(e.Name(), text).imports {
-			if h, ok := helpers[strings.TrimSuffix(imp, ".ts")]; ok {
-				text += "\n" + h
+		for _, imp := range direct {
+			h, ok := modules[imp]
+			if !ok || suiteSetupHelpers[path.Base(imp)] {
+				continue
+			}
+
+			text += "\n" + h
+
+			for _, x := range e2eImports(imp, h) {
+				if !contains(imports, x) {
+					imports = append(imports, x)
+				}
 			}
 		}
 
-		ix.specs[e.Name()] = indexSpec(e.Name(), text)
+		sp := indexSpec(key, text)
+		sp.imports = imports
+		ix.specs[key] = sp
 	}
 
 	return ix, nil
@@ -522,12 +522,6 @@ func indexSpec(name, text string) *specIndex {
 			}
 
 			sp.strs[v] = true
-		}
-	}
-
-	for _, m := range importRe.FindAllStringSubmatch(text, -1) {
-		if strings.HasPrefix(m[1], "./") {
-			sp.imports = append(sp.imports, strings.TrimPrefix(m[1], "./"))
 		}
 	}
 
@@ -1274,7 +1268,8 @@ type affectedMapping struct {
 	why   string
 }
 
-// readAffectedMap reads frontend/e2e/affected.txt: `glob -> spec, spec  # why`.
+// readAffectedMap reads frontend/e2e/affected.txt: `glob -> spec, spec  # why`, each spec named by its path under e2e/.
+// A line naming a spec by a path it no longer has is refused.
 func readAffectedMap(root string) ([]affectedMapping, error) {
 	f, err := os.Open(filepath.Join(root, "frontend", "e2e", "affected.txt"))
 	if os.IsNotExist(err) {
@@ -1289,8 +1284,14 @@ func readAffectedMap(root string) ([]affectedMapping, error) {
 
 	var out []affectedMapping
 
+	var refs []runListRef
+
+	n := 0
 	sc := bufio.NewScanner(f)
+
 	for sc.Scan() {
+		n++
+
 		line := strings.TrimSpace(sc.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
@@ -1313,13 +1314,29 @@ func readAffectedMap(root string) ([]affectedMapping, error) {
 			s = strings.TrimSpace(s)
 			if s != "" {
 				m.specs = append(m.specs, s)
+				refs = append(refs, runListRef{Line: n, Spec: s})
 			}
 		}
 
 		out = append(out, m)
 	}
 
-	return out, sc.Err()
+	err = sc.Err()
+	if err != nil {
+		return nil, err
+	}
+
+	all, err := specFiles(filepath.Join(root, "frontend"))
+	if err != nil {
+		return nil, err
+	}
+
+	err = refuseMovedSpecs("affected.txt", refs, all)
+	if err != nil {
+		return nil, err
+	}
+
+	return out, nil
 }
 
 // globMatch matches a repo-relative path against a glob where ** crosses directories.
@@ -1439,7 +1456,6 @@ func findAffected(root string, changed []string) (*affectedResult, error) {
 	}
 
 	for _, p := range changed {
-		base := path.Base(p)
 		seg := strings.Split(p, "/")
 		hits := 0
 		current = p
@@ -1455,14 +1471,16 @@ func findAffected(root string, changed []string) (*affectedResult, error) {
 
 		switch {
 		case strings.HasPrefix(p, "frontend/e2e/") && strings.HasSuffix(p, ".spec.ts"):
-			if _, ok := ix.specs[base]; ok {
-				add(base, "the spec itself changed")
+			key := strings.TrimPrefix(p, "frontend/e2e/")
+			if _, ok := ix.specs[key]; ok {
+				add(key, "the spec itself changed")
 				hits++
 			}
 		case strings.HasPrefix(p, "frontend/e2e/") && (strings.HasSuffix(p, ".ts")):
-			helper := strings.TrimSuffix(base, ".ts")
+			// A helper at e2e/'s root or in shared/: the specs importing it, each import resolved from its own folder.
+			key := strings.TrimPrefix(p, "frontend/e2e/")
 			for name, sp := range ix.specs {
-				if contains(sp.imports, helper) || contains(sp.imports, base) {
+				if contains(sp.imports, key) {
 					add(name, "imports the changed helper")
 					hits++
 				}
@@ -1617,7 +1635,7 @@ func printAffected(out io.Writer, res *affectedResult, smoke []smokeFlow, change
 		specs = append(specs, s)
 	}
 
-	sort.Strings(specs)
+	sortSpecs(specs)
 
 	if len(specs) == 0 {
 		fmt.Fprintln(out, "  no e2e spec is traced to these files")

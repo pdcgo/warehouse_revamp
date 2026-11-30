@@ -17,6 +17,7 @@ import (
 //	e2e_test:
 //	  type: ssh        # 'ssh' or 'local' — names the section below that is used
 //	  headless: false  # false: the browsers show on the screen of the machine that runs them
+//	  ask_first: false # false: a full run `san test measure` finds DUE starts without the owner's yes
 //	  ssh:
 //	    worker_test: 4
 //	    host: 192.168.1.100
@@ -25,8 +26,10 @@ import (
 //	  local:
 //	    worker_test: 1
 //
-// No file, or `type: local`, is the run `san test` always made, on this machine. The file is read from the root of
-// the checkout san runs in, so every checkout (the tester's included) has its own.
+// No file, or `type: local`, is the run `san test` always made, on this machine. There is ONE file: the MAIN
+// checkout's (D:/pdcgo/warehouse_revamp/development.yaml). A linked git worktree — the tester's
+// D:/pdcgo/warehouse_revamp_e2e — reads the main checkout's file too, and a copy of its own is ignored (owner,
+// 2026-11-28: one file, nothing to keep in step). A folder that is no git worktree reads its own.
 
 const devConfigFile = "development.yaml"
 
@@ -46,8 +49,11 @@ type devConfig struct {
 
 // e2eConfig is development.yaml's e2e_test section.
 type e2eConfig struct {
-	Type     string        `yaml:"type"`
-	Headless *bool         `yaml:"headless"`
+	Type     string `yaml:"type"`
+	Headless *bool  `yaml:"headless"`
+	// AskFirst is e2e_test.ask_first (owner, 2026-11-28): false — a full run the measurement says is due starts
+	// without the owner's yes; true or no key — the one-line ask, as always.
+	AskFirst *bool         `yaml:"ask_first"`
 	SSH      e2eSSHPlace   `yaml:"ssh"`
 	Local    e2eLocalPlace `yaml:"local"`
 }
@@ -92,9 +98,10 @@ func (p e2eSSHPlace) Addr() string {
 	return fmt.Sprintf("%s:%d", p.Host, port)
 }
 
-// readDevConfig reads <root>/development.yaml. No file is not an error: it is the default config.
+// readDevConfig reads the main checkout's development.yaml (devConfigPath). No file is not an error: it is the
+// default config.
 func readDevConfig(root string) (devConfig, error) {
-	b, err := os.ReadFile(filepath.Join(root, devConfigFile))
+	b, err := os.ReadFile(devConfigPath(root))
 	if errors.Is(err, fs.ErrNotExist) {
 		return devConfig{}, nil
 	}
@@ -104,6 +111,49 @@ func readDevConfig(root string) (devConfig, error) {
 	}
 
 	return parseDevConfig(b)
+}
+
+// devConfigPath is the development.yaml a run from root reads: the main checkout's, also from a linked worktree.
+func devConfigPath(root string) string {
+	return filepath.Join(mainCheckout(root), devConfigFile)
+}
+
+// mainCheckout is the main worktree's folder for root. A linked worktree's `.git` is a FILE,
+// `gitdir: <main>/.git/worktrees/<name>`, and that folder's `commondir` names the shared `<main>/.git` ("../..").
+// Root itself when `.git` is a folder (the main checkout), absent (a frozen copy, a temp folder), or a file without
+// a commondir (a submodule) — and when anything there cannot be read.
+func mainCheckout(root string) string {
+	b, err := os.ReadFile(filepath.Join(root, ".git"))
+	if err != nil {
+		return root
+	}
+
+	line := strings.TrimSpace(strings.SplitN(string(b), "\n", 2)[0])
+	if !strings.HasPrefix(line, "gitdir:") {
+		return root
+	}
+
+	gitDir := strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
+	if !filepath.IsAbs(gitDir) {
+		gitDir = filepath.Join(root, gitDir)
+	}
+
+	c, err := os.ReadFile(filepath.Join(gitDir, "commondir"))
+	if err != nil {
+		return root
+	}
+
+	common := strings.TrimSpace(string(c))
+	if !filepath.IsAbs(common) {
+		common = filepath.Join(gitDir, common)
+	}
+
+	common = filepath.Clean(common)
+	if filepath.Base(common) != ".git" {
+		return root
+	}
+
+	return filepath.Dir(common)
 }
 
 // parseDevConfig parses and checks development.yaml's text.
@@ -149,10 +199,11 @@ func parseDevConfig(b []byte) (devConfig, error) {
 	for _, w := range []struct {
 		name string
 		n    int
-	}{{"ssh", c.E2E.SSH.WorkerTest}, {"local", c.E2E.Local.WorkerTest}} {
-		if w.n < 0 || w.n > maxWorkers {
+	}{{e2eSSH, c.E2E.SSH.WorkerTest}, {e2eLocal, c.E2E.Local.WorkerTest}} {
+		// each section against its own place's cap (workerCap, #164): the e2e PC's ssh up to 16, this machine's 6
+		if w.n < 0 || w.n > workerCap(w.name) {
 			return devConfig{}, fmt.Errorf("%s: e2e_test.%s.worker_test %d — want 1 to %d", devConfigFile, w.name, w.n,
-				maxWorkers)
+				workerCap(w.name))
 		}
 	}
 
@@ -173,6 +224,15 @@ func (c devConfig) Headless() bool {
 	return *c.E2E.Headless
 }
 
+// AskFirst is e2e_test.ask_first; a file without the key, and no file, ask first — the run as it always was.
+func (c devConfig) AskFirst() bool {
+	if c.E2E.AskFirst == nil {
+		return true
+	}
+
+	return *c.E2E.AskFirst
+}
+
 // Workers is the chosen place's worker_test — san test full's --workers N — 1 when unset.
 func (c devConfig) Workers() int {
 	n := c.E2E.Local.WorkerTest
@@ -185,6 +245,18 @@ func (c devConfig) Workers() int {
 	}
 
 	return n
+}
+
+// Place is where this san's e2e workers run — the place whose cap they are checked against (workerCap, #164): the
+// e2e PC (e2eSSH) when development.yaml sends the run there, and inside the runner there, whose checkout has no
+// development.yaml — docker-compose.yaml's SAN_E2E_IN_RUNNER is how the e2e PC's own san knows where it runs; else
+// this machine (e2eLocal).
+func (c devConfig) Place() string {
+	if c.Remote() || os.Getenv(inRunnerEnv) != "" {
+		return e2eSSH
+	}
+
+	return e2eLocal
 }
 
 // Where names the place for a log line: "this machine" or "pdc@192.168.1.100:22".

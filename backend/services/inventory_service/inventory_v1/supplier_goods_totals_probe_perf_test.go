@@ -1564,6 +1564,7 @@ func TestPerf_Probe116_Reads(t *testing.T) {
 
 	p116Background(t, db)
 	perfFoldDailyChanges(t, db)
+	perfFoldSoldTotals(t, db) // production's sold reads read the real totals since #132
 	t.Logf("P116 seed: %v", time.Since(start))
 
 	start = time.Now()

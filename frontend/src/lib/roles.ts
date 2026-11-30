@@ -302,6 +302,27 @@ export function canTransferMoney(role: Role | undefined): boolean {
   return canMoveAccountMoney(role) && role !== Role.WAREHOUSE_ADMIN;
 }
 
+// canManageSuppliers mirrors SupplierCreate, SupplierUpdate and SupplierDelete (supplier.proto) — and the supplier's
+// stores, SupplierChannelCreate / Update / Delete: Root, the Administrator, the selling Owner and Admin. Customer service
+// reads the suppliers (SupplierList) and keeps none: the acceptance gives creating, editing and deleting a supplier to
+// `selling:owner` · `selling:admin` alone (docs/acceptances/supplier/manage.md givens 1–7), so the CS is offered no
+// New Supplier, no Edit and no Delete (#159).
+//
+// ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access
+// interceptor is the only real boundary. Never move a check from the backend into here.
+export function canManageSuppliers(role: Role | undefined): boolean {
+  switch (role) {
+    case Role.ROOT:
+    case Role.ADMINISTRATOR:
+    case Role.SELLING_OWNER:
+    case Role.SELLING_ADMIN:
+      return true;
+
+    default:
+      return false;
+  }
+}
+
 // canMoveExpenses mirrors ExpenseCreate and ExpenseAdjust (expense.proto): Root, the Administrator, the selling Owner and
 // Admin. Customer service is absent from every expense RPC — a person taking orders has no reason to see or move the
 // payroll number — so it is offered neither Record nor a row's Adjust / Cancel.

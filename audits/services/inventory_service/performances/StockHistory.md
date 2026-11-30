@@ -144,3 +144,4 @@ rack rows in one warehouse.
 | Date | Median | Queries | Change |
 | --- | --- | --- | --- |
 | 2026-11-27 | page 1 101 → 48 ms (page statement 30–45 ms quiet, ≤ 73 loaded) | 2 | first audit — backlog #142/#143 (each row's batch, the price corrections, the CANCEL / BROKEN / FOUND kinds); inventory `00064` E `(product_id, transaction_id, warehouse_id)` added after the A / C / D / E trial; Finding 2 open |
+| 2026-11-28 | Placement History (`kinds` RECEIVE + MOVE) 13.8 / 12.6 ms; `MOVE` alone 13.4 / 12.3 (HEAD 12.7 / 11.4); page 1 51.6 → 46.3, page 100 43.0 → 41.0, last stock-take 4.4 → 5.3 (noise) | 2 | backlog #158 — `StockHistoryFilter.kinds`; the kinds asked also narrow `rackBatchJoin`'s batch rows (`rackBatchJoinOfKinds`): without it the OR of two kinds nested-looped every batch row of the product against the rack rows, 78 / 76 ms (`TestPerf_StockHistory_PlacementKinds`) |

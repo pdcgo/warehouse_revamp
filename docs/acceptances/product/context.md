@@ -6,9 +6,9 @@ categories and the bundles. Business: [context.md](../../business/product/contex
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [catalogue](catalogue.md) | | | | 35 |
-| [cross](cross.md) | | | 4 | 17 |
-| [pricing](pricing.md) | | | | 5 |
-| [bundle](bundle.md) | | | | 16 |
+| [catalogue](catalogue.md) | 34 | 1 | | |
+| [cross](cross.md) | 17 | | 4 | |
+| [pricing](pricing.md) | 5 | | | |
+| [bundle](bundle.md) | 15 | 1 | | |
 
 Planned, not discussed yet: the rest of cross, category.

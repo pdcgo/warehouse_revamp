@@ -26,7 +26,7 @@ go run ./tools/san user reset-password --username ani
 | **the workspace** | [`remote`](#remote) · [`remote mcp`](#remote-mcp) · [`remote refresh-token`](#remote-refresh-token) | serve this checkout to a coding agent |
 | **the local stack** | [`dev setup`](#dev-setup) · [`dev run`](#dev-run) | make a checkout runnable, then run the containers, the API and the UI in one terminal |
 | **the tests** | [`test measure`](#test-measure) · [`test affected`](#test-affected) · [`test smoke`](#test-smoke) · [`test full`](#test-full) · [`test accept-run`](#test-accept-run) · [`test report` · `test slice`](#test-report--test-slice) | measured testing: measure the change against the last green full run, run what it reaches, run the full suites only when due |
-| **the deployment** | [`deploy`](#deploy) | ship one service to Cloud Run — built by Cloud Build, never migrated |
+| **the deployment** | [`deploy`](#deploy) · [`pipeline run`](#pipeline-run) | ship one service to Cloud Run — built by Cloud Build, never migrated · run a pipeline file, e.g. the local stable build |
 
 ```mermaid
 flowchart LR
@@ -94,6 +94,7 @@ Outside a checkout it says so, rather than quietly looking in the wrong place.
 | [`test full`](#test-full) | The full go test, Storybook and e2e on a **frozen copy** of the folder; `last_green.json` moves only when all of it is green. The e2e runs on **ONE worker** by default (`--workers N` for more, on request) — its own database, ports and events project, so the live tree's Go DB tests, smoke and Storybook go on beside it. Run it when measured due and the owner said yes. `--dry-run` prints the plan. A story or spec file that only failed to **load** is re-run once, by itself, in the same run |
 | [`test accept-run`](#test-accept-run) | Make an ENDED full run the green baseline when its only failures were load failures: re-run each such file once now, in this tree; `last_green.json` moves to **that run's** fingerprint. Refuses while any failed check remains |
 | [`test report` · `test slice`](#test-report--test-slice) | Print `e2e_report/latest.md` and the recent runs · log the files a slice changed |
+| [`test report-html`](#test-report-html) | Open the **one** Playwright HTML report — the last `san test` run's (smoke, `affected --run`, `full`, `accept-run`; whoever ran it, here or on the e2e PC), the main checkout's `e2e_report/html/`: print its `run.txt`, serve it and open the browser. `--port N`. No report yet → says so (exit 1) |
 | [`audit frontend`](#audit-frontend) | Open each audited screen of a PRODUCTION build in one headless Chromium, on a seat of its own (`warehouse_test_audit`, :8251/:5251, events `warehouse-audit`), and count per screen: requests per load, the same RPC asked twice, CORS pre-checks, calls waiting on each other (measured), time until usable, requests one save fires, and what React re-renders per keystroke in its forms. Asserts nothing. `--baseline` writes `audits/frontend/`; `--files a,b` measures only the screens a slice's files reach and prints the Level 2 verdict against the baseline; `--dry-run` prints the seat |
 | [`user reset-password`](#user-reset-password) | Set a user's password without knowing the old one |
 | [`user root add` / `remove`](#user-root-add--remove) | Make an account a Root, or take Root from one — never the last |
@@ -114,6 +115,7 @@ Outside a checkout it says so, rather than quietly looking in the wrong place.
 | [`remote exec`](#remote-exec) | The client: run one command on a `remote` server and stream its output |
 | [`remote get` · `remote put`](#remote-get--remote-put) | The client: move a file to or from the server, byte for byte |
 | [`deploy`](#deploy) | Build one service with Cloud Build and deploy it to Cloud Run — today `shipment_service`. Never migrates |
+| [`pipeline run`](#pipeline-run) | Run one pipeline file (san_ops_pipeline): its jobs one at a time, a log per job in `.san_ops_pipeline_cache/`, exit 1 when a job fails. `pipeline/stable.yaml` builds and starts the [stable exe](#the-stable-build--pipelinestableyaml) — `bin/stable/app_development.exe` with the screens inside, from a commit, on its own port, database and events project; never migrates |
 
 *(Every new one is added to this table — see [Adding a command](#adding-a-command).)*
 
@@ -529,6 +531,37 @@ every screen but placing an order works without it.
 
 ---
 
+## The e2e layout `san test` reads
+
+Every `san test` part that lists or names e2e specs — `measure`, `affected`, `smoke`, `full`, `accept-run`, the
+fingerprint — reads one layout (backlog #161,
+[the-e2e-specs-sit-in-the-acceptances-folders](../development_lifecycle_decision.md#the-e2e-specs-sit-in-the-acceptances-folders)),
+so the tester can move the specs into feature folders (#162) and today's flat folder keeps working until then:
+
+| Under `frontend/e2e/` | What `san` makes of it |
+| --- | --- |
+| `**/*.spec.ts` | a spec, wherever it sits — **keyed by its path under `e2e/`** with `/`: `inventory/order_selling_wants_to_cancel.spec.ts`; a flat spec's key stays `orders.spec.ts`. The key is what batches pass to Playwright, what run lists name, and what reports and records (`run.json`, `latest.md`) carry |
+| `shared/`, `fixtures/` | no specs: a `*.spec.ts` there is **refused** (`shared/ holds no specs …`) — no batch would ever name it, so it would silently never run |
+| any other `*.ts` | a helper module — at the root or in `shared/`. A spec's import resolves from the importing file's own folder (`../shared/pickers` from `inventory/x.spec.ts`, `./pickers` from `shared/restock_helpers.ts`) |
+| `smoke.txt`, `affected.txt`, `coupled.txt` | the run lists, at `e2e/`'s root, naming each spec by its key (`<folder>/<file>.spec.ts`, or `<file>.spec.ts` while it is flat). A line naming a spec by a path it no longer has, while a spec of that file name sits elsewhere, is **refused** with the new path |
+| `.auth/` | the setup's saved sign-ins — not read |
+
+**Run order** is Playwright's walk of the folder: a folder's specs together, where its name sorts among the names beside
+it (`inventory/…` before `inventory.spec.ts`). Inside one folder names compare byte by byte — on the flat tree exactly
+the order `san` always batched in. **The name rules match the file name in any folder**: `orders.spec.ts` alone, the
+restock family (`restock.spec.ts`, `restock_*.spec.ts`) together, a split spec's parent beside it — so they hold through
+the move. **No key may end another** (`TestNoSpecNameEndsAnother`): Playwright reads a file argument as a
+case-insensitive regular expression searched in the path, so naming `orders.spec.ts` would also run
+`inventory/orders.spec.ts`.
+
+How Playwright (1.61) writes a spec in a folder, and how `san` reads it back as the key: a file argument names it as is
+(on Windows matched against the file's URL, which has `/`); its JSON report's `file` is the key (posix, relative to
+`e2e/`); its `--list` lines and the title a `--grep` matches write it with the OS's separator (`inventory\x.spec.ts` on
+Windows) — the smoke set's `--grep` matches either separator; a load error's `location.file` is absolute, read as the
+batch's key it ends with.
+
+---
+
 ## `test measure`
 
 **Measured testing** — the rule is
@@ -580,7 +613,7 @@ catches a break it rated low):
 | an existing field made required | a field present in the last green `.proto` that gains `required = true`, `gt`, `min_len ≥ 1`, `min_items ≥ 1`, `min_bytes ≥ 1` or `not_in`. Also a **new** field carrying one of them on a message that already existed — it breaks every caller the same way |
 | a migration that alters an existing table | a migration whose Up half runs `ALTER TABLE`, `DROP TABLE`, `TRUNCATE` or `CREATE UNIQUE INDEX` on a table the same file does not create; a migration the last green run had that now reads differently (an applied migration edited); a removed migration |
 | an event's contents | in `proto/warehouse/events/**`, an existing event message with a field added, removed, or of another type or number (a new event — a new message and a new arm of `Event` — is not) |
-| the e2e setup or helpers | `frontend/e2e/**` except the specs and the two lists, `frontend/playwright.config.ts`, and the `tools/san` files the e2e's global setup runs (`db.go`, `migrate.go`, `seed.go`, `region.go`, `pubsub.go`, `services.go`) |
+| the e2e setup or helpers | `frontend/e2e/**` except the specs (in any folder) and the run lists — so the helpers at the root and in `e2e/shared/` and the fixtures in `e2e/fixtures/` ([the layout](#the-e2e-layout-san-test-reads)) —, `frontend/playwright.config.ts`, and the `tools/san` files the e2e's global setup runs (`db.go`, `migrate.go`, `seed.go`, `region.go`, `pubsub.go`, `services.go`) |
 
 **Not wide: a dependency bump.** `go.mod` / `go.sum` and the frontend's `package.json` / lock file count as one ordinary
 area (normal risk), not a wide change — the owner's call
@@ -645,12 +678,12 @@ go run ./tools/san test affected --run --dry-run       # print the Playwright ba
 | `.proto` | its RPCs; a `.proto` without services → its service |
 | frontend file | the pages that import **what it exports**, by name (a hook module imported for another hook is not reached) → their routes in `router.tsx` → the specs visiting them (`page.goto`, `toHaveURL`), and the specs using its test ids (`getByTestId`, `[data-testid^=…]`, a literal passed to a helper). It does not climb past the app shell: a hook the sidebar happens to import would otherwise make every route affected — a change to the shell itself is wide, and the full run is due for it anyway |
 | RPC called by the frontend | the hook or function making the call (`rackClient.rackList(…)` in `useRackList`) → the pages taking that name |
-| e2e spec / helper | the spec itself / the specs importing the helper |
+| e2e spec / helper | the spec itself / the specs importing the helper — each import resolved from the importing file's own folder (`../shared/x`, `./x`), a spec's own helper (`restock_helpers.ts`) read as part of the spec; the suite setup (`global-setup`, `env`, `session`, `db`, `lock`, `pubsub`) is never read into a spec, by file name wherever it sits ([the layout](#the-e2e-layout-san-test-reads)) |
 | story, Go test, story-only helper | no spec — listed as *tests only* |
 | `tools/san` file outside the e2e setup | no spec — listed as *no e2e path runs these* |
 
 **What reading cannot tell** is in `frontend/e2e/affected.txt`, a checked-in mapping:
-`<glob> -> spec, spec   # why` (`*` within a folder, `**` across). It adds specs; a matching line also
+`<glob> -> spec, spec   # why` (`*` within a folder, `**` across; each spec by its path under `e2e/`). It adds specs; a matching line also
 stands in for the service-wide fallback. Today: the event contract and `event_source` (no RPC or page leads
 to them — the specs that wait on a listener), and `i18n` (a spec finds buttons by their words). A file
 nothing reaches is listed as *not traced*: the smoke set covers it, and a line may be added.
@@ -702,15 +735,16 @@ go run ./tools/san test smoke --dry-run   # the flows, the command, and a check 
 go run ./tools/san test smoke --isolated  # as worker w1 — the tester's worktree (below)
 ```
 
-`smoke.txt`: one flow per `## ` heading; each line is `<spec file> › [<describe> › …] <test title>`,
-the title as Playwright shows it. A serial spec's later test needs the earlier tests it builds on, so
+With `development.yaml` saying `e2e_test.type: ssh` the same command runs on another PC, on a commit — [`test` on
+another PC](#test-on-another-pc).
+
+`smoke.txt`: one flow per `## ` heading; each line is `<spec> › [<describe> › …] <test title>`, the spec by its
+path under `e2e/` (`orders.spec.ts`, `inventory/order_selling_wants_to_cancel.spec.ts`), the title as Playwright
+shows it. A serial spec's later test needs the earlier tests it builds on, so
 those are listed too. `--dry-run` asks Playwright to `--list` the selection (no server starts) and fails
 when a line matches no test or more than one — a renamed test cannot silently drop a flow.
 
 ```
-With `development.yaml` saying `e2e_test.type: ssh` the same command runs on another PC, on a commit — [`test` on
-another PC](#test-on-another-pc).
-
 → b1 auth.spec.ts restock.spec.ts the_order_keeps_exact_figures.spec.ts the_return_goes_back_on_the_shelf.spec.ts transfers.spec.ts
 [1/11] [chromium] › e2e\auth.spec.ts:58:1 › root logs in, lands in the app, and sees the root team
 …
@@ -762,26 +796,25 @@ go run ./tools/san test smoke --isolated --dry-run                        # the 
 
 ---
 
-## `test full`
-
-**Level 3**: the full `go test -count=1 ./...`, the full Storybook run and the full e2e — on a **frozen
-copy** of the folder, so the files tested are exactly the files fingerprinted and work goes on in the real
-folder while it runs. Run it when [`test measure`](#test-measure) says due **and the owner said yes**.
-
 ## `test` on another PC
 
-`san test smoke` runs its e2e **on this machine** (as above) or **wholly on another PC** — its server, its database and
-its browsers there, inside Docker Compose, so the run takes none of this machine's CPU
+`san test smoke`, `affected --run`, `full` and `accept-run` run their e2e **on this machine** (as above) or **wholly on
+another PC** — the server, the database and the browsers there (for `full` also its `go test` and its Storybook run),
+inside Docker Compose, so the run takes none of this machine's CPU
 ([e2e-runs-locally-or-on-another-pc](../technical/development/workflow_decision.md#e2e-runs-locally-or-on-another-pc)).
-Which one is set by `development.yaml` at the root of the checkout san runs in — **gitignored, never committed**
-(it holds the other PC's password); every checkout, the tester's included, has its own:
+Which one is set by ONE `development.yaml`, the main checkout's (`D:/pdcgo/warehouse_revamp/development.yaml`) —
+**gitignored, never committed** (it holds the other PC's password). A linked git worktree — the tester's
+`D:/pdcgo/warehouse_revamp_e2e` — reads the main checkout's file too: san finds it through the worktree's `.git` file
+(`gitdir: …/.git/worktrees/<name>`) and that folder's `commondir`, no git command; a worktree's own copy is ignored. A
+folder that is no git worktree (a frozen copy) reads its own:
 
 ```yaml
 e2e_test:
   type: ssh          # 'ssh' or 'local' — names the section used below
   headless: false    # false: the browsers show on the screen of the machine that runs them
+  ask_first: false   # false: a full run `san test measure` finds due is started, not asked (below)
   ssh:
-    worker_test: 4   # san test full's --workers on that PC (phase 2)
+    worker_test: 4   # san test full's --workers on that PC: 1 to 16 (below)
     host: 192.168.1.100
     user: pdc
     password: …      # read by san for the SSH login only
@@ -789,20 +822,25 @@ e2e_test:
     # display: ":0"    optional — the other PC's X display for headless: false
     # dir: warehouse_revamp_e2e   optional — the folder in that user's home
   local:
-    worker_test: 1
+    worker_test: 1   # this machine's: 1 to 6
 ```
 
 | `development.yaml` | the run |
 | --- | --- |
 | no file, or `type: local` | here, exactly as always (`local.worker_test`, default 1); `headless: false` adds Playwright's `--headed` |
-| `type: ssh` | `smoke` and `affected --run` (with or without `--isolated`) run on the other PC; `full` and `accept-run` **refuse** until phase 2 of #154 (*set type: local to run it here*) rather than run here against the file |
+| `type: ssh` | `smoke`, `affected --run`, `full` and `accept-run` run on the other PC, on a commit. `--isolated` (smoke, affected) and `full`'s `--copy-dir` / `--times` are accepted and ignored there, each with one line; `full --shared-db` is refused. `--dry-run` stays here and says where a real run goes |
+| `type: ssh`, that PC unreachable | **nothing runs, there or here** — one line and exit **69** ([below](#an-unreachable-e2e-pc-stops-the-run)); running here is `type: local` |
 | a missing `host`/`user`/`password`, another `type` | refused, naming the key — a YAML error never quotes the file (its line may be the password) |
+| a `worker_test` outside its place's cap | refused, by every `san test` command: `e2e_test.ssh.worker_test 17 — want 1 to 16`, `e2e_test.local.worker_test 7 — want 1 to 6` ([workers on the e2e PC](#workers-on-the-e2e-pc)) |
 
 ```sh
 go run ./tools/san test smoke                      # type: ssh → on the other PC, testing HEAD
 go run ./tools/san test smoke --commit <rev>       # another commit (a snapshot)
 go run ./tools/san test smoke --dry-run            # still local: lists the flows, says where a real run goes
 go run ./tools/san test affected --run             # the change measured HERE (last_green.json), traced and run there
+go run ./tools/san test full                       # the whole Level 3 there, on ssh.worker_test's 4 workers
+go run ./tools/san test full --skip go --skip stories --spec a.spec.ts --spec b.spec.ts   # a partial run there
+go run ./tools/san test accept-run <stamp>         # a remote full run's load-failed files, re-run there
 ```
 
 `affected --run` measures the change in THIS checkout (its `last_green.json`, or `--files` / `--since`) and sends it as
@@ -816,10 +854,11 @@ written to `.san/known_hosts`, a CHANGED key is refused):
 
 | what | how | after the first run |
 | --- | --- | --- |
-| the commit | a git bundle with ONE ref named by its SHA (`refs/san-send/<sha>`, a temporary local ref) | only what the other PC lacks: the bundle leaves out every commit it already holds; nothing when it has the commit |
+| the commit | a git bundle with ONE ref named by the sender and the SHA (`refs/san-send/<sender>/<sha>`, a local ref deleted once the bundle is written — per sender, since a git worktree shares its refs with the main checkout) | only what the other PC lacks: the bundle leaves out every commit it already holds; nothing when it has the commit |
 | the submodules | `git archive` of each gitlink the commit pins (`backend/pkgs/san_receipt_readers`, `san_pgpartition`) | one tar per pinned commit, kept |
-| san itself | THIS checkout's `tools/san`, built for linux/amd64 | kept by content hash |
+| san itself | THIS checkout's `tools/san` (its working tree), built for linux/amd64 and gzipped — the runner runs this san, the commit supplies only the code under test | kept by content hash |
 | the runner | this checkout's `docker-compose.yaml` + `docker/e2e-runner/Dockerfile` | per run (small) |
+| `full`'s spec times | the `run.json` of this checkout's newest 8 runs that timed their e2e on few workers, into the run's report folder there | per run; never come back |
 
 On the other PC, under `~/warehouse_revamp_e2e/`:
 
@@ -838,18 +877,20 @@ sequenceDiagram
     participant S as san (this machine)
     participant P as the other PC
     participant D as Docker there
+    S->>P: SSH (password) and docker info, within 10 s
+    Note over S,P: unreachable - one line, exit 69, nothing built or sent
     S->>S: git rev-parse the commit, build san for Linux
-    S->>P: SSH (password), what commits do you hold?
+    S->>P: what commits do you hold?
     S->>P: the bundle, the submodule tars, san, the runner files, run.sh
     S->>P: setsid run.sh
-    P->>P: flock run.lock (a second run waits and says so)
+    P->>P: flock run.lock (a second run waits and says so), prune old runs
     P->>P: fetch the bundle to refs/san/commits/sha, checkout --detach sha
     P->>D: compose up postgres, redis, pubsub (the commit's compose file)
     P->>D: build the runner image once per Dockerfile and versions
-    P->>D: compose run e2e-runner, npm ci when the lock file changed, san test smoke
+    P->>D: compose run e2e-runner, npm ci when the lock file changed, san test kind
     S->>P: poll run.log until the exit file appears
-    S->>P: tar of runs/id/e2e_report/level2
-    S->>S: e2e_report/level2/stamp-smoke/, the verdict line
+    S->>P: tar of runs/id/e2e_report/level2 or runs
+    S->>S: e2e_report/level2/ or runs/stamp/, the verdict line
 ```
 
 **Two checkouts, one PC** (owner, 2026-11-27 — the builder's and the tester's both send runs there):
@@ -857,48 +898,138 @@ sequenceDiagram
 | | |
 | --- | --- |
 | one at a time | the job holds `flock` on `run.lock` for its whole life — fetch, checkout, compose, run, collect. A second run's job waits and prints `⏳ waiting: another e2e run holds this PC — {"run":…,"sender":…,"kind":…,"commit":…,"started":…}` (again every 5 min); san shows it |
-| a stale lock | flock goes with the processes holding it — the job and the children it started — so a lock with no live run never blocks (proved 2026-11-27: a holder's process group killed with `kill -9`, the waiting run started at once); the next holder overwrites `run.lock.json` and removes any `san-e2e-*` container a dead run left. A job whose shell alone died while its `docker compose run` goes on still holds it: that run is still live |
-| commits never mix | the job fetches the bundle's one ref to `refs/san/commits/<sha>`, checks that ref IS the SHA and checks out `--detach <sha>` — no branch name is ever fetched or checked out, so one sender can never move what another runs |
-| reports never mix | the runner gets `runs/<run id>/e2e_report` mounted over the checkout's `e2e_report/`; traces and videos (`frontend/test-results/`) are copied beside the report there; only that run's `level2/<stamp>-<kind>/` comes back |
+| a stale lock | flock goes with the processes holding it — the job and the children it started — so a lock with no live run never blocks (proved 2026-11-27: a holder's process group killed with `kill -9`, the waiting run started at once); the next holder overwrites `run.lock.json` and removes any `san-e2e-*` container a dead run left, and a dead full run's frozen copy and e2e locks in the checkout. A job whose shell alone died while its `docker compose run` goes on still holds it: that run is still live |
+| commits never mix | the job fetches the bundle's one ref to `refs/san/commits/<sha>`, checks that ref IS the SHA and checks out `--detach <sha>` — no branch name is ever fetched or checked out, so one sender can never move what another runs; the sender's own temporary ref is keyed by sender too (`refs/san-send/<sender>/<sha>`), so the tester's worktree and the main checkout never share one |
+| reports never mix | the runner gets `runs/<run id>/e2e_report` mounted over the checkout's `e2e_report/`; traces and videos (`frontend/test-results/`) are copied beside the report there; only that run's report comes back — into the `e2e_report/` of the checkout that sent it |
+| pruning per sender | each run prunes only its own sender's old run folders (below) — another checkout's runs are its own |
 
-**The report comes back** to the same path a local run writes — `e2e_report/level2/<stamp>-smoke/` (`summary.md`,
-`run.json`, the batch logs, `test-results/` with each failed test's trace and video, `failures/` for `--isolated`) — plus
-`remote.json` (where, which commit, headed, how long, the exit) and `remote-run.log` (the job's log); the same two also
-in `e2e_report/remote/<run id>/`, which is all that comes back when the job stops before san could report. The verdict
-line and exit code are a local run's: red → exit 1.
+**The report comes back** to the same path a local run writes — `e2e_report/level2/<stamp>-<kind>/` for smoke and
+affected, `e2e_report/runs/<stamp>/` for `full` (`summary.md`, `run.json`, the logs, `test-results/` with each failed
+test's trace and video, `failures/` for `--isolated`) — plus `remote.json` (where, which commit, headed, how long, the
+exit) and `remote-run.log` (the job's log); the same two also in `e2e_report/remote/<run id>/`, which is all that comes
+back when the job stops before san could report. The verdict line and exit code are a local run's: red → exit 1.
 
-**The runner** is `docker-compose.yaml`'s `e2e-runner` service, under its OWN profile `e2e-remote` — `docker compose up`
-here never starts or builds it, and the three existing services are unchanged. Its image
-(`docker/e2e-runner/Dockerfile`): `mcr.microsoft.com/playwright:v<the commit's @playwright/test>-noble` (its browsers
-match the npm package exactly) + Go `<the commit's go.mod>` + git and lsof; tagged by those versions and the
-Dockerfile's hash, so it is built once and again only when one changes. `network_mode: host` — the e2e reaches Postgres
-:5433, Redis :6380 and Pub/Sub :8085 at `localhost` as it does here, and the API binds `0.0.0.0` (`E2E_API_ADDR`,
-`SAN_E2E_BIND_HOST` for a worker) because on Linux the emulator's container pushes events to the host's bridge address,
-which a loopback-bound API never answers. It runs as the other PC's user (its files stay that user's), with
-`SAN_E2E_IN_RUNNER=1` so a san there never sends the run on again.
+### `full` on the other PC
 
-**`headless: false` on the other PC**: the browsers show on its own screen — the job mounts the desktop's X socket
-(`/tmp/.X11-unix`) and its cookie (`/run/user/<uid>/.mutter-Xwaylandauth.*` on GNOME/Wayland — its name changes every
-login, so it is found per run — or `~/.Xauthority`) into the runner as `XAUTHORITY`, with `DISPLAY=:0`; no `xhost`
-change is needed. With nobody logged in to that desktop the run goes **headless** and says so in its log and
-`remote.json`. Nothing is streamed back here.
+The whole Level 3 on the commit there — its `go test`, its Storybook run and its e2e, with `--skip`, `--spec`, `--story`,
+`--go` and `--keep-copy` as here. The e2e runs on `ssh.worker_test` workers (the owner's 10; 1 to 16 there —
+[workers on the e2e PC](#workers-on-the-e2e-pc)) unless `--workers` is given,
+each with its own server and database there, as here; with `headless: false` that many browsers show on that PC's screen
+at once (intended). The frozen copy is `/work/.san/frozen/copy` inside the runner's checkout — on the checkout's own
+mount, so `node_modules` hard-links (on Linux its `.bin/` entries are symlinks; san re-creates the ones that stay inside
+`node_modules`). `--copy-dir` names a folder on THIS machine, so it is ignored with one line; so is `--times` (the
+other PC gets this checkout's recorded spec times instead); `--shared-db` is refused.
 
-**What the other PC needs, once**: Linux with Docker and the compose plugin, git, flock/setsid (util-linux), an SSH login
-for the file's user — and that user in the `docker` group (`sudo usermod -aG docker <user>`; a new SSH login has it).
-Everything else (Go, Node, the browsers, npm packages, Go modules) lives in the runner image and its cache. The first
-run is slow — the images (Postgres, Redis, the Pub/Sub emulator, Playwright) are pulled, the runner built, `npm ci` and
-the Go modules fetched; later runs reuse all of it.
+**`last_green.json` here** moves only when the run moved its own there — go, Storybook and every e2e batch green, not
+partial — to the fingerprint the runner took of the commit's checkout (its tracked files and submodule trees, CRLF read
+as LF), copied back as the report's `fingerprint.json`; it equals this checkout's whenever the files here are that
+commit's. Then `measure` is recorded, as after a local green.
+
+### Workers on the e2e PC
+
+**The cap is per place** (backlog #164,
+[e2e-runs-locally-or-on-another-pc](../technical/development/workflow_decision.md#e2e-runs-locally-or-on-another-pc),
+owner 2026-11-28: *"B"*): the e2e PC takes **1 to 16** workers — `ssh.worker_test` (the owner's 10) and a `--workers N`
+sent there; 16 is a typo guard, not a measured limit. This machine keeps **1 to 6** — `local.worker_test` and a local
+`san test full --workers N` (the owner works on it beside the run; 3 is the most measured here). `development.yaml`
+checks each section against its own place's cap, whichever `type` is chosen, so a typo in either refuses every `san
+test` command. The san the e2e PC's runner starts (`san test full --workers 10 …`) has no `development.yaml` in its
+checkout: `SAN_E2E_IN_RUNNER` (set by `docker-compose.yaml`'s `e2e-runner`) is how it knows it runs there, so it
+checks the number it is handed against the same 16 — the place travels, the local cap is never lifted.
+
+What 10 workers need there, read from the code and the Compose file (the runner is `network_mode: host`, so every
+port, database and project below is the e2e PC's own):
+
+| | 10 workers | the limit |
+| --- | --- | --- |
+| ports | API 8181–8190, UI 5181–5190 when free | the first free pairs in 8181–8220 / 5181–5220 (`workerPortSpan` 40): 16 fit with 24 to skip |
+| databases | `warehouse_test_w1` … `_w10`, each cloned from `warehouse_test_tpl` per batch | none — a name only (`san db` takes any `warehouse_test*`) |
+| events | emulator projects `warehouse-e2e-w1` … `-w10`, each pushing to its own API port | none known |
+| Postgres connections | one API per worker: one `database/sql` pool, no `SetMaxOpenConns` anywhere in `backend/` (unbounded; 2 kept idle) + a batch's short `db ensure-test` / `db reset-test` (one each) | the Compose `postgres` sets no `max_connections`, so Postgres's 100 — about 10 a worker at once. Not measured: the peak per worker is the in-flight queries of one browser's page and its event handlers. A hit fails the batch red (`too many clients already`), never green |
+| memory | about 1.5 GB a worker (measured on THIS machine, 2026-11-14) — about 15 GB, plus Postgres, the emulator and the Go build | the e2e PC's RAM is recorded nowhere in the repo |
+| time | the plan's `×1.2 for the shared CPU` is measured on 3 workers; on 10 it is a guess | each batch is capped at 3× its estimate (at least 590 s); a run on more than 3 workers never seeds later plans' times |
+
+**Worker numbers are per machine.** `w9` on the e2e PC (`warehouse_test_w9`, :8189/:5189, `warehouse-e2e-w9`) and the
+dev bot's repro `w9` on THIS machine live on different Postgres, ports and emulators, so they never meet (and this
+machine's cap of 6 keeps its own full runs off `w9`, the worker san's "a Playwright run … runs as worker" refusal tells
+a repro to take). Only a
+`full --dry-run` under `type: ssh` reads THIS machine — its ports and run locks — for the plan it prints, so while the
+repro holds `w9` here that dry run says *it would not start now*; the run sent there is not blocked by it.
+
+### `accept-run` on the other PC
+
+`accept-run <stamp>` for a run that came back with a `remote.json`: the rules are checked HERE on that report — a
+refusal (a partial run, no load-failed file, already accepted) sends nothing; `--dry-run` prints the plan. Then the
+load-failed files re-run THERE, on the run's commit, in the run's own folder (its `e2e_report/` mounted again); its
+`run.json`, `summary.md` and `accept-*` logs come back with `remote-accept.json` and `remote-accept-run.log`. A green
+accept moves `last_green.json` here as a green full does. A run of THIS machine is accepted here (`type: local`); a
+run whose folder was pruned there stops: *run … 's folder is gone from the other PC* (exit 7 of the job).
+
+### Pruning on the other PC
+
+Each run, holding the lock, keeps the newest **10** of its own sender's run folders (never the running one, nor the
+run an `accept-run` re-opens), the newest 10 san builds and submodule tars (never this run's), the runner image of this
+run plus the 2 newest other tags, and deletes bundles and `.tmp` files over a day old. Its log line names what went and
+the disk before and after (`df -h ~`).
+
+### The tester's command forms
+
+The tester runs from its own worktree (`D:/pdcgo/warehouse_revamp_e2e`, reading the main checkout's `development.yaml`); its forms run
+there unchanged: `affected --files <list> --run --isolated` and `smoke --isolated` (`--isolated` ignored with a line —
+on the other PC the run holds the PC's lock, nothing shares its database or ports), `full --copy-dir <new dir>` with
+`--skip` / `--spec` (`--copy-dir` ignored with a line, nothing copied here), and `accept-run <stamp>`. Each report lands
+in THAT worktree's `e2e_report/`.
+
+### `ask_first`
+
+`e2e_test.ask_first: false` (owner, 2026-11-28) drops the owner's yes before a due full run: `san test measure`'s due
+or overdue line then reads `ask_first: false — start the full run on <the place>: <what changed>; why: …; about N min
+(go run ./tools/san test full).` instead of the one-line `ASK: … Run it now?`. `true`, no key, or no file: the ask as
+always. A measurement that is not due reads the same either way; the measurement still decides WHEN a full run is due.
+The key holds for whichever place `type` names — with `type: local` that is a full run on this machine, unasked.
+
+### An unreachable e2e PC stops the run
+
+Owner, 2026-11-28: under `type: ssh` a run **never falls back** to this machine. Before anything is built or sent, san
+dials the PC (10 s for the TCP dial, 10 s more for the SSH handshake and login) and asks its docker for its version
+(`docker info`, 20 s); when any of these fails, `smoke`, `affected --run`, `full` and `accept-run` run nothing and print
+one line, then exit **69** (sysexits' `EX_UNAVAILABLE` — a red run is 1):
+
+```
+the e2e PC pdc@192.168.1.100:22 is not reachable: no answer within 10s (dial timeout) — nothing ran; type: local in development.yaml runs here
+```
+
+The reason is one of: `connection refused (nothing answers SSH on that port)`, `no answer within 10s (dial timeout)`,
+`it took the connection but its SSH did not answer within 10s`, `the login was refused (e2e_test.ssh.user / password in
+development.yaml)`, `the host key of … CHANGED …`, `docker does not answer there for <user> (…)` (with `sudo usermod
+-aG docker <user>` when it is a permission). The job's own docker check (its first step) failing is the same line and
+code. A connection lost DURING a run is not this: the run goes on there (san reconnects; after 10 failed tries it stops
+following and names the log there).
+
+**What the other PC needs, once**: Linux with Docker and the compose plugin, git, flock/setsid (util-linux), coreutils'
+`timeout`, an SSH login for the file's user — and that user in the `docker` group (`sudo usermod -aG docker <user>`; a
+new SSH login has it). Everything else (Go, Node, the browsers, npm packages, Go modules) lives in the runner image and
+its cache. The first run is slow — the images (Postgres, Redis, the Pub/Sub emulator, Playwright) are pulled, the runner
+built, `npm ci` and the Go modules fetched; later runs reuse all of it.
 
 | Error | Means |
 | --- | --- |
-| `… cannot reach docker here … sudo usermod -aG docker <user>` | the user is not in the `docker` group (exit 3 of the job) |
-| `the host key of … CHANGED` | the other PC's SSH key differs from the one recorded — reinstalled, or not that PC |
-| `the commit is not here and no bundle came` / `git fetch from the bundle failed` | the commit did not arrive (exit 4) |
-| `does not run on the other PC yet (backlog #154 phase 2 …)` | `full` or `accept-run` under `type: ssh` |
+| `the e2e PC … is not reachable: …` (exit 69) | the PC is off, its SSH or login failed, or its docker does not answer — nothing ran |
+| `the host key of … CHANGED` | the other PC's SSH key differs from the one recorded — reinstalled, or not that PC (exit 69) |
+| `the commit is not here and no bundle came` / `git fetch from the bundle failed` | the commit did not arrive (exit 4 of the job) |
+| `run … 's folder is gone from the other PC` | `accept-run` of a run pruned there (exit 7 of the job) |
+| `--shared-db is this machine's old single-database e2e` | `full --shared-db` under `type: ssh` |
+| `… ran on THIS machine, not on the other PC` | `accept-run` under `type: ssh` of a local run — set `type: local` |
 | `--commit names what the other PC tests` | `--commit` without `type: ssh` (on `affected`, also without `--run`) |
 | `the run on the other PC stopped before san reported` | the job ended before a report — its log is in `e2e_report/remote/<run id>/run.log` |
 
 ---
+
+## `test full`
+
+**Level 3**: the full `go test -count=1 ./...`, the full Storybook run and the full e2e — on a **frozen
+copy** of the folder, so the files tested are exactly the files fingerprinted and work goes on in the real
+folder while it runs. Run it when [`test measure`](#test-measure) says due **and the owner said yes**.
 
 ```sh
 go run ./tools/san test full --dry-run     # the plan: the copy, every step, each worker's batches and the estimate
@@ -914,7 +1045,7 @@ go run ./tools/san test full --spec restock.spec.ts --skip go --skip stories   #
 | `--copy-dir` | Where the copy goes. Default `<the checkout's parent>/.san_frozen/<name>-<stamp>/` — beside the checkout, on its volume |
 | `--spec`, `--story`, `--go` | Only these e2e specs / story files (from `frontend/`) / go packages — a **partial** run |
 | `--skip` | `go`, `stories` or `e2e` — partial |
-| `--workers` | e2e workers, 1–6, default **1** ([the-full-e2e-runs-on-one-worker](../development_lifecycle_decision.md#the-full-e2e-runs-on-one-worker)). Every worker — the one too — has its own database, ports and events project ([below](#parallel-workers---workers-n)); `3` (~27 min) only when the owner asks |
+| `--workers` | e2e workers — 1–6 on this machine, 1–16 sent to the e2e PC ([workers on the e2e PC](#workers-on-the-e2e-pc)) — default **1** ([the-full-e2e-runs-on-one-worker](../development_lifecycle_decision.md#the-full-e2e-runs-on-one-worker)). Every worker — the one too — has its own database, ports and events project ([below](#parallel-workers---workers-n)); `3` (~27 min) only when the owner asks |
 | `--shared-db` | Hidden. The old e2e: the same batches on the live tree's `warehouse_test`, :8081/:5175 — it then blocks `smoke`, `affected --run` and Go DB tests in the live tree, as every full run did before 2026-11-14. Only to compare against a run on the worker |
 | `--times` | An old `e2e_batches.sh` `summary.txt` (its `b<N>.log` files beside it) to read per-spec times from, for specs no recorded full run has timed yet — used for the balancing and the estimate |
 
@@ -1006,8 +1137,9 @@ process LOADS (`esbuild.exe`, rollup's and oxc's `.node` — ~18 MB): Windows re
 so a Vite running in the live tree (its smoke, a dev server) pinned the copy's links and the copy could not be removed
 (seen on the first run beside a live smoke).
 
-**The batches** (one worker, the default — and `--shared-db`) are the old `e2e_batches.sh` ported: name-ordered, 6
-specs each, `orders.spec.ts` alone and the **restock family** — `restock.spec.ts` and every `restock_*.spec.ts` split
+**The batches** (one worker, the default — and `--shared-db`) are the old `e2e_batches.sh` ported: name-ordered (in
+folders: [run order](#the-e2e-layout-san-test-reads)), 6 specs each, `orders.spec.ts` alone and the **restock
+family** (both by file name, in any folder) — `restock.spec.ts` and every `restock_*.spec.ts` split
 from it (backlog #51) or added since (the acceptance specs) — together in one batch of its own, as the one file was. On
 the worker each batch starts on a fresh clone of the template, so the sort-order rules hold inside the batch exactly as
 on the old single database. Before each batch it stops only its own leftover servers on its two ports, never another
@@ -1052,7 +1184,8 @@ an unknown message, a failure no file can be named for, or a file with one load 
 | Storybook | a FAIL'd **suite** (`FAIL \|storybook (chromium)\| <file> [ <file> ]`) whose error says `Failed to import test file` or `Failed to fetch dynamically imported module` | `stories.log` |
 | Storybook | a FAIL'd **story** (`FAIL \|…\| <file> > <story>`) whose error is ONLY `Failed to fetch dynamically imported module: <url>` — beside the empty `TypeError:` header, the "Click to debug" link and stack frames. The import failed; no check ran | `stories.log` |
 | Storybook | an **unhandled error** `Failed to run the test <file>.` caused by `Cannot connect to the iframe` | `stories.log` |
-| e2e | Playwright (1.61) stops the WHOLE run when a spec fails to load: the batch's JSON report loaded no suite and counted no test, and every one of its top-level `errors` names a spec of the batch — by `location.file` (a SyntaxError, a throw while the file is evaluated) or by `Cannot find module '…' imported from <spec>`. An error in the global setup (its location is `global-setup.ts`), a web server that never started, a missing import in a helper — red | `w<K>-b<N>.json` |
+| e2e | Playwright (1.61) stops the WHOLE run when a spec fails to load: the batch's JSON report loaded no suite and counted no test, and every one of its top-level `errors` names a spec of the batch — by `location.file` (an absolute path, read as the batch's spec key it ends with; a
+SyntaxError, a throw while the file is evaluated) or by `Cannot find module '…' imported from <spec>`. An error in the global setup (its location is `global-setup.ts`), a web server that never started, a missing import in a helper — red | `w<K>-b<N>.json` |
 
 The vitest counts must agree too: more failed files (`Test Files N failed`) or errors (`Errors N`) than the log names is
 red — something went unread. And **every file it counted must have run**: `Test Files a failed | b passed | c skipped (T)`
@@ -1108,7 +1241,8 @@ worker the specs run in **name order**, in batches of up to 6 (orders alone), ea
 its estimate, at least 590 s ([the caps](#the-batches-and-their-caps)).
 
 **Coupled specs.** Specs that must share one database — one READS what an earlier one wrote — are listed in
-[frontend/e2e/coupled.txt](../../frontend/e2e/coupled.txt), one group per line, and travel as one unit (same worker,
+[frontend/e2e/coupled.txt](../../frontend/e2e/coupled.txt), one group per line, each spec by its path under `e2e/`,
+and travel as one unit (same worker,
 same batch, name order). None today: every spec seeds its own ground; the couplings found (polluters that must sort
 after `orders.spec.ts`/`statement.spec.ts`; `settlement_imports.spec.ts` before `the_closed_shop.spec.ts`, which
 import the same fixture) are of the sort-after kind, which name order keeps and separate databases cannot break.
@@ -1194,10 +1328,13 @@ the family at ~1740 s on w1).
 | `the copy folder … already exists` | A `--copy-dir` in use. Pick another, or remove it |
 | `frontend/node_modules is missing` | `go run ./tools/san dev setup` (or `npm install`) first |
 | `the full run is not green — e2e_report/runs/<stamp>/summary.md` | Exit 1. Read the summary; `last_green.json` did not move |
-| `--workers N: want 1 to 6` | Pick 1 (the default, the owner's) to 6; 3 is the measured most |
+| `--workers N: want 1 to 6 on this machine` | Pick 1 (the default, the owner's) to 6; 3 is the measured most — more only on the e2e PC (`type: ssh`) |
+| `--workers N: want 1 to 16 on the e2e PC` | Past the e2e PC's typo guard — the owner's count there is 10 ([workers on the e2e PC](#workers-on-the-e2e-pc)) |
 | `no free port pair for N workers in 8181–8220 / 5181–5220` | Other programs hold every candidate pair — stop some, or run fewer workers |
 | `the template step "migrate up-all" failed` / `cloning … from the template …` | The template could not be made or copied — `runs/<stamp>/template-<n>.log`; a clone fails while anything is connected to `warehouse_test_tpl` |
 | `smoke.txt names tests Playwright does not list exactly once` | A smoke test was renamed or moved — fix `frontend/e2e/smoke.txt` |
+| `frontend/e2e/<list> names a spec by a path it no longer has — … line N: x.spec.ts — it is inventory/x.spec.ts now` | A run list (`smoke.txt`, `affected.txt`, `coupled.txt`) still names a moved spec by its old path — name it by the new one ([the layout](#the-e2e-layout-san-test-reads)) |
+| `frontend/e2e/shared/x.spec.ts: shared/ holds no specs, so no batch would ever run it` | A spec in `shared/` or `fixtures/` — move it into its feature folder |
 
 ---
 
@@ -1309,11 +1446,75 @@ At the repo root, gitignored — nothing in it is committed:
 | `last_green_proto/` | that run's `.proto` files — what `measure` diffs a `.proto` against |
 | `runs/<stamp>/` | one full run (above); `accept-<stamp>/` inside it — a [`test accept-run`](#test-accept-run)'s logs |
 | `level2/<stamp>-smoke/`, `level2/<stamp>-affected/` | one smoke or affected run: `run.json`, `summary.md`, the logs |
+| `html/` | THE Playwright HTML report — the last run's, any kind, whoever ran it ([`test report-html`](#test-report-html)); `run.txt` in it names the run. The MAIN checkout's: a run from the tester's worktree writes here too |
+| `html.new/`, `html.old/`, `html.lock` | a merge in progress, the report it replaces (for the instant of the swap) and their lock — none outlives a run |
 | `slice_log.md`, `slice_mark.json` | the slice log and its last mark |
 | `state.json` | since when the full run has been due (the overdue rule) |
 | `.full_run.lock` | a live full run |
 | `frontend_audit/` | [`audit frontend`](#audit-frontend): `<stamp>/` per run, `build/<hash>/` the cached production builds, `bin/` its API binary, `template.json` the kept template's fingerprint and seed ids |
 | `.frontend_audit.lock` | a live frontend audit |
+
+---
+
+## `test report-html`
+
+```sh
+go run ./tools/san test report-html              # which run it is (run.txt), then the report on http://localhost:9323
+go run ./tools/san test report-html --port 9400  # on another port
+```
+
+**One report for the repo — the last run's**
+([san-test-keeps-one-html-report-the-last-runs](../development_lifecycle_decision.md#san-test-keeps-one-html-report-the-last-runs),
+#165). `san test` keeps ONE Playwright HTML report and nothing per run (the owner: *"it taking much space"*):
+
+| | |
+| --- | --- |
+| every batch | of every kind — smoke, `affected --run`, `full`, `accept-run`; the live tree, `--isolated`, parallel workers and the e2e PC alike — adds the **blob** reporter: `--reporter=line,json,blob`, its blob `blob/<batch>.zip` in the run's folder (`w1-b2.zip`, named as its log), through `PLAYWRIGHT_BLOB_OUTPUT_FILE` — the installed Playwright's (1.61.1) `PLAYWRIGHT_BLOB_OUTPUT_DIR` empties its folder first, so each batch would delete the blobs before it |
+| the run's end | green, red or a cap hit: `playwright merge-reports --reporter html` of the run's blobs into `e2e_report/html.new/` (`PLAYWRIGHT_HTML_OUTPUT_DIR`, `PLAYWRIGHT_HTML_OPEN=never`; a full run merges in its frozen copy, before the copy goes, so the report quotes the files it tested), `run.txt` written in it, then swapped in whole: `html` → `html.old`, `html.new` → `html`, `html.old` deleted. The blobs are deleted either way |
+| where | the **main checkout's** `e2e_report/html/` — the tester's worktree finds it as it finds `development.yaml` (`mainCheckout`), so a builder's smoke replaces the tester's full run's report, and the other way round |
+| on the e2e PC | the run merges there (the san in its runner), and its `html/` is copied back into this repo's `html.new/` and swapped in the same way (a `sent` line added to its `run.txt`), then deleted there |
+| what it holds | the run's tests; a failed test's trace and video (`retain-on-failure`, `frontend/playwright.config.ts`) — a green run's report stays small |
+| `run.txt` | `run` (its id), `kind`, `result` (GREEN / RED / STOPPED and the counts), `commit` (HEAD, and how many tracked files differed from it), `when` (merged), `where` (the machine and the checkout), a `missing` line per batch that wrote no blob (its cap hit) — and `sent` for a run from the e2e PC |
+
+**Never half a report.** The merge writes `html.new/`; only a whole one (its `index.html` written) is swapped in, under
+`e2e_report/html.lock` — two runs ending together take turns, and the later swap wins. A merge that fails, an
+`html.new/` without `index.html`, a run interrupted (Ctrl+C) or one with no blob at all (every batch hit its cap) leave
+the last good `html/` and say so in one `⚠` line; the run's own verdict and exit code never change. A run killed
+mid-way (a power cut) leaves at most a half `html.new/` (removed by the next merge) or — between the swap's two renames
+— the last good report as `html.old/`: `report-html` shows it there, and the next merge puts it back first. A run with
+no Playwright batch (`full --skip e2e`, an `accept-run` of story files only) leaves the report as it was, silently.
+
+`report-html` prints `run.txt`, then runs `playwright show-report <main checkout>/e2e_report/html --port N` from
+`frontend/` (the trace viewer needs http, not `file://`), which opens the browser; **Ctrl+C** stops it. `--port`
+(default 9323, Playwright's own) is its only flag.
+
+```mermaid
+sequenceDiagram
+    participant R as a san test run (here, the tester's worktree, or the e2e PC's runner)
+    participant P as Playwright
+    participant E as the main checkout's e2e_report/
+    R->>P: each batch --reporter=line,json,blob, PLAYWRIGHT_BLOB_OUTPUT_FILE=<run folder>/blob/<batch>.zip
+    R->>E: take html.lock (wait while another run merges)
+    R->>P: merge-reports --reporter html <run folder>/blob → html.new/
+    alt index.html written
+        R->>E: run.txt into html.new · html → html.old · html.new → html · delete html.old
+    else the merge failed, or left no index.html
+        R->>E: delete html.new — html stays (one ⚠ line)
+    end
+    R->>R: delete <run folder>/blob, release html.lock
+    Note over R,E: a run on the e2e PC: merged there, its html/ copied into html.new here, the same swap
+    Note over R,E: report-html: print html/run.txt, then playwright show-report html --port N
+```
+
+### Errors you should expect
+
+| Message | Meaning |
+| --- | --- |
+| `no HTML report yet: …/e2e_report/html has none — the next san test smoke, affected --run, full or accept-run writes it` | no run has merged one yet (exit 1) |
+| `--port N: want 1 to 65535` | the port is out of range |
+| `⚠ HTML report not replaced: the merge exited 1 (…/html_merge.log) — e2e_report/html keeps the last good report (run …)` | at a run's end: the merge failed — its log is in the run's folder; the run's result stands |
+| `⚠ HTML report: no batch wrote its blob …` · `⚠ HTML report: the run was interrupted, nothing merged …` | at a run's end: nothing to merge; the last report stays |
+| `⚠ HTML report not copied back: …` | a run on the e2e PC: its report did not come back whole; the last report stays |
 
 ---
 
@@ -3579,6 +3780,135 @@ the probe. Run it locally with `go run ./backend/cmd/shipment_service` (`:8090`,
 
 ---
 
+## `pipeline run`
+
+Run **one pipeline file** — our own CI/CD, [san_ops_pipeline](../../backend/pkgs/san_ops_pipeline/)
+([san-runs-a-pipeline-file-later](../technical/packages/san_ops_pipeline/context_decision.md#san-runs-a-pipeline-file-later)).
+A pipeline file is YAML in GitHub Actions' words — `jobs`, `steps`, `run`, `needs`, `env`, `uses`
+([a-pipeline-file-uses-github-actions-words](../technical/packages/san_ops_pipeline/context_decision.md#a-pipeline-file-uses-github-actions-words))
+— and sits in `pipeline/` at the repo root, one file per pipeline. The format, the run rules and the live view are the
+library's: its [README](../../backend/pkgs/san_ops_pipeline/README.md).
+
+```sh
+go run ./tools/san pipeline run ./pipeline/stable.yaml             # a live view in a terminal, plain lines anywhere else
+go run ./tools/san pipeline run --verbose ./pipeline/stable.yaml   # every line the steps print, the job's name in front
+```
+
+A **machine** command ([Two shapes](#two-shapes-and-which-rules-apply)): it never asks which database, and `--dsn`
+means nothing to it — a step that needs a database names it in its own command line.
+
+```mermaid
+sequenceDiagram
+    participant O as operator
+    participant S as san pipeline run
+    participant L as san_ops_pipeline
+    participant B as bash -c, one step at a time
+    O->>S: pipeline run ./pipeline/stable.yaml
+    S->>S: find the repo root, go.mod beside backend/services
+    S->>L: Load(root, the file) - it and every file its jobs import, checked
+    L-->>S: or refused - every problem as file and line, nothing runs
+    S->>L: Run(ctx, the terminal, verbose)
+    L->>B: each job's steps, in needs order, then the file's
+    B-->>L: exit codes - the output goes into the job's log
+    L-->>S: the Result - passed, failed or interrupted
+    S-->>O: run folder .san_ops_pipeline_cache/stamp-name/, exit 0 or 1
+```
+
+| | |
+| --- | --- |
+| the file | read from the **working directory**, as the shell names it; the paths **inside** it (`uses:`, `dir:`) are read from the repo root, where every step starts |
+| what it shows | a live view, redrawn in place, in an interactive terminal (cmd, PowerShell, Windows Terminal); plain lines anywhere else — Git Bash's mintty and a bot's shell hand programs a pipe; `--verbose`: plain lines with every step line |
+| the run folder | `<root>/.san_ops_pipeline_cache/<stamp>-<name>/` — a log per job and `summary.md` ([each-run-gets-its-own-folder](../technical/packages/san_ops_pipeline/context_decision.md#each-run-gets-its-own-folder)), printed at the end as `run folder: <absolute path>`; gitignored |
+| exit code | **0** when every job passed; **1** when a job failed, the run was interrupted (Ctrl-C) or the file was refused |
+| what starts it | only this command — nothing schedules a pipeline |
+
+### Flags
+
+| Flag | |
+| --- | --- |
+| `--verbose` | plain lines with every line the steps print, the job's name in front (`[build] …`) — in a terminal too |
+
+### The stable build — `pipeline/stable.yaml`
+
+One `app_development.exe` in `bin/stable/` with the frontend's production build **inside it**, serving the API, `/mcp`,
+the documents and the screens on its **own port** beside the dev server
+([a-stable-build-is-app-development-exe-in-bin](../technical/development/workflow_decision.md#a-stable-build-is-app-development-exe-in-bin)).
+It is built from a **commit** exported out of git — `HEAD` by default, never the working tree's edits — and rebuilt
+only when this command runs. It **never creates, migrates or seeds** its database.
+
+```sh
+go run ./tools/san pipeline run ./pipeline/stable.yaml                        # HEAD
+STABLE_COMMIT=<sha> go run ./tools/san pipeline run ./pipeline/stable.yaml    # another commit
+```
+
+| job | what it does |
+| --- | --- |
+| `export` | resolves the settings below into `bin/stable/run_settings.sh`; refuses a commit without `backend/cmd/app_development/stable/` (one that predates the stable build); empties `bin/stable/.build/` — any `node_modules` junction first — and `git archive`s the commit into `bin/stable/.build/<sha>/`, then fills every `.gitmodules` folder from its own repo at the gitlink that commit records (the archive leaves them empty) |
+| `preflight` | read-only, through `docker exec … psql` on the compose Postgres: the database must exist and hold every migration file the **commit** carries (each service's `<service>_version`). Otherwise it stops — before anything is swapped — and prints the commands below |
+| `frontend` | `node_modules` = a junction to the live `frontend/node_modules` when the commit's `package-lock.json` is the live one, else `npm ci`; `npm run build` with `VITE_API_URL=same-origin` (the screens call the server that loaded them); the junction is taken away; `dist/` is copied into the export's `backend/cmd/app_development/stable/web/` |
+| `build` | from the export's root: `go build -tags stable -trimpath -ldflags "-X …/stable.Commit=<sha>" -o bin/stable/app_development.new.exe ./backend/cmd/app_development`, and the commit's own `san.exe` |
+| `events` | `san pubsub ensure --project warehouse-stable --emulator --push-base-url http://host.docker.internal:8095` — its own topics and push subscriptions; idempotent, not a migration |
+| `swap` | writes `bin/stable/stable.env`, then [`pipeline/stable/swap.ps1`](../../pipeline/stable/swap.ps1): refuses when another program holds the port; stops the running stable exe — **only** the process whose image is `bin\stable\app_development.exe`, by `app.pid` and then by that path; moves it (and its `COMMIT`) into `bin/stable/prev/`; puts the new one in place; starts it **detached** through `start.cmd` |
+| `health` | waits for `GET /healthz` to answer `{"commit":"<sha>"}` and prints the URL — or the end of `app.log` |
+
+**Settings** — each can be set by the caller:
+
+| env | default | |
+| --- | --- | --- |
+| `STABLE_COMMIT` | `HEAD` | the commit to build |
+| `STABLE_PORT` | `8095` | free beside dev `:8080`, shipment_service `:8090`, the e2e `:8081`/`:8181+`, the audit `:8251+`, vite and Storybook |
+| `STABLE_DATABASE` | `warehouse_stable` | on the docker-compose Postgres (`POSTGRES_HOST`/`PORT`/`USER`/`PASSWORD`, san's defaults); `postgres` and `warehouse_test*` are refused |
+| `STABLE_PUBSUB_PROJECT` | `warehouse-stable` | its own emulator project, pushing to its own port: no dev event reaches it, none of its reaches the dev server |
+
+The exe runs with `ADDR=localhost:8095`, its own `DATABASE_URL`, `ALLOWED_ORIGINS` / `INTERNAL_BASE_URL` /
+`PUBLIC_URL` / `APP_URL` = `http://localhost:8095`, `DOCUMENT_BASE_URL=http://localhost:8095/local-storage`,
+`DOCUMENT_STORAGE_DIR=bin\stable\data\documents`, `PUBSUB_PROJECT=warehouse-stable`, and `REDIS_ADDR` empty — the
+in-process cache, so no keyspace is shared with dev. JWT and document secrets are the dev defaults (local only; the
+browser keeps the stable app's sign-in apart from dev's — another origin).
+
+**The first time**, by hand — the pipeline prints the same when the database is missing:
+
+```sh
+docker exec -i warehouse_revamp_postgres psql -U user -d postgres -c "CREATE DATABASE warehouse_stable"
+go run ./tools/san migrate up-all --dsn "host=localhost port=5433 user=user password=password dbname=warehouse_stable sslmode=disable"
+go run ./tools/san seed dev --dsn "host=localhost port=5433 user=user password=password dbname=warehouse_stable sslmode=disable"
+go run ./tools/san seed categories --dsn "host=localhost port=5433 user=user password=password dbname=warehouse_stable sslmode=disable"
+go run ./tools/san pipeline run ./pipeline/stable.yaml
+```
+
+Its first data is the dev fixtures, seeded once — never a copy of the dev database. The root account signs in with the
+migration's dev password; `seed root --password <yours> --dsn …` sets another. After a commit that adds a migration, the
+preflight stops with `go run ./tools/san migrate up-all --dsn …` to run first.
+
+**What it leaves in `bin/stable/`** (gitignored): `app_development.exe` running detached (it outlives the pipeline run
+— a step's own processes are stopped when the step ends, so the launcher is started through WMI, outside them),
+`COMMIT`, `app.pid`, `app.log` (appended, a `---- <time> start commit <sha>` line per start), `stable.env` +
+`start.cmd`, `data/documents/`, `prev/` (the exe it replaced, with its `COMMIT`) and `.build/<sha>/` (the export).
+
+- **Stop it:** `taskkill /PID <the number in bin\stable\app.pid> /F`.
+- **Roll back:** stop it, `move /Y bin\stable\prev\app_development.exe bin\stable\app_development.exe`, then
+  `bin\stable\start.cmd` (it runs in that window).
+- ⚠ **The emulator keeps topics in memory**: after Docker restarts, the stable exe publishes into nothing until the
+  pipeline runs again (or `pubsub ensure --project warehouse-stable --emulator --push-base-url http://host.docker.internal:8095`).
+
+### Errors you should expect
+
+| Message | Meaning |
+| --- | --- |
+| `pipeline run takes one pipeline file` | no file, or more than one |
+| `<file>: cannot read the pipeline file: no such file` | the path, read from the working directory, names nothing; nothing ran |
+| `<file>:<line>: …` / `N problems in the pipeline files:` | the library refused the file — an unknown key, a `needs` to a missing job, a loop; nothing ran |
+| `pipeline <name>: failed — …` | a job failed: its last lines are printed above, the full output is in its log |
+| `san_ops_pipeline: no bash found` | Git for Windows is missing — steps run in its bash |
+| `not inside a warehouse_revamp checkout` | run it from inside the checkout |
+| `✗ commit … has no stable build` | (stable) the commit predates `backend/cmd/app_development/stable/` |
+| `✗ the stable database … does not exist` | (stable) the first time — the commands above |
+| `✗ … lacks N migration(s) that commit … carries` | (stable) `migrate up-all --dsn …` by hand, then run it again |
+| `port 8095 is held by …` | (stable) another program has the port — it is never stopped; free it or set `STABLE_PORT` |
+| `/healthz never answered commit …` | (stable) the new exe did not come up: the end of `app.log` is printed — roll back as above |
+
+---
+
 ## Adding a command
 
 ```mermaid
@@ -3656,6 +3986,7 @@ this document in the same commit.
 | [`test_fingerprint.go`](../../tools/san/test_fingerprint.go) | the fingerprint: what is walked, what is skipped, the diff |
 | [`test_measure.go`](../../tools/san/test_measure.go) | areas, risk, the wide-change list, due/overdue, the one-line ask |
 | [`test_proto.go`](../../tools/san/test_proto.go) | the small `.proto` reader (field made required, `request_policy`, event contents) and the migration reader |
+| [`test_specs.go`](../../tools/san/test_specs.go) | the e2e layout: listing the specs by key, run order, the name rules' file name, Playwright's paths read back as keys, helper modules and their imports, run lists naming a moved spec |
 | [`test_affected.go`](../../tools/san/test_affected.go) | the affected-spec finder: the frontend import graph by name, routes, test ids, RPC callers, the Go name graph, `affected.txt` |
 | [`test_smoke.go`](../../tools/san/test_smoke.go) | `smoke.txt`, its `--grep`, the level-2 runner |
 | [`test_full.go`](../../tools/san/test_full.go) | the frozen copy, the full run, moving `last_green.json` |
@@ -3663,6 +3994,9 @@ this document in the same commit.
 | [`test_report.go`](../../tools/san/test_report.go) | `e2e_report/`: run records, `latest.md`, the slice log |
 | [`frontend/e2e/smoke.txt`](../../frontend/e2e/smoke.txt) · [`affected.txt`](../../frontend/e2e/affected.txt) | the smoke set, and the finder's mapping |
 | [`deploy.go`](../../tools/san/deploy.go) | `deploy`: the deployable services, the plan, the preflight, the gcloud calls |
+| [`pipeline.go`](../../tools/san/pipeline.go) | `pipeline run`: the root, the file, `san_ops_pipeline`'s Load and Run, the run folder line, the exit code |
+| [`pipeline/stable.yaml`](../../pipeline/stable.yaml) · [`pipeline/stable/swap.ps1`](../../pipeline/stable/swap.ps1) | the stable build's pipeline, and its swap (stop, prev/, start detached) |
+| [`backend/cmd/app_development/stable`](../../backend/cmd/app_development/stable/) | the stable build's part of the server: the screens handler, `/healthz` with the commit, the `stable`-tagged embed |
 | [`backend/cmd/shipment_service`](../../backend/cmd/shipment_service/) | the entry point `deploy` builds for shipment_service — its own Wire, config and chain |
 | [`.gcloudignore`](../../.gcloudignore) | what `deploy` uploads: `go.mod`, `go.sum`, `backend/` |
 | [`pkgs/san_dbtarget`](../../backend/pkgs/san_dbtarget/) | the Local/Production choice, shared with `cmd/tool` |

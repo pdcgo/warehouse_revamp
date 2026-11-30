@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -600,5 +601,85 @@ func TestSliceLog(t *testing.T) {
 
 	if got := slicesSince(reportDir(root), time.Now().Add(-time.Hour)); len(got) != 2 {
 		t.Errorf("slicesSince = %v", got)
+	}
+}
+
+// development.yaml's e2e_test.ask_first (owner, 2026-11-28): false turns a due measurement's ONE-line ask into the line
+// that starts the run on the place e2e_test.type names; true or no key keep the ask; a measurement that is not due
+// reads exactly as without the file.
+func TestMeasureAskFirstFalseStartsTheDueRun(t *testing.T) {
+	now := time.Date(2026, 11, 13, 14, 0, 0, 0, time.Local)
+	noAsk := strings.Replace(ownerShapeYAML, "headless: false\n", "headless: false\n  ask_first: false\n", 1)
+	askTrue := strings.Replace(ownerShapeYAML, "headless: false\n", "headless: false\n  ask_first: true\n", 1)
+
+	measured := func(t *testing.T, yaml string, change map[string]string, opts measureOptions) *Measurement {
+		t.Helper()
+
+		root := fakeRepo(t, map[string]string{
+			"backend/services/a_service/a.go":    "package a\n",
+			"frontend/src/components/Button.tsx": "export {}\n",
+		})
+		greenBaseline(t, root, now.Add(-time.Hour))
+
+		if yaml != "" {
+			writeTree(t, root, map[string]string{devConfigFile: yaml})
+		}
+
+		writeTree(t, root, change)
+
+		opts.Now = now
+
+		m, err := measure(root, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return m
+	}
+
+	wide := map[string]string{"frontend/src/components/Button.tsx": "export const x = 1\n"}
+
+	m := measured(t, noAsk, wide, measureOptions{})
+	ask := m.Ask()
+
+	if !m.Due || !strings.HasPrefix(ask, "ask_first: false — start the full run on pdc@192.168.1.100:22: ") {
+		t.Fatalf("due with ask_first: false must start the run on the other PC: due=%v %q", m.Due, ask)
+	}
+
+	if strings.Contains(ask, "ASK") || strings.Contains(ask, "?") || strings.Contains(ask, "\n") ||
+		!strings.Contains(ask, "a shared component") || !strings.Contains(ask, "about ") {
+		t.Fatalf("one line, no question, with what changed, why and about how long: %q", ask)
+	}
+
+	m = measured(t, noAsk, wide, measureOptions{EndOfDay: true})
+	if !m.Overdue || !strings.HasPrefix(m.Ask(), "ask_first: false (OVERDUE) — start the full run on ") {
+		t.Fatalf("overdue: %q", m.Ask())
+	}
+
+	for name, yaml := range map[string]string{"ask_first: true": askTrue, "no ask_first key": ownerShapeYAML,
+		"no development.yaml": ""} {
+		m = measured(t, yaml, wide, measureOptions{})
+		if !strings.HasPrefix(m.Ask(), "ASK: full run due — ") || !strings.HasSuffix(m.Ask(), "Run it now?") {
+			t.Errorf("%s keeps the one-line ask: %q", name, m.Ask())
+		}
+	}
+
+	// Not due: the same output with or without ask_first: false.
+	one := map[string]string{"backend/services/a_service/a.go": "package a // 2\n"}
+
+	var with, without bytes.Buffer
+
+	m = measured(t, noAsk, one, measureOptions{})
+	m.print(&with)
+
+	if m.Due || m.Ask() != "" {
+		t.Fatalf("one service is not due: due=%v ask=%q", m.Due, m.Ask())
+	}
+
+	measured(t, "", one, measureOptions{}).print(&without)
+
+	if with.String() != without.String() {
+		t.Fatalf("a measurement that is not due must read the same with ask_first: false:\n%s\n---\n%s", with.String(),
+			without.String())
 	}
 }

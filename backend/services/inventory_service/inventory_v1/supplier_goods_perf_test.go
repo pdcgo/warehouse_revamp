@@ -70,6 +70,7 @@ func perfSupplierGoodsBackground(t *testing.T, db *gorm.DB) {
 func TestPerf_SupplierGoods(t *testing.T) {
 	db, probe := san_perf.Wrap(san_testdb.DB(t))
 	perfSupplierGoodsBackground(t, db)
+	perfFoldSoldTotals(t, db) // the running sold totals the sold figures read since #132
 
 	svc := inventory_v1.NewService(db, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 

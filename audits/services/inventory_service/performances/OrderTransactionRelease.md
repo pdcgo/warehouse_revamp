@@ -110,3 +110,4 @@ unavailable; on a large production table it would be its own non-transactional m
 | --- | --- | --- | --- |
 | 2026-10-17 | 41.6 ms | 13 / 89 | first audit |
 | 2026-10-17 | 10.8 ms | 13 / 13 | `00031` index on `(transaction_id)`; set-based reversal |
+| 2026-11-28 | committed, writer off → on, 3 runs, every cancel the newest on its keys (the worst case): 9.5–11.6 → 14.9–18.7 ms (1 line 5.8–7.0 → 7.5–12.0 ms) | +1, +2 when it removes a key's last order | the supplier's running sold totals (backlog #116, inventory 00066): one upsert, then the *Pesanan terakhir* re-read of the keys whose last order it removed — its own statement after the row lock; the re-read reads every order row of the key, ≈ 0.25 s on a product with ~100 000 orders (the probe's 227–277 ms) |

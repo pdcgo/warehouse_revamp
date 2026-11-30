@@ -2005,12 +2005,17 @@ func (x *StockHistoryRequest) GetPage() *v1.CommonPagination {
 }
 
 type StockHistoryFilter struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProductId     uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	Kind          MovementKind           `protobuf:"varint,2,opt,name=kind,proto3,enum=warehouse.inventory.v1.MovementKind" json:"kind,omitempty"`
-	BatchId       uint64                 `protobuf:"varint,3,opt,name=batch_id,json=batchId,proto3" json:"batch_id,omitempty"`
-	FromUnix      int64                  `protobuf:"varint,4,opt,name=from_unix,json=fromUnix,proto3" json:"from_unix,omitempty"`
-	ToUnix        int64                  `protobuf:"varint,5,opt,name=to_unix,json=toUnix,proto3" json:"to_unix,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProductId uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	// ONE kind to return (the product page's last stock-take asks ADJUST). Unset = no narrowing by it.
+	Kind     MovementKind `protobuf:"varint,2,opt,name=kind,proto3,enum=warehouse.inventory.v1.MovementKind" json:"kind,omitempty"`
+	BatchId  uint64       `protobuf:"varint,3,opt,name=batch_id,json=batchId,proto3" json:"batch_id,omitempty"`
+	FromUnix int64        `protobuf:"varint,4,opt,name=from_unix,json=fromUnix,proto3" json:"from_unix,omitempty"`
+	ToUnix   int64        `protobuf:"varint,5,opt,name=to_unix,json=toUnix,proto3" json:"to_unix,omitempty"`
+	// SEVERAL kinds to return, in one read — the product page's Placement History asks the put-aways and the moves
+	// (RECEIVE + MOVE), as the rack's RackHistoryFilter.kinds does. `kind` and `kinds` together name the kinds asked;
+	// both empty means all of them. Server-side (the list is paginated).
+	Kinds         []MovementKind `protobuf:"varint,6,rep,packed,name=kinds,proto3,enum=warehouse.inventory.v1.MovementKind" json:"kinds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2078,6 +2083,13 @@ func (x *StockHistoryFilter) GetToUnix() int64 {
 		return x.ToUnix
 	}
 	return 0
+}
+
+func (x *StockHistoryFilter) GetKinds() []MovementKind {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
 }
 
 type StockHistoryMapItem struct {
@@ -11493,14 +11505,15 @@ const file_warehouse_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x06filter\x18\x02 \x01(\v2*.warehouse.inventory.v1.StockHistoryFilterB\x06\xbaH\x03\xc8\x01\x01R\x06filter\x12O\n" +
 	"\fdata_request\x18\x03 \x03(\x0e2,.warehouse.inventory.v1.StockHistoryDataTypeR\vdataRequest\x12A\n" +
 	"\x04page\x18\x04 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x06\t\b\"\xc7\x01\n" +
+	"\x05\x01\x02\x06\t\b\"\x8d\x02\n" +
 	"\x12StockHistoryFilter\x12&\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\tproductId\x128\n" +
 	"\x04kind\x18\x02 \x01(\x0e2$.warehouse.inventory.v1.MovementKindR\x04kind\x12\x19\n" +
 	"\bbatch_id\x18\x03 \x01(\x04R\abatchId\x12\x1b\n" +
 	"\tfrom_unix\x18\x04 \x01(\x03R\bfromUnix\x12\x17\n" +
-	"\ato_unix\x18\x05 \x01(\x03R\x06toUnix\"\xcd\x01\n" +
+	"\ato_unix\x18\x05 \x01(\x03R\x06toUnix\x12D\n" +
+	"\x05kinds\x18\x06 \x03(\x0e2$.warehouse.inventory.v1.MovementKindB\b\xbaH\x05\x92\x01\x02\x10\bR\x05kinds\"\xcd\x01\n" +
 	"\x13StockHistoryMapItem\x12S\n" +
 	"\bmap_data\x18\x01 \x03(\v28.warehouse.inventory.v1.StockHistoryMapItem.MapDataEntryR\amapData\x1aa\n" +
 	"\fMapDataEntry\x12\x10\n" +
@@ -12644,237 +12657,238 @@ var file_warehouse_inventory_v1_inventory_proto_depIdxs = []int32{
 	2,   // 10: warehouse.inventory.v1.StockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.StockHistoryDataType
 	185, // 11: warehouse.inventory.v1.StockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	0,   // 12: warehouse.inventory.v1.StockHistoryFilter.kind:type_name -> warehouse.inventory.v1.MovementKind
-	169, // 13: warehouse.inventory.v1.StockHistoryMapItem.map_data:type_name -> warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry
-	186, // 14: warehouse.inventory.v1.StockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	33,  // 15: warehouse.inventory.v1.StockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.StockHistoryMapItem
-	34,  // 16: warehouse.inventory.v1.StockHistoryResponse.items:type_name -> warehouse.inventory.v1.StockHistoryResponseItem
-	187, // 17: warehouse.inventory.v1.StockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	3,   // 18: warehouse.inventory.v1.StockAdjustRequest.reason_type:type_name -> warehouse.inventory.v1.StockAdjustReason
-	25,  // 19: warehouse.inventory.v1.StockAdjustResponse.movement:type_name -> warehouse.inventory.v1.StockMovement
-	24,  // 20: warehouse.inventory.v1.StockAdjustResponse.level:type_name -> warehouse.inventory.v1.StockLevel
-	39,  // 21: warehouse.inventory.v1.StockedProductListRequest.filter:type_name -> warehouse.inventory.v1.StockedProductListFilter
-	185, // 22: warehouse.inventory.v1.StockedProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	41,  // 23: warehouse.inventory.v1.StockedProductListResponse.items:type_name -> warehouse.inventory.v1.StockedProductListItem
-	187, // 24: warehouse.inventory.v1.StockedProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	44,  // 25: warehouse.inventory.v1.StockAvailabilityResponse.items:type_name -> warehouse.inventory.v1.StockAvailabilityItem
-	48,  // 26: warehouse.inventory.v1.StockCostRequest.filter:type_name -> warehouse.inventory.v1.StockCostFilter
-	4,   // 27: warehouse.inventory.v1.StockCostRequest.data_request:type_name -> warehouse.inventory.v1.StockCostDataType
-	170, // 28: warehouse.inventory.v1.StockCostLineMapItem.map_data:type_name -> warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry
-	186, // 29: warehouse.inventory.v1.StockCostResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	49,  // 30: warehouse.inventory.v1.StockCostResponseItem.cost:type_name -> warehouse.inventory.v1.StockCostLineMapItem
-	50,  // 31: warehouse.inventory.v1.StockCostResponseList.items:type_name -> warehouse.inventory.v1.StockCostResponseItem
-	171, // 32: warehouse.inventory.v1.StockCostResponse.items:type_name -> warehouse.inventory.v1.StockCostResponse.ItemsEntry
-	54,  // 33: warehouse.inventory.v1.StockTakeQuoteRequest.lines:type_name -> warehouse.inventory.v1.StockTakeQuoteLine
-	55,  // 34: warehouse.inventory.v1.StockTakeQuoteItem.batches:type_name -> warehouse.inventory.v1.StockTakeQuoteBatch
-	56,  // 35: warehouse.inventory.v1.StockTakeQuoteResponse.items:type_name -> warehouse.inventory.v1.StockTakeQuoteItem
-	59,  // 36: warehouse.inventory.v1.StockPickLocationsResponse.locations:type_name -> warehouse.inventory.v1.StockPickLocation
-	64,  // 37: warehouse.inventory.v1.WarehouseProductSearchRequest.filter:type_name -> warehouse.inventory.v1.WarehouseProductSearchFilter
-	5,   // 38: warehouse.inventory.v1.WarehouseProductSearchRequest.data_request:type_name -> warehouse.inventory.v1.WarehouseProductSearchDataType
-	185, // 39: warehouse.inventory.v1.WarehouseProductSearchRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	188, // 40: warehouse.inventory.v1.WarehouseProductSearchItem.tags:type_name -> warehouse.product.v1.ProductTag
-	172, // 41: warehouse.inventory.v1.WarehouseProductSearchMapItem.map_data:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry
-	186, // 42: warehouse.inventory.v1.WarehouseProductSearchResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	66,  // 43: warehouse.inventory.v1.WarehouseProductSearchResponseItem.product:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem
-	67,  // 44: warehouse.inventory.v1.WarehouseProductSearchResponse.items:type_name -> warehouse.inventory.v1.WarehouseProductSearchResponseItem
-	187, // 45: warehouse.inventory.v1.WarehouseProductSearchResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	70,  // 46: warehouse.inventory.v1.WarehouseStockListRequest.filter:type_name -> warehouse.inventory.v1.WarehouseStockListFilter
-	6,   // 47: warehouse.inventory.v1.WarehouseStockListRequest.data_request:type_name -> warehouse.inventory.v1.WarehouseStockListDataType
-	185, // 48: warehouse.inventory.v1.WarehouseStockListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	186, // 49: warehouse.inventory.v1.WarehouseStockListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	66,  // 50: warehouse.inventory.v1.WarehouseStockListResponseItem.product:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem
-	28,  // 51: warehouse.inventory.v1.WarehouseStockListResponseItem.stock:type_name -> warehouse.inventory.v1.StockLevelMapItem
-	71,  // 52: warehouse.inventory.v1.WarehouseStockListResponse.items:type_name -> warehouse.inventory.v1.WarehouseStockListResponseItem
-	187, // 53: warehouse.inventory.v1.WarehouseStockListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	185, // 54: warehouse.inventory.v1.ProductReprintListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	74,  // 55: warehouse.inventory.v1.ProductReprintItem.labels:type_name -> warehouse.inventory.v1.ProductReprintLabel
-	75,  // 56: warehouse.inventory.v1.ProductReprintListResponse.items:type_name -> warehouse.inventory.v1.ProductReprintItem
-	187, // 57: warehouse.inventory.v1.ProductReprintListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	78,  // 58: warehouse.inventory.v1.ProductReprintRecordRequest.items:type_name -> warehouse.inventory.v1.ProductReprintPrinted
-	81,  // 59: warehouse.inventory.v1.ProductPlacesRequest.filter:type_name -> warehouse.inventory.v1.ProductPlacesFilter
-	7,   // 60: warehouse.inventory.v1.ProductPlacesRequest.data_request:type_name -> warehouse.inventory.v1.ProductPlacesDataType
-	173, // 61: warehouse.inventory.v1.ProductPlaceMapItem.map_data:type_name -> warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry
-	186, // 62: warehouse.inventory.v1.ProductPlacesResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	82,  // 63: warehouse.inventory.v1.ProductPlacesResponseItem.place:type_name -> warehouse.inventory.v1.ProductPlaceMapItem
-	83,  // 64: warehouse.inventory.v1.ProductPlacesResponseList.items:type_name -> warehouse.inventory.v1.ProductPlacesResponseItem
-	174, // 65: warehouse.inventory.v1.ProductPlacesResponse.items:type_name -> warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry
-	8,   // 66: warehouse.inventory.v1.StockBatch.origin:type_name -> warehouse.inventory.v1.BatchOrigin
-	89,  // 67: warehouse.inventory.v1.BatchListRequest.filter:type_name -> warehouse.inventory.v1.BatchListFilter
-	10,  // 68: warehouse.inventory.v1.BatchListRequest.data_request:type_name -> warehouse.inventory.v1.BatchListDataType
-	185, // 69: warehouse.inventory.v1.BatchListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	9,   // 70: warehouse.inventory.v1.BatchListFilter.expiry:type_name -> warehouse.inventory.v1.BatchExpiryFilter
-	11,  // 71: warehouse.inventory.v1.BatchListFilter.date_field:type_name -> warehouse.inventory.v1.BatchDateField
-	175, // 72: warehouse.inventory.v1.BatchMapItem.map_data:type_name -> warehouse.inventory.v1.BatchMapItem.MapDataEntry
-	186, // 73: warehouse.inventory.v1.BatchListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	90,  // 74: warehouse.inventory.v1.BatchListResponseItem.batch:type_name -> warehouse.inventory.v1.BatchMapItem
-	91,  // 75: warehouse.inventory.v1.BatchListResponse.items:type_name -> warehouse.inventory.v1.BatchListResponseItem
-	187, // 76: warehouse.inventory.v1.BatchListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	95,  // 77: warehouse.inventory.v1.CostLayerListRequest.filter:type_name -> warehouse.inventory.v1.CostLayerListFilter
-	12,  // 78: warehouse.inventory.v1.CostLayerListRequest.data_request:type_name -> warehouse.inventory.v1.CostLayerListDataType
-	185, // 79: warehouse.inventory.v1.CostLayerListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	176, // 80: warehouse.inventory.v1.CostLayerMapItem.map_data:type_name -> warehouse.inventory.v1.CostLayerMapItem.MapDataEntry
-	186, // 81: warehouse.inventory.v1.CostLayerListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	96,  // 82: warehouse.inventory.v1.CostLayerListResponseItem.layer:type_name -> warehouse.inventory.v1.CostLayerMapItem
-	97,  // 83: warehouse.inventory.v1.CostLayerListResponse.items:type_name -> warehouse.inventory.v1.CostLayerListResponseItem
-	187, // 84: warehouse.inventory.v1.CostLayerListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	101, // 85: warehouse.inventory.v1.PlacementListRequest.filter:type_name -> warehouse.inventory.v1.PlacementListFilter
-	13,  // 86: warehouse.inventory.v1.PlacementListRequest.data_request:type_name -> warehouse.inventory.v1.PlacementListDataType
-	185, // 87: warehouse.inventory.v1.PlacementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	177, // 88: warehouse.inventory.v1.ProductPlacementMapItem.map_data:type_name -> warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry
-	186, // 89: warehouse.inventory.v1.PlacementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	102, // 90: warehouse.inventory.v1.PlacementListResponseItem.placement:type_name -> warehouse.inventory.v1.ProductPlacementMapItem
-	103, // 91: warehouse.inventory.v1.PlacementListResponse.items:type_name -> warehouse.inventory.v1.PlacementListResponseItem
-	187, // 92: warehouse.inventory.v1.PlacementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	87,  // 93: warehouse.inventory.v1.BatchDetailResponse.batch:type_name -> warehouse.inventory.v1.StockBatch
-	111, // 94: warehouse.inventory.v1.BatchPlacementListRequest.filter:type_name -> warehouse.inventory.v1.BatchPlacementListFilter
-	14,  // 95: warehouse.inventory.v1.BatchPlacementListRequest.data_request:type_name -> warehouse.inventory.v1.BatchPlacementListDataType
-	185, // 96: warehouse.inventory.v1.BatchPlacementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	178, // 97: warehouse.inventory.v1.BatchShelfMapItem.map_data:type_name -> warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry
-	186, // 98: warehouse.inventory.v1.BatchPlacementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	112, // 99: warehouse.inventory.v1.BatchPlacementListResponseItem.shelf:type_name -> warehouse.inventory.v1.BatchShelfMapItem
-	113, // 100: warehouse.inventory.v1.BatchPlacementListResponse.items:type_name -> warehouse.inventory.v1.BatchPlacementListResponseItem
-	187, // 101: warehouse.inventory.v1.BatchPlacementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	116, // 102: warehouse.inventory.v1.BatchReceiptResponse.lines:type_name -> warehouse.inventory.v1.BatchReceiptLine
-	179, // 103: warehouse.inventory.v1.OwnerStockMapItem.map_data:type_name -> warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry
-	120, // 104: warehouse.inventory.v1.OwnerStockByIdsRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockByIdsFilter
-	15,  // 105: warehouse.inventory.v1.OwnerStockByIdsRequest.data_request:type_name -> warehouse.inventory.v1.OwnerStockDataType
-	119, // 106: warehouse.inventory.v1.OwnerStockByIdsResponseItem.stock:type_name -> warehouse.inventory.v1.OwnerStockMapItem
-	122, // 107: warehouse.inventory.v1.OwnerStockByIdsResponseList.items:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponseItem
-	180, // 108: warehouse.inventory.v1.OwnerStockByIdsResponse.items:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry
-	126, // 109: warehouse.inventory.v1.OwnerStockStatRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockStatFilter
-	125, // 110: warehouse.inventory.v1.OwnerStockStatResponse.preview:type_name -> warehouse.inventory.v1.OwnerStockPreview
-	129, // 111: warehouse.inventory.v1.OwnerCostLayerListRequest.filter:type_name -> warehouse.inventory.v1.OwnerCostLayerListFilter
-	16,  // 112: warehouse.inventory.v1.OwnerCostLayerListRequest.data_request:type_name -> warehouse.inventory.v1.OwnerCostLayerListDataType
-	185, // 113: warehouse.inventory.v1.OwnerCostLayerListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	97,  // 114: warehouse.inventory.v1.OwnerCostLayerListResponse.items:type_name -> warehouse.inventory.v1.CostLayerListResponseItem
-	187, // 115: warehouse.inventory.v1.OwnerCostLayerListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	132, // 116: warehouse.inventory.v1.OwnerBatchListRequest.filter:type_name -> warehouse.inventory.v1.OwnerBatchListFilter
-	17,  // 117: warehouse.inventory.v1.OwnerBatchListRequest.data_request:type_name -> warehouse.inventory.v1.OwnerBatchListDataType
-	185, // 118: warehouse.inventory.v1.OwnerBatchListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	91,  // 119: warehouse.inventory.v1.OwnerBatchListResponse.items:type_name -> warehouse.inventory.v1.BatchListResponseItem
-	187, // 120: warehouse.inventory.v1.OwnerBatchListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	0,   // 121: warehouse.inventory.v1.OwnerMovement.kind:type_name -> warehouse.inventory.v1.MovementKind
-	26,  // 122: warehouse.inventory.v1.OwnerMovement.received_count_correction:type_name -> warehouse.inventory.v1.MovementCountCorrection
-	0,   // 123: warehouse.inventory.v1.OwnerStockHistoryFilter.kind:type_name -> warehouse.inventory.v1.MovementKind
-	136, // 124: warehouse.inventory.v1.OwnerStockHistoryRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockHistoryFilter
-	18,  // 125: warehouse.inventory.v1.OwnerStockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.OwnerStockHistoryDataType
-	185, // 126: warehouse.inventory.v1.OwnerStockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	181, // 127: warehouse.inventory.v1.OwnerMovementMapItem.map_data:type_name -> warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry
-	186, // 128: warehouse.inventory.v1.OwnerStockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	138, // 129: warehouse.inventory.v1.OwnerStockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.OwnerMovementMapItem
-	139, // 130: warehouse.inventory.v1.OwnerStockHistoryResponse.items:type_name -> warehouse.inventory.v1.OwnerStockHistoryResponseItem
-	187, // 131: warehouse.inventory.v1.OwnerStockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	19,  // 132: warehouse.inventory.v1.SupplierGoodsRequest.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
-	144, // 133: warehouse.inventory.v1.SupplierGoodsResponse.rows:type_name -> warehouse.inventory.v1.SupplierGoods
-	147, // 134: warehouse.inventory.v1.DiscoverStockByIdsResponse.items:type_name -> warehouse.inventory.v1.DiscoverStockItem
-	150, // 135: warehouse.inventory.v1.DiscoverStockHistoryRequest.filter:type_name -> warehouse.inventory.v1.DiscoverStockHistoryFilter
-	20,  // 136: warehouse.inventory.v1.DiscoverStockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.DiscoverStockHistoryDataType
-	185, // 137: warehouse.inventory.v1.DiscoverStockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	0,   // 138: warehouse.inventory.v1.DiscoverMovement.kind:type_name -> warehouse.inventory.v1.MovementKind
-	182, // 139: warehouse.inventory.v1.DiscoverMovementMapItem.map_data:type_name -> warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry
-	186, // 140: warehouse.inventory.v1.DiscoverStockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	152, // 141: warehouse.inventory.v1.DiscoverStockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.DiscoverMovementMapItem
-	153, // 142: warehouse.inventory.v1.DiscoverStockHistoryResponse.items:type_name -> warehouse.inventory.v1.DiscoverStockHistoryResponseItem
-	187, // 143: warehouse.inventory.v1.DiscoverStockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	156, // 144: warehouse.inventory.v1.ProductSupplierGoodsRequest.filter:type_name -> warehouse.inventory.v1.ProductSupplierGoodsFilter
-	21,  // 145: warehouse.inventory.v1.ProductSupplierGoodsRequest.data_request:type_name -> warehouse.inventory.v1.ProductSupplierGoodsDataType
-	185, // 146: warehouse.inventory.v1.ProductSupplierGoodsRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	183, // 147: warehouse.inventory.v1.ProductSupplierGoodsMapItem.map_data:type_name -> warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry
-	186, // 148: warehouse.inventory.v1.ProductSupplierGoodsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	158, // 149: warehouse.inventory.v1.ProductSupplierGoodsResponseItem.goods:type_name -> warehouse.inventory.v1.ProductSupplierGoodsMapItem
-	159, // 150: warehouse.inventory.v1.ProductSupplierGoodsResponse.items:type_name -> warehouse.inventory.v1.ProductSupplierGoodsResponseItem
-	187, // 151: warehouse.inventory.v1.ProductSupplierGoodsResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	162, // 152: warehouse.inventory.v1.ProductDailyMovesRequest.filter:type_name -> warehouse.inventory.v1.ProductDailyMovesFilter
-	22,  // 153: warehouse.inventory.v1.ProductDailyMovesRequest.data_request:type_name -> warehouse.inventory.v1.ProductDailyMovesDataType
-	23,  // 154: warehouse.inventory.v1.ProductDailyMoveKind.change_type:type_name -> warehouse.inventory.v1.StockChangeType
-	163, // 155: warehouse.inventory.v1.ProductDailyMove.kinds:type_name -> warehouse.inventory.v1.ProductDailyMoveKind
-	184, // 156: warehouse.inventory.v1.ProductDailyMoveMapItem.map_data:type_name -> warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry
-	186, // 157: warehouse.inventory.v1.ProductDailyMovesResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	165, // 158: warehouse.inventory.v1.ProductDailyMovesResponseItem.day:type_name -> warehouse.inventory.v1.ProductDailyMoveMapItem
-	166, // 159: warehouse.inventory.v1.ProductDailyMovesResponse.items:type_name -> warehouse.inventory.v1.ProductDailyMovesResponseItem
-	24,  // 160: warehouse.inventory.v1.StockLevelMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockLevel
-	25,  // 161: warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockMovement
-	46,  // 162: warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockCostLine
-	51,  // 163: warehouse.inventory.v1.StockCostResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.StockCostResponseList
-	65,  // 164: warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.WarehouseProductSearchItem
-	85,  // 165: warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductPlace
-	84,  // 166: warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.ProductPlacesResponseList
-	87,  // 167: warehouse.inventory.v1.BatchMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockBatch
-	93,  // 168: warehouse.inventory.v1.CostLayerMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.CostLayer
-	99,  // 169: warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductPlacement
-	109, // 170: warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.BatchShelf
-	118, // 171: warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.OwnerStockItem
-	123, // 172: warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponseList
-	135, // 173: warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.OwnerMovement
-	151, // 174: warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.DiscoverMovement
-	157, // 175: warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductSupplierGoods
-	164, // 176: warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductDailyMove
-	27,  // 177: warehouse.inventory.v1.InventoryService.StockList:input_type -> warehouse.inventory.v1.StockListRequest
-	31,  // 178: warehouse.inventory.v1.InventoryService.StockHistory:input_type -> warehouse.inventory.v1.StockHistoryRequest
-	36,  // 179: warehouse.inventory.v1.InventoryService.StockAdjust:input_type -> warehouse.inventory.v1.StockAdjustRequest
-	43,  // 180: warehouse.inventory.v1.InventoryService.StockAvailability:input_type -> warehouse.inventory.v1.StockAvailabilityRequest
-	40,  // 181: warehouse.inventory.v1.InventoryService.StockedProductList:input_type -> warehouse.inventory.v1.StockedProductListRequest
-	47,  // 182: warehouse.inventory.v1.InventoryService.StockCost:input_type -> warehouse.inventory.v1.StockCostRequest
-	53,  // 183: warehouse.inventory.v1.InventoryService.StockTakeQuote:input_type -> warehouse.inventory.v1.StockTakeQuoteRequest
-	63,  // 184: warehouse.inventory.v1.InventoryService.WarehouseProductSearch:input_type -> warehouse.inventory.v1.WarehouseProductSearchRequest
-	69,  // 185: warehouse.inventory.v1.InventoryService.WarehouseStockList:input_type -> warehouse.inventory.v1.WarehouseStockListRequest
-	73,  // 186: warehouse.inventory.v1.InventoryService.ProductReprintList:input_type -> warehouse.inventory.v1.ProductReprintListRequest
-	77,  // 187: warehouse.inventory.v1.InventoryService.ProductReprintRecord:input_type -> warehouse.inventory.v1.ProductReprintRecordRequest
-	80,  // 188: warehouse.inventory.v1.InventoryService.ProductPlaces:input_type -> warehouse.inventory.v1.ProductPlacesRequest
-	58,  // 189: warehouse.inventory.v1.InventoryService.StockPickLocations:input_type -> warehouse.inventory.v1.StockPickLocationsRequest
-	88,  // 190: warehouse.inventory.v1.InventoryService.BatchList:input_type -> warehouse.inventory.v1.BatchListRequest
-	94,  // 191: warehouse.inventory.v1.InventoryService.CostLayerList:input_type -> warehouse.inventory.v1.CostLayerListRequest
-	100, // 192: warehouse.inventory.v1.InventoryService.PlacementList:input_type -> warehouse.inventory.v1.PlacementListRequest
-	105, // 193: warehouse.inventory.v1.InventoryService.ProductStockSummary:input_type -> warehouse.inventory.v1.ProductStockSummaryRequest
-	107, // 194: warehouse.inventory.v1.InventoryService.BatchDetail:input_type -> warehouse.inventory.v1.BatchDetailRequest
-	110, // 195: warehouse.inventory.v1.InventoryService.BatchPlacementList:input_type -> warehouse.inventory.v1.BatchPlacementListRequest
-	115, // 196: warehouse.inventory.v1.InventoryService.BatchReceipt:input_type -> warehouse.inventory.v1.BatchReceiptRequest
-	121, // 197: warehouse.inventory.v1.InventoryService.OwnerStockByIds:input_type -> warehouse.inventory.v1.OwnerStockByIdsRequest
-	127, // 198: warehouse.inventory.v1.InventoryService.OwnerStockStat:input_type -> warehouse.inventory.v1.OwnerStockStatRequest
-	130, // 199: warehouse.inventory.v1.InventoryService.OwnerCostLayerList:input_type -> warehouse.inventory.v1.OwnerCostLayerListRequest
-	133, // 200: warehouse.inventory.v1.InventoryService.OwnerBatchList:input_type -> warehouse.inventory.v1.OwnerBatchListRequest
-	137, // 201: warehouse.inventory.v1.InventoryService.OwnerStockHistory:input_type -> warehouse.inventory.v1.OwnerStockHistoryRequest
-	141, // 202: warehouse.inventory.v1.InventoryService.BatchRevalue:input_type -> warehouse.inventory.v1.BatchRevalueRequest
-	143, // 203: warehouse.inventory.v1.InventoryService.SupplierGoods:input_type -> warehouse.inventory.v1.SupplierGoodsRequest
-	146, // 204: warehouse.inventory.v1.InventoryService.DiscoverStockByIds:input_type -> warehouse.inventory.v1.DiscoverStockByIdsRequest
-	149, // 205: warehouse.inventory.v1.InventoryService.DiscoverStockHistory:input_type -> warehouse.inventory.v1.DiscoverStockHistoryRequest
-	155, // 206: warehouse.inventory.v1.InventoryService.ProductSupplierGoods:input_type -> warehouse.inventory.v1.ProductSupplierGoodsRequest
-	161, // 207: warehouse.inventory.v1.InventoryService.ProductDailyMoves:input_type -> warehouse.inventory.v1.ProductDailyMovesRequest
-	30,  // 208: warehouse.inventory.v1.InventoryService.StockList:output_type -> warehouse.inventory.v1.StockListResponse
-	35,  // 209: warehouse.inventory.v1.InventoryService.StockHistory:output_type -> warehouse.inventory.v1.StockHistoryResponse
-	37,  // 210: warehouse.inventory.v1.InventoryService.StockAdjust:output_type -> warehouse.inventory.v1.StockAdjustResponse
-	45,  // 211: warehouse.inventory.v1.InventoryService.StockAvailability:output_type -> warehouse.inventory.v1.StockAvailabilityResponse
-	42,  // 212: warehouse.inventory.v1.InventoryService.StockedProductList:output_type -> warehouse.inventory.v1.StockedProductListResponse
-	52,  // 213: warehouse.inventory.v1.InventoryService.StockCost:output_type -> warehouse.inventory.v1.StockCostResponse
-	57,  // 214: warehouse.inventory.v1.InventoryService.StockTakeQuote:output_type -> warehouse.inventory.v1.StockTakeQuoteResponse
-	68,  // 215: warehouse.inventory.v1.InventoryService.WarehouseProductSearch:output_type -> warehouse.inventory.v1.WarehouseProductSearchResponse
-	72,  // 216: warehouse.inventory.v1.InventoryService.WarehouseStockList:output_type -> warehouse.inventory.v1.WarehouseStockListResponse
-	76,  // 217: warehouse.inventory.v1.InventoryService.ProductReprintList:output_type -> warehouse.inventory.v1.ProductReprintListResponse
-	79,  // 218: warehouse.inventory.v1.InventoryService.ProductReprintRecord:output_type -> warehouse.inventory.v1.ProductReprintRecordResponse
-	86,  // 219: warehouse.inventory.v1.InventoryService.ProductPlaces:output_type -> warehouse.inventory.v1.ProductPlacesResponse
-	60,  // 220: warehouse.inventory.v1.InventoryService.StockPickLocations:output_type -> warehouse.inventory.v1.StockPickLocationsResponse
-	92,  // 221: warehouse.inventory.v1.InventoryService.BatchList:output_type -> warehouse.inventory.v1.BatchListResponse
-	98,  // 222: warehouse.inventory.v1.InventoryService.CostLayerList:output_type -> warehouse.inventory.v1.CostLayerListResponse
-	104, // 223: warehouse.inventory.v1.InventoryService.PlacementList:output_type -> warehouse.inventory.v1.PlacementListResponse
-	106, // 224: warehouse.inventory.v1.InventoryService.ProductStockSummary:output_type -> warehouse.inventory.v1.ProductStockSummaryResponse
-	108, // 225: warehouse.inventory.v1.InventoryService.BatchDetail:output_type -> warehouse.inventory.v1.BatchDetailResponse
-	114, // 226: warehouse.inventory.v1.InventoryService.BatchPlacementList:output_type -> warehouse.inventory.v1.BatchPlacementListResponse
-	117, // 227: warehouse.inventory.v1.InventoryService.BatchReceipt:output_type -> warehouse.inventory.v1.BatchReceiptResponse
-	124, // 228: warehouse.inventory.v1.InventoryService.OwnerStockByIds:output_type -> warehouse.inventory.v1.OwnerStockByIdsResponse
-	128, // 229: warehouse.inventory.v1.InventoryService.OwnerStockStat:output_type -> warehouse.inventory.v1.OwnerStockStatResponse
-	131, // 230: warehouse.inventory.v1.InventoryService.OwnerCostLayerList:output_type -> warehouse.inventory.v1.OwnerCostLayerListResponse
-	134, // 231: warehouse.inventory.v1.InventoryService.OwnerBatchList:output_type -> warehouse.inventory.v1.OwnerBatchListResponse
-	140, // 232: warehouse.inventory.v1.InventoryService.OwnerStockHistory:output_type -> warehouse.inventory.v1.OwnerStockHistoryResponse
-	142, // 233: warehouse.inventory.v1.InventoryService.BatchRevalue:output_type -> warehouse.inventory.v1.BatchRevalueResponse
-	145, // 234: warehouse.inventory.v1.InventoryService.SupplierGoods:output_type -> warehouse.inventory.v1.SupplierGoodsResponse
-	148, // 235: warehouse.inventory.v1.InventoryService.DiscoverStockByIds:output_type -> warehouse.inventory.v1.DiscoverStockByIdsResponse
-	154, // 236: warehouse.inventory.v1.InventoryService.DiscoverStockHistory:output_type -> warehouse.inventory.v1.DiscoverStockHistoryResponse
-	160, // 237: warehouse.inventory.v1.InventoryService.ProductSupplierGoods:output_type -> warehouse.inventory.v1.ProductSupplierGoodsResponse
-	167, // 238: warehouse.inventory.v1.InventoryService.ProductDailyMoves:output_type -> warehouse.inventory.v1.ProductDailyMovesResponse
-	208, // [208:239] is the sub-list for method output_type
-	177, // [177:208] is the sub-list for method input_type
-	177, // [177:177] is the sub-list for extension type_name
-	177, // [177:177] is the sub-list for extension extendee
-	0,   // [0:177] is the sub-list for field type_name
+	0,   // 13: warehouse.inventory.v1.StockHistoryFilter.kinds:type_name -> warehouse.inventory.v1.MovementKind
+	169, // 14: warehouse.inventory.v1.StockHistoryMapItem.map_data:type_name -> warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry
+	186, // 15: warehouse.inventory.v1.StockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	33,  // 16: warehouse.inventory.v1.StockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.StockHistoryMapItem
+	34,  // 17: warehouse.inventory.v1.StockHistoryResponse.items:type_name -> warehouse.inventory.v1.StockHistoryResponseItem
+	187, // 18: warehouse.inventory.v1.StockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	3,   // 19: warehouse.inventory.v1.StockAdjustRequest.reason_type:type_name -> warehouse.inventory.v1.StockAdjustReason
+	25,  // 20: warehouse.inventory.v1.StockAdjustResponse.movement:type_name -> warehouse.inventory.v1.StockMovement
+	24,  // 21: warehouse.inventory.v1.StockAdjustResponse.level:type_name -> warehouse.inventory.v1.StockLevel
+	39,  // 22: warehouse.inventory.v1.StockedProductListRequest.filter:type_name -> warehouse.inventory.v1.StockedProductListFilter
+	185, // 23: warehouse.inventory.v1.StockedProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	41,  // 24: warehouse.inventory.v1.StockedProductListResponse.items:type_name -> warehouse.inventory.v1.StockedProductListItem
+	187, // 25: warehouse.inventory.v1.StockedProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	44,  // 26: warehouse.inventory.v1.StockAvailabilityResponse.items:type_name -> warehouse.inventory.v1.StockAvailabilityItem
+	48,  // 27: warehouse.inventory.v1.StockCostRequest.filter:type_name -> warehouse.inventory.v1.StockCostFilter
+	4,   // 28: warehouse.inventory.v1.StockCostRequest.data_request:type_name -> warehouse.inventory.v1.StockCostDataType
+	170, // 29: warehouse.inventory.v1.StockCostLineMapItem.map_data:type_name -> warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry
+	186, // 30: warehouse.inventory.v1.StockCostResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	49,  // 31: warehouse.inventory.v1.StockCostResponseItem.cost:type_name -> warehouse.inventory.v1.StockCostLineMapItem
+	50,  // 32: warehouse.inventory.v1.StockCostResponseList.items:type_name -> warehouse.inventory.v1.StockCostResponseItem
+	171, // 33: warehouse.inventory.v1.StockCostResponse.items:type_name -> warehouse.inventory.v1.StockCostResponse.ItemsEntry
+	54,  // 34: warehouse.inventory.v1.StockTakeQuoteRequest.lines:type_name -> warehouse.inventory.v1.StockTakeQuoteLine
+	55,  // 35: warehouse.inventory.v1.StockTakeQuoteItem.batches:type_name -> warehouse.inventory.v1.StockTakeQuoteBatch
+	56,  // 36: warehouse.inventory.v1.StockTakeQuoteResponse.items:type_name -> warehouse.inventory.v1.StockTakeQuoteItem
+	59,  // 37: warehouse.inventory.v1.StockPickLocationsResponse.locations:type_name -> warehouse.inventory.v1.StockPickLocation
+	64,  // 38: warehouse.inventory.v1.WarehouseProductSearchRequest.filter:type_name -> warehouse.inventory.v1.WarehouseProductSearchFilter
+	5,   // 39: warehouse.inventory.v1.WarehouseProductSearchRequest.data_request:type_name -> warehouse.inventory.v1.WarehouseProductSearchDataType
+	185, // 40: warehouse.inventory.v1.WarehouseProductSearchRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	188, // 41: warehouse.inventory.v1.WarehouseProductSearchItem.tags:type_name -> warehouse.product.v1.ProductTag
+	172, // 42: warehouse.inventory.v1.WarehouseProductSearchMapItem.map_data:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry
+	186, // 43: warehouse.inventory.v1.WarehouseProductSearchResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	66,  // 44: warehouse.inventory.v1.WarehouseProductSearchResponseItem.product:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem
+	67,  // 45: warehouse.inventory.v1.WarehouseProductSearchResponse.items:type_name -> warehouse.inventory.v1.WarehouseProductSearchResponseItem
+	187, // 46: warehouse.inventory.v1.WarehouseProductSearchResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	70,  // 47: warehouse.inventory.v1.WarehouseStockListRequest.filter:type_name -> warehouse.inventory.v1.WarehouseStockListFilter
+	6,   // 48: warehouse.inventory.v1.WarehouseStockListRequest.data_request:type_name -> warehouse.inventory.v1.WarehouseStockListDataType
+	185, // 49: warehouse.inventory.v1.WarehouseStockListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	186, // 50: warehouse.inventory.v1.WarehouseStockListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	66,  // 51: warehouse.inventory.v1.WarehouseStockListResponseItem.product:type_name -> warehouse.inventory.v1.WarehouseProductSearchMapItem
+	28,  // 52: warehouse.inventory.v1.WarehouseStockListResponseItem.stock:type_name -> warehouse.inventory.v1.StockLevelMapItem
+	71,  // 53: warehouse.inventory.v1.WarehouseStockListResponse.items:type_name -> warehouse.inventory.v1.WarehouseStockListResponseItem
+	187, // 54: warehouse.inventory.v1.WarehouseStockListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	185, // 55: warehouse.inventory.v1.ProductReprintListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	74,  // 56: warehouse.inventory.v1.ProductReprintItem.labels:type_name -> warehouse.inventory.v1.ProductReprintLabel
+	75,  // 57: warehouse.inventory.v1.ProductReprintListResponse.items:type_name -> warehouse.inventory.v1.ProductReprintItem
+	187, // 58: warehouse.inventory.v1.ProductReprintListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	78,  // 59: warehouse.inventory.v1.ProductReprintRecordRequest.items:type_name -> warehouse.inventory.v1.ProductReprintPrinted
+	81,  // 60: warehouse.inventory.v1.ProductPlacesRequest.filter:type_name -> warehouse.inventory.v1.ProductPlacesFilter
+	7,   // 61: warehouse.inventory.v1.ProductPlacesRequest.data_request:type_name -> warehouse.inventory.v1.ProductPlacesDataType
+	173, // 62: warehouse.inventory.v1.ProductPlaceMapItem.map_data:type_name -> warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry
+	186, // 63: warehouse.inventory.v1.ProductPlacesResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	82,  // 64: warehouse.inventory.v1.ProductPlacesResponseItem.place:type_name -> warehouse.inventory.v1.ProductPlaceMapItem
+	83,  // 65: warehouse.inventory.v1.ProductPlacesResponseList.items:type_name -> warehouse.inventory.v1.ProductPlacesResponseItem
+	174, // 66: warehouse.inventory.v1.ProductPlacesResponse.items:type_name -> warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry
+	8,   // 67: warehouse.inventory.v1.StockBatch.origin:type_name -> warehouse.inventory.v1.BatchOrigin
+	89,  // 68: warehouse.inventory.v1.BatchListRequest.filter:type_name -> warehouse.inventory.v1.BatchListFilter
+	10,  // 69: warehouse.inventory.v1.BatchListRequest.data_request:type_name -> warehouse.inventory.v1.BatchListDataType
+	185, // 70: warehouse.inventory.v1.BatchListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	9,   // 71: warehouse.inventory.v1.BatchListFilter.expiry:type_name -> warehouse.inventory.v1.BatchExpiryFilter
+	11,  // 72: warehouse.inventory.v1.BatchListFilter.date_field:type_name -> warehouse.inventory.v1.BatchDateField
+	175, // 73: warehouse.inventory.v1.BatchMapItem.map_data:type_name -> warehouse.inventory.v1.BatchMapItem.MapDataEntry
+	186, // 74: warehouse.inventory.v1.BatchListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	90,  // 75: warehouse.inventory.v1.BatchListResponseItem.batch:type_name -> warehouse.inventory.v1.BatchMapItem
+	91,  // 76: warehouse.inventory.v1.BatchListResponse.items:type_name -> warehouse.inventory.v1.BatchListResponseItem
+	187, // 77: warehouse.inventory.v1.BatchListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	95,  // 78: warehouse.inventory.v1.CostLayerListRequest.filter:type_name -> warehouse.inventory.v1.CostLayerListFilter
+	12,  // 79: warehouse.inventory.v1.CostLayerListRequest.data_request:type_name -> warehouse.inventory.v1.CostLayerListDataType
+	185, // 80: warehouse.inventory.v1.CostLayerListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	176, // 81: warehouse.inventory.v1.CostLayerMapItem.map_data:type_name -> warehouse.inventory.v1.CostLayerMapItem.MapDataEntry
+	186, // 82: warehouse.inventory.v1.CostLayerListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	96,  // 83: warehouse.inventory.v1.CostLayerListResponseItem.layer:type_name -> warehouse.inventory.v1.CostLayerMapItem
+	97,  // 84: warehouse.inventory.v1.CostLayerListResponse.items:type_name -> warehouse.inventory.v1.CostLayerListResponseItem
+	187, // 85: warehouse.inventory.v1.CostLayerListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	101, // 86: warehouse.inventory.v1.PlacementListRequest.filter:type_name -> warehouse.inventory.v1.PlacementListFilter
+	13,  // 87: warehouse.inventory.v1.PlacementListRequest.data_request:type_name -> warehouse.inventory.v1.PlacementListDataType
+	185, // 88: warehouse.inventory.v1.PlacementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	177, // 89: warehouse.inventory.v1.ProductPlacementMapItem.map_data:type_name -> warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry
+	186, // 90: warehouse.inventory.v1.PlacementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	102, // 91: warehouse.inventory.v1.PlacementListResponseItem.placement:type_name -> warehouse.inventory.v1.ProductPlacementMapItem
+	103, // 92: warehouse.inventory.v1.PlacementListResponse.items:type_name -> warehouse.inventory.v1.PlacementListResponseItem
+	187, // 93: warehouse.inventory.v1.PlacementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	87,  // 94: warehouse.inventory.v1.BatchDetailResponse.batch:type_name -> warehouse.inventory.v1.StockBatch
+	111, // 95: warehouse.inventory.v1.BatchPlacementListRequest.filter:type_name -> warehouse.inventory.v1.BatchPlacementListFilter
+	14,  // 96: warehouse.inventory.v1.BatchPlacementListRequest.data_request:type_name -> warehouse.inventory.v1.BatchPlacementListDataType
+	185, // 97: warehouse.inventory.v1.BatchPlacementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	178, // 98: warehouse.inventory.v1.BatchShelfMapItem.map_data:type_name -> warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry
+	186, // 99: warehouse.inventory.v1.BatchPlacementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	112, // 100: warehouse.inventory.v1.BatchPlacementListResponseItem.shelf:type_name -> warehouse.inventory.v1.BatchShelfMapItem
+	113, // 101: warehouse.inventory.v1.BatchPlacementListResponse.items:type_name -> warehouse.inventory.v1.BatchPlacementListResponseItem
+	187, // 102: warehouse.inventory.v1.BatchPlacementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	116, // 103: warehouse.inventory.v1.BatchReceiptResponse.lines:type_name -> warehouse.inventory.v1.BatchReceiptLine
+	179, // 104: warehouse.inventory.v1.OwnerStockMapItem.map_data:type_name -> warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry
+	120, // 105: warehouse.inventory.v1.OwnerStockByIdsRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockByIdsFilter
+	15,  // 106: warehouse.inventory.v1.OwnerStockByIdsRequest.data_request:type_name -> warehouse.inventory.v1.OwnerStockDataType
+	119, // 107: warehouse.inventory.v1.OwnerStockByIdsResponseItem.stock:type_name -> warehouse.inventory.v1.OwnerStockMapItem
+	122, // 108: warehouse.inventory.v1.OwnerStockByIdsResponseList.items:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponseItem
+	180, // 109: warehouse.inventory.v1.OwnerStockByIdsResponse.items:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry
+	126, // 110: warehouse.inventory.v1.OwnerStockStatRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockStatFilter
+	125, // 111: warehouse.inventory.v1.OwnerStockStatResponse.preview:type_name -> warehouse.inventory.v1.OwnerStockPreview
+	129, // 112: warehouse.inventory.v1.OwnerCostLayerListRequest.filter:type_name -> warehouse.inventory.v1.OwnerCostLayerListFilter
+	16,  // 113: warehouse.inventory.v1.OwnerCostLayerListRequest.data_request:type_name -> warehouse.inventory.v1.OwnerCostLayerListDataType
+	185, // 114: warehouse.inventory.v1.OwnerCostLayerListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	97,  // 115: warehouse.inventory.v1.OwnerCostLayerListResponse.items:type_name -> warehouse.inventory.v1.CostLayerListResponseItem
+	187, // 116: warehouse.inventory.v1.OwnerCostLayerListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	132, // 117: warehouse.inventory.v1.OwnerBatchListRequest.filter:type_name -> warehouse.inventory.v1.OwnerBatchListFilter
+	17,  // 118: warehouse.inventory.v1.OwnerBatchListRequest.data_request:type_name -> warehouse.inventory.v1.OwnerBatchListDataType
+	185, // 119: warehouse.inventory.v1.OwnerBatchListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	91,  // 120: warehouse.inventory.v1.OwnerBatchListResponse.items:type_name -> warehouse.inventory.v1.BatchListResponseItem
+	187, // 121: warehouse.inventory.v1.OwnerBatchListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	0,   // 122: warehouse.inventory.v1.OwnerMovement.kind:type_name -> warehouse.inventory.v1.MovementKind
+	26,  // 123: warehouse.inventory.v1.OwnerMovement.received_count_correction:type_name -> warehouse.inventory.v1.MovementCountCorrection
+	0,   // 124: warehouse.inventory.v1.OwnerStockHistoryFilter.kind:type_name -> warehouse.inventory.v1.MovementKind
+	136, // 125: warehouse.inventory.v1.OwnerStockHistoryRequest.filter:type_name -> warehouse.inventory.v1.OwnerStockHistoryFilter
+	18,  // 126: warehouse.inventory.v1.OwnerStockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.OwnerStockHistoryDataType
+	185, // 127: warehouse.inventory.v1.OwnerStockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	181, // 128: warehouse.inventory.v1.OwnerMovementMapItem.map_data:type_name -> warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry
+	186, // 129: warehouse.inventory.v1.OwnerStockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	138, // 130: warehouse.inventory.v1.OwnerStockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.OwnerMovementMapItem
+	139, // 131: warehouse.inventory.v1.OwnerStockHistoryResponse.items:type_name -> warehouse.inventory.v1.OwnerStockHistoryResponseItem
+	187, // 132: warehouse.inventory.v1.OwnerStockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	19,  // 133: warehouse.inventory.v1.SupplierGoodsRequest.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
+	144, // 134: warehouse.inventory.v1.SupplierGoodsResponse.rows:type_name -> warehouse.inventory.v1.SupplierGoods
+	147, // 135: warehouse.inventory.v1.DiscoverStockByIdsResponse.items:type_name -> warehouse.inventory.v1.DiscoverStockItem
+	150, // 136: warehouse.inventory.v1.DiscoverStockHistoryRequest.filter:type_name -> warehouse.inventory.v1.DiscoverStockHistoryFilter
+	20,  // 137: warehouse.inventory.v1.DiscoverStockHistoryRequest.data_request:type_name -> warehouse.inventory.v1.DiscoverStockHistoryDataType
+	185, // 138: warehouse.inventory.v1.DiscoverStockHistoryRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	0,   // 139: warehouse.inventory.v1.DiscoverMovement.kind:type_name -> warehouse.inventory.v1.MovementKind
+	182, // 140: warehouse.inventory.v1.DiscoverMovementMapItem.map_data:type_name -> warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry
+	186, // 141: warehouse.inventory.v1.DiscoverStockHistoryResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	152, // 142: warehouse.inventory.v1.DiscoverStockHistoryResponseItem.movement:type_name -> warehouse.inventory.v1.DiscoverMovementMapItem
+	153, // 143: warehouse.inventory.v1.DiscoverStockHistoryResponse.items:type_name -> warehouse.inventory.v1.DiscoverStockHistoryResponseItem
+	187, // 144: warehouse.inventory.v1.DiscoverStockHistoryResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	156, // 145: warehouse.inventory.v1.ProductSupplierGoodsRequest.filter:type_name -> warehouse.inventory.v1.ProductSupplierGoodsFilter
+	21,  // 146: warehouse.inventory.v1.ProductSupplierGoodsRequest.data_request:type_name -> warehouse.inventory.v1.ProductSupplierGoodsDataType
+	185, // 147: warehouse.inventory.v1.ProductSupplierGoodsRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	183, // 148: warehouse.inventory.v1.ProductSupplierGoodsMapItem.map_data:type_name -> warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry
+	186, // 149: warehouse.inventory.v1.ProductSupplierGoodsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	158, // 150: warehouse.inventory.v1.ProductSupplierGoodsResponseItem.goods:type_name -> warehouse.inventory.v1.ProductSupplierGoodsMapItem
+	159, // 151: warehouse.inventory.v1.ProductSupplierGoodsResponse.items:type_name -> warehouse.inventory.v1.ProductSupplierGoodsResponseItem
+	187, // 152: warehouse.inventory.v1.ProductSupplierGoodsResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	162, // 153: warehouse.inventory.v1.ProductDailyMovesRequest.filter:type_name -> warehouse.inventory.v1.ProductDailyMovesFilter
+	22,  // 154: warehouse.inventory.v1.ProductDailyMovesRequest.data_request:type_name -> warehouse.inventory.v1.ProductDailyMovesDataType
+	23,  // 155: warehouse.inventory.v1.ProductDailyMoveKind.change_type:type_name -> warehouse.inventory.v1.StockChangeType
+	163, // 156: warehouse.inventory.v1.ProductDailyMove.kinds:type_name -> warehouse.inventory.v1.ProductDailyMoveKind
+	184, // 157: warehouse.inventory.v1.ProductDailyMoveMapItem.map_data:type_name -> warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry
+	186, // 158: warehouse.inventory.v1.ProductDailyMovesResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	165, // 159: warehouse.inventory.v1.ProductDailyMovesResponseItem.day:type_name -> warehouse.inventory.v1.ProductDailyMoveMapItem
+	166, // 160: warehouse.inventory.v1.ProductDailyMovesResponse.items:type_name -> warehouse.inventory.v1.ProductDailyMovesResponseItem
+	24,  // 161: warehouse.inventory.v1.StockLevelMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockLevel
+	25,  // 162: warehouse.inventory.v1.StockHistoryMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockMovement
+	46,  // 163: warehouse.inventory.v1.StockCostLineMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockCostLine
+	51,  // 164: warehouse.inventory.v1.StockCostResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.StockCostResponseList
+	65,  // 165: warehouse.inventory.v1.WarehouseProductSearchMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.WarehouseProductSearchItem
+	85,  // 166: warehouse.inventory.v1.ProductPlaceMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductPlace
+	84,  // 167: warehouse.inventory.v1.ProductPlacesResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.ProductPlacesResponseList
+	87,  // 168: warehouse.inventory.v1.BatchMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.StockBatch
+	93,  // 169: warehouse.inventory.v1.CostLayerMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.CostLayer
+	99,  // 170: warehouse.inventory.v1.ProductPlacementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductPlacement
+	109, // 171: warehouse.inventory.v1.BatchShelfMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.BatchShelf
+	118, // 172: warehouse.inventory.v1.OwnerStockMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.OwnerStockItem
+	123, // 173: warehouse.inventory.v1.OwnerStockByIdsResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.OwnerStockByIdsResponseList
+	135, // 174: warehouse.inventory.v1.OwnerMovementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.OwnerMovement
+	151, // 175: warehouse.inventory.v1.DiscoverMovementMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.DiscoverMovement
+	157, // 176: warehouse.inventory.v1.ProductSupplierGoodsMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductSupplierGoods
+	164, // 177: warehouse.inventory.v1.ProductDailyMoveMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.ProductDailyMove
+	27,  // 178: warehouse.inventory.v1.InventoryService.StockList:input_type -> warehouse.inventory.v1.StockListRequest
+	31,  // 179: warehouse.inventory.v1.InventoryService.StockHistory:input_type -> warehouse.inventory.v1.StockHistoryRequest
+	36,  // 180: warehouse.inventory.v1.InventoryService.StockAdjust:input_type -> warehouse.inventory.v1.StockAdjustRequest
+	43,  // 181: warehouse.inventory.v1.InventoryService.StockAvailability:input_type -> warehouse.inventory.v1.StockAvailabilityRequest
+	40,  // 182: warehouse.inventory.v1.InventoryService.StockedProductList:input_type -> warehouse.inventory.v1.StockedProductListRequest
+	47,  // 183: warehouse.inventory.v1.InventoryService.StockCost:input_type -> warehouse.inventory.v1.StockCostRequest
+	53,  // 184: warehouse.inventory.v1.InventoryService.StockTakeQuote:input_type -> warehouse.inventory.v1.StockTakeQuoteRequest
+	63,  // 185: warehouse.inventory.v1.InventoryService.WarehouseProductSearch:input_type -> warehouse.inventory.v1.WarehouseProductSearchRequest
+	69,  // 186: warehouse.inventory.v1.InventoryService.WarehouseStockList:input_type -> warehouse.inventory.v1.WarehouseStockListRequest
+	73,  // 187: warehouse.inventory.v1.InventoryService.ProductReprintList:input_type -> warehouse.inventory.v1.ProductReprintListRequest
+	77,  // 188: warehouse.inventory.v1.InventoryService.ProductReprintRecord:input_type -> warehouse.inventory.v1.ProductReprintRecordRequest
+	80,  // 189: warehouse.inventory.v1.InventoryService.ProductPlaces:input_type -> warehouse.inventory.v1.ProductPlacesRequest
+	58,  // 190: warehouse.inventory.v1.InventoryService.StockPickLocations:input_type -> warehouse.inventory.v1.StockPickLocationsRequest
+	88,  // 191: warehouse.inventory.v1.InventoryService.BatchList:input_type -> warehouse.inventory.v1.BatchListRequest
+	94,  // 192: warehouse.inventory.v1.InventoryService.CostLayerList:input_type -> warehouse.inventory.v1.CostLayerListRequest
+	100, // 193: warehouse.inventory.v1.InventoryService.PlacementList:input_type -> warehouse.inventory.v1.PlacementListRequest
+	105, // 194: warehouse.inventory.v1.InventoryService.ProductStockSummary:input_type -> warehouse.inventory.v1.ProductStockSummaryRequest
+	107, // 195: warehouse.inventory.v1.InventoryService.BatchDetail:input_type -> warehouse.inventory.v1.BatchDetailRequest
+	110, // 196: warehouse.inventory.v1.InventoryService.BatchPlacementList:input_type -> warehouse.inventory.v1.BatchPlacementListRequest
+	115, // 197: warehouse.inventory.v1.InventoryService.BatchReceipt:input_type -> warehouse.inventory.v1.BatchReceiptRequest
+	121, // 198: warehouse.inventory.v1.InventoryService.OwnerStockByIds:input_type -> warehouse.inventory.v1.OwnerStockByIdsRequest
+	127, // 199: warehouse.inventory.v1.InventoryService.OwnerStockStat:input_type -> warehouse.inventory.v1.OwnerStockStatRequest
+	130, // 200: warehouse.inventory.v1.InventoryService.OwnerCostLayerList:input_type -> warehouse.inventory.v1.OwnerCostLayerListRequest
+	133, // 201: warehouse.inventory.v1.InventoryService.OwnerBatchList:input_type -> warehouse.inventory.v1.OwnerBatchListRequest
+	137, // 202: warehouse.inventory.v1.InventoryService.OwnerStockHistory:input_type -> warehouse.inventory.v1.OwnerStockHistoryRequest
+	141, // 203: warehouse.inventory.v1.InventoryService.BatchRevalue:input_type -> warehouse.inventory.v1.BatchRevalueRequest
+	143, // 204: warehouse.inventory.v1.InventoryService.SupplierGoods:input_type -> warehouse.inventory.v1.SupplierGoodsRequest
+	146, // 205: warehouse.inventory.v1.InventoryService.DiscoverStockByIds:input_type -> warehouse.inventory.v1.DiscoverStockByIdsRequest
+	149, // 206: warehouse.inventory.v1.InventoryService.DiscoverStockHistory:input_type -> warehouse.inventory.v1.DiscoverStockHistoryRequest
+	155, // 207: warehouse.inventory.v1.InventoryService.ProductSupplierGoods:input_type -> warehouse.inventory.v1.ProductSupplierGoodsRequest
+	161, // 208: warehouse.inventory.v1.InventoryService.ProductDailyMoves:input_type -> warehouse.inventory.v1.ProductDailyMovesRequest
+	30,  // 209: warehouse.inventory.v1.InventoryService.StockList:output_type -> warehouse.inventory.v1.StockListResponse
+	35,  // 210: warehouse.inventory.v1.InventoryService.StockHistory:output_type -> warehouse.inventory.v1.StockHistoryResponse
+	37,  // 211: warehouse.inventory.v1.InventoryService.StockAdjust:output_type -> warehouse.inventory.v1.StockAdjustResponse
+	45,  // 212: warehouse.inventory.v1.InventoryService.StockAvailability:output_type -> warehouse.inventory.v1.StockAvailabilityResponse
+	42,  // 213: warehouse.inventory.v1.InventoryService.StockedProductList:output_type -> warehouse.inventory.v1.StockedProductListResponse
+	52,  // 214: warehouse.inventory.v1.InventoryService.StockCost:output_type -> warehouse.inventory.v1.StockCostResponse
+	57,  // 215: warehouse.inventory.v1.InventoryService.StockTakeQuote:output_type -> warehouse.inventory.v1.StockTakeQuoteResponse
+	68,  // 216: warehouse.inventory.v1.InventoryService.WarehouseProductSearch:output_type -> warehouse.inventory.v1.WarehouseProductSearchResponse
+	72,  // 217: warehouse.inventory.v1.InventoryService.WarehouseStockList:output_type -> warehouse.inventory.v1.WarehouseStockListResponse
+	76,  // 218: warehouse.inventory.v1.InventoryService.ProductReprintList:output_type -> warehouse.inventory.v1.ProductReprintListResponse
+	79,  // 219: warehouse.inventory.v1.InventoryService.ProductReprintRecord:output_type -> warehouse.inventory.v1.ProductReprintRecordResponse
+	86,  // 220: warehouse.inventory.v1.InventoryService.ProductPlaces:output_type -> warehouse.inventory.v1.ProductPlacesResponse
+	60,  // 221: warehouse.inventory.v1.InventoryService.StockPickLocations:output_type -> warehouse.inventory.v1.StockPickLocationsResponse
+	92,  // 222: warehouse.inventory.v1.InventoryService.BatchList:output_type -> warehouse.inventory.v1.BatchListResponse
+	98,  // 223: warehouse.inventory.v1.InventoryService.CostLayerList:output_type -> warehouse.inventory.v1.CostLayerListResponse
+	104, // 224: warehouse.inventory.v1.InventoryService.PlacementList:output_type -> warehouse.inventory.v1.PlacementListResponse
+	106, // 225: warehouse.inventory.v1.InventoryService.ProductStockSummary:output_type -> warehouse.inventory.v1.ProductStockSummaryResponse
+	108, // 226: warehouse.inventory.v1.InventoryService.BatchDetail:output_type -> warehouse.inventory.v1.BatchDetailResponse
+	114, // 227: warehouse.inventory.v1.InventoryService.BatchPlacementList:output_type -> warehouse.inventory.v1.BatchPlacementListResponse
+	117, // 228: warehouse.inventory.v1.InventoryService.BatchReceipt:output_type -> warehouse.inventory.v1.BatchReceiptResponse
+	124, // 229: warehouse.inventory.v1.InventoryService.OwnerStockByIds:output_type -> warehouse.inventory.v1.OwnerStockByIdsResponse
+	128, // 230: warehouse.inventory.v1.InventoryService.OwnerStockStat:output_type -> warehouse.inventory.v1.OwnerStockStatResponse
+	131, // 231: warehouse.inventory.v1.InventoryService.OwnerCostLayerList:output_type -> warehouse.inventory.v1.OwnerCostLayerListResponse
+	134, // 232: warehouse.inventory.v1.InventoryService.OwnerBatchList:output_type -> warehouse.inventory.v1.OwnerBatchListResponse
+	140, // 233: warehouse.inventory.v1.InventoryService.OwnerStockHistory:output_type -> warehouse.inventory.v1.OwnerStockHistoryResponse
+	142, // 234: warehouse.inventory.v1.InventoryService.BatchRevalue:output_type -> warehouse.inventory.v1.BatchRevalueResponse
+	145, // 235: warehouse.inventory.v1.InventoryService.SupplierGoods:output_type -> warehouse.inventory.v1.SupplierGoodsResponse
+	148, // 236: warehouse.inventory.v1.InventoryService.DiscoverStockByIds:output_type -> warehouse.inventory.v1.DiscoverStockByIdsResponse
+	154, // 237: warehouse.inventory.v1.InventoryService.DiscoverStockHistory:output_type -> warehouse.inventory.v1.DiscoverStockHistoryResponse
+	160, // 238: warehouse.inventory.v1.InventoryService.ProductSupplierGoods:output_type -> warehouse.inventory.v1.ProductSupplierGoodsResponse
+	167, // 239: warehouse.inventory.v1.InventoryService.ProductDailyMoves:output_type -> warehouse.inventory.v1.ProductDailyMovesResponse
+	209, // [209:240] is the sub-list for method output_type
+	178, // [178:209] is the sub-list for method input_type
+	178, // [178:178] is the sub-list for extension type_name
+	178, // [178:178] is the sub-list for extension extendee
+	0,   // [0:178] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_inventory_v1_inventory_proto_init() }

@@ -390,6 +390,64 @@ rollback reverses the log rows, not the items
 backup. *Order Cancel* no longer calls it (backlog #10 slice 4): it asks [`StockLockCheck`](#stocklockcheck--the-cancels-count-check)
 first and inventory releases on [`OrderCancelled`](#ordercancelled--a-cancelled-orders-stock-back).
 
+### A supplier's running sold totals — the last statement of every take and rollback (built 2026-11-28, backlog #116 P1)
+
+[a-supplier-keeps-running-sold-totals](../../business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals): `inventory_supplier_sold_totals`
+(inventory `00066`, [database-schema.md](../../database-schema.md#a-suppliers-running-sold-totals-00066)) keeps, per
+supplier × store × product × warehouse, the units its orders took, its standing orders counted at the key, once per order
+at the store (`orders_store`) and once per order at the supplier (`orders_supplier`) — *dari N transaksi* counts an order
+once at each grain — and its newest standing order's take time (*Pesanan terakhir*). No handler writes it:
+`inventory_ledgers.StockTransaction` does (`inventory_ledgers/sold_totals.go`), so every writer of `order` batch rows
+keeps it by construction, as every writer of batch rows keeps the change report. **Read since #132 (2026-11-28)** by
+the sold figures (`SupplierGoods`), the Produk tab's sold half (`SupplierStoreProductGoods`) and the Terjual band
+(`SupplierIDsByFigure`) — [§ A supplier's goods](#a-suppliers-goods--suppliergoods); the equality tests below keep the
+order-row reads they replaced verbatim and hold production to them.
+
+```mermaid
+sequenceDiagram
+    participant H as a take or a rollback
+    participant L as inventory_ledgers.StockTransaction
+    participant DB as Postgres
+
+    H->>L: batches, racks, the log rows - each order row noted per order transaction and key, the key its batch's supplier, store, product and warehouse
+    Note over L: a rollback's ReverseBatchLogs also notes the time of the take it flips
+    L->>DB: the door report rows, then the change report rows
+    L->>DB: ONE upsert of the totals rows, keys sorted - units, orders at the key, the store and the supplier, the last order raised to the take's time
+    DB-->>L: each row's last order now
+    alt a rolled-back take was a key's last order
+        L->>DB: re-read those keys' newest STANDING order - a statement of its own, over rows the upsert already holds
+    end
+    L->>DB: COMMIT
+```
+
+| Writer of `order` batch rows | its rows | the totals |
+| --- | --- | --- |
+| `OrderTransactionCreate` → `PostOrder` (the take) | negative, every line, ONE warehouse | + units; +1 order on each key, on the first product of each (supplier, store, warehouse) and on the first (store, product) of each (supplier, warehouse); the last order raised (`GREATEST`) to the take's time |
+| `releaseByKey` (`OrderTransactionRelease`, the `InventoryTxCancel` and `OrderCancelled` listeners) → `RollbackTake` | every row of the take flipped, once | the same with the sign flipped; where the upsert returns the reversed take's own time as a key's last order, that key's last order is re-read from the ledger exactly |
+
+The other rollbacks and returns change no sold figure and leave the totals alone: `WarehouseTransferCancel` →
+`RollbackTake` flips `transfer_out` rows; `CustomShipmentCancel` → `RollbackParcelSample` flips `sample` rows;
+`OrderTransactionReturn` and a lost order's `FoundRequestApprove` mint new batches (`return` / `found` rows) — the old
+reads never counted those against Terjual. A batch naming no supplier counts nowhere. A transaction whose order rows go
+both ways in one stock transaction, or come back without a rollback naming its take, is refused (no writer does either;
+a new one must say what it means for the figures first).
+
+| Rule | Proof |
+| --- | --- |
+| the totals equal the old reads (kept verbatim) at every grain — supplier, store, warehouse, store × warehouse, store × product, the whole key — under every chip, through SupplierGoods, the Produk tab and the Terjual band | `supplier_sold_totals_test.go`: `TestSoldTotals_TheTotalsEqualTheOldQueries` (fixture: two stores, a FIFO draw across them, a borrowed line, a tie, cancels of the newest / an older / a multi-supplier take, a transfer sold from, a return) and `TestSoldTotals_ARandomSequenceEqualsTheOldQueries` (3 seeds × 90 steps of takes, cancels, returns, transfers accepted and cancelled, a clock that ties, crosses days and runs backwards) |
+| the migration's backfill equals the writer | `TestSoldTotals_TheBackfillEqualsTheWriter` (the statement read from `00066` itself), and at the end of every random seed |
+| a take draws in ONE warehouse (the counters rely on it) | `TestSoldTotals_ATakeDrawsFromItsOwnWarehouseOnly` |
+| the totals are the last locks, keys in (supplier, store, product, warehouse) order; the re-read follows the upsert | `TestSoldTotals_TheTotalsAreTheLastLocksInKeyOrder` · [lock-order.md](../../../audits/services/inventory_service/concurrency/lock-order.md#the-suppliers-running-sold-totals-are-the-last-locks-2026-11-28) |
+| takes and rollbacks of one key at once count each order once, lose none, never deadlock; a rollback committing while another waits on the key's row is seen by the waiter's re-read | `supplier_sold_totals_race_test.go` (`-tags raceaudit`) |
+
+**Cost** (committed, one process, the writer switched off and on, 3 runs — `TestPerf_SoldTotals_TakeAndRollback_Committed`):
+medians, after − before: a 1-line take +0.6 / +0.7 ms in two runs and −0.8 in the third (inside the noise), a 20-line take
++1.0 / +1.1 ms (one run +3.4); a cancel that removes its key's last order (the worst case — the re-read runs on every one)
++1.5 / +1.7 ms at 1 line (one run +3.2), +6.1–6.5 ms at 20 lines (twenty keys re-read). A re-read reads every order row
+of its key, so a product with ~100 000 orders pays ≈ 0.25 s on that cancel (the probe's 227–277 ms, as the owner was
+told); a cancel of an older order pays only the upsert.
+The totals' updates are HOT (8 371 of 8 382); the batches' never were — the totals add no index to them.
+
 ### InventoryTxCancel — the compensation's listener
 
 The order service's compensation of a create that failed after its take
@@ -1270,7 +1328,8 @@ threshold; no index helps (the lookup is already an index probe) — History row
 
 ### A product's history names each row's batch and every kind (backlog #142, #143)
 
-`StockHistory` WITHOUT a batch — the warehouse product page's Stock History, its Placement History (kind `MOVE`) and its
+`StockHistory` WITHOUT a batch — the warehouse product page's Stock History, its Placement History (kind `MOVE`; kinds
+`RECEIVE` + `MOVE` since #158 — [below](#several-kinds-in-one-read--stockhistoryfilterkinds-backlog-158)) and its
 last stock-take (kind `ADJUST`, one row) — read `0` as every row's batch, since a rack row (`product_placement_logs`)
 carries none; it folded an order's units coming back into `RETURN` and a broken or found unit into `ADJUST`, and it never
 listed a price correction, which writes a batch row and no rack row
@@ -1339,6 +1398,37 @@ product_placement_logs (product_id, transaction_id, warehouse_id)`, a pure index
 ([a-pure-index-is-added-without-asking](../../technical/architecture/context_decision.md#a-pure-index-is-added-without-asking)).
 Figures, the index trial (A / C rejected, E chosen) and what is left:
 [StockHistory.md](../../../audits/services/inventory_service/performances/StockHistory.md).
+
+### Several kinds in one read — `StockHistoryFilter.kinds` (backlog #158)
+
+The warehouse product page's **Placement History** read `StockHistory` with kind `MOVE` alone, so a restock's receipt
+onto a rack never showed there, while [transaction.md](../../acceptances/inventory/transaction.md) given 6 (*open
+placement history*) reads the tab as *"the put-aways and the moves between racks"* — then 1: *"a row: received onto rack
+A, +10, with who and when"*. The rack page's *Hanya penempatan* lens already reads both (`RackHistoryFilter.kinds`,
+`PLACEMENT_KINDS = [RECEIVE, MOVE]`). Built 2026-11-28: `StockHistoryFilter.kinds` (6, `repeated MovementKind`, at
+most 8) beside the one `kind` (2):
+
+| asked | answers |
+| --- | --- |
+| neither | every kind, as before (the Stock History tab) |
+| `kind` alone | that kind alone, as before (the last stock-take asks `ADJUST`) |
+| `kinds`, or `kind` and `kinds` | the rows of ANY kind named (`askedKinds`: the two together, `UNSPECIFIED` dropped, a kind named twice once) — Placement History asks `kinds` `RECEIVE` + `MOVE` in ONE request |
+| `REVALUATION` among them | the price corrections too (they answer no other kind) |
+
+Both reads take it — without a batch (`productHistory`) and narrowed to one (`batchHistory`; a move writes no batch row,
+so `RECEIVE` + `MOVE` there is the batch's receipts). Same readers and fields as before (no policy change).
+**Performance:** with several kinds the rack rows' filter is an OR, from which the planner does not derive the batch
+side's narrowing as it does from one kind's equality — it kept every batch row of the product and nested-looped them
+against the rack rows (78 ms on the perf seed). The kinds asked are therefore also put on the batch rows
+`rackBatchJoin` reads (`rackBatchJoinOfKinds`, `ledger_history.go` — the same rows: a batch row joins only a rack row
+of its own change type and side, and every kind is decided by those two; with no kind asked the SQL is byte-identical).
+`TestPerf_StockHistory_PlacementKinds` (`-tags perfaudit`, `perfProductHistory`'s seed, old → new → new → old in one
+process): `MOVE` alone 13.4 / 12.3 ms (HEAD 12.7 / 11.4), `RECEIVE` + `MOVE` **13.8 / 12.6 ms** (78 / 76 ms before the
+batch-side kinds), 2 statements each; the unfiltered page and the last stock-take unchanged
+([StockHistory.md](../../../audits/services/inventory_service/performances/StockHistory.md) History).
+Tests: `stock_history_kinds_test.go` (`TestStockHistory_PlacementKindsAreTheReceiptAndTheMoves`,
+`TestStockHistory_ABatchsHistoryTakesSeveralKinds`); story `Pages/Inventory/Products/WarehouseProduct › Placement
+History · put-aways and moves`.
 
 ### A stock-take counts a RACK (#139) — provisionally, as an `adjustment`
 
@@ -3101,7 +3191,7 @@ warehouses with `TeamByIds`.
 | who | Root, Administrator, selling Owner, Admin, CS; the admin team's monitor and an agent (`NO_SIDE_EFFECTS`). No warehouse role — a warehouse has no supplier pages |
 | scope | `team_id` (`use_scope`) authorizes only — it never narrows the figures |
 | ask | `supplier_ids` 1–100, `group` SUPPLIER · STORE (`supplier_channel_id`) · WAREHOUSE; `warehouse_id` (0 = every warehouse) narrows every aggregate to that warehouse's batches — a supplier page's Gudang terkait chip over its Toko tab ([a-supplier-page-is-scoped-by-its-warehouses](../../technical/frontend/suppliers_decision.md#a-supplier-page-is-scoped-by-its-warehouses), 2026-11-14): the big supplier's stores 79 → 15 ms under a chip ([supplier rpc.md § The Gudang terkait chip](../supplier_service/rpc.md#the-gudang-terkait-chip--the-toko-and-produk-tabs-under-a-warehouse)) |
-| sold · orders · last order | the batches' `order` rows of `batch_logs`, netted per transaction: a cancel's rollback writes flipped rows of the same type, so a cancelled order nets 0 — not sold, not an order, not the last order |
+| sold · orders · last order | since #132 (2026-11-28) the supplier's running sold totals ([§ above](#a-suppliers-running-sold-totals--the-last-statement-of-every-take-and-rollback-built-2026-11-28-backlog-116-p1), [a-supplier-keeps-running-sold-totals](../../business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals)) summed per group key by the primary key: units, the orders at the group's grain — `orders_supplier` for SUPPLIER and WAREHOUSE (an order counted once per supplier and warehouse, a take drawing in one), `orders_store` for STORE — and the newest standing order; under a chip that warehouse's rows. The same figures as the batches' `order` rows of `batch_logs` netted per transaction (a cancel's rollback writes flipped rows of the same type, so a cancelled order nets 0 — not sold, not an order, not the last order), which it read until then and the equality tests keep verbatim |
 | ready | `SUM(stock_count)` of the batches |
 | restocks · last restock | the distinct `restock` transactions that minted them, the newest batch's `created_at`; a transfer-in batch carries the supplier and is not a restock |
 | absent | a supplier, store or warehouse none of whose goods ever arrived — the screen draws a dash |
@@ -3115,13 +3205,16 @@ sequenceDiagram
     I->>I: policy — selling roles, scope team 12 (authorizes only)
     I->>DB: SUM(stock_count) FROM batches WHERE supplier_id IN ids GROUP BY supplier
     I->>DB: COUNT(DISTINCT transaction_id), MAX(created_at) — the restock batches
-    I->>DB: per batch, its order rows (LATERAL, batch_logs_batch_idx) — netted per transaction, then per supplier
+    I->>DB: SUM of the running sold totals rows of those suppliers (primary key) — units, the grain's order counter, the newest order
     I-->>S: sold, orders, last order, ready, restocks, last restock — per supplier
 ```
 
 Measured ([performance audit](../../../audits/services/inventory_service/performances/SupplierGoods.md), 🟡): a list page
 of 50 in 41 ms, one ordinary supplier by warehouse in 2 ms; a supplier with 100 000 sold rows ≈ 5 s cold — the audit
-recommends folding the sold figures on the take's write path (the owner's call).
+recommended folding the sold figures on the take's write path, which the owner chose (#116, #132). Since #132, on the
+#116 probe's volume (1.13 M `order` rows; old and new on one seed, 3 processes): the big supplier by store 251–475 →
+46–53 ms, a list page with it 400–549 → 63–218 ms, a supplier with 110 000 orders 452–523 → 1.6–1.8 ms — the rest of a
+big supplier's read is Siap's cold heap reads (`TestPerf_SoldTotals_Reads`).
 
 ### The same goods for supplier_service — three in-process seams, not RPCs
 
@@ -3132,14 +3225,16 @@ no policy, nothing over Connect:
 | method | for | reads |
 | --- | --- | --- |
 | `OrderTakeSuppliers(transaction_id)` (`supplier_order_take.go`) | Penjualan's sales fold, on OrderPlaced ([penjualan-is-the-selling-value-on-the-order-day](../../technical/frontend/suppliers_decision.md#penjualan-is-the-selling-value-on-the-order-day)) | the take's own `order` rows (`change_count < 0`, `batch_logs_transaction_idx`) joined to `batches` — units per product, supplier and the batch's team; GROSS, a release's rollback never subtracted; a batch from nobody left out |
-| `SupplierIDsByFigure(figure, lo, hi)` (`supplier_ids_by_figure.go`) | SupplierList's range pills ([the-range-pills-are-a-fixed-set](../../technical/frontend/suppliers_decision.md#the-range-pills-are-a-fixed-set)) | the suppliers whose Terjual or Siap (`SUM(stock_count)` of batches holding stock) lies in `[lo, hi)`, `hi` 0 open — every team's goods, only suppliers WITH goods. Terjual since 2026-11-15 from the daily stock fold, not the order rows ([the-terjual-band-reads-the-daily-sold-fold](../../business/supplier/context_decision.md#the-terjual-band-reads-the-daily-sold-fold)): `-SUM(change_count)` of `inventory_stock_daily_changes`' `order` rows per `supplier_id` — every `batch_logs` row is noted there in its own stock transaction under its batch's supplier, a cancel's flipped rows net on the same type, so the ids equal the old `batch_logs` ⋈ `batches` read (equality tests run the old query beside it: `supplier_ids_by_figure_fold_test.go`, `cmd/app_development/supplier_terjual_band_test.go`). Under SupplierList's Gudang filter the band still tests the WHOLE figure ([the-warehouse-filter-narrows-only-the-rows](../../technical/frontend/suppliers_decision.md#the-warehouse-filter-narrows-only-the-rows)) |
-| `SupplierStoreProductGoods(ctx, db, supplier, warehouse, pairs)` (`supplier_store_product_goods.go`, built 2026-11-14) | the Produk tab's Terjual and Siap ([the-detail-tabs-show-sold-and-ready](../../technical/frontend/suppliers_decision.md#the-detail-tabs-show-sold-and-ready)) | SupplierGoods' figures keyed by (store, product) for ONE page's pairs, one statement — under a Gudang terkait chip (`warehouse` > 0) only that warehouse's batches |
+| `SupplierIDsByFigure(figure, lo, hi)` (`supplier_ids_by_figure.go`) | SupplierList's range pills ([the-range-pills-are-a-fixed-set](../../technical/frontend/suppliers_decision.md#the-range-pills-are-a-fixed-set)) | the suppliers whose Terjual or Siap (`SUM(stock_count)` of batches holding stock) lies in `[lo, hi)`, `hi` 0 open — every team's goods, only suppliers WITH goods. Terjual since 2026-11-28 (#132) from the running sold totals ([a-supplier-keeps-running-sold-totals](../../business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals)): `SUM(sold_units)` of `inventory_supplier_sold_totals` per `supplier_id`, one pass over a table of supplier × store × product × warehouse rows. From 2026-11-15 until then it read the daily stock fold ([the-terjual-band-reads-the-daily-sold-fold](../../business/supplier/context_decision.md#the-terjual-band-reads-the-daily-sold-fold)): `-SUM(change_count)` of `inventory_stock_daily_changes`' `order` rows per `supplier_id`; before that the `batch_logs` ⋈ `batches` read. The ids stay those of both (equality tests keep the fold query and the ledger query verbatim: `supplier_sold_totals_test.go`, `supplier_ids_by_figure_fold_test.go`, `cmd/app_development/supplier_terjual_band_test.go`). Under SupplierList's Gudang filter the band still tests the WHOLE figure ([the-warehouse-filter-narrows-only-the-rows](../../technical/frontend/suppliers_decision.md#the-warehouse-filter-narrows-only-the-rows)) |
+| `SupplierStoreProductGoods(ctx, db, supplier, warehouse, pairs)` (`supplier_store_product_goods.go`, built 2026-11-14) | the Produk tab's Terjual and Siap ([the-detail-tabs-show-sold-and-ready](../../technical/frontend/suppliers_decision.md#the-detail-tabs-show-sold-and-ready)) | SupplierGoods' figures keyed by (store, product) for ONE page's pairs, one statement — under a Gudang terkait chip (`warehouse` > 0) only that warehouse's batches. Siap from the page's batches; since #132 the sold half (Terjual, its orders — the per-key `orders` — and the last order) from the pairs' running sold totals rows, one primary-key range per pair, never their order rows (200 pairs of the big supplier 42–48 → 6.1–6.9 ms) |
 | `SupplierStoresAtWarehouse(ctx, db, supplier, warehouse)` · `SupplierStoreProductsAtWarehouse(…)` (`supplier_stores_at_warehouse.go`, plain functions, built 2026-11-14) | a supplier page's Gudang terkait chip over its Toko and Produk tabs ([a-supplier-page-is-scoped-by-its-warehouses](../../technical/frontend/suppliers_decision.md#a-supplier-page-is-scoped-by-its-warehouses)) | the supplier's stores (> 0), and its (store, product) pairs (store 0 = a line naming the supplier alone), with a batch in the warehouse passing the SAME test as `SupplierIDsAtWarehouse` (the shared `receivedHere` predicate) — so chips, filter and tabs never disagree; a bitmap scan of `batches_supplier_idx`, ≈ 1–2.5 ms for the big supplier's 1 500 batches at one warehouse |
 | `SupplierIDsAtWarehouse(ctx, db, warehouse)` (`supplier_ids_at_warehouse.go`, a plain function over `*gorm.DB`, built 2026-11-14) | SupplierList's Gudang filter ([the-warehouse-filters-before-the-team](../../technical/frontend/suppliers_decision.md#the-warehouse-filters-before-the-team)) | the suppliers, in id order, with a batch in the warehouse that holds units, was minted by a `restock` (scalar primary-key lookup per batch), or has an `order` row — exactly the `SupplierGoods` WAREHOUSE rows, i.e. Gudang terkait; the batch's own (line) supplier, every team's goods, supplier 0 left out. Measured at 100 000 batches: 32 ms for a 30 000-batch warehouse, 19 ms for 10 000, 9 ms for an empty one ([supplier rpc.md § The Gudang filter](../supplier_service/rpc.md#the-gudang-filter--supplierlists-warehouse_id)) |
 
 Measured (`supplier_ids_by_figure_perf_test.go`, SupplierGoods' background — 200 000 batches, 1 000 000 `order` rows,
 3 001 suppliers, folded as 00042's backfill does): Terjual's set ≈ 0.27–0.30 s from the fold (one pass over its `order`
-rows, no join) 🟡 — it was 0.48–0.50 s from the ledger on the same seed (0.6–0.9 s on 2026-11-07); Siap's ≈ 50 ms —
+rows, no join) 🟡 — it was 0.48–0.50 s from the ledger on the same seed (0.6–0.9 s on 2026-11-07); Siap's ≈ 50 ms. Since
+#132 from the running sold totals: **7.6–8.9 ms** against the fold's 256–366 ms on the #116 probe's seed (1.13 M `order`
+rows, 37 002 totals rows; `TestPerf_SoldTotals_Reads`, 3 processes) —
 [SupplierIDsByFigure.md](../../../audits/services/inventory_service/performances/SupplierIDsByFigure.md).
 
 ## Discover's card figures — `DiscoverStockByIds` (built 2026-11-14)

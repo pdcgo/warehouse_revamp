@@ -298,7 +298,22 @@ var batchHistorySelect = `CASE WHEN COALESCE(rk.part, 1) = 1 THEN l.id ELSE ((rk
 // ONE pass over the product's batch rows in the warehouse, grouped per transaction, change type, side and batch, hash
 // joined to its rack rows — not a lookup per rack row: a lookup per row ran for every row of the product before the
 // page was cut (3 201 probes, ~90 ms on a 5 000-row product). Its two arguments: the warehouse, the product.
-const rackBatchJoin = `LEFT JOIN (
+var rackBatchJoin = rackBatchJoinOfKinds("")
+
+// rackBatchJoinOfKinds is rackBatchJoin with the KINDS the rack rows are narrowed to put on its batch rows too
+// (`batchKinds`, kindsWhere over `bl` and `change_count`; its arguments follow rackBatchJoin's two; empty = rackBatchJoin
+// itself). The result is the same — a batch row joins only a rack row of its own change type and side, and every kind
+// is decided by those two — but the planner derives the batch side's narrowing from ONE kind's equality and not from
+// several kinds' OR: asked RECEIVE + MOVE (#158, Placement History), it kept every batch row of the product and
+// nested-looped them against the rack rows (3 001 × 201 on the perf seed, 78 ms against 12 ms for MOVE alone).
+func rackBatchJoinOfKinds(batchKinds string) string {
+	where := `WHERE bl.warehouse_id = ? AND bb.product_id = ?
+		  AND bl.transaction_id <> 0 AND bl.change_count <> 0`
+	if batchKinds != "" {
+		where += "\n\t\t  AND " + batchKinds
+	}
+
+	return `LEFT JOIN (
 	SELECT g.transaction_id, g.change_type, g.side, g.batch_id,
 	       g.change AS part_change,
 	       ROW_NUMBER() OVER upto AS part,
@@ -310,8 +325,7 @@ const rackBatchJoin = `LEFT JOIN (
 		       SUM(bl.change_count)::bigint AS change, MIN(bl.id) AS first_id
 		FROM batch_logs bl
 		JOIN batches bb ON bb.id = bl.batch_id
-		WHERE bl.warehouse_id = ? AND bb.product_id = ?
-		  AND bl.transaction_id <> 0 AND bl.change_count <> 0
+		` + where + `
 		GROUP BY bl.transaction_id, bl.change_type, SIGN(bl.change_count), bl.batch_id
 	) g
 	-- side: the transaction's batches on one side; upto: those up to this one, first drawn first (later = the rest).
@@ -323,6 +337,7 @@ const rackBatchJoin = `LEFT JOIN (
 	AND l.transaction_id <> 0
 	AND l.stock_change <> 0
 	AND (bk.part = 1 OR (bk.total = l.stock_change AND bk.batches > 1))`
+}
 
 // rackRowSplit is whether a rack row reads as one part per batch (rackBatchJoin's second case: its batches add up to it).
 const rackRowSplit = "(bk.total = l.stock_change AND bk.batches > 1)"

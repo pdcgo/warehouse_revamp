@@ -15,6 +15,7 @@
 //	san deploy     ship one service to Cloud Run — Cloud Build compiles it, nothing is migrated
 //	san test       measured testing — the change measured, the affected specs, the smoke set, the full run
 //	san audit      measurements that assert nothing — the frontend speed audit on a seat of its own
+//	san pipeline   run a pipeline file — our own CI/CD (san_ops_pipeline), e.g. ./pipeline/stable.yaml
 //
 // # Why one binary and not two
 //
@@ -102,6 +103,9 @@ func main() {
 
 			// Measurements of the running app on a seat of its own — they assert nothing (frontend speed, #119).
 			auditCommand(),
+
+			// Pipeline files run by san_ops_pipeline (san-runs-a-pipeline-file-later) — a machine command: no database.
+			pipelineCommand(),
 		},
 	}
 

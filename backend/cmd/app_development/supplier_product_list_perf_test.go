@@ -17,6 +17,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -119,6 +121,9 @@ func perfSpVolume(t *testing.T, db *gorm.DB) {
 		 FROM t CROSS JOIN bounds CROSS JOIN generate_series(1, 2) n`,
 	}
 
+	// The running sold totals every take writes beside its logs, which the Produk tab's sold half reads since #132.
+	statements = append(statements, perfSoldTotalsStatements(t)...)
+
 	for _, statement := range statements {
 		err := quiet.Exec(statement).Error
 		if err != nil {
@@ -127,12 +132,40 @@ func perfSpVolume(t *testing.T, db *gorm.DB) {
 	}
 
 	for _, table := range []string{"suppliers", "supplier_channels", "products", "supplier_channel_products",
-		"inventory_transactions", "batches", "batch_logs"} {
+		"inventory_transactions", "batches", "batch_logs", "inventory_supplier_sold_totals"} {
 		err := quiet.Exec("ANALYZE " + table).Error
 		if err != nil {
 			t.Fatalf("analyze %s: %v", table, err)
 		}
 	}
+}
+
+// perfSoldTotalsStatements keeps a seeded ledger's running sold totals as inventory 00066's backfill does — the rows
+// every take and rollback would have written (the sold figures read them since #132): the table emptied inside the test
+// transaction, then the migration's own backfill statement, read from its file.
+func perfSoldTotalsStatements(t *testing.T) []string {
+	t.Helper()
+
+	files, err := filepath.Glob(filepath.Join("..", "..", "services", "inventory_service", "db_migrations", "*_supplier_sold_totals.sql"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("the totals' migration: %v %v", files, err)
+	}
+
+	raw, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sql := strings.ReplaceAll(string(raw), "\r\n", "\n")
+
+	start := strings.Index(sql, "WITH per_tx AS (")
+	end := strings.Index(sql[max(start, 0):], ";\n")
+
+	if start < 0 || end < 0 || !strings.Contains(sql[start:start+end], "INSERT INTO inventory_supplier_sold_totals") {
+		t.Fatalf("no backfill statement in %s", files[0])
+	}
+
+	return []string{`DELETE FROM inventory_supplier_sold_totals`, sql[start : start+end]}
 }
 
 // perfSpStep names a statement by what it does, for the summary table — most specific first.
@@ -147,7 +180,7 @@ func perfSpStep(sql string) string {
 		return "goods ready"
 	case strings.Contains(sql, "COUNT(DISTINCT b.transaction_id)"):
 		return "goods restocks"
-	case strings.Contains(sql, "per_order") && !strings.Contains(sql, "page_batches"):
+	case strings.Contains(sql, "inventory_supplier_sold_totals") && !strings.Contains(sql, "page_batches"):
 		return "goods sold"
 	case strings.Contains(sql, `FROM "supplier_channels"`) && !strings.Contains(sql, "count(*)"):
 		return "stores page"

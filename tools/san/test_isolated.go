@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -73,9 +74,17 @@ func parseWorktreeList(out string) []string {
 	return roots
 }
 
-// sameCheckout compares two checkout paths the way Windows does (case-insensitive, either slash).
+// sameCheckout compares two checkout paths the way the OS does: on Windows case-insensitively, either slash (Clean
+// turns / into \ there); elsewhere exactly — on Linux a path's case is its own, so …/repo and …/Repo are two checkouts.
 func sameCheckout(a, b string) bool {
-	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+	a = filepath.Clean(a)
+	b = filepath.Clean(b)
+
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+
+	return a == b
 }
 
 // otherCheckouts are the repo's worktrees other than root. Not a git checkout (a test's temp dir) → none.

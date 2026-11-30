@@ -21,6 +21,10 @@ import (
 // instead of the `order` rows of `batch_logs`, and its answers must stay EQUAL to the old query's. ledgerSoldIDs is that
 // old query, kept here verbatim as the guard; every check runs both on ONE fixture written through the real stock
 // writes (restock accepts, takes, a cancel, a return).
+//
+// Since #132 the branch reads the running sold totals instead (a-supplier-keeps-running-sold-totals): the checks through
+// the seam below hold production — now the totals — to the same ledger answers; the fold query itself is kept verbatim
+// in supplier_sold_totals_test.go (sstOldFoldBand), which proves ledger = fold = totals on its own fixtures.
 
 // ledgerSoldIDs is the Sold branch as it read before the fold (HEAD e61daa66): every `order` row of `batch_logs`,
 // joined to its batch for the supplier, netted per supplier.

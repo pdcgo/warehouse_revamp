@@ -518,7 +518,7 @@ func TestTestCommandWiring(t *testing.T) {
 		names = append(names, c.Name)
 	}
 
-	if strings.Join(names, " ") != "measure affected smoke full report slice accept-run" {
+	if strings.Join(names, " ") != "measure affected smoke full report report-html slice accept-run" {
 		t.Fatalf("subcommands %v", names)
 	}
 
@@ -577,5 +577,29 @@ func TestPidAlive(t *testing.T) {
 
 	if runtime.GOOS == "windows" && pidAlive(0x7ffffff0) {
 		t.Error("a pid nobody has is not alive")
+	}
+}
+
+// vitest colours its summary when it takes its output for a terminal — the runner on the other PC did (trial T4's
+// stories.log, these lines verbatim): its colours must not hide the counts ("stories ✓ 0 passed").
+func TestVitestCountsReadAColouredSummary(t *testing.T) {
+	green := " \x1b[32m✓\x1b[39m \x1b[30m\x1b[45m storybook (chromium) \x1b[49m\x1b[39m " +
+		"src/components/badges/OrderStatusBadge.stories.tsx \x1b[2m(\x1b[22m\x1b[2m5 tests\x1b[22m\x1b[2m)\x1b[22m\n\n" +
+		"\x1b[2m Test Files \x1b[22m \x1b[1m\x1b[32m1 passed\x1b[39m\x1b[22m\x1b[90m (1)\x1b[39m\n" +
+		"\x1b[2m      Tests \x1b[22m \x1b[1m\x1b[32m5 passed\x1b[39m\x1b[22m\x1b[90m (5)\x1b[39m\n" +
+		"\x1b[2m   Start at \x1b[22m 05:24:08\n"
+
+	passed, failed, failures := vitestCounts(green)
+	if passed != 5 || failed != 0 || len(failures) != 0 {
+		t.Fatalf("T4's coloured summary: passed %d failed %d %v — want 5 passed", passed, failed, failures)
+	}
+
+	red := "\x1b[41m\x1b[1m FAIL \x1b[22m\x1b[49m src/b.stories.tsx > Story\n" +
+		"\x1b[2m Test Files \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m\x1b[2m | \x1b[22m\x1b[1m\x1b[32m120 passed\x1b[39m\x1b[22m\n" +
+		"\x1b[2m      Tests \x1b[22m \x1b[1m\x1b[31m2 failed\x1b[39m\x1b[22m\x1b[2m | \x1b[22m\x1b[1m\x1b[32m1200 passed\x1b[39m\x1b[22m\x1b[90m (1202)\x1b[39m\n"
+
+	passed, failed, failures = vitestCounts(red)
+	if passed != 1200 || failed != 2 || strings.Join(failures, ",") != "src/b.stories.tsx > Story" {
+		t.Fatalf("a coloured red summary: passed %d failed %d %v", passed, failed, failures)
 	}
 }

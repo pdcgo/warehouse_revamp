@@ -2,9 +2,10 @@
 
 // Performance probe for the range pills' seam, SupplierIDsByFigure (the-range-pills-are-a-fixed-set) — over SupplierGoods'
 // background: 200 000 batches, 1 000 000 `order` batch rows, 3 001 suppliers — folded into inventory_stock_daily_changes
-// exactly as inventory 00042's backfill does, since the Terjual band reads that fold
-// (the-terjual-band-reads-the-daily-sold-fold). The ledger query it replaced (ledgerSoldIDs, the equality test's guard)
-// is timed beside it on the same seed, old then new and new then old.
+// exactly as inventory 00042's backfill does (the-terjual-band-reads-the-daily-sold-fold), and into the running sold
+// totals as inventory 00066's does, which the Terjual band reads since #132 (a-supplier-keeps-running-sold-totals). The
+// ledger query the fold replaced (ledgerSoldIDs, the equality test's guard) is timed beside it on the same seed, old then
+// new and new then old; the fold against the totals: TestPerf_SoldTotals_Reads.
 //
 //	go test -tags perfaudit -p 1 -run TestPerf_SupplierIDsByFigure -v ./backend/services/inventory_service/inventory_v1/
 package inventory_v1_test
@@ -48,10 +49,31 @@ func perfFoldDailyChanges(t *testing.T, db *gorm.DB) {
 	}
 }
 
+// perfFoldSoldTotals keeps a seeded ledger's running sold totals as inventory 00066's backfill does — the rows every take
+// and every rollback would have written beside its logs, which the sold figures read since #132. The statement is the
+// migration's own (sstBackfillStatement).
+func perfFoldSoldTotals(t *testing.T, db *gorm.DB) {
+	t.Helper()
+
+	quiet := db.Session(&gorm.Session{Logger: logger.Discard})
+
+	for _, sql := range []string{
+		`DELETE FROM inventory_supplier_sold_totals`,
+		sstBackfillStatement(t),
+		"ANALYZE inventory_supplier_sold_totals",
+	} {
+		err := quiet.Exec(sql).Error
+		if err != nil {
+			t.Fatalf("the seed's sold totals: %v", err)
+		}
+	}
+}
+
 func TestPerf_SupplierIDsByFigure(t *testing.T) {
 	db, probe := san_perf.Wrap(san_testdb.DB(t))
 	perfSupplierGoodsBackground(t, db)
 	perfFoldDailyChanges(t, db)
+	perfFoldSoldTotals(t, db)
 
 	var counts struct {
 		OrderLogs int64
@@ -119,15 +141,15 @@ func TestPerf_SupplierIDsByFigure(t *testing.T) {
 
 		old := ledgerSoldIDs(t, db, band[0], band[1])
 		if !slices.Equal(old, now) {
-			t.Fatalf("at volume, Terjual %v: ledger %d ids, fold %d ids", band, len(old), len(now))
+			t.Fatalf("at volume, Terjual %v: ledger %d ids, production (the totals) %d ids", band, len(old), len(now))
 		}
 
 		t.Logf("at volume, Terjual %v: %d ids, equal", band, len(now))
 	}
 
 	perfRun(t, db, probe, "BEFORE (ledger) Terjual ≥ 500 (the complement of < 500)", 1, ledger(500, 0))
-	perfRun(t, db, probe, "AFTER (fold) Terjual ≥ 500 (the complement of < 500)", 1, read(inventory_v1.SupplierFigureSold, 500, 0))
-	perfRun(t, db, probe, "AFTER (fold) Terjual 500–1.000", 1, read(inventory_v1.SupplierFigureSold, 500, 1_000))
+	perfRun(t, db, probe, "AFTER (the totals since #132) Terjual ≥ 500 (the complement of < 500)", 1, read(inventory_v1.SupplierFigureSold, 500, 0))
+	perfRun(t, db, probe, "AFTER (the totals since #132) Terjual 500–1.000", 1, read(inventory_v1.SupplierFigureSold, 500, 1_000))
 	perfRun(t, db, probe, "BEFORE (ledger) Terjual 500–1.000", 1, ledger(500, 1_000))
 	perfRun(t, db, probe, "Siap ≥ 50 (the complement of < 50)", 1, read(inventory_v1.SupplierFigureReady, 50, 0))
 	perfRun(t, db, probe, "Siap 50–100", 1, read(inventory_v1.SupplierFigureReady, 50, 100))

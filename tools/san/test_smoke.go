@@ -23,8 +23,9 @@ import (
 const smokeCap = 10 * time.Minute
 
 type smokeEntry struct {
-	Spec   string
+	Spec   string   // the spec's key — its path under e2e/ (test_specs.go)
 	Titles []string // describe titles, then the test's own
+	Line   int      // its line in smoke.txt
 }
 
 type smokeFlow struct {
@@ -43,7 +44,8 @@ func (f smokeFlow) entryNames() []string {
 }
 
 // readSmoke reads frontend/e2e/smoke.txt: "## <flow>" headings, each followed by
-// "<spec file> › [<describe> › …] <test title>" lines.
+// "<spec> › [<describe> › …] <test title>" lines, the spec named by its path under e2e/ (`orders.spec.ts`,
+// `inventory/order_selling_wants_to_cancel.spec.ts`). A line naming a spec by a path it no longer has is refused.
 func readSmoke(root string) ([]smokeFlow, error) {
 	f, err := os.Open(filepath.Join(root, "frontend", "e2e", "smoke.txt"))
 	if err != nil {
@@ -52,7 +54,30 @@ func readSmoke(root string) ([]smokeFlow, error) {
 
 	defer func() { _ = f.Close() }()
 
-	return parseSmoke(f)
+	flows, err := parseSmoke(f)
+	if err != nil {
+		return nil, err
+	}
+
+	specs, err := specFiles(filepath.Join(root, "frontend"))
+	if err != nil {
+		return nil, err
+	}
+
+	var refs []runListRef
+
+	for _, fl := range flows {
+		for _, e := range fl.Entries {
+			refs = append(refs, runListRef{Line: e.Line, Spec: e.Spec})
+		}
+	}
+
+	err = refuseMovedSpecs("smoke.txt", refs, specs)
+	if err != nil {
+		return nil, err
+	}
+
+	return flows, nil
 }
 
 func parseSmoke(r io.Reader) ([]smokeFlow, error) {
@@ -73,7 +98,7 @@ func parseSmoke(r io.Reader) ([]smokeFlow, error) {
 		default:
 			parts := strings.Split(line, " › ")
 			if len(parts) < 2 || !strings.HasSuffix(parts[0], ".spec.ts") {
-				return nil, fmt.Errorf("smoke.txt line %d: want \"<file>.spec.ts › <test title>\", got %q", n, line)
+				return nil, fmt.Errorf("smoke.txt line %d: want \"[<folder>/]<file>.spec.ts › <test title>\", got %q", n, line)
 			}
 
 			if len(flows) == 0 {
@@ -84,7 +109,8 @@ func parseSmoke(r io.Reader) ([]smokeFlow, error) {
 				parts[i] = strings.TrimSpace(parts[i])
 			}
 
-			flows[len(flows)-1].Entries = append(flows[len(flows)-1].Entries, smokeEntry{Spec: parts[0], Titles: parts[1:]})
+			flows[len(flows)-1].Entries = append(flows[len(flows)-1].Entries,
+				smokeEntry{Spec: parts[0], Titles: parts[1:], Line: n})
 		}
 	}
 
@@ -92,9 +118,10 @@ func parseSmoke(r io.Reader) ([]smokeFlow, error) {
 }
 
 // grep is the entry as a Playwright --grep alternative. Playwright matches it against
-// "<project> <file> <describe…> <title> <@tags>", joined by spaces.
+// "<project> <file> <describe…> <title> <@tags>", joined by spaces — the file written with the OS's separator
+// (specPattern).
 func (e smokeEntry) grep() string {
-	parts := []string{regexp.QuoteMeta(e.Spec)}
+	parts := []string{specPattern(e.Spec)}
 	for _, t := range e.Titles {
 		parts = append(parts, regexp.QuoteMeta(t))
 	}
@@ -104,7 +131,7 @@ func (e smokeEntry) grep() string {
 
 // wholeSpecGrep matches every test of a spec file.
 func wholeSpecGrep(spec string) string {
-	return `(?:^|\s)` + regexp.QuoteMeta(spec) + ` `
+	return `(?:^|\s)` + specPattern(spec) + ` `
 }
 
 // level2Batch is one Playwright invocation of a level-2 run.
@@ -209,6 +236,25 @@ func smokeBatches(flows []smokeFlow, whole map[string]bool) []level2Batch {
 	return out
 }
 
+// listedFileRe reads the spec file off a `--list` line: "[<project>] › <file>:<line>:<col> › <titles>".
+var listedFileRe = regexp.MustCompile(`^\[[^\]]*\] › (\S+\.spec\.ts):\d+:\d+ › `)
+
+// listedMatches counts the `--list` lines (trimmed) that are this entry's test: its spec — the line names the file
+// with the OS's separator, so it is compared as a key — and its titles.
+func (e smokeEntry) listedMatches(listed []string) int {
+	tail := " › " + strings.Join(e.Titles, " › ")
+	n := 0
+
+	for _, l := range listed {
+		m := listedFileRe.FindStringSubmatch(l)
+		if m != nil && specKey(m[1]) == e.Spec && strings.HasSuffix(l, tail) {
+			n++
+		}
+	}
+
+	return n
+}
+
 // listSmoke asks Playwright which tests the smoke set selects (--list starts no server) and checks
 // every entry matches exactly one test.
 func listSmoke(ctx context.Context, root string, flows []smokeFlow, out io.Writer) error {
@@ -249,15 +295,7 @@ func listSmoke(ctx context.Context, root string, flows []smokeFlow, out io.Write
 
 	for _, f := range flows {
 		for _, e := range f.Entries {
-			tail := " › " + strings.Join(e.Titles, " › ")
-			n := 0
-
-			for _, l := range listed {
-				if strings.Contains(l, e.Spec+":") && strings.HasSuffix(l, tail) {
-					n++
-				}
-			}
-
+			n := e.listedMatches(listed)
 			if n != 1 {
 				missing = append(missing, fmt.Sprintf("%s › %s (matches %d tests)", e.Spec, strings.Join(e.Titles, " › "), n))
 			}
@@ -296,8 +334,15 @@ func printSmokePlan(out io.Writer, root string, flows []smokeFlow, batches []lev
 			args = append(args, "--grep", fmt.Sprintf("%q", b.Grep))
 		}
 
+		// the reporters (and --headed) exactly as a run passes them
+		args = append(args, playwrightBatchArgs(nil, "")...)
+
 		fmt.Fprintf(out, "  b%d  (cap %s) %s\n", i+1, b.cap(), strings.Join(playwrightArgv(frontend, args...), " "))
 	}
+
+	fmt.Fprintf(out, "  reports  each batch its log, b<N>.json and its blob blob/b<N>.zip in the run's folder; at the "+
+		"end the blobs are merged into ONE HTML report, %s (replacing the last run's; the blobs deleted) — "+
+		"go run ./tools/san test report-html opens it\n", filepath.ToSlash(htmlReportDir(root)))
 }
 
 // runLevel2 runs level-2 batches in THIS working tree and records them in e2e_report/level2/ — on the live tree's
@@ -342,6 +387,9 @@ func runLevel2(ctx context.Context, root, kind string, batches []level2Batch, li
 		return nil, err
 	}
 
+	// the batches' blobs, merged into the one HTML report at the end (keepHTMLReport) — gone on every path
+	defer func() { _ = os.RemoveAll(filepath.Join(dir, blobFolder)) }()
+
 	deadline := start.Add(limit)
 
 	if isolated {
@@ -367,6 +415,9 @@ func runLevel2(ctx context.Context, root, kind string, batches []level2Batch, li
 	if err != nil {
 		return rec, err
 	}
+
+	// the one HTML report: this run's, whatever its verdict (#165)
+	keepHTMLReport(ctx, frontend, root, dir, htmlRunOf(rec, rec.Green), out)
 
 	m, err := measure(root, measureOptions{})
 	if err == nil {

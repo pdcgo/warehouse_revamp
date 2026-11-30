@@ -214,7 +214,9 @@ export function ChannelBrowser({
           icon={Store}
           size="sm"
           title={t("supplierChannel.section.empty")}
-          description={t("supplierChannel.section.emptyHint")}
+          // "Add the stores…" only beside the Add it names: a reader (CS, another team's supplier on Discover) is told
+          // no step it cannot take — as the Suppliers list's empty hint (#160).
+          description={emptyAction ? t("supplierChannel.section.emptyHint") : undefined}
           action={emptyAction}
           testId="channels-empty"
         />

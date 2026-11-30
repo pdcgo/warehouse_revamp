@@ -32,6 +32,12 @@ import (
 //	cache/                the runner's Go, npm and home folders, kept between runs
 //	run.lock              flock: one run at a time on that PC; run.lock.json names the holder
 //
+// PRUNING (phase 2): each job, once it holds the lock, keeps the newest remoteKeepRuns run folders OF ITS SENDER (another
+// checkout's are its own to prune), san builds and submodule tars (a file the client finds there already is touched, so in use reads as new), this run's runner image
+// and the remoteKeepImages newest others, and removes what a dead run left in the checkout (a frozen copy, run locks).
+// Never this run's folder, nor the folder an accept-run re-runs in; a run waiting for the lock is newer than the
+// holder, so it is among the newest kept.
+//
 // TWO SENDERS, ONE PC (owner, 2026-11-27 — the builder's checkout and the tester's both send runs here):
 //   - one run at a time: the job holds flock on run.lock for its whole life; a second job waits and says so (every
 //     5 min). The kernel drops the lock when its holder dies, so a lock with no live run never blocks, and the next
@@ -58,6 +64,17 @@ const (
 
 	remoteJobExitDocker = 3 // the job cannot reach docker
 	remoteJobExitCommit = 4 // the commit did not arrive or could not be checked out
+	remoteJobExitGone   = 7 // accept-run: the run's folder is no longer on the other PC
+
+	// remoteKeepRuns is how many run folders, san builds and submodule tars the other PC keeps (the newest).
+	remoteKeepRuns = 10
+	// remoteKeepImages is how many runner images besides the run's own it keeps (the newest).
+	remoteKeepImages = 2
+
+	// remoteFrozenCopy is a full run's frozen copy inside the runner: in the checkout's own mount, so node_modules
+	// hard-links (link(2) never crosses mount points), and under .san/, which the copy itself skips. One run at a time
+	// holds the PC, and each job removes a dead run's copy first, so one fixed name serves.
+	remoteFrozenCopy = "/work/.san/frozen/copy"
 )
 
 // remoteLayout is where a run's files live on the other PC.
@@ -165,9 +182,11 @@ func planBundle(commit string, remoteHasCommit bool, remoteCommits []string, loc
 	return p
 }
 
-// sendRef is the one ref a bundle carries: named by its commit, so no sender's bundle names another's.
-func sendRef(commit string) string {
-	return "refs/san-send/" + commit
+// sendRef is the one ref a bundle carries — a temporary local ref, named by the sender AND its commit. The tester's
+// checkout is a git worktree of this repo (refs and objects shared, the-tester-works-in-its-own-worktree): keyed by the
+// commit alone, two checkouts sending one commit at once would create and delete the same ref under each other.
+func sendRef(sender, commit string) string {
+	return "refs/san-send/" + sender + "/" + commit
 }
 
 // keepRef is where the other PC keeps a commit it received.
@@ -176,8 +195,8 @@ func keepRef(commit string) string {
 }
 
 // bundleArgs is `git bundle create` for the plan, writing the bundle to stdout.
-func bundleArgs(commit string, p bundlePlan) []string {
-	args := []string{"bundle", "create", "-", sendRef(commit)}
+func bundleArgs(sender, commit string, p bundlePlan) []string {
+	args := []string{"bundle", "create", "-", sendRef(sender, commit)}
 	for _, c := range p.Exclude {
 		args = append(args, "^"+c)
 	}
@@ -200,6 +219,23 @@ type jobParams struct {
 	ImageTag  string
 	Sender    string
 	Cap       int // seconds the san step may take
+
+	// ReportDir is the folder there mounted over the checkout's e2e_report/ — the run's own (Layout's Report), or for
+	// accept-run the ended run's whose files it re-runs.
+	ReportDir string
+	// ReportOf is accept-run's: the run id whose folder ReportDir is — kept from pruning, and checked to exist.
+	ReportOf string
+	// Keep, KeepImages: what pruning keeps — 0 is the default, remoteKeepRuns and remoteKeepImages.
+	Keep, KeepImages int
+}
+
+// reportDirThere is the folder there that san's report goes into: p.ReportDir, else the run's own.
+func (p jobParams) reportDirThere() string {
+	if p.ReportDir != "" {
+		return p.ReportDir
+	}
+
+	return p.L.Report()
 }
 
 // DisplayNum is the X display's number (":0" → "0").
@@ -262,6 +298,10 @@ for c in $(docker ps -aq --filter 'name=^san-e2e-' 2>/dev/null); do
   say "→ removing container $c, left by a run that is gone (this run holds the lock)"
   docker rm -f "$c" >/dev/null 2>&1
 done
+REPORTDIR={{q .ReportDirThere}}
+{{if .ReportOf}}[ -d "$REPORTDIR/runs" ] || { say "✗ run {{.ReportOf}}'s folder is gone from this PC (only the newest {{.Keep}} runs are kept)"; finish {{.ExitGone}}; }
+{{end}}{{.PruneFn}}
+prune
 
 # 2. The commit, by its SHA — never a branch name.
 cd "$REPO" || finish {{.ExitCommit}}
@@ -284,6 +324,9 @@ git clean -q -fd{{range .Subs}} -e {{q .Path}}{{end}} || true
   say "→ submodule {{.Path}} at {{printf "%.12s" .SHA}}"
 fi
 {{end}}say "→ checkout at $(git log -1 --format='%h %s' | cut -c1-100)"
+# What a dead run left in the checkout (this run holds the lock): a full run's frozen copy, the e2e run locks.
+rm -rf "$REPO/.san/frozen"
+rm -f "$REPO/frontend/.e2e-lock" "$REPO"/frontend/.e2e-lock.*
 
 # 3. The services the e2e uses — the commit's own docker-compose.yaml, its three services unchanged.
 docker compose -p warehouse_revamp -f "$REPO/docker-compose.yaml" --profile pubsub up -d --wait postgres redis pubsub >"$RUNDIR/compose-up.log" 2>&1 \
@@ -320,12 +363,12 @@ fi
 echo "$HEADED" > "$RUNDIR/headed"
 
 # 6. The run, in the runner — its report into this run's own folder.
-mkdir -p "$RUNDIR/e2e_report"
+mkdir -p "$REPORTDIR"
 rm -rf "$REPO/frontend/test-results"
 say "→ san test {{.Kind}} in the runner"
 R0=$SECONDS
 timeout {{.Cap}} "${RC[@]}" run --rm --no-deps -T --name "$CONTAINER" \
-  -v "$RUNDIR/e2e_report:/work/e2e_report" -v {{q .L.Bin}}:/san-bin:ro -v "$RUNDIR:/san-run:ro" "${XMOUNT[@]}" \
+  -v "$REPORTDIR:/work/e2e_report" -v {{q .L.Bin}}:/san-bin:ro -v "$RUNDIR:/san-run:ro" "${XMOUNT[@]}" \
   -e {{.HeadedEnv}}="$HEADED" \
   e2e-runner bash /san-run/inner.sh
 CODE=$?
@@ -333,7 +376,7 @@ docker rm -f "$CONTAINER" >/dev/null 2>&1
 say "→ the runner ended (exit $CODE) after $((SECONDS - R0))s"
 
 # 7. Traces and videos beside the report, as a local run leaves them.
-for d in "$RUNDIR"/e2e_report/level2/*/; do
+for d in "$REPORTDIR"/level2/*/; do
   [ -d "$d" ] || continue
   if [ -d "$REPO/frontend/test-results" ] && [ -n "$(ls -A "$REPO/frontend/test-results" 2>/dev/null)" ]; then
     cp -r "$REPO/frontend/test-results" "$d/test-results"
@@ -365,17 +408,64 @@ say "  took $((SECONDS - t))s"
 exec /san-bin/{{.San}} {{.SanArgs}}
 `))
 
+// pruneScript is run.sh's prune function — kept apart so a test can run it on a folder of its own. dk is docker,
+// a function so the test can stand in for it.
+var pruneScript = template.Must(template.New("prune").Funcs(jobFuncs).Parse(`dk() { docker "$@"; }
+prune() {
+  local keep={{.Keep}} runs=0 sans=0 tars=0 imgs=0 x before after
+  before=$(df -h ~ 2>/dev/null | awk 'NR==2 {print $4 " free of " $2}')
+  # Run folders: only this sender's (info.json) — another checkout's runs are its own to prune.
+  for x in $(for d in $(ls -1 "$BASE/runs" 2>/dev/null | sort -r); do
+               s=$(sed -n 's/.*"sender":"\([^"]*\)".*/\1/p' "$BASE/runs/$d/info.json" 2>/dev/null)
+               [ -n "$s" ] && [ "$s" = {{q .Sender}} ] && echo "$d"
+             done | tail -n +$((keep + 1))); do
+    case "$x" in {{q .L.Run}}{{if .ReportOf}}|{{q .ReportOf}}{{end}}) continue ;; esac
+    rm -rf "${BASE:?}/runs/$x" && runs=$((runs + 1))
+  done
+  for x in $(ls -1t "$BASE/bin" 2>/dev/null | grep -E '^san-[0-9a-f]+$' | tail -n +$((keep + 1))); do
+    [ "$x" = {{q .San}} ] && continue
+    rm -f "$BASE/bin/$x" && sans=$((sans + 1))
+  done
+  for x in $(ls -1t "$BASE/subs" 2>/dev/null | grep -E '\.tar$' | tail -n +$((keep + 1))); do
+    case "$x" in {{range .Subs}}{{q .TarName}}|{{end}}'') continue ;; esac
+    rm -f "$BASE/subs/$x" && tars=$((tars + 1))
+  done
+  find "$BASE/bundles" "$BASE/bin" "$BASE/subs" -maxdepth 1 \( -name '*.bundle' -o -name '*.tmp' \) -mmin +1440 -delete 2>/dev/null
+  for x in $(dk image ls warehouse-revamp-e2e-runner --format '{{"{{.Tag}}"}}' 2>/dev/null | grep -v -x -F {{q .ImageTag}} | tail -n +$(({{.KeepImages}} + 1))); do
+    dk image rm "warehouse-revamp-e2e-runner:$x" >/dev/null 2>&1 && imgs=$((imgs + 1))
+  done
+  after=$(df -h ~ 2>/dev/null | awk 'NR==2 {print $4 " free of " $2}')
+  say "→ pruned (the newest $keep kept): $runs run folders, $sans san builds, $tars submodule tars, $imgs runner images — disk ~: $before before, $after after"
+}
+`))
+
 // render fills one job template.
 func render(t *template.Template, p jobParams) (string, error) {
+	if p.Keep < 1 {
+		p.Keep = remoteKeepRuns
+	}
+
+	if p.KeepImages < 1 {
+		p.KeepImages = remoteKeepImages
+	}
+
+	var prune bytes.Buffer
+
+	err := pruneScript.Execute(&prune, p)
+	if err != nil {
+		return "", err
+	}
+
 	data := struct {
 		jobParams
-		SendRef, KeepRef, HeadedEnv string
-		ExitDocker, ExitCommit      int
-	}{p, sendRef(p.SHA), keepRef(p.SHA), headedEnv, remoteJobExitDocker, remoteJobExitCommit}
+		SendRef, KeepRef, HeadedEnv, ReportDirThere, PruneFn string
+		ExitDocker, ExitCommit, ExitGone                     int
+	}{p, sendRef(p.Sender, p.SHA), keepRef(p.SHA), headedEnv, p.reportDirThere(), prune.String(), remoteJobExitDocker,
+		remoteJobExitCommit, remoteJobExitGone}
 
 	var b bytes.Buffer
 
-	err := t.Execute(&b, data)
+	err = t.Execute(&b, data)
 	if err != nil {
 		return "", err
 	}

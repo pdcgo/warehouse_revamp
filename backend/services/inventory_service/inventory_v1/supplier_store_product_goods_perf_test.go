@@ -261,6 +261,7 @@ func TestPerf_SupplierStoreProductGoods(t *testing.T) {
 	start := time.Now()
 
 	perfSpgBackground(t, db)
+	perfFoldSoldTotals(t, db) // the running sold totals the sold figures read since #132
 	t.Logf("S118 seed: %v", time.Since(start))
 
 	var bigHouse uint64
@@ -400,7 +401,7 @@ func TestPerf_SupplierStoreProductGoods(t *testing.T) {
 					// its one marked statement.
 					markers := []string{c.marker}
 					if c.marker == "" {
-						markers = []string{"SUM(b.stock_count) AS ready", "COUNT(DISTINCT b.transaction_id)", "per_order"}
+						markers = []string{"SUM(b.stock_count) AS ready", "COUNT(DISTINCT b.transaction_id)", "inventory_supplier_sold_totals"}
 					}
 
 					capture.also = markers

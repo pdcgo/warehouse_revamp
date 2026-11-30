@@ -462,10 +462,15 @@ message StockHistoryRequest {
 
 message StockHistoryFilter {
   uint64 product_id = 1 [(buf.validate.field).uint64.gt = 0];
+  // ONE kind to return (the product page's last stock-take asks ADJUST). Unset = no narrowing by it.
   MovementKind kind = 2;
   uint64 batch_id = 3;
   int64 from_unix = 4;
   int64 to_unix = 5;
+  // SEVERAL kinds to return, in one read — the product page's Placement History asks the put-aways and the moves
+  // (RECEIVE + MOVE), as the rack's RackHistoryFilter.kinds does. `kind` and `kinds` together name the kinds asked;
+  // both empty means all of them. Server-side (the list is paginated).
+  repeated MovementKind kinds = 6 [(buf.validate.field).repeated.max_items = 8];
 }
 
 enum StockHistoryDataType {

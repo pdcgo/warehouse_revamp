@@ -50,7 +50,7 @@ func TestOneWorkerPlanIsIsolatedWithTodaysBatches(t *testing.T) {
 
 	root := fakeRepo(t, files)
 
-	p, err := planWorkers(root, specs, 1, "", func(int) bool { return false })
+	p, err := planWorkers(root, specs, 1, e2eLocal, "", func(int) bool { return false })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestOneWorkerSkipsABusyPortPair(t *testing.T) {
 
 	busy := func(port int) bool { return port == 5181 }
 
-	p, err := planWorkers(root, []string{"auth.spec.ts"}, 1, "", busy)
+	p, err := planWorkers(root, []string{"auth.spec.ts"}, 1, e2eLocal, "", busy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -468,7 +468,7 @@ func batchHolding(t *testing.T, batches [][]string, spec string) int {
 func TestOneWorkerCapsGrowWithTheMeasuredBatch(t *testing.T) {
 	root, specs := measuredRepo(t)
 
-	p, err := planWorkers(root, specs, 1, "", func(int) bool { return false })
+	p, err := planWorkers(root, specs, 1, e2eLocal, "", func(int) bool { return false })
 	if err != nil {
 		t.Fatal(err)
 	}

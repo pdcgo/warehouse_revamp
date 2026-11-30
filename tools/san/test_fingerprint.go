@@ -70,10 +70,13 @@ var skippedDirs = map[string]bool{
 	".auth":              true, // frontend/e2e/.auth — the e2e setup's saved sign-ins, rewritten every run
 }
 
-// skippedFile says whether a file inside a fingerprinted tree is build output or a run's leftover.
+// skippedFile says whether a file inside a fingerprinted tree is build output or a run's leftover — or a submodule's
+// .git FILE (its gitdir pointer, not source): a checkout of the commit on the other PC has none (#154), so a fingerprint
+// taken there must read like one taken here.
 func skippedFile(name string) bool {
 	switch {
-	case name == ".e2e-lock", strings.HasPrefix(name, ".e2e-lock."),
+	case name == ".git",
+		name == ".e2e-lock", strings.HasPrefix(name, ".e2e-lock."),
 		strings.HasSuffix(name, ".exe"),
 		strings.HasSuffix(name, ".tsbuildinfo"),
 		strings.HasSuffix(name, ".log"),

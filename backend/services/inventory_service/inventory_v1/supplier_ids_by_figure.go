@@ -14,7 +14,7 @@ type SupplierFigure int
 
 const (
 	// SupplierFigureSold is Terjual — every unit an order took from the supplier's batches, all time, a cancel counted
-	// back (SupplierGoods' `sold_units`).
+	// back (SupplierGoods' `sold_units`, read from the same running sold totals).
 	SupplierFigureSold SupplierFigure = iota + 1
 	// SupplierFigureReady is Siap — the units on a shelf in the supplier's batches (SupplierGoods' `ready_units`).
 	SupplierFigureReady
@@ -28,11 +28,13 @@ const (
 // returned for a band from 0. The caller asks for the complement instead — the ids at or above the band's top — and
 // keeps everyone else.
 //
-// ONE statement. Sold sums the `order` rows of inventory's daily stock fold, `inventory_stock_daily_changes`
-// (the-terjual-band-reads-the-daily-sold-fold): every `batch_logs` row is noted there in its own stock transaction, keyed
-// by the batch's supplier, so Σ change_count per supplier is the ledger's Terjual exactly — a cancel's flipped rows land
-// on the same type and net out — read without the join to batches, from rows that grow with sale-days, not with orders
-// (the equality test against the old ledger query guards it). Ready sums the batches still holding stock.
+// ONE statement. Sold sums the supplier's RUNNING SOLD TOTALS, `inventory_supplier_sold_totals`
+// (a-supplier-keeps-running-sold-totals, which the-terjual-band-reads-the-daily-sold-fold waited for): every take and
+// every rollback adds its units to its keys' rows in its own stock transaction, so Σ sold_units per supplier is the
+// ledger's Terjual exactly — a cancelled order nets to 0 — read from rows that grow with the supplier's store × product
+// × warehouse keys, not with orders or sale-days (the equality tests keep the old fold query and the ledger query
+// before it verbatim). Over every warehouse: the band tests the supplier's whole figure, even under the list's Gudang
+// filter (the-warehouse-filter-narrows-only-the-rows). Ready sums the batches still holding stock.
 func (s *Service) SupplierIDsByFigure(ctx context.Context, figure SupplierFigure, lo, hi int64) ([]uint64, error) {
 	db := s.db.WithContext(ctx)
 
@@ -44,11 +46,10 @@ func (s *Service) SupplierIDsByFigure(ctx context.Context, figure SupplierFigure
 
 	switch figure {
 	case SupplierFigureSold:
-		sum = "-SUM(d.change_count)"
-		supplier = "d.supplier_id"
+		sum = "SUM(t.sold_units)"
+		supplier = "t.supplier_id"
 		query = db.
-			Table("inventory_stock_daily_changes AS d").
-			Where("d.change_type = ?", string(inventory_service_models.TxOrder))
+			Table(inventory_service_models.SupplierSoldTotal{}.TableName() + " AS t")
 	case SupplierFigureReady:
 		sum = "SUM(b.stock_count)"
 		supplier = "b.supplier_id"

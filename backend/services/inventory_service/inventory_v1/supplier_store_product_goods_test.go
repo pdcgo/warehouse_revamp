@@ -132,12 +132,10 @@ func TestSupplierStoreProductGoods_TheLastOrderSkipsACancelledOne(t *testing.T) 
 	f := sgStocked(t)
 	ctx := context.Background()
 
-	kept := sgSell(t, f, sgMelati, sgGudang5, sgKaos, 1, "sp-kept")
-	sgStamp(t, f.db, kept, time.Date(2026, 10, 1, 9, 0, 0, 0, sgJakarta))
-
-	gone := sgSell(t, f, sgMelati, sgGudang5, sgKaos, 1, "sp-gone")
+	// On the stock writes' clock: the ledger rows and the running sold totals carry the takes' days.
+	sgSellAt(t, f, sgMelati, sgGudang5, sgKaos, 1, "sp-kept", time.Date(2026, 10, 1, 9, 0, 0, 0, sgJakarta))
+	sgSellAt(t, f, sgMelati, sgGudang5, sgKaos, 1, "sp-gone", time.Date(2026, 10, 5, 9, 0, 0, 0, sgJakarta))
 	sgCancel(t, f, sgMelati, "sp-gone")
-	sgStamp(t, f.db, gone, time.Date(2026, 10, 5, 9, 0, 0, 0, sgJakarta))
 
 	pair := inventory_v1.StoreProduct{StoreID: sgStoreA, ProductID: sgKaos}
 

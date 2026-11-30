@@ -263,13 +263,24 @@ func equalInts(a, b []int) bool {
 
 func TestWorkerEnvNamesItsOwnEverything(t *testing.T) {
 	w := &e2eWorker{Name: "w2", DB: "warehouse_test_w2", APIPort: 8182, UIPort: 5182, Project: "warehouse-e2e-w2"}
-	env := strings.Join(w.env(), "\n")
 
-	for _, want := range []string{"E2E_WORKER=w2", "E2E_API_PORT=8182", "E2E_UI_PORT=5182", "E2E_DB_NAME=warehouse_test_w2",
-		"E2E_DB_TEMPLATE=warehouse_test_tpl", "E2E_PUBSUB_PROJECT=warehouse-e2e-w2", "E2E_API_ADDR=localhost:8182",
-		"E2E_PUSH_BASE_URL=http://host.docker.internal:8182"} {
-		if !strings.Contains(env, want) {
-			t.Errorf("env lacks %s:\n%s", want, env)
+	// The API's address differs by PLACE, on purpose, not by OS: loopback here (Windows or Linux), every interface in
+	// the e2e PC's runner — its docker-compose sets SAN_E2E_BIND_HOST=0.0.0.0, which the go step there inherits, since
+	// the Pub/Sub emulator's container pushes to the host's bridge address, which a loopback-bound API never answers.
+	for _, place := range []struct{ bindHost, addr string }{
+		{"", "E2E_API_ADDR=localhost:8182"},
+		{"0.0.0.0", "E2E_API_ADDR=0.0.0.0:8182"},
+	} {
+		t.Setenv(bindHostEnv, place.bindHost)
+
+		env := strings.Join(w.env(), "\n")
+
+		for _, want := range []string{"E2E_WORKER=w2", "E2E_API_PORT=8182", "E2E_UI_PORT=5182",
+			"E2E_DB_NAME=warehouse_test_w2", "E2E_DB_TEMPLATE=warehouse_test_tpl", "E2E_PUBSUB_PROJECT=warehouse-e2e-w2",
+			place.addr, "E2E_PUSH_BASE_URL=http://host.docker.internal:8182"} {
+			if !strings.Contains(env, want) {
+				t.Errorf("%s=%q: env lacks %s:\n%s", bindHostEnv, place.bindHost, want, env)
+			}
 		}
 	}
 
@@ -509,12 +520,9 @@ func TestNoSpecNameEndsAnother(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, a := range specs {
-		for _, b := range specs {
-			if a != b && strings.HasSuffix(b, a) {
-				t.Errorf("%s ends with %s: naming %s to Playwright also runs %s — rename one", b, a, a, b)
-			}
-		}
+	// Keyed by the spec's path under e2e/ (#161): a flat name ending a folder spec's path is caught too.
+	for _, clash := range specsEndingAnother(specs) {
+		t.Error(clash)
 	}
 }
 

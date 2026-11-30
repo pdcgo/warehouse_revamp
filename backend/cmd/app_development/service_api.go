@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/validate"
 	"github.com/rs/cors"
 
+	"github.com/pdcgo/warehouse_revamp/backend/cmd/app_development/stable"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_grpc"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
@@ -116,9 +117,8 @@ func NewServeMux(
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
+	// 200 and no body — plus the commit in the stable build (a-stable-build-is-app-development-exe-in-bin).
+	mux.HandleFunc("/healthz", stable.Healthz)
 
 	// Each service reports the handler(s) it mounts and the proto services it exposes; san_grpc
 	// mounts them and advertises exactly those over gRPC reflection. Adding a service is one line
@@ -145,6 +145,10 @@ func NewServeMux(
 	// The AI agents' doors (our-server-hosts-the-mcp): the OAuth that connects one, and /mcp. Plain HTTP — an agent
 	// speaks OAuth and MCP, not Connect — so they are mounted beside the services rather than through san_grpc.
 	agents.Mount(mux)
+
+	// The screens, served on this same port — in the stable build only (`-tags stable`, pipeline/stable.yaml). Behind
+	// every path above, so no RPC, door or push is shadowed; the dev build mounts nothing here.
+	stable.Mount(mux)
 
 	return mux, nil
 }

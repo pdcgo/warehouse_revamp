@@ -182,6 +182,8 @@ flowchart TD
 
 🔄 *(2026-11-16)* **Who runs which level — the e2e lane** ([the-tester-writes-the-e2e-specs](#the-tester-writes-the-e2e-specs), [a-slice-is-done-after-the-testers-green](#a-slice-is-done-after-the-testers-green), [the-tester-asks-for-the-full-run](#the-tester-asks-for-the-full-run)): level 1, and level 2's Go tests, stories and race / perf, stay with the dev bot; level 2's e2e — the affected specs and the smoke set — runs in the tester's worktree as worker w1 (`san test affected --run --isolated`); the measurement, the one-line ask and level 3 move to the tester. The rule itself — cheap to expensive, the full run only when measured due and after the owner's yes — is unchanged.
 
+🔄 *(2026-11-28)* `development.yaml`'s `e2e_test.ask_first: false` (owner) drops this yes: a full run the measurement says is due starts without asking and is reported — [e2e-runs-locally-or-on-another-pc](technical/development/workflow_decision.md#e2e-runs-locally-or-on-another-pc). `true`, or no key, keeps the ask.
+
 ---
 
 ## a-file-that-fails-to-load-is-re-run-once
@@ -285,6 +287,8 @@ It sets the open point *"how many parallel workers this machine's memory carries
 
 ✅ **Built 2026-11-16** — the worktree's `e2e_report/` was given the dev checkout's baseline once (last green `20261116-084552`); from now on a green full run moves the worktree's `last_green.json`. `san test full` refuses while a full or `--isolated` run is live in either checkout — they share the template database and `warehouse_test_w1` ([docs/tools/san.md](tools/san.md#test-full)).
 
+🔄 *(2026-11-28)* `development.yaml`'s `e2e_test.ask_first: false` (owner) drops this yes: a full run the measurement says is due starts without asking and is reported — [e2e-runs-locally-or-on-another-pc](technical/development/workflow_decision.md#e2e-runs-locally-or-on-another-pc). `true`, or no key, keeps the ask.
+
 ---
 
 ## the-tester-works-in-its-own-worktree
@@ -319,6 +323,8 @@ It sets the open point *"how many parallel workers this machine's memory carries
 | the dev bot | reads new reports between slices |
 
 Commits come too late to listen for: under [a-slice-is-done-after-the-testers-green](#a-slice-is-done-after-the-testers-green) a slice is committed only after the green. The disk is the mailbox — the bots never message each other, and a queued snapshot survives a power cut.
+
+🔄 *(2026-11-28)* How the queue reads — a covered snapshot is part of a run, never *waiting*: [a-covered-snapshot-reads-as-part-of-a-run](#a-covered-snapshot-reads-as-part-of-a-run).
 
 ---
 
@@ -471,3 +477,131 @@ It follows [the-speed-audits-old-findings-are-fixed-smallest-first](#the-speed-a
 ✅ Built 2026-11-26 (#138) — **rack detail: kept.** The shelf's owners' `TeamByIds` starts inside the shelf's own read the moment its `ProductByIds` answers (`startShelfTeams` in `features/racks/queries.ts`: a `prefetchQuery` of `useShelfTeams`' own `teamsByIdsQuery` entry — the same key, `referenceQuery` window and retries — never awaited), so the lines and their product names still commit together exactly when they did (#120), the team names after on the honest `Team #<id>`, and the hook joins the read already out. The speed audit (`san audit frontend --screen`, 4 runs before and 4 after, each beside a live e2e run — counts only, so the figures are the runs' request start/end times, warm medians): chain depth 3 → 3 (`TeamByIds` still needs the products' answer), duplicates 0 → 0, screen requests 7 → 7, after the save 5 → 5; RackStock's start → TeamByIds' answer 327 → 236 ms (cold 468 → 313); the products' answer → the owners' request 252 → 174 ms (cold 180 → 64). What is left of that hop is not the shelf's: the main thread busy with the page's own rendering (≈ 100–210 ms) — every answer landing in it waits, Riwayat's names too — and the owners' request now leaves the moment it ends (1–2 ms before Riwayat's names; before, 95–120 ms after them: the shelf's own commit). Story *Owners asked with the names* (`pages/rack-detail/stories/Shelf.stories.tsx`: `TeamByIds` is asked before any shelf row is on the page; with its answer held the rows draw named, each team on `Team #<id>`; asked once) — red on the pre-slice file and on 3 mutation checks (never started, the lines waiting for it, another key). **Batch list and batch detail: not built — nothing to start earlier.** Their owners' `TeamByIds` already leaves from inside the very function that receives the products' answer (`useWarehouseBatches`; `useBatchDetail`'s read around the batch), with no render between: a prefetch would go out at the same instant, and taking the owners out of the rows' answer would change when the rows draw and how fresh the owners are. Measured on the unchanged code, before → after: batches — the products' answer → the owners' request 52 → 54 ms (main-thread time inside that one function), BatchList's answer → TeamByIds' answer 206 → 194 ms (what P1 would remove; its ProductByIds alone leaves 108–232 ms after BatchList answers, the same main thread), span 261 → 261 ms; batch detail — 6 → 4 ms, BatchDetail's answer → TeamByIds' answer 58 → 51 ms (P3), span 103 → 118 ms (noise). `san audit frontend --files` (the 14 screens the changed files reach): 0 to fix.
 
 🔄 *(2026-11-26)* **The probe's result, and the owner's answer** — owner (Heri), `revamp_dev`'s desktop chat: *"A"*, as recommended — to: after #138 (rack detail kept: first request → owners' answer 327 → 236 ms; the batch list and batch detail already sent the owners' read the moment the products answered), build the combined server reads? What was left: P1 batch list ~190 ms from BatchList's answer to the owners' answer, most of it the page drawing before ProductByIds is even asked (108–232 ms), which a server read would not remove — only the owners' column could show sooner; P2 rack shelf 236 ms after the probe, 100–210 ms of it page drawing; P3 batch detail ~50 ms in all. A: don't build them, record the figures and close; B: build P1 only; C: build all three. **The verdict:** the server reads P1–P3 are not built; this question is closed with these figures (`D:/hermes/profiles/revamp_dev/cache/scratch/s138/report.md`). What is left of those waits is page render time, not the wire.
+
+---
+
+## the-e2e-specs-sit-in-the-acceptances-folders
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-28): *"lets discuss about e2e test code"*, then *"readability and folder structure"*, then *"A"*, **as recommended** — to: the folder layout of `frontend/e2e/`? Today one flat folder holds 197 specs, 15 helper files, the three run lists and the fixtures, under three naming styles (104 `<feature>_<role>_wants_to_<action>`, 50 sentences `the_…`, 43 older names such as `orders`, `bundles`), and the specs do not follow the 8 feature folders of `docs/acceptances/`. A: folders that match `docs/acceptances` (`e2e/inventory/`, `e2e/settlement/`…, plus `e2e/shared/` for the helpers), with one naming style everywhere, `<feature>_<role>_wants_to_<action>` — it costs a `san` change (`san` reads only `frontend/e2e/*.spec.ts`), a check of the ~20 specs named to sort after `orders.spec.ts` / `statement.spec.ts` (specs run in file-name order, and folders change it), the move, and one full run; B: stay flat and rename only — every file gets its feature prefix so related specs sort side by side; no `san` folder change, but the run lists and reports are renamed, still one full run; C: keep the files where they are and improve only what is inside them (titles, opening comments, long tests, copied helpers).
+
+**The verdict.**
+
+| | |
+| --- | --- |
+| folders | `frontend/e2e/<big feature>/` — the 8 of `docs/acceptances/`: analytic, balance, financial_account, inventory, product, settlement, supplier, teams |
+| helpers | `frontend/e2e/shared/` — the 15 helper files |
+| names | one style for every spec: `<feature>_<role>_wants_to_<action>.spec.ts` — the 93 in another style are renamed |
+| what it takes | `san` reads the specs in the folders first, the ~20 sort-after specs are checked, then the move — proven by one full run |
+
+*(Not asked — the build's defaults:)* `<feature>` is the acceptance's small-feature file, so `inventory/order.md`'s cancel lives in `e2e/inventory/order_selling_wants_to_cancel.spec.ts` and a folder's specs sort by small feature; a spec covering several WHENs takes its main one's name; the few specs no acceptance folder holds (sign-in, profile, language) go in `e2e/app/`; the run lists (`smoke.txt`, `affected.txt`, `coupled.txt`) stay at the root of `e2e/` and name `<folder>/<file>`; the fixtures stay in `e2e/fixtures/`. The move is the tester's ([the-tester-writes-the-e2e-specs](#the-tester-writes-the-e2e-specs) — `frontend/e2e/` is its), one pass while no snapshot is queued; as an e2e helper change it makes the full run due ([the-full-e2e-waits-for-a-measured-yes](#the-full-e2e-waits-for-a-measured-yes)).
+
+*(Still under discussion, not decided here: the helpers copied inside specs, the test titles, the opening comments, the long tests.)*
+
+⛔ Not built — backlog #161, #162.
+
+🔄 *(2026-11-28)* The copied helpers — decided next: [a-helper-lives-once-in-e2e-shared](#a-helper-lives-once-in-e2e-shared).
+
+🔄 *(2026-11-28)* Titles, opening comments, `orders.spec.ts` — decided next: [a-spec-reads-as-its-report-and-orders-spec-is-split](#a-spec-reads-as-its-report-and-orders-spec-is-split).
+
+🔄 *(2026-11-28)* The fixed sleeps — decided last, the discussion closed: [a-wait-for-nothing-is-one-shared-helper](#a-wait-for-nothing-is-one-shared-helper).
+
+✅ Built 2026-11-28 (#161, P1 — `san` only: every `san test` part lists `frontend/e2e/**/*.spec.ts`, each spec keyed by its path under `e2e/` (`inventory/order_selling_wants_to_cancel.spec.ts`; a flat one stays `orders.spec.ts`); the helpers are read at the root and in `e2e/shared/`, each import resolved from its own folder; `smoke.txt` / `affected.txt` / `coupled.txt` name `<folder>/<file>` (a line naming a moved spec by its old path is refused with the new one; a spec in `shared/` or `fixtures/` is refused); batches in Playwright's folder order, `orders.spec.ts` alone and the restock family by file name in any folder; the flat tree plans and traces byte for byte as before — [the e2e layout](tools/san.md#the-e2e-layout-san-test-reads); the move is #162)
+
+---
+
+## a-helper-lives-once-in-e2e-shared
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-28): *"A"*, **as recommended** — to: where do the helpers copied into each spec go? Opening a spec, the reader passes 113 lines on average before the first test (one spec in ten 353 or more), mostly a long comment and copied helper code: `useTeam` sits word for word in 51 specs, `login` in 30 identical copies (46 in all, 10 variants), `call` in 15 identical copies (54 in all, 14 variants); each spec's own `seed` differs every time, so it stays in its spec. A: into `e2e/shared/` during the #162 move — identical copies become one shared helper, copies that drifted apart are compared and merged only where they really do the same thing, new specs import from `shared/` instead of copying; it rides #162's full run, no extra run; B: only new specs use the shared helpers, the old copies stay; C: keep copying as today. Either way the existing rule stays: a later change to a shared helper still makes the full run due.
+
+**The verdict.**
+
+| | |
+| --- | --- |
+| identical copies | one helper in `frontend/e2e/shared/`, every spec importing it |
+| copies that drifted | compared; merged only where they do the same thing — a copy that does something else stays in its spec, under a name that says what |
+| a spec's own ground (`seed`) | stays in its spec |
+| new specs | import from `shared/`, never copy |
+| when | in the same pass as the folder move ([the-e2e-specs-sit-in-the-acceptances-folders](#the-e2e-specs-sit-in-the-acceptances-folders)), proven by its one full run |
+
+A later change to a shared helper still makes the full run due — [the-full-e2e-waits-for-a-measured-yes](#the-full-e2e-waits-for-a-measured-yes), unchanged.
+
+⛔ Not built — backlog #162.
+
+---
+
+## a-spec-reads-as-its-report-and-orders-spec-is-split
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-28): *"B"* — to: the titles and opening comments inside the specs? 421 of 918 titles are built in a loop (one test per role, `` `${r.given} record expense` ``), 212 of them with a named constant the report spells out and the file does not (`${C6}`); the opening comment runs 26 lines at the median, 53 for one spec in ten, 87 at most, much of it *how each then is read* above all the code; long tests are already split into named steps (`test.step` ×1,195 in 130 specs), only 17 past 150 lines; `orders.spec.ts` is one serial chain of 29 tests in 2,026 lines, each building on the one before, which is why `san` runs it alone. A (recommended): in the #162 pass, no extra full run — each constant's text written into the title so a report title can be searched straight to its test (the per-role loop stays), the opening comment a short header (what the spec covers + a link to its acceptance file), each *how it is read* paragraph moved down above the step it explains, `orders.spec.ts` left as it is; B: A, plus splitting `orders.spec.ts` into independent specs that each set up their own data, as `restock.spec.ts` was split — a bigger pass, and its run-alone rule goes away; C: leave titles and comments as they are.
+
+**The verdict.**
+
+| | |
+| --- | --- |
+| a title | holds its own words — no named constant in it; a report title searched in the folder finds its test. The per-role loop stays (`${r.given}` is the role) |
+| the opening comment | a short header: what the spec covers, and a link to its acceptance file |
+| *how a then is read* | above the step that reads it, not at the top |
+| `orders.spec.ts` | split into independent specs, each seeding its own ground in `beforeAll` (as `restock.spec.ts` was, #51), each proven alone; the run-alone rule for it (`aloneSpecs` in `tools/san/test_runner.go`) goes |
+
+*(Not asked — the build's defaults:)* each of the 29 tests goes to the folder and name of its own WHEN (the label to `inventory/`, the settlement report to `settlement/`, the analytic counts to `analytic/` …); a test no longer needed as a step for the next is kept as a test, none dropped — only its `setup:` steps become each spec's own ground; the ~10 specs named to sort after `orders.spec.ts` are re-checked, and where the sort no longer matters it is no longer needed; it rides the same full run as #162.
+
+⛔ Not built — backlog #162, #163.
+
+---
+
+## a-wait-for-nothing-is-one-shared-helper
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-28): *"A"*, **as recommended** — to: how are the e2e's fixed sleeps (`waitForTimeout`, 15: 14 in specs, 1 in a helper) handled? 10 prove that nothing happened — a disabled button pressed sends nothing, no money posted — by waiting 0.5–3 s, a few five times over 10 s: under heavy load a late event landing after the wait lets the test pass while the app is wrong, and there is no signal to wait on, so the wait is the usual way; 2 are clock waits (1.1 s, 1.5 s) so two records get different seconds for a newest-first or date-range check — needed; 3 are plain UI waits (calendar paging, after closing a tab) that can wait for what should appear instead. Together a few minutes at most of the 3h22m run. (Flakes are rare — 2 in the last 40 tester reports, both a slow page or toast, green alone — plus backlog #54.) A: in the #162 pass — the 3 UI waits become waits for what should appear, the 10 *nothing happened* waits use one shared helper in `shared/` with one documented length, the 2 clock waits stay, nothing in the backend; B: A, plus a test-only backend signal for *every event has been delivered*, so the *nothing happened* checks wait on it instead of a fixed time — dev-bot work; C: leave the sleeps as they are.
+
+**The verdict.**
+
+| | |
+| --- | --- |
+| a UI wait (3) | waits for what should appear — the calendar's month, the page's URL — never a fixed time |
+| *nothing happened* (10) | one helper in `frontend/e2e/shared/`, one documented length, its name saying what it proves; no spec writes its own `waitForTimeout` for it |
+| a clock wait (2) | stays — two records need different seconds — with a comment saying so |
+| the backend | unchanged: no *every event delivered* signal |
+
+*(Not asked — the build's default:)* the helper's length is the longest the specs use today (10 s of repeated reads), so no check becomes weaker than it is.
+
+*(Context, not a choice: of the 13 expected failures (`test.fail`), 2 are app bugs already built (#157, #158 — they pass once that snapshot is green), 2 are broken-unit acceptance rows decided not to be built, 9 are acceptance rows that disagree with a business decision — fixed in the acceptance files, not the e2e code; the tester names each in its reports.)*
+
+This closes the e2e-code discussion (readability, folders, helpers, reliability): #162 waits only for #161.
+
+⛔ Not built — backlog #162.
+
+---
+
+## a-covered-snapshot-reads-as-part-of-a-run
+
+> Owner (Heri), in `default`'s desktop chat (2026-11-28): *"i clarify test queue flow work, is it 1 queued, 1 run test, 2 queued, 3 queued, 1 test finish, 2 run test, 2 test finish, 3 run test, 3 test finish. is that true ?"* — answered: one run at a time, but the newest queued snapshot is tested and covers the older ones ([the-tester-listens-for-snapshots](#the-tester-listens-for-snapshots)); then *"what about 1 queued, 1 running, 2 queued, 3 queued, 1 finish, 2 stale & delete, 3 running. ?"* — answered: that is today's flow except that 2 is not deleted: it stays queued until 3's report and then moves to `refs/e2e/done/` with it, because its ref carries its hand-off note (the tester writes 2's checks from it) and its backlog row names it; then *"A"*, **as recommended** — to: A: keep the flow, fix the display — a covered snapshot reads as part of a run, not *waiting*; B: move 2 to `done/` the moment 3 starts, marked *covered by 3*; C: delete 2 (his version).
+
+**The verdict.** The flow is unchanged. A queued snapshot reads as one of:
+
+| state | what it means |
+| --- | --- |
+| 🔄 testing | the run under way is on it |
+| ↳ in this run | older than the one being tested — covered by that run's report |
+| ⏳ next | the newest queued — tested when the current run ends |
+| ↳ next run | older than *next* — covered by its run |
+
+Never *waiting* alone. Both bots' status replies use these words.
+
+✅ Built 2026-11-28 — `critical-projects/scripts/e2e_snapshot.py --list` prints the queue in these states (the run is the worktree's snapshot while `.busy` is newer than the boot; `--list --raw` keeps the old ref list), and the e2e lane's status recipe reads them (`references/revamp-e2e-lane.md`).
+
+---
+
+## san-test-keeps-one-html-report-the-last-runs
+
+> Owner (Heri), in revamp_tester's desktop chat (2026-11-28 ~14:45): *"can we add html report ?"* — asked: A one HTML report per run (merged from its batches) · B one per batch · C only when something fails — answer, none of them: *"im just need one report, no need per run, it taking much space"*; a moment later: *"can report add to san, so san test report-html"*. (Relayed by the tester's note `e2e_report/tester/20261128-144500-note-one-html-report.md`.)
+
+**The verdict.** `san test` keeps **one** Playwright HTML report — the last run's, whichever run and whoever ran it — and every run replaces it.
+
+| | |
+| --- | --- |
+| every run | smoke, `affected --run`, `full`, `accept-run`, local and on the e2e PC: each batch adds the blob reporter beside today's `--reporter=line,json`, its blob in the run folder for the run's length only |
+| at the run's end | `npx playwright merge-reports --reporter html` of that run's blobs into `e2e_report/html.new/`, then swapped for `e2e_report/html/` — a run killed mid-way leaves the last good report, never half of one; the blobs deleted; nothing kept per run. A remote run merges on the PC and copies it back with the rest |
+| what it holds | failed tests' trace and video (`retain-on-failure`, as today); a green run's report stays small; `run.txt` beside it — run id, kind, commit, when, green or red |
+| where | ONE place for the repo: the main checkout's `e2e_report/html/` (gitignored already); the tester's worktree finds it as it finds `development.yaml` — the tester's reading of *"one report"*, the owner may correct it |
+| `san test report-html` | prints `run.txt`, serves the report (`playwright show-report` — the trace viewer needs http) and opens the browser; no report yet → says so; `--port` and nothing else. `docs/tools/san.md` names it |
+
+✅ Built 2026-11-28 (#165, `san` only: every batch of smoke, `affected --run`, `full` and `accept-run` — live tree, `--isolated`, parallel workers, the e2e PC — runs `--reporter=line,json,blob`, its blob `blob/<batch>.zip` in the run's folder through `PLAYWRIGHT_BLOB_OUTPUT_FILE` (the installed 1.61.1's `…_OUTPUT_DIR` empties its folder first); at the run's end `merge-reports --reporter html` into the MAIN checkout's `e2e_report/html.new/` with `run.txt`, swapped in whole under `e2e_report/html.lock` (the later swap wins), the blobs deleted; a failed or incomplete merge, an interrupted run or one with no blob keeps the last good report with a `⚠` line, the run's verdict unchanged; a run on the e2e PC merges there and its `html/` is copied back and swapped in here; `san test report-html [--port N]` prints `run.txt` and serves it — [test report-html](tools/san.md#test-report-html). The first real merged report is the tester's first run on the snapshot)

@@ -12,6 +12,8 @@ Users & Role System, Documents, region, shipping, expense.
 | What shipped | What it means for a person |
 | --- | --- |
 | **Team code and product tags are tested** | the tester ran everything from #144 and #147–#152 green: a selling team can change its code, its products follow, each warehouse holding them reprints the labels, an old sticker still scans, and products carry tags; the restock form points to what is missing |
+| **Stock and placement history read right; CS sees no supplier buttons it cannot use** | on the warehouse product page the Batch filter names a batch by the same number as its column, and Placement History lists the stock received onto a rack as well as the moves between racks; on the Suppliers page a CS no longer sees New, Edit or Delete, which the server refuses them anyway |
+| **The supplier page offers a CS no edit it cannot make** | a CS still reads a supplier's details, stores, figures and statistics, but no longer sees Edit, Delete or the store buttons the server refuses them; an empty store list tells only those who can add a store to add one |
 
 **Next:** **Next:** the warehouse product page's two history bugs the tester found (#157, #158); the commit waits on your go.
 

@@ -84,7 +84,7 @@ The selling team places an order, and takes it back while it is still pending.
 <tr><td>cross team owes the selling team the fee</td><td>✅ ok</td></tr>
 <tr><td rowspan="1" valign="top">19</td><td rowspan="1" valign="top"><code>selling:all</code> wants to cancel an order<br>(status: processed · 1 product · own product · 1 warehouse)</td><td rowspan="1" valign="top">cancel order</td><td>cannot cancel order</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">20</td><td rowspan="2" valign="top"><code>selling:all</code> wants to cancel an order<br>(status: pending · 1 product · own product · 1 warehouse · opname running on its rack)</td><td rowspan="2" valign="top">cancel order</td><td>cancel refused</td><td>✅ ok</td></tr>
-<tr><td>message names opname, who started it and when</td><td>⬜ untested</td></tr>
+<tr><td>message names opname, who started it and when</td><td>✅ ok</td></tr>
 </table>
 
 ## draft

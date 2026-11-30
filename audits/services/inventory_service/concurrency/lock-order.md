@@ -6,7 +6,7 @@ even though nothing is currently unsafe: its value is being here **before** the 
 | | |
 | --- | --- |
 | Isolation | READ COMMITTED (Postgres default — nothing in this repo raises it) |
-| Last swept | 2026-11-19: the custom shipment's moves (backlog #88 P3) — see [Custom shipments — the moves](#custom-shipments--the-moves-2026-11-19) · 2026-11-16: `RestockRequestCreate` / `RestockRequestUpdate` — a resi or an Order ID held by one restock (inventory 00048) — see [A reference in use](#a-reference-in-use-2026-11-16) · 2026-11-13: `RestockReceivedCountCorrect` and `WarehouseTransferReceivedCountCorrect` (Koreksi Jumlah Terima) — see [Koreksi Jumlah Terima](#koreksi-jumlah-terima-2026-11-13) · 2026-11-12: every stock writer's report rows (the four inventory metrics) — see [The stock reports are every stock transaction's last locks](#the-stock-reports-are-every-stock-transactions-last-locks-2026-11-12) · 2026-11-12: `BatchRevalue` (Koreksi Harga) — see [Koreksi Harga](#koreksi-harga-2026-11-12) · 2026-11-09: `OrderTransactionReturn` (backlog #40, an accepted return back on the shelf) — see [An order comes back on its return](#an-order-comes-back-on-its-return-2026-11-09) · 2026-11-04: the `OrderCancelled` listener and `StockLockCheck` (backlog #10 slice 4) — see [A cancelled order released on its event](#a-cancelled-order-released-on-its-event-2026-11-04) · 2026-11-04: the `InventoryTxCancel` listener (backlog #10 slice 3) — see [Order takes and their release](#order-takes-and-their-release-2026-11-04) · 2026-10-07: the restock supplier check became a supplier_service RPC (an earlier sweep, 2026-08-20, added the SETTLEMENT tables) |
+| Last swept | 2026-11-28: the supplier's running sold totals — every take's and rollback's last locks (backlog #116, inventory 00066) — see [The supplier's running sold totals are the last locks](#the-suppliers-running-sold-totals-are-the-last-locks-2026-11-28) · 2026-11-19: the custom shipment's moves (backlog #88 P3) — see [Custom shipments — the moves](#custom-shipments--the-moves-2026-11-19) · 2026-11-16: `RestockRequestCreate` / `RestockRequestUpdate` — a resi or an Order ID held by one restock (inventory 00048) — see [A reference in use](#a-reference-in-use-2026-11-16) · 2026-11-13: `RestockReceivedCountCorrect` and `WarehouseTransferReceivedCountCorrect` (Koreksi Jumlah Terima) — see [Koreksi Jumlah Terima](#koreksi-jumlah-terima-2026-11-13) · 2026-11-12: every stock writer's report rows (the four inventory metrics) — see [The stock reports are every stock transaction's last locks](#the-stock-reports-are-every-stock-transactions-last-locks-2026-11-12) · 2026-11-12: `BatchRevalue` (Koreksi Harga) — see [Koreksi Harga](#koreksi-harga-2026-11-12) · 2026-11-09: `OrderTransactionReturn` (backlog #40, an accepted return back on the shelf) — see [An order comes back on its return](#an-order-comes-back-on-its-return-2026-11-09) · 2026-11-04: the `OrderCancelled` listener and `StockLockCheck` (backlog #10 slice 4) — see [A cancelled order released on its event](#a-cancelled-order-released-on-its-event-2026-11-04) · 2026-11-04: the `InventoryTxCancel` listener (backlog #10 slice 3) — see [Order takes and their release](#order-takes-and-their-release-2026-11-04) · 2026-10-07: the restock supplier check became a supplier_service RPC (an earlier sweep, 2026-08-20, added the SETTLEMENT tables) |
 
 ---
 
@@ -345,6 +345,51 @@ The race suites that commit (`ledgerTables`, selling's `orderRaceTables`) wipe b
 
 ```sh
 go test -tags raceaudit -p 1 -count=1 -run 'TestRace_StockReport' -v ./backend/services/inventory_service/inventory_v1/
+```
+
+## The supplier's running sold totals are the last locks (2026-11-28)
+
+[a-supplier-keeps-running-sold-totals](../../../../docs/business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals)
+(backlog #116 P1, inventory `00066`): `inventory_ledgers.StockTransaction` upserts `inventory_supplier_sold_totals` from the
+transaction's `order` batch rows — the take's (`OrderTransactionCreate`) and its rollback's (`releaseByKey`:
+`OrderTransactionRelease`, the `InventoryTxCancel` and `OrderCancelled` listeners). Every other stock writer writes no
+`order` row and takes no totals lock. The report's statements become:
+
+| order | statement | rows, in order |
+| --- | --- | --- |
+| 1 | the door report (restock / return accepts only) | as before |
+| 2 | the change report | as before |
+| **3** | `INSERT … ON CONFLICT DO UPDATE … RETURNING` into `inventory_supplier_sold_totals` (a transaction with `order` rows of a batch naming a supplier) | keys sorted (supplier, store, product, warehouse) |
+| **4** | `UPDATE inventory_supplier_sold_totals` — the *Pesanan terakhir* re-read (a rollback that removed some key's last order only) | rows the upsert already holds, keys sorted |
+
+So `OrderTransactionCreate`'s and `releaseByKey`'s rows above gain, after **→ door report → change report**, **→ sold
+totals (→ the re-read)**. Nothing locks anything after them.
+
+**No cycle.** A totals row's key is (supplier, store, product, warehouse): the transactions sharing one touch the same
+product's rows in one warehouse, and a take locks EVERY rack row of its products there (`LockRacks`) while a rollback
+locks the rack rows its take wrote — so a take and a rollback of one key always queue on a rack row first, and two
+takes on the batches. Two ROLLBACKS of one key whose takes drew disjoint batches and racks meet first on the day's change
+row — or, on different days, on the totals row itself. Every transaction takes its totals rows after all its report rows
+and in one key order, and holds nothing it would wait for after them, so they queue and never cross.
+
+**Why the re-read is a statement of its own.** Under READ COMMITTED each statement reads a snapshot taken when it
+STARTS. The upsert may wait for the key's row (another rollback holding it); a re-read inside the upsert would use the
+snapshot taken before that wait and miss the order rows the other transaction committed — bringing a rolled-back order
+back as the last. Run after the upsert, over a row this transaction already holds, the re-read waits on nobody and its
+snapshot is taken after every transaction that touched the row committed; a take still in flight upserts after it and
+raises the figure itself (`GREATEST`).
+
+| Claim | Proof |
+| --- | --- |
+| Take × rollback × take of one key at once (A and B timed before the older takes they race, the rollbacks' takes on disjoint batches and racks), on a day each and on one clock: every grain equals the old netting after every round, A and B counted once each, nothing lost | `TestRace_SoldTotals_TakeRollbackTakeOnOneKey` — 12 rounds, 4/4 ok each, 0 deadlocks |
+| A rollback committing while another waits on the key's totals row is seen by the waiter's re-read | `TestInterleave_SoldTotals_ARollbackCommittingBeforeTheRereadIsSeen` — R1 parked after its re-read holding the row, R2 proved waiting on it in `pg_stat_activity`, R1 commits: the last order is the one still standing (T3), not R1's rolled-back T1 |
+| The totals are the transaction's last statements but the re-read, keys in order | `TestSoldTotals_TheTotalsAreTheLastLocksInKeyOrder` (statement log of a 3-key take and its rollback) |
+
+The race suites that commit (`ledgerTables`, selling's `orderRaceTables`, the take probe's `takeLatencyTables`) wipe the
+totals table too.
+
+```sh
+go test -tags raceaudit -p 1 -count=1 -run 'TestRace_SoldTotals|TestInterleave_SoldTotals' -v ./backend/services/inventory_service/inventory_v1/
 ```
 
 ## The warehouse link names its owner (2026-11-15)
