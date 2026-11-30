@@ -120,8 +120,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-21
 
-- `selling:all` · `warehouse:all` wants to know where the money is · [open accounts](financial_account/account.md#accounts) (6 thens: ✅ 6)
-- `selling:all` · `warehouse:all` wants to know where the money is · [filter accounts](financial_account/account.md#accounts) (5 thens: ✅ 4, ⬜ 1)
+- `selling:all` · `warehouse:all` wants to know where the money is · [open menu `Accounts ▸ Accounts`](financial_account/account.md#accounts) (6 thens: ✅ 6)
 - `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to add an account · [create account](financial_account/account.md#set-up) (9 thens: ✅ 9)
 - `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to fix an account's details · [edit account](financial_account/account.md#set-up) (1 then: ✅ 1)
 - `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to close an account · [archive account](financial_account/account.md#set-up) (2 thens: ✅ 2)
@@ -228,3 +227,8 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `root:administrator` wants to set a warehouse's hours · [set receiving hours](teams/warehouse_hours.md#set-up) (4 thens: ✅ 4)
 - `selling:all` wants to create an order · [create order](teams/warehouse_hours.md#order-warning) (7 thens: ✅ 7)
 - `selling:owner` · `selling:admin` wants to stop buying from a supplier · [delete supplier](supplier/manage.md#delete) (6 thens: ✅ 6)
+
+## 2026-11-30
+
+- `selling:all` · `warehouse:all` wants to know where the money is · [`FinancialAccountService/FinancialAccountOverview`](financial_account/account.md#accounts) (3 thens: ⬜ 3)
+- `selling:all` · `warehouse:all` wants to know where the money is · [`FinancialAccountService/FinancialAccountList`](financial_account/account.md#accounts) (7 thens: ⬜ 7)

@@ -40,6 +40,8 @@ stateDiagram-v2
 | rule | |
 | --- | --- |
 | [one-row-per-then](#one-row-per-then) | an HTML table `id`, `given`, `when`, `then`, `status`: a given has one when, a when has many thens, each then its own row, id, given and when spanning them |
+| [the-seed-comes-before-the-givens](#the-seed-comes-before-the-givens) | a `## seed` before the first table: every item in `<code>`, named by number (`team: Selling 1`, `account: Account 1`), an account at Rp 0 |
+| [e2e-tests-one-role](#e2e-tests-one-role) | a `test` right of the given, one per when, as two columns `type` and `role` — `e2e`, `integration` or `unittest`, set by the owner: e2e tests one role of the given as the example, integration and unittest every role it names |
 | [given-is-who-wants-what-in-which-case](#given-is-who-wants-what-in-which-case) | one actor that CAN, what they want, and the case — every fact its thens rest on: `selling:all` wants to restock<br>(2 products · 1 warehouse · operational account · no shipping cost) |
 | [when-is-one-action](#when-is-one-action) | the action alone, in lowercase: `create restock`, `accept restock` |
 | [every-candidate-is-listed](#every-candidate-is-listed) | the agent lists every candidate then, including the ones it would leave out |
@@ -72,6 +74,52 @@ The **id numbers the givens** 1, 2, 3 … down the file, across its sections, so
 - ⚠ **`rowspan` is the number of its thens.** A then added or removed changes it, or every row below shifts a column.
   A given with one then has no `rowspan`. A spanning cell is `valign="top"`, so the given reads beside its first then.
 - Inside the table markdown is not read: a backtick is `<code>`, a link is `<a href="…">`.
+
+## the-seed-comes-before-the-givens
+
+🆕 *(2026-11-30, owner)* A **`## seed`** before the first table lists what every given starts from, in a team of its own.
+
+- **Each item is `<code>`, with no description**: `team: Selling 1` · `role:owner` · `shop: Shop 1`,
+  `account: Account 1` · `bank BCA` · `Rp 0`.
+- **Named by number, never a made-up name** — `Shop 1`, not Melati, which reads like a fact of the case. A team is
+  named by its type: `Selling 1`, `Warehouse 1`.
+- **A seed account opens at Rp 0.** Its balance is the case's, so a total a then names is set by the given, not the seed.
+- **The case adds only what differs**, naming the seed's items in `<code>`: `(<code>Account 1</code> −Rp 50.000)`.
+
+First laid in [financial_account/account.md](financial_account/account.md#seed).
+
+## e2e-tests-one-role
+
+🆕 *(2026-11-30, owner)* A **`test`** right of the given says which kind of test checks a when, and as whom. Its header
+is two rows: `test` over its two columns, **`type`** (`e2e`, `integration` or `unittest`) and **`role`** (the team type
+and role it runs as). **Each when has its own test**, both cells spanning that when's thens, and the when follows it.
+The owner sets it; the agent never fills it in.
+
+| test type | roles it tests |
+| --- | --- |
+| `e2e` | **one** role the given names, as the example |
+| `integration` · `unittest` | every role the given names |
+
+- **The team type and role sit in the test's `role`**, beside its `type` — because which roles are tested depends on
+  the type. The given keeps what is wanted and the case.
+- **A filter has no `e2e`** — it is checked on the RPC that filters, as `unittest`. In the case it reads
+  `filter <name>: <code>value</code>`: `filter search: <code>Account 1</code>`, `filter type: <code>digital wallet</code>`,
+  a switch `filter operational only: <code>on</code>`.
+- **Both are `<code>`**: `<code>e2e</code>`, `<code>selling:owner</code>`. Several roles go one per line, `<br>` between
+  them — never ` · `.
+- **A given has one when per test type, and the when names what it acts on, with no prefix.** On the screen it is what
+  is done there, a menu by its English path (`open menu <code>Accounts ▸ Accounts</code>`); a when that calls the RPC is
+  its service and method as the proto names them (`<code>FinancialAccountService/FinancialAccountOverview</code>`).
+
+```html
+<tr><th rowspan="2">id</th><th rowspan="2">given</th><th colspan="2">test</th><th rowspan="2">when</th><th rowspan="2">then</th><th rowspan="2">status</th></tr>
+<tr><th>type</th><th>role</th></tr>
+<tr><td rowspan="3">1</td><td rowspan="3">wants to know where the money is<ul><li><code>Account 1</code> Rp 1.000.000</li><li>…</li></ul></td><td rowspan="2"><code>e2e</code></td><td rowspan="2"><code>selling:owner</code></td><td rowspan="2">open menu <code>Accounts ▸ Accounts</code></td><td>total balance Rp 1.250.000</td><td>✅ ok</td></tr>
+<tr><td>bank, wallet and cash each with its own total</td><td>✅ ok</td></tr>
+<tr><td><code>unittest</code></td><td><code>selling:all</code><br><code>warehouse:all</code></td><td><code>FinancialAccountService/FinancialAccountOverview</code></td><td>total per type:<ul><li>bank Rp 1.000.000</li><li>…</li></ul></td><td>⬜ untested</td></tr>
+```
+
+The column is laid file by file, starting with [financial_account/account.md](financial_account/account.md#accounts).
 
 ## given-is-who-wants-what-in-which-case
 
@@ -106,6 +154,10 @@ The **id numbers the givens** 1, 2, 3 … down the file, across its sections, so
   `` `warehouse:owner` · `warehouse:admin` wants to correct a received count ``. A given per role would repeat every then.
 - **Only a role that CAN do it.** A refused role gets no row, and that includes a read-only role.
 - **Root is never written.** It passes every check, so writing it would repeat one global rule in every file.
+
+🔄 *(2026-11-30, owner)* **The actor moved into the test type, and a given has one when per test type.** The bullets above
+still say which roles are named; they are written under the test type instead of at the head of the given. This replaces
+*one given, one when*: [e2e-tests-one-role](#e2e-tests-one-role).
 
 ## when-is-one-action
 
@@ -157,6 +209,8 @@ a recommendation. The owner and the agent then decide together. The agent bases 
   until the owner says it has been checked. Only the thens the owner names are written `ok`.
 
 🔄 *(2026-11-20, owner "B")* **The tester sets the status from its green test results** — ✅ when the check passes for every role the given names, ❌ with its Errors entry when it fails on an app bug, 🚧 while the check is a `test.fail` for what is not built. The owner's own word always wins. This replaces the bullets above that keep a passing test at ⬜ and change a status only on the owner's instruction: [the-tester-sets-a-thens-status-from-its-green-results](../development_lifecycle_decision.md#the-tester-sets-a-thens-status-from-its-green-results).
+
+🔄 *(2026-11-30, owner)* **Every role is tested below e2e.** An `e2e` when is tested with one of the given's roles, as the example; `integration` and `unittest` test every role it names. This replaces *"tested with every role"* above for a when whose test type is `e2e`: [e2e-tests-one-role](#e2e-tests-one-role).
 
 ## acceptances-are-markdown
 
