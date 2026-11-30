@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useNavigate } from "react-router-dom";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { EXPENSE_TEAM, FIRST_NEW_EXPENSE_ID, expenseFixtures } from "../../../../.storybook/expenseFixtures";
 import { expenseCountForStory } from "../../../../.storybook/expenseStub";
 import { expectedBalance } from "../../../../.storybook/financialAccountFixtures";
+import { SPLIT_DAYS, dayOnTheTrigger, moveTheClock } from "../../../../.storybook/heldClock";
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { financialAccountClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { formatRupiah } from "../../../lib/money";
 import { ExpensesPage } from "../../expenses/index";
@@ -168,6 +170,70 @@ export const AWarehousesCapitalStaysHere: Story = {
     await waitFor(() => expect(canvas.getByTestId("account-detail-balance")).toHaveTextContent(rp(1_000_000)));
     await expect(firstRow(canvas)).toHaveTextContent("Capital in");
     await expect(expenseCountForStory(11n)).toBe(0);
+  },
+};
+
+// JAKARTA'S DAY, WHATEVER THE VIEWER'S CLOCK SAYS (a-table-date-is-short-and-every-time-is-wib, #167): Setor / Tarik Modal
+// opens on — and sends — the day the server files it under. Walked at two instants where a viewer's day is another one
+// (.storybook/heldClock.ts): at 00:30 WIB a UTC laptop is still on yesterday; at 23:30 WIB a Makassar one is on tomorrow,
+// which the server refuses as the future. In WIB the two never part — run it under STORIES_TZ=UTC and Asia/Makassar.
+export const CapitalOpensOnJakartasDay: Story = {
+  name: "Capital on Jakarta's day",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, expectedBalance["1301"]!);
+    const sent = spyOn(financialAccountClient, "financialAccountCapital");
+
+    try {
+      for (const [i, split] of SPLIT_DAYS.entries()) {
+        const restore = moveTheClock(split.at);
+        try {
+          await openCapital(canvas, BCA_OPS.id);
+          await expect(screen.getByTestId("capital-on")).toHaveTextContent(dayOnTheTrigger(split.jakartaDay));
+          await userEvent.type(screen.getByTestId("capital-amount"), "1000", { delay: 20 });
+          await userEvent.click(screen.getByTestId("capital-save"));
+
+          await waitFor(() => expect(sent).toHaveBeenCalledTimes(i + 1));
+          await expect(sent.mock.calls[i]![0].occurredOn).toBe(split.jakartaDay);
+          await waitFor(() => expect(screen.queryByTestId("capital")).toBeNull());
+        } finally {
+          restore();
+        }
+      }
+    } finally {
+      sent.mockRestore();
+    }
+  },
+};
+
+// The same rule on Match Balance: the as-of day it opens on, and sends, is Jakarta's (an agreeing count, so no note).
+export const MatchOpensOnJakartasDay: Story = {
+  name: "Match on Jakarta's day",
+  render: () => <AtBcaGaji />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, expectedBalance["1302"]!);
+    const sent = spyOn(financialAccountClient, "financialAccountReconcile");
+
+    try {
+      for (const [i, split] of SPLIT_DAYS.entries()) {
+        const restore = moveTheClock(split.at);
+        try {
+          await userEvent.click(canvas.getByTestId(`account-reconcile-button-${BCA_GAJI.id}`));
+          const actual = await screen.findByTestId("reconcile-actual");
+          await waitFor(() => expect(actual).toBeVisible());
+          await expect(screen.getByTestId("reconcile-as-of")).toHaveTextContent(dayOnTheTrigger(split.jakartaDay));
+          await userEvent.type(actual, "600000", { delay: 20 });
+          await userEvent.click(screen.getByTestId("reconcile-save"));
+
+          await waitFor(() => expect(sent).toHaveBeenCalledTimes(i + 1));
+          await expect(sent.mock.calls[i]![0].asOf).toBe(split.jakartaDay);
+          await waitFor(() => expect(screen.queryByTestId("reconcile")).toBeNull());
+        } finally {
+          restore();
+        }
+      }
+    } finally {
+      sent.mockRestore();
+    }
   },
 };
 

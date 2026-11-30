@@ -1036,6 +1036,9 @@ func dsnWithDB(dsn, name string) string {
 // templateSteps are the commands that make the template — e2e/global-setup.ts's own steps (reset, every service's
 // migrations in the contract order, the tiny region fixture, root's password), run once from the copy's backend/
 // against warehouse_test_tpl. A worker's setup then only clones it.
+//
+// The fixture REPLACES the regions: region_service's 00003 seeds the whole country into every migrated database
+// (the-regions-are-seeded-by-a-migration), and no spec may see 91.599 regions it did not ask for.
 func templateSteps(adminDSN, password string) [][]string {
 	dsn := dsnWithDB(adminDSN, templateDB)
 	san := []string{"go", "run", "../tools/san"}
@@ -1043,7 +1046,8 @@ func templateSteps(adminDSN, password string) [][]string {
 	return [][]string{
 		append(append([]string{}, san...), "db", "reset-test", "--name", templateDB, "--admin-dsn", adminDSN),
 		append(append([]string{}, san...), "migrate", "up-all", "--dsn", dsn),
-		append(append([]string{}, san...), "region", "load-seed", "--file", "../frontend/e2e/fixtures/regions.csv", "--dsn", dsn),
+		append(append([]string{}, san...), "region", "load-seed", "--file", "../frontend/e2e/fixtures/regions.csv", "--replace",
+			"--dsn", dsn),
 		append(append([]string{}, san...), "seed", "root", "--password", password, "--dsn", dsn),
 	}
 }

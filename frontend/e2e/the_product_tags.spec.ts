@@ -543,6 +543,9 @@ test.describe("product tags", () => {
       await expect(page.getByRole("alertdialog")).toContainText("1 product");
       await page.getByTestId("confirm-action").click();
       await expect(dialog.getByTestId(`product-tag-manage-row-${sys.id}`)).toHaveCount(0);
+      // The confirm closes first: an Escape pressed while it is still on its way out lands on it, not on Manage tags
+      // (the dialog stayed open once, affected run of #165 on the e2e PC, 11-29).
+      await expect(page.getByRole("alertdialog")).toBeHidden();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
 

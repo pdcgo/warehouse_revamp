@@ -13,6 +13,7 @@ import {
   WarehouseInfoUpdateResponseSchema,
   Weekday,
 } from "../../gen/warehouse/warehouse/v1/warehouse_info_pb";
+import { jakartaToday } from "../../lib/jakartaDay";
 import { SettingsPage } from "./index";
 
 // A WAREHOUSE'S OWN SETTINGS (the-warehouse-sets-its-own-hours-in-settings) — its Owner and Admin set the receiving
@@ -73,11 +74,9 @@ function lastCall<T>(method: unknown): T {
   return calls[calls.length - 1]![0]!;
 }
 
-/** Today in the browser's calendar, yyyy-mm-dd — the day the DatePicker opens on. */
+/** Jakarta's today, yyyy-mm-dd — the day a day's DatePicker marks and opens on (its calendar is Jakarta's, #167). */
 function todayIso(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return jakartaToday();
 }
 
 const meta = {

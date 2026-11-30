@@ -42,6 +42,10 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jak
 const ground = { seller: "", a: "", l: "", warehouse: "", w: "" };
 
 test.describe.configure({ timeout: 180_000 });
+// The browser keeps Jakarta's clock, as every person using the warehouse does: the Setor / Tarik Modal dialog
+// pre-fills the BROWSER's day while ExpenseList is asked for Jakarta's today. In the e2e PC's runner (UTC) the two
+// differ from 00:00 to 07:00 WIB, and the read found no row (affected run of #165, 02:34 WIB, 11-29).
+test.use({ timezoneId: "Asia/Jakarta" });
 
 // The real contract under the page's signed-in token; a refusal fails here, by name.
 async function rpc<T = Record<string, unknown>>(page: Page, method: string, body: unknown): Promise<T> {

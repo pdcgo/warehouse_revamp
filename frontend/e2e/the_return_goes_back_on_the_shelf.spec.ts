@@ -132,7 +132,7 @@ test("setup: a seller returning to its own return warehouse, an order of 4 shipp
   state.returnRack = (
     await ok(page, "inventory.v1.RackService/RackCreate", { teamId: state.returnWarehouse, code: `ret-a-${SUFFIX}` })
   ).rack.id;
-  const category = (await ok(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Return ${SUFFIX}` })).category
+  const category = (await ok(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Return Shelf ${SUFFIX}` })).category
     .id;
   const product = (
     await ok(page, "product.v1.ProductService/ProductCreate", {

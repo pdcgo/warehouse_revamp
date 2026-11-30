@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -83,6 +86,21 @@ func defaultRegionSeedPath() string {
 	return filepath.Join(root, "region_service", "db_migrations", "seed", "regions.csv")
 }
 
+// regionSeedMigrationName is region_service's generated migration holding every region of the seed CSV
+// (the-regions-are-seeded-by-a-migration): `build-seed` writes it, nothing else, and nobody edits it by hand.
+const regionSeedMigrationName = "00003_seed_regions.sql"
+
+// defaultRegionMigrationPath is where `build-seed` writes the seed migration, resolved against the repository root
+// like the CSV. "" when no checkout is found, which leaves the migration unwritten.
+func defaultRegionMigrationPath() string {
+	root, err := servicesRoot()
+	if err != nil {
+		return ""
+	}
+
+	return filepath.Join(root, "region_service", "db_migrations", regionSeedMigrationName)
+}
+
 func regionCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "region",
@@ -90,13 +108,19 @@ func regionCommand() *cli.Command {
 		Commands: []*cli.Command{
 			{
 				Name: "build-seed",
-				Usage: "download the PINNED wilayah + kodepos dumps and write the regions CSV seed " +
-					"(reproducible: same SHAs in, same CSV out)",
+				Usage: "download the PINNED wilayah + kodepos dumps and write the regions CSV seed and the migration " +
+					"generated from it (reproducible: same SHAs in, same bytes out)",
 				Flags: []cli.Flag{
 					&cli.StringFlag{
 						Name:  "out",
 						Usage: "output CSV path; defaults to the checked-in seed. A relative path is relative to your working directory",
 						Value: defaultRegionSeedPath(),
+					},
+					&cli.StringFlag{
+						Name: "migration",
+						Usage: "the seed migration generated from the CSV; defaults to region_service's " +
+							regionSeedMigrationName + ", written once and never rewritten — empty writes the CSV only",
+						Value: defaultRegionMigrationPath(),
 					},
 					&cli.StringFlag{
 						Name:  "wilayah-sha",
@@ -113,13 +137,18 @@ func regionCommand() *cli.Command {
 			},
 			{
 				Name: "load-seed",
-				Usage: "load the generated regions CSV into a database (idempotent upsert) — run " +
-					"after `migrate up --service region_service`",
+				Usage: "load a regions CSV into a database (idempotent upsert) — region_service's 00003 migration " +
+					"already holds the checked-in seed, so this is for a fixture (--replace) or a re-load by hand",
 				Flags: []cli.Flag{
 					&cli.StringFlag{
 						Name:  "file",
 						Usage: "path to the generated regions CSV; defaults to the checked-in seed. A relative path is relative to your working directory",
 						Value: defaultRegionSeedPath(),
+					},
+					&cli.BoolFlag{
+						Name: "replace",
+						Usage: "empty the regions table first, so it holds exactly the file's rows — how a test database swaps the " +
+							"migration's whole country for its few fixture rows. Refuses Production",
 					},
 				},
 				Action: loadRegionSeed,
@@ -132,17 +161,16 @@ func regionCommand() *cli.Command {
 // placeholders, comfortably under Postgres's 65.535-parameter ceiling.
 const regionInsertBatch = 1000
 
-// loadRegionSeed COPYs the generated CSV into `regions`.
+// loadRegionSeed upserts a regions CSV into `regions`.
 //
-// Why here and not inside the goose migration: Postgres runs in Docker and cannot read a host file,
-// so a server-side `COPY ... FROM '<path>'` in a .sql migration would not work; and a Go goose
-// migration would have to be registered into every binary that runs goose (the tool AND san_testdb),
-// which is a footgun the moment someone forgets the blank import. Loading reference data from a file
-// through the tool is the same shape as `seed categories`.
+// Every migrated database already HAS the checked-in seed: region_service's 00003 is generated from the same CSV
+// (the-regions-are-seeded-by-a-migration), so on such a database a load of that CSV writes nothing. What this command is
+// still for: a test database's fixture (`--replace` — the migration's 91.599 rows out, the fixture's few in), and a
+// re-load by hand.
 //
-// Idempotent: an upsert on the code, so re-running (or a later edition bump) updates names and adds
-// new rows in place. NOTE: a region REMOVED upstream is not deleted here — a full sync would need a
-// delete pass, which is only worth building when an edition bump actually drops one.
+// Idempotent: an upsert on the code that skips a row already holding these values, so re-running writes nothing and a
+// changed name is updated in place. NOTE: a region REMOVED upstream is not deleted here (without --replace) — a full
+// sync would need a delete pass, which is only worth building when an edition bump actually drops one.
 func loadRegionSeed(ctx context.Context, cmd *cli.Command) error {
 	rows, err := readRegionSeed(cmd.String("file"))
 	if err != nil {
@@ -155,7 +183,7 @@ func loadRegionSeed(ctx context.Context, cmd *cli.Command) error {
 	}
 	defer db.Close()
 
-	return loadRegions(ctx, db, target, rows)
+	return loadRegions(ctx, db, target, rows, cmd.Bool("replace"))
 }
 
 // readRegionSeed opens and parses the generated CSV.
@@ -169,28 +197,59 @@ func readRegionSeed(path string) ([]region, error) {
 	return readSeedCSV(file)
 }
 
-// loadRegions is the work of `region load-seed` on an already-open database — shared with
-// `dev setup`.
-func loadRegions(ctx context.Context, db *sql.DB, target string, rows []region) error {
+// loadRegions is the work of `region load-seed` on an already-open database — shared with `dev setup` (never
+// replacing) and the test templates (replacing: the migration's country out, the fixture in).
+func loadRegions(ctx context.Context, db *sql.DB, target string, rows []region, replace bool) error {
+	// Emptying the table is a test database's move. Production's address picker reads these rows, so it is refused
+	// there outright, as the dev seed is.
+	if replace && target == targetProduction {
+		return errors.New("region load-seed --replace empties regions — it refuses Production, whose address picker reads them")
+	}
+
 	fmt.Printf("loading %d regions into %s\n", len(rows), target)
 
 	started := time.Now()
 
 	// One transaction: a half-loaded country is worse than none, and the self-FK means order matters
-	// (the CSV is sorted by code, so parents land before their children).
+	// (the CSV is sorted by code, so parents land before their children). With --replace the emptying is in it too,
+	// so a failed load leaves the rows that were there.
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // rolled back only if Commit did not happen
 
+	if replace {
+		var had int
+
+		err = tx.QueryRowContext(ctx, `SELECT count(*) FROM regions`).Scan(&had)
+		if err != nil {
+			return err
+		}
+
+		// TRUNCATE, not DELETE: nothing outside region_service references a region (consumers snapshot, HARD RULE 3),
+		// and the self-FK is the table's own, so it empties in one step instead of a cascade per row.
+		_, err = tx.ExecContext(ctx, `TRUNCATE regions`)
+		if err != nil {
+			return err
+		}
+
+		fmt.Printf("emptied regions (%d rows)\n", had)
+	}
+
+	var written int64
+
 	for start := 0; start < len(rows); start += regionInsertBatch {
 		end := min(start+regionInsertBatch, len(rows))
 
-		err = insertRegionBatch(ctx, tx, rows[start:end])
+		var n int64
+
+		n, err = insertRegionBatch(ctx, tx, rows[start:end])
 		if err != nil {
 			return fmt.Errorf("inserting rows %d..%d: %w", start, end, err)
 		}
+
+		written += n
 	}
 
 	err = tx.Commit()
@@ -198,7 +257,8 @@ func loadRegions(ctx context.Context, db *sql.DB, target string, rows []region) 
 		return err
 	}
 
-	fmt.Printf("loaded %d regions in %s\n", len(rows), time.Since(started).Round(time.Millisecond))
+	fmt.Printf("loaded %d regions in %s — %d written, %d already held these values\n", len(rows),
+		time.Since(started).Round(time.Millisecond), written, int64(len(rows))-written)
 
 	return nil
 }
@@ -236,9 +296,10 @@ func readSeedCSV(file io.Reader) ([]region, error) {
 	return rows, nil
 }
 
-// insertRegionBatch upserts one batch. Empty parent_code / kode_pos become NULL — "no parent" and
-// "no postcode" are absences, not empty strings.
-func insertRegionBatch(ctx context.Context, tx *sql.Tx, batch []region) error {
+// insertRegionBatch upserts one batch and says how many rows it wrote. Empty parent_code / kode_pos become NULL — "no
+// parent" and "no postcode" are absences, not empty strings. A row already holding these values is skipped (the
+// WHERE), so a load over the same edition — on a database the seed migration already filled — writes nothing.
+func insertRegionBatch(ctx context.Context, tx *sql.Tx, batch []region) (int64, error) {
 	values := make([]string, 0, len(batch))
 	args := make([]any, 0, len(batch)*5)
 
@@ -255,11 +316,16 @@ func insertRegionBatch(ctx context.Context, tx *sql.Tx, batch []region) error {
 			parent_code = EXCLUDED.parent_code,
 			level       = EXCLUDED.level,
 			name        = EXCLUDED.name,
-			kode_pos    = EXCLUDED.kode_pos`
+			kode_pos    = EXCLUDED.kode_pos
+		WHERE (regions.parent_code, regions.level, regions.name, regions.kode_pos)
+			IS DISTINCT FROM (EXCLUDED.parent_code, EXCLUDED.level, EXCLUDED.name, EXCLUDED.kode_pos)`
 
-	_, err := tx.ExecContext(ctx, query, args...)
+	res, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
 
-	return err
+	return res.RowsAffected()
 }
 
 func nullIfEmpty(s string) any {
@@ -271,12 +337,14 @@ func nullIfEmpty(s string) any {
 }
 
 // buildRegionSeed is the whole pipeline: fetch both pinned dumps, parse them, join kode pos onto the
-// desa rows, verify the result hangs together, and write a deterministic CSV that #114's migration
-// loads. It is a documented, repeatable step — not a one-off manual import.
+// desa rows, verify the result hangs together, write a deterministic CSV, and generate region_service's seed migration
+// from that CSV (the-regions-are-seeded-by-a-migration). It is a documented, repeatable step — not a one-off manual
+// import.
 func buildRegionSeed(ctx context.Context, cmd *cli.Command) error {
 	wilayahSHA := cmd.String("wilayah-sha")
 	kodeposSHA := cmd.String("kodepos-sha")
 	out := cmd.String("out")
+	migration := cmd.String("migration")
 
 	fmt.Printf("region seed — %s\n", kepmendagriEdition)
 	fmt.Printf("  wilayah  %s@%s\n", wilayahSourceRepo, wilayahSHA[:12])
@@ -309,6 +377,22 @@ func buildRegionSeed(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
+	// The migration is checked BEFORE anything is written: a seed migration already in the tree that holds another
+	// edition is refused here, so a refused run leaves the CSV and the migration as they were.
+	var body []byte
+
+	if migration != "" {
+		body, err = renderRegionMigration(regions)
+		if err != nil {
+			return err
+		}
+
+		err = checkRegionMigration(migration, body)
+		if err != nil {
+			return err
+		}
+	}
+
 	err = writeCSV(out, regions)
 	if err != nil {
 		return err
@@ -316,7 +400,229 @@ func buildRegionSeed(ctx context.Context, cmd *cli.Command) error {
 
 	report(regions, postcodes, attached, out)
 
+	if migration == "" {
+		return nil
+	}
+
+	return writeRegionMigrationFromCSV(out, migration, body)
+}
+
+// writeRegionMigrationFromCSV renders the migration from the CSV AS WRITTEN — read back, exactly as
+// TestRegionSeedMigrationIsTheCSVInTheTree renders it from the checked-in file — and writes it, once. want is what the
+// same rows rendered before the CSV was written: the two must agree, or the CSV did not round-trip.
+func writeRegionMigrationFromCSV(csvPath, migration string, want []byte) error {
+	rows, err := readRegionSeed(csvPath)
+	if err != nil {
+		return err
+	}
+
+	body, err := renderRegionMigration(rows)
+	if err != nil {
+		return err
+	}
+
+	if !bytes.Equal(body, want) {
+		return fmt.Errorf("%s does not read back as the rows it was written from — the migration is not written", csvPath)
+	}
+
+	written, err := writeRegionMigration(migration, body)
+	if err != nil {
+		return err
+	}
+
+	if !written {
+		fmt.Printf("%s unchanged — it already holds this CSV (%d bytes)\n", migration, len(body))
+
+		return nil
+	}
+
+	fmt.Printf("wrote %s (%d bytes)\n", migration, len(body))
+
 	return nil
+}
+
+// regionMigrationBatch is how many rows one generated INSERT — and one DELETE of the down — carries: the loader's
+// batch, so every statement stays a few tens of KB and the file one row per line.
+const regionMigrationBatch = regionInsertBatch
+
+// renderRegionMigration is region_service's seed migration for these rows (the-regions-are-seeded-by-a-migration) —
+// generated, never hand-edited. Deterministic: the rows come sorted by code (the CSV's order) and nothing else goes in,
+// so the same CSV renders the same bytes on every machine.
+//
+//	Up    batched INSERT … ON CONFLICT (code) DO UPDATE, skipping a row that already holds these values — a database
+//	      `region load-seed` already filled changes nothing
+//	Down  deletes exactly the codes the Up inserts, children first (a child's code extends its parent's, so it sorts
+//	      after it: the codes walked backwards); 00001's down still drops the table
+func renderRegionMigration(rows []region) ([]byte, error) {
+	levels := map[int]int{}
+	withKodePos := 0
+
+	for _, r := range rows {
+		levels[r.Level]++
+
+		if r.KodePos != "" {
+			withKodePos++
+		}
+	}
+
+	var b bytes.Buffer
+
+	fmt.Fprintf(&b, "-- Code generated by `%s` from db_migrations/seed/regions.csv. DO NOT EDIT.\n", regionBuildSeedCommand)
+	b.WriteString("--\n")
+	fmt.Fprintf(&b, "-- Every region of the seed CSV: %d rows — %d provinsi, %d kabupaten/kota, %d kecamatan, %d desa/kelurahan\n",
+		len(rows), levels[1], levels[2], levels[3], levels[4])
+	fmt.Fprintf(&b, "-- (%d with a kode pos). Generated, never hand-edited: it is what the command above writes for that CSV,\n",
+		withKodePos)
+	b.WriteString("-- byte for byte (tools/san TestRegionSeedMigrationIsTheCSVInTheTree). A NEW edition of the regions is a\n")
+	b.WriteString("-- NEW migration, the next number; this one never changes once applied\n")
+	b.WriteString("-- (the-regions-are-seeded-by-a-migration, docs/technical/development/workflow_decision.md).\n")
+	b.WriteString("--\n")
+	b.WriteString("-- Up: batched INSERT ... ON CONFLICT (code) DO UPDATE that skips a row already holding these values, so a\n")
+	b.WriteString("-- database whose rows `san region load-seed` loaded before this migration existed changes nothing.\n")
+	b.WriteString("-- Down: deletes exactly the codes inserted here, children first. 00001's down still drops the table.\n")
+	b.WriteString("\n-- +goose Up\n")
+
+	for start := 0; start < len(rows); start += regionMigrationBatch {
+		end := min(start+regionMigrationBatch, len(rows))
+
+		b.WriteString("-- +goose StatementBegin\n")
+		b.WriteString("INSERT INTO regions (code, parent_code, level, name, kode_pos) VALUES\n")
+
+		for i, r := range rows[start:end] {
+			code, err := sqlLiteral(r.Code)
+			if err != nil {
+				return nil, err
+			}
+
+			parent, err := sqlLiteralOrNull(r.ParentCode)
+			if err != nil {
+				return nil, err
+			}
+
+			name, err := sqlLiteral(r.Name)
+			if err != nil {
+				return nil, err
+			}
+
+			kodePos, err := sqlLiteralOrNull(r.KodePos)
+			if err != nil {
+				return nil, err
+			}
+
+			sep := ","
+			if i == end-start-1 {
+				sep = ""
+			}
+
+			fmt.Fprintf(&b, "(%s,%s,%d,%s,%s)%s\n", code, parent, r.Level, name, kodePos, sep)
+		}
+
+		b.WriteString("ON CONFLICT (code) DO UPDATE SET\n")
+		b.WriteString("    parent_code = EXCLUDED.parent_code,\n")
+		b.WriteString("    level       = EXCLUDED.level,\n")
+		b.WriteString("    name        = EXCLUDED.name,\n")
+		b.WriteString("    kode_pos    = EXCLUDED.kode_pos\n")
+		b.WriteString("WHERE (regions.parent_code, regions.level, regions.name, regions.kode_pos)\n")
+		b.WriteString("    IS DISTINCT FROM (EXCLUDED.parent_code, EXCLUDED.level, EXCLUDED.name, EXCLUDED.kode_pos);\n")
+		b.WriteString("-- +goose StatementEnd\n")
+	}
+
+	b.WriteString("\n-- +goose Down\n")
+
+	for start := len(rows); start > 0; start -= regionMigrationBatch {
+		end := max(start-regionMigrationBatch, 0)
+
+		b.WriteString("-- +goose StatementBegin\n")
+		b.WriteString("DELETE FROM regions WHERE code IN (\n")
+
+		for i := start - 1; i >= end; i-- {
+			code, err := sqlLiteral(rows[i].Code)
+			if err != nil {
+				return nil, err
+			}
+
+			sep := ","
+			if i == end {
+				sep = ""
+			}
+
+			fmt.Fprintf(&b, "%s%s\n", code, sep)
+		}
+
+		b.WriteString(");\n")
+		b.WriteString("-- +goose StatementEnd\n")
+	}
+
+	return b.Bytes(), nil
+}
+
+// regionBuildSeedCommand is the command the generated migration names as its author.
+const regionBuildSeedCommand = "go run ./tools/san region build-seed"
+
+// sqlLiteral quotes s as a standard SQL string, a quote doubled (475 names carry an apostrophe). A value that could
+// break the file's one-row-per-line shape (a line break, a NUL) is refused rather than written.
+func sqlLiteral(s string) (string, error) {
+	if strings.ContainsAny(s, "\r\n\x00") {
+		return "", fmt.Errorf("region value %q holds a line break or a NUL — the seed migration cannot carry it", s)
+	}
+
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'", nil
+}
+
+// sqlLiteralOrNull is sqlLiteral with "" as NULL — the CSV's empty parent_code and kode_pos, as the loader reads them.
+func sqlLiteralOrNull(s string) (string, error) {
+	if s == "" {
+		return "NULL", nil
+	}
+
+	return sqlLiteral(s)
+}
+
+// checkRegionMigration refuses a seed migration already in the tree that holds something else: a migration never
+// changes once applied, so a different CSV is a NEW edition — the next number — never an edit of this file. Line
+// endings are not content (this checkout converts LF to CRLF on checkout).
+func checkRegionMigration(path string, body []byte) error {
+	existing, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if bytes.Equal(bytes.ReplaceAll(existing, []byte("\r\n"), []byte("\n")), body) {
+		return nil
+	}
+
+	return fmt.Errorf("%s already holds another edition of the regions — a migration never changes once applied, so "+
+		"a new edition is a NEW migration (the next number; the-regions-are-seeded-by-a-migration), and generating one "+
+		"is not built yet. Nothing was written", path)
+}
+
+// writeRegionMigration writes the seed migration unless the same bytes are already there (false: unchanged).
+func writeRegionMigration(path string, body []byte) (bool, error) {
+	err := checkRegionMigration(path, body)
+	if err != nil {
+		return false, err
+	}
+
+	_, statErr := os.Stat(path)
+	if statErr == nil {
+		return false, nil
+	}
+
+	err = os.MkdirAll(filepath.Dir(path), 0o755)
+	if err != nil {
+		return false, err
+	}
+
+	err = os.WriteFile(path, body, 0o644)
+	if err != nil {
+		return false, err
+	}
+
+	return true, nil
 }
 
 // fetchRaw pulls one file at an exact commit from raw.githubusercontent.

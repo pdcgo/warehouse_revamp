@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor } from "storybook/test";
 
 import { account } from "../../../../.storybook/financialAccountFixtures";
+import { SPLIT_DAYS, dayOnTheTrigger, moveTheClock } from "../../../../.storybook/heldClock";
+import { financialAccountClient } from "../../../api/clients";
 import { FinancialAccountType } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { ACCOUNTS_META, loaded, rp } from "./kit";
 
@@ -39,6 +41,41 @@ export const ANewAccountOpensWithItsBalance: Story = {
     const row = await canvas.findByText("Kas Toko");
     await waitFor(() => expect(row).toBeVisible());
     await waitFor(() => expect(canvas.getByTestId("account-total-team-value")).toHaveTextContent(rp(16_693_500)));
+  },
+};
+
+// JAKARTA'S DAY, WHATEVER THE VIEWER'S CLOCK SAYS (a-table-date-is-short-and-every-time-is-wib, #167): the opening
+// balance's day opens on — and is sent as — Jakarta's today. Walked at two instants where a viewer's day is another one
+// (.storybook/heldClock.ts): at 00:30 WIB a UTC laptop is still on yesterday; at 23:30 WIB a Makassar one is on tomorrow,
+// which the server refuses as the future. In WIB the two never part — run it under STORIES_TZ=UTC and Asia/Makassar.
+export const AnAccountOpensOnJakartasDay: Story = {
+  name: "Opening on Jakarta's day",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const sent = spyOn(financialAccountClient, "financialAccountCreate");
+
+    try {
+      for (const [i, split] of SPLIT_DAYS.entries()) {
+        const restore = moveTheClock(split.at);
+        try {
+          await userEvent.click(canvas.getByTestId("open-create-account"));
+          const name = await screen.findByTestId("account-name");
+          await waitFor(() => expect(name).toBeVisible());
+          await expect(screen.getByTestId("account-opening-on")).toHaveTextContent(dayOnTheTrigger(split.jakartaDay));
+          await userEvent.type(name, `Kas Toko ${i + 1}`, { delay: 20 });
+          await userEvent.click(screen.getByTestId(`account-type-${FinancialAccountType.CASH}`));
+          await userEvent.click(screen.getByTestId("account-form-save"));
+
+          await waitFor(() => expect(sent).toHaveBeenCalledTimes(i + 1));
+          await expect(sent.mock.calls[i]![0].openingOn).toBe(split.jakartaDay);
+          await waitFor(() => expect(screen.queryByTestId("account-form")).toBeNull());
+        } finally {
+          restore();
+        }
+      }
+    } finally {
+      sent.mockRestore();
+    }
   },
 };
 

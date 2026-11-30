@@ -24,6 +24,18 @@ function browserPort(): number {
   return port;
 }
 
+// The test browser's TIME ZONE: the machine's, or STORIES_TZ (an IANA name — `STORIES_TZ=UTC npx vitest run
+// --project=storybook <files>`). A story about a viewer whose DAY is not Jakarta's (a-table-date-is-short-and-every-time-is-wib,
+// `.storybook/heldClock.ts`) can only fail in such a zone, and the machine this is built on is in WIB, where the two
+// never differ. ⚠ Not `TZ`: Chromium on Windows ignores it (and git-bash drops a TZ holding a `/` before node sees it) —
+// Playwright's `timezoneId` is the browser's own override, and it moves every Date and Intl call in the page.
+function browserTimeZone(): { timezoneId?: string } {
+  const zone = process.env.STORIES_TZ;
+  if (zone === undefined || zone === "") return {};
+
+  return { timezoneId: zone };
+}
+
 // The story test run.
 //
 // Every story is a test: Vitest renders it in a real Chromium through the browser provider and runs
@@ -61,7 +73,7 @@ export default defineConfig({
       // (`motion-is-small-quick-and-shared`), and the test browser asks. A story reads computed styles — a row's
       // background under `data-hover`, an element's visibility — and mid-transition those are neither the old value
       // nor the new one, so a test would pass or fail on timing. Motion is reviewed by eye in Storybook, not asserted.
-      provider: playwright({ contextOptions: { reducedMotion: "reduce" } }),
+      provider: playwright({ contextOptions: { reducedMotion: "reduce", ...browserTimeZone() } }),
       instances: [{ browser: "chromium" }],
       // ⚠ PINNED, and BELOW 49152. Vitest's default (63315) sits inside a TCP range Windows reserves for
       // Hyper-V/WinNAT (`netsh interface ipv4 show excludedportrange protocol=tcp`), so the run dies on

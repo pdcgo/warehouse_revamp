@@ -191,7 +191,7 @@ test.beforeAll(async ({ browser }) => {
   // The goods' owner: a selling team, a category, the operational account its restocks are paid from, and a shop.
   ground.seller = await team(`E2E Batch Lihat Seller ${SUFFIX}`, `BVS${SUFFIX}`, "TEAM_TYPE_SELLING");
   ground.w = await team(`E2E Batch Lihat Gudang ${SUFFIX}`, `BVW${SUFFIX}`, "TEAM_TYPE_WAREHOUSE");
-  const category = (await api(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Batch Lihat ${SUFFIX}` })).category.id;
+  const category = (await api(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Batch Lihat Gudang ${SUFFIX}` })).category.id;
   const account = String(
     (
       await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {

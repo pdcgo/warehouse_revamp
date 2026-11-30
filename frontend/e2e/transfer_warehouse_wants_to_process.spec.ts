@@ -1,0 +1,319 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { ROOT_USER_ID } from "./global-setup";
+import { API_URL } from "./env";
+import { asRoot, login, signInAs, today } from "./metric_ground";
+
+// warehouse:all wants to send a transfer — the checks behind docs/acceptances/inventory/warehouse_transfer.md, section
+// *send*, given 12 (when *process transfer*). One test per role the given names — warehouse:owner, warehouse:admin,
+// warehouse:staff — each signed in as a person of that role in warehouse A, processing as a person does: the
+// transfer's page › Process › the dialog's Process. The then the SELLING team sees is read by one role there
+// (selling:owner, on a page of its own).
+// transfer_selling_wants_to_create / _edit_cost / _cancel / _mark_lost.spec.ts are the selling team's acts;
+// transfers.spec.ts the transfer's end-to-end regression.
+//
+// Business rules (docs/business/inventory/warehouse_transfer_decision.md):
+// - the-team-opens-the-sender-ships-the-receiver-accepts — the sending warehouse processes the transfer, then ships it.
+// - cancel-before-processed-lost-only-in-transit — a cancel only from `created`: once A confirms (`process`) the team's
+//   cancel is refused, the same as an order's.
+// - a-transfer-takes-from-the-sender-at-create — the out-leg is written at create, A's racks holding the FEWEST first
+//   (an-order-takes-from-the-lowest-shelf-first): the system chooses, and A's pick list names the racks.
+// - every-transfer-status-change-is-logged — the process is a step of the transfer's trail.
+//
+// GROUND (beforeAll, as root, through the API from the test runner): a selling team S with a selling:owner and an
+// operational account paying the restock; warehouse A with a person per role, and warehouse B; A's two racks, a small
+// one and a big one. Per role a product of S's with 2 on the small rack and 6 on the big one (one restock, two
+// placements), and a transfer of 4 of it A → B with no shipping cost, still created — so the out-leg took the small
+// rack's 2 first and 2 from the big rack.
+//   12  then: status process — the page's status Process, Ship the next act (Process gone), the role's own
+//             WarehouseTransferDetail, and the trail's step Created → Process by the role's person.
+//       then: selling team can no longer cancel — S's owner saw Cancel Transfer on that transfer BEFORE the process;
+//             after it the page reads Process with Edit Cost and no Cancel Transfer, and the cancel sent anyway under
+//             the owner's token is refused, the transfer still in process.
+//       then: pick list names the racks to take from — on A's page the pick hint and the line's *Pick from* cell name
+//             both racks with their counts (small × 2 · big × 2), exactly the picks the transfer carries.
+
+const SUFFIX = Date.now().toString().slice(-6);
+const PASSWORD = "e2e-transfer-process-1";
+
+const GIVEN = "warehouse:all wants to send a transfer";
+const WHEN = "process transfer";
+const C12 = "warehouse A · status: created";
+
+const WAREHOUSE = [
+  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
+  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
+  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "s" },
+] as const;
+type Role = (typeof WAREHOUSE)[number];
+
+const SMALL = 2; // on the small rack — fewer, so taken first
+const BIG = 6; // on the big rack
+const SENT = 4; // the small rack's 2, then 2 from the big rack
+const PRICE = 10_000;
+
+const WH = {
+  a: { name: `E2E Transfer Process A ${SUFFIX}`, code: `XPWA${SUFFIX}` },
+  b: { name: `E2E Transfer Process B ${SUFFIX}`, code: `XPWB${SUFFIX}` },
+};
+const RACK_SMALL = `xp-s-${SUFFIX}`;
+const RACK_BIG = `xp-b-${SUFFIX}`;
+const username = (r: Role) => `xtp${r.key}${SUFFIX}`;
+const personName = (r: Role) => `Transfer Process ${r.key} ${SUFFIX}`;
+const SELLER_OWNER = `xtpso${SUFFIX}`;
+
+interface Product {
+  id: string;
+  code: string;
+  name: string;
+}
+
+const ground = {
+  seller: "",
+  whA: "",
+  whB: "",
+  rackSmall: "",
+  rackBig: "",
+  restockAccount: "",
+  category: "",
+  r: {} as Record<string, { product: Product; transfer: string }>,
+};
+
+// A call that may be refused — its status and JSON, never a throw.
+async function send(token: string, method: string, body: unknown) {
+  const res = await fetch(`${API_URL}/warehouse.${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+
+  return { status: res.status, json: (await res.json().catch(() => ({}))) as Record<string, any> };
+}
+
+async function team(name: string, code: string, type: string): Promise<string> {
+  return String((await asRoot("team.v1.TeamService/TeamCreate", { name, teamCode: code, type, ownerUserId: ROOT_USER_ID })).team.id);
+}
+
+async function rack(code: string): Promise<string> {
+  return String((await asRoot("inventory.v1.RackService/RackCreate", { teamId: ground.whA, code, name: code })).rack.id);
+}
+
+async function product(tag: string): Promise<Product> {
+  const name = `Kaos Proses ${tag} ${SUFFIX}`;
+  const made = (
+    await asRoot("product.v1.ProductService/ProductCreate", {
+      teamId: ground.seller,
+      productCodePart: `P${tag}${SUFFIX}`,
+      name,
+      categoryId: ground.category,
+    })
+  ).product;
+
+  return { id: String(made.id), code: made.productCode, name };
+}
+
+const T = "inventory.v1.WarehouseTransferService/";
+
+test.describe.configure({ timeout: 120_000 });
+
+test.beforeAll(async () => {
+  test.setTimeout(240_000);
+
+  ground.seller = await team(`E2E Transfer Process Seller ${SUFFIX}`, `XPSL${SUFFIX}`, "TEAM_TYPE_SELLING");
+  await asRoot("user.v1.UserService/CreateUser", {
+    teamId: ground.seller,
+    username: SELLER_OWNER,
+    password: PASSWORD,
+    name: `Transfer Process Seller ${SUFFIX}`,
+    role: "ROLE_SELLING_OWNER",
+  });
+  ground.whA = await team(WH.a.name, WH.a.code, "TEAM_TYPE_WAREHOUSE");
+  ground.whB = await team(WH.b.name, WH.b.code, "TEAM_TYPE_WAREHOUSE");
+  for (const r of WAREHOUSE) {
+    await asRoot("user.v1.UserService/CreateUser", {
+      teamId: ground.whA,
+      username: username(r),
+      password: PASSWORD,
+      name: personName(r),
+      role: r.role,
+    });
+  }
+  ground.rackSmall = await rack(RACK_SMALL);
+  ground.rackBig = await rack(RACK_BIG);
+  ground.category = String((await asRoot("category.v1.CategoryService/CategoryCreate", { name: `E2E Transfer Process ${SUFFIX}` })).category.id);
+
+  // The account that pays the restock — operational (a restock is paid only from one).
+  ground.restockAccount = String(
+    (
+      await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
+        teamId: ground.seller,
+        type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
+        provider: "FINANCIAL_ACCOUNT_PROVIDER_BCA",
+        name: `E2E transfer process restock ${SUFFIX}`,
+        holderName: "E2E",
+        accountNumber: `E2E-XTP-R-${SUFFIX}`,
+        openingBalance: 10_000_000,
+        openingOn: today(),
+      })
+    ).account.id,
+  );
+  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
+    teamId: ground.seller,
+    accountId: ground.restockAccount,
+    operational: true,
+  });
+
+  const products: Record<string, Product> = {};
+  for (const r of WAREHOUSE) products[r.key] = await product(`12${r.key.toUpperCase()}`);
+
+  // One restock onto A: each role's product, 2 on the small rack and 6 on the big one.
+  const restock = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
+    teamId: ground.seller,
+    warehouseId: ground.whA,
+    financeAccountId: ground.restockAccount,
+    items: WAREHOUSE.map((r) => {
+      const p = products[r.key]!;
+      return { productId: p.id, productCode: p.code, name: p.name, count: SMALL + BIG, total: (SMALL + BIG) * PRICE };
+    }),
+  });
+  await asRoot("inventory.v1.RestockRequestService/RestockRequestAccept", {
+    teamId: ground.whA,
+    requestId: restock.request.id,
+    lines: (restock.request.items as { id: string; count: string }[]).map((i) => ({
+      itemId: i.id,
+      receivedCount: i.count,
+      placements: [
+        { placementId: ground.rackSmall, quantity: String(SMALL) },
+        { placementId: ground.rackBig, quantity: String(BIG) },
+      ],
+    })),
+  });
+
+  for (const r of WAREHOUSE) {
+    const p = products[r.key]!;
+    const made = await asRoot(`${T}WarehouseTransferCreate`, {
+      teamId: ground.seller,
+      fromWarehouseId: ground.whA,
+      toWarehouseId: ground.whB,
+      lines: [{ productId: p.id, count: String(SENT) }],
+    });
+    ground.r[r.key] = { product: p, transfer: String(made.transfer.id) };
+  }
+});
+
+// ── the screens ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+async function openTransfer(page: Page, transfer: string, status: string) {
+  await page.goto(`/inventories/transfer/${transfer}`);
+  await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
+  await expect(page.getByTestId("transfer-detail-title")).toContainText(`#${transfer}`);
+  await expect(page.getByTestId("transfer-detail-status")).toHaveText(status);
+}
+
+// Process on the transfer's page — the dialog says the team loses its cancel; its Process must process.
+async function processIt(page: Page, transfer: string) {
+  await page.getByTestId(`transfer-action-process-${transfer}`).click();
+  const dialog = page.getByRole("alertdialog", { name: `Process Transfer #${transfer}` });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("can no longer cancel");
+  const answer = page.waitForResponse((res) => res.url().includes(`${T}WarehouseTransferProcess`));
+  await dialog.getByTestId("confirm-action").click();
+  const res = await answer;
+  expect(res.ok(), `WarehouseTransferProcess: ${res.status()}`).toBe(true);
+  await expect(dialog).toBeHidden();
+}
+
+async function detail(token: string, teamId: string, transfer: string) {
+  const res = await send(token, `${T}WarehouseTransferDetail`, { teamId, transferId: transfer });
+  expect(res.status, JSON.stringify(res.json)).toBe(200);
+
+  return res.json.transfer as Record<string, any>;
+}
+
+// ── 12 · warehouse A, created ───────────────────────────────────────────────────────────────────────────────────────
+
+test.describe(`${GIVEN} (${C12})`, () => {
+  for (const r of WAREHOUSE) {
+    test(`${r.given} ${WHEN} (${C12})`, async ({ page, browser }) => {
+      const g = ground.r[r.key]!;
+      const token = await login(username(r), PASSWORD);
+
+      // The selling team's own view, on a page of its own: before the process it CAN cancel (the positive control).
+      const seller = await browser.newPage();
+      await signInAs(seller, SELLER_OWNER, PASSWORD, ground.seller);
+      await openTransfer(seller, g.transfer, "Created");
+      await expect(seller.getByTestId(`transfer-action-cancel-${g.transfer}`)).toBeVisible();
+
+      // The given: A's person opens the transfer — outgoing, still created, Process its next act.
+      await signInAs(page, username(r), PASSWORD, ground.whA);
+      await openTransfer(page, g.transfer, "Created");
+      await expect(page.getByTestId("transfer-detail-side")).toHaveText("Outgoing");
+      await expect(page.getByTestId(`transfer-action-process-${g.transfer}`)).toBeVisible();
+
+      // THE WHEN — Process.
+      await processIt(page, g.transfer);
+
+      await test.step("then: status process", async () => {
+        await expect(page.getByTestId("transfer-detail-status")).toHaveText("Process");
+        await expect(page.getByTestId(`transfer-action-ship-${g.transfer}`)).toBeVisible();
+        await expect(page.getByTestId(`transfer-action-process-${g.transfer}`)).toHaveCount(0);
+
+        const t = await detail(token, ground.whA, g.transfer);
+        expect(t.status).toBe("WAREHOUSE_TRANSFER_STATUS_PROCESS");
+        const log = (t.logs as Record<string, any>[]).find((l) => l.toStatus === "WAREHOUSE_TRANSFER_STATUS_PROCESS");
+        expect(log, JSON.stringify(t.logs)).toBeTruthy();
+
+        await openTransfer(page, g.transfer, "Process");
+        const step = page.getByTestId(`transfer-timeline-${log!.id}`);
+        await expect(step).toBeVisible();
+        await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Created");
+        await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Process");
+        await expect(step.getByTestId(`transfer-timeline-${log!.id}-by`)).toContainText(personName(r));
+      });
+
+      await test.step("then: selling team can no longer cancel", async () => {
+        await openTransfer(seller, g.transfer, "Process");
+        // What process still allows (Edit Cost) — and no Cancel Transfer.
+        await expect(seller.getByTestId(`transfer-action-edit-cost-${g.transfer}`)).toBeVisible();
+        await expect(seller.getByTestId(`transfer-action-cancel-${g.transfer}`)).toHaveCount(0);
+
+        // The cancel sent anyway, as the selling owner: refused, and the transfer stays in process.
+        const ownerToken = await login(SELLER_OWNER, PASSWORD);
+        const res = await send(ownerToken, `${T}WarehouseTransferCancel`, {
+          teamId: ground.seller,
+          transferId: g.transfer,
+          description: `Sent anyway ${r.key} ${SUFFIX}`,
+        });
+        expect(res.status, JSON.stringify(res.json)).not.toBe(200);
+        const t = await detail(ownerToken, ground.seller, g.transfer);
+        expect(t.status).toBe("WAREHOUSE_TRANSFER_STATUS_PROCESS");
+      });
+
+      await test.step("then: pick list names the racks to take from", async () => {
+        const t = await detail(token, ground.whA, g.transfer);
+        const item = (t.items as Record<string, any>[])[0]!;
+        const picks = (item.picks as { placementId: string; quantity: string }[]).map((p) => ({
+          placementId: String(p.placementId),
+          quantity: String(p.quantity),
+        }));
+        // The fewest first: the small rack's 2, then 2 from the big rack.
+        expect([...picks].sort((x, y) => x.placementId.localeCompare(y.placementId))).toEqual(
+          [
+            { placementId: ground.rackSmall, quantity: String(SMALL) },
+            { placementId: ground.rackBig, quantity: String(SENT - SMALL) },
+          ].sort((x, y) => x.placementId.localeCompare(y.placementId)),
+        );
+        const codeOf: Record<string, string> = { [ground.rackSmall]: RACK_SMALL, [ground.rackBig]: RACK_BIG };
+
+        await openTransfer(page, g.transfer, "Process");
+        await expect(page.getByTestId("transfer-detail-pick-hint")).toBeVisible();
+        await expect(page.getByTestId("transfer-lines-card").getByRole("columnheader", { name: "Pick from" })).toBeVisible();
+        await expect(page.getByTestId(`transfer-line-${item.id}-picks`)).toHaveText(
+          picks.map((p) => `${codeOf[p.placementId]} × ${p.quantity}`).join(" · "),
+        );
+      });
+
+      await seller.close();
+    });
+  }
+});

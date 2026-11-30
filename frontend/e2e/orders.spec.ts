@@ -1687,9 +1687,12 @@ test("Warehouse product: the stock view shows placement, valuation and history (
   await page.getByTestId("wp-tab-history").click();
   await expect(page.getByTestId("wp-history-table")).toContainText("Received");
 
-  // Tab 5 — nothing has been MOVED between shelves, so this one is honestly empty.
+  // Tab 5 — nothing has been MOVED between shelves, so it holds only the put-aways that placed it (#158: Placement
+  // History lists the receipts onto a rack beside the moves).
   await page.getByTestId("wp-tab-placement-history").click();
-  await expect(page.getByTestId("wp-placement-history-empty")).toBeVisible();
+  await expect(page.getByTestId("wp-placement-history-table")).toContainText("Received");
+  await expect(page.getByTestId("wp-placement-history-table")).not.toContainText("Moved");
+  await expect(page.getByTestId("wp-placement-history-empty")).toHaveCount(0);
 
   // E/G (#159) — the last order and the last delivery, answerable only because the list RPCs can now
   // be narrowed to one product. Back to Info, which is where they sit (#198).

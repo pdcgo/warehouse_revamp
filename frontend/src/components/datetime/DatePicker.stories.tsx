@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Field } from "@chakra-ui/react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { JAKARTA_AHEAD_OF_UTC, JAKARTA_BEHIND_MAKASSAR, moveTheClock } from "../../../.storybook/heldClock";
 import { DatePicker, dateInputToUnix, description, unixToDateInput } from "./DatePicker";
 
 const meta = {
@@ -26,6 +27,33 @@ function dayCell(content: HTMLElement, date: string): HTMLElement {
 }
 
 export const Empty: Story = {};
+
+// TODAY IS JAKARTA'S (a-table-date-is-short-and-every-time-is-wib, #167): a day's calendar marks — and, empty, opens on —
+// Jakarta's today, never UTC's (the picker's own default) nor the viewer's. The clock is moved before the picker mounts
+// (.storybook/heldClock.ts): at 00:30 WIB on 30 Nov UTC is still on the 29th — that one fails on any machine — and at
+// 23:30 WIB on the 29th Makassar is on the 30th, which fails under STORIES_TZ=Asia/Makassar.
+async function expectTodayMarked(canvasElement: HTMLElement, day: string) {
+  await userEvent.click(within(canvasElement).getByTestId("date"));
+  const content = await screen.findByTestId("date-content");
+  await waitFor(() => expect(content).toBeVisible());
+
+  const today = content.querySelectorAll('[data-part="table-cell-trigger"][data-today]');
+  await expect(today).toHaveLength(1);
+  await expect(today[0]).toHaveAttribute("data-value", day);
+  await expect(today[0]).not.toHaveAttribute("data-outside-range");
+}
+
+export const TodayIsJakartasNotUtcs: Story = {
+  name: "Today is Jakarta's, not UTC's",
+  beforeEach: () => moveTheClock(JAKARTA_AHEAD_OF_UTC.at),
+  play: async ({ canvasElement }) => expectTodayMarked(canvasElement, JAKARTA_AHEAD_OF_UTC.jakartaDay),
+};
+
+export const TodayIsJakartasNotMakassars: Story = {
+  name: "Today is Jakarta's, not Makassar's",
+  beforeEach: () => moveTheClock(JAKARTA_BEHIND_MAKASSAR.at),
+  play: async ({ canvasElement }) => expectTodayMarked(canvasElement, JAKARTA_BEHIND_MAKASSAR.jakartaDay),
+};
 
 export const WithValue: Story = { args: { value: "2026-08-15" } };
 

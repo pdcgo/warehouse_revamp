@@ -5,9 +5,10 @@ import { API_URL } from "./env";
 import { SUFFIX, api, login } from "./restock_helpers";
 
 // An owner or an admin of either team type wants to add an account — the check behind
-// docs/acceptances/financial_account/account.md, section *accounts*, when *create account* (givens 11–14 and 27).
-// (Numbered 7–10 and 19 until hfrada's renumbering, aa6e65f6, 11-24 — the code keeps the old numbers in its keys.)
-// Givens 11–14 name selling:owner · selling:admin · warehouse:owner · warehouse:admin: one test per role, each signed in
+// docs/acceptances/financial_account/account.md, section *set up*, when *create account* (givens 11–16 and 27).
+// (Numbered 7–10 and 19 until hfrada's renumbering, aa6e65f6, 11-24 — the code keeps the old numbers in its keys;
+// givens 15–16 came after it and keep their own.)
+// Givens 11–16 name selling:owner · selling:admin · warehouse:owner · warehouse:admin: one test per role, each signed in
 // as a person of that role, in a team of its OWN for each given (the list is the whole team's, and a name is the
 // team's — an-account-has-a-name-and-a-holder). Given 27 names the roles that are refused (selling:cs ·
 // warehouse:staff): one test each, on a team holding two accounts.
@@ -28,13 +29,22 @@ import { SUFFIX, api, login } from "./restock_helpers";
 //   14 (type other · provider other · no number · opening Rp 0) — type Other sets its provider by itself
 //     (kas-and-lainnya-ask-no-provider): no provider field, no number typed
 //     then: account created with provider other — its row's provider badge reads Other, no number, Rp 0
+//   15 (type bank · provider BCA · opening Rp 0) — the New Account dialog, bank BCA, opening 0 (the dialog's own
+//     default, typed anyway)
+//     then: its first row: opening balance Rp 0 — the account's page: one row, Opening balance, change Rp 0, balance
+//           Rp 0 — an opening of 0 still posts its row (an-account-opens-with-a-log-row; the dialog: 0 is fine)
+//   16 (type bank · provider BCA · opening Rp 500.000 · true on 1 Nov) — the dialog's True on picked on the calendar:
+//     the latest 1 November not after today (Jakarta), paged back to from today's month
+//     then: the opening balance row on 1 Nov — the account's page: its one row, Opening balance +Rp 500.000, its date
+//           cell 1 Nov as the app prints that day (and as the picker said it), saying it was recorded today; the
+//           server's row occurred on that day
 //   27 (team with 2 active accounts) — selling:cs and warehouse:staff
 //     then: cannot add, New Account not offered — no New Account beside the Archive button, and the server refuses
 //           the create under the role's own token (403)
 //     then: the 2 accounts still shown with their balances, with no actions — both rows, both balances, no Actions
 //           column, no Transfer and no Account actions
 //
-// The ground (root, once): a team per (given, role) — 16 for givens 11–14, two for given 27, and the "another team" of
+// The ground (root, once): a team per (given, role) — 24 for givens 11–16, two for given 27, and the "another team" of
 // given 12 — and a person of every role, made in its given-11 team (given 27's in its own) and added to the others.
 
 const PASSWORD = "e2e-acct-create-pass-1";
@@ -57,10 +67,12 @@ const C7 = 'type bank · provider BCA · name "BCA Operasional" · number 123456
 const C8 = "type bank · provider BCA · number 1234567890 already in another team";
 const C9 = 'name "BCA Operasional" already used in this team';
 const C10 = "type other · provider other · no number · opening Rp 0";
+const C15 = "type bank · provider BCA · opening Rp 0";
+const C16 = "type bank · provider BCA · opening Rp 500.000 · true on 1 Nov";
 const C19 = "team with 2 active accounts";
 
-type Given = 7 | 8 | 9 | 10 | 19;
-const LETTER: Record<Given, string> = { 7: "A", 8: "B", 9: "C", 10: "D", 19: "E" };
+type Given = 7 | 8 | 9 | 10 | 15 | 16 | 19;
+const LETTER: Record<Given, string> = { 7: "A", 8: "B", 9: "C", 10: "D", 15: "F", 16: "G", 19: "E" };
 
 // A username is lowercase letters and digits only.
 const username = (key: string) => `e2eacnew${key}${SUFFIX}`;
@@ -76,6 +88,14 @@ const NAME = "BCA Operasional";
 const HOLDER = "PT Melati";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+
+// Given 16's "1 Nov": the latest 1 November not after today (Jakarta) — 2026-11-01 on 2026-11-29, so it stays true in
+// later months — and how many times the calendar pages back to it from today's month (where True on opens).
+const [TODAY_Y, TODAY_M] = today().split("-").map(Number) as [number, number];
+const NOV_YEAR = TODAY_M >= 11 ? TODAY_Y : TODAY_Y - 1;
+const NOV1 = `${NOV_YEAR}-11-01`;
+const MONTHS_BACK = (TODAY_Y - NOV_YEAR) * 12 + (TODAY_M - 11);
+const jakartaDay = (stamp?: string) => (stamp ? new Date(stamp).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }) : "");
 
 const ground = {
   team: {} as Record<string, string>,
@@ -112,9 +132,9 @@ test.beforeAll(async ({ browser }) => {
       ).account.id,
     );
 
-  // Givens 11–14: a team per given and role, the person made in the given-11 one and added to the other three.
+  // Givens 11–16: a team per given and role, the person made in the given-11 one and added to the other five.
   for (const r of MANAGERS) {
-    for (const g of [7, 8, 9, 10] as const) {
+    for (const g of [7, 8, 9, 10, 15, 16] as const) {
       ground.team[`${g}${r.key}`] = await makeTeam(teamName(g, r), teamCode(g, r), r.side);
     }
     const made = await api(page, "user.v1.UserService/CreateUser", {
@@ -124,7 +144,7 @@ test.beforeAll(async ({ browser }) => {
       name: `Akun Baru ${r.given} ${SUFFIX}`,
       role: r.role,
     });
-    for (const g of [8, 9, 10] as const) {
+    for (const g of [8, 9, 10, 15, 16] as const) {
       await api(page, "user.v1.UserService/TeamUserUpdate", {
         teamId: teamOf(g, r),
         add: { userId: String(made.user.id), role: r.role },
@@ -369,6 +389,151 @@ test.describe(`acct wants to add an account (${C10})`, () => {
         await expect(row.locator("td").nth(1)).toHaveText("Other");
         await expect(page.getByTestId(`account-number-${id}`)).toHaveCount(0);
         await expect(page.getByTestId(`account-balance-${id}`)).toHaveText("Rp 0");
+      });
+    });
+  }
+});
+
+// The account's page, opened from its row on the list (a row's click goes to its first cell — the person clicks the
+// name), and its Statement's rows.
+async function openStatement(page: Page, id: string, name: string) {
+  await page.getByTestId(`account-row-${id}`).locator("td").first().click();
+  await expect(page).toHaveURL(new RegExp(`/financial-accounts/${id}(\\?|$)`));
+  await expect(page.getByTestId("account-name-heading")).toHaveText(name);
+
+  return page.getByTestId("account-log-table").locator('[data-testid^="account-log-row-"]');
+}
+
+type LogRow = { id: string; changeType?: string; change?: number; balanceAfter?: number; occurredAt?: string };
+
+// The account's statement as the server holds it, asked with the signed-in role's own token.
+async function logsOf(page: Page, teamId: string, accountId: string): Promise<LogRow[]> {
+  const res = (await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountLogList", {
+    teamId,
+    filter: { accountId },
+    dataRequest: ["FINANCIAL_ACCOUNT_LOG_LIST_DATA_TYPE_LOG"],
+    page: { page: 1, limit: 50 },
+  })) as { items?: { log?: { mapData?: Record<string, LogRow> } }[] };
+  const rows: LogRow[] = [];
+  for (const item of res.items ?? []) rows.push(...Object.values(item.log?.mapData ?? {}));
+
+  return rows;
+}
+
+// A day as the app prints it (formatUnixDate: the page's language, day · short month · year, Jakarta).
+const printed = (page: Page, day: string) =>
+  page.evaluate(
+    (d) =>
+      new Date(`${d}T12:00:00+07:00`).toLocaleDateString(document.documentElement.lang || undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      }),
+    day,
+  );
+
+test.describe(`acct wants to add an account (${C15})`, () => {
+  for (const r of MANAGERS) {
+    test(`${r.given} create account (${C15})`, async ({ page }) => {
+      await openAccounts(page, r, 15);
+      await expect(rowsOf(page)).toHaveCount(0);
+
+      // The WHEN: New Account, bank BCA, opening Rp 0.
+      const name = `E2E BCA Nol ${r.key} ${SUFFIX}`;
+      const form = await fillBank(page, { name, number: number(2, r), opening: "0" });
+      const answered = createAnswer(page);
+      await form.getByTestId("account-form-save").click();
+      const answer = await answered;
+      expect(answer.status()).toBe(200);
+      expect((answer.request().postDataJSON() as { openingBalance?: number }).openingBalance ?? 0).toBe(0);
+      const id = String(((await answer.json()) as { account: { id: string } }).account.id);
+      await expect(form).toBeHidden();
+
+      await test.step("then: its first row: opening balance Rp 0", async () => {
+        const logs = await openStatement(page, id, name);
+        // An opening of 0 still posts its row — the statement is not empty.
+        await expect(page.getByTestId("account-log-empty")).toHaveCount(0);
+        await expect(logs).toHaveCount(1);
+        const cells = logs.first().locator(":scope > td");
+        await expect(cells.nth(1)).toHaveText("Opening balance");
+        await expect(cells.nth(3)).toHaveText("Rp 0");
+        await expect(cells.nth(4)).toHaveText("Rp 0");
+        await expect.soft(page.getByTestId("account-detail-balance")).toHaveText("Rp 0");
+
+        // The server's statement: that one row, an opening balance of 0 (proto3 JSON drops a zero).
+        const rows = await logsOf(page, teamOf(15, r), id);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]!.changeType).toBe("FINANCIAL_ACCOUNT_CHANGE_TYPE_OPENING_BALANCE");
+        expect(rows[0]!.change ?? 0).toBe(0);
+        await expect(logs.first()).toHaveAttribute("data-testid", `account-log-row-${rows[0]!.id}`);
+      });
+    });
+  }
+});
+
+test.describe(`acct wants to add an account (${C16})`, () => {
+  for (const r of MANAGERS) {
+    test(`${r.given} create account (${C16})`, async ({ page }) => {
+      await openAccounts(page, r, 16);
+      await expect(rowsOf(page)).toHaveCount(0);
+
+      // The WHEN: New Account, bank BCA, opening Rp 500.000, True on 1 Nov — picked on the calendar, paged back from
+      // today's month.
+      const name = `E2E BCA November ${r.key} ${SUFFIX}`;
+      const form = await fillBank(page, { name, number: number(3, r), opening: "500000" });
+      const trigger = form.getByTestId("account-opening-on");
+      const todayLabel = (await trigger.innerText()).trim();
+      await trigger.click();
+      const content = page.getByTestId("account-opening-on-content");
+      await expect(content).toBeVisible();
+      for (let i = 0; i < MONTHS_BACK; i++) {
+        await content.locator('[data-part="prev-trigger"]').filter({ visible: true }).click();
+      }
+      await content
+        .locator(`[data-part="table-cell-trigger"][data-value="${NOV1}"]:not([data-outside-range])`)
+        .filter({ visible: true })
+        .click();
+      await expect(content).toBeHidden();
+      if (NOV1 !== today()) await expect(trigger).not.toHaveText(todayLabel);
+      const pickedLabel = (await trigger.innerText()).trim();
+
+      const answered = createAnswer(page);
+      await form.getByTestId("account-form-save").click();
+      const answer = await answered;
+      expect(answer.status()).toBe(200);
+      expect((answer.request().postDataJSON() as { openingOn?: string }).openingOn).toBe(NOV1);
+      const id = String(((await answer.json()) as { account: { id: string } }).account.id);
+      await expect(form).toBeHidden();
+
+      await test.step("then: the opening balance row on 1 Nov", async () => {
+        const logs = await openStatement(page, id, name);
+        await expect(logs).toHaveCount(1);
+        const row = logs.first();
+        const cells = row.locator(":scope > td");
+        await expect(cells.nth(1)).toHaveText("Opening balance");
+        await expect(cells.nth(3)).toHaveText("+Rp 500.000");
+        await expect.soft(cells.nth(4)).toHaveText("Rp 500.000");
+
+        // Its date cell: 1 Nov, as the app prints that day — and as the picker said it.
+        const nov1 = await printed(page, NOV1);
+        const day = cells.nth(0).locator("p").first();
+        await expect(day).toHaveText(nov1);
+        expect(pickedLabel).toBe(nov1);
+        // …recorded today, which it says when the two days differ (log.recordedOn).
+        const rows = await logsOf(page, teamOf(16, r), id);
+        expect(rows).toHaveLength(1);
+        await expect(row).toHaveAttribute("data-testid", `account-log-row-${rows[0]!.id}`);
+        if (NOV1 !== today()) {
+          await expect(page.getByTestId(`account-log-recorded-${rows[0]!.id}`)).toHaveText(
+            `recorded ${await printed(page, today())}`,
+          );
+        }
+
+        // The server's row: the opening balance, Rp 500.000, occurred on 1 Nov.
+        expect(rows[0]!.changeType).toBe("FINANCIAL_ACCOUNT_CHANGE_TYPE_OPENING_BALANCE");
+        expect(rows[0]!.change).toBe(500_000);
+        expect(jakartaDay(rows[0]!.occurredAt), "the opening row's day").toBe(NOV1);
       });
     });
   }

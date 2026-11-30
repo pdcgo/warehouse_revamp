@@ -40,8 +40,8 @@ import { asRoot, call, login, signInAs, today } from "./metric_ground";
 //           same kinds and units. A regression step puts "All batches" back and every row returns.
 //   6 · open placement history (10 product X received onto rack A · 10 moved from rack A to rack B · 2 picked from rack
 //       B for an order) — the page's other tab, Placement History (`wp-placement-history-table`), product key 7:
-//     then: a row: received onto rack A, +10, with who and when — ❌ the tab reads the moves alone, so the receive is
-//           not on it (its own test.fail test per role);
+//     then: a row: received onto rack A, +10, with who and when — the put-away, "Received", by the owner who accepted
+//           it (#158 lists the put-aways beside the moves; it was ❌ while the tab read the moves alone);
 //     then: a row: moved from rack A to rack B, 10, with who and when — the move's two legs, rack A −10 and rack B +10,
 //           "Moved", by the admin who moved them, at the move's time;
 //     then: the 2 picked from rack B not listed here, only in stock history — no Picked row on the tab; the −2 off
@@ -907,14 +907,14 @@ async function onlyBatch12(page: Page, g: Awaited<ReturnType<typeof openG5>>) {
 }
 
 test.describe(`${PURPOSE} (${G5.case})`, () => {
-  // ❌ — the then as a person does it: the filter's option that reads what the Batch column calls batch #12. The
-  // option for batch #12 reads its RESTOCK's number instead (`#<deliveryId>`, warehouse-product/index.tsx
-  // batchOptions) while the column — and the batch's own page, "Batch #12" — read the batch's (`#<batchId>`,
-  // MovementTable), so no option reads "#12". Filtering itself works: the regression below picks the batch by its own
-  // option and passes.
+  // The then as a person does it: the filter's option that reads what the Batch column calls batch #12. It was ❌ —
+  // the option named the batch by its RESTOCK's number (`#<deliveryId>`) while the column and the batch's own page
+  // read the batch's (`#<batchId>`); #157 names each option by the batch's own number, so the check is real in every
+  // role's test (e2e_report/tester/20261128-065603-acceptance-filter-stock-history.md has the old finding). The owner-only
+  // regression that picked the batch by its option VALUE is folded in: the value, the server's narrowed answer under the
+  // role's token, and "All batches" bringing every row back.
   for (const r of ROLES) {
     test(`${r.given} ${WHEN5} (${G5.case})`, async ({ page }) => {
-      test.fail(true, "❌ error — the Batch filter names batch #12 by its restock's number: e2e_report/tester/20261128-065603-acceptance-filter-stock-history.md");
       const g = await openG5(page, r);
       // What the screen calls batch #12, read off its own receive row.
       const name = (await cellsOf(page, String(g.of(g.b12).at(-1)!.id)).nth(BATCH).textContent())?.trim() ?? "";
@@ -922,32 +922,23 @@ test.describe(`${PURPOSE} (${G5.case})`, () => {
 
       await test.step(G5.then, async () => {
         await g.filter.selectOption({ label: name }, { timeout: 5_000 });
+        await expect(g.filter, "the option read as the column names the batch is batch #12's").toHaveValue(g.b12);
         await onlyBatch12(page, g);
+        for (const m of g.of(g.b12)) {
+          await expect.soft(cellsOf(page, String(m.id)).nth(BATCH), `${kindRackUnits(m)}: batch`).toHaveText(`#${g.b12}`);
+        }
+        // The server, narrowed to the batch under the role's own token: the same movements by kind, rack and units.
+        const narrowed = await history(g.token, ground.products[6]!.id, g.b12);
+        expect.soft(narrowed.map(kindRackUnits), "the server's batch #12").toEqual(G5_B12);
+      });
+
+      await test.step("regression: All batches brings every movement back", async () => {
+        await g.filter.selectOption("");
+        await expect(screenRows(page)).toHaveCount(g.rows.length);
+        expect.soft(await screenIds(page)).toEqual(g.rows.map((m) => String(m.id)));
       });
     });
   }
-
-  test(`regression: ${PURPOSE} (${G5.case}) — batch #12's own option leaves only its movements; All batches brings all back`, async ({
-    page,
-  }) => {
-    const g = await openG5(page, ROLES[0]);
-    const label = (await g.filter.locator(`option[value="${g.b12}"]`).textContent())?.trim();
-    test.info().annotations.push({ type: "batch filter option", description: `batch #${g.b12} reads "${label}"` });
-
-    await g.filter.selectOption(g.b12);
-    await expect(g.filter).toHaveValue(g.b12);
-    await onlyBatch12(page, g);
-    for (const m of g.of(g.b12)) {
-      await expect.soft(cellsOf(page, String(m.id)).nth(BATCH), `${kindRackUnits(m)}: batch`).toHaveText(`#${g.b12}`);
-    }
-    // The server, narrowed to the batch under the owner's token: the same movements by kind, rack and units.
-    const narrowed = await history(g.token, ground.products[6]!.id, g.b12);
-    expect.soft(narrowed.map(kindRackUnits), "the server's batch #12").toEqual(G5_B12);
-
-    await g.filter.selectOption("");
-    await expect(screenRows(page)).toHaveCount(g.rows.length);
-    expect.soft(await screenIds(page)).toEqual(g.rows.map((m) => String(m.id)));
-  });
 });
 
 // ── 6 · open placement history: received onto A, all moved A → B, 2 picked off B ──────────────────────────────────
@@ -1042,6 +1033,14 @@ test.describe(`${PURPOSE} (${G6.case})`, () => {
     test(`${r.given} ${WHEN6} (${G6.case})`, async ({ page }) => {
       const m = await openG6(page, r);
 
+      // The put-away onto rack A, as Stock History reads it. It was ❌ — the tab read the moves alone, so the receive
+      // was not on it (e2e_report/tester/20261128-072100-acceptance-open-placement-history.md); #158 lists the put-aways
+      // and the moves in one StockHistory request, so the check is real in every role's test.
+      await test.step(G6.received, async () => {
+        await expect.soft(page.getByTestId(`wp-placement-history-row-${m.received.id}`), "the receive onto rack A listed").toBeVisible();
+        await phRow(page, m.received, G6_ROWS.received, "Received");
+      });
+
       // The move reads as its two legs, as every ledger here writes it (Stock History given 1, a rack's history): rack
       // A −10 and rack B +10, one kind, both by the admin who moved them, at one time.
       await test.step(G6.moved, async () => {
@@ -1052,7 +1051,8 @@ test.describe(`${PURPOSE} (${G6.case})`, () => {
       });
 
       await test.step(G6.picked, async () => {
-        // Not on Placement History (its rows drawn, above) …
+        // Not on Placement History (its rows drawn, above: the receive and the move's legs, and nothing else) …
+        await expect.soft(phRows(page), "the tab: the receive and the move's two legs").toHaveCount(3);
         await expect.soft(page.getByTestId(`wp-placement-history-row-${m.picked.id}`), "the pick: not a placement").toHaveCount(0);
         await expect.soft(phRows(page).filter({ hasText: "Picked" }), "no Picked row on Placement History").toHaveCount(0);
         // … only on Stock History: −2 off rack B, by the seller whose order took it.
@@ -1063,21 +1063,6 @@ test.describe(`${PURPOSE} (${G6.case})`, () => {
         await expect.soft(cells.nth(PLACE)).toHaveText(ground.racks.b!.code);
         await expect.soft(cells.nth(CHANGE)).toHaveText("-2");
         await expect.soft(cells.nth(BY)).toHaveText(personName("sel"));
-      });
-    });
-
-    // ❌ — Placement History reads the moves alone (StockHistory narrowed to MOVEMENT_KIND_MOVE, features/inventory/
-    // queries.ts), so the receive onto rack A is not on it; the acceptance's Placement History is "the put-aways and the
-    // moves between racks" (as a rack's *Hanya penempatan* lens reads, PLACEMENT_KINDS = receive + move).
-    test(`${r.given} ${WHEN6} (${G6.case}) — the receive`, async ({ page }) => {
-      test.fail(true, "❌ error — Placement History leaves out the receipt onto a rack: e2e_report/tester/20261128-072100-acceptance-open-placement-history.md");
-      const m = await openG6(page, r);
-
-      await test.step(G6.received, async () => {
-        await expect(page.getByTestId(`wp-placement-history-row-${m.received.id}`), "the receive onto rack A listed").toBeVisible({
-          timeout: 5_000,
-        });
-        await phRow(page, m.received, G6_ROWS.received, "Received");
       });
     });
   }
@@ -1113,6 +1098,10 @@ async function openG7(page: Page, r: (typeof ROLES)[number]) {
   for (const m of legs) {
     await expect(page.getByTestId(`wp-placement-history-row-${m.id}`), `${g7Leg(m)}: on the tab, unfiltered`).toBeVisible();
   }
+  // The put-away onto rack A is on the tab too since #158 (a placement history lists the put-aways and the moves).
+  await expect
+    .soft(page.getByTestId(`wp-placement-history-row-${others[0]!.id}`), "the receipt onto rack A: on the tab, unfiltered")
+    .toBeVisible();
   const filter = page.getByTestId("wp-ph-rack-filter");
   for (const tag of ["a", "b"]) {
     await expect(filter.locator("option", { hasText: ground.racks[tag]!.code }), `the Rack filter offers rack ${tag.toUpperCase()}`).toHaveCount(1);
@@ -1145,7 +1134,7 @@ test.describe(`${PURPOSE} (${G7.case})`, () => {
         for (const m of g.onB) {
           await phRow(page, m, { rack: "b", delta: m.delta ?? "0", after: m.balance ?? "0", by: whoKey(m.actorUserId) }, "Moved");
         }
-        // … none of rack A's, C's or D's: the other legs, and the receipt onto rack A should the tab list it.
+        // … none of rack A's, C's or D's: the other legs, and the receipt onto rack A (on the tab unfiltered since #158).
         for (const m of [...g.legs.filter((x) => !g.onB.includes(x)), g.receipt]) {
           const what = m === g.receipt ? kindRackUnits(m) : g7Leg(m);
           await expect.soft(page.getByTestId(`wp-placement-history-row-${m.id}`), `${what}: another rack's, not listed`).toHaveCount(0);
@@ -1155,7 +1144,7 @@ test.describe(`${PURPOSE} (${G7.case})`, () => {
       await test.step("regression: All racks brings every movement back", async () => {
         await g.filter.selectOption("");
         await expect(phRows(page)).toHaveCount(g.unfiltered);
-        for (const m of g.legs) await expect.soft(page.getByTestId(`wp-placement-history-row-${m.id}`)).toBeVisible();
+        for (const m of [...g.legs, g.receipt]) await expect.soft(page.getByTestId(`wp-placement-history-row-${m.id}`)).toBeVisible();
       });
     });
   }

@@ -2,38 +2,50 @@
 
 `regions.csv` is **generated, not hand-edited**. It is the reference data behind `region_service`:
 every provinsi → kabupaten/kota → kecamatan → desa/kelurahan in Indonesia, with a kode pos on each
-desa. [#114](https://github.com/pdcgo/warehouse_revamp/issues/114)'s goose migration loads it.
+desa. The goose migration [`00003_seed_regions.sql`](../00003_seed_regions.sql) is **generated from it**
+and holds every row, so every migrated database has the regions
+([the-regions-are-seeded-by-a-migration](../../../../../docs/technical/development/workflow_decision.md#the-regions-are-seeded-by-a-migration)).
 
 ## Regenerate
 
-From `./backend`:
+From the repository root:
 
 ```sh
 go run ./tools/san region build-seed
 ```
 
-That is the whole step — it downloads the two pinned dumps, converts them, checks the result, and
-rewrites this file. Same SHAs in, same CSV out.
+That is the whole step — it downloads the two pinned dumps, converts them, checks the result,
+rewrites this file, and writes `00003_seed_regions.sql` from it. Same SHAs in, the same CSV and the
+same migration out, byte for byte. Neither file is ever edited by hand: `TestRegionSeedMigrationIsTheCSVInTheTree`
+(tools/san) fails when the CSV and the migration disagree.
 
-## Load it into a database
+> **A new edition is a NEW migration.** A migration never changes once applied, so `build-seed` writes
+> `00003` only when it is missing, says *unchanged* when it already holds this CSV, and **refuses —
+> writing nothing —** when the CSV would be another edition. Generating the next-number migration for
+> an edition bump is not built yet.
 
-The migration creates the empty `regions` table; the rows are loaded separately (#114):
+## Into a database
 
 ```sh
-go run ./tools/san migrate up --service region_service   # the table
-go run ./tools/san region load-seed                      # the 91.599 rows (~5s)
+go run ./tools/san migrate up-all     # the table (00001) AND its 91.599 rows (00003)
 ```
 
-`load-seed` is an **idempotent upsert** on `code`, in one transaction — safe to re-run, and how an
-edition bump lands (regenerate, then re-load). *(A region REMOVED upstream is not deleted; a full
-sync would need a delete pass, worth building only when a bump actually drops one.)*
+`00003` is a batched `INSERT … ON CONFLICT (code) DO UPDATE` that skips a row already holding its
+values, so a database whose rows were loaded by `region load-seed` before the migration existed
+changes nothing. Its down deletes exactly those codes; `00001`'s down still drops the table.
 
-> **Why the rows are not in the migration.** Postgres runs in Docker and cannot read a host file, so
-> a server-side `COPY … FROM '<path>'` inside a `.sql` migration would not work. A Go goose migration
-> could `//go:embed` this CSV, but it would then have to be registered into *every* binary that runs
-> goose (`tools/san` **and** `pkgs/san_testdb`) — a footgun the moment someone forgets the blank
-> import. Loading reference data from a file through the tool is the same shape as
-> `seed categories`. **Provisional call — flagged for review on #114.**
+`go run ./tools/san region load-seed` stays — an **idempotent upsert** on `code`, in one transaction,
+that writes nothing over a migrated database — for a re-load by hand and for the **test databases**:
+they migrate like every database, then swap the country for their own few rows with
+`load-seed --file <fixture> --replace` (the e2e and speed-audit templates), or truncate it
+(`san_testdb`, where each test inserts what it asserts on). *(A region REMOVED upstream is not
+deleted by an upsert; a full sync would need a delete pass, worth building only when a bump actually
+drops one.)*
+
+> **Why the rows ARE in a migration now.** They were kept out because Postgres in Docker cannot read
+> a host file, so a server-side `COPY … FROM '<path>'` would not work. A migration that carries the
+> rows as SQL needs no file on the server — and a database migrated with no separate step to forget
+> (the stable database had **0** regions) is what the owner chose.
 
 ## Source
 

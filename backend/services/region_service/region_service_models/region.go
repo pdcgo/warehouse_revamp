@@ -4,8 +4,8 @@ package region_service_models
 // owned by goose (db_migrations); GORM only reads and writes rows (no AutoMigrate).
 //
 // This is GLOBAL reference data: unlike almost every other model in this system there is no team_id,
-// because regions are the same for everyone (plan §4.4). The rows are loaded from the generated CSV
-// seed (`go run ./tools/san region load-seed`), not typed in.
+// because regions are the same for everyone (plan §4.4). The rows come from region_service's 00003 migration,
+// generated from the CSV seed by `go run ./tools/san region build-seed` — not typed in.
 type Region struct {
 	// The dotted kode wilayah ('11.01.01.2001') — the government's key, and the primary key here.
 	Code string `gorm:"primaryKey"`

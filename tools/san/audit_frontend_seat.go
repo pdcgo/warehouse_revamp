@@ -387,7 +387,8 @@ func runSanInProcess(ctx context.Context, logw io.Writer, argv ...string) error 
 }
 
 // auditTemplateSteps are the template's commands before its seed: an empty database, every service's migrations in
-// the contract order, the audit's own five-row region chain, root's own password, the category taxonomy.
+// the contract order, the audit's own five-row region chain — REPLACING the whole country region_service's 00003 seeds
+// into every migrated database (the-regions-are-seeded-by-a-migration) —, root's own password, the category taxonomy.
 func auditTemplateSteps(root string) [][]string {
 	dsn := dsnWithDB(localDSN(), auditTemplateDB)
 	regions := filepath.Join(root, "frontend", "scripts", "speed-audit", "fixtures", "regions.csv")
@@ -395,7 +396,7 @@ func auditTemplateSteps(root string) [][]string {
 	return [][]string{
 		{"db", "reset-test", "--name", auditTemplateDB},
 		{"migrate", "up-all", "--dsn", dsn},
-		{"region", "load-seed", "--file", regions, "--dsn", dsn},
+		{"region", "load-seed", "--file", regions, "--replace", "--dsn", dsn},
 		{"seed", "root", "--password", auditRootPassword, "--dsn", dsn},
 		{"seed", "categories", "--dsn", dsn},
 	}

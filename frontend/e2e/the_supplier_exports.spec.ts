@@ -92,7 +92,7 @@ test("Supplier exports: a seller restocks 5 units from one of its supplier's two
     name: "e2e-export",
   });
   const category = await rpc<{ category: { id: string } }>(page, "category.v1.CategoryService/CategoryCreate", {
-    name: `E2E Export ${SUFFIX}`,
+    name: `E2E Export Supplier ${SUFFIX}`,
   });
   const product = await rpc<{ product: { id: string; productCode: string } }>(page, "product.v1.ProductService/ProductCreate", {
     teamId: state.seller,

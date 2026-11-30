@@ -86,7 +86,7 @@ test("Return warehouse: a seller with a shop, a unit on a warehouse's shelf and 
   });
 
   const category = await rpc<{ category: { id: string } }>(page, "category.v1.CategoryService/CategoryCreate", {
-    name: `E2E Return ${SUFFIX}`,
+    name: `E2E Return Warehouse ${SUFFIX}`,
   });
   const product = await rpc<{ product: { id: string; productCode: string } }>(page, "product.v1.ProductService/ProductCreate", {
     teamId: state.seller,

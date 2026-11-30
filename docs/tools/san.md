@@ -85,7 +85,7 @@ Outside a checkout it says so, rather than quietly looking in the wrong place.
 | [`migrate`](#migrate) | Run goose migrations for one service, or `up-all` for every service |
 | [`seed`](#seed) | Development fixtures — `root`, `dev`, `categories` |
 | [`db`](#db) | Create, reset and drop the **test** database (`warehouse_test`) |
-| [`region`](#region) | Build and load region_service's reference data |
+| [`region`](#region) | Build region_service's reference data and the seed migration generated from it; load a test database's fixture in its place |
 | [`dev setup`](#dev-setup) | Make a checkout runnable: submodules, containers, every migration, the dev logins, the warehouse fees, categories, regions, `npm install`. Safe to re-run |
 | [`dev run`](#dev-run) | Start the containers, the API and the UI in one terminal — Ctrl-C stops all of it |
 | [`test measure`](#test-measure) | Fingerprint the source files against the last green full run (`e2e_report/last_green.json`): the areas changed, their risk, whether the full run is **due** or **overdue**, and the one-line ask |
@@ -296,32 +296,82 @@ and never drops, so it is safe to run beside a live suite; global-setup still re
 
 ## `region`
 
-`region_service`'s reference data: Indonesia's administrative regions and their postcodes.
+`region_service`'s reference data: Indonesia's administrative regions and their postcodes. **Every migrated
+database has them**: region_service's `00003_seed_regions.sql` inserts all 91,599 rows, generated from the CSV
+([the-regions-are-seeded-by-a-migration](../technical/development/workflow_decision.md#the-regions-are-seeded-by-a-migration)),
+so `migrate up-all` is the whole step — dev, stable, production and the test templates alike.
 
 ```sh
-go run ./tools/san region build-seed   # download the PINNED sources, write regions.csv
-go run ./tools/san region load-seed    # load the CSV into a database (idempotent upsert)
+go run ./tools/san region build-seed   # download the PINNED sources, write regions.csv AND the migration generated from it
+go run ./tools/san region load-seed --file <fixture.csv> --replace --dsn …   # a test database: its fixture instead of the country
 ```
 
 | Sub-command | Flags | |
 | --- | --- | --- |
-| `build-seed` | `--out`, `--wilayah-sha`, `--kodepos-sha` | Reproducible: same SHAs in, same CSV out |
-| `load-seed` | `--file`, `--dsn` | Run it after `migrate up --service region_service` |
+| `build-seed` | `--out`, `--migration`, `--wilayah-sha`, `--kodepos-sha` | Reproducible: same SHAs in, the same CSV and migration out, byte for byte |
+| `load-seed` | `--file`, `--replace`, `--dsn` | An idempotent upsert that skips a row already holding its values — on a migrated database the checked-in CSV writes nothing. `--replace` empties `regions` first, in the same transaction: how a test template swaps the migrated country for its fixture. It refuses Production |
+
+**The migration is generated, never hand-edited.** `build-seed` writes `00003_seed_regions.sql` from the CSV it has
+just written, read back — so it is exactly what `TestRegionSeedMigrationIsTheCSVInTheTree` renders from the checked-in
+CSV, and that test fails when the two disagree. The file (6.3 MB, one row a line):
+
+- a header saying it is generated, by which command, and from which CSV, with the rows per level;
+- batched `INSERT … ON CONFLICT (code) DO UPDATE … WHERE` the row differs, 1,000 rows a statement — a database whose
+  rows `load-seed` loaded before the migration existed (the dev database) changes nothing;
+- a `-- +goose Down` deleting exactly the codes it inserts, children first. 00001's down still drops the table.
+
+**A new edition is a NEW migration** — a migration never changes once applied. So `build-seed` writes the migration
+only when it is missing, says *unchanged* when it already holds this CSV, and **refuses, writing nothing**, when the
+CSV would be another edition: generating the next-number migration for an edition bump is not built yet.
+`--migration ""` writes the CSV only (a review copy, with `--out` somewhere else).
 
 **Pinned by commit SHA, never a branch.** Upstream `master` moves whenever the government revises
 the wilayah (roughly yearly), and an unpinned fetch would silently change the country under us.
 Bumping the edition is a deliberate act: change the SHA constants in
 [`tools/san/region.go`](../../tools/san/region.go), re-run, review the diff.
 
-**Why the rows are loaded by the tool and not by the migration.** Postgres runs in Docker and cannot
-read a host file, so a server-side `COPY … FROM '<path>'` inside a `.sql` migration would not work.
-A Go goose migration could embed the CSV, but would then have to be registered into *every* binary
-that runs goose — `tools/san` **and** `pkgs/san_testdb` — which is a footgun the moment somebody
-forgets the blank import.
+**The test databases keep only their fixture.** They migrate as every database does, then empty `regions`, so no Go
+test or e2e spec sees 91,599 regions it did not ask for: `san test full`'s template (`warehouse_test_tpl`) and the speed
+audit's load their five-row fixture with `--replace`, and [`san_testdb`](../../backend/pkgs/san_testdb/testdb.go)
+truncates the table after migrating (each Go test inserts the regions it asserts on). ⚠ `frontend/e2e/global-setup.ts`'s
+single-run path (`npm run e2e`, `test smoke`, `test affected`) still loads its fixture without `--replace` — its one-line
+edit is the e2e lane's; until it lands that path's specs see the whole country with the fixture's five rows on top.
 
-Both `--file` and `--out` default to the checked-in seed, resolved **against the repository root**,
-so they find it wherever the command is run from. An explicit relative path is still relative to
-your working directory.
+The old reason for keeping the rows out of a migration — Postgres in Docker cannot read a host file — does not touch a
+migration that carries the rows as SQL.
+
+```mermaid
+sequenceDiagram
+    participant S as san region build-seed
+    participant GH as raw.githubusercontent
+    participant T as the checkout
+    S->>GH: wilayah.sql and wilayah_kodepos.sql at the pinned commits
+    S->>S: parse, join each kode pos onto its desa, check the tree
+    S->>S: render the migration from the rows
+    S->>T: read db_migrations/00003_seed_regions.sql
+    alt it holds another edition
+        S-->>T: refuse — nothing written, a new edition is a NEW migration
+    else missing, or the same bytes
+        S->>T: write db_migrations/seed/regions.csv
+        S->>T: read the CSV back and render again — must be the same bytes
+        S->>T: write 00003 when missing, else say unchanged
+    end
+```
+
+Both `--file` and `--out` (and `--migration`) default to the checked-in files, resolved **against the repository
+root**, so they find them wherever the command is run from. An explicit relative path is still relative to your
+working directory.
+
+### Errors you should expect
+
+| Message | Cause |
+| --- | --- |
+| `… already holds another edition of the regions — a migration never changes once applied …` | The CSV these SHAs give differs from the seed migration in the tree. Nothing was written |
+| `fetching wilayah: …` / `fetching kodepos: …` | No network, or the pinned commit is gone upstream |
+| `parsed N wilayah rows but the dump has M tuple lines` | Upstream changed how it quotes a name; the seed would have holes |
+| `region value … holds a line break or a NUL` | A value the one-row-a-line migration cannot carry |
+| `region load-seed --replace empties regions — it refuses Production …` | `--replace` on the Production target |
+| `seed header is …, expected …` | `--file` is not a `build-seed` CSV |
 
 ---
 
@@ -350,7 +400,7 @@ go run ./tools/san dev setup --no-docker   # the containers are already up
 | 6c | a selling team's Setor / Tarik Modal made on the account page before capital's second door, brought into Biaya — repeatable | [`expense import-capital`](#expense-import-capital) |
 | 7 | the dev logins: `dev`, `wh_owner`, `wh_staff`, `seller`, and Dev Warehouse's fee while it has none | [`seed dev`](#seed) |
 | 8 | the product-category tree | [`seed categories`](#seed) |
-| 9 | Indonesia's 91,599 regions | [`region load-seed`](#region) |
+| 9 | Indonesia's 91,599 regions — a no-op on a migrated database: step 4 already inserted them (region_service `00003`), so the upsert writes nothing unless a region was changed by hand | [`region load-seed`](#region) |
 | 10 | `npm install` in `frontend/` | |
 
 Steps 3–9 call **the same function** as their own command, so setup cannot drift from running them
@@ -399,8 +449,9 @@ set up a different database, run the steps one by one against it.
 back to the commit this repo records, under somebody who is working in it. Neither `san` nor the dev
 servers import a submodule. Step 1 is for `go build ./...` and `go test ./...`, which do.
 
-A re-run takes about 15 s on a warm machine. Most of it is the regions upsert, about 5 s. The **first** run
-also pulls the emulator's image, about 1.1 GB.
+A re-run takes about 15 s on a warm machine. Most of it is step 9's regions upsert, about 6 s even though it writes
+nothing (it still sends and compares 91,599 rows). The **first** run's `migrate up-all` inserts the regions — about
+7 s more — and also pulls the emulator's image, about 1.1 GB.
 
 ### Errors you should expect
 
@@ -858,7 +909,7 @@ written to `.san/known_hosts`, a CHANGED key is refused):
 | the submodules | `git archive` of each gitlink the commit pins (`backend/pkgs/san_receipt_readers`, `san_pgpartition`) | one tar per pinned commit, kept |
 | san itself | THIS checkout's `tools/san` (its working tree), built for linux/amd64 and gzipped — the runner runs this san, the commit supplies only the code under test | kept by content hash |
 | the runner | this checkout's `docker-compose.yaml` + `docker/e2e-runner/Dockerfile` | per run (small) |
-| `full`'s spec times | the `run.json` of this checkout's newest 8 runs that timed their e2e on few workers, into the run's report folder there | per run; never come back |
+| the spec times (`full`, `affected --run`) | every `run.json` of this checkout that holds the newest recorded time of some spec (an e2e timed on at most 3 workers), into the run's report folder there ([why](#how-long-a-run-there-may-take)) | per run; never come back |
 
 On the other PC, under `~/warehouse_revamp_e2e/`:
 
@@ -887,7 +938,7 @@ sequenceDiagram
     P->>P: fetch the bundle to refs/san/commits/sha, checkout --detach sha
     P->>D: compose up postgres, redis, pubsub (the commit's compose file)
     P->>D: build the runner image once per Dockerfile and versions
-    P->>D: compose run e2e-runner, npm ci when the lock file changed, san test kind
+    P->>D: compose run e2e-runner under the plan's cap, npm ci when the lock file changed, san test kind
     S->>P: poll run.log until the exit file appears
     S->>P: tar of runs/id/e2e_report/level2 or runs
     S->>S: e2e_report/level2/ or runs/stamp/, the verdict line
@@ -908,6 +959,46 @@ affected, `e2e_report/runs/<stamp>/` for `full` (`summary.md`, `run.json`, the l
 test's trace and video, `failures/` for `--isolated`) — plus `remote.json` (where, which commit, headed, how long, the
 exit) and `remote-run.log` (the job's log); the same two also in `e2e_report/remote/<run id>/`, which is all that comes
 back when the job stops before san could report. The verdict line and exit code are a local run's: red → exit 1.
+
+### How long a run there may take
+
+The job runs the runner under `timeout <cap>`; a run that reaches it is stopped there (exit **124**, its report cut
+short). Since backlog #168 that cap **follows the plan of the run that is sent**, made here as the dry run makes it
+(`tools/san/test_remote_cap.go`) — until then `affected --run` and `accept-run` had a fixed 3 h, so a snapshot whose
+affected set was nearly the suite (a migration in inventory: 194 specs, about 4 h on the runner's one seat) was cut at
+exit 124 every time and could never turn green; `full` had 24 h, a guess.
+
+| kind | the cap there |
+| --- | --- |
+| `smoke` | 30 min 20 s, as since #154: its own 10 min budget + the template (20 s) + a cold first run — the least cap of every kind |
+| `affected --run` | its batches' caps added up — they run one after another on the runner's one seat, each under its own ([the caps](#the-batches-and-their-caps)) — + the template + the HTML report's merge (10 min) + a cold first run + the margin |
+| `full` | go test's 30 min and Storybook's 20 min (the parts it runs) + the template + the SLOWEST worker's batch caps added up (the workers run at once) + the merge + a cold first run + the margin |
+| `accept-run <stamp>` | 10 min for each story file re-run + each load-failed batch's fresh batches under that batch's cap + the merge + a cold first run + the margin; with the hidden `--there` (no plan made here) the old 3 h |
+
+A cold first run is the runner's `npm ci` and cold Go build — 20 min (the runner image's build is outside the cap);
+the margin is a tenth of the planned time, at least 10 min (the steps between batches, the copy, the fingerprint, a
+load re-run). Each batch's cap is already three times its estimate, so a run that stays inside its batches' caps never
+reaches the run's: the cap only stops a run that never ends. `--dry-run` prints it with its parts, and a real run prints
+it as it starts there (`→ capped there at …`) — `affected --run --dry-run --files
+backend/services/inventory_service/db_migrations/00066_supplier_sold_totals.sql` on 2026-11-30, 208 specs:
+
+```
+(development.yaml e2e_test.type ssh: a real run goes to pdc@192.168.1.100:22, on the commit — these batches one after another
+ on its one seat; capped there at 13h8m38s = 11h28m25s 35 batches' caps one after another + 20s the template + 10m0s the HTML report's merge + 20m0s a cold npm ci and Go build + 1h9m53s margin, a tenth, at least 10m)
+```
+
+and `full --dry-run` on the owner's 6 workers there: `capped there at 3h48m52s = 30m0s go test's cap + 20m0s Storybook's
+cap + 20s the template + 2h9m33s w2's 7 batch caps (the most of 6 workers) + 10m0s the HTML report's merge + 20m0s a
+cold npm ci and Go build + 18m59s margin, a tenth, at least 10m`.
+
+**The plan there reads the very spec times a plan here reads.** `full` and `affected --run` send every `run.json` of
+this checkout that holds the newest recorded time of some spec (an e2e timed on at most 3 workers — the runs
+[the estimate](#the-batches-and-their-caps) takes each spec's time from), so the batches there, their caps and the
+run's cap are the ones the dry run here prints. Until #168 only the newest 8 such runs travelled, and only with `full`:
+for the tester's 6-worker full run `20261129-090520` six of the eight were one-spec re-runs, the whole run that had
+timed the rest stayed here, 138 of 196 specs were estimated at 6.5 s a test, and three batches planned at 572, 455 and
+318 s (caps 1716, 1365 and 955 s) — where the recorded times said 914, 823 and 611 s — were cut at their caps with no
+failure. An `affected --run` there had no times at all: its batches were capped by test counts.
 
 ### `full` on the other PC
 
@@ -947,7 +1038,7 @@ port, database and project below is the e2e PC's own):
 | events | emulator projects `warehouse-e2e-w1` … `-w10`, each pushing to its own API port | none known |
 | Postgres connections | one API per worker: one `database/sql` pool, no `SetMaxOpenConns` anywhere in `backend/` (unbounded; 2 kept idle) + a batch's short `db ensure-test` / `db reset-test` (one each) | the Compose `postgres` sets no `max_connections`, so Postgres's 100 — about 10 a worker at once. Not measured: the peak per worker is the in-flight queries of one browser's page and its event handlers. A hit fails the batch red (`too many clients already`), never green |
 | memory | about 1.5 GB a worker (measured on THIS machine, 2026-11-14) — about 15 GB, plus Postgres, the emulator and the Go build | the e2e PC's RAM is recorded nowhere in the repo |
-| time | the plan's `×1.2 for the shared CPU` is measured on 3 workers; on 10 it is a guess | each batch is capped at 3× its estimate (at least 590 s); a run on more than 3 workers never seeds later plans' times |
+| time | the plan's `×1.2 for the shared CPU` is measured on 3 workers. Measured there (#168, the tester's runs of 2026-11-28/29, against this machine's one-worker times of the same specs): one worker ×0.91; 6 workers a spec ×1.8 headless (p90 ×2.1) and ×2.3 headed — a batch up to ×2.3 / ×2.6 its estimate; 8 workers a batch up to ×3.95 | each batch is capped at 3× its estimate (at least 590 s) — enough at 6 workers once the estimate is the recorded times ([why](#how-long-a-run-there-may-take)), not at 8 (16 of 38 batches cut, 2026-11-28); a run on more than 3 workers never seeds later plans' times |
 
 **Worker numbers are per machine.** `w9` on the e2e PC (`warehouse_test_w9`, :8189/:5189, `warehouse-e2e-w9`) and the
 dev bot's repro `w9` on THIS machine live on different Postgres, ports and emulators, so they never meet (and this
@@ -1070,7 +1161,7 @@ sequenceDiagram
     opt only LOAD failures (a-file-that-fails-to-load-is-re-run-once)
         S->>V: each load-failed story file once more, by itself, in the copy
     end
-    S->>S: the template warehouse_test_tpl — db reset-test, migrate up-all, region load-seed, seed root
+    S->>S: the template warehouse_test_tpl — db reset-test, migrate up-all, region load-seed --replace, seed root
     par each worker (w1 alone by default, w1…w3 with --workers 3) — its own database, API and UI ports, events project
         loop its batches, name-ordered, up to 6 specs (orders alone, on one worker the restock family together)
             S->>S: stop that worker's own leftover servers on its two ports, check Docker and Postgres
@@ -1153,7 +1244,9 @@ spec time, never less than its fixed cap** — 590 s, or 1500 s for a restock-fa
 the plan prints (the newest recorded run's per-spec times, else the rate of the spec a file was split from, else 6.5 s a
 test). That is the rule a parallel worker's batch has had since #51 (there at least 590 s); since backlog #75 it is every
 batch's — on one worker, with `--shared-db`, and in [`affected --run`](#test-affected), where only the specs a batch runs
-WHOLE count (a smoke entry's few tests stay under the fixed cap).
+WHOLE count (a smoke entry's few tests stay under the fixed cap). A run sent to the other PC is capped by the same
+estimates — the spec times travel with it — and its own cap there is these caps added up
+([how long a run there may take](#how-long-a-run-there-may-take)).
 
 | Why | |
 | --- | --- |
@@ -1228,8 +1321,9 @@ A port another program holds is **skipped** for the next free pair (8184/5184, �
 killed; 8080/8081/5174/5175 are never used. The dev servers and the dev database are not touched.
 
 **The template.** `warehouse_test_tpl` is made once per run with the steps `e2e/global-setup.ts` takes — `db
-reset-test`, `migrate up-all` (the same service order), `region load-seed` of `e2e/fixtures/regions.csv`, `seed root`
-with the password read from `global-setup.ts` — about 15 s; then every batch of every worker clones it instead of
+reset-test`, `migrate up-all` (the same service order — region_service's `00003` inserts the whole country), `region
+load-seed --replace` of `e2e/fixtures/regions.csv` (the country out, its five rows in), `seed root` with the password
+read from `global-setup.ts` — about 20 s (the regions' migration added ~6 s, 2026-11-30); then every batch of every worker clones it instead of
 migrating. It is dropped at the end.
 
 **Sharing out** (N > 1). The specs are placed **longest first**, each on the worker with the least work so far (LPT), by the
@@ -1635,7 +1729,8 @@ rack C, one open count of rack J (last: an open count locks its rack's stock), a
 Its events settle before the template's API stops — the ledger's 55 entries (30 courier charges + 25 order fees), a
 settlement account per order, the first account's log — and the order metrics' fold, which no list reads back, gets
 3 s after them. **266 API calls; the template rebuild 22 s (the seed 11 s)**. The only SQL is what
-`db reset-test`, `migrate up-all`, `region load-seed` (its own five-row chain), `seed root` (its own password) and
+`db reset-test`, `migrate up-all`, `region load-seed --replace` (its own five-row chain in place of the country region_service's
+`00003` seeds), `seed root` (its own password) and
 `seed categories` already do — run in process, the same commands.
 
 ```mermaid

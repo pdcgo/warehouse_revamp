@@ -276,7 +276,7 @@ async function seed(browser: Browser) {
 
   // The product's units on the warehouse's rack, paid from the seller's operational account.
   const rack = String((await ok(page, "inventory.v1.RackService/RackCreate", { teamId: ground.warehouse, code: `ml-${SUFFIX}` })).rack.id);
-  const category = (await ok(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Lost ${SUFFIX}` })).category.id;
+  const category = (await ok(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Lost Order ${SUFFIX}` })).category.id;
   const product = (
     await ok(page, "product.v1.ProductService/ProductCreate", {
       teamId: ground.team,

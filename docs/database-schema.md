@@ -2463,11 +2463,15 @@ erDiagram
 - **Indexes:** `parent_code` (the cascading picker's only query), `LOWER(name) text_pattern_ops`
   (case-insensitive **prefix** typeahead — a leading-wildcard "contains" search would need `pg_trgm`),
   and `level` (a scoped search: "find a kecamatan named X").
-- **The 91 599 rows are NOT in the migration.** They are generated from pinned upstream dumps and
-  loaded separately — `go run ./tools/san region build-seed` then `… region load-seed` (idempotent
-  upsert; ~5 s). Postgres runs in Docker and cannot read a host file, so a server-side `COPY … FROM
-  '<path>'` inside the migration would not work; this mirrors how the category taxonomy is seeded
-  from a file. See
+- **The 91 599 rows ARE a migration** — `00003_seed_regions.sql`, generated from the pinned upstream
+  dumps' CSV by `go run ./tools/san region build-seed` and never hand-edited, so every database
+  `migrate up-all` reaches has them ([the-regions-are-seeded-by-a-migration](technical/development/workflow_decision.md#the-regions-are-seeded-by-a-migration)).
+  Batched `INSERT … ON CONFLICT (code) DO UPDATE` that skips an unchanged row (a database
+  `region load-seed` filled first changes nothing); its down deletes exactly those codes, and
+  `00001`'s down still drops the table. **A new edition is a NEW migration**, never an edit of
+  `00003`. The **test databases** migrate the same way and then empty `regions` (the templates load a
+  five-row fixture with `load-seed --replace`, `san_testdb` truncates), so no test sees the whole
+  country. ~6–7 s of a fresh `migrate up-all`. See
   [the seed README](../backend/services/region_service/db_migrations/seed/README.md).
 - **Consumers snapshot, they do not FK.** A saved address (an order's customer address, a warehouse
   address) freezes the codes **+** names **+** kode pos on its own record, so history cannot mutate

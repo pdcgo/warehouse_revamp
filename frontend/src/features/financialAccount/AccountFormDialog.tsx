@@ -11,7 +11,7 @@ import {
   FinancialAccountProvider,
   FinancialAccountType,
 } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
-import { toDateInputValue } from "../../lib/datetime";
+import { todayWibDateInput } from "../../lib/datetime";
 import { FormDialog } from "./FormDialog";
 import { ProviderPicker, TypeSegment } from "./fields";
 import { useCreateAccount, useUpdateAccount } from "./queries";
@@ -38,7 +38,10 @@ export function AccountFormDialog({
 }) {
   const { t } = useTranslation();
   const editing = account !== undefined;
-  const today = toDateInputValue(new Date());
+  // JAKARTA'S DAY, not the viewer's (a-table-date-is-short-and-every-time-is-wib) — the pre-fill and the ceiling are the
+  // day the server files it under. A laptop on UTC is still on yesterday from 00:00 to 07:00 WIB; one in Makassar is on
+  // tomorrow from 23:00 WIB, which the server refuses as the future.
+  const today = todayWibDateInput();
 
   const create = useCreateAccount();
   const update = useUpdateAccount();

@@ -73,8 +73,8 @@ import { API_URL } from "./env";
 // - `message names opname, who started it and when` — that error names the count (#id), the person who started it (by
 //   name — an-abandoned-count-waits-for-the-admin: "started by Ani, Fri 17:00", so somebody knows whom to ask) and the
 //   time (backlog #90: *count #12, started by Ani at 2026-11-13 17:00 WIB*, the name read even when the refusal comes
-//   back through the cancel's service-to-service lock check). Its own test, LAST in the file: every role's refusal is
-//   the same server text, so one test reads it for all three.
+//   back through the cancel's service-to-service lock check). Read in each role's own test, from the toast its cancel
+//   raised — the role in the test's title is what acceptance_mark credits the then to.
 test.describe("selling:all wants to cancel an order", () => {
   test.describe.configure({ timeout: 180_000 });
 
@@ -1025,7 +1025,23 @@ test.describe("selling:all wants to cancel an order", () => {
       await test.step("then: cancel refused", async () => {
         await expect.soft(errorToast(page)).toBeVisible();
         await expect.soft(errorToast(page)).toContainText("being counted");
-        // Nothing changed: the order is still pending, and still offers Cancel Order.
+      });
+
+      // Read from the same toast, before the reload below clears it — the count, the person who started it by name,
+      // and the time.
+      await test.step("then: message names opname, who started it and when", async () => {
+        const toast = errorToast(page);
+        await expect(toast).toBeVisible();
+        // The count, by its number.
+        await expect.soft(toast).toContainText(`count #${ground.countSession}`);
+        // When it started — the time of day.
+        await expect.soft(toast).toContainText(/\d{1,2}[:.]\d{2}/);
+        // Who started it — by name, so somebody knows whom to ask.
+        await expect.soft(toast).toContainText(`started by ${COUNT_NAME}`);
+      });
+
+      await test.step("then: cancel refused — nothing changed on the order", async () => {
+        // The order is still pending, and still offers Cancel Order.
         await page.reload();
         await expect(page.getByTestId("order-detail-page")).toBeVisible();
         await expect.soft(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "pending");
@@ -1033,25 +1049,4 @@ test.describe("selling:all wants to cancel an order", () => {
       });
     });
   }
-
-  // Its own test, LAST in the file (see the head of this file): every role's refusal is the same server text, so one test
-  // reads it for all three, a step per role — the count, the person who started it by name, and the time.
-  test(`selling:all cancel order (${CASES.counted.cond}): message names opname, who started it and when`, async ({ page }) => {
-    for (const r of ROLES) {
-      await test.step(r.given, async () => {
-        await signIn(page, username(r.key), ground.team);
-        await cancel(page, ground.orders[at(r, CASES.counted)]!);
-        await test.step("then: message names opname, who started it and when", async () => {
-          const toast = errorToast(page);
-          await expect(toast).toBeVisible();
-          // The count, by its number.
-          await expect.soft(toast).toContainText(`count #${ground.countSession}`);
-          // When it started — the time of day.
-          await expect.soft(toast).toContainText(/\d{1,2}[:.]\d{2}/);
-          // Who started it — by name, so somebody knows whom to ask.
-          await expect.soft(toast).toContainText(`started by ${COUNT_NAME}`);
-        });
-      });
-    }
-  });
 });

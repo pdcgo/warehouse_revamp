@@ -1,0 +1,403 @@
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { ROOT_USER_ID } from "./global-setup";
+import { API_URL } from "./env";
+import { asRoot, login, signInAs, today } from "./metric_ground";
+
+// warehouse:all wants to send a transfer — the checks behind docs/acceptances/inventory/warehouse_transfer.md, section
+// *send*, givens 13–14 (when *ship transfer*). One test per role the given names — warehouse:owner, warehouse:admin,
+// warehouse:staff — each signed in as a person of that role in warehouse A, shipping as a person does: the transfer's
+// page › Ship › the dialog's fields › Ship. The thens the OTHER sides see are read by one role there: the selling team's
+// owner, and warehouse B's floor staff (who matches the parcel at its door), each on a page of its own.
+// transfer_warehouse_wants_to_process.spec.ts is the step before; transfers.spec.ts the transfer's end-to-end regression.
+//
+// Business rules (docs/business/inventory/warehouse_transfer_decision.md):
+// - the-sender-enters-the-courier-at-ship — A's Ship asks for the courier, the tracking number and a photo of the
+//   label, moving process → shipped.
+// - a-transfer-may-travel-without-a-courier — all three are optional: a warehouse's own vehicle has none, still valid.
+// - a-transfer-may-carry-a-tracking-number — `receipt` (the tracking number) and `receipt_file` (the label photo).
+// - every-side-of-a-transfer-opens-its-label-photo — A, B and the owning selling team open it, through
+//   WarehouseTransferLabelPhoto.
+// - every-transfer-status-change-is-logged — the ship is a step of the transfer's trail.
+//
+// GROUND (beforeAll, as root, through the API from the test runner): a selling team S with a selling:owner and an
+// operational account paying the restock; warehouse A with a person per role and a rack; warehouse B with a
+// warehouse:staff. Per role a product of S's with 4 on A's rack, and two transfers of 1 of it A → B, no shipping cost,
+// already processed by A — one for each given.
+//   13  then: status shipped — the page's status Shipped, Ship gone, the role's own WarehouseTransferDetail, and the
+//             trail's step Process → Shipped by the role's person.
+//       then: courier and tracking number shown to the selling team and warehouse B — on S's page and on B's page the
+//             parcel card's Courier is the JNE badge and its Tracking number the one A typed.
+//       then: label photo opens for the selling team and warehouse B — on both pages Open Photo mints the link
+//             (WarehouseTransferLabelPhoto 200, naming A's file), a tab opens, and the link serves the photo A attached.
+//   14  then: status shipped, without a courier — Ship with every field left empty: the request carries no courier,
+//             tracking number or photo; the status reads Shipped (the trail's step by the role's person), and A's and
+//             S's pages read no courier (—), no tracking number (—) and no photo of the label.
+
+const SUFFIX = Date.now().toString().slice(-6);
+const PASSWORD = "e2e-transfer-ship-1";
+
+const GIVEN = "warehouse:all wants to send a transfer";
+const WHEN = "ship transfer";
+const C13 = "warehouse A · status: process · courier · tracking number · label photo";
+const C14 = "warehouse A · status: process · own vehicle · no courier, tracking number or label photo";
+
+const WAREHOUSE = [
+  { given: "warehouse:owner", role: "ROLE_WAREHOUSE_OWNER", key: "o" },
+  { given: "warehouse:admin", role: "ROLE_WAREHOUSE_ADMIN", key: "a" },
+  { given: "warehouse:staff", role: "ROLE_WAREHOUSE_STAFF", key: "s" },
+] as const;
+type Role = (typeof WAREHOUSE)[number];
+
+const STOCK = 4;
+const PRICE = 10_000;
+const COURIER = "jne";
+
+const WH = {
+  a: { name: `E2E Transfer Ship A ${SUFFIX}`, code: `XSWA${SUFFIX}` },
+  b: { name: `E2E Transfer Ship B ${SUFFIX}`, code: `XSWB${SUFFIX}` },
+};
+const RACK = `xs-r-${SUFFIX}`;
+const username = (r: Role) => `xts${r.key}${SUFFIX}`;
+const personName = (r: Role) => `Transfer Ship ${r.key} ${SUFFIX}`;
+const SELLER_OWNER = `xtsso${SUFFIX}`;
+const B_STAFF = `xtsbs${SUFFIX}`;
+const tracking = (r: Role) => `JXS${r.key.toUpperCase()}${SUFFIX}`;
+const labelName = (r: Role) => `transfer-ship-label-${r.key}-${SUFFIX}.png`;
+
+// A real 1×1 PNG — the label photo.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+interface Product {
+  id: string;
+  code: string;
+  name: string;
+}
+
+const ground = {
+  seller: "",
+  whA: "",
+  whB: "",
+  rack: "",
+  restockAccount: "",
+  category: "",
+  r: {} as Record<string, { product: Product; t13: string; t14: string }>,
+};
+
+// A call that may be refused — its status and JSON, never a throw.
+async function send(token: string, method: string, body: unknown) {
+  const res = await fetch(`${API_URL}/warehouse.${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+
+  return { status: res.status, json: (await res.json().catch(() => ({}))) as Record<string, any> };
+}
+
+async function team(name: string, code: string, type: string): Promise<string> {
+  return String((await asRoot("team.v1.TeamService/TeamCreate", { name, teamCode: code, type, ownerUserId: ROOT_USER_ID })).team.id);
+}
+
+async function product(tag: string): Promise<Product> {
+  const name = `Kaos Kirim ${tag} ${SUFFIX}`;
+  const made = (
+    await asRoot("product.v1.ProductService/ProductCreate", {
+      teamId: ground.seller,
+      productCodePart: `S${tag}${SUFFIX}`,
+      name,
+      categoryId: ground.category,
+    })
+  ).product;
+
+  return { id: String(made.id), code: made.productCode, name };
+}
+
+const T = "inventory.v1.WarehouseTransferService/";
+
+test.describe.configure({ timeout: 150_000 });
+
+test.beforeAll(async () => {
+  test.setTimeout(240_000);
+
+  ground.seller = await team(`E2E Transfer Ship Seller ${SUFFIX}`, `XSSL${SUFFIX}`, "TEAM_TYPE_SELLING");
+  await asRoot("user.v1.UserService/CreateUser", {
+    teamId: ground.seller,
+    username: SELLER_OWNER,
+    password: PASSWORD,
+    name: `Transfer Ship Seller ${SUFFIX}`,
+    role: "ROLE_SELLING_OWNER",
+  });
+  ground.whA = await team(WH.a.name, WH.a.code, "TEAM_TYPE_WAREHOUSE");
+  ground.whB = await team(WH.b.name, WH.b.code, "TEAM_TYPE_WAREHOUSE");
+  for (const r of WAREHOUSE) {
+    await asRoot("user.v1.UserService/CreateUser", {
+      teamId: ground.whA,
+      username: username(r),
+      password: PASSWORD,
+      name: personName(r),
+      role: r.role,
+    });
+  }
+  await asRoot("user.v1.UserService/CreateUser", {
+    teamId: ground.whB,
+    username: B_STAFF,
+    password: PASSWORD,
+    name: `Transfer Ship B staff ${SUFFIX}`,
+    role: "ROLE_WAREHOUSE_STAFF",
+  });
+  ground.rack = String((await asRoot("inventory.v1.RackService/RackCreate", { teamId: ground.whA, code: RACK, name: RACK })).rack.id);
+  ground.category = String((await asRoot("category.v1.CategoryService/CategoryCreate", { name: `E2E Transfer Ship ${SUFFIX}` })).category.id);
+
+  // The account that pays the restock — operational (a restock is paid only from one).
+  ground.restockAccount = String(
+    (
+      await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
+        teamId: ground.seller,
+        type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
+        provider: "FINANCIAL_ACCOUNT_PROVIDER_BCA",
+        name: `E2E transfer ship restock ${SUFFIX}`,
+        holderName: "E2E",
+        accountNumber: `E2E-XTS-R-${SUFFIX}`,
+        openingBalance: 10_000_000,
+        openingOn: today(),
+      })
+    ).account.id,
+  );
+  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
+    teamId: ground.seller,
+    accountId: ground.restockAccount,
+    operational: true,
+  });
+
+  const products: Record<string, Product> = {};
+  for (const r of WAREHOUSE) products[r.key] = await product(r.key.toUpperCase());
+
+  // One restock onto A's rack: each role's product, 4 of it.
+  const restock = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
+    teamId: ground.seller,
+    warehouseId: ground.whA,
+    financeAccountId: ground.restockAccount,
+    items: WAREHOUSE.map((r) => {
+      const p = products[r.key]!;
+      return { productId: p.id, productCode: p.code, name: p.name, count: STOCK, total: STOCK * PRICE };
+    }),
+  });
+  await asRoot("inventory.v1.RestockRequestService/RestockRequestAccept", {
+    teamId: ground.whA,
+    requestId: restock.request.id,
+    lines: (restock.request.items as { id: string; count: string }[]).map((i) => ({
+      itemId: i.id,
+      receivedCount: i.count,
+      placements: [{ placementId: ground.rack, quantity: String(STOCK) }],
+    })),
+  });
+
+  // Per role two transfers of 1 unit A → B, processed by A — the givens' "status: process".
+  const processed = async (p: Product) => {
+    const made = await asRoot(`${T}WarehouseTransferCreate`, {
+      teamId: ground.seller,
+      fromWarehouseId: ground.whA,
+      toWarehouseId: ground.whB,
+      lines: [{ productId: p.id, count: "1" }],
+    });
+    const id = String(made.transfer.id);
+    await asRoot(`${T}WarehouseTransferProcess`, { teamId: ground.whA, transferId: id });
+
+    return id;
+  };
+  for (const r of WAREHOUSE) {
+    const p = products[r.key]!;
+    ground.r[r.key] = { product: p, t13: await processed(p), t14: await processed(p) };
+  }
+});
+
+// ── the screens ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+async function openTransfer(page: Page, transfer: string, status: string) {
+  await page.goto(`/inventories/transfer/${transfer}`);
+  await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
+  await expect(page.getByTestId("transfer-detail-title")).toContainText(`#${transfer}`);
+  await expect(page.getByTestId("transfer-detail-status")).toHaveText(status);
+}
+
+// Ship on the transfer's page: the dialog's fields filled as `fill` says, then its Ship. Returns what was sent.
+async function shipIt(page: Page, transfer: string, fill?: (dialog: Locator) => Promise<void>) {
+  await page.getByTestId(`transfer-action-ship-${transfer}`).click();
+  const dialog = page.getByRole("alertdialog", { name: `Ship Transfer #${transfer}` });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId("transfer-ship-courier")).toBeVisible();
+  await expect(dialog.getByTestId("transfer-ship-tracking")).toBeVisible();
+  await expect(dialog.getByTestId("transfer-ship-label")).toBeVisible();
+  if (fill) await fill(dialog);
+
+  const answer = page.waitForResponse((res) => res.url().includes(`${T}WarehouseTransferShip`));
+  await dialog.getByTestId("confirm-action").click();
+  const res = await answer;
+  expect(res.ok(), `WarehouseTransferShip: ${res.status()}`).toBe(true);
+  await expect(dialog).toBeHidden();
+
+  return res.request().postDataJSON() as Record<string, any>;
+}
+
+async function detail(token: string, teamId: string, transfer: string) {
+  const res = await send(token, `${T}WarehouseTransferDetail`, { teamId, transferId: transfer });
+  expect(res.status, JSON.stringify(res.json)).toBe(200);
+
+  return res.json.transfer as Record<string, any>;
+}
+
+// The trail's step Process → Shipped, by the role's person.
+async function shippedStep(page: Page, token: string, transfer: string, r: Role) {
+  const t = await detail(token, ground.whA, transfer);
+  expect(t.status).toBe("WAREHOUSE_TRANSFER_STATUS_SHIPPED");
+  const log = (t.logs as Record<string, any>[]).find((l) => l.toStatus === "WAREHOUSE_TRANSFER_STATUS_SHIPPED");
+  expect(log, JSON.stringify(t.logs)).toBeTruthy();
+
+  const step = page.getByTestId(`transfer-timeline-${log!.id}`);
+  await expect(step).toBeVisible();
+  await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Process");
+  await expect(step.getByTestId(`transfer-timeline-${log!.id}-move`)).toContainText("Shipped");
+  await expect(step.getByTestId(`transfer-timeline-${log!.id}-by`)).toContainText(personName(r));
+
+  return t;
+}
+
+// Open Photo on a side's page: the link is minted by inventory for A's file, a tab opens, and the link serves the photo.
+async function photoOpens(page: Page, r: Role) {
+  const button = page.getByTestId("transfer-detail-label-photo-open");
+  await expect(button).toBeVisible();
+  // Headless Chromium's popup never settles, so the answer that minted the link is read beside the tab opening.
+  const [answer, popup] = await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith(`/warehouse.${T}WarehouseTransferLabelPhoto`)),
+    page.waitForEvent("popup"),
+    button.click(),
+  ]);
+  expect(answer.status()).toBe(200);
+  const body = (await answer.json()) as { url: string; expiresAtUnix: string };
+  expect(String(body.url)).toContain(labelName(r));
+  expect(Number(body.expiresAtUnix)).toBeGreaterThan(Date.now() / 1000);
+  await popup.close();
+
+  // The link serves the very photo A attached.
+  const file = await fetch(body.url);
+  expect(file.status, `GET label photo: ${file.status}`).toBe(200);
+  expect(Buffer.from(await file.arrayBuffer()).equals(PNG)).toBe(true);
+}
+
+// ── 13 · warehouse A, process, by courier ───────────────────────────────────────────────────────────────────────────
+
+test.describe(`${GIVEN} (${C13})`, () => {
+  for (const r of WAREHOUSE) {
+    test(`${r.given} ${WHEN} (${C13})`, async ({ page, browser }) => {
+      const g = ground.r[r.key]!;
+      const token = await login(username(r), PASSWORD);
+
+      // The other two sides, on pages of their own: before the ship no courier is named.
+      const seller = await browser.newPage();
+      await signInAs(seller, SELLER_OWNER, PASSWORD, ground.seller);
+      await openTransfer(seller, g.t13, "Process");
+      await expect(seller.getByTestId("transfer-detail-courier")).toContainText("Not shipped yet");
+      const whB = await browser.newPage();
+      await signInAs(whB, B_STAFF, PASSWORD, ground.whB);
+      await openTransfer(whB, g.t13, "Process");
+      await expect(whB.getByTestId("transfer-detail-side")).toHaveText("Incoming");
+
+      // The given: A's person opens the transfer — outgoing, in process, Ship its next act.
+      await signInAs(page, username(r), PASSWORD, ground.whA);
+      await openTransfer(page, g.t13, "Process");
+      await expect(page.getByTestId("transfer-detail-side")).toHaveText("Outgoing");
+
+      // THE WHEN — Ship, with the courier, the tracking number and a photo of the label.
+      const sent = await shipIt(page, g.t13, async (dialog) => {
+        await dialog.getByTestId("transfer-ship-courier").getByRole("combobox").click();
+        await page.getByTestId(`shipment-channel-option-${COURIER}`).click();
+        await dialog.getByTestId("transfer-ship-tracking").fill(tracking(r));
+        await dialog
+          .getByTestId("transfer-ship-label")
+          .locator('input[type="file"]')
+          .setInputFiles({ name: labelName(r), mimeType: "image/png", buffer: PNG });
+        await expect(dialog.getByTestId("order-receipt-attached")).toContainText(labelName(r));
+      });
+      expect(Number(sent.shipmentId ?? 0), JSON.stringify(sent)).toBeGreaterThan(0);
+      expect(sent.receipt).toBe(tracking(r));
+      expect(String(sent.receiptFile ?? ""), JSON.stringify(sent)).not.toBe("");
+
+      await test.step("then: status shipped", async () => {
+        await expect(page.getByTestId("transfer-detail-status")).toHaveText("Shipped");
+        await expect(page.getByTestId(`transfer-action-ship-${g.t13}`)).toHaveCount(0);
+
+        await openTransfer(page, g.t13, "Shipped");
+        const t = await shippedStep(page, token, g.t13, r);
+        expect(String(t.shipmentId)).toBe(String(sent.shipmentId));
+        expect(t.receipt).toBe(tracking(r));
+        expect(String(t.receiptFile)).toBe(String(sent.receiptFile));
+      });
+
+      await test.step("then: courier and tracking number shown to the selling team and warehouse B", async () => {
+        for (const side of [seller, whB]) {
+          await openTransfer(side, g.t13, "Shipped");
+          await expect(side.getByTestId("transfer-detail-courier").getByTestId(`shipment-channel-badge-${COURIER}`)).toBeVisible();
+          await expect(side.getByTestId("transfer-detail-tracking")).toContainText(tracking(r));
+        }
+      });
+
+      await test.step("then: label photo opens for the selling team and warehouse B", async () => {
+        for (const side of [seller, whB]) {
+          await openTransfer(side, g.t13, "Shipped");
+          await photoOpens(side, r);
+        }
+      });
+
+      await seller.close();
+      await whB.close();
+    });
+  }
+});
+
+// ── 14 · warehouse A, process, own vehicle ──────────────────────────────────────────────────────────────────────────
+
+test.describe(`${GIVEN} (${C14})`, () => {
+  for (const r of WAREHOUSE) {
+    test(`${r.given} ${WHEN} (${C14})`, async ({ page, browser }) => {
+      const g = ground.r[r.key]!;
+      const token = await login(username(r), PASSWORD);
+
+      await signInAs(page, username(r), PASSWORD, ground.whA);
+      await openTransfer(page, g.t14, "Process");
+      await expect(page.getByTestId("transfer-detail-side")).toHaveText("Outgoing");
+
+      // THE WHEN — Ship with every field left empty: no courier, no tracking number, no photo.
+      const sent = await shipIt(page, g.t14);
+      expect(String(sent.shipmentId ?? "0"), JSON.stringify(sent)).toBe("0");
+      expect(sent.receipt ?? "").toBe("");
+      expect(sent.receiptFile ?? "").toBe("");
+
+      await test.step("then: status shipped, without a courier", async () => {
+        await expect(page.getByTestId("transfer-detail-status")).toHaveText("Shipped");
+        await expect(page.getByTestId(`transfer-action-ship-${g.t14}`)).toHaveCount(0);
+
+        await openTransfer(page, g.t14, "Shipped");
+        const t = await shippedStep(page, token, g.t14, r);
+        expect(String(t.shipmentId ?? "0")).toBe("0");
+        expect(t.receipt ?? "").toBe("");
+        expect(t.receiptFile ?? "").toBe("");
+
+        // A's page and the selling team's: shipped, and no courier, tracking number or photo named.
+        const seller = await browser.newPage();
+        await signInAs(seller, SELLER_OWNER, PASSWORD, ground.seller);
+        for (const side of [page, seller]) {
+          await openTransfer(side, g.t14, "Shipped");
+          await expect(side.getByTestId("transfer-detail-courier").getByTestId("shipment-channel-badge-none")).toBeVisible();
+          await expect(side.getByTestId("transfer-detail-tracking")).toContainText("—");
+          await expect(side.getByTestId("transfer-detail-label-photo")).toContainText("No photo of the label");
+          await expect(side.getByTestId("transfer-detail-label-photo-open")).toHaveCount(0);
+        }
+        await seller.close();
+      });
+    });
+  }
+});

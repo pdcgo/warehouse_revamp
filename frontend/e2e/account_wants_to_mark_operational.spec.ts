@@ -5,8 +5,8 @@ import { API_URL } from "./env";
 import { SUFFIX, api, login } from "./restock_helpers";
 
 // An owner or an admin of either team type wants to choose which accounts pay — the check behind
-// docs/acceptances/financial_account/account.md, section *accounts*, when *mark operational* (given 21).
-// (Numbered 15 until hfrada's renumbering, aa6e65f6, 11-24.)
+// docs/acceptances/financial_account/account.md, section *set up*, when *mark operational* (given 21) and when
+// *unmark operational* (given 22). (Given 21 was numbered 15 until hfrada's renumbering, aa6e65f6, 11-24.)
 // The given names selling:owner · selling:admin · warehouse:owner · warehouse:admin: one test per role, each signed
 // in as a person of that role, in a team of its OWN (marking an account is admin and up —
 // seeing-is-team-wide-moving-is-admin-and-up; operational-accounts-pay-for-operations).
@@ -21,16 +21,28 @@ import { SUFFIX, api, login } from "./restock_helpers";
 //            Paid from says there is no operational account and the expense dialog's Paid from is held by its notice;
 //            after it, both pickers offer BCA Belanja and not BCA Tabungan.
 //
-// ⚠ CONFLICT for the WAREHOUSE roles' second then: a warehouse team raises no restock and records no expense —
-// RestockRequestCreate is the selling team's (a restock is raised by the team that buys), and Pengeluaran is the
-// selling team's (capital-joins-the-types: "Warehouse teams keep the account action as today (Pengeluaran is the
-// selling team's)"). So no screen of a warehouse team has a restock's or an expense's Paid from. Each warehouse role
-// keeps that then as its own `test.fail` test asserting the row's words on the warehouse's own screens, and its main
-// test proves what IS built (`regression:` steps): the mark reaches the Paid from feed, and both creates refuse the
-// warehouse role. The report names it for the owner.
+//   22 (active bank BCA · operational) — BCA Harian, active and marked operational (by the contract, once), beside
+//      BCA Kas, operational too (so "no longer offered" can be told from "nothing offered"), in a team of the role's
+//      own for this given (given 21's team must start with no operational account). The row menu's Unmark Operational.
+//      then: asks first — the Unmark … as Operational confirm opens and nothing is sent while it stands; its Cancel
+//            leaves the account marked (no FinancialAccountOperationalSet, the Paid from feed still holds it, the
+//            Operational badge stays); Unmark Operational on it unmarks the account (200, the toast, the badge gone
+//            from the row and from the account's page, the menu offering Mark Operational again)
+//      then: no longer offered as paid from on a restock and an expense — SELLING roles: before the unmark both
+//            pickers offer BCA Harian and BCA Kas; after it, both offer BCA Kas and not BCA Harian.
+//
+// ⚠ CONFLICT for the WAREHOUSE roles' second then (given 21 and given 22 alike): a warehouse team raises no restock
+// and records no expense — RestockRequestCreate is the selling team's (a restock is raised by the team that buys), and
+// Pengeluaran is the selling team's (capital-joins-the-types: "Warehouse teams keep the account action as today
+// (Pengeluaran is the selling team's)"). So no screen of a warehouse team has a restock's or an expense's Paid from.
+// Each warehouse role keeps that then as its own `test.fail` test asserting the row's words on the warehouse's own
+// screens, and its main test proves what IS built (`regression:` steps): the mark (the unmark) reaches the Paid from
+// feed, and both creates refuse the warehouse role. The report names it for the owner.
 //
 // The ground (root, once): a team per role, a person of that role made in it, and in it BCA Belanja and BCA Tabungan
-// (both opened at Rp 0, never operational); a warehouse team also gets BCA Gudang for its conflict test.
+// (both opened at Rp 0, never operational); a warehouse team also gets BCA Gudang for its conflict test. For given 22
+// a second team per role (the same person added to it), holding BCA Harian and BCA Kas (opened at Rp 0, both marked
+// operational); a warehouse team also gets BCA Depo (operational) for its conflict test.
 
 const PASSWORD = "e2e-acct-oper-pass-1";
 type Side = "selling" | "warehouse";
@@ -45,26 +57,37 @@ const MANAGERS: Role[] = [
 
 // The given's case text, verbatim from account.md — the marking script finds the tests by it.
 const C15 = "active bank BCA · not operational";
+const C22 = "active bank BCA · operational";
 
 // A username is lowercase letters and digits only.
 const username = (r: Role) => `e2eacoper${r.key}${SUFFIX}`;
 const teamName = (r: Role) => `E2E Akun Operasional ${r.key} ${SUFFIX}`;
 // At most 10 characters: "AY", the role's digit, the 6-digit SUFFIX.
 const teamCode = (r: Role) => `AY${r.n}${SUFFIX}`;
+// Given 22's team: "AYU", the role's digit, the SUFFIX (10 characters).
+const teamName22 = (r: Role) => `E2E Akun Lepas Operasional ${r.key} ${SUFFIX}`;
+const teamCode22 = (r: Role) => `AYU${r.n}${SUFFIX}`;
 // Ten digits, like a BCA number: "35", the SUFFIX, the account's digit, the role's digit. Unique app-wide
-// (a-real-account-is-recorded-once) — no other spec's numbers start "35".
+// (a-real-account-is-recorded-once) — no other spec's numbers start "35". Digits 1–3 given 21's, 4–6 given 22's.
 const number = (tag: number, r: Role) => `35${SUFFIX}${tag}${r.n}`;
 
 const PAYING = "BCA Belanja";
 const OTHER = "BCA Tabungan";
 const DEPOT = "BCA Gudang";
+// Given 22: the account unmarked, the one that stays operational, the warehouse conflict test's own.
+const HARIAN = "BCA Harian";
+const KAS = "BCA Kas";
+const DEPO = "BCA Depo";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
 type Accounts = { paying: string; other: string; depot: string };
+type Accounts22 = { harian: string; kas: string; depo: string };
 const ground = {
   team: {} as Record<string, string>,
   account: {} as Record<string, Accounts>,
+  team22: {} as Record<string, string>,
+  account22: {} as Record<string, Accounts22>,
 };
 
 const OPERATIONAL_SET = "FinancialAccountService/FinancialAccountOperationalSet";
@@ -132,7 +155,7 @@ test.beforeAll(async ({ browser }) => {
     const teamId = String(team.team.id);
     ground.team[r.key] = teamId;
 
-    await api(page, "user.v1.UserService/CreateUser", {
+    const made = await api(page, "user.v1.UserService/CreateUser", {
       teamId,
       username: username(r),
       password: PASSWORD,
@@ -145,21 +168,50 @@ test.beforeAll(async ({ browser }) => {
     const other = await open(teamId, OTHER, number(2, r));
     const depot = r.side === "warehouse" ? await open(teamId, DEPOT, number(3, r)) : "";
     ground.account[r.key] = { paying, other, depot };
+
+    // Given 22, in a team of its own with the same person in it: BCA Harian, active and operational — beside BCA Kas,
+    // operational too (and BCA Depo, operational, for a warehouse's conflict test).
+    const team22 = String(
+      (
+        await api(page, "team.v1.TeamService/TeamCreate", {
+          name: teamName22(r),
+          teamCode: teamCode22(r),
+          type: r.side === "selling" ? "TEAM_TYPE_SELLING" : "TEAM_TYPE_WAREHOUSE",
+          ownerUserId: ROOT_USER_ID,
+        })
+      ).team.id,
+    );
+    ground.team22[r.key] = team22;
+    await api(page, "user.v1.UserService/TeamUserUpdate", {
+      teamId: team22,
+      add: { userId: String(made.user.id), role: r.role },
+    });
+    const harian = await open(team22, HARIAN, number(4, r));
+    const kas = await open(team22, KAS, number(5, r));
+    const depo = r.side === "warehouse" ? await open(team22, DEPO, number(6, r)) : "";
+    for (const accountId of [harian, kas, depo].filter(Boolean)) {
+      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
+        teamId: team22,
+        accountId,
+        operational: true,
+      });
+    }
+    ground.account22[r.key] = { harian, kas, depo };
   }
 
   await page.close();
 });
 
 // The role signs in and works in its own team (the active team is per tab, in sessionStorage — TeamContext).
-async function signIn(page: Page, r: Role) {
+async function signIn(page: Page, r: Role, teamId = ground.team[r.key]) {
   await login(page, username(r), PASSWORD);
-  await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), ground.team[r.key]);
+  await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), teamId);
 }
 
-async function gotoAccounts(page: Page, r: Role) {
+async function gotoAccounts(page: Page, r: Role, team = teamName(r)) {
   await page.goto("/financial-accounts");
   await expect(page.getByTestId("financial-accounts-page")).toBeVisible();
-  await expect(page.getByTestId("team-switcher")).toContainText(teamName(r));
+  await expect(page.getByTestId("team-switcher")).toContainText(team);
   await expect(page.getByTestId("financial-accounts-table")).toBeVisible();
 }
 
@@ -347,6 +399,164 @@ test.describe(`acct wants to choose which accounts pay (${C15})`, () => {
           await openExpenseDialog(page);
           await page.getByTestId("expense-paid-from").click();
           await expect.soft(page.getByTestId(`expense-paid-from-option-${a.depot}`)).toBeVisible();
+        }
+      });
+    });
+  }
+});
+
+test.describe(`acct wants to choose which accounts pay (${C22})`, () => {
+  for (const r of MANAGERS) {
+    test(`${r.given} unmark operational (${C22})`, async ({ page }) => {
+      const a = ground.account22[r.key];
+      const teamId = ground.team22[r.key];
+      await signIn(page, r, teamId);
+
+      const sets: Request[] = [];
+      page.on("request", (req) => {
+        if (req.url().endsWith(OPERATIONAL_SET)) sets.push(req);
+      });
+
+      // The given: BCA Harian is active and operational — the Paid from feed holds it, beside BCA Kas…
+      const before = await paidFromFeed(page, teamId);
+      expect(before).toContain(a.harian);
+      expect(before).toContain(a.kas);
+      if (r.side === "selling") {
+        // …and both Paid from pickers offer it, beside BCA Kas.
+        await openRestockForm(page);
+        await page.getByTestId("restock-finance-account").click();
+        await expect(page.getByTestId(`restock-finance-account-option-${a.harian}`)).toBeVisible();
+        await expect(page.getByTestId(`restock-finance-account-option-${a.kas}`)).toBeVisible();
+        await openExpenseDialog(page);
+        await expect(page.getByTestId("expense-no-operational")).toHaveCount(0);
+        await expect(page.getByTestId("expense-paid-from")).toBeEnabled();
+        await page.getByTestId("expense-paid-from").click();
+        await expect(page.getByTestId(`expense-paid-from-option-${a.harian}`)).toBeVisible();
+        await expect(page.getByTestId(`expense-paid-from-option-${a.kas}`)).toBeVisible();
+      }
+      // …and its row carries the Operational badge.
+      await gotoAccounts(page, r, teamName22(r));
+      const row = page.getByTestId(`account-row-${a.harian}`);
+      await expect(row).toBeVisible();
+      await expect(row).toContainText(HARIAN);
+      await expect(page.getByTestId(`account-operational-${a.harian}`)).toBeVisible();
+
+      // The WHEN: the row menu's Unmark Operational.
+      await page.getByTestId(`account-actions-${a.harian}`).click();
+      await page.getByTestId(`account-unmark-operational-${a.harian}`).click();
+
+      await test.step("then: asks first", async () => {
+        const confirm = page.getByRole("alertdialog", { name: `Unmark ${HARIAN} as Operational` });
+        await expect(confirm).toBeVisible();
+        await expect(confirm).toContainText(`${HARIAN} will no longer be offered to pay restocks and expenses.`);
+        // Nothing is sent while it asks.
+        expect(sets).toHaveLength(0);
+
+        // Its Cancel changes nothing: BCA Harian stays operational.
+        await confirm.getByTestId("confirm-dismiss").click();
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        expect(sets).toHaveLength(0);
+        expect(await paidFromFeed(page, teamId)).toContain(a.harian);
+        await expect(page.getByTestId(`account-operational-${a.harian}`)).toBeVisible();
+
+        // Asked again and confirmed: the account is unmarked; BCA Kas keeps its mark.
+        await page.getByTestId(`account-actions-${a.harian}`).click();
+        await page.getByTestId(`account-unmark-operational-${a.harian}`).click();
+        await expect(confirm).toBeVisible();
+        const answered = page.waitForResponse((res: Response) => res.url().endsWith(OPERATIONAL_SET));
+        await confirm.getByTestId("confirm-action").click();
+        expect((await answered).status()).toBe(200);
+        expect(sets).toHaveLength(1);
+        await expect(page.getByText(`${HARIAN} no longer pays for operations`)).toBeVisible();
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        await expect(page.getByTestId(`account-operational-${a.harian}`)).toHaveCount(0);
+        await expect(page.getByTestId(`account-operational-${a.kas}`)).toBeVisible();
+
+        // The menu offers the mark again; the account's page no longer carries it.
+        await page.getByTestId(`account-actions-${a.harian}`).click();
+        await expect(page.getByTestId(`account-mark-operational-${a.harian}`)).toBeVisible();
+        await page.keyboard.press("Escape");
+        await page.goto(`/financial-accounts/${a.harian}`);
+        await expect(page.getByTestId("account-name-heading")).toHaveText(HARIAN);
+        await expect(page.getByTestId("account-identity")).toBeVisible();
+        await expect(page.getByTestId("account-name-heading").locator("xpath=..")).not.toContainText("Operational");
+      });
+
+      if (r.side === "selling") {
+        await test.step("then: no longer offered as paid from on a restock and an expense", async () => {
+          // The restock form's Paid from — BCA Kas, the one operational account left, pre-picked and offered;
+          // BCA Harian not.
+          await openRestockForm(page);
+          await expect(page.getByTestId("restock-finance-account")).toContainText(KAS);
+          await page.getByTestId("restock-finance-account").click();
+          await expect(page.getByTestId(`restock-finance-account-option-${a.kas}`)).toBeVisible();
+          await expect(page.getByTestId(`restock-finance-account-option-${a.harian}`)).toHaveCount(0);
+
+          // The expense dialog's Paid from — the same: BCA Kas offered, BCA Harian not.
+          await openExpenseDialog(page);
+          await expect(page.getByTestId("expense-paid-from")).toBeEnabled();
+          await expect(page.getByTestId("expense-paid-from")).toContainText(KAS);
+          await page.getByTestId("expense-paid-from").click();
+          await expect(page.getByTestId(`expense-paid-from-option-${a.kas}`)).toBeVisible();
+          await expect(page.getByTestId(`expense-paid-from-option-${a.harian}`)).toHaveCount(0);
+        });
+      } else {
+        await test.step("regression: the unmark leaves the Paid from feed (operational only)", async () => {
+          const feed = await paidFromFeed(page, teamId);
+          expect(feed).not.toContain(a.harian);
+          expect(feed).toContain(a.kas);
+        });
+      }
+    });
+  }
+
+  // The warehouse half of the second then — see the CONFLICT note at the top.
+  for (const r of MANAGERS.filter((m) => m.side === "warehouse")) {
+    test(`${r.given} unmark operational (${C22}) — Paid from on a warehouse's restock and expense`, async ({ page }) => {
+      test.fail(
+        true,
+        "conflict: a warehouse team raises no restock and records no expense — RestockRequestCreate is the selling " +
+          "team's, and Pengeluaran is the selling team's (capital-joins-the-types) — so a warehouse's account is never " +
+          "offered as a restock's or an expense's Paid from, and its unmark has no picker to leave",
+      );
+      const a = ground.account22[r.key];
+      const teamId = ground.team22[r.key];
+      await signIn(page, r, teamId);
+
+      // The given: BCA Depo active and operational.
+      await gotoAccounts(page, r, teamName22(r));
+      await expect(page.getByTestId(`account-operational-${a.depo}`)).toBeVisible();
+      // The WHEN through the contract (the screen's ask is the other test's): BCA Depo unmarked by the role.
+      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
+        teamId,
+        accountId: a.depo,
+        operational: false,
+      });
+      await gotoAccounts(page, r, teamName22(r));
+      await expect(page.getByTestId(`account-row-${a.depo}`)).toBeVisible();
+      await expect(page.getByTestId(`account-operational-${a.depo}`)).toHaveCount(0);
+
+      await test.step("then: no longer offered as paid from on a restock and an expense", async () => {
+        // A restock's Paid from: the warehouse's Restock page would need a door to a restock form — offering BCA Kas,
+        // still operational, and not BCA Depo.
+        await page.goto("/inventories/restock");
+        const create = page.getByTestId("open-create-restock").or(page.getByTestId("open-create-restock-empty"));
+        await expect.soft(create.first()).toBeVisible({ timeout: 5_000 });
+        if ((await create.count()) > 0) {
+          await create.first().click();
+          await page.getByTestId("restock-finance-account").click();
+          await expect.soft(page.getByTestId(`restock-finance-account-option-${a.kas}`)).toBeVisible();
+          await expect.soft(page.getByTestId(`restock-finance-account-option-${a.depo}`)).toHaveCount(0);
+        }
+
+        // An expense's Paid from: the warehouse's menu would need Expenses.
+        const expenses = page.getByTestId("sidebar").locator('a[href="/expenses"]');
+        await expect.soft(expenses).toHaveCount(1, { timeout: 5_000 });
+        if ((await expenses.count()) > 0) {
+          await openExpenseDialog(page);
+          await page.getByTestId("expense-paid-from").click();
+          await expect.soft(page.getByTestId(`expense-paid-from-option-${a.kas}`)).toBeVisible();
+          await expect.soft(page.getByTestId(`expense-paid-from-option-${a.depo}`)).toHaveCount(0);
         }
       });
     });

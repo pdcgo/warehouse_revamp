@@ -5,7 +5,7 @@ import { API_URL } from "./env";
 import { SUFFIX, api, login } from "./restock_helpers";
 
 // An owner or an admin of either team type wants to close an account — the check behind
-// docs/acceptances/financial_account/account.md, section *accounts*, when *archive account* (givens 18–19).
+// docs/acceptances/financial_account/account.md, section *set up*, when *archive account* (givens 18–19).
 // (Numbered 12–13 until hfrada's renumbering, aa6e65f6, 11-24.)
 // Both givens name selling:owner · selling:admin · warehouse:owner · warehouse:admin: one test per role and given,
 // each signed in as a person of that role, in a team of its OWN (an-account-is-archived-only-at-zero: an account
@@ -24,10 +24,12 @@ import { SUFFIX, api, login } from "./restock_helpers";
 //              the team's other accounts and not BCA Tutup
 //            · its history: the account's own page still opens, Archived, Rp 0, both rows — the opening balance
 //              and the transfer to BCA Utama
-//   19 (active bank BCA · balance Rp 100.000) — BCA Simpanan, opened at Rp 100.000. The row's Account actions.
-//      then: not offered, says only at zero — the Archive item is there, disabled, reading "only at zero", and a
-//            click on it opens no confirm; the same on the account's own page. A `regression:` step: the server
-//            refuses the archive under the role's token (failed_precondition) and the account stays active.
+//   19 (active bank BCA · balance Rp 100.000) — BCA Simpanan, opened at Rp 100.000. The row's ⋯ (Account actions).
+//      then (reworded by hfrada, 11-24): archive in the ⋯ menu disabled, "only at zero" beside it — the menu's
+//            Archive item is there, disabled (aria-disabled + data-disabled), its label Archive with "only at zero"
+//            on the same line beside it (financialAccounts.actions.archiveOnlyAtZero), and a click on it opens no
+//            Archive dialog; the same in the account's own page's ⋯. A `regression:` step: the
+//            server refuses the archive under the role's token (failed_precondition) and the account stays active.
 //
 // The ground (root, once): a team per role, a person of that role made in it, and in it BCA Tutup (Rp 100.000 →
 // transferred to BCA Utama, both marked operational), BCA Simpanan (Rp 100.000), and an unknown account made by a
@@ -248,6 +250,29 @@ async function pickerOffers(page: Page, testId: string, shown: string[], gone: s
   await expect(page.getByTestId(`${testId}-option-${gone}`)).toHaveCount(0);
 }
 
+// The open ⋯ menu's Archive for an account above zero: there, disabled, its label Archive with "only at zero" beside
+// it (AccountActions' hint, on the label's line, after it) — and a click on it opens no Archive dialog.
+async function archiveDisabledOnlyAtZero(page: Page, id: string, name: string) {
+  const item = page.getByTestId(`account-archive-${id}`);
+  await expect(item).toBeVisible();
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await expect(item).toHaveAttribute("data-disabled");
+  const label = item.locator("span", { hasText: /^Archive$/ });
+  const hint = item.locator("span", { hasText: /^only at zero$/ });
+  await expect(label).toBeVisible();
+  await expect(hint).toBeVisible();
+  const l = (await label.boundingBox())!;
+  const h = (await hint.boundingBox())!;
+  expect(h.x, "the hint after the label").toBeGreaterThanOrEqual(l.x + l.width - 1);
+  expect(Math.abs(h.y + h.height / 2 - (l.y + l.height / 2)), "the hint on the label's line").toBeLessThan(l.height);
+
+  await item.click({ force: true });
+  // A dialog would mount on the click itself (setDialog); give it a beat to show before reading its absence.
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("alertdialog", { name: `Archive ${name}` })).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+}
+
 test.describe(`acct wants to close an account (${C12})`, () => {
   for (const r of MANAGERS) {
     test(`${r.given} archive account (${C12})`, async ({ page }) => {
@@ -340,28 +365,18 @@ test.describe(`acct wants to close an account (${C13})`, () => {
       await expect(page.getByTestId(`account-row-${a.savings}`)).toContainText(SAVINGS);
       await expect(page.getByTestId(`account-balance-${a.savings}`)).toHaveText("Rp 100.000");
 
-      // The WHEN: the row's Account actions.
+      // The WHEN: the row's ⋯ (Account actions), to archive.
       await page.getByTestId(`account-actions-${a.savings}`).click();
 
-      await test.step("then: not offered, says only at zero", async () => {
-        // On the list's row: the item is there, disabled, and says why; a click asks nothing.
-        const item = page.getByTestId(`account-archive-${a.savings}`);
-        await expect(item).toBeVisible();
-        await expect(item).toHaveAttribute("aria-disabled", "true");
-        await expect(item).toContainText("only at zero");
-        await item.click({ force: true });
-        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      await test.step('then: archive in the ⋯ menu disabled, "only at zero" beside it', async () => {
+        // The list row's ⋯ menu.
+        await archiveDisabledOnlyAtZero(page, a.savings, SAVINGS);
 
-        // The same on the account's own page.
+        // The same in the account's own page's ⋯.
         await page.goto(`/financial-accounts/${a.savings}`);
         await expect(page.getByTestId("account-name-heading")).toHaveText(SAVINGS);
         await page.getByTestId(`account-actions-${a.savings}`).click();
-        const onPage = page.getByTestId(`account-archive-${a.savings}`);
-        await expect(onPage).toBeVisible();
-        await expect(onPage).toHaveAttribute("aria-disabled", "true");
-        await expect(onPage).toContainText("only at zero");
-        await onPage.click({ force: true });
-        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        await archiveDisabledOnlyAtZero(page, a.savings, SAVINGS);
       });
 
       await test.step("regression: the server refuses an archive above zero, and the account stays active", async () => {

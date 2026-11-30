@@ -9,11 +9,9 @@
 -- This is GLOBAL reference data — not team-scoped. There is no team_id and no use_scope; every
 -- authenticated user reads the same regions (plan §4.4).
 --
--- The ROWS are not loaded here. 91.599 of them arrive by COPY from the generated CSV seed:
---   go run ./tools/san region load-seed
--- (see db_migrations/seed/README.md). Postgres runs in Docker and cannot read a host file, so a
--- server-side COPY ... FROM '<path>' in this migration would not work; the client-side load matches
--- how the category taxonomy is seeded from a file.
+-- The ROWS are not loaded here: 00003_seed_regions.sql inserts all 91.599 of them. It is generated
+-- from the CSV seed by `go run ./tools/san region build-seed`, never hand-edited, and a new edition
+-- is a new migration (the-regions-are-seeded-by-a-migration; see db_migrations/seed/README.md).
 CREATE TABLE regions (
     -- The dotted kode wilayah: '11' / '11.01' / '11.01.01' / '11.01.01.2001'. It IS the identity —
     -- the government's key, stable across our system, and what a snapshot stores.

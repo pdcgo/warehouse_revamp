@@ -2,6 +2,7 @@ import { Button, DatePicker as ChakraDatePicker, Flex, Icon, IconButton, Input, 
 import { useTranslation } from "react-i18next";
 import { Calendar, X } from "lucide-react";
 import {
+  APP_TIME_ZONE,
   dateInputToUnix,
   dateTimeInputToUnix,
   formatUnixDate,
@@ -91,6 +92,11 @@ export function DatePicker({
       // The month names and the first day of the week follow the app's language, like every other
       // piece of copy on the screen.
       locale={i18n.language === "id" ? "id-ID" : "en-US"}
+      // ⚠ A DAY'S CALENDAR IS JAKARTA'S (a-table-date-is-short-and-every-time-is-wib). The picker reads TODAY — the cell
+      // it marks, and the month it opens on while nothing is chosen — in this zone, and left unset it is UTC: from 00:00
+      // to 07:00 WIB it marked yesterday. A bare day here IS a Jakarta day (`dateInputToUnix`), so its today is too. With
+      // a time the value is the viewer's own wall clock (`dateTimeInputToUnix`), and that calendar is left as it was.
+      timeZone={withTime ? undefined : APP_TIME_ZONE}
       disabled={disabled}
       positioning={{ placement: "bottom-start" }}
       value={toDateValue(datePart)}

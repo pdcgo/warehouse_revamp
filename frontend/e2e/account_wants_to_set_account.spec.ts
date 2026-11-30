@@ -282,8 +282,11 @@ test.describe(`acct wants to name where a withdrawal landed (${C16})`, () => {
       await dialog.getByTestId("identify-holder").fill("PT Melati");
       await dialog.getByTestId("identify-name").fill(TIKTOK);
       await expect(page.getByTestId("identify-save")).toBeEnabled();
+      // The toast is watched from BEFORE the save: under parallel load it can come and go while the dialog is still
+      // closing, and a read started after save() misses it (given 17's failed so in the 6- and 8-worker runs, 11-28).
+      const toast = expect.soft(page.getByText(`It is ${TIKTOK} now`)).toBeVisible({ timeout: 20_000 });
       await save(page);
-      await expect.soft(page.getByText(`It is ${TIKTOK} now`)).toBeVisible();
+      await toast;
 
       await test.step("then: it becomes BCA TikTok, its Rp 300.000 row kept", async () => {
         // The list, read afresh: the SAME account, now BCA TikTok, and still the team's only one.
@@ -333,8 +336,11 @@ test.describe(`acct wants to name where a withdrawal landed (${C17})`, () => {
       await dialog.getByTestId(`identify-into-option-${a.tiktok}`).click();
       await expect.soft(dialog.getByTestId("identify-move-summary")).toContainText("Rp 300.000");
       await expect(page.getByTestId("identify-save")).toBeEnabled();
+      // The toast is watched from BEFORE the save (as in given 16): under parallel load it could come and go while
+      // the dialog was still closing, and a read started after save() missed it (6- and 8-worker runs, 11-28).
+      const toast = expect.soft(page.getByText(`Moved into ${TIKTOK}`)).toBeVisible({ timeout: 20_000 });
       await save(page);
-      await expect.soft(page.getByText(`Moved into ${TIKTOK}`)).toBeVisible();
+      await toast;
 
       await test.step("then: Rp 300.000 moves into BCA TikTok", async () => {
         await gotoAccounts(page, 17, r);

@@ -210,8 +210,19 @@ func testAffectedCommand() *cli.Command {
 				fmt.Fprintf(out, "→ %d changed files (%s), traced and run on the other PC\n", len(changed), source)
 				remoteIgnoresIsolated(isolated, out)
 
+				// the cap there follows the plan of the same files made here, with the spec times that travel (#168)
+				limit, err := affectedRemoteCap(ctx, root, changed)
+				if err != nil {
+					return err
+				}
+
+				seed, seeded, err := seedTimes(root)
+				if err != nil {
+					return err
+				}
+
 				return sendRemote(ctx, root, cfg, remoteRequest{Kind: "affected", Args: affectedRemoteArgs(changed),
-					Commit: cmd.String("commit")}, out)
+					Commit: cmd.String("commit"), Seed: seed, Seeded: seeded, Cap: limit}, out)
 			}
 
 			applyLocalHeadless(cfg)
@@ -238,31 +249,23 @@ func testAffectedCommand() *cli.Command {
 				return nil
 			}
 
-			whole := map[string]bool{}
-			for s := range res.Specs {
-				whole[s] = true
-			}
-
-			wholeSpecs := make([]string, 0, len(whole))
-			for s := range whole {
-				wholeSpecs = append(wholeSpecs, s)
-			}
-
-			sortSpecs(wholeSpecs)
-
 			// Each batch is capped by the estimate of the specs it runs whole, as a full run's are (#75).
-			times, err := estimateSpecTimes(root, wholeSpecs, "",
-				testCounts(ctx, filepath.Join(root, "frontend"), wholeSpecs))
+			batches, err := affectedBatches(ctx, root, res, flows)
 			if err != nil {
 				return err
 			}
-
-			batches := withEstimatedCaps(smokeBatches(flows, whole), whole, times)
 
 			fmt.Fprintln(out)
 
 			if cmd.Bool("dry-run") {
 				fmt.Fprintln(out, "affected --run — the plan (dry run: nothing runs)")
+
+				if remote {
+					fmt.Fprintf(out, "(development.yaml e2e_test.type ssh: a real run goes to %s, on the commit — these "+
+						"batches one after another\n on its one seat; capped there at %s)\n", cfg.Where(),
+						level2RemoteCap(batches))
+				}
+
 				printSmokePlan(out, root, nil, batches)
 
 				return printDryRunSeat(out, root, isolated)
@@ -367,7 +370,8 @@ func testSmokeCommand() *cli.Command {
 			if remote && !cmd.Bool("dry-run") {
 				remoteIgnoresIsolated(isolated, out)
 
-				return sendRemote(ctx, root, cfg, remoteRequest{Kind: "smoke", Commit: cmd.String("commit")}, out)
+				return sendRemote(ctx, root, cfg, remoteRequest{Kind: "smoke", Commit: cmd.String("commit"),
+					Cap: smokeRemoteCap()}, out)
 			}
 
 			applyLocalHeadless(cfg)
@@ -387,8 +391,8 @@ func testSmokeCommand() *cli.Command {
 				fmt.Fprintln(out, "smoke — the plan (dry run: nothing runs)")
 
 				if remote {
-					fmt.Fprintf(out, "(development.yaml e2e_test.type ssh: a real run goes to %s, on the commit)\n",
-						cfg.Where())
+					fmt.Fprintf(out, "(development.yaml e2e_test.type ssh: a real run goes to %s, on the commit — "+
+						"capped there at %s)\n", cfg.Where(), smokeRemoteCap())
 				}
 				printSmokePlan(out, root, flows, batches)
 
@@ -517,8 +521,9 @@ func testFullCommand() *cli.Command {
 
 			if remote {
 				fmt.Fprintf(out, "(development.yaml e2e_test.type ssh: a real run goes to %s, on the commit — the plan "+
-					"below is this checkout's; there the copy is %s, the e2e on %d workers)\n", cfg.Where(),
-					remoteFrozenCopy, opts.Workers)
+					"below is this checkout's; there the copy is %s, the e2e on %d workers;\n capped there at %s)\n",
+					cfg.Where(), remoteFrozenCopy, opts.Workers,
+					fullRemoteCap(plan.GoArgv != nil, plan.Stories != nil, plan.Workers))
 			}
 
 			plan.print(out, m.Current, m)

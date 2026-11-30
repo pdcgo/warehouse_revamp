@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { SPLIT_DAYS, dayOnTheTrigger, moveTheClock } from "../../../../.storybook/heldClock";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { financialAccountClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, loaded, openMenu, rp } from "./kit";
 
@@ -122,6 +124,44 @@ export const ATransferBelowZeroIsWarnedNotBlocked: Story = {
     await userEvent.click(screen.getByTestId("transfer-save"));
 
     await waitFor(() => expect(canvas.getByTestId(`account-balance-${BCA_GAJI.id}-below-zero`)).toBeVisible());
+  },
+};
+
+// JAKARTA'S DAY, WHATEVER THE VIEWER'S CLOCK SAYS (a-table-date-is-short-and-every-time-is-wib, #167): Transfer opens on —
+// and sends — the day the server files both legs under. Walked at two instants where a viewer's day is another one
+// (.storybook/heldClock.ts): at 00:30 WIB a UTC laptop is still on yesterday; at 23:30 WIB a Makassar one is on tomorrow,
+// which the server refuses as the future. In WIB the two never part — run it under STORIES_TZ=UTC and Asia/Makassar.
+export const ATransferOpensOnJakartasDay: Story = {
+  name: "A transfer on Jakarta's day",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const sent = spyOn(financialAccountClient, "financialAccountTransfer");
+
+    try {
+      for (const [i, split] of SPLIT_DAYS.entries()) {
+        const restore = moveTheClock(split.at);
+        try {
+          await userEvent.click(canvas.getByTestId(`account-transfer-button-${BCA_OPS.id}`));
+          const to = await screen.findByTestId("transfer-to");
+          await waitFor(() => expect(to).toBeVisible());
+          await expect(screen.getByTestId("transfer-on")).toHaveTextContent(dayOnTheTrigger(split.jakartaDay));
+          await userEvent.click(to);
+          const target = await screen.findByTestId(`transfer-to-option-${SHOPEEPAY.id}`);
+          await waitFor(() => expect(target).toBeVisible());
+          await userEvent.click(target);
+          await userEvent.type(screen.getByTestId("transfer-amount"), "1000", { delay: 20 });
+          await userEvent.click(screen.getByTestId("transfer-save"));
+
+          await waitFor(() => expect(sent).toHaveBeenCalledTimes(i + 1));
+          await expect(sent.mock.calls[i]![0].occurredOn).toBe(split.jakartaDay);
+          await waitFor(() => expect(screen.queryByTestId("transfer")).toBeNull());
+        } finally {
+          restore();
+        }
+      }
+    } finally {
+      sent.mockRestore();
+    }
   },
 };
 

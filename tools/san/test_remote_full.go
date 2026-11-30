@@ -30,9 +30,6 @@ import (
 //     came back — a refusal sends nothing — and the load-failed files re-run THERE, on that run's commit, in that
 //     run's own folder (its e2e_report mounted again); its run.json, summary.md and accept-* logs come back.
 
-// remoteSeedRuns is how many of this checkout's recorded runs travel as spec times for a full run there.
-const remoteSeedRuns = 8
-
 // fullWorkers is full's --workers: the flag when given, else the chosen place's worker_test in development.yaml (the
 // other PC's 4, this machine's 1), else 1.
 func fullWorkers(cfg devConfig, set bool, flag int) int {
@@ -79,10 +76,15 @@ func fullRemoteArgs(opts fullOptions, out io.Writer) ([]string, error) {
 	return args, nil
 }
 
-// seedTimes is the recorded spec times a full run there plans its workers with: the run.json of this checkout's newest
-// runs that timed an e2e on at most maxTimedWorkers workers (at most n), as runs/<stamp>/run.json. The run's report
-// folder there starts empty — without them its workers are balanced by test counts alone.
-func seedTimes(root string, n int) (*bytes.Buffer, []string, error) {
+// seedTimes is the recorded spec times a run there plans its batches with: every run.json of this checkout that holds
+// the NEWEST recorded time of some spec — the runs recordedTimes takes each spec's time from (an e2e timed on at most
+// maxTimedWorkers workers, newest first) — as runs/<stamp>/run.json, so the plan there reads the very times a plan
+// here reads (the batches, their caps, and the cap of the whole run, test_remote_cap.go). The run's report folder
+// there starts empty — without them its batches are planned by test counts alone. Until #168 it sent the newest 8
+// such runs: one-spec partial re-runs crowded out the whole run that timed the rest, 138 of 196 specs fell back to
+// 6.5 s a test, and three batches of the 6-worker full run 20261129-090520 — planned at 572, 455 and 318 s where the
+// recorded times said 914, 823 and 611 s — were cut at their caps with no failure.
+func seedTimes(root string) (*bytes.Buffer, []string, error) {
 	runs := filepath.Join(reportDir(root), "runs")
 
 	entries, err := os.ReadDir(runs)
@@ -102,11 +104,9 @@ func seedTimes(root string, n int) (*bytes.Buffer, []string, error) {
 
 	var names []string
 
-	for _, e := range entries {
-		if len(names) == n {
-			break
-		}
+	timed := map[string]bool{}
 
+	for _, e := range entries {
 		if !e.IsDir() || !runStampRe.MatchString(e.Name()) {
 			continue
 		}
@@ -121,6 +121,10 @@ func seedTimes(root string, n int) (*bytes.Buffer, []string, error) {
 		err = json.Unmarshal(raw, &rec)
 		if err != nil || rec.E2E == nil || len(rec.E2E.Specs) == 0 || len(rec.Workers) > maxTimedWorkers {
 			continue
+		}
+
+		if !timesNewSpec(&rec, timed) {
+			continue // every spec it timed, a newer run timed too: the plan there never reads it
 		}
 
 		err = tw.WriteHeader(&tar.Header{Name: "runs/" + e.Name() + "/run.json", Mode: 0o644, Size: int64(len(raw)),
@@ -149,6 +153,24 @@ func seedTimes(root string, n int) (*bytes.Buffer, []string, error) {
 	return &b, names, nil
 }
 
+// timesNewSpec says whether a run times a spec no newer run did — by recordedTimes' rule: tests ran and seconds were
+// recorded — and marks every spec it times.
+func timesNewSpec(rec *RunRecord, timed map[string]bool) bool {
+	fresh := false
+
+	for name, s := range rec.E2E.Specs {
+		tests := s.Passed + s.Failed + s.Flaky + s.Skipped
+		if timed[name] || tests == 0 || s.Secs <= 0 {
+			continue
+		}
+
+		timed[name] = true
+		fresh = true
+	}
+
+	return fresh
+}
+
 // runFullRemote is `san test full` under type ssh.
 func runFullRemote(ctx context.Context, root string, cfg devConfig, opts fullOptions, commit string, out io.Writer) error {
 	args, err := fullRemoteArgs(opts, out)
@@ -156,7 +178,13 @@ func runFullRemote(ctx context.Context, root string, cfg devConfig, opts fullOpt
 		return err
 	}
 
-	seed, seeded, err := seedTimes(root, remoteSeedRuns)
+	seed, seeded, err := seedTimes(root)
+	if err != nil {
+		return err
+	}
+
+	// the cap there follows the plan of what is sent (#168)
+	limit, err := fullRemoteCapOf(root, opts)
 	if err != nil {
 		return err
 	}
@@ -178,7 +206,7 @@ func runFullRemote(ctx context.Context, root string, cfg devConfig, opts fullOpt
 	}
 
 	return sendRemote(ctx, root, cfg, remoteRequest{Kind: "full", Args: args, Commit: commit, Seed: seed,
-		Seeded: seeded}, out)
+		Seeded: seeded, Cap: limit}, out)
 }
 
 // runStampRe is a full run's stamp — a folder of e2e_report/runs/.
@@ -237,6 +265,9 @@ func acceptRemote(ctx context.Context, root string, cfg devConfig, req acceptReq
 		return refused("%s has no remote.json — not a run of the other PC", req.Stamp)
 	}
 
+	// the cap there: the re-runs this plan makes (#168); --there makes none here, so the fixed figure
+	var limit remoteCap
+
 	if there {
 		fmt.Fprintf(out, "→ --there: not checked here — the other PC's san decides (run %s, commit %.12s)\n", rr.Run,
 			rr.Commit)
@@ -253,6 +284,9 @@ func acceptRemote(ctx context.Context, root string, cfg devConfig, req acceptReq
 
 		p.print(out, fmt.Sprintf("on the other PC (%s), on the run's commit %.12s, in the run's own folder there",
 			cfg.Where(), rr.Commit))
+
+		limit = acceptRemoteCap(p)
+		fmt.Fprintf(out, "  capped there at %s\n", limit)
 	}
 
 	if dryRun {
@@ -271,5 +305,5 @@ func acceptRemote(ctx context.Context, root string, cfg devConfig, req acceptReq
 	}
 
 	return sendRemote(ctx, root, cfg, remoteRequest{Kind: "accept-run", Args: args, Commit: rr.Commit, ReportOf: rr.Run,
-		Only: req.Stamp}, out)
+		Only: req.Stamp, Cap: limit}, out)
 }

@@ -241,7 +241,10 @@ func setupDatabase(ctx context.Context, db *sql.DB, target, password string, see
 		return err
 	}
 
+	// A no-op on a migrated database: region_service's 00003, applied by migrate up-all above, already holds this CSV
+	// (the-regions-are-seeded-by-a-migration), so the upsert finds every row holding its values and writes nothing. It
+	// stays as the decision keeps it — it only writes when a region was changed by hand, which it puts back.
 	fmt.Println("→ region load-seed")
 
-	return loadRegions(ctx, db, target, seeds.regions)
+	return loadRegions(ctx, db, target, seeds.regions, false)
 }

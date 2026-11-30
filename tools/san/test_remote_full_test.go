@@ -358,7 +358,7 @@ func TestSeedTimesSendsOnlyRunsThatTimedFewWorkers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	b, seeded, err := seedTimes(root, 8)
+	b, seeded, err := seedTimes(root)
 	if err != nil {
 		t.Fatal(err)
 	}

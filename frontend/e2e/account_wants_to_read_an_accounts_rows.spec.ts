@@ -3,9 +3,12 @@ import type { Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "./global-setup";
 import { API_URL } from "./env";
 import { SUFFIX, api, login } from "./restock_helpers";
+import { importThroughDialog } from "./settlement_import_helpers";
+import { SHOPEE_WITHDRAWAL, shopeeStatement } from "./settlement_statements";
 
 // selling:all · warehouse:all wants to read an account's rows — the check behind
-// docs/acceptances/financial_account/account.md, section *accounts*, when *open account* (given 28). One test per role
+// docs/acceptances/financial_account/account.md, section *account*, when *open account* (givens 28, 30, 31) and *filter
+// account rows* (given 29). One test per role
 // of each team type (selling owner/admin/cs, warehouse owner/admin/staff), each signed in as a person of that role,
 // opening the account from its row on the Akun list (/financial-accounts → /financial-accounts/<id>).
 // (Numbered 20 and 21 until hfrada's renumbering, aa6e65f6, 11-24 — the code keeps the old numbers in its keys.)
@@ -21,11 +24,31 @@ import { SUFFIX, api, login } from "./restock_helpers";
 //            (−Rp 50.000, −Rp 100.000); the read that answers carries the filter (`changeTypes` = [EXPENSE]), so the
 //            server narrowed, not the screen. The account's withdrawal sits BETWEEN the two expenses, so the filter
 //            drops a row in the middle of the statement as well as at its foot (the opening).
+//   30 (bank BCA · transfer created by hand · withdrawal created from import settlement) — BCA's opening, a transfer out
+//      of it typed by the side's owner, then a withdrawal into it from a settlement import (one-way-in-per-type: a
+//      transfer only by hand, a withdrawal only from the broker)
+//      then: the transfer row says by hand, with who made it — its way line (account-log-way-<id>) reads
+//            "by hand · <the owner's name>", with no Root team badge (the owner is a member, no override)
+//      then: the withdrawal row says automatic — its way line reads "automatic — from where it happened"
+//   31 (bank BCA · transfer created today · money moved yesterday) — BCA opened two days back, then the owner's transfer
+//      out of it typed today with yesterday (Jakarta) as the day the money moved (the-log-keeps-the-day-the-money-moved)
+//      then: the row dated yesterday, saying it was recorded today — the transfer row's date cell reads yesterday and its
+//            account-log-recorded-<id> line "recorded <today>", each day written as the page writes it
+//            (formatUnixDate: the app's language, Jakarta's calendar)
+// Each row is found by its id in the role's own FinancialAccountLogList read.
+//
+// Givens 30 and 31's transfers are the side's OWNER's (FinancialAccountTransfer under the owner's own token — a person
+// of known name; the selling cs, the warehouse admin and the warehouse staff move no money:
+// seeing-is-team-wide-moving-is-admin-and-up, the-warehouse-admin-equals-the-owner-except-money), BCA → the side's
+// ShopeePay Baris, so every role reads the same owner's name.
 //
 // The selling team's rows come through their real doors: the opening from FinancialAccountCreate, the expense from
 // ExpenseCreate paid from the account (made operational first — an-expense-must-name-the-account-that-paid), the
 // withdrawal from settlement's withdrawal row for a shop that names the account (FinancialAccountShopSet), pushed to the
-// listener's route as Pub/Sub would deliver it.
+// listener's route as Pub/Sub would deliver it. Given 30's withdrawal is a real import: a Shopee statement with one
+// completed Penarikan Dana, imported through Penyelesaian › Impor (importThroughDialog) by the selling owner, granted the
+// shop Kenanga that withdraws into given 30's BCA — the importer posts the withdrawal and the broker carries it to the
+// account (finance_metric_shows_each_change.spec.ts, given 5, is the pattern).
 //
 // ⚠ A WAREHOUSE team records no expense (Pengeluaran is the selling team's — capital-joins-the-types; ExpenseCreate is
 // selling owner/admin only) and owns no shop, so no withdrawal can land in its accounts. As in
@@ -37,6 +60,9 @@ import { SUFFIX, api, login } from "./restock_helpers";
 //     warehouse has to name where a shop withdraws — FinancialAccountShopSet refuses a shop id it cannot find). The
 //     unknown account the first withdrawal makes is brought back to Rp 0 by its reversal BEFORE the move, so the move
 //     posts no Transfer into BCA and BCA keeps exactly the given's three rows.
+//   - given 30's withdrawal *from import settlement*: the same door — a warehouse imports no settlement either, so its
+//     withdrawal is the event an import produces (SettlementLogPosted, SOURCE_TYPE_IMPORTER), pushed from a third orphan
+//     shop id pointed at given 30's BCA. The import itself is not driven for the warehouse.
 // Named in the report for the owner.
 //
 // The ground (root, once): one team per side (reading changes nothing, so the side's three roles share it), a person
@@ -62,6 +88,10 @@ const ROLES: Record<Side, { given: string; role: string; key: string }[]> = {
 const C20 = "bank BCA · opening Rp 500.000 · expense Rp 100.000 · withdrawal Rp 1.000.000";
 
 const C21 = "bank BCA · opening, 2 expenses, 1 withdrawal · type: expense";
+
+const C30 = "bank BCA · transfer created by hand · withdrawal created from import settlement";
+
+const C31 = "bank BCA · transfer created today · money moved yesterday";
 
 const OPENING = 500_000;
 const EXPENSE = 100_000;
@@ -91,8 +121,33 @@ const bca21Name = (s: Side) => `E2E BCA Jenis ${tag(s)} ${SUFFIX}`;
 const MAWAR = `E2E Mawar Jenis ${SUFFIX}`;
 const ORPHAN_SHOP21 = String(40_000_000 + Number(SUFFIX.slice(-5)) * 10 + 3);
 const ORPHAN_EXPENSES21 = [4, 5].map((k) => String(40_000_000 + Number(SUFFIX.slice(-5)) * 10 + k));
+// Givens 30 and 31: each its own BCA, and the side's ShopeePay both givens' transfers go to; given 30's shop (Kenanga)
+// and, for the warehouse, its own orphan shop id.
+const OPENING30 = 500_000;
+const TRANSFER30 = 200_000;
+const WITHDRAWAL30 = 1_000_000;
+const OPENING31 = 500_000;
+const TRANSFER31 = 100_000;
+const bca30Name = (s: Side) => `E2E BCA Cara ${tag(s)} ${SUFFIX}`;
+const bca31Name = (s: Side) => `E2E BCA Kemarin ${tag(s)} ${SUFFIX}`;
+const spName = (s: Side) => `E2E ShopeePay Baris ${tag(s)} ${SUFFIX}`;
+const KENANGA = `E2E Kenanga Cara ${SUFFIX}`;
+const ORPHAN_SHOP30 = String(40_000_000 + Number(SUFFIX.slice(-5)) * 10 + 6);
+// A person's display name — the one a hand row names ("by hand · <name>").
+const personName = (given: string) => `Akun Baris ${given} ${SUFFIX}`;
+// Who types givens 30 and 31's transfers: the side's owner (the header's note on who moves money).
+const ownerOf = (s: Side) => ROLES[s][0];
+const TRANSFER_RPC = "financial_account.v1.FinancialAccountService/FinancialAccountTransfer";
+const TYPE = {
+  opening: "FINANCIAL_ACCOUNT_CHANGE_TYPE_OPENING_BALANCE",
+  transfer: "FINANCIAL_ACCOUNT_CHANGE_TYPE_TRANSFER",
+  withdrawal: "FINANCIAL_ACCOUNT_CHANGE_TYPE_WITHDRAWAL",
+} as const;
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+// The business's day (Jakarta), `n` days from today.
+const dayFrom = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+const jakartaDay = (stamp?: string) => (stamp ? new Date(stamp).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }) : "");
 
 // Rupiah as the app prints it: "Rp 1.400.000", "−Rp 100.000".
 const rp = (n: number) => `${n < 0 ? "−" : ""}Rp ${Math.abs(n).toLocaleString("id-ID")}`;
@@ -101,6 +156,10 @@ const ground = {
   team: {} as Record<Side, string>,
   bca: {} as Record<Side, string>,
   bca21: {} as Record<Side, string>,
+  bca30: {} as Record<Side, string>,
+  bca31: {} as Record<Side, string>,
+  // the role's key → its user id
+  users: {} as Record<string, string>,
 };
 
 // A Pub/Sub push as the broker delivers it to a listener's route.
@@ -166,7 +225,7 @@ async function pushExpense(
   expect(res.status(), `expense push ${eventId}`).toBe(200);
 }
 
-type LogRow = { id: string; changeType?: string; change?: number; balanceAfter?: number };
+type LogRow = { id: string; changeType?: string; change?: number; balanceAfter?: number; occurredAt?: string; createdAt?: string };
 
 // Every row of an account's statement, newest first, asked with the signed-in user's token.
 async function rowsOf(page: Page, teamId: string, accountId: string): Promise<LogRow[]> {
@@ -223,8 +282,58 @@ async function pointOrphanShop(page: Page, teamId: string, shop: string, account
   });
 }
 
+// A member's own token (AuthService/Login) — givens 30 and 31's transfers are typed under the side's owner's.
+async function tokenOf(who: string): Promise<string> {
+  const res = await fetch(`${API_URL}/warehouse.user.v1.AuthService/Login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: who, password: PASSWORD }),
+  });
+  expect(res.status, `login ${who}`).toBe(200);
+
+  return ((await res.json()) as { token: string }).token;
+}
+
+// An RPC under a member's token, from the runner.
+async function asMember(token: string, method: string, body: unknown) {
+  const res = await fetch(`${API_URL}/warehouse.${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  expect(res.status, `${method}: ${text}`).toBe(200);
+
+  return JSON.parse(text) as Record<string, unknown>;
+}
+
+// An account of the team's (root), opened on `on` at `opening`.
+async function openAccount(
+  page: Page,
+  teamId: string,
+  kind: "bank" | "wallet",
+  name: string,
+  accountNumber: string,
+  opening: number,
+  on: string,
+): Promise<string> {
+  const made = await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
+    teamId,
+    ...(kind === "bank"
+      ? { type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT", provider: "FINANCIAL_ACCOUNT_PROVIDER_BCA" }
+      : { type: "FINANCIAL_ACCOUNT_TYPE_WALLET", provider: "FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY" }),
+    name,
+    accountNumber,
+    holderName: "E2E",
+    openingBalance: opening,
+    openingOn: on,
+  });
+
+  return String(made.account.id);
+}
+
 test.beforeAll(async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   const page = await browser.newPage();
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
@@ -241,13 +350,14 @@ test.beforeAll(async ({ browser }) => {
     ground.team[s] = teamId;
 
     for (const r of ROLES[s]) {
-      await api(page, "user.v1.UserService/CreateUser", {
+      const made = await api(page, "user.v1.UserService/CreateUser", {
         teamId,
         username: username(r.key),
         password: PASSWORD,
-        name: `Akun Baris ${r.given} ${SUFFIX}`,
+        name: personName(r.given),
         role: r.role,
       });
+      ground.users[r.key] = String(made.user.id);
     }
 
     // The opening: Rp 500.000.
@@ -400,6 +510,82 @@ test.beforeAll(async ({ browser }) => {
       "FINANCIAL_ACCOUNT_CHANGE_TYPE_EXPENSE",
       "FINANCIAL_ACCOUNT_CHANGE_TYPE_OPENING_BALANCE",
     ]);
+
+    // Givens 30 and 31: the side's ShopeePay both transfers go to, and the owner's token they are typed with.
+    const sp = await openAccount(page, teamId, "wallet", spName(s), `E2E-AROWSSP-${tag(s)}-${SUFFIX}`, 0, today());
+    const owner = await tokenOf(username(ownerOf(s).key));
+
+    // Given 30's account: its opening, the owner's transfer out of it by hand, then the withdrawal from an import.
+    const bca30 = await openAccount(page, teamId, "bank", bca30Name(s), `E2E-AROWS30-${tag(s)}-${SUFFIX}`, OPENING30, today());
+    ground.bca30[s] = bca30;
+    await rowsLanded(page, teamId, bca30, 1);
+    await asMember(owner, TRANSFER_RPC, {
+      teamId,
+      fromAccountId: bca30,
+      toAccountId: sp,
+      amount: TRANSFER30,
+      occurredOn: today(),
+      note: `e2e account rows by hand ${SUFFIX}`,
+    });
+    await rowsLanded(page, teamId, bca30, 2);
+    if (s === "selling") {
+      // Kenanga withdraws into BCA; the owner, granted the shop, imports its statement on Penyelesaian › Impor.
+      const kenanga = String(
+        (
+          await api(page, "selling.v1.ShopService/ShopCreate", {
+            teamId,
+            name: KENANGA,
+            shopCode: `FRK${SUFFIX}`,
+            marketplace: "MARKETPLACE_SHOPEE",
+          })
+        ).shop.id,
+      );
+      // Root first (the first grant is the shop's primary CS), then the owner who imports.
+      await api(page, "selling.v1.ShopService/ShopUserAdd", { teamId, shopId: kenanga, userId: ROOT_USER_ID });
+      await api(page, "selling.v1.ShopService/ShopUserAdd", { teamId, shopId: kenanga, userId: ground.users[ownerOf(s).key] });
+      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountShopSet", {
+        teamId,
+        accountId: bca30,
+        shopId: kenanga,
+      });
+      const importer = await browser.newPage();
+      await login(importer, username(ownerOf(s).key), PASSWORD);
+      await importer.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), teamId);
+      await importer.waitForLoadState("networkidle");
+      const dialog = await importThroughDialog(
+        importer,
+        kenanga,
+        shopeeStatement([{ kind: SHOPEE_WITHDRAWAL, description: `Penarikan Dana E2E Akun Baris ${SUFFIX}`, amount: -WITHDRAWAL30 }]),
+      );
+      await expect(dialog.getByTestId("import-summary")).toBeVisible({ timeout: 45_000 });
+      await expect(dialog.getByTestId("tally-posted-value")).toHaveText("1");
+      await importer.close();
+    } else {
+      // The ⚠ above: the event an import produces, from given 30's orphan shop id pointed at BCA.
+      await pointOrphanShop(page, teamId, ORPHAN_SHOP30, bca30, "30", moved);
+      await pushWithdrawal(page, `e2e-acct-rows30-w-${SUFFIX}`, teamId, ORPHAN_SHOP30, -WITHDRAWAL30);
+    }
+    await rowsLanded(page, teamId, bca30, 3);
+    expect((await rowsOf(page, teamId, bca30)).map((r) => r.changeType)).toEqual([TYPE.withdrawal, TYPE.transfer, TYPE.opening]);
+
+    // Given 31's account: opened two days back, then the owner's transfer out of it — typed today, the money moved
+    // yesterday.
+    const bca31 = await openAccount(page, teamId, "bank", bca31Name(s), `E2E-AROWS31-${tag(s)}-${SUFFIX}`, OPENING31, dayFrom(-2));
+    ground.bca31[s] = bca31;
+    await rowsLanded(page, teamId, bca31, 1);
+    await asMember(owner, TRANSFER_RPC, {
+      teamId,
+      fromAccountId: bca31,
+      toAccountId: sp,
+      amount: TRANSFER31,
+      occurredOn: dayFrom(-1),
+      note: `e2e account rows yesterday ${SUFFIX}`,
+    });
+    await rowsLanded(page, teamId, bca31, 2);
+    // The ground, as the given has it: the transfer's money moved yesterday, its row written today (Jakarta days).
+    const [moved31] = (await rowsOf(page, teamId, bca31)).filter((r) => r.changeType === TYPE.transfer);
+    expect(jakartaDay(moved31?.occurredAt), "given 31's transfer: the day the money moved").toBe(dayFrom(-1));
+    expect(jakartaDay(moved31?.createdAt), "given 31's transfer: the day it was recorded").toBe(today());
   }
 
   await page.close();
@@ -493,6 +679,99 @@ test.describe(`acct wants to read an account's rows (${C21})`, () => {
             await expect(cells.nth(1), `row ${i + 1}'s type`).toHaveText(type);
             await expect(cells.nth(3), `row ${i + 1}'s amount`).toHaveText(change);
           }
+        });
+      });
+    }
+  }
+});
+
+// The role signs in and works in its side's team (the active team is per tab, in sessionStorage), on the Akun list.
+async function onAkunAs(page: Page, s: Side, key: string) {
+  await login(page, username(key), PASSWORD);
+  await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), ground.team[s]);
+  await page.goto("/financial-accounts");
+  await expect(page.getByTestId("financial-accounts-page")).toBeVisible();
+  await expect(page.getByTestId("team-switcher")).toContainText(teamName(s));
+}
+
+/** A statement row's cells: Date · Type · Description · Change · Balance. */
+const cellsOf = (page: Page, logId: string) => page.getByTestId(`account-log-row-${logId}`).locator("td");
+
+test.describe(`acct wants to read an account's rows (${C30})`, () => {
+  for (const s of SIDES) {
+    for (const r of ROLES[s]) {
+      test(`${r.given} open account (${C30})`, async ({ page }) => {
+        const bca = ground.bca30[s];
+        await onAkunAs(page, s, r.key);
+
+        // The given's two rows, by id from the role's own read of the statement.
+        const rows = await rowsOf(page, ground.team[s], bca);
+        const transfer = rows.find((row) => row.changeType === TYPE.transfer);
+        const withdrawal = rows.find((row) => row.changeType === TYPE.withdrawal);
+        expect(transfer, "BCA's transfer row").toBeDefined();
+        expect(withdrawal, "BCA's withdrawal row").toBeDefined();
+
+        // The WHEN: open the account from its row.
+        await page.getByTestId(`account-row-${bca}`).click();
+        await expect(page).toHaveURL(new RegExp(`/financial-accounts/${bca}$`));
+        await expect(page.getByTestId("account-name-heading")).toHaveText(bca30Name(s));
+        await expect(logRows(page)).toHaveCount(3);
+
+        await test.step("then: the transfer row says by hand, with who made it", async () => {
+          await expect(cellsOf(page, transfer!.id).nth(1), "its type").toHaveText("Transfer");
+          await expect(cellsOf(page, transfer!.id).nth(3), "its amount").toHaveText(rp(-TRANSFER30));
+          const way = page.getByTestId(`account-log-way-${transfer!.id}`);
+          await expect(way, "by hand, and the owner who typed it").toHaveText(`by hand · ${personName(ownerOf(s).given)}`);
+          // A member typed it inside the team — no override, so no Root team badge beside the name.
+          await expect(way.getByTestId("root-team-badge")).toHaveCount(0);
+        });
+
+        await test.step("then: the withdrawal row says automatic", async () => {
+          await expect(cellsOf(page, withdrawal!.id).nth(1), "its type").toHaveText("Withdrawal");
+          await expect(cellsOf(page, withdrawal!.id).nth(3), "its amount").toHaveText(`+${rp(WITHDRAWAL30)}`);
+          await expect(page.getByTestId(`account-log-way-${withdrawal!.id}`)).toHaveText("automatic — from where it happened");
+        });
+      });
+    }
+  }
+});
+
+test.describe(`acct wants to read an account's rows (${C31})`, () => {
+  for (const s of SIDES) {
+    for (const r of ROLES[s]) {
+      test(`${r.given} open account (${C31})`, async ({ page }) => {
+        const bca = ground.bca31[s];
+        await onAkunAs(page, s, r.key);
+
+        // The given's transfer row, by id from the role's own read of the statement.
+        const transfer = (await rowsOf(page, ground.team[s], bca)).find((row) => row.changeType === TYPE.transfer);
+        expect(transfer, "BCA's transfer row").toBeDefined();
+
+        // The WHEN: open the account from its row.
+        await page.getByTestId(`account-row-${bca}`).click();
+        await expect(page).toHaveURL(new RegExp(`/financial-accounts/${bca}$`));
+        await expect(page.getByTestId("account-name-heading")).toHaveText(bca31Name(s));
+        await expect(logRows(page)).toHaveCount(2);
+
+        await test.step("then: the row dated yesterday, saying it was recorded today", async () => {
+          // A day as the page writes it (formatUnixDate): the app's language, Jakarta's calendar.
+          const [yesterdayLabel, todayLabel] = await page.evaluate(() => {
+            const label = (at: Date) =>
+              at.toLocaleDateString(document.documentElement.lang || undefined, {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                timeZone: "Asia/Jakarta",
+              });
+
+            return [label(new Date(Date.now() - 86_400_000)), label(new Date())];
+          });
+          await expect(cellsOf(page, transfer!.id).nth(1), "its type").toHaveText("Transfer");
+          await expect(cellsOf(page, transfer!.id).nth(3), "its amount").toHaveText(rp(-TRANSFER31));
+          await expect(cellsOf(page, transfer!.id).nth(0).locator("p").first(), "the day the money moved").toHaveText(yesterdayLabel);
+          await expect(page.getByTestId(`account-log-recorded-${transfer!.id}`), "the day it was recorded").toHaveText(
+            `recorded ${todayLabel}`,
+          );
         });
       });
     }

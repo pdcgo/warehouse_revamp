@@ -23,7 +23,7 @@ const appLocale = (): string | undefined => i18next.language || undefined;
 // calendar-day count and every range window are Jakarta days, from lib/jakartaDay.ts. What stays LOCAL is only the
 // calendar GRID (a Date standing for a cell, `parseLocalDate` / `toDateInputValue` / `monthGrid`) and the
 // `datetime-local` inputs, which hold a wall-clock time the viewer typed.
-const APP_TIME_ZONE = "Asia/Jakarta";
+export const APP_TIME_ZONE = "Asia/Jakarta";
 
 export function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);

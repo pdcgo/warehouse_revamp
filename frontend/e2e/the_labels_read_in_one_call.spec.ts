@@ -97,7 +97,7 @@ test("Setup: one restock accepted, one arrived, one ongoing — and one sent to 
   const rackA = String((await ok(page, "inventory.v1.RackService/RackCreate", { teamId: state.w, code: RACK_A })).rack.id);
   const rackB = String((await ok(page, "inventory.v1.RackService/RackCreate", { teamId: state.w, code: RACK_B })).rack.id);
 
-  const category = (await ok(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Label ${SUFFIX}` })).category
+  const category = (await ok(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Label One Call ${SUFFIX}` })).category
     .id as string;
   const product = async (code: string, name: string) =>
     (await ok(page, "product.v1.ProductService/ProductCreate", { teamId: seller, productCodePart: code, name, categoryId: category }))

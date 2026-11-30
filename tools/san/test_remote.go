@@ -56,6 +56,10 @@ type remoteRequest struct {
 	// spec times), and Seeded the report names in it, which never come back.
 	Seed   *bytes.Buffer
 	Seeded []string
+
+	// Cap is how long the run may take there — the plan's (test_remote_cap.go, #168); zero: the kind's fixed figure
+	// (remoteRunCap).
+	Cap remoteCap
 }
 
 // reportsFolder is where a kind's report lives under e2e_report/: level2/ for smoke and affected, runs/ for full and
@@ -507,18 +511,6 @@ func buildLinuxSan(ctx context.Context, root string) (string, string, error) {
 	return tmp, "san-" + hex.EncodeToString(h.Sum(nil))[:16], nil
 }
 
-// remoteRunCap is how long the san step may take there: the kind's own cap, plus the template's.
-func remoteRunCap(kind string) time.Duration {
-	switch kind {
-	case "smoke":
-		return smokeCap + templateCost + 20*time.Minute // + a cold npm ci and Go build on the first run
-	case "affected", "accept-run":
-		return 3 * time.Hour
-	default:
-		return 24 * time.Hour
-	}
-}
-
 // affectedRemoteArgs is `affected --run` for the other PC: the files measured HERE, as --files (the other PC has no
 // last_green.json of this checkout). No changed file is "--files ," — an empty list, which still runs the smoke set.
 // --isolated never travels (remoteIgnoresIsolated).
@@ -646,6 +638,9 @@ func runRemote(ctx context.Context, root string, cfg devConfig, req remoteReques
 
 	fmt.Fprintf(out, "→ run %s in %s:%s\n", L.Run, cfg.E2E.SSH.Host, L.RunDir())
 
+	limit := remoteRunCap(req)
+	fmt.Fprintf(out, "→ capped there at %s\n", limit)
+
 	// The folders, the checkout (made once), and what the other PC holds of the commit.
 	probe := fmt.Sprintf("set -e; mkdir -p %s %s %s %s %s %s; [ -d %s/.git ] || git init -q %s; cd %s; "+
 		"if git cat-file -e %s 2>/dev/null; then echo HAVE; else echo MISSING; fi; "+
@@ -725,7 +720,7 @@ func runRemote(ctx context.Context, root string, cfg devConfig, req remoteReques
 	p := jobParams{
 		L: L, SHA: sha, Kind: req.Kind, Args: req.Args, San: sanName, Subs: subs, Headed: !cfg.Headless(),
 		Display: cfg.E2E.SSH.Display, PWVersion: pw, GoVersion: goVersion,
-		ImageTag: imageTag(dockerfile, pw, goVersion), Sender: sender, Cap: int(remoteRunCap(req.Kind).Seconds()),
+		ImageTag: imageTag(dockerfile, pw, goVersion), Sender: sender, Cap: limit.seconds(),
 		ReportDir: reportThere, ReportOf: req.ReportOf, Keep: remoteKeepRuns, KeepImages: remoteKeepImages,
 	}
 
