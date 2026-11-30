@@ -66,6 +66,12 @@ The owner: *"inisiasi dan kasih keterangan batch itu apa"*. Both batch screens f
   (`ENDS_BARE`, `MovementTable` `endsBare`) — this page only, which contradicts the-pager-is-always-on-screen: asked;
   the cover and the owner's avatar open big (`ImagePreview`, moved to `components/feedback/`, and
   `TeamItem` `onImageClick` — a rule for every screen from now on, [a-small-picture-opens-its-preview](../../technical/frontend/context_decision.md#a-small-picture-opens-its-preview)).
+- ✅ DONE 2026-11-28 — on the batch list *Apa itu batch?* is a ? beside the title (`BatchExplainer` `iconOnly`), its own
+  line under the subtitle gone.
+- ✅ DONE 2026-11-28 — the batch page's 16 stories are folders by the part of the screen (stories-are-grouped-by-the-part-
+  of-the-screen): `index.stories.tsx` Default and Mobile, `stories/` Adjust · Header · History · Info · Placement ·
+  Sections, `stories/kit.tsx` the routes, the meta and `loaded` (owner: *"batch detail story jadikan folder seperti batch
+  list"*). The play() bodies moved verbatim; only the story ids follow the new titles.
 - ✅ DONE 2026-11-28 — on a phone Sesuaikan Stok opens as a drawer from the bottom (every screen that opens it); the
   desktop dialog unchanged.
 - ✅ DONE 2026-11-28 — on a phone Riwayat's date and Kegiatan open as drawers from the bottom (`DateRangePicker` and

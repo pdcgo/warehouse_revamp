@@ -12,7 +12,7 @@ and priced, is the business record: [batch.md](../../business/inventory/batch.md
 | decision | what it settles |
 | --- | --- |
 | [the-batches-follow-the-screen-rules](#the-batches-follow-the-screen-rules) | the batch list and a batch's page follow the rules every screen does — the card strip, the filter strip, a block per row on a phone, skeletons, hints, the growing pager, Mobile stories; a batch is named by its OWN number, the restock it came from under it — 🔄 a batch page's tabs REPLACED by [a-batch-page-is-one-page-of-sections](#a-batch-page-is-one-page-of-sections) |
-| [a-batch-says-what-it-is](#a-batch-says-what-it-is) | both batch screens say what a batch is — a line under the list's title, and *Apa itu batch?* whose tooltip holds the answer with an example; hover opens it, and a click or a tap — 🔄 the list only since, [what-a-batch-is-said-on-the-list-only](#what-a-batch-is-said-on-the-list-only) |
+| [a-batch-says-what-it-is](#a-batch-says-what-it-is) | both batch screens say what a batch is — a line under the list's title, and *Apa itu batch?* whose tooltip holds the answer with an example; hover opens it, and a click or a tap — 🔄 the list only since, [what-a-batch-is-said-on-the-list-only](#what-a-batch-is-said-on-the-list-only); 🔄 a ? beside the title since, [the-batch-explainer-sits-by-the-title](#the-batch-explainer-sits-by-the-title) |
 | [sku-is-copyable](#sku-is-copyable) | a batch's SKU copies on a click — on the list's row and block, and under a batch's product — without opening the batch |
 | [an-expiry-says-how-long-is-left](#an-expiry-says-how-long-is-left) | the batch list's *Kedaluwarsa* is the day alone at *Tiba*'s size, with how long is left under it — amber within 30 days, red once past |
 | [a-batch-opens-where-it-came-from](#a-batch-opens-where-it-came-from) | a batch's source is a way there — *Restok #503* opens the restock, no resi; a return's *Retur* is marked until a batch knows its return — 🔄 on a batch's page it is Info's *Dari*, [a-batch-page-is-one-page-of-sections](#a-batch-page-is-one-page-of-sections) |
@@ -40,6 +40,7 @@ and priced, is the business record: [batch.md](../../business/inventory/batch.md
 | [the-batch-page-adjusts-its-own-batch](#the-batch-page-adjusts-its-own-batch) | a batch's *Koreksi* is **Sesuaikan**, and its dialog's Rusak and Hilang take that batch — not asked again |
 | [the-adjust-dialog-leads-with-what-it-adjusts](#the-adjust-dialog-leads-with-what-it-adjusts) | Sesuaikan Stok opens on the product and its units here; from a batch's page, that batch and its units left under it, its racks the only ones offered, and a reason opens nothing in the form |
 | [riwayat-filters-by-one-kind](#riwayat-filters-by-one-kind) | Riwayat filters by Kegiatan beside the date — ONE kind at a time, as the read takes it, picked from a search select of the kinds' badges; each filter with its ×; the date four parts of the row, Kegiatan three |
+| [the-batch-explainer-sits-by-the-title](#the-batch-explainer-sits-by-the-title) | on the batch list *Apa itu batch?* is a ? beside the title — no line of its own under the subtitle; its words its name, the tooltip the same |
 | [the-adjust-dialog-is-a-sheet-on-a-phone](#the-adjust-dialog-is-a-sheet-on-a-phone) | on a phone Sesuaikan Stok opens as a drawer from the bottom — its form scrolling between its title and Batal · Sesuaikan, two equal halves under the thumb |
 | [a-phone-filter-opens-from-the-bottom](#a-phone-filter-opens-from-the-bottom) | on a phone Riwayat's date and Kegiatan open as drawers from the bottom — the date's panel stacked in it; Kegiatan a search and the kinds' badges as 44px rows, its control the picked badge with its × |
 | [riwayat-on-a-phone-leads-with-the-rack](#riwayat-on-a-phone-leads-with-the-rack) | on a phone each Riwayat block leads with the rack — its code in bold and its name on top, the kind's badge and the day under them |
@@ -917,6 +918,27 @@ before — a dialog in the middle         now — a drawer from the bottom
 | pinned by | AdjustStockDialog `On a phone, a sheet with the preview under the note` (a dialog at the screen's foot and width; the preview under the note; the two buttons equal; Batal closes) |
 
 What it replaces: on a phone, Sesuaikan Stok as a dialog in the middle of the screen.
+
+## the-batch-explainer-sits-by-the-title
+
+> Owner, in chat (2026-11-28): *"di list batch, kamu ada ide di mana menaruh apa itu batch, selain posisi sekarang"* —
+> offered beside the title (A), at the subtitle's end (B), on the Batch figure (C), on the table's column (D): *"A"*.
+
+```
+before                                              now
+Batch                                               Batch (?)          ← the ? at the word it explains
+Stok yang masuk bersamaan … restok yang diterima.   Stok yang masuk bersamaan … restok yang diterima.
+(?) Apa itu batch?                  ← its own line
+```
+
+| | |
+| --- | --- |
+| the ? | `BatchExplainer`'s new `iconOnly` — the ? alone, an `xs` ghost icon button beside the page's title; its words *Apa itu batch?* stay its accessible name, so a screen reader says them |
+| the tooltip | unchanged — hover or focus opens it, a click or a tap opens and shuts it; on a phone it opens under the ? |
+| the line | gone — the figures and the filters sit one line higher (~30px on a desktop, more on a phone) |
+| pinned by | BatchList `What is a batch` (the ? on the title's row, right of it, above the subtitle; named *What is a batch?*; the tooltip) · BatchExplainer's own stories (found by its name) |
+
+What it replaces: *(?) Apa itu batch?* on a line of its own under the list's subtitle.
 
 # Contradiction
 
