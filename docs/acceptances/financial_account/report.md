@@ -12,7 +12,7 @@ Business: [context_decision.md](../../business/financial_account/context_decisio
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="8" valign="top">1</td><td rowspan="8" valign="top"><code>selling:all</code> · <code>warehouse:all</code> wants to know what moved the money<br>(active bank BCA · active wallet ShopeePay · in the last 1 month: withdrawal into BCA · expense from BCA · transfer from BCA to ShopeePay · BCA moved most)</td><td rowspan="8" valign="top">open account report</td><td>opens on the last 1 month, by day</td><td>✅ ok</td></tr>
+<tr><td rowspan="8" valign="top">1</td><td rowspan="8" valign="top"><code>selling:all</code> wants to know what moved the money<br>(active bank BCA · active wallet ShopeePay · in the last 1 month: withdrawal into BCA · expense from BCA · transfer from BCA to ShopeePay · BCA moved most)</td><td rowspan="8" valign="top">open account report</td><td>opens on the last 1 month, by day</td><td>✅ ok</td></tr>
 <tr><td>opening balance, at the start of the first day</td><td>✅ ok</td></tr>
 <tr><td>net change, with its share of the opening balance</td><td>✅ ok</td></tr>
 <tr><td>closing balance, said to be opening balance + net change</td><td>✅ ok</td></tr>
@@ -67,11 +67,11 @@ Business: [context_decision.md](../../business/financial_account/context_decisio
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="2" valign="top">23</td><td rowspan="2" valign="top"><code>selling:all</code> · <code>warehouse:all</code> wants to see what the change is made of<br>(active bank BCA · active wallet ShopeePay · in the last 1 month: withdrawal, expense and transfer)</td><td rowspan="2" valign="top">open change detail</td><td>each type that moved, money in first then money out, the largest first</td><td>✅ ok</td></tr>
+<tr><td rowspan="2" valign="top">23</td><td rowspan="2" valign="top"><code>selling:all</code> wants to see what the change is made of<br>(active bank BCA · active wallet ShopeePay · in the last 1 month: withdrawal, expense and transfer)</td><td rowspan="2" valign="top">open change detail</td><td>each type that moved, money in first then money out, the largest first</td><td>✅ ok</td></tr>
 <tr><td>ends with opening balance + net change = closing balance</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">24</td><td rowspan="2" valign="top"><code>selling:all</code> · <code>warehouse:all</code> wants to see what the change is made of<br>(active bank BCA · active wallet ShopeePay · both moved in the last 1 month)</td><td rowspan="2" valign="top">open account movers</td><td>every account ranked by its change, with opening, change and closing</td><td>⬜ untested</td></tr>
 <tr><td>an account opens its page when clicked</td><td>✅ ok</td></tr>
-<tr><td rowspan="2" valign="top">25</td><td rowspan="2" valign="top"><code>selling:all</code> · <code>warehouse:all</code> wants to see what the change is made of<br>(active bank BCA · active wallet ShopeePay · in the last 1 month: withdrawal, expense and transfer)</td><td rowspan="2" valign="top">open report breakdown</td><td>balance by provider and account, each account under its provider, with a total row</td><td>✅ ok</td></tr>
+<tr><td rowspan="2" valign="top">25</td><td rowspan="2" valign="top"><code>selling:all</code> wants to see what the change is made of<br>(active bank BCA · active wallet ShopeePay · in the last 1 month: withdrawal, expense and transfer)</td><td rowspan="2" valign="top">open report breakdown</td><td>balance by provider and account, each account under its provider, with a total row</td><td>✅ ok</td></tr>
 <tr><td>movements by type, from opening balance to closing balance</td><td>✅ ok</td></tr>
 </table>
 
