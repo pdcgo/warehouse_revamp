@@ -230,5 +230,5 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-30
 
-- `selling:all` · `warehouse:all` wants to know where the money is · [`FinancialAccountService/FinancialAccountOverview`](financial_account/account.md#accounts) (3 thens: ⬜ 3)
-- `selling:all` · `warehouse:all` wants to know where the money is · [`FinancialAccountService/FinancialAccountList`](financial_account/account.md#accounts) (7 thens: ⬜ 7)
+- `selling:all` · `warehouse:all` wants to know where the money is · [call API `FinancialAccountService/FinancialAccountOverview`](financial_account/account.md#accounts) (3 thens: ⬜ 3)
+- `selling:all` · `warehouse:all` wants to know where the money is · [call API `FinancialAccountService/FinancialAccountList`](financial_account/account.md#accounts) (7 thens: ⬜ 7)

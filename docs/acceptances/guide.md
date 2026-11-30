@@ -41,7 +41,7 @@ stateDiagram-v2
 | --- | --- |
 | [one-row-per-then](#one-row-per-then) | an HTML table `id`, `given`, `when`, `then`, `status`: a given has one when, a when has many thens, each then its own row, id, given and when spanning them |
 | [the-seed-comes-before-the-givens](#the-seed-comes-before-the-givens) | a `## seed` before the first table: every item in `<code>`, named by number (`team: Selling 1`, `account: Account 1`), an account at Rp 0 |
-| [e2e-tests-one-role](#e2e-tests-one-role) | a `test` beside the id, its type over its role, the id numbering tests and each test with its own given — `e2e`, `integration` or `unittest`, set by the owner: e2e tests one role of the given as the example, integration and unittest every role it names |
+| [e2e-tests-one-role](#e2e-tests-one-role) | a `test` beside the id, the roles heading the given, the id numbering tests and each test with its own given — `e2e`, `integration` or `unittest`, set by the owner: e2e tests one role of the given as the example, integration and unittest every role it names |
 | [given-is-who-wants-what-in-which-case](#given-is-who-wants-what-in-which-case) | one actor that CAN, what they want, and the case — every fact its thens rest on: `selling:all` wants to restock<br>(2 products · 1 warehouse · operational account · no shipping cost) |
 | [when-is-one-action](#when-is-one-action) | the action alone, in lowercase: `create restock`, `accept restock` |
 | [every-candidate-is-listed](#every-candidate-is-listed) | the agent lists every candidate then, including the ones it would leave out |
@@ -93,34 +93,35 @@ First laid in [financial_account/account.md](financial_account/account.md#seed).
 
 ## e2e-tests-one-role
 
-🆕 *(2026-11-30, owner)* A **`test`** column beside the id says which kind of test checks a when, and as whom: its
-**type** (`e2e`, `integration` or `unittest`) and, under it after a `<br>`, the **role** it runs as — the team type and
-role. The owner sets it; the agent never fills it in.
+🆕 *(2026-11-30, owner)* A **`test`** column beside the id says which kind of test checks a when: `e2e`,
+`integration` or `unittest`. The owner sets it; the agent never fills it in.
 
 - **The id numbers the TESTS**, 1, 2, 3 … down the file. A test is one type + one when, with its thens.
 - **Each test has its own given**, written out again even when another test shares it — the given is split by type.
-  Its id, type, role, given and when span its thens.
+  Its id, test, given and when span its thens.
 
 | test type | roles it tests |
 | --- | --- |
 | `e2e` | **one** role the given names, as the example |
 | `integration` · `unittest` | every role the given names |
 
-- **The team type and role sit in the test, under its type** — because which roles are tested depends on the type.
-  The given keeps what is wanted and the case.
+- **The roles head the given**, on one line, then a `<br>` and what is wanted and the case — and since the given is per
+  test, they are the roles THAT test runs as: `<code>selling:owner</code><br>wants to …` for an e2e, every role for a
+  unittest.
 - **A filter has no `e2e`** — it is checked on the RPC that filters, as `unittest`. In the case it reads
   `filter <name>: <code>value</code>`: `filter search: <code>Account 1</code>`, `filter type: <code>digital wallet</code>`,
   a switch `filter operational only: <code>on</code>`.
-- **Both are `<code>`**: `<code>e2e</code>`, `<code>selling:owner</code>`. Several roles go one per line, `<br>` between
+- **Both are `<code>`**: `<code>e2e</code>`, `<code>selling:owner</code>`. Several roles share the line, a space between
   them — never ` · `.
-- **The when names what it acts on, with no prefix.** On the screen it is what is done there, a menu by its English path (`open menu <code>Accounts ▸ Accounts</code>`); a when that calls the RPC is
-  its service and method as the proto names them (`<code>FinancialAccountService/FinancialAccountOverview</code>`).
+- **The when says what is done, then what it is done to**, with no `frontend:` or `call:` prefix. On the screen: a menu
+  by its English path (`open menu <code>Accounts ▸ Accounts</code>`). On the API: `call API` and the service and method
+  as the proto names them (`call API <code>FinancialAccountService/FinancialAccountOverview</code>`).
 
 ```html
 <tr><th>id</th><th>test</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="2">1</td><td rowspan="2"><code>e2e</code><br><code>selling:owner</code></td><td rowspan="2">wants to know where the money is<ul><li><code>Account 1</code> Rp 1.000.000</li><li>…</li></ul></td><td rowspan="2">open menu <code>Accounts ▸ Accounts</code></td><td>total balance Rp 1.250.000</td><td>✅ ok</td></tr>
+<tr><td rowspan="2">1</td><td rowspan="2"><code>e2e</code></td><td rowspan="2"><code>selling:owner</code><br>wants to know where the money is<ul><li><code>Account 1</code> Rp 1.000.000</li><li>…</li></ul></td><td rowspan="2">open menu <code>Accounts ▸ Accounts</code></td><td>total balance Rp 1.250.000</td><td>✅ ok</td></tr>
 <tr><td>bank, wallet and cash each with its own total</td><td>✅ ok</td></tr>
-<tr><td>2</td><td><code>unittest</code><br><code>selling:all</code><br><code>warehouse:all</code></td><td>wants to know where the money is<ul><li><code>Account 1</code> Rp 1.000.000</li><li>…</li></ul></td><td><code>FinancialAccountService/FinancialAccountOverview</code></td><td>total per type:<ul><li>bank Rp 1.000.000</li><li>…</li></ul></td><td>⬜ untested</td></tr>
+<tr><td>2</td><td><code>unittest</code></td><td><code>selling:all</code> <code>warehouse:all</code><br>wants to know where the money is<ul><li><code>Account 1</code> Rp 1.000.000</li><li>…</li></ul></td><td>call API <code>FinancialAccountService/FinancialAccountOverview</code></td><td>total per type:<ul><li>bank Rp 1.000.000</li><li>…</li></ul></td><td>⬜ untested</td></tr>
 ```
 
 The column is laid file by file, starting with [financial_account/account.md](financial_account/account.md#accounts).
@@ -159,9 +160,8 @@ The column is laid file by file, starting with [financial_account/account.md](fi
 - **Only a role that CAN do it.** A refused role gets no row, and that includes a read-only role.
 - **Root is never written.** It passes every check, so writing it would repeat one global rule in every file.
 
-🔄 *(2026-11-30, owner)* **The actor moved into the test, under its type, and the given is split by test type** — each test
-carries its own copy, so a given still has one when. The bullets above still say which roles are named; they are written
-in the test, under its type, instead of at the head of the given: [e2e-tests-one-role](#e2e-tests-one-role).
+🔄 *(2026-11-30, owner)* **The given is split by test type** — each test carries its own copy, so a given still has one when,
+and its roles are the ones that test runs as. They head the given on one line, a `<br>` before the goal: [e2e-tests-one-role](#e2e-tests-one-role).
 
 ## when-is-one-action
 
