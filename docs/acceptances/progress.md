@@ -5,7 +5,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-11
 
-- `selling:all` wants to restock · [create restock](inventory/restock.md#create) (22 thens: ✅ 22)
+- `selling:all` wants to restock · [create restock](inventory/restock.md#create) (30 thens: ✅ 30)
 - `warehouse:all` wants to receive a restock · [mark arrived restock](inventory/restock.md#receive) (8 thens: ✅ 8)
 - `warehouse:all` wants to accept a restock · [accept restock](inventory/restock.md#receive) (40 thens: ✅ 39, 🚧 1)
 - `selling:all` wants to edit a restock · [edit restock](inventory/restock.md#create) (66 thens: ✅ 66)
@@ -81,7 +81,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:owner` · `selling:admin` wants to compare periods · [change report period](settlement/report.md) (2 thens: ✅ 2)
 - `selling:owner` · `selling:admin` wants to know who carries the gap · [group report by person](settlement/report.md) (3 thens: ✅ 2, ⬜ 1)
 - `selling:owner` · `selling:admin` wants to check a shop's entries · [open shop entries from report](settlement/report.md) (1 then: ✅ 1)
-- `selling:all` · `warehouse:all` wants to see statistics · [open analytic](analytic/report.md) (2 thens: ✅ 2)
+- `selling:all` wants to see statistics · [open analytic](analytic/report.md) (2 thens: ✅ 2)
 - `selling:all` · `warehouse:all` wants to see statistics · [add analytic metric](analytic/report.md) (6 thens: ✅ 6)
 - `selling:all` wants to see statistics · [change analytic group](analytic/report.md) (2 thens: ✅ 2)
 - `selling:all` wants to see statistics · [sort analytic report](analytic/report.md) (1 then: ✅ 1)
@@ -213,18 +213,18 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-27
 
-- `selling:owner` · `selling:admin` wants to change their team's code · [edit team code](teams/team_code.md#edit) (9 thens: ✅ 9)
-- `root:administrator` wants to change a selling team's code · [edit team code](teams/team_code.md#edit) (9 thens: ✅ 9)
+- `selling:owner` · `selling:admin` wants to change their team's code · [edit team code](teams/team_code.md#edit) (18 thens: ✅ 18)
+- `root:administrator` wants to change a selling team's code · [edit team code](teams/team_code.md#edit) (18 thens: ✅ 18)
 - `warehouse:all` wants to reprint changed product codes · [reprint product code](teams/team_code.md#reprint) (6 thens: ✅ 6)
-- `selling:owner` · `selling:admin` wants to restock · [create restock](inventory/restock.md#create) (6 thens: ✅ 6)
-- `selling:cs` wants to restock · [create restock](inventory/restock.md#create) (2 thens: ✅ 2)
-- `warehouse:owner` · `warehouse:admin` wants to set their hours · [open settings](teams/warehouse_hours.md#set-up) (1 then: ✅ 1)
-- `warehouse:owner` · `warehouse:admin` wants to set their hours · [set receiving hours](teams/warehouse_hours.md#set-up) (3 thens: ✅ 3)
+- `selling:owner` · `selling:admin` wants to restock · [create restock](inventory/restock.md#create) (30 thens: ✅ 30)
+- `selling:cs` wants to restock · [create restock](inventory/restock.md#create) (30 thens: ✅ 30)
+- `warehouse:owner` · `warehouse:admin` wants to set their hours · [open settings](teams/warehouse_hours.md#set-up) (2 thens: ✅ 2)
+- `warehouse:owner` · `warehouse:admin` wants to set their hours · [set receiving hours](teams/warehouse_hours.md#set-up) (4 thens: ✅ 4)
 - `warehouse:owner` · `warehouse:admin` wants to set their hours · [set operating hours](teams/warehouse_hours.md#set-up) (1 then: ✅ 1)
 - `warehouse:owner` · `warehouse:admin` wants to record a holiday · [add closure](teams/warehouse_hours.md#set-up) (1 then: ✅ 1)
 - `warehouse:owner` · `warehouse:admin` wants to record a holiday · [delete closure](teams/warehouse_hours.md#set-up) (1 then: ✅ 1)
 - `warehouse:owner` · `warehouse:admin` wants to set their location · [set location](teams/warehouse_hours.md#set-up) (1 then: ✅ 1)
-- `warehouse:staff` wants to set their hours · [open settings](teams/warehouse_hours.md#set-up) (1 then: ✅ 1)
-- `root:administrator` wants to set a warehouse's hours · [set receiving hours](teams/warehouse_hours.md#set-up) (1 then: ✅ 1)
+- `warehouse:staff` wants to set their hours · [open settings](teams/warehouse_hours.md#set-up) (2 thens: ✅ 2)
+- `root:administrator` wants to set a warehouse's hours · [set receiving hours](teams/warehouse_hours.md#set-up) (4 thens: ✅ 4)
 - `selling:all` wants to create an order · [create order](teams/warehouse_hours.md#order-warning) (7 thens: ✅ 7)
 - `selling:owner` · `selling:admin` wants to stop buying from a supplier · [delete supplier](supplier/manage.md#delete) (6 thens: ✅ 6)

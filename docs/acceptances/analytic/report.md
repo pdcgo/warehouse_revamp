@@ -7,7 +7,7 @@ second tab is the compare view. A warehouse never sees a seller's money. Busines
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="2" valign="top">1</td><td rowspan="2" valign="top"><code>selling:all</code> · <code>warehouse:all</code> wants to see statistics<br>(first open)</td><td rowspan="2" valign="top">open analytic</td><td>grouped by shop over the last 30 days</td><td>✅ ok</td></tr>
+<tr><td rowspan="2" valign="top">1</td><td rowspan="2" valign="top"><code>selling:all</code> wants to see statistics<br>(first open)</td><td rowspan="2" valign="top">open analytic</td><td>grouped by shop over the last 30 days</td><td>✅ ok</td></tr>
 <tr><td>hint to add a metric shown</td><td>✅ ok</td></tr>
 <tr><td rowspan="3" valign="top">2</td><td rowspan="3" valign="top"><code>selling:all</code> wants to see statistics<br>(<b>group: daily</b> · add <b>type: orders created, ads expense</b>)</td><td rowspan="3" valign="top">add analytic metric</td><td>each metric shown as its own column</td><td>✅ ok</td></tr>
 <tr><td>one row per day</td><td>✅ ok</td></tr>
