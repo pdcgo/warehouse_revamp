@@ -42,8 +42,8 @@ export const Default: Story = {
     await waitFor(() => expect(within(info).getByTestId("warehouse-order-seller")).toHaveTextContent("Toko Melati"));
 
     await waitFor(() => expect(canvas.getByTestId("warehouse-order-rack-301-41")).toHaveTextContent("A-01-1"));
-    await expect(canvas.getByTestId("warehouse-order-item-302")).toHaveTextContent("Unplaced");
-    await expect(canvas.getByTestId("warehouse-order-norack-303")).toHaveTextContent("No recorded shelf");
+    await expect(canvas.getByTestId("warehouse-order-item-302")).toHaveTextContent("Processing");
+    await expect(canvas.getByTestId("warehouse-order-norack-303")).toHaveTextContent("None");
 
     await expect(canvas.getByTestId("notes-list")).toHaveTextContent("Titip bubble wrap tambahan");
     await expect(canvas.getByTestId("warehouse-order-timeline")).toHaveTextContent("Order confirmed");
@@ -100,6 +100,13 @@ export const Mobile: Story = {
     const tags = canvas.getByTestId("warehouse-order-tags-panel");
     await expect(itemsPanel.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(info.compareDocumentPosition(tags) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // ON A PHONE A RACK PILL IS ITS CODE ALONE — the name stays its title (owner: *"di rack tidak pakai nama saat di mobile
+    // baik di rack dan detail"*).
+    const pill = canvas.getByTestId("warehouse-order-rack-301-41");
+    await waitFor(() => expect(pill).toHaveAttribute("title", "Aisle A bawah"));
+    await expect(pill).toHaveTextContent("A-01-1");
+    await expect(pill).not.toHaveTextContent("Aisle A bawah");
 
     window.scrollTo(0, 900);
     const bar = canvas.getByTestId("warehouse-order-name-bar");

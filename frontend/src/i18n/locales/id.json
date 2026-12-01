@@ -3316,8 +3316,8 @@
       "product": "Produk",
       "qty": "Jml",
       "shelf": "Rak",
-      "unplaced": "Belum Dirakkan",
-      "noRecordedShelf": "Rak tidak tercatat"
+      "unplaced": "Diproses",
+      "noRecordedShelf": "Tidak ada"
     },
     "action": {
       "confirm": "Konfirmasi Pesanan",

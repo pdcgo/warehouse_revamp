@@ -115,7 +115,7 @@ flowchart LR
 | --- | --- | --- |
 | warehouse | keeps the old tabbed detail | same argument as [the-two-ends-are-two-screens](warehouse_order_list_decision.md#the-two-ends-are-two-screens): the seller page shows harga beli and margin, which a building fulfilling many sellers has no business reading |
 | settlement | carried over as a SECTION, placed before Withdrawal | it is wired (reads `OrderSettlement`, posts entries); the preview had only the invented withdrawal table, so applying it bare would have removed a working feature. Whether *withdrawal & penyesuaian* IS this ledger stays open in [design_clarify.md](../order/design_clarify.md) — now with both on screen |
-| receipt document | carried over as a fact of Info | the uploaded PDF is real; only the resi CODE is sampled |
+| receipt document | carried over as a fact of Info — 🔄 its name is the link that opens it since 2026-12-01, no Open button ([the-label-file-is-a-link](warehouse_order_detail_decision.md#the-label-file-is-a-link), the shared row) | the uploaded PDF is real; only the resi CODE is sampled |
 | address | full, never clamped | the preview's one-line region summary dropped the street — the one part a parcel cannot go without |
 | not found / bad id | back button + message, as before | a dead end on a mistyped URL |
 
@@ -215,7 +215,7 @@ flowchart LR
 | edit, delete | neither. A correction is a new note |
 | the create form's note | written as the first note row, `from = selling`, by the person who placed the order, in the order's own transaction |
 | `orders.note` | moved into note rows by a migration, then dropped; `Order.note` leaves the contract |
-| the detail | *Catatan* lists the note rows, newest first, each with its side, its writer and its time, and an *Add Note* box; the Timeline keeps the status rows |
+| the detail | *Catatan* lists the note rows, newest first, each with its side, its writer and its time, and an *Add Note* box; the Timeline keeps the status rows — 🔄 since 2026-12-01 a line over each note, the side a badge, the day alone on the right, and the Timeline's side a badge too ([notes-are-lined-rows-dated-on-the-right](warehouse_order_detail_decision.md#notes-are-lined-rows-dated-on-the-right), [the-side-is-a-badge](warehouse_order_detail_decision.md#the-side-is-a-badge) — the shared NotesSection and timeline row) |
 | the contract | below — accepted 2026-10-26 |
 
 **The contract — ✅ accepted** ([contract-accepted-with-the-screens](../../development_lifecycle_decision.md#contract-accepted-with-the-screens)).

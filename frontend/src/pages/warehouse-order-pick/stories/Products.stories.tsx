@@ -50,8 +50,8 @@ export const OneCardPerProduct: Story = {
     await waitFor(() => expect(within(kaos).getByTestId("pick-shelf-301-41")).toHaveTextContent("A-01-1"));
     await expect(within(kaos).getByTestId("pick-shelf-301-41")).toHaveTextContent("Aisle A bawah");
     await expect(within(kaos).getByTestId("pick-shelf-301-43")).toHaveTextContent("×2");
-    await expect(canvas.getByTestId("pick-shelf-302-0")).toHaveTextContent("Unplaced");
-    await expect(canvas.getByTestId("pick-line-noshelf-303")).toHaveTextContent("No recorded shelf ×1");
+    await expect(canvas.getByTestId("pick-shelf-302-0")).toHaveTextContent("Processing");
+    await expect(canvas.getByTestId("pick-line-noshelf-303")).toHaveTextContent("None ×1");
   },
 };
 

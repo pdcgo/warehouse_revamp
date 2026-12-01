@@ -3332,8 +3332,8 @@
       "product": "Product",
       "qty": "Qty",
       "shelf": "Shelf",
-      "unplaced": "Unplaced",
-      "noRecordedShelf": "No recorded shelf"
+      "unplaced": "Processing",
+      "noRecordedShelf": "None"
     },
     "action": {
       "confirm": "Confirm Order",

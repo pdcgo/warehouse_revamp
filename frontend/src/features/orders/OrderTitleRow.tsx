@@ -8,8 +8,9 @@ import { ArrowLeft } from "lucide-react";
 // that the other lacks. Shared by the order's page and the pick page (the-pick-page-takes-any-number-of-orders), so the
 // two read alike.
 //
-// The bar names the SHOP under the number: on the page the shop sits in the card under the title row, but once that has
-// scrolled away *Pesanan #1234* alone says nothing about whose parcel is being read.
+// The bar carries a LINE UNDER THE NUMBER, the page's to choose: the order's page puts its step and its deadline there
+// (owner: *"di heading sticky, di bawah pesanan ganti status dan deadline jika ada"*,
+// the-sticky-bar-says-the-step-and-the-deadline); the pick page its progress.
 //
 // Test ids, from `prefix`: `<prefix>-back`, `<prefix>-title` on the page's row; `<prefix>-sticky-back` on the bar's. The
 // badges and the actions are the caller's, built per row with their own ids.
@@ -30,8 +31,8 @@ export function OrderTitleRow({
   title: ReactNode;
   /** Beside the heading — the status, the deadline. The page's row only. */
   badges?: ReactNode;
-  /** Under the number on the bar's copy. */
-  subtitle?: string;
+  /** Under the number on the bar's copy — words (cut to one line), or badges. */
+  subtitle?: ReactNode;
   backLabel: string;
   onBack: () => void;
   /** Held to the right. On a phone, `CompactActions` (a-phone-header-action-is-an-icon). */
@@ -57,10 +58,18 @@ export function OrderTitleRow({
           <Heading size="md" truncate minW="0">
             {title}
           </Heading>
-          {subtitle && (
-            <Text fontSize="sm" color="fg.muted" truncate>
-              {subtitle}
-            </Text>
+          {typeof subtitle === "string" ? (
+            subtitle && (
+              <Text fontSize="sm" color="fg.muted" truncate>
+                {subtitle}
+              </Text>
+            )
+          ) : (
+            subtitle && (
+              <Flex align="center" gap="2" mt="0.5" minW="0" wrap="wrap">
+                {subtitle}
+              </Flex>
+            )
           )}
         </Stack>
       ) : (

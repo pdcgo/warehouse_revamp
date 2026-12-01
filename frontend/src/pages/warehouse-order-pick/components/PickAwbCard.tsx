@@ -25,7 +25,7 @@ export interface AwbLine {
 //   ┌ 🚚 AWB AJ0876206209 · Pesanan #101                                       3 / 4 [Sebagian] ┐
 //   │ [img] Kaos Polos Hitam — M · KPH-M   (▦ A-01-1 ×1) (▦ A-01-2 ×1)        1 / 2  [−][+][Penuhi] │
 //   │                                                                  [Sebagian]                   │
-//   │ [img] Kaos Polos Putih — L · KPP-L   (▦ Belum Dirakkan ×1)              1 / 1  [−][+][Penuhi] │
+//   │ [img] Kaos Polos Putih — L · KPP-L   (▦ Diproses ×1)              1 / 1  [−][+][Penuhi] │
 //   │                                                                   [Diambil]                   │
 //   └────────────────────────────────────────────────────────────────────────────────────────────┘
 //

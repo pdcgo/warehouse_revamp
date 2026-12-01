@@ -132,7 +132,7 @@ when it applies one of these.
 | [a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits) | a list inside a section CARD hides its pager on page 1 while it fits the smallest page size, and ends with no line under its last row; a page's own list keeps its pager always | a batch's Penempatan and Riwayat, 2026-11-28 |
 | [a-product-line-shows-its-picture](#a-product-line-shows-its-picture) | wherever a screen lists the products of an order or a pick, each shows its product's picture — read in one batched ProductByIds, the placeholder when there is none — and the picture opens big | the warehouse's pick page and order page, 2026-12-01 |
 | [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) | a table with no pager under it — every row shown, or its pager stepped aside — has no line under its last row (`ENDS_BARE`) | a batch's tables 2026-11-28; the warehouse order's Barang 2026-12-01 |
-| [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills | the pick page and the warehouse order's Barang, 2026-12-01 |
+| [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills; 🔄 on a phone the code alone | the pick page and the warehouse order's Barang, 2026-12-01 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -2986,3 +2986,13 @@ table's.
 
 **What it builds on:** [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) — its one-line
 form, *the code bold, the name beside it*, drawn as a pill with the icon. Not a contradiction: that rule allowed the line.
+
+🔄 *(2026-12-01)* **On a phone, the code alone** — owner: *"di rack tidak pakai nama saat di mobile baik di rack dan detail"*.
+The name is left off the pill there (it stays the pill's title), on the pick page and the order's Barang alike — `RackStack`
+reads the phone breakpoint itself. On a phone this drops the name [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under)
+would show; the later word holds for the pills. Pinned by both pages' *Mobile* stories.
+
+🔄 *(2026-12-01)* **The two warning pills' words** — owner, asked what they meant: *"Belum Dirakkan = Diproses, Rak tidak
+tercatat = Tidak ada"*. The unplaced pile reads **Diproses** (EN *Processing*), a line no take recorded a rack for reads
+**Tidak ada** (EN *None*) — `picking.table.unplaced` / `noRecordedShelf`, which the custom shipment's pick card shares.
+The drawings above and in [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) show the old words.

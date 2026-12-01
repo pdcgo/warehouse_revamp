@@ -61,8 +61,8 @@ export const UnplacedAndUnrecordedAreSaid: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await waitFor(() => expect(canvas.getByTestId("warehouse-order-rack-302-0")).toHaveTextContent("Unplaced"));
-    await expect(canvas.getByTestId("warehouse-order-norack-303")).toHaveTextContent("No recorded shelf");
+    await waitFor(() => expect(canvas.getByTestId("warehouse-order-rack-302-0")).toHaveTextContent("Processing"));
+    await expect(canvas.getByTestId("warehouse-order-norack-303")).toHaveTextContent("None");
   },
 };
 

@@ -31,6 +31,37 @@ export const TheTimelineIsNewestFirst: Story = {
     await expect(rows[1]).toHaveTextContent("Order placed");
     await expect(rows[1]).toHaveTextContent("Seller");
     await expect(rail).not.toHaveTextContent("bubble wrap");
+    // Which side, as its badge (owner: *"di timeline gudang dan penjual juga"*).
+    await expect(within(rows[0]!).getByTestId("order-side-warehouse")).toHaveTextContent("Warehouse");
+    await expect(within(rows[1]!).getByTestId("order-side-selling")).toHaveTextContent("Seller");
+  },
+};
+
+// A NOTE UNDER A LINE OF ITS OWN, ITS SIDE A BADGE, ITS DAY ON THE RIGHT (owner: *"catatan tidak perlu border left, pakai saja
+// border per note, paling atas ada border atas, paling bawah tanpa border bawah"*, *"tanggalnya tidak perlu waktu"*,
+// *"gudang dan penjual badge"*, *"tgl right"*) — a line over every note, the first included, none under the last, none down
+// the left; Gudang / Penjual as badges; the day alone, at the header's right.
+export const ANoteSitsUnderALine: Story = {
+  name: "Note lines, badge, day",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const panel = canvas.getByTestId("warehouse-order-notes-panel");
+    const notes = within(panel).getAllByTestId("order-note");
+
+    for (const note of notes) {
+      await expect(getComputedStyle(note).borderTopWidth).toBe("1px");
+      await expect(getComputedStyle(note).borderLeftWidth).toBe("0px");
+    }
+    await expect(getComputedStyle(notes[notes.length - 1]!).borderBottomWidth).toBe("0px");
+
+    await expect(within(notes[0]!).getByTestId("order-side-warehouse")).toHaveTextContent("Warehouse");
+    await expect(within(notes[1]!).getByTestId("order-side-selling")).toHaveTextContent("Seller");
+
+    const day = within(notes[0]!).getByTestId("order-note-date");
+    await expect(day).toHaveTextContent(/\d{4}/);
+    await expect(day).not.toHaveTextContent(/\d{1,2}[:.]\d{2}/);
+    // On the right of the header.
+    await expect(Math.round(day.getBoundingClientRect().right)).toBe(Math.round(notes[0]!.getBoundingClientRect().right));
   },
 };
 

@@ -67,6 +67,13 @@ export const Mobile: Story = {
     const orders = canvas.getByTestId("pick-orders-panel").getBoundingClientRect();
     await expect(orders.top).toBeGreaterThan(cards.bottom - 1);
 
+    // ON A PHONE A RACK PILL IS ITS CODE ALONE — the name stays its title (owner: *"di rack tidak pakai nama saat di mobile
+    // baik di rack dan detail"*).
+    const pill = canvas.getByTestId("pick-shelf-301-41");
+    await waitFor(() => expect(pill).toHaveAttribute("title", "Aisle A bawah"));
+    await expect(pill).toHaveTextContent("A-01-1");
+    await expect(pill).not.toHaveTextContent("Aisle A bawah");
+
     window.scrollTo(0, 900);
     const bar = canvas.getByTestId("pick-order-name-bar");
     await waitFor(() => expect(bar).toHaveAttribute("data-shown", "true"));

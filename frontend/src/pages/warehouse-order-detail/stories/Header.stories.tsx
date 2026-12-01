@@ -19,8 +19,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // THE HEADING STICKS ONCE IT HAS SCROLLED AWAY (the-title-row-is-the-sticky-bar) — hidden while it is on screen; after a
-// jump down the page, the number in small with the SHOP under it (*Order #101* alone says nothing about whose parcel),
-// back, and the acts as icons.
+// jump down the page, the number in small with its STEP AND ITS DEADLINE under it, not the shop (owner: *"di heading
+// sticky, di bawah pesanan ganti status dan deadline jika ada"*, the-sticky-bar-says-the-step-and-the-deadline), back, and
+// the acts as icons.
 export const TheTitleSticks: Story = {
   name: "Title sticks",
   play: async ({ canvasElement }) => {
@@ -28,11 +29,18 @@ export const TheTitleSticks: Story = {
     const bar = canvas.getByTestId("warehouse-order-name-bar");
 
     await expect(bar).not.toHaveAttribute("data-shown");
-    await waitFor(() => expect(canvas.getByTestId("warehouse-order-shop")).toHaveTextContent("Melati Official"));
+    await waitFor(() => expect(canvas.getByTestId("warehouse-order-seller")).toHaveTextContent("Toko Melati"));
     await userEvent.click(canvas.getByTestId("section-nav-timeline"));
     await waitFor(() => expect(bar).toHaveAttribute("data-shown"));
     await expect(bar).toHaveTextContent("Order #101");
-    await expect(bar).toHaveTextContent("Melati Official");
+    const line = within(bar).getByTestId("warehouse-order-sticky-status");
+    await expect(within(line).getByTestId("warehouse-order-sticky-step")).toHaveTextContent("To confirm");
+    await expect(within(line).getByTestId("warehouse-order-sticky-deadline")).toHaveTextContent(/left|late/);
+    // Under the number, not beside it.
+    await expect(line.getBoundingClientRect().top).toBeGreaterThan(
+      within(bar).getByRole("heading").getBoundingClientRect().bottom - 1,
+    );
+    await expect(bar).not.toHaveTextContent("Melati Official");
     await expect(within(bar).getByTestId("warehouse-order-sticky-back")).toBeVisible();
     await expect(within(bar).getByTestId("warehouse-order-open-pick-sticky")).toBeVisible();
   },

@@ -30,6 +30,7 @@ import { NotImplementedSummary } from "../../features/pending/NotImplementedSumm
 import { OrderStatusBadge } from "../../components/badges/OrderStatusBadge";
 import { stageOfStatus } from "../../features/orders/stages";
 import { timelineSlug, timelineTitleKey } from "../../features/orders/timelineLogs";
+import { OrderSideBadge } from "../../features/orders/OrderSideBadge";
 import { statusLogs, timelineFromKey } from "../../features/orders/timelineLogs";
 import { SettlementTab } from "./components/SettlementTab";
 import { lineTotalBeli, lineUnitBeli, linesGoodsCost, orderFee, orderSpend } from "../../features/orders/margin";
@@ -432,8 +433,14 @@ export function SellerOrderDetailPage() {
           testId="timeline-rail"
           items={[...steps].reverse().map((log) => {
             const who = personName(actors.data?.get(log.actorId.toString()));
-            const fromKey = timelineFromKey(log.from);
-            const when = [formatUnixDateTime(log.createdAtUnix), fromKey ? t(fromKey) : ""].filter(Boolean).join(" · ");
+            const when = formatUnixDateTime(log.createdAtUnix);
+            // WHICH SIDE, AS ITS BADGE (owner: *"di timeline gudang dan penjual juga"*, OrderSideBadge) — after the time, before who.
+            const side = timelineFromKey(log.from) ? (
+              <>
+                {" · "}
+                <OrderSideBadge from={log.from} />
+              </>
+            ) : null;
 
             return {
               key: log.id.toString(),
@@ -441,15 +448,18 @@ export function SellerOrderDetailPage() {
               title: t(timelineTitleKey(log, steps.indexOf(log))),
               // When · from · who · note — the person drawn by the shared ActorName, so a row Root or the System
               // Administrator wrote from outside the team carries the "by Root team" badge (an-override-shows-a-platform-badge).
-              meta: who ? (
+              meta: (
                 <>
                   {when}
-                  {when ? " · " : ""}
-                  <ActorName name={who} isOverride={log.isOverride} size="xs" />
+                  {side}
+                  {who ? (
+                    <>
+                      {side ? " " : " · "}
+                      <ActorName name={who} isOverride={log.isOverride} size="xs" />
+                    </>
+                  ) : null}
                   {log.note ? ` · ${log.note}` : ""}
                 </>
-              ) : (
-                [when, log.note].filter(Boolean).join(" · ")
               ),
             };
           })}

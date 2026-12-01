@@ -14,6 +14,10 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | [info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag) | no subject card over the page: the shop, its Order ID and the seller are Info's first facts, and Info sits right under Barang, above Tag |
 | [notes-sit-above-tags](#notes-sit-above-tags) | Catatan comes before Tag on this page — in the nav, the side column and the one column |
 | [info-folds-under-created-by](#info-folds-under-created-by) | Info shows the Order ID, the team and who typed it in; the shop and the record fold under them, shut on arrival |
+| [the-label-file-is-a-link](#the-label-file-is-a-link) | the label file's name is the link that opens it — no Open button; the shared row, so every order page that shows the file |
+| [notes-are-lined-rows-dated-on-the-right](#notes-are-lined-rows-dated-on-the-right) | a line over every note, none under the last, none down the left; the day alone, at the header's right |
+| [the-side-is-a-badge](#the-side-is-a-badge) | Gudang / Penjual — a note's side and a timeline row's — is a badge in its team type's colour |
+| [the-sticky-bar-says-the-step-and-the-deadline](#the-sticky-bar-says-the-step-and-the-deadline) | the bar that sticks carries the order's step and its deadline under the number, not the shop |
 
 ## the-warehouse-order-has-its-own-page
 
@@ -105,6 +109,10 @@ Pengiriman · Timeline* ([notes-sit-above-tags](#notes-sit-above-tags)); Info fo
 ([info-folds-under-created-by](#info-folds-under-created-by)); Barang's racks are pills with the rack icon, as on the pick
 page ([a-rack-is-a-pill-with-the-rack-icon](context_decision.md#a-rack-is-a-pill-with-the-rack-icon)).
 
+🔄 *(2026-12-01)* **Barang's two warning pills read *Diproses* and *Tidak ada*** — not *Belum Dirakkan* and *Rak tidak
+tercatat* (owner: *"Belum Dirakkan = Diproses, Rak tidak tercatat = Tidak ada"*); on a phone a rack pill is its code
+alone ([a-rack-is-a-pill-with-the-rack-icon](context_decision.md#a-rack-is-a-pill-with-the-rack-icon)).
+
 ## shipping-sits-above-the-timeline
 
 > Owner, in chat (2026-12-01): *"sekarang ke detail order, pengiriman di atas timeline"*.
@@ -165,7 +173,7 @@ before                                                   now
 | the nav, one column | Barang · **Info** · Tag · Catatan · Pengiriman · Timeline |
 | a wide screen | the main column Barang · Pengiriman · Timeline; beside it **Info** · Tag · Catatan |
 | the heading | the title row (the number copies), the status, the ship-by badge, the acts — and the reprint line under it when the label must be printed again |
-| the sticky bar | unchanged: the number in small, the shop's name under it |
+| the sticky bar | unchanged: the number in small, the shop's name under it — 🔄 the step and the deadline instead since the same day ([the-sticky-bar-says-the-step-and-the-deadline](#the-sticky-bar-says-the-step-and-the-deadline)) |
 | test ids | `warehouse-order-shop`, `warehouse-order-ref` (new), `warehouse-order-seller` — now inside `warehouse-order-info`; `warehouse-order-subject` is gone |
 | built | `useOrderParties.ts` (the shop and the seller, one batched read each); `components/WarehouseOrderSubject.tsx` deleted; the stories *Shop and seller in Info*, *Team picture*, *Team initials*, *Team and typist pictures*, *Info*, `Components/Entity/TeamItem` *Circle* and *Rounded by default*, *One page of sections*, *Side column*, *Mobile* |
 
@@ -235,6 +243,89 @@ shut                              open
 
 **What it replaces.** The shop as Info's first fact and the record always open —
 [info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag), the same day.
+
+## the-label-file-is-a-link
+
+> Owner, in chat (2026-12-01), on Pengiriman's *File resi*: *"resi tidak perlu open, buat jadi link saja"*.
+
+**The verdict.** The label file is its **name, as a link** — the main tone, bold, with the open-in-a-new-tab icon after it
+— and no *Buka* button beside it. A click mints the short-lived signed URL and opens the file, as the button did; while it
+is minted, a small spinner beside it.
+
+```
+before                                                now
+File resi                                             File resi
+📄 resi-101.pdf                     [↗ Buka]          📄 resi-101.pdf ↗        ← the name is the link
+```
+
+| | |
+| --- | --- |
+| how | `ReceiptFile` (`features/orders/ReceiptCard.tsx`) — Chakra's `Link` over a `<button>`: there is no href until the click mints one, and a button is what a keyboard and a screen reader reach |
+| where | the shared row — this page's Pengiriman, the seller's order page's Info, and the old tabbed warehouse detail all show the file through it, so all three changed |
+| test ids | `order-receipt-open` is the link now (the tester's specs click it as before); `order-detail-receipt` the row |
+| built | the story *Pengiriman* reads the name as the link and finds no *Open* button; the seller page's Shipping stories still open it by the same id |
+
+## notes-are-lined-rows-dated-on-the-right
+
+> Owner, in chat (2026-12-01), on Catatan: *"catatan tidak perlu border left, pakai saja border per note, paling atas ada
+> border atas, paling bawah tanpa border bawah"*, then *"tanggalnya tidak perlu waktu"* and *"tgl right"*.
+
+**The verdict.** A note is a row under **a line of its own** — a line over every note, the first included, **none under
+the last**, and no rule down its left. Its header is the writer and the side on the left, **the day alone** — no time — on
+the right.
+
+```
+before                                         now
+│ Budi Santoso                                 ────────────────────────────────────────
+│ Gudang · 30 Nov 2026, 18.12                  Budi Santoso [Gudang]          30 Nov 2026
+│ Topi Rajut tinggal 1 di Rak A …              Topi Rajut tinggal 1 di Rak A …
+                                               ────────────────────────────────────────
+│ Ani Rahayu                                   Ani Rahayu [Penjual]           30 Nov 2026
+│ Penjual · 30 Nov 2026, 16.42                 Titip bubble wrap tambahan …
+```
+
+| | |
+| --- | --- |
+| the line | `borderTopWidth` on every note, no bottom border — the composer above the list, the card's edge under it |
+| the day | `formatUnixDate` — the note's day; the timeline keeps its time |
+| where | `NotesSection` (`features/orders/`), shared — this page's Catatan and the seller's order page's alike |
+| test ids | `order-note-meta` holds the side's badge (the tester's specs read the side there, as before); `order-note-date` the day |
+| built | the story *Note lines, badge, day* |
+
+## the-side-is-a-badge
+
+> Owner, in chat (2026-12-01): *"gudang dan penjual badge"*, then *"di timeline gudang dan penjual juga"*.
+
+**The verdict.** Which end wrote a note or moved the order — *Gudang* or *Penjual* — is a **badge in that team type's
+colour**, in Catatan and on the Timeline: `time · [Gudang] Budi Santoso` on a row.
+
+| | |
+| --- | --- |
+| how | `OrderSideBadge` (`features/orders/`, story `Features/Orders/OrderSideBadge`) — the side's words (`orders.timeline.from.*`) through `TeamTypeBadge`'s new `label`, so the colour mapping stays in one place; nothing for a row with no side |
+| where | both order pages' Catatan (the shared NotesSection) and both order pages' Timeline rows. The old tabbed warehouse detail (`/orders/:id`) keeps its words |
+| test ids | `order-side-warehouse` / `order-side-selling` |
+| built | *Timeline newest first* reads the badges; `Components/Badges/TeamTypeBadge` *With its own words* |
+
+## the-sticky-bar-says-the-step-and-the-deadline
+
+> Owner, in chat (2026-12-01): *"di heading sticky, di bawah pesanan ganti status dan deadline jika ada"*.
+
+**The verdict.** Once the title has scrolled away, the bar that sticks reads the number in small and, **under it, the
+order's step and its deadline** — the deadline only while there is one (the parcel is still in the building). Not the
+shop: Info carries whose order it is.
+
+```
+←  Pesanan #101                                                         [📋] [🖨]
+   [Perlu konfirmasi] [⏱ 1j lagi]
+```
+
+| | |
+| --- | --- |
+| how | `OrderTitleRow`'s `subtitle` takes badges as well as words (the pick page keeps its progress line there); the step is `WarehouseStatusBadge`, the deadline `DeadlineCell`, as in the title row |
+| test ids | `warehouse-order-sticky-status` around them, `warehouse-order-sticky-step` and `warehouse-order-sticky-deadline` — the bar is always on the page, only hidden, so its copies carry ids of their own (`OrderStatusBadge` takes a `testId`) |
+| built | the story *Title sticks* |
+
+**What it replaces.** The shop's name under the number — [info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag)'s *the sticky bar* row, 🔄 there.
 
 # Contradiction
 

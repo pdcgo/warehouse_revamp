@@ -37,6 +37,7 @@ import { PickLines } from "./components/PickLines";
 import { NotesSection, noteWriter } from "../../features/orders/NotesSection";
 import { Rail } from "../../features/orders/Rail";
 import { statusLogs, timelineFromKey, timelineSlug, timelineTitleKey } from "../../features/orders/timelineLogs";
+import { OrderSideBadge } from "../../features/orders/OrderSideBadge";
 import { ReprintLabelPickLine } from "../../features/orders/ReprintLabel";
 import { orderDeadline } from "../../features/orders/deadline";
 import { DeadlineCell } from "../../features/orders/OrderRowCells";
@@ -344,13 +345,27 @@ export function WarehouseOrderDetailPage() {
     </>
   );
 
+  // THE BAR'S LINE UNDER THE NUMBER — the step, and the deadline while there is one; not the shop (owner: *"di heading
+  // sticky, di bawah pesanan ganti status dan deadline jika ada"*, the-sticky-bar-says-the-step-and-the-deadline). Its own
+  // ids: the bar is always on the page, only hidden, and the title row carries the same two.
+  const stickyLine = (
+    <Flex align="center" gap="2" data-testid="warehouse-order-sticky-status">
+      <WarehouseStatusBadge status={order.status} testId="warehouse-order-sticky-step" />
+      {deadline !== undefined && (
+        <Box data-testid="warehouse-order-sticky-deadline">
+          <DeadlineCell unix={deadline} />
+        </Box>
+      )}
+    </Flex>
+  );
+
   const titleRow = (stuck: boolean) => (
     <OrderTitleRow
-          prefix="warehouse-order"
+      prefix="warehouse-order"
       stuck={stuck}
       title={title(!stuck)}
       badges={stuck ? undefined : badges}
-      subtitle={stuck ? shop?.name : undefined}
+      subtitle={stuck ? stickyLine : undefined}
       backLabel={t("picking.detail.back")}
       onBack={back}
       actions={
@@ -442,22 +457,31 @@ export function WarehouseOrderDetailPage() {
         testId="warehouse-order-timeline"
         items={[...steps].reverse().map((log) => {
           const who = personName(actors.data?.get(log.actorId.toString()));
-          const fromKey = timelineFromKey(log.from);
-          const when = [formatUnixDateTime(log.createdAtUnix), fromKey ? t(fromKey) : ""].filter(Boolean).join(" · ");
+          const when = formatUnixDateTime(log.createdAtUnix);
+          // WHICH SIDE, AS ITS BADGE (owner: *"di timeline gudang dan penjual juga"*, OrderSideBadge) — after the time, before who.
+          const side = timelineFromKey(log.from) ? (
+            <>
+              {" · "}
+              <OrderSideBadge from={log.from} />
+            </>
+          ) : null;
 
           return {
             key: log.id.toString(),
             testId: `order-timeline-${timelineSlug(log)}`,
             title: t(timelineTitleKey(log, steps.indexOf(log))),
-            meta: who ? (
+            meta: (
               <>
                 {when}
-                {when ? " · " : ""}
-                <ActorName name={who} isOverride={log.isOverride} size="xs" />
+                {side}
+                {who ? (
+                  <>
+                    {side ? " " : " · "}
+                    <ActorName name={who} isOverride={log.isOverride} size="xs" />
+                  </>
+                ) : null}
                 {log.note ? ` · ${log.note}` : ""}
               </>
-            ) : (
-              [when, log.note].filter(Boolean).join(" · ")
             ),
           };
         })}

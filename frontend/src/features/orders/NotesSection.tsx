@@ -9,8 +9,9 @@ import type { OrderTimelineLog } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderTimelineFrom } from "../../gen/warehouse/selling/v1/order_pb";
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { useCreateOrderNote } from "./queries";
-import { orderNotes, timelineFromKey } from "./timelineLogs";
-import { formatUnixDateTime } from "../../lib/datetime";
+import { orderNotes } from "./timelineLogs";
+import { OrderSideBadge } from "./OrderSideBadge";
+import { formatUnixDate } from "../../lib/datetime";
 import { SectionEmpty } from "../../components/chrome/DetailSection";
 import { useCanWrite } from "../team/TeamContext";
 import { personName } from "../../lib/users";
@@ -28,6 +29,12 @@ export const NOTE_MAX = 500;
 //
 // ⚠ NEWEST FIRST, COMPOSER ON TOP. The latest note is the one that governs, and it is what somebody needs to read
 // first; the box to answer it sits right above it.
+//
+// EACH NOTE UNDER A LINE OF ITS OWN, NOT A RULE DOWN ITS LEFT (owner, on the warehouse order's notes: *"catatan tidak perlu
+// border left, pakai saja border per note, paling atas ada border atas, paling bawah tanpa border bawah"*) — a line over
+// every note, the first included, and none under the last; the side a BADGE in its team type's colour (*"gudang dan
+// penjual badge"*, OrderSideBadge); the DAY alone, no time (*"tanggalnya tidak perlu waktu"*), at the row's right (*"tgl
+// right"*).
 //
 // ⚠ THE WRITER IS THE PAGE'S OWN ACTOR LOOKUP. `actors` is the one `useActors` read the page already makes for the
 // timeline — the note rows are in the same `timeline_logs`, so their writers are already in it. A second lookup here
@@ -133,28 +140,33 @@ export function NotesSection({
         <Stack gap="3" data-testid="notes-list">
           {notes.map((log, i) => {
             const who = writer(log.actorId);
-            const fromKey = timelineFromKey(log.from);
 
             return (
               <Stack
                 key={log.id > 0n ? log.id.toString() : `i${i}`}
-                gap="0.5"
-                ps="3"
-                borderStartWidth="2px"
+                gap="1"
+                pt="3"
+                borderTopWidth="1px"
                 borderColor="border"
                 data-testid="order-note"
                 data-from={fromSlug(log.from)}
               >
-                <Flex gap="2" align="baseline" wrap="wrap">
-                  {who && (
-                    <Text fontSize="sm" fontWeight="bold" data-testid="order-note-by">
-                      {/* The "by Root team" badge on a note Root or the System Administrator wrote from outside. */}
-                      <ActorName name={who} isOverride={log.isOverride} />
-                    </Text>
-                  )}
-                  {/* WHICH SIDE, then when — the same words the timeline uses for a row's side. */}
-                  <Text fontSize="xs" color="fg.muted" data-testid="order-note-meta">
-                    {[fromKey ? t(fromKey) : "", formatUnixDateTime(log.createdAtUnix)].filter(Boolean).join(" · ")}
+                {/* WHO and WHICH SIDE on the left, the DAY on the right (owner: *"tgl right"*). */}
+                <Flex gap="2" align="center" justify="space-between" wrap="wrap">
+                  <Flex gap="2" align="center" wrap="wrap" minW="0">
+                    {who && (
+                      <Text fontSize="sm" fontWeight="bold" data-testid="order-note-by">
+                        {/* The "by Root team" badge on a note Root or the System Administrator wrote from outside. */}
+                        <ActorName name={who} isOverride={log.isOverride} />
+                      </Text>
+                    )}
+                    {/* WHICH SIDE, as its badge — the same words the timeline uses for a row's side. */}
+                    <Box display="inline-flex" data-testid="order-note-meta">
+                      <OrderSideBadge from={log.from} />
+                    </Box>
+                  </Flex>
+                  <Text fontSize="xs" color="fg.muted" flexShrink={0} ms="auto" data-testid="order-note-date">
+                    {formatUnixDate(log.createdAtUnix)}
                   </Text>
                 </Flex>
                 {/* `pre-wrap` because it was typed as lines: three things on three lines stay three lines. */}

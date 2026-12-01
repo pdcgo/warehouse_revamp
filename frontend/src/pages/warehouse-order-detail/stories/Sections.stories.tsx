@@ -95,6 +95,10 @@ export const WhereItIsGoing: Story = {
 
     await waitFor(() => expect(shipping).toHaveTextContent("JNE"));
     await expect(within(shipping).getByTestId("order-detail-receipt")).toHaveTextContent("resi-101.pdf");
+    // The file's name IS the link that opens it — no Open button beside it (owner: *"resi tidak perlu open, buat jadi link
+    // saja"*, the-label-file-is-a-link).
+    await expect(within(shipping).getByTestId("order-receipt-open")).toHaveTextContent("resi-101.pdf");
+    await expect(within(shipping).queryByRole("button", { name: /^Open$/ })).toBeNull();
     await expect(within(shipping).getByRole("button", { name: /0812-3456-0001/ })).toBeInTheDocument();
     await expect(shipping).toHaveTextContent("Bu Ani");
     await expect(within(shipping).getByTestId("warehouse-order-address")).toHaveTextContent("Jl. Ir. H. Juanda No. 12");
