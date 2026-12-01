@@ -7,7 +7,6 @@ import { withReturnWarehouse } from "../../../.storybook/returnConfigurationStub
 import { returnAcceptScenario, withOrdersInReturn } from "../../../.storybook/sessionScenario";
 import { clearSettings } from "../../features/labels/settings";
 import { RETURN_ACCEPT_PATH } from "../../features/orders/returnAccept";
-import { PickOrderPage } from "../pick-order";
 import { PickQueuePage } from "../pick-queue";
 import { OrderReturnAcceptPage, description } from "./index";
 
@@ -55,28 +54,21 @@ const B_02_1 = 43n;
 const AtAccept = routedPage(
   [
     { path: RETURN_ACCEPT_PATH, element: <OrderReturnAcceptPage /> },
-    marker("/warehouse-orders/:orderId", "at-pick-order"),
+    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
   `/warehouse-orders/${ORDER.id}/accept-return`,
 );
 
-// Receive a Return opens the page — the pick queue and the page under one router, so the navigation is real. The pick
-// page is the second way in (the order detail is the third: pages/order-detail's stories).
+// Receive a Return opens the page — the pick queue and the page under one router, so the navigation is real. The order's
+// page is the other way in (its stories: Pages/Warehouse Order/Detail/Actions). The pick page no longer opens it — it is a
+// walk of products (the-pick-page-takes-any-number-of-orders).
 const AtQueue = routedPage(
   [
     { path: "/warehouse-orders", element: <PickQueuePage /> },
     { path: RETURN_ACCEPT_PATH, element: <OrderReturnAcceptPage /> },
-    marker("/warehouse-orders/:orderId", "at-pick-order"),
+    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
   "/warehouse-orders",
-);
-
-const AtPickOrder = routedPage(
-  [
-    { path: "/warehouse-orders/:orderId", element: <PickOrderPage /> },
-    { path: RETURN_ACCEPT_PATH, element: <OrderReturnAcceptPage /> },
-  ],
-  `/warehouse-orders/${ORDER.id}`,
 );
 
 const meta = {
@@ -198,7 +190,7 @@ export const AWholeParcelGoesOnTheShelf: Story = {
     // Accepted, the order is `return_completed` for every live read too — and the page goes back to the order.
     await expect((await screen.findAllByText("Return accepted")).length).toBeGreaterThan(0);
     await expect(returnAcceptScenario.accepted).toContain(ORDER.id);
-    await waitFor(() => expect(within(canvasElement).getByTestId("at-pick-order")).toBeInTheDocument());
+    await waitFor(() => expect(within(canvasElement).getByTestId("at-order-page")).toBeInTheDocument());
   },
 };
 
@@ -450,7 +442,7 @@ export const TheAcceptPrintsTheBorrowedLabels: Story = {
     const step = await canvas.findByTestId("return-accept-relabels", {}, { timeout: 4000 });
     // Accepted — and still here: nothing went back while there are labels to print.
     await expect(returnAcceptScenario.accepted).toContain(ORDER.id);
-    await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
+    await expect(canvas.queryByTestId("at-order-page")).toBeNull();
     await expect(canvas.getByTestId("return-accept-relabels-accepted")).toHaveTextContent("Return #101 is accepted");
 
     // The mapped own product, one label per sound unit, over the lender's code.
@@ -474,7 +466,7 @@ export const TheAcceptPrintsTheBorrowedLabels: Story = {
 
     // Done — back where the page was opened from.
     await userEvent.click(canvas.getByTestId("return-accept-relabels-done"));
-    await waitFor(() => expect(canvas.getByTestId("at-pick-order")).toBeInTheDocument());
+    await waitFor(() => expect(canvas.getByTestId("at-order-page")).toBeInTheDocument());
   },
 };
 
@@ -563,7 +555,7 @@ export const TheRefusalOpensTheOrder: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await userEvent.click(await canvas.findByTestId("return-accept-open-order"));
-    await waitFor(() => expect(within(canvasElement).getByTestId("at-pick-order")).toBeInTheDocument());
+    await waitFor(() => expect(within(canvasElement).getByTestId("at-order-page")).toBeInTheDocument());
   },
 };
 
@@ -649,16 +641,3 @@ export const ReceiveSaysWhereAnotherBuildingsGoes: Story = {
   },
 };
 
-/** THE PICK PAGE'S ACCEPT RETURN OPENS THE PAGE — and its Back is the pick page again. */
-export const ThePickPageOpensTheAcceptPage: Story = {
-  render: () => <AtPickOrder />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByTestId("pick-order-accept-return", {}, { timeout: 4000 }));
-
-    await expect((await loaded(canvasElement)).getByTestId("return-accept-title")).toHaveTextContent("Accept Return #101");
-
-    await userEvent.click(canvas.getByTestId("return-accept-back"));
-    await canvas.findByTestId("pick-order-accept-return", {}, { timeout: 4000 });
-  },
-};

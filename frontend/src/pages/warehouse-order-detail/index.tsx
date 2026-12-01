@@ -2,39 +2,23 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  Box,
-  Button,
-  Card,
-  Flex,
-  Grid,
-  Heading,
-  Icon,
-  SimpleGrid,
-  Stack,
-  StackSeparator,
-  Table,
-  Text,
-  useBreakpointValue,
-} from "@chakra-ui/react";
-import { ClipboardList, PackageCheck, PackageSearch, Printer, TriangleAlert, Undo2 } from "lucide-react";
+import { Box, Button, Flex, Grid, Heading, Icon, Stack, StackSeparator, Text, useBreakpointValue } from "@chakra-ui/react";
+import { ClipboardList, PackageCheck, PackageSearch, Printer, Undo2 } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
-import type { OrderAddress, OrderItem } from "../../gen/warehouse/selling/v1/order_pb";
-import type { StockPickLocation } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { usePickOrder } from "../../features/picking/queries";
 import { WarehouseStatusBadge } from "../../features/picking/WarehouseStatusBadge";
 import { useShippingCatalogue } from "../../features/shipping/catalogue";
-import { useShopsByIds } from "../../features/shops/queries";
-import { useTeamsByIds } from "../../features/teams/queries";
 import { useRacks } from "../../features/racks/queries";
 import { useActors } from "../../features/users/queries";
 import { useTypists } from "../../features/orders/typists";
-import { OrderCourierBadge } from "../../features/orders/OrderCourierBadge";
-import { ReceiptFile } from "../../features/orders/ReceiptCard";
+import { OrderTitleRow } from "../../features/orders/OrderTitleRow";
+import { WarehouseOrderSubject, useOrderParties } from "./components/WarehouseOrderSubject";
+import { OrderShippingFacts } from "./components/OrderShippingFacts";
+import { PickLines } from "./components/PickLines";
 import { NotesSection, noteWriter } from "../../features/orders/NotesSection";
 import { Rail } from "../../features/orders/Rail";
 import { statusLogs, timelineFromKey, timelineSlug, timelineTitleKey } from "../../features/orders/timelineLogs";
@@ -48,16 +32,15 @@ import { tagsOfOrder } from "../../features/orders/tags/orderTags";
 import { OrderTagsBox } from "../../features/orders/tags/OrderTagsBox";
 import { ReportFoundFromOrderDialog } from "../../features/inventory/ReportFoundFromOrderDialog";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
-import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
 import { CompactActions, type CompactAction } from "../../components/chrome/CompactActions";
 import { CopyText } from "../../components/chrome/CopyText";
 import { Section, SectionEmpty } from "../../components/chrome/DetailSection";
 import { InfoFact } from "../../components/chrome/InfoFact";
 import { SectionNav } from "../../components/chrome/SectionNav";
 import { ActorName } from "../../components/entity/ActorName";
-import { TeamItem } from "../../components/entity/TeamItem";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { ProductListItem } from "../../components/products/ProductListItem";
+import { ImagePreview, type PreviewTarget } from "../../components/feedback/ImagePreview";
+import { useProductsByIds } from "../../features/products/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { canReportFound } from "../../lib/roles";
 import { cameFrom, fromHere } from "../../lib/cameFrom";
@@ -67,7 +50,7 @@ import { personName } from "../../lib/users";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { printReceiptsPath } from "../print-receipts/path";
-import { OrderTitleRow } from "./components/OrderTitleRow";
+import { pickPath } from "../../features/picking/bulkPick";
 import {
   WAREHOUSE_ORDER_MAIN_SECTIONS,
   WAREHOUSE_ORDER_SECTION_KEYS,
@@ -75,9 +58,6 @@ import {
   warehouseOrderSection,
   warehouseOrderSectionDomId,
 } from "./sections";
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 // The steps the parcel is still in the building for — where the pick page and the print page still have work to do.
 const IN_THE_BUILDING = new Set([OrderStatus.PENDING, OrderStatus.PROCESSED, OrderStatus.PICKED]);
@@ -91,20 +71,12 @@ function parseId(raw: string | undefined): bigint {
   }
 }
 
-/** The frozen address as lines — street, region narrowest first, kode pos — or nothing at all. */
-function addressLines(address: OrderAddress | undefined): string[] {
-  const region = [address?.desaName, address?.kecamatanName, address?.kabupatenName, address?.provinsiName]
-    .filter((part) => part)
-    .join(", ");
-
-  return [address?.addressLine ?? "", region, address?.kodePos ?? ""].filter((line) => line !== "");
-}
-
 // THE WAREHOUSE'S ORDER PAGE — one order as the building reads it, at `/warehouse-orders/:orderId/detail` (owner, on the
-// warehouse's order screens: *"buat halaman detail ordernya"*, the-warehouse-order-has-its-own-page). The pick page
-// (`/warehouse-orders/:orderId`) is the crew's WORK page — racks, the item scan, Set Picked; this is the page somebody
-// opens to READ the order: what goes in the parcel and from which racks, what was written about it, what has happened
-// to it and who did it, and where it is going.
+// warehouse's order screens: *"buat halaman detail ordernya"*, the-warehouse-order-has-its-own-page) — what a row of the
+// warehouse list opens. The pick page (`/warehouse-orders/pick?ids=…`, the-pick-page-takes-any-number-of-orders) is the
+// crew's WORK page — the products to walk to, the item scan, Set Picked; this is the page somebody opens to READ the
+// order: what goes in the parcel and from which racks, what was written about it, what has happened to it and who did it,
+// and where it is going.
 //
 // ONE PAGE OF SECTIONS, AS EVERY DETAIL PAGE (the batch page's shape): the nav on the left, the title row sticking once
 // it scrolls away, Info last (info-is-the-last-section); on a phone no nav — only the title bar sticks
@@ -148,10 +120,7 @@ export function WarehouseOrderDetailPage() {
 
   // THE NAMES AROUND THE ORDER — each a label, each one batched read: the shop (across teams, the list's own read), the
   // selling team, the person who typed it in, the people on the timeline and in the notes, the racks.
-  const shops = useShopsByIds({ shopIds: order ? [order.shopId] : [] });
-  const shop = order ? shops.data?.get(order.shopId.toString()) : undefined;
-  const sellers = useTeamsByIds({ ids: order ? [order.teamId] : [] });
-  const seller = order ? sellers.data?.[order.teamId.toString()] : undefined;
+  const { shop, seller } = useOrderParties(order);
   const typistOf = useTypists(order ? [order] : []);
   const actors = useActors(order?.timelineLogs.map((log) => log.actorId) ?? []);
   const racks = useRacks({ warehouseId: warehouseId ?? 0n, enabled: warehouseId !== undefined });
@@ -159,6 +128,11 @@ export function WarehouseOrderDetailPage() {
     () => new Map((racks.data ?? []).map((rack) => [rack.id.toString(), rack.name])),
     [racks.data],
   );
+
+  // THE PICTURES — the lines carry none, so the page looks every product up in ONE batched ProductByIds
+  // (a-product-line-shows-its-picture); a picture opens big on a click (a-small-picture-opens-its-preview).
+  const covers = useProductsByIds({ teamId: warehouseId, productIds: order?.items.map((item) => item.productId) ?? [] }).data;
+  const [preview, setPreview] = useState<PreviewTarget | null>(null);
 
   // THE ORDER'S TAGS (backlog #100): the crew sees and tags the same set the selling team does.
   const tagsApi = useOrderTags(order ?? undefined);
@@ -221,6 +195,7 @@ export function WarehouseOrderDetailPage() {
     return (
       <Stack gap="section">
         <OrderTitleRow
+          prefix="warehouse-order"
           stuck={false}
           title={t("orders.orderTitle", { id: String(orderId) })}
           backLabel={t("picking.detail.back")}
@@ -250,7 +225,7 @@ export function WarehouseOrderDetailPage() {
   // The print page with this one order, opened with the way back here (a-rows-print-label-opens-the-print-page).
   const openPrint = () => navigate(printReceiptsPath([order.id]), { state: fromHere(location) });
   // The pick page — racks for the walk, the item scan, Set Picked — with the way back here.
-  const openPick = () => navigate(`/warehouse-orders/${order.id}`, { state: fromHere(location) });
+  const openPick = () => navigate(pickPath([order.id]), { state: fromHere(location) });
 
   // ── THE ACTS. Two READS the crew reaches for from an order — its pick list and its label — while the parcel is in the
   // building; a monitor keeps both (monitoring-keeps-what-only-reads), the print page locks its own switch. Then the
@@ -351,6 +326,7 @@ export function WarehouseOrderDetailPage() {
 
   const titleRow = (stuck: boolean) => (
     <OrderTitleRow
+          prefix="warehouse-order"
       stuck={stuck}
       title={title(!stuck)}
       badges={stuck ? undefined : badges}
@@ -373,47 +349,7 @@ export function WarehouseOrderDetailPage() {
   const heading = (
     <Stack gap="2" ref={stick.title}>
       {titleRow(false)}
-      <Card.Root data-testid="warehouse-order-subject">
-        <Card.Body>
-          <Flex direction={isMobile ? "column" : "row"} align={isMobile ? "stretch" : "center"} gap="card">
-            <Stack gap="1" flex="1" minW="0" data-testid="warehouse-order-shop">
-              <Flex align="center" gap="2" minW="0" wrap="wrap">
-                {shop && <MarketplaceBadge marketplace={shop.marketplace} />}
-                <Text fontSize="lg" fontWeight="bold" truncate minW="0">
-                  {shop?.name || t("warehouseOrderDetail.shopRef", { id: order.shopId.toString() })}
-                </Text>
-              </Flex>
-              <Flex align="center" gap="1.5" fontSize="sm" color="fg.muted" minW="0">
-                <Text>{t("warehouseOrderDetail.orderRef")}</Text>
-                {order.orderExternalRefId ? (
-                  <CopyText value={order.orderExternalRefId} />
-                ) : (
-                  <Text color="fg.subtle">—</Text>
-                )}
-              </Flex>
-            </Stack>
-            <Box
-              data-testid="warehouse-order-seller"
-              minW="0"
-              flexShrink={0}
-              {...(isMobile
-                ? { borderTopWidth: "1px", pt: "card" }
-                : { borderStartWidth: "1px", ps: "section", minW: "16rem" })}
-            >
-              <TeamItem
-                size={isMobile ? "md" : "lg"}
-                caption={t("warehouseOrderDetail.seller")}
-                team={{
-                  teamId: order.teamId,
-                  teamName: seller?.name,
-                  teamType: TeamType.SELLING,
-                  imageUrl: seller?.imageUrl,
-                }}
-              />
-            </Box>
-          </Flex>
-        </Card.Body>
-      </Card.Root>
+      <WarehouseOrderSubject prefix="warehouse-order" order={order} shop={shop} seller={seller} isMobile={isMobile} />
       <ReprintLabelPickLine order={order} onPrint={openPrint} />
     </Stack>
   );
@@ -435,101 +371,26 @@ export function WarehouseOrderDetailPage() {
     );
   };
 
-  // A rack as every screen lists it — its code, bold, its name under it when it has one (a-rack-is-its-code-with-its-
-  // name-under); the unplaced pile by its name.
-  const rackCell = (loc: StockPickLocation) => {
-    const name = loc.rackId === 0n ? "" : (rackNames.get(loc.rackId.toString()) ?? "");
-
-    return (
-      <Flex
-        key={`${loc.rackId}-${loc.rackCode}`}
-        align="flex-start"
-        gap="2"
-        data-testid={`warehouse-order-rack-${loc.productId}-${loc.rackId}`}
-      >
-        <Stack gap="0" minW="0">
-          <Text fontWeight="bold" fontSize="sm">
-            {loc.rackId === 0n ? t("picking.table.unplaced") : loc.rackCode}
-          </Text>
-          {name && (
-            <Text fontSize="xs" color="fg.muted" truncate>
-              {name}
-            </Text>
-          )}
-        </Stack>
-        <Text fontSize="sm" color="fg.muted" flexShrink={0}>
-          ×{loc.quantity.toString()}
-        </Text>
-      </Flex>
-    );
-  };
-
-  // The racks one line was taken from, in the order the take drained them (#149) — every one, each with its own
-  // quantity, never one chosen on the reader's behalf (#135/#151). None recorded is said in words: an order placed before
-  // stock was integrated took nothing, and a blank would read as "we forgot".
-  const racksOf = (item: OrderItem) => {
-    const shelves = locations.filter((loc) => loc.productId === item.productId);
-
-    if (shelves.length === 0) {
-      return (
-        <Flex align="center" gap="1" color="fg.muted" data-testid={`warehouse-order-norack-${item.productId}`}>
-          <Icon as={TriangleAlert} boxSize="4" />
-          <Text fontSize="sm">{t("picking.table.noRecordedShelf")}</Text>
-        </Flex>
-      );
-    }
-
-    return <Stack gap="1.5">{shelves.map(rackCell)}</Stack>;
-  };
-
-  const lineProduct = (item: OrderItem) => ({ id: item.productId, name: item.name, productCode: item.productCode });
-
   // BARANG — what goes in the parcel, and the racks each line came off. No price: see the page's head.
   const items = section(
     "items",
     order.items.length === 0 ? (
       <SectionEmpty>{t("orderDetail.items.empty")}</SectionEmpty>
-    ) : isMobile ? (
-      // A PHONE READS EACH LINE AS A BLOCK (a-phone-reads-each-line-as-a-block) — the product at full width, then its
-      // quantity and its racks.
-      <Stack gap="0" separator={<StackSeparator />} data-testid="warehouse-order-items">
-        {order.items.map((item) => (
-          <Stack key={item.id.toString()} gap="2" py="3" data-testid={`warehouse-order-item-${item.productId}`}>
-            <ProductListItem productCodeCopyable product={lineProduct(item)} />
-            <Flex gap="card" align="flex-start">
-              <Text fontSize="sm" color="fg.muted" flexShrink={0}>
-                {t("orders.qty")} <Text as="span" fontWeight="bold" color="fg">{item.quantity}</Text>
-              </Text>
-              <Box minW="0">{racksOf(item)}</Box>
-            </Flex>
-          </Stack>
-        ))}
-      </Stack>
     ) : (
-      <Box overflowX="auto" maxW="full">
-        <Table.Root size="sm" data-testid="warehouse-order-items">
-          <Table.Header>
-            <Table.Row>
-              <Table.ColumnHeader>{t("orders.product")}</Table.ColumnHeader>
-              <Table.ColumnHeader textAlign="end">{t("orders.qty")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("picking.table.shelf")}</Table.ColumnHeader>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {order.items.map((item) => (
-              <Table.Row key={item.id.toString()} css={LIGHTS_UP} data-testid={`warehouse-order-item-${item.productId}`}>
-                <Table.Cell>
-                  <ProductListItem productCodeCopyable product={lineProduct(item)} />
-                </Table.Cell>
-                <Table.Cell textAlign="end" fontWeight="bold">
-                  {item.quantity}
-                </Table.Cell>
-                <Table.Cell>{racksOf(item)}</Table.Cell>
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table.Root>
-      </Box>
+      <PickLines
+        items={order.items}
+        locations={locations}
+        rackNames={rackNames}
+        isMobile={isMobile}
+        covers={covers}
+        onPreview={setPreview}
+        testIds={{
+          list: "warehouse-order-items",
+          line: (productId) => `warehouse-order-item-${productId}`,
+          rack: (productId, rackId) => `warehouse-order-rack-${productId}-${rackId}`,
+          noRack: (productId) => `warehouse-order-norack-${productId}`,
+        }}
+      />
     ),
     "warehouse-order-items-panel",
     t("warehouseOrderDetail.itemsLine", { count: units }),
@@ -588,40 +449,9 @@ export function WarehouseOrderDetailPage() {
 
   // PENGIRIMAN — what the crew writes on the parcel and hands over: the courier, the tracking number, the label file;
   // then who it goes to. Label over value, a line between (a-detail-info-is-label-over-value).
-  const address = addressLines(order.address);
   const shipping = section(
     "shipping",
-    <SimpleGrid columns={{ base: 1, md: 2 }} gap="card" data-testid="warehouse-order-shipping">
-      <InfoFact label={t("warehouseOrderDetail.courier")}>
-        {order.shipmentChannelId > 0n ? <OrderCourierBadge channelId={order.shipmentChannelId} /> : undefined}
-      </InfoFact>
-      <InfoFact label={t("orders.receiptCode")}>
-        {order.receiptCode ? <CopyText value={order.receiptCode} /> : undefined}
-      </InfoFact>
-      <InfoFact label={t("warehouseOrderDetail.labelFile")}>
-        {hasLabel ? <ReceiptFile order={order} teamId={current.teamId} /> : undefined}
-      </InfoFact>
-      <InfoFact label={t("orderDetail.shipping.deadline")}>
-        {deadline !== undefined ? formatUnixDateTime(deadline) : undefined}
-      </InfoFact>
-      <InfoFact label={t("orderDetail.recipient.title")}>{order.customerName || undefined}</InfoFact>
-      <InfoFact label={t("orders.phone")}>
-        {order.customerPhone ? <CopyText value={order.customerPhone} /> : undefined}
-      </InfoFact>
-      <Box gridColumn={{ md: "span 2" }}>
-        <InfoFact label={t("orders.address")}>
-          {address.length > 0 ? (
-            <Stack gap="0" fontWeight="normal" data-testid="warehouse-order-address">
-              {address.map((line) => (
-                <Text key={line} fontSize="sm">
-                  {line}
-                </Text>
-              ))}
-            </Stack>
-          ) : undefined}
-        </InfoFact>
-      </Box>
-    </SimpleGrid>,
+    <OrderShippingFacts prefix="warehouse-order" order={order} teamId={current.teamId} deadline={deadline} />,
     "warehouse-order-shipping-panel",
   );
 
@@ -694,8 +524,8 @@ export function WarehouseOrderDetailPage() {
                 {arrives(3, shipping, "warehouse-order-enter-shipping")}
               </Stack>
               <Stack gap="section" minW="0">
-                {arrives(1, notes, "warehouse-order-enter-notes")}
-                {arrives(2, tags, "warehouse-order-enter-tags")}
+                {arrives(1, tags, "warehouse-order-enter-tags")}
+                {arrives(2, notes, "warehouse-order-enter-notes")}
                 {arrives(3, info, "warehouse-order-enter-info")}
               </Stack>
             </Grid>
@@ -704,15 +534,16 @@ export function WarehouseOrderDetailPage() {
           <Stack gap="section" minW="0" w="full">
             {arrives(0, heading, "warehouse-order-enter-heading")}
             {arrives(1, items, "warehouse-order-enter-items")}
-            {arrives(2, notes, "warehouse-order-enter-notes")}
-            {arrives(3, timeline, "warehouse-order-enter-timeline")}
-            {arrives(4, shipping, "warehouse-order-enter-shipping")}
-            {arrives(5, tags, "warehouse-order-enter-tags")}
+            {arrives(2, tags, "warehouse-order-enter-tags")}
+            {arrives(3, notes, "warehouse-order-enter-notes")}
+            {arrives(4, timeline, "warehouse-order-enter-timeline")}
+            {arrives(5, shipping, "warehouse-order-enter-shipping")}
             {arrives(6, info, "warehouse-order-enter-info")}
           </Stack>
         )}
       </Grid>
 
+      <ImagePreview target={preview} onClose={() => setPreview(null)} />
       {forceReturn.dialog}
       {lostHere && (
         <ReportFoundFromOrderDialog

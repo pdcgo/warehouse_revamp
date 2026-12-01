@@ -1,6 +1,6 @@
 import { within } from "storybook/test";
 
-import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
+import { LocationProbe, asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { WarehouseOrderDetailPage } from "../index";
 
 // WHAT EVERY STORY FILE OF THE WAREHOUSE'S ORDER PAGE SHARES — the page's stories are split by the part of the screen
@@ -21,7 +21,7 @@ function routes() {
   return [
     { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
     marker("/warehouse-orders", "at-warehouse-orders"),
-    marker("/warehouse-orders/:orderId", "at-pick-page"),
+    markerWithSearch("/warehouse-orders/pick", "at-pick-page"),
     marker("/warehouse-orders/:orderId/accept-return", "at-return-accept"),
     { path: "/warehouse-orders/print", element: <LocationProbe /> },
   ];

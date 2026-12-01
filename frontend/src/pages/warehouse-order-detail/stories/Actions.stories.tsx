@@ -19,7 +19,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// OPEN PICK LIST → the pick page, with the way back here.
+// OPEN PICK LIST → the one pick page with this order (the-pick-page-takes-any-number-of-orders), the way back here.
 export const OpenPickListOpensThePickPage: Story = {
   name: "Open Pick List",
   play: async ({ canvasElement }) => {
@@ -27,6 +27,7 @@ export const OpenPickListOpensThePickPage: Story = {
 
     await userEvent.click(canvas.getByTestId("warehouse-order-open-pick"));
     await canvas.findByTestId("at-pick-page");
+    await expect(canvas.getByTestId("location-search")).toHaveTextContent("?ids=101");
   },
 };
 

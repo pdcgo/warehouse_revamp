@@ -1,12 +1,13 @@
 import type { StockPickLocation } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
-import type { OrderPick as OrderPickRow } from "../../gen/warehouse/selling/v1/order_pb";
+import type { OrderPick as OrderPickRow, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 
-// THE BULK PICK LIST (the-bulk-pick-list-prototype-is-accepted, acceptance inventory/order.md — *bulk pick order*): the
-// ticked Dikonfirmasi orders' goods in ONE walk, read two ways — each product with its total and its racks, or each order
-// with its products and racks. A READ: no status moves (the orders stay processed), and the racks are the ones the takes
-// already drew from, as on the single pick page (the-placement-page-reads-racks-by-transaction-id). The list names the
-// rack; nobody confirms it (a-wrong-rack-pick-waits-for-the-count).
+// THE PICK LIST — the one pick page's arithmetic (the-pick-page-takes-any-number-of-orders): one order or many, their
+// goods in ONE walk — each product with its total and its racks — and the orders it is for. It began as the bulk pick
+// list (the-bulk-pick-list-prototype-is-accepted), beside a pick page for one order; the two are one page now, and its
+// an order on it is marked picked by its box once its products are counted (checked-orders-are-marked-picked). The racks are the ones the takes
+// already drew from (the-placement-page-reads-racks-by-transaction-id). The list names the rack; nobody confirms it
+// (a-wrong-rack-pick-waits-for-the-count).
 //
 // THE CONTRACT — two reads for the page's ids, then the shops' names (useBulkPick, features/picking/queries.ts):
 //
@@ -28,6 +29,8 @@ import type { OrderPick as OrderPickRow } from "../../gen/warehouse/selling/v1/o
 /** One ticked order, as the page holds it after its reads. */
 export interface BulkPickOrder {
   id: bigint;
+  /** Where it is — only a Dikonfirmasi (processed) order is picked; any other is listed and left out of the walk. */
+  status: OrderStatus;
   /** The take's inventory transaction — what the racks are read by (the-placement-page-reads-racks-by-transaction-id). */
   transactionId: bigint;
   shopName: string;
@@ -89,6 +92,7 @@ export function bulkPickAnswerOf(
 
       return {
         id: order.orderId,
+        status: order.status,
         transactionId: order.transactionId,
         shopName: shop?.name ?? "",
         marketplace: shop?.marketplace ?? Marketplace.UNSPECIFIED,
@@ -157,9 +161,12 @@ export interface OrderPick {
 /** At most 50 orders a list — the warehouse list's largest page (one tick of its head), and both reads' cap. */
 export const BULK_PICK_MAX = 50;
 
-/** The page's one address: `/warehouse-orders/bulk-pick?ids=103,104`, read back as its orders, in that order. */
-export function bulkPickPath(ids: bigint[]): string {
-  return `/warehouse-orders/bulk-pick?ids=${ids.join(",")}`;
+/**
+ * The pick page's address for these orders: `/warehouse-orders/pick?ids=103,104`, read back as its orders, in that order.
+ * One order may also be opened at `/warehouse-orders/103` — the same page, the address Scan Label has always opened.
+ */
+export function pickPath(ids: bigint[]): string {
+  return `/warehouse-orders/pick?ids=${ids.join(",")}`;
 }
 
 /** The address's ids: every whole number once, in order, at most BULK_PICK_MAX. */

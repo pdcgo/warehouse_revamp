@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
+import { At106, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
 // THE WAREHOUSE'S ORDER PAGE — Barang: what goes in the parcel, and every rack each line was taken from. The page's
 // stories are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they
@@ -70,5 +70,23 @@ export const TheProductCodeCopies: Story = {
 
     await expect(canvas.getByTestId("product-list-item-sku-301")).toHaveTextContent("KPH-M");
     await expect(canvas.getByTestId("product-list-item-sku-301").tagName).toBe("BUTTON");
+  },
+};
+
+// A LINE SHOWS ITS PRODUCT'S PICTURE (owner: *"kenapa gambar produk tidak ada di sini dan di detail, harusnya ada"*,
+// a-product-line-shows-its-picture) — 106's Beras, the fixture product with one, read in one ProductByIds; a click opens
+// it big (a-small-picture-opens-its-preview). A product with no picture keeps the placeholder.
+export const ALineShowsItsPicture: Story = {
+  name: "Picture",
+  render: () => <At106 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(await canvas.findByTestId("product-list-item-image-74", {}, { timeout: 4000 }));
+    const preview = await screen.findByTestId("image-preview");
+    await waitFor(() => expect(preview).toBeVisible());
+    await expect(preview).toHaveTextContent("Beras Pandan Wangi 5kg");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("image-preview")).toBeNull());
   },
 };

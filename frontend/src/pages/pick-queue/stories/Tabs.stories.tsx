@@ -22,6 +22,48 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
+ * SELESAI DIKEMAS, AHEAD OF ITS STATUS (the-packed-step-is-shown-ahead-of-its-status) — between Sudah diambil and Sudah
+ * diserahkan, switched off: no order can be in it yet. Its ⚠ 1 is the list's one pending row, which says the business
+ * status diagram has no packed status. A click moves nothing — the tab, the URL and the rows stay.
+ */
+export const PackedIsAheadOfItsStatus: Story = {
+  name: "Packed ahead of its status",
+  render: () => <AtTabsProbe />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const packed = await canvas.findByTestId("pick-tab-packed", {}, { timeout: 4000 });
+
+    await expect(packed).toHaveTextContent("Packed");
+    await expect(packed).toBeDisabled();
+    await expect(within(packed).queryByTestId("pick-tab-count-packed")).toBeNull();
+    await expect(within(packed).getByTestId("not-implemented-packed")).toHaveTextContent("1");
+
+    // Between Sudah diambil and Sudah diserahkan.
+    await expect(canvas.getByTestId("pick-tab-picked").nextElementSibling).toBe(packed);
+    await expect(packed.nextElementSibling).toBe(canvas.getByTestId("pick-tab-handover"));
+
+    // Clicked, nothing moves.
+    await rowOf(canvasElement, NEW_HERE[0]!.id);
+    await userEvent.click(packed, { pointerEventsCheck: 0 });
+    await expect(canvas.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
+    await expect(canvas.getByTestId("location-search")).not.toHaveTextContent("packed");
+
+    // The strip at the top says it, and that it goes against the business status diagram.
+    await userEvent.click(canvas.getByTestId("not-implemented-toggle"));
+    await waitFor(() => expect(canvas.getByTestId("pending-row-packed")).toBeVisible());
+    await expect(canvas.getByTestId("pending-row-packed-conflict")).toHaveTextContent("no packed status");
+  },
+};
+
+const AtTabsProbe = routedPage(
+  [
+    { path: "/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> },
+    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
+  ],
+  "/warehouse-orders",
+);
+
+/**
  * THE TABS ARE THE WAREHOUSE'S STEPS (owner — `the-warehouse-tabs-are-the-processed-steps`): it opens
  * on Perlu konfirmasi with its count, Dikonfirmasi narrows to processed only, and Sudah diserahkan — a
  * status of its own now (shipping) — is a real tab with its count.
@@ -57,7 +99,7 @@ const RETURNED_ROW = orders.find((o) => o.id === 110n)!;
 const AtReturnsProbe = routedPage(
   [
     { path: "/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> },
-    marker("/warehouse-orders/:orderId", "at-pick-order"),
+    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
   "/warehouse-orders",
 );
@@ -84,6 +126,8 @@ export const TheReturnsTabListsBoth: Story = {
       "pick-tab-toConfirm",
       "pick-tab-confirm",
       "pick-tab-picked",
+      // Selesai dikemas, ahead of its status — switched off (the-packed-step-is-shown-ahead-of-its-status).
+      "pick-tab-packed",
       "pick-tab-handover",
       "pick-tab-return",
       "pick-tab-all",
@@ -98,7 +142,7 @@ export const TheReturnsTabListsBoth: Story = {
 
     const kenanga = teams.find((team) => team.id === RETURNED_ROW.teamId)!;
     await userEvent.click(await within(await rowOf(canvasElement, 110n)).findByText(kenanga.name, { exact: false }));
-    await waitFor(() => expect(canvas.getByTestId("at-pick-order")).toBeInTheDocument());
+    await waitFor(() => expect(canvas.getByTestId("at-order-page")).toBeInTheDocument());
   },
 };
 

@@ -29,7 +29,8 @@ export function parseShipmentId(raw: string | undefined): bigint {
   }
 }
 
-// THE WAREHOUSE'S PAGE FOR ONE PARCEL — the order pick page's shape (pages/pick-order), one step at a time:
+// THE WAREHOUSE'S PAGE FOR ONE PARCEL — the old one-order pick page's shape (since folded into the one pick page,
+// pages/warehouse-order-pick), one step at a time:
 //
 //   Diminta    the pick list, then the item scans below it — every unit scanned by its product code, then Sudah Diambil
 //              (the order's Set Picked: the-item-scans-live-on-the-page, ItemScan reused as it is)

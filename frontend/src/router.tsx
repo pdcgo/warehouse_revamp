@@ -169,14 +169,11 @@ const DailyStatementPage = lazy(() =>
 const PickQueuePage = lazy(() =>
   import("./pages/pick-queue").then((m) => ({ default: m.PickQueuePage })),
 );
-const PickOrderPage = lazy(() =>
-  import("./pages/pick-order").then((m) => ({ default: m.PickOrderPage })),
+const WarehouseOrderPickPage = lazy(() =>
+  import("./pages/warehouse-order-pick").then((m) => ({ default: m.WarehouseOrderPickPage })),
 );
 const WarehouseOrderDetailPage = lazy(() =>
   import("./pages/warehouse-order-detail").then((m) => ({ default: m.WarehouseOrderDetailPage })),
-);
-const BulkPickPage = lazy(() =>
-  import("./pages/bulk-pick").then((m) => ({ default: m.BulkPickPage })),
 );
 const PrintReceiptsPage = lazy(() =>
   import("./pages/print-receipts").then((m) => ({ default: m.PrintReceiptsPage })),
@@ -447,18 +444,25 @@ export const router = createBrowserRouter([
       // /orders has shops, money and a New Order button that a warehouse team has none of. The detail
       // route /orders/:orderId above is shared: the crew that shipped an order can open and read it.
       { path: "warehouse-orders", element: <PickQueuePage /> },
-      // THE BULK PICK LIST (the-bulk-pick-list-prototype-is-accepted): the ticked Dikonfirmasi orders' goods in one walk,
-      // opened by the list's Daftar Ambil with `?ids=…` — a read, so every warehouse role reaches it. A static segment, so
-      // it ranks above `:orderId`.
-      { path: "warehouse-orders/bulk-pick", element: <BulkPickPage /> },
+      // THE PICK PAGE, ONE FOR ANY NUMBER OF ORDERS (the-pick-page-takes-any-number-of-orders): their products in one walk,
+      // the progress of the scan, what has to be taken, and the orders it is for; Set Picked moves them all at once. Opened
+      // by the list's Daftar Ambil, a row's Buka Daftar Ambil and the order's page with `?ids=…` — every warehouse role
+      // reaches it, and only a writer scans. A static segment, so it ranks above `:orderId`.
+      { path: "warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+      // Where the bulk pick list lived, before it and the one order's pick page became one page — the same orders land.
+      {
+        path: "warehouse-orders/bulk-pick",
+        loader: ({ request }) => redirect(`/warehouse-orders/pick${new URL(request.url).search}`),
+      },
       // CETAK RESI (the-print-page-and-the-courier-count-prototype-is-accepted): the chosen orders' labels as one PDF, then
       // the Perlu konfirmasi ones confirmed — opened by the bar's Cetak Resi and a row's Print Label with `?ids=…`. Every
       // warehouse role reaches it: printing is a read, and a monitor's page moves nothing. A static segment, above `:orderId`.
       { path: "warehouse-orders/print", element: <PrintReceiptsPage /> },
-      { path: "warehouse-orders/:orderId", element: <PickOrderPage /> },
+      // ONE ORDER'S PICK — the same pick page, for the order in the address: what Scan Label opens
+      // (scan-label-opens-the-pick-page), and where every older link to an order's pick page still lands.
+      { path: "warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
       // THE ORDER'S PAGE, as the building reads it (the-warehouse-order-has-its-own-page): its lines and racks, notes,
-      // timeline, shipping and record — no money. A read, so every warehouse role reaches it; the pick page above stays the
-      // crew's work page.
+      // timeline, shipping and record — no money. A read, so every warehouse role reaches it; a row of the list opens it.
       { path: "warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
       // ACCEPT RETURN (the-return-accept-page-is-accepted): the return warehouse's crew counts the parcel and racks its
       // sound units — a write, so a read-only role is turned away at the door.

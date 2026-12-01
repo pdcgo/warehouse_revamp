@@ -55,7 +55,7 @@ export const CopyingDoesNotOpenTheOrder: Story = {
     const copy = within(row).queryAllByRole("button").find((b) => b.textContent?.includes(REF));
     await expect(copy).toBeDefined();
     await userEvent.click(copy!);
-    await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
+    await expect(canvas.queryByTestId("at-order-page")).toBeNull();
   },
 };
 
@@ -80,28 +80,39 @@ export const TheRowNamesItsShopAndCountsItsUnits: Story = {
   },
 };
 
+/**
+ * A ROW OPENS THE ORDER'S PAGE (owner: *"dari order klik langsung buka detail saja"*,
+ * the-pick-page-takes-any-number-of-orders) — to read it; picking is Daftar Ambil, Buka Daftar Ambil or a scanned label.
+ */
 export const ARowOpensThePickList: Story = {
+  name: "A row opens the order's page",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const row = await rowOf(canvasElement, NEW_HERE[0]!.id);
 
     const seller = teams.find((team) => team.id === NEW_HERE[0]!.teamId)!;
     await userEvent.click(await within(row).findByText(seller.name, { exact: false }));
-    await waitFor(() => expect(canvas.getByTestId("at-pick-order")).toBeInTheDocument());
+    await waitFor(() => expect(canvas.getByTestId("at-order-page")).toBeInTheDocument());
   },
 };
 
 /**
- * EVERY GAP IS CLOSED — the list carries no ⚠ any more: the label lookup is the server's (`resiLookup` gone), and the one
- * mark left, the barcode, lives on the pick page's item scan.
+ * EVERY GAP IS CLOSED BUT ONE — the label lookup is the server's (`resiLookup` gone), the barcode's mark lives on the pick
+ * page's item scan, and the one ⚠ left on the list is Selesai dikemas, a step with no status yet (2026-12-01).
  */
 export const NoMarkIsLeft: Story = {
+  name: "Only the packed step is marked",
   play: async ({ canvasElement }) => {
     await rowOf(canvasElement, NEW_HERE[0]!.id);
-    await expect(screen.queryAllByTestId(/^not-implemented-/)).toHaveLength(0);
+    // The one ⚠ on the list is Selesai dikemas, ahead of its status (the-packed-step-is-shown-ahead-of-its-status) — the
+    // rows, the filters and the bar carry none. The strip at the top counts it.
+    await expect(
+      screen.queryAllByTestId(/^not-implemented-(?!summary|toggle)/).map((el) => el.getAttribute("data-testid")),
+    ).toEqual(["not-implemented-packed"]);
 
+    // …and the handover dialog carries none of its own.
     await headerAction(canvasElement, "warehouse-orders-handover");
-    await screen.findByTestId("handover-dialog");
-    await expect(screen.queryAllByTestId(/^not-implemented-/)).toHaveLength(0);
+    const dialog = await screen.findByTestId("handover-dialog");
+    await expect(within(dialog).queryAllByTestId(/^not-implemented-/)).toHaveLength(0);
   },
 };

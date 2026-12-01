@@ -1,0 +1,173 @@
+# Decisions — the warehouse's pick page
+
+The owner's decisions about **the pick page** — `/warehouse-orders/pick?ids=…` (and one order at `/warehouse-orders/:id`),
+`pages/warehouse-order-pick`: the products to walk to, the count, marking orders picked. **Append-only** (RULE 12): a
+reversed decision is renamed and its references grepped.
+
+The rules every screen follows are in [context_decision.md](context_decision.md). The flow it serves is the business record
+[inventory/order.md](../../business/inventory/order.md) (*Order Picked Verification Page*) and its decisions
+[the-pick-page-opens-first-by-the-label](../../business/inventory/order_decision.md#the-pick-page-opens-first-by-the-label),
+[the-item-scans-live-on-the-page](../../business/inventory/order_decision.md#the-item-scans-live-on-the-page). The list that
+opens it is [warehouse_order_list_decision.md](warehouse_order_list_decision.md); the order's own page is
+[warehouse_order_detail_decision.md](warehouse_order_detail_decision.md).
+
+| decision | what it settles |
+| --- | --- |
+| [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders) | ONE pick page for one order or many — the progress, the summary, the product cards, and beside them the details and the orders; nothing of the order's page. A list row opens the order's page |
+| [a-product-is-fulfilled-by-scan-or-by-hand](#a-product-is-fulfilled-by-scan-or-by-hand) | the count is per order × product: a scanner heard without a field, or a card's − + Penuhi; every count stands over its state — Menunggu, Sebagian, Diambil — and a rack is a pill; a card per product, or one per order under its AWB with its products as rows |
+| [checked-orders-are-marked-picked](#checked-orders-are-marked-picked) | an order's box is tickable once every product of it is fulfilled; the button under the order list marks the ticked ones Sudah diambil in one call |
+
+## the-pick-page-takes-any-number-of-orders
+
+> Owner, in chat (2026-12-01): *"picknya tidak perlu dibagi bulk atau pick biasa, dari order klik langsung buka detail saja,
+> di pick tidak perlu order detail, tags, notes, shipping, cuma butuh produk sebagai utamanya, progress, summary total yang
+> harus diambil, dan list transaksi yang akan diambil"* — then, asked where Scan Label goes: *"Halaman ambil"*, as
+> recommended. Then, on the first build: *"badge di header tidak perlu, summary isinya cuma total, picked hijau, remaining,
+> unplaced warna merah atau kuning atau orange, progress taruh atasnya summary tanpa card dan tanpa action, progress kiri
+> proses ambil yang kanan adalah n/total items … di kanan ada card kecil untuk detail lain, misal jumlah order, jumlah
+> produk dan jumlah rak, di bawahnya baru list ordernya"*. Then, correcting that build: *"progress di atas roundednya
+> kurang, qty per card terlalu mencolok dan designnya kurang bagus, produk yang sesuai pun terlalu mencolok, tulisan
+> terpenuhi membuat cardnya jadi besar, produk kasih sub judul, count di kanan kasih keterangan, tandai sudah di ambil
+> kasih di bawah saja, jelek di atas, untuk produk per awb buat card awbnya, dan yang sekarang terlalu panjang ke bawah"*.
+> Then, on that: *"untuk count pesanan, produk, rak kasih judul, Semua produk sudah terpenuhi tidak perlu, jadikan saja badge
+> di sebelah n/n item, sama kaya card ada waiting sama partial"*, the hint *"Scan qrcode pada produk untuk mengisi otomatis
+> atau silahkan penuhi secara manual di bawah"*, the products' line *"Daftar produk yang harus diambil pada sesi kali ini"*,
+> and *"di story headernya menutupi tapi di page aslinya aman"*.
+
+**What it replaces.** Two pages: the **bulk pick list** (`/warehouse-orders/bulk-pick`, Per Produk / Per Pesanan, no status
+move — [the-bulk-pick-list-prototype-is-accepted](warehouse_order_list_decision.md#the-bulk-pick-list-prototype-is-accepted))
+and **one order's pick page** (`/warehouse-orders/:id` — the order's facts, notes, tags, shipping, its next step, the racks,
+the item scan). The one order's page had been reworked earlier the same day into a page of sections with all of those; this
+decision withdrew that layout before it was committed.
+
+```mermaid
+flowchart LR
+  L["/warehouse-orders — the list"] -->|"a row"| D["/warehouse-orders/:id/detail — the order's page"]
+  L -->|"Daftar Ambil, ticked Dikonfirmasi"| P["/warehouse-orders/pick?ids=… — the pick page"]
+  L -->|"a row's Buka Daftar Ambil"| P
+  S["Scan Label"] -->|"one order"| P1["/warehouse-orders/:id — the same page, one order"]
+  D -->|"Buka Daftar Ambil"| P
+  P -->|"an order's number"| D
+  B["/warehouse-orders/bulk-pick"] -.->|"redirect"| P
+```
+
+```
+←  Daftar Ambil
+Proses ambil                          2 / 6 item [Sebagian]        ┌ ⓘ Detail Sesi                        ┐
+(▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░)                                       │ Pesanan 3 · Produk 3 · Rak 3          │
+▣ Scan QR code pada produk untuk mengisi otomatis, atau …           ┌ Pesanan                               ┐
+[Total 6] [Sudah diambil 2] [Sisa 4] [Tanpa rak 2]                   │ ☐ Centang semua yang terpenuhi        │
+Produk                                     (Produk | Per AWB)        │ ☑ #101  AWB AJ08…              4 / 4  │
+Daftar produk yang harus diambil pada sesi kali ini                  │                           [Diambil]   │
+┌ [img] Kaos Polos Hitam — M · KPH-M                     1 / 4 ┐     │ ☐ #103  AWB SPX…               0 / 1  │
+│       untuk 3 pesanan                             [Sebagian] │     │                          [Menunggu]   │
+│ (▦ A-01-1 Aisle A bawah ×1) (▦ A-01-2 ×1) (▦ B-02-1 ×2)       │     │ [ Tandai 1 Pesanan Sudah Diambil    ] │
+│                                    [−] [+] [✓✓ Penuhi]       │     └───────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the addresses | `/warehouse-orders/pick?ids=…` (1–50) from the list's **Daftar Ambil** (the ticked Dikonfirmasi orders), a row's **Buka Daftar Ambil** and the order's page; `/warehouse-orders/:id` — the same page for one order, what **Scan Label** opens ([scan-label-opens-the-pick-page](warehouse_order_list_decision.md#scan-label-opens-the-pick-page)); `/warehouse-orders/bulk-pick?…` redirects to `/pick` |
+| a list row | opens the **order's page** (`/warehouse-orders/:id/detail`), with the way back; the row menu's *Detail Pesanan* went with it |
+| the heading | back (where it was opened, else the list) and *Daftar Ambil* — no badge; the title sticks with the progress under it, and the bar shows only once it has stuck at the top. A bar taller than the title row stood past the title before anything scrolled, so with Storybook's pending marks off it showed at the top of the page, over the title and the progress — `useStickyTitle`, every sticky title's ([the-title-row-is-the-sticky-bar](products_decision.md#the-title-row-is-the-sticky-bar)) |
+| the progress | above the summary, **no card and no button**: *Proses ambil* on the left, *n / total item* on the right **with its state beside it** — Menunggu · Sebagian · Diambil, as a card's, and no sentence once all of it is taken; a bar under them, **fully rounded** (green once complete); under the bar the hint — *Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi secara manual di bawah* — and the scan's refusals |
+| the summary | **Total** · **Sudah diambil** (green) · **Sisa** · **Tanpa rak** (the warning tone — the unplaced pile and items no take recorded a rack for), each with what it counts |
+| the products | the main part — [a-product-is-fulfilled-by-scan-or-by-hand](#a-product-is-fulfilled-by-scan-or-by-hand) |
+| the products' title | *Produk*, and under it what the list is — *Daftar produk yang harus diambil pada sesi kali ini*, or by AWB *Barang tiap pesanan, dikelompokkan per AWB* — with the view's switch at its end |
+| beside them | from `xl`, a column that sticks: a **small card titled *Detail Sesi*** — Pesanan, Produk, Rak — headed as the orders under it are, and **under it the orders** ([checked-orders-are-marked-picked](#checked-orders-are-marked-picked)). Narrower, one column: the cards, then the details, then the orders |
+| the pictures | every product card shows its picture, read in one ProductByIds ([a-product-line-shows-its-picture](context_decision.md#a-product-line-shows-its-picture)); a click opens it big |
+| nothing else | no notes, tags, shipping, order facts, *Cetak ulang label*, or order actions (confirm, hand over, accept a return, report found, force a return) — the order's page and the list hold them |
+| a monitor | reads the walk; no progress, no − + Penuhi, no box, no button, and a scan counts nothing |
+| empty | no ids → *Belum ada pesanan dipilih*; none of this building's → *Tidak ada pesanan untuk diambil*; none Dikonfirmasi → the orders listed, *Tidak ada yang perlu diambil* |
+| built on | `useBulkPick` (OrderPickLines + StockPickLocations for every take + ProductCodesByIds), `groupByProduct` / `groupByOrder` (`features/picking/bulkPick.ts`, the order's status added), `usePickCounts`, `useScannerEvents`, `RackStack` (shared with the order's page) |
+| kept test ids | `pick-list-table`, `pick-line-<product>`, `pick-shelf-<product>-<rack>`, `pick-line-noshelf-<product>`, `pick-scan-line-<product>`, `pick-scan-problem`, `pick-scan-complete` (now the progress's state, once all of it is taken), `pick-order-set-picked`, `pick-order-back`, `pick-order-error`, `pick-order-row-<id>`, `order-status-<n>` (an order left out) |
+
+## a-product-is-fulfilled-by-scan-or-by-hand
+
+> Owner, in chat (2026-12-01): *"untuk scan tidak perlu input, dia check lewat event scan otomatis, untuk productsnya bagi
+> jadi card dengan qty yang warnanya mencolok agar tahu berapa yang diambil, progress tiap card produk ada 2 cara untuk
+> memenuhinya, dengan scan atau manual, tandai card yang sudah memenuhi, produk card juga bisa 2 mode, mode produk saja atau
+> mode group by resi atau awb"*. Then, on that build: *"qty per card terlalu mencolok dan designnya kurang bagus, produk yang
+> sesuai pun terlalu mencolok, tulisan terpenuhi membuat cardnya jadi besar … untuk produk per awb buat card awbnya, dan yang
+> sekarang terlalu panjang ke bawah"*. Then, with a picture of a count over its state — *2 / 2 Picked*, *1 / 3 Partial*,
+> *0 / 3 Waiting*: *"buat seperti ini saja qty di produknya, tidak perlu progress per card, untuk rack buat pill per rack
+> dengan icon rack di depannya"*.
+
+**The verdict.** The count is kept per **order × product**, on the page only
+([the-item-scans-live-on-the-page](../../business/inventory/order_decision.md#the-item-scans-live-on-the-page) — nothing
+saved, a reload starts again). Both views and the order list read it.
+
+```mermaid
+flowchart LR
+  SC["a scanner — a burst of keys and Enter, no field"] --> C["count per order × product"]
+  H["a card's − + and Penuhi"] --> C
+  C --> PC["a product card — its product over the orders"]
+  C --> AC["an AWB card — one order, its products as rows"]
+  C --> OL["an order — fulfilled when every product of it is"]
+  C --> PR["the progress and the summary"]
+```
+
+| | |
+| --- | --- |
+| a scan | heard from the whole window (`useScannerEvents`): keys under 100 ms apart are one code, Enter hands it over — nothing to click or focus first; keys typed into a field are that field's; a slower key starts the code again, so a person's stray typing does not build into a scan. The code (now or former, backlog #152) gives one more to the **first order, in the list's order, still short** of that product; a code of nothing here, or one past every need, is refused with the wrong sound and a sentence |
+| by hand | a card's **+** (one more, to the first order short), **−** (one less, from the last that has one) and **Penuhi** (all of it); on an AWB card's row, that order's own. Buttons, not a typed box: a scanner's keys would land in a focused box |
+| a card | the picture, name and code (copies), *untuk N pesanan*; at its right **the count over its state** — *1 / 4* bold over *Sebagian* — and **no bar**; **a pill per rack**, the racks menu's icon before the code, the name and ×quantity, wrapping — the unplaced pile and units with no recorded rack are pills in the warning tone; − + Penuhi at the foot, on the right |
+| the states | **Menunggu** (nothing taken, gray) · **Sebagian** (some, the warning tone) · **Diambil** (all, green) — one badge, the same on a product card, an AWB card and its rows, an order of the list and the progress |
+| fulfilled | quietly: *Diambil* in green and the card's border with it — no green ground and no extra line, so a card keeps its height; + and Penuhi switch off |
+| two views | **Produk** — one card per product over every Dikonfirmasi order, in walk order; **Per AWB** — **one card per order**, headed by its AWB (`AWB <resi>`, *Tanpa AWB* when none), its number and its count with its state beside it, its products as **rows** in it (product, its own rack pills, the count over its state, the buttons — wrapping where narrow), so an order of three products is three lines, not three cards. A segmented choice, kept in the address (`view=awb`) |
+
+## checked-orders-are-marked-picked
+
+> Owner, in chat (2026-12-01): *"data penting order cuma id, awb, dan produk yang sudah dipilih memenuhi permintaan atau
+> belum, tandai sudah diambil gunakan checkbox di tiap list ordernya dan actionnya list order tersebut"* — after the first
+> build moved every order at once with one button (the owner's *"Semua sekaligus"* to the question before it). Then: *"count
+> di kanan kasih keterangan, tandai sudah di ambil kasih di bawah saja, jelek di atas"*.
+
+**The verdict.** The orders, beside the cards: **id** (opens the order's page), **AWB**, and **fulfilled or not** — the
+count over its state, as a product card's: *4 / 4 Diambil*, *1 / 2 Sebagian*, *0 / 1 Menunggu*. ⚠ The orders saying it as
+the cards do is the agent's alignment (2026-12-01), not asked for: the owner's picture was for the products' count. Each
+order's **box** is tickable once every product of it is fulfilled; the
+list's head ticks every fulfilled order at once; the **button under the list**, the whole width — *Tandai N Pesanan Sudah
+Diambil* — moves the ticked ones to `picked` in **one** `OrderStatusChange`, each with its own status and timeline row.
+An order not Dikonfirmasi is listed with its step and *Tidak ikut diambil*, and has no box. A move the server refuses
+(another person already picked it) is said in a toast with its reason.
+
+```mermaid
+sequenceDiagram
+  participant S as crew
+  participant P as pick page
+  participant O as orders
+  S->>P: scan or count by hand
+  Note over P: 101 fulfilled — its box turns on
+  S->>P: tick 101
+  S->>P: Tandai 1 Pesanan Sudah Diambil
+  P->>O: OrderStatusChange 101 to picked
+  O-->>P: moved, or refused with its reason
+```
+
+**What it replaces.** The first build's *set-picked-moves-every-order-at-once* (one button beside the progress, every
+Dikonfirmasi order at once, once every product was exact) — withdrawn the same day, before it was committed, by this
+instruction. And [the-bulk-pick-list-prototype-is-accepted](warehouse_order_list_decision.md#the-bulk-pick-list-prototype-is-accepted)
+drew the many-order list with *no status move*: orders now move from it, each only once its own products are counted — which
+is what the business record's verification page asks of one order.
+
+# Contradiction
+
+## the-pick-page-drops-the-tag-box-the-tags-decision-put-there
+
+**The example.** [the-order-tags-prototype-is-accepted](order_list_decision.md#the-order-tags-prototype-is-accepted) (owner,
+2026-11-20, accepted as drawn): *"a **Tag** box … **and on the pick page** (before Catatan — the page the warehouse list
+and Scan Label open)"*. [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders) (owner,
+2026-12-01): *"di pick tidak perlu order detail, tags, notes, shipping"*. The later, explicit instruction holds: the pick
+page has no Tag box and no notes; both are on the order's page, which every order's number opens, and the list's rows still
+carry the tags as chips.
+
+**→ Recommend:** the tags decision's index row carries a 🔄 pointing here, so the box is not put back from the old record.
+The tester's `the_order_tags.spec.ts` reads the pick page's Tag box (`pick-order-tags`) — reported, not edited.
+
+```mermaid
+flowchart LR
+  T["the-order-tags-prototype-is-accepted — a Tag box on the pick page"] -.->|"superseded 2026-12-01"| P["pick page — no Tag box"]
+  T --> D["order's page — Tag before Catatan"]
+  T --> L["warehouse list — tag chips and the Tag filter"]
+```

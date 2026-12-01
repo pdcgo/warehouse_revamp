@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Icon, IconButton, Menu, Portal } from "@chakra-ui/react";
-import { ArrowRight, Eye, FileText, MoreHorizontal, PackageSearch, Printer, Undo2 } from "lucide-react";
+import { ArrowRight, ClipboardList, MoreHorizontal, PackageSearch, Printer, Undo2 } from "lucide-react";
 
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import type { WarehouseStep } from "../steps";
@@ -19,7 +19,6 @@ export function RowActions({
   onFind,
   onPrint,
   onOpen,
-  onDetail,
 }: {
   order: Order;
   /** Whether this person may move the order — false for a team they only monitor (canWrite). */
@@ -27,9 +26,8 @@ export function RowActions({
   onMove: (to: WarehouseStep) => void;
   onFind: () => void;
   onPrint: () => void;
+  /** Opens the pick page with this one order (the-pick-page-takes-any-number-of-orders). */
   onOpen: () => void;
-  /** Opens the order's own page (the-warehouse-order-has-its-own-page). */
-  onDetail: () => void;
 }) {
   const { t } = useTranslation();
   const from = stepOfStatus(order.status);
@@ -89,16 +87,10 @@ export function RowActions({
             </Menu.Item>
 
             <Menu.Item value="open" data-testid={`pick-queue-open-${order.id}`} onClick={onOpen}>
-              <Icon as={Eye} boxSize="4" />
+              <Icon as={ClipboardList} boxSize="4" />
               {t("warehouseOrders.row.open")}
             </Menu.Item>
 
-            {/* The order's own page — to READ it: lines and racks, notes, timeline, shipping (the-warehouse-order-has-its-
-                own-page). The row itself still opens the pick page, the crew's work. */}
-            <Menu.Item value="detail" data-testid={`pick-queue-detail-${order.id}`} onClick={onDetail}>
-              <Icon as={FileText} boxSize="4" />
-              {t("warehouseOrders.row.detail")}
-            </Menu.Item>
           </Menu.Content>
         </Menu.Positioner>
       </Portal>

@@ -15,8 +15,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// ONE PAGE OF SECTIONS, IN THE NAV'S ORDER — none behind a tab; Info, the order's own record, is the lowest and so the
-// last (info-is-the-last-section). A nav click jumps there and lights it.
+// ONE PAGE OF SECTIONS, IN THE NAV'S ORDER — none behind a tab; Tag right before Catatan, as on every order page
+// (the-order-tags-prototype-is-accepted); Info, the order's own record, is the lowest and so the last
+// (info-is-the-last-section). A nav click jumps there and lights it.
 export const OnePageOfSections: Story = {
   name: "One page of sections",
   play: async ({ canvasElement }) => {
@@ -25,39 +26,45 @@ export const OnePageOfSections: Story = {
 
     await expect([...nav.querySelectorAll<HTMLElement>("[data-section]")].map((el) => el.dataset.section)).toEqual([
       "items",
+      "tags",
       "notes",
       "timeline",
       "shipping",
-      "tags",
       "info",
     ]);
     await expect(canvas.queryByRole("tablist")).toBeNull();
-    for (const panel of ["items", "notes", "timeline", "shipping", "tags", "info"]) {
+    for (const panel of ["items", "tags", "notes", "timeline", "shipping", "info"]) {
       await expect(canvas.getByTestId(`warehouse-order-${panel}-panel`)).toBeInTheDocument();
     }
 
-    await userEvent.click(canvas.getByTestId("section-nav-shipping"));
+    // A section with enough page under it to reach the top line — near the page's end the spy lights the last one,
+    // rightly. The racks and the timeline drawn first, so the jump lands on the page at its full height.
+    await waitFor(() => expect(canvas.getByTestId("warehouse-order-rack-301-41")).toBeInTheDocument());
+    await userEvent.click(canvas.getByTestId("section-nav-timeline"));
     await waitFor(
-      () => expect(canvas.getByTestId("section-nav-shipping")).toHaveAttribute("aria-current", "location"),
+      () => expect(canvas.getByTestId("section-nav-timeline")).toHaveAttribute("aria-current", "location"),
       { timeout: 4000 },
     );
   },
 };
 
 // WHERE THERE IS ROOM, THE SHORT CARDS STAND BESIDE THE REST — Barang, Timeline and Pengiriman down the main column;
-// Catatan, Tag and Info beside them, as the batch and seller pages do. The page arrives block by block
-// (every-page-arrives-in-order); the run asks for reduced motion, so the delay is read, not seen.
+// Tag, Catatan and Info beside them, Tag on top and Catatan right under it, as the batch and seller pages do. The page
+// arrives block by block (every-page-arrives-in-order); the run asks for reduced motion, so the delay is read, not seen.
 export const TheSideColumn: Story = {
   name: "Side column",
   globals: { viewport: { value: "desktop1600" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const items = canvas.getByTestId("warehouse-order-items-panel").getBoundingClientRect();
+    const tags = canvas.getByTestId("warehouse-order-tags-panel").getBoundingClientRect();
     const notes = canvas.getByTestId("warehouse-order-notes-panel").getBoundingClientRect();
     const info = canvas.getByTestId("warehouse-order-info-panel").getBoundingClientRect();
 
-    await expect(notes.left).toBeGreaterThan(items.right - 1);
-    await expect(Math.round(notes.top)).toBe(Math.round(items.top));
+    await expect(tags.left).toBeGreaterThan(items.right - 1);
+    await expect(Math.round(tags.top)).toBe(Math.round(items.top));
+    await expect(notes.left).toBe(tags.left);
+    await expect(notes.top).toBeGreaterThan(tags.bottom - 1);
     await expect(info.left).toBe(notes.left);
 
     const delay = (part: string) => getComputedStyle(canvas.getByTestId(`warehouse-order-enter-${part}`)).animationDelay;

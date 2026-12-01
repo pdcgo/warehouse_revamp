@@ -71,3 +71,37 @@ the screen ([stories-are-grouped-by-the-part-of-the-screen](context_decision.md#
 `index.stories.tsx` holds Default and Mobile; `stories/` holds Actions, Entry (the row's ⋯ and the pick page's header,
 the three pages mounted for real), Header, Items, Sections, Story (Catatan and Timeline); `stories/kit.tsx` what they
 share. 31 stories.
+
+🔄 *(2026-12-01)* **Tag moved before Catatan** — the section order is *Barang · Tag · Catatan · Timeline · Pengiriman ·
+Info*, and the side column *Tag · Catatan · Info*. Found while reworking the pick page into a page of sections — a layout
+withdrawn the same day by [the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders):
+see the Contradiction below.
+
+🔄 *(2026-12-01)* **A list row opens this page** — the row menu's *Detail Pesanan* and the pick page's header button are
+gone; *Buka Daftar Ambil* opens the one pick page with this order, and an order under the pick page's *Pesanan* opens this
+page ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)).
+Accept Return's way back, and its *open the order*, land here too.
+
+🔄 *(2026-12-01)* **Barang shows each product's picture** — one ProductByIds for the order's products, a click opens it big ([a-product-line-shows-its-picture](context_decision.md#a-product-line-shows-its-picture)).
+
+# Contradiction
+
+## the-order-page-drew-catatan-before-tag
+
+**The example.** [the-order-tags-prototype-is-accepted](order_list_decision.md#the-order-tags-prototype-is-accepted)
+(owner, accepted as drawn): *"a **Tag** box … on the warehouse's order detail (Info tab, before Catatan) **and on the pick
+page** (before Catatan)"*. This page's verdict above drew *Catatan* first and *Tag* after it, in the nav, the narrow
+column and the side column. The accepted decision was right; this page was wrong — nothing pinned the order, so no story
+failed.
+
+**→ Recommend:** fixed — Tag right before Catatan on this page; its `Sections` stories now pin the order
+(`OnePageOfSections` checks the nav, `TheSideColumn` that Catatan stands right under Tag). Before drawing a new order
+screen, grep the order decisions for where each shared box sits. (The pick page carries neither box since
+[the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders).)
+
+```mermaid
+flowchart LR
+  T["the-order-tags-prototype-is-accepted — Tag before Catatan"] --> S["seller's order page — kept"]
+  T -.-> P["pick page — no Tag box since 2026-12-01"]
+  T --> D["warehouse's order page — drew Catatan first, fixed 2026-12-01"]
+```

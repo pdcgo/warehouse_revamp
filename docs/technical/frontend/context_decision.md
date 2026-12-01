@@ -130,6 +130,7 @@ when it applies one of these.
 | [a-section-cards-filter-opens-from-the-bottom](#a-section-cards-filter-opens-from-the-bottom) | on a phone a filter inside a section card opens as a drawer from the bottom — a date's panel stacked in it, a kind's badges as 44px rows | a batch's Riwayat, 2026-11-28 |
 | [a-phone-sticks-at-the-screens-top](#a-phone-sticks-at-the-screens-top) | on a phone what sticks sticks at the screen's very top — the shell's gutter is on a box INSIDE the scrolling `<main>`, never on `<main>` | a batch's title bar, 2026-11-28 |
 | [a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits) | a list inside a section CARD hides its pager on page 1 while it fits the smallest page size, and ends with no line under its last row; a page's own list keeps its pager always | a batch's Penempatan and Riwayat, 2026-11-28 |
+| [a-product-line-shows-its-picture](#a-product-line-shows-its-picture) | wherever a screen lists the products of an order or a pick, each shows its product's picture — read in one batched ProductByIds, the placeholder when there is none — and the picture opens big | the warehouse's pick page and order page, 2026-12-01 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -2907,3 +2908,21 @@ What it replaces: 16px of air over every detail page's heading.
 | family | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) |
 
 What it replaces: on a phone, a popover and a combobox list under a section card's filters.
+
+## a-product-line-shows-its-picture
+
+> Owner, in chat (2026-12-01), on the warehouse's pick page and order page at once: *"kenapa gambar produk tidak ada di sini
+> dan di detail, harusnya ada"*.
+
+**Why it was missing.** An order's lines — `OrderDetail`'s items, `OrderPickLines`' lines — carry a product's id, code
+and name, never its picture. The seller's order page looked the covers up beside the order; the warehouse's pages did not.
+
+| | |
+| --- | --- |
+| the rule | wherever a screen lists products of an order or a pick, each line shows its product's picture as `ProductListItem` draws it — the thumbnail, else the full image; the package placeholder when there is none |
+| the read | ONE `ProductByIds` for the page's products (`useProductsByIds`), as the reader's team — never one per line; a product it does not answer for keeps the placeholder |
+| a click | the picture opens big ([a-small-picture-opens-its-preview](#a-small-picture-opens-its-preview)) |
+| where | the warehouse's pick page (its product cards) and order page (Barang), 2026-12-01; the seller's order page and Accept Return already did; every new screen listing an order's or a pick's products |
+| pinned by | `Pages/Warehouse Order/Pick/Products` *Picture*, `Pages/Warehouse Order/Detail/Items` *Picture* (106's Beras) |
+
+What it replaces: the warehouse's order lines as text alone.

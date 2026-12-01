@@ -3,7 +3,8 @@
 // which the nav scrolls to; the icon is the card's and the nav item's.
 //
 // What goes in the parcel first, and where each line was taken from — the building's own question about an order; then
-// what somebody wrote about it, what has happened to it, and where it is going. The order's own record — when it was
+// its tags and what somebody wrote about it — Tag right before Catatan, as on every order page (the-order-tags-prototype-
+// is-accepted) — what has happened to it, and where it is going. The order's own record — when it was
 // written down, by whom — is the lowest, so INFO IS LAST (info-is-the-last-section): last on a narrow screen and in the
 // nav, the bottom of the side column on a wide one.
 import type { LucideIcon } from "lucide-react";
@@ -13,10 +14,10 @@ export type WarehouseOrderSectionKey = "items" | "notes" | "timeline" | "shippin
 
 export const WAREHOUSE_ORDER_SECTIONS: { key: WarehouseOrderSectionKey; titleKey: string; icon: LucideIcon }[] = [
   { key: "items", titleKey: "warehouseOrderDetail.section.items", icon: Package },
+  { key: "tags", titleKey: "orders.tags.title", icon: Tag },
   { key: "notes", titleKey: "orderDetail.notes.title", icon: StickyNote },
   { key: "timeline", titleKey: "orderDetail.timeline.title", icon: History },
   { key: "shipping", titleKey: "orderDetail.shipping.title", icon: Truck },
-  { key: "tags", titleKey: "orders.tags.title", icon: Tag },
   { key: "info", titleKey: "warehouseOrderDetail.section.info", icon: FileText },
 ];
 
@@ -30,7 +31,7 @@ export const WAREHOUSE_ORDER_SECTION_KEYS: WarehouseOrderSectionKey[] = WAREHOUS
 export const WAREHOUSE_ORDER_MAIN_SECTIONS: WarehouseOrderSectionKey[] = ["items", "timeline", "shipping"];
 
 /** The side column's, top to bottom, on a wide screen. */
-export const WAREHOUSE_ORDER_SIDE_SECTIONS: WarehouseOrderSectionKey[] = ["notes", "tags", "info"];
+export const WAREHOUSE_ORDER_SIDE_SECTIONS: WarehouseOrderSectionKey[] = ["tags", "notes", "info"];
 
 /** The DOM id a section carries and the nav scrolls to. */
 export function warehouseOrderSectionDomId(key: WarehouseOrderSectionKey): string {
