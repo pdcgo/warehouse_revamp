@@ -36,6 +36,24 @@ export const EveryRackIsListed: Story = {
   },
 };
 
+// A RACK IS A PILL WITH THE RACK ICON, AS ON THE PICK PAGE (owner: *"rak buat pill icon rak seperti dipick"*,
+// a-rack-is-a-pill-with-the-rack-icon) — the racks menu's icon first, the code, the name beside it, ×units; rounded at
+// both ends; the unplaced pile and a line with no recorded rack are pills in the warning tone.
+export const ARackIsAPill: Story = {
+  name: "A rack is a pill",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const pill = await canvas.findByTestId("warehouse-order-rack-301-41");
+
+    await expect(pill.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    await expect(parseFloat(getComputedStyle(pill).borderTopLeftRadius)).toBeGreaterThanOrEqual(pill.offsetHeight / 2);
+    await waitFor(() => expect(pill).toHaveTextContent(/^A-01-1Aisle A bawah×1$/));
+    const unplaced = canvas.getByTestId("warehouse-order-rack-302-0");
+    await expect(getComputedStyle(unplaced).color).not.toBe(getComputedStyle(pill).color);
+    await expect(canvas.getByTestId("warehouse-order-norack-303").firstElementChild?.tagName.toLowerCase()).toBe("svg");
+  },
+};
+
 // A PLACE IS NOT AN ABSENCE — the unplaced pile is said by its name; and an order from before stock was integrated (#149)
 // took nothing, so there is no rack to name, and the line says so rather than reading blank.
 export const UnplacedAndUnrecordedAreSaid: Story = {
@@ -59,6 +77,22 @@ export const TheSectionSaysWhatItHolds: Story = {
     await expect(panel).toHaveTextContent("4 units go in this parcel");
     await expect(panel).not.toHaveTextContent("Rp");
     await expect(within(panel).queryByText(/cost|price|total/i)).toBeNull();
+  },
+};
+
+// NO LINE UNDER THE LAST LINE (owner: *"barang paling bawah tidak perlu border bottom"*, a-table-with-no-pager-ends-bare) —
+// every line is listed, no pager under them, so the rows between keep their rule and the last one ends bare.
+export const TheLastLineEndsBare: Story = {
+  name: "Last line ends bare",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const cells = (productId: number) =>
+      [...canvas.getByTestId(`warehouse-order-item-${productId}`).querySelectorAll("td")].map(
+        (td) => getComputedStyle(td).borderBottomWidth,
+      );
+
+    await expect(cells(301).every((width) => width !== "0px")).toBe(true);
+    await expect(cells(303).every((width) => width === "0px")).toBe(true);
   },
 };
 

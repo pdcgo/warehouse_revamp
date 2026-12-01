@@ -108,7 +108,6 @@ export function PickAwbCard({
                 </Box>
                 <Box flex="1 1 12rem" minW="0">
                   <RackStack
-                    pills
                     racks={line.racks}
                     rackNames={rackNames}
                     unrecorded={line.unrecorded}

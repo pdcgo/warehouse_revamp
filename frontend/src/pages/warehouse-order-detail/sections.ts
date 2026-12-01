@@ -3,10 +3,13 @@
 // which the nav scrolls to; the icon is the card's and the nav item's.
 //
 // What goes in the parcel first, and where each line was taken from — the building's own question about an order; then
-// its tags and what somebody wrote about it — Tag right before Catatan, as on every order page (the-order-tags-prototype-
-// is-accepted) — what has happened to it, and where it is going. The order's own record — when it was
-// written down, by whom — is the lowest, so INFO IS LAST (info-is-the-last-section): last on a narrow screen and in the
-// nav, the bottom of the side column on a wide one.
+// WHOSE ORDER IT IS — Info, which holds the shop, its Order ID and the seller as well as the order's record, right under
+// Barang and ABOVE TAG (owner: *"order id dan info di atas taruh saja di info order, info order di atas tag"*,
+// info-carries-the-subject-above-tag — against info-is-the-last-section, which this page no longer follows: see its
+// Contradiction); what somebody wrote about it and its tags — CATATAN ABOVE TAG (owner: *"catatan di atas tags"*,
+// notes-sit-above-tags — against the-order-tags-prototype-is-accepted's Tag-first: see the Contradiction) — where it is
+// going, and then what has happened to it: PENGIRIMAN ABOVE TIMELINE (owner: *"pengiriman di atas timeline"*,
+// shipping-sits-above-the-timeline). A wide screen puts Info at the top of the side column, Catatan and Tag under it.
 import type { LucideIcon } from "lucide-react";
 import { FileText, History, Package, StickyNote, Tag, Truck } from "lucide-react";
 
@@ -14,11 +17,11 @@ export type WarehouseOrderSectionKey = "items" | "notes" | "timeline" | "shippin
 
 export const WAREHOUSE_ORDER_SECTIONS: { key: WarehouseOrderSectionKey; titleKey: string; icon: LucideIcon }[] = [
   { key: "items", titleKey: "warehouseOrderDetail.section.items", icon: Package },
-  { key: "tags", titleKey: "orders.tags.title", icon: Tag },
-  { key: "notes", titleKey: "orderDetail.notes.title", icon: StickyNote },
-  { key: "timeline", titleKey: "orderDetail.timeline.title", icon: History },
-  { key: "shipping", titleKey: "orderDetail.shipping.title", icon: Truck },
   { key: "info", titleKey: "warehouseOrderDetail.section.info", icon: FileText },
+  { key: "notes", titleKey: "orderDetail.notes.title", icon: StickyNote },
+  { key: "tags", titleKey: "orders.tags.title", icon: Tag },
+  { key: "shipping", titleKey: "orderDetail.shipping.title", icon: Truck },
+  { key: "timeline", titleKey: "orderDetail.timeline.title", icon: History },
 ];
 
 /** Every key, in order — the stable list `useScrollSpy` reads. */
@@ -28,10 +31,10 @@ export const WAREHOUSE_ORDER_SECTION_KEYS: WarehouseOrderSectionKey[] = WAREHOUS
  * The sections scrolling may light while the side column stands beside them — the main column's. The side cards are
  * short and sit high, so they would win while the reader is halfway down the lines; they light when clicked.
  */
-export const WAREHOUSE_ORDER_MAIN_SECTIONS: WarehouseOrderSectionKey[] = ["items", "timeline", "shipping"];
+export const WAREHOUSE_ORDER_MAIN_SECTIONS: WarehouseOrderSectionKey[] = ["items", "shipping", "timeline"];
 
 /** The side column's, top to bottom, on a wide screen. */
-export const WAREHOUSE_ORDER_SIDE_SECTIONS: WarehouseOrderSectionKey[] = ["tags", "notes", "info"];
+export const WAREHOUSE_ORDER_SIDE_SECTIONS: WarehouseOrderSectionKey[] = ["info", "notes", "tags"];
 
 /** The DOM id a section carries and the nav scrolls to. */
 export function warehouseOrderSectionDomId(key: WarehouseOrderSectionKey): string {

@@ -16,6 +16,8 @@ opens it is [warehouse_order_list_decision.md](warehouse_order_list_decision.md)
 | [the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders) | ONE pick page for one order or many — the progress, the summary, the product cards, and beside them the details and the orders; nothing of the order's page. A list row opens the order's page |
 | [a-product-is-fulfilled-by-scan-or-by-hand](#a-product-is-fulfilled-by-scan-or-by-hand) | the count is per order × product: a scanner heard without a field, or a card's − + Penuhi; every count stands over its state — Menunggu, Sebagian, Diambil — and a rack is a pill; a card per product, or one per order under its AWB with its products as rows |
 | [checked-orders-are-marked-picked](#checked-orders-are-marked-picked) | an order's box is tickable once every product of it is fulfilled; the button under the order list marks the ticked ones Sudah diambil in one call |
+| [the-scan-matches-the-sku](#the-scan-matches-the-sku) | a scan is matched against the SKU — what a sticker's QR carries — so the scan carries no ⚠ *Barcode* mark, here or on the custom shipment's pick |
+| [the-scan-hint-pulses-under-the-products-line](#the-scan-hint-pulses-under-the-products-line) | the scan's hint leaves the progress for a box of its own under the products' line, its icon on a round ground whose ring pulses |
 
 ## the-pick-page-takes-any-number-of-orders
 
@@ -70,7 +72,7 @@ Daftar produk yang harus diambil pada sesi kali ini                  │        
 | the addresses | `/warehouse-orders/pick?ids=…` (1–50) from the list's **Daftar Ambil** (the ticked Dikonfirmasi orders), a row's **Buka Daftar Ambil** and the order's page; `/warehouse-orders/:id` — the same page for one order, what **Scan Label** opens ([scan-label-opens-the-pick-page](warehouse_order_list_decision.md#scan-label-opens-the-pick-page)); `/warehouse-orders/bulk-pick?…` redirects to `/pick` |
 | a list row | opens the **order's page** (`/warehouse-orders/:id/detail`), with the way back; the row menu's *Detail Pesanan* went with it |
 | the heading | back (where it was opened, else the list) and *Daftar Ambil* — no badge; the title sticks with the progress under it, and the bar shows only once it has stuck at the top. A bar taller than the title row stood past the title before anything scrolled, so with Storybook's pending marks off it showed at the top of the page, over the title and the progress — `useStickyTitle`, every sticky title's ([the-title-row-is-the-sticky-bar](products_decision.md#the-title-row-is-the-sticky-bar)) |
-| the progress | above the summary, **no card and no button**: *Proses ambil* on the left, *n / total item* on the right **with its state beside it** — Menunggu · Sebagian · Diambil, as a card's, and no sentence once all of it is taken; a bar under them, **fully rounded** (green once complete); under the bar the hint — *Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi secara manual di bawah* — and the scan's refusals |
+| the progress | above the summary, **no card and no button**: *Proses ambil* on the left, *n / total item* on the right **with its state beside it** — Menunggu · Sebagian · Diambil, as a card's, and no sentence once all of it is taken; a bar under them, **fully rounded** (green once complete); under the bar the hint — *Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi secara manual di bawah* — and the scan's refusals 🔄 the hint moved under the products' line, in a box of its own — [the-scan-hint-pulses-under-the-products-line](#the-scan-hint-pulses-under-the-products-line) |
 | the summary | **Total** · **Sudah diambil** (green) · **Sisa** · **Tanpa rak** (the warning tone — the unplaced pile and items no take recorded a rack for), each with what it counts |
 | the products | the main part — [a-product-is-fulfilled-by-scan-or-by-hand](#a-product-is-fulfilled-by-scan-or-by-hand) |
 | the products' title | *Produk*, and under it what the list is — *Daftar produk yang harus diambil pada sesi kali ini*, or by AWB *Barang tiap pesanan, dikelompokkan per AWB* — with the view's switch at its end |
@@ -150,6 +152,64 @@ Dikonfirmasi order at once, once every product was exact) — withdrawn the same
 instruction. And [the-bulk-pick-list-prototype-is-accepted](warehouse_order_list_decision.md#the-bulk-pick-list-prototype-is-accepted)
 drew the many-order list with *no status move*: orders now move from it, each only once its own products are counted — which
 is what the business record's verification page asks of one order.
+
+## the-scan-matches-the-sku
+
+> Owner, in chat (2026-12-01), on the ⚠ beside the scan's hint: *"Produk belum punya barcode, jadi scan barang mencocokkan
+> kode produk setiap barang. · rumus belum final, artinya apa itu?"* — and, told the QR on a sticker printed from a restock
+> is the SKU alone: *"yang dicocokan adalah skunya"*.
+
+**The verdict.** A scanned code is matched against the product's **SKU** (or a former one, backlog #152) — what the QR on a
+sticker printed from an accepted restock carries
+([the-label-qr-is-the-product-code](restock_decision.md#the-label-qr-is-the-product-code)). That is the rule, not a stand-in
+for one, so the ⚠ *Barcode* mark (kind *derived*, tagged *rumus belum final*) is gone — from the pick page's hint and its
+summary strip, and from the custom shipment's item scan, which shared it. A maker's barcode on the packaging is not known:
+scanning one is refused like any code not on the pick. Barcodes per product stay parked
+([backlog](../../development_state/backlog.md)).
+
+```mermaid
+flowchart LR
+  R["accept a restock — Cetak Label"] --> Q["a sticker — its QR is the SKU"]
+  Q --> S["the scanner reads it"]
+  S --> M{"the SKU, or a former one, on this pick?"}
+  M -->|"yes"| C["one more for the first order still short"]
+  M -->|"no — a maker's barcode, another product"| X["refused — the wrong sound and a sentence"]
+```
+
+**What it replaces.** The `barcode` part of `features/picking/pending.ts` (deleted with it): *"Produk belum punya barcode,
+jadi scan barang mencocokkan kode produk setiap barang"* — a mark that called the settled rule unsettled, under a tag that
+read as a formula where nothing is counted.
+
+## the-scan-hint-pulses-under-the-products-line
+
+> Owner, in chat (2026-12-01): *"tulisan scan qr taruh di bawah produk submodul dengan backgrod, lalu iconnya ada bg dengan
+> bg animasi pulse"*.
+
+**The verdict.** The scan's hint — *Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi secara manual di
+bawah* — leaves the progress and sits **under the products' line**, over the first card, in **a box of its own**; its icon
+stands on **a round ground whose ring pulses** — swelling out and fading, over and over — so the page reads as waiting for
+a scan. In both views; not for a monitor, who cannot scan. The progress keeps its bar and the scan's refusals.
+
+```
+Produk                                                         (Produk | Per AWB)
+Daftar produk yang harus diambil pada sesi kali ini
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ ((▣)) Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi      │   the info tone's pale ground
+│       secara manual di bawah.                                                   │
+└────────────────────────────────────────────────────────────────────────────────┘
+┌ [img] Kaos Polos Hitam — M · KPH-M                                       0 / 4 ┐
+```
+
+| | |
+| --- | --- |
+| where | under *Daftar produk yang harus diambil pada sesi kali ini* — or the AWB view's line — over the cards |
+| the box | `colorPalette="info"`: the `subtle` ground, the `muted` border, the text in `fg` |
+| the icon | `ScanLine` in the tone's `contrast` on a 32px `solid` circle; behind it a ring of the same, `animationStyle="pulse-ring"` (theme.ts) — 1.6s, looping |
+| motion | the one loop besides a spinner and a skeleton — for a state that lasts, never for a change; stopped where the device asks for less ([motion-is-small-quick-and-shared](context_decision.md#motion-is-small-quick-and-shared)) |
+| built | `components/PickScanHint.tsx`; the story *Scan hint* |
+
+**What it replaces.** The hint as a muted line under the progress bar —
+[the-pick-page-takes-any-number-of-orders](#the-pick-page-takes-any-number-of-orders)'s *the progress* row, 🔄 there.
 
 # Contradiction
 

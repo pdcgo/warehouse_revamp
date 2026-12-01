@@ -15,9 +15,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// ONE PAGE OF SECTIONS, IN THE NAV'S ORDER — none behind a tab; Tag right before Catatan, as on every order page
-// (the-order-tags-prototype-is-accepted); Info, the order's own record, is the lowest and so the last
-// (info-is-the-last-section). A nav click jumps there and lights it.
+// ONE PAGE OF SECTIONS, IN THE NAV'S ORDER — none behind a tab; Info — whose order it is, and its record — right under
+// Barang (owner: *"info order di atas tag"*, info-carries-the-subject-above-tag); Catatan above Tag (owner: *"catatan di
+// atas tags"*, notes-sit-above-tags); Pengiriman above Timeline (owner: *"pengiriman di atas timeline"*,
+// shipping-sits-above-the-timeline). A nav click jumps there and lights it.
 export const OnePageOfSections: Story = {
   name: "One page of sections",
   play: async ({ canvasElement }) => {
@@ -26,16 +27,19 @@ export const OnePageOfSections: Story = {
 
     await expect([...nav.querySelectorAll<HTMLElement>("[data-section]")].map((el) => el.dataset.section)).toEqual([
       "items",
-      "tags",
-      "notes",
-      "timeline",
-      "shipping",
       "info",
+      "notes",
+      "tags",
+      "shipping",
+      "timeline",
     ]);
     await expect(canvas.queryByRole("tablist")).toBeNull();
-    for (const panel of ["items", "tags", "notes", "timeline", "shipping", "info"]) {
+    for (const panel of ["items", "info", "notes", "tags", "shipping", "timeline"]) {
       await expect(canvas.getByTestId(`warehouse-order-${panel}-panel`)).toBeInTheDocument();
     }
+    await expect(canvas.getByTestId("warehouse-order-shipping-panel").getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      canvas.getByTestId("warehouse-order-timeline-panel").getBoundingClientRect().top,
+    );
 
     // A section with enough page under it to reach the top line — near the page's end the spy lights the last one,
     // rightly. The racks and the timeline drawn first, so the jump lands on the page at its full height.
@@ -48,8 +52,9 @@ export const OnePageOfSections: Story = {
   },
 };
 
-// WHERE THERE IS ROOM, THE SHORT CARDS STAND BESIDE THE REST — Barang, Timeline and Pengiriman down the main column;
-// Tag, Catatan and Info beside them, Tag on top and Catatan right under it, as the batch and seller pages do. The page
+// WHERE THERE IS ROOM, THE SHORT CARDS STAND BESIDE THE REST — Barang, Pengiriman and Timeline down the main column;
+// Info, Catatan and Tag beside them — Info on top (info-carries-the-subject-above-tag), Catatan under it and Tag under
+// that (notes-sit-above-tags). The page
 // arrives block by block (every-page-arrives-in-order); the run asks for reduced motion, so the delay is read, not seen.
 export const TheSideColumn: Story = {
   name: "Side column",
@@ -61,14 +66,20 @@ export const TheSideColumn: Story = {
     const notes = canvas.getByTestId("warehouse-order-notes-panel").getBoundingClientRect();
     const info = canvas.getByTestId("warehouse-order-info-panel").getBoundingClientRect();
 
-    await expect(tags.left).toBeGreaterThan(items.right - 1);
-    await expect(Math.round(tags.top)).toBe(Math.round(items.top));
-    await expect(notes.left).toBe(tags.left);
-    await expect(notes.top).toBeGreaterThan(tags.bottom - 1);
-    await expect(info.left).toBe(notes.left);
+    await expect(info.left).toBeGreaterThan(items.right - 1);
+    await expect(Math.round(info.top)).toBe(Math.round(items.top));
+    await expect(notes.left).toBe(info.left);
+    await expect(notes.top).toBeGreaterThan(info.bottom - 1);
+    await expect(tags.left).toBe(notes.left);
+    await expect(tags.top).toBeGreaterThan(notes.bottom - 1);
 
     const delay = (part: string) => getComputedStyle(canvas.getByTestId(`warehouse-order-enter-${part}`)).animationDelay;
-    await expect(["heading", "items", "timeline", "shipping"].map(delay)).toEqual(["0s", "0.05s", "0.1s", "0.15s"]);
+    await expect(["heading", "items", "shipping", "timeline"].map(delay)).toEqual(["0s", "0.05s", "0.1s", "0.15s"]);
+    const shipping = canvas.getByTestId("warehouse-order-shipping-panel").getBoundingClientRect();
+    const timeline = canvas.getByTestId("warehouse-order-timeline-panel").getBoundingClientRect();
+    await expect(shipping.left).toBe(items.left);
+    await expect(shipping.top).toBeGreaterThan(items.bottom - 1);
+    await expect(timeline.top).toBeGreaterThan(shipping.bottom - 1);
     await expect(getComputedStyle(canvas.getByTestId("warehouse-order-enter-heading")).animationFillMode).toBe("backwards");
   },
 };
@@ -105,17 +116,37 @@ export const AnAbsentFactIsADash: Story = {
   },
 };
 
-// INFO — the order's own record: who typed it in, when it was written down, when the buyer ordered, the buyer's username.
-export const TheOrdersRecord: Story = {
-  name: "Info",
+// INFO FOLDS UNDER CREATED BY (owner: *"shop di bawah created by, lalu info bisa collapse, yang dicollapse yang di bawah
+// created by"*, info-folds-under-created-by) — the Order ID, the team and the person who typed it in are always there;
+// the shop, when it was written down, when the buyer ordered and the buyer's username fold under them, shut on arrival.
+// *Show More* opens them, the shop first; *Show Less* folds them again.
+export const InfoFolds: Story = {
+  name: "Info folds",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    const info = canvas.getByTestId("warehouse-order-info");
+    const head = canvas.getByTestId("warehouse-order-info-head");
+    const more = canvas.getByTestId("warehouse-order-info-more");
+    const toggle = canvas.getByTestId("warehouse-order-info-toggle");
+    const labels = (el: HTMLElement) =>
+      [...el.children].map((fact) => fact.firstElementChild?.textContent).filter(Boolean);
 
-    await waitFor(() => expect(info).toHaveTextContent("Eko Prasetyo"));
-    for (const label of ["Created by", "Written down", "Ordered on the marketplace", "Buyer username"]) {
-      await expect(info).toHaveTextContent(label);
-    }
-    await expect(info).toHaveTextContent("ani.melati88");
+    await waitFor(() => expect(head).toHaveTextContent("Eko Prasetyo"));
+    await expect(labels(head)).toEqual(["Order ID", "Team", "Created by"]);
+    await expect(more).not.toBeVisible();
+    await expect(toggle).toHaveTextContent("Show More");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(toggle);
+    await waitFor(() => expect(more).toBeVisible());
+    await expect(labels(more)).toEqual(["Shop", "Written down", "Ordered on the marketplace", "Buyer username"]);
+    await expect(more).toHaveTextContent("ani.melati88");
+    // The shop right under Created by.
+    await expect(canvas.getByTestId("warehouse-order-shop").getBoundingClientRect().top).toBeGreaterThan(
+      canvas.getByTestId("warehouse-order-typist").getBoundingClientRect().bottom,
+    );
+    await expect(toggle).toHaveTextContent("Show Less");
+
+    await userEvent.click(toggle);
+    await waitFor(() => expect(more).not.toBeVisible());
   },
 };

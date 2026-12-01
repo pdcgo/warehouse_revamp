@@ -5,6 +5,7 @@ import type { OrderItem } from "../../../gen/warehouse/selling/v1/order_pb";
 import type { StockPickLocation } from "../../../gen/warehouse/inventory/v1/inventory_pb";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import type { PreviewTarget } from "../../../components/feedback/ImagePreview";
+import { ENDS_BARE } from "../../../components/chrome/GrowingPager";
 import { RackStack } from "../../../features/picking/RackStack";
 
 // A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
@@ -23,9 +24,10 @@ export interface PickLinesTestIds {
 // order; the pick page sums the same racks per product (PickProducts). The racks are the take's own (StockPickLocations by
 // the order's transaction —
 // the-placement-page-reads-racks-by-transaction-id): EVERY rack, each with its quantity, in the order the take drained
-// them, never one chosen on the reader's behalf (#135/#151). A rack is its code, bold, with its name under it
-// (a-rack-is-its-code-with-its-name-under); the unplaced pile by its name; none recorded said in words — an order placed
-// before stock was integrated (#149) took nothing, and a blank would read as "we forgot".
+// them, never one chosen on the reader's behalf (#135/#151). A rack is a PILL with the rack icon, as on the pick page
+// (owner: *"rak buat pill icon rak seperti dipick"*, a-rack-is-a-pill-with-the-rack-icon); the unplaced pile by its name;
+// none recorded said in words — an order placed before stock was integrated (#149) took nothing, and a blank would read
+// as "we forgot".
 //
 // No price: the building does not read another team's cost (the-two-ends-are-two-screens). On a phone each line is a
 // block — the product at full width, then its quantity and its racks (a-phone-reads-each-line-as-a-block).
@@ -103,9 +105,11 @@ export function PickLines({
     );
   }
 
+  // Every line, never paged — so the table ENDS BARE: no rule under its last row, over the card's own edge (owner:
+  // *"barang paling bawah tidak perlu border bottom"*, a-table-with-no-pager-ends-bare).
   return (
     <Box overflowX="auto" maxW="full">
-      <Table.Root size="sm" data-testid={testIds.list}>
+      <Table.Root size="sm" css={ENDS_BARE} data-testid={testIds.list}>
         <Table.Header>
           <Table.Row>
             <Table.ColumnHeader>{t("orders.product")}</Table.ColumnHeader>

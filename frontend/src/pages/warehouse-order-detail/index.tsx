@@ -2,8 +2,20 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Box, Button, Flex, Grid, Heading, Icon, Stack, StackSeparator, Text, useBreakpointValue } from "@chakra-ui/react";
-import { ClipboardList, PackageCheck, PackageSearch, Printer, Undo2 } from "lucide-react";
+import {
+  Box,
+  Button,
+  Collapsible,
+  Flex,
+  Grid,
+  Heading,
+  Icon,
+  Stack,
+  StackSeparator,
+  Text,
+  useBreakpointValue,
+} from "@chakra-ui/react";
+import { ChevronDown, ChevronUp, ClipboardList, PackageCheck, PackageSearch, Printer, Undo2 } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
@@ -16,7 +28,10 @@ import { useRacks } from "../../features/racks/queries";
 import { useActors } from "../../features/users/queries";
 import { useTypists } from "../../features/orders/typists";
 import { OrderTitleRow } from "../../features/orders/OrderTitleRow";
-import { WarehouseOrderSubject, useOrderParties } from "./components/WarehouseOrderSubject";
+import { useOrderParties } from "./useOrderParties";
+import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
+import { TeamItem } from "../../components/entity/TeamItem";
+import { UserItem } from "../../components/entity/UserItem";
 import { OrderShippingFacts } from "./components/OrderShippingFacts";
 import { PickLines } from "./components/PickLines";
 import { NotesSection, noteWriter } from "../../features/orders/NotesSection";
@@ -75,20 +90,21 @@ function parseId(raw: string | undefined): bigint {
 // warehouse's order screens: *"buat halaman detail ordernya"*, the-warehouse-order-has-its-own-page) — what a row of the
 // warehouse list opens. The pick page (`/warehouse-orders/pick?ids=…`, the-pick-page-takes-any-number-of-orders) is the
 // crew's WORK page — the products to walk to, the item scan, Set Picked; this is the page somebody opens to READ the
-// order: what goes in the parcel and from which racks, what was written about it, what has happened to it and who did it,
-// and where it is going.
+// order: what goes in the parcel and from which racks, what was written about it, where it is going, and what has
+// happened to it and who did it.
 //
 // ONE PAGE OF SECTIONS, AS EVERY DETAIL PAGE (the batch page's shape): the nav on the left, the title row sticking once
-// it scrolls away, Info last (info-is-the-last-section); on a phone no nav — only the title bar sticks
+// it scrolls away, Info — whose order it is, and its record, folded under Dibuat oleh — right under Barang
+// (info-carries-the-subject-above-tag, info-folds-under-created-by), Catatan above Tag (notes-sit-above-tags), Pengiriman
+// above Timeline (shipping-sits-above-the-timeline); on a phone no nav — only the title bar sticks
 // (a-phone-detail-page-has-no-section-chips).
 //
-//   ┌ Barang   ┐  ←  Pesanan #1234 ⧉  [Dikonfirmasi]  [Batas kirim …]          [Buka Daftar Ambil] [Cetak Resi]
-//   │ Catatan  │     ┌───────────────────────────────────────────────────────────────────────────┐
-//   │ Timeline │     │ [Shopee] Toko Melati · Order ID 2409… ⧉          │ Penjual  [TM] Toko Melati │
-//   │ Pengirim.│     └───────────────────────────────────────────────────────────────────────────┘
-//   │ Tag      │     ┌ Barang ── produk · jumlah · rak ───────────┐   ┌ Catatan ┐
-//   └ Info     ┘     ┌ Timeline ──────────────────────────────────┐   ┌ Tag     ┐
-//                    ┌ Pengiriman ── kurir · resi · penerima ─────┐   ┌ Info    ┐
+//   ┌ Barang     ┐  ←  Pesanan #1234 ⧉  [Dikonfirmasi]  [Batas kirim …]        [Buka Daftar Ambil] [Cetak Resi]
+//   │ Info       │     ┌ Barang ── produk · jumlah · (▦ rak) ───────┐   ┌ Info ── Order ID 2409… ⧉      ┐
+//   │ Catatan    │     ┌ Pengiriman ── kurir · resi · penerima ─────┐   │  Tim (TM) · Dibuat oleh (EP)   │
+//   │ Tag        │     ┌ Timeline ──────────────────────────────────┐   │  ⌄ Lihat Selengkapnya          │
+//   │ Pengiriman │                                                       ┌ Catatan ┐
+//   └ Timeline   ┘                                                       ┌ Tag     ┐
 //
 // ⚠ NO MONEY. The building ships many sellers' orders; another team's harga beli and margin are none of its business
 // (the-two-ends-are-two-screens), so this page carries no price, no total and no settlement.
@@ -122,6 +138,8 @@ export function WarehouseOrderDetailPage() {
   // selling team, the person who typed it in, the people on the timeline and in the notes, the racks.
   const { shop, seller } = useOrderParties(order);
   const typistOf = useTypists(order ? [order] : []);
+  // The person themself, for their picture — the same read useTypists makes, so it is asked once.
+  const typists = useActors(order ? [order.createdByUserId] : []);
   const actors = useActors(order?.timelineLogs.map((log) => log.actorId) ?? []);
   const racks = useRacks({ warehouseId: warehouseId ?? 0n, enabled: warehouseId !== undefined });
   const rackNames = useMemo(
@@ -133,6 +151,8 @@ export function WarehouseOrderDetailPage() {
   // (a-product-line-shows-its-picture); a picture opens big on a click (a-small-picture-opens-its-preview).
   const covers = useProductsByIds({ teamId: warehouseId, productIds: order?.items.map((item) => item.productId) ?? [] }).data;
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
+  // Info's fold — shut on arrival (info-folds-under-created-by).
+  const [infoOpen, setInfoOpen] = useState(false);
 
   // THE ORDER'S TAGS (backlog #100): the crew sees and tags the same set the selling team does.
   const tagsApi = useOrderTags(order ?? undefined);
@@ -343,13 +363,12 @@ export function WarehouseOrderDetailPage() {
     />
   );
 
-  // THE HEADING — the title row, then WHOSE parcel it is: the shop it was sold in, with the marketplace's own order id,
-  // and the selling team beside it at the same size (a-detail-leads-with-its-subject-card). Under it, the reprint line
-  // when the seller changed the label after it was printed.
+  // THE HEADING — the title row, and under it the reprint line when the seller changed the label after it was printed.
+  // WHOSE parcel it is — the shop, its Order ID, the seller — is in Info, not a card up here (owner: *"order id dan info
+  // di atas taruh saja di info order"*, info-carries-the-subject-above-tag).
   const heading = (
     <Stack gap="2" ref={stick.title}>
       {titleRow(false)}
-      <WarehouseOrderSubject prefix="warehouse-order" order={order} shop={shop} seller={seller} isMobile={isMobile} />
       <ReprintLabelPickLine order={order} onPrint={openPrint} />
     </Stack>
   );
@@ -462,17 +481,83 @@ export function WarehouseOrderDetailPage() {
     "warehouse-order-tags-panel",
   );
 
-  // INFO — the order's own record, the lowest priority: who typed it in and when, and when the buyer ordered.
+  // INFO — WHOSE order it is, right under Barang (owner: *"order id dan info di atas taruh saja di info order, info order di
+  // atas tag"*, info-carries-the-subject-above-tag): the marketplace's Order ID (copies), the team, the person who typed it
+  // in — always shown; then, FOLDED, the shop it was sold in and the record — when it was written down, when the buyer
+  // ordered, the buyer's username (owner: *"shop di bawah created by, lalu info bisa collapse, yang dicollapse yang di
+  // bawah created by"*, info-folds-under-created-by). Folded on arrival; the reader opens it.
   const typist = typistOf(order.createdByUserId);
   const info = section(
     "info",
-    <Stack gap="3" separator={<StackSeparator />} data-testid="warehouse-order-info">
-      <InfoFact label={t("warehouseOrders.col.createdBy")}>{typist || undefined}</InfoFact>
-      <InfoFact label={t("orderDetail.info.createdAt")}>{formatUnixDateTime(order.createdAtUnix)}</InfoFact>
-      <InfoFact label={t("orderDetail.info.platformCreatedAt")}>
-        {order.platformCreatedAtUnix > 0n ? formatUnixDateTime(order.platformCreatedAtUnix) : undefined}
-      </InfoFact>
-      <InfoFact label={t("orders.buyerUsername")}>{order.buyerUsername || undefined}</InfoFact>
+    <Stack gap="3" data-testid="warehouse-order-info">
+      <Stack gap="3" separator={<StackSeparator />} data-testid="warehouse-order-info-head">
+        <InfoFact label={t("warehouseOrderDetail.orderRef")}>
+          {order.orderExternalRefId ? (
+            <Box data-testid="warehouse-order-ref">
+              <CopyText value={order.orderExternalRefId} />
+            </Box>
+          ) : undefined}
+        </InfoFact>
+        {/* THE TEAM, not *Penjual* (owner: *"ganti aja jadi tim"*) — its picture when its manager set one (Pengaturan), and the
+            picture opens big (a-small-picture-opens-its-preview); its initials when not, which open nothing. The TEAM AND
+            THE PERSON WHO TYPED IT IN each with their picture, SMALL AND ROUND (owner: *"created by juga punya gambar, gambar
+            keduanya buat lebih kecil dan circle"*) — the shared TeamItem and UserItem at `xs`, the team's as a circle. */}
+        <InfoFact label={t("warehouseOrderDetail.team")}>
+          <Box data-testid="warehouse-order-seller">
+            <TeamItem
+              size="xs"
+              shape="full"
+              team={{ teamId: order.teamId, teamName: seller?.name, teamType: TeamType.SELLING, imageUrl: seller?.imageUrl }}
+              onImageClick={
+                seller?.imageUrl ? () => setPreview({ src: seller.imageUrl, title: seller.name }) : undefined
+              }
+            />
+          </Box>
+        </InfoFact>
+        <InfoFact label={t("warehouseOrders.col.createdBy")}>
+          {typist ? (
+            <Box data-testid="warehouse-order-typist">
+              <UserItem
+                size="xs"
+                user={typists.data?.get(order.createdByUserId.toString()) ?? { name: typist, username: "", avatarUrl: "" }}
+              />
+            </Box>
+          ) : undefined}
+        </InfoFact>
+      </Stack>
+
+      <Collapsible.Root open={infoOpen} onOpenChange={(details) => setInfoOpen(details.open)}>
+        <Collapsible.Content>
+          <Stack
+            gap="3"
+            separator={<StackSeparator />}
+            borderTopWidth="1px"
+            pt="3"
+            pb="1"
+            data-testid="warehouse-order-info-more"
+          >
+            <InfoFact label={t("orders.shop")}>
+              <Flex align="center" gap="2" minW="0" wrap="wrap" data-testid="warehouse-order-shop">
+                {shop && <MarketplaceBadge marketplace={shop.marketplace} />}
+                <Text truncate minW="0">
+                  {shop?.name || t("warehouseOrderDetail.shopRef", { id: order.shopId.toString() })}
+                </Text>
+              </Flex>
+            </InfoFact>
+            <InfoFact label={t("orderDetail.info.createdAt")}>{formatUnixDateTime(order.createdAtUnix)}</InfoFact>
+            <InfoFact label={t("orderDetail.info.platformCreatedAt")}>
+              {order.platformCreatedAtUnix > 0n ? formatUnixDateTime(order.platformCreatedAtUnix) : undefined}
+            </InfoFact>
+            <InfoFact label={t("orders.buyerUsername")}>{order.buyerUsername || undefined}</InfoFact>
+          </Stack>
+        </Collapsible.Content>
+        <Collapsible.Trigger asChild>
+          <Button variant="plain" size="xs" px="0" h="auto" color="fg.muted" data-testid="warehouse-order-info-toggle">
+            <Icon as={infoOpen ? ChevronUp : ChevronDown} boxSize="4" />
+            {t(infoOpen ? "warehouseOrderDetail.infoLess" : "warehouseOrderDetail.infoMore")}
+          </Button>
+        </Collapsible.Trigger>
+      </Collapsible.Root>
     </Stack>,
     "warehouse-order-info-panel",
   );
@@ -512,21 +597,21 @@ export function WarehouseOrderDetailPage() {
           </Box>
         )}
 
-        {/* THE PARCEL, ITS STORY AND ITS WAY OUT IN THE MAIN COLUMN; the notes, tags and record beside it where there is
-            room — in the nav's order in one column otherwise. A JS branch, so no card exists twice. */}
+        {/* THE PARCEL, ITS WAY OUT AND ITS STORY IN THE MAIN COLUMN; whose it is (Info), its tags and notes beside it where
+            there is room — in the nav's order in one column otherwise. A JS branch, so no card exists twice. */}
         {wide ? (
           <Stack gap="section" minW="0" w="full">
             {arrives(0, heading, "warehouse-order-enter-heading")}
             <Grid templateColumns="minmax(0, 1fr) 20rem" gap="section" alignItems="start" minW="0">
               <Stack gap="section" minW="0">
                 {arrives(1, items, "warehouse-order-enter-items")}
-                {arrives(2, timeline, "warehouse-order-enter-timeline")}
-                {arrives(3, shipping, "warehouse-order-enter-shipping")}
+                {arrives(2, shipping, "warehouse-order-enter-shipping")}
+                {arrives(3, timeline, "warehouse-order-enter-timeline")}
               </Stack>
               <Stack gap="section" minW="0">
-                {arrives(1, tags, "warehouse-order-enter-tags")}
+                {arrives(1, info, "warehouse-order-enter-info")}
                 {arrives(2, notes, "warehouse-order-enter-notes")}
-                {arrives(3, info, "warehouse-order-enter-info")}
+                {arrives(3, tags, "warehouse-order-enter-tags")}
               </Stack>
             </Grid>
           </Stack>
@@ -534,11 +619,11 @@ export function WarehouseOrderDetailPage() {
           <Stack gap="section" minW="0" w="full">
             {arrives(0, heading, "warehouse-order-enter-heading")}
             {arrives(1, items, "warehouse-order-enter-items")}
-            {arrives(2, tags, "warehouse-order-enter-tags")}
+            {arrives(2, info, "warehouse-order-enter-info")}
             {arrives(3, notes, "warehouse-order-enter-notes")}
-            {arrives(4, timeline, "warehouse-order-enter-timeline")}
+            {arrives(4, tags, "warehouse-order-enter-tags")}
             {arrives(5, shipping, "warehouse-order-enter-shipping")}
-            {arrives(6, info, "warehouse-order-enter-info")}
+            {arrives(6, timeline, "warehouse-order-enter-timeline")}
           </Stack>
         )}
       </Grid>

@@ -52,6 +52,29 @@ export const Small: Story = {
   },
 };
 
+// A CIRCLE WHERE A SCREEN ASKS FOR ONE (owner, on the warehouse order's Info: *"gambar keduanya buat lebih kecil dan
+// circle"*) — `shape="full"`; every other team keeps its rounded square, so a team does not read as a person.
+// Read at `md`, where the two outlines differ — at `xs` the rounded square's corners are already half its 24px.
+export const Circle: Story = {
+  args: { size: "md", shape: "full", team: { teamName: "Toko Melati", teamType: TeamType.SELLING, teamId: 12n } },
+  play: async ({ canvasElement }) => {
+    const avatar = canvasElement.querySelector<HTMLElement>(".chakra-avatar__root")!;
+
+    await expect(parseFloat(getComputedStyle(avatar).borderTopLeftRadius)).toBeGreaterThanOrEqual(avatar.offsetHeight / 2);
+  },
+};
+
+// …AND BY DEFAULT ITS ROUNDED SQUARE.
+export const RoundedByDefault: Story = {
+  name: "Rounded by default",
+  args: { size: "md", team: { teamName: "Toko Melati", teamType: TeamType.SELLING, teamId: 12n } },
+  play: async ({ canvasElement }) => {
+    const avatar = canvasElement.querySelector<HTMLElement>(".chakra-avatar__root")!;
+
+    await expect(parseFloat(getComputedStyle(avatar).borderTopLeftRadius)).toBeLessThan(avatar.offsetHeight / 2);
+  },
+};
+
 // AT A PRODUCT'S SIZE (the-owner-weighs-the-same-as-its-product) — beside a `ProductListItem` in one card, the team's
 // avatar and name are the product's own (`lg`: 64px and 18px; `md`: 40px), a caption under the name where the product has
 // its code, and no type badge.

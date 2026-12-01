@@ -35,6 +35,39 @@ export const AScannerIsHeardWithoutAField: Story = {
   },
 };
 
+// THE SCAN'S HINT SITS UNDER THE PRODUCTS' LINE, IN A BOX, ITS ICON PULSING (owner: *"tulisan scan qr taruh di bawah produk
+// submodul dengan backgrod, lalu iconnya ada bg dengan bg animasi pulse"*, the-scan-hint-pulses-under-the-products-line) —
+// under *The products to pick in this session*, over the first card, on a ground of its own; the icon on a round ground
+// whose ring loops. The tests run with reduced motion, which stops the ring — so the story reads that it LOOPS, not that
+// it moves.
+export const TheScanHint: Story = {
+  name: "Scan hint",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const hint = canvas.getByTestId("pick-scan-hint");
+
+    await expect(hint).toHaveTextContent("Scan the QR code on a product to fill it in automatically, or fill it in by hand below.");
+    await expect(canvas.getByTestId("pick-products")).toContainElement(hint);
+    await expect(hint.getBoundingClientRect().top).toBeGreaterThan(
+      canvas.getByTestId("pick-products-line").getBoundingClientRect().bottom - 1,
+    );
+    await expect(hint.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      canvas.getByTestId("pick-line-301").getBoundingClientRect().top,
+    );
+    await expect(getComputedStyle(hint).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+
+    const ring = canvas.getByTestId("pick-scan-hint-pulse");
+    await expect(parseFloat(getComputedStyle(ring).borderTopLeftRadius)).toBeGreaterThanOrEqual(ring.offsetHeight / 2);
+    await expect(getComputedStyle(ring).animationIterationCount).toBe("infinite");
+    await expect(hint.querySelector("svg")).not.toBeNull();
+
+    // By AWB too — the hint belongs to the products, whichever way they are read.
+    await userEvent.click(canvas.getByTestId("pick-view-awb"));
+    await waitFor(() => expect(canvas.getByTestId("pick-list-table")).toHaveAttribute("data-layout", "awb"));
+    await expect(canvas.getByTestId("pick-scan-hint")).toBeInTheDocument();
+  },
+};
+
 // …AND NOT A PERSON'S SLOW TYPING — keys further apart than a scanner's burst never build into a code.
 export const SlowTypingIsNoScan: Story = {
   name: "Slow typing is no scan",
@@ -110,7 +143,12 @@ export const TheProgressLine: Story = {
     const state = canvas.getByTestId("pick-progress-state");
 
     await expect(progress).toHaveTextContent("Picking progress");
-    await expect(progress).toHaveTextContent("Scan the QR code on a product to fill it in automatically, or fill it in by hand below.");
+    // The scan's hint is under the products' line now, not here (the-scan-hint-pulses-under-the-products-line).
+    await expect(progress).not.toHaveTextContent("Scan the QR code");
+    // A scan matches the SKU — what the sticker's QR carries — so nothing on the page is marked unbuilt
+    // (the-scan-matches-the-sku).
+    await expect(canvas.queryByTestId("not-implemented-barcode")).toBeNull();
+    await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
     // Rounded at its ends (owner: *"progress di atas roundednya kurang"*).
     const track = progress.querySelector<HTMLElement>("[data-part='track']")!;
     await expect(parseFloat(getComputedStyle(track).borderTopLeftRadius)).toBeGreaterThanOrEqual(track.offsetHeight / 2);
@@ -169,6 +207,7 @@ export const AMonitorReadsTheWalk: Story = {
 
     await expect(canvas.getByTestId("pick-list-table")).toBeInTheDocument();
     await expect(canvas.queryByTestId("pick-progress")).toBeNull();
+    await expect(canvas.queryByTestId("pick-scan-hint")).toBeNull();
     await expect(canvas.queryByTestId("pick-line-inc-301")).toBeNull();
     await expect(canvas.queryByTestId("pick-order-check-101")).toBeNull();
     await expect(canvas.queryByTestId("pick-order-set-picked")).toBeNull();

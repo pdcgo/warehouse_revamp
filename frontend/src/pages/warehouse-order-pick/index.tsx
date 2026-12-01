@@ -16,7 +16,7 @@ import {
   Text,
   useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowLeft, ClipboardList, ScanLine } from "lucide-react";
+import { ArrowLeft, ClipboardList } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
@@ -34,9 +34,6 @@ import {
 } from "../../features/picking/bulkPick";
 import { useBulkPick } from "../../features/picking/queries";
 import { useScannerEvents } from "../../features/picking/useScannerEvents";
-import { PICK_ORDER_PENDING } from "../../features/picking/pending";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { useOrderStatusChange } from "../../features/orders/queries";
 import { OrderTitleRow } from "../../features/orders/OrderTitleRow";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
@@ -53,6 +50,7 @@ import { PickDetails } from "./components/PickDetails";
 import { PickOrderList, type PickOrderEntry } from "./components/PickOrderList";
 import { PickAwbCard } from "./components/PickAwbCard";
 import { PickProductCard } from "./components/PickProductCard";
+import { PickScanHint } from "./components/PickScanHint";
 import { type PickView, PickViewSwitch } from "./components/PickViewSwitch";
 import { PickStateBadge, pickStateOf } from "./components/pickParts";
 import { type PickPair, usePickCounts } from "./usePickCounts";
@@ -81,7 +79,9 @@ function idsOfParam(raw: string): bigint[] {
 //   (▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░)                                 │ Pesanan 3 · Produk 3 · Rak 3         │
 //   [Total 6] [Sudah diambil 2] [Sisa 4] [Tanpa rak 2]               ┌ Pesanan                              ┐
 //   Produk                               (Produk | Per AWB)         │ ☑ #101  AWB …           4 / 4 Diambil │
-//   ┌ [img] Kaos Polos Hitam — M              1 / 4 [Sebagian] ┐     │ [ Tandai 1 Pesanan Sudah Diambil ]   │
+//   Daftar produk yang harus diambil pada sesi kali ini              │ [ Tandai 1 Pesanan Sudah Diambil ]   │
+//   ┌ ((▣)) Scan QR code pada produk untuk mengisi otomatis, … ┐     the scan's hint, its icon pulsing
+//   ┌ [img] Kaos Polos Hitam — M              1 / 4 [Sebagian] ┐
 //   │ (▦ A-01-1 ×1) (▦ A-01-2 ×1) (▦ B-02-1 ×2)   [−][+][Penuhi] │
 //
 // THE COUNT (a-product-is-fulfilled-by-scan-or-by-hand) is the page's, per order × product: a scanner is heard without a
@@ -330,13 +330,6 @@ function PickPage({ ids }: { ids: bigint[] }) {
           <Progress.Range />
         </Progress.Track>
       </Progress.Root>
-      {scanning && (
-        <Flex align="center" gap="1" color="fg.muted" fontSize="sm">
-          <Icon as={ScanLine} boxSize="4" />
-          <Text>{t("warehousePick.progress.hint")}</Text>
-          <NotImplemented list={PICK_ORDER_PENDING} id="barcode" />
-        </Flex>
-      )}
       {counts.problem && (
         <Text color="error.fg" fontSize="sm" fontWeight="bold" data-testid="pick-scan-problem">
           {counts.problem}
@@ -461,7 +454,8 @@ function PickPage({ ids }: { ids: bigint[] }) {
       </Stack>
     );
 
-  // THE PRODUCTS, WITH WHAT THE VIEW SHOWS UNDER THE TITLE (owner: *"produk kasih sub judul"*).
+  // THE PRODUCTS, WITH WHAT THE VIEW SHOWS UNDER THE TITLE (owner: *"produk kasih sub judul"*) — and under that line, how
+  // to fill them: the scan's hint in a box of its own, its icon pulsing (the-scan-hint-pulses-under-the-products-line).
   const productsBlock = (
     <Stack gap="card" data-testid="pick-products">
       <Flex align="center" justify="space-between" gap="3" wrap="wrap">
@@ -473,6 +467,7 @@ function PickPage({ ids }: { ids: bigint[] }) {
         </Stack>
         <PickViewSwitch value={view} onChange={setView} />
       </Flex>
+      {scanning && <PickScanHint />}
       {productCards}
     </Stack>
   );
@@ -498,12 +493,7 @@ function PickPage({ ids }: { ids: bigint[] }) {
     </Box>
   );
 
-  const heading = (
-    <Stack gap="2" ref={stick.title}>
-      {titleRow(false)}
-      {scanning && <NotImplementedSummary list={PICK_ORDER_PENDING} />}
-    </Stack>
-  );
+  const heading = <Box ref={stick.title}>{titleRow(false)}</Box>;
 
   return (
     <Box data-testid="pick-order-page" style={{ ["--detail-header-h" as string]: `${stick.height}px` }}>

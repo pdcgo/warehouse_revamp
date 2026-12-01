@@ -10,6 +10,10 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | decision | what it settles |
 | --- | --- |
 | [the-warehouse-order-has-its-own-page](#the-warehouse-order-has-its-own-page) | the warehouse gets an order page of its own to READ an order — lines and racks, notes, timeline, shipping, tags, info; no money; the pick page stays the crew's work page |
+| [shipping-sits-above-the-timeline](#shipping-sits-above-the-timeline) | Pengiriman comes before Timeline — in the nav, down the main column and in the one column; the rest keeps its place |
+| [info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag) | no subject card over the page: the shop, its Order ID and the seller are Info's first facts, and Info sits right under Barang, above Tag |
+| [notes-sit-above-tags](#notes-sit-above-tags) | Catatan comes before Tag on this page — in the nav, the side column and the one column |
+| [info-folds-under-created-by](#info-folds-under-created-by) | Info shows the Order ID, the team and who typed it in; the shop and the record fold under them, shut on arrival |
 
 ## the-warehouse-order-has-its-own-page
 
@@ -84,7 +88,196 @@ Accept Return's way back, and its *open the order*, land here too.
 
 🔄 *(2026-12-01)* **Barang shows each product's picture** — one ProductByIds for the order's products, a click opens it big ([a-product-line-shows-its-picture](context_decision.md#a-product-line-shows-its-picture)).
 
+🔄 *(2026-12-01)* **Pengiriman moved above Timeline** — the section order is *Barang · Tag · Catatan · Pengiriman ·
+Timeline · Info*, the main column *Barang · Pengiriman · Timeline*
+([shipping-sits-above-the-timeline](#shipping-sits-above-the-timeline)). The drawing above, and the order the Tag note
+gives, are the old one.
+
+🔄 *(2026-12-01)* **Barang ends bare** — no line under its last row (owner: *"barang paling bawah tidak perlu border
+bottom"*); every line is listed, no pager under them ([a-table-with-no-pager-ends-bare](context_decision.md#a-table-with-no-pager-ends-bare)).
+
+🔄 *(2026-12-01)* **No subject card; Info carries it, above Tag** — the shop, the Order ID and the seller are Info's
+first facts, and Info comes right after Barang
+([info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag)).
+
+🔄 *(2026-12-01)* **Catatan above Tag, Info folds, racks are pills** — the order is *Barang · Info · Catatan · Tag ·
+Pengiriman · Timeline* ([notes-sit-above-tags](#notes-sit-above-tags)); Info folds under *Dibuat oleh*
+([info-folds-under-created-by](#info-folds-under-created-by)); Barang's racks are pills with the rack icon, as on the pick
+page ([a-rack-is-a-pill-with-the-rack-icon](context_decision.md#a-rack-is-a-pill-with-the-rack-icon)).
+
+## shipping-sits-above-the-timeline
+
+> Owner, in chat (2026-12-01): *"sekarang ke detail order, pengiriman di atas timeline"*.
+
+**The verdict.** *Pengiriman* — where the parcel is going — comes before *Timeline* — what has happened to it: in the
+nav, down the main column where there is room, and down the one column on a narrow screen. The rest keeps its place.
+
+```
+┌ Barang     ┐  ←  Pesanan #1234 ⧉  [Dikonfirmasi] [5j lagi]            [Buka Daftar Ambil] [Cetak Resi]
+│ Tag        │     ┌ Barang ── produk · jumlah · rak ───────────────┐    ┌ Tag     ┐
+│ Catatan    │     ┌ Pengiriman ── kurir · resi · penerima ─────────┐    ┌ Catatan ┐
+│ Pengiriman │     ┌ Timeline ── siapa, kapan, dari sisi mana ──────┐    ┌ Info    ┐
+│ Timeline   │
+└ Info       ┘
+```
+
+| | |
+| --- | --- |
+| the nav | Barang · Tag · Catatan · **Pengiriman · Timeline** · Info |
+| a wide screen | the main column Barang · Pengiriman · Timeline; beside it Tag · Catatan · Info, as before |
+| a narrow one | the nav's order, in one column |
+| built | `sections.ts` — the one list the nav and the page read — and the page's two branches; the stories *One page of sections* and *Side column* read the order |
+
+**What it replaces.** Timeline before Pengiriman — the order the page was built in, which
+[the-warehouse-order-has-its-own-page](#the-warehouse-order-has-its-own-page) left to the owner (*What it does NOT
+settle*: the sections' order).
+
+🔄 *(2026-12-01)* Info moved the same day — the nav is now *Barang · Info · Tag · Catatan · Pengiriman · Timeline*, the
+side column *Info · Tag · Catatan* ([info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag)).
+
+## info-carries-the-subject-above-tag
+
+> Owner, in chat (2026-12-01): *"order id dan info di atas taruh saja di info order, info order di atas tag"*. Then, asked
+> *"apa bedanya seller dan created by?"* and told *Penjual* is the selling team and *Dibuat oleh* the person who typed the
+> order in: *"ganti aja jadi tim, apa tim punya gambar?"*. Then: *"created by juga punya gambar, gambar keduanya buat lebih
+> kecil dan circle"*.
+
+**The verdict.** The card over the page that said whose parcel it is — the shop with its marketplace and the
+marketplace's **Order ID**, the selling team beside it — is gone. Those three are **Info's first facts**, before its
+record, and **Info sits right under Barang, above Tag**: second in the nav and the one column, the top of the side
+column where there is room.
+
+```
+before                                                   now
+←  Order #101  [Dikonfirmasi]                            ←  Order #101  [Dikonfirmasi]
+┌ [Shopee] Melati Official · Order ID … ┃ [TM] Penjual ┐  ┌ Barang ─────────────────┐  ┌ Info ──────────────┐
+┌ Barang ───────────┐  ┌ Tag     ┐                       │                          │  │ Toko  [Shopee] Melati│
+│                   │  ┌ Catatan ┐                       ┌ Pengiriman ─────────────┐  │ Order ID  SP-2409… ⧉ │
+┌ Pengiriman ───────┐  ┌ Info    ┐  ← record only        ┌ Timeline ───────────────┐  │ Tim  (TM) Toko Melati│
+                                                                                     │ Dibuat oleh (EP) Eko…│
+                                                                                     ┌ Tag ┐  ┌ Catatan ┐
+```
+
+| | |
+| --- | --- |
+| Info, top to bottom | **Toko** — the marketplace badge and the shop's name · **Order ID** — copies · **Tim** — the selling team, not *Penjual*: its picture when its manager set one in Pengaturan, a click opening it big ([a-small-picture-opens-its-preview](context_decision.md#a-small-picture-opens-its-preview)), else its initials, which open nothing; its name; no type badge · then the record: **Dibuat oleh** — the person who typed it in, with their picture (initials when none) — Dicatat, Dipesan di marketplace, Username pembeli |
+| the two pictures | the team's and the person's, **small and round** — the shared `TeamItem` and `UserItem` at `xs` (24px), the team's drawn as a circle by `TeamItem`'s new `shape="full"` (every other team keeps its rounded square) |
+| the nav, one column | Barang · **Info** · Tag · Catatan · Pengiriman · Timeline |
+| a wide screen | the main column Barang · Pengiriman · Timeline; beside it **Info** · Tag · Catatan |
+| the heading | the title row (the number copies), the status, the ship-by badge, the acts — and the reprint line under it when the label must be printed again |
+| the sticky bar | unchanged: the number in small, the shop's name under it |
+| test ids | `warehouse-order-shop`, `warehouse-order-ref` (new), `warehouse-order-seller` — now inside `warehouse-order-info`; `warehouse-order-subject` is gone |
+| built | `useOrderParties.ts` (the shop and the seller, one batched read each); `components/WarehouseOrderSubject.tsx` deleted; the stories *Shop and seller in Info*, *Team picture*, *Team initials*, *Team and typist pictures*, *Info*, `Components/Entity/TeamItem` *Circle* and *Rounded by default*, *One page of sections*, *Side column*, *Mobile* |
+
+**What it replaces** — on this page only: [a-detail-leads-with-its-subject-card](context_decision.md#a-detail-leads-with-its-subject-card)
+and [info-is-the-last-section](context_decision.md#info-is-the-last-section). See the Contradiction below.
+
+🔄 *(2026-12-01)* The shop moved under *Dibuat oleh* and folds with the record; Catatan now sits between Info and Tag —
+[info-folds-under-created-by](#info-folds-under-created-by), [notes-sit-above-tags](#notes-sit-above-tags).
+
+## notes-sit-above-tags
+
+> Owner, in chat (2026-12-01): *"catatan di atas tags"*.
+
+**The verdict.** On the warehouse's order page *Catatan* comes before *Tag* — in the nav, down the side column under
+Info where there is room, and in the one column on a narrow screen.
+
+```
+┌ Barang     ┐     ┌ Barang ─────────────────────┐   ┌ Info ────┐
+│ Info       │     ┌ Pengiriman ─────────────────┐   ┌ Catatan ─┐
+│ Catatan    │     ┌ Timeline ───────────────────┐   ┌ Tag ─────┐
+│ Tag        │
+│ Pengiriman │
+└ Timeline   ┘
+```
+
+| | |
+| --- | --- |
+| the nav, one column | Barang · Info · **Catatan · Tag** · Pengiriman · Timeline |
+| a wide screen | beside the main column: Info · **Catatan · Tag** |
+| built | `sections.ts` and the page's two branches; the stories *One page of sections* and *Side column* read the order |
+
+**What it replaces.** Tag before Catatan — this page's own fix of
+[the-order-page-drew-catatan-before-tag](#the-order-page-drew-catatan-before-tag), made to follow
+[the-order-tags-prototype-is-accepted](order_list_decision.md#the-order-tags-prototype-is-accepted). See the Contradiction
+below.
+
+## info-folds-under-created-by
+
+> Owner, in chat (2026-12-01): *"shop di bawah created by, lalu info bisa collapse, yang dicollapse yang di bawah created
+> by"*.
+
+**The verdict.** Info shows **Order ID · Tim · Dibuat oleh** always; under them, **folded**, the shop — now under *Dibuat
+oleh* — and the record: *Dicatat*, *Dipesan di marketplace*, *Username pembeli*. **Shut on arrival**; *Lihat
+Selengkapnya* opens it, *Sembunyikan* folds it again.
+
+```
+shut                              open
+┌ Info ──────────────────┐        ┌ Info ──────────────────┐
+│ Order ID  SP-2409… ⧉   │        │ Order ID  SP-2409… ⧉   │
+│ Tim  (TM) Toko Melati  │        │ Tim  (TM) Toko Melati  │
+│ Dibuat oleh (EP) Eko … │        │ Dibuat oleh (EP) Eko … │
+│ ⌄ Lihat Selengkapnya   │        ├────────────────────────┤
+└────────────────────────┘        │ Toko  [Shopee] Melati  │
+                                  │ Dicatat · Dipesan …    │
+                                  │ Username pembeli       │
+                                  │ ⌃ Sembunyikan          │
+                                  └────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| always shown | Order ID (copies) · Tim (its picture, small and round) · Dibuat oleh (their picture, small and round) |
+| folded | Toko (the marketplace badge and the shop's name) · Dicatat · Dipesan di marketplace · Username pembeli — a line above them |
+| the fold | Chakra's `Collapsible`; shut on arrival, the page's own state (not the address); the toggle *Lihat Selengkapnya* / *Sembunyikan*, under the facts, with its chevron |
+| test ids | `warehouse-order-info-head`, `warehouse-order-info-more`, `warehouse-order-info-toggle`; `warehouse-order-shop` is in the fold |
+| built | the story *Info folds*; *Shop and seller in Info* opens it to read the shop |
+
+**What it replaces.** The shop as Info's first fact and the record always open —
+[info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag), the same day.
+
 # Contradiction
+
+## the-order-page-puts-catatan-before-tag-again
+
+**The example.** [the-order-tags-prototype-is-accepted](order_list_decision.md#the-order-tags-prototype-is-accepted)
+(owner, 2026-11-20, accepted as drawn) puts the Tag box *"before Catatan"* on the order pages, and this page was moved to
+follow it the same morning ([the-order-page-drew-catatan-before-tag](#the-order-page-drew-catatan-before-tag)). The owner,
+on this page (2026-12-01): *"catatan di atas tags"*. The later, explicit instruction holds here — Catatan, then Tag.
+
+**→ Recommend:** the tags decision's row carries a 🔄 naming this page (done), so the order is not "fixed" back from it.
+The seller's order page keeps Tag first until the owner says otherwise.
+
+```mermaid
+flowchart LR
+  T["the-order-tags-prototype-is-accepted — Tag before Catatan"] --> S["the seller's order page — Tag, Catatan"]
+  T -.->|"followed the same morning"| W1["warehouse order page — Tag, Catatan"]
+  W1 -.->|"owner 2026-12-01 — catatan di atas tags"| W2["warehouse order page — Catatan, Tag"]
+```
+
+## the-order-page-leaves-two-every-screen-rules
+
+**The example.** Two rules for every detail page —
+[a-detail-leads-with-its-subject-card](context_decision.md#a-detail-leads-with-its-subject-card) (owner, 2026-11-28):
+*"what the page is ABOUT, one card the width of the page's content, under the title row"*; and
+[info-is-the-last-section](context_decision.md#info-is-the-last-section): *"the record's own facts are the lowest
+priority — the last section on a narrow screen and last in the nav"*. On this page, the owner (2026-12-01): *"order id
+dan info di atas taruh saja di info order, info order di atas tag"* — no card, its facts in Info, and Info second.
+**One cause, two sites.** The later, explicit instruction holds here: what made Info last was that it held only the
+record; holding WHOSE order it is, it is no longer the lowest priority.
+
+**→ Recommend:** keep both rules for every other detail page, and note this page on each as its exception (done), so
+nobody puts the card back from the rule. Whether every ORDER page should do the same — the seller's own included — is the
+owner's to say; until then only this one does.
+
+```mermaid
+flowchart LR
+  I["owner 2026-12-01 — order id dan info ke info order, info di atas tag"] --> P["the warehouse's order page — no subject card, Info second"]
+  R1["a-detail-leads-with-its-subject-card"] -.->|"exception, this page"| P
+  R2["info-is-the-last-section"] -.->|"exception, this page"| P
+  R1 --> O["every other detail page — unchanged"]
+  R2 --> O
+```
 
 ## the-order-page-drew-catatan-before-tag
 

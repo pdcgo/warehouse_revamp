@@ -3484,12 +3484,6 @@
       "over": "{{name}} — more than ordered",
       "complete": "Every item is exact",
       "setPicked": "Set Picked"
-    },
-    "pending": {
-      "barcode": {
-        "label": "Barcode",
-        "reason": "Products have no barcode yet, so the item scan matches each item's product code."
-      }
     }
   },
   "batches": {
@@ -4315,16 +4309,17 @@
     "itemsLine_one": "{{count}} unit goes in this parcel — and the rack it was taken from",
     "itemsLine_other": "{{count}} units go in this parcel — and the racks each was taken from",
     "orderRef": "Order ID",
-    "seller": "Seller",
+    "team": "Team",
     "shopRef": "Shop #{{id}}",
     "courier": "Courier",
-    "labelFile": "Label file"
+    "labelFile": "Label file",
+    "infoMore": "Show More",
+    "infoLess": "Show Less"
   },
   "warehousePick": {
     "progress": {
       "label": "Picking progress",
-      "value": "{{done}} / {{total}} items",
-      "hint": "Scan the QR code on a product to fill it in automatically, or fill it in by hand below."
+      "value": "{{done}} / {{total}} items"
     },
     "summary": {
       "total": "Total",
@@ -4339,7 +4334,8 @@
     "products": {
       "title": "Products",
       "line": "The products to pick in this session",
-      "lineAwb": "Each order's products, under its AWB"
+      "lineAwb": "Each order's products, under its AWB",
+      "scan": "Scan the QR code on a product to fill it in automatically, or fill it in by hand below."
     },
     "view": {
       "label": "Show the products",

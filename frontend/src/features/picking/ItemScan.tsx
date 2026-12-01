@@ -6,9 +6,6 @@ import type { OrderItem } from "../../gen/warehouse/selling/v1/order_pb";
 import { ScanInput } from "./ScanInput";
 import type { ScanCodes } from "./scanCodes";
 import { useItemScan } from "./useItemScan";
-import { NotImplemented } from "../pending/NotImplemented";
-// The barcode mark stays in the order pick page's pending list: that page's summary strip counts it too.
-import { PICK_ORDER_PENDING } from "./pending";
 
 // THE ITEM SCANS LIVE ON THE PAGE (the-item-scans-live-on-the-page) — a card of the lines to scan, each counted up to
 // its quantity, and Set Picked once every line is exact. The count is `useItemScan`'s — the rules every pick page scans
@@ -52,12 +49,11 @@ export function ItemScan({
             </Text>
           </Flex>
 
-          <Flex align="center" gap="1">
-            <Text fontSize="sm" color="fg.muted">
-              {t("picking.scan.help")}
-            </Text>
-            <NotImplemented list={PICK_ORDER_PENDING} id="barcode" />
-          </Flex>
+          {/* A scan is matched against the SKU — what the QR on a restock's sticker carries — so nothing here is marked
+              unbuilt (the-scan-matches-the-sku). */}
+          <Text fontSize="sm" color="fg.muted">
+            {t("picking.scan.help")}
+          </Text>
 
           <ScanInput onScan={scan} testId="pick-scan-input" label={t("picking.scan.title")} />
 

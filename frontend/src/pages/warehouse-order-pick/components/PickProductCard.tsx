@@ -87,7 +87,6 @@ export function PickProductCard({
           <Flex align="center" columnGap="card" rowGap="2" wrap="wrap">
             <Box flex="1 1 16rem" minW="0">
               <RackStack
-                pills
                 racks={racks}
                 rackNames={rackNames}
                 unrecorded={unrecorded}

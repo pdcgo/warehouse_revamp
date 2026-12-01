@@ -3458,12 +3458,6 @@
       "over": "{{name}} — melebihi jumlah pesanan",
       "complete": "Semua barang sudah pas",
       "setPicked": "Tandai Sudah Diambil"
-    },
-    "pending": {
-      "barcode": {
-        "label": "Barcode",
-        "reason": "Produk belum punya barcode, jadi scan barang mencocokkan kode produk setiap barang."
-      }
     }
   },
   "batches": {
@@ -4285,16 +4279,17 @@
     "itemsLine_one": "{{count}} unit masuk paket ini — dan rak tempat diambil",
     "itemsLine_other": "{{count}} unit masuk paket ini — dan rak tempat masing-masing diambil",
     "orderRef": "Order ID",
-    "seller": "Penjual",
+    "team": "Tim",
     "shopRef": "Toko #{{id}}",
     "courier": "Kurir",
-    "labelFile": "File resi"
+    "labelFile": "File resi",
+    "infoMore": "Lihat Selengkapnya",
+    "infoLess": "Sembunyikan"
   },
   "warehousePick": {
     "progress": {
       "label": "Proses ambil",
-      "value": "{{done}} / {{total}} item",
-      "hint": "Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi secara manual di bawah."
+      "value": "{{done}} / {{total}} item"
     },
     "summary": {
       "total": "Total",
@@ -4309,7 +4304,8 @@
     "products": {
       "title": "Produk",
       "line": "Daftar produk yang harus diambil pada sesi kali ini",
-      "lineAwb": "Barang tiap pesanan, dikelompokkan per AWB"
+      "lineAwb": "Barang tiap pesanan, dikelompokkan per AWB",
+      "scan": "Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi secara manual di bawah."
     },
     "view": {
       "label": "Tampilkan produk",

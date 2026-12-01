@@ -35,10 +35,11 @@ export const Default: Story = {
     // The step in the warehouse's words — the list's tab, not the order status's *Pending*.
     await expect(canvas.getByTestId("warehouse-order-page")).toHaveTextContent("To confirm");
 
-    const subject = canvas.getByTestId("warehouse-order-subject");
-    await waitFor(() => expect(within(subject).getByTestId("warehouse-order-shop")).toHaveTextContent("Melati Official"));
-    await expect(subject).toHaveTextContent("SP-2409-8841");
-    await waitFor(() => expect(within(subject).getByTestId("warehouse-order-seller")).toHaveTextContent("Toko Melati"));
+    // Whose parcel it is, in Info — no card over the page (info-carries-the-subject-above-tag).
+    await expect(canvas.queryByTestId("warehouse-order-subject")).toBeNull();
+    const info = canvas.getByTestId("warehouse-order-info");
+    await expect(within(info).getByTestId("warehouse-order-ref")).toHaveTextContent("SP-2409-8841");
+    await waitFor(() => expect(within(info).getByTestId("warehouse-order-seller")).toHaveTextContent("Toko Melati"));
 
     await waitFor(() => expect(canvas.getByTestId("warehouse-order-rack-301-41")).toHaveTextContent("A-01-1"));
     await expect(canvas.getByTestId("warehouse-order-item-302")).toHaveTextContent("Unplaced");
@@ -59,7 +60,7 @@ export const Default: Story = {
 /**
  * A PHONE (every-page-has-a-mobile-story) — the title's row is one row, its acts icons (a-phone-header-action-is-an-icon);
  * no section nav, only the title bar sticks, at the very top (a-phone-detail-page-has-no-section-chips); each line a block;
- * Info the last section; nothing runs past the screen's edge.
+ * Info right under Barang; nothing runs past the screen's edge.
  */
 export const Mobile: Story = {
   name: "Mobile",
@@ -84,16 +85,21 @@ export const Mobile: Story = {
       within(line).getByText("Kaos Polos Hitam — M").getBoundingClientRect().bottom - 1,
     );
 
-    // The owner under the shop on a phone, not beside it.
-    const shop = canvas.getByTestId("warehouse-order-shop");
-    await expect(canvas.getByTestId("warehouse-order-seller").getBoundingClientRect().top).toBeGreaterThan(
-      shop.getBoundingClientRect().bottom - 1,
+    // Info's facts down, one under another: the team under the Order ID, the person who typed it in under the team.
+    const team = canvas.getByTestId("warehouse-order-seller");
+    await expect(team.getBoundingClientRect().top).toBeGreaterThan(
+      canvas.getByTestId("warehouse-order-ref").getBoundingClientRect().bottom - 1,
     );
+    await waitFor(() => expect(canvas.getByTestId("warehouse-order-typist").getBoundingClientRect().top).toBeGreaterThan(
+      team.getBoundingClientRect().bottom - 1,
+    ));
 
-    // Info is the lowest priority, so on a narrow screen it is the LAST section (info-is-the-last-section).
-    const tags = canvas.getByTestId("warehouse-order-tags-panel");
+    // Info — whose order it is — right under Barang and above Tag (info-carries-the-subject-above-tag).
+    const itemsPanel = canvas.getByTestId("warehouse-order-items-panel");
     const info = canvas.getByTestId("warehouse-order-info-panel");
-    await expect(tags.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tags = canvas.getByTestId("warehouse-order-tags-panel");
+    await expect(itemsPanel.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(info.compareDocumentPosition(tags) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     window.scrollTo(0, 900);
     const bar = canvas.getByTestId("warehouse-order-name-bar");
