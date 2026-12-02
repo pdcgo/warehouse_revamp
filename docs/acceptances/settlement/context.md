@@ -8,8 +8,8 @@ at cancel, is checked in [order](../inventory/order.md). Rules: [guide.md](../gu
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
 | [settlement_importer](settlement_importer.md) | 18 | | | |
-| [order_settlement](order_settlement.md) | 25 | | | |
+| [order_settlement](order_settlement.md) | 26 | | | |
 | [shop_entry](shop_entry.md) | 14 | | | |
-| [report](report.md) | 11 | | | 1 |
+| [report](report.md) | 12 | | | |
 
 An empty row has not been discussed yet.

@@ -153,6 +153,8 @@ instruction. And [the-bulk-pick-list-prototype-is-accepted](warehouse_order_list
 drew the many-order list with *no status move*: orders now move from it, each only once its own products are counted — which
 is what the business record's verification page asks of one order.
 
+🔄 *(2026-12-02, merge of hfrada's push — #238)* With [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too) the ticked orders move to `packed` (*Selesai dikemas*, [the-steps-read-dikemas-then-selesai-dikemas](warehouse_order_list_decision.md#the-steps-read-dikemas-then-selesai-dikemas)), and the button reads *Tandai N Pesanan Selesai Dikemas* / *Mark N Orders Packed* (`pick-order-set-packed`). The section keeps its name so its links hold.
+
 ## the-scan-matches-the-sku
 
 > Owner, in chat (2026-12-01), on the ⚠ beside the scan's hint: *"Produk belum punya barcode, jadi scan barang mencocokkan

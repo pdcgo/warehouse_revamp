@@ -280,12 +280,12 @@ records the result.
 
 **An acceptance has no test file of its own** (owner). The agent's check for a then goes in the **regression spec of the
 feature its WHEN belongs to**, as one block per given + when. All of create restock's thens go in
-`frontend/e2e/restock.spec.ts`, including the one that shows in the financial account. That spec is the agent's, not the
+`frontend/e2e/inventory/restock.spec.ts`, including the one that shows in the financial account. That spec is the agent's, not the
 acceptance's. The status stays the owner's record, and the spec is what keeps that record true.
 
 ```
 docs/acceptances/inventory/restock.md   the status: the owner's record
-frontend/e2e/restock.spec.ts            the check: the agent's regression test
+frontend/e2e/inventory/restock.spec.ts            the check: the agent's regression test
 ```
 
 A then that is `❌ error` or `🚧 unimplemented` keeps its check, marked **`test.fail`** with the status in its reason. The

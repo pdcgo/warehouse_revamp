@@ -5,14 +5,14 @@ The first big feature. The focus is **restock**. Inventory needs products, but p
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [restock](restock.md) | 26 | | 5 | 169 |
-| [placement](placement.md) | 8 | | | 18 |
-| [batch](batch.md) | 8 | | | 14 |
-| [transaction](transaction.md) | 5 | | | 6 |
-| [opname](opname.md) | 22 | | | 58 |
-| [warehouse_transfer](warehouse_transfer.md) | 16 | | | 41 |
-| [order](order.md) | 52 | | 1 | 200 |
-| [adjustment](adjustment.md) | 3 | | | 17 |
-| [return](return.md) — the same givens as [order](order.md#return) | 5 | | 1 | 36 |
+| [restock](restock.md) | 192 | | 6 | 3 |
+| [placement](placement.md) | 26 | | | |
+| [batch](batch.md) | 22 | | | |
+| [transaction](transaction.md) | 11 | | | |
+| [opname](opname.md) | 79 | | | 1 |
+| [warehouse_transfer](warehouse_transfer.md) | 57 | | | |
+| [order](order.md) | 248 | | 1 | 4 |
+| [adjustment](adjustment.md) | 20 | | | |
+| [return](return.md) — the same givens as [order](order.md#return) | 41 | | 1 | |
 
 An empty row has not been discussed yet.

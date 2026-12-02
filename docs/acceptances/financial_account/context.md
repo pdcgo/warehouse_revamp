@@ -6,11 +6,11 @@ the acceptances split it by what a person does. Rules: [guide.md](../guide.md).
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [account](account.md) | 30 | | | 33 |
-| [capital](capital.md) | 3 | | | 25 |
-| [expense](expense.md) | 4 | | | 75 |
-| [reconcile](reconcile.md) | 2 | | | 14 |
-| [report](report.md) | 9 | | | 31 |
-| [transfer](transfer.md) | 3 | | | 12 |
+| [account](account.md) | 36 | | | 27 |
+| [capital](capital.md) | 27 | | | 1 |
+| [expense](expense.md) | 78 | | | 1 |
+| [reconcile](reconcile.md) | 16 | | | |
+| [report](report.md) | 37 | | | 3 |
+| [transfer](transfer.md) | 15 | | | |
 
 An empty row has not been discussed yet.

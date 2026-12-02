@@ -7,6 +7,18 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-02 · shop fix · settlement list
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **#204 · #211 · #217 — an order's shop is fixed from the list, in every status** | Ubah Toko is in the Pesanan row's ⋯ menu and on the order page for every order, Batal included; a cancelled order's count moves to the new shop on the fix's day, and its settlement closes under the new shop whichever event arrives first. Tester green, not committed yet. |
+| **The settlement list has tabs — Semua · Belum cair · Penyesuaian minus · Penyesuaian plus · Tanpa harga jual (#212)** | An order still waiting for its marketplace payout no longer reads as a loss: it sits in *Belum cair*, and *Penyesuaian minus* lists only the orders really paid short. The cards follow the tab. On a phone each order is a block that opens the order. Waiting on the tester. |
+| **Pesanan and Restok Masuk fit at 1440 again (#223)** | the Tag column shows one tag + "+N" (the rest on hover), so the shop name, "oleh …" and margin on Pesanan are no longer cut, and on Restok Masuk the button and ⋯ stay on one line. Built, waiting on the tester |
+| **Order Gudang fits at 1440 too (#231)** | its Tag column shows one tag + "+N" like Pesanan, so no shop or person name is cut. Built, waiting on the tester |
+| **No table row lights up under the pointer; the rose band only on Analytic (#215, #225)** | Tables are calm again: no row changes colour when the mouse passes over it (a clickable row still shows the hand), and only the Analytic page keeps its banded rows. Tested. |
+| **A shop fix that comes before the order’s account exists is kept (#222)** | When the shop of an order is fixed before its settlement account is opened, the account now opens under the fixed shop instead of the old one, so the money lands on the right shop. Tested. |
+| **Tested today: one tag chip on Order Gudang, Ubah Tag as a popup and from the order lists’ row menu, restock notes 5 a page, the settlement list’s order ref and shop, recount shortfalls in Lost stock (#231 #230 #233 #236 #232 #226 #218 #228)** | The tester’s full run passed on all of them: tags are changed from the row ⋯ on Pesanan and Order Gudang, a restock’s notes page 5 at a time, the settlement list names each order and shop, and a recount that finds less stock records it as lost. Tested. |
+
 ## 2026-12-01 · root team orders and money, warehouse expenses, settings — tested
 
 | What shipped | What it means for a person |
@@ -17,6 +29,14 @@ Users & Role System, Documents, region, shipping, expense.
 | **Ads with no shop count, shown as *Tanpa toko*** | an Iklan Marketplace expense may be recorded without a shop; Biaya and the Analytic Ads figure show it as *Tanpa toko*, and the headline adds up to its rows (#173, #178) |
 | **Settings at full width, in sections that fold** | every Settings card is a full-width section with its icon that folds and stays folded across reloads; Foto Tim and Nama Tim are one *Profil tim* section (#181) |
 | **Staging reads a YAML config; account rules are Go tests** | the stable build is configured by one YAML file instead of environment variables (#172); 30 financial-account givens are proven by Go tests through the real access check (#171) |
+| **Analytic opens on the team's default report and remembers the last one** | a seller opening Analytic lands straight on its usual report (Orders created, by shop, last 30 days), and the report last viewed on that device opens again next time |
+| **Root's order page shows the real settlement** | from the root team, a settled order of any selling team shows its settlement instead of *Not settled yet*, and settling from there posts as that team |
+| **Analytic opens where each team looks first** | a warehouse opens Analytic grouped by seller; the root team opens on daily orders created across every team |
+| **Profile looks like Settings** | the page uses the whole width, in three sections that fold — Data diri (photo beside name, email and phone), Kata sandi, Agen AI; a folded one stays folded in that browser. Waiting on the tester |
+| **Eleven slices passed the tester (#179, #182, #183, #190–#194, #198, #199, #201)** | the pick station and status popup, Picked becoming Packed, custom shipment tags, the shop tabs and primary CS, the supplier popup tabs, root picking a selling team on Produk and Restok, and the warehouse order page without a Settlement tab are tested green on the full run (0 app bugs); their e2e specs are in the repo |
+| **Row actions: one step button, the rest in ⋯ — on every list (#207, #208)** | on every list a row shows at most one short button for its next step (Konfirmasi, Cetak Resi, Serah Kurir, Tandai Tiba, Terima, Kirim, Selesai, Setujui), then a ⋯ with everything else; no ✎ inside cells (tags, shop, Kunci are ⋯ items); right-click shows the browser's menu; a phone's ⋯ opens a sheet. Built, waiting on the tester; Akun Keuangan follows (#216) |
+| **Akun Keuangan joins the row rule (#216)** | Transfer and Cocokkan Saldo stay on each account row; the rest moved into its ⋯, where Arsipkan still reads *hanya saat nol* until the balance is zero. Built, waiting on the tester |
+| **#162 — the e2e tests sit in feature folders** | Nothing changes on a screen. The tester's 2,308 tests are now grouped like the acceptance checklist (inventory, settlement, …), one naming style; all passed after the move. |
 
 **Next:** the two full-run reds on the date (#185) and root's order Settlement read (#186) are being fixed; then one full run; the commit waits on your go.
 

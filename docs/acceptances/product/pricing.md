@@ -9,13 +9,27 @@ check the price. A batch's price correction is [batch](../inventory/batch.md), a
 [warehouse_transfer](../inventory/warehouse_transfer.md), a return at the order's cost [order](../inventory/order.md#return).
 Business: [context.md](../../business/product/context.md#unit-pricing-system) · rules: [guide.md](../guide.md)
 
+## seed
+
+Every given starts from this, in teams of their own: `Selling 1` owns `Product 1` and `Product 2` and restocks them
+into `Warehouse 1`; `Product 3` is `Selling 2`'s. A batch's price and stock are the case's.
+
+- `team: Selling 1` · `role:owner` · `role:admin` · `role:cs` · `shop: Shop 1` · `shop: Shop 2`
+- `team: Selling 2`
+- `team: Warehouse 1` · `role:owner` · `role:admin` · `role:staff`
+- `product: Product 1` · `Selling 1`
+- `product: Product 2` · `Selling 1`
+- `product: Product 3` · `Selling 2`
+
+## price
+
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="1" valign="top">1</td><td rowspan="1" valign="top"><code>e2e</code></td><td rowspan="1" valign="top"><code>warehouse:all</code> wants to accept a restock<br>(1 product · 10 units, line total Rp 100.000 · shipping Rp 20.000 · courier's charge at the door Rp 10.000)</td><td rowspan="1" valign="top">accept restock</td><td>batch unit price Rp 13.000: the shipping and the courier's charge spread over 10 units total</td><td>✅ ok</td></tr>
-<tr><td rowspan="1" valign="top">2</td><td rowspan="1" valign="top"><code>e2e</code></td><td rowspan="1" valign="top"><code>warehouse:all</code> wants to accept a restock<br>(product A 10 units, line total Rp 100.000 · product B 5 units, line total Rp 100.000 · shipping Rp 30.000)</td><td rowspan="1" valign="top">accept restock</td><td>the shipping spread over 15 units total: product A Rp 12.000, product B Rp 22.000</td><td>✅ ok</td></tr>
-<tr><td rowspan="1" valign="top">3</td><td rowspan="1" valign="top"><code>e2e</code></td><td rowspan="1" valign="top"><code>warehouse:all</code> wants to accept a restock<br>(product X already has a batch with price Rp 10.000 · the new restock brings a batch with price Rp 12.000)</td><td rowspan="1" valign="top">accept restock</td><td>the product list shows product X's cost range Rp 10.000 – Rp 12.000</td><td>✅ ok</td></tr>
-<tr><td rowspan="1" valign="top">4</td><td rowspan="1" valign="top"><code>e2e</code></td><td rowspan="1" valign="top"><code>selling:all</code> wants to create an order<br>(own product X · its oldest batch 3 left, with price Rp 10.000 · its next batch with price Rp 12.000 · 5 ordered)</td><td rowspan="1" valign="top">create order</td><td>order cost Rp 54.000: 3 from the oldest batch, 2 from the next</td><td>✅ ok</td></tr>
-<tr><td rowspan="1" valign="top">5</td><td rowspan="1" valign="top"><code>e2e</code></td><td rowspan="1" valign="top"><code>selling:all</code> wants to create an order<br>(another team's product X · its batch with price Rp 10.000 · cross markup 10% <a href="#the-old-system-priced-cross-differently">📝</a> · 1 ordered)</td><td rowspan="1" valign="top">create order</td><td>order cost Rp 11.000, the 10% markup included</td><td>✅ ok</td></tr>
+<tr><td>1</td><td><code>unittest</code></td><td><code>warehouse:all</code><br>wants to accept a restock<ul><li><code>Product 1</code> 10 units, line total Rp 100.000</li><li>shipping Rp 20.000</li><li>courier's charge at the door Rp 10.000</li></ul></td><td>call API <code>RestockRequestService/RestockRequestAccept</code></td><td>batch unit price Rp 13.000: the shipping and the courier's charge spread over 10 units total</td><td>✅ ok</td></tr>
+<tr><td>2</td><td><code>unittest</code></td><td><code>warehouse:all</code><br>wants to accept a restock<ul><li><code>Product 1</code> 10 units, line total Rp 100.000</li><li><code>Product 2</code> 5 units, line total Rp 100.000</li><li>shipping Rp 30.000</li></ul></td><td>call API <code>RestockRequestService/RestockRequestAccept</code></td><td>the shipping spread over 15 units total: <code>Product 1</code> Rp 12.000, <code>Product 2</code> Rp 22.000</td><td>✅ ok</td></tr>
+<tr><td>3</td><td><code>e2e</code></td><td><code>warehouse:owner</code><br>wants to accept a restock<ul><li><code>Product 1</code> already has a batch with price Rp 10.000</li><li>the new restock brings a batch with price Rp 12.000</li></ul></td><td>accept restock</td><td>the product list shows <code>Product 1</code>'s cost range Rp 10.000 – Rp 12.000</td><td>✅ ok</td></tr>
+<tr><td>4</td><td><code>unittest</code></td><td><code>selling:all</code><br>wants to create an order<ul><li>own <code>Product 1</code></li><li>its oldest batch 3 left, with price Rp 10.000</li><li>its next batch with price Rp 12.000</li><li>5 ordered</li></ul></td><td>call API <code>OrderService/OrderCreate</code></td><td>order cost Rp 54.000: 3 from the oldest batch, 2 from the next</td><td>✅ ok</td></tr>
+<tr><td>5</td><td><code>unittest</code></td><td><code>selling:all</code><br>wants to create an order<ul><li><code>Product 3</code> of <code>Selling 2</code></li><li>its batch with price Rp 10.000</li><li>cross markup 10% <a href="#the-old-system-priced-cross-differently">📝</a></li><li>1 ordered</li></ul></td><td>call API <code>OrderService/OrderCreate</code></td><td>order cost Rp 11.000, the 10% markup included</td><td>✅ ok</td></tr>
 </table>
 
 <a id="the-old-system-priced-cross-differently"></a>
