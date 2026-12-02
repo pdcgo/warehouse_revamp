@@ -82,7 +82,7 @@ export const TheRowNamesItsShopAndCountsItsUnits: Story = {
 
 /**
  * A ROW OPENS THE ORDER'S PAGE (owner: *"dari order klik langsung buka detail saja"*,
- * the-pick-page-takes-any-number-of-orders) — to read it; picking is Daftar Ambil, Buka Daftar Ambil or a scanned label.
+ * the-pick-page-takes-any-number-of-orders) — to read it; picking is Daftar Ambil, Ambil Pesanan or a scanned label.
  */
 export const ARowOpensThePickList: Story = {
   name: "A row opens the order's page",

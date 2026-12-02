@@ -83,6 +83,52 @@ export const ConfirmRunsTheActionThenCloses: Story = {
   },
 };
 
+// A THIRD WAY OUT — the act done the plainer way, between Cancel and Confirm (the print page's *Hanya Cetak*: print, move
+// nothing). It runs its own action — never Confirm's — and closes the dialog as Confirm does.
+export const AThirdWayOut: Story = {
+  args: {
+    trigger: <Button>Print</Button>,
+    title: "Confirm Orders",
+    message: "2 orders at To confirm will be changed to Confirmed together with the print.",
+    confirmLabel: "Change Status",
+    destructive: false,
+    extraAction: { label: "Print Only", onAction: fn(async () => {}), testId: "confirm-extra" },
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByRole("button", { name: "Print" }));
+    const extra = await screen.findByTestId("confirm-extra");
+    await waitFor(() => expect(extra).toBeVisible());
+    // Between the two.
+    const left = (id: string) => screen.getByTestId(id).getBoundingClientRect().left;
+    await expect(left("confirm-extra")).toBeGreaterThan(left("confirm-dismiss"));
+    await expect(left("confirm-action")).toBeGreaterThan(left("confirm-extra"));
+
+    await userEvent.click(extra);
+    await expect(args.extraAction!.onAction).toHaveBeenCalled();
+    await expect(args.onConfirm).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByText("Confirm Orders")).toBeNull());
+  },
+};
+
+// IN THE MIDDLE OF THE SCREEN (a-dialog-opens-in-the-middle) — the theme's default for every dialog, not a prop on this one.
+export const OpensInTheMiddle: Story = {
+  args: { trigger: <Button colorPalette="error">Delete</Button> },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+    await waitFor(() => {
+      const box = dialog.getBoundingClientRect();
+      expect(Math.abs(box.top + box.height / 2 - window.innerHeight / 2)).toBeLessThan(4);
+      expect(Math.abs(box.left + box.width / 2 - window.innerWidth / 2)).toBeLessThan(4);
+    });
+  },
+};
+
 // Cancelling must NOT run the action — the whole point of the dialog.
 export const CancelDoesNothing: Story = {
   args: { trigger: <Button colorPalette="error">Delete</Button> },

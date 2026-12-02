@@ -57,11 +57,21 @@ export const orderExportScenario = {
  */
 export const orderLabelScenario = {
   last: undefined as undefined | { teamId: bigint; orderIds: bigint[] },
+  /**
+   * The last call that RECORDED a print (`record_print`) — the print page's Print. The page's own reads of each label
+   * (the viewer's read, nothing recorded) land in `last` but never here, so "opening the page prints nothing" is this.
+   */
+  printed: undefined as undefined | { teamId: bigint; orderIds: bigint[] },
   /** Whether the last print asked for the unboxing warning (the-unboxing-warning-is-one-sentence-on-each-label). */
   unboxing: undefined as undefined | boolean,
   refusal: undefined as undefined | OrderLabelReason,
   labelled: [] as bigint[],
   unreadable: [] as bigint[],
+  /**
+   * A document's file a story lends — ONE id's OrderLabels links it, so the print page can draw that label
+   * (labelFiles/). A document not here keeps its `example.invalid` link.
+   */
+  files: {} as Record<string, string>,
 };
 
 /** OrderPrintByIds (the print page's one read of its orders): every request — the warehouse and the ids, as asked. */
@@ -216,11 +226,13 @@ export function resetSessionScenario() {
   orderImportScenario.last = undefined;
   receiptUpdateScenario.last = undefined;
   orderLabelScenario.last = undefined;
+  orderLabelScenario.printed = undefined;
   orderLabelScenario.unboxing = undefined;
   orderPrintScenario.calls = [];
   orderLabelScenario.refusal = undefined;
   orderLabelScenario.labelled = [];
   orderLabelScenario.unreadable = [];
+  orderLabelScenario.files = {};
   receiptCheckScenario.refused = 0;
   takeRefusalScenario.refusal = undefined;
   orderKeyScenario.sent = [];

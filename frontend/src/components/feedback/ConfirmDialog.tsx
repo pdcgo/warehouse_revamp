@@ -21,6 +21,11 @@ interface ConfirmDialogProps {
   dismissLabel?: string;
   /** Hold the confirm button until the body's question is answered. */
   confirmDisabled?: boolean;
+  /**
+   * A THIRD WAY OUT, between the two — the act done the plainer way (the print page's *Hanya Cetak*: print, move nothing).
+   * It runs and closes the dialog as Confirm does.
+   */
+  extraAction?: { label: string; onAction: () => Promise<void>; testId?: string };
   destructive?: boolean;
   onConfirm: () => Promise<void>;
   open?: boolean;
@@ -37,6 +42,7 @@ export function ConfirmDialog({
   confirmLabel,
   dismissLabel,
   confirmDisabled = false,
+  extraAction,
   destructive = true,
   onConfirm,
   open: openProp,
@@ -59,11 +65,11 @@ export function ConfirmDialog({
     }
   }
 
-  async function confirm() {
+  async function confirm(act: () => Promise<void> = onConfirm) {
     setBusy(true);
 
     try {
-      await onConfirm();
+      await act();
       setOpen(false);
     } finally {
       setBusy(false);
@@ -95,6 +101,17 @@ export function ConfirmDialog({
                   {dismissLabel ?? t("common.cancel")}
                 </Button>
               </Dialog.ActionTrigger>
+
+              {extraAction && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void confirm(extraAction.onAction)}
+                  data-testid={extraAction.testId ?? "confirm-extra"}
+                >
+                  {extraAction.label}
+                </Button>
+              )}
 
               <Button
                 colorPalette={destructive ? "error" : "brand"}

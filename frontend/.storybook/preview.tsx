@@ -384,6 +384,9 @@ const preview: Preview = {
     localStorage.removeItem("legacy-sidebar-collapsed");
     // …and the desktop sidebar's, persisted the same way (the-sidebar-collapses-to-its-icons).
     localStorage.removeItem("wh-sidebar-collapsed");
+    // …and the print page's labels printed in the last day (a-printed-label-is-remembered-for-a-day): a story that prints
+    // would otherwise open every later print page with those orders unticked — the list's stories open it too.
+    localStorage.removeItem("print-receipts.printed.v1");
     // …and for the auth token, so a `signedIn` story cannot leave the next one authenticated. The
     // selected team is sessionStorage, and is cleared with it.
     clearToken();

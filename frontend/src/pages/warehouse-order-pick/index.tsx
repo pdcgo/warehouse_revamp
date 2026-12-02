@@ -67,7 +67,7 @@ function idsOfParam(raw: string): bigint[] {
 // THE PICK PAGE — ONE PAGE FOR ANY NUMBER OF ORDERS (the-pick-page-takes-any-number-of-orders): it replaced both the bulk
 // pick list and the one order's pick page.
 //
-//   /warehouse-orders/pick?ids=103,104   the list's Daftar Ambil, a row's Buka Daftar Ambil, the order's page
+//   /warehouse-orders/pick?ids=103,104   the list's Daftar Ambil, a row's Ambil Pesanan, the order's page
 //   /warehouse-orders/103                one order — the address Scan Label opens (scan-label-opens-the-pick-page)
 //
 // THE SHAPE (owner, 2026-12-01 — *"progress taruh atasnya summary tanpa card dan tanpa action … summary isinya cuma

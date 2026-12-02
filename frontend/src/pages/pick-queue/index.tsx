@@ -303,7 +303,7 @@ export function PickQueuePage() {
   }
 
   // A ROW OPENS THE ORDER'S PAGE (owner: *"dari order klik langsung buka detail saja"*,
-  // the-pick-page-takes-any-number-of-orders) — to read it; picking is the bar's Daftar Ambil, a row's Buka Daftar Ambil,
+  // the-pick-page-takes-any-number-of-orders) — to read it; picking is the bar's Daftar Ambil, a row's Ambil Pesanan,
   // or a scanned label. With the way back to the list as it was.
   function openDetail(orderId: bigint) {
     navigate(`/warehouse-orders/${orderId}/detail`, { state: fromHere(location) });

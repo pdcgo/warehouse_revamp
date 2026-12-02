@@ -1217,8 +1217,8 @@
       "markLost": "Jadikan pesanan #{{id}} lost? Pesanan dihapusbukukan dan barangnya tidak kembali."
     },
     "editReceipt": {
-      "intro": "Hanya selama paket masih di gudang. Ubah nomor resi, file label, atau keduanya — setiap perubahan dicatat di catatan pesanan.",
-      "file": "File label",
+      "intro": "Hanya selama paket masih di gudang. Ubah nomor resi, file resi, atau keduanya — setiap perubahan dicatat di catatan pesanan.",
+      "file": "File resi",
       "save": "Simpan",
       "saved": "Nomor resi diperbarui"
     },
@@ -1250,13 +1250,13 @@
     "noWarehouseOrdersHint": "Pesanan dari tim penjual yang dikirim dari gudang ini muncul di sini.",
     "statusMoved": "Pesanan dipindah ke {{status}}",
     "label": {
-      "notShippedHere": "Pesanan #{{id}} tidak dikirim dari gudang ini — labelnya bukan untuk dicetak di sini",
-      "noLabel": "Pesanan #{{id}} belum punya label — minta penjual melampirkannya",
-      "refused": "Label pesanan #{{id}} tidak bisa dibuka",
-      "unreadable": "File label pesanan #{{id}} tidak bisa dibaca — minta penjual mengunggahnya lagi",
-      "someLeftOut_one": "{{count}} label tidak ada di PDF",
-      "someLeftOut_other": "{{count}} label tidak ada di PDF",
-      "noneToPrint": "Tidak ada label yang bisa dicetak"
+      "notShippedHere": "Pesanan #{{id}} tidak dikirim dari gudang ini — resinya bukan untuk dicetak di sini",
+      "noLabel": "Pesanan #{{id}} belum punya resi — minta penjual melampirkannya",
+      "refused": "Resi pesanan #{{id}} tidak bisa dibuka",
+      "unreadable": "File resi pesanan #{{id}} tidak bisa dibaca — minta penjual mengunggahnya lagi",
+      "someLeftOut_one": "{{count}} resi tidak ada di PDF",
+      "someLeftOut_other": "{{count}} resi tidak ada di PDF",
+      "noneToPrint": "Tidak ada resi yang bisa dicetak"
     },
     "settlementMissing": {
       "filter": "Settlement belum terbuka",
@@ -1274,15 +1274,13 @@
       "saved": "Toko diubah"
     },
     "reprintLabel": {
-      "badge": "Cetak ulang label",
-      "badgeHint": "Penjual mengganti nomor resi atau label setelah dicetak — cetak lagi.",
-      "pickHint": "Penjual mengganti nomor resi atau label pesanan ini setelah dicetak. Cetak label baru sebelum dikemas.",
+      "badge": "Cetak ulang resi",
+      "badgeHint": "Penjual mengganti nomor resi atau file resi setelah dicetak — cetak lagi.",
+      "pickHint": "Penjual mengganti nomor resi atau file resi pesanan ini setelah dicetak. Cetak resi baru sebelum dikemas.",
       "filter": "Perlu cetak ulang",
-      "printLine_one": "{{count}} perlu cetak ulang",
-      "printLine_other": "{{count}} perlu cetak ulang",
-      "handover": "Cetak ulang label dulu",
-      "handoverHint": "Pesanan #{{id}}: labelnya diganti setelah dicetak — cetak yang baru lalu tempel.",
-      "sellerHint": "Gudang sudah mencetak label ini. Perubahan yang disimpan meminta gudang mencetak ulang label."
+      "handover": "Cetak ulang resi dulu",
+      "handoverHint": "Pesanan #{{id}}: resinya diganti setelah dicetak — cetak yang baru lalu tempel.",
+      "sellerHint": "Gudang sudah mencetak resi ini. Perubahan yang disimpan meminta gudang mencetak ulang resi."
     },
     "tags": {
       "title": "Tag",
@@ -1781,7 +1779,7 @@
       "courier": "Kurir",
       "courierHelp": "Yang membawa paket ke gudang.",
       "trackingNumber": "Nomor resi",
-      "trackingNumberHelp": "Resi pada label paket — cara gudang menemukan restok ini saat paket tiba.",
+      "trackingNumberHelp": "Nomor resi pada paket — cara gudang menemukan restok ini saat paket tiba.",
       "trackingNumberPlaceholder": "Contoh: JNE0123456789",
       "labelPhoto": "Foto resi",
       "restockNote": "Catatan Restok",
@@ -2078,7 +2076,7 @@
         "message": "Pastikan kurir sudah menyerahkan paket ini. Restok menjadi Tiba — stok belum bertambah sampai kamu menerimanya, dan tim penjual masih bisa memperbaiki barisnya sampai saat itu.",
         "messageLost": "Restok ini sudah ditandai hilang, dan paketnya ternyata datang. Menandainya tiba memindahkannya ke Tiba, lalu terima seperti biasa.",
         "dismiss": "Belum",
-        "tracking": "Nomor resi di label: {{receipt}}",
+        "tracking": "Nomor resi di paket: {{receipt}}",
         "noTracking": "Tidak ada nomor resi — cocokkan paket dengan barisnya.",
         "courierHint": "Kalau kurir meminta biaya saat menyerahkan paket — masih bisa diisi atau diubah saat Terima."
       },
@@ -3435,13 +3433,13 @@
     },
     "receive": {
       "title": "Terima Retur",
-      "intro": "Scan label pada paket, atau ketik nomor pesanan atau resinya lalu tekan Enter.",
+      "intro": "Scan resi pada paket, atau ketik nomor pesanan atau resinya lalu tekan Enter.",
       "placeholder": "Nomor pesanan atau resi",
       "search": "Cari",
       "searching": "Mencari…",
       "resultsFor": "Hasil untuk {{term}}",
       "notFound": "Tidak ada pesanan gudang ini yang cocok dengan {{term}}.",
-      "notFoundHint": "Periksa nomor pada label. Paket yang pesanannya tidak dikirim dari gudang ini tidak ditemukan di sini — tanyakan ke customer service.",
+      "notFoundHint": "Periksa nomor pada resi. Paket yang pesanannya tidak dikirim dari gudang ini tidak ditemukan di sini — tanyakan ke customer service.",
       "ref": "No. Pesanan",
       "tracking": "Resi",
       "shop": "Toko",
@@ -4186,7 +4184,7 @@
     },
     "header": {
       "scanHandover": "Pindai Serah Kurir",
-      "scanLabel": "Pindai Label"
+      "scanLabel": "Pindai Resi"
     },
     "bulk": {
       "selected": "{{count}} dipilih",
@@ -4205,7 +4203,7 @@
       "backTo": "Kembalikan ke {{step}}",
       "findParcel": "Cari Paket",
       "printLabel": "Cetak Resi",
-      "open": "Buka Daftar Ambil",
+      "open": "Ambil Pesanan",
       "noReceipt": "Tidak Ada File Resi",
       "select": "Pilih order {{id}}",
       "selectAll": "Pilih semua order di halaman ini",
@@ -4232,11 +4230,11 @@
       "handedOver": "Sudah diserahkan",
       "failed": "Gagal",
       "submit": "Serahkan {{count}} Paket",
-      "empty": "Scan label paket untuk mulai.",
+      "empty": "Scan resi paket untuk mulai.",
       "done_one": "{{count}} paket diserahkan",
       "done_other": "{{count}} paket diserahkan",
       "several": "Beberapa order — tidak ada yang diserahkan",
-      "severalHint": "{{orders}} memakai label ini. Tanyakan ke tim seller atau admin gudang mana yang dikirim.",
+      "severalHint": "{{orders}} memakai resi ini. Tanyakan ke tim seller atau admin gudang mana yang dikirim.",
       "perCourier": "Per kurir",
       "parcels_one": "{{count}} paket",
       "parcels_other": "{{count}} paket"
@@ -4244,21 +4242,21 @@
     "find": {
       "title": "Cari Paket Ini",
       "lookingFor": "Mencari",
-      "help": "Scan label di tumpukan sampai ada yang berbunyi cocok.",
+      "help": "Scan resi di tumpukan sampai ada yang berbunyi cocok.",
       "match": "Cocok — ini paketnya",
       "noMatch": "Bukan paket ini"
     },
     "moved": "Dipindah ke {{step}}",
     "notMoved": "{{count}} pesanan tidak dipindah",
     "scanLabel": {
-      "title": "Pindai Label",
-      "help": "Scan label paket — nomor resi, nomor order marketplace, atau ID order. Satu order gudang ini langsung membuka halaman ambilnya.",
+      "title": "Pindai Resi",
+      "help": "Scan resi paket — nomor resi, nomor order marketplace, atau ID order. Satu order gudang ini langsung membuka halaman ambilnya.",
       "searching": "Mencari {{code}}…",
-      "none": "Tidak ada order gudang ini dengan label {{code}}.",
-      "cancelledOnly": "Label {{code}} hanya milik order yang sudah batal ({{orders}}) — tidak ada yang perlu diambil.",
-      "several": "Beberapa order memakai label {{code}} — tanyakan ke tim seller atau admin gudang mana yang diproses.",
+      "none": "Tidak ada order gudang ini dengan resi {{code}}.",
+      "cancelledOnly": "Resi {{code}} hanya milik order yang sudah batal ({{orders}}) — tidak ada yang perlu diambil.",
+      "several": "Beberapa order memakai resi {{code}} — tanyakan ke tim seller atau admin gudang mana yang diproses.",
       "open": "Buka",
-      "failed": "Label tidak bisa dicari.",
+      "failed": "Resi tidak bisa dicari.",
       "units_one": "{{count}} unit",
       "units_other": "{{count}} unit"
     },
@@ -4912,9 +4910,9 @@
       "dropHere": "atau taruh filenya di sini",
       "pdfNoPreview": "PDF — buka untuk membaca nomornya",
       "scan": {
-        "multipleLabels": "File ini berisi beberapa label — lampirkan label untuk pesanan ini saja.",
-        "notShippingLabel": "File ini bukan label pengiriman kurir — pastikan filenya benar.",
-        "unreadable": "File ini tidak bisa dibaca — ketik nomornya dari label."
+        "multipleLabels": "File ini berisi beberapa resi — lampirkan resi untuk pesanan ini saja.",
+        "notShippingLabel": "File ini bukan resi kurir — pastikan filenya benar.",
+        "unreadable": "File ini tidak bisa dibaca — ketik nomornya dari resi."
       }
     },
     "checks": {
@@ -5160,7 +5158,7 @@
     },
     "ship": {
       "title": "Kirim Transfer #{{id}}",
-      "message": "Catat isi label saat paket diserahkan.",
+      "message": "Catat isi resi saat paket diserahkan.",
       "courier": "Kurir",
       "courierPlaceholder": "Pilih kurir",
       "tracking": "Nomor resi",
@@ -6103,8 +6101,6 @@
   },
   "printReceipts": {
     "title": "Cetak Resi",
-    "heading_one": "Cetak Resi · {{count}} Order",
-    "heading_other": "Cetak Resi · {{count}} Order",
     "back": "Kembali ke daftar order",
     "print": "Cetak",
     "warehouseOnly": "Hanya gudang yang mencetak resi order yang dikirimnya.",
@@ -6113,51 +6109,122 @@
     "settings": {
       "title": "Pengaturan Cetak",
       "statusChange": "Konfirmasi setelah dicetak",
-      "statusChangeOn": "Order yang masih Perlu konfirmasi pindah ke Dikonfirmasi setelah labelnya masuk PDF. Cetak ulang tidak mengubah langkah order.",
+      "statusChangeOn": "Order yang statusnya Perlu konfirmasi ketika dicetak, sekaligus diubah statusnya menjadi Dikonfirmasi.",
       "statusChangeOff": "Resi dicetak dan setiap order tetap di langkahnya.",
       "monitorHint": "Tim pemantau hanya mencetak — tidak ada order yang dipindah.",
-      "unboxing": "Peringatan video unboxing",
-      "unboxingOn": "Setiap halaman label memuat kalimat video unboxing di bagian bawahnya. Diingat di perangkat ini.",
-      "unboxingOff": "Label dicetak apa adanya. Diingat di perangkat ini."
+      "unboxing": "Peringatan unboxing",
+      "unboxingOn": "Kotak peringatan dicetak di bagian paling bawah setiap halaman resi.",
+      "unboxingOff": "Resi dicetak apa adanya.",
+      "reset": "Default",
+      "paper": "Kertas",
+      "width": "Lebar",
+      "height": "Tinggi",
+      "added": "Ditambahkan ke Resi",
+      "sku": "Cetak SKU",
+      "skuOn": "SKU, nama, dan jumlah setiap barang dicetak di bawah resi.",
+      "skuOff": "Resi dicetak tanpa daftar barang.",
+      "invert": "Balik warna",
+      "invertOn": "Kotak putih, tulisan hitam.",
+      "invertOff": "Kotak hitam, tulisan putih.",
+      "after": "Setelah Dicetak",
+      "remembered": "Kertas dan yang ditambahkan ke resi diingat di perangkat ini."
     },
     "list": {
-      "title": "Order di Cetakan Ini",
-      "line_one": "{{count}} order",
-      "line_other": "{{count}} order",
-      "withoutLabel_one": "{{count}} belum ada label",
-      "withoutLabel_other": "{{count}} belum ada label",
-      "toConfirm_one": "{{count}} perlu konfirmasi",
-      "toConfirm_other": "{{count}} perlu konfirmasi",
-      "order": "Order",
-      "label": "Label",
-      "remove": "Keluarkan order #{{id}} dari cetakan ini",
       "loading": "Membaca order…",
       "notFound": "Bukan order gudang ini."
     },
     "label": {
-      "attached": "Ada label",
-      "missing": "Belum ada label",
-      "printed": "Masuk PDF",
-      "leftOut": "Tidak masuk PDF",
-      "reason": {
-        "notShippedHere": "Bukan dikirim dari sini",
-        "noLabel": "Belum ada label",
-        "unreadable": "File tidak terbaca",
-        "refused": "Tidak bisa dibuka"
-      }
+      "attached": "Resi",
+      "missing": "Tanpa resi",
+      "attachedPages_one": "Resi · {{count}} halaman",
+      "attachedPages_other": "Resi · {{count}} halaman"
     },
     "move": {
-      "moved": "Baru dipindah",
-      "refused": "Tidak dipindah: {{reason}}"
+      "title": "Konfirmasi Pesanan",
+      "message_one": "{{count}} order yang statusnya [[from]] akan sekaligus diubah menjadi [[to]] bersama dengan proses print.",
+      "message_other": "{{count}} order yang statusnya [[from]] akan sekaligus diubah menjadi [[to]] bersama dengan proses print.",
+      "onlyThis": "Yang diubah hanya status yang [[from]], di luar ini statusnya tidak berubah.",
+      "printOnly": "Hanya Cetak",
+      "confirm": "Ubah Status",
+      "awb": "AWB",
+      "courier": "Kurir"
     },
-    "result": {
-      "printed": "{{printed}} dari {{total}} label masuk PDF",
+    "preview": {
+      "title": "Pratinjau",
+      "paper": "kertas {{width}} × {{height}} mm",
+      "preparing": "menyiapkan {{done}} dari {{total}} resi…",
+      "page": "Halaman {{n}} dari {{total}}",
+      "invalid": {
+        "notHere": "Bukan order gudang ini.",
+        "noLabel": "Tanpa resi — minta penjual melampirkannya.",
+        "awb": "AWB ini tidak valid — hanya huruf, angka, - dan |.",
+        "notFile": "File ini bukan PDF atau gambar."
+      },
+      "orderId": "Order ID",
+      "subtitle": "Gambaran AWB yang akan dicetak nantinya"
+    },
+    "zoom": {
+      "in": "Perbesar",
+      "out": "Perkecil",
+      "fit": "Pas lebar pratinjau"
+    },
+    "nav": {
+      "title": "AWB",
+      "noAwb": "Tanpa AWB",
+      "checkOne": "Cetak resi order #{{id}}",
+      "selectAll": "Pilih semua",
+      "group": "{{name}} ({{count}})",
+      "toPrint_one": "{{count}} akan dicetak",
+      "toPrint_other": "{{count}} akan dicetak"
+    },
+    "sku": {
+      "more_one": "+{{count}} barang lainnya",
+      "more_other": "+{{count}} barang lainnya"
+    },
+    "printShortcut": "Cetak (Ctrl+P)",
+    "pending": {
+      "labelRead": {
+        "label": "Setiap resi dibaca sendiri-sendiri",
+        "reason": "Belum ada pembacaan file resi banyak order sekaligus, jadi file setiap order diambil satu per satu, tiga sekaligus. Yang tampil benar; hanya datangnya lebih lambat."
+      }
+    },
+    "printed": {
+      "kept": "Tanda sudah dicetak disimpan {{hours}} jam di perangkat ini."
+    },
+    "summary": {
+      "total": "Total",
+      "totalNote": "order pada sesi ini",
+      "printed": "Sudah dicetak",
+      "printedNote": "sudah dicetak dalam jangka waktu {{hours}} jam",
+      "notPrinted": "Belum dicetak",
+      "notPrintedNote": "AWB valid dan belum dicetak",
+      "reprint": "Cetak ulang",
+      "reprintNote": "resi diganti setelah dicetak",
+      "invalid": "Tidak valid",
+      "invalidNote": "tanpa resi, bukan file, atau AWB salah"
+    },
+    "printCount_one": "Cetak {{count}} Resi",
+    "printCount_other": "Cetak {{count}} Resi",
+    "state": {
+      "notPrinted": "Belum dicetak",
+      "printed": "Sudah dicetak",
+      "reprint": "Cetak ulang",
+      "invalid": "Tidak valid"
+    },
+    "invalid": {
+      "notHere": "Bukan dari gudang ini",
+      "noLabel": "Tanpa resi",
+      "awb": "AWB tidak valid",
+      "notFile": "Bukan PDF atau gambar"
+    },
+    "toast": {
+      "printed_one": "{{count}} resi dikirim ke printer",
+      "printed_other": "{{count}} resi dikirim ke printer",
+      "notPrinted": "Tidak dicetak: {{list}}",
       "moved_one": "{{count}} order dipindah ke Dikonfirmasi",
       "moved_other": "{{count}} order dipindah ke Dikonfirmasi",
-      "nothingToMove": "Tidak ada order yang menunggu konfirmasi — langkahnya tetap.",
-      "statusOff": "Konfirmasi setelah dicetak mati — setiap order tetap di langkahnya.",
-      "openPdf": "Buka PDF",
-      "unboxing": "Setiap halaman label memuat peringatan video unboxing."
+      "notMoved_one": "{{count}} order tidak dipindah",
+      "notMoved_other": "{{count}} order tidak dipindah"
     }
   },
   "customShipment": {

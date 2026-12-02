@@ -18,7 +18,7 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * THE MENU NEVER OFFERS SUDAH DIAMBIL (the-item-scans-live-on-the-page): a Dikonfirmasi order only goes back to the
- * queue from here — it is picked on its pick page, after every line is scanned exact, and Open Pick List is the way
+ * queue from here — it is picked on its pick page, after every line is scanned exact, and Pick Order is the way
  * there. No skip to the handover either, and no scan of its own on the list any more.
  */
 export const TheMenuNeverOffersPicked: Story = {

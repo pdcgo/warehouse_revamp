@@ -31,8 +31,12 @@ export default defineConfig({
         // found the other undefined, and the production page drew blank ("reading 'createContext'"). So Ark UI goes
         // with Chakra, and the `react` chunk takes only the packages NAMED react, react-dom, react-router(-dom) and
         // scheduler — matched as whole package directories, never as a substring of another package's path.
+        //
+        // ⚠ pdf.js IS ITS OWN CHUNK. Only the print page draws a label with it (pages/print-receipts/labelFile.ts, a
+        // dynamic import), and it is ~400 kB: left to `vendor`, every page of the app would download it.
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
+          if (/[\\/]node_modules[\\/]pdfjs-dist[\\/]/.test(id)) return "pdfjs";
           if (/[\\/]node_modules[\\/](@chakra-ui|@ark-ui|@zag-js|@emotion)[\\/]/.test(id)) return "chakra";
           if (/[\\/]node_modules[\\/](@connectrpc|@bufbuild)[\\/]/.test(id)) return "connect";
           if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {

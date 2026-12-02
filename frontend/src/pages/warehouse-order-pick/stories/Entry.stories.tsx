@@ -7,7 +7,7 @@ import { WarehouseOrderPickPage } from "../index";
 import { PICK_META } from "./kit";
 
 // THE PICK PAGE — the ways in, and Back (the-pick-page-takes-any-number-of-orders): the list's Daftar Ambil with the
-// ticked Dikonfirmasi orders, a row's Buka Daftar Ambil with its one order, and Scan Label at the order's own address.
+// ticked Dikonfirmasi orders, a row's Ambil Pesanan with its one order, and Scan Label at the order's own address.
 // The list and the pick page are mounted for real.
 
 const routes = () => [

@@ -18,6 +18,7 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | [notes-are-lined-rows-dated-on-the-right](#notes-are-lined-rows-dated-on-the-right) | a line over every note, none under the last, none down the left; the day alone, at the header's right |
 | [the-side-is-a-badge](#the-side-is-a-badge) | Gudang / Penjual — a note's side and a timeline row's — is a badge in its team type's colour |
 | [the-sticky-bar-says-the-step-and-the-deadline](#the-sticky-bar-says-the-step-and-the-deadline) | the bar that sticks carries the order's step and its deadline under the number, not the shop |
+| [ambil-pesanan-opens-the-pick-page](#ambil-pesanan-opens-the-pick-page) | the act that opens the pick page with one order reads **Ambil Pesanan** (EN *Pick Order*), not *Buka Daftar Ambil* — on this page's header and the list row's ⋯ menu alike |
 
 ## the-warehouse-order-has-its-own-page
 
@@ -59,7 +60,7 @@ flowchart LR
 | the route | `/warehouse-orders/:orderId/detail` — every warehouse role (a read); back goes where it was opened (the list with its filters, or the pick page) |
 | reached from | the list row's ⋯ **Detail Pesanan** (`pick-queue-detail-<id>`), and the pick page's header (`pick-order-detail`; its icon on a phone). A row's click still opens the pick page |
 | the heading | back, *Pesanan #id* (copies), the status in the **warehouse's words** (`WarehouseStatusBadge`), the ship-by badge while it is in the building; under it the subject card — the shop with its marketplace and **Order ID** (copies), the selling team beside it as **Penjual** ([a-detail-leads-with-its-subject-card](context_decision.md#a-detail-leads-with-its-subject-card)); the reprint line when the label must be printed again |
-| the acts | **Buka Daftar Ambil** and **Cetak Resi** (this order, when it has a label) while the parcel is in the building — both reads, so a monitor keeps them; **Terima Retur**, **Paksa Retur**, **Laporkan Temuan** as the pick page offers them, writers only. A phone: icons (`CompactActions`) |
+| the acts | **Buka Daftar Ambil** and **Cetak Resi** (this order, when it has a label) while the parcel is in the building — both reads, so a monitor keeps them; **Terima Retur**, **Paksa Retur**, **Laporkan Temuan** as the pick page offers them, writers only. A phone: icons (`CompactActions`) — 🔄 since 2026-12-02 the first reads **Ambil Pesanan** ([ambil-pesanan-opens-the-pick-page](#ambil-pesanan-opens-the-pick-page)) |
 | Barang | each line's product, its quantity, and **every rack its take drew it from** with that rack's quantity — the rack's code bold, its name under ([a-rack-is-its-code-with-its-name-under](context_decision.md#a-rack-is-its-code-with-its-name-under)); *Rak tidak tercatat* when none. A phone: one block per line |
 | Catatan | the order's notes, newest first, and the box to add one — the warehouse writes as itself |
 | Timeline | every status row, newest first: what happened, when, from which side, who, and the reason when the move had one — the seller's rail and row names |
@@ -326,6 +327,32 @@ shop: Info carries whose order it is.
 | built | the story *Title sticks* |
 
 **What it replaces.** The shop's name under the number — [info-carries-the-subject-above-tag](#info-carries-the-subject-above-tag)'s *the sticky bar* row, 🔄 there.
+
+## ambil-pesanan-opens-the-pick-page
+
+> Owner, in chat (2026-12-02): *"Buka Daftar Ambil -> Ambil Pesanan"*.
+
+**The verdict.** The act that opens the pick page with **this one order** says what the crew is about to do — **Ambil
+Pesanan** (EN *Pick Order*) — not *Buka Daftar Ambil*. What it does is unchanged.
+
+```
+the order's page                                                     the list row's ⋯
+←  Pesanan #101  [Perlu konfirmasi] [⏱ 1j lagi]   [Ambil Pesanan] [Cetak Resi]      ⇄ Pindah ke …
+                                                                                    🖨 Cetak Resi
+                                                                                    📋 Ambil Pesanan
+```
+
+| | |
+| --- | --- |
+| the words | `warehouseOrders.row.open` — *Ambil Pesanan* / *Pick Order*; one key, so the order page's header (an icon with that name on a phone) and the list row's ⋯ menu say it alike |
+| unchanged | the list's bulk **Daftar Ambil** (the ticked orders) and the pick page's title, *Daftar Ambil* — a list of several; the act, its icon (`ClipboardList`) and its test ids (`warehouse-order-open-pick`, `pick-queue-open-<id>`) |
+| built | the stories *Default* and *Mobile* of this page read the new words; *Actions* names its story *Pick Order* |
+
+The older drawings — in [the-warehouse-order-has-its-own-page](#the-warehouse-order-has-its-own-page), in
+[shipping-sits-above-the-timeline](#shipping-sits-above-the-timeline), and the pick page's ways in
+([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) —
+show the old words. So does the list's row menu in English, *Open Pick List*
+([scanning-is-the-crews-hands](warehouse_order_list_decision.md#scanning-is-the-crews-hands)).
 
 # Contradiction
 

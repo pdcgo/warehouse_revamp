@@ -49,7 +49,7 @@ export const Default: Story = {
     await expect(canvas.getByTestId("warehouse-order-timeline")).toHaveTextContent("Order confirmed");
     await expect(canvas.getByTestId("warehouse-order-shipping")).toHaveTextContent("0812-3456-0001");
 
-    await expect(canvas.getByTestId("warehouse-order-open-pick")).toHaveTextContent("Open Pick List");
+    await expect(canvas.getByTestId("warehouse-order-open-pick")).toHaveTextContent("Pick Order");
     await expect(canvas.getByTestId("warehouse-order-print")).toHaveTextContent("Print Label");
 
     // ⚠ NO MONEY (the-two-ends-are-two-screens): another team's cost and margin are none of the building's business.
@@ -69,7 +69,7 @@ export const Mobile: Story = {
     const canvas = await loaded(canvasElement);
 
     const pick = canvas.getByTestId("warehouse-order-open-pick");
-    await expect(pick).toHaveAccessibleName("Open Pick List");
+    await expect(pick).toHaveAccessibleName("Pick Order");
     await expect(pick).toHaveTextContent("");
     await expect(canvas.getByTestId("warehouse-order-print")).toHaveTextContent("");
 

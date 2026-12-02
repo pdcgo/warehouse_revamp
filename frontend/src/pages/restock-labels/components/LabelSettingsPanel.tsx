@@ -7,7 +7,7 @@ import { QuantityInput } from "../../../components/inputs/QuantityInput";
 import { RadioPills } from "../../../components/inputs/RadioPills";
 import type { LabelMode, LabelSettings, PaddingMode } from "../../../features/labels/settings";
 import { BOUNDS } from "../../../features/labels/settings";
-import { MeasureInput } from "./MeasureInput";
+import { MeasureInput } from "../../../features/labels/MeasureInput";
 
 // EVERY SETTING OF A LABEL RUN (owner, 2026-11-06, the-label-is-set-up-in-mm), in four groups read top to bottom — the
 // paper, the padding inside each label, the text, the run:

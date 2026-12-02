@@ -24,7 +24,7 @@ when it applies one of these.
 | [clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold) | **Hapus filter** is red and bold — on every list, in the row and in the phone's sheet | [financial accounts](financial_accounts_decision.md#the-accounts-list-has-every-filter-the-contract-has) |
 | [a-selected-tab-is-in-the-main-tone](#a-selected-tab-is-in-the-main-tone) | the picked tab's text and underline are rose, on every tab row | [financial accounts](financial_accounts_decision.md#the-accounts-type-is-a-tab-row) |
 | [a-search-select-reopens-whole](#a-search-select-reopens-whole) | a search select searches only what is typed — opened again after a pick, it shows every option | every search select |
-| [a-checked-box-is-in-the-main-tone](#a-checked-box-is-in-the-main-tone) | a ticked checkbox is rose, as a chosen radio is — on every screen | [financial accounts](financial_accounts_decision.md#a-dialog-choice-is-a-radio-pill) |
+| [a-checked-box-is-in-the-main-tone](#a-checked-box-is-in-the-main-tone) | a ticked checkbox is rose, as a chosen radio is — on every screen; 🔄 a switch that is on too | [financial accounts](financial_accounts_decision.md#a-dialog-choice-is-a-radio-pill) |
 | [a-segmented-choice-is-in-the-main-tone](#a-segmented-choice-is-in-the-main-tone) | a segmented control is drawn like a field, the chosen segment pale rose with a rose label; the grain picker carries an icon per grain | [financial account report](financial_accounts_decision.md#the-report-is-five-cards-and-one-table) |
 | [a-date-speaks-the-apps-language](#a-date-speaks-the-apps-language) | a formatted date and a relative time follow the language picked in the app, not the browser's — *kemarin*, *7 Okt 2026* | every screen through `lib/datetime` |
 | [the-desktop-shell-has-no-top-bar](#the-desktop-shell-has-no-top-bar) | the desktop shell has no top bar — no breadcrumb, search or bell; the page starts at the top beside the sidebar | every desktop screen |
@@ -133,6 +133,10 @@ when it applies one of these.
 | [a-product-line-shows-its-picture](#a-product-line-shows-its-picture) | wherever a screen lists the products of an order or a pick, each shows its product's picture — read in one batched ProductByIds, the placeholder when there is none — and the picture opens big | the warehouse's pick page and order page, 2026-12-01 |
 | [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) | a table with no pager under it — every row shown, or its pager stepped aside — has no line under its last row (`ENDS_BARE`) | a batch's tables 2026-11-28; the warehouse order's Barang 2026-12-01 |
 | [a-rack-is-a-pill-with-the-rack-icon](#a-rack-is-a-pill-with-the-rack-icon) | a rack listed beside a line it is taken for — a pick's cards, an order's Barang — is a pill: the racks menu's icon, the code bold, the name beside it, ×units; the unplaced pile and a line with no recorded rack are warning pills; 🔄 on a phone the code alone | the pick page and the warehouse order's Barang, 2026-12-01 |
+| [a-default-story-fills-the-canvas](#a-default-story-fills-the-canvas) | a page's Default story pins no viewport — it fills Storybook's canvas; the test run draws it at 1200 × 900; a pin is for a story about a width | the print page's Default, 2026-12-02 |
+| [a-dialog-opens-in-the-middle](#a-dialog-opens-in-the-middle) | every dialog opens in the middle of the screen — the theme's default (`placement: "center"`), never a prop on each; a drawer keeps its edge | the print page's Konfirmasi Pesanan, 2026-12-02 |
+| [an-icons-words-are-chakras-tooltip](#an-icons-words-are-chakras-tooltip) | an icon that says something on hover says it in Chakra's tooltip (`IconHint`), never the browser's `title`; its `aria-label` stays for a screen reader | the print page's AWB row, 2026-12-02 |
+| [the-courier-label-is-resi](#the-courier-label-is-resi) | in Indonesian the courier's printed label is *resi* on every screen — *Resi*, *Tanpa resi*, *Cetak ulang resi*, *Pindai Resi*; a product's sticker stays *label*; English keeps *label* | [restock](restock_decision.md#the-label-photo-is-foto-resi), the print page, 2026-12-02 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -595,6 +599,10 @@ sequenceDiagram
 | --- | --- |
 | the box | ticked: filled `brand.solid`, rose — was the default near-black beside rose radios |
 | where | `theme.ts`, `checkbox` on its root — every checkbox in the app |
+
+🔄 *(2026-12-02)* **A switch that is on, too** — owner, on the print page's settings: *"switch merah juga"*. `theme.ts`
+sets `switch` on its root to `brand`, so every switch in the app is rose when on (the phone's theme and language switches
+already asked for it by hand).
 
 ## a-segmented-choice-is-in-the-main-tone
 
@@ -2996,3 +3004,89 @@ would show; the later word holds for the pills. Pinned by both pages' *Mobile* s
 tercatat = Tidak ada"*. The unplaced pile reads **Diproses** (EN *Processing*), a line no take recorded a rack for reads
 **Tidak ada** (EN *None*) — `picking.table.unplaced` / `noRecordedShelf`, which the custom shipment's pick card shares.
 The drawings above and in [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) show the old words.
+
+## a-default-story-fills-the-canvas
+
+> Owner, in chat (2026-12-02), on the print page: *"kenapa story print label warehouse order defaultnya 1440"*, then
+> *"lepas kunci viewport"*.
+
+```
+before — Default pinned at Desktop 1440              now — no viewport of its own
+┌ Storybook's canvas ────────┐                        ┌ Storybook's canvas ────────┐
+│ ┌ a 1440 × 900 frame ──────┼───┐                    │ the page, as wide as the   │
+│ │ the page                 │   │ ← past the canvas  │ canvas                     │
+│ └──────────────────────────┼───┘                    │                            │
+└────────────────────────────┘                        └────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| Default | **no `globals.viewport`** — the page fills the canvas Storybook gives it, as every other page's Default already did |
+| the test run | a story with no viewport of its own is drawn at **1200 × 900** (Storybook's Vitest addon) — a desktop, so a Default that checks the desktop's arrangement needs no pin |
+| a pin is for a story ABOUT a width | *Mobile* at a phone's ([every-page-has-a-mobile-story](#every-page-has-a-mobile-story)); a check that needs more room than 1200 (the order page's *Side column*, at 1600); a fit beside the open sidebar at 1440 |
+| applied | the print page (2026-12-02) — the one `Pages/*` Default that was pinned, at 1440, for no recorded reason. Its behaviour stories, rewritten the same day for the preview ([the-print-page-previews-each-label](warehouse_order_list_decision.md#the-print-page-previews-each-label)), carry no pin either |
+| pinned by | `Pages/Warehouse Order/Print Labels` *Default* — no viewport, its play() unchanged |
+
+## the-courier-label-is-resi
+
+> Owner, in chat: on the restock form (2026-11-02), *Foto label* → *Foto resi*
+> ([the-label-photo-is-foto-resi](restock_decision.md#the-label-photo-is-foto-resi)); again on the print page
+> (2026-12-02), *"sama label itu resi, orang tidak akan paham kata label"*.
+
+```
+the courier's printed label            a product's sticker (Cetak Label)
+  Label            →  Resi               Cetak Label         stays
+  Tanpa label      →  Tanpa resi         Label · Restok #12  stays
+  Cetak ulang label → Cetak ulang resi   Ganti label (retur) stays
+  Pindai Label     →  Pindai Resi
+```
+
+| | |
+| --- | --- |
+| the word | in Indonesian the courier's printed label — the file a seller attaches, the sheet the warehouse prints and sticks on a parcel — is ***resi***: the word the people here say (*cetak resi*); *label* is a word they would stop at |
+| not it | a product's sticker — Cetak Label, a product code's reprint, a return's relabel — is a *label* and stays one |
+| English | keeps *label* — its natural word |
+| changed (id.json) | the print page (`printReceipts.*`); the print toasts (`orders.label.*`); *Cetak ulang resi* and its hints (`orders.reprintLabel.*`); the seller's Edit Resi (`orders.editReceipt.*`); the warehouse list's *Pindai Resi*, its handover and find-a-parcel hints (`warehouseOrders.*`); the return's receive (`picking.receive.*`); the order form's resi file checks (`orderForm.resi.scan.*`); the restock form and sign-off's resi hints; the transfer's ship message |
+| what it leaves | the records that quote the old words — *Cetak ulang label* in [the-reprint-label-prototype-is-accepted](warehouse_order_list_decision.md#the-reprint-label-prototype-is-accepted), *Pindai Label* in [scan-label-opens-the-pick-page](warehouse_order_list_decision.md#scan-label-opens-the-pick-page) — each carries a 🔄; a screen added later says *resi* from the start |
+
+## a-dialog-opens-in-the-middle
+
+> Owner, in chat (2026-12-02), on the print page's Konfirmasi Pesanan: *"sama orientasi modalnya di tengah, untuk semua,
+> kalau tidak terlalu banyak atau tidak bisa setting defaultnya, halaman ini saja dulu"*.
+
+```
+before — Chakra's default, near the top          now — the middle
+┌ screen ──────────────────────┐                 ┌ screen ──────────────────────┐
+│     ┌ dialog ──────────┐     │                 │                              │
+│     └──────────────────┘     │                 │     ┌ dialog ──────────┐     │
+│                              │                 │     └──────────────────┘     │
+│                              │                 │                              │
+└──────────────────────────────┘                 └──────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the rule | every Chakra `Dialog` opens centred, up and down as well as across |
+| where | ONE line in `theme.ts` — the dialog recipe's `defaultVariants: { placement: "center" }` — so it reaches every dialog at once. It could be a default, so it is: the owner's fallback (this page alone) was not needed |
+| not it | a `Drawer` — a phone's bottom sheet — is its own recipe and keeps its edge; a dialog that names `placement` itself keeps it (every one that did named `center`) |
+| pinned by | `Components/Feedback/ConfirmDialog` *Opens in the Middle* — its middle within a few px of the screen's |
+
+## an-icons-words-are-chakras-tooltip
+
+> Owner, in chat (2026-12-02), on the print page's AWB row: *"tooltip icon pakai chakra"*.
+
+```
+before — the browser's title, after a second       now — Chakra's tooltip
+  🖨                                                   🖨
+   └ ▭ Reprint label (the OS's grey box)               ╭───────────────────────────────╮
+                                                       │ Cetak ulang resi — Penjual …  │
+                                                       ╰───────────────────────────────╯
+```
+
+| | |
+| --- | --- |
+| the rule | an icon whose words show on hover shows them in **Chakra's tooltip** — `IconHint` (`components/feedback/`) — never the browser's own `title` box (a second's wait, the browser's look, no style) |
+| the name | the icon keeps its `aria-label` — the tooltip is for the eye, the name for a screen reader |
+| applied | the print page's AWB row — the label's icon, the reprint's, the printed check (on the preview too) |
+| not yet | an icon elsewhere that still says its words with `title` moves to `IconHint` when its screen is next worked on |
+| pinned by | `Components/Feedback/IconHint` *Shows on Hover* — no `title`, the words in the tooltip |

@@ -1848,6 +1848,7 @@ export const transport = createRouterTransport(({ service }) => {
 
     orderLabels: (req) => {
       orderLabelScenario.last = { teamId: req.teamId, orderIds: [...req.orderIds] };
+      if (req.recordPrint) orderLabelScenario.printed = { teamId: req.teamId, orderIds: [...req.orderIds] };
       // The unboxing warning is the server's to stamp — the stub only records that it was asked.
       orderLabelScenario.unboxing = req.unboxingWarning;
       if (req.orderIds.length < 1 || req.orderIds.length > 50) {
@@ -1883,12 +1884,14 @@ export const transport = createRouterTransport(({ service }) => {
       } else {
         reprintLabelScenario.viewed.push([...req.orderIds]);
       }
+      // ONE id links that document's file — a file the story lent (`files`, the print page's previews draw it), else
+      // the `example.invalid` link a viewer only opens.
       const url =
         included.length === 0
           ? ""
           : several
             ? `https://example.invalid/labels/merged-${included.map((r) => r.orderId).join("-")}.pdf`
-            : `https://example.invalid/label/${included[0]!.document}`;
+            : (orderLabelScenario.files[included[0]!.document!] ?? `https://example.invalid/label/${included[0]!.document}`);
 
       return {
         url,

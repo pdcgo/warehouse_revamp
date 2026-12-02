@@ -33,7 +33,7 @@ const Routed = routedPage(
     // Cetak Resi and a row's Print Label open the print page (Pages/Warehouse Order/Print Labels) — mounted for real,
     // so a story shows the way in lands.
     { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
-    // A row opens the order's page; Daftar Ambil and a row's Buka Daftar Ambil the one pick page; Scan Label the pick of
+    // A row opens the order's page; Daftar Ambil and a row's Ambil Pesanan the one pick page; Scan Label the pick of
     // the order it found, at its own address (the-pick-page-takes-any-number-of-orders).
     marker("/warehouse-orders/:orderId/detail", "at-order-page"),
     markerWithSearch("/warehouse-orders/pick", "at-pick-page"),

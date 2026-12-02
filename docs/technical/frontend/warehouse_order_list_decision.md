@@ -19,23 +19,36 @@ each old heading there now points here.
 | [the-warehouse-row-fills-from-shop-and-user-by-ids](#the-warehouse-row-fills-from-shop-and-user-by-ids) | the row's shop and marketplace come from a new unscoped `ShopByIds`, its creator from `UserByIDs`, and `item_quantity` from the list |
 | [the-filter-gains-seller-marketplace-and-courier](#the-filter-gains-seller-marketplace-and-courier) | `OrderListFilter` gains seller team, marketplace and courier; the shipment-state switch is dropped for the status tabs |
 | [one-status-change-for-every-plain-move](#one-status-change-for-every-plain-move) | one `OrderStatusChange(order_ids, to, note)` for every plain move, many orders at once; cancel and return accept keep their own RPCs |
-| [a-warehouse-prints-the-labels-of-orders-it-ships](#a-warehouse-prints-the-labels-of-orders-it-ships) | `OrderLabels(team_id, order_ids)` merges the labels of orders this warehouse ships into one PDF; access follows the order, nothing is shared |
+| [a-warehouse-prints-the-labels-of-orders-it-ships](#a-warehouse-prints-the-labels-of-orders-it-ships) | `OrderLabels(team_id, order_ids)` merges the labels of orders this warehouse ships into one PDF; access follows the order, nothing is shared — 🔄 the print page no longer opens the merged PDF: it reads each order's file with one id and records the print ([the-labels-print-through-the-browser](#the-labels-print-through-the-browser)) |
 | [a-batch-move-saves-in-one-transaction](#a-batch-move-saves-in-one-transaction) | a batch status move saves in one transaction of four statements; refusals stay per order, a database failure moves nothing |
 | [one-export-is-the-list-as-a-file](#one-export-is-the-list-as-a-file) | one `OrderExport(team_id, filter)` for both lists: the list's rows, the reader's columns, .xlsx, streamed with progress |
 | [a-download-keeps-its-files-name](#a-download-keeps-its-files-name) | every private document downloads under its own name — the link carries it, the storage answers inline with it |
 | [the-warehouse-order-list-is-accepted](#the-warehouse-order-list-is-accepted) | the new warehouse order list (PickQueueNextPage) is the design, with the scan gaps closed per the decisions | owner, as recommended | — |
-| [scan-label-opens-the-pick-page](#scan-label-opens-the-pick-page) | a Scan Label button in the list header opens the scanned order's pick page | owner, as recommended | — — 🔄 it opens the one pick page with that order, at `/warehouse-orders/:id` ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) |
+| [scan-label-opens-the-pick-page](#scan-label-opens-the-pick-page) | a Scan Label button in the list header opens the scanned order's pick page | owner, as recommended | — — 🔄 it opens the one pick page with that order, at `/warehouse-orders/:id` ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) — 🔄 *Pindai Resi* in Indonesian since 2026-12-02 ([the-courier-label-is-resi](context_decision.md#the-courier-label-is-resi)) |
 | [the-warehouse-list-has-a-returns-tab](#the-warehouse-list-has-a-returns-tab) | the new warehouse list carries a Returns tab after Handed Over | owner, as recommended | — |
 | [scan-label-stays-an-icon-on-a-phone](#scan-label-stays-an-icon-on-a-phone) | on a phone, Scan Label stays a one-tap icon; the other header actions fold behind ⋯ | owner, as recommended | — |
 | [the-bulk-pick-list-prototype-is-accepted](#the-bulk-pick-list-prototype-is-accepted) | the bulk pick list from the Dikonfirmasi bar is accepted as drawn: Per Produk first, Per Pesanan, no status move, no print — 🔄 folded into the one pick page, which marks its orders picked by their boxes ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders), [checked-orders-are-marked-picked](warehouse_order_pick_decision.md#checked-orders-are-marked-picked)) |
-| [the-print-page-and-the-courier-count-prototype-is-accepted](#the-print-page-and-the-courier-count-prototype-is-accepted) | the print page (Cetak Resi → chosen orders, confirm after printing ON each time) and the handover's count per courier are accepted as drawn |
-| [the-unboxing-warning-is-one-sentence-on-each-label](#the-unboxing-warning-is-one-sentence-on-each-label) | the unboxing switch prints one fixed sentence — *Wajib video unboxing saat membuka paket* (🔄 A) on every label page; the switch is remembered on the device |
+| [the-print-page-and-the-courier-count-prototype-is-accepted](#the-print-page-and-the-courier-count-prototype-is-accepted) | the print page (Cetak Resi → chosen orders, confirm after printing ON each time) and the handover's count per courier are accepted as drawn — 🔄 the page shows each label, not a list ([the-print-page-previews-each-label](#the-print-page-previews-each-label)) |
+| [the-unboxing-warning-is-one-sentence-on-each-label](#the-unboxing-warning-is-one-sentence-on-each-label) | the unboxing switch prints one fixed sentence — *Wajib video unboxing saat membuka paket* (🔄 A) on every label page; the switch is remembered on the device — 🔄 replaced by the owner's box, drawn by the page ([the-warning-box-prints-at-the-labels-foot](#the-warning-box-prints-at-the-labels-foot)) |
 | [a-rows-print-label-opens-the-print-page](#a-rows-print-label-opens-the-print-page) | a list row's Print Label opens the print page with that one order (printing confirms it); the order page's label card only views the file |
-| [the-reprint-label-prototype-is-accepted](#the-reprint-label-prototype-is-accepted) | the Cetak ulang label design is accepted, with the filter and on Daftar Ambil |
+| [the-reprint-label-prototype-is-accepted](#the-reprint-label-prototype-is-accepted) | the Cetak ulang label design is accepted, with the filter and on Daftar Ambil — 🔄 it reads *Cetak ulang resi* in Indonesian since 2026-12-02 ([the-courier-label-is-resi](context_decision.md#the-courier-label-is-resi)) |
 | [the-warehouse-order-pages-share-one-folder](#the-warehouse-order-pages-share-one-folder) | every warehouse order screen but the returns' is one Storybook folder, `Pages/Warehouse Order` — List, Detail, Print Labels, Bulk Pick, Pick — 🔄 Bulk Pick is gone from it: List, Detail, Print Labels, Pick ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) |
 | [the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired) | the old warehouse list at `/orders` is deleted; a warehouse team on `/orders` lands on `/warehouse-orders` |
 | [the-list-stories-are-in-folders-by-part](#the-list-stories-are-in-folders-by-part) | the warehouse list's stories are split by the part of the screen — each dialog its own folder |
 | [the-packed-step-is-shown-ahead-of-its-status](#the-packed-step-is-shown-ahead-of-its-status) | a **Selesai dikemas** tab stands between Sudah diambil and Sudah diserahkan, switched off with a ⚠ — no status holds it yet, and the business status diagram has none |
+| [the-print-page-previews-each-label](#the-print-page-previews-each-label) | Cetak Resi is a PREVIEW of every label as it will print — not a list of orders: each the seller's file on its paper, under its AWB marker; the orders by AWB beside it; a zoom |
+| [a-resi-prints-on-100-by-150-by-default](#a-resi-prints-on-100-by-150-by-default) | the paper is set in mm, 100 × 150 by default, remembered on the device; the preview and the print follow it |
+| [the-sku-list-prints-under-the-label](#the-sku-list-prints-under-the-label) | *Cetak SKU* prints the order's lines — SKU, name, quantity — under the label; off until switched on |
+| [the-warning-box-prints-at-the-labels-foot](#the-warning-box-prints-at-the-labels-foot) | the unboxing warning is the owner's box — WARNING !!!, two sentences, the warning sign and a broken glass, both solid — edge to edge on the very foot of every label page, no margin, no rounded corner; *Balik warna* turns it white with black words |
+| [the-labels-print-through-the-browser](#the-labels-print-through-the-browser) | Print is the browser's print of the preview, one paper a page at its true size; OrderLabels records the print of the labels the page drew — the build's way, not asked |
+| [the-print-page-is-nav-preview-settings](#the-print-page-is-nav-preview-settings) | the summary across the top (Total and the three groups); under it three columns where there is room — the AWB list, the labels centred, the settings with Print at their foot under a line; two, then one, as the room narrows |
+| [an-awb-row-is-its-resi-status-and-label](#an-awb-row-is-its-resi-status-and-label) | each AWB row: its tick, then its number — a muted *1.* — before the resi, its status, its label as an icon, a green check once printed — no id; the label's words and the Order ID on the preview; the label in view rings its row and itself |
+| [the-awb-list-ticks-by-group](#the-awb-list-ticks-by-group) | over the rows, a tick per group — *Belum dicetak* (ticked as the page opens), *Sudah dicetak*, *Tidak valid* — then *Pilih semua*, then a line; beside the title, a badge of how many print |
+| [a-tick-chooses-what-prints](#a-tick-chooses-what-prints) | a tick per order — on its row and in its label's corner — the ones not printed yet ticked as the page opens, replaces ✕; an unticked label stays on the preview, dimmed, and does not print |
+| [a-label-is-invalid-by-three-simple-checks](#a-label-is-invalid-by-three-simple-checks) | a label is *Tidak valid* when none is attached, it is not a PDF or a picture, or the resi holds anything but letters, digits, - and \|; it opens unticked, and only one whose file is drawn prints |
+| [the-print-is-answered-in-toasts](#the-print-is-answered-in-toasts) | what a print did is a toast — how many went to the printer, which did not and why, the move; no alert over the page |
+| [a-printed-label-is-remembered-for-a-day](#a-printed-label-is-remembered-for-a-day) | a printed label is kept 24 hours on the device: a green check, unticked as the page opens, ticked again by *Sudah dicetak* |
+| [the-confirm-is-asked-before-printing](#the-confirm-is-asked-before-printing) | Print first asks *Konfirmasi Pesanan* when a To confirm order is among what prints — *Batal* prints nothing, *Hanya Cetak* prints, *Ubah Status* prints and moves them to Dikonfirmasi; its statuses are badges, its orders a list — the AWB and the Order ID copyable, the courier |
 
 ## the-two-ends-are-two-screens
 
@@ -653,6 +666,8 @@ The list's search box stays a search, not a scan field. ⚠ Not built.
 
 ✅ **Built 2026-11-18 — the print page and Per kurir are live.** `/warehouse-orders/print` is the page (`pages/print-receipts`, Storybook `Pages/Warehouse/PrintReceipts`); the list bar's *Cetak Resi* opens it with the ticked orders in the list's order, and a row's ⋯ *Print Label* with its one order ([a-rows-print-label-opens-the-print-page](#a-rows-print-label-opens-the-print-page)). The chosen orders are read in ONE call — the new selling read `OrderPrintByIds` (1–50 ids, OrderLabels' ships-from check, each order's step, shop, ref, courier, resi and `has_label`, no money; one primary-key statement, 0.5–0.9 ms for 50 among 50 000 orders) — so the prototype's one `OrderDetail` per order and its `interim` mark are gone; with the unboxing switch built ([the-unboxing-warning-is-one-sentence-on-each-label](#the-unboxing-warning-is-one-sentence-on-each-label)) `pages/print-receipts/pending.ts` is deleted. *Konfirmasi setelah dicetak* is ON at every open: after `OrderLabels` makes the PDF, the *Perlu konfirmasi* orders in it move to *Dikonfirmasi* in ONE `OrderStatusChange`; a reprint, an order left out and a second print move nothing; a monitor's switch is off and locked. *Per kurir* draws in *Serah ke Kurir* (`CourierCounts`). Both gates (`print-receipts/prototype.tsx`, `pick-queue/components/handoverCountsPrototype.tsx`) are deleted and `PrototypePrintAndHandover` is folded into `Pages/Warehouse/PickQueuePage` (`CetakResiOpensThePrintPage`, `PrintLabelOpensThePrintPageWithItsOrder`, `HandoverCounts…`). Tests `order_print_by_ids_test.go` and its perf probe; flow in [rpc.md](../../services/selling_service/rpc.md#the-print-pages-orders--orderprintbyids).
 
+🔄 *(2026-12-02)* **The page shows each label, not a list of orders** — [the-print-page-previews-each-label](#the-print-page-previews-each-label). *The page* row above (each chosen order listed) and *after the one merged PDF is made* no longer describe it: each label is drawn under its AWB marker, and Print is the browser's print of them ([the-labels-print-through-the-browser](#the-labels-print-through-the-browser)). The door, Konfirmasi setelah dicetak, the monitor and Per kurir are unchanged.
+
 ---
 
 ## the-unboxing-warning-is-one-sentence-on-each-label
@@ -666,6 +681,8 @@ The list's search box stays a search, not a scan field. ⚠ Not built.
 🔄 *(2026-11-18)* **Settled in chat — the sentence.** Owner: *"A"* — to: what exactly should it say? A: *"Wajib video unboxing saat membuka paket"* (the agent's example); B: his own words. So every label page prints **Wajib video unboxing saat membuka paket** when the switch is on.
 
 ✅ **Built 2026-11-18.** `OrderLabels` gains `unboxing_warning` (field 3): on, the one constant `unboxingWarning` in `order_labels.go` — *Wajib video unboxing saat membuka paket*, in Indonesian whatever the screen's language — is stamped along the bottom margin of EVERY page of the PDF, a photo's page too, by `san_pdf_merge.StampEveryPage` (pdfcpu, the merge's own library: centred 4 pt above the edge, 75 % of the page's width), and one order asked with it is merged and stored too, since its own file has no such line; off, the labels print as they are. A stamp that cannot be drawn fails the print. The print page's switch is remembered on the device (`print-receipts.unboxing.v1`, only *on* stored, as [the-label-settings-are-remembered](restock_decision.md#the-label-settings-are-remembered)) and sent with Print; the result says every label page carries it. No pending mark is left. +38 ms on a 50-label merge. Tests `TestOrderLabels_TheUnboxingWarningIsOnEveryPage` / `TestOrderLabels_NoUnboxingWarningStampsNone`, `TestMerge_TheStampIsOnEveryPage` / `TestMerge_NoStampStampsNone`; stories `The unboxing warning prints`, `The unboxing switch is remembered` ([rpc.md](../../services/selling_service/rpc.md#the-labels-a-warehouse-prints--orderlabels)).
+
+🔄 *(2026-12-02)* **Replaced by the owner's box** — [the-warning-box-prints-at-the-labels-foot](#the-warning-box-prints-at-the-labels-foot): the warning is the box he drew, with his words, drawn by the page at the paper's foot, its colours invertible. The print page no longer asks OrderLabels for `unboxing_warning`; a device that had this switch on opens with the box on.
 
 ---
 
@@ -714,7 +731,7 @@ Wording: README's table (en / id) — *Cetak ulang label* is the decision's own 
 | *Perlu cetak ulang* | a checkbox in its own FilterField; `?reprint=1`; sent as `OrderListFilter.reprint_label` / `OrderStatFilter.reprint_label`, so the tab counts follow | `warehouse-orders-reprint-filter`, `-field` |
 | Daftar Ambil (Per pesanan) | the badge in the order's head (desktop), its own line (phone); `OrderPick.reprint_label` | `bulk-pick-reprint-label-<id>` |
 | pick page | the line under the title: badge, why, *Cetak Resi* → the print page with this order | `pick-reprint-label-line`, `pick-reprint-label`, `pick-reprint-label-print` |
-| print page | the badge under the label, *N to reprint* on the list line; Print sends `record_print: true` and re-reads every order query | `print-receipts-reprint-<id>` |
+| print page | the badge under the label, *N to reprint* on the list line (🔄 2026-12-02: the badge on the order's AWB row, the count line gone — [the-print-page-is-nav-preview-settings](#the-print-page-is-nav-preview-settings); 🔄 again the same day: the printer ICON on the row's status line and its resi highlighted yellow, no badge, and *Cetak ulang* counted in the summary in yellow — [an-awb-row-is-its-resi-status-and-label](#an-awb-row-is-its-resi-status-and-label)); Print sends `record_print: true` and re-reads every order query | `print-receipts-reprint-<id>` |
 | handover scan | *Cetak ulang label dulu*, the wrong sound, no move asked | `handover-entry-<resi>` `data-state="reprint"`, `handover-reprint-<resi>` |
 | seller's Edit Resi | one line when `label_printed_at_unix` > 0 | `edit-receipt-reprint-hint` |
 
@@ -825,3 +842,415 @@ flowchart LR
 
 **What it does NOT settle:** whether the step gets its move on screen too — a *Tandai Selesai Dikemas* on the pick page
 and the row menu, the handover scan taking only packed parcels — each would be one more ⚠ until the status exists.
+
+---
+
+## the-print-page-previews-each-label
+
+> Owner, in chat (2026-12-02), with a picture of a label carrying the warning box and five label files: *"cetak resi
+> memberikan preview resi bukan list ordernya, … ada navigasi transaksi berdasarkan awb, dan resinya ada penanda awbnya,
+> ada pengaturan seperti print sku, defaultnya adalah 100mm x 150mm, bisa di zoom, bisa menambahkan warning seperti di
+> gambar, di bawah sendiri dari resi, warnanya bisa dibalik"*.
+
+**The verdict.** Cetak Resi is a **preview of every label as it will print**, not a list of orders. Each order's label is
+the seller's own file drawn on a paper of the set size, with what the page adds to it; each carries its **AWB marker**;
+the orders are listed **by their AWB** beside the preview, a click taking the preview to that label; the preview
+**zooms**.
+
+```
+lg                                                        base (a phone)
+┌ Pengaturan Cetak ┐ ┌ Pratinjau ─────── − 100% + ⤢ ┐    Pengaturan Cetak
+│ Kertas 100 × 150 │ │ AJ0954283990 #110 [J&T] [..] ✕│    AWB (a few rows, scrolling)
+│ ◉ Cetak SKU      │ │ ┌──────────┐ ┌──────────┐     │    Pratinjau — each paper fitted
+│ ◉ Peringatan     │ │ │ label p1 │ │ label p2 │     │      to the screen
+│   ◉ Balik warna  │ │ │ SKU list │ │          │     │
+│ ◉ Konfirmasi …   │ │ │ WARNING  │ │ WARNING  │     │
+├ AWB ─────────────┤ │ └──────────┘ └──────────┘     │
+│ AJ0954… #110     │ │ SPX0893… #103 [JNE] [..]     ✕│
+│ JP0884… #102 ⚠   │ │ ┌ no label — ask the seller ┐ │
+└──────────────────┘ └──────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| a label | the seller's file through OrderLabels with that ONE order — the viewer's read, nothing recorded — drawn in the browser by pdf.js (`pdfjs-dist` 6.5.438, its own chunk, loaded by this page only); a photo as it is. Each page at 10 px a mm; what is under its last inked row is blank paper and is cut |
+| on its paper | as wide as the paper, or smaller and centred when the SKU list and the warning would not fit under it; a label of two pages is two papers, *Halaman 1 dari 2* |
+| the AWB marker | over each label: its number, the resi as a PILL in the main tone (copies — owner: *"awb di previewnya buat lebih kelihatan, jadikan pill mungkin?"*, *"pill awb pratinjau kasih warna"*), its courier, its status, a green check once printed; under them its **Order ID** (the marketplace's, copies — owner: *"kasih order id di preview"*) and its label in words — *Resi*, *Resi · 2 halaman*, *Tanpa resi*, or, in red, why it is invalid (owner: *"label dan tanpa label kasih saja keterangannya di preview"*); its tick in the card's corner (owner: *"checkbox preview kasih saja di pojok"*) — the screen's alone, never printed |
+| an invalid label | with nothing to print, said in the paper's place — *Tanpa resi — minta penjual melampirkannya*, *File ini bukan PDF atau gambar*; a resi outside the pattern is drawn, and said in red ([a-label-is-invalid-by-three-simple-checks](#a-label-is-invalid-by-three-simple-checks)) |
+| the nav | every order by its resi — [an-awb-row-is-its-resi-status-and-label](#an-awb-row-is-its-resi-status-and-label); a click jumps there and blinks ([a-nav-jump-blinks-where-it-lands](context_decision.md#a-nav-jump-blinks-where-it-lands)); where it stands: [the-print-page-is-nav-preview-settings](#the-print-page-is-nav-preview-settings) |
+| the zoom | − and + through 50 · 75 · 100 · 125 · 150 · 200 %; ⤢ fits the preview again, where every visit starts (never past the paper's true size). The screen's alone — the print is the paper's true size |
+| the interim read | one OrderLabels per order, three at a time — there is no read of many orders' files ([an-interim-read-is-marked](context_decision.md#an-interim-read-is-marked)); the page's one pending mark |
+| unchanged | the door, Konfirmasi setelah dicetak (ON at every open, not remembered — asked since: [the-confirm-is-asked-before-printing](#the-confirm-is-asked-before-printing)), the monitor, Back, OrderPrintByIds as the one read of the orders. ✕ became a tick ([a-tick-chooses-what-prints](#a-tick-chooses-what-prints)) |
+| test ids | `print-receipts-row-<id>` is now an order's marker and papers; `-awb-<id>`, `-paper-<id>-<n>`, `-missing-<id>`, `-unreadable-<id>`, `-nav-<id>`, `-check-<id>`, `-check-<group>`, `-check-all`, `-paper-check-<id>`, `-printed-<id>`, `-step-<id>`, `-nav-<id>` (`data-group`), `-number-<id>`, `-summary-*`, `-move-dialog`, `-zoom-*`; `-label-<id>` (the row's label line), `-print` kept; `-awb-pill-<id>`; `-table`, `-block-<id>`, `-remove-<id>`, `-step-<id>`, `-result*`, `-list-line` and `-open-pdf` are gone |
+| built | `pages/print-receipts` (`labelFile.ts`, `components/`); stories `Pages/Warehouse Order/Print Labels` — Default, Mobile, and the folders Preview, Settings, Nav, Ticks, Print, States, ReprintLabel — on synthetic label files (`.storybook/labelFiles/`, invented names only: the real ones carry real buyers) |
+
+## a-resi-prints-on-100-by-150-by-default
+
+> Owner, in chat (2026-12-02): *"defaultnya adalah 100mm x 150mm"*.
+
+**The verdict.** The paper is set in mm — **100 × 150 by default** — and every paper on the preview and in the print
+follows it. Remembered on this device, as [the-label-settings-are-remembered](restock_decision.md#the-label-settings-are-remembered).
+
+| | |
+| --- | --- |
+| the fields | Lebar, Tinggi — 50 to 300 mm, the shared `MeasureInput` (moved to `features/labels/` from Cetak Label's page); a number outside the bounds stays typed until the box is left, so *75* is never snapped to *50* on its first digit |
+| remembered | `print-receipts.settings.v1`, only what differs from the defaults; *Kembalikan Default* puts back the paper and what is added to the label |
+
+## the-sku-list-prints-under-the-label
+
+> Owner, in chat (2026-12-02): *"ada pengaturan seperti print sku"*.
+
+**The verdict.** **Cetak SKU** prints the order's lines under its label — a row a line: the SKU in bold, the name cut to
+one line, ×quantity. The marketplaces print a product table with an **empty SKU column**; this is the code the racks
+and the scans know.
+
+```
+│ … the label's last row …               │
+├────────────────────────────────────────┤
+│ KPH-M   Kaos Polos Hitam — M        ×2 │
+│ KPP-L   Kaos Polos Putih — L        ×1 │
+│ TOP-01  Topi Rajut                  ×1 │
+```
+
+| | |
+| --- | --- |
+| the lines | OrderPickLines, the pick page's read of many orders at once — read only while the switch is on |
+| where | on the label's first page, under its ink; past 8 lines the rest are counted on one row (*+3 barang lainnya*), so the warning keeps its place |
+| default | **off** — not said; the build's default, so a label prints as the seller made it until somebody asks for more |
+
+## the-warning-box-prints-at-the-labels-foot
+
+> Owner, in chat (2026-12-02): *"bisa menambahkan warning seperti di gambar, di bawah sendiri dari resi, warnanya bisa
+> dibalik"* — the picture: a black box at the label's foot, a warning sign on its left, a broken glass on its right.
+
+**The verdict.** The unboxing warning is **the owner's box**, at the **very foot of every label page**; **Balik warna**
+turns it white with a black rule and black words.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  /!                 WARNING !!!                    🍷   │   default: black, white words
+│     Rekam proses pembukaan paket dari awal sampai semua   │   inverted: white, black words
+│              isi paket terlihat dengan jelas.             │
+│   TANPA VIDEO UNBOXING, KOMPLAIN KERUSAKAN / KEKURANGAN   │
+│                     TIDAK DITERIMA                        │
+└──────────────────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| the words | as in his picture, Indonesian in every language of the app — they are read by the buyer who opens the parcel |
+| where | 21 mm tall, EDGE TO EDGE on the paper's very foot — no margin, no padding from the paper, no rounded corner, a rule along its top (owner: *"warning memenuhi kertas tanpa margin atau padding dari kertas dan tidak rounded"*); on EVERY page of every label — a two-page label's second page too |
+| the switches | *Peringatan unboxing*, and under it *Balik warna*; both off by default, both remembered. A device that had the old sentence's switch on opens with the box on |
+| the icons | a warning triangle and a BROKEN glass — the parcel trade's *fragile* — both SOLID (owner: *"icon gelasnya tidak ada yang gelas pecah?"*, then *"2 iconnya kalau bisa yang fill"*), the "!" and the crack cut out so the box's ground shows through. Drawn by the page (`WarningIcons.tsx`), not lucide: lucide draws outlines only, and these are printed on a parcel, not shown in the app's UI |
+| drawn by | the page (`UnboxingWarning`) — OrderLabels' `unboxing_warning` is no longer asked |
+
+## the-labels-print-through-the-browser
+
+> Not asked — the build's way, so that what prints is what the preview shows: the paper's size, the SKU list and the
+> warning box exist on the screen, and the merged PDF knows none of them.
+
+**The verdict.** **Print is the browser's print of the preview** — one paper a page, the page exactly the paper's size —
+as Cetak Label prints ([cetak-is-the-one-print-button](restock_decision.md#cetak-is-the-one-print-button)). Before the
+dialog, **OrderLabels is asked with `record_print` for the ticked labels the page drew** — the server's record of the print,
+which clears Cetak ulang label, and its word on which of them may go.
+
+```mermaid
+sequenceDiagram
+  participant P as print page
+  participant S as OrderLabels
+  participant B as browser print
+  participant C as OrderStatusChange
+  P->>S: each order alone, record_print off — the preview's read
+  S-->>P: that order's file — drawn by pdf.js
+  Note over P: Print — only the ticked labels the page drew
+  P->>S: the drawn orders, record_print on
+  S-->>P: a result per order — included or why not
+  P->>B: the included labels, one paper a page
+  Note over P: remembered on the device for a day, then asked about the move
+  P->>C: the To confirm orders that printed, once the dialog is agreed
+```
+
+| | |
+| --- | --- |
+| left out by the page | an unticked label and an invalid one — never sent to OrderLabels, so never recorded as printed; an invalid one is named in the toast with its reason |
+| the result | a toast — [the-print-is-answered-in-toasts](#the-print-is-answered-in-toasts) |
+| Ctrl+P | the page's Print ([ctrl-p-prints-the-labels](restock_decision.md#ctrl-p-prints-the-labels)) — never the page as it looks |
+| what no longer happens | the merged PDF is not opened (*Buka PDF* is gone); the server's one sentence is not asked for |
+
+
+## the-print-page-is-nav-preview-settings
+
+> Owner, in chat (2026-12-02): *"setting di kanan"*, *"untuk pratinjau tengahkan"*, *"kembalikan ke default jadi default
+> saja"*; then *"summary di atas saja"*, *"cetak di setting paling bawah"*, *"list awb terlalu kecil, ada saran desain yang
+> lebih baik?"* — the agent's: a wider list, two lines a row, the resi whole on the first.
+
+**The verdict.** The **summary across the top**; under it, where there is room, **three columns**: the AWB list on the
+left, the labels **centred** in the middle, the settings on the right with **Print at their foot**.
+
+```
+┌ Total ┐ ┌ Belum dicetak ┐ ┌ Sudah dicetak ┐ ┌ Cetak ulang ┐ ┌ Tidak valid ┐        the summary, across the top
+┌ AWB ─────────────────┐ ┌ Pratinjau ─── − 100% + ⤢ ┐ ┌ Pengaturan Cetak ──┐
+│ ☑ Pilih semua         │ │ ☑   (1) AJ0954… #110     │ │ Kertas · SKU ·     │
+│ ☑ (1) AJ0954283990    │ │        ┌───────┐         │ │ peringatan · …     │
+│       #110 Label [Belum]│ │        │ label │         │ │                    │
+│ ☐ (3) JP0884881518    │ │        └───────┘         │ │ [🖨 Cetak 3 Resi]  │
+│       #102 Tanpa resi  [Tidak valid]                 │ └────────────────────┘
+└──────────────────────┘ └──────────────────────────┘
+two: the labels, and a 20rem column of the settings over the AWB list · one (a phone): the settings, the list, the labels
+```
+
+| | |
+| --- | --- |
+| the room decides | the columns are chosen by the width the page has, not the screen's — the app's sidebar comes out of it first: three where it holds 20rem + a 100 mm paper at nine-tenths + 20rem, two where it holds the paper and 20rem, else one. As [the-delivery-card-stacks-when-the-page-is-narrow](restock_decision.md#the-delivery-card-stacks-when-the-page-is-narrow) |
+| the summary | the pick page's strip (`SummaryStrip`), across the page: *Total* (the lead), *Belum dicetak*, *Sudah dicetak*, *Tidak valid* — the AWB list's three groups, adding up to the total — and *Cetak ulang* before *Tidak valid*, its number yellow: the orders whose label changed after its print, the ones whose resi the AWB list highlights; not a fourth group (owner: *"di summary atas setelah atau sebelum tidak valid kasih cetak ulang yang angkanya kuning"*). No *Akan dicetak* (owner: *"akan dicetak di atas tidak perlu"*): Print says how many it sends |
+| the AWB list | 20rem — wide enough for the resi whole on its own line ([an-awb-row-is-its-resi-status-and-label](#an-awb-row-is-its-resi-status-and-label)) |
+| Print | at the foot of the settings under a line (owner: *"tombol cetak ada line di atasnya"*), full width, saying how many it sends — *Cetak 3 Resi*, the ticked ones with something to print; off while a label is still being drawn or nothing is; no Print in the title's row, on a phone either |
+| sticky | the list's column and the settings' column stick and end a gutter above the window's foot; what is past it scrolls inside |
+| centred | each label's marker and papers stand in the middle of the preview |
+| *Default* | the settings' reset button says *Default* |
+| no count line | the preview's *4 order · 2 perlu konfirmasi · 2 perlu cetak ulang* is gone (owner: *"4 order 2 dll, itu tidak perlu"*) — the summary and the AWB list count, *Cetak ulang resi* is on its row |
+| the rules | the settings' rules and the AWB list's have a little room above and below (owner: *"linenya baik di awb dan setting kasih gap atas bawah sedikit"*) |
+| the move's line | *Perlu konfirmasi → Dikonfirmasi* stands flush with the switch, not set in under it (owner: *"yang perubahan status di gambar tidak perlu gap atau tab"*), and nothing under it — *Hanya langkah ini yang berubah* is gone (owner: *"hapus"*); the switch's line reads *Order yang statusnya Perlu konfirmasi ketika dicetak, sekaligus diubah statusnya menjadi Dikonfirmasi* |
+| over Print | *Kertas dan yang ditambahkan ke resi diingat di perangkat ini.* stands under the rule, right over Print (owner: *"taruh di atas button cetak"*) |
+| the summary's notes | *order pada sesi ini*, *AWB valid dan belum dicetak*, *sudah dicetak dalam jangka waktu 24 jam* (owner, word for word) |
+| the preview's line | *Gambaran AWB yang akan dicetak nantinya · kertas 100 × 150 mm* under its title (owner: *"sub judul pratinjau"*) |
+| the title | *Cetak Resi* alone, no count (owner: *"jangan lupa hilangkan n order di header"*) — the summary counts the orders |
+| built | `index.tsx` (`layoutOf`), `components/PrintSummary.tsx`, `components/ResiSettingsCard.tsx`; stories *Default* (three, at 1200), *Mobile* (one) |
+
+## an-awb-row-is-its-resi-status-and-label
+
+> Owner, in chat (2026-12-02): *"navigasi awb ada active ring dan di pratinjaunya ada tanda untuk yang active (maksudnya
+> yang fokus dilihat pada monitor), … setiap preview ada pembatas terlihat, setiap awb navigasi dan pratinjaunya ada
+> nomor"*; *"Ada label -> label, Belum ada label -> tanpa label"*; then *"sudah dicetak di list awb jadikan centang bg hijau
+> saja"*, *"id ganti jadi status, di preview ada status"*, *"awb checkbox di bawah angka?"*; then *"angka di atas checkbox
+> tidak usah, kasih di sebelah list fullnya, dia masuk ke paddingnya card"*, *"label dan tanpa label kasih saja keterangannya
+> di preview, di awb jadikan icon saja"*; then *"angkanya taruh sebelum resi awb, warnanya muted cuma angka saja pakai dot
+> tanpa bg"*; then *"yang cetak ulang resi tidak perlu badge di bawah, kasih icon saja dan kasih highlight kuning di
+> awbnya"*, *"tooltip icon pakai chakra"*.
+
+**The verdict.** Each AWB row is its **tick**, its **number** — a muted *1.*, no ground — before the **resi**, the order's
+**status** — not its id — its **label as an icon**, a **printer icon** with its **resi highlighted yellow** when the label
+prints again, and a **green check** once printed; every icon's words in Chakra's tooltip. The row whose label is **in view** carries the **active
+ring**, and so does that label; a **visible rule** stands between two labels.
+
+```
+┌──────────────────────────────┐            ╭────────────────────────────────────────────╮
+│ ☑ 1. AJ0954283990            │ ◀ ring     │ ☑   1. AJ0954283990 [J&T] [Perlu konfirmasi] │ ◀ the same ring
+│      [Perlu konfirmasi] 📄   │            │      Order ID SP-2410-1002 · 📄 Resi          │ ◀ the words here
+└──────────────────────────────┘            │          ┌──────────┐                        │
+  ☐ 2. SPX0893556827                        │          │  resi    │                        │
+       [Dikonfirmasi] 📄  ✓                 ╰────────────────────────────────────────────╯
+  ☐ 3. JP0884881518                         ────────────────────────────────────────────── ◀ a visible rule
+       [Perlu konfirmasi] 📄✕
+       ↑ the number, muted, before the resi
+```
+
+| | |
+| --- | --- |
+| a row | the tick, then the number — *1.*, muted, no ground — and the resi whole; under the resi the status (the warehouse list's words), the label as an ICON (`LabelIcon` — a file ticked, muted; crossed out, warning; with a "!", red; the warning sign, red, for a resi outside the pattern or another building's order — its words on hover and as its name), and a green check (`PrintedCheck`, *Sudah dicetak* and when on hover) once printed on this device in the last day |
+| a reprint | its label changed after a print: the printer icon (`ReprintLabelIcon`, warning tone) on the status's line and the resi on a yellow ground (`warning.muted`) — no *Cetak ulang resi* badge under the row; *Cetak ulang resi* and why, on hover |
+| on hover | each icon's words in Chakra's tooltip (`IconHint`), never the browser's `title` ([an-icons-words-are-chakras-tooltip](context_decision.md#an-icons-words-are-chakras-tooltip)); the order's id is the row's title |
+| in view | the label under the screen's reading line, 40% down — the one being looked at; a 2 px ring in the brand tone on its row and on its label, its number filled |
+| the marker | the number, the resi, the courier, the status, the green check; under them the Order ID and the label in words (*Resi*, *Resi · 2 halaman*, *Tanpa resi* — [the-courier-label-is-resi](context_decision.md#the-courier-label-is-resi)) — the tick in the card's corner; its number a muted *1.* too |
+| the rule | `border.emphasized` between two labels, on the preview's grey ground |
+| built | `components/AwbNav.tsx`, `components/OrderMarks.tsx`, `components/ResiCard.tsx`; stories *Each order by its AWB*, *Status and label a row* (Nav) |
+
+## the-awb-list-ticks-by-group
+
+> Owner, in chat (2026-12-02): *"di atas pilih semua ada checkbox belum dicetak, default dicentang, di bawahnya checkbox
+> sudah dicetak, bawahnya lagi checkbox tidak valid, baru pilih semua, di bawah pilih semua ada line"*.
+
+**The verdict.** Over the rows, a **tick per group** — **Belum dicetak**, **Sudah dicetak**, **Cetak ulang**, **Tidak
+valid**, each with its count — then **Pilih semua**, then a **line**. A group's tick ticks or unticks every label of it at
+once.
+
+```
+AWB                     [3 akan dicetak]  a badge of what Print sends (owner: *"n dari n dicentang ganti jadi badge n akan dicetak"*)
+☑ Belum dicetak (3)     ticked as the page opens — every label not printed yet is
+☐ Sudah dicetak (0)     off while the group is empty
+☑ Cetak ulang (2)       the labels that print AGAIN (owner: *"di atas checkbox tidak valid ada checkbox cetak ulang"*)
+☐ Tidak valid (1)
+▣ Pilih semua           a dash: some ticked
+──────────────────────
+```
+
+| | |
+| --- | --- |
+| the groups | *Tidak valid* first ([a-label-is-invalid-by-three-simple-checks](#a-label-is-invalid-by-three-simple-checks)); then *Sudah dicetak* — printed on this device in the last day, its label unchanged since; else *Belum dicetak* (a label that changed after its print is one: the label it has now was never printed) |
+| a group's tick | checked when all its labels are ticked, a dash when some are, off when none; off and locked while the group is empty |
+| *Cetak ulang* | every order whose label changed after its print (the server's `reprint_label`) — not a fourth group: they are among *Belum dicetak*, so they open ticked, and this tick is the one click that takes them out or back |
+| *Pilih semua* | every label, the invalid ones too; all ticked, none |
+| as the page opens | only *Belum dicetak*'s labels are ticked — so the printed and the invalid ones open unticked, and *Sudah dicetak* is the one click that ticks every printed label ([a-printed-label-is-remembered-for-a-day](#a-printed-label-is-remembered-for-a-day)) |
+| built | `components/AwbNav.tsx`, `printGroupOf` (`components/OrderMarks.tsx`); stories *Group ticks*, *Invalid group*, *Select all* (Ticks), *The Cetak ulang tick* (ReprintLabel) |
+
+## a-tick-chooses-what-prints
+
+> Owner, in chat (2026-12-02): *"alih-alih dibuat pakai closeable buat checkbox mana saja yang di print defaultnya centang
+> semua dari awal"*; then *"checkbox preview kasih saja di pojok"*.
+
+**The verdict.** What prints is what is **ticked** — a tick on each AWB row, the same tick in its label's corner — **every
+label not printed yet ticked as the page opens**; ✕ is gone, so every chosen order stays on the page.
+
+| | |
+| --- | --- |
+| unticked | the label stays on the preview, dimmed; it is not sent to OrderLabels, not printed; *Akan dicetak*, *Cetak n Resi* and *n dari m dicentang* count it out |
+| opens unticked | an invalid label ([a-label-is-invalid-by-three-simple-checks](#a-label-is-invalid-by-three-simple-checks)), and an order this device printed in the last day ([a-printed-label-is-remembered-for-a-day](#a-printed-label-is-remembered-for-a-day)); a group's tick ticks them ([the-awb-list-ticks-by-group](#the-awb-list-ticks-by-group)) |
+| nothing ticked | Print is off |
+| after a print | every tick stays as it was — a print never re-ticks the page under the person's eyes |
+| the address | still every chosen order (`?ids=`); a tick is the page's alone |
+| built | stories *Unticked, not printed*, *One tick, two places* (Ticks) |
+
+## a-printed-label-is-remembered-for-a-day
+
+> Owner, in chat (2026-12-02): *"simpan resi yang sudah klik cetak saranmu 1 hari localstorage atau 1 sesi saja? kasih
+> keterangan disimpan berapa lama, resi yang disimpan nantinya digunakan untuk menandai bahwa resi ini sudah pernah
+> dicetak, yang pernah dicetak secara default tidak centang saat masuk halaman print, ada cara untuk mencentang semua yang
+> sudah diprint sekaligus"* — asked for a recommendation; the agent's: **a day, on the device**. A session ends when the
+> tab closes, and the page is opened in a new tab from the list several times a shift, so it would forget an hour-old
+> print; a day covers a shift and the night after, and by the next day those orders have moved on.
+
+**The verdict.** Every label sent to the printer is **remembered on this device for 24 hours**: it is marked **Sudah
+dicetak** with a green check, it opens **unticked**, and the **Sudah dicetak** tick ticks them all at once. The page says
+how long.
+
+| | |
+| --- | --- |
+| stored | browser storage, `print-receipts.printed.v1` — per warehouse, each order with the time it went to the printer; a print older than 24 hours is let go. Missing or refused storage marks nothing and ticks everything |
+| what counts | an order whose label went to the browser's print — the browser cannot tell whether the dialog was cancelled |
+| the marks | a green check on its row and its label (*Sudah dicetak* and the time on hover); *Sudah dicetak* counts them, in the summary and on its group's tick |
+| a changed label | an order printed here whose label changed since (Cetak ulang label) opens **ticked** — it must print again |
+| said | *Tanda sudah dicetak disimpan 24 jam di perangkat ini.* under the line, once anything is marked |
+| built | `printedStore.ts`; stories *Printed in the last day*, *A print is remembered* (Ticks), *A changed label is ticked* (ReprintLabel) |
+
+## the-confirm-is-asked-before-printing
+
+> Owner, in chat (2026-12-02): *"konfirmasi setelah cetak perlu confirm modal"*, *"kasih keterangan status yang dirubah
+> cuma perlu konfirmasi ke dikonfirmasi"*; then *"Pindahkan ke Dikonfirmasi muncul sebelum melakukan print, jangan
+> bebarengan, print baru dijalankan saat dikonfirmasi"*, *"Pindahkan ke Dikonfirmasi -> Konfirmasi Pesanan"*, the two
+> sentences word for word, *"status <> di text atas pakai badge"*, *"yang di confrim #id jadikan pill resi saja"*,
+> *"actionnya -> batal, hanya cetak, ubah status"*; then *"kasih gap atas bawah dari div pill awb"*; then *"buat pill awbnya
+> jadi list saja, ada awb dan order id bisa copyable, dan kurir"*, *"buat modal konfirmasi pesanan sedikit lebih tinggi kalau
+> itemnya dikit"*.
+
+**The verdict.** With **Konfirmasi setelah dicetak** on and a **To confirm** order among what prints, Print **asks first**
+— *Konfirmasi Pesanan* — and nothing prints until it is answered: **Batal** prints nothing, **Hanya Cetak** prints and
+moves nothing, **Ubah Status** prints and moves those orders to Confirmed. The statuses it names are their **badges**; the
+orders a **list** — the AWB and the Order ID, each copyable, and the courier — never so short that the dialog is squat.
+
+```
+┌ Konfirmasi Pesanan ─────────────────────────────────────────────────┐
+│ 2 order yang statusnya [Perlu konfirmasi] akan sekaligus diubah       │
+│ menjadi [Dikonfirmasi] bersama dengan proses print.                   │
+│ ┌ AWB              Order ID          Kurir ┐                          │ ← room above, a list, not #ids
+│ │ AJ0954283990 ⧉   SP-2410-1002 ⧉    [J&T] │                          │ ← the AWB and the Order ID copy
+│ │ AJ0876206209 ⧉   SP-2409-8841 ⧉    [JNE] │                          │
+│ │                                          │                          │ ← at least 10rem high
+│ └──────────────────────────────────────────┘                          │ ← and room below
+│ Yang diubah hanya status yang [Perlu konfirmasi], di luar ini         │
+│ statusnya tidak berubah.             [Batal] [Hanya Cetak] [Ubah Status]
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+```mermaid
+flowchart LR
+  P["Print, or Ctrl+P"] --> Q{"switch on, and a To confirm order prints?"}
+  Q -- no --> PR["print"]
+  Q -- yes --> D["Konfirmasi Pesanan"]
+  D -- Batal --> N["nothing printed, nothing moved"]
+  D -- Hanya Cetak --> PR
+  D -- Ubah Status --> PM["print, then ONE OrderStatusChange for those the server let print"]
+```
+
+| | |
+| --- | --- |
+| asked | only when an order still To confirm is among what prints; a reprint, a print with the switch off, or a monitor's print asks nothing and prints at once |
+| Batal | and the dialog's ✕ and Esc — nothing is sent to OrderLabels, nothing printed or remembered, nothing moves |
+| Hanya Cetak | the print as Ubah Status makes it; every order keeps its step |
+| Ubah Status | the dialog closes, the labels print, then ONE OrderStatusChange for the asked orders the server let print; a toast says how many moved, and why any did not |
+| the words | *n order yang statusnya [Perlu konfirmasi] akan sekaligus diubah menjadi [Dikonfirmasi] bersama dengan proses print.* and *Yang diubah hanya status yang [Perlu konfirmasi], di luar ini statusnya tidak berubah.* — the owner's, each bracketed status drawn as its badge (`[[from]]` / `[[to]]` in the catalogue); the buttons *Batal*, *Hanya Cetak*, *Ubah Status* |
+| the orders | a list with a header — *AWB*, *Order ID*, *Kurir*: each order's resi (bold, mono) and the marketplace's Order ID, each a `CopyText`, and its courier's badge; the `#id` only for an order with no resi. Room above and below it; at least **10rem** high, so one or two orders do not leave the dialog squat; past `min(40dvh, 20rem)` it scrolls, its header staying. (Round one had them as resi pills — the owner's own *"jadikan pill resi saja"*, then *"jadi list saja"*) |
+| ⚠ a cancelled print still moves | agreed BEFORE the print, the move follows the print whether or not the browser's own print dialog was cancelled — the browser does not tell the page (the blind spot [a-printed-label-is-remembered-for-a-day](#a-printed-label-is-remembered-for-a-day) has too) |
+| built | `components/ConfirmOrdersDialog.tsx` on `ConfirmDialog`'s new `extraAction` (a third button between the two); stories *Asked, then printed and confirmed*, *Cancelled, nothing prints*, *Print only, nothing moves*, *Ctrl+P prints* (Print); `ConfirmDialog` *A Third Way Out* |
+
+## a-label-is-invalid-by-three-simple-checks
+
+> Owner, in chat (2026-12-02): *"resi tidak valid checknya sesimpel dia tidak ada, tidak pdf atau gambar, atau awbnya
+> tidak memenuhi regex /^[a-zA-Z0-9-|]$/g"*; then a *Tidak valid* tick over the AWB list
+> ([the-awb-list-ticks-by-group](#the-awb-list-ticks-by-group)).
+
+**The verdict.** A label is **Tidak valid** — said in red on its row, in its group, and in the summary — when:
+
+| | |
+| --- | --- |
+| *Tanpa resi* | no file is attached — nothing to print, said in the paper's place |
+| *Bukan PDF atau gambar* | the file is neither — it cannot be drawn, nothing to print, said in the paper's place |
+| *AWB tidak valid* | the resi is empty or holds anything but letters, digits, `-` and `\|` — `^[A-Za-z0-9\|-]+$`. ⚠ Read as meant: written `/^[a-zA-Z0-9-\|]$/g` it matches a resi of exactly ONE character, so every real resi would fail; and without `g`, which makes a regex keep its place between tests. Its file is drawn, said in red under its marker |
+| *Bukan dari gudang ini* | the order is not this warehouse's (absent from the read) |
+| ticked | never as the page opens; its group's tick or its own ticks it. Ticked, one whose file is drawn (a resi outside the pattern) prints; one with nothing to print does not — Print does not count it, and the toast names it |
+| built | `validity.ts`; stories *No label, said in place*, *Not a PDF or picture*, *AWB outside the pattern* (Preview), *Invalid group* (Ticks) |
+
+## the-print-is-answered-in-toasts
+
+> Owner, in chat (2026-12-02): *"alert di atas tidak perlu"*.
+
+**The verdict.** What a print did is said in **toasts**, not an alert over the page: *3 resi dikirim ke printer*, with
+*Tidak dicetak: #102 tanpa resi* when a chosen order was left out (the acceptance's *message names order without label*);
+the move, when *Ubah Status* was chosen, *2 order dipindah ke Dikonfirmasi*, or the ones that were not and why. The rows' states and the
+summary already say what is printed.
+
+| | |
+| --- | --- |
+| nothing printable | Print is off while nothing ticked has a label to print; a print the server refuses whole says *Tidak ada resi yang bisa dicetak* in a toast |
+| gone | the result alert, its *Baru dipindah* on a row, *Buka PDF* |
+| built | `index.tsx`; stories *Asked, then printed and confirmed*, *A reprint keeps its step* (Print) |
+
+# Contradiction
+
+## the-print-page-left-three-decisions-behind
+
+The owner's new print page (2026-12-02) — a preview of every label, printed through the browser, the warning his box —
+left three decisions of this record asserting the page as it was.
+
+| site | it said | now |
+| --- | --- | --- |
+| [the-print-page-and-the-courier-count-prototype-is-accepted](#the-print-page-and-the-courier-count-prototype-is-accepted) | *the page: each chosen order listed*; *after the one merged PDF is made* | each label drawn under its marker; the browser prints |
+| [the-unboxing-warning-is-one-sentence-on-each-label](#the-unboxing-warning-is-one-sentence-on-each-label) | one sentence, *Wajib video unboxing saat membuka paket*, stamped by the server | the owner's box and words, drawn by the page |
+| [a-warehouse-prints-the-labels-of-orders-it-ships](#a-warehouse-prints-the-labels-of-orders-it-ships) | the print page prints OrderLabels' merged PDF | it reads each order's file with one id and records the print |
+| [the-print-page-and-the-courier-count-prototype-is-accepted](#the-print-page-and-the-courier-count-prototype-is-accepted) | *✕ takes an order off* | a tick per order ([a-tick-chooses-what-prints](#a-tick-chooses-what-prints)) |
+| the same | Konfirmasi setelah dicetak moves the To confirm orders *after the one merged PDF is made*, unasked | asked first, before the print ([the-confirm-is-asked-before-printing](#the-confirm-is-asked-before-printing)) |
+| the same | after a print *each row and the result say what the server did* | the rows' print states and a toast ([the-print-is-answered-in-toasts](#the-print-is-answered-in-toasts)) |
+
+**→ Recommend:** the later word holds — each carries a 🔄 to the decision that replaced it. Outside this record, the
+tester's specs still read the old page: `order_warehouse_wants_to_print_receipt.spec.ts` (the table, the merged PDF in a
+new tab, the server's stamped sentence), `the_labels_print_together.spec.ts`, `the_changed_label_is_reprinted.spec.ts` —
+reported, not edited. The acceptance *unboxing video warning printed* (order.md:141) still reads true of the page.
+
+```mermaid
+flowchart LR
+  N["the owner's print page, 2026-12-02"] --> A["prototype accepted: a list of orders, one merged PDF"]
+  N --> B["one sentence stamped by the server"]
+  N --> C["OrderLabels' merged PDF printed"]
+  N --> T["the tester's print specs"]
+```
+
+## the-invalid-label-was-untickable-for-a-round
+
+Today's own record reversed itself within the day — written down so the next reader sees why the name changed.
+
+| it said | now |
+| --- | --- |
+| *an-invalid-label-cannot-be-ticked*: an invalid label's tick is off and locked, *Pilih semua* passes it by | the owner's *Tidak valid* tick ticks them ([the-awb-list-ticks-by-group](#the-awb-list-ticks-by-group)); renamed [a-label-is-invalid-by-three-simple-checks](#a-label-is-invalid-by-three-simple-checks), every reference with it |
+| *the-awb-list-shows-each-labels-print-state*: ONE state badge a row, no status | a green check for printed, the status back in place of the id; renamed [an-awb-row-is-its-resi-status-and-label](#an-awb-row-is-its-resi-status-and-label) |
+| *the-move-after-printing-asks-first*: the dialog asks AFTER the labels are sent — the agent's reading of *"konfirmasi setelah cetak perlu confirm modal"* | asked BEFORE, the print run on its answer (owner: *"jangan bebarengan, print baru dijalankan saat dikonfirmasi"*); renamed [the-confirm-is-asked-before-printing](#the-confirm-is-asked-before-printing), every reference with it |
+
+**→ Recommend:** the untickable rule was the agent's, not the owner's — the owner had named the checks, not what an
+invalid label may do. A rule the owner did not say is marked *the build's way* where it is first written, as
+[the-labels-print-through-the-browser](#the-labels-print-through-the-browser) is, so it reads as open to his word.
+
+```mermaid
+flowchart LR
+  A["agent: invalid cannot be ticked"] --> B["owner: a Tidak valid tick"]
+  B --> C["renamed: a-label-is-invalid-by-three-simple-checks"]
+  D["agent: the move asked after the print"] --> E["owner: asked before, the print on its answer"]
+  E --> F["renamed: the-confirm-is-asked-before-printing"]
+```

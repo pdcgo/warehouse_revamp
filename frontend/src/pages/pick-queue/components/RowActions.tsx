@@ -10,7 +10,7 @@ import { STEP_MOVES, isBack, stepLabelKey, stepOfStatus } from "../steps";
 // order's pick page.
 //
 // ⚠ NEVER "Move to Picked": a confirmed order is picked on its pick page, after every line is scanned exact
-// (the-item-scans-live-on-the-page) — Open Pick List is its way there. A monitoring team (`canMove` false) gets no move
+// (the-item-scans-live-on-the-page) — Pick Order is its way there. A monitoring team (`canMove` false) gets no move
 // at all, only what reads.
 export function RowActions({
   order,
