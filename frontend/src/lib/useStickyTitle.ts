@@ -70,7 +70,14 @@ export function useStickyTitle(ready: boolean, isMobile: boolean) {
       const scroller = scrollerOf(titleEl);
       const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
       const stripHeight = isMobile ? (strip.current?.getBoundingClientRect().height ?? 0) : 0;
-      setPast(titleEl.getBoundingClientRect().bottom <= top + stripHeight + barEl.getBoundingClientRect().height);
+      // ⚠ AND ONLY ONCE THE STRIP HAS STUCK (owner, on the pick page: *"di story headernya menutupi tapi di page aslinya
+      // aman"*). A bar TALLER than the title row — a title with a line under it in the bar, none on the page — stands past
+      // the title's bottom before anything has scrolled, so it showed at the top of the page, drawn where the strip sits
+      // in the page's gutter, over the title and the first line under it. The pick page's pending strip under its title
+      // hid that in the app; Storybook's "Pending marks: off" took the strip away and the bar covered the progress. Nothing
+      // has scrolled away until the strip stands at the scroller's top.
+      const stuck = (strip.current?.getBoundingClientRect().top ?? top) <= top + 1;
+      setPast(stuck && titleEl.getBoundingClientRect().bottom <= top + stripHeight + barEl.getBoundingClientRect().height);
     };
 
     const onScroll = () => {

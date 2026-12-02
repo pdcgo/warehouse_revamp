@@ -15,7 +15,7 @@ import { on110AsJnt, withLabels } from "./stories/kit";
 import { UNBOXING_STORAGE_KEY } from "./unboxing";
 
 // PRINT RECEIPTS — CETAK RESI (the-print-page-and-the-courier-count-prototype-is-accepted), `/warehouse-orders/print`. The
-// page the list's Cetak Resi and a row's Print Label open (Pages/Warehouse/PickQueuePage shows the ways in): the chosen
+// page the list's Cetak Resi and a row's Print Label open (Pages/Warehouse Order/List shows the ways in): the chosen
 // orders read in one call, Konfirmasi setelah dicetak ON (the owner's flow, business/inventory/order.md:113–124 — print,
 // then Processed), the unboxing warning (the-unboxing-warning-is-one-sentence-on-each-label), and Print. Acceptance
 // inventory/order.md:133–142.
@@ -72,7 +72,7 @@ const FromTheList = routedPage(routes(), {
 });
 
 const meta = {
-  title: "Pages/Warehouse/PrintReceipts",
+  title: "Pages/Warehouse Order/Print Labels",
   component: PrintReceiptsPage,
   // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
   parameters: { signedIn: true, dataRouter: true },

@@ -75,6 +75,7 @@ export const description =
 export function OrderStatusBadge({
   status,
   label,
+  testId,
 }: {
   status: OrderStatus;
   /**
@@ -83,12 +84,14 @@ export function OrderStatusBadge({
    * stays the status's, so a status still looks the same everywhere.
    */
   label?: string;
+  /** Its own id where a page draws the same status twice — a sticky bar's copy; `order-status-<n>` otherwise. */
+  testId?: string;
 }) {
   const { t } = useTranslation();
   const color = orderStatusMeta(status)?.color ?? "gray";
 
   return (
-    <Badge colorPalette={color} data-testid={`order-status-${status}`}>
+    <Badge colorPalette={color} data-testid={testId ?? `order-status-${status}`}>
       {label ?? t(orderStatusLabelKey(status))}
     </Badge>
   );

@@ -8,9 +8,9 @@ each old heading there now points here.
 
 | decision | what it settles |
 | --- | --- |
-| [the-two-ends-are-two-screens](#the-two-ends-are-two-screens) | the warehouse keeps its old list — almost nothing on the seller's row is a fact a picker acts on |
+| [the-two-ends-are-two-screens](#the-two-ends-are-two-screens) | the warehouse keeps its old list — almost nothing on the seller's row is a fact a picker acts on — 🔄 the old list retired since, its screen is `/warehouse-orders` ([the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired)) |
 | [the-warehouse-row-is-the-old-systems-columns](#the-warehouse-row-is-the-old-systems-columns) | the warehouse list's row: created by, marketplace shop, AWB, qty, status, date, MP date — the deadline replaces the MP date's "ago" when there is one |
-| [the-warehouse-tabs-are-the-processed-steps](#the-warehouse-tabs-are-the-processed-steps) | the warehouse's tabs are Perlu konfirmasi, the four steps of Diproses and Semua — not the order's statuses; a row's badge says its tab's word |
+| [the-warehouse-tabs-are-the-processed-steps](#the-warehouse-tabs-are-the-processed-steps) | the warehouse's tabs are Perlu konfirmasi, the four steps of Diproses and Semua — not the order's statuses; a row's badge says its tab's word — 🔄 a switched-off *Selesai dikemas* tab since ([the-packed-step-is-shown-ahead-of-its-status](#the-packed-step-is-shown-ahead-of-its-status)) |
 | [the-confirmed-step-reads-dikonfirmasi](#the-confirmed-step-reads-dikonfirmasi) | the CONFIRMED step is named "Dikonfirmasi", not "Perlu konfirmasi" |
 | [the-warehouse-filters-by-team-marketplace-and-courier](#the-warehouse-filters-by-team-marketplace-and-courier) | search, date, seller team, marketplace, courier — and the shipment state only where parcels have been handed over |
 | [a-warehouse-step-moves-by-the-old-systems-table](#a-warehouse-step-moves-by-the-old-systems-table) | the old system's transition table: skips forward allowed, back only to Dikonfirmasi and with a reason |
@@ -24,10 +24,10 @@ each old heading there now points here.
 | [one-export-is-the-list-as-a-file](#one-export-is-the-list-as-a-file) | one `OrderExport(team_id, filter)` for both lists: the list's rows, the reader's columns, .xlsx, streamed with progress |
 | [a-download-keeps-its-files-name](#a-download-keeps-its-files-name) | every private document downloads under its own name — the link carries it, the storage answers inline with it |
 | [the-warehouse-order-list-is-accepted](#the-warehouse-order-list-is-accepted) | the new warehouse order list (PickQueueNextPage) is the design, with the scan gaps closed per the decisions | owner, as recommended | — |
-| [scan-label-opens-the-pick-page](#scan-label-opens-the-pick-page) | a Scan Label button in the list header opens the scanned order's pick page | owner, as recommended | — |
+| [scan-label-opens-the-pick-page](#scan-label-opens-the-pick-page) | a Scan Label button in the list header opens the scanned order's pick page | owner, as recommended | — — 🔄 it opens the one pick page with that order, at `/warehouse-orders/:id` ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) |
 | [the-warehouse-list-has-a-returns-tab](#the-warehouse-list-has-a-returns-tab) | the new warehouse list carries a Returns tab after Handed Over | owner, as recommended | — |
 | [scan-label-stays-an-icon-on-a-phone](#scan-label-stays-an-icon-on-a-phone) | on a phone, Scan Label stays a one-tap icon; the other header actions fold behind ⋯ | owner, as recommended | — |
-| [the-bulk-pick-list-prototype-is-accepted](#the-bulk-pick-list-prototype-is-accepted) | the bulk pick list from the Dikonfirmasi bar is accepted as drawn: Per Produk first, Per Pesanan, no status move, no print |
+| [the-bulk-pick-list-prototype-is-accepted](#the-bulk-pick-list-prototype-is-accepted) | the bulk pick list from the Dikonfirmasi bar is accepted as drawn: Per Produk first, Per Pesanan, no status move, no print — 🔄 folded into the one pick page, which marks its orders picked by their boxes ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders), [checked-orders-are-marked-picked](warehouse_order_pick_decision.md#checked-orders-are-marked-picked)) |
 | [the-print-page-and-the-courier-count-prototype-is-accepted](#the-print-page-and-the-courier-count-prototype-is-accepted) | the print page (Cetak Resi → chosen orders, confirm after printing ON each time) and the handover's count per courier are accepted as drawn |
 | [the-unboxing-warning-is-one-sentence-on-each-label](#the-unboxing-warning-is-one-sentence-on-each-label) | the unboxing switch prints one fixed sentence — *Wajib video unboxing saat membuka paket* (🔄 A) on every label page; the switch is remembered on the device |
 | [a-rows-print-label-opens-the-print-page](#a-rows-print-label-opens-the-print-page) | a list row's Print Label opens the print page with that one order (printing confirms it); the order page's label card only views the file |
@@ -36,6 +36,10 @@ each old heading there now points here.
 | [a-row-status-popup-offers-picked-two-ways](#a-row-status-popup-offers-picked-two-ways) | a writer clicks a row's Status badge → a status popup with the order's allowed moves; for a confirmed order Picked two ways: Ambil dengan scan (the station with this order) and Paksa Diambil (no scan); the ⋯ menu stays |
 | [the-picked-step-reads-dikemas](#the-picked-step-reads-dikemas) | the picked status reads Dikemas (en Packed) on every screen — the crew packs right after the scan; the status inside, its moves and the server unchanged; the pick station's words follow (Paksa Dikemas) |
 | [the-pick-station-prototype-is-accepted](#the-pick-station-prototype-is-accepted) | the #182 Storybook prototype is accepted — Kemas Pesanan, one table, Set Dikemas in the footer, the forced mark stored on the move, the session count per tab, the smaller points as recommended; live after #183 |
+| [the-warehouse-order-pages-share-one-folder](#the-warehouse-order-pages-share-one-folder) | every warehouse order screen but the returns' is one Storybook folder, `Pages/Warehouse Order` — List, Detail, Print Labels, Bulk Pick, Pick — 🔄 Bulk Pick is gone from it: List, Detail, Print Labels, Pick ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) |
+| [the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired) | the old warehouse list at `/orders` is deleted; a warehouse team on `/orders` lands on `/warehouse-orders` |
+| [the-list-stories-are-in-folders-by-part](#the-list-stories-are-in-folders-by-part) | the warehouse list's stories are split by the part of the screen — each dialog its own folder |
+| [the-packed-step-is-shown-ahead-of-its-status](#the-packed-step-is-shown-ahead-of-its-status) | a **Selesai dikemas** tab stands between Sudah diambil and Sudah diserahkan, switched off with a ⚠ — no status holds it yet, and the business status diagram has none |
 
 ## the-two-ends-are-two-screens
 
@@ -189,7 +193,6 @@ flowchart LR
   meant the warehouse step. If either meant something else, it is a new filter, not a change to these.
 
 ✅ **Built 2026-10-21** (verified in code 2026-11-05) — `OrderListFilter.seller_team_id` / `marketplace` / `shipping_code` (`proto/warehouse/selling/v1/order.proto` 8–10), applied in `scopedOrders`; recorded under [the-filter-gains-seller-marketplace-and-courier](#the-filter-gains-seller-marketplace-and-courier).
-
 
 ## a-warehouse-step-moves-by-the-old-systems-table
 
@@ -861,3 +864,109 @@ Live build: the prototype seam becomes the live list (no provider), `RackLine` m
 ⛔ Not built live — backlog #182, after #183 (the status rename) is built.
 
 ✅ Built 2026-12-01 (backlog #182, live). The prototype's seam is gone: `/warehouse-orders` draws the station and the popup itself (`pages/pick-queue/components/PickStation.tsx`, `RowStatusPopup.tsx`, `ForceConfirm.tsx`). **Kemas Pesanan** / *Pack Orders* is a writer's header door and the phone's pinned icon (`warehouse-orders-pick-station`), the station's title too; a monitor keeps *Pindai Label*. ONE table *Produk · Jml · Rak · Dipindai* — the item scan's new `racks` slot (`features/picking/ItemScan.tsx`, the pick page and the custom shipment's pick page unchanged), `RackLine` moved to `features/picking`; *Tandai Dikemas* in the footer beside *Paksa Dikemas* and *Lewati* (`pick-station-set`). The forced mark is stored: `OrderStatusChange.forced`, selling `00058` (`order_timeline_logs.forced`), sent by the station, the row popup and *Ubah Langkah* (`pick-queue-bulk-force`), read back on the order's history. *N dikemas sesi ini* and *Baru saja dikemas* are the browser tab's sessionStorage (`pages/pick-queue/pickSession.ts`, kept through a reload). Stories `Pages/Warehouse/PickQueuePage/PickStation`, `…/StatusPopup`, `…/BulkForce` keep the prototype's test ids.
+
+---
+
+## the-warehouse-order-pages-share-one-folder
+
+> Owner, in chat (2026-11-30) — asked which warehouse order pages were missing, the agent recommended gathering the
+> scattered stories into one folder; *"yaps, selain return …"*, then, seeing only the new order page moved:
+> *"cuma detail aja? halaman lainnya mana? aku mau semua order warehouse atau warehouse order, lalu di dalamnya ada
+> detail dan halaman-halaman lain"*.
+
+**Why.** The warehouse's order screens sat in three Storybook folders under four names — the list in
+`Pages/Warehouse/PickQueuePage`, the pick page in `Pages/Order/PickOrderPage` beside the SELLER's screens, the print and
+bulk pick pages in `Pages/Warehouse` with the returns' — so the folder did not say which screens make up the warehouse's
+order work, and the pick page read as a seller's screen.
+
+```mermaid
+flowchart TB
+  F["Pages / Warehouse Order"] --> L["List — /warehouse-orders"]
+  F --> D["Detail — /warehouse-orders/:id/detail"]
+  F --> P["Print Labels — /warehouse-orders/print"]
+  F --> B["Bulk Pick — /warehouse-orders/bulk-pick"]
+  F --> K["Pick — /warehouse-orders/:id"]
+  W["Pages / Warehouse"] --> R1["OrderReturnAccept"]
+  W --> R2["ReturnsPage"]
+```
+
+| | |
+| --- | --- |
+| the folder | `Pages/Warehouse Order` — the owner's words |
+| inside it | **List** (`pages/pick-queue`), **Detail** (`pages/warehouse-order-detail`), **Print Labels** (`pages/print-receipts`), **Bulk Pick** (`pages/bulk-pick`), **Pick** (`pages/pick-order`) — each page's own sub-folders under it (*List/Tags*, *Detail/Header*, …) |
+| the order | the crew's: the list, one order's page, then print, pick for many, pick one — `storySort` in `.storybook/preview.tsx`; the folder leads *Pages* |
+| not in it | the returns' screens (*"selain return"*) — `Pages/Warehouse/OrderReturnAccept`, `Pages/Warehouse/ReturnsPage`. The OLD warehouse list (`Pages/Order/WarehouseOrderListPage`) is retired, not moved ([the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired)) |
+| the List's stories | in folders by the part of the screen, like Detail's ([the-list-stories-are-in-folders-by-part](#the-list-stories-are-in-folders-by-part)) |
+| unchanged | the code's folders and routes; only the stories' `title`s moved. Older entries in this file and in the development state name the old titles as they were then |
+
+---
+
+## the-old-warehouse-list-is-retired
+
+> Owner, in chat (2026-11-30): *"ya, pensiunkan yang lama"* — to the agent's recommendation: send a warehouse team on
+> `/orders` to `/warehouse-orders`, and delete the old list and its stories.
+
+**Why.** [the-two-ends-are-two-screens](#the-two-ends-are-two-screens) kept the warehouse's old list at `/orders` until
+its own was designed. Its own went live on 2026-11-09 ([the-warehouse-order-list-is-accepted](#the-warehouse-order-list-is-accepted));
+the warehouse's menu leads there, and the old one was reachable only by typing `/orders` — a second list nobody
+maintained, opening the old tabbed detail.
+
+```mermaid
+flowchart LR
+  O["/orders"] --> T{"team type"}
+  T -->|"WAREHOUSE"| W["/warehouse-orders — replace, no history entry"]
+  T -->|"SELLING, ROOT, ADMIN"| S["SellerOrders — unchanged"]
+```
+
+| | |
+| --- | --- |
+| `/orders` for a warehouse | a `<Navigate replace>` to `/warehouse-orders` (`pages/orders/index.tsx`) — a component, not a loader redirect, because which list is the team's type, read from the team context |
+| deleted | `pages/orders/WarehouseOrders.tsx`, its story `Pages/Order/WarehouseOrderListPage`, and `components/OrderStatRow.tsx` (it had no other reader) |
+| pinned | `AWarehouseOnOrdersLandsOnItsList` (`Pages/Order/SellerOrderListPage`) |
+| NOT retired | the old tabbed warehouse detail at `/orders/:orderId` (`pages/order-detail/WarehouseOrderDetail.tsx`) — acceptance e2e specs read its timeline; it goes when the owner retires it, with those specs ([the-warehouse-order-has-its-own-page](warehouse_order_detail_decision.md#the-warehouse-order-has-its-own-page)) |
+| e2e | none reads the old list as a warehouse — every `/orders` visit in `frontend/e2e` runs as a seller or Root |
+
+---
+
+## the-list-stories-are-in-folders-by-part
+
+> Owner, in chat (2026-11-30): *"lalu pecah story list"* — to the agent's note that the list's 40-odd stories, its dialogs
+> among them, sat in one file.
+
+**The verdict.** `Pages/Warehouse Order/List` follows
+[stories-are-grouped-by-the-part-of-the-screen](context_decision.md#stories-are-grouped-by-the-part-of-the-screen):
+`index.stories.tsx` holds Default and Mobile; `stories/<Part>.stories.tsx` one part each, every dialog its own;
+`stories/kit.tsx` what they share. The parts and their stories are listed in `index.stories.tsx`'s head.
+
+---
+
+## the-packed-step-is-shown-ahead-of-its-status
+
+> Owner, in chat (2026-12-01) — recalling the old steps *"menunggu diproses ke diambil ke siap dikemas ke selesai dikemas
+> ke diserahkan ke kurir"*, then: *"perlu 1 status untuk dikemas, kasih saja sebagai warning — selesai dikemas"*.
+
+**Why.** Since 2026-10-21 the warehouse's steps are statuses, and *Dikemas* went with the status that held it
+([the-warehouse-tabs-are-the-processed-steps](#the-warehouse-tabs-are-the-processed-steps)'s 🔄): a parcel picked and a
+parcel boxed and labelled, waiting for the courier, are both *Sudah diambil*. The crew needs the second one told apart.
+No status holds it, so the screen shows the step AHEAD of it, said with a ⚠ — as *Sudah diserahkan* was shown, switched
+off, before `shipping` existed.
+
+```mermaid
+flowchart LR
+  A["Perlu konfirmasi"] --> B["Dikonfirmasi"] --> C["Sudah diambil"]
+  C -.->|"⚠ no status"| P["Selesai dikemas — off"]
+  P -.-> D["Sudah diserahkan"]
+  C -->|"today: the handover scan"| D
+```
+
+| | |
+| --- | --- |
+| where | the warehouse list's tab row, between **Sudah diambil** and **Sudah diserahkan** — *Selesai dikemas* / *Packed* |
+| how | switched off (`disabled`), no count, the ⚠ **1** beside its name; a click moves nothing and it is no value of the `step` URL state |
+| the strip | the list's one pending row (`pages/pick-queue/pending.ts`, kind `missing`): a packed parcel is still counted under Sudah diambil, and nothing moves an order into this step |
+| ⚠ against a business decision | `conflict: true` ([a-conflict-with-a-business-decision-is-said-in-its-mark](context_decision.md#a-conflict-with-a-business-decision-is-said-in-its-mark)): the business status diagram ([order/context.md](../../business/order/context.md), [the-status-move-is-the-only-journey](../../business/order/context_decision.md#the-status-move-is-the-only-journey)) has eleven statuses and no packed one — packing happens ([inventory/order.md](../../business/inventory/order.md)'s *Packing Process*), but the order goes from `picked` straight to `shipping`. The tab says so in its mark; the status itself waits on the business record |
+| unchanged | every real tab, its count and the URL; the handover scan still takes Sudah diambil parcels; no row, badge, menu item or page action names the step yet |
+| pinned | `Pages/Warehouse Order/List/Tabs` *Packed ahead of its status*; *Only the packed step is marked* (Rows); the Retur story's tab order |
+
+**What it does NOT settle:** whether the step gets its move on screen too — a *Tandai Selesai Dikemas* on the pick page
+and the row menu, the handover scan taking only packed parcels — each would be one more ⚠ until the status exists.

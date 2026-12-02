@@ -7,12 +7,12 @@ import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { orderClient } from "../../../api/clients";
 import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
-import { PickOrderPage } from "../../pick-order";
+import { WarehouseOrderDetailPage } from "../../warehouse-order-detail";
 import { PickQueuePage } from "../index";
 
 // THE WAREHOUSE'S ORDER LIST — AN ORDER'S TAGS EDITED FROM ITS ROW (backlog #233, ubah-tag-is-in-every-tagged-lists-row-
 // menu). The warehouse that ships an order tags it as the selling team does (orders-have-their-own-tag-list): for every
-// role but a monitor, on every step, the row's ⋯ ends its plain items with *Edit Tags* (`pick-queue-tags-<id>`, after
+// role but a monitor, on every step, the row's ⋯ carries *Edit Tags* (`pick-queue-tags-<id>`, before Buka Daftar Ambil, after
 // Print Label). It opens the shared row-tag shell (RowTagsPopup, the custom-shipment lists' and Pesanan's): a dialog as
 // the menu's other edits open, titled *Tags · #<id>* (the row's name as its menu's title says it), × and *Done* — a bottom
 // sheet on a phone's block — holding the order pages' Tag box (OrderTagsBox `compact`). The answer is set into the list's
@@ -32,14 +32,15 @@ const routes = [
       </>
     ),
   },
-  { path: "/warehouse-orders/:orderId", element: <PickOrderPage /> },
+  // A row opens the order's own page (the-warehouse-order-has-its-own-page).
+  { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
 ];
 
 const AtAll = routedPage(routes, "/warehouse-orders?step=all");
 const AtVip = routedPage(routes, `/warehouse-orders?step=all&tag=${TAG.vip}`);
 
 const meta = {
-  title: "Pages/Warehouse/PickQueuePage/TagEdit",
+  title: "Pages/Warehouse Order/List/TagEdit",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: asTeam(11n),
@@ -118,7 +119,13 @@ export const AddFromTheRow: Story = {
     await expect(canvas.getByTestId("order-tags-cell-102")).toBeEmptyDOMElement();
 
     const { menu } = await openRowMenu(canvas.getByTestId("pick-queue-row-102"), "pick-queue-row-menu-102");
-    await expect(rowMenuOrder(menu)).toEqual(["pick-queue-row-menu-102-title", "pick-queue-move-102-confirm", "pick-queue-print-102", "pick-queue-tags-102"]);
+    await expect(rowMenuOrder(menu)).toEqual([
+      "pick-queue-row-menu-102-title",
+      "pick-queue-move-102-confirm",
+      "pick-queue-print-102",
+      "pick-queue-tags-102",
+      "pick-queue-open-102",
+    ]);
     await expect(within(menu).getByTestId("pick-queue-tags-102")).toHaveTextContent("Edit Tags");
     await pickRowMenuItem(menu, "pick-queue-tags-102");
 
@@ -141,7 +148,7 @@ export const AddFromTheRow: Story = {
     await userEvent.click(within(dialog).getByTestId("order-list-tag-done-102"));
     await waitFor(() => expect(screen.queryByTestId("order-list-tag-popup-102")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(canvas.getByTestId("pick-queue-actions-102")), { timeout: 3000 });
-    await expect(canvas.queryByTestId("pick-order-back")).toBeNull();
+    await expect(canvas.queryByTestId("warehouse-order-page")).toBeNull();
   },
 };
 
@@ -161,7 +168,7 @@ export const RemoveFromTheRow: Story = {
   },
 };
 
-/** A MONITOR TAGS NOTHING — the admin team reading Gudang Pusat: 105's menu holds Find Parcel and Print Label only. */
+/** A MONITOR TAGS NOTHING — the admin team reading Gudang Pusat: 105's menu holds Find Parcel, Print Label and Buka Daftar Ambil. */
 export const AMonitorHasNoEditTags: Story = {
   name: "Monitor — the chips, no Edit Tags",
   beforeEach: () => {
@@ -172,22 +179,28 @@ export const AMonitorHasNoEditTags: Story = {
     const canvas = await loaded(canvasElement, "105");
     await expect(rowTags(canvas, "101")).toEqual(["Kemasan Ulang", "Kirim Pagi", "VIP"]);
     const { menu } = await openRowMenu(canvas.getByTestId("pick-queue-row-105"), "pick-queue-row-menu-105");
-    await expect(rowMenuOrder(menu)).toEqual(["pick-queue-row-menu-105-title", "pick-queue-find-105", "pick-queue-print-105"]);
+    await expect(rowMenuOrder(menu)).toEqual([
+      "pick-queue-row-menu-105-title",
+      "pick-queue-find-105",
+      "pick-queue-print-105",
+      "pick-queue-open-105",
+    ]);
     await expect(screen.queryAllByTestId(/^pick-queue-tags-/)).toHaveLength(0);
   },
 };
 
 /**
- * THE PICK PAGE OPENS WITH THE ROW'S NEW TAG — 102's pick page was opened before (its answer cached); back on the list,
- * VIP goes on from the row; opened again, the page's Tag card shows it while the page's own re-read is still out.
+ * THE ORDER'S PAGE OPENS WITH THE ROW'S NEW TAG — 102's page (/warehouse-orders/:id/detail, which reads the pick page's
+ * query) was opened before (its answer cached); back on the list, VIP goes on from the row; opened again, the page's Tag
+ * section shows it while the page's own re-read is still out.
  */
 export const ThePickPageFollows: Story = {
-  name: "Desktop — the pick page opens with the row's new tag",
+  name: "Desktop — the order's page opens with the row's new tag",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "102");
     await userEvent.click(canvas.getByTestId("pick-queue-row-102"));
-    await canvas.findByTestId("pick-order-tags", {}, { timeout: 4000 });
-    await userEvent.click(canvas.getAllByTestId("pick-order-back")[0]!);
+    await canvas.findByTestId("warehouse-order-tags-panel", {}, { timeout: 4000 });
+    await userEvent.click(canvas.getAllByTestId("warehouse-order-back")[0]!);
     await loaded(canvasElement, "102");
 
     const dialog = await openRowTags(canvas, "102");
@@ -200,7 +213,7 @@ export const ThePickPageFollows: Story = {
     try {
       await waitFor(() => expect(canvas.getByTestId("pick-queue-row-102")).toHaveStyle({ pointerEvents: "auto" }));
       await userEvent.click(canvas.getByTestId("pick-queue-row-102"));
-      const card = await canvas.findByTestId("pick-order-tags", {}, { timeout: 4000 });
+      const card = await canvas.findByTestId("warehouse-order-tags-panel", {}, { timeout: 4000 });
       await waitFor(() => expect(chipNames(card)).toEqual(["VIP"]));
     } finally {
       held.restore();
@@ -250,6 +263,6 @@ export const PhoneSheet: Story = {
 
     await userEvent.click(within(sheet).getByTestId("order-list-tag-done-102"));
     await waitFor(() => expect(screen.queryByTestId("order-list-tag-popup-102")).toBeNull());
-    await expect(canvas.queryByTestId("pick-order-back")).toBeNull();
+    await expect(canvas.queryByTestId("warehouse-order-page")).toBeNull();
   },
 };

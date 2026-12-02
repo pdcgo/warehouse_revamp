@@ -1,0 +1,142 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+
+import { asTeam } from "../../../../.storybook/pageStory";
+import { withOrderStatus } from "../../../../.storybook/sessionScenario";
+import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { At106, PICK_META, loaded } from "./kit";
+
+// THE PICK PAGE — the product cards: one per product, or each order's under its AWB. The page's stories are grouped by the
+// part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
+
+const meta = {
+  title: "Pages/Warehouse Order/Pick/Products",
+  ...PICK_META,
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+// ONE CARD PER PRODUCT, IN WALK ORDER — Kaos Polos Hitam is wanted by all three orders: ONE card, its count over its state
+// at the right and no bar (owner, with a picture of it: *"buat seperti ini saja qty di produknya, tidak perlu progress per
+// card"*), and every rack side by side with its units summed over the orders (B-02-1 ×2 from 103 and 104), never one chosen
+// for the picker. Cards go by their first rack (A-01-1 before the unplaced pile, a product with no rack last). Under the
+// title, what the list is (owner: *"Daftar produk yang harus diambil pada sesi kali ini"*).
+export const OneCardPerProduct: Story = {
+  name: "One card per product",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const list = canvas.getByTestId("pick-list-table");
+
+    await expect(list).toHaveAttribute("data-layout", "products");
+    const cards = [...list.querySelectorAll<HTMLElement>('[data-testid^="pick-line-"][data-total]')].map(
+      (el) => el.dataset.testid,
+    );
+    await expect(cards).toEqual(["pick-line-301", "pick-line-302", "pick-line-303"]);
+
+    const kaos = canvas.getByTestId("pick-line-301");
+    const count = canvas.getByTestId("pick-scan-line-301");
+    const state = canvas.getByTestId("pick-line-state-301");
+    await expect(count).toHaveTextContent(/^0 \/ 4$/);
+    await expect(state).toHaveTextContent("Waiting");
+    await expect(state).toHaveAttribute("data-state", "waiting");
+    // The count OVER its state, at the card's right; no bar in the card.
+    await expect(state.getBoundingClientRect().top).toBeGreaterThan(count.getBoundingClientRect().bottom - 1);
+    await expect(Math.abs(state.getBoundingClientRect().right - count.getBoundingClientRect().right)).toBeLessThan(2);
+    await expect(kaos.querySelector("[data-part='track']")).toBeNull();
+    await expect(canvas.getByTestId("pick-products-line")).toHaveTextContent("The products to pick in this session");
+    await expect(kaos).toHaveTextContent("for 3 orders");
+
+    await waitFor(() => expect(within(kaos).getByTestId("pick-shelf-301-41")).toHaveTextContent("A-01-1"));
+    await expect(within(kaos).getByTestId("pick-shelf-301-41")).toHaveTextContent("Aisle A bawah");
+    await expect(within(kaos).getByTestId("pick-shelf-301-43")).toHaveTextContent("×2");
+    await expect(canvas.getByTestId("pick-shelf-302-0")).toHaveTextContent("Processing");
+    await expect(canvas.getByTestId("pick-line-noshelf-303")).toHaveTextContent("None ×1");
+  },
+};
+
+// A RACK IS A PILL, THE RACK ICON BEFORE IT (owner: *"untuk rack buat pill per rack dengan icon rack di depannya"*) — the
+// racks menu's icon first, the code, the name, ×units; rounded at both ends. The unplaced pile is a pill in the warning
+// tone, as the summary counts it.
+export const ARackIsAPill: Story = {
+  name: "A rack is a pill",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const pill = await canvas.findByTestId("pick-shelf-301-41");
+
+    await expect(pill.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    await expect(parseFloat(getComputedStyle(pill).borderTopLeftRadius)).toBeGreaterThanOrEqual(pill.offsetHeight / 2);
+    await waitFor(() => expect(pill).toHaveTextContent(/^A-01-1Aisle A bawah×1$/));
+    const unplaced = canvas.getByTestId("pick-shelf-302-0");
+    await expect(unplaced.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    await expect(getComputedStyle(unplaced).color).not.toBe(getComputedStyle(pill).color);
+  },
+};
+
+// PER AWB — the same count read under each order's AWB: ONE CARD per Dikonfirmasi order (owner: *"untuk produk per awb buat
+// card awbnya, dan yang sekarang terlalu panjang ke bawah"*), its products as rows in it — not a card each — with that
+// order's own racks; the order's count and state head it, each row's count stands over its state.
+export const ByAwb: Story = {
+  name: "By AWB",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("pick-view-awb"));
+    await waitFor(() => expect(canvas.getByTestId("pick-list-table")).toHaveAttribute("data-layout", "awb"));
+
+    const groups = [...canvas.getByTestId("pick-list-table").querySelectorAll<HTMLElement>('[data-testid^="pick-awb-"]')]
+      .map((el) => el.dataset.testid)
+      .filter((id) => /^pick-awb-\d+$/.test(id ?? ""));
+    await expect(groups).toEqual(["pick-awb-101", "pick-awb-103", "pick-awb-104"]);
+    await expect(canvas.getByTestId("pick-awb-101")).toHaveTextContent("AWB");
+    await expect(canvas.getByTestId("pick-awb-line-count-101-301")).toHaveTextContent(/^0 \/ 2$/);
+    await expect(canvas.getByTestId("pick-awb-line-state-101-301")).toHaveTextContent("Waiting");
+    await expect(canvas.getByTestId("pick-awb-line-count-103-301")).toHaveTextContent(/^0 \/ 1$/);
+    await expect(canvas.getByTestId("pick-awb-shelf-103-301-43")).toHaveTextContent("B-02-1");
+    await expect(canvas.getByTestId("pick-products-line")).toHaveTextContent("under its AWB");
+    // 101's three products are three ROWS of one card, not three cards.
+    const card = canvas.getByTestId("pick-awb-101");
+    await expect(card.querySelectorAll('[data-testid^="pick-awb-line-101-"][data-total]')).toHaveLength(3);
+    await expect(canvas.getByTestId("pick-awb-count-101")).toHaveTextContent(/^0 \/ 4$/);
+    await expect(canvas.getByTestId("pick-awb-state-101")).toHaveTextContent("Waiting");
+
+    // A row counted by hand says so in its own state, and the order's head follows.
+    await userEvent.click(canvas.getByTestId("pick-awb-inc-101-301"));
+    await expect(canvas.getByTestId("pick-awb-line-state-101-301")).toHaveTextContent("Partial");
+    await expect(canvas.getByTestId("pick-awb-state-101")).toHaveTextContent("Partial");
+  },
+};
+
+// A PRODUCT SHOWS ITS PICTURE (owner: *"kenapa gambar produk tidak ada di sini dan di detail, harusnya ada"*,
+// a-product-line-shows-its-picture) — Beras, the fixture product with one; a click opens it big
+// (a-small-picture-opens-its-preview). The lines carry no picture: the page reads them in one ProductByIds.
+export const AProductShowsItsPicture: Story = {
+  name: "Picture",
+  beforeEach: () => {
+    asTeam(11n)();
+    withOrderStatus(106n, OrderStatus.PROCESSED)();
+  },
+  render: () => <At106 />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const image = await canvas.findByTestId("product-list-item-image-74", {}, { timeout: 4000 });
+    await userEvent.click(image);
+    const preview = await screen.findByTestId("image-preview");
+    await waitFor(() => expect(preview).toBeVisible());
+    await expect(preview).toHaveTextContent("Beras Pandan Wangi 5kg");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("image-preview")).toBeNull());
+  },
+};
+
+// THE PRODUCT CODE COPIES (sku-is-copyable) — what the crew reads to a colleague or types into a search.
+export const TheProductCodeCopies: Story = {
+  name: "Product code copies",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(canvas.getByTestId("product-list-item-sku-301")).toHaveTextContent("KPH-M");
+    await expect(canvas.getByTestId("product-list-item-sku-301").tagName).toBe("BUTTON");
+  },
+};

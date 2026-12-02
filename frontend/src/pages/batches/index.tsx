@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, Flex, Heading, Span, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, HStack, Heading, Span, Stack, Table, Text } from "@chakra-ui/react";
 import { Layers, SearchX } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { StockBatch } from "../../gen/warehouse/inventory/v1/inventory_pb";
@@ -386,15 +386,18 @@ export function BatchesPage() {
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
     <Stack gap="section" animationStyle="enter" data-testid="batches-page">
       {/* THE PAGE NAMES ITSELF (the-desktop-shell-has-no-top-bar), with what a batch is in a line under it — and the
-          whole answer one click away (a-batch-says-what-it-is). No team badge: the switcher names the team. */}
+          whole answer one click away (a-batch-says-what-it-is), on a ? BESIDE THE TITLE, at the word it explains (owner:
+          *"di list batch, kamu ada ide di mana menaruh apa itu batch, selain posisi sekarang"*, then *"A"*,
+          the-batch-explainer-sits-by-the-title) — it had a line of its own under the subtitle. No team badge: the
+          switcher names the team. */}
       <Stack gap="1">
-        <Heading size="md">{t("batches.title")}</Heading>
+        <HStack gap="1">
+          <Heading size="md">{t("batches.title")}</Heading>
+          <BatchExplainer iconOnly />
+        </HStack>
         <Text fontSize="sm" color="fg.muted" data-testid="batches-subtitle">
           {t("batches.subtitle")}
         </Text>
-        <Box ms="-1">
-          <BatchExplainer />
-        </Box>
       </Stack>
 
       {/* THE FIGURES, the order list's card strip (a-list-summary-is-the-order-lists-card-strip) — over the whole

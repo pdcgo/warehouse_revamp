@@ -1,0 +1,138 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { orders } from "../../../../.storybook/fixtures";
+import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
+import { returnAcceptScenario, withOrderStatus, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
+import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { LIST_META, WAREHOUSE, headerAction, scan } from "./kit";
+
+// THE WAREHOUSE'S ORDER LIST — Receive a Return, the header's dialog for a parcel that came back.
+// The list's stories are grouped by the part of the screen they are about
+// (stories-are-grouped-by-the-part-of-the-screen,
+// the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
+
+const meta = {
+  title: "Pages/Warehouse Order/List/Receive Return",
+  ...LIST_META,
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+// ── Receive a Return (a-return-is-received-by-search-then-forced, B) ───────────────────────────────────────────────
+//
+// The crew has a returned parcel in its hands: scan the label or type the ref, and the order is found among this
+// warehouse's — then accepted, forced first, or refused in a sentence.
+
+const RETURNED = orders.find((o) => o.id === 110n)!; // Kenanga's, ships from here — read in `return`
+const SHIPPED_HERE = orders.find((o) => o.id === 106n)!; // Melati's, handed over here — read as `shipped`
+const PENDING_HERE = orders.find((o) => o.id === 101n)!; // Melati's, never left the building
+const SHIPS_ELSEWHERE = orders.find((o) => o.warehouseId !== WAREHOUSE.id)!; // 107, Gudang Cabang's
+
+/** Opens Receive a Return from the header and answers its input, focused. */
+async function openReceive(canvasElement: HTMLElement) {
+  await headerAction(canvasElement, "pick-queue-receive");
+  const input = await screen.findByTestId("receive-return-input");
+  await waitFor(() => expect(input).toBeVisible());
+  await waitFor(() => expect(input).toHaveFocus());
+
+  return input;
+}
+
+/**
+ * ALREADY IN RETURN — customer service claimed it first. The scanned tracking number finds it, with its shop and customer,
+ * and — Kenanga returning to this warehouse — its one step is Accept Return, which opens the accept page.
+ */
+export const ReceiveFindsAnOrderAlreadyInReturn: Story = {
+  beforeEach: [withOrdersInReturn(RETURNED.id), withReturnWarehouse(RETURNED.teamId, WAREHOUSE.id)],
+  play: async ({ canvasElement }) => {
+    const input = await openReceive(canvasElement);
+    await scan(input, RETURNED.receiptCode);
+
+    const row = await screen.findByTestId("receive-return-row-110");
+    await expect(row).toHaveTextContent("#110");
+    await expect(row).toHaveTextContent(RETURNED.orderExternalRefId!);
+    await expect(row).toHaveTextContent(RETURNED.customerName);
+    await expect(row).toHaveTextContent("Return");
+    await waitFor(() => expect(screen.getByTestId("receive-return-shop-110")).toHaveTextContent("Kenanga Official"));
+    await expect(screen.queryByTestId("receive-return-force-110")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("receive-return-accept-110"));
+    await waitFor(() => expect(within(canvasElement).getByTestId("at-return-accept")).toBeInTheDocument());
+    await expect(returnAcceptScenario.calls).toBe(0);
+  },
+};
+
+/** …and once accepted, the parcel is received: saying so is all that is left. */
+export const ReceiveSaysAnAcceptedReturnIsDone: Story = {
+  beforeEach: () => {
+    returnAcceptScenario.accepted = [RETURNED.id];
+  },
+  play: async ({ canvasElement }) => {
+    const input = await openReceive(canvasElement);
+    await scan(input, RETURNED.receiptCode);
+
+    await waitFor(() => expect(screen.getByTestId("receive-return-reason-110")).toHaveTextContent("already accepted"));
+    await expect(screen.queryByTestId("receive-return-accept-110")).toBeNull();
+  },
+};
+
+/**
+ * NOT A RETURN YET — the parcel beat customer service to it. A shipped order offers Force Return, which confirms in the
+ * owner's words, moves the order to `return`, and goes straight on to the accept page.
+ */
+export const ReceiveForcesAShippedOrderThenAccepts: Story = {
+  beforeEach: withOrderStatus(SHIPPED_HERE.id, OrderStatus.SHIPPED),
+  play: async ({ canvasElement }) => {
+    const input = await openReceive(canvasElement);
+    await scan(input, SHIPPED_HERE.orderExternalRefId!);
+
+    const row = await screen.findByTestId("receive-return-row-106");
+    await expect(row).toHaveTextContent("Shipped");
+    await expect(screen.queryByTestId("receive-return-accept-106")).toBeNull();
+
+    await userEvent.click(screen.getByTestId("receive-return-force-106"));
+    const confirm = await screen.findByTestId("confirm-action");
+    await waitFor(() => expect(confirm).toBeVisible());
+    await expect(screen.getByText('Order #106 is "Shipped". Mark it as returned so you can accept it?')).toBeInTheDocument();
+    await expect(confirm).toHaveTextContent("Force Return");
+    await userEvent.click(confirm);
+
+    // Straight on to the accept — no second search, no second press.
+    await waitFor(() => expect(within(canvasElement).getByTestId("at-return-accept")).toBeInTheDocument());
+    await expect(returnAcceptScenario.inReturn).toContain(106n);
+  },
+};
+
+/**
+ * NOT FOUND, SAID PLAINLY — a number nobody has, and a real tracking number of an order that ships from Gudang Cabang:
+ * neither is this warehouse's, so neither is found.
+ */
+export const ReceiveNotFound: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openReceive(canvasElement);
+
+    await scan(input, "JX9999999999");
+    const empty = await screen.findByTestId("receive-return-empty");
+    await expect(empty).toHaveTextContent("No order of this warehouse matches JX9999999999.");
+
+    await scan(input, SHIPS_ELSEWHERE.receiptCode);
+    await waitFor(() =>
+      expect(screen.getByTestId("receive-return-empty")).toHaveTextContent(`matches ${SHIPS_ELSEWHERE.receiptCode}.`),
+    );
+    await expect(screen.queryByTestId(`receive-return-row-${SHIPS_ELSEWHERE.id}`)).toBeNull();
+  },
+};
+
+/** A PENDING ORDER NEVER LEFT — found, and told why it cannot come back as a return: no Force, no Accept. */
+export const ReceiveAnOrderThatCannotBeReturned: Story = {
+  play: async ({ canvasElement }) => {
+    const input = await openReceive(canvasElement);
+    await scan(input, PENDING_HERE.orderExternalRefId!);
+
+    const reason = await screen.findByTestId("receive-return-reason-101");
+    await expect(reason).toHaveTextContent('Order #101 is still "Pending" — its goods never left the warehouse');
+    await expect(screen.queryByTestId("receive-return-force-101")).toBeNull();
+    await expect(screen.queryByTestId("receive-return-accept-101")).toBeNull();
+  },
+};

@@ -19,7 +19,7 @@ import { AtAll, WAREHOUSE, rowOf, setUp, tick, tr } from "./pickStationKit";
 //   | AMixIsNotForced                | a ticked Perlu konfirmasi beside a Dikonfirmasi: no Paksa Dikemas offered      |
 
 const meta = {
-  title: "Pages/Warehouse/PickQueuePage/BulkForce",
+  title: "Pages/Warehouse Order/List/BulkForce",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: setUp,

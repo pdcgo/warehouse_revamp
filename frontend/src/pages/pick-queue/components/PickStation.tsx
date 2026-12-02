@@ -30,7 +30,7 @@ import { formatUnixDateTimeShort, formatUnixTime } from "../../../lib/datetime";
 import { usePickSession } from "../pickSession";
 import type { StationPick } from "../pickSession";
 import { ForceConfirm } from "./ForceConfirm";
-import { WarehouseStatusBadge } from "./WarehouseStatusBadge";
+import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 
 // KEMAS PESANAN — THE PICK STATION (backlog #182: the-pick-station-design-is-accepted, the-pick-station-prototype-is-
 // accepted). The warehouse list's header opens it for a writer (a monitoring team keeps Scan Label); a row's status popup
@@ -525,6 +525,7 @@ function StationOrder({
           shipmentChannelId: order.shipmentChannelId,
           receiptCode: order.receiptCode,
           reprintLabel: order.reprintLabel,
+          status: order.status,
           lines: order.items.map((item) => ({
             productId: item.productId,
             name: item.name,

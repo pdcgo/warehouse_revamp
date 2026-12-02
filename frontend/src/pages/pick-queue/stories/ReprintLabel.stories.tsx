@@ -43,7 +43,7 @@ const routes = [
       </>
     ),
   },
-  // A row's Print Label opens the print page (Pages/Warehouse/PrintReceipts) — mounted for real, so its Print records the
+  // A row's Print Label opens the print page (Pages/Warehouse Order/Print Labels) — mounted for real, so its Print records the
   // print the list reads on the way back.
   { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
   marker("/warehouse-orders/:orderId", "at-pick-order"),
@@ -56,7 +56,7 @@ const AtPacked = routedPage(routes, "/warehouse-orders?step=packed");
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
-  title: "Pages/Warehouse/PickQueuePage/ReprintLabel",
+  title: "Pages/Warehouse Order/List/ReprintLabel",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {
@@ -219,7 +219,7 @@ export const OpensFiltered: Story = {
   },
 };
 
-// A ROW'S PRINT LABEL CLEARS IT — the print page marks the order (Pages/Warehouse/PrintReceipts/ReprintLabel), Print records
+// A ROW'S PRINT LABEL CLEARS IT — the print page marks the order (Pages/Warehouse Order/Print Labels/ReprintLabel), Print records
 // the print (OrderLabels `record_print`), and back on the list its badge is gone; 105, not printed, keeps its own.
 export const PrintLabelClearsTheBadge: Story = {
   name: "Print Label clears the badge",

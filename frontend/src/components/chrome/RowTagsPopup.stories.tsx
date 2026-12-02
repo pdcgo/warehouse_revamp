@@ -10,7 +10,7 @@ import { RowTagsPopup, description } from "./RowTagsPopup";
 // THE SHARED ROW-TAG SHELL on its own (backlog #233, ubah-tag-is-in-every-tagged-lists-row-menu): one table row whose ⋯
 // offers *Ubah Tag*, opening the shell around a stand-in box. The lists' own stories pin it with their real boxes —
 // custom shipments (Pages/Inventory/CustomShipment/List/TagEdit), Pesanan (Pages/Order/SellerOrderListPage/TagEdit) and
-// the warehouse's order list (Pages/Warehouse/PickQueuePage/TagEdit).
+// the warehouse's order list (Pages/Warehouse Order/List/TagEdit).
 
 function DemoRow({ phone, onOpen }: { phone: boolean; onOpen: () => void }) {
   const [open, setOpen] = useState(false);

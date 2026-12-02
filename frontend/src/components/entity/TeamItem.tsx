@@ -26,21 +26,27 @@ export interface TeamItemProps {
    * static, as on every screen that does not ask.
    */
   onImageClick?: () => void;
+  /**
+   * The avatar's outline — `rounded` (the default: a team's rounded square, so a team does not read as a person) or
+   * `full`, a circle, where a screen asks for one beside a person's (owner, on the warehouse order's Info: *"gambar
+   * keduanya buat lebih kecil dan circle"*).
+   */
+  shape?: "rounded" | "full";
 }
 
 // TeamItem is the shared way to show a team (#42): a rounded avatar (name initials), the team name,
 // and a type badge coloured by team type. Everything that renders "a team" should use this so team
 // display stays consistent.
 export const description =
-  "The shared way to show a team — avatar, name, and a type badge coloured per type. `xs`: a small avatar and the name alone. `md` / `lg`: the team at a product's size (ProductListItem's `md` / `lg` avatar and name), no badge, a `caption` under the name — for a card that holds a product and its owner side by side. Pass `onImageClick` and a team's picture becomes a button that opens it big; initials stay static.";
+  "The shared way to show a team — avatar, name, and a type badge coloured per type. `xs`: a small avatar and the name alone. `md` / `lg`: the team at a product's size (ProductListItem's `md` / `lg` avatar and name), no badge, a `caption` under the name — for a card that holds a product and its owner side by side. Pass `onImageClick` and a team's picture becomes a button that opens it big; initials stay static. `shape=\"full\"` draws the avatar as a circle where a screen asks for one.";
 
-export function TeamItem({ team, action, size = "sm", caption, onImageClick }: TeamItemProps) {
+export function TeamItem({ team, action, size = "sm", caption, onImageClick, shape = "rounded" }: TeamItemProps) {
   const { t } = useTranslation();
   const name = team.teamName || (team.teamId !== undefined ? `Team #${team.teamId}` : "Team");
 
   const avatarSize = size === "lg" ? "2xl" : size === "md" ? "md" : size === "xs" ? "2xs" : "sm";
   const avatar = (
-    <Avatar.Root shape="rounded" size={avatarSize} {...teamTypeAvatar(team.teamType)} flexShrink={0}>
+    <Avatar.Root shape={shape} size={avatarSize} {...teamTypeAvatar(team.teamType)} flexShrink={0}>
       <Avatar.Fallback name={name} />
       <Avatar.Image src={team.imageUrl || undefined} alt={name} />
     </Avatar.Root>

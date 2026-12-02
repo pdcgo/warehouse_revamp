@@ -12,7 +12,7 @@ import { STEP_MOVES, isBack, stepLabelKey, stepOfStatus } from "../steps";
 import { useStepMove } from "../useStepMove";
 import { ForceConfirm } from "./ForceConfirm";
 import { refOf } from "./PickStation";
-import { WarehouseStatusBadge } from "./WarehouseStatusBadge";
+import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 
 /**
  * A ROW'S STATUS BADGE (a-row-status-popup-offers-picked-two-ways, the-pick-station-prototype-is-accepted) — on the

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -39,7 +39,7 @@ import { CopyText } from "../../components/chrome/CopyText";
 import { OrderCourierBadge } from "../../features/orders/OrderCourierBadge";
 import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
-import { bulkPickPath } from "../../features/picking/bulkPick";
+import { pickPath } from "../../features/picking/bulkPick";
 import { fromHere } from "../../lib/cameFrom";
 import { useOrders, useOrderStat } from "../../features/orders/queries";
 import { OrderExportView, useOrderExport } from "../../features/orders/useOrderExport";
@@ -90,8 +90,16 @@ import { OrderTagFilter } from "../../features/orders/tags/OrderTagFilter";
 import { NO_TAGS, TAGS_CODEC, tagsOfOrder } from "../../features/orders/tags/orderTags";
 import { NO_ORDER_TAGS, mayTagOrder, useOrderTagCatalogue } from "../../features/orders/tags/tagQueries";
 import { OrderRowTagsPopup } from "../../features/orders/tags/OrderRowTags";
+import { NotImplemented } from "../../features/pending/NotImplemented";
+import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
+import { WAREHOUSE_ORDERS_PENDING } from "./pending";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+// SELESAI DIKEMAS stands after Sudah diambil — a tab with no status, switched off (the-packed-step-is-shown-ahead-of-its-
+// status). Its value is no `step` the URL can hold: TAB_CODEC reads only the real tabs.
+const PACKED_AFTER = "packed";
+const PACKED_TAB = "packedDone";
 
 // Every tab is a status (or two) now, so any of them is read back from the URL — Retur included
 // (the-warehouse-list-has-a-returns-tab).
@@ -322,7 +330,7 @@ export function PickQueuePage() {
 
     if (skipped > 0) toaster.create({ type: "warning", title: t("bulkPick.skipped", { count: skipped }) });
 
-    navigate(bulkPickPath(processed.map((order) => order.id)), { state: fromHere(location) });
+    navigate(pickPath(processed.map((order) => order.id)), { state: fromHere(location) });
   }
 
   function handOverSelected() {
@@ -331,6 +339,13 @@ export function PickQueuePage() {
 
     if (skipped > 0) toaster.create({ type: "warning", title: t("warehouseOrders.bulk.skipped", { count: skipped }) });
     if (packed.length > 0) void applyMove(packed, "handover");
+  }
+
+  // A ROW OPENS THE ORDER'S PAGE (owner: *"dari order klik langsung buka detail saja"*,
+  // the-pick-page-takes-any-number-of-orders) — to read it; picking is the bar's Daftar Ambil, a row's Buka Daftar Ambil,
+  // or a scanned label. With the way back to the list as it was.
+  function openDetail(orderId: bigint) {
+    navigate(`/warehouse-orders/${orderId}/detail`, { state: fromHere(location) });
   }
 
   // A ROW'S ACTIONS (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): its one step button, and
@@ -346,6 +361,9 @@ export function PickQueuePage() {
         onFind: () => setFindOrder(order),
         onPrint: () => printOne(order),
         onTags: mayTagOrder(current, mayWrite, order) ? () => setTagging({ id: order.id, open: true }) : undefined,
+        // The one pick page with this order (the-pick-page-takes-any-number-of-orders), with the way back to the list as
+        // it was — its tab and filters (a-form-returns-where-it-was-opened).
+        onOpen: () => navigate(pickPath([order.id]), { state: fromHere(location) }),
       },
       t,
     );
@@ -477,6 +495,9 @@ export function PickQueuePage() {
         )}
       </Flex>
 
+      {/* WHAT THE LIST CANNOT DO YET — the folded strip, its rows the ⚠ numbers below (features/pending). */}
+      <NotImplementedSummary list={WAREHOUSE_ORDERS_PENDING} />
+
       {/* THE CREW'S FILTERS (owner — `the-warehouse-filters-by-team-marketplace-and-courier`). No "filter
           type" and no second status: one search box looks everywhere, and the steps are the tabs. */}
       <FilterBar
@@ -546,20 +567,32 @@ export function PickQueuePage() {
             const count = tabCount(item);
 
             return (
-              <Tabs.Trigger
-                key={item.id}
-                value={item.id}
-                flexShrink="0"
-                whiteSpace="nowrap"
-                data-testid={`pick-tab-${item.id}`}
-              >
-                {t(item.labelKey)}
-                {count !== undefined && (
-                  <Badge size="xs" variant="subtle" data-testid={`pick-tab-count-${item.id}`}>
-                    {count}
-                  </Badge>
+              <Fragment key={item.id}>
+                <Tabs.Trigger value={item.id} flexShrink="0" whiteSpace="nowrap" data-testid={`pick-tab-${item.id}`}>
+                  {t(item.labelKey)}
+                  {count !== undefined && (
+                    <Badge size="xs" variant="subtle" data-testid={`pick-tab-count-${item.id}`}>
+                      {count}
+                    </Badge>
+                  )}
+                </Tabs.Trigger>
+
+                {/* SELESAI DIKEMAS, AHEAD OF ITS STATUS (the-packed-step-is-shown-ahead-of-its-status) — the crew's step
+                    between picking and the handover. No order can be in it yet, so it is switched off and says why with
+                    its ⚠; it narrows nothing and keeps no count. Not a value of the `step` URL state. */}
+                {item.id === PACKED_AFTER && (
+                  <Tabs.Trigger
+                    value={PACKED_TAB}
+                    disabled
+                    flexShrink="0"
+                    whiteSpace="nowrap"
+                    data-testid={`pick-tab-${PACKED_TAB}`}
+                  >
+                    {t("warehouseOrders.tab.packed")}
+                    <NotImplemented list={WAREHOUSE_ORDERS_PENDING} id="packed" />
+                  </Tabs.Trigger>
                 )}
-              </Tabs.Trigger>
+              </Fragment>
             );
           })}
 
@@ -627,7 +660,7 @@ export function PickQueuePage() {
                         tags={tagsOfOrder(order)}
                         selected={selected.has(String(order.id))}
                         onToggle={() => toggle(order.id)}
-                        onOpen={() => navigate(`/warehouse-orders/${order.id}`)}
+                        onOpen={() => openDetail(order.id)}
                         actions={blockActions(order)}
                         status={<RowStatusPopup order={order} warehouseId={warehouseId} mayWrite={mayWrite} onPackWithScan={openStation} />}
                       />
@@ -693,7 +726,7 @@ export function PickQueuePage() {
                               cursor="pointer"
                               bg={facts.overdue ? "error.subtle" : undefined}
                               data-overdue={facts.overdue ? "true" : undefined}
-                              onClick={() => navigate(`/warehouse-orders/${order.id}`)}
+                              onClick={() => openDetail(order.id)}
                               data-testid={`pick-queue-row-${order.id}`}
                             >
                               <Table.Cell onClick={(e) => e.stopPropagation()}>

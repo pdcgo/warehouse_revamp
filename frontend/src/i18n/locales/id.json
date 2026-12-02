@@ -3395,8 +3395,8 @@
       "product": "Produk",
       "qty": "Jml",
       "shelf": "Rak",
-      "unplaced": "Belum Dirakkan",
-      "noRecordedShelf": "Rak tidak tercatat",
+      "unplaced": "Diproses",
+      "noRecordedShelf": "Tidak ada",
       "scanned": "Dipindai"
     },
     "action": {
@@ -3542,10 +3542,7 @@
       "setPacked": "Tandai Dikemas"
     },
     "pending": {
-      "barcode": {
-        "label": "Barcode",
-        "reason": "Produk belum punya barcode, jadi scan barang mencocokkan kode produk setiap barang."
-      }
+      "barcode": {}
     }
   },
   "batches": {
@@ -4280,6 +4277,7 @@
     },
     "tab": {
       "toConfirm": "Perlu konfirmasi",
+      "packed": "Selesai dikemas",
       "all": "Semua"
     },
     "filter": {
@@ -4311,6 +4309,7 @@
       "noReceipt": "Tidak Ada File Resi",
       "select": "Pilih order {{id}}",
       "selectAll": "Pilih semua order di halaman ini",
+      "detail": "Detail Pesanan",
       "confirmShort": "Konfirmasi",
       "menuTitle": "Order #{{id}}"
     },
@@ -4397,6 +4396,13 @@
         "forcedToast": "{{ref}} dikemas — dipaksa, tanpa scan."
       },
       "forceBodyMany": "{{count}} pesanan jadi Dikemas tanpa barangnya dipindai. Riwayat tiap pesanan mencatat dipaksa, tanpa scan oleh {{who}}."
+    },
+    "pending": {
+      "packed": {
+        "label": "Langkah Selesai dikemas",
+        "reason": "Pesanan belum punya status Selesai dikemas — paket yang sudah dikemas masih terhitung di Sudah diambil, dan belum ada yang memindahkan pesanan ke langkah ini.",
+        "conflict": "diagram status bisnis tidak punya status dikemas: pengemasan terjadi, tapi pesanan langsung dari Sudah diambil ke Sudah diserahkan."
+      }
     }
   },
   "settlementImports": {
@@ -6661,6 +6667,91 @@
         "courier": "kurir"
       },
       "pickProduct": "Cari produk dari nama atau kode"
+    }
+  },
+  "warehouseOrderDetail": {
+    "section": {
+      "items": "Barang",
+      "info": "Info"
+    },
+    "itemsLine_one": "{{count}} unit masuk paket ini — dan rak tempat diambil",
+    "itemsLine_other": "{{count}} unit masuk paket ini — dan rak tempat masing-masing diambil",
+    "orderRef": "Order ID",
+    "team": "Tim",
+    "shopRef": "Toko #{{id}}",
+    "courier": "Kurir",
+    "labelFile": "File resi",
+    "infoMore": "Lihat Selengkapnya",
+    "infoLess": "Sembunyikan"
+  },
+  "warehousePick": {
+    "progress": {
+      "label": "Proses ambil",
+      "value": "{{done}} / {{total}} item"
+    },
+    "summary": {
+      "total": "Total",
+      "totalNote": "Item yang harus diambil",
+      "picked": "Sudah diambil",
+      "pickedNote": "Di-scan atau dihitung manual",
+      "remaining": "Sisa",
+      "remainingNote": "Belum diambil",
+      "unplaced": "Tanpa rak",
+      "unplacedNote": "Item tanpa rak untuk didatangi"
+    },
+    "products": {
+      "title": "Produk",
+      "line": "Daftar produk yang harus diambil pada sesi kali ini",
+      "lineAwb": "Barang tiap pesanan, dikelompokkan per AWB",
+      "scan": "Scan QR code pada produk untuk mengisi otomatis, atau silakan penuhi secara manual di bawah."
+    },
+    "view": {
+      "label": "Tampilkan produk",
+      "product": "Produk",
+      "awb": "Per AWB"
+    },
+    "card": {
+      "inc": "Tambah satu",
+      "dec": "Kurangi satu",
+      "fill": "Penuhi"
+    },
+    "awb": {
+      "title": "AWB {{awb}}",
+      "none": "Tanpa AWB"
+    },
+    "details": {
+      "title": "Detail Sesi",
+      "orders": "Pesanan",
+      "products": "Produk",
+      "racks": "Rak"
+    },
+    "orders": {
+      "title": "Pesanan",
+      "line": "Centang pesanan yang sudah terpenuhi, lalu tandai dikemas",
+      "awb": "AWB",
+      "leftOut": "Tidak ikut diambil — belum Dikonfirmasi",
+      "checkAll": "Centang semua yang terpenuhi",
+      "check": "Centang pesanan {{id}}",
+      "open": "Buka pesanan {{id}}",
+      "setPacked_one": "Tandai {{count}} Pesanan Dikemas",
+      "setPacked_other": "Tandai {{count}} Pesanan Dikemas"
+    },
+    "nothing": {
+      "title": "Tidak ada yang perlu diambil",
+      "hint": "Tidak ada pesanan Dikonfirmasi di sini — tidak ada yang menunggu diambil."
+    },
+    "notFound": {
+      "title": "Tidak ada pesanan untuk diambil",
+      "hint": "Tidak ada pesanan ini yang dikirim dari gudang ini."
+    },
+    "toast": {
+      "packed_one": "{{count}} pesanan ditandai dikemas",
+      "packed_other": "{{count}} pesanan ditandai dikemas"
+    },
+    "state": {
+      "waiting": "Menunggu",
+      "partial": "Sebagian",
+      "picked": "Diambil"
     }
   }
 }

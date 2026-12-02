@@ -31,7 +31,7 @@ import { AtAll, WAREHOUSE, rowOf, setUp, tr } from "./pickStationKit";
 //   | OnAPhone                       | a block's badge opens it; the popup fits the screen                            |
 
 const meta = {
-  title: "Pages/Warehouse/PickQueuePage/StatusPopup",
+  title: "Pages/Warehouse Order/List/StatusPopup",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: setUp,

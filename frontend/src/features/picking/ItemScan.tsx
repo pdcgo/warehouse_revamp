@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Button, Card, Flex, Icon, Stack, Table, Text, chakra } from "@chakra-ui/react";
@@ -8,13 +8,11 @@ import type { OrderItem } from "../../gen/warehouse/selling/v1/order_pb";
 import { useIsMobile } from "../../layouts/shell";
 import { ScanInput } from "./ScanInput";
 import type { ScanCodes } from "./scanCodes";
-import { NotImplemented } from "../pending/NotImplemented";
-import { beep } from "../../lib/beep";
-// The barcode mark stays in the order pick page's pending list: that page's summary strip counts it too.
-import { PICK_ORDER_PENDING } from "./pending";
+import { useItemScan } from "./useItemScan";
 
-// THE ITEM SCANS LIVE ON THE PAGE (the-item-scans-live-on-the-page) — the same page the label opened, below the racks the
-// walk read (the-pick-page-opens-first-by-the-label). Back at the table, every item is scanned:
+// THE ITEM SCANS LIVE ON THE PAGE (the-item-scans-live-on-the-page) — a card of the lines to scan, each counted up to
+// its quantity, and Set Picked once every line is exact. The count is `useItemScan`'s — the rules every pick page scans
+// by:
 //
 //   a scan     counts its line up to the ordered quantity — an item not on the order, or one too many, is refused
 //              with the wrong sound
@@ -23,18 +21,11 @@ import { PICK_ORDER_PENDING } from "./pending";
 //              shipment requested → its own picked (*Set Picked*) — `step` says which (the-picked-status-is-renamed-
 //              packed-inside-too renamed the ORDER's status only)
 //
-// ⚠ PRODUCTS HAVE NO BARCODE (`barcode`, parked by the owner): an item is matched by its product code.
+// ⚠ PRODUCTS HAVE NO BARCODE (`barcode`, parked by the owner): an item is matched by its product code, now or former.
 //
-// A PRODUCT'S FORMER CODES STILL FIND IT (backlog #152 — a-team-code-change-recomposes-its-product-codes, its 🔄 *an old
-// sticker scanned before the reprint*, owner Q1 "A"): a scan (trimmed, case-insensitive, whole) matches a line by the
-// line's own code — kept as it was written (🔄 *past lines keep their code*) — the line product's code NOW, or any code
-// that product carried before (`codes`, read once by the page). So an order placed before the team's code changed takes
-// the new sticker, and one placed after takes a unit still wearing the old one; a code of another product stays unknown.
-// A code two lines' products both answer fills the first of them still short, then the next — the rule for one product on
-// two lines.
-//
-// SHARED BY BOTH PICK PAGES — the order's (pages/pick-order) and the custom shipment's (pages/custom-shipment-pick,
-// which reuses it as it is) — so it lives in features/picking, not under one page (CLAUDE.md: a component two pages use).
+// THE CUSTOM SHIPMENT'S PICK PAGE (pages/custom-shipment-pick) draws this card as it is. The order's pick page lists
+// its products with their racks and counts them in the same rows (the-pick-page-takes-any-number-of-orders), on the
+// same hook — so the two scan by one rule.
 //
 // THE PICK STATION'S ONE TABLE (the-pick-station-prototype-is-accepted, point 1 *one table*): given `racks`, the lines are
 // drawn as ONE table — *Produk · Jml · Rak · Dipindai* — with the item field under it (a phone stacks each line, its racks
@@ -51,7 +42,7 @@ export function ItemScan({
   ownButton = true,
   onComplete,
 }: {
-  /** The order's lines — the detail read carries them. */
+  /** The lines — the detail read carries them. */
   items: OrderItem[];
   /** Each line product's code now and former codes, by product id (readScanCodes) — absent: the line's own code alone. */
   codes?: ScanCodes;
@@ -73,13 +64,7 @@ export function ItemScan({
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  const [counts, setCounts] = useState<Map<string, number>>(new Map());
-  const [problem, setProblem] = useState("");
-
-  const complete = useMemo(
-    () => items.length > 0 && items.every((item) => (counts.get(String(item.id)) ?? 0) === item.quantity),
-    [items, counts],
-  );
+  const { have, complete, accepted, problem, scan } = useItemScan(items, codes);
 
   // EVERY LINE EXACT → the caller hears it once (a count never goes down, so `complete` turns true one time).
   const completeNow = useRef(onComplete);
@@ -89,42 +74,6 @@ export function ItemScan({
   useEffect(() => {
     if (complete) completeNow.current?.();
   }, [complete]);
-
-  // Every code each line takes, folded once: its own, then its product's code now and former codes.
-  const accepted = useMemo(
-    () =>
-      new Map(
-        items.map((item) => [
-          String(item.id),
-          [...new Set([item.productCode, ...(codes?.get(item.productId) ?? [])].map((code) => code.toLowerCase()))],
-        ]),
-      ),
-    [items, codes],
-  );
-
-  function scan(code: string) {
-    const wanted = code.trim().toLowerCase();
-    // A product listed on two lines — or a code two lines' products answer — fills the first one still short, then the next.
-    const lines = items.filter((line) => accepted.get(String(line.id))?.includes(wanted));
-
-    if (lines.length === 0) {
-      beep("wrong");
-      setProblem(t("picking.scan.unknown", { code }));
-      return;
-    }
-
-    const line = lines.find((item) => (counts.get(String(item.id)) ?? 0) < item.quantity);
-
-    if (!line) {
-      beep("wrong");
-      setProblem(t("picking.scan.over", { name: lines[0]!.name }));
-      return;
-    }
-
-    beep("fulfilled");
-    setProblem("");
-    setCounts((prev) => new Map(prev).set(String(line.id), (prev.get(String(line.id)) ?? 0) + 1));
-  }
 
   const setButton = ownButton && (
     <Button
@@ -149,9 +98,9 @@ export function ItemScan({
   // THE STATION'S ONE TABLE — each line once: what, how many, where to walk, how many scanned. The same testids and data
   // attributes as the list below, so a scan reads the same on both.
   if (racks) {
-    const scanned = (have: number, item: OrderItem, exact: boolean) => (
+    const scanned = (count: number, item: OrderItem, exact: boolean) => (
       <Badge colorPalette={exact ? "success" : "gray"} variant="subtle" size="lg">
-        {have} / {item.quantity}
+        {count} / {item.quantity}
       </Badge>
     );
     const lineData = (item: OrderItem, exact: boolean) => ({
@@ -167,8 +116,8 @@ export function ItemScan({
         {isMobile ? (
           <Stack gap="1" data-testid="pick-scan-lines">
             {items.map((item) => {
-              const have = counts.get(String(item.id)) ?? 0;
-              const exact = have === item.quantity;
+              const count = have(item);
+              const exact = count === item.quantity;
 
               return (
                 <Flex
@@ -190,7 +139,7 @@ export function ItemScan({
                     </Text>
                     {racks(item)}
                   </Stack>
-                  {scanned(have, item, exact)}
+                  {scanned(count, item, exact)}
                 </Flex>
               );
             })}
@@ -207,8 +156,8 @@ export function ItemScan({
             </Table.Header>
             <Table.Body>
               {items.map((item) => {
-                const have = counts.get(String(item.id)) ?? 0;
-                const exact = have === item.quantity;
+                const count = have(item);
+                const exact = count === item.quantity;
 
                 return (
                   <Table.Row key={String(item.id)} bg={exact ? "success.subtle" : undefined} {...lineData(item, exact)}>
@@ -220,7 +169,7 @@ export function ItemScan({
                     </Table.Cell>
                     <Table.Cell textAlign="end">{item.quantity}</Table.Cell>
                     <Table.Cell>{racks(item)}</Table.Cell>
-                    <Table.Cell textAlign="end">{scanned(have, item, exact)}</Table.Cell>
+                    <Table.Cell textAlign="end">{scanned(count, item, exact)}</Table.Cell>
                   </Table.Row>
                 );
               })}
@@ -257,12 +206,11 @@ export function ItemScan({
             </Text>
           </Flex>
 
-          <Flex align="center" gap="1">
-            <Text fontSize="sm" color="fg.muted">
-              {step === "packed" ? t("picking.scan.helpPacked") : t("picking.scan.help")}
-            </Text>
-            <NotImplemented list={PICK_ORDER_PENDING} id="barcode" />
-          </Flex>
+          {/* A scan is matched against the SKU — what the QR on a restock's sticker carries — so nothing here is marked
+              unbuilt (the-scan-matches-the-sku). */}
+          <Text fontSize="sm" color="fg.muted">
+            {step === "packed" ? t("picking.scan.helpPacked") : t("picking.scan.help")}
+          </Text>
 
           <ScanInput onScan={scan} testId="pick-scan-input" label={t("picking.scan.title")} />
 
@@ -274,8 +222,8 @@ export function ItemScan({
 
           <Stack gap="1" data-testid="pick-scan-lines">
             {items.map((item) => {
-              const have = counts.get(String(item.id)) ?? 0;
-              const exact = have === item.quantity;
+              const count = have(item);
+              const exact = count === item.quantity;
 
               return (
                 <Flex
@@ -301,7 +249,7 @@ export function ItemScan({
                     </Text>
                   </Stack>
                   <Badge colorPalette={exact ? "success" : "gray"} variant="subtle" size="lg">
-                    {have} / {item.quantity}
+                    {count} / {item.quantity}
                   </Badge>
                 </Flex>
               );

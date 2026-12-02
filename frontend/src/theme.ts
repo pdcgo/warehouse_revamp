@@ -213,6 +213,11 @@ const customConfig = defineConfig({
     //   pop     a count that changed — the phone's Filter button — a little overshoot, so a pick in the sheet is felt
     //           (owner: *"ada saran untuk animasi di filter?"*, `a-filter-answers-as-it-changes`)
     //
+    // And ONE THAT LOOPS: `pulse-ring`, a round ground's ring swelling out and fading, over and over — something
+    // LISTENING, the pick page's scanner (owner: *"iconnya ada bg dengan bg animasi pulse"*,
+    // `the-scan-hint-pulses-under-the-products-line`). Like a spinner it never stops on its own, so it is for a state
+    // that lasts, never for a change; a device that asks for less motion stops it with the rest (globalCss).
+    //
     // ⚠ PLAYED ON MOUNT, NEVER ON A REFRESH. Every read refetches (HARD RULE 10), so anything that animated on new
     // data would flicker all day. An element animates when it appears; a refetch keeps it mounted, and it stays still.
     // `key` a container on what the person CHANGED (the view, the warehouse) to replay `swap` on purpose.
@@ -246,6 +251,14 @@ const customConfig = defineConfig({
           animationTimingFunction: "ease-out",
         },
       },
+      "pulse-ring": {
+        value: {
+          animationName: "pulse-ring",
+          animationDuration: "1.6s",
+          animationTimingFunction: "cubic-bezier(0, 0, 0.2, 1)",
+          animationIterationCount: "infinite",
+        },
+      },
     },
     keyframes: {
       // Grows past its size and settles — `pop`'s.
@@ -253,6 +266,11 @@ const customConfig = defineConfig({
         "0%": { scale: "0.6" },
         "60%": { scale: "1.15" },
         "100%": { scale: "1" },
+      },
+      // Swells out from its ground and fades, then starts again — `pulse-ring`'s.
+      "pulse-ring": {
+        "0%": { scale: "1", opacity: "0.5" },
+        "80%, 100%": { scale: "1.9", opacity: "0" },
       },
       // A section a nav click landed on — a soft tint of the main tone comes up and fades, once; no ring (owner: *"ga perlu
       // border, jangan terlalu mencolok"*, a-nav-jump-blinks-where-it-lands).

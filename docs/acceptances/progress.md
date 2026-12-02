@@ -156,20 +156,16 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-21
 
-- `selling:all` · `warehouse:all` wants to know where the money is · [open menu `Accounts ▸ Accounts`](financial_account/account.md#accounts) (6 thens: ✅ 6)
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to add an account · [create account](financial_account/account.md#set-up) (3 thens: ✅ 1, ⬜ 2)
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to add an account · [call API `FinancialAccountService/FinancialAccountCreate`](financial_account/account.md#set-up) (6 thens: ⬜ 6)
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to fix an account's details · [edit account](financial_account/account.md#set-up) (1 then: ✅ 1)
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to close an account · [archive account](financial_account/account.md#set-up) (2 thens: ✅ 1, ⬜ 1)
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to use a closed account again · [restore account](financial_account/account.md#set-up) (1 then: ✅ 1)
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to choose which accounts pay · [mark operational](financial_account/account.md#set-up) (3 thens: ✅ 1, ⬜ 2)
-- `selling:owner` · `selling:admin` wants to name where a withdrawal landed · [set account](financial_account/account.md#set-up) (1 then: ✅ 1)
-- `selling:owner` · `selling:admin` wants to name where a withdrawal landed · [call API `FinancialAccountService/FinancialAccountIdentify`](financial_account/account.md#set-up) (2 thens: ⬜ 2)
-- `selling:owner` · `selling:admin` wants to name where a withdrawal landed · [call API `SettlementWriteService/SettlementPost`](financial_account/account.md#set-up) (3 thens: ⬜ 3)
-- `selling:owner` · `selling:admin` wants a shop's withdrawals to land in an account · [point a shop here](financial_account/account.md#set-up) (2 thens: ✅ 1, ⬜ 1)
-- `selling:cs` · `warehouse:staff` wants to add an account · [create account](financial_account/account.md#set-up) (3 thens: ✅ 1, ⬜ 2)
-- `selling:all` · `warehouse:all` wants to read an account's rows · [open account](financial_account/account.md#account) (4 thens: ✅ 1, ⬜ 3)
-- `selling:all` wants to read an account's rows · [call API `FinancialAccountService/FinancialAccountLogList`](financial_account/account.md#account) (1 then: ⬜ 1)
+- `selling:all` · `warehouse:all` wants to know where the money is · [open menu `Accounts ▸ Accounts`](financial_account/account.md#account-list) (30 thens: ✅ 30)
+- `selling:owner` wants to add an account · [open menu `Accounts ▸ Accounts` · action: `New Account`](financial_account/account.md#create-account) (0 thens: )
+- `selling:owner` wants to fix an account's details · [open menu `Accounts ▸ Accounts` · action: `Edit`](financial_account/account.md#account-actions) (0 thens: )
+- `selling:owner` wants to close an account · [open menu `Accounts ▸ Accounts` · action: `Archive`](financial_account/account.md#account-actions) (0 thens: )
+- `selling:owner` wants to use a closed account again · [open menu `Accounts ▸ Accounts` · action: `Restore`](financial_account/account.md#account-actions) (0 thens: )
+- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Mark Operational`](financial_account/account.md#account-actions) (0 thens: )
+- `selling:owner` wants to name where a withdrawal landed · [open menu `Accounts ▸ Accounts` · action: `Set Account`](financial_account/account.md#account-actions) (0 thens: )
+- `selling:owner` wants a shop's withdrawals to land in an account · [open menu `Accounts ▸ Accounts` · action: `Point a Shop`](financial_account/account.md#account-actions) (0 thens: )
+- `selling:cs` wants to add an account · [open menu `Accounts ▸ Accounts`](financial_account/account.md#create-account) (30 thens: ✅ 30)
+- `selling:owner` wants to read an account's rows · [open menu `Accounts ▸ Accounts` · action: open `Account 1`](financial_account/account.md#account-detail) (0 thens: )
 - `selling:owner` · `selling:admin` · `warehouse:owner` wants to move money between accounts · [transfer](financial_account/transfer.md) (7 thens: ✅ 2, ⬜ 5)
 - `selling:owner` · `selling:admin` · `warehouse:owner` wants to move money between accounts · [call API `FinancialAccountService/FinancialAccountTransfer`](financial_account/transfer.md) (6 thens: ⬜ 6)
 - `selling:owner` · `selling:admin` · `warehouse:owner` wants to move money between accounts · [call API `FinancialAccountService/FinancialAccountList`](financial_account/transfer.md) (1 then: ⬜ 1)
@@ -208,7 +204,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-24
 
-- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to choose which accounts pay · [unmark operational](financial_account/account.md#set-up) (3 thens: ✅ 1, ⬜ 2)
+- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Unmark Operational`](financial_account/account.md#account-actions) (0 thens: )
 - `selling:all` wants to move stock to another warehouse · [create transfer](inventory/warehouse_transfer.md#create) (3 thens: ✅ 2, ⬜ 1)
 - `selling:all` wants to move stock to another warehouse · [call API `WarehouseTransferService/WarehouseTransferCreate`](inventory/warehouse_transfer.md#create) (9 thens: ⬜ 9)
 - `selling:all` wants to record the shipping cost · [edit transfer cost](inventory/warehouse_transfer.md#create) (2 thens: ✅ 1, ⬜ 1)
@@ -305,5 +301,13 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-30
 
-- `selling:all` · `warehouse:all` wants to know where the money is · [call API `FinancialAccountService/FinancialAccountOverview`](financial_account/account.md#accounts) (3 thens: ⬜ 3)
-- `selling:all` · `warehouse:all` wants to know where the money is · [call API `FinancialAccountService/FinancialAccountList`](financial_account/account.md#accounts) (7 thens: ⬜ 7)
+- `selling:all` · `warehouse:all` wants to know where the money is · [call API `FinancialAccountService/FinancialAccountOverview`](financial_account/account.md#account-list) (3 thens: ⬜ 3)
+- `selling:all` · `warehouse:all` wants to know where the money is · [call API `FinancialAccountService/FinancialAccountList`](financial_account/account.md#account-list) (7 thens: ⬜ 7)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` · `selling:cs` · `warehouse:staff` wants to add an account · [call API `FinancialAccountService/FinancialAccountCreate`](financial_account/account.md#create-account) (8 thens: ⬜ 8)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to fix an account's details · [call API `FinancialAccountService/FinancialAccountUpdate`](financial_account/account.md#account-actions) (1 then: ⬜ 1)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to close an account · [call API `FinancialAccountService/FinancialAccountArchive`](financial_account/account.md#account-actions) (2 thens: ⬜ 2)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to use a closed account again · [call API `FinancialAccountService/FinancialAccountRestore`](financial_account/account.md#account-actions) (1 then: ⬜ 1)
+- `selling:owner` · `selling:admin` · `warehouse:owner` · `warehouse:admin` wants to choose which accounts pay · [call API `FinancialAccountService/FinancialAccountOperationalSet`](financial_account/account.md#account-actions) (2 thens: ⬜ 2)
+- `selling:owner` · `selling:admin` wants to name where a withdrawal landed · [call API `FinancialAccountService/FinancialAccountIdentify`](financial_account/account.md#account-actions) (2 thens: ⬜ 2)
+- `selling:owner` · `selling:admin` wants a shop's withdrawals to land in an account · [call API `FinancialAccountService/FinancialAccountShopSet`](financial_account/account.md#account-actions) (2 thens: ⬜ 2)
+- `selling:all` · `warehouse:all` wants to read an account's rows · [call API `FinancialAccountService/FinancialAccountLogList`](financial_account/account.md#account-detail) (5 thens: ⬜ 5)

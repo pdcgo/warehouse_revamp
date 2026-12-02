@@ -12,7 +12,8 @@ import { PickQueuePage } from "../index";
 // At most ONE button at the row's right end — the crew's next step, a short label, the full name in its tooltip — then
 // a ⋯ opening every action (owner, 2026-12-01: *"three dot in right is better than right click"*; a right-click on the
 // row opens the same menu as a shortcut); on a phone the block keeps the button and its ⋯ opens the same menu as a bottom
-// sheet. The row's own click still opens the order's pick page, so Buka Daftar Ambil left.
+// sheet. The row's own click opens the order's page (/warehouse-orders/:id/detail), so Buka Daftar Ambil — the one pick
+// page with this order (the-pick-page-takes-any-number-of-orders) — closes the menu's plain items.
 //
 //   Gudang Pusat (11), tab Semua      the button          the menu
 //   101 Perlu konfirmasi              Konfirmasi          Pindah ke Dikonfirmasi · Cetak Resi
@@ -45,7 +46,7 @@ const DESKTOP = { viewport: { value: "desktop1440" } };
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
-  title: "Pages/Warehouse/PickQueuePage/RowActions",
+  title: "Pages/Warehouse Order/List/RowActions",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {
@@ -131,12 +132,13 @@ export const RightClickOpensTheRowsMenu: Story = {
       "pick-queue-find-105",
       "pick-queue-print-105",
       "pick-queue-tags-105",
+      "pick-queue-open-105",
       "pick-queue-row-menu-105-rule",
       "pick-queue-move-105-toConfirm",
     ]);
     await expect(isRed(within(menu).getByTestId("pick-queue-move-105-toConfirm"))).toBe(true);
     await expect(isRed(within(menu).getByTestId("pick-queue-find-105"))).toBe(false);
-    await expect(within(menu).queryByTestId("pick-queue-open-105")).toBeNull();
+    await expect(within(menu).getByTestId("pick-queue-open-105")).toHaveTextContent("Open Pick List");
     await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
 
     // Back to To Confirm opens the page's reason dialog — beside the rows, so the order still does not open.
@@ -162,6 +164,7 @@ export const NoLabelFileNoButton: Story = {
       "pick-queue-row-menu-104-title",
       "pick-queue-print-104",
       "pick-queue-tags-104",
+      "pick-queue-open-104",
       "pick-queue-row-menu-104-rule",
       "pick-queue-move-104-toConfirm",
     ]);
@@ -213,7 +216,12 @@ export const AMonitorKeepsOnlyWhatReads: Story = {
     await expect(canvas.queryByTestId("pick-queue-step-105")).toBeNull();
     await expect(canvas.getByTestId("pick-queue-step-103")).toHaveTextContent("Print Label");
     const { menu } = await rightClickRow(canvas.getByTestId("pick-queue-row-105"), "pick-queue-row-menu-105");
-    await expect(rowMenuOrder(menu)).toEqual(["pick-queue-row-menu-105-title", "pick-queue-find-105", "pick-queue-print-105"]);
+    await expect(rowMenuOrder(menu)).toEqual([
+      "pick-queue-row-menu-105-title",
+      "pick-queue-find-105",
+      "pick-queue-print-105",
+      "pick-queue-open-105",
+    ]);
   },
 };
 
@@ -233,7 +241,13 @@ export const PhoneBlockButtonAndSheet: Story = {
 
     const sheet = await openRowSheet(within(block).getByTestId("pick-queue-actions-101"), "pick-queue-row-menu-101");
     await expect(within(sheet).getByTestId("pick-queue-row-menu-101-title")).toHaveTextContent("Order #101");
-    await expect(rowMenuOrder(sheet)).toEqual(["pick-queue-row-menu-101-title", "pick-queue-move-101-confirm", "pick-queue-print-101", "pick-queue-tags-101"]);
+    await expect(rowMenuOrder(sheet)).toEqual([
+      "pick-queue-row-menu-101-title",
+      "pick-queue-move-101-confirm",
+      "pick-queue-print-101",
+      "pick-queue-tags-101",
+      "pick-queue-open-101",
+    ]);
     await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
     for (const b of canvasElement.querySelectorAll<HTMLElement>("[data-testid^='pick-queue-block-']")) {
@@ -256,6 +270,7 @@ export const TheDotsOpenTheSameMenu: Story = {
       "pick-queue-find-105",
       "pick-queue-print-105",
       "pick-queue-tags-105",
+      "pick-queue-open-105",
       "pick-queue-row-menu-105-rule",
       "pick-queue-move-105-toConfirm",
     ]);

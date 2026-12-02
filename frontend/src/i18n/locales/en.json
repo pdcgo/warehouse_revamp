@@ -3411,8 +3411,8 @@
       "product": "Product",
       "qty": "Qty",
       "shelf": "Shelf",
-      "unplaced": "Unplaced",
-      "noRecordedShelf": "No recorded shelf",
+      "unplaced": "Processing",
+      "noRecordedShelf": "None",
       "scanned": "Scanned"
     },
     "action": {
@@ -3568,10 +3568,7 @@
       "setPacked": "Mark Packed"
     },
     "pending": {
-      "barcode": {
-        "label": "Barcode",
-        "reason": "Products have no barcode yet, so the item scan matches each item's product code."
-      }
+      "barcode": {}
     }
   },
   "batches": {
@@ -4309,6 +4306,7 @@
     },
     "tab": {
       "toConfirm": "To confirm",
+      "packed": "Packed",
       "all": "All"
     },
     "filter": {
@@ -4340,6 +4338,7 @@
       "noReceipt": "No Receipt File",
       "select": "Select order {{id}}",
       "selectAll": "Select every order on this page",
+      "detail": "Order Detail",
       "confirmShort": "Confirm",
       "menuTitle": "Order #{{id}}"
     },
@@ -4429,6 +4428,13 @@
       },
       "forceBodyMany_one": "{{count}} order becomes Packed without its items scanned. Its history records forced, no scan by {{who}}.",
       "forceBodyMany_other": "{{count}} orders become Packed without their items scanned. Each order's history records forced, no scan by {{who}}."
+    },
+    "pending": {
+      "packed": {
+        "label": "Packed step",
+        "reason": "Orders have no Packed status yet — a packed parcel is still counted under Picked, and nothing moves an order into this step.",
+        "conflict": "the business status diagram has no packed status: packing happens, but the order goes from Picked straight to Handed over."
+      }
     }
   },
   "settlementImports": {
@@ -6699,6 +6705,91 @@
         "courier": "courier"
       },
       "pickProduct": "Search a product by name or code"
+    }
+  },
+  "warehouseOrderDetail": {
+    "section": {
+      "items": "Items",
+      "info": "Info"
+    },
+    "itemsLine_one": "{{count}} unit goes in this parcel — and the rack it was taken from",
+    "itemsLine_other": "{{count}} units go in this parcel — and the racks each was taken from",
+    "orderRef": "Order ID",
+    "team": "Team",
+    "shopRef": "Shop #{{id}}",
+    "courier": "Courier",
+    "labelFile": "Label file",
+    "infoMore": "Show More",
+    "infoLess": "Show Less"
+  },
+  "warehousePick": {
+    "progress": {
+      "label": "Picking progress",
+      "value": "{{done}} / {{total}} items"
+    },
+    "summary": {
+      "total": "Total",
+      "totalNote": "Items to pick",
+      "picked": "Picked",
+      "pickedNote": "Scanned or counted by hand",
+      "remaining": "Remaining",
+      "remainingNote": "Still to take",
+      "unplaced": "Unplaced",
+      "unplacedNote": "Items with no rack to walk to"
+    },
+    "products": {
+      "title": "Products",
+      "line": "The products to pick in this session",
+      "lineAwb": "Each order's products, under its AWB",
+      "scan": "Scan the QR code on a product to fill it in automatically, or fill it in by hand below."
+    },
+    "view": {
+      "label": "Show the products",
+      "product": "Products",
+      "awb": "By AWB"
+    },
+    "card": {
+      "inc": "Add one",
+      "dec": "Remove one",
+      "fill": "Fill"
+    },
+    "awb": {
+      "title": "AWB {{awb}}",
+      "none": "No AWB"
+    },
+    "details": {
+      "title": "Session Details",
+      "orders": "Orders",
+      "products": "Products",
+      "racks": "Racks"
+    },
+    "orders": {
+      "title": "Orders",
+      "line": "Tick a fulfilled order, then mark it packed",
+      "awb": "AWB",
+      "leftOut": "Not on this pick — not Confirmed",
+      "checkAll": "Tick every fulfilled order",
+      "check": "Tick order {{id}}",
+      "open": "Open order {{id}}",
+      "setPacked_one": "Mark {{count}} Order Packed",
+      "setPacked_other": "Mark {{count}} Orders Packed"
+    },
+    "nothing": {
+      "title": "Nothing to pick",
+      "hint": "None of these orders is Confirmed — none is waiting to be picked."
+    },
+    "notFound": {
+      "title": "No order to pick",
+      "hint": "None of these orders ships from this warehouse."
+    },
+    "toast": {
+      "packed_one": "{{count}} order marked packed",
+      "packed_other": "{{count}} orders marked packed"
+    },
+    "state": {
+      "waiting": "Waiting",
+      "partial": "Partial",
+      "picked": "Picked"
     }
   }
 }

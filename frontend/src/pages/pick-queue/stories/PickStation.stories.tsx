@@ -51,7 +51,7 @@ import {
 //   | TheStationOnAPhone             | full screen, nothing past the edge                                                |
 
 const meta = {
-  title: "Pages/Warehouse/PickQueuePage/PickStation",
+  title: "Pages/Warehouse Order/List/PickStation",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: setUp,

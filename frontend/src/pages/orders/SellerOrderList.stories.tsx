@@ -11,16 +11,10 @@ import { OrdersPage } from "./index";
 
 // THE ORDER LIST AS THE SELLING TEAM SEES IT — Toko Melati, standing in front of the orders it took.
 //
-// One page component, two versions, because OrderList is read from BOTH ENDS (#151): `team_id` means
-// "the team you hold a role in", and the server matches it against the order's selling team OR its
-// warehouse. The warehouse's version of this same screen is in WarehouseOrderList.stories.tsx, and
-// the two files exist so the differences between them are pinned rather than described:
-//
-//   |                    | seller (Toko Melati)              | warehouse (Gudang Pusat)          |
-//   | ------------------ | --------------------------------- | --------------------------------- |
-//   | which rows         | the orders IT PLACED              | the orders SHIPPING FROM IT       |
-//   | the shop filter    | shown — a shop belongs to a team  | hidden — a warehouse holds none   |
-//   | the Drafts badge   | its half-typed orders             | 0 — a warehouse never types one   |
+// OrderList is read from BOTH ENDS (#151): `team_id` means "the team you hold a role in", and the server matches it
+// against the order's selling team OR its warehouse. A warehouse's orders are its own screen at `/warehouse-orders`
+// (Pages/Warehouse Order/List); a warehouse team that opens `/orders` is sent there (the-old-warehouse-list-is-retired,
+// the story `AWarehouseOnOrdersLandsOnItsList` below).
 //
 // The team is chosen by planting the current-team key before the providers mount (`asTeam`), which
 // is the same thing the team switcher does — the page itself has no prop for it, and should not.
@@ -33,6 +27,7 @@ const Routed = routedPage(
     marker("/orders/new", "at-order-create"),
     marker("/orders/:orderId", "at-order-detail"),
     marker("/order-drafts", "at-order-drafts"),
+    marker("/warehouse-orders", "at-warehouse-orders"),
   ],
   "/orders",
 );
@@ -102,6 +97,20 @@ export const Mobile: Story = {
 // THE SCOPE IS THE TEAM, whichever warehouse the goods leave from. A selling team's list is every
 // order it took and nothing else — another team's orders are not "not shown yet", they are not this
 // team's business at all.
+/**
+ * A WAREHOUSE ON `/orders` LANDS ON ITS OWN LIST (the-old-warehouse-list-is-retired) — the old warehouse list is gone; an
+ * old bookmark or a pasted link opens `/warehouse-orders` instead of a screen nobody maintains.
+ */
+export const AWarehouseOnOrdersLandsOnItsList: Story = {
+  beforeEach: asTeam(teams[0]!.id),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findByTestId("at-warehouse-orders")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("orders-table")).toBeNull();
+  },
+};
+
 export const ShowsEveryOrderThisTeamPlacedAndNobodyElses: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -51,15 +51,18 @@ export function usePickOrder(args: { warehouseId: bigint | undefined; orderId: b
   });
 }
 
-// THE BULK PICK LIST'S READ (the-bulk-pick-list-prototype-is-accepted): the ticked orders' lines, then where their takes
-// drew each line from — like the single pick page above, both in ONE query function, because a list of lines with no
+// THE PICK PAGE'S READ (the-pick-page-takes-any-number-of-orders) — one order or many: their lines, then where their
+// takes drew each line from and the codes the item scan takes, all in ONE query function, because a list of lines with no
 // racks (or racks with no lines) would send the crew walking with half the answer.
 //
-//   OrderPickLines      the orders that ship from this warehouse, in the asked order, with their takes and lines
+//   OrderPickLines      the orders that ship from this warehouse, in the asked order, with their status, takes and lines
 //   StockPickLocations  every take at once (`transactionIds`), one query on the server, each rack named by its take
+//   ProductCodesByIds   the codes — now and former — of the products of the Dikonfirmasi orders, the ones to scan
+//                       (backlog #152); asked beside the racks, not after them
 //
 // An order that took nothing (transaction 0) is asked no racks; its lines read as "no recorded shelf". With no take to
-// read, the second call is not made. The shops' names are labels and come from `useShopsByIds` beside it.
+// read, the racks are not asked; with nothing Dikonfirmasi, the codes are not. The shops' names are labels and come from
+// `useShopsByIds` beside it.
 export function useBulkPick(args: { warehouseId: bigint | undefined; ids: bigint[] }) {
   const { warehouseId, ids } = args;
 
@@ -69,13 +72,22 @@ export function useBulkPick(args: { warehouseId: bigint | undefined; ids: bigint
     queryFn: async () => {
       const { orders } = await orderClient.orderPickLines({ teamId: warehouseId!, orderIds: ids });
       const takes = [...new Set(orders.map((order) => order.transactionId).filter((id) => id > 0n))];
+      const scanned = [
+        ...new Set(
+          orders
+            .filter((order) => order.status === OrderStatus.PROCESSED)
+            .flatMap((order) => order.lines.map((line) => line.productId)),
+        ),
+      ];
 
-      const places =
+      const [places, codes] = await Promise.all([
         takes.length > 0
-          ? await inventoryClient.stockPickLocations({ warehouseId: warehouseId!, transactionIds: takes })
-          : { locations: [] };
+          ? inventoryClient.stockPickLocations({ warehouseId: warehouseId!, transactionIds: takes })
+          : Promise.resolve({ locations: [] }),
+        scanned.length > 0 ? readScanCodes(warehouseId!, scanned) : Promise.resolve<ScanCodes>(new Map()),
+      ]);
 
-      return { orders, locations: places.locations };
+      return { orders, locations: places.locations, codes };
     },
   });
 }

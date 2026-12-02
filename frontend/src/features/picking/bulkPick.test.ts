@@ -6,7 +6,7 @@ import { StockPickLocationSchema } from "../../gen/warehouse/inventory/v1/invent
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderPickSchema, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import type { BulkPickAnswer, BulkPickOrder } from "./bulkPick";
-import { BULK_PICK_MAX, bulkPickAnswerOf, bulkPickIdsOf, bulkPickPath, groupByOrder, groupByProduct } from "./bulkPick";
+import { BULK_PICK_MAX, bulkPickAnswerOf, bulkPickIdsOf, groupByOrder, groupByProduct, pickPath } from "./bulkPick";
 
 // THE BULK PICK LIST'S ARITHMETIC (the-bulk-pick-list-prototype-is-accepted): per product — the total over every order and each rack once
 // with its units summed, in walk order; per order — each line with ITS take's racks; units no take placed are counted,
@@ -15,6 +15,7 @@ import { BULK_PICK_MAX, bulkPickAnswerOf, bulkPickIdsOf, bulkPickPath, groupByOr
 function order(id: bigint, lines: [bigint, string, number][]): BulkPickOrder {
   return {
     id,
+    status: OrderStatus.PROCESSED,
     transactionId: 70_000n + id,
     shopName: "Melati Official",
     marketplace: Marketplace.SHOPEE,
@@ -133,7 +134,7 @@ describe("groupByOrder", () => {
 
 describe("the address", () => {
   it("round-trips the ids, dropping junk and repeats, at most fifty", () => {
-    expect(bulkPickPath([103n, 104n])).toBe("/warehouse-orders/bulk-pick?ids=103,104");
+    expect(pickPath([103n, 104n])).toBe("/warehouse-orders/pick?ids=103,104");
     expect(bulkPickIdsOf("?ids=103,x,104,103,0&view=order")).toEqual([103n, 104n]);
 
     const many = Array.from({ length: 60 }, (_, i) => BigInt(i + 1));
@@ -165,6 +166,7 @@ describe("the reads, as the page holds them", () => {
 
     expect(answer.orders.map((o) => o.id)).toEqual([104n, 103n]);
     expect(answer.orders[0]).toMatchObject({
+      status: OrderStatus.PROCESSED,
       transactionId: 70_104n,
       shopName: "Toko Lazada",
       marketplace: Marketplace.LAZADA,

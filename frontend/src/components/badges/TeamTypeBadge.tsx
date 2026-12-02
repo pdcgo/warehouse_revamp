@@ -49,13 +49,18 @@ export function teamTypeAvatar(type: TeamType | undefined): { bg: string; color:
 }
 
 export const description =
-  "A team's type (Warehouse / Selling / Root / Admin) as a badge in its standard colour, for light and dark mode.";
+  "A team's type (Warehouse / Selling / Root / Admin) as a badge in its standard colour, for light and dark mode. `label` puts other words in the type's colour — an order's side, *Gudang* / *Penjual*.";
 
 export interface TeamTypeBadgeProps extends Omit<BadgeProps, "bg" | "color" | "colorPalette" | "children"> {
   type?: TeamType;
+  /**
+   * Other words in the type's colour — an order note's or a timeline row's side, *Gudang* / *Penjual*
+   * (OrderSideBadge), so the colour mapping stays here and is never re-typed beside it.
+   */
+  label?: string;
 }
 
-export function TeamTypeBadge({ type, ...rest }: TeamTypeBadgeProps) {
+export function TeamTypeBadge({ type, label, ...rest }: TeamTypeBadgeProps) {
   const key = teamTypeKey(type);
 
   return (
@@ -65,7 +70,7 @@ export function TeamTypeBadge({ type, ...rest }: TeamTypeBadgeProps) {
       data-testid={`team-type-badge-${type ?? TeamType.UNSPECIFIED}`}
       {...rest}
     >
-      {teamTypeLabel(type)}
+      {label ?? teamTypeLabel(type)}
     </Badge>
   );
 }

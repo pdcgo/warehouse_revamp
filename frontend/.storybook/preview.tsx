@@ -520,6 +520,15 @@ const preview: Preview = {
           // page is mounted inside it.
           "Layouts",
           "Pages",
+          [
+            // THE WAREHOUSE'S ORDER SCREENS ARE ONE FOLDER (owner, the-warehouse-order-pages-share-one-folder), in the
+            // crew's order: the list it opens first, one order's page, then what it walks through — print, then pick, one
+            // page for any number of orders (the-pick-page-takes-any-number-of-orders). The returns' screens are not in it.
+            // Every other folder keeps its order after it.
+            "Warehouse Order",
+            ["List", "Detail", "Print Labels", "Pick", "*"],
+            "*",
+          ],
           // ⚠ THE WORKBENCH IS THE LIVE APP ONLY (owner). `src/legacy/` and `src/legacy_warehouse/` —
           // the two adopted UIs — used to carry ~185 story files of their own and had their own
           // sections here. They are a staging area, not a design system: nobody reviewed them in the

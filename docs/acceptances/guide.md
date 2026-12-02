@@ -119,10 +119,13 @@ given (or splits it into an `e2e` and a `unittest` test) where he wants.
 - **A filter has no `e2e`** — it is checked on the RPC that filters, as `unittest`. In the case it reads
   `filter <name>: <code>value</code>`: `filter search: <code>Account 1</code>`, `filter type: <code>digital wallet</code>`,
   a switch `filter operational only: <code>on</code>`.
+- **A form field in the case reads `<field>: <code>value</code>`**, its value highlighted: `type: <code>bank</code>`,
+  `opening: <code>Rp 500.000</code>`. A then that reads the fields back writes them the same way.
 - **Both are `<code>`**: `<code>e2e</code>`, `<code>selling:owner</code>`. Several roles share the line, a space between
   them — never ` · `.
 - **The when says what is done, then what it is done to**, with no `frontend:` or `call:` prefix. On the screen: a menu
-  by its English path (`open menu <code>Accounts ▸ Accounts</code>`). On the API: `call API` and the service and method
+  by its English path (`open menu <code>Accounts ▸ Accounts</code>`), and an action taken there on a line of its own,
+  by the button that starts it (`open menu <code>Accounts ▸ Accounts</code><br>action: <code>New Account</code>`). On the API: `call API` and the service and method
   as the proto names them (`call API <code>FinancialAccountService/FinancialAccountOverview</code>`).
 
 ```html
@@ -132,7 +135,7 @@ given (or splits it into an `e2e` and a `unittest` test) where he wants.
 <tr><td>2</td><td><code>unittest</code></td><td><code>selling:all</code> <code>warehouse:all</code><br>wants to know where the money is<ul><li><code>Account 1</code> Rp 1.000.000</li><li>…</li></ul></td><td>call API <code>FinancialAccountService/FinancialAccountOverview</code></td><td>total per type:<ul><li>bank Rp 1.000.000</li><li>…</li></ul></td><td>⬜ untested</td></tr>
 ```
 
-The column was laid first in [financial_account/account.md](financial_account/account.md#accounts), then in every table.
+The column was laid first in [financial_account/account.md](financial_account/account.md#account-list), then in every table.
 
 ## the-cheapest-test-proves-a-then
 

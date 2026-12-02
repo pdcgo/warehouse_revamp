@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { ArrowRight, PackageSearch, Printer, Tag, Undo2 } from "lucide-react";
+import { ArrowRight, ClipboardList, PackageSearch, Printer, Tag, Undo2 } from "lucide-react";
+
 
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import type { RowMenuItem } from "../../../components/chrome/RowMenu";
@@ -20,8 +21,9 @@ import { STEP_MOVES, isBack, stepLabelKey, stepOfStatus } from "../steps";
 //   Sudah diserahkan  —               Cari Paket · Cetak Resi
 //   Retur             —               Cetak Resi
 //
-// The row's click opens the order's pick page, so Buka Daftar Ambil left the menu; the Status badge's popup
-// (a-row-status-popup-offers-picked-two-ways) is its own.
+// Every menu ends its non-risky items with Buka Daftar Ambil (the one pick page with this order) — the row's click
+// opens the order's own page (the-warehouse-order-has-its-own-page, the-pick-page-takes-any-number-of-orders); the
+// Status badge's popup (a-row-status-popup-offers-picked-two-ways) is its own.
 //
 // ⚠ NEVER "Move to Packed": a confirmed order is packed on its pick page, after every line is scanned exact
 // (the-item-scans-live-on-the-page). A monitoring team (`canMove` false) gets no move at all, only what reads — Cetak
@@ -39,6 +41,8 @@ export interface OrderRowActs {
   onPrint: () => void;
   /** Opens the order's tag popup — given only when this person may tag the order (*Ubah Tag*). */
   onTags?: () => void;
+  /** Opens the pick page with this one order (the-pick-page-takes-any-number-of-orders) — absent: no such item. */
+  onOpen?: () => void;
 }
 
 /** The button's act for the order's step — the crew's next one; printing needs the label file. */
@@ -88,6 +92,12 @@ export function orderRowActs(
       onSelect: hasReceipt ? acts.onPrint : () => undefined,
     },
     ...(acts.onTags ? [{ id: "tags", label: t("orders.tags.editItem"), icon: Tag, testId: `pick-queue-tags-${id}`, onSelect: acts.onTags }] : []),
+    // BUKA DAFTAR AMBIL — the one pick page with this order (the-pick-page-takes-any-number-of-orders): the row's click
+    // opens the order's own page now (/warehouse-orders/:id/detail), so picking it is this item, the bar's Daftar Ambil,
+    // or a scanned label.
+    ...(acts.onOpen
+      ? [{ id: "open", label: t("warehouseOrders.row.open"), icon: ClipboardList, testId: `pick-queue-open-${id}`, onSelect: acts.onOpen }]
+      : []),
   ];
 
   const kind = stepOf(order, acts);
