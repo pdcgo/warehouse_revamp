@@ -11,7 +11,8 @@ import { LIST_META, NEW_HERE, rowOf } from "./stories/kit";
 //
 //   Access          a selling team turned away; a monitor reads, prints and exports — never moves
 //   Bulk Bar        the bar from the start; Hand Over takes the packed only; Export the ticked rows
-//   Change Step     a row's menu never offers packed, Change Step only Paksa Dikemas; back asks a reason; forward runs
+//   Change Step     a row's menu never offers packed, Change Step only Paksa Selesai Dikemas; back asks a reason; forward
+//                   runs
 //   Filters         the crew's filters, in the URL; the seller narrows; nothing matches says so
 //   Find Parcel     a wrong label is not it, the right one is a match
 //   Handover        mass and one by one; per courier; several on one label; a cancelled twin skipped
@@ -20,7 +21,7 @@ import { LIST_META, NEW_HERE, rowOf } from "./stories/kit";
 //   ReprintLabel    Cetak ulang label on the rows, its filter, the handover refusing it
 //   Rows            every column's fact, late is loud, copying stays, a row opens its pick page, no ⚠
 //   Scan Label      one opens, several listed, a cancelled twin skipped, none, only cancelled
-//   Tabs            the warehouse's steps counted; Retur — both, and only this warehouse's
+//   Tabs            the warehouse's steps counted, Dikemas then Selesai dikemas; Retur — both, and only this warehouse's
 //   Tags            the order's tags on the rows and their filter
 
 const meta = {

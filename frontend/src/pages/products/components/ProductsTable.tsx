@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fromHere } from "../../../lib/cameFrom";
 import { Badge, Box, Button, Flex, Icon, Portal, SimpleGrid, Stack, Table, Text, Tooltip } from "@chakra-ui/react";
-import { Archive, Lock, Package, Pencil, Plus, RotateCcw, SearchX, Trash2 } from "lucide-react";
+import { Archive, Lock, Package, Pencil, Plus, RotateCcw, SearchX, Tag, Trash2 } from "lucide-react";
 import { rpcError } from "../../../api/clients";
 import type { Product } from "../../../gen/warehouse/product/v1/product_pb";
 import { ProductStatus } from "../../../gen/warehouse/product/v1/product_pb";
@@ -33,9 +33,11 @@ import { formatRupiah, formatRupiahRange } from "../../../lib/money";
 import { PRESSABLE } from "../../../lib/motion";
 import { ProductLockControl } from "../../../features/products/ProductLock";
 import { QUIET_SALE_DAYS, STALE_STOCK_DAYS, daysAgo } from "../../../features/products/stockAge";
-import { useCanWrite } from "../../../features/team/TeamContext";
+import { useCanWrite, useTeam } from "../../../features/team/TeamContext";
 import { useScopedPath } from "../../../features/team/RootTeamScope";
 import { tagsOfProduct } from "../../../features/products/tags/productTags";
+import { ProductRowTagsPopup } from "../../../features/products/tags/ProductRowTags";
+import { mayTagProduct } from "../../../features/products/tags/tagQueries";
 import { RestockTagChips } from "../../../features/restock/RestockTagChips";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -471,6 +473,11 @@ export function ProductsTable({
   // beside the rows, never inside a row's button.
   const [lockEditing, setLockEditing] = useState<bigint | null>(null);
   const [confirming, setConfirming] = useState<{ kind: "archive" | "delete"; product: Product } | null>(null);
+  // Whose tags are open (the row menu's Ubah Tag, #235) — mounted once beside the rows, as the confirms are.
+  const [tagging, setTagging] = useState<{ id: bigint; open: boolean } | null>(null);
+  // Who may tag a row's product — the product page's own gate (its writers in the team that owns it, never a monitor).
+  const { current } = useTeam();
+  const mayTag = (product: Product) => mayTagProduct(current, writable, product);
 
   // THE TAGS ride on the rows (`ProductRowItem.tags`, the owning team's list — products-have-their-own-tag-list), and the
   // Tag filter narrows on the server inside the list's one count and page, so the pager counts the narrowed list.
@@ -610,23 +617,33 @@ export function ProductsTable({
 
   // A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208): a product has no
   // status step, so the row keeps no button. A live product: Ubah, Ubah Kunci (the lock's editor — the Kunci cell reads as
-  // plain text, no ✎ in it), then Arsipkan (risky: red, last, after a rule); an archived one: Keluarkan dari Arsip, then
-  // Hapus (red). On a desktop they open from the row's ⋯ (a right-click is the browser's own), on a phone from the
-  // block's ⋯ as a bottom sheet. None while the admin team monitors the team — no menu, no ⋯.
+  // plain text, no ✎ in it), Ubah Tag, then Arsipkan (risky: red, last, after a rule); an archived one: Keluarkan dari
+  // Arsip, Ubah Tag, then Hapus (red). On a desktop they open from the row's ⋯ (a right-click is the browser's own), on a
+  // phone from the block's ⋯ as a bottom sheet. None while the admin team monitors the team — no menu, no ⋯.
+  //
+  // UBAH TAG (#235, ubah-tag-is-in-every-tagged-lists-row-menu) — with the other edits, before the risky act: the product
+  // page's Tag box in the shared row-tag popup (ProductRowTags), only for whoever may tag the product (`mayTagProduct` —
+  // its writers in the owning team: not the team's CS), on a live or an archived product alike, as its page and the
+  // server tag either.
   //
   //   ┌ Produk SL-03-ANG-002 ┐
   //   │ ✎ Ubah               │   the product's form
   //   │ 🔒 Ubah Kunci         │   the lock's popover under the Kunci cell (a modal on a phone)
+  //   │ 🏷 Ubah Tag           │   the Tag box in a dialog (a bottom sheet on a phone)
   //   │ ──────────────────── │
   //   │ 🗄 Arsipkan           │   its confirm
   //   └──────────────────────┘
   function menuItems(product: Product): RowMenuItem[] {
     if (!writable) return [];
     const code = product.productCode;
+    const tags: RowMenuItem[] = mayTag(product)
+      ? [{ id: "tags", label: t("products.tags.editItem"), icon: Tag, testId: `edit-tags-${code}`, onSelect: () => setTagging({ id: product.id, open: true }) }]
+      : [];
 
     if (isArchived) {
       return [
         { id: "restore", label: t("products.restore"), icon: RotateCcw, testId: `restore-${code}`, onSelect: () => void restore(product) },
+        ...tags,
         // DELETE confirms: it cannot be undone. Refused for a product with any history.
         { id: "delete", label: t("products.delete"), icon: Trash2, testId: `delete-${code}`, danger: true, onSelect: () => setConfirming({ kind: "delete", product }) },
       ];
@@ -641,11 +658,15 @@ export function ProductsTable({
         onSelect: () => navigate(to(`/products/${product.id}/edit`), { state: fromHere(location) }),
       },
       { id: "lock", label: t("products.lock.edit"), icon: Lock, testId: `edit-lock-${code}`, onSelect: () => setLockEditing(product.id) },
+      ...tags,
       { id: "archive", label: t("products.archive"), icon: Archive, testId: `archive-${code}`, danger: true, onSelect: () => setConfirming({ kind: "archive", product }) },
     ];
   }
 
   const menuTitle = (product: Product) => t("products.rowMenuTitle", { code: product.productCode });
+  // The product whose tags are open — looked up on the page as it stands, so a row a Tag filter drops at the re-read takes
+  // its popup with it.
+  const taggedProduct = tagging ? products.find((product) => product.id === tagging.id) : undefined;
 
   function list() {
     if (products.length === 0 && !error) {
@@ -957,6 +978,19 @@ export function ProductsTable({
           message={t("products.deleteDialog.message", { productCode: confirming.product.productCode })}
           confirmLabel={t("products.deleteDialog.confirmLabel")}
           onConfirm={() => remove(confirming.product)}
+        />
+      )}
+      {/* UBAH TAG (#235): the product page's Tag box in the shared row-tag shell — a dialog as the menu's other edits open,
+          a bottom sheet on a phone. Mounted beside the rows, so it names the row's ⋯ for the focus to go back to. */}
+      {taggedProduct && tagging && (
+        <ProductRowTagsPopup
+          key={String(taggedProduct.id)}
+          product={taggedProduct}
+          rowRef={taggedProduct.productCode}
+          phone={isMobile}
+          open={tagging.open}
+          onOpenChange={(open) => setTagging({ id: taggedProduct.id, open })}
+          returnFocus={() => document.querySelector<HTMLElement>(`[data-testid="product-actions-${taggedProduct.productCode}"]`)}
         />
       )}
     </Stack>

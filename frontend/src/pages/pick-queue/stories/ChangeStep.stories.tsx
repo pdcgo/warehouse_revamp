@@ -83,7 +83,7 @@ export const GoingBackAsksForAReason: Story = {
   },
 };
 
-/** A move runs for real, through OrderStatusChange: Perlu konfirmasi → Dikonfirmasi. */
+/** A move runs for real, through OrderStatusChange: Perlu konfirmasi → Dikemas. */
 export const AForwardStepRunsForReal: Story = {
   play: async ({ canvasElement }) => {
     const order = NEW_HERE[0]!;
@@ -94,6 +94,6 @@ export const AForwardStepRunsForReal: Story = {
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
 
-    await expect(await screen.findByText(/Moved to Confirmed/)).toBeInTheDocument();
+    await expect(await screen.findByText(/Moved to Packing/)).toBeInTheDocument();
   },
 };

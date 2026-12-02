@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -90,16 +90,8 @@ import { OrderTagFilter } from "../../features/orders/tags/OrderTagFilter";
 import { NO_TAGS, TAGS_CODEC, tagsOfOrder } from "../../features/orders/tags/orderTags";
 import { NO_ORDER_TAGS, mayTagOrder, useOrderTagCatalogue } from "../../features/orders/tags/tagQueries";
 import { OrderRowTagsPopup } from "../../features/orders/tags/OrderRowTags";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
-import { WAREHOUSE_ORDERS_PENDING } from "./pending";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// SELESAI DIKEMAS stands after Sudah diambil — a tab with no status, switched off (the-packed-step-is-shown-ahead-of-its-
-// status). Its value is no `step` the URL can hold: TAB_CODEC reads only the real tabs.
-const PACKED_AFTER = "packed";
-const PACKED_TAB = "packedDone";
 
 // Every tab is a status (or two) now, so any of them is read back from the URL — Retur included
 // (the-warehouse-list-has-a-returns-tab).
@@ -495,9 +487,6 @@ export function PickQueuePage() {
         )}
       </Flex>
 
-      {/* WHAT THE LIST CANNOT DO YET — the folded strip, its rows the ⚠ numbers below (features/pending). */}
-      <NotImplementedSummary list={WAREHOUSE_ORDERS_PENDING} />
-
       {/* THE CREW'S FILTERS (owner — `the-warehouse-filters-by-team-marketplace-and-courier`). No "filter
           type" and no second status: one search box looks everywhere, and the steps are the tabs. */}
       <FilterBar
@@ -567,32 +556,20 @@ export function PickQueuePage() {
             const count = tabCount(item);
 
             return (
-              <Fragment key={item.id}>
-                <Tabs.Trigger value={item.id} flexShrink="0" whiteSpace="nowrap" data-testid={`pick-tab-${item.id}`}>
-                  {t(item.labelKey)}
-                  {count !== undefined && (
-                    <Badge size="xs" variant="subtle" data-testid={`pick-tab-count-${item.id}`}>
-                      {count}
-                    </Badge>
-                  )}
-                </Tabs.Trigger>
-
-                {/* SELESAI DIKEMAS, AHEAD OF ITS STATUS (the-packed-step-is-shown-ahead-of-its-status) — the crew's step
-                    between picking and the handover. No order can be in it yet, so it is switched off and says why with
-                    its ⚠; it narrows nothing and keeps no count. Not a value of the `step` URL state. */}
-                {item.id === PACKED_AFTER && (
-                  <Tabs.Trigger
-                    value={PACKED_TAB}
-                    disabled
-                    flexShrink="0"
-                    whiteSpace="nowrap"
-                    data-testid={`pick-tab-${PACKED_TAB}`}
-                  >
-                    {t("warehouseOrders.tab.packed")}
-                    <NotImplemented list={WAREHOUSE_ORDERS_PENDING} id="packed" />
-                  </Tabs.Trigger>
+              <Tabs.Trigger
+                key={item.id}
+                value={item.id}
+                flexShrink="0"
+                whiteSpace="nowrap"
+                data-testid={`pick-tab-${item.id}`}
+              >
+                {t(item.labelKey)}
+                {count !== undefined && (
+                  <Badge size="xs" variant="subtle" data-testid={`pick-tab-count-${item.id}`}>
+                    {count}
+                  </Badge>
                 )}
-              </Fragment>
+              </Tabs.Trigger>
             );
           })}
 

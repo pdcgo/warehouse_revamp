@@ -5,7 +5,7 @@ import { orders, teams } from "../../../../.storybook/fixtures";
 import { returnAcceptScenario, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PickQueuePage } from "../index";
-import { LIST_META, NEW_HERE, noRowOf, rowOf } from "./kit";
+import { LIST_META, NEW_HERE, PACKED_HERE, PROCESSED_HERE, noRowOf, rowOf } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — the tabs: the warehouse's steps, counted, and Retur — the returns coming back to this
 // warehouse and only those.
@@ -21,52 +21,54 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Each tab's own word, its count left out — in the order the row draws them. */
+function tabWords(canvasElement: HTMLElement): string[] {
+  return [...canvasElement.querySelectorAll("[data-testid^='pick-tab-']:not([data-testid^='pick-tab-count-'])")].map((el) => {
+    const all = el.textContent ?? "";
+    const count = el.querySelector("[data-testid^='pick-tab-count-']")?.textContent ?? "";
+    return all.slice(0, all.length - count.length).trim();
+  });
+}
+
 /**
- * SELESAI DIKEMAS, AHEAD OF ITS STATUS (the-packed-step-is-shown-ahead-of-its-status) — between Sudah diambil and Sudah
- * diserahkan, switched off: no order can be in it yet. Its ⚠ 1 is the list's one pending row, which says the business
- * status diagram has no packed status. A click moves nothing — the tab, the URL and the rows stay.
+ * THE STEPS READ DIKEMAS, THEN SELESAI DIKEMAS (the-steps-read-dikemas-then-selesai-dikemas) — processed is Dikemas and
+ * packed is Selesai dikemas, side by side: the switched-off Selesai dikemas tab that stood ahead of its status is gone, its
+ * step the real `packed` now. A row's badge reads its tab's word.
  */
-export const PackedIsAheadOfItsStatus: Story = {
-  name: "Packed ahead of its status",
-  render: () => <AtTabsProbe />,
+export const TheStepsReadDikemasThenSelesaiDikemas: Story = {
+  name: "Dikemas, then Selesai dikemas",
+  globals: { locale: "id" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Its own value: `packed` is the real Dikemas tab since the picked status was renamed packed (#183).
-    const packed = await canvas.findByTestId("pick-tab-packedDone", {}, { timeout: 4000 });
+    await canvas.findByTestId("pick-tab-return", {}, { timeout: 4000 });
 
-    await expect(packed).toHaveTextContent("Packed");
-    await expect(packed).toBeDisabled();
-    await expect(within(packed).queryByTestId("pick-tab-count-packedDone")).toBeNull();
-    await expect(within(packed).getByTestId("not-implemented-packed")).toHaveTextContent("1");
+    await waitFor(() =>
+      expect(tabWords(canvasElement)).toEqual([
+        "Perlu konfirmasi",
+        "Dikemas",
+        "Selesai dikemas",
+        "Sudah diserahkan",
+        "Retur",
+        "Semua",
+      ]),
+    );
+    await expect(canvas.queryByTestId("pick-tab-packedDone")).toBeNull();
 
-    // Between Dikemas (Sudah diambil, renamed packed by #183) and Sudah diserahkan.
-    await expect(canvas.getByTestId("pick-tab-packed").nextElementSibling).toBe(packed);
-    await expect(packed.nextElementSibling).toBe(canvas.getByTestId("pick-tab-handover"));
+    // Dikemas lists the processed orders, each badge reading Dikemas…
+    await userEvent.click(canvas.getByTestId("pick-tab-confirm"));
+    const processed = await rowOf(canvasElement, PROCESSED_HERE.id);
+    await expect(within(processed).getByTestId(`order-status-${OrderStatus.PROCESSED}`)).toHaveTextContent(/^Dikemas$/);
 
-    // Clicked, nothing moves.
-    await rowOf(canvasElement, NEW_HERE[0]!.id);
-    await userEvent.click(packed, { pointerEventsCheck: 0 });
-    await expect(canvas.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
-    await expect(canvas.getByTestId("location-search")).not.toHaveTextContent("packed");
-
-    // The strip at the top says it, and that it goes against the business status diagram.
-    await userEvent.click(canvas.getByTestId("not-implemented-toggle"));
-    await waitFor(() => expect(canvas.getByTestId("pending-row-packed")).toBeVisible());
-    await expect(canvas.getByTestId("pending-row-packed-conflict")).toHaveTextContent("no packed status");
+    // …and Selesai dikemas the packed ones, reading Selesai dikemas.
+    await userEvent.click(canvas.getByTestId("pick-tab-packed"));
+    const packed = await rowOf(canvasElement, PACKED_HERE.id);
+    await expect(within(packed).getByTestId(`order-status-${OrderStatus.PACKED}`)).toHaveTextContent(/^Selesai dikemas$/);
   },
 };
 
-const AtTabsProbe = routedPage(
-  [
-    { path: "/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> },
-    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
-  ],
-  "/warehouse-orders",
-);
-
 /**
  * THE TABS ARE THE WAREHOUSE'S STEPS (owner — `the-warehouse-tabs-are-the-processed-steps`): it opens
- * on Perlu konfirmasi with its count, Dikonfirmasi narrows to processed only, and Sudah diserahkan — a
+ * on Perlu konfirmasi with its count, Dikemas narrows to processed only, and Sudah diserahkan — a
  * status of its own now (shipping) — is a real tab with its count.
  */
 export const TheTabsAreTheWarehousesSteps: Story = {
@@ -127,8 +129,6 @@ export const TheReturnsTabListsBoth: Story = {
       "pick-tab-toConfirm",
       "pick-tab-confirm",
       "pick-tab-packed",
-      // Selesai dikemas, ahead of its status — switched off (the-packed-step-is-shown-ahead-of-its-status).
-      "pick-tab-packedDone",
       "pick-tab-handover",
       "pick-tab-return",
       "pick-tab-all",

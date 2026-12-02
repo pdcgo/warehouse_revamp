@@ -47,7 +47,8 @@ import { shortfall } from "../../features/restock/summary";
 import { RestockTagChips } from "../../features/restock/RestockTagChips";
 import { RestockTagFilter } from "../../features/restock/RestockTagFilter";
 import { NO_TAGS, TAGS_CODEC, brokenTotal, tagsOfRequest } from "../../features/restock/restockTags";
-import { useRestockTagCatalogue } from "../../features/restock/tagQueries";
+import { mayTagRestock, useRestockTagCatalogue } from "../../features/restock/tagQueries";
+import { RestockRowTagsPopup } from "../../features/restock/RestockRowTags";
 import { useWarehouseRestockRow, warehouseActions } from "../../features/restock/WarehouseRestockActions";
 import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
 import { LABELS_MAX_RESTOCKS, labelsPath } from "../../features/restock/labelsPath";
@@ -155,6 +156,9 @@ export function RestockWarehousePage() {
       prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < LABELS_MAX_RESTOCKS ? [...prev, id] : prev,
     );
   const printPicked = () => navigate(labelsPath(picked.map((id) => BigInt(id))), { state: fromHere(location) });
+  // *Ubah Tag* from a row's ⋯ (#234, ubah-tag-is-in-every-tagged-lists-row-menu): the restock whose tag popup is open — the
+  // page's, beside the rows; `open` false keeps it a beat for its closing motion.
+  const [tagging, setTagging] = useState<{ id: bigint; open: boolean } | null>(null);
 
   // THE FILTERS AND THE STATUS TAB LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back from a
   // restock, opens the same narrowed queue. The page number stays on screen only.
@@ -238,6 +242,11 @@ export function RestockWarehousePage() {
   const actorPeople = useNamedPeople(actorPeopleIds.data, people);
 
   const requests = query.data?.requests ?? [];
+  // The restock whose tag popup is open — none once a Tag filter's re-read has dropped its row (the popup goes with it).
+  const taggedRequest = tagging ? requests.find((request) => request.id === tagging.id) : undefined;
+  // Who may tag a row's restock — the restock pages' own gate (every role on either side but a monitor, every status).
+  const mayTag = mayTagRestock(current);
+  const onTagsOf = (request: RestockRequest) => (mayTag ? () => setTagging({ id: request.id, open: true }) : undefined);
   // The couriers — a restock names a shipment channel by id; one read for the page.
   const couriers = useShipmentChannelsByIds(requests.map((r) => r.shipmentId));
   const totalItems = query.data?.totalItems ?? 0;
@@ -519,7 +528,7 @@ export function RestockWarehousePage() {
         <Stack gap="3" data-testid="restock-inbound-table">
           <WarehouseInboundRows parcels={parcels} phone />
           {requests.map((request) => (
-            <RestockRowActs key={request.id.toString()} request={request} teamId={teamId}>
+            <RestockRowActs key={request.id.toString()} request={request} teamId={teamId} onTags={onTagsOf(request)}>
               {(acts) => (
             <Stack
               data-testid={`restock-row-${request.id}`}
@@ -629,7 +638,7 @@ export function RestockWarehousePage() {
           <Table.Body>
             <WarehouseInboundRows parcels={parcels} phone={false} />
             {requests.map((request) => (
-              <RestockRowActs key={request.id.toString()} request={request} teamId={teamId}>
+              <RestockRowActs key={request.id.toString()} request={request} teamId={teamId} onTags={onTagsOf(request)}>
                 {(acts) => (
               <RowMenu title={acts.title} items={acts.items} testId={`restock-row-menu-${request.id}`}>
               <Table.Row
@@ -964,6 +973,19 @@ export function RestockWarehousePage() {
           </Stack>
         </Tabs.Content>
       </Tabs.Root>
+
+      {/* UBAH TAG (#234): the restock pages' Tag box in the shared row-tag shell — a dialog as the menu's other edits open,
+          a bottom sheet on a phone. Mounted beside the rows, so it names the row's ⋯ for the focus to go back to. */}
+      {taggedRequest && tagging && (
+        <RestockRowTagsPopup
+          key={String(taggedRequest.id)}
+          request={taggedRequest}
+          phone={isMobile}
+          open={tagging.open}
+          onOpenChange={(open) => setTagging({ id: taggedRequest.id, open })}
+          returnFocus={() => document.querySelector<HTMLElement>(`[data-testid="restock-actions-${taggedRequest.id}"]`)}
+        />
+      )}
     </Stack>
   );
 }
@@ -975,13 +997,16 @@ export function RestockWarehousePage() {
 function RestockRowActs({
   request,
   teamId,
+  onTags,
   children,
 }: {
   request: RestockRequest;
   teamId: bigint | undefined;
+  /** *Ubah Tag* — given only when the reader may tag (`mayTagRestock`); the page mounts the popup it opens. */
+  onTags?: () => void;
   children: (acts: ReturnType<typeof useWarehouseRestockRow>) => ReactNode;
 }) {
-  const acts = useWarehouseRestockRow(request, teamId);
+  const acts = useWarehouseRestockRow(request, teamId, onTags);
 
   return (
     <>

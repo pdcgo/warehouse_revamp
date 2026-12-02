@@ -34,7 +34,22 @@ import { RestockTagManageDialog } from "./RestockTagManageDialog";
 //   · RENAME AND DELETE ARE THE ADMINS' (the owner, 2026-11-18, a 🔄 line under the same decision): only Root / the
 //     Administrator see *Kelola tag*, which opens the app-wide list with its rename and delete (RestockTagManageDialog).
 
-export function RestockTagsBox({ requestId, tags, api }: { requestId: bigint; tags: RestockTag[]; api: RestockTagsApi }) {
+export function RestockTagsBox({
+  requestId,
+  tags,
+  api,
+  compact = false,
+}: {
+  requestId: bigint;
+  tags: RestockTag[];
+  api: RestockTagsApi;
+  /**
+   * In a list row's popup (#234 — ubah-tag-is-in-every-tagged-lists-row-menu: both restock lists open this box from the
+   * row's *Ubah Tag*): the same chips, × and add box, without the hint line and *Kelola tag* — the admins' rename and
+   * delete stay on the restock's page. As OrderTagsBox's `compact`.
+   */
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
   const [managing, setManaging] = useState(false);
   const hasSystem = tags.some((tag) => tag.type === "SYSTEM");
@@ -69,19 +84,24 @@ export function RestockTagsBox({ requestId, tags, api }: { requestId: bigint; ta
 
       {api.writable && <TagAdder requestId={requestId} on={tags} api={api} />}
 
-      <Flex align="center" gap="2" wrap="wrap">
-        <Text fontSize="xs" color="fg.muted" flex="1" minW="12rem" data-testid="restock-tags-hint">
-          {hint}
-        </Text>
-        {api.admin && (
-          <Button size="xs" variant="outline" colorPalette="gray" onClick={() => setManaging(true)} data-testid="restock-tag-manage">
-            <Icon as={Settings2} boxSize="4" />
-            {t("restock.tags.manage.open")}
-          </Button>
-        )}
-      </Flex>
+      {/* The hint and the admins' Kelola tag — the restock pages' only; a row's popup goes without both (#234). */}
+      {!compact && (
+        <>
+          <Flex align="center" gap="2" wrap="wrap">
+            <Text fontSize="xs" color="fg.muted" flex="1" minW="12rem" data-testid="restock-tags-hint">
+              {hint}
+            </Text>
+            {api.admin && (
+              <Button size="xs" variant="outline" colorPalette="gray" onClick={() => setManaging(true)} data-testid="restock-tag-manage">
+                <Icon as={Settings2} boxSize="4" />
+                {t("restock.tags.manage.open")}
+              </Button>
+            )}
+          </Flex>
 
-      {api.admin && <RestockTagManageDialog api={api} open={managing} onOpenChange={setManaging} />}
+          {api.admin && <RestockTagManageDialog api={api} open={managing} onOpenChange={setManaging} />}
+        </>
+      )}
     </Stack>
   );
 }

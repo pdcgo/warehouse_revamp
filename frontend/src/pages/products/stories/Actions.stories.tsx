@@ -81,6 +81,7 @@ const ORDER_002 = [
   "product-row-menu-SL-03-ANG-002-title",
   "edit-SL-03-ANG-002",
   "edit-lock-SL-03-ANG-002",
+  "edit-tags-SL-03-ANG-002",
   "product-row-menu-SL-03-ANG-002-rule",
   "archive-SL-03-ANG-002",
 ];

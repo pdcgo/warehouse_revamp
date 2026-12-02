@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Field, HStack, Icon, RadioGroup, Stack, Text, Textarea, chakra } from "@chakra-ui/react";
-import { Ban, NotebookText, PackageX, Pencil, PencilLine } from "lucide-react";
+import { Ban, NotebookText, PackageX, Pencil, PencilLine, Tag } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -34,16 +34,19 @@ import { RestockNotesDialog } from "./RestockNotesDialog";
 //
 // …and, on the list only, Catatan in every status (`withNotes`, the-list-opens-the-notes-in-a-dialog): the notes are
 // read whatever the status, and the selling team's is edited while it is on its way. The restock's page shows them in a
-// section of its own, so it does not offer them.
+// section of its own, so it does not offer them. Likewise *Ubah Tag*, in every status, for whoever may tag the restock
+// (`onTags` — the list asks tagQueries `mayTagRestock`, the restock pages' gate; #234, ubah-tag-is-in-every-tagged-lists-
+// row-menu): it opens the restock pages' Tag box in the shared row-tag popup (RestockRowTags); the page has its own box.
 //
 // Signing for the box and accepting it are the WAREHOUSE's, and never appear here.
 //
 // ON THE LIST, NO BUTTON (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the team's
 // work on a restock ends once it is sent, so none of these is a row's next step — every one is in the row's menu, opened
 // by the ⋯ at the row's end (`restock-actions-<id>`; the block's ⋯ sheet on a phone — a right-click opens nothing): the
-// edits first, then Catatan, then Tandai Hilang, Batalkan last in red after a rule (`SellingRestockRowMenu` +
-// `SellingRestockRowMenuDots`, `SellingRestockRowDots`). The restock's page keeps its buttons / phone icons.
-export type SellingAction = "edit" | "editLines" | "cancel" | "markLost" | "notes";
+// edits first (Ubah, Ubah Baris, then Ubah Tag), then Catatan, then Tandai Hilang, Batalkan last in red after a rule
+// (`SellingRestockRowMenu` + `SellingRestockRowMenuDots`, `SellingRestockRowDots`). The restock's page keeps its buttons /
+// phone icons.
+export type SellingAction = "edit" | "editLines" | "cancel" | "markLost" | "notes" | "tags";
 
 export function sellingActions(status: RestockRequestStatus): SellingAction[] {
   switch (status) {
@@ -62,20 +65,25 @@ const LOOK: Record<SellingAction, { icon: LucideIcon; labelKey: string; slug: st
   cancel: { icon: Ban, labelKey: "restock.actions.cancel", slug: "cancel", danger: true },
   markLost: { icon: PackageX, labelKey: "restock.actions.markLost", slug: "mark-lost" },
   notes: { icon: NotebookText, labelKey: "restock.actions.notes", slug: "notes" },
+  tags: { icon: Tag, labelKey: "restock.tags.editItem", slug: "tags" },
 };
 
-/** The row menu's reading order — the edits, the notes, the status move; the risky cancel the menu draws last anyway. */
-const ROW_ORDER: SellingAction[] = ["edit", "editLines", "notes", "markLost", "cancel"];
+/** The row menu's reading order — the edits (Ubah Tag the last of them), the notes, the status move; the risky cancel the
+ *  menu draws last anyway. */
+const ROW_ORDER: SellingAction[] = ["edit", "editLines", "tags", "notes", "markLost", "cancel"];
 
 interface ActsOptions {
   /** The screen's ⚠ mark for the cancel dialog's warning (see SellingRestockActionsProps). */
   cancelReviewMark?: ReactNode;
   /** Offer Catatan, in every status — the list's rows. */
   withNotes?: boolean;
+  /** Offer *Ubah Tag*, in every status — a list's row, given only when the reader may tag (`mayTagRestock`). It opens
+   *  the row's tag popup, which the list mounts. */
+  onTags?: () => void;
 }
 
 /** What this restock offers the reader now, what pressing one does, and the dialog of the one pressed. */
-function useSellingRestockActs(request: RestockRequest, teamId: bigint, { cancelReviewMark, withNotes = false }: ActsOptions) {
+function useSellingRestockActs(request: RestockRequest, teamId: bigint, { cancelReviewMark, withNotes = false, onTags }: ActsOptions) {
   const navigate = useNavigate();
   const location = useLocation();
   const [dialog, setDialog] = useState<"" | "cancel" | "markLost" | "notes">("");
@@ -85,6 +93,7 @@ function useSellingRestockActs(request: RestockRequest, teamId: bigint, { cancel
 
   const actions: SellingAction[] = [
     ...(writable ? sellingActions(request.status) : []),
+    ...(onTags ? (["tags"] as const) : []),
     ...(withNotes ? (["notes"] as const) : []),
   ];
 
@@ -96,6 +105,9 @@ function useSellingRestockActs(request: RestockRequest, teamId: bigint, { cancel
       case "editLines":
         // The form returns here — the list, filters and all, or the restock's page (a-form-returns-where-it-was-opened).
         navigate(`/inventories/restock/${id}/edit`, { state: fromHere(location) });
+        return;
+      case "tags":
+        onTags?.();
         return;
       case "cancel":
       case "markLost":
@@ -195,9 +207,9 @@ export function SellingRestockActions({
 }
 
 /** A list row's items (`restock-action-<slug>-<id>`, as the ⋯ had them) in the menu's order, its title and dialogs. */
-function useRowItems(request: RestockRequest, teamId: bigint, cancelReviewMark: ReactNode) {
+function useRowItems(request: RestockRequest, teamId: bigint, cancelReviewMark: ReactNode, onTags: (() => void) | undefined) {
   const { t } = useTranslation();
-  const { actions, run, dialogs } = useSellingRestockActs(request, teamId, { cancelReviewMark, withNotes: true });
+  const { actions, run, dialogs } = useSellingRestockActs(request, teamId, { cancelReviewMark, withNotes: true, onTags });
   const id = request.id.toString();
   const items: RowMenuItem[] = ROW_ORDER.filter((action) => actions.includes(action)).map((action) => ({
     id: action,
@@ -220,15 +232,18 @@ export function SellingRestockRowMenu({
   request,
   teamId,
   cancelReviewMark,
+  onTags,
   children,
 }: {
   request: RestockRequest;
   teamId: bigint;
   cancelReviewMark?: ReactNode;
+  /** *Ubah Tag* — given only when the reader may tag (`mayTagRestock`); the list mounts the popup it opens. */
+  onTags?: () => void;
   /** The row — one element taking a ref and props. */
   children: ReactElement;
 }) {
-  const { title, items, dialogs } = useRowItems(request, teamId, cancelReviewMark);
+  const { title, items, dialogs } = useRowItems(request, teamId, cancelReviewMark, onTags);
 
   return (
     <>
@@ -254,13 +269,16 @@ export function SellingRestockRowDots({
   request,
   teamId,
   cancelReviewMark,
+  onTags,
 }: {
   request: RestockRequest;
   teamId: bigint;
   cancelReviewMark?: ReactNode;
+  /** *Ubah Tag* — given only when the reader may tag (`mayTagRestock`); the list mounts the sheet it opens. */
+  onTags?: () => void;
 }) {
   const { t } = useTranslation();
-  const { title, items, dialogs } = useRowItems(request, teamId, cancelReviewMark);
+  const { title, items, dialogs } = useRowItems(request, teamId, cancelReviewMark, onTags);
 
   return (
     <>

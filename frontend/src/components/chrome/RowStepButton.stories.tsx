@@ -54,13 +54,13 @@ const meta = {
   title: "Components/Chrome/RowStepButton",
   component: DemoRow,
   parameters: { docs: { description: { component: description } } },
-  args: { label: "Konfirmasi", fullLabel: "Pindah ke Dikonfirmasi", onStep: fn(), onOpen: fn() },
+  args: { label: "Konfirmasi", fullLabel: "Pindah ke Dikemas", onStep: fn(), onOpen: fn() },
 } satisfies Meta<typeof DemoRow>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** THE SHORT LABEL ON THE ROW, THE FULL NAME IN ITS TOOLTIP — the button reads *Konfirmasi* beside its icon; resting the pointer on it says *Pindah ke Dikonfirmasi*. */
+/** THE SHORT LABEL ON THE ROW, THE FULL NAME IN ITS TOOLTIP — the button reads *Konfirmasi* beside its icon; resting the pointer on it says *Pindah ke Dikemas*. */
 export const TheTooltipSaysTheFullName: Story = {
   name: "Short label, the full name in the tooltip",
   play: async ({ canvasElement }) => {
@@ -73,7 +73,7 @@ export const TheTooltipSaysTheFullName: Story = {
     await userEvent.hover(button);
     const tip = await within(document.body).findByTestId("step-101-tip", {}, { timeout: 3000 });
     await waitFor(() => expect(tip).toBeVisible(), { timeout: 5000 });
-    await expect(tip).toHaveTextContent("Pindah ke Dikonfirmasi");
+    await expect(tip).toHaveTextContent("Pindah ke Dikemas");
   },
 };
 
@@ -115,7 +115,7 @@ export const Disabled: Story = {
     await userEvent.hover(wrap);
     const tip = await within(document.body).findByTestId("step-101-tip", {}, { timeout: 3000 });
     await waitFor(() => expect(tip).toBeVisible(), { timeout: 5000 });
-    await expect(tip).toHaveTextContent("Pindah ke Dikonfirmasi");
+    await expect(tip).toHaveTextContent("Pindah ke Dikemas");
   },
 };
 

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button, HStack, Icon, IconButton, Menu, Portal, Separator } from "@chakra-ui/react";
-import { ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Printer } from "lucide-react";
+import { ClipboardPen, MoreHorizontal, PackageCheck, PackageOpen, Printer, Tag } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
@@ -120,10 +120,17 @@ function useDoorActs(request: RestockRequest) {
 /**
  * A LIST ROW's acts: its one step button (or null), every act as a menu item — the button's own under its id + `-menu`,
  * so a test opening the menu finds each once — and the Sign for Box dialog, which the caller mounts BESIDE the row.
+ *
+ * *UBAH TAG* (#234, ubah-tag-is-in-every-tagged-lists-row-menu) leads the menu, before the door's moves — the restock's
+ * one edit here, as the selling list keeps its edits before Catatan and the moves — in every status, for whoever may tag
+ * the restock (`onTags` given: the list asks tagQueries `mayTagRestock`, the restock pages' gate; a monitor never). It
+ * opens the restock pages' Tag box in the shared row-tag popup, which the list mounts (RestockRowTags). Never the row's
+ * button.
  */
 export function useWarehouseRestockRow(
   request: RestockRequest,
   teamId: bigint | undefined,
+  onTags?: () => void,
 ): { title: string; items: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
   const { t } = useTranslation();
   const writable = useCanWrite();
@@ -138,13 +145,16 @@ export function useWarehouseRestockRow(
 
   return {
     title: t("restock.actions.rowMenuTitle", { id }),
-    items: actions.map((action) => ({
-      id: action,
-      label: t(LOOK[action].labelKey),
-      icon: LOOK[action].icon,
-      testId: `restock-action-${LOOK[action].slug}-${id}${action === step ? "-menu" : ""}`,
-      onSelect: () => runRow(action),
-    })),
+    items: [
+      ...(onTags ? [{ id: "tags", label: t("restock.tags.editItem"), icon: Tag, testId: `restock-action-tags-${id}`, onSelect: onTags }] : []),
+      ...actions.map((action) => ({
+        id: action,
+        label: t(LOOK[action].labelKey),
+        icon: LOOK[action].icon,
+        testId: `restock-action-${LOOK[action].slug}-${id}${action === step ? "-menu" : ""}`,
+        onSelect: () => runRow(action),
+      })),
+    ],
     step:
       step === undefined ? null : (
         <RowStepButton

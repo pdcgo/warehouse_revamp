@@ -1,13 +1,18 @@
 import { useMemo } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { productClient } from "../../../api/clients";
 import { key, referenceQuery } from "../../../api/queryClient";
 import { rpcError } from "../../../api/rpcError";
 import { toaster } from "../../../components/feedback/Toaster";
+import type { Product } from "../../../gen/warehouse/product/v1/product_pb";
+import type { ProductTag as WireTag } from "../../../gen/warehouse/product/v1/product_tag_pb";
+import type { StockScreenRow } from "../../inventory/queries";
 import { useCanWrite, useTeam } from "../../team/TeamContext";
+import type { CurrentTeam } from "../../team/TeamContext";
 import type { ProductTag, ProductTagType, ProductTagsApi } from "./productTags";
 import { cleanTagName, sortTags, tagFromWire, writesProducts } from "./productTags";
 
@@ -81,11 +86,95 @@ export interface TaggedProduct {
 }
 
 /**
+ * May the reader tag this product? — its writers (ProductUpdate's roles — the selling Owner and Admin, Root, the
+ * Administrator) in the team that OWNS it, never a monitor (products-have-their-own-tag-list); the team's CS, a warehouse
+ * and anyone reading another team's product see the chips only. From the root team Root and the Administrator act inside
+ * the selling team they picked (the-root-team-picks-a-selling-team-to-manage-its-products), so the picked team is the
+ * owner here. THE ONE GATE of the product page's Tag box (`useProductTags`) and the product lists' *Ubah Tag* (#235,
+ * ubah-tag-is-in-every-tagged-lists-row-menu) — a plain function, for a list that asks it per row. UX only: the access
+ * interceptor is the boundary.
+ */
+export function mayTagProduct(
+  current: Pick<CurrentTeam, "teamId" | "role"> | null | undefined,
+  canWrite: boolean,
+  product: Pick<TaggedProduct, "teamId">,
+): boolean {
+  return canWrite && current != null && product.teamId === current.teamId && writesProducts(current.role);
+}
+
+/** `mayTagProduct` for the current reader. */
+export function useMayTagProduct(product?: Pick<TaggedProduct, "teamId">): boolean {
+  const { current } = useTeam();
+  const canWrite = useCanWrite();
+
+  return product !== undefined && mayTagProduct(current, canWrite, product);
+}
+
+// WHERE A PRODUCT'S TAGS ARE CACHED (#235) — every read carrying the product's own `Product.tags`, whatever team it was
+// read as: the products' list pages (the catalogue and its archive, every filter, the root team's pick), the product's
+// page, and the warehouses' stock lists (a held product's row — Root reads them from the root team's Inventory).
+
+const paramsUnder = (root: string) => (query: { queryKey: readonly unknown[] }) =>
+  query.queryKey[0] === root ? (query.queryKey[2] as Record<string, unknown> | undefined) : undefined;
+const productParams = paramsUnder("products");
+
+/** A list page — `useProducts`' `["products", team, { q, page, pageSize, status, …the filters }]` (never Discover's). */
+const isProductListPage = (query: { queryKey: readonly unknown[] }) => {
+  const params = productParams(query);
+
+  return params !== undefined && "page" in params && "pageSize" in params && "status" in params && !("discover" in params);
+};
+
+/** The product's page — `useProductDetail`'s `["products", team, { productId }]`. */
+const isProductPageOf = (id: string) => (query: { queryKey: readonly unknown[] }) => {
+  const params = productParams(query);
+
+  return params !== undefined && params.productId === id && Object.keys(params).length === 1;
+};
+
+/** A stock list page — `useWarehouseStock`'s `["inventory", warehouse, { stock: "held", … }]`. */
+const isStockListPage = (query: { queryKey: readonly unknown[] }) => paramsUnder("inventory")(query)?.stock === "held";
+
+/** A cached list page (`useProducts`). */
+type ProductListPage = { products: Product[] };
+/** The product page's cache entry (`useProductDetail`). */
+type ProductPageEntry = { product: Product | null };
+/** A cached stock list page (`useWarehouseStock`). */
+type StockListPage = { rows: StockScreenRow[] };
+
+const withTags = (product: Product, productId: bigint, tags: WireTag[]) => (product.id === productId ? { ...product, tags } : product);
+
+/**
+ * The product's tags as a put-on or take-off answered them, SET into every cached read of it — never a fresh entry — so
+ * the row it was tagged from, the other lists and its page show them at once; the domain's re-read after it then drops a
+ * row a Tag filter no longer keeps, as any filter does.
+ */
+function settleProductTags(client: QueryClient, productId: bigint, tags: WireTag[]) {
+  client.setQueriesData<ProductListPage>({ predicate: isProductListPage }, (old) =>
+    old?.products?.some((product) => product.id === productId)
+      ? { ...old, products: old.products.map((product) => withTags(product, productId, tags)) }
+      : old,
+  );
+  client.setQueriesData<ProductPageEntry>({ predicate: isProductPageOf(productId.toString()) }, (old) =>
+    old?.product ? { ...old, product: { ...old.product, tags } } : old,
+  );
+  client.setQueriesData<StockListPage>({ predicate: isStockListPage }, (old) =>
+    old?.rows?.some((row) => row.product.id === productId)
+      ? { ...old, rows: old.rows.map((row) => ({ ...row, product: withTags(row.product, productId, tags) })) }
+      : old,
+  );
+}
+
+/**
  * The live tags API for a product's page. The caller's team tags the product when it OWNS it and the caller is one of
  * its writers (ProductUpdate's roles — the selling Owner and Admin, Root, the Administrator; never CS, a warehouse or a
  * monitor); everyone else reads the chips. A system tag goes on and comes off through the admins' RPCs, a custom one
  * through the team's; every write re-reads the products domain (the page, the lists, the catalogue). The catalogue —
  * what the add box offers — is read only for someone who may add.
+ *
+ * A PUT-ON / TAKE-OFF answers the product's tags after it (#235 — tagged from a list's row, ubah-tag-is-in-every-tagged-
+ * lists-row-menu): they are set into every cached list page holding the product, its page and the stock lists
+ * (`settleProductTags`), then the products re-read.
  */
 export function useProductTags(product?: TaggedProduct): ProductTagsApi {
   const { t } = useTranslation();
@@ -93,8 +182,7 @@ export function useProductTags(product?: TaggedProduct): ProductTagsApi {
   const { current, platformRole } = useTeam();
   const canWrite = useCanWrite();
   const teamId = current?.teamId;
-  const owns = product !== undefined && teamId !== undefined && product.teamId === teamId;
-  const writable = canWrite && owns && writesProducts(current?.role);
+  const writable = useMayTagProduct(product);
   const admin = canWrite && platformRole !== undefined;
   const catalogue = useProductTagCatalogue(teamId, writable || admin);
 
@@ -135,18 +223,22 @@ export function useProductTags(product?: TaggedProduct): ProductTagsApi {
         return made;
       },
       add: async (productId, tag) => {
-        await attempt(() =>
-          tag.type === "SYSTEM"
-            ? productClient.productSystemTagAdd({ teamId: team, productId, tagId: tag.id })
-            : productClient.productTagAdd({ teamId: team, productId, tagId: tag.id }),
-        );
+        await attempt(async () => {
+          const res =
+            tag.type === "SYSTEM"
+              ? await productClient.productSystemTagAdd({ teamId: team, productId, tagId: tag.id })
+              : await productClient.productTagAdd({ teamId: team, productId, tagId: tag.id });
+          settleProductTags(client, productId, res.tags);
+        });
       },
       remove: async (productId, tag) => {
-        await attempt(() =>
-          tag.type === "SYSTEM"
-            ? productClient.productSystemTagRemove({ teamId: team, productId, tagId: tag.id })
-            : productClient.productTagRemove({ teamId: team, productId, tagId: tag.id }),
-        );
+        await attempt(async () => {
+          const res =
+            tag.type === "SYSTEM"
+              ? await productClient.productSystemTagRemove({ teamId: team, productId, tagId: tag.id })
+              : await productClient.productTagRemove({ teamId: team, productId, tagId: tag.id });
+          settleProductTags(client, productId, res.tags);
+        });
       },
       rename: async (tagId, name) => {
         try {

@@ -267,3 +267,36 @@ export const MonitorPhoneHasNoDots: Story = {
     await expect(canvasElement.querySelectorAll("[data-testid^='custom-shipment-actions-']")).toHaveLength(0);
   },
 };
+
+/**
+ * UBAH ONGKIR GIVES THE FOCUS BACK TO THE ⋯ — every time (#234). 802's ⋯ → *Edit Cost*, then Esc, three times over with
+ * the pointer left where the item was: each time the focus is back on the row's ⋯ once the dialog has gone, never on the
+ * page. (The closing menu's own queued refocus could take the focus back into the menu as the dialog opened; the dialog
+ * then returned it to the menu, gone by then — the TagEdit story's *after Edit Cost: focus on BODY* flake.)
+ */
+export const EditCostGivesTheFocusBack: Story = {
+  name: "Desktop — Ubah Ongkir gives the focus back to the ⋯, again and again",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const row = canvas.getByTestId("custom-shipment-row-802");
+    const dots = canvas.getByTestId("custom-shipment-actions-802");
+
+    for (let round = 1; round <= 3; round++) {
+      const { menu } = await rightClickRow(row, "custom-shipment-row-menu-802");
+      await pickRowMenuItem(menu, "custom-shipment-action-edit-cost-802");
+      const cost = await screen.findByRole("alertdialog", {}, { timeout: 3000 });
+      await waitFor(() => expect(cost).toBeVisible(), { timeout: 5000 });
+      await waitFor(() => expect(cost.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      await waitFor(
+        () => {
+          const at = document.activeElement;
+          expect(at, `round ${round}: focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(dots);
+        },
+        { timeout: 3000 },
+      );
+    }
+    await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
+  },
+};

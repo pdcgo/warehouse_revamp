@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, HStack, Icon, IconButton, Menu, Portal, Stack } from "@chakra-ui/react";
@@ -105,6 +105,7 @@ export function useSellingActItems(shipment: CustomShipment, enabled = true): { 
   const [dialog, setDialog] = useState<"" | SellingAction>("");
   const writable = useCanWrite();
   const id = shipment.id.toString();
+  useFocusBackOnTheDots(dialog !== "", shipment.id);
 
   const items =
     enabled && writable
@@ -129,6 +130,36 @@ export function useSellingActItems(shipment: CustomShipment, enabled = true): { 
       </>
     ),
   };
+}
+
+/**
+ * A ROW MENU'S DIALOG GIVES THE FOCUS BACK TO THE ⋯ IT CAME FROM (#234 — the TagEdit story *"Desktop — a dialog as Ubah
+ * Ongkir's…"* found it ~1 run in 3). ConfirmDialog returns the focus to whatever held it as the dialog opened. Picked from
+ * the row's menu, that is usually the ⋯ (the menu puts it there on select) — but the closing menu's own refocus, queued
+ * when the pointer reached the item, can run after that and take the focus back into the menu for the moment the dialog
+ * opens; the menu is gone once the dialog closes, so the focus fell to the page (`<body>`) and the keyboard lost its place.
+ * Once the dialog has gone, a focus left on the page goes to the parcel's ⋯ (`custom-shipment-actions-<id>`: the desktop
+ * row's, the phone block's or the parcel page's phone header); a focus anywhere else is left where it is. Run after the
+ * dialog's own return (its focus trap's, a 0 ms timer started as the dialog unmounts).
+ */
+function useFocusBackOnTheDots(open: boolean, shipmentId: bigint) {
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+
+    const timer = setTimeout(() => {
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
+      document.querySelector<HTMLElement>(`[data-testid="custom-shipment-actions-${shipmentId}"]`)?.focus({ preventScroll: true });
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [open, shipmentId]);
 }
 
 // The stored cost exactly (the-backend-never-rounds-money) — saving untouched never moves it.

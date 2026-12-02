@@ -826,6 +826,8 @@
       "adminHint": "As an admin you may also make a system tag, put one on or take it off, and rename or delete any tag but the app's.",
       "byApp": "Put on by the app",
       "saveFailed": "The tags were not saved",
+      "editItem": "Edit Tags",
+      "rowTitle": "Tags · {{code}}",
       "manage": {
         "open": "Manage tags",
         "title": "Manage product tags",
@@ -994,7 +996,7 @@
     "actions": "Actions",
     "viewDetail": "View Detail",
     "step": {
-      "confirm": "Confirmed",
+      "confirm": "Packing",
       "packed": "Packed",
       "handover": "Handed over"
     },
@@ -2177,6 +2179,8 @@
       "kept": "Saved photo"
     },
     "tags": {
+      "editItem": "Edit Tags",
+      "rowTitle": "Tags · #{{id}}",
       "title": "Tags",
       "column": "Tags",
       "filterAll": "All tags",
@@ -4306,7 +4310,6 @@
     },
     "tab": {
       "toConfirm": "To confirm",
-      "packed": "Packed",
       "all": "All"
     },
     "filter": {
@@ -4401,7 +4404,7 @@
       "count_one": "{{count}} packed this session",
       "count_other": "{{count}} packed this session",
       "labelField": "Scan the order's label",
-      "labelHelp": "Only this warehouse's Confirmed orders are packed here. Any other order is shown with its status.",
+      "labelHelp": "Only this warehouse's Packing orders are packed here. Any other order is shown with its status.",
       "recent": "Just packed",
       "recentEmpty": "Nothing packed yet this session.",
       "forcedMark": "forced, no scan",
@@ -4413,7 +4416,7 @@
       "forceTitle": "Force Packed without a scan?",
       "forceBody": "{{ref}} becomes Packed without its items scanned. The order's history records forced, no scan by {{who}}.",
       "forceConfirm": "Yes, Force Packed",
-      "notConfirmed": "Nothing to pack here: only a Confirmed order is packed in the station.",
+      "notConfirmed": "Nothing to pack here: only an order in Packing is packed in the station.",
       "refused": "Not moved: {{reason}}",
       "moveFailed": "The order could not be moved.",
       "statusPopup": {
@@ -4428,13 +4431,6 @@
       },
       "forceBodyMany_one": "{{count}} order becomes Packed without its items scanned. Its history records forced, no scan by {{who}}.",
       "forceBodyMany_other": "{{count}} orders become Packed without their items scanned. Each order's history records forced, no scan by {{who}}."
-    },
-    "pending": {
-      "packed": {
-        "label": "Packed step",
-        "reason": "Orders have no Packed status yet — a packed parcel is still counted under Picked, and nothing moves an order into this step.",
-        "conflict": "the business status diagram has no packed status: packing happens, but the order goes from Picked straight to Handed over."
-      }
     }
   },
   "settlementImports": {
@@ -5733,7 +5729,7 @@
         "mp_total": "Cancelled MP total"
       },
       "ordersMoves": {
-        "confirmed_count": "Confirmed",
+        "confirmed_count": "Packing",
         "back_to_pending_count": "Back to pending",
         "packed_count": "Packed",
         "handed_over_count": "Handed over",
@@ -6193,10 +6189,10 @@
     "openLabel": "Open order {{ref}} to scan it",
     "empty": {
       "title": "No orders chosen",
-      "hint": "Tick Confirmed orders on the list, then Pick List."
+      "hint": "Tick Packing orders on the list, then Pick List."
     },
-    "skipped": "{{count}} not Confirmed — skipped",
-    "noneConfirmed": "None of the ticked orders is Confirmed"
+    "skipped": "{{count}} not in Packing — skipped",
+    "noneConfirmed": "None of the ticked orders is in Packing"
   },
   "printReceipts": {
     "title": "Print Labels",
@@ -6210,7 +6206,7 @@
     "settings": {
       "title": "Print Settings",
       "statusChange": "Confirm after printing",
-      "statusChangeOn": "Orders still To confirm move to Confirmed once their label is in the PDF. A reprint keeps the order's step.",
+      "statusChangeOn": "Orders still To confirm move to Packing once their label is in the PDF. A reprint keeps the order's step.",
       "statusChangeOff": "The labels print and every order keeps its step.",
       "monitorHint": "A monitoring team prints only — no order moves.",
       "unboxing": "Unboxing video warning",
@@ -6249,8 +6245,8 @@
     },
     "result": {
       "printed": "{{printed}} of {{total}} labels in the PDF",
-      "moved_one": "{{count}} order moved to Confirmed",
-      "moved_other": "{{count}} orders moved to Confirmed",
+      "moved_one": "{{count}} order moved to Packing",
+      "moved_other": "{{count}} orders moved to Packing",
       "nothingToMove": "No order was waiting to be confirmed — every step stays.",
       "statusOff": "Confirm after printing was off — every order keeps its step.",
       "openPdf": "Open PDF",
@@ -6767,7 +6763,7 @@
       "title": "Orders",
       "line": "Tick a fulfilled order, then mark it packed",
       "awb": "AWB",
-      "leftOut": "Not on this pick — not Confirmed",
+      "leftOut": "Not on this pick — not in Packing",
       "checkAll": "Tick every fulfilled order",
       "check": "Tick order {{id}}",
       "open": "Open order {{id}}",
@@ -6776,7 +6772,7 @@
     },
     "nothing": {
       "title": "Nothing to pick",
-      "hint": "None of these orders is Confirmed — none is waiting to be picked."
+      "hint": "None of these orders is in Packing — none is waiting to be picked."
     },
     "notFound": {
       "title": "No order to pick",

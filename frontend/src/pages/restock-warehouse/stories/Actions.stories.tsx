@@ -29,6 +29,7 @@ function actionsOf(row: HTMLElement): string[] {
 
 // the-warehouse-signs-and-accepts-the-team-does-the-rest — an ongoing row's button is Sign for Box (Accept is in its
 // menu); the arrived one's Accept (Print in its menu). Never Edit, Cancel or Mark Lost — those are the selling team's.
+// Ubah Tag leads every menu (#234, ubah-tag-is-in-every-tagged-lists-row-menu — its own stories in TagEdit.stories.tsx).
 export const TheRowActionsFollowTheStatus: Story = {
   name: "Acts by status — one button, the rest in the menu",
   play: async ({ canvasElement }) => {
@@ -47,6 +48,7 @@ export const TheRowActionsFollowTheStatus: Story = {
     await expect(within(ongoing.menu).getByTestId("restock-row-menu-501-title")).toHaveTextContent("Restock #501");
     await expect(rowMenuOrder(ongoing.menu)).toEqual([
       "restock-row-menu-501-title",
+      "restock-action-tags-501",
       "restock-action-sign-501-menu",
       "restock-action-accept-501",
     ]);
@@ -57,6 +59,7 @@ export const TheRowActionsFollowTheStatus: Story = {
     const arrived = { menu: await openRowSheet(canvas.getByTestId("restock-actions-502"), "restock-row-menu-502") };
     await expect(rowMenuOrder(arrived.menu)).toEqual([
       "restock-row-menu-502-title",
+      "restock-action-tags-502",
       "restock-action-accept-502-menu",
       "restock-action-labels-502",
     ]);
@@ -209,6 +212,7 @@ export const PhoneButtonAndSheet: Story = {
     const sheet = await openRowSheet(within(block).getByTestId("restock-actions-501"), "restock-row-menu-501");
     await expect(rowMenuOrder(sheet)).toEqual([
       "restock-row-menu-501-title",
+      "restock-action-tags-501",
       "restock-action-sign-501-menu",
       "restock-action-accept-501",
     ]);

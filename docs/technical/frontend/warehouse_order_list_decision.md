@@ -40,6 +40,7 @@ each old heading there now points here.
 | [the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired) | the old warehouse list at `/orders` is deleted; a warehouse team on `/orders` lands on `/warehouse-orders` |
 | [the-list-stories-are-in-folders-by-part](#the-list-stories-are-in-folders-by-part) | the warehouse list's stories are split by the part of the screen — each dialog its own folder |
 | [the-packed-step-is-shown-ahead-of-its-status](#the-packed-step-is-shown-ahead-of-its-status) | a **Selesai dikemas** tab stands between Sudah diambil and Sudah diserahkan, switched off with a ⚠ — no status holds it yet, and the business status diagram has none |
+| [the-steps-read-dikemas-then-selesai-dikemas](#the-steps-read-dikemas-then-selesai-dikemas) | `processed` reads **Dikemas** (the step after confirming), `packed` reads **Selesai dikemas**; the switched-off Selesai dikemas tab goes — words only |
 
 ## the-two-ends-are-two-screens
 
@@ -163,6 +164,8 @@ both read `orders.step.confirm`.
 flowchart LR
   P["PLACED — Menunggu (seller) · Perlu konfirmasi (warehouse)"] -->|"the warehouse accepts"| C["CONFIRMED — Dikonfirmasi"]
 ```
+
+🔄 *(2026-12-02)* The `processed` step reads **Dikemas** now — owner *"Dikemas is step after confirming order"*: [the-steps-read-dikemas-then-selesai-dikemas](#the-steps-read-dikemas-then-selesai-dikemas).
 
 ## the-warehouse-filters-by-team-marketplace-and-courier
 
@@ -836,6 +839,8 @@ It amends [picked-is-a-warehouse-step](../../business/order/context_decision.md#
 
 ✅ Built 2026-12-01 (backlog #183, with [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too)). The status reads **Dikemas** / **Packed** on the warehouse list's tab and badges, *Ubah Langkah*, the row menu, the order page's stepper and history line (*Dikemas*), the seller's step filter, badges and date pill, and the Order status moves count; the pick page's button is **Tandai Dikemas** / **Mark Packed** (its help line and toast *Ditandai dikemas* / *Marked packed* follow); a not-yet-packed order reads **Belum dikemas** / **Not packed yet** (the handover's wrong step, the bar's skip toast). The pick station prototype's own words already said Dikemas; it now moves to `packed`. The custom shipment's pick page shares the item scan and keeps its own *Tandai Sudah Diambil* (its `picked` is not the order's).
 
+🔄 *(2026-12-02)* The `packed` status reads **Selesai dikemas** now, and *Dikemas* names the step before it (`processed`) — owner *"selesai dikemas is packed"*: [the-steps-read-dikemas-then-selesai-dikemas](#the-steps-read-dikemas-then-selesai-dikemas).
+
 ---
 
 ## the-pick-station-prototype-is-accepted
@@ -970,3 +975,41 @@ flowchart LR
 
 **What it does NOT settle:** whether the step gets its move on screen too — a *Tandai Selesai Dikemas* on the pick page
 and the row menu, the handover scan taking only packed parcels — each would be one more ⚠ until the status exists.
+
+🔄 *(2026-12-02)* **Ended:** *Selesai dikemas* is the real `packed` status, the tab after Dikemas; the switched-off tab and its ⚠ go — owner *"selesai dikemas is packed"*: [the-steps-read-dikemas-then-selesai-dikemas](#the-steps-read-dikemas-then-selesai-dikemas).
+
+---
+
+## the-steps-read-dikemas-then-selesai-dikemas
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-02), asked after the merge of hfrada's push put his switched-off
+> *Selesai dikemas* tab beside our real *Dikemas* (A: Dikemas is that step, drop the off tab · B: Selesai dikemas is a later
+> step, a new status): *"Dikemas is step after confirming order"* — *"and selesai dikemas is packed"*.
+
+**The verdict.** The warehouse's steps read, in order:
+
+| status | step (id) | step (en) | was |
+| --- | --- | --- | --- |
+| `pending` | Perlu konfirmasi | To Confirm | unchanged |
+| `processed` | **Dikemas** | **Packing** ⚠ | Dikonfirmasi / Confirmed |
+| `packed` | **Selesai dikemas** | **Packed** | Dikemas / Packed |
+| `shipping` | Sudah diserahkan | Handed over | unchanged |
+
+- Confirming an order puts it in **Dikemas** — the crew picks and packs it; the pick page's move puts it in **Selesai
+  dikemas**, a packed parcel waiting for the courier.
+- The switched-off *Selesai dikemas* tab ([the-packed-step-is-shown-ahead-of-its-status](#the-packed-step-is-shown-ahead-of-its-status))
+  goes with its ⚠ and its pending entry: its step is the real `packed` status now, the tab after Dikemas.
+- No status, proto, migration or server change — words only.
+- ⚠ my readings: the en word for `processed` is *Packing*; the step words follow everywhere the STEP is named (the
+  warehouse list's tabs and row badges, *Ubah Langkah*, the row menu and popup, the pick page and pick station, the
+  warehouse order page, the seller's step filter, counts and exports' step text, the order's history line); a move button
+  names the step it moves to (*Tandai N Pesanan Selesai Dikemas*, *Set Selesai Dikemas*, *Paksa Selesai Dikemas*); the
+  seller's own order-status names (*Diproses* for `processed`) stay unless they read the step words.
+
+It amends [the-confirmed-step-reads-dikonfirmasi](#the-confirmed-step-reads-dikonfirmasi) and
+[the-picked-step-reads-dikemas](#the-picked-step-reads-dikemas), and ends
+[the-packed-step-is-shown-ahead-of-its-status](#the-packed-step-is-shown-ahead-of-its-status)'s switched-off tab.
+
+⛔ Not built — backlog #239 (words only).
+
+✅ Built 2026-12-02 (backlog #239, words only). `processed` reads **Dikemas** / **Packing** and `packed` **Selesai dikemas** / **Packed** on the warehouse list's tabs and row badges, *Ubah Langkah* and the row menu and popup (*Pindah ke Dikemas*, *Paksa Selesai Dikemas*), the pick page (*Tandai N Pesanan Selesai Dikemas*, its help line and toast), the pick station (*Tandai Selesai Dikemas*, *Paksa Selesai Dikemas*, *<ref> selesai dikemas*, *N selesai dikemas sesi ini*, *Baru saja selesai dikemas*), the handover's *Belum selesai dikemas*, the bulk pick list, Cetak Resi's move (*pindah ke Dikemas*), the seller's step filter, badges, stepper and date pill (`orders.stage.packed`), the history line (*Selesai dikemas*) and the Order status moves count (*Dikemas* / *Selesai dikemas*). The switched-off tab (`pick-tab-packedDone`), its ⚠, `pages/pick-queue/pending.ts` and the `warehouseOrders.tab.packed` / `warehouseOrders.pending.packed` keys are gone — the list carries no ⚠. Kept: the seller's own *Diproses* (`orders.stage.processed`) and the acts *Konfirmasi*, *Pesanan dikonfirmasi*, *Kemas Pesanan*, *Kemas dengan scan*. Pinned: `Pages/Warehouse Order/List/Tabs` *Dikemas, then Selesai dikemas*, *No mark is left* (Rows), the Retur story's tab order.

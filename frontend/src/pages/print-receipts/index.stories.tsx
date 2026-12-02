@@ -146,7 +146,7 @@ export const Default: Story = {
     const statusChange = within(canvas.getByTestId("print-receipts-status-change")).getByRole("checkbox", { hidden: true });
     await expect(statusChange).toBeChecked();
     await expect(canvas.getByTestId("print-receipts-status-change-hint")).toHaveTextContent(
-      "Orders still To confirm move to Confirmed once their label is in the PDF",
+      "Orders still To confirm move to Packing once their label is in the PDF",
     );
     const unboxing = within(canvas.getByTestId("print-receipts-unboxing")).getByRole("checkbox", { hidden: true });
     await expect(unboxing).not.toBeChecked();
@@ -203,7 +203,7 @@ export const MobilePrinted: Story = {
 
     await userEvent.click(canvas.getByTestId("print-receipts-print"));
     await waitFor(() => expect(canvas.getByTestId("print-receipts-open-pdf")).toBeVisible());
-    await expect(canvas.getByTestId("print-receipts-result-moves")).toHaveTextContent("2 orders moved to Confirmed");
+    await expect(canvas.getByTestId("print-receipts-result-moves")).toHaveTextContent("2 orders moved to Packing");
     await expect(canvas.getByTestId("print-receipts-moved-101")).toHaveTextContent("Moved just now");
     await expect(canvas.getByTestId("print-receipts-label-102")).toHaveTextContent("Not in the PDFNo label attached");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
@@ -237,7 +237,7 @@ export const PrintThenConfirm: Story = {
 
     const result = await canvas.findByTestId("print-receipts-result");
     await expect(within(result).getByTestId("print-receipts-result-title")).toHaveTextContent("3 of 4 labels in the PDF");
-    await expect(within(result).getByTestId("print-receipts-result-moves")).toHaveTextContent("2 orders moved to Confirmed");
+    await expect(within(result).getByTestId("print-receipts-result-moves")).toHaveTextContent("2 orders moved to Packing");
     await expect(within(result).getByTestId("print-receipts-result-left-out-102")).toHaveTextContent(
       "Order #102 has no label attached yet — ask the seller to attach it",
     );

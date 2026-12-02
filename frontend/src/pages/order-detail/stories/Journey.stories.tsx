@@ -40,7 +40,7 @@ type Lang = "id" | "en";
 /** The six journey steps, in order — `stages.ts`'s ids — and what each language calls them (`orders.stage.*`). */
 const JOURNEY = ["pending", "processed", "packed", "shipping", "shipped", "completed"] as const;
 const LABELS: Record<Lang, string[]> = {
-  id: ["Menunggu", "Diproses", "Dikemas", "Sudah diserahkan", "Dikirim", "Selesai"],
+  id: ["Menunggu", "Diproses", "Selesai dikemas", "Sudah diserahkan", "Dikirim", "Selesai"],
   en: ["Pending", "Processed", "Packed", "Handed over", "Shipped", "Completed"],
 };
 

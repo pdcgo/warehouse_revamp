@@ -62,7 +62,7 @@ async function openPopup(canvasElement: HTMLElement, id: bigint) {
 const offered = (popup: HTMLElement) =>
   Array.from(popup.querySelectorAll("button[data-testid]")).map((b) => b.getAttribute("data-testid"));
 
-/** A DIKONFIRMASI ORDER: Dikemas two ways — Kemas dengan scan, Paksa Dikemas — and the way back; no plain move to it. */
+/** A DIKEMAS ORDER: Selesai dikemas two ways — Kemas dengan scan, Paksa Selesai Dikemas — and the way back; no plain move. */
 export const OnAConfirmedOrder: Story = {
   name: "On a confirmed order",
   play: async ({ canvasElement }) => {
@@ -81,7 +81,7 @@ export const OnAConfirmedOrder: Story = {
   },
 };
 
-/** A PERLU KONFIRMASI ORDER: its one move, to Dikonfirmasi. */
+/** A PERLU KONFIRMASI ORDER: its one move, to Dikemas. */
 export const OnAPendingOrder: Story = {
   name: "On a pending order",
   play: async ({ canvasElement }) => {
@@ -170,9 +170,9 @@ export const PickWithScanOpensTheStation: Story = {
   },
 };
 
-/** PAKSA DIKEMAS from the popup: one confirm (the order and who), then the move sent FORCED; the row reads `packed`. */
+/** PAKSA SELESAI DIKEMAS from the popup: one confirm (the order and who), then the move sent FORCED; the row reads `packed`. */
 export const ForcePackedFromThePopup: Story = {
-  name: "Paksa Dikemas from the popup",
+  name: "Paksa Selesai Dikemas from the popup",
   play: async ({ canvasElement }) => {
     toaster.remove();
     const popup = await openPopup(canvasElement, CONFIRMED);

@@ -24,9 +24,10 @@ export const OngoingRowMenu: Story = {
   },
 };
 
-// the-warehouse-signs-and-accepts-the-team-does-the-rest — the row menu follows the status: ongoing Edit · Catatan · Mark
-// Lost · Cancel (risky, last); arrived Edit Lines · Catatan; accepted, lost and cancelled Catatan alone
-// (the-list-opens-the-notes-in-a-dialog).
+// the-warehouse-signs-and-accepts-the-team-does-the-rest — the row menu follows the status: ongoing Edit · Ubah Tag ·
+// Catatan · Mark Lost · Cancel (risky, last); arrived Edit Lines · Ubah Tag · Catatan; accepted, lost and cancelled
+// Ubah Tag and Catatan (the-list-opens-the-notes-in-a-dialog; Ubah Tag in every status — #234,
+// ubah-tag-is-in-every-tagged-lists-row-menu, its own stories in TagEdit.stories.tsx).
 export const TheRowMenuFollowsTheStatus: Story = {
   name: "Menu by status",
   play: async ({ canvasElement }) => {
@@ -34,17 +35,18 @@ export const TheRowMenuFollowsTheStatus: Story = {
 
     await expect(await menuOf(canvas, 501)).toEqual([
       "restock-action-edit-501",
+      "restock-action-tags-501",
       "restock-action-notes-501",
       "restock-action-mark-lost-501",
       "restock-action-cancel-501",
     ]);
     await closeMenu();
 
-    await expect(await menuOf(canvas, 502)).toEqual(["restock-action-edit-lines-502", "restock-action-notes-502"]);
+    await expect(await menuOf(canvas, 502)).toEqual(["restock-action-edit-lines-502", "restock-action-tags-502", "restock-action-notes-502"]);
     await closeMenu();
 
     for (const id of [503, 504, 505, 507]) {
-      await expect(await menuOf(canvas, id)).toEqual([`restock-action-notes-${id}`]);
+      await expect(await menuOf(canvas, id)).toEqual([`restock-action-tags-${id}`, `restock-action-notes-${id}`]);
       await closeMenu();
     }
   },
@@ -88,8 +90,8 @@ export const CancelFromTheRowAsksAboutTheMoney: Story = {
 
     const row = canvas.getByTestId("restock-row-501");
     await waitFor(() => expect(within(row).getByTestId(`restock-status-${RestockRequestStatus.CANCELLED}`)).toBeVisible());
-    // Cancelled, its menu is Catatan alone (the-list-opens-the-notes-in-a-dialog).
-    await expect(await menuOf(canvas, 501)).toEqual(["restock-action-notes-501"]);
+    // Cancelled, its menu is Ubah Tag and Catatan (the-list-opens-the-notes-in-a-dialog; tags in every status, #234).
+    await expect(await menuOf(canvas, 501)).toEqual(["restock-action-tags-501", "restock-action-notes-501"]);
     await closeMenu();
     // The dialog did not navigate the row behind it.
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
@@ -132,6 +134,7 @@ export const NoButtonTheDotsOpenTheMenu: Story = {
     await expect(rowMenuOrder(menu)).toEqual([
       "restock-menu-501-title",
       "restock-action-edit-501",
+      "restock-action-tags-501",
       "restock-action-notes-501",
       "restock-action-mark-lost-501",
       "restock-menu-501-rule",
@@ -159,6 +162,7 @@ export const OnAPhoneTheDotsOpenASheet: Story = {
 
     await expect(await menuOf(canvas, 501)).toEqual([
       "restock-action-edit-501",
+      "restock-action-tags-501",
       "restock-action-notes-501",
       "restock-action-mark-lost-501",
       "restock-action-cancel-501",

@@ -243,11 +243,11 @@ export const SetIsOffUntilExactAndSkipClears: Story = {
 };
 
 /**
- * PAKSA DIKEMAS ASKS ONCE — the confirm names the order and who; then the move, SENT FORCED (the order's history keeps
+ * PAKSA SELESAI DIKEMAS ASKS ONCE — the confirm names the order and who; then the move, SENT FORCED (the order's history keeps
  * *dipaksa, tanpa scan*); the tab's session list marks it forced too.
  */
 export const ForcePackedAsksOnce: Story = {
-  name: "Paksa Dikemas asks once",
+  name: "Paksa Selesai Dikemas asks once",
   play: async ({ canvasElement }) => {
     const label = await openStation(canvasElement);
     await scanOrderIn(label, resiOf(FULL), FULL);
@@ -289,9 +289,9 @@ export const SeveralOrdersOnOneLabel: Story = {
   },
 };
 
-/** AN ORDER NOT DIKONFIRMASI is shown with its status and Buka — nothing to scan. */
+/** AN ORDER NOT IN DIKEMAS is shown with its status and Buka — nothing to scan. */
 export const AnOrderNotConfirmed: Story = {
-  name: "An order not Dikonfirmasi",
+  name: "An order not in Dikemas",
   play: async ({ canvasElement }) => {
     const label = await openStation(canvasElement);
     await scan(label, resiOf(105n));

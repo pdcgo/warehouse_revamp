@@ -4,9 +4,9 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 // (the-status-move-is-the-only-journey), the moves OrderStatusChange lets a warehouse make
 // (one-status-change-for-every-plain-move). Each step IS an order status now:
 //
-//   Perlu konfirmasi (pending)    → Dikonfirmasi
-//   Dikonfirmasi (processed)      → back to Perlu konfirmasi — Dikemas is the pick page's Mark Packed, never a menu's
-//   Dikemas (packed)              → Sudah diserahkan · back to Perlu konfirmasi
+//   Perlu konfirmasi (pending)    → Dikemas
+//   Dikemas (processed)           → back to Perlu konfirmasi — Selesai dikemas is the pick page's move, never a menu's
+//   Selesai dikemas (packed)      → Sudah diserahkan · back to Perlu konfirmasi
 //   Sudah diserahkan (shipping)   → (none — the parcel is customer service's from here)
 //
 // ⚠ MARK PACKED IS THE SCAN'S (the-item-scans-live-on-the-page, the-warehouse-order-list-is-accepted): processed → packed

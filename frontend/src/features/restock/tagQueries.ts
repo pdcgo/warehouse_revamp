@@ -7,7 +7,10 @@ import { restockClient } from "../../api/clients";
 import { key, referenceQuery } from "../../api/queryClient";
 import { rpcError } from "../../api/rpcError";
 import { toaster } from "../../components/feedback/Toaster";
-import { useCanWrite, useTeam } from "../team/TeamContext";
+import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import type { RestockTag as WireTag } from "../../gen/warehouse/inventory/v1/restock_tag_pb";
+import { canWrite, useTeam } from "../team/TeamContext";
+import type { CurrentTeam } from "../team/TeamContext";
 import type { RestockTag, RestockTagType } from "./restockTags";
 import { cleanTagName, sortTags, tagFromWire } from "./restockTags";
 
@@ -56,7 +59,7 @@ export interface RestockTagsApi {
   /** Root or the Administrator (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps): may make a system tag,
    *  put one on or take it off, and rename or delete any tag. */
   admin: boolean;
-  /** May tag a restock — anyone the screen lets write (every role but a monitor), on either side. */
+  /** May tag a restock — anyone the screen lets write (every role but a monitor), on either side (`mayTagRestock`). */
   writable: boolean;
   /** Makes a tag — or answers the one that already carries the name (never a twin). Null when refused. */
   create: (name: string, type: RestockTagType) => Promise<RestockTag | null>;
@@ -69,15 +72,70 @@ export interface RestockTagsApi {
 }
 
 /**
- * The live tags API for a detail page. `teamId` is the caller's team — one side of the restock. A system tag goes on and
- * comes off through the admins' RPCs, a custom one through the team's (root passes either); every write re-reads the
- * restock domain (the detail, the lists, the catalogue).
+ * May the reader tag a restock? — anyone the screen lets write on it: every role on either side (the selling team and
+ * the warehouse it goes to) but a monitor, in EVERY status (the owner's 🔄 under the-restock-tags-prototype-is-accepted,
+ * as the-note-is-edited-in-any-status). THE ONE GATE of the restock pages' Tag box (`useRestockTags`, both detail pages)
+ * and both restock lists' *Ubah Tag* (#234, ubah-tag-is-in-every-tagged-lists-row-menu) — a plain function, for a list
+ * asking it for its rows. A list's rows are its own team's side of each restock (the list's scope), so the restock itself
+ * adds nothing to ask.
+ */
+export function mayTagRestock(current: CurrentTeam | null | undefined): boolean {
+  return canWrite(current);
+}
+
+/** `mayTagRestock` for the current reader. */
+export function useMayTagRestock(): boolean {
+  const { current } = useTeam();
+
+  return mayTagRestock(current);
+}
+
+// WHERE A RESTOCK'S TAGS ARE CACHED — every read under `restock` carrying the restock's own `RestockRequest.tags`:
+
+const restockParams = (query: { queryKey: readonly unknown[] }) =>
+  query.queryKey[0] === "restock" ? (query.queryKey[2] as Record<string, unknown> | undefined) : undefined;
+
+/** A list page — `useRestockRequests`' `["restock", team, { status, …the filters, page, pageSize }]`: the selling team's
+ *  list and the warehouse's (Restok Masuk), every tab and filter. */
+const isRestockListPage = (query: { queryKey: readonly unknown[] }) => {
+  const params = restockParams(query);
+
+  return params !== undefined && "page" in params && "pageSize" in params;
+};
+
+/** The restock's own read — `useRestockRequest`'s `["restock", team, { requestId }]`: both detail pages, the edit form,
+ *  the accept page, the notes dialog. */
+const isRestockPageOf = (id: string) => (query: { queryKey: readonly unknown[] }) => {
+  const params = restockParams(query);
+
+  return params !== undefined && params.requestId === id && Object.keys(params).length === 1;
+};
+
+/** A cached list page (`useRestockRequests`). */
+type RestockListPage = { requests: RestockRequest[]; totalItems: number };
+
+/** The page with the restock's row carrying `tags` — the same page when the restock is not on it. */
+function withRestockTags(page: RestockListPage | undefined, requestId: bigint, tags: WireTag[]): RestockListPage | undefined {
+  if (!page?.requests?.some((request) => request.id === requestId)) return page;
+
+  return { ...page, requests: page.requests.map((request) => (request.id === requestId ? { ...request, tags } : request)) };
+}
+
+/**
+ * The live tags API for a restock's page or a list's row. `teamId` is the caller's team — one side of the restock. A
+ * system tag goes on and comes off through the admins' RPCs, a custom one through the team's (root passes either); every
+ * write re-reads the restock domain (the detail, the lists, the catalogue).
+ *
+ * A PUT-ON / TAKE-OFF answers the restock's tags after it (#234 — tagged from a list's row, ubah-tag-is-in-every-tagged-
+ * lists-row-menu): they are SET into every cached list page holding the restock (the selling team's list and the
+ * warehouse's, any tab or filter) and the restock's own read (its detail pages), so the row and the pages show them at
+ * once; the domain's re-read after it then drops a row a Tag filter no longer keeps, as any filter does.
  */
 export function useRestockTags(): RestockTagsApi {
   const { t } = useTranslation();
   const client = useQueryClient();
   const { current, platformRole } = useTeam();
-  const writable = useCanWrite();
+  const writable = useMayTagRestock();
   const teamId = current?.teamId;
   const catalogue = useRestockTagCatalogue(teamId);
 
@@ -102,6 +160,14 @@ export function useRestockTags(): RestockTagsApi {
       }
     };
 
+    // The restock's tags as the write answered them — into every cached read of the restock, never a fresh entry (#234).
+    const settle = (requestId: bigint, tags: WireTag[]) => {
+      client.setQueriesData<RestockListPage>({ predicate: isRestockListPage }, (old) => withRestockTags(old, requestId, tags));
+      client.setQueriesData<RestockRequest | null>({ predicate: isRestockPageOf(requestId.toString()) }, (old) =>
+        old ? { ...old, tags } : old,
+      );
+    };
+
     return {
       catalogue: catalogue.data ?? [],
       admin: writable && platformRole !== undefined,
@@ -118,18 +184,22 @@ export function useRestockTags(): RestockTagsApi {
         return made;
       },
       add: async (requestId, tag) => {
-        await attempt(() =>
-          tag.type === "SYSTEM"
-            ? restockClient.restockRequestSystemTagAdd({ teamId: team, requestId, tagId: tag.id })
-            : restockClient.restockRequestTagAdd({ teamId: team, requestId, tagId: tag.id }),
-        );
+        await attempt(async () => {
+          const res =
+            tag.type === "SYSTEM"
+              ? await restockClient.restockRequestSystemTagAdd({ teamId: team, requestId, tagId: tag.id })
+              : await restockClient.restockRequestTagAdd({ teamId: team, requestId, tagId: tag.id });
+          settle(requestId, res.tags);
+        });
       },
       remove: async (requestId, tag) => {
-        await attempt(() =>
-          tag.type === "SYSTEM"
-            ? restockClient.restockRequestSystemTagRemove({ teamId: team, requestId, tagId: tag.id })
-            : restockClient.restockRequestTagRemove({ teamId: team, requestId, tagId: tag.id }),
-        );
+        await attempt(async () => {
+          const res =
+            tag.type === "SYSTEM"
+              ? await restockClient.restockRequestSystemTagRemove({ teamId: team, requestId, tagId: tag.id })
+              : await restockClient.restockRequestTagRemove({ teamId: team, requestId, tagId: tag.id });
+          settle(requestId, res.tags);
+        });
       },
       rename: async (tagId, name) => {
         try {

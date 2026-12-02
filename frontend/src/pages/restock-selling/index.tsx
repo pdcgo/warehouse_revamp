@@ -54,7 +54,8 @@ import { SellingRestockRowDots, SellingRestockRowMenu, SellingRestockRowMenuDots
 import { RestockTagChips } from "../../features/restock/RestockTagChips";
 import { RestockTagFilter } from "../../features/restock/RestockTagFilter";
 import { NO_TAGS, TAGS_CODEC, brokenTotal, tagsOfRequest } from "../../features/restock/restockTags";
-import { useRestockTagCatalogue } from "../../features/restock/tagQueries";
+import { mayTagRestock, useRestockTagCatalogue } from "../../features/restock/tagQueries";
+import { RestockRowTagsPopup } from "../../features/restock/RestockRowTags";
 import { ALL_DATES, DateRangePicker, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
 import type { DateRange } from "../../components/datetime/DateRangePicker";
 import { CompactActions } from "../../components/chrome/CompactActions";
@@ -200,6 +201,9 @@ export function RestockSellingPage() {
 
   // Whether the statistics are open — page state only, shut on every visit.
   const [statsOpen, setStatsOpen] = useState(false);
+  // *Ubah Tag* from a row's ⋯ (#234, ubah-tag-is-in-every-tagged-lists-row-menu): the restock whose tag popup is open — the
+  // page's, beside the rows; `open` false keeps it a beat for its closing motion.
+  const [tagging, setTagging] = useState<{ id: bigint; open: boolean } | null>(null);
 
   // THE STATISTICS' CENSUS (the-restock-statistics-count-transactions-under-the-tabs) — NOT READ until they are opened,
   // then following every filter the list follows (the-statistics-are-shut-and-read-when-opened). The tab is not sent:
@@ -258,6 +262,11 @@ export function RestockSellingPage() {
   }, [warehouses.data]);
 
   const requests = query.data?.requests ?? [];
+  // The restock whose tag popup is open — none once a Tag filter's re-read has dropped its row (the popup goes with it).
+  const taggedRequest = tagging ? requests.find((request) => request.id === tagging.id) : undefined;
+  // Who may tag a row's restock — the restock pages' own gate (every role on either side but a monitor, every status).
+  const mayTag = mayTagRestock(current);
+  const onTagsOf = (request: RestockRequest) => (mayTag ? () => setTagging({ id: request.id, open: true }) : undefined);
   const actors = people.byId;
   const totalItems = query.data?.totalItems ?? 0;
   // The Tag filter's options — the app-wide list, every team's (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps).
@@ -434,7 +443,7 @@ export function RestockSellingPage() {
   function rowDots(request: RestockRequest) {
     if (teamId === undefined) return null;
 
-    return <SellingRestockRowDots request={request} teamId={teamId} cancelReviewMark={cancelReviewMark} />;
+    return <SellingRestockRowDots request={request} teamId={teamId} cancelReviewMark={cancelReviewMark} onTags={onTagsOf(request)} />;
   }
 
   if (!current) {
@@ -718,7 +727,13 @@ export function RestockSellingPage() {
               if (teamId === undefined) return <Fragment key={request.id.toString()}>{row}</Fragment>;
 
               return (
-                <SellingRestockRowMenu key={request.id.toString()} request={request} teamId={teamId} cancelReviewMark={cancelReviewMark}>
+                <SellingRestockRowMenu
+                  key={request.id.toString()}
+                  request={request}
+                  teamId={teamId}
+                  cancelReviewMark={cancelReviewMark}
+                  onTags={onTagsOf(request)}
+                >
                   {row}
                 </SellingRestockRowMenu>
               );
@@ -987,6 +1002,19 @@ export function RestockSellingPage() {
           </Stack>
         </Tabs.Content>
       </Tabs.Root>
+
+      {/* UBAH TAG (#234): the restock pages' Tag box in the shared row-tag shell — a dialog as the menu's other edits open,
+          a bottom sheet on a phone. Mounted beside the rows, so it names the row's ⋯ for the focus to go back to. */}
+      {taggedRequest && tagging && (
+        <RestockRowTagsPopup
+          key={String(taggedRequest.id)}
+          request={taggedRequest}
+          phone={isMobile}
+          open={tagging.open}
+          onOpenChange={(open) => setTagging({ id: taggedRequest.id, open })}
+          returnFocus={() => document.querySelector<HTMLElement>(`[data-testid="restock-actions-${taggedRequest.id}"]`)}
+        />
+      )}
     </Stack>
   );
 }

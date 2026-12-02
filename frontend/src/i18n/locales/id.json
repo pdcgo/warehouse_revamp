@@ -818,6 +818,8 @@
       "adminHint": "Sebagai admin, Anda juga bisa membuat tag sistem, memasang atau melepasnya, serta mengganti nama atau menghapus tag apa pun selain tag aplikasi.",
       "byApp": "Dipasang aplikasi",
       "saveFailed": "Tag tidak tersimpan",
+      "editItem": "Ubah Tag",
+      "rowTitle": "Tag · {{code}}",
       "manage": {
         "open": "Kelola tag",
         "title": "Kelola tag produk",
@@ -982,14 +984,14 @@
     "actions": "Aksi",
     "viewDetail": "Lihat Detail",
     "step": {
-      "confirm": "Dikonfirmasi",
-      "packed": "Dikemas",
+      "confirm": "Dikemas",
+      "packed": "Selesai dikemas",
       "handover": "Sudah diserahkan"
     },
     "stage": {
       "pending": "Menunggu",
       "processed": "Diproses",
-      "packed": "Dikemas",
+      "packed": "Selesai dikemas",
       "shipping": "Sudah diserahkan",
       "shipped": "Dikirim",
       "completed": "Selesai",
@@ -1195,7 +1197,7 @@
     "timeline": {
       "placed": "Pesanan dibuat",
       "confirmed": "Pesanan dikonfirmasi",
-      "packed": "Dikemas",
+      "packed": "Selesai dikemas",
       "shipping": "Diserahkan ke kurir",
       "shipped": "Sedang dikirim",
       "completed": "Pesanan selesai",
@@ -2161,6 +2163,8 @@
       "kept": "Foto tersimpan"
     },
     "tags": {
+      "editItem": "Ubah Tag",
+      "rowTitle": "Tag · #{{id}}",
       "title": "Tag",
       "column": "Tag",
       "filterAll": "Semua tag",
@@ -3534,12 +3538,12 @@
     "scan": {
       "title": "Pindai Barang",
       "help": "Scan setiap barang. Tandai Sudah Diambil aktif setelah semua baris pas.",
-      "helpPacked": "Scan setiap barang. Tandai Dikemas aktif setelah semua baris pas.",
+      "helpPacked": "Scan setiap barang. Tandai Selesai Dikemas aktif setelah semua baris pas.",
       "unknown": "Tidak ada di order ini: {{code}}",
       "over": "{{name}} — melebihi jumlah pesanan",
       "complete": "Semua barang sudah pas",
       "setPicked": "Tandai Sudah Diambil",
-      "setPacked": "Tandai Dikemas"
+      "setPacked": "Tandai Selesai Dikemas"
     },
     "pending": {
       "barcode": {}
@@ -4277,7 +4281,6 @@
     },
     "tab": {
       "toConfirm": "Perlu konfirmasi",
-      "packed": "Selesai dikemas",
       "all": "Semua"
     },
     "filter": {
@@ -4294,7 +4297,7 @@
       "print": "Cetak Resi",
       "handover": "Serah Kurir",
       "clear": "Batal Pilih",
-      "skipped": "{{count}} belum dikemas — dilewati",
+      "skipped": "{{count}} belum selesai dikemas — dilewati",
       "hint": "Centang order untuk aksi massal",
       "exportSelected": "Ekspor {{count}}",
       "exportAll": "Ekspor Semua"
@@ -4329,7 +4332,7 @@
       "massOn": "Hasil scan dikumpulkan di daftar, lalu diserahkan sekaligus.",
       "massOff": "Setiap scan yang valid langsung diserahkan.",
       "ready": "Siap",
-      "wrongStep": "Belum dikemas — {{step}}",
+      "wrongStep": "Belum selesai dikemas — {{step}}",
       "notFound": "Tidak ditemukan",
       "handedOver": "Sudah diserahkan",
       "failed": "Gagal",
@@ -4368,21 +4371,21 @@
     "pickStation": {
       "door": "Kemas Pesanan",
       "title": "Kemas Pesanan",
-      "count": "{{count}} dikemas sesi ini",
+      "count": "{{count}} selesai dikemas sesi ini",
       "labelField": "Pindai label pesanan",
-      "labelHelp": "Hanya pesanan Dikonfirmasi gudang ini yang bisa dikemas. Pesanan lain ditampilkan dengan statusnya.",
-      "recent": "Baru saja dikemas",
-      "recentEmpty": "Belum ada pesanan yang dikemas di sesi ini.",
+      "labelHelp": "Hanya pesanan Dikemas gudang ini yang bisa ditandai Selesai dikemas. Pesanan lain ditampilkan dengan statusnya.",
+      "recent": "Baru saja selesai dikemas",
+      "recentEmpty": "Belum ada pesanan yang selesai dikemas di sesi ini.",
       "forcedMark": "dipaksa, tanpa scan",
-      "done": "{{ref}} dikemas — semua barang cocok ({{units}} dari {{units}}). Pindai label berikutnya.",
-      "doneForced": "{{ref}} dikemas — dipaksa, tanpa scan. Pindai label berikutnya.",
-      "autoNote": "Begitu semua baris cocok, pesanan otomatis Dikemas dan label berikutnya siap dipindai.",
+      "done": "{{ref}} selesai dikemas — semua barang cocok ({{units}} dari {{units}}). Pindai label berikutnya.",
+      "doneForced": "{{ref}} selesai dikemas — dipaksa, tanpa scan. Pindai label berikutnya.",
+      "autoNote": "Begitu semua baris cocok, pesanan otomatis Selesai dikemas dan label berikutnya siap dipindai.",
       "skip": "Lewati",
-      "force": "Paksa Dikemas",
-      "forceTitle": "Paksa Dikemas tanpa scan?",
-      "forceBody": "{{ref}} jadi Dikemas tanpa barangnya dipindai. Riwayat pesanan mencatat dipaksa, tanpa scan oleh {{who}}.",
-      "forceConfirm": "Ya, Paksa Dikemas",
-      "notConfirmed": "Tidak ada yang dikemas di sini: hanya pesanan Dikonfirmasi yang dikemas di stasiun ini.",
+      "force": "Paksa Selesai Dikemas",
+      "forceTitle": "Paksa Selesai Dikemas tanpa scan?",
+      "forceBody": "{{ref}} jadi Selesai dikemas tanpa barangnya dipindai. Riwayat pesanan mencatat dipaksa, tanpa scan oleh {{who}}.",
+      "forceConfirm": "Ya, Paksa Selesai Dikemas",
+      "notConfirmed": "Tidak ada yang dikemas di sini: hanya pesanan Dikemas yang ditandai Selesai dikemas di stasiun ini.",
       "refused": "Tidak dipindah: {{reason}}",
       "moveFailed": "Pesanan tidak bisa dipindah.",
       "statusPopup": {
@@ -4392,17 +4395,10 @@
         "moveTo": "Pindah ke {{step}}",
         "scan": "Kemas dengan scan",
         "scanHint": "Membuka Kemas Pesanan dengan pesanan ini",
-        "forceHint": "Dikemas tanpa memindai barangnya",
-        "forcedToast": "{{ref}} dikemas — dipaksa, tanpa scan."
+        "forceHint": "Selesai dikemas tanpa memindai barangnya",
+        "forcedToast": "{{ref}} selesai dikemas — dipaksa, tanpa scan."
       },
-      "forceBodyMany": "{{count}} pesanan jadi Dikemas tanpa barangnya dipindai. Riwayat tiap pesanan mencatat dipaksa, tanpa scan oleh {{who}}."
-    },
-    "pending": {
-      "packed": {
-        "label": "Langkah Selesai dikemas",
-        "reason": "Pesanan belum punya status Selesai dikemas — paket yang sudah dikemas masih terhitung di Sudah diambil, dan belum ada yang memindahkan pesanan ke langkah ini.",
-        "conflict": "diagram status bisnis tidak punya status dikemas: pengemasan terjadi, tapi pesanan langsung dari Sudah diambil ke Sudah diserahkan."
-      }
+      "forceBodyMany": "{{count}} pesanan jadi Selesai dikemas tanpa barangnya dipindai. Riwayat tiap pesanan mencatat dipaksa, tanpa scan oleh {{who}}."
     }
   },
   "settlementImports": {
@@ -5699,9 +5695,9 @@
         "mp_total": "Total MP dibatalkan"
       },
       "ordersMoves": {
-        "confirmed_count": "Dikonfirmasi",
+        "confirmed_count": "Dikemas",
         "back_to_pending_count": "Kembali menunggu",
-        "packed_count": "Dikemas",
+        "packed_count": "Selesai dikemas",
         "handed_over_count": "Sudah diserahkan",
         "shipped_count": "Dikirim",
         "problem_count": "Bermasalah",
@@ -6155,10 +6151,10 @@
     "openLabel": "Buka pesanan {{ref}} untuk di-scan",
     "empty": {
       "title": "Belum ada pesanan dipilih",
-      "hint": "Centang pesanan Dikonfirmasi di daftar, lalu Daftar Ambil."
+      "hint": "Centang pesanan Dikemas di daftar, lalu Daftar Ambil."
     },
-    "skipped": "{{count}} belum Dikonfirmasi — dilewati",
-    "noneConfirmed": "Tidak ada pesanan Dikonfirmasi yang dicentang"
+    "skipped": "{{count}} bukan Dikemas — dilewati",
+    "noneConfirmed": "Tidak ada pesanan Dikemas yang dicentang"
   },
   "printReceipts": {
     "title": "Cetak Resi",
@@ -6172,7 +6168,7 @@
     "settings": {
       "title": "Pengaturan Cetak",
       "statusChange": "Konfirmasi setelah dicetak",
-      "statusChangeOn": "Order yang masih Perlu konfirmasi pindah ke Dikonfirmasi setelah labelnya masuk PDF. Cetak ulang tidak mengubah langkah order.",
+      "statusChangeOn": "Order yang masih Perlu konfirmasi pindah ke Dikemas setelah labelnya masuk PDF. Cetak ulang tidak mengubah langkah order.",
       "statusChangeOff": "Resi dicetak dan setiap order tetap di langkahnya.",
       "monitorHint": "Tim pemantau hanya mencetak — tidak ada order yang dipindah.",
       "unboxing": "Peringatan video unboxing",
@@ -6211,8 +6207,8 @@
     },
     "result": {
       "printed": "{{printed}} dari {{total}} label masuk PDF",
-      "moved_one": "{{count}} order dipindah ke Dikonfirmasi",
-      "moved_other": "{{count}} order dipindah ke Dikonfirmasi",
+      "moved_one": "{{count}} order dipindah ke Dikemas",
+      "moved_other": "{{count}} order dipindah ke Dikemas",
       "nothingToMove": "Tidak ada order yang menunggu konfirmasi — langkahnya tetap.",
       "statusOff": "Konfirmasi setelah dicetak mati — setiap order tetap di langkahnya.",
       "openPdf": "Buka PDF",
@@ -6727,26 +6723,26 @@
     },
     "orders": {
       "title": "Pesanan",
-      "line": "Centang pesanan yang sudah terpenuhi, lalu tandai dikemas",
+      "line": "Centang pesanan yang sudah terpenuhi, lalu tandai selesai dikemas",
       "awb": "AWB",
-      "leftOut": "Tidak ikut diambil — belum Dikonfirmasi",
+      "leftOut": "Tidak ikut diambil — bukan Dikemas",
       "checkAll": "Centang semua yang terpenuhi",
       "check": "Centang pesanan {{id}}",
       "open": "Buka pesanan {{id}}",
-      "setPacked_one": "Tandai {{count}} Pesanan Dikemas",
-      "setPacked_other": "Tandai {{count}} Pesanan Dikemas"
+      "setPacked_one": "Tandai {{count}} Pesanan Selesai Dikemas",
+      "setPacked_other": "Tandai {{count}} Pesanan Selesai Dikemas"
     },
     "nothing": {
       "title": "Tidak ada yang perlu diambil",
-      "hint": "Tidak ada pesanan Dikonfirmasi di sini — tidak ada yang menunggu diambil."
+      "hint": "Tidak ada pesanan Dikemas di sini — tidak ada yang menunggu diambil."
     },
     "notFound": {
       "title": "Tidak ada pesanan untuk diambil",
       "hint": "Tidak ada pesanan ini yang dikirim dari gudang ini."
     },
     "toast": {
-      "packed_one": "{{count}} pesanan ditandai dikemas",
-      "packed_other": "{{count}} pesanan ditandai dikemas"
+      "packed_one": "{{count}} pesanan ditandai selesai dikemas",
+      "packed_other": "{{count}} pesanan ditandai selesai dikemas"
     },
     "state": {
       "waiting": "Menunggu",

@@ -8,14 +8,16 @@ import { orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
 // so every tab narrows the list and carries its count:
 //
 //   Perlu konfirmasi   pending — the warehouse's first job, so the screen opens here
-//   Dikonfirmasi       processed — confirmed, being picked
-//   Dikemas            packed — waiting for the handover
+//   Dikemas            processed — confirmed, being picked and packed
+//   Selesai dikemas    packed — a packed parcel waiting for the handover
 //   Sudah diserahkan   shipping — handed to the courier
 //   Retur              return + return_completed — on their way back, and accepted (the-warehouse-list-has-a-returns-tab)
 //   Semua              not a status — no narrowing, for looking an old order up
 //
-// "Sedang diambil" is gone with the status that held it: being picked is processed. Packed (Dikemas) is the status
-// again since 00057 (the-picked-status-is-renamed-packed-inside-too).
+// "Sedang diambil" is gone with the status that held it: being picked is processed. Packed is the status again since
+// 00057 (the-picked-status-is-renamed-packed-inside-too). The words: processed reads Dikemas, packed Selesai dikemas
+// (the-steps-read-dikemas-then-selesai-dikemas) — the switched-off Selesai dikemas tab that stood ahead of its status
+// went with it.
 export interface WarehouseTab {
   id: string;
   labelKey: string;

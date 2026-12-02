@@ -30,9 +30,26 @@ import { ProductTagManageDialog } from "./ProductTagManageDialog";
 //   · WHO MAY TAG: the product's writers (ProductUpdate's roles — the selling Owner and Admin, Root, the Administrator),
 //     never a monitor; everyone else who reads the page (the team's Staff and CS) sees the chips read-only;
 //   · RENAME AND DELETE ARE THE ADMINS': only Root / the Administrator see *Kelola tag* (ProductTagManageDialog).
+//   · IN A LIST ROW'S POPUP (`compact`, #235 — ubah-tag-is-in-every-tagged-lists-row-menu): the same chips, × and add box,
+//     without the hint line and *Kelola tag produk* — those stay on the product's page.
 
 
-export function ProductTagsBox({ productId, tags, api }: { productId: bigint; tags: ProductTag[]; api: ProductTagsApi }) {
+export function ProductTagsBox({
+  productId,
+  tags,
+  api,
+  compact = false,
+}: {
+  productId: bigint;
+  tags: ProductTag[];
+  api: ProductTagsApi;
+  /**
+   * In a list row's popup (#235 — the product list opens this box from the row's *Ubah Tag*, ProductRowTags): the same
+   * chips, × and add box, without the hint line and *Kelola tag produk* — the admins' rename and delete stay on the
+   * product's page. As OrderTagsBox's `compact`.
+   */
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
   const [managing, setManaging] = useState(false);
   const hasSystem = tags.some((tag) => tag.type === "SYSTEM");
@@ -67,19 +84,24 @@ export function ProductTagsBox({ productId, tags, api }: { productId: bigint; ta
 
       {api.writable && <TagAdder productId={productId} on={tags} api={api} />}
 
-      <Flex align="center" gap="2" wrap="wrap">
-        <Text fontSize="xs" color="fg.muted" flex="1" minW="12rem" data-testid="product-tags-hint">
-          {hint}
-        </Text>
-        {api.admin && (
-          <Button size="xs" variant="outline" colorPalette="gray" onClick={() => setManaging(true)} data-testid="product-tag-manage">
-            <Icon as={Settings2} boxSize="4" />
-            {t("products.tags.manage.open")}
-          </Button>
-        )}
-      </Flex>
+      {/* The hint and the admins' Kelola tag produk — the product page's only; a row's popup goes without both (#235). */}
+      {!compact && (
+        <>
+          <Flex align="center" gap="2" wrap="wrap">
+            <Text fontSize="xs" color="fg.muted" flex="1" minW="12rem" data-testid="product-tags-hint">
+              {hint}
+            </Text>
+            {api.admin && (
+              <Button size="xs" variant="outline" colorPalette="gray" onClick={() => setManaging(true)} data-testid="product-tag-manage">
+                <Icon as={Settings2} boxSize="4" />
+                {t("products.tags.manage.open")}
+              </Button>
+            )}
+          </Flex>
 
-      {api.admin && <ProductTagManageDialog api={api} open={managing} onOpenChange={setManaging} />}
+          {api.admin && <ProductTagManageDialog api={api} open={managing} onOpenChange={setManaging} />}
+        </>
+      )}
     </Stack>
   );
 }

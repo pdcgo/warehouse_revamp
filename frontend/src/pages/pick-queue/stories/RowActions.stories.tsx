@@ -106,7 +106,7 @@ export const TheButtonIsTheSteps: Story = {
     await userEvent.hover(canvas.getByTestId("pick-queue-step-101"));
     const tip = await screen.findByTestId("pick-queue-step-101-tip", {}, { timeout: 3000 });
     await waitFor(() => expect(tip).toBeVisible(), { timeout: 5000 });
-    await expect(tip).toHaveTextContent("Move to Confirmed");
+    await expect(tip).toHaveTextContent("Move to Packing");
     await userEvent.unhover(canvas.getByTestId("pick-queue-step-101"));
 
     await userEvent.hover(canvas.getByTestId("pick-queue-step-105"));
@@ -178,13 +178,13 @@ export const NoLabelFileNoButton: Story = {
   },
 };
 
-/** THE BUTTON ACTS AND NEVER OPENS THE ORDER — 101's *Confirm* moves it (Moved to Confirmed); the row stays on the list. */
+/** THE BUTTON ACTS AND NEVER OPENS THE ORDER — 101's *Confirm* moves it (Moved to Packing); the row stays on the list. */
 export const TheButtonMovesTheOrder: Story = {
   name: "Desktop — Confirm moves it, the order stays closed",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await userEvent.click(canvas.getByTestId("pick-queue-step-101"));
-    await waitFor(() => expect(screen.getByText(/Moved to Confirmed/)).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByText(/Moved to Packing/)).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
   },
 };

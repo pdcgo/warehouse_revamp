@@ -45,6 +45,7 @@ export const TheArchiveIsAPageOfItsOwn: Story = {
     await expect(rowMenuOrder(menu)).toEqual([
       "product-row-menu-SL-03-ANG-LAMA-title",
       "restore-SL-03-ANG-LAMA",
+      "edit-tags-SL-03-ANG-LAMA",
       "product-row-menu-SL-03-ANG-LAMA-rule",
       "delete-SL-03-ANG-LAMA",
     ]);

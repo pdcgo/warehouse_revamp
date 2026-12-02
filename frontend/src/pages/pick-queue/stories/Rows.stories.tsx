@@ -97,18 +97,17 @@ export const ARowOpensThePickList: Story = {
 };
 
 /**
- * EVERY GAP IS CLOSED BUT ONE — the label lookup is the server's (`resiLookup` gone), the barcode's mark lives on the pick
- * page's item scan, and the one ⚠ left on the list is Selesai dikemas, a step with no status yet (2026-12-01).
+ * EVERY GAP IS CLOSED — the label lookup is the server's (`resiLookup` gone), the barcode's mark lives on the pick page's
+ * item scan, and Selesai dikemas, the last ⚠, is the real `packed` step now (the-steps-read-dikemas-then-selesai-dikemas).
  */
 export const NoMarkIsLeft: Story = {
-  name: "Only the packed step is marked",
+  name: "No mark is left",
   play: async ({ canvasElement }) => {
     await rowOf(canvasElement, NEW_HERE[0]!.id);
-    // The one ⚠ on the list is Selesai dikemas, ahead of its status (the-packed-step-is-shown-ahead-of-its-status) — the
-    // rows, the filters and the bar carry none. The strip at the top counts it.
+    // No ⚠ on the list: the rows, the tabs, the filters and the bar carry none, and no strip at the top counts one.
     await expect(
-      screen.queryAllByTestId(/^not-implemented-(?!summary|toggle)/).map((el) => el.getAttribute("data-testid")),
-    ).toEqual(["not-implemented-packed"]);
+      screen.queryAllByTestId(/^not-implemented-/).map((el) => el.getAttribute("data-testid")),
+    ).toEqual([]);
 
     // …and the handover dialog carries none of its own.
     await headerAction(canvasElement, "warehouse-orders-handover");
