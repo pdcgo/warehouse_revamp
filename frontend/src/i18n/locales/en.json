@@ -1315,8 +1315,6 @@
       "badgeHint": "The seller changed the tracking number or the label after it was printed — print it again.",
       "pickHint": "The seller changed this order's tracking number or label after it was printed. Print the new label before packing.",
       "filter": "Needs reprint",
-      "printLine_one": "{{count}} to reprint",
-      "printLine_other": "{{count}} to reprint",
       "handover": "Reprint the label first",
       "handoverHint": "Order #{{id}}: its label changed after it was printed — print the new one and stick it on.",
       "sellerHint": "The warehouse has already printed this label. Saving a change asks it to print the label again."
@@ -4337,7 +4335,7 @@
       "backTo": "Back to {{step}}",
       "findParcel": "Find Parcel",
       "printLabel": "Print Label",
-      "open": "Open Pick List",
+      "open": "Pick Order",
       "noReceipt": "No Receipt File",
       "select": "Select order {{id}}",
       "selectAll": "Select every order on this page",
@@ -6196,8 +6194,6 @@
   },
   "printReceipts": {
     "title": "Print Labels",
-    "heading_one": "Print Labels · {{count}} Order",
-    "heading_other": "Print Labels · {{count}} Orders",
     "back": "Back to the order list",
     "print": "Print",
     "warehouseOnly": "Only a warehouse prints the labels of the orders it ships.",
@@ -6206,51 +6202,123 @@
     "settings": {
       "title": "Print Settings",
       "statusChange": "Confirm after printing",
-      "statusChangeOn": "Orders still To confirm move to Packing once their label is in the PDF. A reprint keeps the order's step.",
+      "statusChangeOn": "Orders still To confirm when they print move to Packing at the same time.",
       "statusChangeOff": "The labels print and every order keeps its step.",
       "monitorHint": "A monitoring team prints only — no order moves.",
-      "unboxing": "Unboxing video warning",
-      "unboxingOn": "Every label page carries the unboxing-video sentence at its foot. Remembered on this device.",
-      "unboxingOff": "The labels print as they are. Remembered on this device."
+      "unboxing": "Unboxing warning",
+      "unboxingOn": "The warning box prints at the foot of every label page.",
+      "unboxingOff": "The labels print as they are.",
+      "reset": "Default",
+      "paper": "Paper",
+      "width": "Width",
+      "height": "Height",
+      "added": "On the Label",
+      "sku": "Print SKU",
+      "skuOn": "Each line's SKU, name and quantity print under the label.",
+      "skuOff": "The label prints without the order's lines.",
+      "invert": "Invert colours",
+      "invertOn": "A white box with black words.",
+      "invertOff": "A black box with white words.",
+      "after": "After Printing",
+      "remembered": "The paper and what is added to the label are remembered on this device."
     },
     "list": {
-      "title": "Orders on This Print",
-      "line_one": "{{count}} order",
-      "line_other": "{{count}} orders",
-      "withoutLabel_one": "{{count}} without a label",
-      "withoutLabel_other": "{{count}} without a label",
-      "toConfirm_one": "{{count}} to confirm",
-      "toConfirm_other": "{{count}} to confirm",
-      "order": "Order",
-      "label": "Label",
-      "remove": "Take order #{{id}} off this print",
       "loading": "Reading the order…",
       "notFound": "Not an order of this warehouse."
     },
     "label": {
-      "attached": "Label attached",
+      "attached": "Label",
       "missing": "No label",
-      "printed": "In the PDF",
-      "leftOut": "Not in the PDF",
-      "reason": {
-        "notShippedHere": "Not shipped from here",
-        "noLabel": "No label attached",
-        "unreadable": "File can't be read",
-        "refused": "Could not be opened"
-      }
+      "attachedPages_one": "Label · {{count}} page",
+      "attachedPages_other": "Label · {{count}} pages",
+      "reason": {}
     },
     "move": {
-      "moved": "Moved just now",
-      "refused": "Not moved: {{reason}}"
+      "title": "Confirm Orders",
+      "message_one": "{{count}} order at [[from]] will be changed to [[to]] together with the print.",
+      "message_other": "{{count}} orders at [[from]] will be changed to [[to]] together with the print.",
+      "onlyThis": "Only orders at [[from]] are changed; every other order keeps its status.",
+      "printOnly": "Print Only",
+      "confirm": "Change Status",
+      "awb": "AWB",
+      "courier": "Courier"
     },
-    "result": {
-      "printed": "{{printed}} of {{total}} labels in the PDF",
+    "preview": {
+      "title": "Preview",
+      "paper": "paper {{width}} × {{height}} mm",
+      "preparing": "preparing {{done}} of {{total}} labels…",
+      "page": "Page {{n}} of {{total}}",
+      "invalid": {
+        "notHere": "Not an order of this warehouse.",
+        "noLabel": "No label — ask the seller to attach it.",
+        "awb": "This AWB is not valid — letters, digits, - and | only.",
+        "notFile": "This file is not a PDF or a picture."
+      },
+      "orderId": "Order ID",
+      "subtitle": "How the AWBs will look when printed"
+    },
+    "zoom": {
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "fit": "Fit to the preview"
+    },
+    "nav": {
+      "title": "AWB",
+      "noAwb": "No AWB",
+      "checkOne": "Print the label of order #{{id}}",
+      "selectAll": "Select all",
+      "group": "{{name}} ({{count}})",
+      "toPrint_one": "{{count}} to print",
+      "toPrint_other": "{{count}} to print"
+    },
+    "sku": {
+      "more_one": "+{{count}} more line",
+      "more_other": "+{{count}} more lines"
+    },
+    "printShortcut": "Print (Ctrl+P)",
+    "pending": {
+      "labelRead": {
+        "label": "Each label is read on its own",
+        "reason": "There is no read of many orders' label files at once, so every order's file is fetched by itself, three at a time. What you see is true; it only arrives slower."
+      }
+    },
+    "printed": {
+      "kept": "Printed marks are kept {{hours}} hours on this device."
+    },
+    "summary": {
+      "total": "Total",
+      "totalNote": "orders in this session",
+      "printed": "Printed",
+      "printedNote": "printed within the last {{hours}} hours",
+      "notPrinted": "Not printed",
+      "notPrintedNote": "valid AWB, not printed yet",
+      "reprint": "Reprint",
+      "reprintNote": "label changed after it was printed",
+      "invalid": "Invalid",
+      "invalidNote": "no label, no file, or a bad AWB"
+    },
+    "printCount_one": "Print {{count}} Label",
+    "printCount_other": "Print {{count}} Labels",
+    "state": {
+      "notPrinted": "Not printed",
+      "printed": "Printed",
+      "reprint": "Reprint",
+      "invalid": "Invalid"
+    },
+    "invalid": {
+      "notHere": "Not shipped from here",
+      "noLabel": "No label",
+      "awb": "AWB not valid",
+      "notFile": "Not a PDF or picture"
+    },
+    "toast": {
+      "printed_one": "{{count}} label sent to the printer",
+      "printed_other": "{{count}} labels sent to the printer",
+      "notPrinted": "Not printed: {{list}}",
       "moved_one": "{{count}} order moved to Packing",
       "moved_other": "{{count}} orders moved to Packing",
-      "nothingToMove": "No order was waiting to be confirmed — every step stays.",
-      "statusOff": "Confirm after printing was off — every order keeps its step.",
-      "openPdf": "Open PDF",
-      "unboxing": "Every label page carries the unboxing-video warning."
+      "notMoved_one": "{{count}} order not moved",
+      "notMoved_other": "{{count}} orders not moved"
     }
   },
   "customShipment": {

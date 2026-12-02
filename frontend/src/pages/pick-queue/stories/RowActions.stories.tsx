@@ -12,7 +12,7 @@ import { PickQueuePage } from "../index";
 // At most ONE button at the row's right end — the crew's next step, a short label, the full name in its tooltip — then
 // a ⋯ opening every action (owner, 2026-12-01: *"three dot in right is better than right click"*; a right-click on the
 // row opens the same menu as a shortcut); on a phone the block keeps the button and its ⋯ opens the same menu as a bottom
-// sheet. The row's own click opens the order's page (/warehouse-orders/:id/detail), so Buka Daftar Ambil — the one pick
+// sheet. The row's own click opens the order's page (/warehouse-orders/:id/detail), so Ambil Pesanan — the one pick
 // page with this order (the-pick-page-takes-any-number-of-orders) — closes the menu's plain items.
 //
 //   Gudang Pusat (11), tab Semua      the button          the menu
@@ -138,7 +138,7 @@ export const RightClickOpensTheRowsMenu: Story = {
     ]);
     await expect(isRed(within(menu).getByTestId("pick-queue-move-105-toConfirm"))).toBe(true);
     await expect(isRed(within(menu).getByTestId("pick-queue-find-105"))).toBe(false);
-    await expect(within(menu).getByTestId("pick-queue-open-105")).toHaveTextContent("Open Pick List");
+    await expect(within(menu).getByTestId("pick-queue-open-105")).toHaveTextContent("Pick Order");
     await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
 
     // Back to To Confirm opens the page's reason dialog — beside the rows, so the order still does not open.

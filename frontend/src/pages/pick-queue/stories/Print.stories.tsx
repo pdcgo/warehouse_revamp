@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { LABEL_FILES } from "../../../../.storybook/labelFiles";
 import { orderLabelScenario, orderPrintScenario, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { LIST_META, NEW_HERE, openMenuOf, rowOf, tick, WAREHOUSE } from "./kit";
@@ -27,10 +28,10 @@ function listedOrder(canvasElement: HTMLElement, ids: bigint[]): bigint[] {
   return [...new Set(listed)].map((id) => BigInt(id));
 }
 
-/** The orders the print page lists, in its order — a table row on a desktop, a block on a phone. */
+/** The orders the print page shows, in its order — each label under its AWB marker. */
 function printedRows(canvasElement: HTMLElement): string[] {
-  return [...canvasElement.querySelectorAll("[data-testid^='print-receipts-row-'], [data-testid^='print-receipts-block-']")].map(
-    (el) => el.getAttribute("data-testid")!.replace(/^print-receipts-(row|block)-/, ""),
+  return [...canvasElement.querySelectorAll("[data-testid^='print-receipts-row-']")].map(
+    (el) => el.getAttribute("data-testid")!.replace(/^print-receipts-row-/, ""),
   );
 }
 
@@ -51,13 +52,14 @@ export const CetakResiOpensThePrintPage: Story = {
 
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-print"));
 
-    await waitFor(() => expect(canvas.getByTestId("print-receipts-heading")).toHaveTextContent("Print Labels · 3 Orders"), {
+    await waitFor(() => expect(canvas.getByTestId("print-receipts-heading")).toHaveTextContent("Print Labels"), {
       timeout: 4000,
     });
     await waitFor(() => expect(printedRows(canvasElement)).toEqual(sent.map(String)));
     await expect(orderPrintScenario.calls.at(-1)).toEqual({ teamId: WAREHOUSE.id, orderIds: sent });
     await expect(orderPrintScenario.calls.every((call) => call.orderIds.length === 3)).toBe(true);
-    await expect(orderLabelScenario.last).toBeUndefined();
+    // Nothing is recorded as printed by opening the page — it only reads each label to draw it.
+    await expect(orderLabelScenario.printed).toBeUndefined();
     await expect(open).not.toHaveBeenCalled();
     await expect(statusChangeScenario.calls).toHaveLength(0);
 
@@ -75,11 +77,14 @@ export const CetakResiOpensThePrintPage: Story = {
 export const PrintLabelOpensThePrintPageWithItsOrder: Story = {
   beforeEach: () => {
     orderLabelScenario.labelled = [NEW_HERE[0]!.id];
+    // Its file — a synthetic label — so the print page can draw it (labelFiles/).
+    orderLabelScenario.files[`doc-${NEW_HERE[0]!.id}`] = LABEL_FILES["doc-101"]!;
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const order = NEW_HERE[0]!;
     const open = spyOn(window, "open").mockReturnValue(null);
+    const print = spyOn(window, "print").mockImplementation(() => {});
 
     await rowOf(canvasElement, order.id);
     await openMenuOf(canvasElement, order.id);
@@ -87,27 +92,36 @@ export const PrintLabelOpensThePrintPageWithItsOrder: Story = {
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
 
-    await waitFor(() => expect(canvas.getByTestId("print-receipts-heading")).toHaveTextContent("Print Labels · 1 Order"), {
+    await waitFor(() => expect(canvas.getByTestId("print-receipts-heading")).toHaveTextContent("Print Labels"), {
       timeout: 4000,
     });
     await waitFor(() => expect(printedRows(canvasElement)).toEqual([String(order.id)]));
     await waitFor(() =>
-      expect(canvas.getByTestId(`print-receipts-label-${order.id}`)).toHaveAttribute("data-label", "attached"),
+      expect(canvas.getByTestId(`print-receipts-label-${order.id}`)).toHaveAccessibleName("Label"),
     );
     await expect(
       within(canvas.getByTestId("print-receipts-status-change")).getByRole("checkbox", { hidden: true }),
     ).toBeChecked();
-    await expect(orderLabelScenario.last).toBeUndefined();
+    await expect(orderLabelScenario.printed).toBeUndefined();
     await expect(open).not.toHaveBeenCalled();
 
+    await waitFor(() => expect(canvas.getByTestId(`print-receipts-paper-${order.id}-1`)).toBeInTheDocument(), { timeout: 8000 });
     await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(orderLabelScenario.last).toEqual({ teamId: WAREHOUSE.id, orderIds: [order.id] }));
+    // Asked BEFORE the print (the-confirm-is-asked-before-printing) — nothing printed or moved yet; Ubah Status does both.
+    const dialog = await screen.findByTestId("print-receipts-confirm-dialog", {}, { timeout: 4000 });
+    await waitFor(() => expect(dialog).toBeVisible());
+    await expect(print).not.toHaveBeenCalled();
+    await expect(statusChangeScenario.calls).toHaveLength(0);
+    await userEvent.click(screen.getByTestId("confirm-action"));
+    await waitFor(() => expect(orderLabelScenario.printed).toEqual({ teamId: WAREHOUSE.id, orderIds: [order.id] }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual({
       teamId: WAREHOUSE.id,
       orderIds: [order.id],
       to: OrderStatus.PROCESSED,
     });
+    print.mockRestore();
     open.mockRestore();
   },
 };

@@ -4,7 +4,8 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { orders } from "../../../../.storybook/fixtures";
 import { REPRINT, reprintLabelScenario, withReprintedOrders } from "../../../../.storybook/reprintLabelScenario";
-import { statusChangeScenario } from "../../../../.storybook/sessionScenario";
+import { LABEL_FILES } from "../../../../.storybook/labelFiles";
+import { orderLabelScenario, statusChangeScenario } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 import { PrintReceiptsPage } from "../../print-receipts/index";
@@ -62,10 +63,13 @@ const meta = {
   beforeEach: () => {
     asTeam(WAREHOUSE)();
     const restore = withReprintedOrders();
-    // The PDF opens in a new tab — answered here.
+    // The labels the print page draws (labelFiles/), and the browser's print dialog — answered here.
+    Object.assign(orderLabelScenario.files, LABEL_FILES);
     const open = spyOn(window, "open").mockReturnValue(null);
+    const print = spyOn(window, "print").mockImplementation(() => {});
 
     return () => {
+      print.mockRestore();
       open.mockRestore();
       restore();
     };
@@ -234,13 +238,14 @@ export const PrintLabelClearsTheBadge: Story = {
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
 
-    await waitFor(() => expect(canvas.getByTestId(`print-receipts-reprint-${id}`)).toHaveTextContent("Reprint label"), {
+    await waitFor(() => expect(canvas.getByTestId(`print-receipts-reprint-${id}`)).toHaveAccessibleName("Reprint label"), {
       timeout: 4000,
     });
-    await expect(canvas.getByTestId("print-receipts-list-line")).toHaveTextContent("1 to reprint");
 
+    // Print waits for the label to be drawn — what prints is the drawn label.
+    await waitFor(() => expect(canvas.getByTestId(`print-receipts-paper-${id}-1`)).toBeInTheDocument(), { timeout: 8000 });
     await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(canvas.getByTestId(`print-receipts-label-${id}`)).toHaveAttribute("data-label", "printed"));
+    await waitFor(() => expect(canvas.getByTestId(`print-receipts-printed-${id}`)).toBeInTheDocument());
     await waitFor(() => expect(canvas.queryByTestId(`print-receipts-reprint-${id}`)).toBeNull());
     await expect(reprintLabelScenario.recorded).toEqual([[id]]);
 

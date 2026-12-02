@@ -21,9 +21,9 @@ import { STEP_MOVES, isBack, stepLabelKey, stepOfStatus } from "../steps";
 //   Sudah diserahkan  —               Cari Paket · Cetak Resi
 //   Retur             —               Cetak Resi
 //
-// Every menu ends its non-risky items with Buka Daftar Ambil (the one pick page with this order) — the row's click
-// opens the order's own page (the-warehouse-order-has-its-own-page, the-pick-page-takes-any-number-of-orders); the
-// Status badge's popup (a-row-status-popup-offers-picked-two-ways) is its own.
+// Every menu ends its non-risky items with Ambil Pesanan (ambil-pesanan-opens-the-pick-page: the one pick page with
+// this order) — the row's click opens the order's own page (the-warehouse-order-has-its-own-page,
+// the-pick-page-takes-any-number-of-orders); the Status badge's popup (a-row-status-popup-offers-picked-two-ways) is its own.
 //
 // ⚠ NEVER "Move to Packed": a confirmed order is packed on its pick page, after every line is scanned exact
 // (the-item-scans-live-on-the-page). A monitoring team (`canMove` false) gets no move at all, only what reads — Cetak
@@ -92,7 +92,7 @@ export function orderRowActs(
       onSelect: hasReceipt ? acts.onPrint : () => undefined,
     },
     ...(acts.onTags ? [{ id: "tags", label: t("orders.tags.editItem"), icon: Tag, testId: `pick-queue-tags-${id}`, onSelect: acts.onTags }] : []),
-    // BUKA DAFTAR AMBIL — the one pick page with this order (the-pick-page-takes-any-number-of-orders): the row's click
+    // AMBIL PESANAN — the one pick page with this order (the-pick-page-takes-any-number-of-orders): the row's click
     // opens the order's own page now (/warehouse-orders/:id/detail), so picking it is this item, the bar's Daftar Ambil,
     // or a scanned label.
     ...(acts.onOpen

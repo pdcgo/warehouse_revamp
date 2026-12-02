@@ -323,7 +323,8 @@ export const DesktopDialogLikeEditCost: Story = {
     await expect(Math.abs(box.left + box.width / 2 - window.innerWidth / 2)).toBeLessThanOrEqual(1);
     await expect(Math.abs(box.left - costBox.left)).toBeLessThanOrEqual(1);
     await expect(Math.abs(box.width - costBox.width)).toBeLessThanOrEqual(1);
-    await expect(Math.abs(box.top - costBox.top)).toBeLessThanOrEqual(1);
+    // Both in the middle of the screen (a-dialog-opens-in-the-middle): their centres, not their tops, line up.
+    await expect(Math.abs(box.top + box.height / 2 - (costBox.top + costBox.height / 2))).toBeLessThanOrEqual(1);
     await waitFor(() => expect(backdropOf()).toBeVisible());
     await expect(within(dialog).getByText("Tags · #802")).toBeVisible();
     await expect(within(dialog).getByTestId("custom-shipment-tags-box")).toHaveTextContent("Cek Gudang");

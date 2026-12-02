@@ -21,7 +21,7 @@ type Story = StoryObj<typeof meta>;
 
 // OPEN PICK LIST → the one pick page with this order (the-pick-page-takes-any-number-of-orders), the way back here.
 export const OpenPickListOpensThePickPage: Story = {
-  name: "Open Pick List",
+  name: "Pick Order",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 

@@ -645,7 +645,17 @@ const customConfig = defineConfig({
       // A SWITCH A THUMB FINDS (owner: *"switch tema dan bahasa kurang besar dikit"*, `the-more-sheet-switches-theme-and-language`).
       // Chakra's `lg` is 48×24; ours is a step past it, 56×28 — it is the whole control on its row in the phone's More
       // sheet, worked with a thumb. Only those two switches use `lg`.
+      //
+      // ON, IN THE MAIN TONE (owner: *"switch merah juga"*, a-checked-box-is-in-the-main-tone) — as a ticked box is: it was
+      // the default near-black beside the rose ticks on the print page's settings.
+      // A DIALOG OPENS IN THE MIDDLE OF THE SCREEN (owner: *"orientasi modalnya di tengah, untuk semua"*,
+      // a-dialog-opens-in-the-middle) — Chakra's default is near the top. The default here, so no dialog has to say
+      // `placement="center"`; a drawer is its own recipe and keeps its edge.
+      dialog: {
+        defaultVariants: { placement: "center" },
+      },
       switch: {
+        base: { root: { colorPalette: "brand" } },
         variants: {
           size: {
             lg: { root: { "--switch-width": "sizes.14", "--switch-height": "sizes.7" } },

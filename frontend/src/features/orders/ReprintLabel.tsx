@@ -4,6 +4,7 @@ import { Badge, Box, Button, Checkbox, Flex, HStack, Icon, Text } from "@chakra-
 import { Info, Printer } from "lucide-react";
 
 import { FilterField } from "../../components/chrome/FilterBar";
+import { IconHint } from "../../components/feedback/IconHint";
 
 // CETAK ULANG LABEL (a-changed-label-asks-the-warehouse-to-reprint, accepted as drawn in
 // the-reprint-label-prototype-is-accepted): the seller changed an order's resi or label AFTER the warehouse printed it, so
@@ -15,7 +16,9 @@ import { FilterField } from "../../components/chrome/FilterBar";
 //                      `sm`, a 3-sized icon) — beside the status on one line (a cell is at most two lines)
 //   the phone block    a line of its own under the block's first line (a-phone-reads-each-line-as-a-block)
 //   the pick page      a line under the title: the badge, why, and Cetak Resi — the print page with this one order
-//   the print page     the badge under the order's label (Print clears it)
+//   the print page     the badge's ICON on the order's AWB row, its resi highlighted yellow — no words under it (owner:
+//                      *"yang cetak ulang resi tidak perlu badge di bawah, kasih icon saja dan kasih highlight kuning di
+//                      awbnya"*); the summary counts them (Print clears it)
 //   Daftar Ambil       the badge in each marked order's head, drawn as on the list
 //   the filter         *Perlu cetak ulang*, a checkbox in a FilterField of its own (the seller list's *Settlement not opened*)
 //   the seller         one line in Edit Resi when the warehouse already printed the label
@@ -39,6 +42,33 @@ export function ReprintLabelBadge({ on, orderId, testId }: { on: boolean; orderI
       <Icon as={Printer} boxSize="3" />
       {t("orders.reprintLabel.badge")}
     </Badge>
+  );
+}
+
+/**
+ * The badge's icon alone, in its tone — where the row says the rest (the print page's AWB row). Its words are its name, and
+ * why, on hover, in Chakra's tooltip (owner: *"tooltip icon pakai chakra"*).
+ */
+export function ReprintLabelIcon({ on, orderId, testId }: { on: boolean; orderId: bigint; testId?: string }) {
+  const { t } = useTranslation();
+  if (!on) return null;
+
+  const id = testId ?? `order-reprint-label-${orderId}`;
+
+  return (
+    <IconHint hint={`${t("orders.reprintLabel.badge")} — ${t("orders.reprintLabel.badgeHint")}`} testId={`${id}-hint`}>
+      <Box
+        as="span"
+        display="inline-flex"
+        flexShrink={0}
+        color="warning.fg"
+        role="img"
+        aria-label={t("orders.reprintLabel.badge")}
+        data-testid={id}
+      >
+        <Icon as={Printer} boxSize="4" />
+      </Box>
+    </IconHint>
   );
 }
 
@@ -102,17 +132,6 @@ export function ReprintLabelPickLine({ order, onPrint }: { order: { id: bigint; 
         {t("warehouseOrders.row.printLabel")}
       </Button>
     </Flex>
-  );
-}
-
-/** The print page's mark under an order's label — before the print; gone once the print took it. */
-export function ReprintLabelPrintMark({ on, orderId }: { on: boolean; orderId: bigint }) {
-  if (!on) return null;
-
-  return (
-    <Box mt="1">
-      <ReprintLabelBadge on orderId={orderId} testId={`print-receipts-reprint-${orderId}`} />
-    </Box>
   );
 }
 

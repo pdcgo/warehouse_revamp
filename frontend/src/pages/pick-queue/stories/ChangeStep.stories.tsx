@@ -18,7 +18,7 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * THE MENU NEVER OFFERS DIKEMAS (the-item-scans-live-on-the-page): a Dikonfirmasi order only goes back to the
- * queue from here — it is packed on its pick page, after every line is scanned exact, which the menu's Buka Daftar Ambil
+ * queue from here — it is packed on its pick page, after every line is scanned exact, which the menu's Ambil Pesanan
  * opens (the-pick-page-takes-any-number-of-orders; the row's own click opens the order's page). No skip to the handover
  * either, and no scan of its own on the list any more.
  */

@@ -1,119 +1,87 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
-import {
-  Alert,
-  Badge,
-  Box,
-  Button,
-  Card,
-  Flex,
-  Grid,
-  Heading,
-  Icon,
-  IconButton,
-  Spacer,
-  Stack,
-  Switch,
-  Table,
-  Text,
-  useBreakpointValue,
-} from "@chakra-ui/react";
-import { ArrowLeft, ExternalLink, FileCheck, FileX, PackageSearch, Printer, X } from "lucide-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { Box, Card, Flex, Grid, Heading, Icon, IconButton, Portal, Separator, Spacer, Stack, Text } from "@chakra-ui/react";
+import { ArrowLeft, PackageSearch } from "lucide-react";
 
 import { orderClient, rpcError } from "../../api/clients";
 import { key, listQuery } from "../../api/queryClient";
 import type { OrderPrint } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderLabelReason, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import type { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
-import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
-import { CompactActions } from "../../components/chrome/CompactActions";
-import { CopyText } from "../../components/chrome/CopyText";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
-import { AwbCell, ShopRefCell } from "../../features/orders/OrderRowCells";
-import { OrderCourierBadge } from "../../features/orders/OrderCourierBadge";
+import { PaperPrintStyles } from "../../features/labels/PrintStyles";
 import { useInvalidateOrders, useOrderStatusChange } from "../../features/orders/queries";
-import { NO_SHOPS, useShopsByIds } from "../../features/shops/queries";
+import { NotImplemented } from "../../features/pending/NotImplemented";
+import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useIsMobile } from "../../layouts/shell";
 import { cameFrom } from "../../lib/cameFrom";
-import { WarehouseStatusBadge } from "../../features/picking/WarehouseStatusBadge";
-import { printIdsOf, printReceiptsPath } from "./path";
-import { loadUnboxing, saveUnboxing } from "./unboxing";
-// CETAK ULANG LABEL (a-changed-label-asks-the-warehouse-to-reprint): a marked order's badge under its label and its
-// count on the list line — the server's `OrderPrint.reprint_label`. Print records the print, which clears it.
-import { ReprintLabelPrintMark } from "../../features/orders/ReprintLabel";
+import { useElementWidth } from "../../lib/useElementWidth";
+import { useFitToWindow } from "../../lib/useFitToWindow";
+import { useScrollSpy } from "../../lib/useScrollSpy";
+import type { NavItem } from "./components/AwbNav";
+import { AwbNav } from "./components/AwbNav";
+import type { ConfirmableOrder } from "./components/ConfirmOrdersDialog";
+import { ConfirmOrdersDialog } from "./components/ConfirmOrdersDialog";
+import type { PrintGroup } from "./components/OrderMarks";
+import { printGroupOf } from "./components/OrderMarks";
+import { PrintSummary } from "./components/PrintSummary";
+import { ResiCard, resiDomId } from "./components/ResiCard";
+import type { ResiLine } from "./components/ResiPaper";
+import { ResiPaper } from "./components/ResiPaper";
+import { ResiSettingsCard } from "./components/ResiSettingsCard";
+import type { Zoom } from "./components/ZoomControl";
+import { ZoomControl } from "./components/ZoomControl";
+import { LabelError, labelPagesQuery } from "./labelFile";
+import { printIdsOf } from "./path";
+import { PRINT_RECEIPTS_PENDING } from "./pending";
+import type { PrintedMap } from "./printedStore";
+import { loadPrinted, savePrinted } from "./printedStore";
+import type { ResiSettings } from "./settings";
+import { DEFAULT_RESI_SETTINGS, PX_PER_MM, loadResiSettings, normaliseResi, saveResiSettings } from "./settings";
+import type { Chosen, LabelState } from "./types";
+import type { Validity } from "./validity";
+import { printableOf, validityOf } from "./validity";
 
 // PRINT RECEIPTS — CETAK RESI — the warehouse's daily confirm step on ONE page (acceptance inventory/order.md:133–142),
-// accepted as drawn (the-print-page-and-the-courier-count-prototype-is-accepted) and routed at `/warehouse-orders/print`.
-// The list's bulk bar opens it with the ticked orders, and a row's ⋯ Print Label with that one order
-// (a-rows-print-label-opens-the-print-page) — the same page, the same switches and rules.
+// routed at `/warehouse-orders/print`. The list's bulk bar opens it with the ticked orders, a row's ⋯ Print Label with
+// that one order (a-rows-print-label-opens-the-print-page).
 //
-// THE OWNER'S FLOW (docs/business/inventory/order.md:113–124): the crew opens the web, prints the order's
-// `receipt_file`, and the order is set Processed — *"Staff confirming order, change order status and print receipt"*.
-// So the page carries one switch for that move, ON when the page opens:
+// A PREVIEW OF EVERY LABEL, NOT A LIST OF ORDERS (the-print-page-previews-each-label) — each order's label drawn as it
+// will print: the seller's file on a paper of the set size (100 × 150 mm by default), with the SKU list and the unboxing
+// warning the page adds. The summary across the top; under it THREE COLUMNS where there is room
+// (the-print-page-is-nav-preview-settings):
 //
-//   Confirm after printing ON   every order still To confirm (pending) whose label made it into the PDF moves to
-//                               Confirmed (processed) — one OrderStatusChange for them all, AFTER the PDF is made
-//                               (one-status-change-for-every-plain-move); a reprint of an order already Confirmed or
-//                               further keeps its step; an order the PDF left out keeps its step too — nothing was
-//                               printed for it
-//   Confirm after printing OFF  the labels print, every order keeps its step
+//   ┌ Total ┐ ┌ Akan dicetak ┐ ┌ Belum dicetak ┐ ┌ Sudah dicetak ┐ ┌ Tidak valid ┐
+//   ┌ AWB ───────────────┐ ┌ Pratinjau ─── − 100% + ⤢ ┐ ┌ Pengaturan Cetak ┐
+//   │ ☑ Pilih semua      │ │ ☑   (1) AJ0954… #110     │ │ Kertas, SKU,      │
+//   │ ☑ (1) AJ09… [Belum]│ │        ┌───────┐         │ │ peringatan, …     │
+//   │       #110 · Label │ │        │ label │         │ │ [🖨 Cetak 3 Resi] │
+//   └────────────────────┘ └──────────────────────────┘ └──────────────────┘
 //
-// The labels are the SELLER's files, so the PDF is OrderLabels' — one call, the orders in the list's order, merged into
-// one PDF, each order with its own result (a-warehouse-prints-the-labels-of-orders-it-ships). The page lists the chosen
-// orders first, each saying whether a label is attached, so an order with none is named BEFORE the print; after it, each
-// row and the result say what the server did — in the PDF or left out and why, moved or kept.
+// Narrower, the AWB list joins the settings' column; on a phone, one column. The room decides, not the screen.
 //
-// THE CHOSEN ORDERS ARE READ IN ONE CALL — OrderPrintByIds, the orders this warehouse ships, each with its step, shop,
-// courier and resi and whether a label is attached; an order absent from it is not this warehouse's.
+// A TICK CHOOSES WHAT PRINTS (a-tick-chooses-what-prints) — every valid label ticked as the page opens, except one this
+// device printed in the last day (a-printed-label-is-remembered-for-a-day) unless its label changed since; an INVALID
+// label — none attached, not a PDF or a picture, a resi outside the pattern — cannot be ticked
+// (a-label-is-invalid-by-three-simple-checks). *Pilih semua* ticks every valid one.
 //
-// THE UNBOXING WARNING (the-unboxing-warning-is-one-sentence-on-each-label): on, OrderLabels stamps ONE fixed sentence —
-// the server's, in Indonesian — on every label page; off, the labels print as they are. The switch is remembered on
-// this device (unboxing.ts), like Cetak Label's settings.
+// PRINT IS THE BROWSER'S PRINT OF THE TICKED LABELS (the-labels-print-through-the-browser) — OrderLabels records the print
+// of them first. With Konfirmasi setelah dicetak on and a To confirm order among them, KONFIRMASI PESANAN asks BEFORE
+// anything prints — Batal, Hanya Cetak, Ubah Status — and Ubah Status moves them to Packing (Dikemas) with the print, the one step
+// it moves (the-confirm-is-asked-before-printing). What happened is said in toasts, not an alert over the page
+// (the-print-is-answered-in-toasts). A monitoring team prints and moves nothing.
 //
-// A monitoring team (the-admin-team-monitors-read-only) prints — printing is a read — but moves nothing: its switch is
-// off and locked.
-//
-// ON THE SCREEN RULES, as the restock labels page: back is its icon in the title's row and returns where the page was
-// opened (a-form-returns-where-it-was-opened); on a phone the header is one row with Print as its icon
-// (the-phone-header-is-one-row) and every order is a block (a-phone-reads-each-line-as-a-block); a first load is a
-// skeleton. Settings beside the orders from `lg`, above them on a phone (the-label-page-is-settings-and-a-preview).
+// ON THE SCREEN RULES, as Cetak Label: back is its icon in the title's row and returns where the page was opened
+// (a-form-returns-where-it-was-opened); a first load is a skeleton; Ctrl+P is the page's Print (ctrl-p-prints-the-labels).
 
-/** What the last print did to one order. */
-interface Printed {
-  /** In the merged PDF — or left out, and why. */
-  included: boolean;
-  reason: OrderLabelReason;
-  /** The move after it: moved, refused (with the server's words), or kept (not asked). */
-  move: "moved" | "refused" | "kept";
-  refusedReason?: string;
-}
-
-/** What one press of Print did. */
-interface PrintRun {
-  url: string;
-  byId: Map<string, Printed>;
-  /** Whether the run asked for the move (the switch was on, and the team may write). */
-  statusChange: boolean;
-  /** Whether the run asked for the unboxing warning on every label page. */
-  unboxing: boolean;
-}
-
-/** Why an order was left out, in a word — its row's second line; the result names it in a sentence (REFUSAL). */
-const REASON: Record<OrderLabelReason, string> = {
-  [OrderLabelReason.UNSPECIFIED]: "printReceipts.label.reason.refused",
-  [OrderLabelReason.NOT_SHIPPED_HERE]: "printReceipts.label.reason.notShippedHere",
-  [OrderLabelReason.NO_LABEL]: "printReceipts.label.reason.noLabel",
-  [OrderLabelReason.UNREADABLE]: "printReceipts.label.reason.unreadable",
-};
-
-/** What the result says of a left-out order — the same sentences the list's toast says (features/orders/labels.ts). */
+/** What a toast says of an order the server would not print — the same sentences the list's toast says. */
 const REFUSAL: Record<OrderLabelReason, string> = {
   [OrderLabelReason.UNSPECIFIED]: "orders.label.refused",
   [OrderLabelReason.NOT_SHIPPED_HERE]: "orders.label.notShippedHere",
@@ -121,18 +89,27 @@ const REFUSAL: Record<OrderLabelReason, string> = {
   [OrderLabelReason.UNREADABLE]: "orders.label.unreadable",
 };
 
-/** One order on the print — its read, and the step it is at now. */
-interface Chosen {
-  id: bigint;
-  order: OrderPrint | null;
-  loading: boolean;
-  error: unknown;
+const NO_LINES: ResiLine[] = [];
+const NO_LINES_BY_ORDER = new Map<string, ResiLine[]>();
+
+// THE COLUMNS' WIDTHS, and what the preview needs beside them — a 100 mm paper at nine-tenths, its card and its ground.
+const NAV_REM = 20;
+const SIDE_REM = 20;
+const GAP_REM = 1;
+const PREVIEW_FLOOR_PX = 380;
+
+/** Three columns, two, or one — by the room the page has, never the screen's width (the app's sidebar comes out first). */
+function layoutOf(room: number, mobile: boolean): "three" | "two" | "one" {
+  if (mobile || room === 0) return "one";
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  if (room >= PREVIEW_FLOOR_PX + (NAV_REM + SIDE_REM + 2 * GAP_REM) * rem) return "three";
+  if (room >= PREVIEW_FLOOR_PX + (SIDE_REM + GAP_REM) * rem) return "two";
+  return "one";
 }
 
 /**
- * Every chosen order, in the page's order — read in ONE call (OrderPrintByIds), where the prototype asked OrderDetail once
- * per order. An order taken off is a new set of ids, so the read runs again; the orders still on the print keep their
- * answer meanwhile (`listQuery` — the same print, refined). It sits under the orders' key, so a status change re-reads it.
+ * Every chosen order, in the page's order — read in ONE call (OrderPrintByIds). It sits under the orders' key, so a
+ * status change re-reads it.
  */
 function useChosenOrders(teamId: bigint | undefined, ids: bigint[]): Chosen[] {
   const read = useQuery({
@@ -157,18 +134,38 @@ function useChosenOrders(teamId: bigint | undefined, ids: bigint[]): Chosen[] {
   );
 }
 
+/**
+ * THE ORDERS' LINES, for the SKU list (the-sku-list-prints-under-the-label) — OrderPickLines, the pick page's read of
+ * many orders at once: each line's SKU, name and count. Read only while the list is on.
+ */
+function useOrderLines(teamId: bigint | undefined, ids: bigint[], enabled: boolean) {
+  const read = useQuery({
+    ...listQuery,
+    queryKey: key.orders(teamId, { printLines: ids.join(",") }),
+    enabled: enabled && teamId !== undefined && ids.length > 0,
+    queryFn: async () => {
+      const { orders } = await orderClient.orderPickLines({ teamId: teamId!, orderIds: ids });
+      return new Map(
+        orders.map((order) => [
+          order.orderId.toString(),
+          order.lines.map((line) => ({ productCode: line.productCode, name: line.name, quantity: line.quantity })),
+        ]),
+      );
+    },
+  });
+
+  return { byOrder: read.data ?? NO_LINES_BY_ORDER, waiting: enabled && read.isPending && teamId !== undefined };
+}
+
 export function PrintReceiptsPage() {
   const { current } = useTeam();
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const mobile = useIsMobile();
-  // From `lg` the settings stand in a column beside the orders, held in view.
-  const wide = useBreakpointValue({ base: false, lg: true }) ?? false;
 
-  const [ids, setIds] = useState<bigint[]>(() => printIdsOf(location.search));
-  // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED — the list with its tab and filters. Read once: the address changes as
-  // orders are taken off, and the way back must not change with it.
+  const [ids] = useState<bigint[]>(() => printIdsOf(location.search));
+  // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED — the list with its tab and filters.
   const [openedFrom] = useState(() => cameFrom(location));
   const backTo = openedFrom ?? "/warehouse-orders";
 
@@ -178,107 +175,241 @@ export function PrintReceiptsPage() {
   const mayWrite = canWrite(current);
 
   const chosen = useChosenOrders(teamId, ids);
-  const shopNames = useShopsByIds({ shopIds: chosen.flatMap((c) => (c.order ? [c.order.shopId] : [])) }).data ?? NO_SHOPS;
 
-  // THE TWO SWITCHES. Confirm after printing is ON when the page opens — the owner's flow is print, then Processed — and
-  // is not remembered: a switch left off on Monday must not leave Tuesday's orders unconfirmed without anyone seeing it.
+  // THE SETTINGS — remembered on this device (settings.ts); Confirm after printing is not, it is ON whenever the page
+  // opens: a switch left off on Monday must not leave Tuesday's orders unconfirmed without anyone seeing it.
+  const [settings, setSettings] = useState<ResiSettings>(loadResiSettings);
+  useEffect(() => saveResiSettings(settings), [settings]);
+  const change = (patch: Partial<ResiSettings>) => setSettings((prev) => normaliseResi({ ...prev, ...patch }));
   const [statusChange, setStatusChange] = useState(true);
-  // THE UNBOXING WARNING — remembered on this device, sent with the print (the server owns the sentence).
-  const [unboxing, setUnboxingState] = useState(loadUnboxing);
-  const setUnboxing = (on: boolean) => {
-    setUnboxingState(on);
-    saveUnboxing(on);
-  };
   const moving = statusChange && mayWrite;
 
-  const change = useOrderStatusChange();
+  const lines = useOrderLines(teamId, ids, settings.sku);
+
+  // WHAT THIS DEVICE PRINTED IN THE LAST DAY (printedStore.ts) — `entry` as the page opened, which decides the ticks it
+  // opens with; `printed`, kept current, which says *Sudah dicetak*. A change of warehouse reads them again.
+  const [entry, setEntry] = useState(() => ({ teamId, printed: loadPrinted(teamId) }));
+  if (entry.teamId !== teamId) setEntry({ teamId, printed: loadPrinted(teamId) });
+  const [printed, setPrinted] = useState<PrintedMap>(() => entry.printed);
+  const [printedFor, setPrintedFor] = useState(teamId);
+  if (printedFor !== teamId) {
+    setPrintedFor(teamId);
+    setPrinted(loadPrinted(teamId));
+  }
+
+  // EACH LABEL, DRAWN (labelFile.ts) — every order with a file, a resi outside the pattern too: it can be ticked and printed.
+  const labelReads = useQueries({
+    queries: chosen.map((c) => labelPagesQuery(teamId, c.id, Boolean(c.order?.hasLabel))),
+  });
+  const labelOf = (index: number): LabelState => {
+    const order = chosen[index]?.order;
+    const read = labelReads[index];
+    if (!order?.hasLabel) return { kind: "noLabel" };
+    if (read?.data) return { kind: "ready", pages: read.data };
+    if (read?.error) return { kind: "trouble", trouble: read.error instanceof LabelError ? read.error.trouble : "unreadable" };
+    return { kind: "loading" };
+  };
+  const labels = chosen.map((_, i) => labelOf(i));
+  const validities: Validity[] = chosen.map((c, i) => validityOf(c, labels[i]!));
+  const toDraw = chosen.filter((c) => c.order?.hasLabel).length;
+  const drawn = labels.filter((l) => l.kind === "ready" || l.kind === "trouble").length;
+  const drawing = labels.some((l, i) => l.kind === "loading" && Boolean(chosen[i]?.order?.hasLabel)) || lines.waiting;
+
+  // EACH ORDER'S GROUP (the-awb-list-ticks-by-group) — not printed, printed on this device in the last day, or invalid;
+  // what it opened with decides its tick, what it is now decides its mark.
+  const groupAt = (i: number, map: PrintedMap): PrintGroup => {
+    const c = chosen[i]!;
+    return printGroupOf(validities[i]!, map.get(c.id.toString()), Boolean(c.order?.reprintLabel));
+  };
+  const groups: PrintGroup[] = chosen.map((_, i) => groupAt(i, printed));
+
+  // THE TICKS — an order's own tick once somebody set it; until then, ticked when it is one not printed yet as the page
+  // opened — so printed and invalid ones open unticked (a-tick-chooses-what-prints).
+  const [ticks, setTicks] = useState<Map<string, boolean>>(() => new Map());
+  const isChecked = (c: Chosen, i: number) => ticks.get(c.id.toString()) ?? groupAt(i, entry.printed) === "notPrinted";
+  const setChecked = (id: bigint, on: boolean) => setTicks((prev) => new Map(prev).set(id.toString(), on));
+  const checkWhere = (match: (c: Chosen, i: number) => boolean, on: boolean) =>
+    setTicks((prev) => {
+      const next = new Map(chosen.map((c, i) => [c.id.toString(), prev.get(c.id.toString()) ?? isChecked(c, i)]));
+      chosen.forEach((c, i) => {
+        if (match(c, i)) next.set(c.id.toString(), on);
+      });
+      return next;
+    });
+  const checkGroup = (group: PrintGroup, on: boolean) => checkWhere((_, i) => groups[i] === group, on);
+  // Cetak ulang — every order whose label changed after its print (owner: *"di atas checkbox tidak valid ada checkbox
+  // cetak ulang"*); not a group of its own: they are among *Belum dicetak*.
+  const checkReprint = (on: boolean) => checkWhere((c) => Boolean(c.order?.reprintLabel), on);
+  const checkAll = (on: boolean) => setTicks(() => new Map(chosen.map((c) => [c.id.toString(), on])));
+
+  const statusMutation = useOrderStatusChange();
   const invalidateOrders = useInvalidateOrders();
   const [busy, setBusy] = useState(false);
-  const [run, setRun] = useState<PrintRun | null>(null);
-  // The step each order was moved to by a print on this page — until the read says so itself (a server re-read does
-  // at once; it keeps a move on screen while the read is on its way).
+  // KONFIRMASI PESANAN'S QUESTION — the To confirm orders a print would confirm, while the dialog asks; `null` otherwise.
+  const [asking, setAsking] = useState<ConfirmableOrder[] | null>(null);
+  // The step each order was moved to by a print on this page — until the read says so itself.
   const [movedTo, setMovedTo] = useState<Record<string, OrderStatus>>({});
+  // What the browser prints — the orders of the last press of Print, rendered into the print root before its dialog.
+  const [sent, setSent] = useState<string[]>([]);
 
   const stepOf = (order: OrderPrint): OrderStatus => {
     const moved = movedTo[order.orderId.toString()];
     return moved !== undefined && order.status === OrderStatus.PENDING ? moved : order.status;
   };
 
-  // An order off the print — the address follows, replaced, carrying the way back. The last one stays.
-  const remove = (id: bigint) => {
-    if (ids.length <= 1) return;
-    const next = ids.filter((x) => x !== id);
-    setIds(next);
-    navigate(printReceiptsPath(next), {
-      replace: true,
-      preventScrollReset: true,
-      state: openedFrom ? { from: openedFrom } : undefined,
-    });
-  };
+  // THE ROOM — three columns, two, or one (layoutOf).
+  const [roomRef, room] = useElementWidth<HTMLDivElement>();
+  const layout = layoutOf(room, mobile);
+  const navColumn = useFitToWindow<HTMLDivElement>(layout === "three");
+  const sideColumn = useFitToWindow<HTMLDivElement>(layout !== "one");
 
-  const readOrders = chosen.flatMap((c) => (c.order ? [c.order] : []));
-  const withoutLabel = readOrders.filter((order) => !order.hasLabel);
-  const waiting = readOrders.filter((order) => stepOf(order) === OrderStatus.PENDING);
-  // The orders printed AGAIN because their label changed after the last print (the-reprint-label-prototype-is-accepted).
-  const toReprint = readOrders.filter((order) => order.reprintLabel).length;
+  // THE PREVIEW'S ZOOM — fitted to the preview at first (never past the paper's true size); − and + step from there.
+  const [zoom, setZoom] = useState<Zoom>("fit");
+  const [previewRef, previewWidth] = useElementWidth<HTMLDivElement>();
+  const paperPx = settings.paperWidth * PX_PER_MM;
+  const fit = previewWidth > 0 ? Math.min(1, Math.max(0.25, (previewWidth - 64) / paperPx)) : 1;
+  const scale = zoom === "fit" ? fit : zoom;
 
-  // PRINT — ONE OrderLabels for every order on the page, in its order; the PDF opens; then, with the switch on, ONE
-  // OrderStatusChange for the To confirm orders the PDF holds. A failure of the move never un-prints the labels: the
-  // row says it was not moved, in the server's words.
-  async function print() {
-    if (teamId === undefined || ids.length === 0) return;
+  // THE LABEL IN VIEW — the one under the screen's reading line, 40% down: its row's ring and its own follow it (owner:
+  // *"yang fokus dilihat pada monitor"*); a row's click jumps there and blinks (useScrollSpy).
+  const keys = useMemo(() => ids.map((id) => id.toString()), [ids]);
+  const readingLine = useRef<HTMLDivElement | null>(null);
+  const spy = useScrollSpy(keys.length > 0 && chosen.some((c) => c.order), readingLine, keys, resiDomId);
+
+  const ticked = chosen.filter((c, i) => isChecked(c, i));
+  // What Print sends: ticked, with something to print — a drawn file, or one still being drawn.
+  const toSend = chosen.filter((c, i) => isChecked(c, i) && (printableOf(labels[i]!) || labels[i]!.kind === "loading") && Boolean(c.order?.hasLabel));
+  const count = (group: PrintGroup) => groups.filter((g) => g === group).length;
+
+  // PRINT, ASKED FIRST (the-confirm-is-asked-before-printing) — with the switch on and a To confirm order among what
+  // prints, Konfirmasi Pesanan asks before anything prints (owner: *"Pindahkan ke Dikonfirmasi muncul sebelum melakukan
+  // print, jangan bebarengan, print baru dijalankan saat dikonfirmasi"*); with none, it prints straight away.
+  function requestPrint() {
+    if (teamId === undefined || toSend.length === 0 || drawing || busy || asking) return;
+
+    const confirmable: ConfirmableOrder[] = moving
+      ? toSend.flatMap((c) =>
+          c.order && stepOf(c.order) === OrderStatus.PENDING
+            ? [{ id: c.id, resi: c.order.receiptCode, orderRef: c.order.orderExternalRefId, channelId: c.order.shipmentChannelId }]
+            : [],
+        )
+      : [];
+    if (confirmable.length > 0) setAsking(confirmable);
+    else void print([]);
+  }
+
+  // PRINT — the TICKED labels the page DREW go to OrderLabels, which records the print and says which of them may go;
+  // those go to the browser's dialog and are remembered on the device for a day. A ticked one with nothing to print — no
+  // file, or one that cannot be drawn — is named in the toast. `confirm`: the orders Ubah Status agreed to move — those of
+  // them that printed move once the print is sent.
+  async function print(confirm: bigint[]) {
+    if (teamId === undefined || toSend.length === 0 || drawing || busy) return;
 
     setBusy(true);
     try {
-      // `recordPrint`: THIS is a print — the server stamps every order the PDF includes, which clears its Cetak ulang
-      // label (a-changed-label-asks-the-warehouse-to-reprint). The order page's label viewer asks without it.
-      const res = await orderClient.orderLabels({ teamId, orderIds: ids, unboxingWarning: unboxing, recordPrint: true });
-      if (res.url) window.open(res.url, "_blank", "noopener,noreferrer");
+      const drawnIds = ticked.filter((c) => printableOf(labels[chosen.indexOf(c)]!)).map((c) => c.id);
 
-      const byId = new Map<string, Printed>();
-      for (const result of res.results) {
-        byId.set(result.orderId.toString(), { included: result.included, reason: result.reason, move: "kept" });
-      }
-      // The labels in the PDF are printed now: every order read re-reads, so the badge clears everywhere — this page, the
-      // list, the pick page, Daftar Ambil (all under the orders' key).
-      if (res.results.some((result) => result.included)) void invalidateOrders();
-
-      const movable = moving
-        ? readOrders.filter((order) => byId.get(order.orderId.toString())?.included && stepOf(order) === OrderStatus.PENDING)
-        : [];
-
-      if (movable.length > 0) {
-        try {
-          const results = await change.mutateAsync({
-            teamId,
-            orderIds: movable.map((order) => order.orderId),
-            to: OrderStatus.PROCESSED,
-            note: "",
-          });
-          const moved: Record<string, OrderStatus> = {};
-          for (const result of results) {
-            const row = byId.get(result.orderId.toString());
-            if (!row) continue;
-            row.move = result.moved ? "moved" : "refused";
-            row.refusedReason = result.refusedReason;
-            if (result.moved) moved[result.orderId.toString()] = OrderStatus.PROCESSED;
-          }
-          setMovedTo((prev) => ({ ...prev, ...moved }));
-        } catch (err) {
-          for (const order of movable) {
-            const row = byId.get(order.orderId.toString());
-            if (row) Object.assign(row, { move: "refused", refusedReason: rpcError(err) });
-          }
+      // `recordPrint`: THIS is a print — the server stamps every order it includes, which clears its Cetak ulang label
+      // (a-changed-label-asks-the-warehouse-to-reprint). Never an order the page could not draw.
+      const refused: { id: string; reason: OrderLabelReason }[] = [];
+      const included = new Set<string>();
+      if (drawnIds.length > 0) {
+        const res = await orderClient.orderLabels({ teamId, orderIds: drawnIds, recordPrint: true });
+        for (const result of res.results) {
+          if (result.included) included.add(result.orderId.toString());
+          else refused.push({ id: result.orderId.toString(), reason: result.reason });
         }
+        // The printed labels clear their badge everywhere — this page, the list, the pick page (all under the orders' key).
+        if (included.size > 0) void invalidateOrders();
+      }
+      const printing = ticked.filter((c) => included.has(c.id.toString())).map((c) => c.id.toString());
+
+      // The ticks stay as they are now — a print never re-ticks the page under the person's eyes.
+      setTicks(new Map(chosen.map((c, i) => [c.id.toString(), isChecked(c, i)])));
+
+      if (printing.length > 0) {
+        flushSync(() => setSent(printing));
+        // Every picture in the print root decoded before the dialog lays the papers out — never a blank paper.
+        const pictures = [...document.querySelectorAll<HTMLImageElement>(".resi-print-root img")];
+        await Promise.all(pictures.map((img) => img.decode().catch(() => undefined)));
+        window.print();
+        setPrinted(savePrinted(teamId, printing));
       }
 
-      setRun({ url: res.url, byId, statusChange: moving, unboxing });
+      // WHAT HAPPENED, IN A TOAST — how many went to the printer, and every order that did not, with why: one with nothing
+      // to print — ticked or not, so an order without a label is always named — and one the server refused.
+      const notPrinted = [
+        ...chosen.flatMap((c, i) => {
+          const v = validities[i]!;
+          return v.kind === "invalid" && !printableOf(labels[i]!)
+            ? [`#${c.id} ${t(`printReceipts.invalid.${v.reason}`).toLowerCase()}`]
+            : [];
+        }),
+        ...refused.map((r) => t(REFUSAL[r.reason], { id: r.id })),
+      ];
+      if (printing.length > 0) {
+        toaster.create({
+          type: notPrinted.length > 0 ? "warning" : "success",
+          title: t("printReceipts.toast.printed", { count: printing.length }),
+          description: notPrinted.length > 0 ? t("printReceipts.toast.notPrinted", { list: notPrinted.join(" · ") }) : undefined,
+        });
+      } else {
+        toaster.create({
+          type: "error",
+          title: t("orders.label.noneToPrint"),
+          description: notPrinted.join(" · ") || undefined,
+        });
+      }
+
+      // UBAH STATUS — the agreed orders the server let print move, in one call; one it refused stays where it is.
+      const toMove = confirm.filter((id) => included.has(id.toString()));
+      if (toMove.length > 0) await move(teamId, toMove);
     } catch (err) {
       toaster.create({ type: "error", title: rpcError(err) });
     } finally {
       setBusy(false);
     }
   }
+
+  // THE MOVE, AGREED BEFORE THE PRINT (the-confirm-is-asked-before-printing) — ONE OrderStatusChange for the To confirm
+  // orders that printed; a toast says how many moved, and why any did not.
+  async function move(team: bigint, ids: bigint[]) {
+    try {
+      const results = await statusMutation.mutateAsync({ teamId: team, orderIds: ids, to: OrderStatus.PROCESSED, note: "" });
+      const moved: Record<string, OrderStatus> = {};
+      for (const result of results) if (result.moved) moved[result.orderId.toString()] = OrderStatus.PROCESSED;
+      setMovedTo((prev) => ({ ...prev, ...moved }));
+      const refused = results.filter((result) => !result.moved);
+
+      if (Object.keys(moved).length > 0) {
+        toaster.create({ type: "success", title: t("printReceipts.toast.moved", { count: Object.keys(moved).length }) });
+      }
+      if (refused.length > 0) {
+        toaster.create({
+          type: "error",
+          title: t("printReceipts.toast.notMoved", { count: refused.length }),
+          description: refused.map((result) => `#${result.orderId} ${result.refusedReason}`).join(" · "),
+        });
+      }
+    } catch (err) {
+      toaster.create({ type: "error", title: t("printReceipts.toast.notMoved", { count: ids.length }), description: rpcError(err) });
+    }
+  }
+
+  // CTRL+P IS THIS PAGE'S PRINT (ctrl-p-prints-the-labels) — and ⌘P on a Mac: never the page as it looks. Read through a
+  // ref, so the one listener always prints with the latest state.
+  const printRef = useRef(requestPrint);
+  printRef.current = requestPrint;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        printRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const back = (
     <IconButton
@@ -337,408 +468,190 @@ export function PrintReceiptsPage() {
     return <ListSkeleton heading rows={4} testId="print-receipts-loading" />;
   }
 
-  const total = ids.length;
-  const printedCount = run ? [...run.byId.values()].filter((p) => p.included).length : 0;
-  const movedCount = run ? [...run.byId.values()].filter((p) => p.move === "moved").length : 0;
-  const leftOut = run ? [...run.byId.entries()].filter(([, p]) => !p.included) : [];
+  const linesOf = (id: bigint) => lines.byOrder.get(id.toString()) ?? NO_LINES;
+
+  const navItems: NavItem[] = chosen.map((c, i) => ({
+    chosen: c,
+    step: c.order ? stepOf(c.order) : undefined,
+    label: labels[i]!,
+    validity: validities[i]!,
+    group: groups[i]!,
+    printedAt: printed.get(c.id.toString()),
+    checked: isChecked(c, i),
+  }));
+
+  const settingsCard = (
+    <ResiSettingsCard
+      settings={settings}
+      onChange={change}
+      onReset={() => setSettings(DEFAULT_RESI_SETTINGS)}
+      statusChange={moving}
+      onStatusChange={setStatusChange}
+      mayWrite={mayWrite}
+      print={{ count: toSend.length, disabled: drawing || toSend.length === 0, busy, onPrint: requestPrint }}
+    />
+  );
+  const nav = (fill: boolean) => (
+    <AwbNav
+      items={navItems}
+      active={spy.active}
+      onJump={(id) => spy.scrollTo(id.toString())}
+      onCheck={setChecked}
+      onCheckGroup={checkGroup}
+      onCheckReprint={checkReprint}
+      onCheckAll={checkAll}
+      toPrint={toSend.length}
+      fill={fill}
+    />
+  );
+
+  const preview = (
+    <Card.Root minW="0" data-testid="print-receipts-preview">
+      <Card.Body gap="card">
+        <Flex align="center" gap="2" wrap="wrap">
+          <Text fontWeight="bold">{t("printReceipts.preview.title")}</Text>
+          <NotImplemented list={PRINT_RECEIPTS_PENDING} id="labelRead" />
+          <Spacer />
+          <ZoomControl zoom={zoom} fit={fit} onZoom={setZoom} />
+        </Flex>
+
+        {/* WHAT IT IS, UNDER ITS TITLE (owner: *"sub judul pratinjau 'gambaran AWB yang akan dicetak nantinya'"*), and the
+            paper it is drawn on. */}
+        <Text fontSize="xs" color="fg.muted" mt="-2" data-testid="print-receipts-paper-line">
+          {t("printReceipts.preview.subtitle")} · {t("printReceipts.preview.paper", { width: settings.paperWidth, height: settings.paperHeight })}
+          {drawing && ` · ${t("printReceipts.preview.preparing", { done: drawn, total: toDraw })}`}
+        </Text>
+
+        {/* EVERY ORDER'S LABEL on a grey ground, centred, a visible rule between two; a paper wider than the card scrolls
+            in it (nothing-runs-past-a-phones-edge). */}
+        <Box ref={previewRef} bg="bg.muted" borderRadius="md" p="card" overflowX="auto" minW="0">
+          <Stack gap="card" separator={<Separator borderColor="border.emphasized" />} data-testid="print-receipts-orders">
+            {chosen.map((c, i) => (
+              <ResiCard
+                key={c.id.toString()}
+                chosen={c}
+                n={i + 1}
+                step={c.order ? stepOf(c.order) : undefined}
+                label={labels[i]!}
+                validity={validities[i]!}
+                group={groups[i]!}
+                settings={settings}
+                lines={linesOf(c.id)}
+                scale={scale}
+                checked={isChecked(c, i)}
+                onCheck={(on) => setChecked(c.id, on)}
+                printedAt={printed.get(c.id.toString())}
+                active={spy.active === c.id.toString()}
+              />
+            ))}
+          </Stack>
+        </Box>
+      </Card.Body>
+    </Card.Root>
+  );
+
+  // A sticky column, ending a gutter above the window's foot; what is past it scrolls inside (useFitToWindow).
+  const sticky = (ref: (el: HTMLDivElement | null) => void, children: ReactNode, testId: string) => (
+    <Box
+      ref={ref}
+      position="sticky"
+      top="page"
+      display="flex"
+      flexDirection="column"
+      gap="section"
+      minW="0"
+      overflowY="auto"
+      data-testid={testId}
+    >
+      {children}
+    </Box>
+  );
 
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
     <Stack gap="section" animationStyle="enter" data-testid="print-receipts-page">
-      {/* THE TITLE'S ROW — back, the title with how many orders, and Print. On a phone ONE row, Print its icon. */}
-      <Flex align="center" gap={mobile ? "2" : "card"} wrap={mobile ? "nowrap" : "wrap"} data-testid="print-receipts-header">
+      <PaperPrintStyles width={settings.paperWidth} height={settings.paperHeight} root="resi-print-root" paper="resi-paper" />
+      {/* The reading line the label in view is chosen by — 40% down the screen. */}
+      <Box ref={readingLine} position="fixed" top="40vh" h="0" w="0" pointerEvents="none" aria-hidden />
+
+      {/* THE TITLE'S ROW — back and the title alone (owner: *"jangan lupa hilangkan n order di header"*): the summary counts
+          the orders. Print is at the foot of the settings. */}
+      <Flex align="center" gap="2" data-testid="print-receipts-header">
         {back}
         <Heading size="md" truncate data-testid="print-receipts-heading">
-          {t("printReceipts.heading", { count: total })}
+          {t("printReceipts.title")}
         </Heading>
-        <Spacer />
-        {mobile ? (
-          <CompactActions
-            menuLabel={t("orders.actions")}
-            actions={[
-              {
-                id: "print",
-                label: t("printReceipts.print"),
-                icon: Printer,
-                primary: true,
-                disabled: busy,
-                testId: "print-receipts-print",
-                onClick: () => void print(),
-              },
-            ]}
-          />
-        ) : (
-          <Button colorPalette="brand" loading={busy} onClick={() => void print()} data-testid="print-receipts-print">
-            <Icon as={Printer} boxSize="4" />
-            {t("printReceipts.print")}
-          </Button>
-        )}
       </Flex>
 
-      {/* WHAT THE LAST PRINT DID — how many labels the PDF holds, how many orders moved, every order left out named with
-          its reason (acceptance: "message names order without label"), and the PDF again, for a blocked pop-up. */}
-      {run && (
-        <Alert.Root
-          status={printedCount === 0 ? "error" : leftOut.length > 0 ? "warning" : "success"}
-          data-testid="print-receipts-result"
-        >
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title data-testid="print-receipts-result-title">
-              {printedCount === 0
-                ? t("orders.label.noneToPrint")
-                : t("printReceipts.result.printed", { printed: printedCount, total: run.byId.size })}
-            </Alert.Title>
-            <Alert.Description>
-              <Stack gap="1" mt="1">
-                <Text data-testid="print-receipts-result-moves">
-                  {!run.statusChange
-                    ? t("printReceipts.result.statusOff")
-                    : movedCount > 0
-                      ? t("printReceipts.result.moved", { count: movedCount })
-                      : t("printReceipts.result.nothingToMove")}
-                </Text>
-                {run.unboxing && printedCount > 0 && (
-                  <Text data-testid="print-receipts-result-unboxing">{t("printReceipts.result.unboxing")}</Text>
-                )}
-                {leftOut.length > 0 && (
-                  <Stack gap="0.5" data-testid="print-receipts-result-left-out">
-                    {leftOut.map(([id, p]) => (
-                      <Text key={id} fontSize="sm" data-testid={`print-receipts-result-left-out-${id}`}>
-                        {t(REFUSAL[p.reason], { id })}
-                      </Text>
-                    ))}
-                  </Stack>
-                )}
-                {/* The PDF again — for a pop-up the browser blocked. Under the lines, so a phone keeps their width. */}
-                {run.url && (
-                  <Button
-                    asChild
-                    size="xs"
-                    variant="outline"
-                    alignSelf="flex-start"
-                    mt="1"
-                    data-testid="print-receipts-open-pdf"
-                  >
-                    <a href={run.url} target="_blank" rel="noopener noreferrer">
-                      <Icon as={ExternalLink} boxSize="4" />
-                      {t("printReceipts.result.openPdf")}
-                    </a>
-                  </Button>
-                )}
-              </Stack>
-            </Alert.Description>
-          </Alert.Content>
-        </Alert.Root>
-      )}
+      <NotImplementedSummary list={PRINT_RECEIPTS_PENDING} />
 
-      {/* THE SETTINGS BESIDE THE ORDERS where there is room, held in view; above them on a phone.
+      {/* THE SUMMARY, ACROSS THE TOP. */}
+      <PrintSummary
+        total={ids.length}
+        notPrinted={count("notPrinted")}
+        printed={count("printed")}
+        reprint={chosen.filter((c) => c.order?.reprintLabel).length}
+        invalid={count("invalid")}
+      />
 
-            lg                                  base
-            ┌ Print Settings ┐ ┌ Orders on ─┐   Print Settings
-            │ (sticky)       │ │ This Print │   Orders on This Print
-            └────────────────┘ └────────────┘                                                        */}
-      <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "20rem minmax(0, 1fr)" }} gap="section" alignItems="start">
-        <Box position={wide ? "sticky" : "static"} top="page" minW="0">
-          <Card.Root data-testid="print-receipts-settings">
-            <Card.Body>
-              <Stack gap="card">
-                <Text fontWeight="bold">{t("printReceipts.settings.title")}</Text>
+      <Box ref={roomRef} minW="0" data-layout={layout} data-testid="print-receipts-columns">
+        {layout === "three" ? (
+          <Grid templateColumns={`${NAV_REM}rem minmax(0, 1fr) ${SIDE_REM}rem`} gap="section" alignItems="start">
+            {sticky(navColumn, nav(true), "print-receipts-nav-column")}
+            {preview}
+            {sticky(sideColumn, settingsCard, "print-receipts-side-column")}
+          </Grid>
+        ) : layout === "two" ? (
+          <Grid templateColumns={`minmax(0, 1fr) ${SIDE_REM}rem`} gap="section" alignItems="start">
+            {preview}
+            {sticky(sideColumn, <>{settingsCard}{nav(false)}</>, "print-receipts-side-column")}
+          </Grid>
+        ) : (
+          <Stack gap="section">
+            {settingsCard}
+            {nav(false)}
+            {preview}
+          </Stack>
+        )}
+      </Box>
 
-                {/* PRINT, THEN CONFIRMED — the owner's flow, on when the page opens. */}
-                <Stack gap="1">
-                  <Switch.Root
-                    checked={moving}
-                    disabled={!mayWrite}
-                    onCheckedChange={(e) => setStatusChange(e.checked)}
-                    data-testid="print-receipts-status-change"
-                  >
-                    <Switch.HiddenInput />
-                    <Switch.Control />
-                    <Switch.Label fontWeight="bold">{t("printReceipts.settings.statusChange")}</Switch.Label>
-                  </Switch.Root>
-                  <Text fontSize="xs" color="fg.muted" data-testid="print-receipts-status-change-hint">
-                    {!mayWrite
-                      ? t("printReceipts.settings.monitorHint")
-                      : moving
-                        ? t("printReceipts.settings.statusChangeOn")
-                        : t("printReceipts.settings.statusChangeOff")}
-                  </Text>
-                </Stack>
+      {/* KONFIRMASI PESANAN, BEFORE ANYTHING PRINTS (the-confirm-is-asked-before-printing) — the dialog closes first, so the
+          browser's print opens over the page, not over it. */}
+      <ConfirmOrdersDialog
+        orders={asking}
+        onCancel={() => setAsking(null)}
+        onPrintOnly={async () => {
+          setAsking(null);
+          await print([]);
+        }}
+        onConfirm={async () => {
+          const agreed = (asking ?? []).map((order) => order.id);
+          setAsking(null);
+          await print(agreed);
+        }}
+      />
 
-                {/* THE UNBOXING WARNING — one sentence on every label page; remembered on this device. A monitor prints, so
-                    it may set it too. */}
-                <Stack gap="1">
-                  <Switch.Root
-                    checked={unboxing}
-                    onCheckedChange={(e) => setUnboxing(e.checked)}
-                    data-testid="print-receipts-unboxing"
-                  >
-                    <Switch.HiddenInput />
-                    <Switch.Control />
-                    <Switch.Label fontWeight="bold">{t("printReceipts.settings.unboxing")}</Switch.Label>
-                  </Switch.Root>
-                  <Text fontSize="xs" color="fg.muted" data-testid="print-receipts-unboxing-hint">
-                    {unboxing ? t("printReceipts.settings.unboxingOn") : t("printReceipts.settings.unboxingOff")}
-                  </Text>
-                </Stack>
-              </Stack>
-            </Card.Body>
-          </Card.Root>
+      {/* WHAT PRINTS — the last Print's labels, every page a paper at its true size. Hidden on screen; outside the app's
+          root, so the print can drop everything else whole. */}
+      <Portal>
+        <Box className="resi-print-root" data-testid="print-receipts-print-root">
+          {chosen.map((c, i) => {
+            const label = labels[i]!;
+            if (!sent.includes(c.id.toString()) || label.kind !== "ready") return null;
+
+            return label.pages.map((page, n) => (
+              <ResiPaper
+                key={`${c.id.toString()}-${n}`}
+                page={page}
+                settings={settings}
+                lines={linesOf(c.id)}
+                first={n === 0}
+                testId={`print-receipts-print-paper-${c.id.toString()}-${n + 1}`}
+              />
+            ));
+          })}
         </Box>
-
-        <Card.Root minW="0" data-testid="print-receipts-orders">
-          <Card.Body>
-            <Stack gap="card">
-              <Flex align="baseline" gap="2" wrap="wrap">
-                <Text fontWeight="bold">{t("printReceipts.list.title")}</Text>
-                <Text fontSize="xs" color="fg.muted" data-testid="print-receipts-list-line">
-                  {t("printReceipts.list.line", { count: total })}
-                  {withoutLabel.length > 0 && ` · ${t("printReceipts.list.withoutLabel", { count: withoutLabel.length })}`}
-                  {moving && waiting.length > 0 && ` · ${t("printReceipts.list.toConfirm", { count: waiting.length })}`}
-                  {toReprint > 0 && ` · ${t("orders.reprintLabel.printLine", { count: toReprint })}`}
-                </Text>
-              </Flex>
-
-              {mobile ? (
-                <Stack gap="2" data-testid="print-receipts-blocks">
-                  {chosen.map((c) => (
-                    <OrderBlock
-                      key={c.id.toString()}
-                      chosen={c}
-                      step={c.order ? stepOf(c.order) : undefined}
-                      shop={c.order ? shopNames.get(c.order.shopId.toString()) : undefined}
-                      printed={run?.byId.get(c.id.toString())}
-                      canRemove={ids.length > 1}
-                      onRemove={() => remove(c.id)}
-                    />
-                  ))}
-                </Stack>
-              ) : (
-                <Box overflowX="auto" minW="0">
-                  <Table.Root size="sm" data-testid="print-receipts-table">
-                    <Table.Header>
-                      <Table.Row>
-                        <Table.ColumnHeader>{t("printReceipts.list.order")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("warehouseOrders.col.shop")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("warehouseOrders.col.awb")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("picking.table.status")}</Table.ColumnHeader>
-                        <Table.ColumnHeader>{t("printReceipts.list.label")}</Table.ColumnHeader>
-                        <Table.ColumnHeader w="1" />
-                      </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                      {chosen.map((c) => {
-                        const id = c.id.toString();
-                        const printed = run?.byId.get(id);
-
-                        return (
-                          <Table.Row key={id} data-testid={`print-receipts-row-${id}`}>
-                            <Table.Cell fontWeight="bold">#{id}</Table.Cell>
-                            {c.order ? (
-                              <>
-                                <Table.Cell>
-                                  <ShopRefCell
-                                    shop={shopNames.get(c.order.shopId.toString())}
-                                    orderRefId={c.order.orderExternalRefId}
-                                  />
-                                </Table.Cell>
-                                <Table.Cell>
-                                  <AwbCell channelId={c.order.shipmentChannelId} code={c.order.receiptCode} />
-                                </Table.Cell>
-                                <Table.Cell>
-                                  <StepCell id={id} step={stepOf(c.order)} printed={printed} />
-                                </Table.Cell>
-                                <Table.Cell>
-                                  <LabelCell id={id} order={c.order} printed={printed} />
-                                  <ReprintLabelPrintMark on={c.order.reprintLabel} orderId={c.id} />
-                                </Table.Cell>
-                              </>
-                            ) : (
-                              <Table.Cell colSpan={4}>
-                                <ReadState chosen={c} />
-                              </Table.Cell>
-                            )}
-                            <Table.Cell>
-                              <RemoveButton id={c.id} disabled={ids.length <= 1} onRemove={() => remove(c.id)} />
-                            </Table.Cell>
-                          </Table.Row>
-                        );
-                      })}
-                    </Table.Body>
-                  </Table.Root>
-                </Box>
-              )}
-            </Stack>
-          </Card.Body>
-        </Card.Root>
-      </Grid>
+      </Portal>
     </Stack>
-  );
-}
-
-/** An order whose read is on its way, or failed — not this warehouse's, or no such order. */
-function ReadState({ chosen }: { chosen: Chosen }) {
-  const { t } = useTranslation();
-
-  if (chosen.loading) {
-    return (
-      <Text fontSize="sm" color="fg.muted">
-        {t("printReceipts.list.loading")}
-      </Text>
-    );
-  }
-
-  return (
-    <Text fontSize="sm" color="error.fg" data-testid={`print-receipts-read-error-${chosen.id}`}>
-      {chosen.error ? rpcError(chosen.error) : t("printReceipts.list.notFound")}
-    </Text>
-  );
-}
-
-/** The order's step — and, after a print, what the print did to it: moved to Confirmed, kept, or refused and why. */
-function StepCell({ id, step, printed }: { id: string; step: OrderStatus; printed?: Printed }) {
-  const { t } = useTranslation();
-
-  return (
-    <Stack gap="0.5" align="start" data-testid={`print-receipts-step-${id}`} data-status={step}>
-      <WarehouseStatusBadge status={step} />
-      {printed?.move === "moved" && (
-        <Text fontSize="xs" color="success.fg" whiteSpace="nowrap" data-testid={`print-receipts-moved-${id}`}>
-          {t("printReceipts.move.moved")}
-        </Text>
-      )}
-      {printed?.move === "refused" && (
-        <Text
-          fontSize="xs"
-          color="error.fg"
-          lineClamp={1}
-          maxW="14rem"
-          title={printed.refusedReason}
-          data-testid={`print-receipts-not-moved-${id}`}
-        >
-          {t("printReceipts.move.refused", { reason: printed.refusedReason ?? "" })}
-        </Text>
-      )}
-    </Stack>
-  );
-}
-
-/**
- * The order's label — before a print, whether a file is attached (none is named up front); after it, whether the PDF
- * holds it, or the server's reason it does not.
- */
-function LabelCell({ id, order, printed }: { id: string; order: OrderPrint; printed?: Printed }) {
-  const { t } = useTranslation();
-
-  if (printed) {
-    return printed.included ? (
-      <Badge colorPalette="success" variant="subtle" data-testid={`print-receipts-label-${id}`} data-label="printed">
-        <Icon as={FileCheck} boxSize="3.5" />
-        {t("printReceipts.label.printed")}
-      </Badge>
-    ) : (
-      <Stack gap="0.5" align="start" data-testid={`print-receipts-label-${id}`} data-label="leftOut">
-        <Badge colorPalette="error" variant="subtle">
-          <Icon as={FileX} boxSize="3.5" />
-          {t("printReceipts.label.leftOut")}
-        </Badge>
-        <Text fontSize="xs" color="error.fg" whiteSpace="nowrap">
-          {t(REASON[printed.reason])}
-        </Text>
-      </Stack>
-    );
-  }
-
-  return order.hasLabel ? (
-    <Badge colorPalette="gray" variant="subtle" data-testid={`print-receipts-label-${id}`} data-label="attached">
-      <Icon as={FileCheck} boxSize="3.5" />
-      {t("printReceipts.label.attached")}
-    </Badge>
-  ) : (
-    <Badge colorPalette="warning" variant="subtle" data-testid={`print-receipts-label-${id}`} data-label="missing">
-      <Icon as={FileX} boxSize="3.5" />
-      {t("printReceipts.label.missing")}
-    </Badge>
-  );
-}
-
-function RemoveButton({ id, disabled, onRemove }: { id: bigint; disabled: boolean; onRemove: () => void }) {
-  const { t } = useTranslation();
-
-  return (
-    <IconButton
-      size="xs"
-      variant="ghost"
-      aria-label={t("printReceipts.list.remove", { id: id.toString() })}
-      title={t("printReceipts.list.remove", { id: id.toString() })}
-      disabled={disabled}
-      onClick={onRemove}
-      data-testid={`print-receipts-remove-${id}`}
-    >
-      <Icon as={X} boxSize="4" />
-    </IconButton>
-  );
-}
-
-/** ONE ORDER ON A PHONE — a block (a-phone-reads-each-line-as-a-block): its number and step, the shop, the courier, the label. */
-function OrderBlock({
-  chosen,
-  step,
-  shop,
-  printed,
-  canRemove,
-  onRemove,
-}: {
-  chosen: Chosen;
-  step?: OrderStatus;
-  shop?: { name: string; marketplace: Marketplace };
-  printed?: Printed;
-  canRemove: boolean;
-  onRemove: () => void;
-}) {
-  const id = chosen.id.toString();
-  const order = chosen.order;
-  let body: ReactNode;
-
-  if (!order || step === undefined) {
-    body = <ReadState chosen={chosen} />;
-  } else {
-    body = (
-      <>
-        <Flex align="center" gap="1.5" minW="0" wrap="wrap">
-          {shop && <MarketplaceBadge marketplace={shop.marketplace} size="sm" />}
-          <Text fontSize="sm" lineClamp={1}>
-            {shop?.name ?? "—"}
-          </Text>
-          {order.orderExternalRefId && <CopyText value={order.orderExternalRefId} fontSize="xs" />}
-        </Flex>
-        <Flex align="center" gap="1.5" wrap="wrap">
-          {order.shipmentChannelId > 0n && <OrderCourierBadge channelId={order.shipmentChannelId} />}
-          {order.receiptCode && <CopyText value={order.receiptCode} mono fontSize="xs" />}
-        </Flex>
-        {/* In a Box, so the badge keeps its own width instead of the block's. */}
-        <Box>
-          <LabelCell id={id} order={order} printed={printed} />
-          <ReprintLabelPrintMark on={order.reprintLabel} orderId={chosen.id} />
-        </Box>
-      </>
-    );
-  }
-
-  return (
-    <Box borderWidth="1px" borderColor="border" borderRadius="l2" p="3" data-testid={`print-receipts-block-${id}`}>
-      <Stack gap="1.5">
-        <Flex align="flex-start" gap="2">
-          <Text fontWeight="bold" flexShrink={0}>
-            #{id}
-          </Text>
-          {step !== undefined && <StepCell id={id} step={step} printed={printed} />}
-          <Spacer />
-          <RemoveButton id={chosen.id} disabled={!canRemove} onRemove={onRemove} />
-        </Flex>
-        {body}
-      </Stack>
-    </Box>
   );
 }

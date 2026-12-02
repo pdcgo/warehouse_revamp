@@ -6,6 +6,8 @@ import { Group, InputAddon, NumberInput } from "@chakra-ui/react";
 //
 // It holds the TYPED text while editing and hands the page a number only when it is one, so a box being cleared to type
 // "2.5" does not snap back to the bound on the first keystroke; on leaving it, it settles on what the page kept.
+//
+// Shared by the two pages that set a paper up in mm — Cetak Label's settings and the print page's resi paper.
 export function MeasureInput({
   value,
   onChange,
@@ -48,7 +50,12 @@ export function MeasureInput({
         formatOptions={{ maximumFractionDigits: 2, useGrouping: false }}
         onValueChange={(e) => {
           setText(e.value);
-          if (e.value !== "" && Number.isFinite(e.valueAsNumber)) onChange(e.valueAsNumber);
+          // ONLY A NUMBER INSIDE THE BOUNDS reaches the page. On the way to "75" the box holds "7" — below a 50 mm
+          // minimum — and the page, holding every value to its bounds, would hand back 50 and the box would read "50",
+          // then "505". Out of bounds stays typed; leaving the box clamps it, and that clamped value is handed over.
+          if (e.value !== "" && Number.isFinite(e.valueAsNumber) && e.valueAsNumber >= min && e.valueAsNumber <= max) {
+            onChange(e.valueAsNumber);
+          }
         }}
         onFocusChange={(e) => {
           if (!e.focused) setText(String(value));

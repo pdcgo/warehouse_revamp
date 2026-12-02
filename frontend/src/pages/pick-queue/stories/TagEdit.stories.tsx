@@ -12,7 +12,7 @@ import { PickQueuePage } from "../index";
 
 // THE WAREHOUSE'S ORDER LIST — AN ORDER'S TAGS EDITED FROM ITS ROW (backlog #233, ubah-tag-is-in-every-tagged-lists-row-
 // menu). The warehouse that ships an order tags it as the selling team does (orders-have-their-own-tag-list): for every
-// role but a monitor, on every step, the row's ⋯ carries *Edit Tags* (`pick-queue-tags-<id>`, before Buka Daftar Ambil, after
+// role but a monitor, on every step, the row's ⋯ carries *Edit Tags* (`pick-queue-tags-<id>`, before Ambil Pesanan, after
 // Print Label). It opens the shared row-tag shell (RowTagsPopup, the custom-shipment lists' and Pesanan's): a dialog as
 // the menu's other edits open, titled *Tags · #<id>* (the row's name as its menu's title says it), × and *Done* — a bottom
 // sheet on a phone's block — holding the order pages' Tag box (OrderTagsBox `compact`). The answer is set into the list's
@@ -168,7 +168,7 @@ export const RemoveFromTheRow: Story = {
   },
 };
 
-/** A MONITOR TAGS NOTHING — the admin team reading Gudang Pusat: 105's menu holds Find Parcel, Print Label and Buka Daftar Ambil. */
+/** A MONITOR TAGS NOTHING — the admin team reading Gudang Pusat: 105's menu holds Find Parcel, Print Label and Ambil Pesanan. */
 export const AMonitorHasNoEditTags: Story = {
   name: "Monitor — the chips, no Edit Tags",
   beforeEach: () => {

@@ -388,6 +388,9 @@ const preview: Preview = {
     // …and every Analytic report a story left remembered (the-last-report-is-remembered-on-the-device) — one per person
     // per team, so the next bare /analytic story would open it instead of the team's default.
     for (const name of Object.keys(localStorage)) if (name.startsWith("analytic.report.")) localStorage.removeItem(name);
+    // …and the print page's labels printed in the last day (a-printed-label-is-remembered-for-a-day): a story that prints
+    // would otherwise open every later print page with those orders unticked — the list's stories open it too.
+    localStorage.removeItem("print-receipts.printed.v1");
     // …and for the auth token, so a `signedIn` story cannot leave the next one authenticated. The
     // selected team is sessionStorage, and is cleared with it.
     clearToken();

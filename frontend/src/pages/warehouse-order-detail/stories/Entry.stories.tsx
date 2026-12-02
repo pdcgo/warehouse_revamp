@@ -51,7 +51,7 @@ export const FromARow: Story = {
   },
 };
 
-// FROM THE PICK PAGE — an order's number under *Pesanan* opens its page; its *Open Pick List* goes back the other way.
+// FROM THE PICK PAGE — an order's number under *Pesanan* opens its page; its *Pick Order* goes back the other way.
 export const FromThePickPage: Story = {
   name: "From the pick page",
   render: () => <AtThePickPage />,

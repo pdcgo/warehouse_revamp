@@ -1,532 +1,167 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 
-import { LocationProbe, asTeam, markerWithSearch, routedPage } from "../../../.storybook/pageStory";
-import { orders } from "../../../.storybook/fixtures";
-import {
-  asAdminTeam,
-  orderLabelScenario,
-  orderPrintScenario,
-  statusChangeScenario,
-} from "../../../.storybook/sessionScenario";
-import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
-import { PrintReceiptsPage } from "./index";
-import { on110AsJnt, withLabels } from "./stories/kit";
-import { UNBOXING_STORAGE_KEY } from "./unboxing";
+import { orderLabelScenario, statusChangeScenario } from "../../../.storybook/sessionScenario";
+import { FOUR, PRINT_META, drawn, groupOf, listed, page } from "./stories/kit";
 
-// PRINT RECEIPTS — CETAK RESI (the-print-page-and-the-courier-count-prototype-is-accepted), `/warehouse-orders/print`. The
-// page the list's Cetak Resi and a row's Print Label open (Pages/Warehouse Order/List shows the ways in): the chosen
-// orders read in one call, Konfirmasi setelah dicetak ON (the owner's flow, business/inventory/order.md:113–124 — print,
-// then Processed), the unboxing warning (the-unboxing-warning-is-one-sentence-on-each-label), and Print. Acceptance
-// inventory/order.md:133–142.
+// PRINT RECEIPTS — CETAK RESI, `/warehouse-orders/print` — a PREVIEW OF EVERY LABEL as it will print
+// (the-print-page-previews-each-label): the summary across the top, and under it three columns where there is room —
+// the AWB list, the labels centred, the settings with Print at their foot (the-print-page-is-nav-preview-settings).
+// Default and Mobile sit FIRST; the rules are grouped by the part of the screen they are about, one file each in ./stories
+// (stories-are-grouped-by-the-part-of-the-screen):
 //
-//   | story                     | the rule it pins                                                                    |
-//   | ------------------------- | ----------------------------------------------------------------------------------- |
-//   | Default / Mobile          | the chosen orders in the list's order, each label said up front; the two switches   |
-//   | Mobile · printed          | the phone after a print: the result and the blocks still fit                        |
-//   | PrintThenConfirm          | one OrderLabels, the PDF opens, To confirm orders in it move — once; left out named  |
-//   | ConfirmAfterPrintingOff   | the labels print, every order stays To confirm                                       |
-//   | AReprintKeepsItsStep      | a Confirmed order's label prints, its step does not move                             |
-//   | ReadInOneCall             | every chosen order in ONE OrderPrintByIds; another warehouse's order reads not found |
-//   | TheUnboxingWarningPrints  | the switch on: OrderLabels is asked for the warning, the result says so; remembered |
-//   | TheUnboxingSwitchIsRemembered | a device that turned it on opens with it on; off forgets it                     |
-//   | NothingPrintable          | no PDF opens; each order says why (a broken file, no label); nothing moves          |
-//   | TakeAnOrderOff            | ✕ takes one off, the address follows; the last one stays                             |
-//   | AMonitorPrintsOnly        | a monitoring team prints; the switch is off and locked; nothing moves                |
-//   | BackGoesWhereItWasOpened  | back returns to the list with its tab and filters                                    |
-//   | NothingChosen / ASellingTeamIsTurnedAway | the empty address; a seller has no shelves                            |
+//   Preview       each label drawn, cut under its ink; two pages, two papers; an invalid label said in place; the zoom
+//   Settings      the paper, 100 × 150 by default; the SKU list; the warning and its colours; remembered on the device
+//   Nav           the AWB list, numbered, one print state a row — a click takes the preview there; the ring
+//   Ticks         every valid label ticked as the page opens; an invalid one cannot be; Pilih semua; the printed ones
+//   Print         the browser's print of the ticked labels; toasts; the move asked in a dialog; Ctrl+P
+//   States        back; nothing chosen; a selling team
+//   ReprintLabel  Cetak ulang label marked, and cleared by a print
 //
-// The orders, Gudang Pusat (11)'s: 110 (Kenanga, To confirm, J&T — moved from #95 for these stories so every courier has a
-// name), 103 (Melati, Confirmed — a reprint), 102 (Melati, To confirm, NO label), 101 (Melati, To confirm). 101 carries
-// its label in the fixtures; 110 and 103 get one here.
-
-const FOUR = "110,103,102,101";
-
-function routes() {
-  return [
-    {
-      path: "/warehouse-orders/print",
-      element: (
-        <>
-          <PrintReceiptsPage />
-          <LocationProbe hidden />
-        </>
-      ),
-    },
-    markerWithSearch("/warehouse-orders", "at-warehouse-orders"),
-  ];
-}
-
-// Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-const AtFour = routedPage(routes(), `/warehouse-orders/print?ids=${FOUR}`);
-const AtReprint = routedPage(routes(), "/warehouse-orders/print?ids=103");
-const AtNone = routedPage(routes(), "/warehouse-orders/print");
-// An order another warehouse ships — not this one's to print.
-const ELSEWHERE = orders.find((o) => o.warehouseId !== 11n && o.warehouseId !== 0n)!;
-const AtFourAndAnother = routedPage(routes(), `/warehouse-orders/print?ids=${FOUR},${ELSEWHERE.id}`);
-const AtNothingPrintable = routedPage(routes(), "/warehouse-orders/print?ids=110,102");
-const FromTheList = routedPage(routes(), {
-  pathname: "/warehouse-orders/print",
-  search: "?ids=110,102",
-  state: { from: "/warehouse-orders?step=toConfirm&courier=91" },
-});
+// The orders, Gudang Pusat (11)'s: 110 (J&T, To confirm), 103 (Packing — a reprint), 102 (To confirm, NO label),
+// 101 (To confirm). Their labels are synthetic files (.storybook/labelFiles), drawn by the page as the real ones are.
 
 const meta = {
   title: "Pages/Warehouse Order/Print Labels",
-  component: PrintReceiptsPage,
-  // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
-  parameters: { signedIn: true, dataRouter: true },
-  beforeEach: () => {
-    asTeam(11n)();
-    // The unboxing switch is remembered on the device — every story starts from a device that never touched it.
-    window.localStorage.removeItem(UNBOXING_STORAGE_KEY);
-    const restoreLabels = withLabels(110n, 103n);
-    const restoreCourier = on110AsJnt();
-    // The PDF opens in a new tab — answered here, so a story reads what was opened.
-    const open = spyOn(window, "open").mockReturnValue(null);
-
-    return () => {
-      open.mockRestore();
-      restoreCourier();
-      restoreLabels();
-      window.localStorage.removeItem(UNBOXING_STORAGE_KEY);
-    };
-  },
-  render: () => <AtFour />,
-} satisfies Meta<typeof PrintReceiptsPage>;
+  ...PRINT_META,
+} satisfies Meta<typeof PRINT_META.component>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The page, once every chosen order is on it. */
-async function page(canvasElement: HTMLElement, ids = [110n, 103n, 102n, 101n]) {
-  const canvas = within(canvasElement);
-  await canvas.findByTestId("print-receipts-orders", {}, { timeout: 4000 });
-  for (const id of ids) {
-    await waitFor(() => expect(canvas.getByTestId(`print-receipts-step-${id}`)).toBeInTheDocument());
-  }
-  return canvas;
-}
-
-/** The orders as they are listed — a table row on a desktop, a block on a phone. */
-function listed(canvasElement: HTMLElement): string[] {
-  return [...canvasElement.querySelectorAll("[data-testid^='print-receipts-row-'], [data-testid^='print-receipts-block-']")].map(
-    (el) => el.getAttribute("data-testid")!.replace(/^print-receipts-(row|block)-/, ""),
-  );
-}
-
-const stepOf = (canvasElement: HTMLElement, id: bigint) =>
-  within(canvasElement).getByTestId(`print-receipts-step-${id}`).getAttribute("data-status");
-
 /**
- * THE CHOSEN ORDERS, IN THE LIST'S ORDER — each with its shop, courier and resi, its step, and whether a label is attached:
- * 102 has none, and says so BEFORE anything is printed. Confirm after printing is ON (the owner's flow: print, then
- * Processed); the unboxing switch is off and carries its ⚠ mark. Settings beside the orders on a desktop.
+ * THE SUMMARY, THEN THREE COLUMNS — the AWB list on the left, each order numbered and ticked with its one print state;
+ * every label in the middle, centred, on a 100 × 150 mm paper, its tick in the corner; the settings on the right with
+ * Print at their foot. 102 has no label: invalid, unticked, said in its paper's place. Opening the page prints, records
+ * and moves nothing.
  */
 export const Default: Story = {
-  globals: { viewport: { value: "desktop1440" } },
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
+    await drawn(canvasElement);
 
-    await expect(canvas.getByTestId("print-receipts-heading")).toHaveTextContent("Print Labels · 4 Orders");
-    await expect(listed(canvasElement)).toEqual(["110", "103", "102", "101"]);
-    await expect(canvas.getByTestId("print-receipts-table")).toBeInTheDocument();
-    await expect(canvas.getByTestId("print-receipts-list-line")).toHaveTextContent("4 orders · 1 without a label · 3 to confirm");
+    // The title alone — the summary counts the orders (owner: *"jangan lupa hilangkan n order di header"*).
+    await expect(canvas.getByTestId("print-receipts-heading")).toHaveTextContent(/^Print Labels$/);
+    await expect(listed(canvasElement)).toEqual(FOUR.map(String));
+    // No count line over the preview — the summary and the AWB list count (owner: *"4 order 2 dll, itu tidak perlu"*).
+    await expect(canvas.queryByTestId("print-receipts-list-line")).toBeNull();
 
-    await expect(canvas.getByTestId("print-receipts-label-102")).toHaveAttribute("data-label", "missing");
-    await expect(canvas.getByTestId("print-receipts-label-102")).toHaveTextContent("No label");
-    for (const id of [110n, 103n, 101n]) {
-      await expect(canvas.getByTestId(`print-receipts-label-${id}`)).toHaveAttribute("data-label", "attached");
-    }
-    await expect(stepOf(canvasElement, 103n)).toBe(String(OrderStatus.PROCESSED));
-    await expect(stepOf(canvasElement, 110n)).toBe(String(OrderStatus.PENDING));
-    // 110's courier and resi, as the list's AWB column draws them.
-    await expect(within(canvas.getByTestId("print-receipts-row-110")).getByText("J&T")).toBeInTheDocument();
-
-    const statusChange = within(canvas.getByTestId("print-receipts-status-change")).getByRole("checkbox", { hidden: true });
-    await expect(statusChange).toBeChecked();
-    await expect(canvas.getByTestId("print-receipts-status-change-hint")).toHaveTextContent(
-      "Orders still To confirm move to Packing once their label is in the PDF",
-    );
-    const unboxing = within(canvas.getByTestId("print-receipts-unboxing")).getByRole("checkbox", { hidden: true });
-    await expect(unboxing).not.toBeChecked();
-
-    // Nothing is printed or moved by opening the page.
-    await expect(orderLabelScenario.last).toBeUndefined();
-    await expect(statusChangeScenario.calls).toHaveLength(0);
-
-    // The settings stand beside the orders on a desktop, the back icon and Print in the title's row.
+    // The summary across the top, over the three columns.
+    const summary = canvas.getByTestId("print-receipts-summary").getBoundingClientRect();
+    await expect(canvas.getByTestId("print-receipts-columns")).toHaveAttribute("data-layout", "three");
+    const nav = canvas.getByTestId("print-receipts-nav").getBoundingClientRect();
+    const preview = canvas.getByTestId("print-receipts-preview").getBoundingClientRect();
     const settings = canvas.getByTestId("print-receipts-settings").getBoundingClientRect();
-    const list = canvas.getByTestId("print-receipts-orders").getBoundingClientRect();
-    await expect(settings.right).toBeLessThanOrEqual(list.left);
-    await expect(canvas.getByTestId("print-receipts-back")).toHaveTextContent("");
-    await expect(canvas.getByTestId("print-receipts-print")).toHaveTextContent("Print");
+    await expect(summary.bottom).toBeLessThanOrEqual(nav.top);
+    await expect(nav.right).toBeLessThanOrEqual(preview.left);
+    await expect(settings.left).toBeGreaterThanOrEqual(preview.right);
+    // Total, the AWB list's three groups and Cetak ulang — no *Akan dicetak* (owner: *"akan dicetak di atas tidak perlu"*).
+    await expect(canvas.queryByTestId("print-receipts-summary-to-print")).toBeNull();
+    for (const [id, n] of [["total", "4"], ["not-printed", "3"], ["printed", "0"], ["reprint", "0"], ["invalid", "1"]] as const) {
+      await expect(canvas.getByTestId(`print-receipts-summary-${id}`)).toHaveTextContent(n);
+    }
+
+    // Print is at the foot of the settings, saying how many it sends — not in the title's row.
+    const print = canvas.getByTestId("print-receipts-print");
+    await expect(canvas.getByTestId("print-receipts-settings")).toContainElement(print);
+    await expect(print).toHaveTextContent("Print 3 Labels");
+    await expect(canvas.getByTestId("print-receipts-header")).not.toContainElement(print);
+    // The move's line flush with the switch, not set in (owner: *"yang perubahan status di gambar tidak perlu gap atau tab"*).
+    await expect(
+      Math.abs(
+        canvas.getByTestId("print-receipts-the-one-move").getBoundingClientRect().left -
+          canvas.getByTestId("print-receipts-status-change").getBoundingClientRect().left,
+      ),
+    ).toBeLessThan(1);
+    // A line over it (owner: *"tombol cetak ada line di atasnya"*).
+    await expect(canvas.getByTestId("print-receipts-print-rule").getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      print.getBoundingClientRect().top,
+    );
+
+    // Each label a picture of its file, centred under its numbered marker, its tick in the card's top-left corner.
+    const paper = canvas.getByTestId("print-receipts-paper-110-1");
+    await expect(paper).toHaveAttribute("data-paper", "100x150");
+    await expect(paper.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/png/);
+    const card = canvas.getByTestId("print-receipts-row-110").getBoundingClientRect();
+    const box = paper.getBoundingClientRect();
+    await expect(Math.abs(box.left - card.left - (card.right - box.right))).toBeLessThan(4);
+    const corner = canvas.getByTestId("print-receipts-paper-check-110").getBoundingClientRect();
+    await expect(corner.left - card.left).toBeLessThan(24);
+    await expect(corner.top - card.top).toBeLessThan(24);
+    await expect(canvas.getByTestId("print-receipts-awb-110")).toHaveTextContent("AJ0954283990");
+    // The resi a pill over its label (owner: *"awb di previewnya buat lebih kelihatan, jadikan pill mungkin?"*).
+    const pill = canvas.getByTestId("print-receipts-awb-pill-110");
+    await expect(pill).toHaveTextContent("AJ0954283990");
+    await expect(parseFloat(getComputedStyle(pill).borderTopLeftRadius)).toBeGreaterThanOrEqual(pill.offsetHeight / 2);
+    // The status, not the order's id (owner: *"id ganti jadi status, di preview ada status"*).
+    await expect(canvas.getByTestId("print-receipts-paper-step-110")).toHaveTextContent("To confirm");
+    await expect(canvas.getByTestId("print-receipts-awb-110")).not.toHaveTextContent("#110");
+
+    // The AWB list: the groups' ticks, Pilih semua, a line; each row its number over its tick, the resi, the status and
+    // the label — no id.
+    const tick = (id: string) => within(canvas.getByTestId(id)).getByRole("checkbox", { hidden: true });
+    await expect(canvas.getByTestId("print-receipts-check-notPrinted")).toHaveTextContent("Not printed (3)");
+    await expect(tick("print-receipts-check-notPrinted")).toBeChecked();
+    await expect(canvas.getByTestId("print-receipts-check-printed")).toHaveTextContent("Printed (0)");
+    await expect(tick("print-receipts-check-printed")).toBeDisabled();
+    await expect(canvas.getByTestId("print-receipts-check-invalid")).toHaveTextContent("Invalid (1)");
+    await expect(tick("print-receipts-check-invalid")).not.toBeChecked();
+    await expect(canvas.getByTestId("print-receipts-check-all")).toHaveAttribute("data-state", "indeterminate");
+    await expect(canvas.getByTestId("print-receipts-nav-rule").getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      canvas.getByTestId("print-receipts-check-all").getBoundingClientRect().bottom,
+    );
+    for (const [n, id] of FOUR.entries()) {
+      await expect(canvas.getByTestId(`print-receipts-nav-number-${id}`)).toHaveTextContent(`${n + 1}.`);
+    }
+    // The number before the resi, muted, a dot and no ground (owner: *"angkanya taruh sebelum resi awb, warnanya muted
+    // cuma angka saja pakai dot tanpa bg"*).
+    const number = canvas.getByTestId("print-receipts-nav-number-110");
+    const resi = canvas.getByTestId("print-receipts-nav-jump-110").getBoundingClientRect();
+    await expect(number.getBoundingClientRect().left).toBeGreaterThanOrEqual(resi.left);
+    await expect(getComputedStyle(number).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    await expect(canvas.getByTestId("print-receipts-number-110")).toHaveTextContent("1.");
+    await expect(canvas.getByTestId("print-receipts-step-110")).toHaveTextContent("To confirm");
+    // The label an icon on the row, its words its name; the words written out on the preview, with the Order ID.
+    await expect(canvas.getByTestId("print-receipts-label-110")).toHaveAccessibleName("Label");
+    await expect(canvas.getByTestId("print-receipts-label-110")).toHaveTextContent("");
+    await expect(canvas.getByTestId("print-receipts-paper-label-110")).toHaveTextContent("Label");
+    await expect(canvas.getByTestId("print-receipts-order-id-110")).toHaveTextContent("Order IDSP-2410-1002");
+    await expect(canvas.getByTestId("print-receipts-nav-110")).not.toHaveTextContent("#110");
+    await expect(groupOf(canvasElement, 110n)).toBe("notPrinted");
+    await expect(groupOf(canvasElement, 102n)).toBe("invalid");
+    await expect(canvas.getByTestId("print-receipts-label-102")).toHaveAttribute("data-label", "noLabel");
+    await expect(canvas.getByTestId("print-receipts-paper-label-102")).toHaveTextContent("No label");
+    await expect(tick("print-receipts-check-102")).not.toBeChecked();
+    // What Print sends, as a badge (owner: *"n dari n dicentang ganti jadi badge n akan dicetak"*).
+    await expect(canvas.getByTestId("print-receipts-nav-count")).toHaveTextContent("3 to print");
+
+    // Nothing is printed, recorded or moved by opening the page; each label was read as the viewer reads it, alone.
+    await expect(window.print).not.toHaveBeenCalled();
+    await expect(orderLabelScenario.printed).toBeUndefined();
+    await expect(orderLabelScenario.last?.orderIds).toHaveLength(1);
+    await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
 
 /**
- * A PHONE (every-page-has-a-mobile-story) — ONE header row, Print its icon (a-phone-header-action-is-an-icon); every order a
- * block (a-phone-reads-each-line-as-a-block); the settings above the orders; nothing past the screen's edge.
+ * A PHONE (every-page-has-a-mobile-story) — the title's row alone; the summary, then one column: the settings with
+ * Print, the AWB list, the labels, each paper fitted to the screen; nothing past its edge.
  */
 export const Mobile: Story = {
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
+    await drawn(canvasElement);
 
-    await expect(canvas.getByTestId("print-receipts-blocks")).toBeInTheDocument();
-    await expect(canvas.queryByTestId("print-receipts-table")).toBeNull();
-    await expect(listed(canvasElement)).toEqual(["110", "103", "102", "101"]);
+    await expect(canvas.getByTestId("print-receipts-columns")).toHaveAttribute("data-layout", "one");
+    const order = ["print-receipts-summary", "print-receipts-settings", "print-receipts-nav", "print-receipts-preview"].map(
+      (id) => canvas.getByTestId(id).getBoundingClientRect(),
+    );
+    for (let i = 1; i < order.length; i++) await expect(order[i]!.top).toBeGreaterThan(order[i - 1]!.bottom - 1);
+    await expect(canvas.getByTestId("print-receipts-settings")).toContainElement(canvas.getByTestId("print-receipts-print"));
 
-    const print = canvas.getByTestId("print-receipts-print");
-    await expect(print).toHaveAccessibleName("Print");
-    await expect(print).toHaveTextContent("");
-    const middle = (el: HTMLElement) => {
-      const box = el.getBoundingClientRect();
-      return (box.top + box.bottom) / 2;
-    };
-    await expect(Math.abs(middle(print) - middle(canvas.getByTestId("print-receipts-back")))).toBeLessThan(4);
-    await expect(
-      canvas.getByTestId("print-receipts-settings").compareDocumentPosition(canvas.getByTestId("print-receipts-orders")) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    await expect(canvas.getByTestId("print-receipts-label-102")).toHaveAttribute("data-label", "missing");
+    const paper = canvas.getByTestId("print-receipts-paper-110-1").getBoundingClientRect();
+    await expect(paper.right).toBeLessThanOrEqual(window.innerWidth);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-  },
-};
-
-/** A PHONE, PRINTED — the result and the blocks' new lines (moved, left out and why) still fit the screen. */
-export const MobilePrinted: Story = {
-  name: "Mobile · printed",
-  globals: { viewport: { value: "mobile2" } },
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(canvas.getByTestId("print-receipts-open-pdf")).toBeVisible());
-    await expect(canvas.getByTestId("print-receipts-result-moves")).toHaveTextContent("2 orders moved to Packing");
-    await expect(canvas.getByTestId("print-receipts-moved-101")).toHaveTextContent("Moved just now");
-    await expect(canvas.getByTestId("print-receipts-label-102")).toHaveTextContent("Not in the PDFNo label attached");
-    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-  },
-};
-
-/**
- * PRINT, THEN CONFIRMED (acceptance order.md:133–136, 138) — ONE OrderLabels with the four, in the page's order; the
- * merged PDF of the three with a label opens; then ONE OrderStatusChange moves the two To confirm orders the PDF holds
- * (110, 101) to Confirmed. 103 was Confirmed already — a reprint, it keeps its step; 102 was left out — no label, named
- * on its row and in the result — and stays To confirm. Printing AGAIN moves nothing: nothing is waiting any more.
- */
-export const PrintThenConfirm: Story = {
-  name: "Print, then confirmed",
-  globals: { viewport: { value: "desktop1440" } },
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-
-    await waitFor(() => expect(orderLabelScenario.last).toEqual({ teamId: 11n, orderIds: [110n, 103n, 102n, 101n] }));
-    await waitFor(() =>
-      expect(window.open).toHaveBeenCalledWith(
-        "https://example.invalid/labels/merged-110-103-101.pdf",
-        "_blank",
-        "noopener,noreferrer",
-      ),
-    );
-    await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
-    await expect(statusChangeScenario.calls[0]).toEqual({ teamId: 11n, orderIds: [110n, 101n], to: OrderStatus.PROCESSED });
-
-    const result = await canvas.findByTestId("print-receipts-result");
-    await expect(within(result).getByTestId("print-receipts-result-title")).toHaveTextContent("3 of 4 labels in the PDF");
-    await expect(within(result).getByTestId("print-receipts-result-moves")).toHaveTextContent("2 orders moved to Packing");
-    await expect(within(result).getByTestId("print-receipts-result-left-out-102")).toHaveTextContent(
-      "Order #102 has no label attached yet — ask the seller to attach it",
-    );
-    await expect(within(result).getByTestId("print-receipts-open-pdf")).toHaveAttribute(
-      "href",
-      "https://example.invalid/labels/merged-110-103-101.pdf",
-    );
-
-    await waitFor(() => expect(stepOf(canvasElement, 110n)).toBe(String(OrderStatus.PROCESSED)));
-    await expect(stepOf(canvasElement, 101n)).toBe(String(OrderStatus.PROCESSED));
-    await expect(canvas.getByTestId("print-receipts-moved-110")).toHaveTextContent("Moved just now");
-    await expect(stepOf(canvasElement, 103n)).toBe(String(OrderStatus.PROCESSED));
-    await expect(canvas.queryByTestId("print-receipts-moved-103")).toBeNull();
-    await expect(stepOf(canvasElement, 102n)).toBe(String(OrderStatus.PENDING));
-    await expect(canvas.queryByTestId("print-receipts-moved-102")).toBeNull();
-    await expect(canvas.getByTestId("print-receipts-label-102")).toHaveAttribute("data-label", "leftOut");
-    await expect(canvas.getByTestId("print-receipts-label-102")).toHaveTextContent("Not in the PDFNo label attached");
-    await expect(canvas.getByTestId("print-receipts-label-101")).toHaveAttribute("data-label", "printed");
-
-    // Again — the labels print, and nothing is waiting to be confirmed any more.
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(window.open).toHaveBeenCalledTimes(2));
-    await waitFor(() =>
-      expect(canvas.getByTestId("print-receipts-result-moves")).toHaveTextContent(
-        "No order was waiting to be confirmed — every step stays.",
-      ),
-    );
-    await expect(statusChangeScenario.calls).toHaveLength(1);
-  },
-};
-
-/** CONFIRM AFTER PRINTING OFF (acceptance order.md:139–140) — the labels print, and every order stays To confirm. */
-export const ConfirmAfterPrintingOff: Story = {
-  name: "Confirm after printing off",
-  globals: { viewport: { value: "desktop1440" } },
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-
-    await userEvent.click(within(canvas.getByTestId("print-receipts-status-change")).getByText("Confirm after printing"));
-    await waitFor(() =>
-      expect(canvas.getByTestId("print-receipts-status-change-hint")).toHaveTextContent(
-        "The labels print and every order keeps its step.",
-      ),
-    );
-    await expect(canvas.getByTestId("print-receipts-list-line")).toHaveTextContent("4 orders · 1 without a label");
-    await expect(canvas.getByTestId("print-receipts-list-line")).not.toHaveTextContent("to confirm");
-
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(orderLabelScenario.last?.orderIds).toEqual([110n, 103n, 102n, 101n]));
-    await waitFor(() =>
-      expect(canvas.getByTestId("print-receipts-result-moves")).toHaveTextContent(
-        "Confirm after printing was off — every order keeps its step.",
-      ),
-    );
-    await expect(window.open).toHaveBeenCalledTimes(1);
-    await expect(statusChangeScenario.calls).toHaveLength(0);
-    for (const id of [110n, 102n, 101n]) {
-      await expect(stepOf(canvasElement, id)).toBe(String(OrderStatus.PENDING));
-    }
-  },
-};
-
-/** A REPRINT (acceptance order.md:141–142) — one Confirmed order: its label prints, its step does not move. */
-export const AReprintKeepsItsStep: Story = {
-  name: "A reprint keeps its step",
-  globals: { viewport: { value: "desktop1440" } },
-  render: () => <AtReprint />,
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement, [103n]);
-
-    await expect(canvas.getByTestId("print-receipts-heading")).toHaveTextContent("Print Labels · 1 Order");
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-
-    // ONE id links that order's own file (a-warehouse-prints-the-labels-of-orders-it-ships).
-    await waitFor(() =>
-      expect(window.open).toHaveBeenCalledWith("https://example.invalid/label/doc-103", "_blank", "noopener,noreferrer"),
-    );
-    await waitFor(() => expect(canvas.getByTestId("print-receipts-result-title")).toHaveTextContent("1 of 1 labels in the PDF"));
-    await expect(canvas.getByTestId("print-receipts-result-moves")).toHaveTextContent(
-      "No order was waiting to be confirmed — every step stays.",
-    );
-    await expect(statusChangeScenario.calls).toHaveLength(0);
-    await expect(stepOf(canvasElement, 103n)).toBe(String(OrderStatus.PROCESSED));
-  },
-};
-
-/**
- * EVERY CHOSEN ORDER IN ONE READ — OrderPrintByIds with the page's ids in its order, never one OrderDetail per order (the
- * prototype's interim read). An order this warehouse does not ship is absent from the answer, and its line says so; it
- * cannot be printed here either.
- */
-export const ReadInOneCall: Story = {
-  name: "Read in one call",
-  globals: { viewport: { value: "desktop1440" } },
-  render: () => <AtFourAndAnother />,
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-
-    await expect(orderPrintScenario.calls.length).toBeGreaterThan(0);
-    for (const call of orderPrintScenario.calls) {
-      await expect(call).toEqual({ teamId: 11n, orderIds: [110n, 103n, 102n, 101n, ELSEWHERE.id] });
-    }
-
-    await expect(listed(canvasElement)).toEqual(["110", "103", "102", "101", String(ELSEWHERE.id)]);
-    await waitFor(() =>
-      expect(canvas.getByTestId(`print-receipts-read-error-${ELSEWHERE.id}`)).toHaveTextContent(
-        "Not an order of this warehouse.",
-      ),
-    );
-    await expect(canvas.queryByTestId(`print-receipts-step-${ELSEWHERE.id}`)).toBeNull();
-  },
-};
-
-/**
- * THE UNBOXING WARNING PRINTS (the-unboxing-warning-is-one-sentence-on-each-label): off on a device that never touched
- * it; on, OrderLabels is asked to stamp its one sentence on every label page — the server owns the words, the page sends
- * a yes — the result says every page carries it, and the device remembers the switch.
- */
-export const TheUnboxingWarningPrints: Story = {
-  name: "The unboxing warning prints",
-  globals: { viewport: { value: "desktop1440" } },
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-
-    const unboxing = within(canvas.getByTestId("print-receipts-unboxing")).getByRole("checkbox", { hidden: true });
-    await expect(unboxing).not.toBeChecked();
-    await expect(canvas.getByTestId("print-receipts-unboxing-hint")).toHaveTextContent("The labels print as they are.");
-    await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
-
-    await userEvent.click(within(canvas.getByTestId("print-receipts-unboxing")).getByText("Unboxing video warning"));
-    await waitFor(() => expect(unboxing).toBeChecked());
-    await expect(canvas.getByTestId("print-receipts-unboxing-hint")).toHaveTextContent(
-      "Every label page carries the unboxing-video sentence at its foot.",
-    );
-    await expect(window.localStorage.getItem(UNBOXING_STORAGE_KEY)).toBe("on");
-
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(orderLabelScenario.last).toEqual({ teamId: 11n, orderIds: [110n, 103n, 102n, 101n] }));
-    await expect(orderLabelScenario.unboxing).toBe(true);
-    await waitFor(() =>
-      expect(canvas.getByTestId("print-receipts-result-unboxing")).toHaveTextContent(
-        "Every label page carries the unboxing-video warning.",
-      ),
-    );
-  },
-};
-
-/**
- * THE SWITCH IS REMEMBERED ON THIS DEVICE (the-label-settings-are-remembered, as Cetak Label's): a device that turned it
- * on opens the page with it on, and a print asks for the warning; turned off, the device forgets it and the next print
- * does not ask.
- */
-export const TheUnboxingSwitchIsRemembered: Story = {
-  name: "The unboxing switch is remembered",
-  globals: { viewport: { value: "desktop1440" } },
-  beforeEach: () => {
-    window.localStorage.setItem(UNBOXING_STORAGE_KEY, "on");
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-
-    const unboxing = within(canvas.getByTestId("print-receipts-unboxing")).getByRole("checkbox", { hidden: true });
-    await expect(unboxing).toBeChecked();
-
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(orderLabelScenario.unboxing).toBe(true));
-
-    await userEvent.click(within(canvas.getByTestId("print-receipts-unboxing")).getByText("Unboxing video warning"));
-    await waitFor(() => expect(unboxing).not.toBeChecked());
-    await expect(window.localStorage.getItem(UNBOXING_STORAGE_KEY)).toBeNull();
-
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(orderLabelScenario.unboxing).toBe(false));
-    await waitFor(() => expect(canvas.queryByTestId("print-receipts-result-unboxing")).toBeNull());
-  },
-};
-
-/**
- * NOTHING PRINTABLE — 110's file cannot be read and 102 has no label: no PDF opens, the result says no label could be
- * printed and names each order with its reason, and nothing moves (nothing was printed).
- */
-export const NothingPrintable: Story = {
-  name: "Nothing printable",
-  globals: { viewport: { value: "desktop1440" } },
-  render: () => <AtNothingPrintable />,
-  beforeEach: () => {
-    orderLabelScenario.unreadable = [110n];
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement, [110n, 102n]);
-
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-
-    await waitFor(() => expect(canvas.getByTestId("print-receipts-result-title")).toHaveTextContent("No label could be printed"));
-    await expect(canvas.getByTestId("print-receipts-result-left-out-110")).toHaveTextContent(
-      "The label file of order #110 can't be read",
-    );
-    await expect(canvas.getByTestId("print-receipts-result-left-out-102")).toHaveTextContent(
-      "Order #102 has no label attached yet — ask the seller to attach it",
-    );
-    await expect(canvas.queryByTestId("print-receipts-open-pdf")).toBeNull();
-    await expect(window.open).not.toHaveBeenCalled();
-    await expect(statusChangeScenario.calls).toHaveLength(0);
-  },
-};
-
-/** ✕ TAKES AN ORDER OFF — the address follows, the print sends the rest; the last order cannot be taken off. */
-export const TakeAnOrderOff: Story = {
-  name: "Take an order off",
-  globals: { viewport: { value: "desktop1440" } },
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-
-    await userEvent.click(canvas.getByTestId("print-receipts-remove-102"));
-    await waitFor(() => expect(listed(canvasElement)).toEqual(["110", "103", "101"]));
-    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("?ids=110,103,101"));
-    await expect(canvas.getByTestId("print-receipts-heading")).toHaveTextContent("Print Labels · 3 Orders");
-
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(orderLabelScenario.last?.orderIds).toEqual([110n, 103n, 101n]));
-    await waitFor(() => expect(canvas.getByTestId("print-receipts-result-title")).toHaveTextContent("3 of 3 labels in the PDF"));
-
-    for (const id of [110n, 103n]) await userEvent.click(canvas.getByTestId(`print-receipts-remove-${id}`));
-    await waitFor(() => expect(listed(canvasElement)).toEqual(["101"]));
-    await expect(canvas.getByTestId("print-receipts-remove-101")).toBeDisabled();
-  },
-};
-
-/**
- * A MONITORING TEAM PRINTS ONLY (the-admin-team-monitors-read-only) — printing is a read, so Print works; Confirm after
- * printing is off and locked, and says why; nothing moves.
- */
-export const AMonitorPrintsOnly: Story = {
-  name: "A monitor prints only",
-  globals: { viewport: { value: "desktop1440" } },
-  beforeEach: () => {
-    asAdminTeam()();
-    asTeam(11n)();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement);
-
-    const statusChange = within(canvas.getByTestId("print-receipts-status-change")).getByRole("checkbox", { hidden: true });
-    await expect(statusChange).not.toBeChecked();
-    await expect(statusChange).toBeDisabled();
-    await expect(canvas.getByTestId("print-receipts-status-change-hint")).toHaveTextContent(
-      "A monitoring team prints only — no order moves.",
-    );
-
-    await userEvent.click(canvas.getByTestId("print-receipts-print"));
-    await waitFor(() => expect(orderLabelScenario.last?.orderIds).toEqual([110n, 103n, 102n, 101n]));
-    await waitFor(() => expect(canvas.getByTestId("print-receipts-result")).toBeInTheDocument());
-    await expect(statusChangeScenario.calls).toHaveLength(0);
-  },
-};
-
-/** BACK GOES WHERE THE PAGE WAS OPENED — the list, on the tab and filters it was on (a-form-returns-where-it-was-opened). */
-export const BackGoesWhereItWasOpened: Story = {
-  name: "Back goes where it was opened",
-  render: () => <FromTheList />,
-  play: async ({ canvasElement }) => {
-    const canvas = await page(canvasElement, [110n, 102n]);
-
-    await userEvent.click(canvas.getByTestId("print-receipts-back"));
-    await waitFor(() => expect(canvas.getByTestId("at-warehouse-orders")).toBeInTheDocument());
-    await expect(canvas.getByTestId("location-search")).toHaveTextContent("?step=toConfirm&courier=91");
-  },
-};
-
-/** NOTHING CHOSEN — an address with no order says so, and prints nothing. */
-export const NothingChosen: Story = {
-  name: "Nothing chosen",
-  render: () => <AtNone />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await expect(await canvas.findByTestId("print-receipts-empty")).toHaveTextContent("No order on this print");
-    await expect(canvas.queryByTestId("print-receipts-print")).toBeNull();
-  },
-};
-
-/** A SELLING TEAM IS TURNED AWAY — it ships nothing, so it prints no warehouse's labels. */
-export const ASellingTeamIsTurnedAway: Story = {
-  name: "A selling team is turned away",
-  beforeEach: asTeam(12n),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await expect(await canvas.findByTestId("print-receipts-not-warehouse")).toBeInTheDocument();
-    await expect(canvas.queryByTestId("print-receipts-print")).toBeNull();
   },
 };

@@ -100,7 +100,7 @@ function parseId(raw: string | undefined): bigint {
 // above Timeline (shipping-sits-above-the-timeline); on a phone no nav — only the title bar sticks
 // (a-phone-detail-page-has-no-section-chips).
 //
-//   ┌ Barang     ┐  ←  Pesanan #1234 ⧉  [Dikonfirmasi]  [Batas kirim …]        [Buka Daftar Ambil] [Cetak Resi]
+//   ┌ Barang     ┐  ←  Pesanan #1234 ⧉  [Dikonfirmasi]  [Batas kirim …]            [Ambil Pesanan] [Cetak Resi]
 //   │ Info       │     ┌ Barang ── produk · jumlah · (▦ rak) ───────┐   ┌ Info ── Order ID 2409… ⧉      ┐
 //   │ Catatan    │     ┌ Pengiriman ── kurir · resi · penerima ─────┐   │  Tim (TM) · Dibuat oleh (EP)   │
 //   │ Tag        │     ┌ Timeline ──────────────────────────────────┐   │  ⌄ Lihat Selengkapnya          │
