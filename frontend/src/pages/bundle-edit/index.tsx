@@ -230,8 +230,10 @@ export function BundleEditPage() {
     );
   }
 
+  // THE FORM FILLS THE CANVAS (`the-bundle-pages-fill-the-canvas`) — no maxW, as the product form; the Details column
+  // keeps its own width from `lg` and the lines card takes the rest.
   return (
-    <Stack gap="section" maxW="7xl" data-testid={isEdit ? "bundle-edit-page" : "bundle-create-page"}>
+    <Stack gap="section" data-testid={isEdit ? "bundle-edit-page" : "bundle-create-page"}>
       <Stack gap="1">
         <Flex align="center" gap="card">
           {back}

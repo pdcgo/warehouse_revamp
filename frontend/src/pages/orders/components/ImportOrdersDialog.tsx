@@ -18,6 +18,8 @@ import { ArrowLeft, FileSpreadsheet, Upload } from "lucide-react";
 import { MarketplaceBadge, marketplaceLabel } from "../../../components/badges/MarketplaceBadge";
 import { MARKETPLACES } from "../../../components/pickers/MarketplaceSelect";
 import { ShopSelect } from "../../../components/pickers/ShopSelect";
+import { TeamSelect } from "../../../components/teams/TeamSelect";
+import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { NotImplemented } from "../../../features/pending/NotImplemented";
 import { ORDERS_LIST_PENDING } from "../pending";
@@ -43,17 +45,29 @@ const ACCEPT = ".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vn
 // Shopee and TikTok are read (the-order-import-is-one-rpc-per-platform); every other marketplace is offered in the
 // grid and told "not yet" at step 2. ⚠ Both readers are built against MOCK exports — see the `import` entry in this
 // screen's pending list.
+//
+// FROM THE ROOT TEAM, A STEP BEFORE THEM: WHICH SELLING TEAM (root-manages-every-teams-orders-from-the-root-team). The
+// root team holds no shops, so the dialog asks for the team first — TeamSelect, narrowed to the selling teams — and
+// imports into it, as that team would; each move is an override. Another team picked starts again from the
+// storefronts, as Back does: the shop and the file were the old team's.
 export function ImportOrdersDialog({
   teamId,
+  pickTeam = false,
   open,
   onOpenChange,
 }: {
+  /** The team the orders are imported into — the session's own. */
   teamId: bigint;
+  /** From the root team: ask which selling team first, and import into the one picked instead of `teamId`. */
+  pickTeam?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
 
+  // The selling team the root team picked — 0 until one is. Anywhere else the session's team, as before.
+  const [pickedTeam, setPickedTeam] = useState(0n);
+  const target = pickTeam ? pickedTeam : teamId;
   const [marketplace, setMarketplace] = useState<Marketplace | undefined>(undefined);
   const [shopId, setShopId] = useState(0n);
   const [file, setFile] = useState<File | undefined>(undefined);
@@ -66,6 +80,7 @@ export function ImportOrdersDialog({
   // "Tokopedia, 3 files ago" is one somebody imports the wrong sheet from.
   function change(next: boolean) {
     if (!next) {
+      setPickedTeam(0n);
       setMarketplace(undefined);
       setShopId(0n);
       setFile(undefined);
@@ -92,13 +107,15 @@ export function ImportOrdersDialog({
   }
 
   function begin() {
-    if (marketplace === undefined || shopId === 0n || file === undefined || !importable) return;
+    if (target === 0n || marketplace === undefined || shopId === 0n || file === undefined || !importable) return;
 
-    void start({ teamId, shopId, marketplace, file });
+    void start({ teamId: target, shopId, marketplace, file });
   }
 
   const subtitle =
-    marketplace === undefined
+    target === 0n
+      ? t("orders.rootTeam.importSubtitle")
+      : marketplace === undefined
       ? t("orders.import.chooseMarketplace")
       : result === undefined
         ? t("orders.import.chooseShopAndFile", { marketplace: marketplaceLabel(marketplace) })
@@ -127,7 +144,34 @@ export function ImportOrdersDialog({
             </Dialog.Header>
 
             <Dialog.Body>
-              {marketplace === undefined ? (
+              {/* THE SELLING TEAM, from the root team — above every step, so the team it imports into stays in view. */}
+              {pickTeam && result === undefined && (
+                <Field.Root required mb={target === 0n ? undefined : "card"}>
+                  <Field.Label>
+                    {t("orders.rootTeam.teamLabel")}
+                    <Field.RequiredIndicator />
+                  </Field.Label>
+                  <Box w="full" data-testid="orders-import-team-picker">
+                    <TeamSelect
+                      teamType={TeamType.SELLING}
+                      value={pickedTeam}
+                      placeholder={t("orders.rootTeam.pickPlaceholder")}
+                      showType={false}
+                      // Inside the modal: a portalled list would be inert behind it.
+                      portalled={false}
+                      onChange={(id) => {
+                        setPickedTeam(id);
+                        setMarketplace(undefined);
+                        setShopId(0n);
+                        setFile(undefined);
+                        setFileError("");
+                      }}
+                    />
+                  </Box>
+                </Field.Root>
+              )}
+
+              {target === 0n ? null : marketplace === undefined ? (
                 /* ⚠ EVERY MARKETPLACE IS OFFERED, including the ones whose parser will land last.
                    A grid that showed only the finished ones would answer "can I import Lazada?"
                    with silence, which reads as "Lazada is not supported" rather than "not yet". */
@@ -191,7 +235,7 @@ export function ImportOrdersDialog({
                     </Field.Label>
                     <Box w="full" data-testid="import-shop">
                       <ShopSelect
-                        teamId={teamId}
+                        teamId={target}
                         marketplace={marketplace}
                         value={shopId}
                         placeholder={t("orders.import.shopPlaceholder", { marketplace: marketplaceLabel(marketplace) })}

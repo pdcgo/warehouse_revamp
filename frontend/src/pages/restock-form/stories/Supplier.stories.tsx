@@ -21,6 +21,8 @@ type Story = StoryObj<typeof meta>;
 const SUMBER = supplierFixture("PT Sumber Makmur");
 const SUMBER_SHOPEE = 311n;
 const SINAR = supplierFixture("Toko Grosir Sinar"); // no store at all — a stall
+const MAKMUR_JAYA = supplierFixture("UD Makmur Jaya"); // Toko Kenanga's (team 13) — another team's supplier
+const MAKMUR_JAYA_SHOPEE = 341n;
 
 const ALL_OPEN = "restock-all-supplier-picker";
 
@@ -183,6 +185,64 @@ export const AnEditFromSeveralSuppliersOpensWithout: Story = {
     await expect(canvas.getByTestId("restock-all-supplier-none")).toBeVisible();
     await expect(canvas.queryByTestId("restock-line-0-supplier-follows")).toBeNull();
     await expect(canvas.getByTestId(`${ALL_OPEN}-trigger`)).toBeVisible();
+  },
+};
+
+// THE POPUP OPENS ON MY SUPPLIER (the-supplier-popup-has-my-supplier-and-other-supplier-tabs) — the team keeps suppliers
+// and the card names none: its own are listed, other teams' one tab away, and no row carries a "Your team" badge.
+export const ThePopupOpensOnMySupplier: Story = {
+  name: "Popup · opens on My Supplier",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-create-page");
+    await userEvent.click(canvas.getByTestId(`${ALL_OPEN}-trigger`));
+    const dialog = within(await screen.findByTestId(`${ALL_OPEN}-dialog`, {}, { timeout: 4000 }));
+
+    await waitFor(() => expect(dialog.getByTestId(`${ALL_OPEN}-tab-mine`)).toHaveAttribute("aria-selected", "true"), {
+      timeout: 4000,
+    });
+    await dialog.findByTestId(`${ALL_OPEN}-supplier-${CAHAYA.id}`, {}, { timeout: 4000 });
+    await expect(dialog.queryByTestId(`${ALL_OPEN}-supplier-${MAKMUR_JAYA.id}`)).toBeNull();
+    await expect(dialog.getByTestId(`${ALL_OPEN}-suppliers`)).not.toHaveTextContent("Your team");
+
+    await userEvent.click(dialog.getByTestId(`${ALL_OPEN}-tab-others`));
+    await dialog.findByTestId(`${ALL_OPEN}-supplier-${MAKMUR_JAYA.id}`, {}, { timeout: 4000 });
+    await expect(dialog.queryByTestId(`${ALL_OPEN}-supplier-${CAHAYA.id}`)).toBeNull();
+  },
+};
+
+/** 501 with every line bought from another team's supplier — UD Makmur Jaya's Shopee store. */
+function ongoingFromAnotherTeamsSupplier() {
+  const saved = ONGOING.items;
+  ONGOING.items = saved.map((l) => ({ ...l, supplierId: MAKMUR_JAYA.id, supplierChannelId: MAKMUR_JAYA_SHOPEE }));
+  resetRestockStub();
+
+  return () => {
+    ONGOING.items = saved;
+    resetRestockStub();
+  };
+}
+
+// AN EDIT WHOSE SUPPLIER IS ANOTHER TEAM'S: Ganti opens the popup on Other Supplier, the tab that holds it, with it picked.
+export const AnEditFromAnotherTeamsSupplierOpensOnOtherSupplier: Story = {
+  name: "Edit · another team's supplier → Other Supplier",
+  render: () => <EditOngoing />,
+  beforeEach: ongoingFromAnotherTeamsSupplier,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-edit-page");
+    await waitFor(() => expect(canvas.getByTestId("restock-all-supplier-shown")).toHaveTextContent(MAKMUR_JAYA.name), {
+      timeout: 4000,
+    });
+
+    const p = "restock-all-supplier-change";
+    await userEvent.click(canvas.getByTestId(`${p}-trigger`));
+    const dialog = within(await screen.findByTestId(`${p}-dialog`, {}, { timeout: 4000 }));
+
+    await waitFor(() => expect(dialog.getByTestId(`${p}-tab-others`)).toHaveAttribute("aria-selected", "true"), {
+      timeout: 4000,
+    });
+    await waitFor(() => expect(dialog.getByTestId(`${p}-picked`)).toHaveTextContent(MAKMUR_JAYA.name), { timeout: 4000 });
+    const row = await dialog.findByTestId(`${p}-supplier-${MAKMUR_JAYA.id}`, {}, { timeout: 4000 });
+    await expect(within(row).getByRole("radio")).toBeChecked();
   },
 };
 

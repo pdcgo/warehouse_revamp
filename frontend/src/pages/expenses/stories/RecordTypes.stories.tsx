@@ -5,7 +5,7 @@ import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { BCA_OPERASIONAL, EXPENSE_TEAM } from "../../../../.storybook/expenseFixtures";
 import { expenseScenario } from "../../../../.storybook/expenseStub";
-import { MONTH, withTypedExpenses } from "../../../features/expense/expenseTypesStoryKit";
+import { MONTH, onTheKitsToday, withTypedExpenses } from "../../../features/expense/expenseTypesStoryKit";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
@@ -20,12 +20,15 @@ import { ExpensesPage } from "../index";
 //
 //   | story                 | what it pins                                                                          |
 //   | --------------------- | ------------------------------------------------------------------------------------- |
-//   | PickerIsGrouped       | four headings, each type under its group; money in and capital carry their marks      |
+//   | PickerIsGrouped       | four headings, each type under its group — #175's five among them, in the picker's    |
+//   |                       | order; money in and capital carry their marks                                         |
+//   | PickerInIndonesian    | the five's and Listrik · air's Indonesian words in the picker (id)                    |
 //   | PhonePicker           | the same picker on a 390 px phone                                                     |
 //   | MoneyIn               | Piutang luar diterima: the In badge and its line, the account field *Received into*   |
 //   | PriveIsCapital        | Prive: the capital line, *Taken from*, and every account offered (BCA Gaji too)        |
 //   | RecordADeposit        | a Setoran modal saved: its row with Capital and In, Capital and the month total lower  |
-//   | OnlyMarketplaceAdsNamesAShop | Konten · endorse sits under Iklan and names no shop; Iklan marketplace needs one |
+//   | OnlyMarketplaceAdsNamesAShop | Konten · endorse sits under Iklan and names no shop; Iklan marketplace offers one, |
+//   |                       | optional (since 2026-11-30) — never listed as missing                                 |
 //   | AnOrdinaryCostIsPaidFrom | Listrik: *Paid from*, operational accounts only (no BCA Gaji), no direction mark      |
 
 const Routed = routedPage([{ path: "/expenses", element: <ExpensesPage /> }], "/expenses");
@@ -35,9 +38,12 @@ const meta = {
   component: Routed,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {
+    const realClock = onTheKitsToday();
     asTeam(EXPENSE_TEAM)();
     asRole(Role.SELLING_OWNER)();
     withTypedExpenses();
+
+    return realClock;
   },
 } satisfies Meta;
 
@@ -82,13 +88,19 @@ export const PickerIsGrouped: Story = {
         (o) => o.dataset.testid?.replace("expense-type-select-", ""),
       );
     await expect(items(ExpenseKind.ADS)).toEqual(["adsMarketplace", "contentEndorse"]);
-    await expect(items(ExpenseKind.PAYROLL)).toEqual(["basicSalary", "bonus", "contributions"]);
+    // five-types-for-a-warehouses-costs (backlog #175): Upah harian · lembur beside Gaji pokok; Sewa tempat first under
+    // Operasional, Bahan packing, Transport and Perbaikan after Perlengkapan — the older types keep their order.
+    await expect(items(ExpenseKind.PAYROLL)).toEqual(["basicSalary", "dailyWages", "bonus", "contributions"]);
     await expect(items(ExpenseKind.OPERATIONAL)).toEqual([
+      "rent",
       "electricity",
       "internet",
       "kitchen",
       "tools",
       "equipment",
+      "packingMaterial",
+      "transport",
+      "repairs",
       "bankFee",
       "discrepancy",
     ]);
@@ -104,7 +116,37 @@ export const PickerIsGrouped: Story = {
     await expect(screen.getByTestId("expense-type-select-otherIn")).toHaveTextContent("In");
     await expect(screen.getByTestId("expense-type-select-prive")).toHaveTextContent("Capital");
     await expect(screen.getByTestId("expense-type-select-capitalDeposit")).toHaveTextContent("CapitalIn");
-    await expect(screen.getByTestId("expense-type-select-electricity")).toHaveTextContent(/^Electricity$/);
+    await expect(screen.getByTestId("expense-type-select-electricity")).toHaveTextContent(/^Electricity · water$/);
+    await expect(screen.getByTestId("expense-type-select-rent")).toHaveTextContent(/^Rent$/);
+    await expect(screen.getByTestId("expense-type-select-packingMaterial")).toHaveTextContent(/^Packing material$/);
+    await expect(screen.getByTestId("expense-type-select-transport")).toHaveTextContent(/^Transport · fuel · parking$/);
+    await expect(screen.getByTestId("expense-type-select-repairs")).toHaveTextContent(/^Repairs · maintenance$/);
+    await expect(screen.getByTestId("expense-type-select-dailyWages")).toHaveTextContent(/^Daily wages · overtime$/);
+  },
+};
+
+// IN INDONESIAN — the five read as the owner named them, and *Listrik* is *Listrik · air* (five-types-for-a-warehouses-
+// costs); a picked one reads *Group › Type*.
+export const PickerInIndonesian: Story = {
+  name: "Picker · the five in Indonesian",
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    await openRecord(canvasElement);
+    await openPicker();
+
+    for (const [key, words] of [
+      ["rent", "Sewa tempat"],
+      ["packingMaterial", "Bahan packing"],
+      ["transport", "Transport · bensin · parkir"],
+      ["repairs", "Perbaikan · perawatan"],
+      ["dailyWages", "Upah harian · lembur"],
+      ["electricity", "Listrik · air"],
+    ]) {
+      await expect(screen.getByTestId(`expense-type-select-${key}`)).toHaveTextContent(new RegExp(`^${words}$`));
+    }
+
+    await userEvent.click(screen.getByTestId("expense-type-select-dailyWages"));
+    await waitFor(() => expect(screen.getByTestId("expense-type-select")).toHaveTextContent("Gaji › Upah harian · lembur"));
   },
 };
 
@@ -187,7 +229,8 @@ export const RecordADeposit: Story = {
   },
 };
 
-// THE SHOP IS THE IKLAN MARKETPLACE TYPE'S — Konten · endorse sits under Iklan and names none (an-expense-names-a-shop-only-for-ads).
+// THE SHOP IS THE IKLAN MARKETPLACE TYPE'S — Konten · endorse sits under Iklan and names none (an-expense-names-a-shop-only-for-ads);
+// on Iklan marketplace it is offered, OPTIONAL since the decision's 🔄 of 2026-11-30 — said on its label, never missing.
 export const OnlyMarketplaceAdsNamesAShop: Story = {
   name: "Only marketplace ads names a shop",
   play: async ({ canvasElement }) => {
@@ -199,7 +242,8 @@ export const OnlyMarketplaceAdsNamesAShop: Story = {
 
     await pickType("adsMarketplace");
     await expect(screen.getByTestId("expense-shop-field")).toBeInTheDocument();
-    await expect(screen.getByTestId("expense-form-missing-shop")).toBeInTheDocument();
+    await expect(screen.getByTestId("expense-shop-optional")).toHaveTextContent("Shop (optional)");
+    await expect(screen.queryByTestId("expense-form-missing-shop")).toBeNull();
   },
 };
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Card, Field, Heading, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Field, Flex, Heading, Input, Stack, Text } from "@chakra-ui/react";
+import { Truck, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { rpcError } from "../../api/clients";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
@@ -12,6 +13,9 @@ import { WarehouseHoursCard } from "./components/WarehouseHoursCard";
 import { TeamAgentsCard } from "./components/TeamAgentsCard";
 // The team code (#150) — a selling team's code, its edit and the confirm of what follows.
 import { TeamCodeCard } from "./components/TeamCodeCard";
+// Every card is a section that folds from its title (settings-is-full-width-sections-that-fold).
+import { FoldSection, READABLE_FIELD_MAX_W, SAVE_AT_THE_RIGHT } from "../../components/chrome/FoldSection";
+import { settingsFold } from "./components/settingsFolds";
 import { toaster } from "../../components/feedback/Toaster";
 import { canOverseeTeamAgents, editsWarehouseProfile, isTeamManager } from "../../lib/roles";
 import { TeamSelect } from "../../components/teams/TeamSelect";
@@ -59,7 +63,7 @@ export function SettingsPage() {
 
   if (!current) {
     return (
-      <Stack gap="section" maxW="lg">
+      <Stack gap="section">
         <Heading size="md">{t("account.settings")}</Heading>
         <Text color="fg.muted" data-testid="settings-no-team">
           {t("account.selectTeamToManage")}
@@ -121,25 +125,22 @@ export function SettingsPage() {
   }
 
   return (
-    <Stack gap="section" maxW="lg">
+    // FULL WIDTH (settings-is-full-width-sections-that-fold): no cap on the page — the sections span the canvas, and each
+    // keeps its own fields readable (READABLE_FIELD_MAX_W) rather than the page holding everything to one 512px column.
+    <Stack gap="section">
       <Heading size="md">{t("account.settings")}</Heading>
 
-      <Card.Root>
-        <Card.Body>
+      {/* PROFIL TIM — the picture and the name, once two cards (Foto Tim, Nama Tim), now one: the picture beside the name,
+          stacked where both do not fit (a phone). The picture keeps its own upload; Simpan saves the name. */}
+      <FoldSection {...settingsFold("profile")} icon={Users} title={t("account.teamProfile")} testId="settings-profile">
+        <form onSubmit={saveName}>
           <Stack gap="card">
-            <Heading size="sm">{t("account.teamPicture")}</Heading>
-            <TeamPicture />
-          </Stack>
-        </Card.Body>
-      </Card.Root>
+            <Flex gap="section" wrap="wrap" align="center">
+              <Box flexShrink={0} maxW="full">
+                <TeamPicture />
+              </Box>
 
-      <Card.Root>
-        <Card.Body>
-          <form onSubmit={saveName}>
-            <Stack gap="card">
-              <Heading size="sm">{t("account.teamName")}</Heading>
-
-              <Field.Root>
+              <Field.Root flex="1" minW="min(100%, 15rem)" maxW={READABLE_FIELD_MAX_W}>
                 <Field.Label>{t("account.name")}</Field.Label>
                 <Input
                   value={name}
@@ -148,26 +149,27 @@ export function SettingsPage() {
                   onChange={(e) => setName(e.target.value)}
                 />
               </Field.Root>
+            </Flex>
 
-              {!canEdit && (
-                <Text color="fg.muted" fontSize="xs" data-testid="settings-name-hint">
-                  {t("account.onlyOwnerCanRename")}
-                </Text>
-              )}
+            {!canEdit && (
+              <Text color="fg.muted" fontSize="xs" data-testid="settings-name-hint">
+                {t("account.onlyOwnerCanRename")}
+              </Text>
+            )}
 
-              <Button
-                type="submit"
-                colorPalette="brand"
-                loading={busy}
-                disabled={!canEdit}
-                data-testid="save-team-name"
-              >
-                {t("account.save")}
-              </Button>
-            </Stack>
-          </form>
-        </Card.Body>
-      </Card.Root>
+            <Button
+              type="submit"
+              colorPalette="brand"
+              {...SAVE_AT_THE_RIGHT}
+              loading={busy}
+              disabled={!canEdit}
+              data-testid="save-team-name"
+            >
+              {t("account.save")}
+            </Button>
+          </Stack>
+        </form>
+      </FoldSection>
 
       {/* THE TEAM CODE (#150) — a selling team's code, its edit and the confirm of what follows
           (a-team-code-change-recomposes-its-product-codes, the-team-code-and-product-tags-prototype-is-accepted). */}
@@ -176,39 +178,41 @@ export function SettingsPage() {
       {/* The default shipping warehouse (#145) — a SELLING team's setting only. A warehouse does not
           ship from a warehouse, so the card is absent rather than disabled for one. */}
       {current.teamType === TeamType.SELLING && (
-        <Card.Root>
-          <Card.Body>
-            <form onSubmit={saveDefaultWarehouse}>
-              <Stack gap="card">
-                <Heading size="sm">{t("account.defaultWarehouse")}</Heading>
+        <FoldSection
+          {...settingsFold("defaultWarehouse")}
+          icon={Truck}
+          title={t("account.defaultWarehouse")}
+          testId="settings-default-warehouse"
+        >
+          <form onSubmit={saveDefaultWarehouse}>
+            <Stack gap="card">
+              <Text color="fg.muted" fontSize="xs">
+                {t("account.defaultWarehouseHint")}
+              </Text>
 
-                <Text color="fg.muted" fontSize="xs">
-                  {t("account.defaultWarehouseHint")}
-                </Text>
+              <Field.Root maxW={READABLE_FIELD_MAX_W}>
+                <Field.Label>{t("account.warehouse")}</Field.Label>
+                <TeamSelect
+                  value={defaultWarehouse === 0n ? undefined : defaultWarehouse}
+                  teamType={TeamType.WAREHOUSE}
+                  disabled={!canEdit || busy}
+                  onChange={setDefaultWarehouse}
+                />
+              </Field.Root>
 
-                <Field.Root>
-                  <Field.Label>{t("account.warehouse")}</Field.Label>
-                  <TeamSelect
-                    value={defaultWarehouse === 0n ? undefined : defaultWarehouse}
-                    teamType={TeamType.WAREHOUSE}
-                    disabled={!canEdit || busy}
-                    onChange={setDefaultWarehouse}
-                  />
-                </Field.Root>
-
-                <Button
-                  type="submit"
-                  colorPalette="brand"
-                  loading={busy}
-                  disabled={!canEdit}
-                  data-testid="save-default-warehouse"
-                >
-                  {t("account.save")}
-                </Button>
-              </Stack>
-            </form>
-          </Card.Body>
-        </Card.Root>
+              <Button
+                type="submit"
+                colorPalette="brand"
+                {...SAVE_AT_THE_RIGHT}
+                loading={busy}
+                disabled={!canEdit}
+                data-testid="save-default-warehouse"
+              >
+                {t("account.save")}
+              </Button>
+            </Stack>
+          </form>
+        </FoldSection>
       )}
 
       {/* Where this team's returns are received — a SELLING team's setting, for the reason the card above is. */}

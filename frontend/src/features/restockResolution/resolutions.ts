@@ -36,6 +36,8 @@ import type { RestockResolution as WireResolution } from "../../gen/warehouse/in
 import { RestockResolutionType as WireType } from "../../gen/warehouse/inventory/v1/restock_resolution_pb";
 import type { RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
+import type { CustomShipmentTag } from "../customShipment/tags/customShipmentTags";
+import { tagsFromWire } from "../customShipment/tags/customShipmentTags";
 
 export type ResolutionType = "REFUND" | "RETURN" | "RESHIPPING";
 
@@ -111,6 +113,8 @@ export interface InboundParcel {
   lostByUserId: bigint;
   lostAtUnix: bigint;
   lostReason: string;
+  /** Its tags (backlog #193) — a custom shipment's own list, inbound alike (custom-shipments-have-their-own-tag-list). */
+  tags: CustomShipmentTag[];
 }
 
 // ── The wire → the screens ────────────────────────────────────────────────────────────────────────────────────────────
@@ -206,6 +210,7 @@ export function inboundFromWire(m: WireShipment): InboundParcel {
     })),
     doorCharge: m.shippingCost ?? 0,
     doorChargeNote: m.chargeNote,
+    tags: tagsFromWire(m.tags),
     createdByUserId: m.createdByUserId,
     createdAtUnix: m.createdAtUnix,
     arrivedByUserId: m.arrivedByUserId,

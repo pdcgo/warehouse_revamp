@@ -43,6 +43,13 @@ const (
 	tOtherOut    = expensev1.ExpenseType_EXPENSE_TYPE_OTHER_OUT
 	tOtherIn     = expensev1.ExpenseType_EXPENSE_TYPE_OTHER_IN
 
+	// five-types-for-a-warehouses-costs (backlog #175).
+	tRent       = expensev1.ExpenseType_EXPENSE_TYPE_RENT
+	tPacking    = expensev1.ExpenseType_EXPENSE_TYPE_PACKING_MATERIAL
+	tTransport  = expensev1.ExpenseType_EXPENSE_TYPE_TRANSPORT
+	tRepairs    = expensev1.ExpenseType_EXPENSE_TYPE_REPAIRS
+	tDailyWages = expensev1.ExpenseType_EXPENSE_TYPE_DAILY_WAGES
+
 	kAds   = expensev1.ExpenseKind_EXPENSE_KIND_ADS
 	kPay   = expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL
 	kOps   = expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL
@@ -118,6 +125,9 @@ func codeOf(err error) connect.Code {
 }
 
 // EACH TYPE SITS UNDER ITS GROUP — the row's kind is the type's group, written from it; the type is stored and read back.
+// Every ExpenseType of the proto is here: the accepted 18 and, since backlog #175, the five of
+// five-types-for-a-warehouses-costs (Upah harian · lembur under Gaji; Sewa tempat, Bahan packing, Transport · bensin ·
+// parkir, Perbaikan · perawatan under Operasional).
 func TestExpenseTypes_EachTypeSitsUnderItsGroup(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
@@ -127,10 +137,18 @@ func TestExpenseTypes_EachTypeSitsUnderItsGroup(t *testing.T) {
 		tSalary: kPay, tBonus: kPay, tContrib: kPay,
 		tElectricity: kOps, tInternet: kOps, tKitchen: kOps, tTools: kOps, tEquipment: kOps, tBankFee: kOps, tDiscrepancy: kOps,
 		tDebtPaid: kOther, tReceivable: kOther, tPrive: kOther, tDeposit: kOther, tOtherOut: kOther, tOtherIn: kOther,
+		tDailyWages: kPay, tRent: kOps, tPacking: kOps, tTransport: kOps, tRepairs: kOps,
 	}
 
-	if len(want) != 18 {
-		t.Fatalf("the accepted table has 18 types, this test %d", len(want))
+	if len(want) != 23 {
+		t.Fatalf("the table has 23 types (18 accepted + #175's five), this test %d", len(want))
+	}
+
+	// Exhaustive against the proto: a type appended to ExpenseType without a row here fails.
+	for _, typ := range allTypes() {
+		if _, found := want[typ]; !found {
+			t.Fatalf("ExpenseType %v has no group in this test — every type sits under one", typ)
+		}
 	}
 
 	for typ, group := range want {
@@ -141,8 +159,8 @@ func TestExpenseTypes_EachTypeSitsUnderItsGroup(t *testing.T) {
 	}
 
 	rows := expenseRows(listOf(t, svc, november()))
-	if len(rows) != 18 {
-		t.Fatalf("%d rows listed, want 18", len(rows))
+	if len(rows) != len(want) {
+		t.Fatalf("%d rows listed, want %d", len(rows), len(want))
 	}
 
 	for _, r := range rows {
@@ -193,8 +211,8 @@ func TestExpenseCreate_ATypeIsRequiredAndDecidesTheGroup(t *testing.T) {
 	}
 }
 
-// ONLY IKLAN MARKETPLACE NAMES A SHOP (an-expense-names-a-shop-only-for-ads, read per type): it must; Konten · endorse,
-// in the same group, names none.
+// ONLY IKLAN MARKETPLACE NAMES A SHOP (an-expense-names-a-shop-only-for-ads, read per type): it may — with none it is
+// ads for no single shop (the 🔄 of 2026-11-30); Konten · endorse, in the same group, names none.
 func TestExpenseCreate_OnlyTheMarketplacesAdsNameAShop(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
@@ -210,15 +228,22 @@ func TestExpenseCreate_OnlyTheMarketplacesAdsNameAShop(t *testing.T) {
 		}
 	}
 
-	refuse("marketplace ads with no shop", tMarketplace, 0)
 	refuse("content with a shop", tContent, adsShop)
 	refuse("electricity with a shop", tElectricity, adsShop)
 
 	ads := typed(t, svc, teamA, tMarketplace, 250_000, "2026-11-05", payingAccount)
 	content := typed(t, svc, teamA, tContent, 300_000, "2026-11-05", payingAccount)
 
-	if ads.GetShopId() != adsShop || content.GetShopId() != 0 {
-		t.Fatalf("shops: marketplace %d, content %d", ads.GetShopId(), content.GetShopId())
+	res, err := svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
+		TeamId: teamA, Type: tMarketplace, Amount: 150_000, OccurredAt: "2026-11-05", FinanceAccountId: payingAccount,
+	}))
+	if err != nil {
+		t.Fatalf("marketplace ads with no shop: %v — want recorded", err)
+	}
+
+	if ads.GetShopId() != adsShop || content.GetShopId() != 0 || res.Msg.GetExpense().GetShopId() != 0 {
+		t.Fatalf("shops: marketplace %d, content %d, marketplace with none %d",
+			ads.GetShopId(), content.GetShopId(), res.Msg.GetExpense().GetShopId())
 	}
 }
 
@@ -539,6 +564,9 @@ func TestMetricData_MoneyInAndCapitalAreTheirOwnFields(t *testing.T) {
 	typed(t, svc, teamA, tOtherIn, 150_000, "2026-11-10", payingAccount)
 	typed(t, svc, teamA, tPrive, 2_000_000, "2026-11-10", plainAccount)
 	typed(t, svc, teamA, tDeposit, 1_000_000, "2026-11-10", plainAccount)
+	// The correction counts in Analytic on the Jakarta day it is MADE (an-expense-correction-counts-on-the-day-it-is-made),
+	// so it is made on a November day the window holds — left on the real clock it fell outside from 1 Dec (backlog #185).
+	expense_v1.SetClock(svc, func() time.Time { return wibAt("2026-11-20", 10) })
 	correct(t, svc, teamA, in.GetId(), -50_000)
 
 	res, err := svc.MetricData(context.Background(), connect.NewRequest(&expensev1.MetricDataRequest{
@@ -566,8 +594,10 @@ func TestMetricData_MoneyInAndCapitalAreTheirOwnFields(t *testing.T) {
 	}
 }
 
-// A WAREHOUSE TEAM NEVER READS BIAYA — ExpenseList and the writes take no warehouse role (scopes).
-func TestExpenseTypes_AWarehouseTeamNeverReadsBiaya(t *testing.T) {
+// A WAREHOUSE'S MANAGERS USE BIAYA TOO (a-warehouse-records-its-expenses) — ExpenseList and the writes take the
+// warehouse's owner and admin, never its staff; a selling team's owner and admin as before, never its CS. (Until
+// 2026-11-30 the warehouse roles were refused: Biaya was the selling team's.)
+func TestExpenseTypes_AWarehousesManagersUseBiaya(t *testing.T) {
 	for _, name := range []string{
 		"warehouse.expense.v1.ExpenseListRequest",
 		"warehouse.expense.v1.ExpenseCreateRequest",
@@ -575,15 +605,18 @@ func TestExpenseTypes_AWarehouseTeamNeverReadsBiaya(t *testing.T) {
 	} {
 		roles := policyRoles(t, name)
 		for _, r := range []role_basev1.Role{
-			role_basev1.Role_ROLE_WAREHOUSE_OWNER, role_basev1.Role_ROLE_WAREHOUSE_ADMIN, role_basev1.Role_ROLE_WAREHOUSE_STAFF,
+			role_basev1.Role_ROLE_WAREHOUSE_OWNER, role_basev1.Role_ROLE_WAREHOUSE_ADMIN,
+			role_basev1.Role_ROLE_SELLING_OWNER, role_basev1.Role_ROLE_SELLING_ADMIN,
 		} {
-			if roles[r] {
-				t.Fatalf("%s admits %v — Biaya is the selling team's", name, r)
+			if !roles[r] {
+				t.Fatalf("%s refuses %v — a team's managers use Biaya", name, r)
 			}
 		}
 
-		if !roles[role_basev1.Role_ROLE_SELLING_OWNER] || !roles[role_basev1.Role_ROLE_SELLING_ADMIN] {
-			t.Fatalf("%s must admit the selling owner and admin", name)
+		for _, r := range []role_basev1.Role{role_basev1.Role_ROLE_WAREHOUSE_STAFF, role_basev1.Role_ROLE_SELLING_CS} {
+			if roles[r] {
+				t.Fatalf("%s admits %v — money out is the managers'", name, r)
+			}
 		}
 	}
 }

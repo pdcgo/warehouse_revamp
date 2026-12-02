@@ -24,6 +24,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { rpcError } from "../../../api/clients";
 import { useSaveExpense } from "../queries";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
+import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
 import { CurrencyInput } from "../../../components/inputs/CurrencyInput";
 import { DatePicker } from "../../../components/datetime/DatePicker";
 import { ShopSelect } from "../../../components/pickers/ShopSelect";
@@ -31,11 +32,13 @@ import { FinancialAccountSelect } from "../../../components/pickers/FinancialAcc
 import { useFinancialAccountOptions } from "../../../features/financialAccount/queries";
 import { isUnknown } from "../../../features/financialAccount/vocab";
 import { toaster } from "../../../components/feedback/Toaster";
+import { useScopedPath } from "../../../features/team/RootTeamScope";
 import { todayWibDateInput } from "../../../lib/datetime";
 import {
   accountHelpKey,
   accountLabelKey,
   operationalOnlyFor,
+  recordableTypes,
   typeDef,
 } from "../../../features/expense/expenseTypes";
 import { ExpenseTypeLine, ExpenseTypeSelect } from "./ExpenseTypeParts";
@@ -44,6 +47,11 @@ interface RecordCostDialogProps {
   teamId: bigint;
   /** A phone header's drawing of the trigger — its icon alone, labelled (a-phone-header-action-is-an-icon). */
   compact?: boolean;
+  /** The team's type — what its picker offers (recordableTypes): a SELLING team every type (the default); a team that
+   *  sells nothing — a warehouse (a-warehouse-records-its-expenses), the root team
+   *  (the-root-team-manages-its-own-and-every-teams-money) — Gaji, Operasional and Lainnya without Prive / Setoran
+   *  modal: no Iklan, so no shop field either. */
+  teamType?: TeamType;
 }
 
 // RecordExpenseDialog enters a cost (#170).
@@ -64,15 +72,22 @@ interface RecordCostDialogProps {
 // *Dibayar dari*, *Diambil dari* (Prive) or *Masuk ke* (money in); Prive and Setoran modal pick among ANY of the team's
 // active accounts, every other type among the operational ones.
 //
-// THE SHOP IS FOR THE MARKETPLACE'S ADS ONLY, AND THEY NEED ONE (an-expense-names-a-shop-only-for-ads, read per type):
-// the field shows only on Iklan marketplace, required there; any other type sends shop 0, and switching away clears it.
-// The server refuses both ways.
+// THE SHOP IS FOR THE MARKETPLACE'S ADS ONLY, AND OPTIONAL THERE (an-expense-names-a-shop-only-for-ads, its 🔄 of
+// 2026-11-30): the field shows only on Iklan marketplace and says it is optional — left empty, the ads ran for no single
+// shop and shop 0 is sent (the list reads *Tanpa toko*); any other type sends shop 0, and switching away clears it. The
+// server refuses a shop on any other type, and a shop that is not the team's.
+//
+// A WAREHOUSE (a-warehouse-records-its-expenses) and the ROOT team (the-root-team-manages-its-own-and-every-teams-money)
+// are offered Gaji, Operasional and Lainnya without Prive / Setoran modal — Iklan and the capital pair are a selling
+// team's alone, and the server refuses them — so neither reaches the shop field.
 //
 // AN ACCOUNT THAT MAY NO LONGER PAY — unmarked or archived since the picker loaded — is refused by the server
 // (FailedPrecondition, naming it). Its words are said in the dialog, the pick is dropped and the picker re-reads the
 // team's operational accounts, so the next pick is among the ones that may pay now.
-export function RecordExpenseDialog({ teamId, compact = false }: RecordCostDialogProps) {
+export function RecordExpenseDialog({ teamId, compact = false, teamType = TeamType.SELLING }: RecordCostDialogProps) {
   const { t } = useTranslation();
+  // The root team's pick rides the link to the accounts (#177): the picked team's, where its operational account is set.
+  const scoped = useScopedPath();
 
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<ExpenseKind>(ExpenseKind.UNSPECIFIED);
@@ -129,11 +144,11 @@ export function RecordExpenseDialog({ teamId, compact = false }: RecordCostDialo
   // refuses UNSPECIFIED and requires amount > 0, so this mirrors the server rather than inventing a
   // second idea of "ready to send".
   //
-  // Plus the account that paid, and on Ads the shop — what is still missing is listed under the form, as on a restock.
-  const missing: ("kind" | "amount" | "shop" | "account")[] = [];
+  // Plus the account that paid — what is still missing is listed under the form, as on a restock. The ads' shop is
+  // optional, so it is never missing.
+  const missing: ("kind" | "amount" | "account")[] = [];
   if (typeId === ExpenseType.UNSPECIFIED) missing.push("kind");
   if (amount === "" || Number(amount) <= 0) missing.push("amount");
-  if (isAds && shopId === 0n) missing.push("shop");
   if (financeAccountId === 0n) missing.push("account");
   const ready = missing.length === 0;
 
@@ -222,7 +237,12 @@ export function RecordExpenseDialog({ teamId, compact = false }: RecordCostDialo
                 <Stack gap="field">
                   <Field.Root required>
                     <Field.Label>{t("expenses.table.kind")}</Field.Label>
-                    <ExpenseTypeSelect value={typeId} onChange={pickType} disabled={busy} />
+                    <ExpenseTypeSelect
+                      value={typeId}
+                      onChange={pickType}
+                      disabled={busy}
+                      types={recordableTypes(teamType)}
+                    />
                     <ExpenseTypeLine typeId={typeId} />
                   </Field.Root>
 
@@ -249,15 +269,17 @@ export function RecordExpenseDialog({ teamId, compact = false }: RecordCostDialo
                   </Field.Root>
 
                   {isAds && (
-                    <Field.Root required>
-                      <Field.Label>
-                        <HStack gap="1">
-                          {t("expenses.table.shop")}
-                          <Field.RequiredIndicator />
-                        </HStack>
-                      </Field.Label>
+                    <Field.Root data-testid="expense-shop-optional">
+                      <Field.Label>{t("expenses.shopOptional")}</Field.Label>
                       <Box w="full" data-testid="expense-shop-field">
-                        <ShopSelect teamId={teamId} value={shopId} onChange={setShopId} disabled={busy} withClosed />
+                        <ShopSelect
+                          teamId={teamId}
+                          value={shopId}
+                          onChange={setShopId}
+                          disabled={busy}
+                          withClosed
+                          placeholder={t("expenses.shopNonePlaceholder")}
+                        />
                       </Box>
                       <Field.HelperText>{t("expenses.shopAdsHelp")}</Field.HelperText>
                     </Field.Root>
@@ -289,7 +311,7 @@ export function RecordExpenseDialog({ teamId, compact = false }: RecordCostDialo
                           <Alert.Description>
                             {t("expenses.noOperational")}{" "}
                             <Link asChild fontWeight="medium" data-testid="expense-open-accounts">
-                              <RouterLink to="/financial-accounts">{t("expenses.openAccounts")}</RouterLink>
+                              <RouterLink to={scoped("/financial-accounts")}>{t("expenses.openAccounts")}</RouterLink>
                             </Link>
                           </Alert.Description>
                         </Alert.Content>

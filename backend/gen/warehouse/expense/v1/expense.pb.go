@@ -36,8 +36,9 @@ type ExpenseKind int32
 
 const (
 	ExpenseKind_EXPENSE_KIND_UNSPECIFIED ExpenseKind = 0
-	// Marketplace ads budget. The ONE kind that names a shop, and it must (an-expense-names-a-shop-only-for-ads). Posted to
-	// the paying account as `ads_expense` (ads-expense-joins-the-types).
+	// Marketplace ads budget. The ONE kind whose marketplace-ads type may name a shop (an-expense-names-a-shop-only-for-ads,
+	// optional since its 2026-11-30 revision). Posted to the paying account as `ads_expense` (ads-expense-joins-the-types).
+	// A selling team's alone: a warehouse records no ads (a-warehouse-records-its-expenses).
 	ExpenseKind_EXPENSE_KIND_ADS ExpenseKind = 1
 	// Wages paid to people.
 	ExpenseKind_EXPENSE_KIND_PAYROLL ExpenseKind = 2
@@ -135,8 +136,9 @@ type ExpenseType int32
 
 const (
 	ExpenseType_EXPENSE_TYPE_UNSPECIFIED ExpenseType = 0
-	// Iklan — posted as `ads_expense` (ads-expense-joins-the-types). The marketplace's ads are the ONE type that names a
-	// shop, and must (an-expense-names-a-shop-only-for-ads, read per type).
+	// Iklan — posted as `ads_expense` (ads-expense-joins-the-types). The marketplace's ads are the ONE type that may name
+	// a shop (an-expense-names-a-shop-only-for-ads, read per type — optional since its 2026-11-30 revision: 0 = ads for
+	// no single shop). A warehouse records no Iklan type (a-warehouse-records-its-expenses).
 	ExpenseType_EXPENSE_TYPE_ADS_MARKETPLACE ExpenseType = 1
 	// Konten · endorse — names no shop (an endorser is paid for the brand).
 	ExpenseType_EXPENSE_TYPE_CONTENT_ENDORSE ExpenseType = 2
@@ -146,6 +148,8 @@ const (
 	// Iuran (BPJS).
 	ExpenseType_EXPENSE_TYPE_CONTRIBUTIONS ExpenseType = 5
 	// Operasional.
+	// Listrik · air — relabelled from *Listrik* (five-types-for-a-warehouses-costs: water has a home); the same type, no row
+	// changes.
 	ExpenseType_EXPENSE_TYPE_ELECTRICITY ExpenseType = 6
 	// Internet · paket data.
 	ExpenseType_EXPENSE_TYPE_INTERNET ExpenseType = 7
@@ -161,13 +165,28 @@ const (
 	ExpenseType_EXPENSE_TYPE_OUTSIDE_DEBT_PAID ExpenseType = 13
 	// Money IN — posted as `money_in`.
 	ExpenseType_EXPENSE_TYPE_OUTSIDE_RECEIVABLE_RECEIVED ExpenseType = 14
-	// CAPITAL OUT — the owner takes capital; posted as `capital`, minus. On ANY of the team's active accounts.
+	// CAPITAL OUT — the owner takes capital; posted as `capital`, minus. On ANY of the team's active accounts. A selling
+	// team's alone: a warehouse's capital stays on its account page (a-warehouse-records-its-expenses).
 	ExpenseType_EXPENSE_TYPE_PRIVE ExpenseType = 15
-	// CAPITAL IN — the owner adds capital; posted as `capital`, plus. On ANY of the team's active accounts.
+	// CAPITAL IN — the owner adds capital; posted as `capital`, plus. On ANY of the team's active accounts. A selling
+	// team's alone, as Prive.
 	ExpenseType_EXPENSE_TYPE_CAPITAL_DEPOSIT ExpenseType = 16
 	ExpenseType_EXPENSE_TYPE_OTHER_OUT       ExpenseType = 17
 	// Money IN — posted as `money_in`.
 	ExpenseType_EXPENSE_TYPE_OTHER_IN ExpenseType = 18
+	// FIVE TYPES FOR A WAREHOUSE'S COSTS (five-types-for-a-warehouses-costs, backlog #175) — in the ONE shared list, for a
+	// selling team and a warehouse alike; each money out, posted as `expense`, naming no shop. Appended, never renumbered:
+	// the picker places them under their groups (features/expense/expenseTypes.ts), not by number.
+	// Operasional › Sewa tempat — the building's rent.
+	ExpenseType_EXPENSE_TYPE_RENT ExpenseType = 19
+	// Operasional › Bahan packing — boxes, tape, bubble wrap, plastic, thermal labels.
+	ExpenseType_EXPENSE_TYPE_PACKING_MATERIAL ExpenseType = 20
+	// Operasional › Transport · bensin · parkir — runs to the courier or post office, fuel, parking.
+	ExpenseType_EXPENSE_TYPE_TRANSPORT ExpenseType = 21
+	// Operasional › Perbaikan · perawatan — repairs to racks, trolleys, printers and scanners, the building.
+	ExpenseType_EXPENSE_TYPE_REPAIRS ExpenseType = 22
+	// Gaji › Upah harian · lembur — day labourers, overtime at peaks.
+	ExpenseType_EXPENSE_TYPE_DAILY_WAGES ExpenseType = 23
 )
 
 // Enum value maps for ExpenseType.
@@ -192,6 +211,11 @@ var (
 		16: "EXPENSE_TYPE_CAPITAL_DEPOSIT",
 		17: "EXPENSE_TYPE_OTHER_OUT",
 		18: "EXPENSE_TYPE_OTHER_IN",
+		19: "EXPENSE_TYPE_RENT",
+		20: "EXPENSE_TYPE_PACKING_MATERIAL",
+		21: "EXPENSE_TYPE_TRANSPORT",
+		22: "EXPENSE_TYPE_REPAIRS",
+		23: "EXPENSE_TYPE_DAILY_WAGES",
 	}
 	ExpenseType_value = map[string]int32{
 		"EXPENSE_TYPE_UNSPECIFIED":                 0,
@@ -213,6 +237,11 @@ var (
 		"EXPENSE_TYPE_CAPITAL_DEPOSIT":             16,
 		"EXPENSE_TYPE_OTHER_OUT":                   17,
 		"EXPENSE_TYPE_OTHER_IN":                    18,
+		"EXPENSE_TYPE_RENT":                        19,
+		"EXPENSE_TYPE_PACKING_MATERIAL":            20,
+		"EXPENSE_TYPE_TRANSPORT":                   21,
+		"EXPENSE_TYPE_REPAIRS":                     22,
+		"EXPENSE_TYPE_DAILY_WAGES":                 23,
 	}
 )
 
@@ -254,7 +283,8 @@ const (
 	// posted there, by hand, and expense_service recorded it here as Setoran modal / Prive from the account's
 	// `FinancialAccountCapitalRecorded` — the same one record, shown on Biaya with *Dicatat di halaman akun*. Its account
 	// row keeps *manual · who*. Also every such act made before the second door was built, brought in once by
-	// `san expense import-capital`. A WAREHOUSE team's Setor / Tarik Modal never becomes one (Biaya is the selling team's).
+	// `san expense import-capital`. A WAREHOUSE team's Setor / Tarik Modal never becomes one: a warehouse records its
+	// expenses on Biaya too, but its capital stays on its account page (a-warehouse-records-its-expenses).
 	ExpenseOrigin_EXPENSE_ORIGIN_ACCOUNT_PAGE ExpenseOrigin = 1
 )
 
@@ -415,9 +445,10 @@ type ExpenseRecord struct {
 	// A recharge would have been a second team on this row, which is why it was asked before the
 	// migration was written rather than after.
 	TeamId uint64 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	// The shop the ads ran for — an ADS expense names one, every other kind names none
-	// (an-expense-names-a-shop-only-for-ads, which reverses the earlier "optional on every kind"). 0 = no shop. A row
-	// made before that rule keeps whatever shop it carries; an adjustment copies its expense's.
+	// The shop the ads ran for — a marketplace-ads expense MAY name one, every other type names none
+	// (an-expense-names-a-shop-only-for-ads, which reversed the earlier "optional on every kind"; since its 2026-11-30
+	// revision the ads' shop is optional too). 0 = no shop — on an ads expense, ads for no single shop (*Tanpa toko*). A
+	// row made before that rule keeps whatever shop it carries; an adjustment copies its expense's.
 	ShopId uint64 `protobuf:"varint,3,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
 	// On an adjustment, the expense's kind, copied — so a kind's total and the daily split take the correction where the
 	// mistake is.
@@ -612,9 +643,10 @@ type ExpenseCreateRequest struct {
 	Amount float64 `protobuf:"fixed64,3,opt,name=amount,proto3" json:"amount,omitempty"`
 	// The date the expense BELONGS TO (YYYY-MM-DD), chosen by the person.
 	OccurredAt string `protobuf:"bytes,4,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
-	// REQUIRED on the type ADS_MARKETPLACE, refused on every other type (an-expense-names-a-shop-only-for-ads, read per
-	// type — Konten · endorse names none): only the marketplace's ads name the shop they ran for. InvalidArgument either
-	// way — "an ads expense names its shop" / "only an ads expense names a shop". Checked by the handler, since the rule
+	// OPTIONAL on the type ADS_MARKETPLACE, refused on every other type (an-expense-names-a-shop-only-for-ads, read per
+	// type — Konten · endorse names none; optional since its 2026-11-30 revision): only the marketplace's ads name the shop
+	// they ran for, and 0 is ads for no single shop. A shop named on any other type is InvalidArgument, "only an ads
+	// expense names a shop"; a shop that is not one of the team's is NotFound. Checked by the handler, since the rule
 	// spans two fields.
 	ShopId uint64 `protobuf:"varint,5,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
 	Note   string `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
@@ -630,7 +662,9 @@ type ExpenseCreateRequest struct {
 	// cash, and it is stored with no account and never published. Through the API it is refused outright (`kind`).
 	FinanceAccountId uint64 `protobuf:"varint,7,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	// THE TYPE — REQUIRED (expense-types-sit-under-groups): it decides the group (`kind`), the direction and the change
-	// type the account posts. `amount` stays positive whichever way the money goes.
+	// type the account posts. `amount` stays positive whichever way the money goes. A WAREHOUSE team records Gaji,
+	// Operasional and Lainnya only (a-warehouse-records-its-expenses): an Iklan type, Prive or Setoran modal sent for a
+	// warehouse is InvalidArgument, naming why — checked by the handler, which asks team_service the team's type.
 	Type          ExpenseType `protobuf:"varint,8,opt,name=type,proto3,enum=warehouse.expense.v1.ExpenseType" json:"type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1944,7 +1978,7 @@ const file_warehouse_expense_v1_expense_proto_rawDesc = "" +
 	"isOverride\x125\n" +
 	"\x04type\x18\x0f \x01(\x0e2!.warehouse.expense.v1.ExpenseTypeR\x04type\x12;\n" +
 	"\x06origin\x18\x10 \x01(\x0e2#.warehouse.expense.v1.ExpenseOriginR\x06originJ\x04\b\t\x10\n" +
-	"R\x06voided\"\x96\x04\n" +
+	"R\x06voided\"\x98\x04\n" +
 	"\x14ExpenseCreateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\xaa\x01\n" +
 	"\x04kind\x18\x02 \x01(\x0e2!.warehouse.expense.v1.ExpenseKindBs\xbaHp\xba\x01h\n" +
@@ -1956,9 +1990,8 @@ const file_warehouse_expense_v1_expense_proto_rawDesc = "" +
 	"\x04note\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\x04note\x125\n" +
 	"\x12finance_account_id\x18\a \x01(\x04B\a\xbaH\x042\x02 \x00R\x10financeAccountId\x12A\n" +
 	"\x04type\x18\b \x01(\x0e2!.warehouse.expense.v1.ExpenseTypeB\n" +
-	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04type:\n" +
-	"\x92\xb5\x18\x06\n" +
-	"\x04\x01\x02\x03\x04\"V\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04type:\f\x92\xb5\x18\b\n" +
+	"\x06\x01\x02\x03\x04\x06\t\"V\n" +
 	"\x15ExpenseCreateResponse\x12=\n" +
 	"\aexpense\x18\x01 \x01(\v2#.warehouse.expense.v1.ExpenseRecordR\aexpense\"\xe4\x01\n" +
 	"\x11ExpenseListFilter\x12\x1b\n" +
@@ -1973,15 +2006,14 @@ const file_warehouse_expense_v1_expense_proto_rawDesc = "" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x12@\n" +
 	"\aexpense\x18\x03 \x01(\x0e2$.warehouse.expense.v1.ExpenseRowSortH\x00R\aexpenseB\x03\n" +
-	"\x01s\"\xd9\x02\n" +
+	"\x01s\"\xdb\x02\n" +
 	"\x12ExpenseListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12?\n" +
 	"\x06filter\x18\x02 \x01(\v2'.warehouse.expense.v1.ExpenseListFilterR\x06filter\x12?\n" +
 	"\x04sort\x18\x03 \x01(\v2+.warehouse.expense.v1.ExpenseListFilterSortR\x04sort\x12L\n" +
 	"\fdata_request\x18\x04 \x03(\x0e2).warehouse.expense.v1.ExpenseListDataTypeR\vdataRequest\x12A\n" +
-	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\n" +
-	"\x92\xb5\x18\x06\n" +
-	"\x04\x01\x02\x03\x04\"\xa2\x04\n" +
+	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\f\x92\xb5\x18\b\n" +
+	"\x06\x01\x02\x03\x04\x06\t\"\xa2\x04\n" +
 	"\rExpenseTotals\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x01R\x05total\x12H\n" +
 	"\aby_kind\x18\x02 \x03(\v2/.warehouse.expense.v1.ExpenseTotals.ByKindEntryR\x06byKind\x12H\n" +
@@ -2056,15 +2088,14 @@ const file_warehouse_expense_v1_expense_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"\x8d\x01\n" +
 	"\x14ExpenseDailyResponse\x128\n" +
 	"\x04days\x18\x01 \x03(\v2$.warehouse.expense.v1.ExpenseDayItemR\x04days\x12;\n" +
-	"\x06totals\x18\x02 \x01(\v2#.warehouse.expense.v1.ExpenseTotalsR\x06totals\"\xb8\x01\n" +
+	"\x06totals\x18\x02 \x01(\v2#.warehouse.expense.v1.ExpenseTotalsR\x06totals\"\xba\x01\n" +
 	"\x14ExpenseAdjustRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
 	"expense_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\texpenseId\x12(\n" +
 	"\x06amount\x18\x03 \x01(\x01B\x10\xbaH\r\x12\v9\x00\x00\x00\x00\x00\x00\x00\x00@\x01R\x06amount\x12\x1c\n" +
-	"\x04note\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\x04note:\n" +
-	"\x92\xb5\x18\x06\n" +
-	"\x04\x01\x02\x03\x04\"\x9b\x01\n" +
+	"\x04note\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\x04note:\f\x92\xb5\x18\b\n" +
+	"\x06\x01\x02\x03\x04\x06\t\"\x9b\x01\n" +
 	"\x15ExpenseAdjustResponse\x12C\n" +
 	"\n" +
 	"adjustment\x18\x01 \x01(\v2#.warehouse.expense.v1.ExpenseRecordR\n" +
@@ -2076,7 +2107,7 @@ const file_warehouse_expense_v1_expense_proto_rawDesc = "" +
 	"\x14EXPENSE_KIND_PAYROLL\x10\x02\x12\x1c\n" +
 	"\x18EXPENSE_KIND_OPERATIONAL\x10\x03\x12\x16\n" +
 	"\x12EXPENSE_KIND_OTHER\x10\x04\x12\x1b\n" +
-	"\x17EXPENSE_KIND_STOCK_LOSS\x10\x05*\xc9\x04\n" +
+	"\x17EXPENSE_KIND_STOCK_LOSS\x10\x05*\xd7\x05\n" +
 	"\vExpenseType\x12\x1c\n" +
 	"\x18EXPENSE_TYPE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cEXPENSE_TYPE_ADS_MARKETPLACE\x10\x01\x12 \n" +
@@ -2097,7 +2128,12 @@ const file_warehouse_expense_v1_expense_proto_rawDesc = "" +
 	"\x12EXPENSE_TYPE_PRIVE\x10\x0f\x12 \n" +
 	"\x1cEXPENSE_TYPE_CAPITAL_DEPOSIT\x10\x10\x12\x1a\n" +
 	"\x16EXPENSE_TYPE_OTHER_OUT\x10\x11\x12\x19\n" +
-	"\x15EXPENSE_TYPE_OTHER_IN\x10\x12*P\n" +
+	"\x15EXPENSE_TYPE_OTHER_IN\x10\x12\x12\x15\n" +
+	"\x11EXPENSE_TYPE_RENT\x10\x13\x12!\n" +
+	"\x1dEXPENSE_TYPE_PACKING_MATERIAL\x10\x14\x12\x1a\n" +
+	"\x16EXPENSE_TYPE_TRANSPORT\x10\x15\x12\x18\n" +
+	"\x14EXPENSE_TYPE_REPAIRS\x10\x16\x12\x1c\n" +
+	"\x18EXPENSE_TYPE_DAILY_WAGES\x10\x17*P\n" +
 	"\rExpenseOrigin\x12\x1e\n" +
 	"\x1aEXPENSE_ORIGIN_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bEXPENSE_ORIGIN_ACCOUNT_PAGE\x10\x01*\x85\x01\n" +

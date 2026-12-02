@@ -14,7 +14,7 @@ import {
 export { dateInputToUnix, unixToDateInput };
 
 export const description =
-  "Single calendar-date field, built on Chakra's DatePicker: the trigger is a BUTTON showing the chosen date, and the calendar opens in a popover (day → month → year views). Holds a `yyyy-mm-dd` string (\"\" = unset); pass `withTime` and it holds `yyyy-mm-ddThh:mm` and grows a time row under the calendar. `clearable` adds an inline reset. Convert with `dateInputToUnix`/`unixToDateInput` (0 = unset), the same second-based, local-time convention the whole picker family shares.";
+  "Single calendar-date field, built on Chakra's DatePicker: the trigger is a BUTTON showing the chosen date, and the calendar opens in a popover (day → month → year views). Holds a `yyyy-mm-dd` string (\"\" = unset); pass `withTime` and it holds `yyyy-mm-ddThh:mm` and grows a time row under the calendar. `clearable` adds an inline reset. Convert with `dateInputToUnix`/`unixToDateInput` (0 = unset), the same second-based convention the whole picker family shares — in Jakarta time (WIB) whatever the viewer's zone: a day is a Jakarta day, and a typed 15:00 is 15:00 WIB.";
 
 export interface DatePickerProps {
   /** The chosen date as `yyyy-mm-dd` — or `yyyy-mm-ddThh:mm` with `withTime`. `""` means unset. */
@@ -69,7 +69,8 @@ export function DatePicker({
   const showClear = clearable && !!value && !disabled;
 
   // What the button says. The app's own format, so a date reads the same here as it does in the table
-  // the record ends up in.
+  // the record ends up in. With a time it reads back what was TYPED: the value is a Jakarta wall clock
+  // (`dateTimeInputToUnix`) and the formatter prints Jakarta's, so 15:00 shows 15:00 on any machine (#169).
   const label = value
     ? withTime
       ? formatUnixDateTime(dateTimeInputToUnix(value))
@@ -92,11 +93,11 @@ export function DatePicker({
       // The month names and the first day of the week follow the app's language, like every other
       // piece of copy on the screen.
       locale={i18n.language === "id" ? "id-ID" : "en-US"}
-      // ⚠ A DAY'S CALENDAR IS JAKARTA'S (a-table-date-is-short-and-every-time-is-wib). The picker reads TODAY — the cell
-      // it marks, and the month it opens on while nothing is chosen — in this zone, and left unset it is UTC: from 00:00
-      // to 07:00 WIB it marked yesterday. A bare day here IS a Jakarta day (`dateInputToUnix`), so its today is too. With
-      // a time the value is the viewer's own wall clock (`dateTimeInputToUnix`), and that calendar is left as it was.
-      timeZone={withTime ? undefined : APP_TIME_ZONE}
+      // ⚠ THE CALENDAR IS JAKARTA'S (a-table-date-is-short-and-every-time-is-wib). The picker reads TODAY — the cell it
+      // marks, and the month it opens on while nothing is chosen — in this zone, and left unset it is UTC: from 00:00 to
+      // 07:00 WIB it marked yesterday. A bare day here IS a Jakarta day (`dateInputToUnix`), and with a time the value is
+      // a Jakarta wall clock (`dateTimeInputToUnix`, backlog #169), so its today is Jakarta's either way.
+      timeZone={APP_TIME_ZONE}
       disabled={disabled}
       positioning={{ placement: "bottom-start" }}
       value={toDateValue(datePart)}

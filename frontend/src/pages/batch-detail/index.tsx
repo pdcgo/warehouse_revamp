@@ -68,9 +68,6 @@ import {
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 function parseId(raw: string | undefined): bigint {
   if (!raw) return 0n;
   try {
@@ -588,7 +585,7 @@ export function BatchDetailPage() {
             </Table.Header>
             <Table.Body>
               {filteredShelves.map((s) => (
-                <Table.Row key={s.rackId.toString()} css={LIGHTS_UP} data-testid={`batch-detail-shelf-${s.rackId}`}>
+                <Table.Row key={s.rackId.toString()} data-testid={`batch-detail-shelf-${s.rackId}`}>
                   {/* The code painted on the shelf, its name under it — one rack, read twice. */}
                   <Table.Cell data-testid={`batch-detail-shelf-place-${s.rackId}`}>
                     <Stack gap="0">

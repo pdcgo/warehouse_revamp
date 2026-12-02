@@ -54,8 +54,9 @@ service ExpenseService {
 enum ExpenseKind {
   EXPENSE_KIND_UNSPECIFIED = 0;
 
-  // Marketplace ads budget. The ONE kind that names a shop, and it must (an-expense-names-a-shop-only-for-ads). Posted to
-  // the paying account as `ads_expense` (ads-expense-joins-the-types).
+  // Marketplace ads budget. The ONE kind whose marketplace-ads type may name a shop (an-expense-names-a-shop-only-for-ads,
+  // optional since its 2026-11-30 revision). Posted to the paying account as `ads_expense` (ads-expense-joins-the-types).
+  // A selling team's alone: a warehouse records no ads (a-warehouse-records-its-expenses).
   EXPENSE_KIND_ADS = 1;
 
   // Wages paid to people.
@@ -109,8 +110,9 @@ enum ExpenseKind {
 enum ExpenseType {
   EXPENSE_TYPE_UNSPECIFIED = 0;
 
-  // Iklan — posted as `ads_expense` (ads-expense-joins-the-types). The marketplace's ads are the ONE type that names a
-  // shop, and must (an-expense-names-a-shop-only-for-ads, read per type).
+  // Iklan — posted as `ads_expense` (ads-expense-joins-the-types). The marketplace's ads are the ONE type that may name
+  // a shop (an-expense-names-a-shop-only-for-ads, read per type — optional since its 2026-11-30 revision: 0 = ads for
+  // no single shop). A warehouse records no Iklan type (a-warehouse-records-its-expenses).
   EXPENSE_TYPE_ADS_MARKETPLACE = 1;
   // Konten · endorse — names no shop (an endorser is paid for the brand).
   EXPENSE_TYPE_CONTENT_ENDORSE = 2;
@@ -122,6 +124,8 @@ enum ExpenseType {
   EXPENSE_TYPE_CONTRIBUTIONS = 5;
 
   // Operasional.
+  // Listrik · air — relabelled from *Listrik* (five-types-for-a-warehouses-costs: water has a home); the same type, no row
+  // changes.
   EXPENSE_TYPE_ELECTRICITY = 6;
   // Internet · paket data.
   EXPENSE_TYPE_INTERNET = 7;
@@ -138,13 +142,29 @@ enum ExpenseType {
   EXPENSE_TYPE_OUTSIDE_DEBT_PAID = 13;
   // Money IN — posted as `money_in`.
   EXPENSE_TYPE_OUTSIDE_RECEIVABLE_RECEIVED = 14;
-  // CAPITAL OUT — the owner takes capital; posted as `capital`, minus. On ANY of the team's active accounts.
+  // CAPITAL OUT — the owner takes capital; posted as `capital`, minus. On ANY of the team's active accounts. A selling
+  // team's alone: a warehouse's capital stays on its account page (a-warehouse-records-its-expenses).
   EXPENSE_TYPE_PRIVE = 15;
-  // CAPITAL IN — the owner adds capital; posted as `capital`, plus. On ANY of the team's active accounts.
+  // CAPITAL IN — the owner adds capital; posted as `capital`, plus. On ANY of the team's active accounts. A selling
+  // team's alone, as Prive.
   EXPENSE_TYPE_CAPITAL_DEPOSIT = 16;
   EXPENSE_TYPE_OTHER_OUT = 17;
   // Money IN — posted as `money_in`.
   EXPENSE_TYPE_OTHER_IN = 18;
+
+  // FIVE TYPES FOR A WAREHOUSE'S COSTS (five-types-for-a-warehouses-costs, backlog #175) — in the ONE shared list, for a
+  // selling team and a warehouse alike; each money out, posted as `expense`, naming no shop. Appended, never renumbered:
+  // the picker places them under their groups (features/expense/expenseTypes.ts), not by number.
+  // Operasional › Sewa tempat — the building's rent.
+  EXPENSE_TYPE_RENT = 19;
+  // Operasional › Bahan packing — boxes, tape, bubble wrap, plastic, thermal labels.
+  EXPENSE_TYPE_PACKING_MATERIAL = 20;
+  // Operasional › Transport · bensin · parkir — runs to the courier or post office, fuel, parking.
+  EXPENSE_TYPE_TRANSPORT = 21;
+  // Operasional › Perbaikan · perawatan — repairs to racks, trolleys, printers and scanners, the building.
+  EXPENSE_TYPE_REPAIRS = 22;
+  // Gaji › Upah harian · lembur — day labourers, overtime at peaks.
+  EXPENSE_TYPE_DAILY_WAGES = 23;
 }
 
 // WHERE AN EXPENSE WAS RECORDED — its door (prive-and-deposit-on-pengeluaran-are-the-accounts-capital: one act, one
@@ -156,7 +176,8 @@ enum ExpenseOrigin {
   // posted there, by hand, and expense_service recorded it here as Setoran modal / Prive from the account's
   // `FinancialAccountCapitalRecorded` — the same one record, shown on Biaya with *Dicatat di halaman akun*. Its account
   // row keeps *manual · who*. Also every such act made before the second door was built, brought in once by
-  // `san expense import-capital`. A WAREHOUSE team's Setor / Tarik Modal never becomes one (Biaya is the selling team's).
+  // `san expense import-capital`. A WAREHOUSE team's Setor / Tarik Modal never becomes one: a warehouse records its
+  // expenses on Biaya too, but its capital stays on its account page (a-warehouse-records-its-expenses).
   EXPENSE_ORIGIN_ACCOUNT_PAGE = 1;
 }
 
@@ -173,9 +194,10 @@ message ExpenseRecord {
   // migration was written rather than after.
   uint64 team_id = 2;
 
-  // The shop the ads ran for — an ADS expense names one, every other kind names none
-  // (an-expense-names-a-shop-only-for-ads, which reverses the earlier "optional on every kind"). 0 = no shop. A row
-  // made before that rule keeps whatever shop it carries; an adjustment copies its expense's.
+  // The shop the ads ran for — a marketplace-ads expense MAY name one, every other type names none
+  // (an-expense-names-a-shop-only-for-ads, which reversed the earlier "optional on every kind"; since its 2026-11-30
+  // revision the ads' shop is optional too). 0 = no shop — on an ads expense, ads for no single shop (*Tanpa toko*). A
+  // row made before that rule keeps whatever shop it carries; an adjustment copies its expense's.
   uint64 shop_id = 3;
 
   // On an adjustment, the expense's kind, copied — so a kind's total and the daily split take the correction where the
@@ -242,13 +264,16 @@ message ExpenseCreateRequest {
   // are the ones who move them (owner, 2026-07-21) — no new finance role.
   //
   // SELLING_CS is deliberately absent: a person taking orders has no reason to see or move
-  // the payroll number.
+  // the payroll number. A WAREHOUSE team's managers record its expenses too (a-warehouse-records-its-expenses) —
+  // WAREHOUSE_STAFF, who count and pack, is absent for the same reason as SELLING_CS.
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
       ROLE_ADMINISTRATOR,
       ROLE_SELLING_OWNER,
-      ROLE_SELLING_ADMIN
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
     ]
   };
 
@@ -280,9 +305,10 @@ message ExpenseCreateRequest {
   // The date the expense BELONGS TO (YYYY-MM-DD), chosen by the person.
   string occurred_at = 4 [(buf.validate.field).string.pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"];
 
-  // REQUIRED on the type ADS_MARKETPLACE, refused on every other type (an-expense-names-a-shop-only-for-ads, read per
-  // type — Konten · endorse names none): only the marketplace's ads name the shop they ran for. InvalidArgument either
-  // way — "an ads expense names its shop" / "only an ads expense names a shop". Checked by the handler, since the rule
+  // OPTIONAL on the type ADS_MARKETPLACE, refused on every other type (an-expense-names-a-shop-only-for-ads, read per
+  // type — Konten · endorse names none; optional since its 2026-11-30 revision): only the marketplace's ads name the shop
+  // they ran for, and 0 is ads for no single shop. A shop named on any other type is InvalidArgument, "only an ads
+  // expense names a shop"; a shop that is not one of the team's is NotFound. Checked by the handler, since the rule
   // spans two fields.
   uint64 shop_id = 5;
 
@@ -301,7 +327,9 @@ message ExpenseCreateRequest {
   uint64 finance_account_id = 7 [(buf.validate.field).uint64.gt = 0];
 
   // THE TYPE — REQUIRED (expense-types-sit-under-groups): it decides the group (`kind`), the direction and the change
-  // type the account posts. `amount` stays positive whichever way the money goes.
+  // type the account posts. `amount` stays positive whichever way the money goes. A WAREHOUSE team records Gaji,
+  // Operasional and Lainnya only (a-warehouse-records-its-expenses): an Iklan type, Prive or Setoran modal sent for a
+  // warehouse is InvalidArgument, naming why — checked by the handler, which asks team_service the team's type.
   ExpenseType type = 8 [(buf.validate.field).enum = {
     defined_only: true
     not_in: [0]
@@ -357,13 +385,16 @@ message ExpenseListFilterSort {
 }
 
 message ExpenseListRequest {
-  // Read: the same managers. Money out is not customer service's business.
+  // Read: the same managers, a warehouse's too since it records its expenses on Biaya
+  // (a-warehouse-records-its-expenses). Money out is not customer service's — nor warehouse staff's — business.
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
       ROLE_ADMINISTRATOR,
       ROLE_SELLING_OWNER,
-      ROLE_SELLING_ADMIN
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
     ]
   };
 
@@ -497,18 +528,17 @@ message ExpenseDailyFilter {
 }
 
 message ExpenseDailyRequest {
-  // Read: the managers ExpenseList admits — money out is not customer service's business — PLUS the
-  // WAREHOUSE roles, which ExpenseList does not carry.
+  // Read: the managers ExpenseList admits — money out is not customer service's business — the WAREHOUSE
+  // roles included.
   //
-  // ⚠ THE DIFFERENCE IS DELIBERATE AND LOAD-BEARING. A warehouse's daily statement subtracts its own
+  // ⚠ THE WAREHOUSE ROLES ARE LOAD-BEARING HERE. A warehouse's daily statement subtracts its own
   // expenses from the fees it earned (owner, 2026-08-14), and a warehouse's expenses include every
   // batch it has written off as damaged or lost (#211) — which is the largest number a warehouse
   // manager actually controls. Without these two roles a WAREHOUSE_OWNER gets PermissionDenied on
   // exactly half of their own statement, and the screen would report their fees as pure profit.
   //
-  // ExpenseList keeps the narrower set only because no warehouse screen calls it yet. When a warehouse
-  // expense list exists it takes these roles too — the policies should differ because of what is built,
-  // never because one was forgotten.
+  // ExpenseList, ExpenseCreate and ExpenseAdjust took the same roles when a warehouse's Biaya was built
+  // (a-warehouse-records-its-expenses) — the policies differ only where what is built differs.
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
@@ -581,12 +611,15 @@ message ExpenseDailyResponse {
 // ⚠ A MISSING ROW, or another team's, is NotFound: a person clicked a button, and the honest answer is that it is not
 // there. Correcting an ADJUSTMENT, or a correction that would sum the expense below 0, is FailedPrecondition.
 message ExpenseAdjustRequest {
+  // The managers who record — a warehouse's too (a-warehouse-records-its-expenses).
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
       ROLE_ADMINISTRATOR,
       ROLE_SELLING_OWNER,
-      ROLE_SELLING_ADMIN
+      ROLE_SELLING_ADMIN,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN
     ]
   };
 

@@ -34,7 +34,11 @@ export function useOrderActions({
   stage,
   warehouseId,
 }: {
-  /** The team reading the order — the caller, not the order's owner. */
+  /**
+   * The team the actions are SENT AS — the reader's own; from the root team, the order's selling team (`actingTeamFor`,
+   * root-manages-every-teams-orders-from-the-root-team), so its side is `selling` there and the warehouse's moves are
+   * not offered.
+   */
   teamId: bigint | undefined;
   orderId: bigint;
   /** Which status the order is in — the key to the action table. */

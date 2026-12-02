@@ -402,7 +402,7 @@ export function OpnameSessionDetailPage() {
                     </Table.Header>
                     <Table.Body>
                       {list.map((row) => (
-                        <Table.Row key={row.id.toString()} _hover={{ bg: "bg.subtle" }} data-testid={`opname-row-${row.id}`}>
+                        <Table.Row key={row.id.toString()} data-testid={`opname-row-${row.id}`}>
                           <Table.Cell fontWeight="medium" whiteSpace="nowrap">
                             {row.placementCode}
                           </Table.Cell>

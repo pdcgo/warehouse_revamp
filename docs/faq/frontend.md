@@ -75,9 +75,9 @@ Chakra's composable `Select` over `NativeSelect`.
 
 Four more UI rules that come up in review constantly:
 
-- **Many row actions → an overflow `Menu`.** Roughly three or more actions collapse behind a kebab
-  `IconButton` (`MoreHorizontal`). **Every menu item carries a leading icon.** One or two actions
-  may stay inline.
+- **A row's actions are two groups** ([a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](../technical/frontend/context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click)).
+  Crucial: ONE short-labelled step button at the row's right end; everything else in the `RowMenu` ⋯ right after it
+  (a right-click opens nothing of ours; a phone's ⋯ is a bottom sheet) — no ✎ in a cell. **Every menu item carries a leading icon.**
 - **Destructive actions always confirm** — delete, suspend, remove, reset — through
   [`ConfirmDialog`](../../frontend/src/components/feedback/ConfirmDialog.tsx). Never a bare
   one-click destructive button.

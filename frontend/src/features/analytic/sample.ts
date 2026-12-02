@@ -172,7 +172,7 @@ const between = (seed: string, low: number, high: number) => low + Math.floor(se
 /**
  * One placed order's moves after the placement, each on ITS OWN day (a-fact-counts-on-the-day-it-happened), under the
  * order's shop, seller, warehouse and creator (a-metrics-user-is-the-orders-creator): confirmed the day it is placed;
- * one in twenty handed back to pending that day (goods on no rack) and confirmed again the next; picked, handed to the
+ * one in twenty handed back to pending that day (goods on no rack) and confirmed again the next; packed, handed to the
  * courier, shipped by the platform; then completed — or a problem first, most of which are resolved to completed. A
  * resolve is a Completed AND a Disputes resolved on its day (the-order-status-moves-prototype-is-accepted, its 2026-11-20
  * line). A move still to come is not a fact yet. Returns, losses and cancels are the five metrics' own, not drawn here.
@@ -187,10 +187,10 @@ export function orderMoves(order: string, placed: string, today: string): { day:
     out.push({ day: ready, field: "confirmed_count" });
   }
 
-  const picked = addDay(ready, 1);
-  const handed = addDay(picked, seeded(`mvh|${order}`) < 0.6 ? 0 : 1);
+  const packed = addDay(ready, 1);
+  const handed = addDay(packed, seeded(`mvh|${order}`) < 0.6 ? 0 : 1);
   const shipped = addDay(handed, 1);
-  out.push({ day: picked, field: "picked_count" }, { day: handed, field: "handed_over_count" }, { day: shipped, field: "shipped_count" });
+  out.push({ day: packed, field: "packed_count" }, { day: handed, field: "handed_over_count" }, { day: shipped, field: "shipped_count" });
 
   const fate = seeded(`mvf|${order}`);
   if (fate < 0.06) {

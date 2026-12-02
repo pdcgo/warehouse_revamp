@@ -410,7 +410,7 @@ func TestLinkBackfill_RebuildsTheLinksAndIsRepeatable(t *testing.T) {
 // A LOST MIXED ACCEPT IS RE-FOLDED PER SUPPLIER: Melati's re-fold claims it, counts Melati's line only, links every
 // line, and names Budi's day as short; Budi's re-fold then counts Budi's line from that claim.
 func TestDayRefold_Restock_ALostMixedAcceptCountsEachSuppliersLines(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := restockRefoldDB(t)
 	svc := newService(t, db)
 
 	lost := lineAccept(40, sellingA, at(10),

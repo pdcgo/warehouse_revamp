@@ -9,6 +9,7 @@ import { useFinancialAccounts } from "../../../features/financialAccount/queries
 import { ProviderBadge } from "../../../features/financialAccount/badges";
 import { accountName } from "../../../features/financialAccount/vocab";
 import { CopyText } from "../../../components/chrome/CopyText";
+import { shopSectionCard, shopSectionIcon } from "../sections";
 
 // AKUN PENARIKAN — the account this shop's marketplace withdrawals land in, under the shop's details (owner: *"di bawah
 // detail ada akun penarikan, jika tidak ada kasih link ke rekeningnya"*). At most one (a-shop-has-one-account): the
@@ -119,10 +120,15 @@ export function WithdrawalAccountCard({ teamId, shop, closed = false }: { teamId
     );
   }
 
+  // A nav target (the-shop-page-has-the-order-pages-section-nav): its id, the scroll margin and the blink, and the nav
+  // item's icon beside its title.
   return (
-    <Card.Root data-testid="shop-withdrawal-card">
+    <Card.Root {...shopSectionCard("withdrawal")} data-testid="shop-withdrawal-card">
       <Card.Header>
-        <Card.Title>{t("shops.withdrawal.title")}</Card.Title>
+        <Card.Title display="flex" alignItems="center" gap="2">
+          <Icon as={shopSectionIcon("withdrawal")} boxSize="5" color="fg.muted" />
+          {t("shops.withdrawal.title")}
+        </Card.Title>
         <Card.Description>{t("shops.withdrawal.description")}</Card.Description>
       </Card.Header>
       <Card.Body>{body()}</Card.Body>

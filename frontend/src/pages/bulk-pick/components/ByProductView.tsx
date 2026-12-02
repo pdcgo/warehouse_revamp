@@ -2,10 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Box, Flex, Stack, Table, Text } from "@chakra-ui/react";
 
 import type { ProductPick } from "../../../features/picking/bulkPick";
-import { RackLine } from "./RackLine";
-
-/** Every new table's row lights up under the pointer, every cell (a-table-row-lights-up). */
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
+import { RackLine } from "../../../features/picking/RackLine";
 
 /**
  * PER PRODUK — *each product shown with total quantity and its racks* (acceptance inventory/order.md, bulk pick order,
@@ -78,7 +75,6 @@ export function ByProductView({ products, mobile }: { products: ProductPick[]; m
           {products.map((product) => (
             <Table.Row
               key={product.productId.toString()}
-              css={LIGHTS_UP}
               data-testid={`bulk-pick-product-${product.productId}`}
               data-total={product.total}
             >

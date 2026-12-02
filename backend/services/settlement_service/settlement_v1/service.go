@@ -187,6 +187,14 @@ var (
 		errors.New("this order already has a live initial_total — reverse it before posting another"),
 	)
 
+	// THE SALE IS NOT A TEAM ADMIN'S TO AUTHOR (#initial-total-is-postable-by-cs-and-owners): root, the
+	// administrator, the selling owner and CS may type an `initial_total`; the selling admin may post every other
+	// type, and reverse any row, but not add a sale figure.
+	errSaleNotTeamAdmins = connect.NewError(
+		connect.CodePermissionDenied,
+		errors.New("a team admin cannot add an initial_total (the sale estimate) — the owner or customer service records it"),
+	)
+
 	// A cancel undoes the LIVE sale and can never undo more than it, or the live sale goes negative and
 	// every screen reads the order as having sold for less than nothing.
 	errCancelExceedsSale = connect.NewError(

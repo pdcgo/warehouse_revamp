@@ -359,7 +359,6 @@ export function ReturnsPage() {
                           <Table.Row
                             key={String(order.id)}
                             cursor="pointer"
-                            _hover={{ bg: "bg.muted" }}
                             onClick={() => openRow(order)}
                             data-testid={`return-list-row-${order.id}`}
                           >

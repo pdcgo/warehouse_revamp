@@ -30,6 +30,11 @@ const (
 	ProductLogKind_PRODUCT_LOG_KIND_UNSPECIFIED ProductLogKind = 0
 	// The product took a new code because its team's code changed — `old_code` → `new_code`.
 	ProductLogKind_PRODUCT_LOG_KIND_CODE_CHANGED ProductLogKind = 1
+	// Root or the Administrator edited the product of a team they hold no role in — ProductUpdate as an override
+	// (a-root-edit-of-a-product-writes-a-riwayat-line, an-override-is-stamped-in-every-service): `changes` lists each
+	// field the edit changed, `old_code` / `new_code` are empty, `is_override` is true. Written only when something
+	// changed; the team's own edits write no line (the decision's option B, not chosen).
+	ProductLogKind_PRODUCT_LOG_KIND_UPDATED ProductLogKind = 2
 )
 
 // Enum value maps for ProductLogKind.
@@ -37,10 +42,12 @@ var (
 	ProductLogKind_name = map[int32]string{
 		0: "PRODUCT_LOG_KIND_UNSPECIFIED",
 		1: "PRODUCT_LOG_KIND_CODE_CHANGED",
+		2: "PRODUCT_LOG_KIND_UPDATED",
 	}
 	ProductLogKind_value = map[string]int32{
 		"PRODUCT_LOG_KIND_UNSPECIFIED":  0,
 		"PRODUCT_LOG_KIND_CODE_CHANGED": 1,
+		"PRODUCT_LOG_KIND_UPDATED":      2,
 	}
 )
 
@@ -71,6 +78,144 @@ func (ProductLogKind) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{0}
 }
 
+// A field of the product an edit can change — ProductUpdate's fields, each named on the screen.
+type ProductLogField int32
+
+const (
+	ProductLogField_PRODUCT_LOG_FIELD_UNSPECIFIED ProductLogField = 0
+	// A correction of the team's part of the code — old → new code, whole, as stored.
+	ProductLogField_PRODUCT_LOG_FIELD_PRODUCT_CODE ProductLogField = 1
+	// The name — old → new, as saved.
+	ProductLogField_PRODUCT_LOG_FIELD_NAME ProductLogField = 2
+	// The description — NAMED ONLY (no old → new): up to 1 000 characters, no short text value for a line.
+	ProductLogField_PRODUCT_LOG_FIELD_DESCRIPTION ProductLogField = 3
+	// The category — old → new category ids in decimal; the screen names them from the category tree.
+	ProductLogField_PRODUCT_LOG_FIELD_CATEGORY ProductLogField = 4
+	// The pictures — NAMED ONLY (no old → new): a gallery has no short text value.
+	ProductLogField_PRODUCT_LOG_FIELD_IMAGES ProductLogField = 5
+	// The cross markup — old → new basis points in decimal ("1250" = 12.5%).
+	ProductLogField_PRODUCT_LOG_FIELD_CROSS_MARKUP ProductLogField = 6
+	// The lock for other teams — old → new "true" / "false".
+	ProductLogField_PRODUCT_LOG_FIELD_CROSS_LOCKED ProductLogField = 7
+	// The lock's minimum stock (the hold-back, one-lock-three-ways) — old → new units in decimal.
+	ProductLogField_PRODUCT_LOG_FIELD_RESERVED_STOCK ProductLogField = 8
+)
+
+// Enum value maps for ProductLogField.
+var (
+	ProductLogField_name = map[int32]string{
+		0: "PRODUCT_LOG_FIELD_UNSPECIFIED",
+		1: "PRODUCT_LOG_FIELD_PRODUCT_CODE",
+		2: "PRODUCT_LOG_FIELD_NAME",
+		3: "PRODUCT_LOG_FIELD_DESCRIPTION",
+		4: "PRODUCT_LOG_FIELD_CATEGORY",
+		5: "PRODUCT_LOG_FIELD_IMAGES",
+		6: "PRODUCT_LOG_FIELD_CROSS_MARKUP",
+		7: "PRODUCT_LOG_FIELD_CROSS_LOCKED",
+		8: "PRODUCT_LOG_FIELD_RESERVED_STOCK",
+	}
+	ProductLogField_value = map[string]int32{
+		"PRODUCT_LOG_FIELD_UNSPECIFIED":    0,
+		"PRODUCT_LOG_FIELD_PRODUCT_CODE":   1,
+		"PRODUCT_LOG_FIELD_NAME":           2,
+		"PRODUCT_LOG_FIELD_DESCRIPTION":    3,
+		"PRODUCT_LOG_FIELD_CATEGORY":       4,
+		"PRODUCT_LOG_FIELD_IMAGES":         5,
+		"PRODUCT_LOG_FIELD_CROSS_MARKUP":   6,
+		"PRODUCT_LOG_FIELD_CROSS_LOCKED":   7,
+		"PRODUCT_LOG_FIELD_RESERVED_STOCK": 8,
+	}
+)
+
+func (x ProductLogField) Enum() *ProductLogField {
+	p := new(ProductLogField)
+	*p = x
+	return p
+}
+
+func (x ProductLogField) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProductLogField) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_product_v1_product_log_proto_enumTypes[1].Descriptor()
+}
+
+func (ProductLogField) Type() protoreflect.EnumType {
+	return &file_warehouse_product_v1_product_log_proto_enumTypes[1]
+}
+
+func (x ProductLogField) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProductLogField.Descriptor instead.
+func (ProductLogField) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{1}
+}
+
+// One field an `updated` line changed.
+type ProductLogChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Field ProductLogField        `protobuf:"varint,1,opt,name=field,proto3,enum=warehouse.product.v1.ProductLogField" json:"field,omitempty"`
+	// The value before and after, as stored (see each field) — both empty for a field named only (description, images).
+	OldValue      string `protobuf:"bytes,2,opt,name=old_value,json=oldValue,proto3" json:"old_value,omitempty"`
+	NewValue      string `protobuf:"bytes,3,opt,name=new_value,json=newValue,proto3" json:"new_value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProductLogChange) Reset() {
+	*x = ProductLogChange{}
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductLogChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductLogChange) ProtoMessage() {}
+
+func (x *ProductLogChange) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductLogChange.ProtoReflect.Descriptor instead.
+func (*ProductLogChange) Descriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ProductLogChange) GetField() ProductLogField {
+	if x != nil {
+		return x.Field
+	}
+	return ProductLogField_PRODUCT_LOG_FIELD_UNSPECIFIED
+}
+
+func (x *ProductLogChange) GetOldValue() string {
+	if x != nil {
+		return x.OldValue
+	}
+	return ""
+}
+
+func (x *ProductLogChange) GetNewValue() string {
+	if x != nil {
+		return x.NewValue
+	}
+	return ""
+}
+
 // One line of a product's history.
 type ProductLog struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -80,19 +225,24 @@ type ProductLog struct {
 	// The code it carried before, and the code it took — whole, as stored (`<team_code>-<the team's part>`).
 	OldCode string `protobuf:"bytes,4,opt,name=old_code,json=oldCode,proto3" json:"old_code,omitempty"`
 	NewCode string `protobuf:"bytes,5,opt,name=new_code,json=newCode,proto3" json:"new_code,omitempty"`
-	// The opaque user_service id of whoever changed the team code; resolved to a name at read time, never snapshotted.
+	// The opaque user_service id of whoever changed the team code — or saved the edit; resolved to a name at read time,
+	// never snapshotted.
 	ActorId uint64 `protobuf:"varint,6,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	// THIS LINE'S ACTOR WAS AN OVERRIDE — Root or the Administrator changed the code of a team they hold no role in
-	// (an-override-is-stamped-in-every-service); the screen shows the shared "by Root team" badge beside the person.
+	// THIS LINE'S ACTOR WAS AN OVERRIDE — Root or the Administrator changed the code, or edited the product, of a team they
+	// hold no role in (an-override-is-stamped-in-every-service); the screen shows the shared "by Root team" badge beside
+	// the person. Always true on an `updated` line.
 	IsOverride    bool  `protobuf:"varint,7,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
 	CreatedAtUnix int64 `protobuf:"varint,8,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
+	// An `updated` line's changed fields, in the form's order (code, name, description, category, pictures, markup, lock,
+	// minimum stock) — never empty there; empty on a `code_changed` line.
+	Changes       []*ProductLogChange `protobuf:"bytes,9,rep,name=changes,proto3" json:"changes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProductLog) Reset() {
 	*x = ProductLog{}
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[0]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -104,7 +254,7 @@ func (x *ProductLog) String() string {
 func (*ProductLog) ProtoMessage() {}
 
 func (x *ProductLog) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[0]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -117,7 +267,7 @@ func (x *ProductLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductLog.ProtoReflect.Descriptor instead.
 func (*ProductLog) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{0}
+	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ProductLog) GetId() uint64 {
@@ -176,9 +326,17 @@ func (x *ProductLog) GetCreatedAtUnix() int64 {
 	return 0
 }
 
-// A product's history, newest first, paged (HARD RULE 9: it grows with every code change). Read by the team that OWNS the
-// product — its Owner, Admin and CS — and Root / the Administrator; never a warehouse (its product page draws no history)
-// and never another team (Discover draws none). A product that is not the team's — or does not exist — is NotFound.
+func (x *ProductLog) GetChanges() []*ProductLogChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+// A product's history, newest first, paged (HARD RULE 9: it grows with every code change and every Root edit). Read by
+// the team that OWNS the product — its Owner, Admin and CS — and Root / the Administrator; never a warehouse (its product
+// page draws no history) and never another team (Discover draws none). A product that is not the team's — or does not
+// exist — is NotFound. The team reads Root's edit lines too: that is the point of them (an override is seen).
 type ProductLogListRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -191,7 +349,7 @@ type ProductLogListRequest struct {
 
 func (x *ProductLogListRequest) Reset() {
 	*x = ProductLogListRequest{}
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[1]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -203,7 +361,7 @@ func (x *ProductLogListRequest) String() string {
 func (*ProductLogListRequest) ProtoMessage() {}
 
 func (x *ProductLogListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[1]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -216,7 +374,7 @@ func (x *ProductLogListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductLogListRequest.ProtoReflect.Descriptor instead.
 func (*ProductLogListRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{1}
+	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ProductLogListRequest) GetTeamId() uint64 {
@@ -250,7 +408,7 @@ type ProductLogListResponse struct {
 
 func (x *ProductLogListResponse) Reset() {
 	*x = ProductLogListResponse{}
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[2]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -262,7 +420,7 @@ func (x *ProductLogListResponse) String() string {
 func (*ProductLogListResponse) ProtoMessage() {}
 
 func (x *ProductLogListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[2]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -275,7 +433,7 @@ func (x *ProductLogListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductLogListResponse.ProtoReflect.Descriptor instead.
 func (*ProductLogListResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{2}
+	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ProductLogListResponse) GetLogs() []*ProductLog {
@@ -314,7 +472,7 @@ type ProductCodesByIdsRequest struct {
 
 func (x *ProductCodesByIdsRequest) Reset() {
 	*x = ProductCodesByIdsRequest{}
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[3]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -326,7 +484,7 @@ func (x *ProductCodesByIdsRequest) String() string {
 func (*ProductCodesByIdsRequest) ProtoMessage() {}
 
 func (x *ProductCodesByIdsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[3]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -339,7 +497,7 @@ func (x *ProductCodesByIdsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductCodesByIdsRequest.ProtoReflect.Descriptor instead.
 func (*ProductCodesByIdsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{3}
+	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ProductCodesByIdsRequest) GetTeamId() uint64 {
@@ -370,7 +528,7 @@ type ProductCodes struct {
 
 func (x *ProductCodes) Reset() {
 	*x = ProductCodes{}
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[4]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -382,7 +540,7 @@ func (x *ProductCodes) String() string {
 func (*ProductCodes) ProtoMessage() {}
 
 func (x *ProductCodes) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[4]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -395,7 +553,7 @@ func (x *ProductCodes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductCodes.ProtoReflect.Descriptor instead.
 func (*ProductCodes) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{4}
+	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ProductCodes) GetProductCode() string {
@@ -422,7 +580,7 @@ type ProductCodesByIdsResponse struct {
 
 func (x *ProductCodesByIdsResponse) Reset() {
 	*x = ProductCodesByIdsResponse{}
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[5]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -434,7 +592,7 @@ func (x *ProductCodesByIdsResponse) String() string {
 func (*ProductCodesByIdsResponse) ProtoMessage() {}
 
 func (x *ProductCodesByIdsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[5]
+	mi := &file_warehouse_product_v1_product_log_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -447,7 +605,7 @@ func (x *ProductCodesByIdsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductCodesByIdsResponse.ProtoReflect.Descriptor instead.
 func (*ProductCodesByIdsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{5}
+	return file_warehouse_product_v1_product_log_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ProductCodesByIdsResponse) GetItems() map[uint64]*ProductCodes {
@@ -461,7 +619,11 @@ var File_warehouse_product_v1_product_log_proto protoreflect.FileDescriptor
 
 const file_warehouse_product_v1_product_log_proto_rawDesc = "" +
 	"\n" +
-	"&warehouse/product/v1/product_log.proto\x12\x14warehouse.product.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\"\x8f\x02\n" +
+	"&warehouse/product/v1/product_log.proto\x12\x14warehouse.product.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\"\x89\x01\n" +
+	"\x10ProductLogChange\x12;\n" +
+	"\x05field\x18\x01 \x01(\x0e2%.warehouse.product.v1.ProductLogFieldR\x05field\x12\x1b\n" +
+	"\told_value\x18\x02 \x01(\tR\boldValue\x12\x1b\n" +
+	"\tnew_value\x18\x03 \x01(\tR\bnewValue\"\xd1\x02\n" +
 	"\n" +
 	"ProductLog\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
@@ -473,7 +635,8 @@ const file_warehouse_product_v1_product_log_proto_rawDesc = "" +
 	"\bactor_id\x18\x06 \x01(\x04R\aactorId\x12\x1f\n" +
 	"\vis_override\x18\a \x01(\bR\n" +
 	"isOverride\x12&\n" +
-	"\x0fcreated_at_unix\x18\b \x01(\x03R\rcreatedAtUnix\"\xb5\x01\n" +
+	"\x0fcreated_at_unix\x18\b \x01(\x03R\rcreatedAtUnix\x12@\n" +
+	"\achanges\x18\t \x03(\v2&.warehouse.product.v1.ProductLogChangeR\achanges\"\xb5\x01\n" +
 	"\x15ProductLogListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
@@ -497,10 +660,21 @@ const file_warehouse_product_v1_product_log_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x128\n" +
-	"\x05value\x18\x02 \x01(\v2\".warehouse.product.v1.ProductCodesR\x05value:\x028\x01*U\n" +
+	"\x05value\x18\x02 \x01(\v2\".warehouse.product.v1.ProductCodesR\x05value:\x028\x01*s\n" +
 	"\x0eProductLogKind\x12 \n" +
 	"\x1cPRODUCT_LOG_KIND_UNSPECIFIED\x10\x00\x12!\n" +
-	"\x1dPRODUCT_LOG_KIND_CODE_CHANGED\x10\x01BNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1b\x06proto3"
+	"\x1dPRODUCT_LOG_KIND_CODE_CHANGED\x10\x01\x12\x1c\n" +
+	"\x18PRODUCT_LOG_KIND_UPDATED\x10\x02*\xc3\x02\n" +
+	"\x0fProductLogField\x12!\n" +
+	"\x1dPRODUCT_LOG_FIELD_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1ePRODUCT_LOG_FIELD_PRODUCT_CODE\x10\x01\x12\x1a\n" +
+	"\x16PRODUCT_LOG_FIELD_NAME\x10\x02\x12!\n" +
+	"\x1dPRODUCT_LOG_FIELD_DESCRIPTION\x10\x03\x12\x1e\n" +
+	"\x1aPRODUCT_LOG_FIELD_CATEGORY\x10\x04\x12\x1c\n" +
+	"\x18PRODUCT_LOG_FIELD_IMAGES\x10\x05\x12\"\n" +
+	"\x1ePRODUCT_LOG_FIELD_CROSS_MARKUP\x10\x06\x12\"\n" +
+	"\x1ePRODUCT_LOG_FIELD_CROSS_LOCKED\x10\a\x12$\n" +
+	" PRODUCT_LOG_FIELD_RESERVED_STOCK\x10\bBNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1b\x06proto3"
 
 var (
 	file_warehouse_product_v1_product_log_proto_rawDescOnce sync.Once
@@ -514,32 +688,36 @@ func file_warehouse_product_v1_product_log_proto_rawDescGZIP() []byte {
 	return file_warehouse_product_v1_product_log_proto_rawDescData
 }
 
-var file_warehouse_product_v1_product_log_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_warehouse_product_v1_product_log_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_warehouse_product_v1_product_log_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_warehouse_product_v1_product_log_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_warehouse_product_v1_product_log_proto_goTypes = []any{
 	(ProductLogKind)(0),               // 0: warehouse.product.v1.ProductLogKind
-	(*ProductLog)(nil),                // 1: warehouse.product.v1.ProductLog
-	(*ProductLogListRequest)(nil),     // 2: warehouse.product.v1.ProductLogListRequest
-	(*ProductLogListResponse)(nil),    // 3: warehouse.product.v1.ProductLogListResponse
-	(*ProductCodesByIdsRequest)(nil),  // 4: warehouse.product.v1.ProductCodesByIdsRequest
-	(*ProductCodes)(nil),              // 5: warehouse.product.v1.ProductCodes
-	(*ProductCodesByIdsResponse)(nil), // 6: warehouse.product.v1.ProductCodesByIdsResponse
-	nil,                               // 7: warehouse.product.v1.ProductCodesByIdsResponse.ItemsEntry
-	(*v1.CommonPagination)(nil),       // 8: warehouse.common.v1.CommonPagination
-	(*v1.PageInfo)(nil),               // 9: warehouse.common.v1.PageInfo
+	(ProductLogField)(0),              // 1: warehouse.product.v1.ProductLogField
+	(*ProductLogChange)(nil),          // 2: warehouse.product.v1.ProductLogChange
+	(*ProductLog)(nil),                // 3: warehouse.product.v1.ProductLog
+	(*ProductLogListRequest)(nil),     // 4: warehouse.product.v1.ProductLogListRequest
+	(*ProductLogListResponse)(nil),    // 5: warehouse.product.v1.ProductLogListResponse
+	(*ProductCodesByIdsRequest)(nil),  // 6: warehouse.product.v1.ProductCodesByIdsRequest
+	(*ProductCodes)(nil),              // 7: warehouse.product.v1.ProductCodes
+	(*ProductCodesByIdsResponse)(nil), // 8: warehouse.product.v1.ProductCodesByIdsResponse
+	nil,                               // 9: warehouse.product.v1.ProductCodesByIdsResponse.ItemsEntry
+	(*v1.CommonPagination)(nil),       // 10: warehouse.common.v1.CommonPagination
+	(*v1.PageInfo)(nil),               // 11: warehouse.common.v1.PageInfo
 }
 var file_warehouse_product_v1_product_log_proto_depIdxs = []int32{
-	0, // 0: warehouse.product.v1.ProductLog.kind:type_name -> warehouse.product.v1.ProductLogKind
-	8, // 1: warehouse.product.v1.ProductLogListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	1, // 2: warehouse.product.v1.ProductLogListResponse.logs:type_name -> warehouse.product.v1.ProductLog
-	9, // 3: warehouse.product.v1.ProductLogListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	7, // 4: warehouse.product.v1.ProductCodesByIdsResponse.items:type_name -> warehouse.product.v1.ProductCodesByIdsResponse.ItemsEntry
-	5, // 5: warehouse.product.v1.ProductCodesByIdsResponse.ItemsEntry.value:type_name -> warehouse.product.v1.ProductCodes
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	1,  // 0: warehouse.product.v1.ProductLogChange.field:type_name -> warehouse.product.v1.ProductLogField
+	0,  // 1: warehouse.product.v1.ProductLog.kind:type_name -> warehouse.product.v1.ProductLogKind
+	2,  // 2: warehouse.product.v1.ProductLog.changes:type_name -> warehouse.product.v1.ProductLogChange
+	10, // 3: warehouse.product.v1.ProductLogListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	3,  // 4: warehouse.product.v1.ProductLogListResponse.logs:type_name -> warehouse.product.v1.ProductLog
+	11, // 5: warehouse.product.v1.ProductLogListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	9,  // 6: warehouse.product.v1.ProductCodesByIdsResponse.items:type_name -> warehouse.product.v1.ProductCodesByIdsResponse.ItemsEntry
+	7,  // 7: warehouse.product.v1.ProductCodesByIdsResponse.ItemsEntry.value:type_name -> warehouse.product.v1.ProductCodes
+	8,  // [8:8] is the sub-list for method output_type
+	8,  // [8:8] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_product_v1_product_log_proto_init() }
@@ -552,8 +730,8 @@ func file_warehouse_product_v1_product_log_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_product_v1_product_log_proto_rawDesc), len(file_warehouse_product_v1_product_log_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   7,
+			NumEnums:      2,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

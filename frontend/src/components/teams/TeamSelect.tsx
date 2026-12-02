@@ -16,6 +16,17 @@ export interface TeamSelectProps {
   // Omit it (the default) to show every team — the original behaviour.
   teamType?: TeamType;
   /**
+   * SEVERAL team types offered, instead of one — every team is read (TeamList filters by one type only) and the list is
+   * kept to these types here. The root team's Akun and Biaya offer the root team itself, a selling team or a warehouse —
+   * never an admin team (the-root-team-manages-its-own-and-every-teams-money). Wins over `teamType`.
+   */
+  teamTypes?: TeamType[];
+  /**
+   * Teams offered FIRST, ahead of the read — not asked of the server. The root team's Akun and Biaya lead with *Root
+   * team*, its own money and the default (the-root-team-manages-its-own-and-every-teams-money).
+   */
+  leadingTeams?: Team[];
+  /**
    * Teams to LEAVE OUT of the list. The from/to case: a transfer's destination picker excludes the
    * source, because a team cannot transfer to itself.
    *
@@ -68,6 +79,8 @@ export function TeamSelect({
   placeholder = "Search team by name or code",
   disabled,
   teamType,
+  teamTypes,
+  leadingTeams,
   excludeTeamIds,
   showType = true,
   portalled = true,
@@ -97,20 +110,28 @@ export function TeamSelect({
   //
   // `useTeams` already asks exactly this question, so this shares its cache rather than adding a
   // second copy of the same list.
-  const query = useTeams({ teamType, page: 1, pageSize: 200, reference: true });
+  const query = useTeams({ teamType: teamTypes ? undefined : teamType, page: 1, pageSize: 200, reference: true });
 
   // Exclusion is applied to the FETCHED list rather than to the request: `useTeams` is a shared
   // reference cache, and narrowing the query per caller would fragment it into one entry per
   // exclusion set — a pair picker would then miss the cache on every change of its other half.
   const excluded = excludeTeamIds?.length ? excludeTeamIds.map(String) : undefined;
-  const teams = useMemo(
-    () =>
-      excluded
-        ? query.data?.teams.filter((team) => !excluded.includes(team.id.toString()))
-        : query.data?.teams,
+  // Several types: the same shared read of every team, kept to those types here — the cache entry stays one.
+  const types = teamTypes?.join(",");
+  const leading = leadingTeams?.map((team) => `${team.id}:${team.name}`).join(",");
+  const teams = useMemo(() => {
+    const read =
+      excluded || teamTypes
+        ? query.data?.teams.filter(
+            (team) => !excluded?.includes(team.id.toString()) && (!teamTypes || teamTypes.includes(team.type)),
+          )
+        : query.data?.teams;
+
+    return read && leadingTeams?.length
+      ? [...leadingTeams, ...read.filter((team) => !leadingTeams.some((lead) => lead.id === team.id))]
+      : read;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [query.data?.teams, excluded?.join(",")],
-  );
+  }, [query.data?.teams, excluded?.join(","), types, leading]);
 
   // ⚠ `filled` tracks whether the COLLECTION has the list, not whether the QUERY has finished, and
   // the difference is the whole point once there is a cache.

@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { UsersPage } from "./index";
 
 // The Users page — docs/business/user/context_decision.md. A PROTOTYPE: the screen is built to the
@@ -46,10 +47,13 @@ async function loaded(canvasElement: HTMLElement) {
   return canvas;
 }
 
-/** Open a row's ⋯ menu and return the item test ids it offers. */
+/**
+ * Open a row's menu — the ⋯ at the row's right end (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) —
+ * and return the item test ids it offers.
+ */
 async function rowActions(canvas: ReturnType<typeof within>, username: string): Promise<string[]> {
-  await userEvent.click(canvas.getByTestId(`row-actions-${username}`));
-  const items = await screen.findAllByRole("menuitem");
+  const menu = await openRowSheet(within(canvas.getByTestId(`user-row-${username}`)).getByTestId(`row-actions-${username}`), `user-row-menu-${username}`);
+  const items = within(menu).getAllByRole("menuitem");
   await waitFor(() => expect(items[0]).toBeVisible());
 
   const ids = items.map((i) => i.getAttribute("data-testid") ?? "");
@@ -139,8 +143,7 @@ export const ChangeRoleIsLogged: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("row-actions-eko"));
-    await userEvent.click(await screen.findByTestId("change-role-eko"));
+    await pickRowMenuItem((await openRowSheet(within(canvas.getByTestId("user-row-eko")).getByTestId("row-actions-eko"), "user-row-menu-eko")), "change-role-eko");
 
     const dialog = await screen.findByTestId("change-role-dialog");
     await expect(within(dialog).getByTestId("change-role-current")).toHaveTextContent("Warehouse Staff");
@@ -231,8 +234,7 @@ export const EraseKeepsTheRow: Story = {
     const canvas = within(canvasElement);
 
     await allUsers(canvas);
-    await userEvent.click(canvas.getByTestId("row-actions-citra"));
-    await userEvent.click(await screen.findByTestId("erase-citra"));
+    await pickRowMenuItem((await openRowSheet(within(canvas.getByTestId("user-row-citra")).getByTestId("row-actions-citra"), "user-row-menu-citra")), "erase-citra");
     await userEvent.click(await screen.findByTestId("confirm-action"));
 
     await waitFor(() => expect(canvas.getByTestId("user-row-erased63")).toBeInTheDocument());
@@ -258,8 +260,7 @@ export const TheUsernameIsEditable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("row-actions-budi"));
-    await userEvent.click(await screen.findByTestId("edit-budi"));
+    await pickRowMenuItem((await openRowSheet(within(canvas.getByTestId("user-row-budi")).getByTestId("row-actions-budi"), "user-row-menu-budi")), "edit-budi");
     const field = await screen.findByTestId("edit-username");
     await userEvent.clear(field);
     await userEvent.type(field, "budis", { delay: 40 });
@@ -267,8 +268,7 @@ export const TheUsernameIsEditable: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("user-row-budis")).toBeInTheDocument());
 
-    await userEvent.click(canvas.getByTestId("row-actions-ani"));
-    await userEvent.click(await screen.findByTestId("edit-ani"));
+    await pickRowMenuItem((await openRowSheet(within(canvas.getByTestId("user-row-ani")).getByTestId("row-actions-ani"), "user-row-menu-ani")), "edit-ani");
     await screen.findByTestId("edit-name");
     await expect(screen.queryByTestId("edit-username")).toBeNull();
   },

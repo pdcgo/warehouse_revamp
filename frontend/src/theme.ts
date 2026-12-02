@@ -422,19 +422,56 @@ const customConfig = defineConfig({
       // every row of an order's lines read as a hole punched in the card it sits in.
       //
       // Transparent is the fix that works in both places: on this form the row is the card's colour,
-      // on a list screen it is the page's ground. Hover and selection are unaffected — they paint
-      // their own background on top of this one.
+      // on a list screen it is the page's ground. A row's own ground (a selection, a late order's red) is
+      // unaffected — it paints on top of this one.
       //
       // ⚠ THE OVERRIDE HAS TO NAME THE VARIANT. Chakra sets `row: { bg: "bg" }` inside `variant.line`
       // — the default one — and a variant beats `base`, so a base-level override here changed
       // nothing at all and the rows stayed gray-950 in dark. Same trap as `nativeSelect` above.
       //
-      // A row that lights up under the pointer (a-table-row-lights-up) turns in the hover beat rather than blinking —
-      // set once here on the cell, where every screen's LIGHTS_UP paints, instead of in each copy of it
-      // (`motion-is-small-quick-and-shared`). No variant sets a transition, so base is enough this time.
+      // A row whose OWN ground changes where it stands — a scanned line turning green (ItemScan) — turns in the hover
+      // beat rather than blinking, set once here on the cell (`motion-is-small-quick-and-shared`). No row lights up
+      // under the pointer (a-table-row-lights-up, reversed). No variant sets a transition, so base is enough.
+      //
+      // ── ONE TABLE LOOK (owner, `a-statistic-table-is-banded-and-its-headings-bold`) ─────────────────────────────
+      //
+      // EVERY table: every heading is BOLD (Chakra's is medium); the sorted one's rose is SortableHeader's. Set here
+      // once, never per page.
+      //
+      // THE BAND IS AN OPT-IN — `<Table.Root striped>` (owner, 2026-12-02: *"dont use banded row in operational data,
+      // like order, restock and other, for now use just in page analytic"*, reversing *"banded all"*). A table that opts
+      // in has every second BODY row on the palest main tone, rose (`table.band`), always, not only under the pointer —
+      // so a row's figures read across a wide table (owner: *"band is use rose"*). Only the Analytic page's table sets
+      // it (pages/analytic ReportTable); every other table's rows are plain. It is Chakra's own `striped` switch,
+      // restyled: Chakra's stripe (the ODD rows' cells on `bg.muted`) is nulled out, so only this band is left — never
+      // a band per page, never a second switch.
+      //
+      // ⚠ THE BAND IS THE ROW'S GROUND AND THE CELLS TAKE IT (`background-color: inherit` on every cell). So a row that
+      // paints its own ground — a late order's red, a matched line's green, a group or reversal row — keeps it over the
+      // band: a page's style sits outside the recipes layer and outranks it.
+      // ⚠ `:where()` keeps the band the weakest rule on a row — Chakra's own `_selected` ground out-ranks it — while
+      // still beating the `line` variant's transparent row below (a class alone).
+      // ⚠ A HELD CELL CARRIES ITS ROW'S BAND. A sticky column paints the ground under it (`bg`) so the columns scrolling
+      // past it are hidden; inside a banded row that ground IS the band, so the row re-points `bg` at it.
+      // Only `Table.Body`'s rows are counted — a header or footer row is never banded.
       table: {
-        base: { cell: { transitionProperty: "background-color", transitionDuration: "hover" } },
-        variants: { variant: { line: { row: { bg: "transparent" } } } },
+        base: {
+          cell: { bgColor: "inherit", transitionProperty: "background-color", transitionDuration: "hover" },
+          columnHeader: { fontWeight: "bold" },
+        },
+        variants: {
+          variant: { line: { row: { bg: "transparent" } } },
+          striped: {
+            true: {
+              // `null` drops Chakra's own stripe from the merged recipe: a key set to null replaces its rule, and a null
+              // style is skipped when the css is written.
+              row: { "&:nth-of-type(odd) td": null },
+              body: {
+                "& > tr:where(:nth-of-type(even))": { bg: "table.band", "--chakra-colors-bg": "colors.table.band" },
+              },
+            },
+          },
+        },
       },
       // ── A TREE READS LIKE THE APP'S TABLES (owner, on the category tree: *"secara tema kurang sesuai"*) ─────────
       //
@@ -710,6 +747,15 @@ const customConfig = defineConfig({
           solid: shade("rose", 600, 500),
         }),
         primary: rolePalette("indigo"),
+        // ── THE TABLE'S BAND (owner, `a-statistic-table-is-banded-and-its-headings-bold`: *"banded color is use
+        // primary, banded is not by hover"*, then *"band is use rose"*) — every second body row of a table that opts
+        // in (`<Table.Root striped>` — today the Analytic page's only: *"for now use just in page analytic"*), on the
+        // MAIN TONE, rose, at its palest: rose 50 on white, rose 950 on the dark ground (the step `brand.subtle` sits
+        // on). Its OWN token, not derived from any hover — no row lights up under the pointer.
+        // Read only by the table recipe's `striped` variant (`table` under slotRecipes).
+        table: {
+          band: shade("rose", 50, 950),
+        },
         // THE LEAD CARD (`a-summary-card-is-grey-with-a-thin-border`) — a full fill in plain blue, its pale
         // steps (owner: *"biru biasa aja, yang agak pudar"*), so the one figure a strip leads with reads
         // first without shouting. ⚠ NOT A STATUS AND NOT AN EIGHTH TONE: Chakra's own blue, reached only

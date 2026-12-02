@@ -314,8 +314,9 @@ func buildMetricSums() string {
 
 // metricGrouped is the report's figures per key — keySQL empty for the one headline row. Summed in TWO steps: first one
 // SUM per key, kind, flow and type over the filtered report rows, then metricSums over those partial sums — equal to
-// metricSums over the rows themselves (its every FILTER reads kind, flow and type alone), while its twenty-six FILTERed
-// sums run over a few dozen partial rows per key instead of every report row. Root's year headline (~110 000 rows) read
+// metricSums over the rows themselves (its every FILTER reads kind, flow and type alone), while its FILTERed sums (eight,
+// then one per type — thirty-one since backlog #175) run over a few dozen partial rows per key instead of every report
+// row. Root's year headline (~110 000 rows) read
 // 45 ms with eight sums and 63–94 ms with the twenty-six on every row (TestPerf_ExpenseMetric, backlog #107).
 func metricGrouped(rows *gorm.DB, keySQL string) *gorm.DB {
 	const cols = "r.kind, r.flow, r.type"
@@ -391,6 +392,11 @@ type MetricSums struct {
 	CapitalDeposit            float64
 	OtherOut                  float64
 	OtherIn                   float64
+	Rent                      float64
+	PackingMaterial           float64
+	Transport                 float64
+	Repairs                   float64
+	DailyWages                float64
 }
 
 func (s MetricSums) adsMessage() *expensev1.AdsExpenseMetric {
@@ -408,5 +414,6 @@ func (s MetricSums) expensesMessage() *expensev1.ExpensesMetric {
 		BankFee: s.BankFee, Discrepancy: s.Discrepancy,
 		OutsideDebtPaid: s.OutsideDebtPaid, OutsideReceivableReceived: s.OutsideReceivableReceived, Prive: s.Prive,
 		CapitalDeposit: s.CapitalDeposit, OtherOut: s.OtherOut, OtherIn: s.OtherIn,
+		Rent: s.Rent, PackingMaterial: s.PackingMaterial, Transport: s.Transport, Repairs: s.Repairs, DailyWages: s.DailyWages,
 	}
 }

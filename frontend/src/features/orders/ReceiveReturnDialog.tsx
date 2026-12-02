@@ -356,7 +356,7 @@ function whyNot(status: OrderStatus): string {
     case OrderStatus.LOST:
       return "picking.receive.lost";
     default:
-      // pending, processed, picked — the goods never left.
+      // pending, processed, packed — the goods never left.
       return "picking.receive.notLeft";
   }
 }

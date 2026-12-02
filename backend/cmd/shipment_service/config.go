@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_biteship"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_config"
 )
 
@@ -48,6 +49,12 @@ type Config struct {
 	// CloudRunService is set by Cloud Run itself (K_SERVICE). Non-empty = deployed, which is when the dev defaults
 	// are refused.
 	CloudRunService string `env:"K_SERVICE" yaml:"-"`
+
+	// Biteship is the tracking aggregator ShipmentTrackingGet asks (an-orders-tracking-is-read-through-biteship):
+	// `api_key` (env BITESHIP_API_KEY — on Cloud Run mapped from Secret Manager like every secret) and `base_url` (env
+	// BITESHIP_BASE_URL, default https://api.biteship.com). An empty key = no tracking: the read answers NOT_CONFIGURED
+	// and looks nothing up — a deploy without one still starts. ⚠ Never commit a key — the repo is public.
+	Biteship san_biteship.Configuration `yaml:"biteship"`
 }
 
 func NewConfig() (*Config, error) {

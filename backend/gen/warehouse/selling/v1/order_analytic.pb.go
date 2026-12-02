@@ -796,7 +796,7 @@ func (x *OrderLostCreatedMetricByDay) GetItems() map[string]*OrderLostCreatedMet
 
 // ORDER STATUS MOVES (the-order-status-moves-prototype-is-accepted) — ONE metric, a COUNT per status an order moved TO
 // along its way out, each named by what happened to the order (the-order-metric-ids-name-what-moved): a resolve
-// (problem → completed) is a Completed, a picked or a processed order handed back (→ pending) is a Back to pending. The
+// (problem → completed) is a Completed, a packed or a processed order handed back (→ pending) is a Back to pending. The
 // placement's own pending row is Order Created's, never a Back to pending. Moves into cancel, return, return_completed
 // and lost are the five metrics' own, not counted here. Beside the seven, DISPUTES RESOLVED (the accept's 2026-11-20
 // line, the owner's checklist's *disputes resolved shown*) counts each resolve once more on its own: a resolve is one
@@ -812,11 +812,12 @@ type OrderMovesMetric struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Confirmed: pending → processed — the warehouse took the order on.
 	ConfirmedCount int64 `protobuf:"varint,1,opt,name=confirmed_count,json=confirmedCount,proto3" json:"confirmed_count,omitempty"`
-	// Back to pending: processed or picked → pending — the warehouse handed the order back.
+	// Back to pending: processed or packed → pending — the warehouse handed the order back.
 	BackToPendingCount int64 `protobuf:"varint,2,opt,name=back_to_pending_count,json=backToPendingCount,proto3" json:"back_to_pending_count,omitempty"`
-	// Picked: processed → picked — the package validated.
-	PickedCount int64 `protobuf:"varint,3,opt,name=picked_count,json=pickedCount,proto3" json:"picked_count,omitempty"`
-	// Handed over: picked → shipping — the parcel went to the courier.
+	// Packed (Dikemas): processed → packed — the package validated. Was `picked_count` (the-picked-status-is-renamed-
+	// packed-inside-too), same number.
+	PackedCount int64 `protobuf:"varint,3,opt,name=packed_count,json=packedCount,proto3" json:"packed_count,omitempty"`
+	// Handed over: packed → shipping — the parcel went to the courier.
 	HandedOverCount int64 `protobuf:"varint,4,opt,name=handed_over_count,json=handedOverCount,proto3" json:"handed_over_count,omitempty"`
 	// Shipped: shipping → shipped — customer service marked it shipped.
 	ShippedCount int64 `protobuf:"varint,5,opt,name=shipped_count,json=shippedCount,proto3" json:"shipped_count,omitempty"`
@@ -875,9 +876,9 @@ func (x *OrderMovesMetric) GetBackToPendingCount() int64 {
 	return 0
 }
 
-func (x *OrderMovesMetric) GetPickedCount() int64 {
+func (x *OrderMovesMetric) GetPackedCount() int64 {
 	if x != nil {
-		return x.PickedCount
+		return x.PackedCount
 	}
 	return 0
 }
@@ -1949,8 +1950,8 @@ const file_warehouse_selling_v1_order_analytic_proto_rawDesc = "" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\x0econfirmedCount\x12=\n" +
 	"\x15back_to_pending_count\x18\x02 \x01(\x03B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\x12backToPendingCount\x12-\n" +
-	"\fpicked_count\x18\x03 \x01(\x03B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\vpickedCount\x126\n" +
+	"\fpacked_count\x18\x03 \x01(\x03B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\vpackedCount\x126\n" +
 	"\x11handed_over_count\x18\x04 \x01(\x03B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x02R\x0fhandedOverCount\x12/\n" +
 	"\rshipped_count\x18\x05 \x01(\x03B\n" +

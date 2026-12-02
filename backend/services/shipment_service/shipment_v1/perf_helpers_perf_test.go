@@ -41,7 +41,7 @@ func perfSetup(t *testing.T, n int) (*gorm.DB, *san_perf.Probe, *shipment_v1.Ser
 
 	san_perf.SeedRows(t, db, &rows)
 
-	return db, probe, shipment_v1.NewService(db), rows
+	return db, probe, shipment_v1.NewService(db, nil), rows
 }
 
 // perfRun warms once (i = -1), then measures 5 runs and logs the median.

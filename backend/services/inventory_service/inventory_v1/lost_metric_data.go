@@ -8,6 +8,7 @@ import (
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	inventoryv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
 )
 
 // MetricData FILLS the keys a search returned with Lost stock — or, grouped by SUMMARY with no keys, reads the headline:
@@ -15,7 +16,8 @@ import (
 // stock and Ready stock are answered by stockMetricData (inventory_metric_shared.go), each asked metric in turn.
 //
 //   - The filters scope the numbers, never the keys (the-fill-step-scopes-its-numbers-by-the-filters): every asked key
-//     comes back, one with no loss all zero — never missing.
+//     comes back, one with no loss all zero — never missing. An asked 0 matches nothing (the-headline-is-the-sum-of-
+//     its-rows, owner 2026-11-30): it comes back all zero.
 //   - Both fields for every reader (a-warehouse-sees-its-lost-amount).
 //   - `as_of_unix` is the read's own time: the report is written in the loss's own transaction, so it never lags.
 //
@@ -177,10 +179,14 @@ func (s *Service) lostByKey(
 		items[id] = LostSums{}.message()
 	}
 
-	if len(ids) > 0 {
+	// An asked 0 is looked up nowhere (san_metric.IDsToFill): a loss naming no supplier is no row here, so key 0 comes
+	// back all zero — never those losses.
+	lookup := san_metric.IDsToFill(ids)
+
+	if len(lookup) > 0 {
 		var rows []lostIDRow
 
-		err = query.Where(key.sql+" IN ?", ids).Scan(&rows).Error
+		err = query.Where(key.sql+" IN ?", lookup).Scan(&rows).Error
 		if err != nil {
 			return nil, lostDBError(err)
 		}

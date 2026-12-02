@@ -124,3 +124,47 @@ func TestExpenseCreate_NoShopAsksNothing(t *testing.T) {
 		t.Errorf("the shop was asked %d times for expenses naming none", asked)
 	}
 }
+
+// AN ADS EXPENSE FOR NO SINGLE SHOP (an-expense-names-a-shop-only-for-ads, its 🔄 of 2026-11-30): Iklan marketplace with
+// shop 0 is recorded like any ads expense — stored with shop 0, published to the paying account, folded into its
+// Analytic row (shop 0, the ads kind) — and the shop is never asked: there is none to check. Not even a shop service
+// that refuses everything stands in its way.
+func TestExpenseCreate_AdsWithNoShopIsRecordedAndAsksNothing(t *testing.T) {
+	db := san_testdb.DB(t)
+	sent := &sentEvents{}
+	asked := 0
+	refusing := expense_v1.NewService(db, sent.send, fakeAccounts{}, fakeSides{}, nil)
+	counting := expense_v1.NewService(db, sent.send, fakeAccounts{}, fakeSides{}, fakeShops{asked: &asked})
+
+	for _, s := range []*expense_v1.Service{refusing, counting} {
+		res, err := s.ExpenseCreate(context.Background(), adsOn(0))
+		if err != nil {
+			t.Fatalf("ads with no shop: %v — want recorded", err)
+		}
+
+		got := res.Msg.GetExpense()
+		if got.GetShopId() != 0 || got.GetKind() != expensev1.ExpenseKind_EXPENSE_KIND_ADS ||
+			got.GetType() != expensev1.ExpenseType_EXPENSE_TYPE_ADS_MARKETPLACE {
+			t.Fatalf("stored %+v — want the marketplace's ads with shop 0", got)
+		}
+	}
+
+	if asked != 0 {
+		t.Errorf("the shop was asked %d times for ads naming none", asked)
+	}
+
+	if len(sent.events) != 2 {
+		t.Fatalf("%d events, want each ads expense published to its paying account", len(sent.events))
+	}
+
+	var rows []expense_service_models.ExpenseMetricDailyReport
+
+	err := db.Where("team_id = ?", teamA).Find(&rows).Error
+	if err != nil {
+		t.Fatalf("report rows: %v", err)
+	}
+
+	if len(rows) != 1 || rows[0].ShopID != 0 || rows[0].Kind != int32(expensev1.ExpenseKind_EXPENSE_KIND_ADS) || rows[0].Amount != 500_000 {
+		t.Fatalf("Analytic rows = %+v — want one ads row on shop 0 holding both", rows)
+	}
+}

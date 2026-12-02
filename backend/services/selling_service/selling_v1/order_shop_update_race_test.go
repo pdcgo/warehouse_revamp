@@ -2,8 +2,9 @@
 
 // Concurrency audit for OrderShopUpdate (the audit-sql skill) — an-orders-shop-is-fixed-and-counted-on-the-day.
 //
-// The write is one transaction: the order read FOR UPDATE, the status gate, the old shop read, one UPDATE of the order,
-// one note INSERT, one order_shop_changes INSERT. Without the lock two fixes at once would each name a stale old shop
+// The write is one transaction: the order read FOR UPDATE, the old shop read, one UPDATE of the order, one note INSERT,
+// one order_shop_changes INSERT — in every status, the cancel's included (its race: order_shop_fix_cancel_race_test.go).
+// Without the lock two fixes at once would each name a stale old shop
 // (a change chain the metrics could not follow), and a fix racing a status move could carry over a move it never saw —
 // or miss one it did. Both are proved here, the second through the fold itself: whatever order the two commit in, the
 // order's every metric ends counted once, under the shop it is in now.

@@ -30,10 +30,11 @@ func (s *Service) OrderShopHandler() event_source.PushHandler {
 		}
 
 		_, err := s.MoveOrderShop(ctx, ShopMoveInput{
-			TeamID:   fixed.GetTeamId(),
-			OrderID:  fixed.GetOrderId(),
-			ToShopID: fixed.GetToShopId(),
-			ChangeID: fixed.GetChangeId(),
+			TeamID:     fixed.GetTeamId(),
+			OrderID:    fixed.GetOrderId(),
+			FromShopID: fixed.GetFromShopId(),
+			ToShopID:   fixed.GetToShopId(),
+			ChangeID:   fixed.GetChangeId(),
 			// The fix's own day — the act's, never the delivery's (the-cancel-key-is-order-plus-act-date's reason).
 			OccurredOn: event.GetOccurredAt().AsTime().In(jakarta).Format(time.DateOnly),
 			ActorID:    fixed.GetActorId(),
@@ -48,6 +49,10 @@ func (s *Service) OrderShopHandler() event_source.PushHandler {
 type ShopMoveInput struct {
 	TeamID  uint64
 	OrderID uint64
+	// The shop the order was filed under before the fix, as selling made it — kept on the claim whatever the account
+	// did (a fix before the account, an older fix overtaken), so a late order event naming it lands (#222). 0 = not
+	// sent: the claim then keeps the account's shop, as the 00013 backfill does.
+	FromShopID uint64
 	// The shop the order is filed under now.
 	ToShopID uint64
 	// The fix's id (selling's `order_shop_changes`) — the claim, and how fixes of one order are ordered.
@@ -86,13 +91,20 @@ type shopMoveSum struct {
 // they were; only the account's shop moves.
 //
 // ⚠ UNDER THE ACCOUNT'S LOCK — the one every post on the order takes. A post that committed first is in the sums and
-// moves with them; one after it names the account's new shop or is refused (errWrongShop). Two fixes' events serialise
-// on it too.
+// moves with them; one after it names the account's new shop or is refused (errWrongShop) — except a late event of the
+// order itself naming a shop the order was in before a recorded fix, which lands on the shop the account is on now
+// (orderLeftShop). Two fixes' events serialise on it too.
 //
 // THE CLAIM (order_settlement_shop_moves) makes it once-only and ORDERED: a redelivery finds its own row and moves
 // nothing, and a fix older than one already applied moves nothing either — the later fix already took the account to
-// a newer shop. With no account yet (the sale never opened), nothing moves: the statement's first line opens it under
-// the shop it names.
+// a newer shop. Every claim also KEEPS THE ORDER'S OWN MOVE as selling made it (order_from / order_to, #222), whatever
+// the account did — overtaken, already there, or not opened yet.
+//
+// ⚠ A FIX BEFORE THE ACCOUNT IS KEPT, NOT LOST (#222). With no account yet (the placement not yet posted — the two
+// arrive on different topics, in any order) nothing moves, but the claim keeps the order's move, and the order event
+// that then opens the account opens it under the latest fix's shop (openUnderLatestFix). An opening in flight has no
+// committed row to lock, so this case takes the order's opening lock (lockAccountOpening) and reads the account again
+// under it: an opening that committed meanwhile is moved like any account, and one still to come waits for this claim.
 func (s *Service) MoveOrderShop(ctx context.Context, in ShopMoveInput) (ShopMoveResult, error) {
 	var out ShopMoveResult
 
@@ -112,6 +124,23 @@ func (s *Service) MoveOrderShop(ctx context.Context, in ShopMoveInput) (ShopMove
 			Error
 		if err != nil {
 			return dbError(err)
+		}
+
+		if len(accounts) == 0 {
+			err = lockAccountOpening(tx, in.OrderID)
+			if err != nil {
+				return dbError(err)
+			}
+
+			err = tx.
+				Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("order_id = ?", in.OrderID).
+				Limit(1).
+				Find(&accounts).
+				Error
+			if err != nil {
+				return dbError(err)
+			}
 		}
 
 		hasAccount := len(accounts) == 1
@@ -142,11 +171,18 @@ func (s *Service) MoveOrderShop(ctx context.Context, in ShopMoveInput) (ShopMove
 			to = in.ToShopID
 		}
 
+		// The order's own move. A fix sent with no from (0 — selling always sends it) keeps the account's shop, the one
+		// shop settlement knows the order was in, as the 00013 backfill reads the claims written before it.
+		orderFrom := in.FromShopID
+		if orderFrom == 0 {
+			orderFrom = out.State.ShopID
+		}
+
 		claim := tx.Exec(`
-INSERT INTO order_settlement_shop_moves (change_id, order_id, team_id, from_shop_id, to_shop_id)
-VALUES (?, ?, ?, ?, ?)
+INSERT INTO order_settlement_shop_moves (change_id, order_id, team_id, from_shop_id, to_shop_id, order_from_shop_id, order_to_shop_id)
+VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (change_id) DO NOTHING`,
-			in.ChangeID, in.OrderID, in.TeamID, from, to)
+			in.ChangeID, in.OrderID, in.TeamID, from, to, orderFrom, in.ToShopID)
 		if claim.Error != nil {
 			return dbError(claim.Error)
 		}
@@ -281,4 +317,85 @@ func shopMoveEntries(
 	}
 
 	return entries
+}
+
+// lockAccountOpening serialises an order event OPENING the order's account with a fix of the order that finds no
+// account yet (#222): a transaction-scoped advisory lock on the order, released at commit. The account's own row lock
+// cannot do it — an opening in flight holds a row no other transaction can see yet, so a fix reading "no account" and
+// an opening reading "no fix" could each commit without the other, the account then opened under the old shop for
+// good. Taken ONLY in those two places — MoveOrderShop finding no account (it then reads the account again) and the
+// order event whose insert created the account (before it reads the fixes) — so every other post, and every move of an
+// account that exists, takes no new lock. No deadlock: the opening's row is visible to no one else, so a fix holding
+// this lock never waits on it.
+func lockAccountOpening(tx *gorm.DB, orderID uint64) error {
+	return tx.
+		Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?, 0))`, "settlement-order-opening:"+strconv.FormatUint(orderID, 10)).
+		Error
+}
+
+// openUnderLatestFix files an account an order event's insert has JUST CREATED (still locked by it) under the shop the
+// order's latest fix filed the order in (#222, an-orders-shop-is-fixed-and-counted-on-the-day). A fix that reached
+// settlement before the account existed moved nothing and kept the order's move on its claim; opened under the shop
+// the event names — the one the order was placed in — the account would stay there for good, the fixed shop's
+// statement refused and the reports counting the old shop. The latest fix is the largest change id: fixes of one order
+// are serialised by its row lock in selling, so the last one made carries the largest. No fix kept — the common
+// placement — leaves the account as inserted; the read is one row of order_settlement_shop_moves_order_idx.
+func openUnderLatestFix(tx *gorm.DB, account *settlement_service_models.OrderSettlement) error {
+	err := lockAccountOpening(tx, account.OrderID)
+	if err != nil {
+		return err
+	}
+
+	var shops []uint64
+
+	err = tx.
+		Model(&settlement_service_models.OrderSettlementShopMove{}).
+		Where("order_id = ? AND order_to_shop_id <> 0", account.OrderID).
+		Order("change_id DESC").
+		Limit(1).
+		Pluck("order_to_shop_id", &shops).
+		Error
+	if err != nil {
+		return err
+	}
+
+	if len(shops) == 0 || shops[0] == account.ShopID {
+		return nil
+	}
+
+	err = tx.
+		Model(&settlement_service_models.OrderSettlement{}).
+		Where("order_id = ?", account.OrderID).
+		Update("shop_id", shops[0]).
+		Error
+	if err != nil {
+		return err
+	}
+
+	account.ShopID = shops[0]
+
+	return nil
+}
+
+// orderLeftShop answers whether `named` is a shop the order was in before a recorded fix — any fix's own from, as
+// selling made it (order_from_shop_id, #222). It is how a LATE EVENT OF THE ORDER — emitted before a fix, delivered
+// after settlement filed the account under a later shop — is told from a post naming a shop the order was never in: the
+// late event lands on the account, the other is refused as ever (errWrongShop) (an-orders-shop-is-fixed-and-counted-on-
+// the-day).
+//
+// Selling's own history, not the account's: the account skips the shop an overtaken fix filed the order in (fix 2
+// delivered before fix 1), and never moves for a fix that came before it opened — the order's moves are kept on every
+// claim whatever the account did, so the delivery order of the fixes no longer matters. An unknown from (0) is no shop.
+// Read on a mismatch only, under the account's lock.
+func orderLeftShop(tx *gorm.DB, orderID, named uint64) (bool, error) {
+	var left bool
+
+	err := tx.
+		Raw(`SELECT EXISTS (
+SELECT 1 FROM order_settlement_shop_moves
+WHERE order_id = ? AND order_from_shop_id = ? AND order_from_shop_id <> 0)`, orderID, named).
+		Scan(&left).
+		Error
+
+	return left, err
 }

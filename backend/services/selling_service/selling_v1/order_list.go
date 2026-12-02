@@ -206,7 +206,7 @@ func scopedOrders(query *gorm.DB, teamID uint64, filter orderScopeFilter) *gorm.
 // (the-order-list-filters-by-seven-dates).
 var dateFieldStatuses = map[sellingv1.OrderDateField]string{
 	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_PROCESSED: orderStatusProcessed,
-	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_PICKED:    orderStatusPicked,
+	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_PACKED:    orderStatusPacked,
 	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_SHIPPING:  orderStatusShipping,
 	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_COMPLETED: orderStatusCompleted,
 	sellingv1.OrderDateField_ORDER_DATE_FIELD_ENTERED_RETURN:    orderStatusReturn,

@@ -5,18 +5,14 @@ import {
   Badge,
   Box,
   HStack,
-  Icon,
-  IconButton,
   Input,
-  Menu,
   NativeSelect,
-  Portal,
   Spinner,
   Stack,
   Table,
   Text,
 } from "@chakra-ui/react";
-import { Eraser, Eye, KeyRound, MoreHorizontal, Pause, Pencil, Play, UserCog, UserMinus } from "lucide-react";
+import { Eraser, Eye, KeyRound, Pause, Pencil, Play, UserCog, UserMinus } from "lucide-react";
 import { rpcError } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
@@ -29,6 +25,8 @@ import { UserItem } from "../../../components/entity/UserItem";
 import { formerUserId } from "../../../lib/users";
 import { idCodec, textCodec, useUrlState } from "../../../lib/urlState";
 import { Pagination } from "../../../components/chrome/Pagination";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../../components/chrome/RowMenu";
+import { useIsMobile } from "../../../layouts/shell";
 import { toaster } from "../../../components/feedback/Toaster";
 import {
   canEraseUser,
@@ -71,6 +69,7 @@ export function UsersTable({ mode }: { mode: "team" | "all" }) {
   const { identity } = useAuth();
   const { current } = useTeam();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
 
   // The detail page reads UserTeams (Root and the Administrator only), so only they get the link.
   const globalAdmin = isGlobalAdmin(current?.role);
@@ -266,145 +265,119 @@ export function UsersTable({ mode }: { mode: "team" | "all" }) {
                     suspended: user.isSuspended,
                   });
 
+                  // THE ROW'S MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208): a member has
+                  // no status step, so the row keeps no button — every act is in the menu, opened by the row's ⋯ in its
+                  // Actions column: a dropdown on a desktop, a bottom sheet on a phone (where this table stays a table).
+                  // The corrections first, then the risky ones in red after a rule: Remove from Team, Suspend, Erase.
+                  // Every one is a write — none while the admin team monitors the team.
+                  const offered: (RowMenuItem | false)[] = !canWrite(current)
+                    ? []
+                    : [
+                        !former && { id: "edit", label: t("users.action.edit"), icon: Pencil, testId: `edit-${user.username}`, onSelect: () => setDialog({ kind: "edit", user }) },
+                        globalAdmin && {
+                          id: "details",
+                          label: t("users.action.details"),
+                          icon: Eye,
+                          testId: `details-${user.username}`,
+                          onSelect: () => navigate(`/users/${user.id}`),
+                        },
+                        roleChangeable && {
+                          id: "changeRole",
+                          label: t("users.action.changeRole"),
+                          icon: UserCog,
+                          testId: `change-role-${user.username}`,
+                          onSelect: () => setDialog({ kind: "changeRole", user }),
+                        },
+                        manageable && {
+                          id: "remove",
+                          label: t("users.action.removeFromTeam"),
+                          icon: UserMinus,
+                          testId: `remove-${user.username}`,
+                          danger: true,
+                          onSelect: () => setDialog({ kind: "remove", user }),
+                        },
+                        // An admin sets a password without knowing the old one — exactly the situation when someone
+                        // is locked out.
+                        globalAdmin &&
+                          !isSelf &&
+                          !former && {
+                            id: "reset",
+                            label: t("users.action.resetPassword"),
+                            icon: KeyRound,
+                            testId: `reset-password-${user.username}`,
+                            onSelect: () => setDialog({ kind: "reset", user }),
+                          },
+                        // Suspending is risky; restoring a suspended account is not.
+                        suspendable && {
+                          id: "suspend",
+                          label: user.isSuspended ? t("users.action.restore") : t("users.action.suspend"),
+                          icon: user.isSuspended ? Play : Pause,
+                          testId: `suspend-${user.username}`,
+                          danger: !user.isSuspended,
+                          onSelect: () => setDialog({ kind: "suspend", user }),
+                        },
+                        erasable && {
+                          id: "erase",
+                          label: t("users.action.erase"),
+                          icon: Eraser,
+                          testId: `erase-${user.username}`,
+                          danger: true,
+                          onSelect: () => setDialog({ kind: "erase", user }),
+                        },
+                      ];
+                  const items = offered.filter((item): item is RowMenuItem => item !== false);
+                  const menuTitle = t("users.rowMenuTitle", { username: user.username });
+
                   return (
-                    <Table.Row key={user.id.toString()} data-testid={`user-row-${user.username}`}>
-                      <Table.Cell>
-                        {globalAdmin ? (
-                          <Box
-                            cursor="pointer"
-                            data-testid={`open-user-${user.username}`}
-                            onClick={() => navigate(`/users/${user.id}`)}
-                          >
-                            <UserItem user={user} />
-                          </Box>
-                        ) : (
-                          <UserItem user={user} />
-                        )}
-                      </Table.Cell>
-                      <Table.Cell data-testid={`role-${user.username}`}>
-                        {role !== undefined && role !== Role.UNSPECIFIED ? roleLabel(role, scopedTeamType) : "—"}
-                      </Table.Cell>
-                      <Table.Cell>{user.email}</Table.Cell>
-                      <Table.Cell>
-                        {former ? (
-                          <Badge colorPalette="gray" data-testid={`erased-${user.username}`}>
-                            {t("users.status.erased")}
-                          </Badge>
-                        ) : user.isSuspended ? (
-                          <Badge colorPalette="error" data-testid={`suspended-${user.username}`}>
-                            {t("users.status.suspended")}
-                          </Badge>
-                        ) : (
-                          <Badge colorPalette="success">{t("users.status.active")}</Badge>
-                        )}
-                      </Table.Cell>
-
-                      <Table.Cell textAlign="end">
-                        {/* Every row action is a write — none while the admin team monitors the team. */}
-                        {canWrite(current) && (
-                        <Menu.Root>
-                          <Menu.Trigger asChild>
-                            <IconButton
-                              size="xs"
-                              variant="ghost"
-                              aria-label={t("users.table.actions")}
-                              data-testid={`row-actions-${user.username}`}
+                    <RowMenu key={user.id.toString()} title={menuTitle} items={isMobile ? [] : items} testId={`user-row-menu-${user.username}`}>
+                    <Table.Row data-testid={`user-row-${user.username}`}>
+                        <Table.Cell>
+                          {globalAdmin ? (
+                            <Box
+                              cursor="pointer"
+                              data-testid={`open-user-${user.username}`}
+                              onClick={() => navigate(`/users/${user.id}`)}
                             >
-                              <Icon as={MoreHorizontal} boxSize="4" />
-                            </IconButton>
-                          </Menu.Trigger>
+                              <UserItem user={user} />
+                            </Box>
+                          ) : (
+                            <UserItem user={user} />
+                          )}
+                        </Table.Cell>
+                        <Table.Cell data-testid={`role-${user.username}`}>
+                          {role !== undefined && role !== Role.UNSPECIFIED ? roleLabel(role, scopedTeamType) : "—"}
+                        </Table.Cell>
+                        <Table.Cell>{user.email}</Table.Cell>
+                        <Table.Cell>
+                          {former ? (
+                            <Badge colorPalette="gray" data-testid={`erased-${user.username}`}>
+                              {t("users.status.erased")}
+                            </Badge>
+                          ) : user.isSuspended ? (
+                            <Badge colorPalette="error" data-testid={`suspended-${user.username}`}>
+                              {t("users.status.suspended")}
+                            </Badge>
+                          ) : (
+                            <Badge colorPalette="success">{t("users.status.active")}</Badge>
+                          )}
+                        </Table.Cell>
 
-                          <Portal>
-                            <Menu.Positioner>
-                              <Menu.Content>
-                                {!former && (
-                                  <Menu.Item
-                                    value="edit"
-                                    data-testid={`edit-${user.username}`}
-                                    onClick={() => setDialog({ kind: "edit", user })}
-                                  >
-                                    <Icon as={Pencil} boxSize="4" />
-                                    {t("users.action.edit")}
-                                  </Menu.Item>
-                                )}
-
-                                {globalAdmin && (
-                                  <Menu.Item
-                                    value="details"
-                                    data-testid={`details-${user.username}`}
-                                    onClick={() => navigate(`/users/${user.id}`)}
-                                  >
-                                    <Icon as={Eye} boxSize="4" />
-                                    {t("users.action.details")}
-                                  </Menu.Item>
-                                )}
-
-                                {roleChangeable && (
-                                  <Menu.Item
-                                    value="changeRole"
-                                    data-testid={`change-role-${user.username}`}
-                                    onClick={() => setDialog({ kind: "changeRole", user })}
-                                  >
-                                    <Icon as={UserCog} boxSize="4" />
-                                    {t("users.action.changeRole")}
-                                  </Menu.Item>
-                                )}
-
-                                {manageable && (
-                                  <>
-                                    <Menu.Item
-                                      value="remove"
-                                      data-testid={`remove-${user.username}`}
-                                      onClick={() => setDialog({ kind: "remove", user })}
-                                    >
-                                      <Icon as={UserMinus} boxSize="4" />
-                                      {t("users.action.removeFromTeam")}
-                                    </Menu.Item>
-                                  </>
-                                )}
-
-                                {globalAdmin && !isSelf && !former && (
-                                  // An admin sets a password without knowing the old one — exactly the
-                                  // situation when someone is locked out.
-                                  <Menu.Item
-                                    value="reset"
-                                    data-testid={`reset-password-${user.username}`}
-                                    onClick={() => setDialog({ kind: "reset", user })}
-                                  >
-                                    <Icon as={KeyRound} boxSize="4" />
-                                    {t("users.action.resetPassword")}
-                                  </Menu.Item>
-                                )}
-
-                                {suspendable && (
-                                  <Menu.Item
-                                    value="suspend"
-                                    data-testid={`suspend-${user.username}`}
-                                    onClick={() => setDialog({ kind: "suspend", user })}
-                                  >
-                                    <Icon as={user.isSuspended ? Play : Pause} boxSize="4" />
-                                    {user.isSuspended ? t("users.action.restore") : t("users.action.suspend")}
-                                  </Menu.Item>
-                                )}
-
-                                {erasable && (
-                                  <Menu.Item
-                                    value="erase"
-                                    color="fg.error"
-                                    data-testid={`erase-${user.username}`}
-                                    onClick={() => setDialog({ kind: "erase", user })}
-                                  >
-                                    <Icon as={Eraser} boxSize="4" />
-                                    {t("users.action.erase")}
-                                  </Menu.Item>
-                                )}
-                              </Menu.Content>
-                            </Menu.Positioner>
-                          </Portal>
-                        </Menu.Root>
-                        )}
-                      </Table.Cell>
-                    </Table.Row>
+                        {/* The row's ⋯: the menu under it on a desktop (a right-click is the browser's own), a sheet on a phone. */}
+                        <Table.Cell textAlign="end">
+                          {isMobile ? (
+                            <RowMenuButton
+                              title={menuTitle}
+                              items={items}
+                              label={t("users.table.actions")}
+                              testId={`row-actions-${user.username}`}
+                              menuTestId={`user-row-menu-${user.username}`}
+                            />
+                          ) : (
+                            <RowMenuDots label={t("users.table.actions")} testId={`row-actions-${user.username}`} />
+                          )}
+                        </Table.Cell>
+                      </Table.Row>
+                    </RowMenu>
                   );
                 })}
               </Table.Body>

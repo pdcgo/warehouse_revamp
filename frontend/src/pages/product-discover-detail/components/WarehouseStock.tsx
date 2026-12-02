@@ -5,9 +5,6 @@ import type { PriceRange } from "../../../features/products/discoverSample";
 import { useIsMobile } from "../../../layouts/shell";
 import { formatRupiahRange } from "../../../lib/money";
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 export interface WarehouseShelf {
   id: bigint;
   name: string;
@@ -115,7 +112,7 @@ export function WarehouseStock({
         </Table.Header>
         <Table.Body>
           {shelves.map((w) => (
-            <Table.Row key={w.id.toString()} css={LIGHTS_UP} data-testid={`discover-stock-row-${w.id}`}>
+            <Table.Row key={w.id.toString()} data-testid={`discover-stock-row-${w.id}`}>
               <Table.Cell>{w.name}</Table.Cell>
               <Table.Cell
                 textAlign="end"

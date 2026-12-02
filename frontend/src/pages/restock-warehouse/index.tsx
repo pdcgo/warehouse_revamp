@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -47,7 +48,8 @@ import { RestockTagChips } from "../../features/restock/RestockTagChips";
 import { RestockTagFilter } from "../../features/restock/RestockTagFilter";
 import { NO_TAGS, TAGS_CODEC, brokenTotal, tagsOfRequest } from "../../features/restock/restockTags";
 import { useRestockTagCatalogue } from "../../features/restock/tagQueries";
-import { WarehouseRestockActions, warehouseActions } from "../../features/restock/WarehouseRestockActions";
+import { useWarehouseRestockRow, warehouseActions } from "../../features/restock/WarehouseRestockActions";
+import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
 import { LABELS_MAX_RESTOCKS, labelsPath } from "../../features/restock/labelsPath";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { fromHere } from "../../lib/cameFrom";
@@ -76,9 +78,6 @@ import { WarehouseInboundRows, inboundStatusOfTab } from "../../features/restock
 import { useIncomingParcels } from "../../features/restockResolution/queries";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 // THE WINDOW THIS SCREEN OPENS ON (owner): the last 7 days, not all time — the restock lists keep their 7 days
 // (the-quick-ranges-are-days-then-months-then-years). A live relative range: it stores the day count, so it still means
@@ -420,19 +419,6 @@ export function RestockWarehousePage() {
     );
   }
 
-  // The row's acts at the door — never more than two, so they stay NAMED (an unlabelled icon in the last column is one
-  // nobody finds). Accepting is counting, placing and pricing, so it opens the Accept page; signing for the box confirms
-  // first, because it cannot be taken back. Stops the row's navigate from firing when one is used.
-  function rowActions(request: RestockRequest) {
-    if (teamId === undefined) return null;
-
-    return (
-      <Box display="inline-flex" onClick={(e) => e.stopPropagation()}>
-        <WarehouseRestockActions request={request} teamId={teamId} variant="row" />
-      </Box>
-    );
-  }
-
   // A restock can be ticked when it has labels — when Cetak is one of its acts (WarehouseRestockActions holds which).
   const printable = (request: RestockRequest) => warehouseActions(request.status).includes("labels");
   const printableOnPage = requests.filter(printable).map((r) => r.id.toString());
@@ -533,8 +519,9 @@ export function RestockWarehousePage() {
         <Stack gap="3" data-testid="restock-inbound-table">
           <WarehouseInboundRows parcels={parcels} phone />
           {requests.map((request) => (
+            <RestockRowActs key={request.id.toString()} request={request} teamId={teamId}>
+              {(acts) => (
             <Stack
-              key={request.id.toString()}
               data-testid={`restock-row-${request.id}`}
               borderWidth="1px"
               borderRadius="md"
@@ -582,12 +569,23 @@ export function RestockWarehousePage() {
               <Box onClick={(e) => e.stopPropagation()}>
                 <RestockItemsCell items={request.items} showPrices={false} />
               </Box>
-              {warehouseActions(request.status).length > 0 && (
-                <Flex justify="end" pt="1">
-                  {rowActions(request)}
+              {/* The acts at the door (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the one step, then
+                  the ⋯ opening every act as a bottom sheet. */}
+              {acts.items.length > 0 && (
+                <Flex justify="end" align="center" gap="1" pt="1" onClick={(e) => e.stopPropagation()}>
+                  {acts.step}
+                  <RowMenuButton
+                    title={acts.title}
+                    items={acts.items}
+                    label={t("restock.actions.menu")}
+                    testId={`restock-actions-${request.id}`}
+                    menuTestId={`restock-row-menu-${request.id}`}
+                  />
                 </Flex>
               )}
             </Stack>
+              )}
+            </RestockRowActs>
           ))}
         </Stack>
       );
@@ -631,11 +629,12 @@ export function RestockWarehousePage() {
           <Table.Body>
             <WarehouseInboundRows parcels={parcels} phone={false} />
             {requests.map((request) => (
+              <RestockRowActs key={request.id.toString()} request={request} teamId={teamId}>
+                {(acts) => (
+              <RowMenu title={acts.title} items={acts.items} testId={`restock-row-menu-${request.id}`}>
               <Table.Row
-                key={request.id.toString()}
                 data-testid={`restock-row-${request.id}`}
                 cursor="pointer"
-                css={LIGHTS_UP}
                 onClick={() => open(request)}
               >
                 <Table.Cell>{pickBox(request)}</Table.Cell>
@@ -659,7 +658,7 @@ export function RestockWarehousePage() {
                   </Stack>
                 </Table.Cell>
                 <Table.Cell data-testid={`restock-tags-cell-${request.id}`}>
-                  <RestockTagChips tags={tagsOfRequest(request)} testId={`restock-tags-${request.id}`} />
+                  <RestockTagChips tags={tagsOfRequest(request)} narrow testId={`restock-tags-${request.id}`} />
                 </Table.Cell>
                 {/* CREATED AND ARRIVED (owner: *"ada tanggal dibuat dan sampai"*) — when it was raised (who raised it is
                     under the team), and when the box reached the door with who signed for it. */}
@@ -672,8 +671,19 @@ export function RestockWarehousePage() {
                     request.arrivedByIsOverride,
                   )}
                 </Table.Cell>
-                <Table.Cell textAlign="end">{rowActions(request)}</Table.Cell>
+                {/* The one step at the row's end, then the ⋯ opening every act — on ONE line (#223): the narrow Tag column
+                    gave the width back, so at 1440 beside the sidebar, in Indonesian, the ⋯ no longer drops under the
+                    button. */}
+                <Table.Cell textAlign="end" whiteSpace="nowrap">
+                  <Flex align="center" justify="flex-end" gap="1" wrap="nowrap">
+                    {acts.step}
+                    <RowMenuDots label={t("restock.actions.menu")} testId={`restock-actions-${request.id}`} />
+                  </Flex>
+                </Table.Cell>
               </Table.Row>
+              </RowMenu>
+                )}
+              </RestockRowActs>
             ))}
           </Table.Body>
         </Table.Root>
@@ -955,5 +965,28 @@ export function RestockWarehousePage() {
         </Tabs.Content>
       </Tabs.Root>
     </Stack>
+  );
+}
+
+/**
+ * ONE RESTOCK'S ROW ACTS (backlog #208) — a component, so each row holds its own Sign for Box state; the dialog is drawn
+ * BESIDE the row, never inside it, so a click in it never reaches the row's own click.
+ */
+function RestockRowActs({
+  request,
+  teamId,
+  children,
+}: {
+  request: RestockRequest;
+  teamId: bigint | undefined;
+  children: (acts: ReturnType<typeof useWarehouseRestockRow>) => ReactNode;
+}) {
+  const acts = useWarehouseRestockRow(request, teamId);
+
+  return (
+    <>
+      {children(acts)}
+      {acts.dialog}
+    </>
   );
 }

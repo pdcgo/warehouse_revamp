@@ -168,9 +168,7 @@ export function OrderLedgerPanel({
       /* Sumber · Detail (owner, `the-ledger-type-column-reads-sumber`): the first says what the money
          is, the second where the row came from — the badge — and the note after it. */
       <Box overflowX="auto">
-        {/* `interactive` — a row lights up under the pointer (owner), so a long line is read across
-            without losing it. Nothing here is clicked; the hover is for the eye. */}
-        <Table.Root size="sm" interactive data-testid="ledger-table">
+        <Table.Root size="sm" data-testid="ledger-table">
           <Table.Header>
             <Table.Row>
               <Table.ColumnHeader>

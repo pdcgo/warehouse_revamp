@@ -20,7 +20,7 @@ import (
 )
 
 // ORDER STATUS MOVES (the-order-status-moves-prototype-is-accepted): one metric, a count per status an order moved TO —
-// Confirmed · Back to pending · Picked · Handed over · Shipped · Problem · Completed — and Disputes resolved beside
+// Confirmed · Back to pending · Packed · Handed over · Shipped · Problem · Completed — and Disputes resolved beside
 // Completed for a resolve (its 2026-11-20 line), each move on its own Jakarta day, under the order's creator, read by the
 // seller, the warehouse that ships it and root, and nobody else; counts only.
 
@@ -28,7 +28,7 @@ const metricMoves = "metrics/orders/moves"
 
 // moveFields is the eight counts in the proto's order.
 var moveFields = []string{
-	"confirmed_count", "back_to_pending_count", "picked_count", "handed_over_count", "shipped_count", "problem_count",
+	"confirmed_count", "back_to_pending_count", "packed_count", "handed_over_count", "shipped_count", "problem_count",
 	"completed_count", "disputes_resolved_count",
 }
 
@@ -37,7 +37,7 @@ func moveCounts(m *sellingv1.OrderMovesMetric) map[string]int64 {
 	return map[string]int64{
 		"confirmed_count":         m.GetConfirmedCount(),
 		"back_to_pending_count":   m.GetBackToPendingCount(),
-		"picked_count":            m.GetPickedCount(),
+		"packed_count":            m.GetPackedCount(),
 		"handed_over_count":       m.GetHandedOverCount(),
 		"shipped_count":           m.GetShippedCount(),
 		"problem_count":           m.GetProblemCount(),
@@ -135,8 +135,8 @@ FROM order_daily_reports WHERE metric LIKE 'moves\_%'`).Scan(&sums).Error
 }
 
 // EVERY MOVE IS NAMED BY WHERE THE ORDER WENT (the-order-metric-ids-name-what-moved), through the real moves: order A
-// is confirmed, picked, handed back from picked, confirmed and picked again, handed over, shipped, a problem and resolved;
-// order B is confirmed, handed back from processed, confirmed, picked, handed over, shipped and completed. Every move
+// is confirmed, packed, handed back from packed, confirmed and packed again, handed over, shipped, a problem and resolved;
+// order B is confirmed, handed back from processed, confirmed, packed, handed over, shipped and completed. Every move
 // published OrderStatusChanged; folded, the resolve is a Completed AND a Disputes resolved (B's shipped → completed a
 // Completed only), both hand backs are a Back to pending, and the two placements' own pending rows are NONE of them. No
 // move row carries money, and a redelivery counts nothing.
@@ -161,10 +161,10 @@ func TestOrderMovesFold_EveryMoveIsNamedByWhereTheOrderWent(t *testing.T) {
 
 	for _, s := range []step{
 		{a, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, ""},
-		{a, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PICKED, ""},
+		{a, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PACKED, ""},
 		{a, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PENDING, "cancelled on the platform"},
 		{a, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, ""},
-		{a, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PICKED, ""},
+		{a, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PACKED, ""},
 		{a, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, ""},
 		{a, 2, sellingv1.OrderStatus_ORDER_STATUS_SHIPPED, ""},
 		{a, 2, sellingv1.OrderStatus_ORDER_STATUS_PROBLEM, ""},
@@ -172,7 +172,7 @@ func TestOrderMovesFold_EveryMoveIsNamedByWhereTheOrderWent(t *testing.T) {
 		{b, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, ""},
 		{b, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PENDING, "goods on no rack"},
 		{b, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, ""},
-		{b, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PICKED, ""},
+		{b, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PACKED, ""},
 		{b, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, ""},
 		{b, 2, sellingv1.OrderStatus_ORDER_STATUS_SHIPPED, ""},
 		{b, 2, sellingv1.OrderStatus_ORDER_STATUS_COMPLETED, ""},
@@ -195,7 +195,7 @@ func TestOrderMovesFold_EveryMoveIsNamedByWhereTheOrderWent(t *testing.T) {
 	}
 
 	wantMoves(t, "team 2's moves", todaysData(t, analytic, 2, metricMoves)[0].GetMovesSummary(), map[string]int64{
-		"confirmed_count": 4, "back_to_pending_count": 2, "picked_count": 3, "handed_over_count": 2,
+		"confirmed_count": 4, "back_to_pending_count": 2, "packed_count": 3, "handed_over_count": 2,
 		"shipped_count": 2, "problem_count": 1, "completed_count": 2, "disputes_resolved_count": 1,
 	})
 
@@ -216,7 +216,7 @@ func TestOrderMovesFold_EveryMoveIsNamedByWhereTheOrderWent(t *testing.T) {
 	}
 
 	wantMoves(t, "after the redeliveries", todaysData(t, analytic, 2, metricMoves)[0].GetMovesSummary(), map[string]int64{
-		"confirmed_count": 4, "back_to_pending_count": 2, "picked_count": 3, "handed_over_count": 2,
+		"confirmed_count": 4, "back_to_pending_count": 2, "packed_count": 3, "handed_over_count": 2,
 		"shipped_count": 2, "problem_count": 1, "completed_count": 2, "disputes_resolved_count": 1,
 	})
 }
@@ -241,7 +241,7 @@ func TestOrderMovesFold_EachMoveOnItsOwnDayUnderTheCreator(t *testing.T) {
 	}
 
 	for _, m := range []move{
-		{"pending", "processed", 20}, {"processed", "picked", 21}, {"picked", "shipping", 21},
+		{"pending", "processed", 20}, {"processed", "packed", 21}, {"packed", "shipping", 21},
 		{"shipping", "shipped", 22}, {"shipped", "completed", 25},
 	} {
 		at := moveDay(m.day)
@@ -261,7 +261,7 @@ func TestOrderMovesFold_EachMoveOnItsOwnDayUnderTheCreator(t *testing.T) {
 	byDay := datas[0].GetMovesByDay().GetItems()
 	want := map[string]map[string]int64{
 		"2026-10-20": {"confirmed_count": 1},
-		"2026-10-21": {"picked_count": 1, "handed_over_count": 1},
+		"2026-10-21": {"packed_count": 1, "handed_over_count": 1},
 		"2026-10-22": {"shipped_count": 1},
 		"2026-10-23": {},
 		"2026-10-24": {},
@@ -295,7 +295,7 @@ func TestOrderMovesFold_EachMoveOnItsOwnDayUnderTheCreator(t *testing.T) {
 
 	items := people[0].GetMovesById().GetItems()
 	wantMoves(t, "the creator", items[7], map[string]int64{
-		"confirmed_count": 1, "picked_count": 1, "handed_over_count": 1, "shipped_count": 1, "completed_count": 1,
+		"confirmed_count": 1, "packed_count": 1, "handed_over_count": 1, "shipped_count": 1, "completed_count": 1,
 	})
 	wantMoves(t, "the crew member", items[55], map[string]int64{})
 }
@@ -311,13 +311,13 @@ func TestOrderMovesData_EachReaderReadsItsOwn(t *testing.T) {
 	analytic := selling_v1.NewAnalytic(db, fakeTeamTypes{testWarehouse: true, otherWarehouse: true})
 	orderID := pricedOrder(t, svc, insertShop(t, db, 2, "Shop", "S1", "shopee"))
 
-	for i, to := range []string{"processed", "picked", "shipping", "shipped", "problem", "completed"} {
+	for i, to := range []string{"processed", "packed", "shipping", "shipped", "problem", "completed"} {
 		at := moveDay(20 + i)
 		foldEvent(t, analytic, movedBy(orderID, timelineMove(t, db, orderID, to, at), "", to, 55, at))
 	}
 
 	every := map[string]int64{
-		"confirmed_count": 1, "picked_count": 1, "handed_over_count": 1, "shipped_count": 1, "problem_count": 1,
+		"confirmed_count": 1, "packed_count": 1, "handed_over_count": 1, "shipped_count": 1, "problem_count": 1,
 		"completed_count": 1, "disputes_resolved_count": 1,
 	}
 
@@ -398,7 +398,7 @@ func TestOrderMovesData_TheHeadlineIsTheSumOfItsRows(t *testing.T) {
 	}
 
 	for _, m := range []move{
-		{ani, "processed", 20}, {ani, "picked", 20}, {ani, "shipping", 21}, {ani, "shipped", 22}, {ani, "completed", 22},
+		{ani, "processed", 20}, {ani, "packed", 20}, {ani, "shipping", 21}, {ani, "shipped", 22}, {ani, "completed", 22},
 		{budi.Msg.GetOrder().GetId(), "processed", 21}, {budi.Msg.GetOrder().GetId(), "pending", 21},
 		{budi.Msg.GetOrder().GetId(), "processed", 22},
 		// Only a problem, then its resolve on its day, for this one — the search must still list the 22nd's shop and
@@ -422,7 +422,7 @@ func TestOrderMovesData_TheHeadlineIsTheSumOfItsRows(t *testing.T) {
 		analytic_basev1.GroupType_GROUP_TYPE_MONTHLY,
 	} {
 		// Ranked by the count the third order lacks on a day of its own, so a search reading only that count drops it.
-		ranked, err := metricSearch(analytic, 2, group, metricMoves, "picked_count")
+		ranked, err := metricSearch(analytic, 2, group, metricMoves, "packed_count")
 		if err != nil {
 			t.Fatalf("%s search: %v", group, err)
 		}
@@ -486,7 +486,7 @@ func TestOrderDayRefold_RebuildsTheMovesAsTheFoldWould(t *testing.T) {
 
 	events := []*eventsv1.Event{}
 
-	for i, to := range []string{"processed", "pending", "processed", "picked", "shipping", "shipped", "problem", "completed"} {
+	for i, to := range []string{"processed", "pending", "processed", "packed", "shipping", "shipped", "problem", "completed"} {
 		at := wibOn(10+i, 0)
 		event := movedBy(orderID, timelineMove(t, db, orderID, to, at), "", to, 55, at)
 		events = append(events, event)
@@ -496,7 +496,7 @@ func TestOrderDayRefold_RebuildsTheMovesAsTheFoldWould(t *testing.T) {
 	folded := dayFigures(t, db, 2, refoldDay)
 
 	want := map[string]int64{
-		"moves_confirmed": 2, "moves_back_to_pending": 1, "moves_picked": 1, "moves_handed_over": 1,
+		"moves_confirmed": 2, "moves_back_to_pending": 1, "moves_packed": 1, "moves_handed_over": 1,
 		"moves_shipped": 1, "moves_problem": 1, "moves_completed": 1, "moves_disputes_resolved": 1,
 	}
 
@@ -594,7 +594,7 @@ func rowShop(t *testing.T, db *gorm.DB, orderID uint64) uint64 {
 	return order.ShopID
 }
 
-// A SHOP FIX CARRIES THE MOVES (an-orders-shop-is-fixed-and-counted-on-the-day): the order was confirmed, picked and
+// A SHOP FIX CARRIES THE MOVES (an-orders-shop-is-fixed-and-counted-on-the-day): the order was confirmed, packed and
 // handed over under the wrong shop on 20–21 Oct. The fix, today, takes each of those counts off the old shop and onto
 // the new — −1 / +1, no money — beside the placement's; the past days read as before, and the re-fold of every day
 // rewrites nothing.
@@ -614,7 +614,7 @@ func TestOrderMetricFold_AShopFixCarriesTheMoves(t *testing.T) {
 	for _, m := range []struct {
 		to  string
 		day int
-	}{{"processed", 20}, {"picked", 21}, {"shipping", 21}} {
+	}{{"processed", 20}, {"packed", 21}, {"shipping", 21}} {
 		at := moveDay(m.day)
 		foldEvent(t, analytic, movedBy(orderID, timelineMove(t, db, orderID, m.to, at), "", m.to, 55, at))
 	}
@@ -645,8 +645,8 @@ func TestOrderMetricFold_AShopFixCarriesTheMoves(t *testing.T) {
 		key("warehouse_fee", right):     cols(1, 350, 0),
 		key("moves_confirmed", wrong):   cols(-1, 0, 0),
 		key("moves_confirmed", right):   cols(1, 0, 0),
-		key("moves_picked", wrong):      cols(-1, 0, 0),
-		key("moves_picked", right):      cols(1, 0, 0),
+		key("moves_packed", wrong):      cols(-1, 0, 0),
+		key("moves_packed", right):      cols(1, 0, 0),
 		key("moves_handed_over", wrong): cols(-1, 0, 0),
 		key("moves_handed_over", right): cols(1, 0, 0),
 	})

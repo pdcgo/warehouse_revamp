@@ -7,7 +7,7 @@ import type { WarehouseTransfer } from "../../../gen/warehouse/inventory/v1/ware
 import type { ShipmentChannel } from "../../../gen/warehouse/shipment/v1/shipment_pb";
 import { problemUnits } from "../../../features/warehouseTransfer/summary";
 import { TransferItemsCell } from "../../../features/warehouseTransfer/TransferItemsCell";
-import { SellingTransferActions } from "../../../features/warehouseTransfer/SellingTransferActions";
+import { SellingTransferRowDots } from "../../../features/warehouseTransfer/SellingTransferActions";
 import { WarehouseTransferStatusBadge } from "../../../components/badges/WarehouseTransferStatusBadge";
 import { ShipmentChannelBadge } from "../../../components/badges/ShipmentChannelBadge";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
@@ -73,9 +73,8 @@ export function SellingTransferBlock({
           </Span>
         )}
         <Spacer />
-        <Box display="inline-flex" flexShrink={0} onClick={stop}>
-          <SellingTransferActions transfer={transfer} teamId={teamId} variant="menu" />
-        </Box>
+        {/* Its ⋯ — the desktop row's ⋯ menu as a bottom sheet (#208); it stops its own taps. */}
+        <SellingTransferRowDots transfer={transfer} teamId={teamId} />
       </Flex>
 
       <Flex

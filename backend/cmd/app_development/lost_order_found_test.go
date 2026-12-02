@@ -107,7 +107,7 @@ func TestLostOrderFound_TheFoundNamesTheOrderWhichStaysLost(t *testing.T) {
 	}
 
 	move(warehouse, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED)
-	move(warehouse, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+	move(warehouse, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 	move(warehouse, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING)
 	move(team, sellingv1.OrderStatus_ORDER_STATUS_SHIPPED)
 

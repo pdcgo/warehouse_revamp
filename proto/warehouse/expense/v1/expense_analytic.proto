@@ -200,7 +200,7 @@ message ExpensesMetric {
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];
-  // EXPENSE_TYPE_ELECTRICITY — Operasional › Listrik.
+  // EXPENSE_TYPE_ELECTRICITY — Operasional › Listrik · air.
   double electricity = 14 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
@@ -262,6 +262,32 @@ message ExpensesMetric {
   ];
   // EXPENSE_TYPE_OTHER_IN — Lainnya › Uang masuk lain: money in, minus.
   double other_in = 26 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // EXPENSE_TYPE_RENT — Operasional › Sewa tempat. It and the four after it are five-types-for-a-warehouses-costs
+  // (backlog #175): money out, so spending — each also in its group's field and in `total`.
+  double rent = 27 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // EXPENSE_TYPE_PACKING_MATERIAL — Operasional › Bahan packing.
+  double packing_material = 28 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // EXPENSE_TYPE_TRANSPORT — Operasional › Transport · bensin · parkir.
+  double transport = 29 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // EXPENSE_TYPE_REPAIRS — Operasional › Perbaikan · perawatan.
+  double repairs = 30 [
+    (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
+    (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
+  ];
+  // EXPENSE_TYPE_DAILY_WAGES — Gaji › Upah harian · lembur.
+  double daily_wages = 31 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_CURRENCY
   ];

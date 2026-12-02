@@ -49,7 +49,7 @@ export function orderDeadline(order: { status: OrderStatus; platformShipmentDead
   const live =
     order.status === OrderStatus.PENDING ||
     order.status === OrderStatus.PROCESSED ||
-    order.status === OrderStatus.PICKED;
+    order.status === OrderStatus.PACKED;
 
   return live && order.platformShipmentDeadlineUnix > 0n ? order.platformShipmentDeadlineUnix : undefined;
 }

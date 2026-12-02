@@ -89,11 +89,11 @@ func TestOrderList_FiltersByStatus(t *testing.T) {
 	svc := newService(t, db)
 	shop := insertShop(t, db, 2, "Toko A", "TOKO-A", "shopee")
 
-	// One left PROCESSED (waiting to be picked) and one set PICKED (already done).
+	// One left PROCESSED (waiting to be picked) and one set PACKED (already done).
 	waiting := processedOrder(t, svc, shop)
-	picked := processedOrder(t, svc, shop)
+	packed := processedOrder(t, svc, shop)
 
-	moveOrder(t, svc, testWarehouse, picked, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, packed, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 
 	queue := listOrders(t, svc, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED)
 
@@ -101,7 +101,7 @@ func TestOrderList_FiltersByStatus(t *testing.T) {
 		t.Fatalf("the pick queue holds %d orders, want 1", len(orderRows(queue)))
 	}
 	if orderRows(queue)[0].GetId() != waiting {
-		t.Fatalf("the queue holds order %d, want the un-picked %d", orderRows(queue)[0].GetId(), waiting)
+		t.Fatalf("the queue holds order %d, want the not-yet-packed %d", orderRows(queue)[0].GetId(), waiting)
 	}
 
 	// The count must respect the filter too. It drives the pager: an unfiltered total would page a

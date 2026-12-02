@@ -15,7 +15,7 @@ import (
 func newService(t *testing.T, db *gorm.DB) *shipment_v1.Service {
 	t.Helper()
 
-	return shipment_v1.NewService(db)
+	return shipment_v1.NewService(db, nil)
 }
 
 // seeded returns a channel the migration seeded, by code.

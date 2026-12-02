@@ -3,8 +3,9 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, besideTheOpenSidebar, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { EXPENSE_TEAM } from "../../../../.storybook/expenseFixtures";
-import { MONTH, TYPED, withTypedExpenses } from "../../../features/expense/expenseTypesStoryKit";
+import { BCA_OPERASIONAL, CURRENT_MONTH, EXPENSE_TEAM } from "../../../../.storybook/expenseFixtures";
+import { addExpensesForStory } from "../../../../.storybook/expenseStub";
+import { MONTH, TYPED, onTheKitsToday, withTypedExpenses } from "../../../features/expense/expenseTypesStoryKit";
 import { EXPENSE_TYPES } from "../../../features/expense/expenseTypes";
 import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
@@ -27,14 +28,22 @@ import { ExpensesPage } from "../index";
 //   | MonthBesideTheSidebar    | the same at the app's width — 1366 px beside the open sidebar                            |
 //   | Phone                    | the compact card: the total, the three figures, the groups folded — a tap opens one      |
 //   | FilterAGroup             | All Operasional: its rows only, the totals narrowed, the URL's kind                       |
-//   | FilterOneType            | Listrik: its one row, the totals narrowed to it, the trigger reads Group › Type, ?type=  |
+//   | FilterOneType            | Listrik · air: its one row, the totals narrowed to it, the trigger reads Group › Type,   |
+//   |                          | ?type=                                                                                   |
+//   | FilterOffersEveryGroup   | a selling team's filter: the four groups — Iklan too — each type under its own, Prive    |
+//   |                          | and Setoran modal, and #175's five under Gaji / Operasional (the card's Modal: Month)    |
+//   | AnEmptyMonthKeepsEveryGroup | a selling team's month with nothing in it: the four groups at Rp 0, Modal too —       |
+//   |                          | only a warehouse's card leaves Iklan and Modal out                                       |
 //   | AnOldKindLinkOpensTheGroup | `/expenses?kind=3` (a link from before the types): All Operasional                     |
-//   | ATypeLinkOpensTheType    | `/expenses?kind=3&type=…`: Listrik, as picked                                            |
+//   | ATypeLinkOpensTheType    | `/expenses?kind=3&type=…`: Listrik · air, as picked                                      |
 //   | OldRowsKeepTheirGroup    | a row recorded before the types: its group alone, counted as *No type* under it          |
 //   | CancelATypedExpense      | Batalkan on a typed row: its correction keeps the type, the line and the total follow    |
 //   | FromTheAccountPage       | the Setoran modal made on the account page: *Recorded on the account page*; its Batalkan  |
 //   |                          | is made here (no line), Modal and the month total follow                                 |
 //   | EveryTypeHasItsWords     | every type's words in en and id (a key built at run time — keys.test cannot see it)      |
+//   | AdsWithNoShop            | an Iklan marketplace row naming no shop reads *No shop* under its type; a shop it names  |
+//   |                          | reads by name; Konten · endorse (never a shop) draws no line (2026-11-30)                |
+//   | AdsWithNoShopOnAPhone    | the same line in the phone block                                                         |
 
 const Routed = routedPage(
   [
@@ -74,9 +83,12 @@ const meta = {
   component: Routed,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {
+    const realClock = onTheKitsToday();
     asTeam(EXPENSE_TEAM)();
     asRole(Role.SELLING_OWNER)();
     withTypedExpenses();
+
+    return realClock;
   },
 } satisfies Meta;
 
@@ -124,7 +136,7 @@ export const Month: Story = {
     const canvas = await theMonth(canvasElement);
 
     const operational = within(canvas.getByTestId(`expenses-group-${ExpenseKind.OPERATIONAL}`));
-    await expect(operational.getByTestId("expenses-total-type-electricity")).toHaveTextContent(`Electricity${rp(255_000)}`);
+    await expect(operational.getByTestId("expenses-total-type-electricity")).toHaveTextContent(`Electricity · water${rp(255_000)}`);
     await expect(operational.getByTestId("expenses-total-type-discrepancy")).toHaveTextContent("Discrepancy · unrecorded transaction");
     // The rows from before the types sit under their group as *No type*.
     await expect(operational.getByTestId(`expenses-total-type-none-${ExpenseKind.OPERATIONAL}`)).toHaveTextContent(`No type${rp(850_000)}`);
@@ -137,7 +149,7 @@ export const Month: Story = {
     await expect(other.queryByTestId(`expenses-total-type-none-${ExpenseKind.OTHER}`)).toBeNull();
 
     // THE ROWS — Group › Type; the amount stays positive, the type says the direction.
-    await expect(canvas.getByTestId(`expense-type-${TYPED.electricity}`)).toHaveTextContent("Operational › Electricity");
+    await expect(canvas.getByTestId(`expense-type-${TYPED.electricity}`)).toHaveTextContent("Operational › Electricity · water");
     await expect(canvas.getByTestId(`expense-amount-${TYPED.receivable}`)).toHaveTextContent(rp(350_000));
     await expect(canvas.getByTestId(`expense-mark-${TYPED.receivable}-in`)).toHaveTextContent("In");
     await expect(canvas.getByTestId(`expense-mark-${TYPED.prive}-capital`)).toHaveTextContent("Capital");
@@ -182,6 +194,71 @@ export const Phone: Story = {
   },
 };
 
+// A SELLING TEAM'S FILTER OFFERS EVERY GROUP (a-warehouse-records-its-expenses narrows a WAREHOUSE's only): Iklan with
+// its two types, Prive and Setoran modal under Lainnya, and the five of five-types-for-a-warehouses-costs under Gaji and
+// Operasional — in the picker's order. The month card keeps its Iklan group and Modal (Month).
+export const FilterOffersEveryGroup: Story = {
+  name: "Filter · a selling team's groups and types",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.getByTestId(`expenses-group-${ExpenseKind.ADS}`)).toBeInTheDocument();
+    await expect(canvas.getByTestId("expenses-total-capital")).toBeInTheDocument();
+
+    await userEvent.click(canvas.getByTestId("expenses-kind-filter"));
+    const any = await screen.findByTestId("expenses-kind-filter-any");
+    await waitFor(() => expect(any).toBeVisible());
+
+    const options = (group: ExpenseKind) =>
+      Array.from(screen.getByTestId(`expenses-kind-filter-group-${group}`).querySelectorAll<HTMLElement>("[role=option]")).map(
+        (o) => o.dataset.testid?.replace("expenses-kind-filter-", ""),
+      );
+    await expect(options(ExpenseKind.ADS)).toEqual([`${ExpenseKind.ADS}`, "type-adsMarketplace", "type-contentEndorse"]);
+    await expect(options(ExpenseKind.PAYROLL)).toEqual([
+      `${ExpenseKind.PAYROLL}`,
+      "type-basicSalary",
+      "type-dailyWages",
+      "type-bonus",
+      "type-contributions",
+    ]);
+    await expect(options(ExpenseKind.OPERATIONAL)).toEqual([
+      `${ExpenseKind.OPERATIONAL}`,
+      "type-rent",
+      "type-electricity",
+      "type-internet",
+      "type-kitchen",
+      "type-tools",
+      "type-equipment",
+      "type-packingMaterial",
+      "type-transport",
+      "type-repairs",
+      "type-bankFee",
+      "type-discrepancy",
+    ]);
+    await expect(screen.getByTestId("expenses-kind-filter-type-prive")).toBeInTheDocument();
+    await expect(screen.getByTestId("expenses-kind-filter-type-capitalDeposit")).toBeInTheDocument();
+  },
+};
+
+// AN EMPTY MONTH KEEPS EVERY GROUP — a selling team's card draws Iklan and Modal at Rp 0 as before: only a warehouse's
+// leaves out what it can never use (Warehouse.stories.tsx).
+export const AnEmptyMonthKeepsEveryGroup: Story = {
+  name: "Month · an empty month keeps every group and Modal",
+  render: () => {
+    const At = routedAt("/expenses?month=2025-01");
+    return <At />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("expenses-totals", {}, { timeout: 4000 });
+
+    for (const group of [ExpenseKind.ADS, ExpenseKind.PAYROLL, ExpenseKind.OPERATIONAL, ExpenseKind.OTHER]) {
+      await expect(canvas.getByTestId(`expenses-total-kind-${group}`)).toHaveTextContent(rp(0));
+    }
+    await expect(canvas.getByTestId("expenses-total-capital")).toHaveTextContent(rp(0));
+    await expect(canvas.getByTestId("expenses-totals-summary").children).toHaveLength(4);
+  },
+};
+
 // A GROUP — *All Operasional*: its rows only (old and typed), the totals narrowed to it, the kind in the URL.
 export const FilterAGroup: Story = {
   name: "Filter · a group",
@@ -199,7 +276,7 @@ export const FilterAGroup: Story = {
   },
 };
 
-// ONE TYPE — *Listrik*: its one row, the totals narrowed to it, the trigger reads Group › Type.
+// ONE TYPE — *Listrik · air*: its one row, the totals narrowed to it, the trigger reads Group › Type.
 export const FilterOneType: Story = {
   name: "Filter · one type",
   play: async ({ canvasElement }) => {
@@ -211,7 +288,7 @@ export const FilterOneType: Story = {
     const rows = within(canvas.getByTestId("expenses-table")).queryAllByTestId(/^expense-row-\d+$/);
     await expect(rows.map((r) => r.dataset.testid)).toEqual([`expense-row-${TYPED.electricity}`]);
     await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(255_000));
-    await expect(canvas.getByTestId("expenses-kind-filter")).toHaveTextContent("Operational › Electricity");
+    await expect(canvas.getByTestId("expenses-kind-filter")).toHaveTextContent("Operational › Electricity · water");
     await waitFor(() =>
       expect(canvas.getByTestId("location-search")).toHaveTextContent(`type=${ExpenseType.ELECTRICITY}`),
     );
@@ -249,7 +326,7 @@ export const ATypeLinkOpensTheType: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, `expense-row-${TYPED.electricity}`);
 
-    await expect(canvas.getByTestId("expenses-kind-filter")).toHaveTextContent("Operational › Electricity");
+    await expect(canvas.getByTestId("expenses-kind-filter")).toHaveTextContent("Operational › Electricity · water");
     await expect(canvas.queryByTestId("expense-row-503")).toBeNull();
     await expect(canvas.getByTestId("expenses-total")).toHaveTextContent(rp(255_000));
   },
@@ -337,5 +414,61 @@ export const EveryTypeHasItsWords: Story = {
         await expect(t(key)).not.toBe(key);
       }
     }
+  },
+};
+
+// ADS FOR NO SINGLE SHOP (an-expense-names-a-shop-only-for-ads, its 🔄 of 2026-11-30): #540, an Iklan marketplace row
+// recorded with shop 0, reads *No shop* under its type — the line the shop's name sits on for #512. Konten · endorse
+// (#511) never names a shop, so it draws no line at all.
+const NO_SHOP_ADS = 540n;
+
+function withAdsForNoShop() {
+  addExpensesForStory([
+    {
+      id: NO_SHOP_ADS,
+      teamId: EXPENSE_TEAM,
+      shopId: 0n,
+      kind: ExpenseKind.ADS,
+      type: ExpenseType.ADS_MARKETPLACE,
+      amount: 175_000,
+      occurredAt: `${CURRENT_MONTH}-16`,
+      note: "TikTok ads — whole catalogue",
+      createdBy: 61n,
+      createdAtUnix: 1_781_000_540n,
+      adjustsExpenseId: 0n,
+      financeAccountId: BCA_OPERASIONAL,
+    },
+  ]);
+}
+
+async function theNoShopLines(canvasElement: HTMLElement) {
+  const canvas = await loaded(canvasElement, `expense-row-${NO_SHOP_ADS}`);
+
+  const none = canvas.getByTestId(`expense-shop-${NO_SHOP_ADS}`);
+  await expect(none).toHaveTextContent("No shop");
+  await expect(none).toHaveAttribute("data-shop-id", "0");
+  await expect(canvas.getByTestId(`expense-type-${NO_SHOP_ADS}`)).toHaveTextContent("Ads › Marketplace ads");
+
+  await waitFor(() => expect(canvas.getByTestId(`expense-shop-${TYPED.adsMarketplace}`)).not.toHaveTextContent("No shop"));
+  await expect(canvas.getByTestId(`expense-shop-${TYPED.adsMarketplace}`)).toHaveAttribute("data-shop-id", "21");
+  await expect(canvas.queryByTestId(`expense-shop-${TYPED.content}`)).toBeNull();
+  await expect(canvas.queryByTestId(`expense-shop-${TYPED.electricity}`)).toBeNull();
+}
+
+export const AdsWithNoShop: Story = {
+  name: "Ads · no shop · desktop",
+  beforeEach: withAdsForNoShop,
+  play: async ({ canvasElement }) => {
+    await theNoShopLines(canvasElement);
+  },
+};
+
+export const AdsWithNoShopOnAPhone: Story = {
+  name: "Ads · no shop · phone",
+  globals: PHONE,
+  beforeEach: withAdsForNoShop,
+  play: async ({ canvasElement }) => {
+    await theNoShopLines(canvasElement);
+    await expect(window.innerWidth).toBe(390);
   },
 };

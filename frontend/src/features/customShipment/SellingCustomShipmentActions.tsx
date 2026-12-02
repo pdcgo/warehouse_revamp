@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Field, HStack, Icon, IconButton, Menu, Portal, Stack } from "@chakra-ui/react";
 import { Ban, MoreHorizontal, Wallet } from "lucide-react";
@@ -8,6 +9,7 @@ import { rpcError } from "../../api/clients";
 import { useCanWrite } from "../team/TeamContext";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { FinancialAccountSelect } from "../../components/pickers/FinancialAccountSelect";
 import type { CustomShipment, SellingAction } from "./customShipments";
@@ -19,42 +21,38 @@ const LOOK: Record<SellingAction, { icon: LucideIcon; labelKey: string; slug: st
   cancel: { icon: Ban, labelKey: "customShipment.actions.cancel", slug: "cancel", danger: true },
 };
 
-// THE SELLING TEAM'S ACTS ON ITS PARCEL — the matrix in customShipments.ts `sellingActions`, read by the list's ⋯ and the
-// detail's header, as SellingTransferActions is for a transfer. Nothing renders when the status allows nothing, or while
-// the admin team monitors the team (the-admin-team-monitors-read-only). Picking and the handover are the warehouse's,
-// and never appear here. Each act is the owning team's RPC (CustomShipmentCostSet / CustomShipmentCancel, as the parcel's
-// `team_id`); a refusal says the server's sentence and the screen re-reads the parcel as it now is.
+// THE SELLING TEAM'S ACTS ON ITS PARCEL — the matrix in customShipments.ts `sellingActions`, read by the detail's header
+// (this component) and by the list rows' menu (`useSellingActItems`, #207), as SellingTransferActions is for a transfer.
+// Nothing is offered when the status allows nothing, or while the admin team monitors the team
+// (the-admin-team-monitors-read-only). Picking and the handover are the warehouse's, and never appear here. Each act is
+// the owning team's RPC (CustomShipmentCostSet / CustomShipmentCancel, as the parcel's `team_id`); a refusal says the
+// server's sentence and the screen re-reads the parcel as it now is.
 export function SellingCustomShipmentActions({
   shipment,
   variant,
 }: {
   shipment: CustomShipment;
-  /** `menu` — one ⋯ trigger (a list row, a phone header). `buttons` — labelled buttons (a desktop header). */
+  /** `menu` — one ⋯ trigger (a phone header). `buttons` — labelled buttons (a desktop header). */
   variant: "menu" | "buttons";
 }) {
   const { t } = useTranslation();
-  const [dialog, setDialog] = useState<"" | SellingAction>("");
-  const writable = useCanWrite();
-
-  const actions = sellingActions(shipment);
-  if (actions.length === 0 || !writable) return null;
-
-  const id = shipment.id.toString();
+  const { items, dialog } = useSellingActItems(shipment);
+  if (items.length === 0) return null;
 
   return (
     <>
       {variant === "buttons" ? (
         <HStack gap="2" wrap="wrap">
-          {actions.map((action) => (
+          {items.map((item) => (
             <Button
-              key={action}
+              key={item.id}
               variant="outline"
-              colorPalette={LOOK[action].danger ? "error" : undefined}
-              data-testid={`custom-shipment-action-${LOOK[action].slug}-${id}`}
-              onClick={() => setDialog(action)}
+              colorPalette={item.danger ? "error" : undefined}
+              data-testid={item.testId}
+              onClick={item.onSelect}
             >
-              <Icon as={LOOK[action].icon} boxSize="4" />
-              {t(LOOK[action].labelKey)}
+              <Icon as={item.icon} boxSize="4" />
+              {item.label}
             </Button>
           ))}
         </HStack>
@@ -65,7 +63,7 @@ export function SellingCustomShipmentActions({
               size="xs"
               variant="ghost"
               aria-label={t("customShipment.actions.menu")}
-              data-testid={`custom-shipment-actions-${id}`}
+              data-testid={`custom-shipment-actions-${shipment.id}`}
             >
               <Icon as={MoreHorizontal} boxSize="4" />
             </IconButton>
@@ -73,16 +71,16 @@ export function SellingCustomShipmentActions({
           <Portal>
             <Menu.Positioner>
               <Menu.Content>
-                {actions.map((action) => (
+                {items.map((item) => (
                   <Menu.Item
-                    key={action}
-                    value={action}
-                    color={LOOK[action].danger ? "error.fg" : undefined}
-                    data-testid={`custom-shipment-action-${LOOK[action].slug}-${id}`}
-                    onSelect={() => setDialog(action)}
+                    key={item.id}
+                    value={item.id}
+                    color={item.danger ? "error.fg" : undefined}
+                    data-testid={item.testId}
+                    onSelect={item.onSelect}
                   >
-                    <Icon as={LOOK[action].icon} boxSize="4" />
-                    {t(LOOK[action].labelKey)}
+                    <Icon as={item.icon} boxSize="4" />
+                    {item.label}
                   </Menu.Item>
                 ))}
               </Menu.Content>
@@ -91,11 +89,46 @@ export function SellingCustomShipmentActions({
         </Menu.Root>
       )}
 
-      {/* Mounted only while open, so each opening starts from the parcel as it is now. */}
-      {dialog === "editCost" && <EditCostDialog shipment={shipment} onClose={() => setDialog("")} />}
-      {dialog === "cancel" && <CancelDialog shipment={shipment} onClose={() => setDialog("")} />}
+      {dialog}
     </>
   );
+}
+
+/**
+ * The selling team's acts as row-menu items (`custom-shipment-action-<slug>-<id>`), and the dialog of the one picked —
+ * Ubah Ongkir, then Batalkan (risky: the row menu draws it last, red, after a rule). None while `enabled` is false (the
+ * warehouse's queue), the status allows none, or the team is monitored. The caller mounts `dialog` OUTSIDE anything that
+ * opens the parcel on a click (a dialog is portalled, but its clicks still bubble through React's tree).
+ */
+export function useSellingActItems(shipment: CustomShipment, enabled = true): { items: RowMenuItem[]; dialog: ReactNode } {
+  const { t } = useTranslation();
+  const [dialog, setDialog] = useState<"" | SellingAction>("");
+  const writable = useCanWrite();
+  const id = shipment.id.toString();
+
+  const items =
+    enabled && writable
+      ? sellingActions(shipment).map((action) => ({
+          id: action,
+          label: t(LOOK[action].labelKey),
+          icon: LOOK[action].icon,
+          danger: LOOK[action].danger,
+          testId: `custom-shipment-action-${LOOK[action].slug}-${id}`,
+          onSelect: () => setDialog(action),
+        }))
+      : [];
+  const close = () => setDialog("");
+
+  return {
+    items,
+    // Mounted only while open, so each opening starts from the parcel as it is now.
+    dialog: (
+      <>
+        {dialog === "editCost" && <EditCostDialog shipment={shipment} onClose={close} />}
+        {dialog === "cancel" && <CancelDialog shipment={shipment} onClose={close} />}
+      </>
+    ),
+  };
 }
 
 // The stored cost exactly (the-backend-never-rounds-money) — saving untouched never moves it.

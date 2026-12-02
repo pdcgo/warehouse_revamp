@@ -27,7 +27,7 @@ func TestPerf_RackHistory_ASamplesRecipient(t *testing.T) {
 	perfLedgerBackground(t, db)
 	// The background's accepted restocks carry no transaction (0); a real accepted restock carries its own — left at 0,
 	// every row's `ref` (refExpr) seq-scans them.
-	err := quiet.Exec(`UPDATE restocks SET transaction_id = id + 10000000 WHERE note = 'perf-bg'`).Error
+	err := quiet.Exec(`UPDATE restocks SET transaction_id = id + 10000000 WHERE payment_type = 'perf-bg'`).Error
 	if err != nil {
 		t.Fatalf("restock transactions: %v", err)
 	}

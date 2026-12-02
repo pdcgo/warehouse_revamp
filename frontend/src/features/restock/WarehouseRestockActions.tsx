@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -16,6 +17,8 @@ import { CourierCharge } from "./CourierCharge";
 import { keptPhoto, photoUploading } from "./doorPhoto";
 import type { DoorPhoto } from "./doorPhoto";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
+import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { fromHere } from "../../lib/cameFrom";
@@ -35,7 +38,7 @@ import { brokenQuantity } from "./summary";
 //   lost     → Sign for Box            the parcel turned up after all — the same restock, signed for as arrived
 //                                      (a-late-lost-box-is-signed-for-as-arrived)
 //   accepted → Print                   what the crew does right after counting it in — not a status change
-//              · Correct Received Count  on the restock's OWN page only (never a list row), for the receiving
+//              · Correct Received Count  on the restock's OWN page only (not on the list — see useWarehouseRestockRow), for the receiving
 //                                      warehouse's Owner or Admin and Root / the System Administrator
 //                                      (the-received-count-prototype-is-accepted) — Koreksi Jumlah Terima
 //   cancelled → nothing
@@ -70,24 +73,109 @@ const LOOK: Record<WarehouseAction, { icon: LucideIcon; labelKey: string; slug: 
   correctCount: { icon: ClipboardPen, labelKey: "receivedCount.action", slug: "correct-count" },
 };
 
+// THE LIST ROW'S ONE BUTTON (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208) — the
+// crew's next step for the restock's status; every other act is in the row's right-click menu (a phone block's ⋯):
+//
+//   ongoing  → [Tandai Tiba]     the menu: Tandai Tiba · Terima      (the box is signed for first)
+//   arrived  → [Terima]          the menu: Terima · Cetak
+//   accepted → [Cetak]           the menu: Cetak                      (labels go on right after the count)
+//   lost     → —                 the menu: Tandai Tiba               (a late box is the rare case)
+//
+// A monitor keeps Cetak only, as everywhere (monitoring-keeps-what-only-reads).
+const ROW_STEP: Partial<Record<RestockRequestStatus, WarehouseAction>> = {
+  [RestockRequestStatus.ONGOING]: "signForBox",
+  [RestockRequestStatus.ARRIVED]: "accept",
+  [RestockRequestStatus.ACCEPTED]: "labels",
+};
+
+/** Sign for Box, Accept and Print, run the same from the list row and the restock's own page. */
+function useDoorActs(request: RestockRequest) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [signing, setSigning] = useState(false);
+  const id = request.id.toString();
+
+  function run(action: Exclude<WarehouseAction, "correctCount">) {
+    switch (action) {
+      case "signForBox":
+        setSigning(true);
+        return;
+      case "accept":
+        // Accepting is COUNTING, placing and pricing — a form with sections, so it is a PAGE, not a dialog. It carries
+        // where it was opened, so Back and Terima return there — the list with its filters, or this restock's page
+        // (a-form-returns-where-it-was-opened).
+        navigate(`/inventories/restock/${id}/accept`, { state: fromHere(location) });
+        return;
+      case "labels":
+        // The labels' one address, with this restock on it (the-labels-have-one-address); Back returns where the labels
+        // were opened from, as Terima's does.
+        navigate(labelsPath([id]), { state: fromHere(location) });
+        return;
+    }
+  }
+
+  return { run, signing, endSigning: () => setSigning(false) };
+}
+
+/**
+ * A LIST ROW's acts: its one step button (or null), every act as a menu item — the button's own under its id + `-menu`,
+ * so a test opening the menu finds each once — and the Sign for Box dialog, which the caller mounts BESIDE the row.
+ */
+export function useWarehouseRestockRow(
+  request: RestockRequest,
+  teamId: bigint | undefined,
+): { title: string; items: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
+  const { t } = useTranslation();
+  const writable = useCanWrite();
+  const door = useDoorActs(request);
+  const id = request.id.toString();
+  const actions = warehouseActions(request.status).filter((action) => writable || action === "labels");
+  const wanted = ROW_STEP[request.status];
+  const step = wanted !== undefined && actions.includes(wanted) ? wanted : undefined;
+  const runRow = (action: WarehouseAction) => {
+    if (action !== "correctCount") door.run(action);
+  };
+
+  return {
+    title: t("restock.actions.rowMenuTitle", { id }),
+    items: actions.map((action) => ({
+      id: action,
+      label: t(LOOK[action].labelKey),
+      icon: LOOK[action].icon,
+      testId: `restock-action-${LOOK[action].slug}-${id}${action === step ? "-menu" : ""}`,
+      onSelect: () => runRow(action),
+    })),
+    step:
+      step === undefined ? null : (
+        <RowStepButton
+          icon={LOOK[step].icon}
+          label={t(LOOK[step].labelKey)}
+          fullLabel={t(LOOK[step].labelKey)}
+          testId={`restock-action-${LOOK[step].slug}-${id}`}
+          onClick={() => runRow(step)}
+        />
+      ),
+    dialog:
+      door.signing && teamId !== undefined ? <SignForBoxDialog request={request} teamId={teamId} onClose={door.endSigning} /> : null,
+  };
+}
+
 export interface WarehouseRestockActionsProps {
   request: RestockRequest;
   teamId: bigint;
   /**
-   * `row` — small labelled buttons for a list row (never more than two, so they stay inline). `buttons` — a desktop
-   * header. `menu` — one ⋯ trigger. `compact` — a phone header's, and a sticky bar's: each action its icon, past two all
-   * of them under ⋯ (a-phone-header-action-is-an-icon, CompactActions).
+   * `buttons` — a desktop header. `menu` — one ⋯ trigger. `compact` — a phone header's, and a sticky bar's: each action
+   * its icon, past two all of them under ⋯ (a-phone-header-action-is-an-icon, CompactActions). A LIST row is
+   * `useWarehouseRestockRow`'s.
    */
-  variant: "row" | "buttons" | "menu" | "compact";
+  variant: "buttons" | "menu" | "compact";
   /** Appended to every test id — the sticky bar's copy (`-sticky`), so a test finds each of the page's once. */
   idSuffix?: string;
 }
 
 export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "" }: WarehouseRestockActionsProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [signing, setSigning] = useState(false);
+  const door = useDoorActs(request);
   const [correcting, setCorrecting] = useState(false);
   const { current } = useTeam();
   const correct = useCorrectRestockReceivedCount();
@@ -114,25 +202,11 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
   const id = request.id.toString();
 
   function run(action: WarehouseAction) {
-    switch (action) {
-      case "signForBox":
-        setSigning(true);
-        return;
-      case "accept":
-        // Accepting is COUNTING, placing and pricing — a form with sections, so it is a PAGE, not a dialog. It carries
-        // where it was opened, so Back and Terima return there — the list with its filters, or this restock's page
-        // (a-form-returns-where-it-was-opened).
-        navigate(`/inventories/restock/${id}/accept`, { state: fromHere(location) });
-        return;
-      case "correctCount":
-        setCorrecting(true);
-        return;
-      case "labels":
-        // The labels' one address, with this restock on it (the-labels-have-one-address); Back returns where the labels
-        // were opened from, as Terima's does.
-        navigate(labelsPath([id]), { state: fromHere(location) });
-        return;
+    if (action === "correctCount") {
+      setCorrecting(true);
+      return;
     }
+    door.run(action);
   }
 
 
@@ -181,11 +255,10 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
           </Portal>
         </Menu.Root>
       ) : (
-        <HStack gap={variant === "row" ? "1" : "2"} justify="end" wrap="wrap">
+        <HStack gap="2" justify="end" wrap="wrap">
           {actions.map((action) => (
             <Button
               key={action}
-              size={variant === "row" ? "xs" : undefined}
               variant={LOOK[action].primary ? "solid" : "outline"}
               colorPalette={LOOK[action].primary ? "brand" : undefined}
               data-testid={`restock-action-${LOOK[action].slug}-${id}${idSuffix}`}
@@ -198,9 +271,7 @@ export function WarehouseRestockActions({ request, teamId, variant, idSuffix = "
         </HStack>
       )}
 
-      {signing && (
-        <SignForBoxDialog request={request} teamId={teamId} onClose={() => setSigning(false)} />
-      )}
+      {door.signing && <SignForBoxDialog request={request} teamId={teamId} onClose={door.endSigning} />}
 
       {correctable && (
         <CorrectReceivedCountDialog

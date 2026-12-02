@@ -4,12 +4,9 @@ import { Box, Flex, Span, Stack, Text } from "@chakra-ui/react";
 
 import type { WarehouseTransfer } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import type { ShipmentChannel } from "../../../gen/warehouse/shipment/v1/shipment_pb";
-import { useCanWrite } from "../../../features/team/TeamContext";
 import { TransferItemsCell } from "../../../features/warehouseTransfer/TransferItemsCell";
-import {
-  WarehouseTransferActions,
-  warehouseTransferActions,
-} from "../../../features/warehouseTransfer/WarehouseTransferActions";
+import { useWarehouseTransferRow } from "../../../features/warehouseTransfer/WarehouseTransferActions";
+import { RowMenuButton } from "../../../components/chrome/RowMenu";
 import { WarehouseTransferStatusBadge } from "../../../components/badges/WarehouseTransferStatusBadge";
 import { ShipmentChannelBadge } from "../../../components/badges/ShipmentChannelBadge";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
@@ -26,7 +23,7 @@ import { PRESSABLE } from "../../../lib/motion";
 //   [JNE] JNE7788990011                                           how the box is found at the door
 //   3 produk · 64 pcs                                             what is in it
 //   SKU-BERAS-5K +2 lainnya
-//                                                    [Proses]     the next act this side can do, named, at its foot —
+//                                                [Proses] [⋯]     the next act this side can do, named, at its foot —
 //                                                                 the desktop row's own WarehouseTransferActions, so it
 //                                                                 runs the same dialog and the same write
 export function WarehouseTransferBlock({
@@ -55,10 +52,10 @@ export function WarehouseTransferBlock({
   const id = transfer.id.toString();
   const stop = (e: MouseEvent) => e.stopPropagation();
   // Nothing to do while the admin team monitors (the-admin-team-monitors-read-only): no empty foot either.
-  const writable = useCanWrite();
-  const hasActs = writable && warehouseTransferActions(transfer.status, direction).length > 0;
+  const acts = useWarehouseTransferRow(transfer, teamId);
 
   return (
+    <>
     <Stack
       data-testid={`transfer-row-${id}`}
       borderWidth="1px"
@@ -122,11 +119,23 @@ export function WarehouseTransferBlock({
         <TransferItemsCell items={transfer.items} showPrices={false} />
       </Box>
 
-      {hasActs && (
-        <Flex justify="end" pt="1" onClick={stop}>
-          <WarehouseTransferActions transfer={transfer} teamId={teamId} variant="row" />
+      {/* The one step, then the ⋯ opening every act as a bottom sheet
+          (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). */}
+      {acts.items.length > 0 && (
+        <Flex justify="end" align="center" gap="1" pt="1" onClick={stop}>
+          {acts.step}
+          <RowMenuButton
+            title={acts.title}
+            items={acts.items}
+            label={t("warehouseTransfer.actions.menu")}
+            testId={`transfer-actions-${id}`}
+            menuTestId={`transfer-row-menu-${id}`}
+          />
         </Flex>
       )}
     </Stack>
+    {/* The act's dialog, BESIDE the block — a click in it never reaches the block's own tap. */}
+    {acts.dialog}
+    </>
   );
 }

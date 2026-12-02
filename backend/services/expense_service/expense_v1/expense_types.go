@@ -15,14 +15,25 @@ import (
 // flag are stated HERE, once — never a column a person sets, and never re-typed per handler: the create, the list's
 // totals, the daily statement and the Analytic fold all read typeInfoOf.
 //
-//	group        type                                   direction  capital  names a shop
-//	Iklan        ADS_MARKETPLACE, CONTENT_ENDORSE        out                  ADS_MARKETPLACE only
-//	Gaji         BASIC_SALARY, BONUS, CONTRIBUTIONS      out
-//	Operasional  ELECTRICITY … BANK_FEE, DISCREPANCY      out
-//	Lainnya      OUTSIDE_DEBT_PAID, OTHER_OUT             out
-//	             OUTSIDE_RECEIVABLE_RECEIVED, OTHER_IN    in
-//	             PRIVE                                   out        ✓
-//	             CAPITAL_DEPOSIT                         in         ✓
+//	group        type                                   direction  capital  names a shop      a warehouse records it
+//	Iklan        ADS_MARKETPLACE, CONTENT_ENDORSE        out                  ADS_MARKETPLACE   no
+//	Gaji         BASIC_SALARY, BONUS, CONTRIBUTIONS      out                                    yes
+//	             DAILY_WAGES                             out                                    yes
+//	Operasional  ELECTRICITY … BANK_FEE, DISCREPANCY      out                                    yes
+//	             RENT, PACKING_MATERIAL, TRANSPORT,      out                                    yes
+//	             REPAIRS
+//	Lainnya      OUTSIDE_DEBT_PAID, OTHER_OUT             out                                    yes
+//	             OUTSIDE_RECEIVABLE_RECEIVED, OTHER_IN    in                                     yes
+//	             PRIVE                                   out        ✓                           no
+//	             CAPITAL_DEPOSIT                         in         ✓                           no
+//
+// *Names a shop* is MAY since an-expense-names-a-shop-only-for-ads's 🔄 of 2026-11-30 (0 = no single shop); every other
+// type names none. *A warehouse records it* is a-warehouse-records-its-expenses — and the root team records the same
+// (the-root-team-manages-its-own-and-every-teams-money): Iklan and the capital pair are a selling team's alone
+// (sellingTypesRule, expense_create.go).
+// DAILY_WAGES and RENT … REPAIRS are five-types-for-a-warehouses-costs (backlog #175): the costs a warehouse runs on, in
+// the ONE list a selling team uses too — ordinary money out, so nothing below special-cases them. ELECTRICITY reads
+// *Listrik · air* since then (a label only — the same type).
 
 // typeInfo is one type's fixed facts.
 type typeInfo struct {
@@ -31,7 +42,8 @@ type typeInfo struct {
 	in bool
 	// capital: Prive / Setoran modal — the account's `capital` row, never an expense in the profit.
 	capital bool
-	// namesShop: the ONE type that names a shop, and must (an-expense-names-a-shop-only-for-ads, read per type).
+	// namesShop: the ONE type that may name a shop (an-expense-names-a-shop-only-for-ads, read per type — optional since
+	// its 🔄 of 2026-11-30); every other type names none.
 	namesShop bool
 }
 
@@ -42,6 +54,7 @@ var expenseTypes = map[expensev1.ExpenseType]typeInfo{
 	expensev1.ExpenseType_EXPENSE_TYPE_BASIC_SALARY:  {group: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL},
 	expensev1.ExpenseType_EXPENSE_TYPE_BONUS:         {group: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL},
 	expensev1.ExpenseType_EXPENSE_TYPE_CONTRIBUTIONS: {group: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL},
+	expensev1.ExpenseType_EXPENSE_TYPE_DAILY_WAGES:   {group: expensev1.ExpenseKind_EXPENSE_KIND_PAYROLL},
 
 	expensev1.ExpenseType_EXPENSE_TYPE_ELECTRICITY: {group: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
 	expensev1.ExpenseType_EXPENSE_TYPE_INTERNET:    {group: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
@@ -50,6 +63,11 @@ var expenseTypes = map[expensev1.ExpenseType]typeInfo{
 	expensev1.ExpenseType_EXPENSE_TYPE_EQUIPMENT:   {group: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
 	expensev1.ExpenseType_EXPENSE_TYPE_BANK_FEE:    {group: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
 	expensev1.ExpenseType_EXPENSE_TYPE_DISCREPANCY: {group: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
+	// five-types-for-a-warehouses-costs (backlog #175) — DAILY_WAGES sits under Gaji above.
+	expensev1.ExpenseType_EXPENSE_TYPE_RENT:             {group: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
+	expensev1.ExpenseType_EXPENSE_TYPE_PACKING_MATERIAL: {group: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
+	expensev1.ExpenseType_EXPENSE_TYPE_TRANSPORT:        {group: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
+	expensev1.ExpenseType_EXPENSE_TYPE_REPAIRS:          {group: expensev1.ExpenseKind_EXPENSE_KIND_OPERATIONAL},
 
 	expensev1.ExpenseType_EXPENSE_TYPE_OUTSIDE_DEBT_PAID:           {group: expensev1.ExpenseKind_EXPENSE_KIND_OTHER},
 	expensev1.ExpenseType_EXPENSE_TYPE_OUTSIDE_RECEIVABLE_RECEIVED: {group: expensev1.ExpenseKind_EXPENSE_KIND_OTHER, in: true},

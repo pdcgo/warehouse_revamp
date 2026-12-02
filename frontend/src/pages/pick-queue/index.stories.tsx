@@ -22,6 +22,7 @@ import { deadlineUrgency, hoursFromNow, orderDeadline } from "../../features/ord
 import { PrintReceiptsPage } from "../print-receipts/index";
 import { on110AsJnt } from "../print-receipts/stories/kit";
 import { PickQueuePage } from "./index";
+import { openRowMenu, openRowSheet } from "../../components/chrome/rowMenuStory";
 
 // THE WAREHOUSE'S ORDER LIST — /warehouse-orders, the old system's columns (`the-warehouse-row-is-the-old-systems-columns`),
 // live since its gaps were closed (`the-warehouse-order-list-is-accepted`).
@@ -31,16 +32,16 @@ import { PickQueuePage } from "./index";
 //   | Default / Mobile / WithoutTheMarks | the row, the phone's blocks, the layout without scaffolding |
 //   | EveryColumnSaysItsFact             | person + team, shop + ref, courier + resi, qty, dates       |
 //   | AnOverdueOrderTintsItsRow          | the deadline replaces the MP date's "ago", and late is loud |
-//   | TheTabsAreTheWarehousesSteps       | to confirm + confirmed + picked + handed over + all, counted |
+//   | TheTabsAreTheWarehousesSteps       | to confirm + confirmed + packed + handed over + all, counted |
 //   | CopyingDoesNotOpenTheOrder         | the ref and the resi copy without leaving the list          |
 //   | TheFiltersAreTheCrews              | search, date, team, marketplace, courier                    |
 //   | TheSellerFilterNarrowsTheRows      | picking a seller team leaves that team's orders only        |
 //   | FiltersLiveInTheUrl                | the tab and filters are read from, and written to, the URL  |
-//   | TheMenuNeverOffersPicked           | Dikonfirmasi only goes back — picked is the pick page's scan |
-//   | ChangeStepNeverOffersPicked        | the bulk Change Step leaves Sudah diambil out too            |
+//   | TheMenuNeverOffersPacked           | Dikonfirmasi only goes back — packed is the pick page's scan |
+//   | ChangeStepOffersPackedOnlyForced   | the bulk Change Step: no plain Dikemas, only Paksa Dikemas   |
 //   | GoingBackAsksForAReason            | the warning dialog, and its button waits for a reason        |
 //   | AForwardStepRunsForReal            | Perlu konfirmasi → Dikonfirmasi calls OrderStatusChange      |
-//   | HandoverScanCollectsAndChecks      | mass: a picked parcel is ready, a rescan does not double,    |
+//   | HandoverScanCollectsAndChecks      | mass: a packed parcel is ready, a rescan does not double,    |
 //   |                                    | another step is an error, the button hands over the ready    |
 //   | HandoverOneByOne                   | mass off: a good scan is handed over at once                 |
 //   | HandoverCountsPerCourier           | Per kurir: the good parcels per courier, most first; a wrong |
@@ -49,7 +50,7 @@ import { PickQueuePage } from "./index";
 //   | HandoverCountsOneByOne             | mass off: each parcel handed over at once is counted too     |
 //   | FindParcelSoundsAMatch             | a wrong label is not it; the right one is a match            |
 //   | TheActionsAreThereFromTheStart     | the bar is always there; tick-only actions wait for a tick   |
-//   | HandOverSkipsWhatIsNotPicked       | the bar's Hand Over skips what is not picked, and says so    |
+//   | HandOverSkipsWhatIsNotPacked       | the bar's Hand Over skips what is not packed, and says so    |
 //   | NothingMatchesSaysSoAndClears      | the empty hint, its Clear Filters, the pager still on screen |
 //   | ARowOpensThePickList               | the row's way in                                            |
 //   | ASellingTeamIsTurnedAway           | a seller has no shelves                                     |
@@ -57,7 +58,8 @@ import { PickQueuePage } from "./index";
 //   | CetakResiOpensThePrintPage         | the ticked rows land on the print page, in the list's order, |
 //   |                                    | read in one call; nothing printed or moved by the click      |
 //   | PrintLabelOpensThePrintPage…       | a row's Print Label: the print page with that one order      |
-//   | ScanLabelOpensItsPickPage …        | Scan Label: one live order opens its pick page (resi, ref)  |
+//   | ScanLabelOpensItsPickPage …        | Scan Label (a monitor's door since #182): one live order     |
+//   |                                    | opens its pick page (resi, ref)                              |
 //   | ScanLabelListsSeveralAndOpensNone  | two live orders on one label: both listed, none opened      |
 //   | ScanLabelSkipsACancelledTwin       | one live + one cancelled: the live one opens                |
 //   | ScanLabelNone… / …OnlyCancelled…   | the wrong sound's sentences; nothing opens                  |
@@ -67,7 +69,7 @@ import { PickQueuePage } from "./index";
 //   | TheReturnWarehouseLists… / Another… | the configured return warehouse's returns, and only those   |
 //   | Receive…                           | Receive a Return: accept page, force then it, done, not found |
 //   | AMonitorSeesNoWrites               | a monitoring team reads, prints and exports — never moves    |
-//   | Phone                              | the one-row header: three actions fold into ⋯                |
+//   | Phone                              | the one-row header: Kemas Pesanan pinned, two fold into ⋯     |
 
 const WAREHOUSE = teams[0]!; // Gudang Pusat (11)
 const SELLER = teams[1]!; // Toko Melati (12)
@@ -79,7 +81,7 @@ const OVERDUE = NEW_HERE.find((o) => {
   return deadline !== undefined && deadlineUrgency(hoursFromNow(deadline)) === "overdue";
 });
 const WITH_REF = NEW_HERE.find((o) => (o.orderExternalRefId ?? "") !== "")!;
-const PICKED_HERE = HERE.find((o) => o.status === OrderStatus.PICKED)!;
+const PACKED_HERE = HERE.find((o) => o.status === OrderStatus.PACKED)!;
 const PROCESSED_HERE = HERE.find((o) => o.status === OrderStatus.PROCESSED)!;
 const resiOf = (o: { receiptCode: string }) => o.receiptCode;
 const REF = WITH_REF.orderExternalRefId ?? "";
@@ -138,6 +140,19 @@ async function noRowOf(canvasElement: HTMLElement, id: bigint) {
   await waitFor(() =>
     expect(canvas.queryByTestId(`pick-queue-row-${id}`) ?? canvas.queryByTestId(`pick-queue-block-${id}`)).toBeNull(),
   );
+}
+
+/**
+ * A ROW'S MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) — the ⋯ at the desktop row's end (a
+ * right-click opens nothing of ours), or a phone block's ⋯ (the same items as a bottom sheet). Returns the open menu.
+ */
+async function openMenuOf(canvasElement: HTMLElement, id: bigint): Promise<HTMLElement> {
+  const row = await rowOf(canvasElement, id);
+  if (row.dataset.testid === `pick-queue-block-${id}`) {
+    return openRowSheet(within(row).getByTestId(`pick-queue-actions-${id}`), `pick-queue-row-menu-${id}`);
+  }
+
+  return (await openRowMenu(row, `pick-queue-row-menu-${id}`)).menu;
 }
 
 /**
@@ -339,30 +354,35 @@ export const TheSellerFilterNarrowsTheRows: Story = {
 };
 
 /**
- * THE MENU NEVER OFFERS SUDAH DIAMBIL (the-item-scans-live-on-the-page): a Dikonfirmasi order only goes back to the
- * queue from here — it is picked on its pick page, after every line is scanned exact, and Open Pick List is the way
- * there. No skip to the handover either, and no scan of its own on the list any more.
+ * THE MENU NEVER OFFERS DIKEMAS (the-item-scans-live-on-the-page): a Dikonfirmasi order only goes back to the
+ * queue from here — it is packed on its pick page, after every line is scanned exact, and the row's own click is the way
+ * there (Open Pick List left the menu with #208). No skip to the handover either, and no scan of its own on the list any
+ * more.
  */
-export const TheMenuNeverOffersPicked: Story = {
+export const TheMenuNeverOffersPacked: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, NEW_HERE[0]!.id);
 
     await userEvent.click(canvas.getByTestId("pick-tab-confirm"));
     await rowOf(canvasElement, PROCESSED_HERE.id);
-    await userEvent.click(canvas.getByTestId(`pick-queue-actions-${PROCESSED_HERE.id}`));
+    await openMenuOf(canvasElement, PROCESSED_HERE.id);
 
     const id = PROCESSED_HERE.id;
     await waitFor(() => expect(screen.getByTestId(`pick-queue-move-${id}-toConfirm`)).toBeVisible());
-    await expect(screen.getByTestId(`pick-queue-open-${id}`)).toBeVisible();
-    await expect(screen.queryByTestId(`pick-queue-move-${id}-picked`)).toBeNull();
+    await expect(screen.getByTestId(`pick-queue-print-${id}`)).toBeVisible();
+    await expect(screen.queryByTestId(`pick-queue-open-${id}`)).toBeNull();
+    await expect(screen.queryByTestId(`pick-queue-move-${id}-packed`)).toBeNull();
     await expect(screen.queryByTestId(`pick-queue-move-${id}-handover`)).toBeNull();
     await expect(screen.queryByTestId(`pick-queue-validate-${id}`)).toBeNull();
   },
 };
 
-/** …nor does the bulk Change Step: a ticked Dikonfirmasi order can only go back. */
-export const ChangeStepNeverOffersPicked: Story = {
+/**
+ * …and the bulk Change Step offers Dikemas only as PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-
+ * scanning): a ticked Dikonfirmasi order goes back, or is forced — never the plain move, which is the scan's.
+ */
+export const ChangeStepOffersPackedOnlyForced: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, NEW_HERE[0]!.id);
@@ -372,7 +392,8 @@ export const ChangeStepNeverOffersPicked: Story = {
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-move"));
 
     await waitFor(() => expect(screen.getByTestId("pick-queue-bulk-move-toConfirm")).toBeVisible());
-    await expect(screen.queryByTestId("pick-queue-bulk-move-picked")).toBeNull();
+    await expect(screen.getByTestId("pick-queue-bulk-force")).toBeVisible();
+    await expect(screen.queryByTestId("pick-queue-bulk-move-packed")).toBeNull();
   },
 };
 
@@ -384,13 +405,13 @@ export const GoingBackAsksForAReason: Story = {
 
     await userEvent.click(canvas.getByTestId("pick-tab-confirm"));
     await rowOf(canvasElement, PROCESSED_HERE.id);
-    await userEvent.click(canvas.getByTestId(`pick-queue-actions-${PROCESSED_HERE.id}`));
+    await openMenuOf(canvasElement, PROCESSED_HERE.id);
 
     const back = await screen.findByTestId(`pick-queue-move-${PROCESSED_HERE.id}-toConfirm`);
     await waitFor(() => expect(back).toBeVisible());
     await userEvent.click(back);
 
-    const confirm = await screen.findByTestId("step-back-confirm");
+    const confirm = await screen.findByTestId("step-back-confirm", {}, { timeout: 5000 });
     // Back goes to the queue — pending, Perlu konfirmasi (the-status-move-is-the-only-journey).
     await expect(within(await screen.findByTestId("step-back-dialog")).getByText("Back to To Confirm")).toBeInTheDocument();
     await expect(confirm).toBeDisabled();
@@ -402,11 +423,10 @@ export const GoingBackAsksForAReason: Story = {
 /** A move runs for real, through OrderStatusChange: Perlu konfirmasi → Dikonfirmasi. */
 export const AForwardStepRunsForReal: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     const order = NEW_HERE[0]!;
     await rowOf(canvasElement, order.id);
 
-    await userEvent.click(canvas.getByTestId(`pick-queue-actions-${order.id}`));
+    await openMenuOf(canvasElement, order.id);
     const item = await screen.findByTestId(`pick-queue-move-${order.id}-confirm`);
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
@@ -416,7 +436,7 @@ export const AForwardStepRunsForReal: Story = {
 };
 
 /**
- * THE HANDOVER SCAN, MASS MODE — a picked parcel is ready, the same label again does not double, a parcel
+ * THE HANDOVER SCAN, MASS MODE — a packed parcel is ready, the same label again does not double, a parcel
  * at another step is an error, and the button hands over what is ready (off while nothing is).
  */
 export const HandoverScanCollectsAndChecks: Story = {
@@ -431,14 +451,14 @@ export const HandoverScanCollectsAndChecks: Story = {
     await expect(submit).toBeDisabled();
 
     const scan = within(dialog).getByTestId("handover-scan");
-    await userEvent.type(scan, `${resiOf(PICKED_HERE)}{Enter}`, { delay: 10 });
+    await userEvent.type(scan, `${resiOf(PACKED_HERE)}{Enter}`, { delay: 10 });
     await waitFor(() =>
-      expect(within(dialog).getByTestId(`handover-entry-${resiOf(PICKED_HERE)}`)).toHaveAttribute("data-state", "ready"),
+      expect(within(dialog).getByTestId(`handover-entry-${resiOf(PACKED_HERE)}`)).toHaveAttribute("data-state", "ready"),
     );
 
     // The same label again — still one row.
-    await userEvent.type(scan, `${resiOf(PICKED_HERE)}{Enter}`, { delay: 10 });
-    await expect(within(dialog).getAllByTestId(`handover-entry-${resiOf(PICKED_HERE)}`)).toHaveLength(1);
+    await userEvent.type(scan, `${resiOf(PACKED_HERE)}{Enter}`, { delay: 10 });
+    await expect(within(dialog).getAllByTestId(`handover-entry-${resiOf(PACKED_HERE)}`)).toHaveLength(1);
 
     // A parcel still being picked (processed) — an error.
     await userEvent.type(scan, `${resiOf(PROCESSED_HERE)}{Enter}`, { delay: 10 });
@@ -449,7 +469,7 @@ export const HandoverScanCollectsAndChecks: Story = {
     await expect(submit).toBeEnabled();
     await userEvent.click(submit);
     await waitFor(() =>
-      expect(within(dialog).getByTestId(`handover-entry-${resiOf(PICKED_HERE)}`)).toHaveAttribute("data-state", "handedOver"),
+      expect(within(dialog).getByTestId(`handover-entry-${resiOf(PACKED_HERE)}`)).toHaveAttribute("data-state", "handedOver"),
     );
   },
 };
@@ -462,15 +482,15 @@ export const HandoverOneByOne: Story = {
     await headerAction(canvasElement, "warehouse-orders-handover");
     const dialog = await screen.findByTestId("handover-dialog");
 
-    await userEvent.type(within(dialog).getByTestId("handover-scan"), `${resiOf(PICKED_HERE)}{Enter}`, { delay: 10 });
+    await userEvent.type(within(dialog).getByTestId("handover-scan"), `${resiOf(PACKED_HERE)}{Enter}`, { delay: 10 });
     await waitFor(() =>
-      expect(within(dialog).getByTestId(`handover-entry-${resiOf(PICKED_HERE)}`)).toHaveAttribute("data-state", "handedOver"),
+      expect(within(dialog).getByTestId(`handover-entry-${resiOf(PACKED_HERE)}`)).toHaveAttribute("data-state", "handedOver"),
     );
     await expect(within(dialog).queryByTestId("handover-submit")).toBeNull();
-    await expect(labelScanScenario.searches).toContain(resiOf(PICKED_HERE));
+    await expect(labelScanScenario.searches).toContain(resiOf(PACKED_HERE));
     await expect(statusChangeScenario.calls.at(-1)).toEqual({
       teamId: WAREHOUSE.id,
-      orderIds: [PICKED_HERE.id],
+      orderIds: [PACKED_HERE.id],
       to: OrderStatus.SHIPPING,
     });
   },
@@ -478,8 +498,8 @@ export const HandoverOneByOne: Story = {
 
 // ── Per kurir (the-print-page-and-the-courier-count-prototype-is-accepted) ──────────────────────────────────────────
 //
-// The parcels: 105 and 111 are Sudah diambil with JNE (91); 102 (SiCepat, 93) and 110 (J&T, 92 — on110AsJnt) are read
-// Sudah diambil for these stories; 103 is Dikonfirmasi — a wrong step at the handover.
+// The parcels: 105 and 111 are Dikemas with JNE (91); 102 (SiCepat, 93) and 110 (J&T, 92 — on110AsJnt) are read
+// Dikemas for these stories; 103 is Dikonfirmasi — a wrong step at the handover.
 
 const resiOfId = (id: bigint) => orders.find((o) => o.id === id)!.receiptCode;
 
@@ -503,7 +523,7 @@ function countsOf(dialog: ReturnType<typeof within>): [string, string][] {
     .map((el) => [el.getAttribute("data-testid")!.replace("handover-courier-count-", ""), el.getAttribute("data-count")!]);
 }
 
-/** Mass pickup on, the four Sudah diambil parcels scanned, then 103 (a wrong step) and 105 again. */
+/** Mass pickup on, the four Dikemas parcels scanned, then 103 (a wrong step) and 105 again. */
 async function scanTheFour(canvasElement: HTMLElement) {
   const dialog = await openHandover(canvasElement, true);
 
@@ -523,9 +543,9 @@ async function scanTheFour(canvasElement: HTMLElement) {
   return dialog;
 }
 
-const THE_FOUR_PICKED = () => {
-  withOrderStatus(102n, OrderStatus.PICKED)();
-  withOrderStatus(110n, OrderStatus.PICKED)();
+const THE_FOUR_PACKED = () => {
+  withOrderStatus(102n, OrderStatus.PACKED)();
+  withOrderStatus(110n, OrderStatus.PACKED)();
   return on110AsJnt();
 };
 
@@ -536,7 +556,7 @@ const THE_FOUR_PICKED = () => {
  * (scanning-is-the-crews-hands).
  */
 export const HandoverCountsPerCourier: Story = {
-  beforeEach: THE_FOUR_PICKED,
+  beforeEach: THE_FOUR_PACKED,
   play: async ({ canvasElement }) => {
     const dialog = await scanTheFour(canvasElement);
 
@@ -553,7 +573,7 @@ export const HandoverCountsPerCourier: Story = {
 
 /** Handed over, the counts stay — they are what the crew reads out to the drivers as the van fills. */
 export const HandoverCountsStayAfterHandOver: Story = {
-  beforeEach: THE_FOUR_PICKED,
+  beforeEach: THE_FOUR_PACKED,
   play: async ({ canvasElement }) => {
     const dialog = await scanTheFour(canvasElement);
 
@@ -572,7 +592,7 @@ export const HandoverCountsStayAfterHandOver: Story = {
 
 /** Mass pickup off: each good scan is handed over at once, and counted as it goes. */
 export const HandoverCountsOneByOne: Story = {
-  beforeEach: withOrderStatus(102n, OrderStatus.PICKED),
+  beforeEach: withOrderStatus(102n, OrderStatus.PACKED),
   play: async ({ canvasElement }) => {
     const dialog = await openHandover(canvasElement, false);
 
@@ -597,21 +617,21 @@ export const FindParcelSoundsAMatch: Story = {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, NEW_HERE[0]!.id);
 
-    await userEvent.click(canvas.getByTestId("pick-tab-picked"));
-    await rowOf(canvasElement, PICKED_HERE.id);
-    await userEvent.click(canvas.getByTestId(`pick-queue-actions-${PICKED_HERE.id}`));
+    await userEvent.click(canvas.getByTestId("pick-tab-packed"));
+    await rowOf(canvasElement, PACKED_HERE.id);
+    await openMenuOf(canvasElement, PACKED_HERE.id);
 
-    const item = await screen.findByTestId(`pick-queue-find-${PICKED_HERE.id}`);
+    const item = await screen.findByTestId(`pick-queue-find-${PACKED_HERE.id}`);
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
 
-    const dialog = await screen.findByTestId("find-parcel-dialog");
+    const dialog = await screen.findByTestId("find-parcel-dialog", {}, { timeout: 5000 });
     const scan = within(dialog).getByTestId("find-parcel-scan");
 
     await userEvent.type(scan, "NOT-THIS-ONE{Enter}", { delay: 10 });
     await waitFor(() => expect(within(dialog).getByTestId("find-parcel-result")).toHaveAttribute("data-match", "false"));
 
-    await userEvent.type(scan, `${resiOf(PICKED_HERE)}{Enter}`, { delay: 10 });
+    await userEvent.type(scan, `${resiOf(PACKED_HERE)}{Enter}`, { delay: 10 });
     await waitFor(() => expect(within(dialog).getByTestId("find-parcel-result")).toHaveAttribute("data-match", "true"));
   },
 };
@@ -643,16 +663,16 @@ export const TheActionsAreThereFromTheStart: Story = {
 };
 
 /**
- * HAND OVER TAKES THE PICKED ONLY — a ticked order still waiting to be confirmed is skipped, and the toast says it is
- * not picked yet (the handover is picked → shipping, one-status-change-for-every-plain-move).
+ * HAND OVER TAKES THE PACKED ONLY — a ticked order still waiting to be confirmed is skipped, and the toast says it is
+ * not packed yet (the handover is packed → shipping, one-status-change-for-every-plain-move).
  */
-export const HandOverSkipsWhatIsNotPicked: Story = {
+export const HandOverSkipsWhatIsNotPacked: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await tick(canvasElement, NEW_HERE[0]!.id);
 
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-handover"));
-    await expect((await screen.findAllByText("1 not picked yet — skipped")).length).toBeGreaterThan(0);
+    await expect((await screen.findAllByText("1 not packed yet — skipped")).length).toBeGreaterThan(0);
   },
 };
 
@@ -808,7 +828,7 @@ export const PrintLabelOpensThePrintPageWithItsOrder: Story = {
     const open = spyOn(window, "open").mockReturnValue(null);
 
     await rowOf(canvasElement, order.id);
-    await userEvent.click(canvas.getByTestId(`pick-queue-actions-${order.id}`));
+    await openMenuOf(canvasElement, order.id);
     const item = await screen.findByTestId(`pick-queue-print-${order.id}`);
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
@@ -842,6 +862,16 @@ export const PrintLabelOpensThePrintPageWithItsOrder: Story = {
 //
 // The crew scans a parcel's label from the list's header; the code is asked of the server among this warehouse's orders.
 
+/**
+ * SCAN LABEL IS A MONITORING TEAM'S DOOR since #182 (the-pick-station-prototype-is-accepted: a writer's is Kemas Pesanan,
+ * ./stories/PickStation.stories.tsx) — so these stories stand in front of the list as one: it opens an order's pick page
+ * to read.
+ */
+const asMonitorHere = () => {
+  asAdminTeam()();
+  asTeam(WAREHOUSE.id)();
+};
+
 /** Opens Scan Label and answers its field — focused, as a scanner needs it. */
 async function openScanLabel(canvasElement: HTMLElement) {
   await rowOf(canvasElement, NEW_HERE[0]!.id);
@@ -861,6 +891,7 @@ async function scan(input: HTMLElement, code: string) {
 
 /** ONE LIVE ORDER OPENS ITS PICK PAGE — by its tracking number, asked of the server. */
 export const ScanLabelOpensItsPickPage: Story = {
+  beforeEach: asMonitorHere,
   play: async ({ canvasElement }) => {
     const input = await openScanLabel(canvasElement);
     await scan(input, resiOf(PROCESSED_HERE));
@@ -873,6 +904,7 @@ export const ScanLabelOpensItsPickPage: Story = {
 
 /** …and by the label's other barcode, the marketplace ref (a-label-scan-reads-the-ref-or-the-receipt), in any case. */
 export const ScanLabelOpensItsPickPageByTheRef: Story = {
+  beforeEach: asMonitorHere,
   play: async ({ canvasElement }) => {
     const input = await openScanLabel(canvasElement);
     await scan(input, REF.toLowerCase());
@@ -886,7 +918,7 @@ export const ScanLabelOpensItsPickPageByTheRef: Story = {
  * what tells them apart and a warning to ask, and nothing opens — until the crew opens the one it was told to.
  */
 export const ScanLabelListsSeveralAndOpensNone: Story = {
-  beforeEach: withSharedLabel("SPX-TWIN-1", 103n, 104n),
+  beforeEach: [asMonitorHere, withSharedLabel("SPX-TWIN-1", 103n, 104n)],
   play: async ({ canvasElement }) => {
     const input = await openScanLabel(canvasElement);
     await scan(input, "SPX-TWIN-1");
@@ -905,7 +937,7 @@ export const ScanLabelListsSeveralAndOpensNone: Story = {
 
 /** ONE LIVE AND ONE CANCELLED: the cancelled twin is skipped, so the live order opens straight away. */
 export const ScanLabelSkipsACancelledTwin: Story = {
-  beforeEach: [withSharedLabel("SPX-TWIN-2", 103n, 104n), withOrderStatus(104n, OrderStatus.CANCEL)],
+  beforeEach: [asMonitorHere, withSharedLabel("SPX-TWIN-2", 103n, 104n), withOrderStatus(104n, OrderStatus.CANCEL)],
   play: async ({ canvasElement }) => {
     const input = await openScanLabel(canvasElement);
     await scan(input, "SPX-TWIN-2");
@@ -916,6 +948,7 @@ export const ScanLabelSkipsACancelledTwin: Story = {
 
 /** NONE — a label of no order of this warehouse (another building's included): the wrong sound and a sentence. */
 export const ScanLabelNoneSaysSo: Story = {
+  beforeEach: asMonitorHere,
   play: async ({ canvasElement }) => {
     const elsewhere = orders.find((o) => o.warehouseId !== WAREHOUSE.id)!;
     const input = await openScanLabel(canvasElement);
@@ -934,7 +967,7 @@ export const ScanLabelNoneSaysSo: Story = {
 
 /** ONLY A CANCELLED ORDER carries it — nothing to pick, and nothing opens. */
 export const ScanLabelOnlyCancelledSaysSo: Story = {
-  beforeEach: [withSharedLabel("SPX-GONE-1", 104n), withOrderStatus(104n, OrderStatus.CANCEL)],
+  beforeEach: [asMonitorHere, withSharedLabel("SPX-GONE-1", 104n), withOrderStatus(104n, OrderStatus.CANCEL)],
   play: async ({ canvasElement }) => {
     const input = await openScanLabel(canvasElement);
     await scan(input, "SPX-GONE-1");
@@ -948,7 +981,7 @@ export const ScanLabelOnlyCancelledSaysSo: Story = {
 
 // ── The handover's server lookup (two-orders-on-one-label-are-shown-not-chosen) ────────────────────────────────────
 
-/** SEVERAL PICKED ORDERS ON ONE LABEL: the entry names every one, and NONE is handed over. */
+/** SEVERAL PACKED ORDERS ON ONE LABEL: the entry names every one, and NONE is handed over. */
 export const HandoverShowsSeveralAndHandsNone: Story = {
   beforeEach: withSharedLabel("SPX-TWIN-3", 105n, 111n),
   play: async ({ canvasElement }) => {
@@ -963,7 +996,7 @@ export const HandoverShowsSeveralAndHandsNone: Story = {
   },
 };
 
-/** …and a CANCELLED twin is skipped: the one live, picked order is handed over. */
+/** …and a CANCELLED twin is skipped: the one live, packed order is handed over. */
 export const HandoverSkipsACancelledTwin: Story = {
   beforeEach: [withSharedLabel("SPX-TWIN-4", 105n, 104n), withOrderStatus(104n, OrderStatus.CANCEL)],
   play: async ({ canvasElement }) => {
@@ -1012,7 +1045,7 @@ export const TheReturnsTabListsBoth: Story = {
     await expect(order).toEqual([
       "pick-tab-toConfirm",
       "pick-tab-confirm",
-      "pick-tab-picked",
+      "pick-tab-packed",
       "pick-tab-handover",
       "pick-tab-return",
       "pick-tab-all",
@@ -1203,19 +1236,20 @@ export const AMonitorSeesNoWrites: Story = {
     await expect(canvas.getByTestId("pick-queue-bulk-print")).toBeInTheDocument();
     await expect(canvas.getByTestId("pick-queue-bulk-export")).toBeEnabled();
 
-    // A to-confirm row's menu: no Move to Confirmed, only what reads.
+    // A to-confirm row: no Konfirmasi button, and its menu has no Move to Confirmed — only what reads.
     const order = NEW_HERE[0]!;
-    await userEvent.click(canvas.getByTestId(`pick-queue-actions-${order.id}`));
-    await waitFor(() => expect(screen.getByTestId(`pick-queue-open-${order.id}`)).toBeVisible());
+    await expect(canvas.queryByTestId(`pick-queue-step-${order.id}`)).toBeNull();
+    await openMenuOf(canvasElement, order.id);
+    await waitFor(() => expect(screen.getByTestId(`pick-queue-print-${order.id}`)).toBeVisible());
     await expect(screen.queryByTestId(`pick-queue-move-${order.id}-confirm`)).toBeNull();
     await expect(screen.queryAllByTestId(new RegExp(`^pick-queue-move-${order.id}-`))).toHaveLength(0);
   },
 };
 
 /**
- * ON A PHONE the header stays one row: the title, the team, then Scan Label as its own icon — pinned, the crew's action on
- * almost every order (scan-label-stays-an-icon-on-a-phone) — and one ⋯ holding Scan Handover and Receive a Return by name
- * (a-phone-header-action-is-an-icon).
+ * ON A PHONE the header stays one row: the title, the team, then Kemas Pesanan as its own icon — pinned, the crew's action
+ * on almost every order (scan-label-stays-an-icon-on-a-phone, its 🔄: the pinned icon is Kemas Pesanan since #182) — and
+ * one ⋯ holding Scan Handover and Receive a Return by name (a-phone-header-action-is-an-icon).
  */
 export const Phone: Story = {
   globals: { viewport: { value: "mobile2" } },
@@ -1226,7 +1260,7 @@ export const Phone: Story = {
     const menu = canvas.queryByTestId("warehouse-orders-actions");
     // The runner's canvas decides the shell: on a desktop-width canvas the header keeps its labelled buttons.
     if (!menu) {
-      await expect(canvas.getByTestId("warehouse-orders-scan-label")).toHaveTextContent("Scan Label");
+      await expect(canvas.getByTestId("warehouse-orders-pick-station")).toHaveTextContent("Pack Orders");
       return;
     }
 
@@ -1237,9 +1271,9 @@ export const Phone: Story = {
     };
     await expect(Math.abs(centre(title) - centre(menu))).toBeLessThan(8);
 
-    // Scan Label is an icon on the title's row, named for a screen reader — not a line of the menu.
-    const scan = canvas.getByTestId("warehouse-orders-scan-label");
-    await expect(scan).toHaveAttribute("aria-label", "Scan Label");
+    // Kemas Pesanan is an icon on the title's row, named for a screen reader — not a line of the menu.
+    const scan = canvas.getByTestId("warehouse-orders-pick-station");
+    await expect(scan).toHaveAttribute("aria-label", "Pack Orders");
     await expect(Math.abs(centre(title) - centre(scan))).toBeLessThan(8);
 
     await userEvent.click(menu);

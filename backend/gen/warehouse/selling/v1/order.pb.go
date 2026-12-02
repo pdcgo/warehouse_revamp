@@ -30,7 +30,8 @@ const (
 //
 // The numbers 1, 2, 3, 5 and 6 are kept from the old six, so an old value still means the status its
 // rows were migrated to (00015): placed→pending, confirmed→processed, cancelled→cancel, packed→picked,
-// shipped→shipping. Old picking (4) became processed, and is reserved.
+// shipped→shipping. Old picking (4) became processed, and is reserved. 5 took its old name back in selling 00057
+// (the-picked-status-is-renamed-packed-inside-too): picked→packed, so ORDER_STATUS_PICKED is the reserved name now.
 type OrderStatus int32
 
 const (
@@ -41,8 +42,8 @@ const (
 	OrderStatus_ORDER_STATUS_PROCESSED OrderStatus = 2
 	// Called off by the selling team, from pending only. Terminal.
 	OrderStatus_ORDER_STATUS_CANCEL OrderStatus = 3
-	// The warehouse set it picked: done, waiting for the handover.
-	OrderStatus_ORDER_STATUS_PICKED OrderStatus = 5
+	// The warehouse set it packed (Dikemas): every good scanned and packed, waiting for the handover.
+	OrderStatus_ORDER_STATUS_PACKED OrderStatus = 5
 	// Handed to the courier, by the warehouse's handover scan.
 	OrderStatus_ORDER_STATUS_SHIPPING OrderStatus = 6
 	// Customer service saw it moving on the platform.
@@ -65,7 +66,7 @@ var (
 		1:  "ORDER_STATUS_PENDING",
 		2:  "ORDER_STATUS_PROCESSED",
 		3:  "ORDER_STATUS_CANCEL",
-		5:  "ORDER_STATUS_PICKED",
+		5:  "ORDER_STATUS_PACKED",
 		6:  "ORDER_STATUS_SHIPPING",
 		7:  "ORDER_STATUS_SHIPPED",
 		8:  "ORDER_STATUS_COMPLETED",
@@ -79,7 +80,7 @@ var (
 		"ORDER_STATUS_PENDING":          1,
 		"ORDER_STATUS_PROCESSED":        2,
 		"ORDER_STATUS_CANCEL":           3,
-		"ORDER_STATUS_PICKED":           5,
+		"ORDER_STATUS_PACKED":           5,
 		"ORDER_STATUS_SHIPPING":         6,
 		"ORDER_STATUS_SHIPPED":          7,
 		"ORDER_STATUS_COMPLETED":        8,
@@ -181,10 +182,11 @@ const (
 	OrderDateField_ORDER_DATE_FIELD_PLATFORM_CREATED OrderDateField = 2
 	// THE FIRST TIME THE ORDER ENTERED A STATUS (the-order-list-filters-by-seven-dates), read from its timeline — an
 	// order bounced back into Diproses keeps the day it was first processed. An order that never entered the status
-	// matches no window. The five statuses a person asks "when" about: Diproses, Sudah diambil, Sudah diserahkan,
+	// matches no window. The five statuses a person asks "when" about: Diproses, Dikemas, Sudah diserahkan,
 	// Selesai, Retur. The rest are not offered, and are not here.
 	OrderDateField_ORDER_DATE_FIELD_ENTERED_PROCESSED OrderDateField = 3
-	OrderDateField_ORDER_DATE_FIELD_ENTERED_PICKED    OrderDateField = 4
+	// Entered `packed` (the-picked-status-is-renamed-packed-inside-too — was ENTERED_PICKED, same number).
+	OrderDateField_ORDER_DATE_FIELD_ENTERED_PACKED    OrderDateField = 4
 	OrderDateField_ORDER_DATE_FIELD_ENTERED_SHIPPING  OrderDateField = 5
 	OrderDateField_ORDER_DATE_FIELD_ENTERED_COMPLETED OrderDateField = 6
 	OrderDateField_ORDER_DATE_FIELD_ENTERED_RETURN    OrderDateField = 7
@@ -197,7 +199,7 @@ var (
 		1: "ORDER_DATE_FIELD_CREATED",
 		2: "ORDER_DATE_FIELD_PLATFORM_CREATED",
 		3: "ORDER_DATE_FIELD_ENTERED_PROCESSED",
-		4: "ORDER_DATE_FIELD_ENTERED_PICKED",
+		4: "ORDER_DATE_FIELD_ENTERED_PACKED",
 		5: "ORDER_DATE_FIELD_ENTERED_SHIPPING",
 		6: "ORDER_DATE_FIELD_ENTERED_COMPLETED",
 		7: "ORDER_DATE_FIELD_ENTERED_RETURN",
@@ -207,7 +209,7 @@ var (
 		"ORDER_DATE_FIELD_CREATED":           1,
 		"ORDER_DATE_FIELD_PLATFORM_CREATED":  2,
 		"ORDER_DATE_FIELD_ENTERED_PROCESSED": 3,
-		"ORDER_DATE_FIELD_ENTERED_PICKED":    4,
+		"ORDER_DATE_FIELD_ENTERED_PACKED":    4,
 		"ORDER_DATE_FIELD_ENTERED_SHIPPING":  5,
 		"ORDER_DATE_FIELD_ENTERED_COMPLETED": 6,
 		"ORDER_DATE_FIELD_ENTERED_RETURN":    7,
@@ -721,7 +723,11 @@ type OrderTimelineLog struct {
 	// THIS ROW'S ACTOR WAS AN OVERRIDE — Root or the System Administrator wrote it inside a team they hold no role in (an-override-is-stamped-in-every-service);
 	// the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
 	// From `order_timeline_logs.is_override`; false when no person is recorded.
-	IsOverride    bool `protobuf:"varint,8,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	IsOverride bool `protobuf:"varint,8,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	// THE MOVE WAS FORCED, NO SCAN (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a mark*) — a
+	// warehouse's *Paksa Dikemas*: `processed → packed` without the item scan. From `order_timeline_logs.forced`; true only
+	// on such a `packed` row, false on every other.
+	Forced        bool `protobuf:"varint,9,opt,name=forced,proto3" json:"forced,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -808,6 +814,13 @@ func (x *OrderTimelineLog) GetAcceptingWarehouseId() uint64 {
 func (x *OrderTimelineLog) GetIsOverride() bool {
 	if x != nil {
 		return x.IsOverride
+	}
+	return false
+}
+
+func (x *OrderTimelineLog) GetForced() bool {
+	if x != nil {
+		return x.Forced
 	}
 	return false
 }
@@ -1321,10 +1334,10 @@ type Order struct {
 	IsOverride bool `protobuf:"varint,39,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
 	// CETAK ULANG LABEL (a-changed-label-asks-the-warehouse-to-reprint): the seller changed the resi or the label file
 	// (OrderReceiptUpdate) AFTER the warehouse last printed this order's label on the print page (OrderLabels with
-	// `record_print`), and the parcel is still in the building — pending, processed or picked. True until the label is
+	// `record_print`), and the parcel is still in the building — pending, processed or packed. True until the label is
 	// printed again. Computed from two stamps on the row:
 	//
-	//	label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN (pending, processed, picked)
+	//	label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN (pending, processed, packed)
 	//
 	// A change before any print marks nothing (the first print takes the new label), and nothing is marked from shipping
 	// on. A marked order is not handed over (a-parcel-marked-for-reprint-is-not-handed-over).
@@ -3178,7 +3191,12 @@ type OrderStatusChangeRequest struct {
 	// are refused here.
 	To OrderStatus `protobuf:"varint,3,opt,name=to,proto3,enum=warehouse.selling.v1.OrderStatus" json:"to,omitempty"`
 	// Why: required for a move back to pending, and written to the order's history with the move.
-	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	Note string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	// PAKSA DIKEMAS — the move made WITHOUT the item scan (a-warehouse-may-force-an-order-to-picked-without-scanning, its
+	// 🔄 *Stored as a mark*): allowed ONLY for the order's warehouse moving `processed → packed`; any other move, or the
+	// selling side, is refused per order in words. Kept on the move's timeline row (`OrderTimelineLog.forced`), so the
+	// history reads *dipaksa, tanpa scan* with who. A batch with it marks every order it moves.
+	Forced        bool `protobuf:"varint,5,opt,name=forced,proto3" json:"forced,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3241,6 +3259,13 @@ func (x *OrderStatusChangeRequest) GetNote() string {
 	return ""
 }
 
+func (x *OrderStatusChangeRequest) GetForced() bool {
+	if x != nil {
+		return x.Forced
+	}
+	return false
+}
+
 type OrderStatusChangeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// One per requested order, in the order sent.
@@ -3286,7 +3311,7 @@ func (x *OrderStatusChangeResponse) GetResults() []*OrderStatusChangeResult {
 	return nil
 }
 
-// One order's outcome. A refusal never blocks the rest: 30 scanned, 28 moved, 2 "not picked yet".
+// One order's outcome. A refusal never blocks the rest: 30 scanned, 28 moved, 2 "not packed yet".
 type OrderStatusChangeResult struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	OrderId uint64                 `protobuf:"varint,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
@@ -6532,11 +6557,169 @@ func (x *OrderPrintByIdsResponse) GetOrders() []*OrderPrint {
 	return nil
 }
 
+type OrderRefsByIdsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The selling team — the scope. Only ITS orders (`orders.team_id`) are answered, as the settlement list holds only
+	// its own accounts.
+	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// The orders on the page, in the list's order. 1 to 200 — the largest page OrderSettlementList answers
+	// (CommonPagination's limit) — and that cap is what bounds the answer (the HARD RULE 9 exemption: a detail read of the
+	// asked orders, never a growing list).
+	OrderIds      []uint64 `protobuf:"varint,2,rep,packed,name=order_ids,json=orderIds,proto3" json:"order_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderRefsByIdsRequest) Reset() {
+	*x = OrderRefsByIdsRequest{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderRefsByIdsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderRefsByIdsRequest) ProtoMessage() {}
+
+func (x *OrderRefsByIdsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderRefsByIdsRequest.ProtoReflect.Descriptor instead.
+func (*OrderRefsByIdsRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *OrderRefsByIdsRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *OrderRefsByIdsRequest) GetOrderIds() []uint64 {
+	if x != nil {
+		return x.OrderIds
+	}
+	return nil
+}
+
+// One asked order and its marketplace reference.
+type OrderRef struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	OrderId uint64                 `protobuf:"varint,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// `Order.order_external_ref_id` as it is now; "" for an order placed before the ref was required
+	// (an-order-ref-is-required-by-the-rpc) — the screen then reads it as the order list's row does.
+	OrderExternalRefId string `protobuf:"bytes,2,opt,name=order_external_ref_id,json=orderExternalRefId,proto3" json:"order_external_ref_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *OrderRef) Reset() {
+	*x = OrderRef{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderRef) ProtoMessage() {}
+
+func (x *OrderRef) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderRef.ProtoReflect.Descriptor instead.
+func (*OrderRef) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *OrderRef) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *OrderRef) GetOrderExternalRefId() string {
+	if x != nil {
+		return x.OrderExternalRefId
+	}
+	return ""
+}
+
+type OrderRefsByIdsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The asked orders of the team, in the asked order. Another team's order, or no such order, is simply absent — the
+	// two read alike, so ids cannot be probed.
+	Refs          []*OrderRef `protobuf:"bytes,1,rep,name=refs,proto3" json:"refs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderRefsByIdsResponse) Reset() {
+	*x = OrderRefsByIdsResponse{}
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderRefsByIdsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderRefsByIdsResponse) ProtoMessage() {}
+
+func (x *OrderRefsByIdsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_selling_v1_order_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderRefsByIdsResponse.ProtoReflect.Descriptor instead.
+func (*OrderRefsByIdsResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_selling_v1_order_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *OrderRefsByIdsResponse) GetRefs() []*OrderRef {
+	if x != nil {
+		return x.Refs
+	}
+	return nil
+}
+
 var File_warehouse_selling_v1_order_proto protoreflect.FileDescriptor
 
 const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\n" +
-	" warehouse/selling/v1/order.proto\x12\x14warehouse.selling.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\x1a$warehouse/selling/v1/order_tag.proto\"\xc8\x02\n" +
+	" warehouse/selling/v1/order.proto\x12\x14warehouse.selling.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\x1a$warehouse/selling/v1/order_tag.proto\"\xe0\x02\n" +
 	"\x10OrderTimelineLog\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x129\n" +
 	"\x06status\x18\x02 \x01(\x0e2!.warehouse.selling.v1.OrderStatusR\x06status\x12\x12\n" +
@@ -6546,7 +6729,8 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x0fcreated_at_unix\x18\x06 \x01(\x03R\rcreatedAtUnix\x124\n" +
 	"\x16accepting_warehouse_id\x18\a \x01(\x04R\x14acceptingWarehouseId\x12\x1f\n" +
 	"\vis_override\x18\b \x01(\bR\n" +
-	"isOverride\"\x95\x03\n" +
+	"isOverride\x12\x16\n" +
+	"\x06forced\x18\t \x01(\bR\x06forced\"\x95\x03\n" +
 	"\tOrderItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12&\n" +
 	"\n" +
@@ -6750,13 +6934,14 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
 	"\x04step\x18\x03 \x01(\rR\x04step\x12\x14\n" +
 	"\x05count\x18\x04 \x01(\rR\x05count\x12<\n" +
-	"\x05tally\x18\x05 \x01(\v2&.warehouse.selling.v1.OrderImportTallyR\x05tally\"\xdf\x01\n" +
+	"\x05tally\x18\x05 \x01(\v2&.warehouse.selling.v1.OrderImportTallyR\x05tally\"\xf7\x01\n" +
 	"\x18OrderStatusChangeRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x120\n" +
 	"\torder_ids\x18\x02 \x03(\x04B\x13\xbaH\x10\x92\x01\r\b\x01\x10\xc8\x01\x18\x01\"\x042\x02 \x00R\borderIds\x12=\n" +
 	"\x02to\x18\x03 \x01(\x0e2!.warehouse.selling.v1.OrderStatusB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x02to\x12\x1c\n" +
-	"\x04note\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\x04note:\x0e\x92\xb5\x18\n" +
+	"\x04note\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\x04note\x12\x16\n" +
+	"\x06forced\x18\x05 \x01(\bR\x06forced:\x0e\x92\xb5\x18\n" +
 	"\n" +
 	"\b\x01\x02\x03\x04\x05\x06\t\b\"d\n" +
 	"\x19OrderStatusChangeResponse\x12G\n" +
@@ -7009,13 +7194,22 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\thas_label\x18\a \x01(\bR\bhasLabel\x12#\n" +
 	"\rreprint_label\x18\b \x01(\bR\freprintLabel\"S\n" +
 	"\x17OrderPrintByIdsResponse\x128\n" +
-	"\x06orders\x18\x01 \x03(\v2 .warehouse.selling.v1.OrderPrintR\x06orders*\xc7\x03\n" +
+	"\x06orders\x18\x01 \x03(\v2 .warehouse.selling.v1.OrderPrintR\x06orders\"|\n" +
+	"\x15OrderRefsByIdsRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x120\n" +
+	"\torder_ids\x18\x02 \x03(\x04B\x13\xbaH\x10\x92\x01\r\b\x01\x10\xc8\x01\x18\x01\"\x042\x02 \x00R\borderIds:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"X\n" +
+	"\bOrderRef\x12\x19\n" +
+	"\border_id\x18\x01 \x01(\x04R\aorderId\x121\n" +
+	"\x15order_external_ref_id\x18\x02 \x01(\tR\x12orderExternalRefId\"L\n" +
+	"\x16OrderRefsByIdsResponse\x122\n" +
+	"\x04refs\x18\x01 \x03(\v2\x1e.warehouse.selling.v1.OrderRefR\x04refs*\xc7\x03\n" +
 	"\vOrderStatus\x12\x1c\n" +
 	"\x18ORDER_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14ORDER_STATUS_PENDING\x10\x01\x12\x1a\n" +
 	"\x16ORDER_STATUS_PROCESSED\x10\x02\x12\x17\n" +
 	"\x13ORDER_STATUS_CANCEL\x10\x03\x12\x17\n" +
-	"\x13ORDER_STATUS_PICKED\x10\x05\x12\x19\n" +
+	"\x13ORDER_STATUS_PACKED\x10\x05\x12\x19\n" +
 	"\x15ORDER_STATUS_SHIPPING\x10\x06\x12\x18\n" +
 	"\x14ORDER_STATUS_SHIPPED\x10\a\x12\x1a\n" +
 	"\x16ORDER_STATUS_COMPLETED\x10\b\x12\x18\n" +
@@ -7023,7 +7217,7 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x11ORDER_STATUS_LOST\x10\n" +
 	"\x12\x17\n" +
 	"\x13ORDER_STATUS_RETURN\x10\v\x12!\n" +
-	"\x1dORDER_STATUS_RETURN_COMPLETED\x10\f\"\x04\b\x04\x10\x04*\x13ORDER_STATUS_PLACED*\x16ORDER_STATUS_CONFIRMED*\x16ORDER_STATUS_CANCELLED*\x14ORDER_STATUS_PICKING*\x13ORDER_STATUS_PACKED*|\n" +
+	"\x1dORDER_STATUS_RETURN_COMPLETED\x10\f\"\x04\b\x04\x10\x04*\x13ORDER_STATUS_PLACED*\x16ORDER_STATUS_CONFIRMED*\x16ORDER_STATUS_CANCELLED*\x14ORDER_STATUS_PICKING*\x13ORDER_STATUS_PICKED*|\n" +
 	"\x11OrderTimelineFrom\x12#\n" +
 	"\x1fORDER_TIMELINE_FROM_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dORDER_TIMELINE_FROM_WAREHOUSE\x10\x01\x12\x1f\n" +
@@ -7033,7 +7227,7 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x18ORDER_DATE_FIELD_CREATED\x10\x01\x12%\n" +
 	"!ORDER_DATE_FIELD_PLATFORM_CREATED\x10\x02\x12&\n" +
 	"\"ORDER_DATE_FIELD_ENTERED_PROCESSED\x10\x03\x12#\n" +
-	"\x1fORDER_DATE_FIELD_ENTERED_PICKED\x10\x04\x12%\n" +
+	"\x1fORDER_DATE_FIELD_ENTERED_PACKED\x10\x04\x12%\n" +
 	"!ORDER_DATE_FIELD_ENTERED_SHIPPING\x10\x05\x12&\n" +
 	"\"ORDER_DATE_FIELD_ENTERED_COMPLETED\x10\x06\x12#\n" +
 	"\x1fORDER_DATE_FIELD_ENTERED_RETURN\x10\a*{\n" +
@@ -7071,7 +7265,7 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x1eORDER_LABEL_REASON_UNSPECIFIED\x10\x00\x12'\n" +
 	"#ORDER_LABEL_REASON_NOT_SHIPPED_HERE\x10\x01\x12\x1f\n" +
 	"\x1bORDER_LABEL_REASON_NO_LABEL\x10\x02\x12!\n" +
-	"\x1dORDER_LABEL_REASON_UNREADABLE\x10\x032\xee\x1a\n" +
+	"\x1dORDER_LABEL_REASON_UNREADABLE\x10\x032\xe0\x1b\n" +
 	"\fOrderService\x12b\n" +
 	"\vOrderCreate\x12(.warehouse.selling.v1.OrderCreateRequest\x1a).warehouse.selling.v1.OrderCreateResponse\x12a\n" +
 	"\tOrderList\x12&.warehouse.selling.v1.OrderListRequest\x1a'.warehouse.selling.v1.OrderListResponse\"\x03\x90\x02\x01\x12g\n" +
@@ -7092,7 +7286,8 @@ const file_warehouse_selling_v1_order_proto_rawDesc = "" +
 	"\x10OrderCreatorList\x12-.warehouse.selling.v1.OrderCreatorListRequest\x1a..warehouse.selling.v1.OrderCreatorListResponse\"\x03\x90\x02\x01\x12g\n" +
 	"\vOrderLabels\x12(.warehouse.selling.v1.OrderLabelsRequest\x1a).warehouse.selling.v1.OrderLabelsResponse\"\x03\x90\x02\x01\x12p\n" +
 	"\x0eOrderPickLines\x12+.warehouse.selling.v1.OrderPickLinesRequest\x1a,.warehouse.selling.v1.OrderPickLinesResponse\"\x03\x90\x02\x01\x12s\n" +
-	"\x0fOrderPrintByIds\x12,.warehouse.selling.v1.OrderPrintByIdsRequest\x1a-.warehouse.selling.v1.OrderPrintByIdsResponse\"\x03\x90\x02\x01\x12j\n" +
+	"\x0fOrderPrintByIds\x12,.warehouse.selling.v1.OrderPrintByIdsRequest\x1a-.warehouse.selling.v1.OrderPrintByIdsResponse\"\x03\x90\x02\x01\x12p\n" +
+	"\x0eOrderRefsByIds\x12+.warehouse.selling.v1.OrderRefsByIdsRequest\x1a,.warehouse.selling.v1.OrderRefsByIdsResponse\"\x03\x90\x02\x01\x12j\n" +
 	"\fOrderTagList\x12).warehouse.selling.v1.OrderTagListRequest\x1a*.warehouse.selling.v1.OrderTagListResponse\"\x03\x90\x02\x01\x12|\n" +
 	"\x12OrderTagManageList\x12/.warehouse.selling.v1.OrderTagManageListRequest\x1a0.warehouse.selling.v1.OrderTagManageListResponse\"\x03\x90\x02\x01\x12k\n" +
 	"\x0eOrderTagCreate\x12+.warehouse.selling.v1.OrderTagCreateRequest\x1a,.warehouse.selling.v1.OrderTagCreateResponse\x12}\n" +
@@ -7117,7 +7312,7 @@ func file_warehouse_selling_v1_order_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_selling_v1_order_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
-var file_warehouse_selling_v1_order_proto_msgTypes = make([]protoimpl.MessageInfo, 83)
+var file_warehouse_selling_v1_order_proto_msgTypes = make([]protoimpl.MessageInfo, 86)
 var file_warehouse_selling_v1_order_proto_goTypes = []any{
 	(OrderStatus)(0),                              // 0: warehouse.selling.v1.OrderStatus
 	(OrderTimelineFrom)(0),                        // 1: warehouse.selling.v1.OrderTimelineFrom
@@ -7208,39 +7403,42 @@ var file_warehouse_selling_v1_order_proto_goTypes = []any{
 	(*OrderPrintByIdsRequest)(nil),                // 86: warehouse.selling.v1.OrderPrintByIdsRequest
 	(*OrderPrint)(nil),                            // 87: warehouse.selling.v1.OrderPrint
 	(*OrderPrintByIdsResponse)(nil),               // 88: warehouse.selling.v1.OrderPrintByIdsResponse
-	nil,                                           // 89: warehouse.selling.v1.OrderRowMapItem.MapDataEntry
-	nil,                                           // 90: warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry
-	nil,                                           // 91: warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry
-	nil,                                           // 92: warehouse.selling.v1.OrderRefMapItem.MapDataEntry
-	nil,                                           // 93: warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry
-	nil,                                           // 94: warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry
-	(*OrderTag)(nil),                              // 95: warehouse.selling.v1.OrderTag
-	(*v1.CommonPagination)(nil),                   // 96: warehouse.common.v1.CommonPagination
-	(v11.Marketplace)(0),                          // 97: warehouse.marketplace.v1.Marketplace
-	(v1.CommonSortType)(0),                        // 98: warehouse.common.v1.CommonSortType
-	(v1.GeneralSort)(0),                           // 99: warehouse.common.v1.GeneralSort
-	(*v1.GeneralMapItem)(nil),                     // 100: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),                           // 101: warehouse.common.v1.PageInfo
-	(*OrderTagListRequest)(nil),                   // 102: warehouse.selling.v1.OrderTagListRequest
-	(*OrderTagManageListRequest)(nil),             // 103: warehouse.selling.v1.OrderTagManageListRequest
-	(*OrderTagCreateRequest)(nil),                 // 104: warehouse.selling.v1.OrderTagCreateRequest
-	(*OrderTagSystemCreateRequest)(nil),           // 105: warehouse.selling.v1.OrderTagSystemCreateRequest
-	(*OrderTagRenameRequest)(nil),                 // 106: warehouse.selling.v1.OrderTagRenameRequest
-	(*OrderTagDeleteRequest)(nil),                 // 107: warehouse.selling.v1.OrderTagDeleteRequest
-	(*OrderTagAddRequest)(nil),                    // 108: warehouse.selling.v1.OrderTagAddRequest
-	(*OrderTagRemoveRequest)(nil),                 // 109: warehouse.selling.v1.OrderTagRemoveRequest
-	(*OrderSystemTagAddRequest)(nil),              // 110: warehouse.selling.v1.OrderSystemTagAddRequest
-	(*OrderSystemTagRemoveRequest)(nil),           // 111: warehouse.selling.v1.OrderSystemTagRemoveRequest
-	(*OrderTagListResponse)(nil),                  // 112: warehouse.selling.v1.OrderTagListResponse
-	(*OrderTagManageListResponse)(nil),            // 113: warehouse.selling.v1.OrderTagManageListResponse
-	(*OrderTagCreateResponse)(nil),                // 114: warehouse.selling.v1.OrderTagCreateResponse
-	(*OrderTagSystemCreateResponse)(nil),          // 115: warehouse.selling.v1.OrderTagSystemCreateResponse
-	(*OrderTagRenameResponse)(nil),                // 116: warehouse.selling.v1.OrderTagRenameResponse
-	(*OrderTagDeleteResponse)(nil),                // 117: warehouse.selling.v1.OrderTagDeleteResponse
-	(*OrderTagAddResponse)(nil),                   // 118: warehouse.selling.v1.OrderTagAddResponse
-	(*OrderTagRemoveResponse)(nil),                // 119: warehouse.selling.v1.OrderTagRemoveResponse
-	(*OrderSystemTagAddResponse)(nil),             // 120: warehouse.selling.v1.OrderSystemTagAddResponse
-	(*OrderSystemTagRemoveResponse)(nil),          // 121: warehouse.selling.v1.OrderSystemTagRemoveResponse
+	(*OrderRefsByIdsRequest)(nil),                 // 89: warehouse.selling.v1.OrderRefsByIdsRequest
+	(*OrderRef)(nil),                              // 90: warehouse.selling.v1.OrderRef
+	(*OrderRefsByIdsResponse)(nil),                // 91: warehouse.selling.v1.OrderRefsByIdsResponse
+	nil,                                           // 92: warehouse.selling.v1.OrderRowMapItem.MapDataEntry
+	nil,                                           // 93: warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry
+	nil,                                           // 94: warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry
+	nil,                                           // 95: warehouse.selling.v1.OrderRefMapItem.MapDataEntry
+	nil,                                           // 96: warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry
+	nil,                                           // 97: warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry
+	(*OrderTag)(nil),                              // 98: warehouse.selling.v1.OrderTag
+	(*v1.CommonPagination)(nil),                   // 99: warehouse.common.v1.CommonPagination
+	(v11.Marketplace)(0),                          // 100: warehouse.marketplace.v1.Marketplace
+	(v1.CommonSortType)(0),                        // 101: warehouse.common.v1.CommonSortType
+	(v1.GeneralSort)(0),                           // 102: warehouse.common.v1.GeneralSort
+	(*v1.GeneralMapItem)(nil),                     // 103: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),                           // 104: warehouse.common.v1.PageInfo
+	(*OrderTagListRequest)(nil),                   // 105: warehouse.selling.v1.OrderTagListRequest
+	(*OrderTagManageListRequest)(nil),             // 106: warehouse.selling.v1.OrderTagManageListRequest
+	(*OrderTagCreateRequest)(nil),                 // 107: warehouse.selling.v1.OrderTagCreateRequest
+	(*OrderTagSystemCreateRequest)(nil),           // 108: warehouse.selling.v1.OrderTagSystemCreateRequest
+	(*OrderTagRenameRequest)(nil),                 // 109: warehouse.selling.v1.OrderTagRenameRequest
+	(*OrderTagDeleteRequest)(nil),                 // 110: warehouse.selling.v1.OrderTagDeleteRequest
+	(*OrderTagAddRequest)(nil),                    // 111: warehouse.selling.v1.OrderTagAddRequest
+	(*OrderTagRemoveRequest)(nil),                 // 112: warehouse.selling.v1.OrderTagRemoveRequest
+	(*OrderSystemTagAddRequest)(nil),              // 113: warehouse.selling.v1.OrderSystemTagAddRequest
+	(*OrderSystemTagRemoveRequest)(nil),           // 114: warehouse.selling.v1.OrderSystemTagRemoveRequest
+	(*OrderTagListResponse)(nil),                  // 115: warehouse.selling.v1.OrderTagListResponse
+	(*OrderTagManageListResponse)(nil),            // 116: warehouse.selling.v1.OrderTagManageListResponse
+	(*OrderTagCreateResponse)(nil),                // 117: warehouse.selling.v1.OrderTagCreateResponse
+	(*OrderTagSystemCreateResponse)(nil),          // 118: warehouse.selling.v1.OrderTagSystemCreateResponse
+	(*OrderTagRenameResponse)(nil),                // 119: warehouse.selling.v1.OrderTagRenameResponse
+	(*OrderTagDeleteResponse)(nil),                // 120: warehouse.selling.v1.OrderTagDeleteResponse
+	(*OrderTagAddResponse)(nil),                   // 121: warehouse.selling.v1.OrderTagAddResponse
+	(*OrderTagRemoveResponse)(nil),                // 122: warehouse.selling.v1.OrderTagRemoveResponse
+	(*OrderSystemTagAddResponse)(nil),             // 123: warehouse.selling.v1.OrderSystemTagAddResponse
+	(*OrderSystemTagRemoveResponse)(nil),          // 124: warehouse.selling.v1.OrderSystemTagRemoveResponse
 }
 var file_warehouse_selling_v1_order_proto_depIdxs = []int32{
 	0,   // 0: warehouse.selling.v1.OrderTimelineLog.status:type_name -> warehouse.selling.v1.OrderStatus
@@ -7250,7 +7448,7 @@ var file_warehouse_selling_v1_order_proto_depIdxs = []int32{
 	12,  // 4: warehouse.selling.v1.Order.timeline_logs:type_name -> warehouse.selling.v1.OrderTimelineLog
 	14,  // 5: warehouse.selling.v1.Order.address:type_name -> warehouse.selling.v1.OrderAddress
 	15,  // 6: warehouse.selling.v1.Order.receipt:type_name -> warehouse.selling.v1.OrderReceipt
-	95,  // 7: warehouse.selling.v1.Order.tags:type_name -> warehouse.selling.v1.OrderTag
+	98,  // 7: warehouse.selling.v1.Order.tags:type_name -> warehouse.selling.v1.OrderTag
 	15,  // 8: warehouse.selling.v1.OrderCreateRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
 	13,  // 9: warehouse.selling.v1.OrderCreateRequest.items:type_name -> warehouse.selling.v1.OrderItem
 	14,  // 10: warehouse.selling.v1.OrderCreateRequest.address:type_name -> warehouse.selling.v1.OrderAddress
@@ -7258,19 +7456,19 @@ var file_warehouse_selling_v1_order_proto_depIdxs = []int32{
 	20,  // 12: warehouse.selling.v1.OrderListRequest.filter:type_name -> warehouse.selling.v1.OrderListFilter
 	21,  // 13: warehouse.selling.v1.OrderListRequest.sort:type_name -> warehouse.selling.v1.OrderListFilterSort
 	3,   // 14: warehouse.selling.v1.OrderListRequest.data_request:type_name -> warehouse.selling.v1.OrderListDataType
-	96,  // 15: warehouse.selling.v1.OrderListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	99,  // 15: warehouse.selling.v1.OrderListRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	0,   // 16: warehouse.selling.v1.OrderListFilter.status:type_name -> warehouse.selling.v1.OrderStatus
-	97,  // 17: warehouse.selling.v1.OrderListFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	100, // 17: warehouse.selling.v1.OrderListFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
 	2,   // 18: warehouse.selling.v1.OrderListFilter.date_field:type_name -> warehouse.selling.v1.OrderDateField
 	0,   // 19: warehouse.selling.v1.OrderListFilter.statuses:type_name -> warehouse.selling.v1.OrderStatus
-	98,  // 20: warehouse.selling.v1.OrderListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	99,  // 21: warehouse.selling.v1.OrderListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	101, // 20: warehouse.selling.v1.OrderListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	102, // 21: warehouse.selling.v1.OrderListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
 	4,   // 22: warehouse.selling.v1.OrderListFilterSort.order:type_name -> warehouse.selling.v1.OrderRowSort
-	89,  // 23: warehouse.selling.v1.OrderRowMapItem.map_data:type_name -> warehouse.selling.v1.OrderRowMapItem.MapDataEntry
-	100, // 24: warehouse.selling.v1.OrderListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	92,  // 23: warehouse.selling.v1.OrderRowMapItem.map_data:type_name -> warehouse.selling.v1.OrderRowMapItem.MapDataEntry
+	103, // 24: warehouse.selling.v1.OrderListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	22,  // 25: warehouse.selling.v1.OrderListResponseItem.order:type_name -> warehouse.selling.v1.OrderRowMapItem
 	23,  // 26: warehouse.selling.v1.OrderListResponse.items:type_name -> warehouse.selling.v1.OrderListResponseItem
-	101, // 27: warehouse.selling.v1.OrderListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	104, // 27: warehouse.selling.v1.OrderListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	16,  // 28: warehouse.selling.v1.OrderDetailResponse.order:type_name -> warehouse.selling.v1.Order
 	43,  // 29: warehouse.selling.v1.OrderDetailResponse.return_labels:type_name -> warehouse.selling.v1.OrderReturnLabel
 	16,  // 30: warehouse.selling.v1.OrderCancelResponse.order:type_name -> warehouse.selling.v1.Order
@@ -7291,14 +7489,14 @@ var file_warehouse_selling_v1_order_proto_depIdxs = []int32{
 	15,  // 45: warehouse.selling.v1.OrderReceiptUpdateRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
 	16,  // 46: warehouse.selling.v1.OrderReceiptUpdateResponse.order:type_name -> warehouse.selling.v1.Order
 	16,  // 47: warehouse.selling.v1.OrderShopUpdateResponse.order:type_name -> warehouse.selling.v1.Order
-	90,  // 48: warehouse.selling.v1.OrderProductActivityMapItem.map_data:type_name -> warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry
+	93,  // 48: warehouse.selling.v1.OrderProductActivityMapItem.map_data:type_name -> warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry
 	52,  // 49: warehouse.selling.v1.OrderProductActivityByIdsRequest.filter:type_name -> warehouse.selling.v1.OrderProductActivityByIdsFilter
 	7,   // 50: warehouse.selling.v1.OrderProductActivityByIdsRequest.data_request:type_name -> warehouse.selling.v1.OrderProductActivityDataType
 	51,  // 51: warehouse.selling.v1.OrderProductActivityByIdsResponseItem.activity:type_name -> warehouse.selling.v1.OrderProductActivityMapItem
 	54,  // 52: warehouse.selling.v1.OrderProductActivityByIdsResponseList.items:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponseItem
-	91,  // 53: warehouse.selling.v1.OrderProductActivityByIdsResponse.items:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry
+	94,  // 53: warehouse.selling.v1.OrderProductActivityByIdsResponse.items:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry
 	58,  // 54: warehouse.selling.v1.OrderActivityStatResponse.preview:type_name -> warehouse.selling.v1.OrderActivityPreview
-	97,  // 55: warehouse.selling.v1.OrderStatFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
+	100, // 55: warehouse.selling.v1.OrderStatFilter.marketplace:type_name -> warehouse.marketplace.v1.Marketplace
 	2,   // 56: warehouse.selling.v1.OrderStatFilter.date_field:type_name -> warehouse.selling.v1.OrderDateField
 	60,  // 57: warehouse.selling.v1.OrderStatRequest.filter:type_name -> warehouse.selling.v1.OrderStatFilter
 	0,   // 58: warehouse.selling.v1.OrderStatusCount.status:type_name -> warehouse.selling.v1.OrderStatus
@@ -7307,20 +7505,20 @@ var file_warehouse_selling_v1_order_proto_depIdxs = []int32{
 	65,  // 61: warehouse.selling.v1.OrderByExternalRefsRequest.filter:type_name -> warehouse.selling.v1.OrderByExternalRefsFilter
 	8,   // 62: warehouse.selling.v1.OrderByExternalRefsRequest.data_request:type_name -> warehouse.selling.v1.OrderByExternalRefsDataType
 	0,   // 63: warehouse.selling.v1.OrderRefItem.status:type_name -> warehouse.selling.v1.OrderStatus
-	92,  // 64: warehouse.selling.v1.OrderRefMapItem.map_data:type_name -> warehouse.selling.v1.OrderRefMapItem.MapDataEntry
+	95,  // 64: warehouse.selling.v1.OrderRefMapItem.map_data:type_name -> warehouse.selling.v1.OrderRefMapItem.MapDataEntry
 	68,  // 65: warehouse.selling.v1.OrderByExternalRefsResponseItem.order_ref:type_name -> warehouse.selling.v1.OrderRefMapItem
 	69,  // 66: warehouse.selling.v1.OrderByExternalRefsResponseList.items:type_name -> warehouse.selling.v1.OrderByExternalRefsResponseItem
-	93,  // 67: warehouse.selling.v1.OrderByExternalRefsResponse.items:type_name -> warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry
-	98,  // 68: warehouse.selling.v1.OrderCreatorListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	96,  // 67: warehouse.selling.v1.OrderByExternalRefsResponse.items:type_name -> warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry
+	101, // 68: warehouse.selling.v1.OrderCreatorListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
 	10,  // 69: warehouse.selling.v1.OrderCreatorListFilterSort.creator:type_name -> warehouse.selling.v1.OrderCreatorSort
 	72,  // 70: warehouse.selling.v1.OrderCreatorListRequest.filter:type_name -> warehouse.selling.v1.OrderCreatorListFilter
 	73,  // 71: warehouse.selling.v1.OrderCreatorListRequest.sort:type_name -> warehouse.selling.v1.OrderCreatorListFilterSort
 	9,   // 72: warehouse.selling.v1.OrderCreatorListRequest.data_request:type_name -> warehouse.selling.v1.OrderCreatorListDataType
-	96,  // 73: warehouse.selling.v1.OrderCreatorListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	94,  // 74: warehouse.selling.v1.OrderCreatorMapItem.map_data:type_name -> warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry
+	99,  // 73: warehouse.selling.v1.OrderCreatorListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	97,  // 74: warehouse.selling.v1.OrderCreatorMapItem.map_data:type_name -> warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry
 	76,  // 75: warehouse.selling.v1.OrderCreatorListResponseItem.creator:type_name -> warehouse.selling.v1.OrderCreatorMapItem
 	77,  // 76: warehouse.selling.v1.OrderCreatorListResponse.items:type_name -> warehouse.selling.v1.OrderCreatorListResponseItem
-	101, // 77: warehouse.selling.v1.OrderCreatorListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	104, // 77: warehouse.selling.v1.OrderCreatorListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	11,  // 78: warehouse.selling.v1.OrderLabelResult.reason:type_name -> warehouse.selling.v1.OrderLabelReason
 	80,  // 79: warehouse.selling.v1.OrderLabelsResponse.results:type_name -> warehouse.selling.v1.OrderLabelResult
 	0,   // 80: warehouse.selling.v1.OrderPick.status:type_name -> warehouse.selling.v1.OrderStatus
@@ -7328,77 +7526,80 @@ var file_warehouse_selling_v1_order_proto_depIdxs = []int32{
 	84,  // 82: warehouse.selling.v1.OrderPickLinesResponse.orders:type_name -> warehouse.selling.v1.OrderPick
 	0,   // 83: warehouse.selling.v1.OrderPrint.status:type_name -> warehouse.selling.v1.OrderStatus
 	87,  // 84: warehouse.selling.v1.OrderPrintByIdsResponse.orders:type_name -> warehouse.selling.v1.OrderPrint
-	16,  // 85: warehouse.selling.v1.OrderRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.Order
-	50,  // 86: warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderProductActivityItem
-	55,  // 87: warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponseList
-	67,  // 88: warehouse.selling.v1.OrderRefMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderRefItem
-	70,  // 89: warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderByExternalRefsResponseList
-	75,  // 90: warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderCreatorItem
-	17,  // 91: warehouse.selling.v1.OrderService.OrderCreate:input_type -> warehouse.selling.v1.OrderCreateRequest
-	19,  // 92: warehouse.selling.v1.OrderService.OrderList:input_type -> warehouse.selling.v1.OrderListRequest
-	25,  // 93: warehouse.selling.v1.OrderService.OrderDetail:input_type -> warehouse.selling.v1.OrderDetailRequest
-	27,  // 94: warehouse.selling.v1.OrderService.OrderCancel:input_type -> warehouse.selling.v1.OrderCancelRequest
-	29,  // 95: warehouse.selling.v1.OrderService.OrderExport:input_type -> warehouse.selling.v1.OrderExportRequest
-	36,  // 96: warehouse.selling.v1.OrderService.OrderStatusChange:input_type -> warehouse.selling.v1.OrderStatusChangeRequest
-	39,  // 97: warehouse.selling.v1.OrderService.OrderReturnAccept:input_type -> warehouse.selling.v1.OrderReturnAcceptRequest
-	44,  // 98: warehouse.selling.v1.OrderService.OrderNoteCreate:input_type -> warehouse.selling.v1.OrderNoteCreateRequest
-	46,  // 99: warehouse.selling.v1.OrderService.OrderReceiptUpdate:input_type -> warehouse.selling.v1.OrderReceiptUpdateRequest
-	48,  // 100: warehouse.selling.v1.OrderService.OrderShopUpdate:input_type -> warehouse.selling.v1.OrderShopUpdateRequest
-	32,  // 101: warehouse.selling.v1.OrderService.ShopeeOrderImport:input_type -> warehouse.selling.v1.ShopeeOrderImportRequest
-	34,  // 102: warehouse.selling.v1.OrderService.TiktokOrderImport:input_type -> warehouse.selling.v1.TiktokOrderImportRequest
-	53,  // 103: warehouse.selling.v1.OrderService.OrderProductActivityByIds:input_type -> warehouse.selling.v1.OrderProductActivityByIdsRequest
-	57,  // 104: warehouse.selling.v1.OrderService.OrderActivityStat:input_type -> warehouse.selling.v1.OrderActivityStatRequest
-	61,  // 105: warehouse.selling.v1.OrderService.OrderStat:input_type -> warehouse.selling.v1.OrderStatRequest
-	66,  // 106: warehouse.selling.v1.OrderService.OrderByExternalRefs:input_type -> warehouse.selling.v1.OrderByExternalRefsRequest
-	74,  // 107: warehouse.selling.v1.OrderService.OrderCreatorList:input_type -> warehouse.selling.v1.OrderCreatorListRequest
-	79,  // 108: warehouse.selling.v1.OrderService.OrderLabels:input_type -> warehouse.selling.v1.OrderLabelsRequest
-	82,  // 109: warehouse.selling.v1.OrderService.OrderPickLines:input_type -> warehouse.selling.v1.OrderPickLinesRequest
-	86,  // 110: warehouse.selling.v1.OrderService.OrderPrintByIds:input_type -> warehouse.selling.v1.OrderPrintByIdsRequest
-	102, // 111: warehouse.selling.v1.OrderService.OrderTagList:input_type -> warehouse.selling.v1.OrderTagListRequest
-	103, // 112: warehouse.selling.v1.OrderService.OrderTagManageList:input_type -> warehouse.selling.v1.OrderTagManageListRequest
-	104, // 113: warehouse.selling.v1.OrderService.OrderTagCreate:input_type -> warehouse.selling.v1.OrderTagCreateRequest
-	105, // 114: warehouse.selling.v1.OrderService.OrderTagSystemCreate:input_type -> warehouse.selling.v1.OrderTagSystemCreateRequest
-	106, // 115: warehouse.selling.v1.OrderService.OrderTagRename:input_type -> warehouse.selling.v1.OrderTagRenameRequest
-	107, // 116: warehouse.selling.v1.OrderService.OrderTagDelete:input_type -> warehouse.selling.v1.OrderTagDeleteRequest
-	108, // 117: warehouse.selling.v1.OrderService.OrderTagAdd:input_type -> warehouse.selling.v1.OrderTagAddRequest
-	109, // 118: warehouse.selling.v1.OrderService.OrderTagRemove:input_type -> warehouse.selling.v1.OrderTagRemoveRequest
-	110, // 119: warehouse.selling.v1.OrderService.OrderSystemTagAdd:input_type -> warehouse.selling.v1.OrderSystemTagAddRequest
-	111, // 120: warehouse.selling.v1.OrderService.OrderSystemTagRemove:input_type -> warehouse.selling.v1.OrderSystemTagRemoveRequest
-	18,  // 121: warehouse.selling.v1.OrderService.OrderCreate:output_type -> warehouse.selling.v1.OrderCreateResponse
-	24,  // 122: warehouse.selling.v1.OrderService.OrderList:output_type -> warehouse.selling.v1.OrderListResponse
-	26,  // 123: warehouse.selling.v1.OrderService.OrderDetail:output_type -> warehouse.selling.v1.OrderDetailResponse
-	28,  // 124: warehouse.selling.v1.OrderService.OrderCancel:output_type -> warehouse.selling.v1.OrderCancelResponse
-	30,  // 125: warehouse.selling.v1.OrderService.OrderExport:output_type -> warehouse.selling.v1.OrderExportResponse
-	37,  // 126: warehouse.selling.v1.OrderService.OrderStatusChange:output_type -> warehouse.selling.v1.OrderStatusChangeResponse
-	42,  // 127: warehouse.selling.v1.OrderService.OrderReturnAccept:output_type -> warehouse.selling.v1.OrderReturnAcceptResponse
-	45,  // 128: warehouse.selling.v1.OrderService.OrderNoteCreate:output_type -> warehouse.selling.v1.OrderNoteCreateResponse
-	47,  // 129: warehouse.selling.v1.OrderService.OrderReceiptUpdate:output_type -> warehouse.selling.v1.OrderReceiptUpdateResponse
-	49,  // 130: warehouse.selling.v1.OrderService.OrderShopUpdate:output_type -> warehouse.selling.v1.OrderShopUpdateResponse
-	33,  // 131: warehouse.selling.v1.OrderService.ShopeeOrderImport:output_type -> warehouse.selling.v1.ShopeeOrderImportResponse
-	35,  // 132: warehouse.selling.v1.OrderService.TiktokOrderImport:output_type -> warehouse.selling.v1.TiktokOrderImportResponse
-	56,  // 133: warehouse.selling.v1.OrderService.OrderProductActivityByIds:output_type -> warehouse.selling.v1.OrderProductActivityByIdsResponse
-	59,  // 134: warehouse.selling.v1.OrderService.OrderActivityStat:output_type -> warehouse.selling.v1.OrderActivityStatResponse
-	64,  // 135: warehouse.selling.v1.OrderService.OrderStat:output_type -> warehouse.selling.v1.OrderStatResponse
-	71,  // 136: warehouse.selling.v1.OrderService.OrderByExternalRefs:output_type -> warehouse.selling.v1.OrderByExternalRefsResponse
-	78,  // 137: warehouse.selling.v1.OrderService.OrderCreatorList:output_type -> warehouse.selling.v1.OrderCreatorListResponse
-	81,  // 138: warehouse.selling.v1.OrderService.OrderLabels:output_type -> warehouse.selling.v1.OrderLabelsResponse
-	85,  // 139: warehouse.selling.v1.OrderService.OrderPickLines:output_type -> warehouse.selling.v1.OrderPickLinesResponse
-	88,  // 140: warehouse.selling.v1.OrderService.OrderPrintByIds:output_type -> warehouse.selling.v1.OrderPrintByIdsResponse
-	112, // 141: warehouse.selling.v1.OrderService.OrderTagList:output_type -> warehouse.selling.v1.OrderTagListResponse
-	113, // 142: warehouse.selling.v1.OrderService.OrderTagManageList:output_type -> warehouse.selling.v1.OrderTagManageListResponse
-	114, // 143: warehouse.selling.v1.OrderService.OrderTagCreate:output_type -> warehouse.selling.v1.OrderTagCreateResponse
-	115, // 144: warehouse.selling.v1.OrderService.OrderTagSystemCreate:output_type -> warehouse.selling.v1.OrderTagSystemCreateResponse
-	116, // 145: warehouse.selling.v1.OrderService.OrderTagRename:output_type -> warehouse.selling.v1.OrderTagRenameResponse
-	117, // 146: warehouse.selling.v1.OrderService.OrderTagDelete:output_type -> warehouse.selling.v1.OrderTagDeleteResponse
-	118, // 147: warehouse.selling.v1.OrderService.OrderTagAdd:output_type -> warehouse.selling.v1.OrderTagAddResponse
-	119, // 148: warehouse.selling.v1.OrderService.OrderTagRemove:output_type -> warehouse.selling.v1.OrderTagRemoveResponse
-	120, // 149: warehouse.selling.v1.OrderService.OrderSystemTagAdd:output_type -> warehouse.selling.v1.OrderSystemTagAddResponse
-	121, // 150: warehouse.selling.v1.OrderService.OrderSystemTagRemove:output_type -> warehouse.selling.v1.OrderSystemTagRemoveResponse
-	121, // [121:151] is the sub-list for method output_type
-	91,  // [91:121] is the sub-list for method input_type
-	91,  // [91:91] is the sub-list for extension type_name
-	91,  // [91:91] is the sub-list for extension extendee
-	0,   // [0:91] is the sub-list for field type_name
+	90,  // 85: warehouse.selling.v1.OrderRefsByIdsResponse.refs:type_name -> warehouse.selling.v1.OrderRef
+	16,  // 86: warehouse.selling.v1.OrderRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.Order
+	50,  // 87: warehouse.selling.v1.OrderProductActivityMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderProductActivityItem
+	55,  // 88: warehouse.selling.v1.OrderProductActivityByIdsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderProductActivityByIdsResponseList
+	67,  // 89: warehouse.selling.v1.OrderRefMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderRefItem
+	70,  // 90: warehouse.selling.v1.OrderByExternalRefsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderByExternalRefsResponseList
+	75,  // 91: warehouse.selling.v1.OrderCreatorMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderCreatorItem
+	17,  // 92: warehouse.selling.v1.OrderService.OrderCreate:input_type -> warehouse.selling.v1.OrderCreateRequest
+	19,  // 93: warehouse.selling.v1.OrderService.OrderList:input_type -> warehouse.selling.v1.OrderListRequest
+	25,  // 94: warehouse.selling.v1.OrderService.OrderDetail:input_type -> warehouse.selling.v1.OrderDetailRequest
+	27,  // 95: warehouse.selling.v1.OrderService.OrderCancel:input_type -> warehouse.selling.v1.OrderCancelRequest
+	29,  // 96: warehouse.selling.v1.OrderService.OrderExport:input_type -> warehouse.selling.v1.OrderExportRequest
+	36,  // 97: warehouse.selling.v1.OrderService.OrderStatusChange:input_type -> warehouse.selling.v1.OrderStatusChangeRequest
+	39,  // 98: warehouse.selling.v1.OrderService.OrderReturnAccept:input_type -> warehouse.selling.v1.OrderReturnAcceptRequest
+	44,  // 99: warehouse.selling.v1.OrderService.OrderNoteCreate:input_type -> warehouse.selling.v1.OrderNoteCreateRequest
+	46,  // 100: warehouse.selling.v1.OrderService.OrderReceiptUpdate:input_type -> warehouse.selling.v1.OrderReceiptUpdateRequest
+	48,  // 101: warehouse.selling.v1.OrderService.OrderShopUpdate:input_type -> warehouse.selling.v1.OrderShopUpdateRequest
+	32,  // 102: warehouse.selling.v1.OrderService.ShopeeOrderImport:input_type -> warehouse.selling.v1.ShopeeOrderImportRequest
+	34,  // 103: warehouse.selling.v1.OrderService.TiktokOrderImport:input_type -> warehouse.selling.v1.TiktokOrderImportRequest
+	53,  // 104: warehouse.selling.v1.OrderService.OrderProductActivityByIds:input_type -> warehouse.selling.v1.OrderProductActivityByIdsRequest
+	57,  // 105: warehouse.selling.v1.OrderService.OrderActivityStat:input_type -> warehouse.selling.v1.OrderActivityStatRequest
+	61,  // 106: warehouse.selling.v1.OrderService.OrderStat:input_type -> warehouse.selling.v1.OrderStatRequest
+	66,  // 107: warehouse.selling.v1.OrderService.OrderByExternalRefs:input_type -> warehouse.selling.v1.OrderByExternalRefsRequest
+	74,  // 108: warehouse.selling.v1.OrderService.OrderCreatorList:input_type -> warehouse.selling.v1.OrderCreatorListRequest
+	79,  // 109: warehouse.selling.v1.OrderService.OrderLabels:input_type -> warehouse.selling.v1.OrderLabelsRequest
+	82,  // 110: warehouse.selling.v1.OrderService.OrderPickLines:input_type -> warehouse.selling.v1.OrderPickLinesRequest
+	86,  // 111: warehouse.selling.v1.OrderService.OrderPrintByIds:input_type -> warehouse.selling.v1.OrderPrintByIdsRequest
+	89,  // 112: warehouse.selling.v1.OrderService.OrderRefsByIds:input_type -> warehouse.selling.v1.OrderRefsByIdsRequest
+	105, // 113: warehouse.selling.v1.OrderService.OrderTagList:input_type -> warehouse.selling.v1.OrderTagListRequest
+	106, // 114: warehouse.selling.v1.OrderService.OrderTagManageList:input_type -> warehouse.selling.v1.OrderTagManageListRequest
+	107, // 115: warehouse.selling.v1.OrderService.OrderTagCreate:input_type -> warehouse.selling.v1.OrderTagCreateRequest
+	108, // 116: warehouse.selling.v1.OrderService.OrderTagSystemCreate:input_type -> warehouse.selling.v1.OrderTagSystemCreateRequest
+	109, // 117: warehouse.selling.v1.OrderService.OrderTagRename:input_type -> warehouse.selling.v1.OrderTagRenameRequest
+	110, // 118: warehouse.selling.v1.OrderService.OrderTagDelete:input_type -> warehouse.selling.v1.OrderTagDeleteRequest
+	111, // 119: warehouse.selling.v1.OrderService.OrderTagAdd:input_type -> warehouse.selling.v1.OrderTagAddRequest
+	112, // 120: warehouse.selling.v1.OrderService.OrderTagRemove:input_type -> warehouse.selling.v1.OrderTagRemoveRequest
+	113, // 121: warehouse.selling.v1.OrderService.OrderSystemTagAdd:input_type -> warehouse.selling.v1.OrderSystemTagAddRequest
+	114, // 122: warehouse.selling.v1.OrderService.OrderSystemTagRemove:input_type -> warehouse.selling.v1.OrderSystemTagRemoveRequest
+	18,  // 123: warehouse.selling.v1.OrderService.OrderCreate:output_type -> warehouse.selling.v1.OrderCreateResponse
+	24,  // 124: warehouse.selling.v1.OrderService.OrderList:output_type -> warehouse.selling.v1.OrderListResponse
+	26,  // 125: warehouse.selling.v1.OrderService.OrderDetail:output_type -> warehouse.selling.v1.OrderDetailResponse
+	28,  // 126: warehouse.selling.v1.OrderService.OrderCancel:output_type -> warehouse.selling.v1.OrderCancelResponse
+	30,  // 127: warehouse.selling.v1.OrderService.OrderExport:output_type -> warehouse.selling.v1.OrderExportResponse
+	37,  // 128: warehouse.selling.v1.OrderService.OrderStatusChange:output_type -> warehouse.selling.v1.OrderStatusChangeResponse
+	42,  // 129: warehouse.selling.v1.OrderService.OrderReturnAccept:output_type -> warehouse.selling.v1.OrderReturnAcceptResponse
+	45,  // 130: warehouse.selling.v1.OrderService.OrderNoteCreate:output_type -> warehouse.selling.v1.OrderNoteCreateResponse
+	47,  // 131: warehouse.selling.v1.OrderService.OrderReceiptUpdate:output_type -> warehouse.selling.v1.OrderReceiptUpdateResponse
+	49,  // 132: warehouse.selling.v1.OrderService.OrderShopUpdate:output_type -> warehouse.selling.v1.OrderShopUpdateResponse
+	33,  // 133: warehouse.selling.v1.OrderService.ShopeeOrderImport:output_type -> warehouse.selling.v1.ShopeeOrderImportResponse
+	35,  // 134: warehouse.selling.v1.OrderService.TiktokOrderImport:output_type -> warehouse.selling.v1.TiktokOrderImportResponse
+	56,  // 135: warehouse.selling.v1.OrderService.OrderProductActivityByIds:output_type -> warehouse.selling.v1.OrderProductActivityByIdsResponse
+	59,  // 136: warehouse.selling.v1.OrderService.OrderActivityStat:output_type -> warehouse.selling.v1.OrderActivityStatResponse
+	64,  // 137: warehouse.selling.v1.OrderService.OrderStat:output_type -> warehouse.selling.v1.OrderStatResponse
+	71,  // 138: warehouse.selling.v1.OrderService.OrderByExternalRefs:output_type -> warehouse.selling.v1.OrderByExternalRefsResponse
+	78,  // 139: warehouse.selling.v1.OrderService.OrderCreatorList:output_type -> warehouse.selling.v1.OrderCreatorListResponse
+	81,  // 140: warehouse.selling.v1.OrderService.OrderLabels:output_type -> warehouse.selling.v1.OrderLabelsResponse
+	85,  // 141: warehouse.selling.v1.OrderService.OrderPickLines:output_type -> warehouse.selling.v1.OrderPickLinesResponse
+	88,  // 142: warehouse.selling.v1.OrderService.OrderPrintByIds:output_type -> warehouse.selling.v1.OrderPrintByIdsResponse
+	91,  // 143: warehouse.selling.v1.OrderService.OrderRefsByIds:output_type -> warehouse.selling.v1.OrderRefsByIdsResponse
+	115, // 144: warehouse.selling.v1.OrderService.OrderTagList:output_type -> warehouse.selling.v1.OrderTagListResponse
+	116, // 145: warehouse.selling.v1.OrderService.OrderTagManageList:output_type -> warehouse.selling.v1.OrderTagManageListResponse
+	117, // 146: warehouse.selling.v1.OrderService.OrderTagCreate:output_type -> warehouse.selling.v1.OrderTagCreateResponse
+	118, // 147: warehouse.selling.v1.OrderService.OrderTagSystemCreate:output_type -> warehouse.selling.v1.OrderTagSystemCreateResponse
+	119, // 148: warehouse.selling.v1.OrderService.OrderTagRename:output_type -> warehouse.selling.v1.OrderTagRenameResponse
+	120, // 149: warehouse.selling.v1.OrderService.OrderTagDelete:output_type -> warehouse.selling.v1.OrderTagDeleteResponse
+	121, // 150: warehouse.selling.v1.OrderService.OrderTagAdd:output_type -> warehouse.selling.v1.OrderTagAddResponse
+	122, // 151: warehouse.selling.v1.OrderService.OrderTagRemove:output_type -> warehouse.selling.v1.OrderTagRemoveResponse
+	123, // 152: warehouse.selling.v1.OrderService.OrderSystemTagAdd:output_type -> warehouse.selling.v1.OrderSystemTagAddResponse
+	124, // 153: warehouse.selling.v1.OrderService.OrderSystemTagRemove:output_type -> warehouse.selling.v1.OrderSystemTagRemoveResponse
+	123, // [123:154] is the sub-list for method output_type
+	92,  // [92:123] is the sub-list for method input_type
+	92,  // [92:92] is the sub-list for extension type_name
+	92,  // [92:92] is the sub-list for extension extendee
+	0,   // [0:92] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_selling_v1_order_proto_init() }
@@ -7436,7 +7637,7 @@ func file_warehouse_selling_v1_order_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_selling_v1_order_proto_rawDesc), len(file_warehouse_selling_v1_order_proto_rawDesc)),
 			NumEnums:      12,
-			NumMessages:   83,
+			NumMessages:   86,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

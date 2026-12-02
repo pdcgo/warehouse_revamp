@@ -9,11 +9,15 @@ import {
   type SettlementSort,
   type SettlementSortKey,
 } from "../../features/settlement/queries";
+import { PHONE_VIEWPORTS, tabsDoNotOverlap } from "../../features/warehouseTransfer/storyPhone";
+import i18n from "../../i18n/config";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
+import { formatRupiah, formatSignedRupiah } from "../../lib/money";
 import { OrderSettlementPage, settlementTotalsOf, type OrderSettlementPageProps } from "./index";
 import { SETTLEMENT_PAGE_SIZE_OPTIONS } from "./SettlementListRoute";
-import { allOrders, noEstimate, worked } from "./fixtures";
+import { allOrders, awaiting, noEstimate, worked } from "./fixtures";
 import { hiddenCost, loss, type OrderSettlement } from "./model";
+import { SETTLEMENT_TABS, inSettlementTab, type SettlementTab } from "./settlementTab";
 
 // THE SETTLEMENT LIST — orders ranked by how much of what the buyer paid never reached us.
 //
@@ -62,10 +66,10 @@ function sortLikeTheServer(rows: OrderSettlement[], sort: SettlementSort): Order
 }
 
 /**
- * The list as the route mounts it — filters, sort and pager with their own state — and a stand-in for
+ * The list as the route mounts it — filters, sort, tab and pager with their own state — and a stand-in for
  * the SERVER: it narrows the rows the way `OrderSettlementList` does (id substring, one shop, the
- * last-moved window), sorts them by its ORDER BY, and sums them by its rules, so a story can watch a
- * filter or a heading actually take effect.
+ * last-moved window — and the tab, by `settlementTabOf`, which the server mirrors in settlement_list.go), sorts them by
+ * its ORDER BY, and sums them by its rules, so a story can watch a filter, a tab or a heading actually take effect.
  */
 function ListAsRouted(props: OrderSettlementPageProps) {
   const [page, setPage] = useState(1);
@@ -74,12 +78,14 @@ function ListAsRouted(props: OrderSettlementPageProps) {
   const [shopId, setShopId] = useState(0n);
   const [range, setRange] = useState<DateRange>(ALL_DATES);
   const [sort, setSort] = useState<SettlementSort>(DEFAULT_SETTLEMENT_SORT);
+  const [tab, setTab] = useState<SettlementTab>("all");
 
   const { from, to } = jakartaWindowOf(range);
   const q = search.trim();
   const rows = sortLikeTheServer(
     props.orders.filter(
       (o) =>
+        inSettlementTab(o, tab) &&
         (q === "" || String(o.orderId).includes(q)) &&
         (shopId === 0n || o.shopId === shopId) &&
         (from === "" || lastMoved(o) >= from) &&
@@ -94,6 +100,13 @@ function ListAsRouted(props: OrderSettlementPageProps) {
       orders={rows}
       sort={{ ...sort, onChange: setSort }}
       totals={settlementTotalsOf(rows)}
+      tabs={{
+        value: tab,
+        onChange: (next) => {
+          setTab(next);
+          setPage(1);
+        },
+      }}
       filters={{
         teamId: TEAM_ID,
         search,
@@ -145,11 +158,60 @@ async function closeFilters() {
 const meta = {
   title: "Pages/Order Settlement/List",
   component: OrderSettlementPage,
+  // The 390px phone the list's blocks are drawn at — a story picks it with `globals.viewport`.
+  parameters: { viewport: { options: PHONE_VIEWPORTS } },
   render: (args) => <ListAsRouted {...args} />,
 } satisfies Meta<typeof OrderSettlementPage>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/**
+ * The order whose payout matched its selling price to the rupiah — Penyesuaian 0, an exact match: in *Semua* only
+ * (the-settlement-list-has-adjustment-tabs, its ⚠ reading). Here only, beside the shared fixtures, for the tab stories.
+ */
+const exactMatch: OrderSettlement = {
+  orderId: 7n,
+  orderRef: "250102EXACT",
+  shopId: 21n,
+  shopName: "Melati Official",
+  teamName: "Selling A",
+  initialTotal: 150_000,
+  lastBalance: 0,
+  goodsCost: 90_000,
+  entries: [
+    {
+      id: "e1",
+      uniqueId: "sys:order:7",
+      settlementType: "initial_total",
+      change: -150_000,
+      balance: -150_000,
+      sourceType: "order",
+      actorName: "Ani",
+      occurredOn: "2026-01-02",
+      postedOn: "2026-01-02",
+      note: "On Order Created",
+    },
+    {
+      id: "e2",
+      uniqueId: "shopee:2026-01-05:payout:7",
+      settlementType: "fund",
+      change: 150_000,
+      balance: 0,
+      sourceType: "importer",
+      actorName: "Ani",
+      occurredOn: "2026-01-05",
+      postedOn: "2026-01-05",
+      note: "On Order Completed",
+    },
+  ],
+};
+const withAnExactMatch = [...allOrders, exactMatch];
+
+const rowIds = (canvasElement: HTMLElement) =>
+  within(canvasElement)
+    .queryAllByTestId(/^settlement-row-\d+$/)
+    .map((row) => row.getAttribute("data-testid")!.replace("settlement-row-", ""));
 
 /**
  * The default view: every order, worst loss first.
@@ -176,11 +238,18 @@ export const Default: Story = {
     // The vocabulary check, on the whole page: nothing here may imply somebody owes us.
     await expect(canvasElement).not.toHaveTextContent(/outstanding|unpaid|overdue/i);
 
-    // ⚠ The pager is there on ONE page (owner: always shown) — six orders fit, and it still reads 1 of 1,
-    // with the per-page selector beside it.
-    await expect(canvas.getByTestId("pagination-bar")).toBeInTheDocument();
-    await expect(canvas.getByTestId("page-next")).toBeDisabled();
-    await expect(canvas.getByTestId("page-size")).toHaveTextContent("20");
+    // ⚠ The pager is there on ONE page (owner: always shown) — six orders fit, and it still reads ‹ [1] ›, both arrows
+    // off, with the per-page selector beside it: the shared GrowingPager (every-list-pages-with-the-growing-pager), the
+    // old `Pagination` gone.
+    await expect(canvas.getByTestId("growing-pager")).toBeInTheDocument();
+    await expect(canvas.queryAllByTestId(/^growing-pager-page-\d+$/).map((b) => b.textContent)).toEqual(["1"]);
+    await expect(canvas.getByTestId("growing-pager-prev")).toBeDisabled();
+    await expect(canvas.getByTestId("growing-pager-next")).toBeDisabled();
+    await expect(canvas.getByTestId("growing-pager-size")).toHaveTextContent("20");
+    await expect(canvas.queryByTestId("pagination-bar")).toBeNull();
+
+    // The tab row (the-settlement-list-prototype-is-accepted), Semua picked.
+    await expect(canvas.getByTestId("settlement-tab-all")).toHaveAttribute("aria-selected", "true");
   },
 };
 
@@ -242,9 +311,8 @@ export const AHeadingSortsAndFlips: Story = {
  * ON A PHONE THE SORT IS IN THE SHEET — a list read as blocks has no heading to tap, so the Filter
  * sheet carries one more control, *Sort*, listing every heading's two directions.
  *
- * ⚠ NO `play()`, DELIBERATELY: the `viewport` global resizes the WORKBENCH canvas only — the story
- * runner has one fixed desktop viewport (see MobileLayout.stories), where the sheet does not exist.
- * Open the Filter button here to review it.
+ * The workbench picture of the phone (no `play()`): open the Filter button here to review the sheet. The blocks, the tab
+ * row and the pager on a phone are pinned by `OnAPhoneEachOrderIsABlock`, at 390px.
  */
 export const Mobile: Story = {
   args: { orders: allOrders },
@@ -390,9 +458,173 @@ export const Empty: Story = {
     await expect(canvas.queryAllByTestId(/^settlement-row-/)).toHaveLength(0);
     // The summary still renders, at zero, rather than vanishing — a missing card reads as a broken page.
     await expect(canvas.getByTestId("settlement-summary")).toBeInTheDocument();
-    // …and so does the pager with its per-page selector, for the same reason (owner: always shown).
-    await expect(canvas.getByTestId("pagination-bar")).toBeInTheDocument();
-    await expect(canvas.getByTestId("page-size")).toBeInTheDocument();
+    // …and so does the pager with its per-page selector, for the same reason (owner: always shown) — ‹ [1] ›.
+    await expect(canvas.getByTestId("growing-pager")).toBeInTheDocument();
+    await expect(canvas.getByTestId("growing-pager-page-1")).toBeInTheDocument();
+    await expect(canvas.getByTestId("growing-pager-size")).toBeInTheDocument();
     await expect(loss(worked)).toBe(10_000);
+  },
+};
+
+// ── The tab row (the-settlement-list-prototype-is-accepted) ────────────────────────────────────────────────────────
+
+/** What each tab holds of `withAnExactMatch`, worst first, and its cards — worked out by hand from the fixtures. */
+const BY_TAB: Record<SettlementTab, { rows: string[]; count: number; sold: number; adjustment: number }> = {
+  // Every order; the exact match (7) between the last minus and the plus, the unrecorded sale last.
+  all: { rows: ["2", "3", "4", "1", "7", "5", "6"], count: 7, sold: 1_001_000, adjustment: -143_500 },
+  // 🔄 OPTION A of the open point: the order with no payout entry yet, only here.
+  awaiting: { rows: ["2"], count: 1, sold: 85_000, adjustment: -85_000 },
+  // 240.000 + 310.000 + 120.000; −31.000 − 21.500 − 10.000.
+  minus: { rows: ["3", "4", "1"], count: 3, sold: 670_000, adjustment: -62_500 },
+  plus: { rows: ["5"], count: 1, sold: 96_000, adjustment: 4_000 },
+  // Counted, never summed (the-settlement-list-summary-is-the-order-lists-cards).
+  unrecorded: { rows: ["6"], count: 1, sold: 0, adjustment: 0 },
+};
+
+/**
+ * THE TABS NARROW THE ROWS AND THE CARDS (owner: *"B"*, the-settlement-list-has-adjustment-tabs) — the order list's line
+ * tabs between the filter bar and the cards, no counts on them (the cards say how many), the picked one bold. Each tab:
+ * which orders, and the cards over exactly those. An unrecorded sale is only in *Tanpa harga jual*; an exact match (7)
+ * only in *Semua*. 🔄 Drawn with option A of the open point: *Belum cair* second, minus and plus only orders paid out.
+ */
+export const TheTabsNarrowTheRowsAndTheCards: Story = {
+  args: { orders: withAnExactMatch },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // The five tabs in their order, each its label alone — no count.
+    const tabs = [...canvasElement.querySelectorAll('[data-testid^="settlement-tab-"]')];
+    await expect(tabs.map((tab) => tab.getAttribute("data-testid"))).toEqual(
+      SETTLEMENT_TABS.map((tab) => `settlement-tab-${tab}`),
+    );
+    for (const tab of tabs) {
+      await expect(tab.textContent).toBe(i18n.t(`orderSettlement.listTab.${tab.getAttribute("data-testid")!.slice(15)}`));
+    }
+
+    // Between the filter bar and the cards.
+    const bar = canvas.getByTestId("settlement-filters").getBoundingClientRect();
+    const row = canvas.getByTestId("settlement-tabs").getBoundingClientRect();
+    await expect(row.top).toBeGreaterThanOrEqual(bar.bottom);
+    await expect(canvas.getByTestId("settlement-summary").getBoundingClientRect().top).toBeGreaterThanOrEqual(row.bottom);
+
+    for (const value of SETTLEMENT_TABS) {
+      const tab = canvas.getByTestId(`settlement-tab-${value}`);
+      await userEvent.click(tab);
+      await waitFor(() => expect(tab).toHaveAttribute("aria-selected", "true"));
+      // a-selected-tab-is-bold
+      await expect(getComputedStyle(tab).fontWeight).toBe("700");
+
+      const want = BY_TAB[value];
+      await waitFor(() => expect(rowIds(canvasElement)).toEqual(want.rows));
+      await expect(canvas.getByTestId("settlement-stat-orders-value").textContent).toBe(want.count.toLocaleString());
+      await expect(canvas.getByTestId("settlement-stat-sold-value").textContent).toBe(formatRupiah(want.sold));
+      await expect(canvas.getByTestId("settlement-stat-lost-value").textContent).toBe(formatSignedRupiah(want.adjustment));
+    }
+  },
+};
+
+/**
+ * A TAB IS KEPT WHEN A FILTER CHANGES — the tab and the filters narrow together: Penyesuaian minus, then Melati Store,
+ * leaves the one minus order of that shop, the tab still picked.
+ */
+export const ATabIsKeptWhenTheFilterChanges: Story = {
+  args: { orders: withAnExactMatch },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const minus = canvas.getByTestId("settlement-tab-minus");
+    await userEvent.click(minus);
+    await waitFor(() => expect(rowIds(canvasElement)).toEqual(BY_TAB.minus.rows));
+
+    const controls = await filterControls(canvasElement);
+    await userEvent.click(controls.getByTestId("shop-select"));
+    const store = await controls.findByTestId("shop-select-option-22");
+    await waitFor(() => expect(store).toBeVisible());
+    await userEvent.click(store);
+    await closeFilters();
+
+    await waitFor(() => expect(rowIds(canvasElement)).toEqual(["4"]));
+    await expect(minus).toHaveAttribute("aria-selected", "true");
+    await expect(canvas.getByTestId("settlement-stat-orders-value").textContent).toBe("1");
+  },
+};
+
+/**
+ * ON A PHONE EACH ORDER IS A BLOCK (the-settlement-list-is-blocks-on-a-phone) at 390px: the ref and
+ * Penyesuaian, the shop, then *Harga jual … · Diterima …*; an order with no recorded selling price says so on line 3 and
+ * carries no Penyesuaian. The whole block opens the order, under the row's own test id. Above it the tab row slides
+ * inside the screen; under it the pager is centred with no per-page selector (a-phone-pager-is-centred-without-a-page-size).
+ */
+export const OnAPhoneEachOrderIsABlock: Story = {
+  args: { orders: allOrders },
+  globals: { viewport: { value: "phone390" } },
+  render: function Render(args) {
+    const [opened, setOpened] = useState<bigint | null>(null);
+    return (
+      <>
+        <ListAsRouted {...args} onOpenOrder={setOpened} />
+        {/* Hidden: what a click opened, for the play — not in the picture. */}
+        <div hidden data-testid="opened">
+          {opened === null ? "" : String(opened)}
+        </div>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(window.innerWidth).toBeLessThanOrEqual(390);
+
+    // Blocks, not the table — and no sideways scroll anywhere (nothing-runs-past-a-phones-edge).
+    const list = canvas.getByTestId("settlement-list-table");
+    await expect(list).toHaveAttribute("data-layout", "phone");
+    await expect(canvasElement.querySelector("table")).toBeNull();
+    await expect(rowIds(canvasElement)).toEqual(["2", "3", "4", "1", "5", "6"]);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+    for (const block of Array.from(list.children)) {
+      await expect(block.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+      await expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
+    }
+
+    // Line 1 the ref and Penyesuaian, signed, on the right; line 2 the shop; line 3 the row's own figures.
+    const block = canvas.getByTestId("settlement-row-2");
+    const ref = within(block).getByTestId("settlement-block-ref-2");
+    const adjustment = within(block).getByTestId("settlement-block-adjustment-2");
+    const shop = within(block).getByTestId("settlement-block-shop-2");
+    const figures = within(block).getByTestId("settlement-block-figures-2");
+    await expect(ref).toHaveTextContent(awaiting.orderRef);
+    await expect(adjustment.textContent).toBe(formatSignedRupiah(-85_000));
+    await expect(Math.abs(adjustment.getBoundingClientRect().right - block.getBoundingClientRect().right)).toBeLessThan(1);
+    await expect(Math.abs(adjustment.getBoundingClientRect().bottom - ref.getBoundingClientRect().bottom)).toBeLessThan(4);
+    await expect(shop).toHaveTextContent(awaiting.shopName);
+    await expect(shop.getBoundingClientRect().top).toBeGreaterThanOrEqual(ref.getBoundingClientRect().bottom);
+    await expect(figures).toHaveTextContent(
+      `${i18n.t("orderSettlement.col.estimate")} ${formatRupiah(85_000)} · ${i18n.t("orderSettlement.col.received")} ${formatRupiah(0)}`,
+    );
+    await expect(figures.getBoundingClientRect().top).toBeGreaterThanOrEqual(shop.getBoundingClientRect().bottom);
+    // Coloured by its sign, as the cell: the minus and the plus do not read alike.
+    const plus = canvas.getByTestId("settlement-block-adjustment-5");
+    await expect(plus.textContent).toBe(formatSignedRupiah(4_000));
+    await expect(getComputedStyle(plus).color).not.toBe(getComputedStyle(adjustment).color);
+
+    // No recorded selling price: the warning on line 3, and no Penyesuaian.
+    const unknown = canvas.getByTestId("settlement-row-6");
+    // Its fixture has no marketplace ref: the order list's own em-dash (the-settlement-list-reads-each-orders-ref-and-shop).
+    await expect(within(within(unknown).getByTestId("settlement-block-ref-6")).getByTestId("order-ref-none")).toHaveTextContent("—");
+    await expect(within(unknown).getByTestId("row-no-estimate")).toHaveTextContent(i18n.t("orderSettlement.rowNoEstimate"));
+    await expect(within(unknown).queryByTestId("settlement-block-adjustment-6")).toBeNull();
+    await expect(within(unknown).queryByTestId("settlement-block-figures-6")).toBeNull();
+
+    // The tab row slides inside the screen, no bar drawn, a tab never shrinks.
+    await tabsDoNotOverlap(canvasElement);
+
+    // The pager: centred, no per-page selector.
+    await expect(canvas.queryByTestId("growing-pager-size")).toBeNull();
+    const pager = canvas.getByTestId("growing-pager").getBoundingClientRect();
+    const prev = canvas.getByTestId("growing-pager-prev").getBoundingClientRect();
+    const next = canvas.getByTestId("growing-pager-next").getBoundingClientRect();
+    await expect(Math.abs(prev.left - pager.left - (pager.right - next.right))).toBeLessThan(4);
+
+    // The whole block opens the order.
+    await userEvent.click(canvas.getByTestId("settlement-row-1"));
+    await waitFor(() => expect(canvas.getByTestId("opened")).toHaveTextContent("1"));
   },
 };

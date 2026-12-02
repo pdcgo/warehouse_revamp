@@ -16,11 +16,13 @@ import (
 //
 //	the placement            → the from-shop of the order's FIRST fix, or its shop now when it was never fixed
 //	a move (timeline row L)  → the from-shop of the first fix whose note row comes after L, or its shop now
+//	the cancel               → a move like any other: L is the timeline row INTO cancel (shopAtCancel)
 //
 // Every timeline row of one order is written under the order's row lock, so the timeline ids order the moves and the
-// fixes exactly. A cancel needs no lookup: it is pending's only move out, a fix is taken only from handover on
-// (shopFixable), and no status from handover on leads back to pending — so no fix ever comes before or after a cancel,
-// and the order's shop now is the shop it was cancelled in.
+// fixes exactly. The shop can be fixed in every status (the owner's "C", 2026-12-01), so a fix can come BEFORE a cancel
+// (the cancel counts under the new shop) or AFTER it (the cancel keeps the shop it was made in, and the fix carries the
+// cancelled count over on its own day — shopMoveCounts.Cancelled) — a late, redelivered or re-folded cancel never lands
+// on a shop the order only moved to later.
 
 // shopAsOfSQL is the lookup, shared by the fold and the re-fold's per-move subquery so the two cannot disagree.
 const shopAsOfSQL = `SELECT from_shop_id FROM order_shop_changes WHERE order_id = ? AND timeline_log_id > ?
@@ -45,6 +47,33 @@ func shopAsOf(tx *gorm.DB, order *selling_service_models.Order, logID uint64) (u
 	return from[0], nil
 }
 
+// cancelLogSQL is the timeline row an order's cancel was built from — the row INTO cancel, the very row the re-fold's
+// day read lists as the cancel's move (dayMoves: `l.status = @cancel`, its id the move's log id), so the fold and the
+// re-fold ask shopAsOf at the same row. The cancel is terminal (OrderCancel refuses a cancelled order), so an order has
+// one; the newest is taken all the same.
+const cancelLogSQL = `SELECT id FROM order_timeline_logs WHERE order_id = ? AND status = ? ORDER BY id DESC LIMIT 1`
+
+// shopAtCancel is the shop the order was in when it was cancelled: shopAsOf at the cancel's own timeline row, which
+// OrderCancelled does not carry and so is looked up (cancelLogSQL). An order with no row into cancel — an event with no
+// committed cancel behind it — counts under its shop now.
+func shopAtCancel(tx *gorm.DB, order *selling_service_models.Order) (uint64, error) {
+	var logIDs []uint64
+
+	err := tx.
+		Raw(cancelLogSQL, order.ID, orderStatusCancel).
+		Scan(&logIDs).
+		Error
+	if err != nil {
+		return 0, err
+	}
+
+	if len(logIDs) == 0 {
+		return order.ShopID, nil
+	}
+
+	return shopAsOf(tx, order, logIDs[0])
+}
+
 // THE MOVE A FIX COUNTS: what the order had been counted in before the fix — its placement, and every move into a
 // counted status on its timeline before the fix's note row — taken out of the old shop and put into the new, on the
 // day of the fix, with the order's own frozen figures. Past days are never touched.
@@ -59,7 +88,7 @@ type shopMoveCounts struct {
 
 	Confirmed     int64
 	BackToPending int64
-	Picked        int64
+	Packed        int64
 	HandedOver    int64
 	Shipped       int64
 	Problem       int64
@@ -75,8 +104,8 @@ func (c shopMoveCounts) ofMove(report string) int64 {
 		return c.Confirmed
 	case reportMovesBackToPending:
 		return c.BackToPending
-	case reportMovesPicked:
-		return c.Picked
+	case reportMovesPacked:
+		return c.Packed
 	case reportMovesHandedOver:
 		return c.HandedOver
 	case reportMovesShipped:
@@ -102,7 +131,7 @@ var shopMoveCountsColumns = `COUNT(*) FILTER (WHERE l.status = @cancel)  AS canc
        COUNT(*) FILTER (WHERE l.status = @lost)    AS lost_created,
        COUNT(*) FILTER (WHERE l.status = @processed) AS confirmed,
        COUNT(*) FILTER (WHERE l.status = @pending AND ` + afterThePlacement("l") + `) AS back_to_pending,
-       COUNT(*) FILTER (WHERE l.status = @picked)    AS picked,
+       COUNT(*) FILTER (WHERE l.status = @packed)    AS packed,
        COUNT(*) FILTER (WHERE l.status = @shipping)  AS handed_over,
        COUNT(*) FILTER (WHERE l.status = @shipped)   AS shipped,
        COUNT(*) FILTER (WHERE l.status = @problem)   AS problem,
@@ -123,7 +152,7 @@ func moveStatusArgs(args map[string]any) map[string]any {
 	args["lost"] = orderStatusLost
 	args["processed"] = orderStatusProcessed
 	args["pending"] = orderStatusPending
-	args["picked"] = orderStatusPicked
+	args["packed"] = orderStatusPacked
 	args["shipping"] = orderStatusShipping
 	args["shipped"] = orderStatusShipped
 	args["problem"] = orderStatusProblem
@@ -161,7 +190,7 @@ var metricLockRank = map[string]int{
 	reportLostCreated:        4,
 	reportMovesConfirmed:     5,
 	reportMovesBackToPending: 6,
-	reportMovesPicked:        7,
+	reportMovesPacked:        7,
 	reportMovesHandedOver:    8,
 	reportMovesShipped:       9,
 	reportMovesProblem:       10,

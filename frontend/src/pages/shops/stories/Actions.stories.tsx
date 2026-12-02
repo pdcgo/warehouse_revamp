@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { SHOPS_META, loaded } from "./kit";
+import { SHOPS_META, loaded, shopMenu } from "./kit";
+import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 
 // SHOPS — New Shop, Edit and Close (a shop is closed, never deleted — the rest of Close is ../CloseShop.stories.tsx).
 // The page's stories are grouped by the part of the screen they are about
@@ -46,7 +47,7 @@ export const EditOpensTheShopFilledIn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("edit-MEL-SHP"));
+    await userEvent.click((await shopMenu(canvas, "MEL-SHP")).getByTestId("edit-MEL-SHP"));
     const name = await screen.findByTestId("shop-name");
     await waitFor(() => expect(name).toBeVisible());
     await expect(name).toHaveValue("Melati Official");
@@ -62,7 +63,7 @@ export const CloseConfirmsFirst: Story = {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.queryAllByTestId(/^delete-/)).toHaveLength(0);
-    await userEvent.click(canvas.getByTestId("close-MEL-LAZ"));
+    await userEvent.click((await shopMenu(canvas, "MEL-LAZ")).getByTestId("close-MEL-LAZ"));
     const dialog = await screen.findByRole("alertdialog");
     await waitFor(() => expect(dialog).toBeVisible());
     await expect(dialog).toHaveTextContent("Melati Grosir");
@@ -70,5 +71,69 @@ export const CloseConfirmsFirst: Story = {
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
     await waitFor(() => expect(canvas.queryByTestId("shop-row-MEL-LAZ")).toBeNull());
     await expect(canvas.getByTestId("shop-row-MEL-SHP")).toBeVisible();
+  },
+};
+
+// ── the row's menu (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208) ───────────────────
+
+/** The colour reads as red — the error tone's foreground, whatever the exact shade. */
+const isRed = (el: HTMLElement) => {
+  const [r = 0, g = 0, b = 0] = (getComputedStyle(el).color.match(/\d+/g) ?? []).map(Number);
+  return r > 150 && r > g * 1.5 && r > b * 1.5;
+};
+
+/**
+ * THE ROW'S ⋯ (`shop-actions-<code>`) on Melati Grosir opens *Shop Melati Grosir* under itself: Edit, Change Primary CS,
+ * a rule, Close last in red — no Edit / Close button on a row any more; a right-click opens nothing of ours; nothing
+ * opens the shop.
+ */
+export const TheRowsDotsOpenTheMenu: Story = {
+  name: "The row's ⋯ opens the menu",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
+    await expect(canvasElement.querySelectorAll("[data-testid^='edit-'], [data-testid^='close-']")).toHaveLength(0);
+
+    // A right-click on the row opens nothing of ours — the browser's own menu (owner "B", 2026-12-01).
+    await rightClickOpensNothing(canvas.getByTestId("shop-row-MEL-LAZ"), "shop-row-menu-MEL-LAZ");
+    const menu = await openRowSheet(within(canvas.getByTestId("shop-row-MEL-LAZ")).getByTestId("shop-actions-MEL-LAZ"), "shop-row-menu-MEL-LAZ");
+    await expect(within(menu).getByTestId("shop-row-menu-MEL-LAZ-title")).toHaveTextContent("Shop Melati Grosir");
+    await expect(rowMenuOrder(menu)).toEqual([
+      "shop-row-menu-MEL-LAZ-title",
+      "edit-MEL-LAZ",
+      "shop-primary-change-MEL-LAZ",
+      "shop-row-menu-MEL-LAZ-rule",
+      "close-MEL-LAZ",
+    ]);
+    await expect(isRed(within(menu).getByTestId("close-MEL-LAZ"))).toBe(true);
+    await expect(isRed(within(menu).getByTestId("edit-MEL-LAZ"))).toBe(false);
+    // The menu stands under the ⋯.
+    await waitFor(() =>
+      expect(menu.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        within(canvas.getByTestId("shop-row-MEL-LAZ")).getByTestId("shop-actions-MEL-LAZ").getBoundingClientRect().bottom - 2,
+      ),
+    );
+    await expect(canvas.queryByTestId("at-shop-detail")).toBeNull();
+  },
+};
+
+/** ON A PHONE the block's ⋯ (beside the name) opens the same items as a sheet; Close confirms and the shop never opened. */
+export const PhoneSheet: Story = {
+  name: "Phone — the block's ⋯",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const block = within(canvas.getByTestId("shop-row-MEL-LAZ"));
+    const sheet = await openRowSheet(block.getByTestId("shop-actions-MEL-LAZ"), "shop-row-menu-MEL-LAZ");
+    await expect(rowMenuOrder(sheet)).toEqual([
+      "shop-row-menu-MEL-LAZ-title",
+      "edit-MEL-LAZ",
+      "shop-primary-change-MEL-LAZ",
+      "shop-row-menu-MEL-LAZ-rule",
+      "close-MEL-LAZ",
+    ]);
+    await pickRowMenuItem(sheet, "close-MEL-LAZ");
+    await waitFor(() => expect(screen.getByRole("alertdialog")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.queryByTestId("at-shop-detail")).toBeNull();
   },
 };

@@ -80,7 +80,7 @@ func TestOrderStatusChange_TheWarehouseWalksTheOrderToTheCourier(t *testing.T) {
 	shop := insertShop(t, db, 2, "Toko A", "TOKO-A", "shopee")
 
 	id := processedOrder(t, svc, shop)
-	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
 
 	got, err := svc.OrderDetail(context.Background(), connect.NewRequest(&sellingv1.OrderDetailRequest{
@@ -97,7 +97,7 @@ func TestOrderStatusChange_TheWarehouseWalksTheOrderToTheCourier(t *testing.T) {
 	want := []sellingv1.OrderStatus{
 		sellingv1.OrderStatus_ORDER_STATUS_PENDING,
 		sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
-		sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+		sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 		sellingv1.OrderStatus_ORDER_STATUS_SHIPPING,
 	}
 
@@ -120,7 +120,7 @@ func TestOrderStatusChange_CustomerServiceFollowsItOnThePlatform(t *testing.T) {
 	shop := insertShop(t, db, 2, "Toko A", "TOKO-A", "shopee")
 
 	id := processedOrder(t, svc, shop)
-	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
 
 	// The selling team, 2 — not the warehouse.
@@ -157,7 +157,7 @@ func TestOrderStatusChange_EachEndMakesOnlyItsOwnMoves(t *testing.T) {
 	}
 
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, "")
-	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
 
 	got = changeStatus(t, svc, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_SHIPPED, "", id)
@@ -205,26 +205,26 @@ func TestOrderStatusChange_ABatchMovesWhatItCanAndSaysWhyNot(t *testing.T) {
 	shop := insertShop(t, db, 2, "Toko A", "TOKO-A", "shopee")
 
 	first := processedOrder(t, svc, shop)
-	notPicked := processedOrder(t, svc, shop)
+	notPacked := processedOrder(t, svc, shop)
 	last := processedOrder(t, svc, shop)
 
-	moveOrder(t, svc, testWarehouse, first, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
-	moveOrder(t, svc, testWarehouse, last, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, first, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
+	moveOrder(t, svc, testWarehouse, last, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 
-	got := changeStatus(t, svc, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "", first, notPicked, last)
+	got := changeStatus(t, svc, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "", first, notPacked, last)
 
-	if len(got) != 3 || got[0].GetOrderId() != first || got[1].GetOrderId() != notPicked || got[2].GetOrderId() != last {
+	if len(got) != 3 || got[0].GetOrderId() != first || got[1].GetOrderId() != notPacked || got[2].GetOrderId() != last {
 		t.Fatalf("the results are not one per order in the order sent: %v", got)
 	}
 	if !got[0].GetMoved() || !got[2].GetMoved() {
-		t.Fatalf("the two picked orders were not handed over: %v", got)
+		t.Fatalf("the two packed orders were not handed over: %v", got)
 	}
 	if got[1].GetMoved() || got[1].GetRefusedReason() != "processed cannot move to shipping" {
-		t.Fatalf("the unpicked order = moved %v, %q — want refused, processed cannot move to shipping",
+		t.Fatalf("the unpacked order = moved %v, %q — want refused, processed cannot move to shipping",
 			got[1].GetMoved(), got[1].GetRefusedReason())
 	}
 
-	if s := orderStatus(t, svc, notPicked); s != sellingv1.OrderStatus_ORDER_STATUS_PROCESSED {
+	if s := orderStatus(t, svc, notPacked); s != sellingv1.OrderStatus_ORDER_STATUS_PROCESSED {
 		t.Fatalf("the refused order is %v, want it left PROCESSED", s)
 	}
 }
@@ -237,7 +237,7 @@ func TestOrderStatusChange_AnotherTeamsOrderIsNotOurs(t *testing.T) {
 
 	id := processedOrder(t, svc, shop)
 
-	got := changeStatus(t, svc, 902, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "", id)
+	got := changeStatus(t, svc, 902, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "", id)
 	if got[0].GetMoved() || got[0].GetRefusedReason() != "not one of this team's orders" {
 		t.Fatalf("a stranger team = moved %v, %q", got[0].GetMoved(), got[0].GetRefusedReason())
 	}
@@ -283,7 +283,7 @@ func TestOrderStatusChange_EitherEndMayForceAReturn(t *testing.T) {
 	bySeller := processedOrder(t, svc, shop)
 
 	for _, id := range []uint64{byWarehouse, bySeller} {
-		moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+		moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 		moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
 	}
 

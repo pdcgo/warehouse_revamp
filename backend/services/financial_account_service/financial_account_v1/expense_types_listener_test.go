@@ -62,6 +62,12 @@ func TestExpensePayment_EachTypePostsItsChangeTypeAndSign(t *testing.T) {
 		{"prive", other, expensev1.ExpenseType_EXPENSE_TYPE_PRIVE, m.ChangeCapital, -2_000_000},
 		{"deposit", other, expensev1.ExpenseType_EXPENSE_TYPE_CAPITAL_DEPOSIT, m.ChangeCapital, 1_000_000},
 		{"an old expense, no type", ops, expensev1.ExpenseType_EXPENSE_TYPE_UNSPECIFIED, m.ChangeExpense, -80_000},
+		// five-types-for-a-warehouses-costs (backlog #175): ordinary money out, `expense`.
+		{"rent", ops, expensev1.ExpenseType_EXPENSE_TYPE_RENT, m.ChangeExpense, -3_000_000},
+		{"packing material", ops, expensev1.ExpenseType_EXPENSE_TYPE_PACKING_MATERIAL, m.ChangeExpense, -420_000},
+		{"transport", ops, expensev1.ExpenseType_EXPENSE_TYPE_TRANSPORT, m.ChangeExpense, -85_000},
+		{"repairs", ops, expensev1.ExpenseType_EXPENSE_TYPE_REPAIRS, m.ChangeExpense, -650_000},
+		{"daily wages", pay, expensev1.ExpenseType_EXPENSE_TYPE_DAILY_WAGES, m.ChangeExpense, -1_200_000},
 	}
 
 	for i, c := range cases {

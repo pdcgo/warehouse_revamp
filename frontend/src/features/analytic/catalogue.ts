@@ -316,12 +316,35 @@ export const INVENTORY_METRICS: MetricDef[] = [
 /**
  * THE THREE #99 SUMMARIES expense_service still serves on Expenses — money in, capital out (Prive), capital in (Setoran
  * modal), each positive — which the screen does NOT offer (the-expense-metric-shows-each-type-not-the-three-summaries):
- * the 18 type fields and the total say the same money once, and Setoran modal would read twice in Indonesian. The proto
+ * the type fields and the total say the same money once, and Setoran modal would read twice in Indonesian. The proto
  * keeps them, so nothing on the wire changes; the catalogue leaves them out, and with them every headline card, column,
  * graph line and sort — a link sorted by one opens on the default sort (parseSort finds no such field). Finance's Account
  * changes keeps its own `money_in`: another metric, another field.
  */
 export const EXPENSE_SUMMARIES_NOT_SHOWN: string[] = ["money_in", "capital_out", "capital_in"];
+
+/** A type's field name — its words' key in snake case: `bankFee` → `bank_fee` (expense_analytic.proto, 8 + its number). */
+const typeFieldOf = (def: ExpenseTypeDef) => def.key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
+/**
+ * EXPENSES' TYPE FIELDS — one per expense type, after the total, in BIAYA'S order — the picker's (EXPENSE_TYPES), each
+ * type under its group (backlog #107; expense-types-sit-under-groups): each the type's rows' net, signed by its
+ * direction as Biaya's month card shows it — money in (Piutang luar diterima, Setoran modal, Uang masuk lain) minus — so
+ * the type fields and the rows from before the types (in their group only) add up to `total`. The proto appends a new
+ * type's field at the END (8 + its number — the five of five-types-for-a-warehouses-costs are 27–31, backlog #175); the
+ * screen still places it under its group, as Biaya does.
+ */
+export const EXPENSE_TYPE_FIELDS: string[] = EXPENSE_TYPES.map(typeFieldOf);
+
+/** Expenses' fields as shown: the served ones but the three summaries, the type fields moved into Biaya's order. */
+function expensesShownFields(served: MetricDef["fields"]): MetricDef["fields"] {
+  const kept = served.filter((f) => !EXPENSE_SUMMARIES_NOT_SHOWN.includes(f.name));
+  const types = EXPENSE_TYPE_FIELDS.map((name) => kept.find((f) => f.name === name)).filter(
+    (f): f is MetricDef["fields"][number] => f !== undefined,
+  );
+
+  return [...kept.filter((f) => !EXPENSE_TYPE_FIELDS.includes(f.name)), ...types];
+}
 
 /**
  * Expenses AS EXPENSE_SERVICE SERVES IT — every field of its message, the three summaries included. The screen never
@@ -337,8 +360,8 @@ export const EXPENSES_AS_SERVED: MetricDef = servedMetric(ExpensesMetricSchema, 
  *   Expenses — `metrics/expenses`: one money field per TYPED kind (Ads, Payroll, Operational, Other — each group's
  *     spending), the month total as Biaya's moves (spending − money in + Prive − Setoran modal) and ONE FIELD PER
  *     EXPENSE TYPE (EXPENSE_TYPE_FIELDS — backlog #107, acceptance analytic/expense_metric.md givens 6–22), each
- *     labelled with Biaya's own words for the type — 23 figures; no Stock loss (stock-loss-stays-out-of-analytic-
- *     expenses); the same filters and groups without shop. The three #99 summaries its message also carries are not
+ *     labelled with Biaya's own words for the type, in Biaya's order — 28 figures (23 until backlog #175's five types);
+ *     no Stock loss (stock-loss-stays-out-of-analytic-expenses); the same filters and groups without shop. The three #99 summaries its message also carries are not
  *     offered (EXPENSE_SUMMARIES_NOT_SHOWN).
  * A correction counts on the day it is MADE and for the person who MADE it (an-expense-correction-counts-on-the-day-it-
  * is-made, an-expense-correction-counts-for-who-made-it); a selling team's expense sits under Seller, a warehouse team's
@@ -347,14 +370,14 @@ export const EXPENSES_AS_SERVED: MetricDef = servedMetric(ExpensesMetricSchema, 
  */
 export const EXPENSE_METRICS: MetricDef[] = [
   servedMetric(AdsExpenseMetricSchema, "ads", "expense", "expense"),
-  { ...EXPENSES_AS_SERVED, fields: EXPENSES_AS_SERVED.fields.filter((f) => !EXPENSE_SUMMARIES_NOT_SHOWN.includes(f.name)) },
+  { ...EXPENSES_AS_SERVED, fields: expensesShownFields(EXPENSES_AS_SERVED.fields) },
 ];
 
 /**
  * ORDER STATUS MOVES, served by selling_service (the-order-status-moves-prototype-is-accepted) — under Order, after the
- * five: ONE metric with a count per status an order moved TO on its way out — Confirmed · Back to pending · Picked ·
+ * five: ONE metric with a count per status an order moved TO on its way out — Confirmed · Back to pending · Packed ·
  * Handed over · Shipped · Problem · Completed — named by what happened to the order (the-order-metric-ids-name-what-moved:
- * a resolve, problem → completed, is a Completed; a picked or processed order handed back is a Back to pending) — and
+ * a resolve, problem → completed, is a Completed; a packed or processed order handed back is a Back to pending) — and
  * Disputes resolved, the resolves alone, beside Completed (its 2026-11-20 line: a resolve counts in both). Each
  * counts on the move's own day (a-fact-counts-on-the-day-it-happened), with the five's filters and groups
  * (the-four-group-by-team-shop-warehouse-user-and-time), Created by the order's creator
@@ -387,17 +410,6 @@ export const METRICS: MetricDef[] = [
  * are not offered — EXPENSE_SUMMARIES_NOT_SHOWN). With only money-out rows, `total` is the four kinds' sum.
  */
 export const EXPENSE_KIND_FIELDS: string[] = ["ads", "payroll", "operational", "other"];
-
-/** A type's field name — its words' key in snake case: `bankFee` → `bank_fee` (expense_analytic.proto, 8 + its number). */
-const typeFieldOf = (def: ExpenseTypeDef) => def.key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
-
-/**
- * EXPENSES' TYPE FIELDS — one per expense type, after the total, in the types' order (backlog #107;
- * expense-types-sit-under-groups): each the type's rows' net, signed by its direction as Biaya's month card shows it —
- * money in (Piutang luar diterima, Setoran modal, Uang masuk lain) minus — so the type fields and the rows from before
- * the types (in their group only) add up to `total`.
- */
-export const EXPENSE_TYPE_FIELDS: string[] = EXPENSE_TYPES.map(typeFieldOf);
 
 /** The expense type an Expenses field is, or undefined for a kind or the total. */
 export function expenseTypeOfField(name: string): ExpenseTypeDef | undefined {

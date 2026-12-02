@@ -179,6 +179,10 @@ export const TheNoteSitsOverBuatRestok: Story = {
     await expect(money).toContainElement(canvas.getByTestId("restock-note"));
     await expect(after(canvas.getByTestId("restock-summary"), canvas.getByTestId("restock-note"))).toBe(true);
     await expect(after(canvas.getByTestId("restock-note"), canvas.getByTestId("submit-restock"))).toBe(true);
+    // The raise's note — the restock's first on its timeline: an example in it and its count
+    // (every-form-field-shows-an-example, a-limited-field-shows-its-count).
+    await expect(canvas.getByTestId("restock-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
+    await expect(canvas.getByTestId("restock-note-count")).toHaveTextContent("0/1000");
   },
 };
 

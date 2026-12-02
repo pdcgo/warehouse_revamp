@@ -4,7 +4,7 @@ import { Box, Button, HStack, Stack, Table, Text } from "@chakra-ui/react";
 import { Package, SearchX, Warehouse } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { SupplierChannelRecord } from "./adapt";
-import { ChannelName, LIGHTS_UP } from "./ChannelBrowser";
+import { ChannelName } from "./ChannelBrowser";
 import { NO_STORE, type SupplierProductRow, useSupplierProductPage } from "./products";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { formatUnixDate } from "../../lib/datetime";
@@ -262,7 +262,7 @@ export function ProductBrowser({ teamId, supplierId, channels, warehouseId = 0n,
 
         <Table.Body>
           {rows.map((row) => (
-            <Table.Row key={row.id.toString()} data-testid={`product-row-${row.id}`} css={LIGHTS_UP}>
+            <Table.Row key={row.id.toString()} data-testid={`product-row-${row.id}`}>
               <Table.Cell>
                 <Box minW="15rem">
                   <ProductListItem product={row.product} />

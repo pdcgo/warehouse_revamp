@@ -323,7 +323,6 @@ func restockRequestToProto(r *inventory_service_models.Restock) *inventoryv1.Res
 		Subtotal:         r.Subtotal,
 		// Goods plus shipping — never the courier's charge (the-couriers-charge-stays-out-of-total).
 		Total:            r.Total,
-		Note:             r.Note,
 		CreatedByUserId:  r.CreatedByUserID,
 		AcceptedByUserId: r.AcceptedByUserID,
 
@@ -345,23 +344,6 @@ func restockRequestToProto(r *inventory_service_models.Restock) *inventoryv1.Res
 	// THE TRAIL, oldest first — empty unless the caller preloaded it, which only Detail does.
 	for i := range r.Logs {
 		out.Logs = append(out.Logs, restockLogToProto(&r.Logs[i]))
-	}
-
-	// The note's own writer (the-notes-are-one-per-writer) — 0 / 0 / false on a note last written before 00050, which
-	// the screen reads as "not recorded", never as somebody.
-	out.NoteByUserId = r.NoteByUserID
-	out.NoteByIsOverride = r.NoteByIsOverride
-	if r.NoteAt != nil {
-		out.NoteAtUnix = r.NoteAt.Unix()
-	}
-
-	// The receiving warehouse's own note and its writer (the-warehouse-writes-its-own-note) — "" / 0 / 0 / false until
-	// the warehouse first writes it.
-	out.WarehouseNote = r.WarehouseNote
-	out.WarehouseNoteByUserId = r.WarehouseNoteByUserID
-	out.WarehouseNoteByIsOverride = r.WarehouseNoteByIsOverride
-	if r.WarehouseNoteAt != nil {
-		out.WarehouseNoteAtUnix = r.WarehouseNoteAt.Unix()
 	}
 
 	// NULL means "it has not happened", which the wire says as 0, not as the zero time.Time.

@@ -702,6 +702,10 @@ flowchart LR
 | a fact with no group | a row of its own (`no shop`, `no supplier`), never only in the total |
 | the check | the summary's sum and the grouped metric's sum over every key are equal — a unit test of every pair |
 
+🔄 *(2026-11-30, owner in revamp_dev's desktop chat: *"A"*, as recommended — to: A drop `gt: 0` from `IDList.ids` so a fact with no group is a key-0 row; B leave the no-shop ads out of the by-shop view; C a screen-only line = headline − rows)* **Key 0 is a group's own row for "none".** `analytic_base` `IDList.ids` accepts 0, so a fact with no group (an ads expense naming no shop, a *Konten · endorse* row) is a row of its own — in the rows and in the headline — not dropped from both; the screen labels key 0 per group (*Tanpa toko* for a shop). First applied: the Ads expense metric by shop ([an-expense-names-a-shop-only-for-ads](../financial_account/context_decision.md#an-expense-names-a-shop-only-for-ads)); ⚠ my spec — every other metric service keeps its answers as today (it may now receive 0 in a filter and treats it as "no such key", never as "all"). ⛔ Not built — backlog #178.
+
+✅ **Built 2026-11-30** (backlog #178) — `analytic_base` `IDList.ids` lost `gt: 0` (max 200, unique kept; `analytic.proto` says so); only analytic_base's generated Go + TS were regenerated. **Ads expense by shop** (`expense_service/expense_v1`, `zeroIsARow` in `metric_search.go`): the ads naming no shop — an Iklan marketplace sent without one, every Konten · endorse — are one row keyed 0, ranked like any shop, filled by `MetricData` (key 0 = exactly those ads, never inside a real shop's row; a shop filter on a real shop leaves them out) and counted in the `rows_group` SHOP headline, so the headline is exactly the rows' sum; by Seller, Warehouse and Created by 0 stays no row and an asked 0 matches nothing. **Every other metric** keeps its answers: an asked 0 matches nothing and comes back all zero — `san_metric.IDsToFill` in inventory (Lost stock and the four stock metrics), selling's order metrics and supplier; settlement (`<> 0` in its SQL) and Finance (every key above 0) by construction. The Analytic screen labels a shop row keyed 0 with Biaya's *Tanpa toko* / *No shop* (`expenses.noShop`, `pages/analytic/format.ts` `keyLabel`); it offers no row-click filter, so no chip. Tests `metric_key_zero_test.go` in expense, financial_account, inventory, selling, settlement and supplier, `san_metric/keys_test.go`; stories `pages/analytic/expenseNoShop.stories.tsx`.
+
 ---
 
 ## the-report-lives-in-the-url
@@ -731,6 +735,8 @@ flowchart LR
 | a metric the URL names that no longer exists | dropped, and the filters it alone allowed go with it — as [a-new-metric-removes-the-filters-it-cannot-use](#a-new-metric-removes-the-filters-it-cannot-use) |
 | a malformed value | ignored — the report opens without it, never an error page |
 | the pager | `GrowingPager` opens at the URL's page, the trail starting there |
+
+🔄 *(2026-12-01, owner: "A")* **A bare link opens the remembered report, else the team's default.** `/analytic` with no report in it — the menu's entry — opens the person's remembered report, else the team's default, and the link is rewritten to it ([analytic-opens-on-the-teams-default-report](#analytic-opens-on-the-teams-default-report), [the-last-report-is-remembered-on-the-device](#the-last-report-is-remembered-on-the-device)). A link carrying a report still opens exactly that report.
 
 ---
 
@@ -2288,3 +2294,110 @@ The owning seller and root keep every figure. ⚠ My reading of *"in placement l
 ⚠ Not built (backlog #107).
 
 ✅ Built 2026-11-20 (backlog #107) — the catalogue leaves the three #99 summaries out of *Expenses* (`EXPENSE_SUMMARIES_NOT_SHOWN` in `frontend/src/features/analytic/catalogue.ts`): the screen offers the four groups, the total and the 18 types — 23 headline cards, 23 columns, 23 sorts — and a link sorted by `money_in`, `capital_out` or `capital_in` opens on the default sort. The proto, expense_service and its answer are unchanged (`EXPENSES_AS_SERVED` keeps every field; the Storybook stub answers with it, as the server does); Finance's Account changes keeps its own `money_in`. At 1440 beside the open sidebar the page fits (1141 px) and the table scrolls in its own box (2154 px en, 2014 px id). Pinned by the stories *Not the three summaries · English* / *· Indonesian* (`pages/analytic/expense.stories.tsx` — the answer carries the three, none shows; *Setoran modal* heads one column in Indonesian) and *A link sorted by a summary opens on the default sort*, each red when one summary is put back.
+
+---
+
+## analytic-opens-on-the-teams-default-report
+
+> Owner, in revamp_dev's desktop chat (2026-11-30): *"in page analytic in selling and warehouse, add default selected metric, and if we custom it, saved in localstorage so the view stay if it refreshed"* — then (2026-12-01) **"A"**, as recommended, to *"what should Analytic show by default, before anything is saved?"* (the period stays the last 30 days): **A** a selling team grouped by *Shop* with *Orders created*, most orders first, a warehouse *Daily* with *Orders created* (the orders it ships), newest day first; B both *Daily* with *Orders created*; C selling by *Shop* with *Orders created* + *Settlement*, a warehouse *Daily* with *Orders created* + *Ready stock*.
+> It also settles the backlog's waiting row *"A warehouse team's first open of Analytic reads the group Shop"* (the tester's
+> note `e2e_report/tester/20261201-024000-note-filter-accounts-given-10-closed.md`) — with *Daily*, not that row's options
+> (A *Gudang*, B *Tim penjual*, C leave it).
+
+**The verdict.** A bare `/analytic` — the menu's entry, no report in the link, nothing remembered
+([the-last-report-is-remembered-on-the-device](#the-last-report-is-remembered-on-the-device)) — opens on the team's
+default report instead of the empty *Add a metric to start* hint. Orders created is the one metric both team types read;
+a warehouse reads its counts only ([a-warehouse-sees-no-seller-money](../order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money)).
+
+```mermaid
+flowchart LR
+  m["menu - /analytic, no report in the link"] --> r{"a report remembered?"}
+  r -->|"yes"| v["the remembered report"]
+  r -->|"no"| t{"team type"}
+  t -->|"selling"| s["group Shop - Orders created - most orders first - 30 days"]
+  t -->|"warehouse"| w["group Daily - Orders created - newest day first - 30 days"]
+  t -->|"root, admin"| e["no metric - the add-a-metric hint, as today"]
+```
+
+**The spec.**
+
+| | |
+| --- | --- |
+| selling | `?g=shop&m=metrics/orders/created&r=30d` — sorted by `created_count`, largest first (the default sort of an id group) |
+| warehouse | `?g=daily&m=metrics/orders/created&r=30d` — newest day first (the default sort of a time group) |
+| root, admin | no default — the empty report and its hint, as before |
+| the link | rewritten in place to the report it opened on, so *Open in new tab* and a sent link carry it ([the-report-lives-in-the-url](#the-report-lives-in-the-url)) |
+| a link carrying a report | opens exactly that report — the default never overrides one |
+| what is given up | the empty first open; a person who wants another first view changes it once and it is remembered |
+
+**What it amends.** [the-report-lives-in-the-url](#the-report-lives-in-the-url) — a bare link is no longer the empty
+report. `docs/acceptances/analytic/report.md` given 1's then *"hint to add a metric shown"* now contradicts it for a
+selling team — reported to the owner, the row left alone (an acceptance row is written only with him).
+
+**What it does NOT settle.** A default for root or the admin team; any default filter.
+
+⛔ Not built — backlog #187.
+
+🔄 *(2026-12-01, owner, later the same morning)* **A warehouse's default is grouped by *Penjual*, not *Daily*.** In revamp_dev's chat "Root user managing other teams' orders", asked the backlog's earlier waiting row *"what should a warehouse team's first open of Analytic be?"* (A *Gudang* — recommended; **B *Tim penjual***, the selling teams it ships for; C leave it), the owner answered *"B"*. This is his later word, so the spec's *warehouse* row becomes `?g=team&m=metrics/orders/created&r=30d`: *Orders created* grouped by the seller (`GROUP_TYPE_TEAM`, which `metrics/orders/created` supports), sorted by an id group's default sort for a warehouse reader (`defaultSort(…, readerIsWarehouse)`). The mermaid's warehouse branch reads the same. Selling, root and admin are unchanged. ⛔ Not built: #187 is building the Daily version, so fold this into #187 before its snapshot, or build it right after (backlog #188).
+
+🔄 *(2026-12-01, owner, in revamp_dev's desktop chat "Discuss root statistic")* **The root team opens on *Daily* with *Orders created*, every team together.** He asked *"can we have all first without team grouped?"* (against a proposed *Tim penjual* grouping), then answered **"A"**, as recommended, to *"what should root's first view show?"* (the period stays the last 30 days): **A** *Daily* with *Orders created*, newest day first; B *Daily* with *Orders created* + *Settlement*; C *Monthly* with *Orders created*. So the spec's *root, admin* row splits: the **root team** (`TEAM_TYPE_ROOT` — Root and the System Administrator alike) opens on `?g=daily&m=metrics/orders/created&r=30d`, newest day first — one row per day with every team's orders added together (the root team reads every team's figures), the headline the total of all teams, its money columns shown (root keeps every figure); one selling team or warehouse is a *Tim penjual* / *Gudang* filter away. *Reset to default* on the root team goes back to this report, not the empty one ([the-last-report-is-remembered-on-the-device](#the-last-report-is-remembered-on-the-device)'s *root, admin* row). ⚠ *My reading, not asked:* the **admin team** (`TEAM_TYPE_ADMIN`) keeps no default — its own Analytic reads its own team only (only the root team crosses teams), so an every-team default would show it nothing. The mermaid's *root, admin* branch reads the same. ⛔ Not built — backlog #189: folded into #187 if it is not yet snapshotted, else right after #187 / #188 (same file).
+
+✅ **Built 2026-12-01 — #188 and #189 together** (on top of #187's snapshot, which went out with the Daily warehouse default): `features/analytic/remembered.ts` `DEFAULT_GROUP` — selling `shop`, warehouse `team`, root team `daily`, each with *Orders created* over 30 days; the admin team (and an unknown team) none, so it keeps the empty report. The sort is the page's default for the group (`defaultSort`): an id group by `created_count`, largest first — a warehouse is never given the money fields —, a time group newest day first. *Reset to default* on the root team goes back to its Daily report. Tests: unit `remembered.test.ts` (18); stories `Pages/Analytic/Remembered` `AWarehouseOpensOnOrdersBySeller`, `TheRootTeamOpensOnEveryTeamsOrdersByDay`, `TheRootTeamsDefaultNamesNoTeam` (every figure asked as the root team, no seller or warehouse filter), `TheRootTeamsResetGoesBackToItsDefault`, `TheAdminTeamStillOpensEmpty` — the first four and `AnotherTeamsReportIsNotOpened` red with the old defaults.
+
+---
+
+## the-last-report-is-remembered-on-the-device
+
+> The owner's request above ([analytic-opens-on-the-teams-default-report](#analytic-opens-on-the-teams-default-report)): *"if we custom it, saved in localstorage so the view stay if it refreshed"*. The spec below was proposed with that question (*"tell me if any point is wrong"*) and accepted with the same **"A"**, unchanged. It follows [the-label-settings-are-remembered](../../technical/frontend/restock_decision.md#the-label-settings-are-remembered).
+
+**The verdict.** The report a person builds on Analytic is saved on the device, by itself, on every change, and opened
+again from the menu — per person and per team. A refresh already kept it (the link carries it); now a new visit does too.
+
+```mermaid
+flowchart LR
+  c["a change - metric, group, filter, sort, view"] --> l["the link"]
+  c --> d{"equal to the team default?"}
+  d -->|"no"| s["stored - analytic.report.v1 user team"]
+  d -->|"yes"| f["nothing stored - the stored one forgotten"]
+  o["menu - bare /analytic"] --> s
+  x["Reset to default"] --> f
+```
+
+**The spec.**
+
+| | |
+| --- | --- |
+| where | this device's local storage, one entry per person per team — `analytic.report.v1:<user id>:<team id>`; a team's filters name its own shops and accounts |
+| when | on every change the person makes — there is no Save |
+| what | the group, the metrics, the period, the filters, the sort, table or graph, rows per page — never the page, which starts at 1 |
+| only a custom view | a report equal to the team's default stores nothing and forgets a stored one, so a later change of the default reaches whoever never changed it |
+| a link wins | a link carrying a report (a refresh, a sent link, *Open in new tab*) opens exactly that report; only a bare `/analytic` opens the remembered one |
+| reset | a button puts the team's default back and forgets the stored view |
+| root, admin | remembered too; with no default, reset goes back to the empty report |
+| safe | storage missing or refusing leaves the page on the default; a stored report is read as forgivingly as a link — a metric gone is dropped |
+
+*(Not asked — the build's defaults: opening a link is not a change, so it never overwrites the remembered report; the
+button reads* Reset to default */* Kembalikan default *and shows while the report is not the team's default.)*
+
+**What it amends.** [the-report-lives-in-the-url](#the-report-lives-in-the-url) — the link stays the report's state;
+the device only says which report a bare link opens.
+
+**What it does NOT settle.** Saving a report under a name; carrying it to another device or account.
+
+⛔ Not built — backlog #187.
+
+---
+
+## a-root-teams-expense-counts-in-the-totals-not-the-team-rows
+
+> Owner, in revamp_dev's desktop chat "Discuss root statistic" (2026-12-01): **"A"**, as recommended, to the backlog's waiting row *"where should head office's own expenses show up in Analytic › Expenses?"* (#176) — **A** keep it so: the totals carry it, the by-Seller and by-Warehouse tables stay the teams', headline = rows still holds; B under *Seller* as the root team's own row (a fold change + refold; a non-seller under Seller); C a key-0 *Kantor pusat* row (needs telling it apart from a warehouse's expenses, also seller 0).
+
+**The verdict.** An expense the root team records for itself ([the-root-team-manages-its-own-and-every-teams-money](../financial_account/context_decision.md#the-root-team-manages-its-own-and-every-teams-money)) is stored with seller 0 and warehouse 0 and stays so. It counts wherever a read is not split by team; the team breakdowns are the teams' alone.
+
+| read | a root-team expense |
+| --- | --- |
+| ungrouped headline, Daily / Weekly / Monthly / Yearly, by person (*Dibuat oleh*) | counted |
+| by Seller, by Warehouse | no row — and the headline beside them counts only that group's rows ([the-headline-is-the-sum-of-its-rows](#the-headline-is-the-sum-of-its-rows), `rows_group`), so it is left out there too |
+| what is given up | head office's costs have no row of their own in a team breakdown; read them from the Daily or by-person table, or the root team's *Biaya* list |
+
+No build — this is what #176 shipped. ⚠ No test names a root-team expense yet: the headline tests (`metric_data_test.go`, by Seller / by Warehouse / ungrouped / by month) use a seller's and a warehouse's expense; the same seller-0 / warehouse-0 path carries the root team's.

@@ -73,7 +73,7 @@ func returnedOrder(t *testing.T, svc *selling_v1.Service, req *sellingv1.OrderCr
 	id := created.Msg.GetOrder().GetId()
 
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, "")
-	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
 	moveOrder(t, svc, mapTeam, id, sellingv1.OrderStatus_ORDER_STATUS_RETURN, "")
 
@@ -406,7 +406,7 @@ func TestOrderReturnAccept_OnlyFromReturn(t *testing.T) {
 	configureReturnWarehouse(t, db, mapTeam, testWarehouse)
 
 	shipping := processedOrder(t, svc, shop)
-	moveOrder(t, svc, testWarehouse, shipping, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, shipping, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 	moveOrder(t, svc, testWarehouse, shipping, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
 
 	_, err := acceptReturn(svc, context.Background(), testWarehouse, shipping, nil, nil)

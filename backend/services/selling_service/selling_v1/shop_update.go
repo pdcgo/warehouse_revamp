@@ -46,6 +46,17 @@ func (s *Service) ShopUpdate(
 		updates["description"] = req.Msg.GetDescription()
 	}
 
+	// The storefront's link (a-shop-has-an-optional-url): absent = leave alone, sent "" = clear it, sent = the create's
+	// rule. A bad link is refused before the row is read.
+	if req.Msg.Url != nil {
+		link, err := shopURL(req.Msg.GetUrl())
+		if err != nil {
+			return nil, err
+		}
+
+		updates["url"] = link
+	}
+
 	var shop selling_service_models.Shop
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

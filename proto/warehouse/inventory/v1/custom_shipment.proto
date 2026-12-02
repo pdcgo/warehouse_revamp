@@ -5,6 +5,7 @@ package warehouse.inventory.v1;
 import "buf/validate/validate.proto";
 import "warehouse/common/v1/list.proto";
 import "warehouse/common/v1/page.proto";
+import "warehouse/inventory/v1/custom_shipment_tag.proto";
 import "warehouse/role_base/v1/role.proto";
 
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1;inventoryv1";
@@ -88,6 +89,38 @@ service CustomShipmentService {
   // matching tag back on, the settled mark lifted). The door charge is final here and owed through Team Balance, posted
   // from CustomShipmentReceived.
   rpc CustomShipmentReceive(CustomShipmentReceiveRequest) returns (CustomShipmentReceiveResponse);
+
+  // ── CUSTOM SHIPMENT TAGS (backlog #192, custom-shipments-have-their-own-tag-list; messages in
+  // custom_shipment_tag.proto) ─────────────────────────────────────────────────────────────────────────────────────
+  //
+  // The custom shipments' OWN tag list — apart from the orders', the restocks' and the products' — one for every team,
+  // system and custom tags; a parcel's tags are one set for both of its sides.
+  //
+  // The custom shipments' list, every team's — the lists' Tag filter and the parcel page's add box.
+  rpc CustomShipmentTagList(CustomShipmentTagListRequest) returns (CustomShipmentTagListResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The admins' manage dialog: each tag with how many parcels carry it.
+  rpc CustomShipmentTagManageList(CustomShipmentTagManageListRequest) returns (CustomShipmentTagManageListResponse) {
+    // A READ — it writes nothing.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // A custom tag; a name already on the custom shipments' list answers that tag, never a twin.
+  rpc CustomShipmentTagCreate(CustomShipmentTagCreateRequest) returns (CustomShipmentTagCreateResponse);
+  // A system tag, by an admin; the same one-name-one-tag answer.
+  rpc CustomShipmentTagSystemCreate(CustomShipmentTagSystemCreateRequest) returns (CustomShipmentTagSystemCreateResponse);
+  // Rename, the admins' alone.
+  rpc CustomShipmentTagRename(CustomShipmentTagRenameRequest) returns (CustomShipmentTagRenameResponse);
+  // Delete, the admins' alone — off every parcel too.
+  rpc CustomShipmentTagDelete(CustomShipmentTagDeleteRequest) returns (CustomShipmentTagDeleteResponse);
+  // A custom tag on / off a parcel — either side, every role but a monitor, every status.
+  rpc CustomShipmentTagAdd(CustomShipmentTagAddRequest) returns (CustomShipmentTagAddResponse);
+  rpc CustomShipmentTagRemove(CustomShipmentTagRemoveRequest) returns (CustomShipmentTagRemoveResponse);
+  // An admin's system tag on / off a parcel.
+  rpc CustomShipmentSystemTagAdd(CustomShipmentSystemTagAddRequest) returns (CustomShipmentSystemTagAddResponse);
+  rpc CustomShipmentSystemTagRemove(CustomShipmentSystemTagRemoveRequest) returns (CustomShipmentSystemTagRemoveResponse);
 }
 
 // What a parcel is (a-custom-shipment-is-a-parcel-that-is-not-an-order). APPEND ONLY.
@@ -309,6 +342,11 @@ message CustomShipment {
   int64 lost_at_unix = 36;
   // INBOUND: why the seller gave it up; "" when none.
   string lost_reason = 37;
+
+  // Backlog #192 — its tags (custom-shipments-have-their-own-tag-list), the system's first, then by name; ONE set, the
+  // same on the owning selling team's side and the warehouse's. List rows and every single-parcel answer (Detail and the
+  // writes) carry it. `custom_shipment_count` is 0 here. No money in it — both sides read it whole.
+  repeated CustomShipmentTag tags = 38;
 }
 
 // ── Create ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -431,6 +469,15 @@ message CustomShipmentListFilter {
   // inbound parcels under Semua) and OUTBOUND for a warehouse (its queue is what it ships; it reads the parcels coming
   // in with INBOUND, its incoming list).
   CustomShipmentDirection direction = 5 [(buf.validate.field).enum.defined_only = true];
+  // Backlog #192 — only parcels carrying ANY of these custom-shipment tags (custom-shipments-have-their-own-tag-list,
+  // its ⚠ row *the lists*: several tags, any of them). Empty = any tag or none. Inside the list's one scope, so the rows
+  // and the tab counts narrow alike.
+  repeated uint64 tag_ids = 6 [(buf.validate.field).repeated = {
+    max_items: 50
+    items: {
+      uint64: {gt: 0}
+    }
+  }];
 }
 
 message CustomShipmentListResponse {

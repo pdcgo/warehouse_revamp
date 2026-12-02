@@ -5,13 +5,13 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 // (one-status-change-for-every-plain-move). Each step IS an order status now:
 //
 //   Perlu konfirmasi (pending)    → Dikonfirmasi
-//   Dikonfirmasi (processed)      → back to Perlu konfirmasi — Sudah diambil is the pick page's Set Picked, never a menu's
-//   Sudah diambil (picked)        → Sudah diserahkan · back to Perlu konfirmasi
+//   Dikonfirmasi (processed)      → back to Perlu konfirmasi — Dikemas is the pick page's Mark Packed, never a menu's
+//   Dikemas (packed)              → Sudah diserahkan · back to Perlu konfirmasi
 //   Sudah diserahkan (shipping)   → (none — the parcel is customer service's from here)
 //
-// ⚠ SET PICKED IS THE SCAN'S (the-item-scans-live-on-the-page, the-warehouse-order-list-is-accepted): processed → picked
+// ⚠ MARK PACKED IS THE SCAN'S (the-item-scans-live-on-the-page, the-warehouse-order-list-is-accepted): processed → packed
 // happens only on the order's one pick page, once every line is scanned exact. The server still allows the edge — the
-// page's Set Picked is that move — so it is this table, which feeds the row menu and the bulk Change Step, that leaves
+// page's Mark Packed is that move — so it is this table, which feeds the row menu and the bulk Change Step, that leaves
 // it out.
 //
 // Going BACK is only ever to Perlu konfirmasi — goods on no rack, or the platform cancelled and the parcel
@@ -20,24 +20,25 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 //
 // 🔄 IT REPLACES THE OLD SYSTEM'S TABLE (`a-warehouse-step-moves-by-the-old-systems-table`), which the
 // owner's later status diagram supersedes: "Sedang diambil" folded into processed and "Dikemas" into
-// picked (00015), so the skips between them went with them, and a move back now returns to pending.
+// picked (00015) — named packed again by 00057 (the-picked-status-is-renamed-packed-inside-too) — so the skips
+// between them went with them, and a move back now returns to pending.
 //
 // ⚠ THE TABLE IS THE SERVER'S (`orderMoves`, order_transition.go). This copy only decides what the menu
 // offers; a move the server refuses comes back with its reason.
 
-export type WarehouseStep = "toConfirm" | "confirm" | "picked" | "handover";
+export type WarehouseStep = "toConfirm" | "confirm" | "packed" | "handover";
 
 export const STEP_MOVES: Record<WarehouseStep, WarehouseStep[]> = {
   toConfirm: ["confirm"],
   confirm: ["toConfirm"],
-  picked: ["handover", "toConfirm"],
+  packed: ["handover", "toConfirm"],
   handover: [],
 };
 
 const STEP_STATUS: Record<WarehouseStep, OrderStatus> = {
   toConfirm: OrderStatus.PENDING,
   confirm: OrderStatus.PROCESSED,
-  picked: OrderStatus.PICKED,
+  packed: OrderStatus.PACKED,
   handover: OrderStatus.SHIPPING,
 };
 

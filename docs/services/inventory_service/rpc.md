@@ -56,8 +56,7 @@ counts it in, and *the accept is what receives the stock*. The design is
 | `RestockRequestCreate` | selling team | → ongoing | the restock and its lines in one transaction, and the first trail row; each product once (refused as InvalidArgument, and by a unique index); each product the team's own, asked of product_service before the transaction (another team's or an unknown one is InvalidArgument); each line's supplier and store asked of supplier_service before the transaction (a store names its supplier and belongs to it); the paying account must be one of the team's ACTIVE OPERATIONAL accounts, asked of financial_account before the transaction (FailedPrecondition naming it — see [the paying account](#the-paying-account--one-of-the-teams-active-operational-accounts)); a resi or an Order ID another restock of the team holds, not cancelled, is AlreadyExists naming the holder — see [a reference in use](#a-reference-in-use--the-resi-and-the-order-id-held-by-one-restock-built-2026-11-16). Announces *Restock Created* after commit |
 | `RestockRequestList` / `Detail` | either side | — | rows where `team_id = team` **OR** `warehouse_id = team`; a third team reads **NotFound**. Every filter server-side; a lens narrows the two-sided scope, never replaces it. The list's scope and filters are ONE helper, `restockListScope` — see [the list's predicate](#restockrequestlist--one-predicate-the-courier-and-each-date-its-own-column-built-2026-11-16) |
 | `RestockRequestUpdate` | selling team | ongoing / arrived | a full replace; every product the team's own, asked before the lock, as create. **Ongoing:** every field, the paying account required — a CHANGED account must be active and operational (asked before the lock, judged under it); an unchanged one is kept even if archived or un-marked since; a resi or an Order ID another restock of the team holds is AlreadyExists, as create (the restock itself is never its own duplicate). **Arrived:** the lines only — count, total, note; new lines may name their supplier and store, a stored line keeps its own, none removed; any other field that differs is refused. Every edit is a trail row, status unchanged, with what it changed under it — each field before and after, see [what an edit changed](#what-an-edit-changed--the-trail-rows-changes-built-2026-11-16). An edit that moves money announces *Restock Updated* |
-| `RestockRequestNoteSet` | selling team | any status, unchanged | the selling team's note ALONE, in every status — ongoing, arrived, accepted, lost, cancelled; under the restock's `FOR UPDATE`; scoped to the raising team (the warehouse and a third team read NotFound). A changed note stamps its own writer and time and is an edit's trail row with the note before and after; the same note again writes nothing; no money event — see [the selling note](#the-selling-note--its-own-writer-kept-in-any-status-built-2026-11-16) |
-| `RestockRequestWarehouseNoteSet` | receiving warehouse | any status, unchanged | the receiving warehouse's OWN note on the restock, in every status (when it may be written is not decided); under the restock's `FOR UPDATE`; scoped to `warehouse_id` (the selling team, another warehouse and an unknown id read NotFound). A changed note stamps its own writer and time and is an edit's trail row with the warehouse note before and after; the same note again writes nothing; no money event — see [the warehouse's note](#the-warehouses-note--its-own-writer-written-by-the-receiving-warehouse-built-2026-11-16) |
+| `RestockRequestNoteAdd` / `RestockRequestNoteList` | either side | any status, unchanged | a restock's notes — a timeline, added to and never edited (`restock_notes`) — [below](#a-restocks-notes--a-timeline-added-to-and-never-edited-backlog-209-p1--built-2026-12-01-additive). `RestockRequestNoteSet` and `RestockRequestWarehouseNoteSet` are DELETED (backlog #218): their names stay reserved as empty tombstone messages |
 | `RestockRequestArrive` | warehouse | ongoing / lost → arrived | Set Arrived: who and when, a trail row (*set arrived*); moves no stock. Locked FOR UPDATE, scoped to `warehouse_id` — the selling team and another warehouse read NotFound. A late lost box keeps its lost-by. Opens the arrived window of Update. Takes the courier's charge, its note and its slip, optional, under Accept's rules, and keeps them on the restock — no money moves; Terima's figure replaces it (built 2026-11-18, see [the charge noted at Tiba](#restockrequestarrive--the-couriers-charge-noted-at-tiba-built-2026-11-18)) |
 | `RestockRequestAccept` | warehouse | ongoing / arrived → accepted | counts the box in — below |
 | `RestockRequestMarkLost` | selling team | ongoing → lost | gives the parcel up: who and when, a trail row carrying the optional why; moves no money. Ongoing only — a box in the building is not lost. A lost restock is neither accepted nor cancelled; only signing for a late box brings it back |
@@ -1183,6 +1182,92 @@ sequenceDiagram
     S->>S: Batalkan, or wait - a cancelled reship's named units never offered again
 ```
 
+## Custom shipment tags (built 2026-12-01, backlog #192 — the backend; the screens are #193)
+
+A custom shipment (*Kirim Paket*) carries **tags** from a list of its own, and the custom-shipment list filters by them
+([custom-shipments-have-their-own-tag-list](../../business/custom_shipments/context_decision.md#custom-shipments-have-their-own-tag-list)
+and its ⚠ rows, on the rules of
+[orders-have-their-own-tag-list](../../business/order/context_decision.md#orders-have-their-own-tag-list) and
+[custom-tags-are-shared-system-tags-are-the-admins-and-the-apps](../../business/inventory/restock_decision.md#custom-tags-are-shared-system-tags-are-the-admins-and-the-apps)).
+It is the order tags' backend (selling rpc.md *Order tags*) on another domain: one list for every team
+(`custom_shipment_tags`, database-schema.md *Custom shipment tags*), apart from the restocks' list above (`tags`, the
+RestockTag* RPCs — untouched), the orders' and the products'. The messages are in
+`proto/warehouse/inventory/v1/custom_shipment_tag.proto`, the RPCs on `CustomShipmentService`; the handlers are
+`inventory_v1/custom_shipment_tag_*.go` and `custom_shipment_system_tag_*.go` on `custom_shipment_tags.go`.
+
+| RPC | who (proto policy) | what |
+| --- | --- | --- |
+| `CustomShipmentTagList` | Root, Administrator, the selling Owner / Admin / CS, the warehouse Owner / Admin / Staff — CustomShipmentList's roles; a READ, so the admin team's monitor and an agent reach it | the list, the system's first then by name, `q` narrowing (any case, spaces folded, a typed % is text), paged (a picker asks one large page) |
+| `CustomShipmentTagManageList` | Root, Administrator (a READ) | the same, each tag's `custom_shipment_count` (every team's) — what the delete's confirm says |
+| `CustomShipmentTagCreate` | the List roles (a write: never a monitor) | a **custom** tag; a name that exists, any case, answers THAT tag with `created` false — never a twin |
+| `CustomShipmentTagSystemCreate` | Root, Administrator | a **system** tag, same answer for a name that exists |
+| `CustomShipmentTagRename` | Root, Administrator | a name another tag carries → AlreadyExists; an app's tag → FailedPrecondition |
+| `CustomShipmentTagDelete` | Root, Administrator | takes it off every parcel and says how many (`custom_shipment_count`); an app's tag → FailedPrecondition |
+| `CustomShipmentTagAdd` / `Remove` | the List roles (not a monitor) | a **custom** tag on / off a parcel the caller's team is a side of — another team's is NotFound; a system tag → PermissionDenied |
+| `CustomShipmentSystemTagAdd` / `Remove` | Root, Administrator | an admin's **system** tag on / off, naming a side as `team_id`; a custom tag → InvalidArgument; an app's tag → FailedPrecondition |
+
+- **The two sides** are the columns Detail's scope reads (`customShipmentForWire`): the owning selling team
+  (`team_id`) and the parcel's warehouse (`warehouse_id` — the one it ships from or, for a supplier's reshipping, the one
+  it comes to), so an INBOUND parcel is tagged by the warehouse receiving it. The root team is neither side of any parcel
+  (NotFound): Root and the Administrator name a side, which the root-team bypass lets them — no server-side lookup.
+  `TestCustomShipmentTags_ThroughTheInterceptor` mounts the register behind the real validator and access interceptor:
+  each of the six team roles on its side tags the outbound parcel (and the inbound one), the monitor reads the list and is
+  refused every write, another team's member is NotFound, the team roles are refused the admins' acts.
+- **Every status**: a tag goes on and comes off a requested, picked, handed-over or cancelled parcel and an on-the-way,
+  arrived, received or lost inbound one alike. A put-on already on, or a take-off not on, is no change; both answer the
+  parcel's tags after. Who put a tag on is kept on its row (`added_by_user_id`, `added_by_is_override`); no trail row, no
+  event.
+- **Why the admin acts are their own messages**: inside a team scope `GetCallerRole` answers the scope's role, so a
+  handler cannot tell Root from a team's owner; the platform roles are the proto's `request_policy` on separate
+  requests, and the interceptor refuses everyone else before the handler runs.
+- **No app tags yet** (the ⚠ row *app tags*): `app_task` is kept as the restocks' and products' lists keep it and is
+  `''` on every tag; one with a task would be locked for everyone (`TestCustomShipmentTag_AnAppsTagIsLockedForEveryone`
+  writes one straight in to pin it).
+
+```mermaid
+sequenceDiagram
+    participant U as a side's user
+    participant H as CustomShipmentTagAdd
+    participant DB as custom_shipments / custom_shipment_tags / custom_shipment_tag_links
+    participant D as CustomShipmentTagDelete (admin)
+    U->>H: team, parcel, tag
+    H->>DB: the parcel has the team as team_id or warehouse_id? (else NotFound)
+    H->>DB: SELECT tag … FOR KEY SHARE (gone → NotFound)
+    H->>H: custom? (system → PermissionDenied)
+    H->>DB: INSERT custom_shipment_tag_links … ON CONFLICT DO NOTHING
+    H-->>U: the parcel's tags
+    D->>DB: SELECT tag … FOR UPDATE — waits for a put-on in flight
+    D->>DB: DELETE its links (the count), DELETE the tag
+```
+
+**Reads carry tags.** `CustomShipment.tags` (38), the system's first then by name, on the list's rows
+(`withCustomShipmentTags`, ONE statement per page on the link's key) and on every single-parcel answer —
+`customShipmentForWire`, so Detail and the writes that answer a parcel carry them too. No money in a tag: both sides read
+them whole; the warehouse's rows still carry no seller money under the filter (pinned on the response's data).
+
+**The list filter.** `CustomShipmentListFilter.tag_ids` (6, at most 50): none = any tag or none; several = a parcel
+carrying **ANY** of them, as `EXISTS (SELECT 1 FROM custom_shipment_tag_links cstl WHERE cstl.custom_shipment_id =
+custom_shipments.id AND cstl.tag_id IN ?)` inside `customShipmentListScope` — so the count and the page read one set and
+every status tab narrows with the rows (`TestCustomShipmentTagFilter_TheRowsAndTheTabCountsAgree`: the root team, both
+sellers, both warehouses and a warehouse's incoming list × five picks, over every page). With no pick the list's count
+and page SQL are **byte-identical** to before (200 statements captured before and after the change — five readers ×
+every filter × two pages — one sha256).
+
+**Volume** (`custom_shipment_tags_perf_test.go`, perfaudit: 60 000 parcels, 51 900 links; the busy seller 900, the busy
+warehouse 950, a small seller 107): every list case 13–30 ms median wall on a shared host; the unfiltered page adds one
+statement (the page's tags, ~1 ms wall, 0.04 ms in the database). A rare tag's count is driven from the tag by the pure
+index `custom_shipment_tag_links_tag_idx` (5.9 → 0.78 ms, the warehouse 4.7 → 0.57 ms); a common tag's count reads the
+reader's own scope (25–31 ms for 30 000–35 000 parcels, as the unfiltered count). For the small seller with a common tag
+(a third of every team's parcels) the planner hash-joins that tag's 20 000 links (count 6.7 ms, page 11.7 ms); an
+`OFFSET 0` fence inside the EXISTS (`TestPerf_CustomShipmentList_TagFilterFence`, measure-only) brings that case to
+3.3 / 2.9 ms but costs the big readers 4–40× (a rare tag's count 1.1 → 43 ms), so the filter is built unfenced, as the
+order list's.
+
+**Races** (`custom_shipment_tags_race_test.go`, raceaudit): eight creates of one new name in two spellings from both
+sides → one tag, one `created`; eight put-ons of one tag on one parcel from both sides → one row, every call answered; a
+put-on against a delete, both orders (10 / 10) → never a row left on a deleted tag; two renames onto one name → one
+lands, the other AlreadyExists.
+
 ## Restock resolutions and the inbound parcel (backlog #101 P1 — backend built 2026-11-20)
 
 [a-restock-problem-is-settled-by-resolution-rows](../../business/inventory/restock_decision.md#a-restock-problem-is-settled-by-resolution-rows),
@@ -1791,6 +1876,11 @@ sequenceDiagram
 
 ## The selling note — its own writer, kept in any status (built 2026-11-16)
 
+> ⛔ **Removed 2026-12-02 (backlog #218)** — history: `RestockRequestNoteSet`, `RestockRequest.note*`, the edit's note
+> and `restocks.note` / `note_by_*` / `note_at` are gone; a restock's notes are its timeline
+> ([below](#a-restocks-notes--a-timeline-added-to-and-never-edited-backlog-209-p1--built-2026-12-01-additive)). The
+> trail's old *note* change rows still read.
+
 [the-notes-are-one-per-writer](../../technical/frontend/restock_decision.md#the-notes-are-one-per-writer) and
 [the-note-is-edited-in-any-status](../../technical/frontend/restock_decision.md#the-note-is-edited-in-any-status):
 `restocks.note` is the selling team's ([three-notes-one-writer-each](../../business/inventory/restock_decision.md#three-notes-one-writer-each)),
@@ -1833,6 +1923,11 @@ sequenceDiagram
 
 ## The warehouse's note — its own writer, written by the receiving warehouse (built 2026-11-16)
 
+> ⛔ **Removed 2026-12-02 (backlog #218)** — history: `RestockRequestWarehouseNoteSet`, `RestockRequest.warehouse_note*`
+> and the four `restocks.warehouse_note*` columns are gone; the warehouse ADDS to the restock's timeline
+> ([below](#a-restocks-notes--a-timeline-added-to-and-never-edited-backlog-209-p1--built-2026-12-01-additive)). The
+> trail's old *warehouse_note* change rows still read.
+
 [the-warehouse-writes-its-own-note](../../technical/frontend/restock_decision.md#the-warehouse-writes-its-own-note) and
 [the-notes-are-one-per-writer](../../technical/frontend/restock_decision.md#the-notes-are-one-per-writer): a restock's
 notes have one writer each ([three-notes-one-writer-each](../../business/inventory/restock_decision.md#three-notes-one-writer-each)),
@@ -1874,6 +1969,60 @@ sequenceDiagram
 | concurrency | the restock's `FOR UPDATE` — the lock every restock write takes. Proved by `restock_request_warehouse_note_set_race_test.go`: eight warehouse writers × 5 rounds chain (each before is the previous after) and the stored writer is the last change's; the warehouse note racing the selling note set AND the edit form × 12 rounds, both orders hit — neither note replaces the other. Mutation-checked: without the lock the chain breaks in the first round |
 | cost | 50 000 restocks: a changed note 6 statements (the row by `restocks_pkey`, the UPDATE, two INSERTs, the lines by `restock_items_restock_idx`), median 3.7 ms; the same note 3, 1.6 ms (`restock_request_warehouse_note_set_perf_test.go`). Fast; no audit file |
 | tests | `restock_request_warehouse_note_set_test.go` — none at the raise, kept in each of the five statuses with its writer, its trail row, the selling note untouched and no event; both sides read it (Detail, List); a rewrite and a clear; the same note writing nothing (`ctid`); only the receiving warehouse; the selling edit keeps it; the policy; the override stamp. Mutation-checked (scope, the unchanged guard, the writer, the trail row and its change, the mapper, the override) |
+
+## A restock's notes — a timeline, added to and never edited (backlog #209 P1 — built 2026-12-01, additive)
+
+[a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited):
+a restock's notes leave the `restocks` row for `restock_notes` (inventory `00068`) — any number per restock, each added
+ONCE by one of its two teams and never edited or removed, read newest first. Two RPCs
+([restock_request_note_add.go](../../../backend/services/inventory_service/inventory_v1/restock_request_note_add.go),
+[restock_request_note_list.go](../../../backend/services/inventory_service/inventory_v1/restock_request_note_list.go)).
+P1 was ADDITIVE (every write of the old notes also added a row here, so the timeline was complete from `00068` on);
+#210 moved the screens onto the timeline; **since #218 (2026-12-02) the timeline is a restock's ONLY notes** — the two
+old note sets, `RestockRequest.note*` / `warehouse_note*`, the edit's note, the dual write and the 8 `restocks` columns
+(`00069`) are gone. The raise's note is the first note.
+
+```mermaid
+sequenceDiagram
+  participant UI as a restock page or the list's Catatan
+  participant I as inventory_service
+  participant DB as restocks, restock_notes
+  UI->>I: RestockRequestNoteAdd — team_id, request_id, note
+  I->>I: trim the note, an empty or blank one is INVALID_ARGUMENT
+  I->>DB: the restock by id AND (team_id OR warehouse_id) = the scoped team, else NotFound
+  I->>DB: INSERT restock_notes — side from which team matched, the writer, the override mark
+  I-->>UI: the note as stored
+  UI->>I: RestockRequestNoteList — team_id, request_id, page
+  I->>DB: the restock, the same two-sided scope
+  I->>DB: count and page of restock_notes by restock_id, id DESC
+  I-->>UI: the notes newest first, page_info
+```
+
+| | |
+| --- | --- |
+| `RestockRequestNoteAdd` who | the two one-note writes' roles it replaced: Root, Administrator, Selling Owner / Admin / CS (`RestockRequestUpdate`'s), Warehouse Owner / Admin / Staff, scoped by `team_id`. The SIDE is which of the restock's two teams `team_id` is — `restocks.team_id` → *selling*, `restocks.warehouse_id` → *warehouse*; any other team (and an unknown id) reads NotFound. Root / the Administrator from outside write on the side of the team they act in, `is_override` stamped. A write: not `NO_SIDE_EFFECTS`, so neither an agent nor the monitoring admin team reaches it |
+| when | every status, cancelled and lost included. From which status the warehouse may write stays parked (not the owner's call) — nothing refuses one |
+| the note | trimmed by the server; empty or white space only → `INVALID_ARGUMENT`; at most 1000 characters (`max_len`, and the column's CHECK counts characters, not bytes) |
+| what moves | one `restock_notes` row. Nothing of the restock — no `restock_logs` row (the timeline is its own history), no money event |
+| `RestockRequestNoteList` who | exactly `RestockRequestDetail`'s policy and two-sided scope — whoever reads the restock reads its notes, both sides' notes for both teams; marked `NO_SIDE_EFFECTS`, so the admin team's monitor and an agent read it |
+| the page | `warehouse.common.v1.CommonPagination page` (required, RestockRequestList's cursor) → `warehouse.common.v1.PageInfo page_info`; `id DESC` — the last added on top (HARD RULE 9) |
+| the raise | `RestockRequestCreate`'s `note` (kept on the request) is the timeline's FIRST note: trimmed, a non-empty one is added in the raise's transaction as *selling*, by the raiser, at the raise's instant, `is_override` when Root raises from outside; blank adds none. Through `addRestockNote`, the timeline's one insert. Until #218 it was a dual write beside `restocks.note`; that column and the edit's note change (and its row) are gone — an edit carries no note (`RestockRequestUpdateRequest.note` reserved) and adds none |
+| notes written before | `00068` copied them in: each non-empty `note` → a *selling* row, each non-empty `warehouse_note` → a *warehouse* row, with the stored writer, override mark and `COALESCE(note_at, restocks.created_at)`; a note from before `00050` keeps writer 0 and the restock's raise time — nothing invented. Inserted oldest first, so id order is time order |
+| concurrency | an add takes no lock of its own — its INSERT's foreign key takes KEY SHARE on the restock, which only queues behind a write's FOR UPDATE. Proved by `restock_request_note_add_race_test.go`: 16 adds from both sides beside two edits of the restock (each FOR UPDATE) × 5 rounds — every call lands, 17 rows (the raise's note + 16), ids unique, each add on its own side, the edits add none. Mutation-checked: an add that locks the restock FOR UPDATE NOWAIT fails the race |
+| cost | 2 000 restocks × 20 notes (notes spread over the table): `RestockRequestNoteList` 3 statements (the restock by `restocks_pkey`, the count and the page on `restock_notes_restock_idx`), page 1 of 20 median 14.1 ms with the index vs 25.6 ms without it (each statement ~0.2 ms vs a 4–6 ms scan of all 40 000 notes); `RestockRequestNoteAdd` 2 statements, 4.1 ms with the index vs 3.0 ms without — inside the run's 2–28 ms noise. The raise and the edit since #218, on the ledger background (`restock_request_writes_perf_test.go`): a raise with a note 8 statements (one more than without — its timeline insert), without 7; an ongoing edit of a line 13, of the resi 12 — no edit touches `restock_notes`. Fast; no audit file |
+| tests | `restock_request_note_add_test.go` (side from the team, NotFound for another team on Add and List, empty / blank refused and trimmed, every status from both sides, no trail row and the restock row untouched, the override, newest first and paging, 1000 two-byte characters fit), `restock_notes_access_test.go` (the declared policies and the two deleted RPCs' tombstones; every role × the raising team / the receiving warehouse / an unrelated team through the real interceptor — the monitor refused Add and allowed List, Root / Administrator stamped; 1001 characters, empty and blank refused), `restock_notes_dual_write_test.go` (the raise's note is the first, trimmed, blank adds none; Root's raise stamped; an edit adds none and writes no note change; `00068`'s copy and `00069`'s Down fill, each run from the migration file in the test's transaction), `restock_notes_acceptance_test.go` (given 22, `selling:all` through the interceptor). Mutation-checked, one per behaviour |
+
+✅ **2026-12-01 — the screens (backlog #210).** Every screen reads `RestockRequestNoteList` and adds through `RestockRequestNoteAdd` ([RestockNoteTimeline.tsx](../../../frontend/src/features/restock/RestockNoteTimeline.tsx)): the list's Catatan popup and both restock pages add, Terima reads. No screen calls `RestockRequestNoteSet` or `RestockRequestWarehouseNoteSet` any more, and the edit form sends the stored `note` back unchanged. The old RPCs, fields, columns and the dual write stay until backlog #218.
+
+✅ **2026-12-02 — the old notes removed (backlog #218).** `RestockRequestNoteSet` and `RestockRequestWarehouseNoteSet` are
+deleted (their four messages stay as empty `reserved` tombstones, so the names cannot come back); `RestockRequest` loses
+`note`, `note_by_user_id`, `note_at_unix`, `note_by_is_override` and the four `warehouse_note*` fields (18, 44–46, 48–51
+reserved, numbers and names), and `RestockRequestUpdateRequest.note` (11) goes — an edit carries no note, writes no
+*note* change and adds no timeline row. The raise's note goes straight onto the timeline (trimmed, blank adds none). The
+dual write is gone with the columns: inventory `00069_restocks_drop_old_notes` drops the 8 `restocks` note columns
+(nothing copied — `00068` and the dual write already put every note on the timeline); its Down re-adds them as
+`00006` / `00050` / `00053` defined them and fills each side from its LATEST timeline note (highest id). The trail's old
+*note* / *warehouse_note* change rows stay readable (the field CHECK keeps the words).
 
 ## RestockInboundStat — the receiving warehouse's headline (owner, 2026-07-30)
 

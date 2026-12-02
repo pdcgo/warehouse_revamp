@@ -32,7 +32,7 @@ import (
 const (
 	reportMovesConfirmed     = "moves_confirmed"
 	reportMovesBackToPending = "moves_back_to_pending"
-	reportMovesPicked        = "moves_picked"
+	reportMovesPacked        = "moves_packed"
 	reportMovesHandedOver    = "moves_handed_over"
 	reportMovesShipped       = "moves_shipped"
 	reportMovesProblem       = "moves_problem"
@@ -54,9 +54,9 @@ type orderMoveCount struct {
 // orderMoveCounts is the eight, in the order an order moves — the proto's field order:
 //
 //	Confirmed        pending → processed
-//	Back to pending  processed or picked → pending (never the placement's own pending row — that is Order Created)
-//	Picked           processed → picked
-//	Handed over      picked → shipping
+//	Back to pending  processed or packed → pending (never the placement's own pending row — that is Order Created)
+//	Packed           processed → packed
+//	Handed over      packed → shipping
 //	Shipped          shipping → shipped
 //	Problem          shipped → problem
 //	Completed        shipped → completed, and a resolve: problem → completed
@@ -66,7 +66,7 @@ type orderMoveCount struct {
 var orderMoveCounts = []orderMoveCount{
 	{status: orderStatusProcessed, report: reportMovesConfirmed, field: "confirmed_count"},
 	{status: orderStatusPending, report: reportMovesBackToPending, field: "back_to_pending_count"},
-	{status: orderStatusPicked, report: reportMovesPicked, field: "picked_count"},
+	{status: orderStatusPacked, report: reportMovesPacked, field: "packed_count"},
 	{status: orderStatusShipping, report: reportMovesHandedOver, field: "handed_over_count"},
 	{status: orderStatusShipped, report: reportMovesShipped, field: "shipped_count"},
 	{status: orderStatusProblem, report: reportMovesProblem, field: "problem_count"},

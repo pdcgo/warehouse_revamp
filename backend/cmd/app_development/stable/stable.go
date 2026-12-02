@@ -1,6 +1,7 @@
 // Package stable is what the STABLE build of app_development adds to the dev server
 // (a-stable-build-is-app-development-exe-in-bin, in docs/technical/development/workflow_decision.md): the frontend's
-// production build served from the same port as the API, and the commit the exe was built from on /healthz.
+// production build served from the same port as the API, the commit the exe was built from on /healthz, and its
+// settings read from the config.yaml beside the exe alone — never the environment (config.go).
 //
 // The screens are embedded only with `-tags stable` (embed_stable.go: `//go:embed all:web`, filled by
 // pipeline/stable.yaml with frontend/dist in an exported commit). Without the tag (embed_dev.go) Mount mounts

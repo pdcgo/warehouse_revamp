@@ -192,12 +192,13 @@ export const EveryFieldShowsAnExampleAndItsCount: Story = {
     await expect(canvas.getByText("Order ID")).toBeVisible();
     await expect(orderId).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
     await expect(canvas.getByTestId("restock-receipt")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
-    await expect(canvas.getByTestId("restock-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
     await expect(canvas.getByTestId("restock-line-0-note")).toHaveAttribute("placeholder", expect.stringMatching(/^Example: /));
 
     await expect(canvas.getByTestId("restock-invoice-ref-count")).toHaveTextContent(`${ONGOING.invoiceRefId.length}/100`);
     await expect(canvas.getByTestId("restock-receipt-count")).toHaveTextContent(`${ONGOING.receipt.length}/100`);
-    await expect(canvas.getByTestId("restock-note-count")).toHaveTextContent(`${ONGOING.note.length}/1000`);
+    // The restock's note is Buat Restok's alone (a-restocks-notes-are-a-timeline-added-to-never-edited) — its example and
+    // count are pinned on the create form (TheNoteSitsOverBuatRestok).
+    await expect(canvas.queryByTestId("restock-note")).toBeNull();
     await expect(canvas.getByTestId("restock-line-0-note-count")).toHaveTextContent(/\/200$/);
 
     await userEvent.clear(orderId);

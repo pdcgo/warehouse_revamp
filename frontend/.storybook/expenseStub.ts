@@ -6,8 +6,9 @@
 //   an-adjustment-counts-on-the-day-it-fixes     the adjustment copies the expense's team, shop, kind and DAY.
 //   the totals are the whole filtered period, not the page; a kind with nothing is absent.
 //   the list is newest occurred_at first, id breaking the tie (expenseOrderClause).
-//   who may: ROOT, ADMINISTRATOR, SELLING_OWNER, SELLING_ADMIN read and write; the admin team's monitor reads
-//   (NO_SIDE_EFFECTS); anyone else is PermissionDenied. A missing row, or another team's, is NotFound.
+//   who may: ROOT, ADMINISTRATOR, SELLING_OWNER, SELLING_ADMIN, WAREHOUSE_OWNER, WAREHOUSE_ADMIN read and write
+//   (a-warehouse-records-its-expenses); the admin team's monitor reads (NO_SIDE_EFFECTS); anyone else — a selling CS,
+//   warehouse staff — is PermissionDenied. A missing row, or another team's, is NotFound.
 //   the request validation the interceptor runs (expense.proto): kind set, amount > 0, a YYYY-MM-DD day, note ≤ 500,
 //                                                and finance_account_id > 0 (an-expense-must-name-the-account-that-paid);
 //                                                STOCK_LOSS is refused — stock loss is recorded by inventory, not typed.
@@ -16,8 +17,15 @@
 //                                                type; the totals are signed by the type's direction — money in minus —
 //                                                with Biaya · Uang masuk · Modal beside the total, per type and the
 //                                                group's rows from before the types (expense_v1/expense_types.go).
-//   an-expense-names-a-shop-only-for-ads         the Iklan marketplace TYPE names its shop, and only it — InvalidArgument
-//                                                either way. Rows already stored keep whatever shop.
+//   an-expense-names-a-shop-only-for-ads         the Iklan marketplace TYPE may name its shop (optional since 2026-11-30 —
+//                                                0 is ads for no single shop), and only it — a shop on any other type is
+//                                                InvalidArgument. Rows already stored keep whatever shop.
+//   a-warehouse-records-its-expenses            a WAREHOUSE team (fixtures' `teams`) records Gaji, Operasional and
+//                                                Lainnya: an Iklan type, Prive or Setoran modal is InvalidArgument,
+//                                                in the server's words (expense_create.go's sellingTypesRule), asked
+//                                                first. The ROOT team (1, not in `teams`) the same, in the rule's own
+//                                                words (the-root-team-manages-its-own-and-every-teams-money): Iklan and
+//                                                the capital pair are a selling team's alone.
 //   an-expense-must-name-the-account-that-paid  the account is the team's ACTIVE OPERATIONAL one, asked of the
 //                                                financial account stub (payingAccountRefusal) — Prive / Setoran modal
 //                                                any ACTIVE one (activeAccountRefusal) — else FailedPrecondition,
@@ -48,6 +56,9 @@ import { SELF_ID } from "./userStub";
 
 let rows: ExpenseFixture[] = [];
 let nextId = FIRST_NEW_EXPENSE_ID;
+
+/** The root team — head office; TeamAccessList offers it to Root and the Administrator, the fixtures' `teams` never. */
+const ROOT_TEAM_ID = 1n;
 
 /** What the last write carried — a story pins what the form SENT, not only what the list shows after. */
 export const expenseScenario = {
@@ -155,7 +166,14 @@ export function expenseByForStory(createdBy: Record<string, bigint>, overrides: 
 
 const now = () => BigInt(Math.floor(Date.now() / 1000));
 
-const WRITERS = new Set<Role>([Role.ROOT, Role.ADMINISTRATOR, Role.SELLING_OWNER, Role.SELLING_ADMIN]);
+const WRITERS = new Set<Role>([
+  Role.ROOT,
+  Role.ADMINISTRATOR,
+  Role.SELLING_OWNER,
+  Role.SELLING_ADMIN,
+  Role.WAREHOUSE_OWNER,
+  Role.WAREHOUSE_ADMIN,
+]);
 const isMonitor = () => sessionScenario.role === Role.ADMIN_OWNER || sessionScenario.role === Role.ADMIN_ADMINISTRATOR;
 
 function mayRead() {
@@ -273,12 +291,27 @@ export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
     if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(req.occurredAt)) throw invalid("a date must be YYYY-MM-DD");
     if ([...req.note].length > 500) throw invalid("note: value length must be at most 500 characters");
     if (req.financeAccountId === 0n) throw invalid("finance_account_id: value must be greater than 0");
-    // The service's own rules (expense_create.go): the type and its group, the marketplace-ads-only shop, then the
-    // account that paid — any active one for capital, an operational one otherwise.
+    // The service's own rules (expense_create.go): the type and its group, what a warehouse may record, the
+    // marketplace-ads-only shop (optional there), then the account that paid — any active one for capital, an
+    // operational one otherwise.
     const def = typeDef(req.type);
     if (!def) throw invalid("an expense needs its type — pick one under its group");
     if (req.kind !== ExpenseKind.UNSPECIFIED && req.kind !== def.group) throw invalid("the kind is not the type's group");
-    if (def.namesShop && req.shopId === 0n) throw invalid("a marketplace ads expense names its shop");
+    if (teams.find((team) => team.id === req.teamId)?.type === TeamType.WAREHOUSE) {
+      if (def.group === ExpenseKind.ADS) throw invalid("a warehouse records no ads expense — it sells nothing and has no shops");
+      if (def.capital) {
+        throw invalid("a warehouse records Prive and Setoran modal on its account page, as Setor / Tarik Modal — not on Biaya");
+      }
+    } else if (req.teamId === ROOT_TEAM_ID) {
+      if (def.group === ExpenseKind.ADS) {
+        throw invalid("only a selling team records an ads expense — this team sells nothing and has no shops");
+      }
+      if (def.capital) {
+        throw invalid(
+          "only a selling team records Prive and Setoran modal on Biaya — this team's Setor / Tarik Modal stays on its account page",
+        );
+      }
+    }
     if (!def.namesShop && req.shopId !== 0n) throw invalid("only a marketplace ads expense names a shop");
     const refused = def.capital
       ? activeAccountRefusal(req.teamId, req.financeAccountId)

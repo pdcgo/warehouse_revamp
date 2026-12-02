@@ -23,8 +23,9 @@ import (
 // the-custom-shipments-prototype-is-accepted). Each row carries its lines; the trail is Detail's alone.
 //
 // The filter is the accepted list screen's: ONE status (its tabs), ONE kind, free text, and — the selling side's — the
-// warehouse it ships from. Three statements: the count, the page, the page's lines — and, when the page holds a
-// requested parcel, its open goods-missing notes (customShipmentOpenNotes: one more, two when one has a note).
+// warehouse it ships from — and (backlog #192) its tags, ANY of the picked. Three statements: the count, the page, the
+// page's lines — and, when the page holds a requested parcel, its open goods-missing notes (customShipmentOpenNotes: one
+// more, two when one has a note); then the page's resolution links and its tags, one statement each.
 //
 // A requested parcel the warehouse noted goods missing on carries its open note — the latest — on BOTH sides' rows: the
 // badge on the team's list and on the warehouse's queue (the-goods-missing-badge-is-on-both-lists). No money in it.
@@ -84,6 +85,13 @@ func (s *Service) CustomShipmentList(
 		out = append(out, wire)
 	}
 
+	// ITS TAGS (backlog #192, custom-shipments-have-their-own-tag-list) — the page's, in ONE statement on the key of
+	// `custom_shipment_tag_links`. No money in them: both sides read them whole.
+	err = withCustomShipmentTags(s.db.WithContext(ctx), out...)
+	if err != nil {
+		return nil, customShipmentErr(err)
+	}
+
 	return connect.NewResponse(&inventoryv1.CustomShipmentListResponse{
 		CustomShipments: out,
 		PageInfo:        pageInfo(page, total),
@@ -132,6 +140,17 @@ func customShipmentListScope(db *gorm.DB, teamID uint64, filter *inventoryv1.Cus
 	// The warehouse it ships from — the selling side's lens; it narrows the scope, never widens it.
 	if warehouseID := filter.GetWarehouseId(); warehouseID != 0 {
 		query = query.Where("custom_shipments.warehouse_id = ?", warehouseID)
+	}
+
+	// ANY OF THE PICKED TAGS (backlog #192, custom-shipments-have-their-own-tag-list, its ⚠ row *the lists*) — an EXISTS
+	// on the link's key, so a parcel carrying two of them is one row, and the count and the page read one set (the tab
+	// counts narrow with the rows). No pick adds nothing: the unfiltered list reads as it did.
+	if tagIDs := filter.GetTagIds(); len(tagIDs) > 0 {
+		query = query.Where(
+			"EXISTS (SELECT 1 FROM custom_shipment_tag_links cstl WHERE cstl.custom_shipment_id = custom_shipments.id "+
+				"AND cstl.tag_id IN ?)",
+			tagIDs,
+		)
 	}
 
 	return applyCustomShipmentSearch(query, filter.GetQ())

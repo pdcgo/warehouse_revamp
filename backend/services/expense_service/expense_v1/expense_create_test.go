@@ -65,8 +65,10 @@ func TestCostCreate_RefusesADateThatIsNotADay(t *testing.T) {
 	}
 }
 
-// an-expense-names-a-shop-only-for-ads — an ADS expense names the shop the ads ran for, and must; every other kind names
-// none. InvalidArgument either way, with the screen's own words. (It reverses the 2026-07-21 "optional on every kind".)
+// an-expense-names-a-shop-only-for-ads — an ADS expense MAY name the shop the ads ran for (its 🔄 of 2026-11-30: with
+// none it is recorded with shop 0, ads for no single shop); every other kind names none — InvalidArgument, with the
+// screen's own words. (It reversed the 2026-07-21 "optional on every kind", and that reversal stands for every kind
+// but the ads.)
 func TestExpenseCreate_OnlyAdsNamesAShop(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
@@ -84,9 +86,9 @@ func TestExpenseCreate_OnlyAdsNamesAShop(t *testing.T) {
 		return res.Msg.GetExpense(), nil
 	}
 
-	_, err := create(expensev1.ExpenseKind_EXPENSE_KIND_ADS, 0)
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "an ads expense names its shop") {
-		t.Fatalf("ads with no shop = %v, want InvalidArgument \"an ads expense names its shop\"", err)
+	noShop, err := create(expensev1.ExpenseKind_EXPENSE_KIND_ADS, 0)
+	if err != nil || noShop.GetShopId() != 0 || noShop.GetKind() != expensev1.ExpenseKind_EXPENSE_KIND_ADS {
+		t.Fatalf("ads with no shop = %v, %v — want recorded, an ads expense with shop 0", noShop, err)
 	}
 
 	for _, kind := range []expensev1.ExpenseKind{

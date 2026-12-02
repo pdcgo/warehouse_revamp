@@ -8,9 +8,6 @@ import { jakartaDayStartUnix } from "../../lib/jakartaDay";
 import type { DailyRow } from "./adapt";
 import { useProductDailyMoves } from "./queries";
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 // KELUAR MASUK HARIAN — per day: what came in, what went out, and what was on hand at the end of it. The read for "how
 // fast does this go" that the movement list answers only by counting. The chosen warehouse's, under its tab
 // (the-warehouse-zone-is-tabs: *"the last fourteen days: date, in, out, on hand"*) — on the product's own page and its
@@ -96,7 +93,7 @@ export function DailyTable({ days }: { days: DailyRow[] }) {
       </Table.Header>
       <Table.Body>
         {days.map((d, i) => (
-          <Table.Row key={d.day} css={LIGHTS_UP} data-testid={`pd-daily-row-${i}`} data-day={d.day}>
+          <Table.Row key={d.day} data-testid={`pd-daily-row-${i}`} data-day={d.day}>
             <Table.Cell>{dateOf(d)}</Table.Cell>
             <Table.Cell textAlign="end" color={d.inQty > 0n ? "success.fg" : "fg.subtle"} data-testid={`pd-daily-in-${i}`}>
               {d.inQty > 0n ? `+${pcs(d.inQty)}` : "—"}

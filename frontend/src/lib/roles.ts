@@ -262,6 +262,18 @@ export function canMoveAccountMoney(role: Role | undefined): boolean {
   return isTeamManager(role) && role !== Role.ADMIN_OWNER && role !== Role.ADMIN_ADMINISTRATOR;
 }
 
+// canSetUpRacks mirrors RackCreate, RackUpdate and RackDelete (rack.proto): the warehouse's Owner and Admin, Root and the
+// Administrator. Staff READ the racks and MOVE goods between them (any-warehouse-member-may-move-goods) — they are offered
+// neither New Rack nor a row's Edit / Delete (placement.md given 9, *cannot create rack*).
+//
+// ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access
+// interceptor is the only real boundary. Never move a check from the backend into here.
+export function canSetUpRacks(role: Role | undefined): boolean {
+  return (
+    role === Role.ROOT || role === Role.ADMINISTRATOR || role === Role.WAREHOUSE_OWNER || role === Role.WAREHOUSE_ADMIN
+  );
+}
+
 // canManageOpname mirrors the stock count's ADMIN policies — OpnameSessionCreate, Cancel, RowList, RowSendBack,
 // FinalizePreview and Finalize: the warehouse's Owner and Admin, Root and the Administrator. Staff COUNT (OpnameRackCount,
 // RowCount, MarkCounted, AddFound) and never see the book figure before counting (a-count-is-blind-then-revealed).
@@ -324,8 +336,9 @@ export function canManageSuppliers(role: Role | undefined): boolean {
 }
 
 // canMoveExpenses mirrors ExpenseCreate and ExpenseAdjust (expense.proto): Root, the Administrator, the selling Owner and
-// Admin. Customer service is absent from every expense RPC — a person taking orders has no reason to see or move the
-// payroll number — so it is offered neither Record nor a row's Adjust / Cancel.
+// Admin, and the warehouse Owner and Admin (a-warehouse-records-its-expenses). Customer service and warehouse staff are
+// absent from every expense RPC — a person taking orders or packing them has no reason to see or move the payroll
+// number — so they are offered neither Record nor a row's Adjust / Cancel.
 //
 // ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access
 // interceptor is the only real boundary. Never move a check from the backend into here.
@@ -335,6 +348,8 @@ export function canMoveExpenses(role: Role | undefined): boolean {
     case Role.ADMINISTRATOR:
     case Role.SELLING_OWNER:
     case Role.SELLING_ADMIN:
+    case Role.WAREHOUSE_OWNER:
+    case Role.WAREHOUSE_ADMIN:
       return true;
 
     default:

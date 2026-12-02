@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { agentConnectionByForStory, agentConnectionExists, membersMayConnect } from "../../../../.storybook/agentStub";
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
+import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 import { TeamAgentsCard } from "./TeamAgentsCard";
 
 // THE TEAM'S AI AGENTS on Settings, for its owner (the-owner-decides-who-connects-an-agent). In the stub Toko Melati (12)
@@ -13,6 +14,8 @@ const meta = {
   title: "Pages/Settings/TeamAgentsCard",
   component: TeamAgentsCard,
   args: { teamId: 12n },
+  // Every section starts open: forget a fold another story left in the browser (settings-sections-start-open-and-remember-a-fold).
+  beforeEach: () => localStorage.removeItem(SETTINGS_FOLDED_KEY),
 } satisfies Meta<typeof TeamAgentsCard>;
 
 export default meta;

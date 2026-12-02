@@ -2,11 +2,12 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Badge, Box, Button, HStack, Icon, IconButton, Menu, Portal, Stack, Table, Text } from "@chakra-ui/react";
-import { ArrowRightLeft, Boxes, MoreHorizontal, Pencil, SearchX } from "lucide-react";
+import { Badge, Button, HStack, Stack, Table, Text } from "@chakra-ui/react";
+import { ArrowRightLeft, Boxes, Pencil, SearchX } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
@@ -24,15 +25,12 @@ import { NO_PRODUCT_TAGS, useProductTagCatalogue } from "../products/tags/tagQue
 import { RestockTagChips } from "../restock/RestockTagChips";
 
 export const description =
-  "What one warehouse holds: every product with a batch there — any team's, archived ones labelled, at 0 too — with its tags, its owner and its units on hand, searched and filtered by tag (any of the picked) on the server and paged. Adjust and Move sit in each row's overflow; a row opens the warehouse product page when `opensProduct` is set.";
+  "What one warehouse holds: every product with a batch there — any team's, archived ones labelled, at 0 too — with its tags, its owner and its units on hand, searched and filtered by tag (any of the picked) on the server and paged. Adjust and Move open from the row's ⋯ (a phone block's ⋯ as a sheet); a row opens the warehouse product page when `opensProduct` is set.";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 // The server searches from the SECOND character (WarehouseStockList refuses one): until then the list is unnarrowed.
 const MIN_TERM = 2;
-
-// A ROW LIGHTS UP UNDER THE POINTER (`a-table-row-lights-up`) — every cell, by Chakra's `_hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 interface WarehouseStockListProps {
   /** The warehouse whose shelves are listed. */
@@ -60,8 +58,8 @@ interface WarehouseStockListProps {
 //   root/admin Inventory (/inventory)     the building picked above it; rows open nothing
 //
 //   [⌕ Search products by product code or name                ×] [All tags ⌄]
-//   Product code   · Product                     · Tags                  · Owner          · On hand · Actions
-//   SL-03-ANG-003    Minyak Goreng 2L [Archived]   [🔒 need_reprint_code]   Toko Anggrek          0   [⋯]
+//   Product code   · Product                     · Tags                  · Owner          · On hand
+//   SL-03-ANG-003    Minyak Goreng 2L [Archived]   [🔒 need_reprint_code]   Toko Anggrek          0   [⋯] Adjust · Move
 //                                                                Per page [20 ⌄]  ‹ [1] ›
 //
 // The search and the tags live in the URL (a-lists-filters-live-in-the-url) — a refresh, or Back from a product, opens the same
@@ -118,42 +116,28 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
     setPage(1);
   }
 
-  // Adjust and Move sit in the overflow — goods come in by a restock, so the row has no receive of its own. The menu is
-  // portalled, but React still bubbles its clicks through the row: the cell or the block foot that holds it stops them,
-  // so picking an action never also opens the product.
-  function actions(row: StockScreenRow) {
-    if (!writes) return null;
+  // THE ROW'S MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208): goods come in by a
+  // restock, so no act here is a row's next step and the row keeps no button — Adjust and Move open from the row's ⋯ at
+  // its right end (a right-click is the browser's own, owner "B"), and from the block's ⋯ on a phone (components/chrome/
+  // RowMenu). Their dialogs
+  // are mounted once, below the list, never inside a row — picking one never also opens the product.
+  //
+  //   ┌ Product SKU-GULA-1K ┐
+  //   │ ✎ Adjust            │
+  //   │ ⇄ Move              │   a monitor is offered neither: no menu, no ⋯
+  //   └─────────────────────┘
+  function menuItems(row: StockScreenRow): RowMenuItem[] {
+    if (!writes) return [];
 
     const code = row.product.productCode;
 
-    return (
-      <HStack justify="end" gap="1">
-        <Menu.Root>
-          <Menu.Trigger asChild>
-            <IconButton size="xs" variant="ghost" aria-label={t("inventory.rowActions")} data-testid={`row-actions-${code}`}>
-              <Icon as={MoreHorizontal} boxSize="4" />
-            </IconButton>
-          </Menu.Trigger>
-
-          <Portal>
-            <Menu.Positioner>
-              <Menu.Content>
-                <Menu.Item value="adjust" data-testid={`adjust-${code}`} onClick={() => setDialog({ kind: "adjust", row })}>
-                  <Icon as={Pencil} boxSize="4" />
-                  {t("inventory.adjust")}
-                </Menu.Item>
-
-                <Menu.Item value="move" data-testid={`move-${code}`} onClick={() => setDialog({ kind: "move", row })}>
-                  <Icon as={ArrowRightLeft} boxSize="4" />
-                  {t("inventory.move")}
-                </Menu.Item>
-              </Menu.Content>
-            </Menu.Positioner>
-          </Portal>
-        </Menu.Root>
-      </HStack>
-    );
+    return [
+      { id: "adjust", label: t("inventory.adjust"), icon: Pencil, testId: `adjust-${code}`, onSelect: () => setDialog({ kind: "adjust", row }) },
+      { id: "move", label: t("inventory.move"), icon: ArrowRightLeft, testId: `move-${code}`, onSelect: () => setDialog({ kind: "move", row }) },
+    ];
   }
+
+  const menuTitle = (row: StockScreenRow) => t("inventory.rowMenuTitle", { code: row.product.productCode });
 
   // The product's name, and — when its seller archived it — the label that says so (an archived product held here is
   // still listed, and still adjusted).
@@ -225,7 +209,13 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
                   <Text fontWeight="bold" data-testid={`stock-onhand-${code}`}>
                     {row.onHand.toString()}
                   </Text>
-                  <Box onClick={(e) => e.stopPropagation()}>{actions(row)}</Box>
+                  <RowMenuButton
+                    title={menuTitle(row)}
+                    items={menuItems(row)}
+                    label={t("inventory.rowActions")}
+                    testId={`row-actions-${code}`}
+                    menuTestId={`stock-row-menu-${code}`}
+                  />
                 </HStack>
               </Stack>
             );
@@ -253,27 +243,27 @@ export function WarehouseStockList({ warehouseId, opensProduct = false, heading 
             const code = row.product.productCode;
 
             return (
-              <Table.Row
-                key={row.product.id.toString()}
-                data-testid={`stock-row-${code}`}
-                css={LIGHTS_UP}
-                cursor={opensProduct ? "pointer" : undefined}
-                onClick={opensProduct ? () => open(row) : undefined}
-              >
-                <Table.Cell whiteSpace="nowrap">{code}</Table.Cell>
-                <Table.Cell maxW="24rem">{productName(row)}</Table.Cell>
-                <Table.Cell data-testid={`stock-tags-cell-${code}`}>
-                  <RestockTagChips tags={tagsOfProduct(row.product)} testId={`stock-tags-${code}`} />
-                </Table.Cell>
-                <Table.Cell data-testid={`stock-owner-${code}`}>{row.ownerName}</Table.Cell>
-                <Table.Cell textAlign="end" data-testid={`stock-onhand-${code}`}>
-                  {row.onHand.toString()}
-                </Table.Cell>
-                {/* The actions' clicks — the trigger's and the portalled menu's — must not bubble to the row's open. */}
-                <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                  {actions(row)}
-                </Table.Cell>
-              </Table.Row>
+              <RowMenu key={row.product.id.toString()} title={menuTitle(row)} items={menuItems(row)} testId={`stock-row-menu-${code}`}>
+                <Table.Row
+                  data-testid={`stock-row-${code}`}
+                  cursor={opensProduct ? "pointer" : undefined}
+                  onClick={opensProduct ? () => open(row) : undefined}
+                >
+                  <Table.Cell whiteSpace="nowrap">{code}</Table.Cell>
+                  <Table.Cell maxW="24rem">{productName(row)}</Table.Cell>
+                  <Table.Cell data-testid={`stock-tags-cell-${code}`}>
+                    <RestockTagChips tags={tagsOfProduct(row.product)} testId={`stock-tags-${code}`} />
+                  </Table.Cell>
+                  <Table.Cell data-testid={`stock-owner-${code}`}>{row.ownerName}</Table.Cell>
+                  <Table.Cell textAlign="end" data-testid={`stock-onhand-${code}`}>
+                    {row.onHand.toString()}
+                  </Table.Cell>
+                  {/* The row's ⋯ — its menu under it (nothing drawn for a monitor). */}
+                  <Table.Cell textAlign="end">
+                    <RowMenuDots label={t("inventory.rowActions")} testId={`row-actions-${code}`} />
+                  </Table.Cell>
+                </Table.Row>
+              </RowMenu>
             );
           })}
         </Table.Body>

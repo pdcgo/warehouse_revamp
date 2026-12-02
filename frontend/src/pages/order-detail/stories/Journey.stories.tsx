@@ -38,10 +38,10 @@ const VIEWPORTS = {
 type Lang = "id" | "en";
 
 /** The six journey steps, in order — `stages.ts`'s ids — and what each language calls them (`orders.stage.*`). */
-const JOURNEY = ["pending", "processed", "picked", "shipping", "shipped", "completed"] as const;
+const JOURNEY = ["pending", "processed", "packed", "shipping", "shipped", "completed"] as const;
 const LABELS: Record<Lang, string[]> = {
-  id: ["Menunggu", "Diproses", "Sudah diambil", "Sudah diserahkan", "Dikirim", "Selesai"],
-  en: ["Pending", "Processed", "Picked", "Handed over", "Shipped", "Completed"],
+  id: ["Menunggu", "Diproses", "Dikemas", "Sudah diserahkan", "Dikirim", "Selesai"],
+  en: ["Pending", "Processed", "Packed", "Handed over", "Shipped", "Completed"],
 };
 
 const At101 = Routed("/orders/101");

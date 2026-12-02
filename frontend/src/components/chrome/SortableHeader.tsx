@@ -3,7 +3,7 @@ import { Flex, Icon, Table, type TableColumnHeaderProps } from "@chakra-ui/react
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 
 export const description =
-  "A table column heading that sorts the list (`a-table-sorts-from-its-headings`): a click sorts by the column — first in its natural direction (largest first for a measure, A to Z for a name) — and a second click flips it; two states, never a third back to the default. The active column shows its arrow, the others ⇅. The SERVER sorts — the page is never re-sorted on the client. Without `onSortChange` it is a plain heading.";
+  "A table column heading that sorts the list (`a-table-sorts-from-its-headings`): a click sorts by the column — first in its natural direction (largest first for a measure, A to Z for a name) — and a second click flips it; two states, never a third back to the default. Every heading is bold (the table recipe), and the active column — its label and its arrow — is rose, the main tone the picked tab is in (`a-statistic-table-is-banded-and-its-headings-bold`); the others keep a quiet ⇅. The SERVER sorts — the page is never re-sorted on the client. Without `onSortChange` it is a plain heading.";
 
 export type SortDirection = "asc" | "desc";
 
@@ -71,7 +71,10 @@ export function SortableHeader<K extends string>({
         gap="1"
         w="full"
         cursor="pointer"
-        fontWeight={active ? "bold" : undefined}
+        // THE SORTED HEADING IS ROSE (owner, `a-statistic-table-is-banded-and-its-headings-bold`: *"make it the color …
+        // in active sorting"*, then *"A"*) — its label and its arrow in the main tone, the token the picked tab is in
+        // (`a-selected-tab-is-in-the-main-tone`). Every heading is already bold: the table recipe sets it (theme.ts).
+        color={active ? "brand.fg" : undefined}
         aria-label={t("common.sortBy", { column: label })}
         data-testid={testId}
         data-sort={dir}
@@ -79,7 +82,7 @@ export function SortableHeader<K extends string>({
         onClick={() => onSortChange({ by: column, dir: dir === undefined ? firstDir : dir === "desc" ? "asc" : "desc" })}
       >
         {label}
-        <Icon as={icon} boxSize="3.5" color={active ? "fg" : "fg.subtle"} />
+        <Icon as={icon} boxSize="3.5" color={active ? "brand.fg" : "fg.subtle"} />
       </Flex>
     </Table.ColumnHeader>
   );

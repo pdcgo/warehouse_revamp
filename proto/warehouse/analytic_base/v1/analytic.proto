@@ -235,13 +235,15 @@ extend google.protobuf.FieldOptions {
 
 // IDList — the keys of an id group: SHOP, PRODUCT, SUPPLIER, TEAM, USER, WAREHOUSE, ACCOUNT — and for PROVIDER and
 // CHANGE_TYPE the enum's number. At most a page.
+//
+// KEY 0 IS A GROUP'S OWN ROW FOR "NONE" (the-headline-is-the-sum-of-its-rows, owner 2026-11-30): a fact with no group —
+// an ads expense naming no shop — is a row of its own, in the rows and in the headline, so 0 is a key like any other.
+// Only a metric whose doc says so serves it (Ads expense by shop: *Tanpa toko*); every other metric treats a 0 it is
+// asked to fill as "no such key" — it matches nothing, never everything.
 message IDList {
   repeated uint64 ids = 1 [(buf.validate.field).repeated = {
     max_items: 200
     unique: true
-    items: {
-      uint64: {gt: 0}
-    }
   }];
 }
 

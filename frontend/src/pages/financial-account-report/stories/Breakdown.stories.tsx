@@ -99,6 +99,15 @@ export const WhereTheMoneyIs: Story = {
     const total = within(table).getByTestId("breakdown-total-where");
     await expect(total).toHaveTextContent(signedBare(5_143_500));
     await expect(total).toHaveTextContent(bare(16_443_500));
+    // THE TOTAL IS THE FOOTER — a total row keeps its own look. And THIS REPORT IS NOT BANDED: only the Analytic page's
+    // tables opt in to the band (a-statistic-table-is-banded-and-its-headings-bold, owner 2026-12-02: *"for now use
+    // just in page analytic"*), so no body row — an account's or a provider's — nor the total carries the rose.
+    await expect(total.closest("tfoot")).not.toBeNull();
+    const bodyCells = Array.from(table.querySelectorAll(":scope > tbody > tr > td"));
+    await expect(bodyCells.length).toBeGreaterThan(0);
+    for (const cell of [...bodyCells, ...Array.from(total.querySelectorAll(":scope > td"))]) {
+      await expect(getComputedStyle(cell).backgroundColor).not.toBe("rgb(255, 241, 242)");
+    }
 
     // An account row opens the account.
     await userEvent.click(ops);

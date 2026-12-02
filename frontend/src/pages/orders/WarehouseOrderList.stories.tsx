@@ -137,7 +137,7 @@ export const TheStatCountsBothSellingTeamsWork: Story = {
 
     const placed = SHIPPING_FROM_HERE.filter((o) => o.status === OrderStatus.PENDING);
     const held = SHIPPING_FROM_HERE.filter((o) =>
-      [OrderStatus.PROCESSED, OrderStatus.PICKED].includes(o.status),
+      [OrderStatus.PROCESSED, OrderStatus.PACKED].includes(o.status),
     );
 
     // 3, not 2: one of them is Kenanga's. A selling-team-only read would say 2 here and the crew
@@ -151,18 +151,18 @@ export const TheStatCountsBothSellingTeamsWork: Story = {
   },
 };
 
-// The status tabs ARE the order's statuses — pending → processed → picked → shipping → … — so this strip
+// The status tabs ARE the order's statuses — pending → processed → packed → shipping → … — so this strip
 // is the pick queue read one status at a time.
 export const TheStatusTabNarrowsToOneStageOfTheCrewsWork: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const picked = SHIPPING_FROM_HERE.find((o) => o.status === OrderStatus.PICKED)!;
+    const packed = SHIPPING_FROM_HERE.find((o) => o.status === OrderStatus.PACKED)!;
     const placed = SHIPPING_FROM_HERE.find((o) => o.status === OrderStatus.PENDING)!;
 
-    await userEvent.click(canvas.getByTestId("orders-tab-picked"));
+    await userEvent.click(canvas.getByTestId("orders-tab-packed"));
 
-    await waitFor(() => expect(canvas.getByTestId(`order-row-${picked.id}`)).toBeInTheDocument());
+    await waitFor(() => expect(canvas.getByTestId(`order-row-${packed.id}`)).toBeInTheDocument());
     await expect(canvas.queryByTestId(`order-row-${placed.id}`)).toBeNull();
   },
 };
@@ -171,7 +171,7 @@ export const TheStatusTabNarrowsToOneStageOfTheCrewsWork: Story = {
 // search are its own; a tab click is written back with the search kept.
 const AtFilteredUrl = routedPage(
   [{ path: "/orders", element: <><OrdersPage /><LocationProbe /></> }],
-  "/orders?status=picked&q=Ani",
+  "/orders?status=packed&q=Ani",
 );
 
 export const FiltersLiveInTheUrl: Story = {
@@ -182,7 +182,7 @@ export const FiltersLiveInTheUrl: Story = {
     const location = canvas.getByTestId("location-search");
 
     await expect(search).toHaveValue("Ani");
-    await expect(canvas.getByTestId("orders-tab-picked")).toHaveAttribute("aria-selected", "true");
+    await expect(canvas.getByTestId("orders-tab-packed")).toHaveAttribute("aria-selected", "true");
 
     await userEvent.click(canvas.getByTestId("orders-tab-shipping"));
     await waitFor(() => expect(location).toHaveTextContent("status=shipping"));

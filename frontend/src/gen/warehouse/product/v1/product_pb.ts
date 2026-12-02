@@ -1777,8 +1777,9 @@ export const ProductService: GenService<{
   /**
    * ── THE PRODUCT'S HISTORY (backlog #149; messages in product_log.proto) ───────────────────────────────────────────
    *
-   * A product's history lines, newest first — today the code it took when its team's code changed (old → new, who,
-   * when): the product page's Riwayat Produk card.
+   * A product's history lines, newest first — the code it took when its team's code changed (old → new, who, when)
+   * and, since #179, each edit Root or the Administrator saved from outside the team (each changed field old → new,
+   * who, when, badged): the product page's Riwayat Produk card.
    *
    * @generated from rpc warehouse.product.v1.ProductService.ProductLogList
    */

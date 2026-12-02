@@ -111,7 +111,7 @@ async function expensesTable(canvasElement: HTMLElement) {
   return canvas.getByTestId("analytic-table");
 }
 
-/** The period, the four kinds, the total and the eighteen types. */
+/** The period, the four kinds, the total and the twenty-three types. */
 const EXPENSES_HEADINGS = 1 + EXPENSE_KIND_FIELDS.length + 1 + EXPENSE_TYPE_FIELDS.length;
 
 export const ExpensesInEnglish: Story = {

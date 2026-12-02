@@ -1,9 +1,9 @@
 // selling_service's FIX OF AN ORDER'S SHOP as Storybook's stub (an-orders-shop-is-fixed-and-counted-on-the-day) —
 // OrderShopUpdate, and the shop and the note it leaves, which the order's detail read passes through.
 //
-// It refuses what the server refuses: an order the caller's team did not sell (NotFound), one not yet handed over or
-// cancelled — anything but shipping, shipped, problem, completed, return, return completed, lost (FailedPrecondition),
-// a shop not of the order's team (NotFound) or not of its marketplace (FailedPrecondition,
+// It refuses what the server refuses: an order the caller's team did not sell (NotFound) — in any status, a cancelled
+// order included (the server refuses none) — a shop not of the order's team (NotFound) or not of its marketplace
+// (FailedPrecondition,
 // a-shops-marketplace-and-team-are-fixed), and a shop the story's writer may not write (PermissionDenied naming it,
 // a-write-needs-a-grant-or-a-manager). The shop it is in now writes nothing. A fix holds for the rest of the story;
 // preview.tsx's reset (resetOrderNotes) clears it.
@@ -49,31 +49,15 @@ export function shopFixNotesOf(orderId: bigint): ShopFixNote[] {
   return fixNotes.get(orderId.toString()) ?? [];
 }
 
-// shopFixable's statuses (selling_v1/order_shop_update.go): from handover on.
-const FIXABLE = new Set([
-  OrderStatus.SHIPPING,
-  OrderStatus.SHIPPED,
-  OrderStatus.PROBLEM,
-  OrderStatus.COMPLETED,
-  OrderStatus.RETURN,
-  OrderStatus.RETURN_COMPLETED,
-  OrderStatus.LOST,
-]);
-
 export function orderShopUpdate(req: OrderShopUpdateRequest) {
   orderShopFixScenario.last = req;
 
   const fixture = orderDetailFor(req.orderId);
   if (!fixture || fixture.teamId !== req.teamId) throw new ConnectError("order not found", Code.NotFound);
 
+  // Every status is fixed (selling_v1/order_shop_update.go refuses none — the owner's "C" of 2026-12-01), the
+  // cancelled one included: no status refusal here either.
   const order = { ...scenarioStatus(fixture), shopId: shopOf(fixture) };
-
-  if (!FIXABLE.has(order.status)) {
-    throw new ConnectError(
-      "an order's shop is fixed from handover on — shipping, shipped, problem, completed, return, return completed or lost",
-      Code.FailedPrecondition,
-    );
-  }
 
   const to = shopForWrite(req.shopId);
   if (!to || to.shop.teamId !== order.teamId) throw new ConnectError("shop not found", Code.NotFound);

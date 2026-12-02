@@ -16,6 +16,9 @@ import { useIsMobile } from "../../layouts/shell";
 // The warehouse's goods-missing note (backlog #88 P6) — the open note's notice above the parcel while Diminta.
 import { GoodsMissingNotice } from "../../features/customShipment/GoodsMissing";
 import { parseShipmentId } from "../custom-shipment-pick";
+// The parcel's tags (backlog #193, custom-shipments-have-their-own-tag-list) — the Tags box, in the parcel card before Catatan.
+import { CustomShipmentTagsBox } from "../../features/customShipment/tags/CustomShipmentTagsBox";
+import { useCustomShipmentTags } from "../../features/customShipment/tags/tagQueries";
 
 // ONE PARCEL AS ITS OWNER READS IT — the transfer's selling detail shape: the title with its status and kind, the team's
 // acts in the header (Ubah Ongkir for *Kami bayar*, Batalkan while Diminta — sellingActions), the parcel, the lines with
@@ -34,6 +37,8 @@ export function CustomShipmentDetailPage() {
   const selling = current?.teamType === TeamType.SELLING;
   // CustomShipmentDetail as the owning team — another team's parcel reads NotFound, said as not found.
   const query = useCustomShipment({ teamId: selling ? current?.teamId : undefined, id });
+  // The tags API — a side of the parcel tags it (every role but a monitor, every status); undefined until it is read.
+  const tagsApi = useCustomShipmentTags(query.data ?? undefined);
 
   if (!current || !selling) {
     return (
@@ -107,7 +112,11 @@ export function CustomShipmentDetailPage() {
       )}
 
       <GoodsMissingNotice shipment={shipment} side="selling" />
-      <ParcelCard shipment={shipment} side="selling" />
+      <ParcelCard
+        shipment={shipment}
+        side="selling"
+        tags={<CustomShipmentTagsBox parcelId={shipment.id} tags={shipment.tags} api={tagsApi} />}
+      />
       <LinesCard shipment={shipment} showValue />
       <CustomShipmentTimeline shipment={shipment} side="selling" />
     </Stack>

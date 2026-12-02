@@ -7,7 +7,11 @@ import { orderClient } from "../../../api/clients";
 import { key, referenceQuery } from "../../../api/queryClient";
 import { rpcError } from "../../../api/rpcError";
 import { toaster } from "../../../components/feedback/Toaster";
+import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
+import type { OrderTag as WireTag } from "../../../gen/warehouse/selling/v1/order_tag_pb";
 import { useCanWrite, useTeam } from "../../team/TeamContext";
+import { actingTeamFor } from "../actingTeam";
+import type { ReaderTeam } from "../actingTeam";
 import type { OrderTag, OrderTagType } from "./orderTags";
 import { cleanTagName, sortTags, tagFromWire } from "./orderTags";
 
@@ -78,11 +82,78 @@ export interface OrderSides {
 }
 
 /**
+ * May the reader tag this order? — anyone the screen lets write (every role but a monitor) whose ACTING team is one of the
+ * order's two sides: the selling team or the warehouse that ships it (orders-have-their-own-tag-list), in every status.
+ * From the root team the acting team is the order's selling team (`actingTeamFor`,
+ * root-manages-every-teams-orders-from-the-root-team). THE ONE GATE of the order pages' Tag box (`useOrderTags`) and the
+ * order lists' *Ubah Tag* (#233, ubah-tag-is-in-every-tagged-lists-row-menu) — a plain function, for a list that asks it
+ * per row inside a map (the warehouse's order list).
+ */
+export function mayTagOrder(current: ReaderTeam | null | undefined, canWrite: boolean, order: OrderSides): boolean {
+  const acting = actingTeamFor(current, order);
+
+  return canWrite && acting !== undefined && (order.teamId === acting || order.warehouseId === acting);
+}
+
+/** `mayTagOrder` for the current reader. */
+export function useMayTagOrder(order?: OrderSides): boolean {
+  const { current } = useTeam();
+  const canWrite = useCanWrite();
+
+  return order !== undefined && mayTagOrder(current, canWrite, order);
+}
+
+// WHERE AN ORDER'S TAGS ARE CACHED — every read under `orders` carrying the order's own `Order.tags`, whatever team it
+// was read as (the root team's Pesanan reads every team's orders under its own id):
+
+const orderParams = (query: { queryKey: readonly unknown[] }) =>
+  query.queryKey[0] === "orders" ? (query.queryKey[2] as Record<string, unknown> | undefined) : undefined;
+
+/** A list page — `useOrders`' `["orders", team, { page, pageSize, status, …the filters }]`: Pesanan's and the warehouse's list's, every tab and filter. */
+const isOrderListPage = (query: { queryKey: readonly unknown[] }) => {
+  const params = orderParams(query);
+
+  return params !== undefined && "page" in params && "pageSize" in params;
+};
+
+/** The order's page — `useOrder`'s `["orders", team, { orderId }]`: the seller's detail and the warehouse's alike. */
+const isOrderPageOf = (id: string) => (query: { queryKey: readonly unknown[] }) => {
+  const params = orderParams(query);
+
+  return params !== undefined && params.orderId === id && Object.keys(params).length === 1;
+};
+
+/** The pick page's — `usePickOrder`'s `["orders", warehouse, { picking: true, orderId }]` (the pick station reads it too). */
+const isPickPageOf = (id: string) => (query: { queryKey: readonly unknown[] }) => {
+  const params = orderParams(query);
+
+  return params?.picking === true && params.orderId === id;
+};
+
+/** A cached list page (`useOrders`). */
+type OrderListPage = { orders: Order[]; totalItems: number };
+
+/** The pick page's cache entry (`usePickOrder`): the order, and the racks and codes read beside it. */
+type PickEntry = { order: Order | null };
+
+/** The page with the order's row carrying `tags` — the same page when the order is not on it. */
+function withOrderTags(page: OrderListPage | undefined, orderId: bigint, tags: WireTag[]): OrderListPage | undefined {
+  if (!page?.orders?.some((order) => order.id === orderId)) return page;
+
+  return { ...page, orders: page.orders.map((order) => (order.id === orderId ? { ...order, tags } : order)) };
+}
+
+/**
  * The live tags API for an order's page. The caller's team tags the order when it is ONE OF ITS TWO SIDES — the selling
- * team or the warehouse that ships it (orders-have-their-own-tag-list); another reader (the root team reading every
- * team's orders, a return warehouse that does not ship it) sees the tags and changes none, as the server answers it
- * NotFound. A system tag goes on and comes off through the admins' RPCs, a custom one through the team's; every write
+ * team or the warehouse that ships it (orders-have-their-own-tag-list); another reader (a return warehouse that does not
+ * ship it) sees the tags and changes none, as the server answers it NotFound. From the ROOT team the tags are written
+ * as the order's selling team (`actingTeamFor`, root-manages-every-teams-orders-from-the-root-team) — an override. A system tag goes on and comes off through the admins' RPCs, a custom one through the team's; every write
  * re-reads the orders domain (the page, the lists, the catalogue).
+ *
+ * A PUT-ON / TAKE-OFF answers the order's tags after it (#233 — tagged from a list's row, ubah-tag-is-in-every-tagged-
+ * lists-row-menu): they are SET into every cached list page holding the order (Pesanan's and the warehouse's list's, any
+ * tab or filter), the order's page and its pick page, so the row and the pages show them at once; the domain's re-read
+ * after it then drops a row a Tag filter no longer keeps, as any filter does.
  */
 export function useOrderTags(order?: OrderSides): OrderTagsApi {
   const { t } = useTranslation();
@@ -91,8 +162,9 @@ export function useOrderTags(order?: OrderSides): OrderTagsApi {
   const canWrite = useCanWrite();
   const teamId = current?.teamId;
   const catalogue = useOrderTagCatalogue(teamId);
-  const onSide = order !== undefined && teamId !== undefined && (order.teamId === teamId || order.warehouseId === teamId);
-  const writable = canWrite && onSide;
+  // The team the tags are written AS: the reader's — or, from the root team, the order's selling team.
+  const acting = order !== undefined ? actingTeamFor(current, order) : teamId;
+  const writable = useMayTagOrder(order);
 
   const refresh = () => client.invalidateQueries({ queryKey: ["orders"] });
   const failed = (err: unknown) => toaster.create({ type: "error", title: t("orders.tags.saveFailed"), description: rpcError(err) });
@@ -103,7 +175,7 @@ export function useOrderTags(order?: OrderSides): OrderTagsApi {
   });
 
   return useMemo<OrderTagsApi>(() => {
-    const team = teamId ?? 0n;
+    const team = acting ?? 0n;
 
     const attempt = async (run: () => Promise<unknown>): Promise<boolean> => {
       try {
@@ -113,6 +185,16 @@ export function useOrderTags(order?: OrderSides): OrderTagsApi {
         failed(err);
         return false;
       }
+    };
+
+    // The order's tags as the write answered them — into every cached read of the order, never a fresh entry (#233).
+    const settle = (orderId: bigint, tags: WireTag[]) => {
+      const id = orderId.toString();
+      client.setQueriesData<OrderListPage>({ predicate: isOrderListPage }, (old) => withOrderTags(old, orderId, tags));
+      client.setQueriesData<Order | null>({ predicate: isOrderPageOf(id) }, (old) => (old ? { ...old, tags } : old));
+      client.setQueriesData<PickEntry>({ predicate: isPickPageOf(id) }, (old) =>
+        old?.order ? { ...old, order: { ...old.order, tags } } : old,
+      );
     };
 
     return {
@@ -131,18 +213,22 @@ export function useOrderTags(order?: OrderSides): OrderTagsApi {
         return made;
       },
       add: async (orderId, tag) => {
-        await attempt(() =>
-          tag.type === "SYSTEM"
-            ? orderClient.orderSystemTagAdd({ teamId: team, orderId, tagId: tag.id })
-            : orderClient.orderTagAdd({ teamId: team, orderId, tagId: tag.id }),
-        );
+        await attempt(async () => {
+          const res =
+            tag.type === "SYSTEM"
+              ? await orderClient.orderSystemTagAdd({ teamId: team, orderId, tagId: tag.id })
+              : await orderClient.orderTagAdd({ teamId: team, orderId, tagId: tag.id });
+          settle(orderId, res.tags);
+        });
       },
       remove: async (orderId, tag) => {
-        await attempt(() =>
-          tag.type === "SYSTEM"
-            ? orderClient.orderSystemTagRemove({ teamId: team, orderId, tagId: tag.id })
-            : orderClient.orderTagRemove({ teamId: team, orderId, tagId: tag.id }),
-        );
+        await attempt(async () => {
+          const res =
+            tag.type === "SYSTEM"
+              ? await orderClient.orderSystemTagRemove({ teamId: team, orderId, tagId: tag.id })
+              : await orderClient.orderTagRemove({ teamId: team, orderId, tagId: tag.id });
+          settle(orderId, res.tags);
+        });
       },
       rename: async (tagId, name) => {
         try {
@@ -160,5 +246,5 @@ export function useOrderTags(order?: OrderSides): OrderTagsApi {
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamId, catalogue.data, canWrite, writable, platformRole]);
+  }, [acting, catalogue.data, canWrite, writable, platformRole]);
 }

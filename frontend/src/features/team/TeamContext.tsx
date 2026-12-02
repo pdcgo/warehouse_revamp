@@ -51,7 +51,12 @@ const TeamContext = createContext<TeamState | null>(null);
 // THE CURRENT TEAM IS THE SCOPE. Every scoped RPC must put `current.teamId` in its request body —
 // the backend's (use_scope) option reads it from the message, not from a header, so no
 // interceptor can do this for you.
-export function TeamProvider({ children }: { children: ReactNode }) {
+//
+// `teamId` ENTERS ONE TEAM BY ID, as the switcher's *All teams* does — the same restore below, a team the person is not
+// in coming back `notMember` — without touching the session's key: the root team's scope (RootTeamScope) mounts a
+// second provider for the team it picked, under a shell that stays the root team's
+// (the-root-team-picks-a-selling-team-to-manage-its-products). The app's own provider passes none.
+export function TeamProvider({ children, teamId }: { children: ReactNode; teamId?: bigint }) {
   const { identity, ready: authReady } = useAuth();
 
   const [teams, setTeams] = useState<TeamAccessItem[]>([]);
@@ -74,7 +79,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
       setTeams(teams);
 
       const wanted =
-        (preferredId ?? "").toString() || window.sessionStorage.getItem(CURRENT_TEAM_KEY);
+        (preferredId ?? teamId ?? "").toString() || window.sessionStorage.getItem(CURRENT_TEAM_KEY);
       const restored = teams.find((t) => t.teamId.toString() === wanted);
 
       if (restored) {
@@ -99,7 +104,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
 
       setCurrent(teams[0] ?? null);
     },
-    [],
+    [teamId],
   );
 
   useEffect(() => {

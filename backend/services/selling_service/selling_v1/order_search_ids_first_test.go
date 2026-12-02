@@ -103,7 +103,7 @@ func seedSearchFixture(t *testing.T, db *gorm.DB) searchFixture {
 	kenanga := insertShop(t, db, 3, "Kenanga Shopee", "KEN-S", "shopee")
 	anggrek := insertShop(t, db, 4, "Anggrek TikTok", "ANG-T", "tiktok")
 
-	statuses := []string{"pending", "processed", "picked", "shipping", "shipped", "completed", "problem", "lost", "return", "return_completed", "cancel"}
+	statuses := []string{"pending", "processed", "packed", "shipping", "shipped", "completed", "problem", "lost", "return", "return_completed", "cancel"}
 	names := []string{"Budi Santoso", "Siti Aminah", "Agus Salim", "Dewi Lestari", "Promo 50% Rina", "Promo 500 Joko"}
 
 	order := func(i int, name, ref, receipt string) selling_service_models.Order {

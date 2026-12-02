@@ -54,8 +54,8 @@ function inTwoLines(label: string): string {
 
 // THE TABLE — one row per key step 1 sent, a column per figure of every selected metric, whichever service it comes
 // from. Sorted from its headings, largest first, then flipped (a-table-sorts-from-its-headings), one column at a time
-// (one-sort-field-per-table). Every row lights up under the pointer (a-table-row-lights-up); on a phone each row is a
-// block, its figures as lines under its name (a-phone-reads-each-line-as-a-block).
+// (one-sort-field-per-table). On a phone each row is a block, its figures as lines under its name
+// (a-phone-reads-each-line-as-a-block).
 export function ReportTable({
   groupBy,
   keys,
@@ -120,9 +120,12 @@ export function ReportTable({
   // 1440 screen at the default padding. A table of twelve or fewer figures is unchanged.
   const pad = columns.length > 12 ? ({ px: "1.5" } as const) : {};
 
+  // BANDED — every second row on the palest rose (`striped`, theme.ts's one switch): the Analytic page is the only one
+  // whose tables opt in (a-statistic-table-is-banded-and-its-headings-bold, owner: *"for now use just in page
+  // analytic"*). A phone's block per row above is not a table row and is not banded.
   return (
     <Table.ScrollArea>
-      <Table.Root size="sm" data-testid="analytic-table">
+      <Table.Root size="sm" striped data-testid="analytic-table">
         <Table.Header>
           <Table.Row>
             {isTimeGroup(groupBy) ? (
@@ -160,7 +163,7 @@ export function ReportTable({
         </Table.Header>
         <Table.Body>
           {keys.map((key) => (
-            <Table.Row key={key} css={{ _hover: { "& > td": { bg: "bg.muted" } } }} data-testid={`analytic-row-${key}`}>
+            <Table.Row key={key} data-testid={`analytic-row-${key}`}>
               <Table.Cell whiteSpace={isTimeGroup(groupBy) ? "nowrap" : "normal"} minW="7rem" {...pad}>
                 <Text lineClamp={2}>{labelOf(key)}</Text>
               </Table.Cell>

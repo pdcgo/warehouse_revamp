@@ -39,7 +39,12 @@ import {
   LiabilitySourceType,
   LiabilityTermsService,
 } from "../src/gen/warehouse/liability/v1/liability_pb";
-import { liabilityListCalls, liabilityPaymentScenario, resetLiabilityListCalls } from "./liabilityScenario";
+import {
+  liabilityListCalls,
+  liabilityPairScenario,
+  liabilityPaymentScenario,
+  resetLiabilityListCalls,
+} from "./liabilityScenario";
 import { firstDayOfBucket, resetStatementCalls, statementAsks, statementCalls } from "./statementScenario";
 import { GroupType } from "../src/gen/warehouse/analytic_base/v1/analytic_pb";
 import { OrderDraftService } from "../src/gen/warehouse/selling/v1/order_draft_pb";
@@ -70,17 +75,20 @@ import {
 } from "../src/gen/warehouse/settlement/v1/settlement_pb";
 import { shopEntrySettlementPost, shopSettlementEntryList } from "./shopEntriesStub";
 import * as settlementFixtures from "../src/pages/order-settlement/fixtures";
+import { settlementScenario } from "./settlementScenario";
 import { resetSettlementImportScenario, settlementImportScenario } from "./settlementImportScenario";
 import {
   ADMIN_TEAM,
   labelScanScenario,
   orderExportScenario,
   orderImportScenario,
+  orderCreateScenario,
   orderKeyScenario,
   orderStatScenario,
   receiptCheckScenario,
   receiptUpdateScenario,
   orderLabelScenario,
+  returnAcceptScenario,
   sessionScenario,
   statusChangeScenario,
   takeRefusalScenario,
@@ -166,6 +174,7 @@ import { OrderTagType } from "../src/gen/warehouse/selling/v1/order_tag_pb";
 import { orderShopUpdate, resetOrderShopFixes, shopFixNotesOf, shopOf } from "./orderShopStub";
 import { orderPickLines, stockPickLocations as stockPickLocationsOf } from "./bulkPickStub";
 import { orderPrintByIds } from "./orderPrintStub";
+import { orderRefsByIds, orderSettlementList } from "./settlementListStub";
 import { orderByExternalRefs, orderDraftByExternalRefs } from "./duplicateRefStub";
 import { recordTrackingLinkSave, resetTrackingLinkScenario, storyLinkOf } from "./trackingLinkStub";
 import { trackingLinkProblem } from "../src/features/shipment/trackingLink";
@@ -361,8 +370,11 @@ function ledgerFor(teamId: bigint, counterpartyId: bigint) {
 }
 
 function positionsFor(teamId: bigint) {
-  const rows =
-    teamId === 11n
+  // A story's own pairs for this team when it set them (liabilityPairScenario) — else Gudang Pusat's, or their mirror.
+  const own = liabilityPairScenario.positionsOf[teamId.toString()];
+  const rows = own
+    ? own.map((p) => ({ ...p }))
+    : teamId === 11n
       ? positionsTable
       : positionsTable
           .filter((p) => p.counterpartyId === teamId)
@@ -492,8 +504,8 @@ function refuseTakeIfScripted() {
 
 // THE ORDER IMPORT'S STREAM, as the server writes it (order_import.go): the reading, the count, one line per order —
 // WARN for one not applied — and the tally on the last. The same log for either platform; the request is kept.
-async function* orderImportLog(platform: "shopee" | "tiktok", req: { shopId: bigint; fileContent: Uint8Array }) {
-  orderImportScenario.last = { platform, shopId: req.shopId, bytes: req.fileContent.length };
+async function* orderImportLog(platform: "shopee" | "tiktok", req: { teamId: bigint; shopId: bigint; fileContent: Uint8Array }) {
+  orderImportScenario.last = { platform, teamId: req.teamId, shopId: req.shopId, bytes: req.fileContent.length };
 
   const info = OrderImportLogLevel.INFO;
 
@@ -949,7 +961,7 @@ type OrderScopeFilter =
 // The status each status date reads (the-order-list-filters-by-seven-dates).
 const ENTERED_STATUS: Partial<Record<OrderDateField, OrderStatus>> = {
   [OrderDateField.ENTERED_PROCESSED]: OrderStatus.PROCESSED,
-  [OrderDateField.ENTERED_PICKED]: OrderStatus.PICKED,
+  [OrderDateField.ENTERED_PACKED]: OrderStatus.PACKED,
   [OrderDateField.ENTERED_SHIPPING]: OrderStatus.SHIPPING,
   [OrderDateField.ENTERED_COMPLETED]: OrderStatus.COMPLETED,
   [OrderDateField.ENTERED_RETURN]: OrderStatus.RETURN,
@@ -958,7 +970,7 @@ const ENTERED_STATUS: Partial<Record<OrderDateField, OrderStatus>> = {
 // How far along the line each status is — an order further along went through every earlier step.
 const LINE_RANK: Partial<Record<OrderStatus, number>> = {
   [OrderStatus.PROCESSED]: 1,
-  [OrderStatus.PICKED]: 2,
+  [OrderStatus.PACKED]: 2,
   [OrderStatus.SHIPPING]: 3,
   [OrderStatus.SHIPPED]: 4,
   [OrderStatus.PROBLEM]: 5,
@@ -1025,6 +1037,9 @@ function visibleOrders(teamId: bigint, filter: OrderScopeFilter) {
   return orders
     // The return accept's scenario (returnAcceptStub.ts): a story reads some orders in `return`, then accepted.
     .map(scenarioStatus)
+    // The shop a story fixed it to (orderShopStub.ts) — the list's row reads it, and its shop filter matches it, as the
+    // server's `orders.shop_id` (an-orders-shop-is-fixed-from-the-list-row); the fixture's otherwise.
+    .map((o) => ({ ...o, shopId: shopOf(o) }))
     // A label a story gave to several orders (labelScanScenario) — their tracking number, as the server would read it.
     .map((o) => {
       const shared = labelScanScenario.receiptOf[o.id.toString()];
@@ -1745,6 +1760,7 @@ export const transport = createRouterTransport(({ service }) => {
       refuseTakeIfScripted();
       // Placed: the order now holds its key (the-order-stores-its-idempotency-key).
       orderKeyScenario.used.push(req.idempotencyKey);
+      orderCreateScenario.teams.push(req.teamId);
       return { order: { id: req.orderDraftId > 0n ? 902n : 900n, idempotencyKey: req.idempotencyKey } };
     },
 
@@ -1830,6 +1846,8 @@ export const transport = createRouterTransport(({ service }) => {
             ...foundOrderNotesOf(order.id),
             // …and the note each fix of its shop wrote (an-orders-shop-is-fixed-and-counted-on-the-day).
             ...shopFixNotesOf(order.id),
+            // …and the moves a story kept or seeded, each with its forced mark (statusChangeScenario).
+            ...(statusChangeScenario.logs[order.id.toString()] ?? []),
           ],
         },
         // While it is a return, the code each borrowed line comes back as (a-returned-borrowed-unit-is-relabelled-at-the-accept).
@@ -1845,6 +1863,8 @@ export const transport = createRouterTransport(({ service }) => {
     orderPickLines: (req) => orderPickLines(req),
     // THE PRINT PAGE'S ORDERS (the-print-page-and-the-courier-count-prototype-is-accepted) — orderPrintStub.ts.
     orderPrintByIds: (req) => orderPrintByIds(req),
+    // THE SETTLEMENT LIST'S REFS (the-settlement-list-reads-each-orders-ref-and-shop) — settlementListStub.ts.
+    orderRefsByIds: (req) => orderRefsByIds(req),
 
     orderLabels: (req) => {
       orderLabelScenario.last = { teamId: req.teamId, orderIds: [...req.orderIds] };
@@ -1986,8 +2006,41 @@ export const transport = createRouterTransport(({ service }) => {
     orderReturnAccept: (req) => orderReturnAccept(req),
     // returnAcceptStub.ts: a move into `return` follows orderMoves and is kept, so a forced return is then accepted.
     orderStatusChange: (req) => {
-      statusChangeScenario.calls.push({ teamId: req.teamId, orderIds: [...req.orderIds], to: req.to });
-      return orderStatusChange(req);
+      statusChangeScenario.calls.push({
+        teamId: req.teamId,
+        orderIds: [...req.orderIds],
+        to: req.to,
+        // Paksa Dikemas — recorded only when sent, so a plain move's record is as it always was.
+        ...(req.forced ? { forced: true as const } : {}),
+      });
+      const answer = orderStatusChange(req);
+
+      // A story that follows its moved rows (statusChangeScenario.keep): each move stands — the order reads in its new
+      // status — and its history row (by ani, 61, the signed-in crew) joins the timeline with its forced mark.
+      if (statusChangeScenario.keep) {
+        for (const result of answer.results) {
+          if (!result.moved) continue;
+
+          const id = result.orderId.toString();
+          returnAcceptScenario.statusOf = { ...returnAcceptScenario.statusOf, [id]: req.to };
+          statusChangeScenario.logs = {
+            ...statusChangeScenario.logs,
+            [id]: [
+              ...(statusChangeScenario.logs[id] ?? []),
+              {
+                id: 900n + BigInt(statusChangeScenario.calls.length),
+                status: req.to,
+                from: 1,
+                actorId: 61n,
+                createdAtUnix: BigInt(Math.floor(Date.now() / 1000)),
+                forced: req.forced,
+              },
+            ],
+          };
+        }
+      }
+
+      return answer;
     },
 
     // The header above the table. Deliberately NOT narrowed by the STATUS: the counts are what you
@@ -2549,7 +2602,10 @@ export const transport = createRouterTransport(({ service }) => {
     liabilityTermsList: (req) =>
       pagedColumnarBy(
         "terms",
-        termsTable.filter((x) => x.teamId === req.teamId),
+        [
+          ...termsTable.filter((x) => x.teamId === req.teamId),
+          ...(liabilityPairScenario.termsOf[req.teamId.toString()] ?? []),
+        ],
         (x) => x.counterpartyId,
         req.page,
       ),
@@ -2652,7 +2708,16 @@ export const transport = createRouterTransport(({ service }) => {
   // (src/pages/order-settlement/fixtures.ts), so a story asserts against the same numbers the
   // accepted design was reviewed with.
   service(SettlementService, {
+    // The list's page — the asking team's accounts, from the order fixtures (settlementListStub.ts), whose refs
+    // OrderRefsByIds answers above.
+    orderSettlementList: (req) => orderSettlementList(req),
     orderSettlementDetail: (req) => {
+      // WHO ASKED, AS WHICH TEAM — the root team's order page asks as the order's selling team (settlementScenario.ts).
+      settlementScenario.reads.push({ teamId: req.teamId, orderId: req.orderId });
+      if (settlementScenario.refuseRead) {
+        throw new ConnectError("this order's settlement belongs to another team", Code.PermissionDenied);
+      }
+
       // ⚠ THE TWO FIXTURE SETS WERE AUTHORED INDEPENDENTLY. The settlement prototype predates this
       // contract and numbers its orders 1-6; the order fixtures use 101+. Rather than renumber either
       // (both are reviewed artefacts), order 101 — the one written out in full — is bridged to the
@@ -2665,6 +2730,13 @@ export const transport = createRouterTransport(({ service }) => {
       // ⚠ ABSENT IS NOT EMPTY — the real service answers NotFound for an order never settled, and
       // the tab renders "not settled yet" rather than a zeroed panel.
       if (!found) throw new ConnectError("no settlement account", Code.NotFound);
+
+      // ⚠ THE ACCOUNT IS THE ORDER'S SELLING TEAM'S (settlement_detail.go `errWrongTeam`): asked as any other team — the
+      // root team's own id, a warehouse — the real service refuses it, and never answers NotFound.
+      const sellingTeam = orders.find((o) => o.id === req.orderId)?.teamId;
+      if (sellingTeam !== undefined && req.teamId !== sellingTeam) {
+        throw new ConnectError("this order's settlement belongs to another team", Code.PermissionDenied);
+      }
 
       return {
         settlement: {

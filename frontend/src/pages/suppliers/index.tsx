@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Badge, Box, Button, Flex, HStack, Heading, Icon, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, HStack, Heading, Stack, Table, Text } from "@chakra-ui/react";
 import { Factory, Pencil, SearchX, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
@@ -24,6 +24,7 @@ import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { SortableHeader, type SortState } from "../../components/chrome/SortableHeader";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
@@ -46,10 +47,6 @@ import { useSupplierGoods } from "../../features/suppliers/goods";
 import { SupplierWarehouseFilter } from "../../features/suppliers/SupplierWarehouseFilter";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP UNDER THE POINTER (owner: *"hoverable"*, `a-supplier-row-lights-up`) — as the account's statement does:
-// set on every cell, by Chakra's `_hover`, which a story can drive with `data-hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 // SuppliersPage manages the CURRENT team's suppliers — the vendors it buys stock from
 // (docs/business/supplier, manage-and-discover-are-two-pages: this is the MANAGE page; searching every team's
@@ -102,6 +99,8 @@ export function SuppliersPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [editing, setEditing] = useState<ManagedSupplier | null>(null);
+  // The supplier whose Delete is being confirmed — the confirm is mounted once, beside the list, never inside a row.
+  const [deleting, setDeleting] = useState<ManagedSupplier | null>(null);
 
   // Typed, then settled — a word is one request to the server, not one per key.
   const term = useDebounced(q.trim());
@@ -173,37 +172,34 @@ export function SuppliersPage() {
     );
   }
 
-  // Edit and Delete, the same pair on a table row and on a phone block. Two actions stay inline — each a LABELLED button
-  // (owner: *"actionnya kasih label"*, `a-supplier-action-is-labelled`), as the accounts list's row buttons are.
-  function actions(supplier: ManagedSupplier) {
-    return (
-      <HStack justify="end" gap="1.5">
-        <Button
-          size="xs"
-          variant="outline"
-          data-testid={`edit-supplier-${supplier.id}`}
-          onClick={() => setEditing(supplier)}
-        >
-          <Icon as={Pencil} boxSize="4" />
-          {t("suppliers.editAction")}
-        </Button>
+  // A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208 — it moved
+  // a-supplier-action-is-labelled's two labelled buttons off the row): a supplier has no status step, so the row keeps no
+  // button. Ubah, then Hapus (risky: red, last, after a rule), each with its icon and its name, open from the row's ⋯ at
+  // its right end (a right-click is the browser's own) and from the block's ⋯ on a phone. None for a role that may
+  // not write — no menu, no ⋯.
+  //
+  //   ┌ Pemasok CV Cahaya Abadi ┐
+  //   │ ✎ Ubah                  │
+  //   │ ─────────────────────── │
+  //   │ 🗑 Hapus                 │
+  //   └─────────────────────────┘
+  function menuItems(supplier: ManagedSupplier): RowMenuItem[] {
+    if (!mayWrite) return [];
 
-        <ConfirmDialog
-          title={t("suppliers.deleteSupplier")}
-          // A soft delete (a-deleted-supplier-is-kept-for-its-figures): gone from this list and every picker, kept for past restocks and the figures.
-          message={t("suppliers.deleteConfirm", { name: supplier.name })}
-          confirmLabel={t("suppliers.delete")}
-          onConfirm={() => remove(supplier)}
-          trigger={
-            <Button size="xs" variant="outline" colorPalette="error" data-testid={`delete-supplier-${supplier.id}`}>
-              <Icon as={Trash2} boxSize="4" />
-              {t("suppliers.delete")}
-            </Button>
-          }
-        />
-      </HStack>
-    );
+    return [
+      { id: "edit", label: t("suppliers.editAction"), icon: Pencil, testId: `edit-supplier-${supplier.id}`, onSelect: () => setEditing(supplier) },
+      {
+        id: "delete",
+        label: t("suppliers.delete"),
+        icon: Trash2,
+        testId: `delete-supplier-${supplier.id}`,
+        danger: true,
+        onSelect: () => setDeleting(supplier),
+      },
+    ];
   }
+
+  const menuTitle = (supplier: ManagedSupplier) => t("suppliers.rowMenuTitle", { name: supplier.name });
 
   const open = (supplier: ManagedSupplier) => navigate(`/inventories/suppliers/${supplier.id}`);
 
@@ -260,7 +256,19 @@ export function SuppliersPage() {
               {...PRESSABLE}
               onClick={() => open(supplier)}
             >
-              <Text fontWeight="bold">{supplier.name}</Text>
+              {/* The name, and beside it the row's ⋯ — its menu as a bottom sheet (nothing for a role that may not write). */}
+              <Flex align="start" gap="2">
+                <Text fontWeight="bold" flex="1" minW="0">
+                  {supplier.name}
+                </Text>
+                <RowMenuButton
+                  title={menuTitle(supplier)}
+                  items={menuItems(supplier)}
+                  label={t("suppliers.table.actions")}
+                  testId={`supplier-actions-${supplier.id}`}
+                  menuTestId={`supplier-row-menu-${supplier.id}`}
+                />
+              </Flex>
               {/* A store-less supplier SAYS so, in words (owner: *"tidak ada toko tertaut tulis teks"*) — the line is
                   never skipped and never a bare dash. */}
               {supplier.channels.length > 0 ? (
@@ -273,12 +281,6 @@ export function SuppliersPage() {
               {/* Its sales and its ready stock, a line each with the last time it moved. A supplier none of whose goods
                   ever arrived has nothing to count, so no lines. */}
               <SupplierFigureLines figures={figuresOf(supplier)} marks={NO_FIGURE_MARKS} testId={`supplier-row-${supplier.id}-figures`} />
-              {/* The labelled buttons at the block's FOOT — beside the name they squeezed it into a narrow column. */}
-              {mayWrite && (
-                <Box pt="1" onClick={(e) => e.stopPropagation()}>
-                  {actions(supplier)}
-                </Box>
-              )}
             </Stack>
           ))}
         </Stack>
@@ -312,37 +314,31 @@ export function SuppliersPage() {
 
         <Table.Body>
           {suppliers.map((supplier) => (
-            <Table.Row
-              key={supplier.id.toString()}
-              data-testid={`supplier-row-${supplier.id}`}
-              cursor="pointer"
-              css={LIGHTS_UP}
-              onClick={() => open(supplier)}
-            >
-              <Table.Cell>
-                {/* Two lines, one context: the supplier, and where it is — as on Discover. */}
-                <Stack gap="0">
-                  <Text fontWeight="bold">{supplier.name}</Text>
-                  <Text fontSize="xs" color="fg.muted" lineClamp={1}>
-                    {supplier.address || "—"}
-                  </Text>
-                </Stack>
-              </Table.Cell>
-              <Table.Cell whiteSpace="nowrap" data-testid={`supplier-contact-${supplier.id}`}>
-                {supplier.contact || "—"}
-              </Table.Cell>
-              <Table.Cell>
-                <ChannelTypes channels={supplier.channels} />
-              </Table.Cell>
-              <SupplierFigureCells figures={figuresOf(supplier)} id={supplier.id} testIdPrefix="supplier" />
-
-              {mayWrite && (
-                // Stop the row's navigate from firing when a row action is used.
-                <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                  {actions(supplier)}
+            <RowMenu key={supplier.id.toString()} title={menuTitle(supplier)} items={menuItems(supplier)} testId={`supplier-row-menu-${supplier.id}`}>
+              <Table.Row data-testid={`supplier-row-${supplier.id}`} cursor="pointer" onClick={() => open(supplier)}>
+                <Table.Cell>
+                  {/* Two lines, one context: the supplier, and where it is — as on Discover. */}
+                  <Stack gap="0">
+                    <Text fontWeight="bold">{supplier.name}</Text>
+                    <Text fontSize="xs" color="fg.muted" lineClamp={1}>
+                      {supplier.address || "—"}
+                    </Text>
+                  </Stack>
                 </Table.Cell>
-              )}
-            </Table.Row>
+                <Table.Cell whiteSpace="nowrap" data-testid={`supplier-contact-${supplier.id}`}>
+                  {supplier.contact || "—"}
+                </Table.Cell>
+                <Table.Cell>
+                  <ChannelTypes channels={supplier.channels} />
+                </Table.Cell>
+                <SupplierFigureCells figures={figuresOf(supplier)} id={supplier.id} testIdPrefix="supplier" />
+                {mayWrite && (
+                  <Table.Cell textAlign="end">
+                    <RowMenuDots label={t("suppliers.table.actions")} testId={`supplier-actions-${supplier.id}`} />
+                  </Table.Cell>
+                )}
+              </Table.Row>
+            </RowMenu>
           ))}
         </Table.Body>
       </Table.Root>
@@ -445,6 +441,21 @@ export function SuppliersPage() {
         }}
         testId="suppliers-pager"
       />
+
+      {/* DELETE confirms — a soft delete (a-deleted-supplier-is-kept-for-its-figures): gone from this list and every
+          picker, kept for past restocks and the figures. Opened from a row's menu, mounted here. */}
+      {deleting && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setDeleting(null);
+          }}
+          title={t("suppliers.deleteSupplier")}
+          message={t("suppliers.deleteConfirm", { name: deleting.name })}
+          confirmLabel={t("suppliers.delete")}
+          onConfirm={() => remove(deleting)}
+        />
+      )}
 
       {/* One edit dialog, driven by the row's Edit action. Keyed so it re-initialises per supplier. */}
       {editing && (

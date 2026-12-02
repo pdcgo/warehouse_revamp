@@ -8,6 +8,7 @@ import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { productClient, teamClient, userClient } from "../../api/clients";
 import { FoundRequestStatus } from "../../gen/warehouse/inventory/v1/found_request_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { pickRowMenuItem, rightClickRow } from "../../components/chrome/rowMenuStory";
 import { FoundRequestsPage } from "./index";
 
 // FOUND STOCK — the approval list of an-adjust-found-waits-for-the-owner-or-admin. foundRequestStub.ts plays the
@@ -57,6 +58,12 @@ async function loaded(canvasElement: HTMLElement, first = "found-request-301") {
 }
 
 const row = (canvas: ReturnType<typeof within>, id: string) => within(canvas.getByTestId(`found-request-${id}`));
+
+/** Picks an item of a row's right-click menu (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). */
+async function pickFromRowMenu(canvas: ReturnType<typeof within>, id: string, itemTestId: string) {
+  const { menu } = await rightClickRow(canvas.getByTestId(`found-request-${id}`), `found-request-row-menu-${id}`);
+  await pickRowMenuItem(menu, itemTestId);
+}
 
 const rowIds = (canvas: ReturnType<typeof within>) =>
   within(canvas.getByTestId("found-requests-list"))
@@ -185,24 +192,23 @@ export const ApproveClaimsTheOldestLossFirst: Story = {
   },
 };
 
-// The person who reported it never approves it — checked against the person, not the role. Approve is off, and says why,
-// under it. They may WITHDRAW it (the-reporter-may-withdraw-their-found): a rejection with a reason, said as theirs.
+// The person who reported it never approves it — checked against the person, not the role. No Approve on the row — why
+// stands in its place. They may WITHDRAW it (the-reporter-may-withdraw-their-found), from the row's menu: a rejection with
+// a reason, said as theirs.
 export const TheReporterCannotApproveButMayWithdraw: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const own = row(canvas, "302");
 
-    await expect(own.getByTestId("found-request-approve-302")).toBeDisabled();
+    await expect(own.queryByTestId("found-request-approve-302")).toBeNull();
     await expect(own.getByTestId("found-request-block-302")).toHaveTextContent(
       "You reported it — another Owner or Admin approves it.",
     );
-    // Clicking the disabled button reaches nothing — neither the write nor the row.
-    await userEvent.click(own.getByTestId("found-request-approve-302"), { pointerEventsCheck: 0 });
-    await expect(screen.queryByRole("alertdialog")).toBeNull();
 
-    const withdraw = own.getByTestId("found-request-reject-302");
+    const { menu } = await rightClickRow(canvas.getByTestId("found-request-302"), "found-request-row-menu-302");
+    const withdraw = within(menu).getByTestId("found-request-reject-302");
     await expect(withdraw).toHaveTextContent("Withdraw");
-    await userEvent.click(withdraw);
+    await pickRowMenuItem(menu, "found-request-reject-302");
     const dialog = await screen.findByRole("alertdialog");
     await expect(dialog).toHaveTextContent("Withdraw Found Stock #302");
     await expect(within(dialog).getByTestId("confirm-action")).toBeDisabled();
@@ -224,7 +230,7 @@ export const ACountedProductWaitsForTheCount: Story = {
     const canvas = await loaded(canvasElement);
     const counted = row(canvas, "303");
 
-    await expect(counted.getByTestId("found-request-approve-303")).toBeDisabled();
+    await expect(counted.queryByTestId("found-request-approve-303")).toBeNull();
     await expect(counted.getByTestId("found-request-block-303")).toHaveTextContent(
       "Stock count #15 is counting this product on A-01-2 — approve it once the count is finalized or cancelled.",
     );
@@ -236,7 +242,7 @@ export const RejectNeedsAReason: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("found-request-reject-301"));
+    await pickFromRowMenu(canvas, "301", "found-request-reject-301");
     const dialog = await screen.findByRole("alertdialog");
     await expect(dialog).toHaveTextContent("Reject Found Stock #301");
     await expect(dialog).toHaveTextContent("Budi Santoso, who reported it, reads your reason.");
@@ -346,7 +352,7 @@ export const StaffSeeAndWithdrawTheirOwn: Story = {
 
     const own = row(canvas, "302");
     await expect(own.queryByTestId("found-request-approve-302")).toBeNull();
-    await userEvent.click(own.getByTestId("found-request-reject-302"));
+    await pickFromRowMenu(canvas, "302", "found-request-reject-302");
     const dialog = await screen.findByRole("alertdialog");
     await expect(dialog).toHaveTextContent("Withdraw Found Stock #302");
     await userEvent.type(within(dialog).getByTestId("found-request-reject-reason"), "Counted it twice", { delay: 20 });

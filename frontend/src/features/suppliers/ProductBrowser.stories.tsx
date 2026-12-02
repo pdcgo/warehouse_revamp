@@ -346,16 +346,19 @@ export const TeamComesBeforeStore: Story = {
   },
 };
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-supplier-tab-row-lights-up) — driven by `data-hover`.
-export const AProductRowLightsUp: Story = {
+// NO ROW LIGHTS UP under the pointer (a-table-row-lights-up, reversed — the owner: *"i change my mind, no hover"*):
+// the pointed row's cells keep the ground they rest on, the band or the surface. Driven by `data-hover`, which
+// Chakra's `_hover` honours — a synthetic pointer sets no CSS `:hover`.
+export const AProductRowDoesNotLightUp: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const row = canvas.getByTestId("product-row-3101");
     const cells = within(row).getAllByRole("cell");
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
-    await expect(getComputedStyle(cells[cells.length - 1]!).backgroundColor).toBe(getComputedStyle(cells[0]!).backgroundColor);
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
   },
 };
 

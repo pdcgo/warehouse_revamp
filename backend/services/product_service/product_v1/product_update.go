@@ -21,12 +21,18 @@ import (
 // (the-field-is-product-code-composed-on-write): once it has been in a stock movement, an order line or a restock line a
 // sticker can exist, and the code is fixed (FailedPrecondition). Sending the part it already has is not a correction, so
 // a form that always sends it can still save a used product's name.
+//
+// An edit by Root or the Administrator from OUTSIDE the team (san_auth.IsOverride) also writes one `updated` line on the
+// product's history — each field it changed, old → new, the person, the override flag — in this same transaction, and
+// only when something changed (a-root-edit-of-a-product-writes-a-riwayat-line, product_update_log.go). The team's own
+// edits write none.
 func (s *Service) ProductUpdate(
 	ctx context.Context,
 	req *connect.Request[productv1.ProductUpdateRequest],
 ) (*connect.Response[productv1.ProductUpdateResponse], error) {
 	teamID := req.Msg.GetTeamId()
 	productID := req.Msg.GetProductId()
+	actorID, override := overrideActor(ctx)
 
 	updates := map[string]any{}
 
@@ -110,6 +116,17 @@ func (s *Service) ProductUpdate(
 			}
 		}
 
+		// THE RIWAYAT LINE's "old" side: an override edit reads what it is about to change under the row's lock — after a
+		// correction's own lock, before the write (product_update_log.go). The team's own edits skip it.
+		var before *productBeforeEdit
+
+		if override {
+			before, err = readBeforeEdit(tx, teamID, productID, replaceImages)
+			if err != nil {
+				return err
+			}
+		}
+
 		if len(updates) > 0 {
 			err = tx.
 				Model(&product_service_models.Product{}).
@@ -141,6 +158,13 @@ func (s *Service) ProductUpdate(
 				if err != nil {
 					return err
 				}
+			}
+		}
+
+		if override {
+			err = writeEditLine(tx, productID, actorID, editChanges(before, req.Msg, updates, replaceImages))
+			if err != nil {
+				return err
 			}
 		}
 

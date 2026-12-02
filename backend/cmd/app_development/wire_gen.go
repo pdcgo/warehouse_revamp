@@ -61,7 +61,9 @@ func InitializeApp() (*App, error) {
 	product_v1Service := product_v1.NewService(db, product_v1ProductHistory, teamCodes, stockNarrower, categoryTree)
 	team_v1ProductCodeRecomposer := NewProductCodeRecomposer(product_v1Service)
 	team_v1Service := team_v1.NewService(db, userServiceClient, team_v1ProductCodeRecomposer)
-	shipment_v1Service := shipment_v1.NewService(db)
+	configuration := config.Biteship
+	tracker := shipment_v1.NewTracker(configuration)
+	shipment_v1Service := shipment_v1.NewService(db, tracker)
 	financialAccountServiceClient := NewFinancialAccountClient(config, mainInternalHTTPClient)
 	accountChecker := NewLiabilityAccountChecker(financialAccountServiceClient)
 	teamNamer := NewLiabilityTeamNamer(team_v1Service)

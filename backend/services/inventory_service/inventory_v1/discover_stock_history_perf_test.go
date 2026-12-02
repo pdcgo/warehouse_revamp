@@ -30,7 +30,7 @@ func TestPerf_DiscoverStockHistory(t *testing.T) {
 	quiet := db.Session(&gorm.Session{Logger: logger.Discard})
 	perfLedgerBackground(t, db)
 
-	err := quiet.Exec(`UPDATE restocks SET transaction_id = id + 10000000 WHERE note = 'perf-bg'`).Error
+	err := quiet.Exec(`UPDATE restocks SET transaction_id = id + 10000000 WHERE payment_type = 'perf-bg'`).Error
 	if err != nil {
 		t.Fatalf("restock transactions: %v", err)
 	}

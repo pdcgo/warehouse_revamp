@@ -9,15 +9,51 @@ import "warehouse/role_base/v1/role.proto";
 
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1";
 
-// THE PRODUCT'S HISTORY (backlog #149, #141 P2a) — the lines its page's Riwayat Produk card draws
+// THE PRODUCT'S HISTORY (backlog #149, #141 P2a; #179) — the lines its page's Riwayat Produk card draws
 // (the-team-code-and-product-tags-prototype-is-accepted: "the old → new code line as its own Riwayat Produk card … who,
-// when"). Today one kind: the team code edit recomposed its code (a-team-code-change-recomposes-its-product-codes) —
-// ABC-SHOE-42 → XYZ-SHOE-42, by whom and when. The kind is there for later lines.
+// when"). Two kinds: the team code edit recomposed its code (a-team-code-change-recomposes-its-product-codes) —
+// ABC-SHOE-42 → XYZ-SHOE-42, by whom and when; and Root or the Administrator edited the product from outside its team
+// (a-root-edit-of-a-product-writes-a-riwayat-line) — each field the edit changed, old → new. The team's own edits write
+// no line.
 
 enum ProductLogKind {
   PRODUCT_LOG_KIND_UNSPECIFIED = 0;
   // The product took a new code because its team's code changed — `old_code` → `new_code`.
   PRODUCT_LOG_KIND_CODE_CHANGED = 1;
+  // Root or the Administrator edited the product of a team they hold no role in — ProductUpdate as an override
+  // (a-root-edit-of-a-product-writes-a-riwayat-line, an-override-is-stamped-in-every-service): `changes` lists each
+  // field the edit changed, `old_code` / `new_code` are empty, `is_override` is true. Written only when something
+  // changed; the team's own edits write no line (the decision's option B, not chosen).
+  PRODUCT_LOG_KIND_UPDATED = 2;
+}
+
+// A field of the product an edit can change — ProductUpdate's fields, each named on the screen.
+enum ProductLogField {
+  PRODUCT_LOG_FIELD_UNSPECIFIED = 0;
+  // A correction of the team's part of the code — old → new code, whole, as stored.
+  PRODUCT_LOG_FIELD_PRODUCT_CODE = 1;
+  // The name — old → new, as saved.
+  PRODUCT_LOG_FIELD_NAME = 2;
+  // The description — NAMED ONLY (no old → new): up to 1 000 characters, no short text value for a line.
+  PRODUCT_LOG_FIELD_DESCRIPTION = 3;
+  // The category — old → new category ids in decimal; the screen names them from the category tree.
+  PRODUCT_LOG_FIELD_CATEGORY = 4;
+  // The pictures — NAMED ONLY (no old → new): a gallery has no short text value.
+  PRODUCT_LOG_FIELD_IMAGES = 5;
+  // The cross markup — old → new basis points in decimal ("1250" = 12.5%).
+  PRODUCT_LOG_FIELD_CROSS_MARKUP = 6;
+  // The lock for other teams — old → new "true" / "false".
+  PRODUCT_LOG_FIELD_CROSS_LOCKED = 7;
+  // The lock's minimum stock (the hold-back, one-lock-three-ways) — old → new units in decimal.
+  PRODUCT_LOG_FIELD_RESERVED_STOCK = 8;
+}
+
+// One field an `updated` line changed.
+message ProductLogChange {
+  ProductLogField field = 1;
+  // The value before and after, as stored (see each field) — both empty for a field named only (description, images).
+  string old_value = 2;
+  string new_value = 3;
 }
 
 // One line of a product's history.
@@ -28,17 +64,23 @@ message ProductLog {
   // The code it carried before, and the code it took — whole, as stored (`<team_code>-<the team's part>`).
   string old_code = 4;
   string new_code = 5;
-  // The opaque user_service id of whoever changed the team code; resolved to a name at read time, never snapshotted.
+  // The opaque user_service id of whoever changed the team code — or saved the edit; resolved to a name at read time,
+  // never snapshotted.
   uint64 actor_id = 6;
-  // THIS LINE'S ACTOR WAS AN OVERRIDE — Root or the Administrator changed the code of a team they hold no role in
-  // (an-override-is-stamped-in-every-service); the screen shows the shared "by Root team" badge beside the person.
+  // THIS LINE'S ACTOR WAS AN OVERRIDE — Root or the Administrator changed the code, or edited the product, of a team they
+  // hold no role in (an-override-is-stamped-in-every-service); the screen shows the shared "by Root team" badge beside
+  // the person. Always true on an `updated` line.
   bool is_override = 7;
   int64 created_at_unix = 8;
+  // An `updated` line's changed fields, in the form's order (code, name, description, category, pictures, markup, lock,
+  // minimum stock) — never empty there; empty on a `code_changed` line.
+  repeated ProductLogChange changes = 9;
 }
 
-// A product's history, newest first, paged (HARD RULE 9: it grows with every code change). Read by the team that OWNS the
-// product — its Owner, Admin and CS — and Root / the Administrator; never a warehouse (its product page draws no history)
-// and never another team (Discover draws none). A product that is not the team's — or does not exist — is NotFound.
+// A product's history, newest first, paged (HARD RULE 9: it grows with every code change and every Root edit). Read by
+// the team that OWNS the product — its Owner, Admin and CS — and Root / the Administrator; never a warehouse (its product
+// page draws no history) and never another team (Discover draws none). A product that is not the team's — or does not
+// exist — is NotFound. The team reads Root's edit lines too: that is the point of them (an override is seen).
 message ProductLogListRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [

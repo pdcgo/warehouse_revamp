@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 
-import { CANCELLED, FULL, ORDER_DETAIL_META, Routed } from "./kit";
+import { asTeam } from "../../../../.storybook/pageStory";
+import { settlementScenario } from "../../../../.storybook/settlementScenario";
+import { CANCELLED, FULL, ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 
 // ONE ORDER — the two totals, and the settlement ledger.
 // The page's stories are grouped by the part of the screen they are about
@@ -106,5 +108,51 @@ export const SettlementNotRecordedYet: Story = {
     await waitFor(() => {
       expect(canvas.getByTestId("settlement-absent")).toBeInTheDocument();
     });
+  },
+};
+
+/**
+ * ⚠ A REFUSAL IS NOT "NOT SETTLED" (backlog #186). A read settlement refuses — another team's account, permission_denied —
+ * says it could not be read, with the server's reason; only NotFound reads as never settled. Before, the refusal drew
+ * *Not settled yet* over an order that had a ledger.
+ */
+export const SettlementReadRefusedShowsTheError: Story = {
+  name: "A refused read shows the error",
+  beforeEach: () => {
+    settlementScenario.refuseRead = true;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const section = await canvas.findByTestId("section-settlement", {}, { timeout: 5000 });
+
+    await waitFor(() => expect(within(section).getByTestId("settlement-read-error")).toBeVisible(), { timeout: 5000 });
+    await expect(within(section).getByTestId("settlement-read-error")).toHaveTextContent("The settlement could not be read");
+    await expect(within(section).getByTestId("settlement-read-error-reason")).toHaveTextContent(
+      "this order's settlement belongs to another team",
+    );
+    await expect(within(section).queryByTestId("settlement-absent")).toBeNull();
+    await expect(within(section).queryByTestId("order-ledger-panel")).toBeNull();
+  },
+};
+
+/**
+ * THE WAREHOUSE'S ORDER PAGE HAS NO SETTLEMENT TAB (the-warehouse-order-page-has-no-settlement-tab): the seller's money
+ * after the fact is not the building's business, and its read was refused anyway. Info and Timeline only, and no
+ * settlement read goes out at all.
+ */
+export const WarehouseHasNoSettlementTab: Story = {
+  name: "Warehouse: no Settlement tab, no settlement read",
+  beforeEach: asTeam(WAREHOUSE.id),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // The page has loaded: its two tabs are there…
+    await expect(await canvas.findByTestId("order-detail-tab-info", {}, { timeout: 5000 })).toBeVisible();
+    await expect(canvas.getByTestId("order-detail-tab-timeline")).toBeVisible();
+    // …and the third is gone, with nothing of the ledger anywhere on the page.
+    await expect(canvas.queryByTestId("order-detail-tab-settlement")).toBeNull();
+    await expect(canvas.queryByTestId("settlement-absent")).toBeNull();
+    await expect(canvas.queryByTestId("settlement-read-error")).toBeNull();
+    await expect(settlementScenario.reads).toHaveLength(0);
   },
 };

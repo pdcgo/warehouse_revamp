@@ -105,11 +105,12 @@ func expensesSummary(t *testing.T, svc *expense_v1.Service, team uint64, from, t
 	return res.Msg.GetMetricDatas()[0].GetExpensesSummary()
 }
 
-// EVERY TYPE HAS ITS FIELD — eighteen, appended after capital_in in ExpenseType's order, each a sortable CURRENCY.
+// EVERY TYPE HAS ITS FIELD — twenty-three (the accepted 18 and, since backlog #175, the five of
+// five-types-for-a-warehouses-costs), appended after capital_in in ExpenseType's order, each a sortable CURRENCY.
 func TestExpensesMetric_EveryTypeHasItsOwnField(t *testing.T) {
 	types := allTypes()
-	if len(types) != 18 {
-		t.Fatalf("%d expense types, want the 18 of expense_types.go", len(types))
+	if len(types) != 23 {
+		t.Fatalf("%d expense types, want the 23 of expense_types.go", len(types))
 	}
 
 	fields := (&expensev1.ExpensesMetric{}).ProtoReflect().Descriptor().Fields()
@@ -155,6 +156,12 @@ func TestMetricData_EachTypeShowsAndMovesTheTotalItsWay(t *testing.T) {
 		{21, tOtherIn, 100_000, -100_000},       // other (money in) shown · total down
 		{22, tReceivable, 500_000, -500_000},    // outside receivable shown · total down
 		{1, tMarketplace, 2_000_000, 2_000_000}, // given 1's ads — the eighteenth type, its own field too
+		// five-types-for-a-warehouses-costs (backlog #175, no given of its own — 0): money out, each its own field, total up.
+		{0, tRent, 3_000_000, 3_000_000},
+		{0, tPacking, 420_000, 420_000},
+		{0, tTransport, 85_000, 85_000},
+		{0, tRepairs, 650_000, 650_000},
+		{0, tDailyWages, 1_200_000, 1_200_000},
 	} {
 		before := expensesOnDay(t, svc, teamA, today)
 		beforeTypes := typeFigures(t, before)

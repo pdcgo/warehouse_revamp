@@ -166,7 +166,7 @@ func TestOrderReceiptUpdate_NothingNewWritesNothing(t *testing.T) {
 	wantCode(t, err, connect.CodeInvalidArgument)
 }
 
-// Processed and picked still edit; from shipping on, and on a cancelled order, it is refused and nothing changes.
+// Processed and packed still edit; from shipping on, and on a cancelled order, it is refused and nothing changes.
 func TestOrderReceiptUpdate_OnlyUntilHandover(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
@@ -180,11 +180,11 @@ func TestOrderReceiptUpdate_OnlyUntilHandover(t *testing.T) {
 		t.Fatalf("an edit while processed: %v", err)
 	}
 
-	moveOrder(t, svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 
-	_, err = editReceipt(svc, asUser(7), 2, orderID, str("JNE-PICKED"), nil)
+	_, err = editReceipt(svc, asUser(7), 2, orderID, str("JNE-PACKED"), nil)
 	if err != nil {
-		t.Fatalf("an edit while picked: %v", err)
+		t.Fatalf("an edit while packed: %v", err)
 	}
 
 	moveOrder(t, svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
@@ -205,8 +205,8 @@ func TestOrderReceiptUpdate_OnlyUntilHandover(t *testing.T) {
 		t.Fatalf("OrderDetail: %v", err)
 	}
 
-	if detail.Msg.GetOrder().GetReceiptCode() != "JNE-PICKED" {
-		t.Fatalf("after the refused edit the number is %q, want the picked one", detail.Msg.GetOrder().GetReceiptCode())
+	if detail.Msg.GetOrder().GetReceiptCode() != "JNE-PACKED" {
+		t.Fatalf("after the refused edit the number is %q, want the packed one", detail.Msg.GetOrder().GetReceiptCode())
 	}
 }
 

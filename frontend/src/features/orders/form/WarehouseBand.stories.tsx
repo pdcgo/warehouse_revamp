@@ -5,6 +5,7 @@ import { expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook
 import { CABANG_REOPENS } from "../../../../.storybook/warehouseInfoStub";
 import { warehouseInfoClient } from "../../../api/clients";
 import { WarehouseReceivingStatusResponseSchema } from "../../../gen/warehouse/warehouse/v1/warehouse_info_pb";
+import { formatUnixDateTimeShort } from "../../../lib/datetime";
 import { WarehouseBand } from "./WarehouseBand";
 
 // THE CLOSED-DAY WARNING (a-closed-day-warns-and-never-refuses, a-warehouse-records-its-holidays) — the band names when
@@ -149,5 +150,67 @@ export const HoursSetAndClosedNowWarns: Story = {
 
     await pickerOpenAndAsked(canvasElement);
     await waitFor(() => expect(screen.getByTestId("warehouse-closed-badge-11")).toBeVisible());
+  },
+};
+
+// ── docs/acceptances/teams/warehouse_hours.md — the `frontend` thens of *create order* ─────────────────────────────
+// selling:owner creates an order into Warehouse 1 (Gudang Pusat, 11); the band and the picker draw the answer
+// WarehouseReceivingStatus gives for it. The answer's own facts (closed, the reason, the next opening) are the Go tests'
+// (warehouse_v1/receiving_test.go); 11's no-hours case is NoHoursSetIsNotClosed above.
+
+/** 08:00 WIB (01:00 UTC — Jakarta keeps no summer time) `days` after Jakarta's today. */
+function jakartaDayAt0800(days: number): bigint {
+  const jakarta = new Date(Date.now() + 7 * 3600 * 1000);
+  return BigInt(Date.UTC(jakarta.getUTCFullYear(), jakarta.getUTCMonth(), jakarta.getUTCDate() + days, 1, 0) / 1000);
+}
+
+/** The next Saturday 08:00 WIB after today — the opening of a warehouse receiving Sat 08:00–17:00 only, closed now. */
+function nextSaturday0800(): bigint {
+  const jakartaWeekday = new Date(Date.now() + 7 * 3600 * 1000).getUTCDay();
+  return jakartaDayAt0800((6 - jakartaWeekday + 7) % 7 || 7);
+}
+
+/**
+ * Acceptance warehouse_hours 13 — Warehouse 1 receiving Sat 08:00–17:00 only, closed now, opens Sat 08:00: the warning
+ * names the next opening (that Saturday, 08:00 WIB), and the picker badges the warehouse.
+ */
+export const WarehouseHours13ClosedNowNamesTheSaturdayOpening: Story = {
+  name: "warehouse_hours 13 — closed now: the warning names Saturday's opening, the picker badges it",
+  beforeEach: () => {
+    const opens = nextSaturday0800();
+    return receivingAnswers({ "11": { receivingNow: false, nextOpeningUnix: opens, closureReason: "", hoursSet: true } })();
+  },
+  play: async ({ canvasElement }) => {
+    const opens = nextSaturday0800();
+    await expect(new Date(Number(opens) * 1000 + 7 * 3600 * 1000).getUTCDay()).toBe(6);
+
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("warehouse-closed-note")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.getByTestId("warehouse-closed-note")).toHaveTextContent(
+      `Closed now — the order is still recorded, and handled from ${formatUnixDateTimeShort(opens)} WIB.`,
+    );
+
+    await pickerOpenAndAsked(canvasElement);
+    await waitFor(() => expect(screen.getByTestId("warehouse-closed-badge-11")).toBeVisible());
+    await expect(screen.queryByTestId("warehouse-closed-badge-14")).toBeNull();
+  },
+};
+
+/**
+ * Acceptance warehouse_hours 15 — Warehouse 1 receiving every day 08:00–17:00, in closure "Idul Fitri" from today to the
+ * day after tomorrow: the warning names Idul Fitri and the opening after it (the day after the closure, 08:00 WIB).
+ */
+export const WarehouseHours15ClosureNamesIdulFitriAndTheOpeningAfter: Story = {
+  name: "warehouse_hours 15 — in a closure: the warning names Idul Fitri and the opening after it",
+  beforeEach: () =>
+    receivingAnswers({
+      "11": { receivingNow: false, nextOpeningUnix: jakartaDayAt0800(3), closureReason: "Idul Fitri", hoursSet: true },
+    })(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("warehouse-closed-note")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.getByTestId("warehouse-closed-note")).toHaveTextContent(
+      `Closed for Idul Fitri — the order is still recorded, and handled from ${formatUnixDateTimeShort(jakartaDayAt0800(3))} WIB.`,
+    );
   },
 };

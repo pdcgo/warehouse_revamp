@@ -32,7 +32,7 @@ import (
 //	return_created  a timeline row INTO return                order-status-changed:<timeline row>
 //	lost_created    a timeline row INTO lost                  order-status-changed:<timeline row>
 //	return_arrived  the timeline row INTO return_completed    order-return-accepted:<order>
-//	moves_*         a timeline row INTO processed, picked, shipping, shipped, problem or completed, or INTO pending
+//	moves_*         a timeline row INTO processed, packed, shipping, shipped, problem or completed, or INTO pending
 //	                after the placement's own row — a count of Order status moves, no money; a row into completed
 //	                whose previous status row is problem (resolveSQL) also +1 moves_disputes_resolved — the same
 //	                event, so one claim covers both rows             order-status-changed:<timeline row>
@@ -42,7 +42,9 @@ import (
 //
 // Every figure is the order's own frozen one, as the fold reads it. No row carries a balance, so no later day moves.
 // Each move counts under the shop the order was in AT that move (shopAsOf), never the shop it is in now — so a day
-// before a fix of the order's shop re-folds to what it was (an-orders-shop-is-fixed-and-counted-on-the-day).
+// before a fix of the order's shop re-folds to what it was (an-orders-shop-is-fixed-and-counted-on-the-day). The
+// cancel too: its move is the row INTO cancel, the row the fold looks up for it (shopAtCancel's cancelLogSQL), so a
+// cancel with a fix after it re-folds under the shop it was made in, as the fold counted it.
 //
 // ⚠ WHAT IT COUNTS, so that it never races the fold into a double count — settlement's rule
 // (settlement_v1/day_refold.go):
@@ -319,7 +321,7 @@ func refoldOrderDay(tx *gorm.DB, in OrderDayRefoldInput, start time.Time) (Order
 		counts := shopMoveCounts{
 			Cancelled: fix.Cancelled, ReturnCreated: fix.ReturnCreated, ReturnArrived: fix.ReturnArrived,
 			LostCreated: fix.LostCreated,
-			Confirmed:   fix.Confirmed, BackToPending: fix.BackToPending, Picked: fix.Picked, HandedOver: fix.HandedOver,
+			Confirmed:   fix.Confirmed, BackToPending: fix.BackToPending, Packed: fix.Packed, HandedOver: fix.HandedOver,
 			Shipped: fix.Shipped, Problem: fix.Problem, Completed: fix.Completed, DisputesResolved: fix.DisputesResolved,
 		}
 
@@ -406,7 +408,7 @@ WITH moves AS (
                          WHEN @arrived THEN 'return_arrived'
                          WHEN @processed THEN @moves_confirmed
                          WHEN @pending THEN @moves_back_to_pending
-                         WHEN @picked THEN @moves_picked
+                         WHEN @packed THEN @moves_packed
                          WHEN @shipping THEN @moves_handed_over
                          WHEN @shipped THEN @moves_shipped
                          WHEN @problem THEN @moves_problem
@@ -416,7 +418,7 @@ WITH moves AS (
     JOIN order_timeline_logs l ON l.order_id = o.id
     WHERE o.team_id = @team
       AND l.status IN (@cancel, @return, @lost, @arrived,
-                       @processed, @pending, @picked, @shipping, @shipped, @problem, @completed)
+                       @processed, @pending, @packed, @shipping, @shipped, @problem, @completed)
       AND (l.status <> @pending OR `+afterThePlacement("l")+`)
       AND l.created_at >= @from AND l.created_at < @to
 )
@@ -435,7 +437,7 @@ ORDER BY m.event_id`,
 			moveStatusArgs(map[string]any{
 				"team": teamID, "from": start, "to": start.AddDate(0, 0, 1), "inflight": refoldInFlight,
 				"moves_confirmed": reportMovesConfirmed, "moves_back_to_pending": reportMovesBackToPending,
-				"moves_picked": reportMovesPicked, "moves_handed_over": reportMovesHandedOver,
+				"moves_packed": reportMovesPacked, "moves_handed_over": reportMovesHandedOver,
 				"moves_shipped": reportMovesShipped, "moves_problem": reportMovesProblem,
 				"moves_completed": reportMovesCompleted,
 			})).
@@ -472,7 +474,7 @@ type refoldShopFix struct {
 	// Order status moves' counts before the fix (shopMoveCounts).
 	Confirmed     int64
 	BackToPending int64
-	Picked        int64
+	Packed        int64
 	HandedOver    int64
 	Shipped       int64
 	Problem       int64
@@ -495,7 +497,7 @@ SELECT 'order-shop-changed:' || c.id AS event_id, c.id AS change_id, c.order_id,
        o.warehouse_id, o.created_by_user_id AS user_id, o.total_cost, o.platform_total AS mp_total,
        o.warehouse_fee AS fee,
        before.cancelled, before.return_created, before.return_arrived, before.lost_created,
-       before.confirmed, before.back_to_pending, before.picked, before.handed_over, before.shipped, before.problem,
+       before.confirmed, before.back_to_pending, before.packed, before.handed_over, before.shipped, before.problem,
        before.completed, before.disputes_resolved,
        EXISTS (SELECT 1 FROM order_event_logs e WHERE e.id = 'order-shop-changed:' || c.id) AS claimed,
        c.created_at < NOW() - CAST(@inflight AS interval) AS old

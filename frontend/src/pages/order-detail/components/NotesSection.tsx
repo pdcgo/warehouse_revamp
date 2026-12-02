@@ -34,7 +34,10 @@ export const NOTE_MAX = 500;
 // would be the same people fetched twice.
 /**
  * The team a viewer writes notes AS — the order's selling team or its warehouse — or `undefined` when it is neither
- * (Root and Administrator read every team's orders, but a note always comes from one of the order's two ends).
+ * (a return warehouse reading the return it accepts): a note always comes from one of the order's two ends. From the
+ * ROOT team the page passes its acting team, the order's selling team (`actingTeamFor`), so Root's and the
+ * Administrator's note is written as that team — an override — and the rule holds
+ * (root-manages-every-teams-orders-from-the-root-team).
  */
 export function noteWriter(teamId: bigint | undefined, order: { teamId: bigint; warehouseId: bigint }): bigint | undefined {
   return teamId !== undefined && (teamId === order.teamId || teamId === order.warehouseId) ? teamId : undefined;
@@ -48,8 +51,9 @@ export function NotesSection({
 }: {
   /**
    * The team WRITING — the order's selling team or its warehouse; the server turns it into the note's side.
-   * `undefined` = this viewer writes no notes, and the box is not drawn: Root reading another team's order is neither
-   * end, and the server would refuse it (a-note-is-a-timeline-row). Use `noteWriter` to decide.
+   * `undefined` = this viewer writes no notes, and the box is not drawn: a reader that is neither end, which the server
+   * would refuse (a-note-is-a-timeline-row). Use `noteWriter` to decide — from the root team, over the order's selling
+   * team (`actingTeamFor`).
    */
   teamId: bigint | undefined;
   orderId: bigint;

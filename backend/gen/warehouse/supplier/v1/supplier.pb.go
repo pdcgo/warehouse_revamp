@@ -35,6 +35,9 @@ const (
 	SupplierListScope_SUPPLIER_LIST_SCOPE_OWN SupplierListScope = 1
 	// Every team's — the Discover Supplier page (discover-searches-every-teams-suppliers).
 	SupplierListScope_SUPPLIER_LIST_SCOPE_EVERY_TEAM SupplierListScope = 2
+	// Every team's EXCEPT the caller's (the request's team_id) — the restock form's supplier popup, its Other Supplier
+	// tab (the-supplier-popup-has-my-supplier-and-other-supplier-tabs); its My Supplier tab reads OWN.
+	SupplierListScope_SUPPLIER_LIST_SCOPE_OTHER_TEAMS SupplierListScope = 3
 )
 
 // Enum value maps for SupplierListScope.
@@ -43,11 +46,13 @@ var (
 		0: "SUPPLIER_LIST_SCOPE_UNSPECIFIED",
 		1: "SUPPLIER_LIST_SCOPE_OWN",
 		2: "SUPPLIER_LIST_SCOPE_EVERY_TEAM",
+		3: "SUPPLIER_LIST_SCOPE_OTHER_TEAMS",
 	}
 	SupplierListScope_value = map[string]int32{
 		"SUPPLIER_LIST_SCOPE_UNSPECIFIED": 0,
 		"SUPPLIER_LIST_SCOPE_OWN":         1,
 		"SUPPLIER_LIST_SCOPE_EVERY_TEAM":  2,
+		"SUPPLIER_LIST_SCOPE_OTHER_TEAMS": 3,
 	}
 )
 
@@ -1735,11 +1740,12 @@ const file_warehouse_supplier_v1_supplier_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x12F\n" +
-	"\x05value\x18\x02 \x01(\v20.warehouse.supplier.v1.SupplierByIdsResponseListR\x05value:\x028\x01*y\n" +
+	"\x05value\x18\x02 \x01(\v20.warehouse.supplier.v1.SupplierByIdsResponseListR\x05value:\x028\x01*\x9e\x01\n" +
 	"\x11SupplierListScope\x12#\n" +
 	"\x1fSUPPLIER_LIST_SCOPE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17SUPPLIER_LIST_SCOPE_OWN\x10\x01\x12\"\n" +
-	"\x1eSUPPLIER_LIST_SCOPE_EVERY_TEAM\x10\x02*\xb0\x01\n" +
+	"\x1eSUPPLIER_LIST_SCOPE_EVERY_TEAM\x10\x02\x12#\n" +
+	"\x1fSUPPLIER_LIST_SCOPE_OTHER_TEAMS\x10\x03*\xb0\x01\n" +
 	"\x14SupplierListDataType\x12'\n" +
 	"#SUPPLIER_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fSUPPLIER_LIST_DATA_TYPE_GENERAL\x10\x01\x12$\n" +

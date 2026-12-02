@@ -3,6 +3,8 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { orderDetailFor, users } from "../../../../.storybook/fixtures";
+import { withForcedPack } from "../../../../.storybook/sessionScenario";
+import i18n from "../../../i18n/config";
 import { ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 
 // ONE ORDER — the status rows and the people on them.
@@ -114,5 +116,42 @@ export const WarehouseTimelineKeepsStatusRowsOnly: Story = {
 
     await waitFor(() => expect(timeline).toHaveTextContent(HANDBACK_REASON));
     await expect(timeline).not.toHaveTextContent(HANDED_BACK_NOTE);
+  },
+};
+
+// PAKSA DIKEMAS IS STORED AS A MARK (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a mark*):
+// 101 forced to packed by Budi (62) — its history line reads *Dikemas · dipaksa, tanpa scan · oleh <who>*, on both
+// ends' order pages. The mark rides the timeline row (`forced`), as OrderDetail serves it.
+const FORCER = users.find((u) => u.id === 62n)!;
+const AtForced = Routed("/orders/101");
+
+/** THE SELLER'S ORDER PAGE: the forced packed step says so, with who. */
+export const AForcedPackReadsForced: Story = {
+  name: "A forced pack reads forced",
+  beforeEach: withForcedPack(101n, FORCER.id),
+  render: () => <AtForced />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const mark = await canvas.findByTestId("order-timeline-packed-forced", {}, { timeout: 5000 });
+
+    await waitFor(() => expect(mark).toHaveTextContent(i18n.t("orders.timeline.forced", { who: FORCER.name })));
+    await expect(canvas.getByTestId("order-timeline-packed")).toHaveTextContent(i18n.t("orders.timeline.packed"));
+    // Only the forced row is marked — the placement and the confirm are not.
+    await expect(canvas.queryByTestId("order-timeline-processed-forced")).toBeNull();
+  },
+};
+
+/** THE WAREHOUSE'S TIMELINE TAB: the same forced line, with who. */
+export const WarehouseForcedPackReadsForced: Story = {
+  name: "Warehouse · a forced pack reads forced",
+  beforeEach: [asTeam(WAREHOUSE.id), withForcedPack(101n, FORCER.id)],
+  render: () => <AtForced />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(await canvas.findByTestId("order-detail-tab-timeline"));
+    const mark = await canvas.findByTestId("order-timeline-packed-forced", {}, { timeout: 5000 });
+    await waitFor(() => expect(mark).toHaveTextContent(i18n.t("orders.timeline.forced", { who: FORCER.name })));
+    await expect(canvas.queryByTestId("order-timeline-processed-forced")).toBeNull();
   },
 };

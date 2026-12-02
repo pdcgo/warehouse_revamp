@@ -15,6 +15,9 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | [the-access-panel-is-a-plain-list](#the-access-panel-is-a-plain-list) | the people with access are a plain list — a row each, a line between — and the primary's badge reads **Utama** |
 | [the-withdrawal-account-sits-under-the-details](#the-withdrawal-account-sits-under-the-details) | **Akun Penarikan** is a card under Detail Toko — the account this shop withdraws into, or a link to the accounts when there is none |
 | [make-primary-confirms-first](#make-primary-confirms-first) | ☆ Jadikan Utama on the access panel asks first, naming who the primary moves from and to |
+| [open-and-closed-shops-are-tabs](#open-and-closed-shops-are-tabs) | the list's status filter (*Toko buka · Toko ditutup · Semua toko*) becomes tabs above the table — **Buka** (default) · **Ditutup** · **Semua**, each with its count |
+| [the-primary-cs-reads-the-same-everywhere](#the-primary-cs-reads-the-same-everywhere) | one badge word **Utama**, one *Belum ada CS utama* opening every none, the plain name in the list and the avatar row in the pickers, one shared make-primary write — both ways to change it stay |
+| [the-shop-page-has-the-order-pages-section-nav](#the-shop-page-has-the-order-pages-section-nav) | the shop's page gets the order page's left section nav (chips on a phone) BESIDE its two panels — Detail Toko · Akun Penarikan · Akses · Aktivitas — and an *Aktivitas Toko* card of shortcuts to the shop's orders, statement rows and imports |
 
 ## the-shop-screens-follow-the-screen-rules
 
@@ -92,6 +95,10 @@ flowchart LR
 - Stories: `AShopWithNoPrimaryCsSaysSo` (words, not a badge), `ThePrimaryCsHasItsOwnColumn`, `ChangeMovesThePrimaryCs`,
   `NobodyToChooseOpensTheShop`; the phone story checks the action is in the block.
 
+🔄 *(2026-12-01, owner *"B"*)* *The cell* is no longer the name alone: the primary CS is drawn with `UserItem` (avatar, name, @username), in the table and on a phone — [the-primary-cs-reads-the-same-everywhere](#the-primary-cs-reads-the-same-everywhere)'s 🔄 line. The dialog's *Saat ini* became *Utama* there too.
+
+✅ **Built 2026-12-01** (#201) — *the cell* draws the primary CS with `UserItem` (avatar, name, @username), in the table and on a phone; the none stays the warning words — [the-primary-cs-reads-the-same-everywhere](#the-primary-cs-reads-the-same-everywhere)'s ✅ line.
+
 ## the-shops-filter-by-marketplace-and-primary-cs-ahead-of-the-contract
 
 > Owner, in chat (2026-10-16), asked what the list can filter by — only the search — and what the contract lacks:
@@ -154,6 +161,14 @@ flowchart LR
 
 - Stories: `TheShopsFields` (each fact in the card), `DetailAndAccessAreTwoPanels`, `MakePrimaryMovesTheBadge` (the
   card names the new primary too), `NoPrimaryCsSaysSo`, and the phone story checks the two stack.
+
+🔄 *(2026-12-01, owner *"B"*)* Detail Toko gains a *URL Toko* line between Marketplace and Deskripsi, and the list a ↗ beside a shop's name: [a-shop-has-an-optional-url](../../business/shop/context_decision.md#a-shop-has-an-optional-url).
+
+✅ Built 2026-12-01 (#206) — Detail Toko's *URL Toko* line between Marketplace and Deskripsi (`shop-detail-url`), and the list's ↗ beside a shop's name (`shop-url-<code>`): [a-shop-has-an-optional-url](../../business/shop/context_decision.md#a-shop-has-an-optional-url). Stories: *URL Toko* and *No link* (Details), `Pages/Shops/Shops/StoreLink`.
+
+🔄 *(2026-12-01, owner *"A"*)* A left section nav sits beside the two panels, and an *Aktivitas Toko* card joins the left one: [the-shop-page-has-the-order-pages-section-nav](#the-shop-page-has-the-order-pages-section-nav).
+
+✅ Built 2026-12-01 (#214) — the section nav beside the two panels and *Aktivitas Toko* under Akun Penarikan: [the-shop-page-has-the-order-pages-section-nav](#the-shop-page-has-the-order-pages-section-nav). The panels keep their shape (half and half from `lg`, the detail first stacked); the left panel's cards are now placed by the grid rather than wrapped in a stack, so stacked the access card comes before Aktivitas Toko, as the nav's order.
 
 ## a-teams-member-picker-shows-its-members-at-once
 
@@ -254,3 +269,135 @@ flowchart LR
 | not changed | the list's *Ganti CS Utama* dialog — a pick and Simpan is already a confirmation |
 
 - Stories: `MakePrimaryMovesTheBadge` (confirms, naming both), `CancellingMakePrimaryKeepsThePrimary`.
+
+---
+
+## open-and-closed-shops-are-tabs
+
+> Owner, in chat (2026-12-01), on `/shops`: *"make it close and open shop in tab"*.
+
+The status was a dropdown in the filter strip ([a-shop-is-closed-never-deleted](../../business/shop/context_decision.md#a-shop-is-closed-never-deleted),
+[the-close-shop-prototype-is-accepted](../../business/shop/context_decision.md#the-close-shop-prototype-is-accepted)). It
+becomes a row of tabs between the header and the filters, as the order and restock lists pick their status.
+
+```
+before   [⌕ Cari] [Toko buka ▾] [Semua marketplace ▾] [Semua CS utama ▾] [⚙ Filter]
+after    Buka · Ditutup · Semua
+         [⌕ Cari] [Semua marketplace ▾] [Semua CS utama ▾] [⚙ Filter]
+```
+
+| | |
+| --- | --- |
+| the tabs | **Buka** (the default), **Ditutup**, ⚠ *my spec* **Semua** — the filter's existing *all*, kept rather than removed |
+| the URL | `?status=` as today (`open` left out, `closed`, `all`), so Back and a shared link open the same tab |
+| a tab change | a new question: page one again, as a filter change |
+| ⚠ *my spec* the filters | the tab is not a filter: it leaves the filter count, and *Hapus filter* keeps the tab |
+| ⚠ *my spec* a phone | the tabs above the search row, scrolling sideways if they must |
+| e2e | `shops-status-filter` goes; the tabs are `shops-tab-open` / `shops-tab-closed` / `shops-tab-all` — `shops.spec.ts` and `the_closed_shop.spec.ts` change with it (the tester's) |
+| the counts *(owner, 2026-12-01: "A", as recommended)* | each tab carries how many shops it holds — `Buka 12 · Ditutup 3 · Semua 15` — under the current search and filters (marketplace, CS utama, *Belum ada CS utama*); *Semua* is the other two together |
+| ⚠ *my spec* where the counts come from | the list's own read: `ShopList` answers the per-status counts beside its page, so the tabs cost no second call |
+| ⚠ *my spec* while loading | the tab label alone, the number lands with the rows |
+| what is given up | the dropdown — nothing else |
+
+It also answers the owner's *"is we have simple stat about shop count summary in top ?"* (2026-12-01): the counts ride on the tabs (A, as recommended) — not a strip of cards (B) nor tabs with no count (C).
+
+**What it does NOT settle** — a *Belum ada CS utama* count (it stays a filter tick); the primary CS's look across the shop screens (asked next).
+
+⛔ Not built. Today `ShopStatusFilterSelect` (`pages/shops/components/ShopStatusFilter.tsx`) sits in the filter strip and counts as a filter.
+
+✅ **Built 2026-12-01** (backlog #190, uncommitted) — `ShopList` `with_status_counts` answers `status_counts` (open, closed) beside its page in ONE `GROUP BY status` over the same filter minus the status (team, q, marketplace, primary CS, no primary, the `writable` gate), absent when not asked, so the pickers' reads cost nothing more (`selling_v1/shop_list.go`; `shop_list_test.go` `TestShopList_StatusCounts*`, mutation-checked). `/shops`: `ShopStatusTabs` (Open · Closed · All, the order list's counted-tab look) between the header and the filters, each count landing with the rows; `?status=` unchanged; a tab change goes to page one; the tab left the filter count and Clear keeps it; `ShopStatusFilter.tsx` and its `shops-status-filter` / `shops-status-select` / `shops-status-option-*` are gone. Test ids `shops-tab-open|closed|all`, `shops-tab-count-open|closed|all`. Stories `pages/shops/stories/Tabs.stories.tsx`.
+
+---
+
+## the-primary-cs-reads-the-same-everywhere
+
+> Owner, in chat (2026-12-01): *"first, is primary cs component is standarized ?"*, then *"A"*, as recommended.
+
+Today the shop screens draw the primary CS three ways, by accident: two badge words (*Utama* on the access panel, *Saat ini*
+in the list's dialog), three "none" sentences (the list, the access panel's alert, the Close Shop dialog), and the shop
+page writes the move through its own `shopClient` call instead of the list's `useSetShopPrimary`.
+
+```
+before                                                  after
+list's dialog   ( ) [👤] Ani @ani  [Saat ini]            ( ) [👤] Ani @ani  [Utama]
+access panel    [👤] Ani @ani  [Utama]                   unchanged
+list's column   Belum ada CS utama                       unchanged
+access alert    Belum ada CS utama — toko ini tidak …    unchanged
+close dialog    Toko ini belum punya CS utama — pilih …  Belum ada CS utama — pilih dulu, atau laporan terakhirnya tidak bisa diimpor.
+```
+
+| | |
+| --- | --- |
+| the badge | **Utama** (en *Primary*) wherever a person is marked the primary — the access panel and the list's *Ganti CS Utama* dialog; *Saat ini* goes. The owner's own word ([the-access-panel-is-a-plain-list](#the-access-panel-is-a-plain-list)) |
+| none | every "none" opens with **Belum ada CS utama** (en *No primary CS*) in the warning role; the reason follows only where there is room — the shop page's alert and the Close Shop dialog |
+| the person | the list's column keeps the plain name, as every list's person column; the dialog and the access panel keep the avatar row (`UserItem`), as every picker |
+| the write | both screens move the primary through ONE hook (`useSetShopPrimary`, `features/shops/queries.ts`), so the list and the shop's page refresh alike |
+| both ways stay | the list's ⋯ → dialog → Simpan, and the access panel's ☆ → confirm ([make-primary-confirms-first](#make-primary-confirms-first) holds) |
+| test ids | unchanged — the tester only re-runs |
+| what is given up | the word *Saat ini*, the Close dialog's own sentence |
+
+It amends [the-primary-cs-is-a-column-and-changes-from-the-actions](#the-primary-cs-is-a-column-and-changes-from-the-actions)
+(the dialog's badge word) and [make-primary-confirms-first](#make-primary-confirms-first) (its write goes through the shared hook — the confirm itself stays).
+
+**What it does NOT settle** — a shared component for the person's row outside the shop screens.
+
+⛔ Not built. Today `PrimaryCsDialog.tsx` ~123 badges *Saat ini* (`shops.primary.current`), `CloseShopDialog.tsx` ~103 says
+`shops.close.noPrimary`, and `ShopUsersSection.tsx` ~120 calls `shopClient.shopUserSetPrimary` itself.
+
+✅ **Built 2026-12-01** (#198). The badge is ONE key, `shops.primaryBadge` (*Utama* / *Primary*), read by the list's dialog (`PrimaryCsDialog.tsx`) and the access panel (`ShopUsersSection.tsx`); `shops.primary.current` and `shops.users.primaryBadge` are gone. `shops.close.noPrimary` opens with *Belum ada CS utama — pilih dulu, atau laporan terakhirnya tidak bisa diimpor.* The ☆ confirm writes through `useSetShopPrimary` (`await mutateAsync`, the same toasts; no `onChanged()` on top — the hook's re-read of the shop is the page's refresh, so ShopDetail is read once after the save), and the hook keeps the access reads (`keepAccess`: the shop page's grants and the dialog's people are not asked again — who holds the shop did not change). Test ids unchanged. Stories: `PrimaryCS` *Change* (badged *Primary*), `CloseShopDialog` *A No Primary Shop Is Warned Not Refused* (en) + `TheNoPrimaryWarningOpensLikeEveryNone` (id), `Access` `MakePrimaryIsTheListsWrite` (one ShopUserSetPrimary, the confirm busy until the shop's re-read answers, one ShopDetail after the save, no ShopUserList).
+
+🔄 *(2026-12-01, owner: *"is line primary cs in shop is standarized ? as i know we have avatar and name ?"*, then *"B"* — against my recommendation A, a one-line `UserItem xs`)* **The list's person is `UserItem` (`sm`): avatar, name, @username on two lines** — the table's *CS utama* cell and the phone block's line alike, as the users table, the access panel and the dialog draw a person. It replaces this decision's *the person* row ("the list's column keeps the plain name" — the claim that every list's person column is plain was wrong: only the *who did it* columns are, through `ActorName`). The none stays the words *Belum ada CS utama* in the warning role, no avatar. No new read: the list's `UserByIDs` already carries the avatar. Test ids unchanged (`shop-primary-<code>`). ⛔ Not built — today `pages/shops/index.tsx` ~340 draws `<Text>{personName(person)}</Text>`.
+
+✅ **Built 2026-12-01** (#201). The list's person is `UserItem` (`sm`): `pages/shops/index.tsx` `primaryCs` returns `<UserItem user={person} />` for a known primary — the table's *CS utama* cell (`shop-primary-<code>`) and the phone block's line alike; the none (`shop-no-primary-<code>`, *Belum ada CS utama* in `warning.fg`, no avatar) and the still-loading skeleton / unknown `#<id>` are unchanged. No new read: the list's `UserByIDs` (`primaries.byId`) already carries `avatarUrl`. Test ids unchanged, none added. At 1440 a row with a person is 59 px (was 49; a none row stays 49) and the column needs 144 px at max-content (was 105); at 390 the person line is 41 px (was 21). Stories: `PrimaryCS` *A person in the column* (avatar, name, @username under it, Eko too; the none has no avatar) and *A person on a phone*; `Shops` *Mobile* reads the name line, no *Primary CS ·* before it.
+
+---
+
+## the-shop-page-has-the-order-pages-section-nav
+
+> Owner, in chat (2026-12-01): *"any better design for shop page detail ?"* — offered an *Aktivitas Toko* card of
+> shortcuts — then *"what about add vertical tab like the order"*, then *"A"*, as recommended: the order page's left
+> navigation beside today's two panels (mock `accepts/q_shopdetail/m1_A_nav_panels_1440.png`, phone `m2_AB_nav_chips_390.png`).
+> Not B (every section stacked in one column — it would drop [a-shops-page-is-two-panels-detail-and-access](#a-shops-page-is-two-panels-detail-and-access)), not C (no nav).
+
+**The verdict.** The shop's page takes the order page's left navigation
+([the-order-detail-is-one-page-of-sections](order_detail_decision.md#the-order-detail-is-one-page-of-sections), the shared
+`SectionNav`) — a column on a desktop, chips on a phone — and keeps its two panels beside it. A fourth section joins:
+**Aktivitas Toko**, shortcuts to the pages that already narrow to one shop.
+
+```
+← Kembali ke Toko
+Melati Official                                                  [✎ Ubah] [🔒 Tutup Toko]
+┌ nav ──────────┐ ┌ Detail Toko ─────────────────┐ ┌ Pengguna dengan Akses ─────────────┐
+│▌Detail Toko   │ │ Kode · Marketplace · URL ·   │ │ …                                  │
+│ Akun Penarikan│ │ Deskripsi                    │ └────────────────────────────────────┘
+│ Akses         │ └──────────────────────────────┘
+│ Aktivitas     │ ┌ Akun Penarikan ──────────────┐
+└───────────────┘ └──────────────────────────────┘
+                  ┌ Aktivitas Toko ──────────────┐
+                  │ Pesanan            [Buka ›]  │
+                  │ Entri Toko         [Buka ›]  │
+                  │ Impor Laporan      [Buka ›]  │
+                  └──────────────────────────────┘
+```
+
+### The spec
+
+| | |
+| --- | --- |
+| the nav | `SectionNav`, as on the order page: a `13rem` column left of the two panels, sticky; a click scrolls its card just under the top and the card blinks ([a-nav-jump-blinks-where-it-lands](context_decision.md#a-nav-jump-blinks-where-it-lands)); scrolling lights the card you read |
+| ⚠ *my spec* its items | **Detail Toko · Akun Penarikan · Akses · Aktivitas** — short labels, each card keeps its full title; the same icon on the nav item and its card's title (the order page's rule) |
+| the panels | unchanged — [a-shops-page-is-two-panels-detail-and-access](#a-shops-page-is-two-panels-detail-and-access): Detail Toko, Akun Penarikan and Aktivitas Toko on the left, Pengguna dengan Akses on the right; stacked below `lg` |
+| a phone | the chips under the title row, as the order page's (`SectionNav compact`); ⚠ *my spec*: the chip strip sticks to the top while the page scrolls |
+| Aktivitas Toko | a card under Akun Penarikan, three rows, each a name, one muted line and a **Buka** button: **Pesanan** → `/orders?shop=<id>`, **Entri Toko** → `/settlement/shop-entries?shop=<id>`, **Impor Laporan** → `/settlement/imports?shop=<id>` — each page already narrows by `?shop=` |
+| ⚠ *my spec* who sees a row | only a role whose menu offers that page (the `nav.ts` gates); a role with none of them sees no card and no *Aktivitas* nav item |
+| ⚠ *my spec* a closed shop | the card stays — its orders and statements still exist |
+| the reads | none new — links only, no figures (the 30-day figures were offered and not taken) |
+| what is given up | nothing; the page gains a column on the left |
+
+**What it amends** — [a-shops-page-is-two-panels-detail-and-access](#a-shops-page-is-two-panels-detail-and-access) (a nav beside the panels, a third card on the left).
+
+**What it does NOT settle** — figures on the Aktivitas rows; any other shortcut (Analytic has no `?shop=` today).
+
+⛔ Not built. Today `pages/shop-detail/index.tsx` is the header, the closed banner and the two-panel grid (`shop-detail-panels`), no nav, no Aktivitas card.
+
+✅ Built 2026-12-01 (#214) — `pages/shop-detail`: the shared `SectionNav` in a `13rem` sticky column left of the two panels (`section-nav`, `section-nav-<key>`: `details` · `withdrawal` · `access` · `activity`), lit by `useScrollSpy` (while the panels stand side by side from `lg`, scrolling lights the left panel's cards; the access card lights on a click), a click scrolling its card under the top and blinking it; each card's title carries its nav item's lucide icon (Store, Wallet, Users, Activity) — `pages/shop-detail/sections.ts` is the one list both read. A phone: `SectionNav compact` chips under the title row in a strip that sticks to the top (`shop-detail-nav-strip`, `section-nav-strip`), its height published as `--detail-header-h` so a jump clears it. The cards are one tree in the nav's order — stacked they run Detail Toko, Akun Penarikan, Pengguna dengan Akses, Aktivitas Toko (as the accepted phone mock), and from `lg` the grid places Aktivitas Toko under Akun Penarikan with the access card spanning beside them. *Aktivitas Toko* (`ShopActivityCard`, `shop-activity-card`, rows `shop-activity-row-<key>`, buttons `shop-activity-orders` / `shop-activity-entries` / `shop-activity-imports`) opens `/orders`, `/settlement/shop-entries`, `/settlement/imports` with `?shop=<id>` — a row only where `menuFor` (nav.ts) offers that page: an owner or admin sees three, a CS Pesanan and Impor Laporan; none → no card and no *Aktivitas* nav item; a closed shop keeps it. No new read. Stories: `Pages/Shops/ShopDetail/Nav` (lit on arrival, panels beside the nav, click scrolls and lights + the blink, scroll lights the card, phone chips stick) and `…/Activity` (three rows, each button's `?shop=21`, CS without Entri Toko, a role with no settlement pages sees Pesanan alone, none offered → no card and no nav item, a closed shop keeps it).

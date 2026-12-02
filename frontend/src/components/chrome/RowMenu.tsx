@@ -1,0 +1,235 @@
+import { createContext, useContext, useState } from "react";
+import type { ElementType, MouseEvent, ReactElement, ReactNode } from "react";
+import { Button, CloseButton, Drawer, Icon, IconButton, Menu, Portal, Separator, Stack, chakra } from "@chakra-ui/react";
+import { MoreHorizontal } from "lucide-react";
+
+export const description =
+  "A list row's NOT-crucial actions (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click; owner, 2026-12-01: *\"three dot in right is better than right click\"*, then *\"B\"* — a right-click opens nothing of ours). On a desktop a ⋯ at the row's right end (`RowMenuDots`, in the row's last cell) opens the menu as a dropdown under it — its first line names the row, each item carries its icon, a risky one comes last, red, after a rule; a greyed one may say why, muted, after its label (`hint`). A right-click on the row is the browser's own. On a phone, a ⋯ on the block opens the same items as a bottom sheet. A row with no item draws no ⋯. The row's own click still opens the record; the ⋯ or a menu item never does.";
+
+export interface RowMenuItem {
+  /** Stable key — the menu item's value. */
+  id: string;
+  /** The item's name, Title Case (*Ubah Tag*). */
+  label: string;
+  /** A lucide icon — every item carries one. */
+  icon: ElementType;
+  /** The item's test id — the same on the desktop menu and the phone sheet, so a test finds it on both. */
+  testId: string;
+  /** Risky (Batalkan): red, after the others and a rule. */
+  danger?: boolean;
+  /** Drawn, but does nothing when picked. */
+  disabled?: boolean;
+  /**
+   * Why a greyed item is greyed, said small and muted on the label's line, after it — *Arsipkan · hanya saat nol*, as the
+   * accounts list has always drawn it (acceptance financial_account/account.md #25: *"only at zero" beside it*). Test id
+   * `<testId>-hint`, on the desktop menu and the phone sheet alike.
+   */
+  hint?: string;
+  onSelect: () => void;
+}
+
+/** The item's label, and its hint after it on the same line, at the item's end — the label alone when there is none. */
+function ItemLabel({ item }: { item: RowMenuItem }) {
+  if (!item.hint) return <>{item.label}</>;
+
+  return (
+    <>
+      <chakra.span flex="1" textAlign="start">
+        {item.label}
+      </chakra.span>
+      <chakra.span fontSize="xs" color="fg.muted" fontWeight="normal" data-testid={`${item.testId}-hint`}>
+        {item.hint}
+      </chakra.span>
+    </>
+  );
+}
+
+type MaybeItem = RowMenuItem | false | null | undefined;
+
+/** The items in the menu's order — the plain ones as given, then the risky ones (after a rule). */
+export function rowMenuParts(items: MaybeItem[]): { plain: RowMenuItem[]; risky: RowMenuItem[] } {
+  const shown = items.filter((item): item is RowMenuItem => Boolean(item));
+
+  return { plain: shown.filter((item) => !item.danger), risky: shown.filter((item) => item.danger) };
+}
+
+const stop = (e: MouseEvent) => e.stopPropagation();
+
+/** Set by a RowMenu that has items: its ⋯ may draw. */
+const RowMenuDotsContext = createContext(false);
+
+/**
+ * THE DESKTOP: holds ONE row's menu. The row itself is untouched — its own click opens the record and a right-click on it
+ * is the browser's own; the menu opens from the ⋯ the caller puts in the row's last cell (`RowMenuDots`), as a dropdown
+ * under it. With no item there is no menu and no ⋯. The menu is portalled and mounted beside the row, not inside it, so
+ * a click on an item never reaches the row's own click.
+ */
+export function RowMenu({
+  title,
+  items,
+  testId,
+  children,
+}: {
+  /** The menu's first line, naming the row — *Paket #802*. */
+  title: ReactNode;
+  /** In reading order; a falsy entry (an act this person may not take) is left out. */
+  items: MaybeItem[];
+  /** The menu's test id; its first line is `<testId>-title`. */
+  testId: string;
+  /** The row — drawn as it is; its last cell holds a `RowMenuDots`. */
+  children: ReactElement;
+}) {
+  const { plain, risky } = rowMenuParts(items);
+  if (plain.length + risky.length === 0) return children;
+  const all = [...plain, ...risky];
+
+  const itemOf = (item: RowMenuItem) => (
+    <Menu.Item
+      key={item.id}
+      value={item.id}
+      color={item.danger ? "fg.error" : undefined}
+      _highlighted={item.danger ? { bg: "bg.error", color: "fg.error" } : undefined}
+      disabled={item.disabled}
+      data-testid={item.testId}
+    >
+      <Icon as={item.icon} boxSize="4" />
+      <ItemLabel item={item} />
+    </Menu.Item>
+  );
+
+  return (
+    <Menu.Root
+      lazyMount
+      unmountOnExit
+      // Under the ⋯ at the row's right end, the right edges lined up.
+      positioning={{ placement: "bottom-end" }}
+      // Acted through the menu's own select: a disabled item's DOM click still fires, its select never does.
+      onSelect={(e) => all.find((item) => item.id === e.value)?.onSelect()}
+    >
+      <RowMenuDotsContext.Provider value>{children}</RowMenuDotsContext.Provider>
+      <Portal>
+        <Menu.Positioner>
+          <Menu.Content minW="44" data-testid={testId}>
+            <Menu.ItemGroup>
+              <Menu.ItemGroupLabel fontSize="xs" color="fg.muted" data-testid={`${testId}-title`}>
+                {title}
+              </Menu.ItemGroupLabel>
+              {plain.map(itemOf)}
+            </Menu.ItemGroup>
+            {risky.length > 0 && plain.length > 0 && <Menu.Separator data-testid={`${testId}-rule`} />}
+            {risky.map(itemOf)}
+          </Menu.Content>
+        </Menu.Positioner>
+      </Portal>
+    </Menu.Root>
+  );
+}
+
+/**
+ * THE DESKTOP ROW'S ⋯ — put it in the row's last cell, inside its `RowMenu`: it opens the row's menu as a dropdown under
+ * itself. Drawn only when the row has an item (outside a RowMenu with items it draws nothing). A click on it never
+ * reaches the row.
+ */
+export function RowMenuDots({
+  label,
+  testId,
+}: {
+  /** The ⋯'s name, said aloud — *Order actions*. */
+  label: string;
+  /** The ⋯'s test id. */
+  testId: string;
+}) {
+  const hasItems = useContext(RowMenuDotsContext);
+  if (!hasItems) return null;
+
+  return (
+    <chakra.span display="inline-flex" flexShrink={0} onClick={stop}>
+      <Menu.Trigger asChild>
+        <IconButton size="xs" variant="ghost" aria-label={label} title={label} data-testid={testId}>
+          <Icon as={MoreHorizontal} boxSize="4" />
+        </IconButton>
+      </Menu.Trigger>
+    </chakra.span>
+  );
+}
+
+/**
+ * THE PHONE: the block's ⋯, opening the same items as a bottom sheet (the-phone-opens-its-panels-from-the-bottom). Nothing
+ * is drawn when there is no item. A tap on the ⋯ or in the sheet never reaches the block's own tap.
+ */
+export function RowMenuButton({
+  title,
+  items,
+  label,
+  testId,
+  menuTestId,
+}: {
+  /** The sheet's title, naming the row — *Paket #802*. */
+  title: ReactNode;
+  items: MaybeItem[];
+  /** The ⋯'s name, said aloud — *Parcel actions*. */
+  label: string;
+  /** The ⋯'s test id. */
+  testId: string;
+  /** The sheet's test id (the desktop menu's, so a test reads one name); its title is `<menuTestId>-title`. */
+  menuTestId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const { plain, risky } = rowMenuParts(items);
+  if (plain.length + risky.length === 0) return null;
+
+  function pick(item: RowMenuItem) {
+    if (item.disabled) return;
+    setOpen(false);
+    item.onSelect();
+  }
+
+  const itemOf = (item: RowMenuItem) => (
+    <Button
+      key={item.id}
+      variant="ghost"
+      colorPalette={item.danger ? "error" : "gray"}
+      color={item.danger ? "fg.error" : undefined}
+      justifyContent="flex-start"
+      w="full"
+      h="11"
+      px="2"
+      disabled={item.disabled}
+      data-testid={item.testId}
+      onClick={() => pick(item)}
+    >
+      <Icon as={item.icon} boxSize="4" />
+      <ItemLabel item={item} />
+    </Button>
+  );
+
+  return (
+    <chakra.span display="inline-flex" flexShrink={0} onClick={stop}>
+      <IconButton size="xs" variant="ghost" aria-label={label} title={label} data-testid={testId} onClick={() => setOpen(true)}>
+        <Icon as={MoreHorizontal} boxSize="4" />
+      </IconButton>
+      <Drawer.Root open={open} onOpenChange={(e) => setOpen(e.open)} placement="bottom" lazyMount unmountOnExit>
+        <Portal>
+          <Drawer.Backdrop />
+          <Drawer.Positioner>
+            <Drawer.Content roundedTop="l3" data-testid={menuTestId}>
+              <Drawer.Header>
+                <Drawer.Title data-testid={`${menuTestId}-title`}>{title}</Drawer.Title>
+              </Drawer.Header>
+              <Drawer.CloseTrigger asChild>
+                <CloseButton size="sm" />
+              </Drawer.CloseTrigger>
+              <Drawer.Body pt="0">
+                <Stack gap="0">
+                  {plain.map(itemOf)}
+                  {risky.length > 0 && plain.length > 0 && <Separator my="2" data-testid={`${menuTestId}-rule`} />}
+                  {risky.map(itemOf)}
+                </Stack>
+              </Drawer.Body>
+            </Drawer.Content>
+          </Drawer.Positioner>
+        </Portal>
+      </Drawer.Root>
+    </chakra.span>
+  );
+}

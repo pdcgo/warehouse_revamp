@@ -7,7 +7,15 @@
 // the exact bug these helpers exist to prevent, so every parse builds the Date from parts in local time.
 
 import i18next from "i18next";
-import { jakartaDayEndUnix, jakartaDayOfUnix, jakartaDayStartUnix, jakartaDaysSince, jakartaToday } from "./jakartaDay";
+import {
+  jakartaDayEndUnix,
+  jakartaDayOfUnix,
+  jakartaDayStartUnix,
+  jakartaDaysSince,
+  jakartaToday,
+  jakartaWallClockOfUnix,
+  jakartaWallClockUnix,
+} from "./jakartaDay";
 import type { PeriodGrain } from "./period";
 
 // THE APP'S LANGUAGE, NOT THE BROWSER'S, for every human date below (owner: *"yesterday tidak ikut i18n?"*). They all
@@ -20,9 +28,10 @@ const appLocale = (): string | undefined => i18next.language || undefined;
 // Indonesia has three zones: on the viewer's own clock a customer service agent in Makassar read a deadline as 16:00 while
 // the warehouse in Jakarta read 15:00. The analytic reports already count days in Jakarta time, so a row's "29 Okt" is the
 // report's. The DAY math moved too (backlog #37): a `yyyy-mm-dd` ↔ unix bound (`dateInputToUnix`, `unixToDateInput`), the
-// calendar-day count and every range window are Jakarta days, from lib/jakartaDay.ts. What stays LOCAL is only the
-// calendar GRID (a Date standing for a cell, `parseLocalDate` / `toDateInputValue` / `monthGrid`) and the
-// `datetime-local` inputs, which hold a wall-clock time the viewer typed.
+// calendar-day count and every range window are Jakarta days, from lib/jakartaDay.ts. So did the CLOCK (backlog #169):
+// a date-and-time field's `yyyy-mm-ddThh:mm` is a JAKARTA wall clock both ways (`dateTimeInputToUnix`,
+// `unixToDateTimeInput`), so a typed 15:00 is 15:00 WIB on any machine. What stays LOCAL is only the calendar GRID (a
+// Date standing for a cell, `parseLocalDate` / `toDateInputValue` / `monthGrid`), which no zone can move.
 export const APP_TIME_ZONE = "Asia/Jakarta";
 
 export function startOfDay(d: Date): Date {
@@ -80,14 +89,6 @@ export function parseLocalDate(s: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** A `<input type="datetime-local">` value (`yyyy-mm-ddThh:mm`) parsed in LOCAL time. `""`/malformed → null. */
-export function parseLocalDateTime(s: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s);
-  if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0));
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
 // Zero-pad to width 2 — building input strings by hand, because toISOString would convert to UTC.
 function pad(n: number): string {
   return String(n).padStart(2, "0");
@@ -98,26 +99,11 @@ export function toDateInputValue(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** A Date → the `yyyy-mm-ddThh:mm` a `type="datetime-local"` input wants (local). */
-export function toDateTimeInputValue(d: Date): string {
-  return `${toDateInputValue(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** unix seconds → a `type="date"` value; `0n` → `""` (unset). */
-/**
- * TODAY as a `yyyy-mm-dd` string, in the reader's own timezone.
- *
- * It exists so the two ends of a date rule cannot drift: an order may not be dated after today, a
- * deadline may not fall before it, and both bounds come from here rather than from two `new Date()`
- * calls that disagree the second one of them runs after midnight.
- */
-export function todayDateInput(): string {
-  return toDateInputValue(new Date());
-}
-
 /**
  * TODAY as a `yyyy-mm-dd` string IN JAKARTA TIME (a-table-date-is-short-and-every-time-is-wib) — the day a form
- * pre-fills when the day it asks for is the business's, not the viewer's.
+ * pre-fills when the day it asks for is the business's, not the viewer's, and the one both ends of a date rule read
+ * (an order dated no later than today, a deadline no earlier — backlog #169), so the two cannot drift at midnight.
+ * There is no viewer's-today beside it any more: the order form's two limits were the last to read one.
  *
  * ⚠ Never `new Date().toISOString().slice(0, 10)`: that is the UTC day, which is YESTERDAY in Jakarta from 00:00 to
  * 07:00 — and on the 1st of a month, last month's last day, so a cost recorded at 06:00 landed in a month the screen
@@ -154,9 +140,13 @@ export function unixToDateInput(unix: bigint): string {
   return jakartaDayOfUnix(unix);
 }
 
-/** unix seconds → a `type="datetime-local"` value; `0n` → `""` (unset). */
+/**
+ * unix seconds → a date-and-time field's value, `yyyy-mm-ddThh:mm` — the JAKARTA wall clock that instant reads
+ * (a-table-date-is-short-and-every-time-is-wib), never the viewer's: a draft's 15:00 WIB opens as 15:00 on a laptop on
+ * UTC too. `0n` → `""` (unset).
+ */
 export function unixToDateTimeInput(unix: bigint): string {
-  return unix === 0n ? "" : toDateTimeInputValue(new Date(Number(unix) * 1000));
+  return jakartaWallClockOfUnix(unix);
 }
 
 /**
@@ -170,10 +160,16 @@ export function dateInputToUnix(s: string, atEndOfDay: boolean): bigint {
   return atEndOfDay ? jakartaDayEndUnix(s) : jakartaDayStartUnix(s);
 }
 
-/** A `type="datetime-local"` value → unix seconds (to the minute). `""` → `0n` (an open end). */
+/**
+ * A date-and-time field's value (`yyyy-mm-ddThh:mm`) → unix seconds (to the minute), the clock read as JAKARTA's
+ * (a-table-date-is-short-and-every-time-is-wib): a typed 15:00 is 15:00 WIB, the same second on every machine. `""` →
+ * `0n` (an open end).
+ *
+ * ⚠ Never `new Date(y, m, d, hh, mm)` — that is the VIEWER's 15:00. A laptop on UTC sent 22:00 WIB for it, and the
+ * picker, formatting in WIB, read the typed time back as 22:00; a CS in Makassar sent 14:00 WIB (backlog #169).
+ */
 export function dateTimeInputToUnix(s: string): bigint {
-  const d = parseLocalDateTime(s);
-  return d ? unixSeconds(d) : 0n;
+  return jakartaWallClockUnix(s);
 }
 
 // ── Calendar-grid helpers (the RangeCalendar month view) ────────────────────────────────────────

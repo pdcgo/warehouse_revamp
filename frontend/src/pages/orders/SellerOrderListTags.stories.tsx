@@ -1,17 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { LocationProbe, SIDEBAR_OPEN, asTeam, besideTheOpenSidebar, marker, routedPage } from "../../../.storybook/pageStory";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../.storybook/orderTagScenario";
-import { orderExportScenario } from "../../../.storybook/sessionScenario";
+import { orderExportScenario, withOrderStatus } from "../../../.storybook/sessionScenario";
+import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrdersPage } from "./index";
 
 // THE SELLER'S ORDER LIST — ITS TAGS (backlog #100, live since the-order-tags-prototype-is-accepted). Orders have a tag
 // list of their own (orders-have-their-own-tag-list) on the restock tags' accepted design
 // (the-restock-tags-prototype-is-accepted): the order's tags as chips in a Tags column — after whose order it is (Toko /
-// Tim) and before the dates, two chips + `+N`, at most two lines; the system's first, purple with a lock — and a Tag filter
-// after the shop's: SEVERAL tags, an order shown when it carries ANY of them, kept in the address and sent as the list's
-// `tag_ids`. The stub's OrderService plays the tags (.storybook/orderTagScenario.ts).
+// Tim) and before the dates; the system's first, purple with a lock — and a Tag filter after the shop's: SEVERAL tags, an
+// order shown when it carries ANY of them, kept in the address and sent as the list's `tag_ids`. The stub's OrderService
+// plays the tags (.storybook/orderTagScenario.ts). Since #223 (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-
+// right-click, 🔄 2026-12-02) a desktop row shows its FIRST chip + `+N` on one line in a narrow column, so the Toko, *oleh
+// …* and margin cells are whole at 1440 beside the open sidebar; a phone keeps two chips + `+N`.
 //
 // The scene: Toko Melati's orders — 101 carries Kemasan Ulang (the warehouse's) + Kirim Pagi + VIP, 103 an admin's
 // *Audit Admin*, 104 VIP; Toko Kenanga's *Bonus Stiker* (on its 110) is on the one list too, though no Melati order
@@ -77,8 +80,9 @@ const rowIds = (canvasElement: HTMLElement) =>
   [...canvasElement.querySelectorAll("[data-testid^='order-row-']")].map((el) => el.getAttribute("data-testid")!.replace("order-row-", "")).sort();
 
 /**
- * CHIPS ON EVERY ROW — a Tags column after Shop, before the dates: 101's first two chips by name and a `+1` naming VIP on
- * hover; 103's admin-made *Audit Admin* first, purple with a lock; a custom tag plain; an order with none draws nothing.
+ * CHIPS ON EVERY ROW — a Tags column after Shop, before the dates: 101's FIRST chip by name and a `+2` naming Kirim Pagi
+ * and VIP on hover, on one line (#223); 103's admin-made *Audit Admin*, purple with a lock; a custom tag plain; an order
+ * with none draws nothing.
  */
 export const ChipsOnEveryRow: Story = {
   name: "Chips on every row",
@@ -91,20 +95,92 @@ export const ChipsOnEveryRow: Story = {
     await expect(headers[headers.indexOf("Tags") + 1]).toBe("Placed");
 
     const chips101 = canvas.getByTestId("order-tags-101");
-    await expect([...chips101.querySelectorAll("[data-tag-type]")].map((el) => el.textContent)).toEqual(["Kemasan Ulang", "Kirim Pagi"]);
-    await expect(canvas.getByTestId("order-tags-101-more")).toHaveTextContent("+1");
-    await expect(canvas.getByTestId("order-tags-101-more")).toHaveAttribute("title", "VIP");
-    await expect(canvas.getByTestId(`order-tags-101-${TAG.kirimPagi}`)).toHaveAttribute("data-tag-type", "custom");
-    await expect(canvas.queryByTestId(`order-tags-101-${TAG.kirimPagi}-lock`)).toBeNull();
+    await expect([...chips101.querySelectorAll("[data-tag-type]")].map((el) => el.textContent)).toEqual(["Kemasan Ulang"]);
+    const first = canvas.getByTestId(`order-tags-101-${TAG.kemasanUlang}`);
+    const more = canvas.getByTestId("order-tags-101-more");
+    await expect(first).toHaveAttribute("title", "Kemasan Ulang");
+    await expect(more).toHaveTextContent("+2");
+    await expect(more).toHaveAttribute("title", "Kirim Pagi, VIP");
+    await expect(first).toHaveAttribute("data-tag-type", "custom");
+    await expect(canvas.queryByTestId(`order-tags-101-${TAG.kemasanUlang}-lock`)).toBeNull();
 
     await expect(canvas.getByTestId(`order-tags-103-${TAG.audit}`)).toHaveAttribute("data-tag-type", "system");
     await expect(canvas.getByTestId(`order-tags-103-${TAG.audit}-lock`)).toBeInTheDocument();
     await expect(canvas.getByTestId(`order-tags-104-${TAG.vip}`)).toHaveTextContent("VIP");
     await expect(canvas.getByTestId("order-tags-cell-102")).toBeEmptyDOMElement();
 
-    // A cell is at most two lines (one-context-per-column-and-never-three-lines): 101's chips sit on one.
-    const [a, b] = [...chips101.querySelectorAll("[data-tag-type]")] as HTMLElement[];
-    await expect(Math.abs(a!.getBoundingClientRect().top - b!.getBoundingClientRect().top)).toBeLessThan(4);
+    // ONE line (#223): the first chip and its `+2` share a top, and the `+2` stays inside the narrow column.
+    await expect(Math.abs(first.getBoundingClientRect().top - more.getBoundingClientRect().top)).toBeLessThan(4);
+    await expect(more.getBoundingClientRect().right).toBeLessThanOrEqual(chips101.getBoundingClientRect().right + 0.5);
+  },
+};
+
+/** The cells the narrow Tag column gives the width back to (#223) — each must read whole. */
+const WHOLE = ["shop-item-name", "order-placed-by", "order-margin"];
+
+const isCut = (el: HTMLElement) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1;
+
+/** The middle of an element's box, top to bottom — a step button and its ⋯ on one line share it. */
+const middle = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return r.top + r.height / 2;
+};
+
+/** The story's sidebar spacer widened by `extra` px — the page as a narrower window draws it. */
+function sidebarPlus(canvasElement: HTMLElement, extra: number) {
+  const spacer = canvasElement.ownerDocument.querySelector<HTMLElement>('[data-testid="story-sidebar-width"]')!;
+  spacer.style.width = `calc(${SIDEBAR_OPEN} + ${extra}px)`;
+}
+
+/**
+ * AT 1440 BESIDE THE OPEN SIDEBAR, IN INDONESIAN (#223) — the rows of #208's picture (106 shipped: *Selesai*; 108 handed
+ * over: *Kirim*), with shops that start alike (*Melati Store / Official / Grosir*) and 101's three tags: the table does
+ * not scroll sideways, and no shop name, *oleh …* line or margin is cut; 101's Tag cell is its first chip + `+2` within
+ * 6rem; every step button and its ⋯ share one line — still so when the window is 80px narrower (the cell never wraps).
+ * The page area is 1440 − the 259px sidebar, as the runner draws it (no scrollbar): 12px to spare; with the 10px scrollbar
+ * Windows Chrome draws beside a long list it is 2px (#223's measure).
+ */
+export const At1440NothingIsCut: Story = {
+  name: "1440 beside the sidebar — Toko, oleh and margin whole",
+  globals: { ...DESKTOP, locale: "id" },
+  decorators: [besideTheOpenSidebar],
+  beforeEach: withOrderStatus(106n, OrderStatus.SHIPPED),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(window.innerWidth).toBe(1440);
+    await canvas.findByTestId("order-step-106", {}, { timeout: 4000 });
+
+    const table = canvas.getByTestId("orders-table");
+    const box = table.parentElement!;
+    await waitFor(() => expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth));
+
+    const cells = WHOLE.flatMap((id) => [...table.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)]);
+    await expect(cells.length).toBeGreaterThan(20);
+    await expect(cells.filter(isCut).map((el) => el.textContent)).toEqual([]);
+    const shops = new Set([...table.querySelectorAll('[data-testid="shop-item-name"]')].map((el) => el.textContent));
+    await expect(shops).toEqual(new Set(["Melati Official", "Melati Store", "Melati Grosir"]));
+
+    const tags101 = canvas.getByTestId("order-tags-101");
+    await expect(tags101.querySelectorAll("[data-tag-type]")).toHaveLength(1);
+    await expect(canvas.getByTestId("order-tags-101-more")).toHaveTextContent("+2");
+    await expect(tags101.getBoundingClientRect().width).toBeLessThanOrEqual(96.5);
+    // The narrow column pads 4px a side, not 8: the 8px it saves is what keeps the row whole beside a Windows scrollbar.
+    const cell101 = getComputedStyle(canvas.getByTestId("order-tags-cell-101"));
+    await expect([cell101.paddingInlineStart, cell101.paddingInlineEnd]).toEqual(["4px", "4px"]);
+
+    const oneLine = async () => {
+      for (const id of ["106", "108"]) {
+        const step = canvas.getByTestId(`order-step-${id}`);
+        const dots = canvas.getByTestId(`order-actions-${id}`);
+        await expect(Math.abs(middle(step) - middle(dots))).toBeLessThan(4);
+        await expect(dots.getBoundingClientRect().left).toBeGreaterThanOrEqual(step.getBoundingClientRect().right);
+      }
+    };
+    await oneLine();
+
+    sidebarPlus(canvasElement, 80);
+    await waitFor(() => expect(box.clientWidth).toBeLessThan(1070));
+    await oneLine();
   },
 };
 
@@ -219,7 +295,8 @@ export const TheStatisticsAndEksporFollowTheTags: Story = {
 
 /**
  * ON A PHONE — the seller's list stays its table, scrolling inside its own box (one-context-per-column-and-never-three-
- * lines): the Tags column is there; the Tag filter sits in the Filter sheet with the others and is counted on its button.
+ * lines): the Tags column is there, unchanged by #223 — 101's two chips + `+1`; the Tag filter sits in the Filter sheet
+ * with the others and is counted on its button.
  */
 export const OnAPhone: Story = {
   name: "Phone — the column, and the filter in the sheet",
@@ -228,6 +305,8 @@ export const OnAPhone: Story = {
     const canvas = await loaded(canvasElement);
     await expect(window.innerWidth).toBe(390);
     await expect(canvas.getByTestId(`order-tags-101-${TAG.kemasanUlang}`)).toBeInTheDocument();
+    await expect(canvas.getByTestId(`order-tags-101-${TAG.kirimPagi}`)).toBeInTheDocument();
+    await expect(canvas.getByTestId("order-tags-101-more")).toHaveTextContent("+1");
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 
     await openTagFilter(canvasElement);

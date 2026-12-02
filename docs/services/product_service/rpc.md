@@ -80,7 +80,7 @@ Past order, restock and transfer lines are other services' copies and keep the c
 
 | RPC | who (proto policy) | what |
 | --- | --- | --- |
-| `ProductLogList` | the owning team's Owner, Admin and CS, Root, Administrator — never a warehouse, never Discover | a product's history (`product_logs`), newest first, PAGED (HARD RULE 9): `old_code`, `new_code`, `actor_id` (a name at read time), `is_override`, `created_at_unix` — the product page's Riwayat Produk card. Another team's product or none → NotFound; archived ones answer. Messages in `product_log.proto` |
+| `ProductLogList` | the owning team's Owner, Admin and CS, Root, Administrator — never a warehouse, never Discover | a product's history (`product_logs`), newest first, PAGED (HARD RULE 9): `kind` (`CODE_CHANGED`, or since #179 `UPDATED` — [a Root edit's line](#a-root-edit-writes-a-riwayat-line-built-2026-12-01-backlog-179)), `old_code`, `new_code`, `changes` (an `UPDATED` line's fields, old → new), `actor_id` (a name at read time), `is_override`, `created_at_unix` — the product page's Riwayat Produk card. Another team's product or none → NotFound; archived ones answer. Messages in `product_log.proto` |
 | `ProductCodesByIds` | every selling / warehouse role, Root, Administrator (a read) | up to 200 ids → each one's code NOW and its former codes (`product_logs` `code_changed` `old_code`s, newest first, each once case-insensitively, never the code it carries now), keyed by id — the scoped team's own products, and for a warehouse the products it has held (`HeldAmong`, the rule `ProductTagsByIds` keeps — one helper, `readable_by_ids.go`); any other id **absent**, never refused. Messages in `product_log.proto` |
 
 - **A former code still finds the product** (backlog #152, #141 P4 — its 🔄 *an old sticker scanned before the
@@ -131,6 +131,46 @@ sequenceDiagram
   ([team_service rpc.md](../team_service/rpc.md#teamcodepreview--what-a-teamcodeupdate-would-do-read-before-it-is-sent-built-2026-11-27-backlog-150),
   [the audit](../../../audits/services/team_service/performances/TeamCodePreview.md)). `ProductLogList` is live on the product
   page's Riwayat Produk card since #150 (one call a load, its people named by one `UserByIDs`).
+
+## A Root edit writes a Riwayat line (built 2026-12-01, backlog #179)
+
+When Root or the System Administrator edits a selling team's product from OUTSIDE it, the product's Riwayat Produk gets a
+*Produk diubah* line — each field the edit changed, old → new, the person and the *oleh tim Root* badge
+([a-root-edit-of-a-product-writes-a-riwayat-line](../../business/product/context_decision.md#a-root-edit-of-a-product-writes-a-riwayat-line)).
+It reuses the code change's path: `product_logs` (kind `updated`, `00013`), `ProductLogList`, the card, and the one
+override rule `san_auth.IsOverride` ([an-override-is-stamped-in-every-service](../../business/user/context_decision.md#an-override-is-stamped-in-every-service)).
+
+| | |
+| --- | --- |
+| who writes one | an OVERRIDE only — a person, the request scoped, no role of theirs in that team (the interceptor's caller role). The team's own Owner and Admin write none (the decision's option B, not chosen) |
+| when | only when something changed: a field absent from the request, or sent with the value it has, is no change; a code part equal to the product's is no correction; the same pictures in the same order are no change |
+| what | `product_v1/product_update_log.go`: ONE row, `changes` in the form's order — code, name, category, markup, lock, minimum old → new as stored text; the description and the pictures named only |
+| the transaction | the edit's own: after the existence check (and a code correction's locks — the team's code, then the row `FOR UPDATE`), the override reads the row `FOR NO KEY UPDATE` — the lock its UPDATE takes anyway, so a tag put on (`FOR KEY SHARE`) never waits on it — and the gallery when the pictures are replaced; then the update, the pictures, the line. A refused or failed edit writes nothing |
+| the read | `ProductLogList` maps `kind` `updated` → `PRODUCT_LOG_KIND_UPDATED` and each change → `ProductLogChange` (`ProductLogField`, `old_value`, `new_value`); the card formats them (markup in %, the lock in words, the minimum in pcs, a category by name from the tree) |
+
+```mermaid
+sequenceDiagram
+  participant UI as product page — Root outside the team
+  participant I as access interceptor
+  participant P as ProductUpdate
+  participant DB as products, product_images, product_logs
+  UI->>I: ProductUpdate — team 12, product 700, cross_locked true
+  I->>P: allowed by the root-team bypass, caller role in team 12 = none
+  P->>P: san_auth.IsOverride = true — the actor is the signed-in person
+  P->>DB: BEGIN, product exists in team 12
+  P->>DB: SELECT the row FOR NO KEY UPDATE — the old values
+  P->>DB: UPDATE products, replace the pictures if sent
+  P->>DB: INSERT product_logs — kind updated, changes, actor, is_override true
+  P->>DB: COMMIT
+  P-->>UI: the product
+  Note over UI,DB: the team's own Owner or Admin — no read, no line, as before
+```
+
+Measured (`product_update_log_perf_test.go`, perfaudit, the bundle seed plus 50 000 history lines, one process): the
+team's own rename 2.27 ms median, 5 statements (2.59 ms when run again after); Root's rename 3.33 ms, 7 statements (the
+locked read + the INSERT); Root's rename with 5 pictures 4.76 ms, 10 statements (+ the gallery read). Both reads are
+by key. Concurrency (`product_update_log_race_test.go`, raceaudit): eight Root edits of one product at once serialise on
+the row and their lines chain — each line's old name is the previous line's new; a refused Root edit commits no line.
 
 ## Bundles — `BundleService`
 

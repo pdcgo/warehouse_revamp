@@ -205,6 +205,74 @@ func (SourceType) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{1}
 }
 
+// Which ONE tab besides *Semua* an order sits in — at most one, checked in this order (the accepted table):
+//
+//	no recorded sale → UNRECORDED; a recorded sale with no PAYOUT → AWAITING; else the balance's sign → MINUS / PLUS.
+//
+// An exact match (balance 0 within the money tolerance) is in *Semua* only.
+//
+// A PAYOUT is a live `SETTLEMENT_TYPE_FUND` row of the order: not itself a reversal, and not reversed — a payout
+// reversed in full is no payout, so the order is back in AWAITING. Any other entry (an ads fee) is not a payout.
+type OrderSettlementListTab int32
+
+const (
+	// Semua — every order.
+	OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_UNSPECIFIED OrderSettlementListTab = 0
+	// Belum cair — a recorded sale with no payout yet.
+	OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_AWAITING OrderSettlementListTab = 1
+	// Penyesuaian minus — a payout, and the balance below zero.
+	OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_MINUS OrderSettlementListTab = 2
+	// Penyesuaian plus — a payout, and the balance above zero.
+	OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_PLUS OrderSettlementListTab = 3
+	// Tanpa harga jual — no recorded sale.
+	OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_UNRECORDED OrderSettlementListTab = 4
+)
+
+// Enum value maps for OrderSettlementListTab.
+var (
+	OrderSettlementListTab_name = map[int32]string{
+		0: "ORDER_SETTLEMENT_LIST_TAB_UNSPECIFIED",
+		1: "ORDER_SETTLEMENT_LIST_TAB_AWAITING",
+		2: "ORDER_SETTLEMENT_LIST_TAB_MINUS",
+		3: "ORDER_SETTLEMENT_LIST_TAB_PLUS",
+		4: "ORDER_SETTLEMENT_LIST_TAB_UNRECORDED",
+	}
+	OrderSettlementListTab_value = map[string]int32{
+		"ORDER_SETTLEMENT_LIST_TAB_UNSPECIFIED": 0,
+		"ORDER_SETTLEMENT_LIST_TAB_AWAITING":    1,
+		"ORDER_SETTLEMENT_LIST_TAB_MINUS":       2,
+		"ORDER_SETTLEMENT_LIST_TAB_PLUS":        3,
+		"ORDER_SETTLEMENT_LIST_TAB_UNRECORDED":  4,
+	}
+)
+
+func (x OrderSettlementListTab) Enum() *OrderSettlementListTab {
+	p := new(OrderSettlementListTab)
+	*p = x
+	return p
+}
+
+func (x OrderSettlementListTab) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderSettlementListTab) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_settlement_v1_settlement_proto_enumTypes[2].Descriptor()
+}
+
+func (OrderSettlementListTab) Type() protoreflect.EnumType {
+	return &file_warehouse_settlement_v1_settlement_proto_enumTypes[2]
+}
+
+func (x OrderSettlementListTab) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderSettlementListTab.Descriptor instead.
+func (OrderSettlementListTab) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{2}
+}
+
 // Which measure ranks the list. The direction (`sort_type`) applies to the NAMED measure: DESC is the
 // largest first — for LOSS the biggest loss — and UNSPECIFIED means DESC, so an empty sort opens on the
 // question the screen exists for (#the-settlement-list-sorts-by-its-headings).
@@ -253,11 +321,11 @@ func (x OrderSettlementSort) String() string {
 }
 
 func (OrderSettlementSort) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_v1_settlement_proto_enumTypes[2].Descriptor()
+	return file_warehouse_settlement_v1_settlement_proto_enumTypes[3].Descriptor()
 }
 
 func (OrderSettlementSort) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_v1_settlement_proto_enumTypes[2]
+	return &file_warehouse_settlement_v1_settlement_proto_enumTypes[3]
 }
 
 func (x OrderSettlementSort) Number() protoreflect.EnumNumber {
@@ -266,7 +334,7 @@ func (x OrderSettlementSort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderSettlementSort.Descriptor instead.
 func (OrderSettlementSort) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{2}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{3}
 }
 
 type OrderSettlementListDataType int32
@@ -302,11 +370,11 @@ func (x OrderSettlementListDataType) String() string {
 }
 
 func (OrderSettlementListDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_v1_settlement_proto_enumTypes[3].Descriptor()
+	return file_warehouse_settlement_v1_settlement_proto_enumTypes[4].Descriptor()
 }
 
 func (OrderSettlementListDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_v1_settlement_proto_enumTypes[3]
+	return &file_warehouse_settlement_v1_settlement_proto_enumTypes[4]
 }
 
 func (x OrderSettlementListDataType) Number() protoreflect.EnumNumber {
@@ -315,7 +383,7 @@ func (x OrderSettlementListDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderSettlementListDataType.Descriptor instead.
 func (OrderSettlementListDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{3}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{4}
 }
 
 type ShopSettlementEntryListDataType int32
@@ -348,11 +416,11 @@ func (x ShopSettlementEntryListDataType) String() string {
 }
 
 func (ShopSettlementEntryListDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_v1_settlement_proto_enumTypes[4].Descriptor()
+	return file_warehouse_settlement_v1_settlement_proto_enumTypes[5].Descriptor()
 }
 
 func (ShopSettlementEntryListDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_v1_settlement_proto_enumTypes[4]
+	return &file_warehouse_settlement_v1_settlement_proto_enumTypes[5]
 }
 
 func (x ShopSettlementEntryListDataType) Number() protoreflect.EnumNumber {
@@ -361,7 +429,7 @@ func (x ShopSettlementEntryListDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ShopSettlementEntryListDataType.Descriptor instead.
 func (ShopSettlementEntryListDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{4}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{5}
 }
 
 // Why an imported line went to the SHOP rather than to an order — the importer's own record of it.
@@ -404,11 +472,11 @@ func (x ShopEntryStatementReason) String() string {
 }
 
 func (ShopEntryStatementReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_v1_settlement_proto_enumTypes[5].Descriptor()
+	return file_warehouse_settlement_v1_settlement_proto_enumTypes[6].Descriptor()
 }
 
 func (ShopEntryStatementReason) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_v1_settlement_proto_enumTypes[5]
+	return &file_warehouse_settlement_v1_settlement_proto_enumTypes[6]
 }
 
 func (x ShopEntryStatementReason) Number() protoreflect.EnumNumber {
@@ -417,7 +485,7 @@ func (x ShopEntryStatementReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ShopEntryStatementReason.Descriptor instead.
 func (ShopEntryStatementReason) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{5}
+	return file_warehouse_settlement_v1_settlement_proto_rawDescGZIP(), []int{6}
 }
 
 // One row of the log. IMMUTABLE.
@@ -941,7 +1009,10 @@ type OrderSettlementListFilter struct {
 	From string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
 	To   string `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
 	// Free text over the order reference.
-	Q             string `protobuf:"bytes,4,opt,name=q,proto3" json:"q,omitempty"`
+	Q string `protobuf:"bytes,4,opt,name=q,proto3" json:"q,omitempty"`
+	// The tab row (#the-settlement-list-prototype-is-accepted): narrows the count, the page AND the sums alike.
+	// UNSPECIFIED is *Semua* — every order.
+	Tab           OrderSettlementListTab `protobuf:"varint,5,opt,name=tab,proto3,enum=warehouse.settlement.v1.OrderSettlementListTab" json:"tab,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1002,6 +1073,13 @@ func (x *OrderSettlementListFilter) GetQ() string {
 		return x.Q
 	}
 	return ""
+}
+
+func (x *OrderSettlementListFilter) GetTab() OrderSettlementListTab {
+	if x != nil {
+		return x.Tab
+	}
+	return OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_UNSPECIFIED
 }
 
 type OrderSettlementListFilterSort struct {
@@ -2273,12 +2351,13 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\n" +
 	"settlement\x18\x02 \x01(\v2(.warehouse.settlement.v1.OrderSettlementR\n" +
 	"settlement\x12\x18\n" +
-	"\acreated\x18\x03 \x01(\bR\acreated\"f\n" +
+	"\acreated\x18\x03 \x01(\bR\acreated\"\xb3\x01\n" +
 	"\x19OrderSettlementListFilter\x12\x17\n" +
 	"\ashop_id\x18\x01 \x01(\x04R\x06shopId\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x03 \x01(\tR\x02to\x12\f\n" +
-	"\x01q\x18\x04 \x01(\tR\x01q\"\xa3\x01\n" +
+	"\x01q\x18\x04 \x01(\tR\x01q\x12K\n" +
+	"\x03tab\x18\x05 \x01(\x0e2/.warehouse.settlement.v1.OrderSettlementListTabB\b\xbaH\x05\x82\x01\x02\x10\x01R\x03tab\"\xa3\x01\n" +
 	"\x1dOrderSettlementListFilterSort\x12@\n" +
 	"\x04sort\x18\x01 \x01(\x0e2,.warehouse.settlement.v1.OrderSettlementSortR\x04sort\x12@\n" +
 	"\tsort_type\x18\x02 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\"\x8b\x03\n" +
@@ -2397,7 +2476,13 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\x17SOURCE_TYPE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14SOURCE_TYPE_IMPORTER\x10\x01\x12\x16\n" +
 	"\x12SOURCE_TYPE_MANUAL\x10\x02\x12\x15\n" +
-	"\x11SOURCE_TYPE_ORDER\x10\x03*\xcd\x01\n" +
+	"\x11SOURCE_TYPE_ORDER\x10\x03*\xde\x01\n" +
+	"\x16OrderSettlementListTab\x12)\n" +
+	"%ORDER_SETTLEMENT_LIST_TAB_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"ORDER_SETTLEMENT_LIST_TAB_AWAITING\x10\x01\x12#\n" +
+	"\x1fORDER_SETTLEMENT_LIST_TAB_MINUS\x10\x02\x12\"\n" +
+	"\x1eORDER_SETTLEMENT_LIST_TAB_PLUS\x10\x03\x12(\n" +
+	"$ORDER_SETTLEMENT_LIST_TAB_UNRECORDED\x10\x04*\xcd\x01\n" +
 	"\x13OrderSettlementSort\x12%\n" +
 	"!ORDER_SETTLEMENT_SORT_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aORDER_SETTLEMENT_SORT_LOSS\x10\x01\x12\"\n" +
@@ -2438,97 +2523,99 @@ func file_warehouse_settlement_v1_settlement_proto_rawDescGZIP() []byte {
 	return file_warehouse_settlement_v1_settlement_proto_rawDescData
 }
 
-var file_warehouse_settlement_v1_settlement_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_warehouse_settlement_v1_settlement_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_warehouse_settlement_v1_settlement_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_warehouse_settlement_v1_settlement_proto_goTypes = []any{
 	(SettlementType)(0),                         // 0: warehouse.settlement.v1.SettlementType
 	(SourceType)(0),                             // 1: warehouse.settlement.v1.SourceType
-	(OrderSettlementSort)(0),                    // 2: warehouse.settlement.v1.OrderSettlementSort
-	(OrderSettlementListDataType)(0),            // 3: warehouse.settlement.v1.OrderSettlementListDataType
-	(ShopSettlementEntryListDataType)(0),        // 4: warehouse.settlement.v1.ShopSettlementEntryListDataType
-	(ShopEntryStatementReason)(0),               // 5: warehouse.settlement.v1.ShopEntryStatementReason
-	(*SettlementEntry)(nil),                     // 6: warehouse.settlement.v1.SettlementEntry
-	(*OrderSettlement)(nil),                     // 7: warehouse.settlement.v1.OrderSettlement
-	(*SettlementPostRequest)(nil),               // 8: warehouse.settlement.v1.SettlementPostRequest
-	(*SettlementPostResponse)(nil),              // 9: warehouse.settlement.v1.SettlementPostResponse
-	(*OrderSettlementListFilter)(nil),           // 10: warehouse.settlement.v1.OrderSettlementListFilter
-	(*OrderSettlementListFilterSort)(nil),       // 11: warehouse.settlement.v1.OrderSettlementListFilterSort
-	(*OrderSettlementListRequest)(nil),          // 12: warehouse.settlement.v1.OrderSettlementListRequest
-	(*OrderSettlementMapItem)(nil),              // 13: warehouse.settlement.v1.OrderSettlementMapItem
-	(*OrderSettlementListResponseItem)(nil),     // 14: warehouse.settlement.v1.OrderSettlementListResponseItem
-	(*OrderSettlementListResponse)(nil),         // 15: warehouse.settlement.v1.OrderSettlementListResponse
-	(*OrderSettlementDetailRequest)(nil),        // 16: warehouse.settlement.v1.OrderSettlementDetailRequest
-	(*OrderSettlementDetailResponse)(nil),       // 17: warehouse.settlement.v1.OrderSettlementDetailResponse
-	(*ShopSettlementEntryListFilter)(nil),       // 18: warehouse.settlement.v1.ShopSettlementEntryListFilter
-	(*ShopSettlementEntryListRequest)(nil),      // 19: warehouse.settlement.v1.ShopSettlementEntryListRequest
-	(*ShopEntryStatement)(nil),                  // 20: warehouse.settlement.v1.ShopEntryStatement
-	(*ShopSettlementEntry)(nil),                 // 21: warehouse.settlement.v1.ShopSettlementEntry
-	(*ShopSettlementEntryMapItem)(nil),          // 22: warehouse.settlement.v1.ShopSettlementEntryMapItem
-	(*ShopSettlementEntryListResponseItem)(nil), // 23: warehouse.settlement.v1.ShopSettlementEntryListResponseItem
-	(*ShopSettlementEntryListResponse)(nil),     // 24: warehouse.settlement.v1.ShopSettlementEntryListResponse
-	(*AnalyticReplayComputeRequest)(nil),        // 25: warehouse.settlement.v1.AnalyticReplayComputeRequest
-	(*AnalyticReplayComputeResponse)(nil),       // 26: warehouse.settlement.v1.AnalyticReplayComputeResponse
-	(*AnalyticMaintenanceRunRequest)(nil),       // 27: warehouse.settlement.v1.AnalyticMaintenanceRunRequest
-	(*AnalyticMaintenanceRunResponse)(nil),      // 28: warehouse.settlement.v1.AnalyticMaintenanceRunResponse
-	nil,                                         // 29: warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry
-	nil,                                         // 30: warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry
-	(v1.CommonSortType)(0),                      // 31: warehouse.common.v1.CommonSortType
-	(*v1.CommonPagination)(nil),                 // 32: warehouse.common.v1.CommonPagination
-	(*v1.GeneralMapItem)(nil),                   // 33: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),                         // 34: warehouse.common.v1.PageInfo
-	(v11.Marketplace)(0),                        // 35: warehouse.marketplace.v1.Marketplace
+	(OrderSettlementListTab)(0),                 // 2: warehouse.settlement.v1.OrderSettlementListTab
+	(OrderSettlementSort)(0),                    // 3: warehouse.settlement.v1.OrderSettlementSort
+	(OrderSettlementListDataType)(0),            // 4: warehouse.settlement.v1.OrderSettlementListDataType
+	(ShopSettlementEntryListDataType)(0),        // 5: warehouse.settlement.v1.ShopSettlementEntryListDataType
+	(ShopEntryStatementReason)(0),               // 6: warehouse.settlement.v1.ShopEntryStatementReason
+	(*SettlementEntry)(nil),                     // 7: warehouse.settlement.v1.SettlementEntry
+	(*OrderSettlement)(nil),                     // 8: warehouse.settlement.v1.OrderSettlement
+	(*SettlementPostRequest)(nil),               // 9: warehouse.settlement.v1.SettlementPostRequest
+	(*SettlementPostResponse)(nil),              // 10: warehouse.settlement.v1.SettlementPostResponse
+	(*OrderSettlementListFilter)(nil),           // 11: warehouse.settlement.v1.OrderSettlementListFilter
+	(*OrderSettlementListFilterSort)(nil),       // 12: warehouse.settlement.v1.OrderSettlementListFilterSort
+	(*OrderSettlementListRequest)(nil),          // 13: warehouse.settlement.v1.OrderSettlementListRequest
+	(*OrderSettlementMapItem)(nil),              // 14: warehouse.settlement.v1.OrderSettlementMapItem
+	(*OrderSettlementListResponseItem)(nil),     // 15: warehouse.settlement.v1.OrderSettlementListResponseItem
+	(*OrderSettlementListResponse)(nil),         // 16: warehouse.settlement.v1.OrderSettlementListResponse
+	(*OrderSettlementDetailRequest)(nil),        // 17: warehouse.settlement.v1.OrderSettlementDetailRequest
+	(*OrderSettlementDetailResponse)(nil),       // 18: warehouse.settlement.v1.OrderSettlementDetailResponse
+	(*ShopSettlementEntryListFilter)(nil),       // 19: warehouse.settlement.v1.ShopSettlementEntryListFilter
+	(*ShopSettlementEntryListRequest)(nil),      // 20: warehouse.settlement.v1.ShopSettlementEntryListRequest
+	(*ShopEntryStatement)(nil),                  // 21: warehouse.settlement.v1.ShopEntryStatement
+	(*ShopSettlementEntry)(nil),                 // 22: warehouse.settlement.v1.ShopSettlementEntry
+	(*ShopSettlementEntryMapItem)(nil),          // 23: warehouse.settlement.v1.ShopSettlementEntryMapItem
+	(*ShopSettlementEntryListResponseItem)(nil), // 24: warehouse.settlement.v1.ShopSettlementEntryListResponseItem
+	(*ShopSettlementEntryListResponse)(nil),     // 25: warehouse.settlement.v1.ShopSettlementEntryListResponse
+	(*AnalyticReplayComputeRequest)(nil),        // 26: warehouse.settlement.v1.AnalyticReplayComputeRequest
+	(*AnalyticReplayComputeResponse)(nil),       // 27: warehouse.settlement.v1.AnalyticReplayComputeResponse
+	(*AnalyticMaintenanceRunRequest)(nil),       // 28: warehouse.settlement.v1.AnalyticMaintenanceRunRequest
+	(*AnalyticMaintenanceRunResponse)(nil),      // 29: warehouse.settlement.v1.AnalyticMaintenanceRunResponse
+	nil,                                         // 30: warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry
+	nil,                                         // 31: warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry
+	(v1.CommonSortType)(0),                      // 32: warehouse.common.v1.CommonSortType
+	(*v1.CommonPagination)(nil),                 // 33: warehouse.common.v1.CommonPagination
+	(*v1.GeneralMapItem)(nil),                   // 34: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),                         // 35: warehouse.common.v1.PageInfo
+	(v11.Marketplace)(0),                        // 36: warehouse.marketplace.v1.Marketplace
 }
 var file_warehouse_settlement_v1_settlement_proto_depIdxs = []int32{
 	1,  // 0: warehouse.settlement.v1.SettlementEntry.source_type:type_name -> warehouse.settlement.v1.SourceType
 	0,  // 1: warehouse.settlement.v1.SettlementEntry.settlement_type:type_name -> warehouse.settlement.v1.SettlementType
 	0,  // 2: warehouse.settlement.v1.SettlementPostRequest.settlement_type:type_name -> warehouse.settlement.v1.SettlementType
 	1,  // 3: warehouse.settlement.v1.SettlementPostRequest.source_type:type_name -> warehouse.settlement.v1.SourceType
-	6,  // 4: warehouse.settlement.v1.SettlementPostResponse.entry:type_name -> warehouse.settlement.v1.SettlementEntry
-	7,  // 5: warehouse.settlement.v1.SettlementPostResponse.settlement:type_name -> warehouse.settlement.v1.OrderSettlement
-	2,  // 6: warehouse.settlement.v1.OrderSettlementListFilterSort.sort:type_name -> warehouse.settlement.v1.OrderSettlementSort
-	31, // 7: warehouse.settlement.v1.OrderSettlementListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	10, // 8: warehouse.settlement.v1.OrderSettlementListRequest.filter:type_name -> warehouse.settlement.v1.OrderSettlementListFilter
-	3,  // 9: warehouse.settlement.v1.OrderSettlementListRequest.data_request:type_name -> warehouse.settlement.v1.OrderSettlementListDataType
-	32, // 10: warehouse.settlement.v1.OrderSettlementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	11, // 11: warehouse.settlement.v1.OrderSettlementListRequest.sort:type_name -> warehouse.settlement.v1.OrderSettlementListFilterSort
-	29, // 12: warehouse.settlement.v1.OrderSettlementMapItem.map_data:type_name -> warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry
-	33, // 13: warehouse.settlement.v1.OrderSettlementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	13, // 14: warehouse.settlement.v1.OrderSettlementListResponseItem.settlement:type_name -> warehouse.settlement.v1.OrderSettlementMapItem
-	14, // 15: warehouse.settlement.v1.OrderSettlementListResponse.items:type_name -> warehouse.settlement.v1.OrderSettlementListResponseItem
-	34, // 16: warehouse.settlement.v1.OrderSettlementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	7,  // 17: warehouse.settlement.v1.OrderSettlementDetailResponse.settlement:type_name -> warehouse.settlement.v1.OrderSettlement
-	6,  // 18: warehouse.settlement.v1.OrderSettlementDetailResponse.entries:type_name -> warehouse.settlement.v1.SettlementEntry
-	0,  // 19: warehouse.settlement.v1.ShopSettlementEntryListFilter.settlement_types:type_name -> warehouse.settlement.v1.SettlementType
-	18, // 20: warehouse.settlement.v1.ShopSettlementEntryListRequest.filter:type_name -> warehouse.settlement.v1.ShopSettlementEntryListFilter
-	4,  // 21: warehouse.settlement.v1.ShopSettlementEntryListRequest.data_request:type_name -> warehouse.settlement.v1.ShopSettlementEntryListDataType
-	32, // 22: warehouse.settlement.v1.ShopSettlementEntryListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	35, // 23: warehouse.settlement.v1.ShopEntryStatement.platform:type_name -> warehouse.marketplace.v1.Marketplace
-	5,  // 24: warehouse.settlement.v1.ShopEntryStatement.reason:type_name -> warehouse.settlement.v1.ShopEntryStatementReason
-	6,  // 25: warehouse.settlement.v1.ShopSettlementEntry.entry:type_name -> warehouse.settlement.v1.SettlementEntry
-	20, // 26: warehouse.settlement.v1.ShopSettlementEntry.statement:type_name -> warehouse.settlement.v1.ShopEntryStatement
-	30, // 27: warehouse.settlement.v1.ShopSettlementEntryMapItem.map_data:type_name -> warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry
-	22, // 28: warehouse.settlement.v1.ShopSettlementEntryListResponseItem.entry:type_name -> warehouse.settlement.v1.ShopSettlementEntryMapItem
-	23, // 29: warehouse.settlement.v1.ShopSettlementEntryListResponse.items:type_name -> warehouse.settlement.v1.ShopSettlementEntryListResponseItem
-	34, // 30: warehouse.settlement.v1.ShopSettlementEntryListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	7,  // 31: warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry.value:type_name -> warehouse.settlement.v1.OrderSettlement
-	21, // 32: warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry.value:type_name -> warehouse.settlement.v1.ShopSettlementEntry
-	12, // 33: warehouse.settlement.v1.SettlementService.OrderSettlementList:input_type -> warehouse.settlement.v1.OrderSettlementListRequest
-	16, // 34: warehouse.settlement.v1.SettlementService.OrderSettlementDetail:input_type -> warehouse.settlement.v1.OrderSettlementDetailRequest
-	19, // 35: warehouse.settlement.v1.SettlementService.ShopSettlementEntryList:input_type -> warehouse.settlement.v1.ShopSettlementEntryListRequest
-	8,  // 36: warehouse.settlement.v1.SettlementWriteService.SettlementPost:input_type -> warehouse.settlement.v1.SettlementPostRequest
-	25, // 37: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticReplayCompute:input_type -> warehouse.settlement.v1.AnalyticReplayComputeRequest
-	27, // 38: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticMaintenanceRun:input_type -> warehouse.settlement.v1.AnalyticMaintenanceRunRequest
-	15, // 39: warehouse.settlement.v1.SettlementService.OrderSettlementList:output_type -> warehouse.settlement.v1.OrderSettlementListResponse
-	17, // 40: warehouse.settlement.v1.SettlementService.OrderSettlementDetail:output_type -> warehouse.settlement.v1.OrderSettlementDetailResponse
-	24, // 41: warehouse.settlement.v1.SettlementService.ShopSettlementEntryList:output_type -> warehouse.settlement.v1.ShopSettlementEntryListResponse
-	9,  // 42: warehouse.settlement.v1.SettlementWriteService.SettlementPost:output_type -> warehouse.settlement.v1.SettlementPostResponse
-	26, // 43: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticReplayCompute:output_type -> warehouse.settlement.v1.AnalyticReplayComputeResponse
-	28, // 44: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticMaintenanceRun:output_type -> warehouse.settlement.v1.AnalyticMaintenanceRunResponse
-	39, // [39:45] is the sub-list for method output_type
-	33, // [33:39] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	7,  // 4: warehouse.settlement.v1.SettlementPostResponse.entry:type_name -> warehouse.settlement.v1.SettlementEntry
+	8,  // 5: warehouse.settlement.v1.SettlementPostResponse.settlement:type_name -> warehouse.settlement.v1.OrderSettlement
+	2,  // 6: warehouse.settlement.v1.OrderSettlementListFilter.tab:type_name -> warehouse.settlement.v1.OrderSettlementListTab
+	3,  // 7: warehouse.settlement.v1.OrderSettlementListFilterSort.sort:type_name -> warehouse.settlement.v1.OrderSettlementSort
+	32, // 8: warehouse.settlement.v1.OrderSettlementListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	11, // 9: warehouse.settlement.v1.OrderSettlementListRequest.filter:type_name -> warehouse.settlement.v1.OrderSettlementListFilter
+	4,  // 10: warehouse.settlement.v1.OrderSettlementListRequest.data_request:type_name -> warehouse.settlement.v1.OrderSettlementListDataType
+	33, // 11: warehouse.settlement.v1.OrderSettlementListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	12, // 12: warehouse.settlement.v1.OrderSettlementListRequest.sort:type_name -> warehouse.settlement.v1.OrderSettlementListFilterSort
+	30, // 13: warehouse.settlement.v1.OrderSettlementMapItem.map_data:type_name -> warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry
+	34, // 14: warehouse.settlement.v1.OrderSettlementListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	14, // 15: warehouse.settlement.v1.OrderSettlementListResponseItem.settlement:type_name -> warehouse.settlement.v1.OrderSettlementMapItem
+	15, // 16: warehouse.settlement.v1.OrderSettlementListResponse.items:type_name -> warehouse.settlement.v1.OrderSettlementListResponseItem
+	35, // 17: warehouse.settlement.v1.OrderSettlementListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	8,  // 18: warehouse.settlement.v1.OrderSettlementDetailResponse.settlement:type_name -> warehouse.settlement.v1.OrderSettlement
+	7,  // 19: warehouse.settlement.v1.OrderSettlementDetailResponse.entries:type_name -> warehouse.settlement.v1.SettlementEntry
+	0,  // 20: warehouse.settlement.v1.ShopSettlementEntryListFilter.settlement_types:type_name -> warehouse.settlement.v1.SettlementType
+	19, // 21: warehouse.settlement.v1.ShopSettlementEntryListRequest.filter:type_name -> warehouse.settlement.v1.ShopSettlementEntryListFilter
+	5,  // 22: warehouse.settlement.v1.ShopSettlementEntryListRequest.data_request:type_name -> warehouse.settlement.v1.ShopSettlementEntryListDataType
+	33, // 23: warehouse.settlement.v1.ShopSettlementEntryListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	36, // 24: warehouse.settlement.v1.ShopEntryStatement.platform:type_name -> warehouse.marketplace.v1.Marketplace
+	6,  // 25: warehouse.settlement.v1.ShopEntryStatement.reason:type_name -> warehouse.settlement.v1.ShopEntryStatementReason
+	7,  // 26: warehouse.settlement.v1.ShopSettlementEntry.entry:type_name -> warehouse.settlement.v1.SettlementEntry
+	21, // 27: warehouse.settlement.v1.ShopSettlementEntry.statement:type_name -> warehouse.settlement.v1.ShopEntryStatement
+	31, // 28: warehouse.settlement.v1.ShopSettlementEntryMapItem.map_data:type_name -> warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry
+	23, // 29: warehouse.settlement.v1.ShopSettlementEntryListResponseItem.entry:type_name -> warehouse.settlement.v1.ShopSettlementEntryMapItem
+	24, // 30: warehouse.settlement.v1.ShopSettlementEntryListResponse.items:type_name -> warehouse.settlement.v1.ShopSettlementEntryListResponseItem
+	35, // 31: warehouse.settlement.v1.ShopSettlementEntryListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	8,  // 32: warehouse.settlement.v1.OrderSettlementMapItem.MapDataEntry.value:type_name -> warehouse.settlement.v1.OrderSettlement
+	22, // 33: warehouse.settlement.v1.ShopSettlementEntryMapItem.MapDataEntry.value:type_name -> warehouse.settlement.v1.ShopSettlementEntry
+	13, // 34: warehouse.settlement.v1.SettlementService.OrderSettlementList:input_type -> warehouse.settlement.v1.OrderSettlementListRequest
+	17, // 35: warehouse.settlement.v1.SettlementService.OrderSettlementDetail:input_type -> warehouse.settlement.v1.OrderSettlementDetailRequest
+	20, // 36: warehouse.settlement.v1.SettlementService.ShopSettlementEntryList:input_type -> warehouse.settlement.v1.ShopSettlementEntryListRequest
+	9,  // 37: warehouse.settlement.v1.SettlementWriteService.SettlementPost:input_type -> warehouse.settlement.v1.SettlementPostRequest
+	26, // 38: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticReplayCompute:input_type -> warehouse.settlement.v1.AnalyticReplayComputeRequest
+	28, // 39: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticMaintenanceRun:input_type -> warehouse.settlement.v1.AnalyticMaintenanceRunRequest
+	16, // 40: warehouse.settlement.v1.SettlementService.OrderSettlementList:output_type -> warehouse.settlement.v1.OrderSettlementListResponse
+	18, // 41: warehouse.settlement.v1.SettlementService.OrderSettlementDetail:output_type -> warehouse.settlement.v1.OrderSettlementDetailResponse
+	25, // 42: warehouse.settlement.v1.SettlementService.ShopSettlementEntryList:output_type -> warehouse.settlement.v1.ShopSettlementEntryListResponse
+	10, // 43: warehouse.settlement.v1.SettlementWriteService.SettlementPost:output_type -> warehouse.settlement.v1.SettlementPostResponse
+	27, // 44: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticReplayCompute:output_type -> warehouse.settlement.v1.AnalyticReplayComputeResponse
+	29, // 45: warehouse.settlement.v1.SettlementAnalyticMaintenanceService.AnalyticMaintenanceRun:output_type -> warehouse.settlement.v1.AnalyticMaintenanceRunResponse
+	40, // [40:46] is the sub-list for method output_type
+	34, // [34:40] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_settlement_v1_settlement_proto_init() }
@@ -2548,7 +2635,7 @@ func file_warehouse_settlement_v1_settlement_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_settlement_v1_settlement_proto_rawDesc), len(file_warehouse_settlement_v1_settlement_proto_rawDesc)),
-			NumEnums:      6,
+			NumEnums:      7,
 			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   3,

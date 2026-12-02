@@ -48,6 +48,10 @@ message ShipmentChannel {
   // courier (a-channel-is-a-courier); a deleted channel's link still opens for its old orders
   // (a-deleted-channel-still-resolves-by-id). Every `{resi}` is replaced by the order's resi, URL-encoded, by the screen.
   string tracking_url = 8;
+  // The code Biteship knows this courier by (`jne`, `gojek`, `grab`) — "" = Biteship cannot track it, and its orders keep
+  // the link only (an-orders-tracking-is-read-through-biteship, shipment 00004). Kept by root; a deleted channel keeps
+  // its code, so its old orders still read their tracking.
+  string biteship_courier_code = 9;
 }
 
 // ---------------------------------------------------------------------------- list
@@ -175,14 +179,18 @@ message ShipmentChannelCreateRequest {
   // Optional — "" = none. Otherwise refused with INVALID_ARGUMENT, each for its own reason, when it is not an `https://`
   // address, holds no `{resi}` (a-tracking-link-must-carry-the-resi), or is no address at all.
   string tracking_url = 4 [(buf.validate.field).string.max_len = 500];
+  // Optional — absent or "" = Biteship cannot track this courier (an-orders-tracking-is-read-through-biteship).
+  // Otherwise lower-case letters, digits and `_`, up to 50 — else INVALID_ARGUMENT.
+  optional string biteship_courier_code = 5 [(buf.validate.field).string.max_len = 50];
 }
 
 message ShipmentChannelCreateResponse {
   ShipmentChannel channel = 1;
 }
 
-// Edits name, desc and the tracking link. There is no `code` field — it cannot be changed (a-code-never-changes).
-// Every editable field is written as sent: an empty `desc` or `tracking_url` clears it.
+// Edits name, desc, the tracking link and the Biteship code. There is no `code` field — it cannot be changed
+// (a-code-never-changes). Name, desc and the link are written as sent: an empty `desc` or `tracking_url` clears it; the
+// Biteship code only when it is sent.
 message ShipmentChannelUpdateRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [ROLE_ROOT]
@@ -196,6 +204,10 @@ message ShipmentChannelUpdateRequest {
   string desc = 3 [(buf.validate.field).string.max_len = 500];
   // As on create: "" clears the link; otherwise `https://`, holding `{resi}`, an address — each refusal its own reason.
   string tracking_url = 4 [(buf.validate.field).string.max_len = 500];
+  // ABSENT leaves the channel's Biteship code as it is (a screen that does not draw the field cannot clear it); ""
+  // clears it; otherwise lower-case letters, digits and `_`, up to 50 — else INVALID_ARGUMENT
+  // (an-orders-tracking-is-read-through-biteship).
+  optional string biteship_courier_code = 5 [(buf.validate.field).string.max_len = 50];
 }
 
 message ShipmentChannelUpdateResponse {

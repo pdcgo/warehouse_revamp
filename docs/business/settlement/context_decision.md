@@ -1159,6 +1159,8 @@ handler must refuse a second live `initial_total` outright, because the write AP
 Four stories pin it: `TeamAdminCannotAuthorTheSale`, `CustomerServiceMayAuthorTheSale`,
 **`SaleAlreadyAuthoredHidesTheType`** (the account vetoing the role) and `TheSaleFigureWarnsLouder`.
 
+✅ Built 2026-12-01 (#195) — the server half of the role: `SettlementPost` refuses a NEW `initial_total` from a selling admin (`PermissionDenied`, *a team admin cannot add an initial_total*), checked on the caller's role in the scoped team; its reversal stays open to the admin, and the owner, CS, root and the administrator post it as before. `settlement_v1/post_entry.go`; pinned through the real access interceptor by `settlement_v1/order_settlement_acceptance_test.go` (acceptance order_settlement 12, 14).
+
 ---
 
 ## design-accepted

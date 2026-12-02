@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { orderShopFixScenario } from "../../../../.storybook/orderShopStub";
 import { asTeam } from "../../../../.storybook/pageStory";
-import { withOrderStatus } from "../../../../.storybook/sessionScenario";
+import { asAdminTeam, withOrderStatus } from "../../../../.storybook/sessionScenario";
 import { addShopForStory, setShopWriter } from "../../../../.storybook/shopStub";
 import { toaster } from "../../../components/feedback/Toaster";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
@@ -11,7 +11,7 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { ORDER_DETAIL_META, Routed, SELLER, WAREHOUSE } from "./kit";
 
 // UBAH TOKO — an order filed under the wrong shop is fixed (an-orders-shop-is-fixed-and-counted-on-the-day): on the
-// seller's Info card, beside the shop, from the order's handover on. The picker offers only the team's shops of the
+// seller's Info card, beside the shop, in every status (the owner's "C" of 2026-12-01). The picker offers only the team's shops of the
 // order's marketplace that the person may write; Next asks to confirm, naming both shops; the order then reads in the
 // new shop and its notes name the move. The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
@@ -120,10 +120,9 @@ export const ACsPicksOnlyTheShopsTheyMayWrite: Story = {
 };
 
 /**
- * FROM HANDOVER ON (the owner's 2026-11-18 word on an-orders-shop-is-fixed-and-counted-on-the-day): a SHIPPED order is
- * fixed too — customer service sets the statuses after handover by hand, so an order the platform has paid can still
- * read shipped, and its statement imports only once the shop is right. The fix goes through and the page reads the new
- * shop.
+ * A SHIPPED order is fixed too — customer service sets the statuses after handover by hand, so an order the platform
+ * has paid can still read shipped, and its statement imports only once the shop is right. The fix goes through and the
+ * page reads the new shop.
  */
 export const SellerFixesAShippedOrdersShop: Story = {
   name: "Seller fixes a shipped order's shop",
@@ -160,12 +159,80 @@ export const SellerFixesAShippedOrdersShop: Story = {
   },
 };
 
-/** Not before handover: a PICKED order is still in the building — its shop is shown, nothing beside it. */
-export const NoFixBeforeHandover: Story = {
-  name: "No fix before handover",
+/** Picks the second Shopee shop in the open dialog, confirms, and waits for the page to read it. */
+async function fixToTheSecondShopee(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+
+  await waitFor(() => expect(canvas.getByTestId("order-shop-name")).toHaveTextContent("Melati Official"));
+  await userEvent.click(canvas.getByTestId("order-change-shop"));
+
+  const box = await screen.findByTestId("change-shop-dialog");
+  await waitFor(() => expect(box).toBeVisible());
+  const dialog = within(box);
+  await waitFor(() => expect(dialog.getByTestId("change-shop-current")).toHaveTextContent("Melati Official"));
+
+  await userEvent.click(dialog.getByTestId("shop-select"));
+  const option = await screen.findByTestId(`shop-select-option-${SECOND_SHOPEE.id}`);
+  await waitFor(() => expect(option).toBeVisible());
+  await userEvent.click(option);
+
+  await waitFor(() => expect(dialog.getByTestId("change-shop-next")).toBeEnabled());
+  await userEvent.click(dialog.getByTestId("change-shop-next"));
+  await expect(dialog.getByTestId("change-shop-confirm-text")).toHaveTextContent(
+    "Move order #106 from Melati Official to Melati Shopee Kedua?",
+  );
+  await userEvent.click(dialog.getByTestId("change-shop-save"));
+
+  await waitFor(() => expect(screen.queryByTestId("change-shop-dialog")).not.toBeInTheDocument());
+  await expect(orderShopFixScenario.last).toMatchObject({ teamId: SELLER.id, orderId: 106n, shopId: SECOND_SHOPEE.id });
+  await waitFor(() => expect(canvas.getByTestId("order-shop-name")).toHaveTextContent("Melati Shopee Kedua"));
+  await waitFor(() =>
+    expect(canvas.getAllByTestId("order-note-text").map((note) => note.textContent)).toContain(
+      "Toko: Melati Official → Melati Shopee Kedua",
+    ),
+  );
+}
+
+/**
+ * IN EVERY STATUS (the owner's "C" of 2026-12-01 on an-orders-shop-is-fixed-and-counted-on-the-day): a PENDING order —
+ * not handed over, the parcel still in the building — offers Ubah Toko and is fixed; the label is the marketplace's
+ * document, so nothing asks for a reprint.
+ */
+export const SellerFixesAPendingOrdersShop: Story = {
+  name: "Seller fixes a pending order's shop",
   beforeEach: () => {
+    toaster.remove();
     asTeam(SELLER.id)();
-    withOrderStatus(106n, OrderStatus.PICKED)();
+    withOrderStatus(106n, OrderStatus.PENDING)();
+    addShopForStory(SECOND_SHOPEE);
+  },
+  render: () => <AtOrder />,
+  play: async ({ canvasElement }) => fixToTheSecondShopee(canvasElement),
+};
+
+/**
+ * A CANCELLED order is fixed too (the same "C", Batal included): the reports carry its cancelled count to the new shop
+ * on the day of the fix.
+ */
+export const SellerFixesACancelledOrdersShop: Story = {
+  name: "Seller fixes a cancelled order's shop",
+  beforeEach: () => {
+    toaster.remove();
+    asTeam(SELLER.id)();
+    withOrderStatus(106n, OrderStatus.CANCEL)();
+    addShopForStory(SECOND_SHOPEE);
+  },
+  render: () => <AtOrder />,
+  play: async ({ canvasElement }) => fixToTheSecondShopee(canvasElement),
+};
+
+/** THE ADMIN TEAM MONITORING reads a pending order of the seller and is offered no fix: the gate is the writer, not the status. */
+export const AMonitorHasNoFix: Story = {
+  name: "Monitor, no fix",
+  beforeEach: () => {
+    asAdminTeam()();
+    asTeam(SELLER.id)();
+    withOrderStatus(106n, OrderStatus.PENDING)();
   },
   render: () => <AtOrder />,
   play: async ({ canvasElement }) => {

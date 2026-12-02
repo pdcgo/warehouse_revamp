@@ -335,6 +335,8 @@ Terhubung ke
 | never twice | a button is not repeated in the menu — on the list and on the account's page alike (`AccountActions buttons`) |
 | labels | Title Case, as every button and menu item — *Transfer Keluar*, *Modal Masuk / Keluar*, *Tandai Operasional*, *Akun yang Mana Ini?* were sentence case and are fixed with it |
 
+🔄 *(2026-12-01, owner "A")* The row's buttons stay under the every-screen row-action rule — [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): an account has no status steps, so the frequent pair picked here stays on the row. Only the ⋯ goes on a desktop: what it held opens by right-clicking the row (a phone keeps its ⋯, as a bottom sheet). ✅ built by #216.
+
 ## operational-and-archived-share-one-filter-panel
 
 > The same message — *"filter operasional dan tampilkan arsip jadikan dalam 1 panel dengan 1 filter trigger sendiri"*.

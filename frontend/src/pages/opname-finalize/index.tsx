@@ -286,7 +286,7 @@ function ProductSettlement({ product, teamName, compact }: { product: OpnameFina
                 </Table.Header>
                 <Table.Body>
                   {p.lines.map((l, i) => (
-                    <Table.Row key={i} _hover={{ bg: "bg.subtle" }}>
+                    <Table.Row key={i}>
                       <Table.Cell>
                         <Badge colorPalette={POST[l.type].color}>{t(POST[l.type].key)}</Badge>
                       </Table.Cell>

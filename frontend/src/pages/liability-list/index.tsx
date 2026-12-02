@@ -491,7 +491,6 @@ export function LiabilityListPage() {
                   <Table.Row
                     key={p.counterpartyId.toString()}
                     cursor="pointer"
-                    _hover={{ bg: "bg.muted" }}
                     data-testid={`liability-row-${p.counterpartyId}`}
                     onClick={() => navigate(`/liability/${p.counterpartyId}`)}
                   >
@@ -643,7 +642,6 @@ function PairBlock({
       borderBottomWidth="1px"
       borderColor="border.muted"
       cursor="pointer"
-      _hover={{ bg: "bg.muted" }}
       _active={{ bg: "bg.muted" }}
       data-testid={`liability-row-${p.counterpartyId}`}
       onClick={onOpen}

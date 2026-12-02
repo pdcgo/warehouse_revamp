@@ -19,6 +19,7 @@ import { useAccountBalances, useAccountLogs, useFinancialAccount } from "../../f
 import { CHANGE_TYPES, TYPE_KEY, accountName, isUnknown, withShopNames } from "../../features/financialAccount/vocab";
 import { useShopOptions } from "../../features/shops/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { useScopedPath } from "../../features/team/RootTeamScope";
 import { useActors } from "../../features/users/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
@@ -258,10 +259,12 @@ export function FinancialAccountDetailPage() {
 
 function BackLink() {
   const { t } = useTranslation();
+  // The root team's pick rides the way back to its list (#177) — nothing elsewhere.
+  const scoped = useScopedPath();
 
   return (
     <Link asChild fontSize="sm" color="fg.muted" data-testid="back-to-accounts">
-      <RouterLink to="/financial-accounts">← {t("financialAccounts.title")}</RouterLink>
+      <RouterLink to={scoped("/financial-accounts")}>← {t("financialAccounts.title")}</RouterLink>
     </Link>
   );
 }

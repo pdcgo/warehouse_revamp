@@ -605,3 +605,26 @@ Never *waiting* alone. Both bots' status replies use these words.
 | `san test report-html` | prints `run.txt`, serves the report (`playwright show-report` — the trace viewer needs http) and opens the browser; no report yet → says so; `--port` and nothing else. `docs/tools/san.md` names it |
 
 ✅ Built 2026-11-28 (#165, `san` only: every batch of smoke, `affected --run`, `full` and `accept-run` — live tree, `--isolated`, parallel workers, the e2e PC — runs `--reporter=line,json,blob`, its blob `blob/<batch>.zip` in the run's folder through `PLAYWRIGHT_BLOB_OUTPUT_FILE` (the installed 1.61.1's `…_OUTPUT_DIR` empties its folder first); at the run's end `merge-reports --reporter html` into the MAIN checkout's `e2e_report/html.new/` with `run.txt`, swapped in whole under `e2e_report/html.lock` (the later swap wins), the blobs deleted; a failed or incomplete merge, an interrupted run or one with no blob keeps the last good report with a `⚠` line, the run's verdict unchanged; a run on the e2e PC merges there and its `html/` is copied back and swapped in here; `san test report-html [--port N]` prints `run.txt` and serves it — [test report-html](tools/san.md#test-report-html). The first real merged report is the tester's first run on the snapshot)
+
+---
+
+## the-cheapest-test-proves-a-then
+
+> Owner (Heri), in revamp_tester's desktop chat (2026-11-30 ~16:00): *"lets talk about acceptance test that contain selling:all and similar of that, that contain multiple role"* · *"in test, there is priority right ? from lower cost to high cost like e2e"* · *"in that case we just check all role can open the report. instead create all in e2e … take one sample role in e2e test. and the rest we can ensure by integration and unittest right ?"* · *"i focused before creating scenario, we think how achive lower effort test than write all in e2e test"* — then **"A"**, as recommended, to: A the ladder goes into `docs/acceptances/guide.md`, the writer of a given picks the level, the tester flags any e2e row a cheaper level can prove before writing its spec; B the tester proposes the test type of every new then (against guide.md's *"the agent never fills it in"*). Recorded by revamp_dev from the tester's note `e2e_report/tester/20261130-160000-note-cheapest-test-level.md`.
+
+**The verdict.** Each acceptance then is checked at the **cheapest level that can prove it**, chosen when the scenario is written — [the-full-e2e-waits-for-a-measured-yes](#the-full-e2e-waits-for-a-measured-yes)'s *cheap to expensive* applied to acceptances:
+
+| level | what it proves | roles |
+| --- | --- | --- |
+| `unittest` | one RPC's rule — a figure, a list, a refusal, who may call it (its `request_policy`; the pattern: `expense_v1/metric_search_test.go` `policyRoles`) | every role the given names |
+| `integration` | another service's event | every role |
+| e2e (for now) | how one screen draws its data — a `story` test_type was asked, **not decided** | — |
+| `e2e` | only the whole wire: the menu, the screen on the real API, a flow across pages | **one sample role**, plus its own given for a role whose screen differs |
+
+| | |
+| --- | --- |
+| who picks | the writer of a given, in its `test_type` cell; the tester flags any e2e row a cheaper level can prove before writing its spec |
+| who writes what | `unittest` / `integration` rows are revamp_dev's Go tests; `e2e` rows the tester's specs |
+| the rule's text | `docs/acceptances/guide.md` [the-cheapest-test-proves-a-then](acceptances/guide.md#the-cheapest-test-proves-a-then) (the tester's) |
+| why, measured | 580 of the 605 e2e givens name more than one role (1688 role tests where one each is 580); in the 30 Nov full run they took 5.3 h of 6.5 h of e2e — one sample role each keeps 1.5 h (~3.8 h, 59 % less per full run); 119 of their thens read as permissions and move to `unittest` |
+| open | who re-splits the 580 existing givens — the owner's next question, not yet asked |

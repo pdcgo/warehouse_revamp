@@ -289,8 +289,8 @@ export function RestockSellingDetailPage() {
     <RestockTagsBox requestId={request.id} tags={tagsOfRequest(request)} api={tagsApi} />,
     "restock-detail-tags-section",
   );
-  // ONE NOTE PER WRITER (the-notes-are-one-per-writer) — the selling team's, written here; the receiving warehouse's,
-  // read here with who and when (the-warehouse-writes-its-own-note).
+  // THE NOTES, ONE TIMELINE (a-restocks-notes-are-a-timeline-added-to-never-edited) — both teams' notes, the last added on
+  // top; the selling team ADDS its own, badged Penjual by the server, and edits none.
   const note = section("note", <RestockNotes request={request} teamId={teamId} />, "restock-detail-note-section");
   // The timeline draws no card of its own inside its section (never a card inside a card); it keeps `restock-detail-timeline`.
   // THE SYSTEM'S VOICE (the-notes-are-one-per-writer) — every move, who and when, and under an edit what it changed

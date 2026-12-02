@@ -323,8 +323,8 @@ func TestRestockRequest_Detail(t *testing.T) {
 }
 
 // The restock's own money and context (#127): a free-text invoice REFERENCE (not an id — it names an order in
-// someone else's system, a-restock-keeps-its-invoice-reference), what the freight cost, and a note — and the
-// totals worked out from them.
+// someone else's system, a-restock-keeps-its-invoice-reference), what the freight cost, and a note — the timeline's
+// first note since backlog #218 — and the totals worked out from them.
 //
 // a-restock-names-its-paying-account: a new restock names the account that paid instead of a payment TYPE, so the
 // type is no longer written; it is READ-ONLY history on restocks raised before, which this test still reads back.
@@ -356,8 +356,8 @@ func TestRestockRequest_InvoiceRefPaymentAndNote(t *testing.T) {
 	if got.GetShipmentCost() != 18000 {
 		t.Fatalf("shipment cost = %v, want 18000", got.GetShipmentCost())
 	}
-	if got.GetNote() != "titip ke driver, jangan ditinggal di pos" {
-		t.Fatalf("note did not round-trip: %q", got.GetNote())
+	if notes := rnRows(t, db, got.GetId()); len(notes) != 1 || notes[0].Note != "titip ke driver, jangan ditinggal di pos" || notes[0].Side != "selling" {
+		t.Fatalf("the raise's note is not the timeline's first: %+v", notes)
 	}
 
 	// The goods and the agreed freight — what the paying account paid (the-couriers-charge-stays-out-of-total).
@@ -417,7 +417,7 @@ func TestRestockRequest_PaymentContextOptional(t *testing.T) {
 	}
 
 	got := created.Msg.GetRequest()
-	if got.GetInvoiceRefId() != "" || got.GetShipmentCost() != 0 || got.GetNote() != "" {
+	if got.GetInvoiceRefId() != "" || got.GetShipmentCost() != 0 || len(rnRows(t, db, got.GetId())) != 0 {
 		t.Fatalf("absent context should be zero, got %+v", got)
 	}
 	if got.GetSubtotal() != 100 || got.GetTotal() != 100 {
@@ -1174,7 +1174,6 @@ func TestRestockRequest_Update(t *testing.T) {
 		// The paying account replaced the payment type (a-restock-names-its-paying-account) — an edit names an
 		// account, and the type is not the edit's to write.
 		FinanceAccountId: 7,
-		Note:             "edited before the warehouse took it",
 	}
 
 	// Another team cannot edit it — indistinguishable from one that does not exist.
@@ -1198,7 +1197,7 @@ func TestRestockRequest_Update(t *testing.T) {
 	}
 	if got.GetWarehouseId() != otherWarehouse ||
 		got.GetReceipt() != "SC9999" || got.GetInvoiceRefId() != "SHP-42" ||
-		got.GetShipmentCost() != 12000 || got.GetNote() != "edited before the warehouse took it" ||
+		got.GetShipmentCost() != 12000 ||
 		got.GetPaymentType() != inventoryv1.RestockPaymentType_RESTOCK_PAYMENT_TYPE_UNSPECIFIED {
 		t.Fatalf("edit did not round-trip: %+v", got)
 	}
@@ -1302,7 +1301,7 @@ func TestRestockRequest_UpdateClearsOptionalContext(t *testing.T) {
 
 	got := detail.Msg.GetRequest()
 	if got.GetItems()[0].GetSupplierId() != 0 || got.GetInvoiceRefId() != "" || got.GetReceipt() != "" ||
-		got.GetShipmentCost() != 0 || got.GetNote() != "" {
+		got.GetShipmentCost() != 0 {
 		t.Fatalf("cleared fields were kept: %+v", got)
 	}
 
@@ -1483,11 +1482,11 @@ func TestRestockRequest_UpdateKeepsDeletedSupplierItAlreadyHad(t *testing.T) {
 	// The supplier is deleted in supplier_service — from now on it is not live.
 	suppliers[supplier] = false
 
-	// The edit re-sends the prefilled (now deleted) supplier and changes only the note.
+	// The edit re-sends the prefilled (now deleted) supplier and changes only the store's Order ID.
 	_, err = svc.RestockRequestUpdate(ctx, connect.NewRequest(&inventoryv1.RestockRequestUpdateRequest{
 		FinanceAccountId: 7, // required while ongoing (a-restock-names-its-paying-account)
 		TeamId:           sellingTeam, RequestId: reqID, WarehouseId: 5,
-		Note: "just fixing a typo",
+		InvoiceRefId: "SHP-TYPO-FIX",
 		Items: []*inventoryv1.RestockRequestItem{
 			{ProductId: 100, ProductCode: "SKU1", Name: "Widget", Count: 1, Total: 100, SupplierId: supplier},
 		},

@@ -21,6 +21,9 @@ import { reprintLabelOf } from "./reprintLabelScenario";
 import { returnWarehouseOf } from "./returnConfigurationStub";
 import { returnAcceptScenario } from "./sessionScenario";
 
+/** The root team — Root and the Administrator read every team's orders from it. */
+const ROOT_TEAM = 1n;
+
 /**
  * An order as the stub reads it: the fixture's status, unless the story's return scenario says otherwise — and, as the
  * server's reads do (the-return-warehouse-is-read-when-the-return-happens), where its return goes: its selling team's
@@ -95,6 +98,9 @@ export function orderStatusChange(req: OrderStatusChangeRequest) {
  * order through `scenarioStatus` first, so a story's return reads as one.
  */
 export function readsOrder(order: { teamId: bigint; warehouseId: bigint; status: OrderStatus }, teamId: bigint): boolean {
+  // The ROOT team reads every order, as the server's `readsEveryTeam` does (root-reads-every-teams-orders) — its
+  // list and its order page; a WRITE from it names the order's own team (actingTeamFor).
+  if (teamId === ROOT_TEAM) return true;
   if (order.teamId === teamId || order.warehouseId === teamId) return true;
 
   const returning = order.status === OrderStatus.RETURN || order.status === OrderStatus.RETURN_COMPLETED;

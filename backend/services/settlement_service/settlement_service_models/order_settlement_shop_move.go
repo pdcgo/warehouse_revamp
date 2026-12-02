@@ -19,6 +19,13 @@ type OrderSettlementShopMove struct {
 	FromShopID uint64
 	ToShopID   uint64
 
+	// The ORDER's own move, as selling made the fix (00013, backlog #222): the shop the order left and the one it was
+	// filed under — kept whatever the account did, so a fix that came before the account still counts. The latest
+	// fix's OrderToShopID is where an order event opens the account; any fix's OrderFromShopID is a shop a late order
+	// event may name. 0 = not known.
+	OrderFromShopID uint64
+	OrderToShopID   uint64
+
 	CreatedAt time.Time
 }
 

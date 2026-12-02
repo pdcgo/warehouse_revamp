@@ -46,7 +46,7 @@ when it applies one of these.
 | [the-workspace-is-the-tab-bars-centre](#the-workspace-is-the-tab-bars-centre) | on a phone the workspace is a round bubble raised out of the tab bar's centre, the team's name under it; the top bar names the screen only | the phone shell |
 | [the-phone-workspace-keeps-its-size](#the-phone-workspace-keeps-its-size) | the phone's workspace drawer is always 75% of the screen, whatever a search leaves in it; a long team name is cut to one line | the phone shell |
 | [every-list-pages-with-the-growing-pager](#every-list-pages-with-the-growing-pager) | every paged list uses `GrowingPager`; a screen still on `Pagination` moves when it is next touched | the supplier page's tabs |
-| [a-table-row-lights-up](#a-table-row-lights-up) | every table row lights up under the pointer, every cell; a phone block only when it opens something | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
+| [a-table-row-lights-up](#a-table-row-lights-up) | 🔄 reversed 2026-12-01: no table row lights up under the pointer (the bands carry the row); a phone block keeps its press tone ~~every table row lights up under the pointer~~ | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
 | [every-form-field-shows-an-example](#every-form-field-shows-an-example) | every typed field in a form shows an example as its placeholder — *Contoh: …* | [the account dialogs](financial_accounts_decision.md#an-account-note-is-a-textarea) |
 | [an-action-button-carries-its-icon](#an-action-button-carries-its-icon) | a page's and a row's action buttons carry a leading icon, as a menu item does | the order list's header actions |
 | [a-breakdown-opens-from-rincian](#a-breakdown-opens-from-rincian) | a card with a breakdown opens it from **Rincian ›** at the end of its label — a dialog, a bottom sheet on a phone | [the settlement margin](order_settlement_decision.md#the-margin-breakdown-opens-from-rincian) |
@@ -130,6 +130,10 @@ when it applies one of these.
 | [a-section-cards-filter-opens-from-the-bottom](#a-section-cards-filter-opens-from-the-bottom) | on a phone a filter inside a section card opens as a drawer from the bottom — a date's panel stacked in it, a kind's badges as 44px rows | a batch's Riwayat, 2026-11-28 |
 | [a-phone-sticks-at-the-screens-top](#a-phone-sticks-at-the-screens-top) | on a phone what sticks sticks at the screen's very top — the shell's gutter is on a box INSIDE the scrolling `<main>`, never on `<main>` | a batch's title bar, 2026-11-28 |
 | [a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits) | a list inside a section CARD hides its pager on page 1 while it fits the smallest page size, and ends with no line under its last row; a page's own list keeps its pager always | a batch's Penempatan and Riwayat, 2026-11-28 |
+| [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) | a row's actions are two groups: ONE short-labelled step button at its right end, the rest in a ⋯ beside it (🔄 2026-12-01: not right-click — right-click opens nothing of ours) — no ✎ in a cell | owner, 2026-12-01 |
+| [a-statistic-table-is-banded-and-its-headings-bold](#a-statistic-table-is-banded-and-its-headings-bold) | every heading is bold and the sorted one rose; 🔄 2026-12-02: only the Analytic page bands every second row in the palest rose (for now) ~~every table bands~~ | Analytic and the statistic reports, 2026-12-01 |
+| [a-lit-section-nav-item-is-a-left-line-only](#a-lit-section-nav-item-is-a-left-line-only) | the lit item of a page's left section nav is marked by a brand line on its left edge only (with the muted tint and bold) — no box round it; every page with `SectionNav` | owner, 2026-12-02 |
+| [ubah-tag-is-in-every-tagged-lists-row-menu](#ubah-tag-is-in-every-tagged-lists-row-menu) | every list that shows tags puts *Ubah Tag* in its row ⋯, opening a popup (a dialog; a sheet on a phone) with that list's own Tag box — as the custom-shipment lists | owner, as recommended, 2026-12-02 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -302,6 +306,8 @@ scrolls inside its own box (measured at 400px). Five of the nine columns are a s
 
 ⚠ **One column appears and disappears**: the status date only exists under the tab that asks for it,
 because a permanently blank column is one people learn to skip.
+
+🔄 *(2026-12-01, owner)* Column 9 *Aksi — the kebab* is replaced by [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the row's right end holds only its crucial action; the rest opens on right-click (a ⋯ per block on a phone). ⛔ Not built yet.
 
 ## the-phone-header-is-one-row
 
@@ -1081,6 +1087,10 @@ Periode      Direstok   Hilang   …        ← resting
 | the screens | the rule for every new table. A screen already built moves when it is next worked on, as [every-list-pages-with-the-growing-pager](#every-list-pages-with-the-growing-pager) |
 | was | recorded screen by screen — [the ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from), [the statement](financial_accounts_decision.md#a-statement-row-lights-up), [the supplier list](suppliers_decision.md#a-supplier-row-lights-up), [the figures](suppliers_decision.md#a-figures-row-lights-up), [the supplier tabs](suppliers_decision.md#a-supplier-tab-row-lights-up) — so a new screen never read it, and it had to be asked for again on each one |
 
+🔄 *(2026-12-01)* **Reversed — no row lights up.** The owner, on the banded tables ([a-statistic-table-is-banded-and-its-headings-bold](#a-statistic-table-is-banded-and-its-headings-bold)): *"hover is rose too but more bold"*, then *"i change my mind, no hover"*. A table row no longer changes under the pointer — the bands carry the eye across a row. ⚠ my readings: **every** table (the band's scope, *"banded all"*); a row that opens its record keeps the hand cursor, so it still says it can be clicked; a phone block's **press** tone stays — it is touch feedback, not a hover; a row's own ground (ticked, highlighted, warning) is unchanged. ⛔ Not built — backlog #215, after the running row-action builders (#208 a/b/c) finish: every page's `LIGHTS_UP` / row `_hover` goes, the stories that pin it with `data-hover` change to pin its absence, and `theme.ts`'s hover-beat note on the cell goes with it.
+
+✅ Built 2026-12-02 (#215) — no table row lights up under the pointer, on any table: every `LIGHTS_UP` const, inline `"& > td"` row hover, `_hover` on a `Table.Row` and Chakra's `interactive` on a `Table.Root` removed (59 app files; 79 with stories). A row that opens its record keeps `cursor: pointer`; a row's own ground (ticked, the overdue red, the rose band) stays. Phone blocks: bundles, liability-list and the account statement's phone row lose `_hover` and keep their press tone (`_active`); `lib/motion.ts`'s PRESSABLE blocks keep theirs (touch feedback). The account report's Breakdown total (`breakdown-total-where`) and the Movers dialog's totals (`movers-total-*`) moved into `Table.Footer`, ids kept, so a total takes no band. `theme.ts`: the lit-row comments trimmed; the cell's background transition stays (ItemScan's matched line turns green through it). Kept as they are (not a table row): nav and sidebars, the team switcher, menus, pick lists (MetricPicker, BundlePicker, ProductPickerShell, the legacy TreeSelect), cards, the category tree, the restock-labels jump card, shop-detail's ShopUsersSection. Every story that drove `data-hover` on a row now pins that the row does NOT light up (`TableLook.stories.tsx` too); 17 mutants killed. No test id changed.
+
 ## every-form-field-shows-an-example
 
 > Owner, in chat (2026-10-10), picked as a rule for every screen: *"aturan umum"*. First said on the account dialogs —
@@ -1515,7 +1525,7 @@ first load            arrives                 a tab picked              a refres
 | a tab's content | `swap`, not `enter` — on first paint the page is already rising, and a rise inside a rise reads as 16px |
 | first load | `ListSkeleton` (`components/feedback/`) — bars in the shape of the rows, `heading` for a detail page whose record has not arrived — then the rows fade in. Never a spinner on an empty page |
 | tabs | ONE underline that slides: a `<Tabs.Indicator />` last in a `line` tab list. The picked tab then draws no underline of its own. A row without one is drawn as before |
-| a table row | its light (a-table-row-lights-up) turns in the hover beat — set once on the table's cell in `theme.ts`, so **every** table has it |
+| a table row | ~~its light (a-table-row-lights-up) turns in the hover beat — set once on the table's cell in `theme.ts`, so **every** table has it~~ 🔄 2026-12-01: no row lights up any more ([a-table-row-lights-up](#a-table-row-lights-up), reversed) — the cell's transition goes with it in backlog #215 unless a row's own ground still needs it |
 | a block that opens | `PRESSABLE` (`lib/motion.ts`): lights up, and gives a little under a thumb. A card in a grid: `LIFTS` — rises 2px with a shadow, settles under the press |
 | an empty hint | fades in where the rows were (an-empty-list-shows-a-hint) |
 | dialogs, popovers, sheets | Chakra's own scale-fade and slide — unchanged |
@@ -1757,6 +1767,8 @@ SKU *
 | the rule | a page whose root is held to a `maxW` narrower than the canvas keeps it at the **left edge** — no `mx="auto"` |
 | why it is written down | centring was asked, built and withdrawn the same day; without this a later screen would propose it again |
 | applies to | the product form, the bundle form and detail, the restock request form, a warehouse's edit page — and every narrowed page after them |
+
+🔄 *(2026-12-01, owner *"A"*)* The bundle form and detail are no longer narrowed — they fill the canvas ([the-bundle-pages-fill-the-canvas](bundles_decision.md#the-bundle-pages-fill-the-canvas)). The rule stands for every page that still is.
 
 ## sticky-sticks-to-the-window
 
@@ -2907,3 +2919,186 @@ What it replaces: 16px of air over every detail page's heading.
 | family | [the-phone-opens-its-panels-from-the-bottom](#the-phone-opens-its-panels-from-the-bottom) |
 
 What it replaces: on a phone, a popover and a combobox list under a section card's filters.
+
+---
+
+## a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click
+
+> Owner, in chat (2026-12-01), on the actions of a data table — the order list, the restock list, every list with
+> row actions: *"first, lets take this concept, action can divide 2 group. 1. crucial and need easy accessible, and 2.
+> not crucial"* — then *"what about if the crucial action added in right on row. and for not crucial, make it as
+> context menu that user can right click on row"* — then *"for example, tags, its not crucial, place it in right click
+> context menu, so there is no distrubing edit icon on row"*.
+
+```
+│ #802 Diambil │ Pak Hendra … │ … │ Cek Gudang │ 29 Nov │ Rp 178.000 │ [crucial ▸] │   ← crucial: on the row, at its right end
+        right-click anywhere on the row ─▶ ┌ Paket #802     ┐
+                                           │ 🏷 Ubah Tag    │                     ← not crucial: the row's context menu
+                                           │ 🚚 Ubah Ongkir │
+                                           └────────────────┘
+```
+
+| | |
+| --- | --- |
+| the rule | a row's actions are two groups. **Crucial** — needs easy access — sits on the row itself, at its **right end**. **Not crucial** sits in a **context menu** opened by right-clicking anywhere on the row |
+| no edit icon in a cell | a cell carries no ✎ — a value edited from the list is an item of the row's menu, so the row reads clean (owner: *"no disturbing edit icon on row"*) |
+| tags | **not crucial** (owner): *Ubah Tag* is in the menu; the custom-shipment lists' ✎ in the Tag cell (#202) goes, the popover / phone sheet it opened stays as the menu item's editor |
+| ⚠ my spec — the shop | an order's shop fix (#204) is a correction, not a daily step, so **not crucial**: *Ubah Toko* in the Pesanan row's menu, the Toko cell's ✎ goes, its pick-and-confirm popover stays |
+| what stays | a click on the row opens the record; the Status badge's popup is its own decision ([a-row-status-popup-offers-picked-two-ways](warehouse_order_list_decision.md#a-row-status-popup-offers-picked-two-ways)) and stays; the ticks and the bulk bar are unchanged |
+| finding the menu (owner *"C"*, 2026-12-01 — against the recommended A, right-click + a kept ⋯) | **desktop: right-click only** — no ⋯ on a desktop row, the row's last column holds only its crucial actions (none: no column). **Phone: a ⋯ on each block**, opening the same menu as a bottom sheet. Mocks `D:/hermes/profiles/revamp_dev/accepts/q_row_actions/` (B is the desktop picked) |
+| ⚠ my spec — the menu | opens at the pointer; its first line names the row (*Paket #802*); items carry their icons; a risky one (Batalkan) last, red, after a rule; a row with no item opens nothing (the browser's own menu shows); text selected in the row → the browser's own menu, so copying still works; Esc or a click outside closes it; the context-menu key / Shift+F10 on a focused row opens it too |
+| which actions are crucial (owner *"A"*, 2026-12-01) | **at most ONE button on a row: the team's next step for that row's status.** Everything else — corrections, notes, going back, printing on another step, cancelling — is in the menu. The row click still opens the record, so *Buka …* leaves the menu; the Status badge's popup stays. Every list follows it, each shown to the owner as a mock before its build |
+
+⛔ **Not built.** Waits on the two open points; backlog row below.
+
+**Stale text found and fixed (2026-12-01).** Three places still said "three or more row actions collapse behind a kebab": `CLAUDE.md` *More UI rules*, `docs/faq/frontend.md` *Four more UI rules*, and this file's order-row column table ([one-context-per-column-and-never-three-lines](#one-context-per-column-and-never-three-lines), column 9 *Aksi — the kebab*). The first two now state this rule; the table carries a 🔄 note (this file is append-only). What stops it recurring: the rule lives here, `CLAUDE.md` points every new screen at this index, and the build brings ONE shared row-menu component every list uses.
+
+**The split on the first lists** (offered with the question, owner *"A"*):
+
+| list | the row's button (crucial) | the right-click menu |
+| --- | --- | --- |
+| Pesanan (selling) | *Jadikan Dikirim* · *Selesaikan Order* | Batalkan Order, Edit Resi, Ubah Toko, Retur Barang, Tandai Bermasalah, Jadikan Lost, Selesaikan Sengketa |
+| the warehouse's order list (`pages/pick-queue`) | *Pindah ke Dikonfirmasi* on Perlu konfirmasi · *Cetak Resi* on Dikonfirmasi · *Pindah ke Sudah diserahkan* on Dikemas | Kembalikan ke …, Cari Paket, Cetak Resi on the other steps |
+| restock, warehouse | *Tandai Tiba* on the way · *Terima* on Tiba · *Cetak* on Diterima | Koreksi Jumlah Terima, the same actions on rarer rows |
+| restock, selling | — (its work ends once the restock is sent) | Ubah, Ubah Baris, Batalkan, Tandai Hilang, Catatan |
+| custom shipments | — | Ubah Tag, Ubah Ongkir, Batalkan |
+
+✅ **Built 2026-12-01 (#207, P1).** The shared row menu is `frontend/src/components/chrome/RowMenu.tsx` (story `Components/Chrome/RowMenu`), its items as data (icon, label, test id, risky, disabled, `onSelect`). **Desktop** — `RowMenu` wraps one table row in Chakra's `Menu.ContextTrigger`: a right-click opens the menu at the pointer, its first line naming the row (*Paket #802*), each item with its icon, a risky one last in red after a rule; the context-menu key or Shift+F10 on the focused row opens it under the row's start (a row with a menu takes the focus; Esc gives it back); Esc or a click outside closes it; text selected in the row — and a right-click inside a panel the row opened, such as the tag popover — gets the browser's own menu; a row with no item is handed back untouched (no menu, no focus stop). **Phone** — `RowMenuButton`: the block's ⋯, the same items as a bottom sheet. The row's click still opens the record; a right-click or an item never does (the menu and its dialogs are mounted beside the row, not inside it). **Lists on it — the custom-shipment lists:** the selling team's *Kirim Paket* (its rows, its phone blocks, its inbound reshipping rows) and the warehouse's queue; none keeps a button (no act there is the team's next step): the team's parcel offers *Ubah Tag* (anyone who may tag — #202's gate), *Ubah Ongkir*, *Batalkan* (as `sellingActions` allows); an inbound parcel *Ubah Tag*, *Ubah Resi*, *Ubah Harga*, *Tandai Hilang* (by its step); the warehouse's queue *Ubah Tag*; a monitor nothing — no menu, no ⋯. *Ubah Tag* opens #202's editor: a popover under the row's Tag cell, on a phone its sheet. The team's table lost its Aksi column (Nilai is the last). Test ids — **removed:** `custom-shipment-list-tag-edit-<id>` (the ✎); `custom-shipment-actions-<id>` on a desktop row (kept on the phone block's ⋯ and on the parcel page's phone header); an inbound row's desktop ⋯ `inbound-actions-<id>` and its row icons (now menu items, same `inbound-action-<slug>-<id>`). **Added:** `custom-shipment-row-menu-<id>` (the menu, and the phone's sheet) with `-title` and `-rule`; `custom-shipment-action-edit-tags-<id>` (Ubah Tag); `custom-shipment-list-tag-anchor-<id>`. **Kept:** `custom-shipment-action-<slug>-<id>` and `inbound-action-<slug>-<id>` on the items; `inbound-actions-<id>` is the inbound block's ⋯ on a phone. Stories `Pages/Inventory/CustomShipment/List/RowMenu` (9), `…/List/TagEdit` reworked; screenshots `D:/hermes/profiles/revamp_dev/accepts/207/`. Every other list is backlog #208.
+
+**Every other list, mocked 2026-12-01 (#208)** — 18 lists, `D:/hermes/profiles/revamp_dev/accepts/q_row_actions/lists/README.md` (a table per list). Points the mocks raised:
+
+| point | state |
+| --- | --- |
+| Order Gudang, Dikonfirmasi → *Cetak Resi* as the button | settled by the split table above (owner "A") |
+| Restok Masuk, on the way → *Tandai Tiba* (Terima in the menu); Diterima → *Cetak* | settled by the split table above |
+| Transfer Gudang, an incoming Dikirim row → *Tandai Tiba* | ⚠ my spec — the same step as Restok Masuk's |
+| Order Gudang, Dikonfirmasi with no label file → no button; the menu keeps today's greyed *Tidak Ada File Resi* | ⚠ my spec |
+| Stok Ditemukan, Menunggu → *Setujui* (Tolak, Tarik in the menu); a blocked row keeps its reason text, no button | ⚠ my spec — the warehouse's next step on a waiting report |
+| Pesanan, Bermasalah → **no button**: a dispute ends three ways (Selesaikan Sengketa, Retur Barang, Jadikan Lost), all three in the menu | owner *"A"*, 2026-12-01 |
+| the button column's width at 1440 (Pesanan +17px, Order Gudang +3px) → **a row button carries a SHORT label, one or two words, on every list** — the full wording stays the menu item's and the button's tooltip: Order Gudang *Konfirmasi* · *Cetak Resi* · *Serah Kurir* (the bulk bar's words), Pesanan *Kirim* · *Selesai*; measured at 1440 before the build | owner *"A"*, 2026-12-01 |
+| Akun Keuangan — an account has no status steps → **the owner's earlier pick stays**: *Transfer* · *Cocokkan Saldo* on the row ([transfer-and-reconcile-sit-on-the-row](financial_accounts_decision.md#transfer-and-reconcile-sit-on-the-row)); Lainnya keeps *Transfer Keluar*, archived *Pulihkan*; only the ⋯ goes — Setor / Tarik Modal, Ubah, Operasional, Tentukan Rekening, Arsipkan open on right-click. **The rule's reading for a list with no status steps: the actions the owner named as the frequent ones stay on the row** (the one-button cap is for a row with status steps) | owner *"A"*, 2026-12-01 |
+
+⚠ *my reading of the short-label answer:* the row's button is the short label (`RowStepButton`, a tooltip with the full name); the same action ALSO stays in the right-click menu under its full name (the answer's *"the full wording stays in the menu"*), so a menu always holds every action of a status row. Not on Akun Keuangan, whose own decision keeps a row button out of its menu (*never twice*).
+
+🔄 *(2026-12-01, owner: "i change my mind, three dot in right is better that right click for not critical action")* **The ⋯ comes back on a desktop row.** The not-crucial actions open from a ⋯ at the row's RIGHT END (after the row's step button, if any), a dropdown anchored to the ⋯; each list keeps its ⋯'s test id. This replaces the "desktop: right-click only" part of the owner's *"C"* above; everything else stands — two groups, at most one short-labelled step button, no ✎ in a cell (tags, the shop), a phone's ⋯ as a bottom sheet, the frequent pair on Akun Keuangan. ⚠ *my reading, asked:* right-clicking the row still opens the same menu, as a shortcut (it was built by #207). Builders: #208 a/b/c steered the same hour; #207's custom-shipment lists get their ⋯ back (old ids `custom-shipment-actions-<id>`, `inbound-actions-<id>`) in #208a.
+
+🔄 *(2026-12-01, owner "B")* **Right-click opens nothing of ours** — the browser's own menu shows; on a desktop the row's menu opens ONLY from its ⋯. So the ⚠ right-click shortcut above is not kept, and the ⚠ my-spec details that served right-click (open at the pointer, the selected-text guard, Shift+F10) are withdrawn with it. ⚠ The decision's NAME still says *open-on-right-click*: it is kept as the link target every file uses; this line is the rule.
+
+✅ **Built 2026-12-01 (#208 a · b · c, with the owner's later answers — the ⋯ back, right-click opens nothing).** On a desktop a row is [the step button, if any] then a ⋯ in its last cell (`RowMenuDots`, a dropdown under it); a phone block's ⋯ is a bottom sheet (`RowMenuButton`). The step button is `components/chrome/RowStepButton.tsx` (the short label, the full name in its tooltip); the menu also holds that action under its full name. As built:
+
+| list | the row's button | the ⋯ |
+| --- | --- | --- |
+| Order Gudang (`pages/pick-queue`) | *Konfirmasi* · *Cetak Resi* (none without a label file) · *Serah Kurir* | the move under its full name, Cari Paket, Cetak Resi, Kembalikan ke … (red, last); *Buka Daftar Ambil* gone |
+| Restok Masuk | *Tandai Tiba* on the way · *Terima* at Tiba · *Cetak* once accepted | Tandai Tiba, Terima |
+| Transfer Gudang (warehouse) | *Proses* · *Kirim* · *Tandai Tiba* · *Terima* | the same under full names |
+| Stok Ditemukan | *Setujui* (a blocked row: none, its reason stays) | Setujui, Tarik (own report), Tolak (red) |
+| Pesanan | *Kirim* on Sudah diserahkan · *Selesai* on Dikirim | Ubah Toko first (the Toko cell's ✎ gone), Edit Resi, …, Retur / Jadikan Lost / Batalkan red, last |
+| Restok · Transfer (selling) · Draf Pesanan · Biaya | — | their items; *Lihat Detail* gone |
+| Stok Gudang · Produk · Rak · Toko · Pemasok · Bundel · Kurir · Pengguna | — | their items; Produk's Kunci cell is text, *Ubah Kunci* is an item |
+| custom shipments (#207) | — | the ⋯ back with its old ids |
+
+⛔ **Not built: Akun Keuangan** — `RowMenu`'s item has no hint line, so today's greyed *Arsipkan · hanya saat nol* cannot be drawn; backlog #216.
+
+**Contradiction found and fixed (2026-12-01).** The split table above listed *Koreksi Jumlah Terima* in Restok Masuk's menu; the owner's earlier [the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted) says *never in list rows*. That decision stands: it stays on the restock's and the transfer's own page (the builder stopped on it). Cause: the split table was drawn from the list's actions without grepping the per-action decisions.
+
+✅ **Built 2026-12-01 (#216).** `RowMenuItem` takes an optional `hint` — why a greyed item is greyed, small and muted on the label's line, after it, as the accounts list always drew it (acceptance [financial_account/account.md](../../acceptances/financial_account/account.md) #25: *"only at zero" beside it*), on the desktop dropdown and the phone sheet alike (test id `<item>-hint`; a greyed item still fires nothing), story *Components/Chrome/RowMenu* (*A greyed item — its hint after the label*, *Phone — a greyed item's hint*). **Akun Keuangan** (`pages/financial-accounts`) is on the rule through `features/financialAccount/AccountActions.tsx` — `AccountRowMenu` on a desktop row, `AccountRowDots` on a phone block: an active row keeps [*Transfer*] [*Cocokkan Saldo*], a Lainnya row [*Transfer Keluar*], an archived row [*Pulihkan*] alone (no ⋯), none of them ever also in the ⋯; the ⋯ in the row's last cell opens a dropdown under it naming the account — *Setor / Tarik Modal*, *Ubah*, *Tandai / Hapus Tanda Operasional* (a Lainnya row: *Tentukan Rekening*), then a rule and *Arsipkan*, red, greyed with *hanya saat nol* after it while the balance is not zero and live at zero; a right-click opens nothing of ours, and the dialogs are mounted beside the row. A phone block has no buttons, so its ⋯ — now a bottom sheet — keeps every action as before, *Transfer* and *Cocokkan Saldo* first. A monitor's row reads only, as before; the account's own page (`AccountActions buttons`) is unchanged. Test ids — **added:** `account-row-menu-<id>` (the menu, and the phone's sheet) with `-title` and `-rule`; `account-archive-<id>-hint`. **Kept:** `account-actions-<id>` (the ⋯, desktop and phone), every item's `account-<action>-<id>`, `account-transfer-button-<id>` / `account-reconcile-button-<id>` / `account-restore-button-<id>`. **Removed:** none. The table's floor beside the open sidebar at 1440 (a 1182 px page) is unchanged: en 929 px, id 1011 px. Stories *Pages/FinancialAccount/Accounts/RowMenu* (7); screenshots `D:/hermes/profiles/revamp_dev/accepts/216/`.
+
+🔄 *(2026-12-02)* **Settled in chat — Pesanan's cut cells at 1440.** Owner (Heri), in `revamp_dev`'s desktop chat: *"A"*, as recommended — to: after #208 the selling team's Pesanan list no longer scrolls sideways at 1440, but its Toko name, the *oleh …* line and the margin % are cut with "…" (shops that start alike — *Melati Store*, *Melati Official*, *Melati Grosir* — can no longer be told apart); and on Restok Masuk a row's ⋯ can fall under its step button in Indonesian. Settled: **win the width back from the Tag column** — on Pesanan and Restok Masuk the Tag cell shows its **first chip and a `+N`** (the rest named on hover; system tags still first), in a fixed narrow column; a row's step button and its ⋯ stay on **one line**; nothing in Toko / *oleh …* / margin is cut at 1440 with the sidebar open. Phones unchanged (a block's tags wrap across its width); every other list unchanged. B (accept the cut, whole on hover) and C (icon-only step buttons on Pesanan) not taken. ⛔ Not built — backlog #223.
+
+✅ **Built 2026-12-02 (#223).** On **Pesanan** (`pages/orders/SellerOrders.tsx`) and **Restok Masuk** (`pages/restock-warehouse`) a desktop row's Tag cell is now its **first chip + `+N`** on one line — system tags first, the `+N`'s hover naming the rest — capped at 6rem (`RestockTagChips narrow`, `NARROW_TAG_CELL_MAX_W`; the chip's name gives way, whole on hover); Pesanan's Tag cell pads 4px a side instead of 8. Restok Masuk's step button and ⋯ no longer wrap (Pesanan's never did); its *kurang N · rusak N* stays under the status, as before. Phones are unchanged (Pesanan's phone table keeps two chips + `+N`, Restok Masuk's blocks their line of chips), and so are the seven other `RestockTagChips` callers (defaults kept). Measured at 1440 beside the open sidebar, in Indonesian, with the 10px page scrollbar Windows Chrome draws beside a long list (a 1131px table box), on #208's rows (*Melati Store / Official / Grosir*, an order with three tags, *Selesai* and *Kirim*): Pesanan's table needs 1138 → 1058px at least and 1209 → 1129px to show every cell whole — it no longer scrolls sideways, and its 23 cut cells (9 shop names, 7 *oleh …* lines, 7 margins) are 0, with 2px to spare (12px without a scrollbar); its Tag column 184 → 104px. Restok Masuk: Tag column 184 → 117px, the table's whole width 1166 → 1094px in a 1141px box, the ⋯ on its button's line on all three rows (it was under it). Test ids: none added or removed (`order-tags-<id>`, `restock-tags-<id>` with their `-more`, and the `-cell-` ids kept). Stories: `Pages/Order/SellerOrderListPage/Tags` — *1440 beside the sidebar — Toko, oleh and margin whole* (new), *Chips on every row* and *Phone* updated; `Pages/Inventory/Restock/RestockWarehouse/Tags` — *1440 beside the sidebar — the step and its ⋯ on one line* (new), *Chips on the inbound rows* and *Filter by tags* updated; nine mutations, each red. Screenshots: `D:/hermes/profiles/revamp_dev/accepts/223/`.
+
+🔄 *(2026-12-02)* **Settled in chat — Order Gudang too.** Owner (Heri), in `revamp_dev`'s desktop chat: *"A"*, as recommended — to: after #223, measured at 1440 in Indonesian, the warehouse's order list (Order Gudang) still cut three name cells (*Kenanga Official*, *Budi Santoso*, *Eko Prasetyo*). Settled: the **same fix** — its desktop Tag cell shows the first chip + `+N` (the rest on hover), its step button and ⋯ on one line, so the three order lists show tags alike. The phone block and the pick station unchanged. B (leave it, whole on hover) not taken. ✅ built by #231.
+
+✅ **Built 2026-12-02 (#231).** On **Order Gudang** (`pages/pick-queue/index.tsx`), each desktop row's Tag cell now shows its **first chip + `+N`** on one line. System tags come first, and hovering the `+N` names the rest. The chips are capped at 6rem (`RestockTagChips narrow`, the same as Pesanan since #223). The Tag cell and its heading pad 4px a side instead of 8. The cell holding the step button and the ⋯ is now set never to wrap (`whiteSpace="nowrap"`, `wrap="nowrap"`). The two already shared a line at 1440; a story now pins that they still do when the window is 80px narrower. Unchanged: the phone block (a line of up to three chips), the pick station and the order page's Tag box. Measured at 1440 beside the open sidebar, in Indonesian, with the 10px page scrollbar that Windows Chrome draws (a 1131px table box): the Tag column went from 184 to 108–110px. Default rows (*Perlu konfirmasi*): the table's smallest width went from 1087 to 1007px, and the width it needs to show every cell whole went from 1160 to 1080px. Its 4 cut cells (*Kenanga Official*, *Budi Santoso*, *Eko Prasetyo* and the team line *Toko Kenanga*) are now 0, with 51px to spare. Tags scenario (*Semua*): 1096 → 1016px and 1173 → 1093px. Its 14 cut cells (16 lines: the persons, *Toko Kenanga*, *Kenanga Official*, *Melati Store* and one *… yang lalu*) are now 0, with 38px to spare. The table did not scroll sideways before and does not now. Test ids: none added or removed (`order-tags-<id>` with its `-more`, `order-tags-cell-<id>`, `pick-queue-step-<id>` and `pick-queue-actions-<id>` are kept). Stories: in `Pages/Warehouse/PickQueuePage/Tags`, *1440 beside the sidebar — names whole, the step and its ⋯ on one line* is new, and *Chips on every row* now expects one chip + `+2`. Six mutations, each red. Screenshots: `D:/hermes/profiles/revamp_dev/accepts/231/`.
+
+---
+
+## a-statistic-table-is-banded-and-its-headings-bold
+
+> Owner, in chat (2026-12-01), after *"lets discuss about statistic data table"* and *"lets discuss fundamental design
+> concept"*: *"row in stat table like analytic better make it to Banded Row for readibility"* — then *"and make header
+> bold and make it the color primary in active sorting"* — then, to the colour question: *"A, and banded color is use
+> primary, banded is not by hover, banded all"* — then *"band is use rose"*.
+
+```
+ Shop             Order Count ↓     Order Total        ← every heading bold; the sorted one — label and arrow — in colour
+ Toko Satria      30                400.000            ← a resting row
+░Toko Maryam░░░░░░12░░░░░░░░░░░░░░░░12.000.000░░░░░░   ← every second row: a pale band
+ Toko Baru Segu   10                1.000.000
+```
+
+*(the rows are the owner's own example in [rpc_provide.md](../../business/analytic/rpc_provide.md) §Analytic UI)*
+
+| | |
+| --- | --- |
+| the rule | **every table's** body rows are **banded** — every second row on a pale ground, always, not only under the pointer — so a row's figures read across a wide table. First said of the statistic tables; widened by the owner: *"banded all"* |
+| the headings | every heading **bold**; the heading the table is sorted by — its label and its arrow — **in colour**. The other sortable headings keep their quiet ⇅ |
+| the sorted heading's colour (owner *"A"*, 2026-12-01) | **rose, the main tone** — as the picked tab ([a-selected-tab-is-in-the-main-tone](#a-selected-tab-is-in-the-main-tone)) and every chosen state ([a-chosen-option-is-in-the-main-tone](#a-chosen-option-is-in-the-main-tone)); the palette's indigo `primary` was option B |
+| the band's colour (owner, 2026-12-01: *"banded color is use primary, banded is not by hover"*, then *"band is use rose"*) | **rose, the main tone** — at its palest; the band is its own colour, not derived from the hover. ⚠ my reading of the step: rose-50 `#fff1f2` in light, rose-950 `#4c0519` in dark (one step paler than `brand.subtle`, so a figure stays easy to read), as one semantic token in `theme.ts`. The hover keeps its grey `bg.muted` ([a-table-row-lights-up](#a-table-row-lights-up)) and paints over the band, so a banded row still lights up. No table row uses rose for a ticked or chosen state today, so the band cannot be mistaken for one. 🔄 *(2026-12-01)* ~~indigo-50 / indigo-950, the palette's `primary`~~ — the owner: rose |
+| today | Chakra's heading weight (*medium*); only the sorted heading bold, its arrow in the text colour, the others ⇅ in a quiet grey; no table in the app is striped |
+| which tables (owner *"banded all"*, 2026-12-01) | **every table in the app** — the statistic tables and the lists alike. ⚠ my reading: the headings follow the band — every heading bold and the sorted one rose on every table, so the app has ONE table look; set once in `theme.ts`'s table recipe and `SortableHeader`, not per page. ~~the statistic tables only~~ (my first reading) |
+| ⚠ my reading — where the band is painted | on the cells (`& > td`), as the hover is, so a held (sticky) cell — the account report's edges — carries its row's band; a row that paints its own ground (a ticked row, a lit row, a warning row) keeps it over the band; looked at in light and dark on the surface the table sits on. ~~a grey `bg.subtle` band, chosen by the hover~~ (my first reading — the owner: the band is primary) |
+| ⚠ my reading — the phone | a phone's block per row (Analytic, the supplier figures) is not banded — each block already stands apart; a table that still scrolls on a phone keeps its bands |
+| ⚠ my reading — what is banded | the body rows only; a total row, a headline or a summary strip keeps its own look |
+| ⚠ my reading — one piece | built once (`theme.ts` + `SortableHeader`), never a copy per screen; `MovementTable`'s own `striped` prop goes |
+
+⛔ **Not built.** Backlog #213 — dispatched 2026-12-01 after the owner's answer.
+
+🔄 2026-12-01 — the band's colour, corrected by the owner on the settlement list's prototype pictures (their band was this decision's indigo): *"banded row is rose pimary color"*. His *primary* is the main tone: the band is **rose** at its palest — rose-50 `#fff1f2` on white, rose-950 `#4c0519` on the dark ground (⚠ my reading of the steps, the same as indigo's were) — not the palette's indigo. One token, `table.band` in `theme.ts`. Said again in this chat (*"band is use rose"*): #213's builder, still running, was steered to build it rose before its screenshots; #212 P2's step on `table.band` then finds it done.
+
+🔄 *(2026-12-01)* **The hover.** The owner: *"hover is rose too but more bold"*, then *"i change my mind, no hover"* — no row lights up under the pointer ([a-table-row-lights-up](#a-table-row-lights-up), reversed). The band row's *the hover keeps its grey `bg.muted` and paints over the band* no longer holds once backlog #215 is built.
+
+✅ Built 2026-12-01 (#213) — one table look, set once in `frontend/src/theme.ts`'s `table` recipe and `components/chrome/SortableHeader.tsx`. **Bands:** every second `Table.Body` row on the new token `table.band` — rose-50 `#fff1f2` light, rose-950 `#4c0519` dark — always there, not a hover. The band is the ROW's ground and every cell inherits it (`background-color: inherit`), so a row that paints its own ground (`bg=` on the row, Chakra's `_selected`) keeps it; a held (sticky) cell carries its row's band because the banded row re-points `bg` at the band (Chakra puts recipe styles in `@layer recipes`, so a page's own `bg=` always beats a recipe — the band could not be painted on the cells). **Headings:** every column heading bold; the sorted heading's label and arrow in `brand.fg` (the picked tab's rose), the other sortable headings a quiet ⇅ (`fg.subtle`). Header and footer rows and a phone's block per row are not banded. `MovementTable`'s `striped` prop is gone (nothing passed it). Rows keeping their own ground over the band: a matched scan line (`success.subtle`, picking), an overdue order row (`error.subtle`, Pesanan and Order Gudang — see the ❓ below), the account report's provider-group row and a liability reversal (`bg.muted`); the balance's untracked rows show the band faded (opacity 0.65). Two total rows still sit inside `Table.Body` and band when they land on an even position (`breakdown-total-where`, `movers-total-*`) — moved into `Table.Footer` by #215. Pinned by *Components/Chrome/Table look* (`TableLook.stories.tsx`, light and dark; eight mutations, each red). Screenshots: `accepts/213/`.
+
+❓ **Open, asked 2026-12-01** — the band against [a-deadline-is-loud-or-it-is-nothing](order_list_decision.md#a-deadline-is-loud-or-it-is-nothing) (*the row tint is the only whole-row colour on this table*): on Pesanan and Order Gudang the rose-50 band and an overdue row's red-100 tint look nearly the same in light, and both read as dark reds in dark.
+
+🔄 *(2026-12-02)* **Bands on the Analytic page only, for now.** The owner: *"sorry, the dont use banded row in operational data, like order, restock and other, for now use just in page analytic"* — reverses *"banded all"*. The rose band stays only on the tables of the Analytic page (`/analytic`, `pages/analytic`); every other table — the operational lists (Pesanan, Order Gudang, Restok, Produk …) and, ⚠ my reading of *"just in page analytic"*, the other report tables too (the supplier figures, the account and settlement reports) — goes back to plain rows. The band becomes an opt-in on the table (one switch in `theme.ts`'s Table recipe, set by the Analytic page only), never a copy per page. ⚠ my readings — unchanged: every heading bold and the sorted heading rose stay on **every** table (only the band was taken back); no row lights up under the pointer on any table ([a-table-row-lights-up](#a-table-row-lights-up), reversed — the owner's *"no hover"* stands); totals stay in `Table.Footer`. ⛔ Not built — backlog #225.
+
+✅ Built 2026-12-02 (#225) — the rose band is on the Analytic page only. It is one opt-in switch in `theme.ts`'s `table` recipe: Chakra's own `striped` variant, restyled to #213's exact rule (every second `Table.Body` row on `table.band`, the held-cell `--chakra-colors-bg` re-point and the `:where()` weakness kept) with Chakra's grey odd-row stripe nulled out. Only `pages/analytic` `ReportTable` sets it (`<Table.Root striped>`); every other table — the operational lists, the supplier figures, the account and settlement reports — has plain rows. Unchanged on every table: bold headings, the rose sorted heading, no row hover, totals in `Table.Footer`. Pinned by *Components/Chrome/Table look* (a default table plain, a `striped` one banded, its held cell too) and *Pages/Analytic/Banded table* (light and dark); the account report's Breakdown and Movers pins now check that no body row nor the total is banded. 5 mutants killed. No test id changed.
+
+---
+
+## a-lit-section-nav-item-is-a-left-line-only
+
+> Owner, in chat (2026-12-01), building the shop page's nav (#214): the lit item drew a thin brand box all round as
+> well as the line on its left; asked *"should the lit item become just the left line on every page that has this
+> menu?"* — *"A"*, as recommended (yes, every page). Not B (keep the box).
+
+**The verdict.** In the left section nav (`components/chrome/SectionNav.tsx` — the order, product, batch, rack,
+liability, restock and shop pages), the item you are reading is marked by **a 2px brand line on its left edge**, a
+muted tint and bold — never a box round the item. The other three edges stay clear.
+
+| | |
+| --- | --- |
+| the lit item | the left line (`brand.solid`, 2px), `bg.muted`, bold, its icon in `brand.fg` |
+| an unlit item | no line (the edge kept, transparent, so the label does not move when it lights) |
+| the phone chips | unchanged — the lit chip is solid brand (`SectionNav compact`) |
+| why it drew a box | Chakra's Button recipe gives every button a 1px border on all sides; the nav coloured all of it (`borderColor`) instead of the left edge alone |
+
+**What it does NOT settle** — the colour of the line (the brand, as today), the blink a nav jump draws
+([a-nav-jump-blinks-where-it-lands](#a-nav-jump-blinks-where-it-lands)).
+
+✅ Built (2026-12-01, #221) — [SectionNav.tsx](../../../frontend/src/components/chrome/SectionNav.tsx) colours `borderStartColor` only (`borderColor` stays transparent); the story `Components/Chrome/SectionNav` › `TheLitItemIsALeftLineOnly` pins the three other edges clear.
+
+---
+
+## ubah-tag-is-in-every-tagged-lists-row-menu
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-02): *"A"*, as recommended — asked *"is fully implement ? is all tag feature implement like that ?"*, told that only the custom-shipment lists tag from the row (⋯ → *Ubah Tag* → a popup, [custom-shipment-tags-are-edited-in-the-row-too](../../business/custom_shipments/context_decision.md#custom-shipment-tags-are-edited-in-the-row-too)) while orders, restocks and products tag on the detail page only, and offered: A every list that shows tags — Pesanan, the warehouse's order list, both restock lists and the product list — each popup on that list's own tag rules, the phone's bottom sheet, screenshots first; B orders and restocks only; C keep them as they are.
+
+**The verdict.** Every list that shows a row's tags gets **Ubah Tag** in the row's menu ([a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): tags are not crucial), opening a **popup** — a dialog as the menu's other edits open (the owner, 2026-12-02: *"edit tag use popup, not like tooltip"*), a bottom sheet on a phone — holding that domain's own Tag box, the one its detail page shows. The row's chips change in place.
+
+| list | its tags | the box it opens |
+| --- | --- | --- |
+| Pesanan (the selling team's orders) | order tags | `OrderTagsBox` |
+| the warehouse's order list (`pages/pick-queue`) | order tags | `OrderTagsBox` |
+| the selling team's restocks | restock tags | `RestockTagsBox` |
+| the warehouse's restocks | restock tags | `RestockTagsBox` |
+| the selling team's products | product tags | `ProductTagsBox` |
+| the warehouse's stock list (product tags on its rows) | product tags | `ProductTagsBox` — only where that box lets the warehouse write |
+
+⚠ *My spec — the build's defaults:* each popup follows its domain's own rules exactly as its detail page does (who may tag, a monitor reads only, system tags for Root and the Administrator, app tags locked); a row whose reader may not tag shows no *Ubah Tag*; *Kelola tag* stays on the detail page; the popup's title names the row (*Tag · <order / restock / product>*), *my example — the wording is yours*; on a list filtered by tag a row that no longer carries a picked tag leaves at the re-read. The custom-shipment lists' row-tag shell is shared, not copied. The owner sees screenshots (1440 + 390) before each ships.
+
+⛔ Not built — backlog #233 (the shared shell + the two order lists), #234 (the restock lists), #235 (the product lists).
+
+✅ **Built 2026-12-02 (#233, P1 — the shared shell and the two order lists).** The row-tag popup is ONE shell, `frontend/src/components/chrome/RowTagsPopup.tsx` (story *Components/Chrome/RowTagsPopup*), moved out of the custom-shipment lists' `CustomShipmentRowTags`, which draw it unchanged (every test id kept; *Pages/Inventory/CustomShipment/List/TagEdit* green unmodified): on a desktop a dialog the size and place of the menu's *Ubah Ongkir* — the title, ×, *Selesai*; Esc or the backdrop closes it; the focus goes back to the row's ⋯ — on a phone a bottom sheet; a click in it never reaches the row. Its props, for #234 and #235: `open`, `onOpenChange`, `title`, `phone`, `testIds` (`popup`, `close`, `done`), `returnFocus?` (default: the ⋯ of the table row it is mounted in) and `children` (the domain's Tag box, `compact`). **Pesanan** and **the warehouse's order list** offer *Ubah Tag* in the row's ⋯ — Pesanan after *Ubah Toko*, before the moves, on every stage tab (a cancelled order too); the warehouse's list after *Cetak Resi*, on every step; desktop and phone — to whoever may tag the order: the order pages' own gate, now one function (`mayTagOrder` / `useMayTagOrder` in `features/orders/tags/tagQueries.ts`: the acting team is one of the order's two sides, every role but a monitor; from the root team the order's selling team). It opens `OrderTagsBox` `compact` (no hint line, no *Kelola tag pesanan*) in the shell (`features/orders/tags/OrderRowTags.tsx`), titled *Tag · <the row's name>* (Pesanan: the marketplace reference or `#id`, as its menu's title; the warehouse's list: `#id`). A put-on or take-off sets the order's tags into every cached list page holding it, the order's page and its pick page, then the orders re-read as before — a tag-filtered list drops the row, its popup with it. The row's chips are unchanged. Test ids — **added:** `order-editTags-<id>` (Pesanan), `pick-queue-tags-<id>` (the warehouse's list), `order-list-tag-popup-<id>`, `order-list-tag-close-<id>`, `order-list-tag-done-<id>`; **removed:** none. Stories *Pages/Order/SellerOrderListPage/TagEdit* (10), *Pages/Warehouse/PickQueuePage/TagEdit* (6), *Components/Chrome/RowTagsPopup* (2); *PickQueuePage/RowActions*' menu lists name the new item. The restock lists (#234) and the product lists (#235) are not built yet.

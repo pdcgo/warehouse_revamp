@@ -23,6 +23,7 @@ import { TeamProvider } from "../src/features/team/TeamContext";
 import { resetFinancialAccounts } from "./financialAccountStub";
 import { resetSessionScenario } from "./sessionScenario";
 import { resetDuplicateRefStub } from "./duplicateRefStub";
+import { resetSettlementScenario } from "./settlementScenario";
 import { resetOrderAnswerStub } from "./orderAnswerStub";
 import { resetUserStub } from "./userStub";
 import { resetTeamCodeStub } from "./teamCodeStub";
@@ -384,6 +385,9 @@ const preview: Preview = {
     localStorage.removeItem("legacy-sidebar-collapsed");
     // …and the desktop sidebar's, persisted the same way (the-sidebar-collapses-to-its-icons).
     localStorage.removeItem("wh-sidebar-collapsed");
+    // …and every Analytic report a story left remembered (the-last-report-is-remembered-on-the-device) — one per person
+    // per team, so the next bare /analytic story would open it instead of the team's default.
+    for (const name of Object.keys(localStorage)) if (name.startsWith("analytic.report.")) localStorage.removeItem(name);
     // …and for the auth token, so a `signedIn` story cannot leave the next one authenticated. The
     // selected team is sessionStorage, and is cleared with it.
     clearToken();
@@ -407,6 +411,8 @@ const preview: Preview = {
     resetSessionScenario();
     // …and the duplicate-ref lookup's extra orders, its failure switch and its call log (duplicateRefStub.ts).
     resetDuplicateRefStub();
+    // …and the order page's settlement reads and their refusal switch (settlementScenario.ts).
+    resetSettlementScenario();
     // …and OrderCreate's scripted answers — a held (slow) Create is dropped, so it never lands in the next story.
     resetOrderAnswerStub();
     resetUserStub();

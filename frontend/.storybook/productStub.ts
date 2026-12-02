@@ -45,6 +45,7 @@ import {
 } from "./productListScenario";
 import { carriesAnyTag, productTagScenario, resetProductTagScenario, tagsOnWire } from "./productTagScenario";
 import { isFormerCode, resetProductCodeScenario } from "./productCodeScenario";
+import { productEditChanges, recordProductEdit } from "./teamCodeStub";
 import { sessionScenario } from "./sessionScenario";
 
 type Image = { url: string; thumbnailUrl: string };
@@ -591,6 +592,8 @@ export const productService = {
     const row = find(req.teamId, req.productId);
     // A correction of the code: only while the product has no history, and refused before anything else lands.
     const productCode = req.productCodePart !== undefined ? composeCode(req.teamId, req.productCodePart) : row.productCode;
+    // What the edit changes, read before it lands — the history line an override edit writes (#179, teamCodeStub.ts).
+    const changes = productEditChanges(row, req, productCode);
     if (productCode !== row.productCode) {
       if (!neverUsed.has(row.id)) {
         throw new ConnectError(
@@ -611,6 +614,7 @@ export const productService = {
       row.images = [...(req.images.items ?? [])];
       withCover(row);
     }
+    recordProductEdit(req.teamId, req.productId, changes);
     return { product: row };
   },
 

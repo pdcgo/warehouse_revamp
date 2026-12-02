@@ -171,7 +171,7 @@ func customShipmentReadsMoney(cs *models.CustomShipment, readerTeamID uint64) bo
 // answer. The scope IS the WHERE clause: the owning selling team (team_id) or the warehouse that ships it
 // (warehouse_id); the root team reads any. Anything else reads as NotFound, never "forbidden" — that would confirm the
 // id exists. Three statements: the row, its lines, its trail — and a fourth, the goods-missing notes' lines, only when
-// the trail holds a note.
+// the trail holds a note; then its resolution link and (backlog #192) its tags, one statement each.
 func customShipmentForWire(db *gorm.DB, id, readerTeamID uint64) (*inventoryv1.CustomShipment, error) {
 	var cs models.CustomShipment
 
@@ -211,6 +211,12 @@ func customShipmentForWire(db *gorm.DB, id, readerTeamID uint64) (*inventoryv1.C
 
 	wire := customShipmentToProto(&cs, customShipmentReadsMoney(&cs, readerTeamID), true, missing)
 	withParcelLink(wire, links)
+
+	// ITS TAGS (backlog #192) — one set for both sides, no money in them.
+	err = withCustomShipmentTags(db, wire)
+	if err != nil {
+		return nil, err
+	}
 
 	return wire, nil
 }

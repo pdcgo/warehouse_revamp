@@ -26,9 +26,6 @@ import { missingMark } from "../../../features/receivedCount/marks";
 import { useRestockActors } from "../../../features/restock/queries";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
 
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 export interface ProductsPanelProps {
   request: RestockRequest;
   /** The READING team — whose catalogue the covers are looked up in. */
@@ -57,7 +54,7 @@ export interface ProductsPanelProps {
 // Before the warehouse counts, the count columns read "—" — NOT COUNTED YET — never the 0 the fields hold, which would
 // say "nothing arrived" about a box nobody has opened.
 //
-// THE SCREEN RULES (the-restock-detail-follows-the-screen-rules): a row lights up under the pointer; no cell is over two
+// THE SCREEN RULES (the-restock-detail-follows-the-screen-rules): no cell is over two
 // lines — the line's note is an icon beside the product, its words in the tooltip; a problem's note shares the line of
 // what it was worth — and on a phone each line is a block (a-phone-reads-each-line-as-a-block).
 //
@@ -146,7 +143,7 @@ export function ProductsPanel({ request, teamId, brokenPhotos }: ProductsPanelPr
                   const cover = covers.data?.get(item.productId.toString());
 
                   return (
-                    <Table.Row key={item.id.toString()} css={LIGHTS_UP} data-testid={`restock-detail-item-${item.productId}`}>
+                    <Table.Row key={item.id.toString()} data-testid={`restock-detail-item-${item.productId}`}>
                       {/* The product, two lines — its note, when it has one, is the icon at its end. */}
                       <Table.Cell minW="64">
                         <ProductListItem
@@ -340,7 +337,7 @@ function AdjustmentDialog({
 
   return (
     <Portal>
-      {/* A row lights up and a page may open from it — no click in here reaches it. */}
+      {/* A page may open from the row — no click in here reaches it. */}
       <Dialog.Backdrop onClick={(e) => e.stopPropagation()} />
       <Dialog.Positioner onClick={(e) => e.stopPropagation()}>
         <Dialog.Content data-testid={`restock-detail-adjustment-${pid}-dialog`}>

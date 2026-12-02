@@ -74,7 +74,7 @@ func TestPerf_OrderStatusChange(t *testing.T) {
 
 	move := func(ids []uint64) {
 		res, err := svc.OrderStatusChange(ctx, connect.NewRequest(&sellingv1.OrderStatusChangeRequest{
-			TeamId: 900, OrderIds: ids, To: sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+			TeamId: 900, OrderIds: ids, To: sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 		}))
 		if err != nil {
 			t.Fatalf("OrderStatusChange: %v", err)
@@ -124,7 +124,7 @@ func TestPerf_OrderStatusChange(t *testing.T) {
 // perfTimelinePath is the run of statuses an order went through to reach `status`, pending first — the timeline rows
 // OrderStatusChange would have written. Every order starts with the pending row OrderCreate writes.
 func perfTimelinePath(status string) []string {
-	forward := []string{"pending", "processed", "picked", "shipping", "shipped", "completed"}
+	forward := []string{"pending", "processed", "packed", "shipping", "shipped", "completed"}
 
 	upTo := func(last string) []string {
 		for i, s := range forward {

@@ -36,8 +36,10 @@ export const Mobile: Story = {
     const row = canvas.getByTestId("restock-row-501");
     await expect(row).toHaveTextContent("Toko Melati");
     await expect(within(row).getByTestId("restock-receipt-501")).toHaveTextContent("JNE0123456789");
+    // The one step, named, and the ⋯ holding the rest (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
     await expect(within(row).getByTestId("restock-action-sign-501")).toBeVisible();
-    await expect(within(row).getByTestId("restock-action-accept-501")).toBeVisible();
+    await expect(within(row).getByTestId("restock-actions-501")).toBeVisible();
+    await expect(within(row).queryByTestId("restock-action-accept-501")).toBeNull();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 
     await userEvent.click(canvas.getByTestId("restock-inbound-filter-open"));

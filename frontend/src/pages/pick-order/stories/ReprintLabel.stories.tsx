@@ -18,7 +18,7 @@ import { PickOrderPage } from "../index";
 //   | ---------------------------- | ---------------------------------------------------------------------------- |
 //   | Default                      | the line under the title, the note naming old → new, the item scan unchanged  |
 //   | Phone                        | the line wraps inside the 390 px screen                                       |
-//   | PickedToo                    | 105, Sudah diambil — the badge until it is reprinted                          |
+//   | PackedToo                    | 105, Dikemas — the badge until it is reprinted                                |
 //   | PrintLabelClearsIt           | the line's Print Label → the print page → Print → back here, the line is gone |
 //   | AChangeBeforeThePrintShows…  | 104 changed before its print: nothing                                         |
 
@@ -33,7 +33,7 @@ const Routed = (path: string) =>
   );
 
 const AtConfirmed = Routed(`/warehouse-orders/${REPRINT.confirmed}`);
-const AtPicked = Routed(`/warehouse-orders/${REPRINT.picked}`);
+const AtPacked = Routed(`/warehouse-orders/${REPRINT.packed}`);
 const AtChangedBefore = Routed(`/warehouse-orders/${REPRINT.changedBeforeThePrint}`);
 
 const PHONE = { viewport: { value: "phone390" } };
@@ -92,10 +92,10 @@ export const Phone: Story = {
   },
 };
 
-// SUDAH DIAMBIL TOO — boxed with the old label, the badge says it until it is printed again.
-export const PickedToo: Story = {
-  name: "Picked, label changed after its print",
-  render: () => <AtPicked />,
+// DIKEMAS TOO — boxed with the old label, the badge says it until it is printed again.
+export const PackedToo: Story = {
+  name: "Packed, label changed after its print",
+  render: () => <AtPacked />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 

@@ -211,7 +211,7 @@ function LedgerView({
           // across cities.
           afterLabel={t("products.detail.history.afterInWarehouse")}
           emptyText={t("products.detail.historyEmpty")}
-          // The empty hint and the lit rows (an-empty-list-shows-a-hint, a-table-row-lights-up).
+          // The empty hint and the phone's lines (an-empty-list-shows-a-hint, a-phone-reads-each-line-as-a-block).
           emptyIcon={History}
           emptyDescription={
             warehouseId > 0n ? t("products.detail.emptyInWarehouse") : t("products.detail.historyEmptyHint")

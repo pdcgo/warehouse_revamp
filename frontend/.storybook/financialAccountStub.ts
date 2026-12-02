@@ -165,6 +165,20 @@ export function archiveAccountForStory(accountId: bigint) {
 }
 
 /**
+ * A STORY'S SETUP: one more account, as a manager would have opened it at Rp 0 — for a team the fixtures hold none of
+ * (the root team's own, the-root-team-manages-its-own-and-every-teams-money). Its balance is its rows' sum, so none.
+ * `resetFinancialAccounts` (preview's beforeEach) drops it.
+ */
+export function openAccountForStory(account: AccountFixture) {
+  accounts.push({
+    ...account,
+    shopIds: [...account.shopIds],
+    createdAt: atTen(dayKey(60)),
+    updatedAt: atTen(dayKey(30)),
+  });
+}
+
+/**
  * For a story: who made log row `logId`, and whether it was Root or the System Administrator from outside the team —
  * served as `is_override`, the "by Root team" badge beside "by hand · <name>".
  */

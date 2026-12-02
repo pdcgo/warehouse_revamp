@@ -9,13 +9,13 @@ import { orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
 //
 //   Perlu konfirmasi   pending — the warehouse's first job, so the screen opens here
 //   Dikonfirmasi       processed — confirmed, being picked
-//   Sudah diambil      picked — waiting for the handover
+//   Dikemas            packed — waiting for the handover
 //   Sudah diserahkan   shipping — handed to the courier
 //   Retur              return + return_completed — on their way back, and accepted (the-warehouse-list-has-a-returns-tab)
 //   Semua              not a status — no narrowing, for looking an old order up
 //
-// "Sedang diambil" and "Dikemas" are gone with the statuses that held them: being picked is processed,
-// and packed is picked.
+// "Sedang diambil" is gone with the status that held it: being picked is processed. Packed (Dikemas) is the status
+// again since 00057 (the-picked-status-is-renamed-packed-inside-too).
 export interface WarehouseTab {
   id: string;
   labelKey: string;
@@ -28,7 +28,7 @@ export interface WarehouseTab {
 export const WAREHOUSE_TABS: WarehouseTab[] = [
   { id: "toConfirm", labelKey: "warehouseOrders.tab.toConfirm", status: OrderStatus.PENDING },
   { id: "confirm", labelKey: "orders.step.confirm", status: OrderStatus.PROCESSED },
-  { id: "picked", labelKey: "orders.step.picked", status: OrderStatus.PICKED },
+  { id: "packed", labelKey: "orders.step.packed", status: OrderStatus.PACKED },
   { id: "handover", labelKey: "orders.step.handover", status: OrderStatus.SHIPPING },
   // THE RETURNS ADDRESSED TO THIS WAREHOUSE — the ones it shipped and the ones its sellers send back to it as their
   // configured return warehouse; the server's scope decides which (orderReaders).

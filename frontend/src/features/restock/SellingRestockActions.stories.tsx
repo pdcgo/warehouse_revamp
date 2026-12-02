@@ -44,4 +44,5 @@ export const AcceptedHasNone: Story = {
   },
 };
 
-export const AsAMenu: Story = { args: { variant: "menu" } };
+// The list's row menu (#208) is the page's right-click menu now (SellingRestockRowMenu); a phone header draws the acts as icons.
+export const AsAPhoneHeader: Story = { args: { variant: "compact" } };

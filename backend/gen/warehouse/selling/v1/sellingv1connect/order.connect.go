@@ -91,6 +91,9 @@ const (
 	// OrderServiceOrderPrintByIdsProcedure is the fully-qualified name of the OrderService's
 	// OrderPrintByIds RPC.
 	OrderServiceOrderPrintByIdsProcedure = "/warehouse.selling.v1.OrderService/OrderPrintByIds"
+	// OrderServiceOrderRefsByIdsProcedure is the fully-qualified name of the OrderService's
+	// OrderRefsByIds RPC.
+	OrderServiceOrderRefsByIdsProcedure = "/warehouse.selling.v1.OrderService/OrderRefsByIds"
 	// OrderServiceOrderTagListProcedure is the fully-qualified name of the OrderService's OrderTagList
 	// RPC.
 	OrderServiceOrderTagListProcedure = "/warehouse.selling.v1.OrderService/OrderTagList"
@@ -129,15 +132,15 @@ type OrderServiceClient interface {
 	OrderList(context.Context, *connect.Request[v1.OrderListRequest]) (*connect.Response[v1.OrderListResponse], error)
 	OrderDetail(context.Context, *connect.Request[v1.OrderDetailRequest]) (*connect.Response[v1.OrderDetailResponse], error)
 	// Cancel: PENDING -> CANCEL (terminal), and only the SELLING team (who-may-cancel-a-pending-order). The
-	// warehouse hands a processed or picked order back to PENDING first. It returns the stock, publishes
+	// warehouse hands a processed or packed order back to PENDING first. It returns the stock, publishes
 	// OrderCancelled and cancels the sale, which is why it is not one of OrderStatusChange's plain moves.
 	OrderCancel(context.Context, *connect.Request[v1.OrderCancelRequest]) (*connect.Response[v1.OrderCancelResponse], error)
 	// EVERY PLAIN MOVE of the status diagram (one-status-change-for-every-plain-move): the warehouse's
-	// confirm, pick, hand back and handover, and customer service's shipped, completed, problem, lost and
+	// confirm, pack, hand back and handover, and customer service's shipped, completed, problem, lost and
 	// forced return. The server holds the table of who may make which move. Many orders at once — a
 	// handover scan of 30 parcels is one call, with a result per order.
 	//
-	//	pending → processed → picked → shipping → shipped → completed
+	//	pending → processed → packed → shipping → shipped → completed
 	//	shipping / shipped / problem / completed → return · shipped / problem / return → lost
 	//
 	// Cancel and the return accept do more than move a status, so they keep their own RPCs (OrderCancel,
@@ -163,13 +166,13 @@ type OrderServiceClient interface {
 	// Never edited and never deleted — a correction is a new note.
 	OrderNoteCreate(context.Context, *connect.Request[v1.OrderNoteCreateRequest]) (*connect.Response[v1.OrderNoteCreateResponse], error)
 	// EDIT RESI (the-seller-edits-the-resi-until-handover): the selling team replaces the tracking number, the label
-	// file, or both, while the parcel is still in the building — pending, processed, picked. From shipping on the
+	// file, or both, while the parcel is still in the building — pending, processed, packed. From shipping on the
 	// courier has scanned the number, so it is refused. Each edit leaves a note row naming the old and the new.
 	OrderReceiptUpdate(context.Context, *connect.Request[v1.OrderReceiptUpdateRequest]) (*connect.Response[v1.OrderReceiptUpdateResponse], error)
 	// FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day): the selling team moves an order filed under
 	// the wrong shop to another shop of the SAME team and marketplace (a-shops-marketplace-and-team-are-fixed) that the
-	// caller may write (a-write-needs-a-grant-or-a-manager), in any status from handover on — shipping, shipped, problem,
-	// completed, return, return_completed, lost; an order before handover, or cancelled, is refused. A note row names the
+	// caller may write (a-write-needs-a-grant-or-a-manager), in EVERY status — pending through lost, a cancelled order
+	// included (the owner's "C", 2026-12-01); no status is refused. A note row names the
 	// old and the new shop; OrderShopChanged moves the order's settlement account to the new shop, so that shop's
 	// statement imports, and the order metrics count the move on the day of the fix — the old shop −1, the new +1 — never
 	// re-filing a past day.
@@ -230,6 +233,11 @@ type OrderServiceClient interface {
 	// reads one order; OrderPickLines carries no label. So the chosen orders are read here at once instead of one
 	// OrderDetail each.
 	OrderPrintByIds(context.Context, *connect.Request[v1.OrderPrintByIdsRequest]) (*connect.Response[v1.OrderPrintByIdsResponse], error)
+	// THE SETTLEMENT LIST'S REFS (the-settlement-list-reads-each-orders-ref-and-shop): the marketplace reference of each
+	// order on one page of the settlement list, in ONE call per page. Selling owns the ref; settlement never stores a copy,
+	// so the list always reads its current value. Asked by the same roles as OrderSettlementList, for the caller's own
+	// orders only.
+	OrderRefsByIds(context.Context, *connect.Request[v1.OrderRefsByIdsRequest]) (*connect.Response[v1.OrderRefsByIdsResponse], error)
 	// ── ORDER TAGS (backlog #100, orders-have-their-own-tag-list; messages in order_tag.proto) ─────────────────────────
 	//
 	// The orders' OWN tag list — apart from the restocks' — one for every team, system and custom tags.
@@ -395,6 +403,13 @@ func NewOrderServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		orderRefsByIds: connect.NewClient[v1.OrderRefsByIdsRequest, v1.OrderRefsByIdsResponse](
+			httpClient,
+			baseURL+OrderServiceOrderRefsByIdsProcedure,
+			connect.WithSchema(orderServiceMethods.ByName("OrderRefsByIds")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		orderTagList: connect.NewClient[v1.OrderTagListRequest, v1.OrderTagListResponse](
 			httpClient,
 			baseURL+OrderServiceOrderTagListProcedure,
@@ -482,6 +497,7 @@ type orderServiceClient struct {
 	orderLabels               *connect.Client[v1.OrderLabelsRequest, v1.OrderLabelsResponse]
 	orderPickLines            *connect.Client[v1.OrderPickLinesRequest, v1.OrderPickLinesResponse]
 	orderPrintByIds           *connect.Client[v1.OrderPrintByIdsRequest, v1.OrderPrintByIdsResponse]
+	orderRefsByIds            *connect.Client[v1.OrderRefsByIdsRequest, v1.OrderRefsByIdsResponse]
 	orderTagList              *connect.Client[v1.OrderTagListRequest, v1.OrderTagListResponse]
 	orderTagManageList        *connect.Client[v1.OrderTagManageListRequest, v1.OrderTagManageListResponse]
 	orderTagCreate            *connect.Client[v1.OrderTagCreateRequest, v1.OrderTagCreateResponse]
@@ -594,6 +610,11 @@ func (c *orderServiceClient) OrderPrintByIds(ctx context.Context, req *connect.R
 	return c.orderPrintByIds.CallUnary(ctx, req)
 }
 
+// OrderRefsByIds calls warehouse.selling.v1.OrderService.OrderRefsByIds.
+func (c *orderServiceClient) OrderRefsByIds(ctx context.Context, req *connect.Request[v1.OrderRefsByIdsRequest]) (*connect.Response[v1.OrderRefsByIdsResponse], error) {
+	return c.orderRefsByIds.CallUnary(ctx, req)
+}
+
 // OrderTagList calls warehouse.selling.v1.OrderService.OrderTagList.
 func (c *orderServiceClient) OrderTagList(ctx context.Context, req *connect.Request[v1.OrderTagListRequest]) (*connect.Response[v1.OrderTagListResponse], error) {
 	return c.orderTagList.CallUnary(ctx, req)
@@ -650,15 +671,15 @@ type OrderServiceHandler interface {
 	OrderList(context.Context, *connect.Request[v1.OrderListRequest]) (*connect.Response[v1.OrderListResponse], error)
 	OrderDetail(context.Context, *connect.Request[v1.OrderDetailRequest]) (*connect.Response[v1.OrderDetailResponse], error)
 	// Cancel: PENDING -> CANCEL (terminal), and only the SELLING team (who-may-cancel-a-pending-order). The
-	// warehouse hands a processed or picked order back to PENDING first. It returns the stock, publishes
+	// warehouse hands a processed or packed order back to PENDING first. It returns the stock, publishes
 	// OrderCancelled and cancels the sale, which is why it is not one of OrderStatusChange's plain moves.
 	OrderCancel(context.Context, *connect.Request[v1.OrderCancelRequest]) (*connect.Response[v1.OrderCancelResponse], error)
 	// EVERY PLAIN MOVE of the status diagram (one-status-change-for-every-plain-move): the warehouse's
-	// confirm, pick, hand back and handover, and customer service's shipped, completed, problem, lost and
+	// confirm, pack, hand back and handover, and customer service's shipped, completed, problem, lost and
 	// forced return. The server holds the table of who may make which move. Many orders at once — a
 	// handover scan of 30 parcels is one call, with a result per order.
 	//
-	//	pending → processed → picked → shipping → shipped → completed
+	//	pending → processed → packed → shipping → shipped → completed
 	//	shipping / shipped / problem / completed → return · shipped / problem / return → lost
 	//
 	// Cancel and the return accept do more than move a status, so they keep their own RPCs (OrderCancel,
@@ -684,13 +705,13 @@ type OrderServiceHandler interface {
 	// Never edited and never deleted — a correction is a new note.
 	OrderNoteCreate(context.Context, *connect.Request[v1.OrderNoteCreateRequest]) (*connect.Response[v1.OrderNoteCreateResponse], error)
 	// EDIT RESI (the-seller-edits-the-resi-until-handover): the selling team replaces the tracking number, the label
-	// file, or both, while the parcel is still in the building — pending, processed, picked. From shipping on the
+	// file, or both, while the parcel is still in the building — pending, processed, packed. From shipping on the
 	// courier has scanned the number, so it is refused. Each edit leaves a note row naming the old and the new.
 	OrderReceiptUpdate(context.Context, *connect.Request[v1.OrderReceiptUpdateRequest]) (*connect.Response[v1.OrderReceiptUpdateResponse], error)
 	// FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day): the selling team moves an order filed under
 	// the wrong shop to another shop of the SAME team and marketplace (a-shops-marketplace-and-team-are-fixed) that the
-	// caller may write (a-write-needs-a-grant-or-a-manager), in any status from handover on — shipping, shipped, problem,
-	// completed, return, return_completed, lost; an order before handover, or cancelled, is refused. A note row names the
+	// caller may write (a-write-needs-a-grant-or-a-manager), in EVERY status — pending through lost, a cancelled order
+	// included (the owner's "C", 2026-12-01); no status is refused. A note row names the
 	// old and the new shop; OrderShopChanged moves the order's settlement account to the new shop, so that shop's
 	// statement imports, and the order metrics count the move on the day of the fix — the old shop −1, the new +1 — never
 	// re-filing a past day.
@@ -751,6 +772,11 @@ type OrderServiceHandler interface {
 	// reads one order; OrderPickLines carries no label. So the chosen orders are read here at once instead of one
 	// OrderDetail each.
 	OrderPrintByIds(context.Context, *connect.Request[v1.OrderPrintByIdsRequest]) (*connect.Response[v1.OrderPrintByIdsResponse], error)
+	// THE SETTLEMENT LIST'S REFS (the-settlement-list-reads-each-orders-ref-and-shop): the marketplace reference of each
+	// order on one page of the settlement list, in ONE call per page. Selling owns the ref; settlement never stores a copy,
+	// so the list always reads its current value. Asked by the same roles as OrderSettlementList, for the caller's own
+	// orders only.
+	OrderRefsByIds(context.Context, *connect.Request[v1.OrderRefsByIdsRequest]) (*connect.Response[v1.OrderRefsByIdsResponse], error)
 	// ── ORDER TAGS (backlog #100, orders-have-their-own-tag-list; messages in order_tag.proto) ─────────────────────────
 	//
 	// The orders' OWN tag list — apart from the restocks' — one for every team, system and custom tags.
@@ -912,6 +938,13 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderServiceOrderRefsByIdsHandler := connect.NewUnaryHandler(
+		OrderServiceOrderRefsByIdsProcedure,
+		svc.OrderRefsByIds,
+		connect.WithSchema(orderServiceMethods.ByName("OrderRefsByIds")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	orderServiceOrderTagListHandler := connect.NewUnaryHandler(
 		OrderServiceOrderTagListProcedure,
 		svc.OrderTagList,
@@ -1016,6 +1049,8 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 			orderServiceOrderPickLinesHandler.ServeHTTP(w, r)
 		case OrderServiceOrderPrintByIdsProcedure:
 			orderServiceOrderPrintByIdsHandler.ServeHTTP(w, r)
+		case OrderServiceOrderRefsByIdsProcedure:
+			orderServiceOrderRefsByIdsHandler.ServeHTTP(w, r)
 		case OrderServiceOrderTagListProcedure:
 			orderServiceOrderTagListHandler.ServeHTTP(w, r)
 		case OrderServiceOrderTagManageListProcedure:
@@ -1123,6 +1158,10 @@ func (UnimplementedOrderServiceHandler) OrderPickLines(context.Context, *connect
 
 func (UnimplementedOrderServiceHandler) OrderPrintByIds(context.Context, *connect.Request[v1.OrderPrintByIdsRequest]) (*connect.Response[v1.OrderPrintByIdsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderPrintByIds is not implemented"))
+}
+
+func (UnimplementedOrderServiceHandler) OrderRefsByIds(context.Context, *connect.Request[v1.OrderRefsByIdsRequest]) (*connect.Response[v1.OrderRefsByIdsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.selling.v1.OrderService.OrderRefsByIds is not implemented"))
 }
 
 func (UnimplementedOrderServiceHandler) OrderTagList(context.Context, *connect.Request[v1.OrderTagListRequest]) (*connect.Response[v1.OrderTagListResponse], error) {

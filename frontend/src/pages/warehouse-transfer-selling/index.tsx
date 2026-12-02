@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { personName } from "../../lib/users";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -15,7 +15,7 @@ import { useWarehouseTransfers } from "../../features/warehouseTransfer/queries"
 import { TRANSFER_STATUS_TABS, transferTab } from "../../features/warehouseTransfer/statusTabs";
 import { problemUnits } from "../../features/warehouseTransfer/summary";
 import { TransferItemsCell } from "../../features/warehouseTransfer/TransferItemsCell";
-import { SellingTransferActions } from "../../features/warehouseTransfer/SellingTransferActions";
+import { SellingTransferRowMenu, SellingTransferRowMenuDots } from "../../features/warehouseTransfer/SellingTransferActions";
 import { useIsMobile } from "../../layouts/shell";
 import { SellingTransferBlock } from "./components/SellingTransferBlock";
 import { CompactActions } from "../../components/chrome/CompactActions";
@@ -44,7 +44,8 @@ const STATUS_CODEC = oneOfCodec(TRANSFER_STATUS_TABS.map((item) => item.value));
 //     the shipping cost sits beside it, never inside (a-transfer-has-the-restocks-two-costs);
 //   - units broken or missing at B are flagged on the row — the loss is the team's
 //     (the-selling-team-bears-broken-missing-and-lost);
-//   - each row's ⋯ offers what the status allows (SellingTransferActions holds the matrix).
+//   - each row's ⋯ (a block's ⋯ sheet on a phone) offers what the status allows — no button: the
+//     next step is the warehouses' (#208; SellingTransferActions holds the matrix).
 //
 // EVERY FILTER IS SERVER-SIDE — the list is paginated, so a client-side filter would narrow one page and lie in the
 // pager.
@@ -302,81 +303,82 @@ export function WarehouseTransferSellingPage() {
                         const problems = problemUnits(transfer);
                         const createdBy = actorLabel(transfer.createdByUserId);
 
+                        const row = (
+                            <Table.Row
+                              data-testid={`transfer-row-${transfer.id}`}
+                              cursor="pointer"
+                              onClick={() => navigate(`/inventories/transfer/${transfer.id}`)}
+                            >
+                              <Table.Cell>
+                                <Stack gap="0">
+                                  <Span fontWeight="medium">#{transfer.id.toString()}</Span>
+                                  <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap">
+                                    {formatUnixDateTimeShort(transfer.createdAtUnix)}
+                                  </Span>
+                                  {/* Who opened it — with the "by Root team" badge when Root opened it from outside the
+                                      team (an-override-shows-a-platform-badge). */}
+                                  {createdBy && (
+                                    <Span
+                                      fontSize="xs"
+                                      color="fg.muted"
+                                      whiteSpace={transfer.createdByIsOverride ? "nowrap" : undefined}
+                                      data-testid={`transfer-created-by-${transfer.id}`}
+                                    >
+                                      {t("warehouseTransfer.table.by", { name: createdBy })}
+                                      {transfer.createdByIsOverride && <RootTeamBadge size="xs" ms="1.5" />}
+                                    </Span>
+                                  )}
+                                </Stack>
+                              </Table.Cell>
+                              <Table.Cell data-testid={`transfer-route-${transfer.id}`}>
+                                <HStack gap="1.5" whiteSpace="nowrap">
+                                  <Span>{warehouseName(transfer.fromWarehouseId)}</Span>
+                                  <Icon as={ArrowRight} boxSize="3" color="fg.muted" />
+                                  <Span>{warehouseName(transfer.toWarehouseId)}</Span>
+                                </HStack>
+                              </Table.Cell>
+                              <Table.Cell>
+                                <Stack gap="1" align="start">
+                                  <WarehouseTransferStatusBadge status={transfer.status} />
+                                  {problems > 0n && (
+                                    <Span fontSize="xs" color="warning.fg" data-testid={`transfer-problems-${transfer.id}`}>
+                                      {t("warehouseTransfer.table.problemUnits", { count: Number(problems) })}
+                                    </Span>
+                                  )}
+                                </Stack>
+                              </Table.Cell>
+                              <Table.Cell>
+                                <TransferItemsCell items={transfer.items} />
+                              </Table.Cell>
+                              <Table.Cell>
+                                <Stack gap="0">
+                                  <ShipmentChannelBadge
+                                    channelId={transfer.shipmentId}
+                                    channel={couriers.data?.get(transfer.shipmentId.toString())}
+                                  />
+                                  <Span fontSize="xs" color="fg.muted" data-testid={`transfer-cost-${transfer.id}`}>
+                                    {transfer.shipmentCost > 0
+                                      ? formatRupiahNumber(transfer.shipmentCost)
+                                      : t("warehouseTransfer.table.noCost")}
+                                  </Span>
+                                </Stack>
+                              </Table.Cell>
+                              <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`transfer-value-${transfer.id}`}>
+                                {formatRupiahNumber(transfer.total)}
+                              </Table.Cell>
+                              <Table.Cell textAlign="end">
+                                <SellingTransferRowMenuDots transfer={transfer} />
+                              </Table.Cell>
+                            </Table.Row>
+                        );
+
+                        // No team yet: nothing to offer, the row as it is.
+                        if (teamId === undefined) return <Fragment key={transfer.id.toString()}>{row}</Fragment>;
+
                         return (
-                          <Table.Row
-                            key={transfer.id.toString()}
-                            data-testid={`transfer-row-${transfer.id}`}
-                            cursor="pointer"
-                            _hover={{ bg: "bg.subtle" }}
-                            onClick={() => navigate(`/inventories/transfer/${transfer.id}`)}
-                          >
-                            <Table.Cell>
-                              <Stack gap="0">
-                                <Span fontWeight="medium">#{transfer.id.toString()}</Span>
-                                <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap">
-                                  {formatUnixDateTimeShort(transfer.createdAtUnix)}
-                                </Span>
-                                {/* Who opened it — with the "by Root team" badge when Root opened it from outside the
-                                    team (an-override-shows-a-platform-badge). */}
-                                {createdBy && (
-                                  <Span
-                                    fontSize="xs"
-                                    color="fg.muted"
-                                    whiteSpace={transfer.createdByIsOverride ? "nowrap" : undefined}
-                                    data-testid={`transfer-created-by-${transfer.id}`}
-                                  >
-                                    {t("warehouseTransfer.table.by", { name: createdBy })}
-                                    {transfer.createdByIsOverride && <RootTeamBadge size="xs" ms="1.5" />}
-                                  </Span>
-                                )}
-                              </Stack>
-                            </Table.Cell>
-                            <Table.Cell data-testid={`transfer-route-${transfer.id}`}>
-                              <HStack gap="1.5" whiteSpace="nowrap">
-                                <Span>{warehouseName(transfer.fromWarehouseId)}</Span>
-                                <Icon as={ArrowRight} boxSize="3" color="fg.muted" />
-                                <Span>{warehouseName(transfer.toWarehouseId)}</Span>
-                              </HStack>
-                            </Table.Cell>
-                            <Table.Cell>
-                              <Stack gap="1" align="start">
-                                <WarehouseTransferStatusBadge status={transfer.status} />
-                                {problems > 0n && (
-                                  <Span fontSize="xs" color="warning.fg" data-testid={`transfer-problems-${transfer.id}`}>
-                                    {t("warehouseTransfer.table.problemUnits", { count: Number(problems) })}
-                                  </Span>
-                                )}
-                              </Stack>
-                            </Table.Cell>
-                            <Table.Cell>
-                              <TransferItemsCell items={transfer.items} />
-                            </Table.Cell>
-                            <Table.Cell>
-                              <Stack gap="0">
-                                <ShipmentChannelBadge
-                                  channelId={transfer.shipmentId}
-                                  channel={couriers.data?.get(transfer.shipmentId.toString())}
-                                />
-                                <Span fontSize="xs" color="fg.muted" data-testid={`transfer-cost-${transfer.id}`}>
-                                  {transfer.shipmentCost > 0
-                                    ? formatRupiahNumber(transfer.shipmentCost)
-                                    : t("warehouseTransfer.table.noCost")}
-                                </Span>
-                              </Stack>
-                            </Table.Cell>
-                            <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`transfer-value-${transfer.id}`}>
-                              {formatRupiahNumber(transfer.total)}
-                            </Table.Cell>
-                            <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                              {teamId !== undefined && (
-                                <SellingTransferActions
-                                  transfer={transfer}
-                                  teamId={teamId}
-                                  variant="menu"
-                                />
-                              )}
-                            </Table.Cell>
-                          </Table.Row>
+                          <SellingTransferRowMenu key={transfer.id.toString()} transfer={transfer} teamId={teamId}>
+                            {row}
+                          </SellingTransferRowMenu>
                         );
                       })}
                     </Table.Body>

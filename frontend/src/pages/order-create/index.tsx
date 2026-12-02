@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Box, Grid, GridItem, Heading, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Alert, Box, Field, Grid, GridItem, Heading, Spinner, Stack, Text } from "@chakra-ui/react";
 import { type orderClient, rpcError } from "../../api/clients";
 import { awaitAnswer } from "../../features/orders/createAnswer";
 import { NoAnswerPanel } from "./components/NoAnswerPanel";
 import { useTeam } from "../../features/team/TeamContext";
+import { inRootTeam } from "../../features/orders/actingTeam";
+import { TeamSelect } from "../../components/teams/TeamSelect";
+import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
+import { idCodec, useUrlState } from "../../lib/urlState";
 import { useAuth } from "../../features/auth/AuthContext";
 import { useCreateOrder } from "../../features/orders/queries";
 import { useShopOptions } from "../../features/shops/queries";
@@ -17,7 +21,7 @@ import type { OrderRequest } from "./formState";
 import { useStableHandler } from "./stableHandler";
 import { useIsMobile } from "../../layouts/shell";
 import { useStockTakeQuote } from "../../features/inventory/queries";
-import { dateTimeInputToUnix, todayDateInput } from "../../lib/datetime";
+import { dateTimeInputToUnix, todayWibDateInput } from "../../lib/datetime";
 import { useProductsByIds } from "../../features/products/queries";
 import { usePresetProduct } from "../../features/products/presetProduct";
 import { cameFrom } from "../../lib/cameFrom";
@@ -91,12 +95,81 @@ function parseDraftId(raw: string | null): bigint {
 export function OrderCreatePage() {
   const { t } = useTranslation();
   const { current } = useTeam();
+  const isMobile = useIsMobile();
+  const location = useLocation();
+  // FROM THE ROOT TEAM, THE SELLING TEAM IS PICKED FIRST (root-manages-every-teams-orders-from-the-root-team). The root
+  // team holds no shops, so Root and the Administrator place an order FOR a selling team: they pick it, and the form
+  // below then works exactly as inside that team — its shops, warehouses and default warehouse, stock, cross-team
+  // owners, credit, return mapping, the duplicate-ref check, a draft's delete — with every team id it passes the picked
+  // one; each write is an override, badged *by Root team*. The pick lives in the address (`?team=`, like the list's
+  // filters — a-lists-filters-live-in-the-url), so a refresh keeps it. Inside any other team there is no picker.
+  const [pickedTeam, setPickedTeam] = useUrlState("team", 0n, idCodec);
+
+  if (!current) {
+    return (
+      <Stack gap="section">
+        <Heading size="md">{t("orders.title")}</Heading>
+        <Text color="fg.muted" data-testid="order-create-no-team">
+          {t("orders.selectTeamCreate")}
+        </Text>
+      </Stack>
+    );
+  }
+
+  if (!inRootTeam(current)) {
+    return <OrderCreateForm teamId={current.teamId} />;
+  }
+
+  // TeamSelect AS IS — the app's one team picker, narrowed to the selling teams.
+  const picker = (
+    <Field.Root required>
+      <Field.Label>
+        {t("orders.rootTeam.teamLabel")}
+        <Field.RequiredIndicator />
+      </Field.Label>
+      <Box w="full" maxW={{ md: "md" }} data-testid="order-create-team-picker">
+        <TeamSelect
+          teamType={TeamType.SELLING}
+          value={pickedTeam}
+          placeholder={t("orders.rootTeam.pickPlaceholder")}
+          showType={false}
+          onChange={setPickedTeam}
+        />
+      </Box>
+      <Field.HelperText data-testid="order-create-team-help">{t("orders.rootTeam.createHelp")}</Field.HelperText>
+    </Field.Root>
+  );
+
+  // Nothing picked: the picker alone — the form is the picked team's, so there is no form yet.
+  if (pickedTeam === 0n) {
+    return (
+      <Stack gap="section" animationStyle="enter" data-testid="order-create-pick-team">
+        <OrderCreateHeader draft={null} isMobile={isMobile} locked={false} openedFrom={cameFrom(location)} onDelete={noDraft} />
+        {picker}
+      </Stack>
+    );
+  }
+
+  // `key`: another team is another form — changing the team starts it again, empty.
+  return <OrderCreateForm key={pickedTeam.toString()} teamId={pickedTeam} teamPicker={picker} />;
+}
+
+/** The header's delete-draft handler while no team is picked — there is no draft to delete yet. */
+function noDraft() {}
+
+/**
+ * The form itself, for ONE selling team: the session's own, or — from the root team — the picked one. Every team id it
+ * passes is `teamId`. `teamPicker` is drawn under the header, so the root team's pick stays in reach above the form.
+ */
+function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: ReactNode }) {
+  const { t } = useTranslation();
   // Whose drafts the duplicate warning may link to — only the caller's own open (OrderDraftDetail narrows to the author).
   const { identity } = useAuth();
+  // …and, from the root team, the picked selling team those links carry (`&team=`), so the draft opens in that team's form.
+  const { current } = useTeam();
+  const draftLinkTeam = inRootTeam(current) ? teamId : undefined;
   const navigate = useNavigate();
   const createOrder = useCreateOrder();
-
-  const teamId = current?.teamId;
 
   // ── A DRAFT IS FINISHED HERE (owner: *"order draft detail page itu dilebur dengan order create"*,
   // `the-draft-opens-in-the-order-form`) ─────────────────────────────────────────────────────────────
@@ -327,8 +400,8 @@ export function OrderCreatePage() {
 
   const teamName = (id: bigint) => teamNames.get(id.toString()) ?? `#${id.toString()}`;
 
-  // Past the `!current` guard below the team is always known; the `?? 0n` is for the TYPE, and the
-  // cards take a plain bigint because none of them has anything to say about "no team yet".
+  // The team is always known here — the page's own, or the one the root team picked (OrderCreatePage); the cards take
+  // a plain bigint because none of them has anything to say about "no team yet".
   const cardTeamId = teamId ?? 0n;
 
   // The lines, the bundles and the items-or-bundles switch are the form's actions (formState.ts): a pick RECONCILES
@@ -580,7 +653,8 @@ export function OrderCreatePage() {
       // Trimmed like the ref; the server trims it again, so spaces alone are none on either side.
       buyerUsername: buyerUsername.trim(),
       // WHEN THE BUYER ORDERED — required (platform-created-at-is-required-at-finalize), which `canSave` already
-      // holds the form to — and the marketplace's ship-by time, optional. Local time, to the minute.
+      // holds the form to — and the marketplace's ship-by time, optional. Jakarta time, to the minute: a typed 15:00 is
+      // 15:00 WIB, the same second whatever the viewer's zone (a-table-date-is-short-and-every-time-is-wib, #169).
       platformCreatedAtUnix: dateTimeInputToUnix(orderDate),
       platformShipmentDeadlineUnix: dateTimeInputToUnix(deadline),
       // ⚠ `allLines`, so a bundle's products are really ordered. The GROUPING is what is not
@@ -725,19 +799,10 @@ export function OrderCreatePage() {
   // one on every key.
   const addressHint = useMemo(() => (draft ? <DraftAddressText address={draft.address} /> : undefined), [draft]);
   // Today, read on every render as the calendars always read it — equal all day, so it renders nothing; the first
-  // render after midnight hands the two calendars the new day (components/memoCards.ts, ExtraInfoCard).
-  const today = todayDateInput();
-
-  if (!current) {
-    return (
-      <Stack gap="section">
-        <Heading size="md">{t("orders.title")}</Heading>
-        <Text color="fg.muted" data-testid="order-create-no-team">
-          {t("orders.selectTeamCreate")}
-        </Text>
-      </Stack>
-    );
-  }
+  // render after midnight hands the two calendars the new day (components/memoCards.ts, ExtraInfoCard). JAKARTA's today
+  // (a-table-date-is-short-and-every-time-is-wib, #169) — the order date's ceiling is the warehouse's day, not the
+  // viewer's: a laptop on UTC still reads yesterday until 07:00 WIB, a CS in Makassar tomorrow from 23:00 WIB.
+  const today = todayWibDateInput();
 
   return (
     // No `maxW`: the page fills the content area, the way the list pages do. A two-column grid wants
@@ -751,6 +816,8 @@ export function OrderCreatePage() {
         openedFrom={openedFrom}
         onDelete={onDeleteDraft}
       />
+
+      {teamPicker}
 
       {error && (
         <Text color="error.fg" data-testid="order-create-error">
@@ -1006,6 +1073,7 @@ export function OrderCreatePage() {
       <DuplicateRefDialog
         finding={duplicate}
         selfUserId={identity?.identityId}
+        pickedTeamId={draftLinkTeam}
         placing={saving}
         onGoBack={onDuplicateGoBack}
         onCreateAnyway={onCreateAnyway}
@@ -1017,6 +1085,7 @@ export function OrderCreatePage() {
         retry
         finding={retry}
         selfUserId={identity?.identityId}
+        pickedTeamId={draftLinkTeam}
         placing={saving}
         onGoBack={goBackFromRetry}
         onDismiss={onRetryDismiss}

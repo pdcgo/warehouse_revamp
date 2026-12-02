@@ -30,13 +30,13 @@ import { AnalyticPage } from "./index";
 // complete and resolve "recorded in analytic metric" — and completed is counted as a STATUS MOVE, a count, no money
 // (lost-is-a-metric-and-completed-is-not, its 2026-11-18 🔄 line). ONE metric, *Order status moves*, with one count per
 // status an order moved to (the-order-metric-ids-name-what-moved): a resolve (problem → completed) is a Completed, a
-// picked order handed back is a Back to pending. Each move on its own day (a-fact-counts-on-the-day-it-happened), with
+// packed order handed back is a Back to pending. Each move on its own day (a-fact-counts-on-the-day-it-happened), with
 // the five's filters and groups (the-four-group-by-team-shop-warehouse-user-and-time), Created by the order's creator
 // (a-metrics-user-is-the-orders-creator), a warehouse reading the orders it ships and every count of them
 // (a-warehouse-reads-the-orders-it-ships, a-warehouse-sees-no-seller-money).
 //
 // The sample: Toko Melati's (12) orders, shipped by Gudang Pusat (11), created by Ani, Budi and Eko — each placed order
-// confirmed that day, one in twenty handed back to pending and confirmed the next, picked, handed over, shipped, then
+// confirmed that day, one in twenty handed back to pending and confirmed the next, packed, handed over, shipped, then
 // completed or a problem (most resolved to completed — each resolve a Completed and a Disputes resolved).
 
 const MOVES = ORDER_MOVES_METRIC.metricId;
@@ -142,7 +142,7 @@ export const TheMovesAreUnderOrder: Story = {
     await expect(def.fields.map((f) => [f.name, f.kind, f.warehouseHidden])).toEqual([
       ["confirmed_count", "count", false],
       ["back_to_pending_count", "count", false],
-      ["picked_count", "count", false],
+      ["packed_count", "count", false],
       ["handed_over_count", "count", false],
       ["shipped_count", "count", false],
       ["problem_count", "count", false],
@@ -220,7 +220,7 @@ export const MovesByDay: Story = {
 };
 
 // EACH MOVE ON ITS OWN DAY — the sample's first three days beside the served Orders created: every order placed on the
-// 1st is confirmed that day, but none is picked, shipped or completed yet — those count on the days they happen.
+// 1st is confirmed that day, but none is packed, shipped or completed yet — those count on the days they happen.
 export const EachMoveOnItsOwnDay: Story = {
   name: "Each move on its own day",
   render: () => <FirstDays />,
@@ -230,8 +230,8 @@ export const EachMoveOnItsOwnDay: Story = {
     await expect(rowKeys(canvas)).toEqual(["2025-01-01", "2025-01-02", "2025-01-03"]);
     await waitFor(() => expect(cell(canvas, "2025-01-01", "created_count")).toBeGreaterThan(0));
     await expect(cell(canvas, "2025-01-01", "confirmed_count")).toBe(cell(canvas, "2025-01-01", "created_count"));
-    for (const field of ["picked_count", "handed_over_count", "shipped_count"]) await expect(cell(canvas, "2025-01-01", field)).toBe(0);
-    await expect(cell(canvas, "2025-01-02", "picked_count")).toBeGreaterThan(0);
+    for (const field of ["packed_count", "handed_over_count", "shipped_count"]) await expect(cell(canvas, "2025-01-01", field)).toBe(0);
+    await expect(cell(canvas, "2025-01-02", "packed_count")).toBeGreaterThan(0);
     await expect(headline(canvas, "completed_count")).toBe(0);
     await expect(headline(canvas, "problem_count")).toBe(0);
     await expect(headline(canvas, "disputes_resolved_count")).toBe(0);

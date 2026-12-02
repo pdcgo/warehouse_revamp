@@ -30,7 +30,7 @@ import (
 // ⚠ SHARED — TestPerf_OrderStatusChange and TestPerf_OrderCreatorList seed with this too, and lean on its
 // explicit ids. TestPerf_OrderStat itself seeds perfStatOrderRows below.
 func perfOrderRows(n int, shopIDs []uint64) []selling_service_models.Order {
-	statuses := []string{"pending", "processed", "picked", "shipping", "shipped", "completed", "problem", "lost", "return", "return_completed", "cancel"}
+	statuses := []string{"pending", "processed", "packed", "shipping", "shipped", "completed", "problem", "lost", "return", "return_completed", "cancel"}
 
 	rows := make([]selling_service_models.Order, 0, n)
 
@@ -65,7 +65,7 @@ const (
 	perfStatOtherOrders        = 10_000
 )
 
-var perfStatStatuses = []string{"pending", "processed", "picked", "shipping", "shipped", "completed", "problem", "lost", "return", "return_completed", "cancel"}
+var perfStatStatuses = []string{"pending", "processed", "packed", "shipping", "shipped", "completed", "problem", "lost", "return", "return_completed", "cancel"}
 
 var perfStatNames = []string{"Budi", "Siti", "Agus", "Dewi", "Rina", "Joko"}
 

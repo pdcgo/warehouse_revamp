@@ -13,10 +13,6 @@ import { EmptyHint } from "../../../components/feedback/EmptyHint";
 import { ActorName } from "../../../components/entity/ActorName";
 import { ViaExpenses } from "./ViaExpenses";
 
-// A ROW LIGHTS UP UNDER THE POINTER (owner: *"hoverable juga"*, `a-statement-row-lights-up`) — as the report's table
-// does: set on every cell, by Chakra's `_hover`, which a story can drive with `data-hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 // The account's statement — newest first, in the order `balance_after` runs (the-log-says-balance-after).
 //
 // Each row says WHY in words (the-description-names-the-cause), and WHICH WAY it came in: a row a listener
@@ -78,7 +74,7 @@ export function AccountLogTable({
                 cursor="pointer"
                 tabIndex={0}
                 aria-haspopup="dialog"
-                css={{ ...LIGHTS_UP, _active: { "& > td": { bg: "bg.muted" } } }}
+                css={{ _active: { "& > td": { bg: "bg.muted" } } }}
                 onClick={() => setOpened(log)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -130,7 +126,7 @@ export function AccountLogTable({
             const byHand = BY_HAND.has(log.changeType);
 
             return (
-              <Table.Row key={log.id.toString()} css={LIGHTS_UP} data-testid={`account-log-row-${log.id}`}>
+              <Table.Row key={log.id.toString()} data-testid={`account-log-row-${log.id}`}>
                 <Table.Cell whiteSpace="nowrap">
                   <Text fontSize="sm">{occurred}</Text>
                   {recorded !== occurred && (

@@ -31,11 +31,6 @@ import { useCanWrite } from "../team/TeamContext";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-// A ROW LIGHTS UP under the pointer, every cell of it (owner, on the Toko and Produk tabs: *"toko dan produk hoverable"*,
-// `a-supplier-tab-row-lights-up`). On the cells, so the whole width turns; Chakra's `_hover` honours `data-hover`, which
-// is how a story drives it.
-export const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 // A channel's link, opened in a new tab — or a dash, since the link is optional.
 function ChannelLink({ uri }: { uri: string }) {
   if (!uri) {
@@ -278,7 +273,7 @@ export function ChannelBrowser({
 
         <Table.Body>
           {channels.map((ch) => (
-            <Table.Row key={ch.id.toString()} data-testid={`channel-row-${ch.id}`} css={LIGHTS_UP}>
+            <Table.Row key={ch.id.toString()} data-testid={`channel-row-${ch.id}`}>
               <Table.Cell>
                 <ChannelName channel={ch} />
               </Table.Cell>

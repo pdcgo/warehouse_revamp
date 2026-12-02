@@ -14,7 +14,7 @@ import { CourierCounts } from "./CourierCounts";
 
 // HANDING PARCELS TO THE COURIER, ONE SCAN AT A TIME (owner — `scanning-is-the-crews-hands`).
 //
-// Only a Sudah diambil (picked) order may be handed over; the end state is Sudah diserahkan (shipping).
+// Only a Dikemas (packed) order may be handed over; the end state is Sudah diserahkan (shipping).
 //
 //   Ambil massal OFF  every good scan is handed over at once
 //   Ambil massal ON   scans collect into the list; one button hands them over together
@@ -133,7 +133,7 @@ export function HandoverScanDialog({
       return;
     }
 
-    if (order.status !== OrderStatus.PICKED) {
+    if (order.status !== OrderStatus.PACKED) {
       beep("wrong");
       const step = stepOfStatus(order.status);
       setEntries((prev) => [

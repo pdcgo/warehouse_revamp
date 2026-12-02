@@ -29,6 +29,11 @@
 //   missing-reship-units-are-not-offered-again       a cancelled reship's noted units are `not_found` — off the choices
 //                                                    and the create's cap (the most any one note named of a line).
 //
+//   custom-shipments-have-their-own-tag-list         (#193) the ten tag RPCs — customShipmentTagScenario.ts plays the
+//                                                    parcels' own list; every parcel answer carries its `tags`, the
+//                                                    list's `tag_ids` is ANY of (outbound and inbound alike); a tag
+//                                                    write from a team that is neither side (root's too) is NotFound.
+//
 // WRITEABLE: a parcel made in one step is on the list in the next. preview.tsx resets it in its `beforeEach`.
 
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
@@ -74,6 +79,20 @@ import {
   setInboundResi,
 } from "./restockResolutionScenario";
 import { putProblemTags } from "./restockTagScenario";
+import {
+  carriesAnyTag,
+  createTag,
+  customShipmentTagScenario,
+  deleteTag,
+  listTags,
+  manageTags,
+  refuseUnlessRole,
+  renameTag,
+  resetCustomShipmentTagScenario,
+  setTag,
+  tagsOnWire,
+} from "./customShipmentTagScenario";
+import { CustomShipmentTagType } from "../src/gen/warehouse/inventory/v1/custom_shipment_tag_pb";
 
 let rows: ParcelRow[] = [];
 let restocks: ReshipRestockRow[] = [];
@@ -86,6 +105,7 @@ export function resetCustomShipmentStub() {
   shelves = parcelShelves();
   nextLog = 9000n;
   resetCustomShipmentScenario();
+  resetCustomShipmentTagScenario();
 }
 
 resetCustomShipmentStub();
@@ -167,6 +187,8 @@ function answer(rpc: string, row: ParcelRow, teamId: bigint, withLogs: boolean) 
         }))
       : [],
     goodsMissing: openNote(row),
+    // #193 — the parcel's tags, on the list's rows and every single-parcel answer (both sides read them whole).
+    tags: tagsOnWire(row.id),
     createdByUserId: row.createdByUserId,
     createdAtUnix: row.createdAtUnix,
     pickedByUserId: row.pickedByUserId,
@@ -289,6 +311,20 @@ export function goodsMissingForStory(
 const rupiah = (n: number) => `Rp ${new Intl.NumberFormat("id-ID").format(n)}`;
 
 /** A row the team holds as `side`, locked — anything else is NotFound, as `lockCustomShipment`. */
+/** An inbound parcel's wire answer with its tags (#193) — restockResolutionScenario's shape, the tags added here. */
+const inboundTagged = (p: Parameters<typeof inboundWire>[0], teamId: bigint) => ({ ...inboundWire(p, teamId), tags: tagsOnWire(p.id) });
+
+/**
+ * A tag write's parcel (#193): the caller's team must be one of its two sides — the owning selling team or its warehouse
+ * (the one it ships from or, inbound, comes to); any other team, the root team included, is NotFound.
+ */
+function tagSide(parcelId: bigint, teamId: bigint) {
+  const row = rows.find((r) => r.id === parcelId);
+  const coming = row ? undefined : inboundById(parcelId);
+  const sides = row ?? coming;
+  if (!sides || teamId === ROOT_TEAM || (sides.teamId !== teamId && sides.warehouseId !== teamId)) throw notFound();
+}
+
 function mine(id: bigint, teamId: bigint, side: "owner" | "warehouse"): ParcelRow {
   const row = rows.find((r) => r.id === id);
   if (!row || (side === "owner" ? row.teamId !== teamId : row.warehouseId !== teamId)) throw notFound();
@@ -304,13 +340,17 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
 
     // The direction (#101): unasked, the selling team and root read both ways, a warehouse what it ships; INBOUND asks
     // for the parcels coming in (restockResolutionScenario.ts), OUTBOUND leaves them out.
-    const inbound = inboundForList(req.teamId, typeOf(req.teamId) === TeamType.WAREHOUSE, f).map((p) => ({ id: p.id, inbound: p }));
+    customShipmentTagScenario.listTagIds.push([...(f?.tagIds ?? [])]);
+    const inbound = inboundForList(req.teamId, typeOf(req.teamId) === TeamType.WAREHOUSE, f)
+      .filter((p) => carriesAnyTag(p.id, f?.tagIds))
+      .map((p) => ({ id: p.id, inbound: p }));
     const outbound = rows
       .filter(() => f?.direction !== D.INBOUND)
       .filter((r) => sideOf(r, req.teamId) !== null)
       .filter((r) => !f?.status || r.status === f.status)
       .filter((r) => !f?.kind || r.kind === f.kind)
       .filter((r) => !f?.warehouseId || r.warehouseId === f.warehouseId)
+      .filter((r) => carriesAnyTag(r.id, f?.tagIds))
       .filter(
         (r) =>
           needle === "" ||
@@ -323,7 +363,9 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
     const { rows: window, pageInfo } = pageOf(matched, req.page);
 
     return {
-      customShipments: window.map((m) => ("inbound" in m ? inboundWire(m.inbound, req.teamId) : answer("CustomShipmentList", m.outbound, req.teamId, false))),
+      customShipments: window.map((m) =>
+        "inbound" in m ? inboundTagged(m.inbound, req.teamId) : answer("CustomShipmentList", m.outbound, req.teamId, false),
+      ),
       pageInfo,
     };
   },
@@ -333,7 +375,7 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
     const row = rows.find((r) => r.id === req.id);
     // An inbound parcel (#101), as either side reads it.
     const coming = inboundById(req.id);
-    if (!row && coming && inboundSideOf(coming, req.teamId) !== null) return { customShipment: inboundWire(coming, req.teamId) };
+    if (!row && coming && inboundSideOf(coming, req.teamId) !== null) return { customShipment: inboundTagged(coming, req.teamId) };
     if (!row || sideOf(row, req.teamId) === null) throw notFound();
 
     return { customShipment: answer("CustomShipmentDetail", row, req.teamId, true) };
@@ -657,6 +699,60 @@ export const customShipmentService: Partial<ServiceImpl<typeof CustomShipmentSer
     row.handedOverAtUnix = nowUnix();
 
     return { customShipment: answer("CustomShipmentHandover", row, req.teamId, true) };
+  },
+
+  // ── THE PARCELS' OWN TAG LIST (backlog #193) — customShipmentTagScenario.ts plays the rules. ──
+  customShipmentTagList(req) {
+    return listTags(req.q, req.page);
+  },
+
+  customShipmentTagManageList(req) {
+    refuseUnlessRole(true);
+    return manageTags(req.q, req.page);
+  },
+
+  customShipmentTagCreate(req) {
+    refuseUnlessRole(false);
+    return createTag(req.name, CustomShipmentTagType.CUSTOM);
+  },
+
+  customShipmentTagSystemCreate(req) {
+    refuseUnlessRole(true);
+    return createTag(req.name, CustomShipmentTagType.SYSTEM);
+  },
+
+  customShipmentTagRename(req) {
+    refuseUnlessRole(true);
+    return renameTag(req.tagId, req.name);
+  },
+
+  customShipmentTagDelete(req) {
+    refuseUnlessRole(true);
+    return deleteTag(req.tagId);
+  },
+
+  customShipmentTagAdd(req) {
+    refuseUnlessRole(false);
+    tagSide(req.customShipmentId, req.teamId);
+    return setTag(req.teamId, req.customShipmentId, req.tagId, false, true);
+  },
+
+  customShipmentTagRemove(req) {
+    refuseUnlessRole(false);
+    tagSide(req.customShipmentId, req.teamId);
+    return setTag(req.teamId, req.customShipmentId, req.tagId, false, false);
+  },
+
+  customShipmentSystemTagAdd(req) {
+    refuseUnlessRole(true);
+    tagSide(req.customShipmentId, req.teamId);
+    return setTag(req.teamId, req.customShipmentId, req.tagId, true, true);
+  },
+
+  customShipmentSystemTagRemove(req) {
+    refuseUnlessRole(true);
+    tagSide(req.customShipmentId, req.teamId);
+    return setTag(req.teamId, req.customShipmentId, req.tagId, true, false);
   },
 };
 

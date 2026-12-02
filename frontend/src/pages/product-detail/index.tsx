@@ -26,6 +26,7 @@ import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { useScopedPath } from "../../features/team/RootTeamScope";
 import { useTeams } from "../../features/teams/queries";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import {
@@ -240,6 +241,9 @@ function parseProductId(raw: string | undefined): bigint {
 export function ProductDetailPage() {
   const { productId } = useParams();
   const navigate = useNavigate();
+  // Every link of the page keeps the root team's pick (`?team=`) — its back arrow, Ubah, the archive after a delete, Buat
+  // Pesanan (the root team's order form reads the same pick) — and is exactly as written in any other team.
+  const to = useScopedPath();
   // This page, handed to the form it opens — so the form's Back and Save return here (the-form-returns-where-it-was-opened).
   const location = useLocation();
   const { current } = useTeam();
@@ -323,7 +327,7 @@ export function ProductDetailPage() {
     try {
       await deleteProduct.mutateAsync({ teamId, productId: target.id });
       toaster.create({ type: "success", title: t("products.toast.deleted", { productCode: target.productCode }) });
-      navigate("/products/archived");
+      navigate(to("/products/archived"));
     } catch (err) {
       toaster.create({ type: "error", title: t("products.toast.deleteFailed"), description: rpcError(err) });
     }
@@ -432,7 +436,7 @@ export function ProductDetailPage() {
           variant="ghost"
           alignSelf="flex-start"
           data-testid="product-detail-back"
-          onClick={() => navigate("/products")}
+          onClick={() => navigate(to("/products"))}
         >
           <Icon as={ArrowLeft} boxSize="4" />
           {t("products.backToProducts")}
@@ -459,7 +463,7 @@ export function ProductDetailPage() {
   const lensStock = activityQuery.data?.stock;
   // The product's total in transit, beside Dikirim in the highlight — always, as useStockFigures' row.
   const totalInTransit = totalStock?.inTransitQty;
-  const openEdit = () => navigate(`/products/${product.id}/edit`, { state: fromHere(location) });
+  const openEdit = () => navigate(to(`/products/${product.id}/edit`), { state: fromHere(location) });
 
   /** A section card, keyed by its entry in `sections.ts` — its id, icon and title come from there. */
   const section = (key: ProductSectionKey, children: ReactNode, marks?: ReactNode) => {
@@ -550,7 +554,7 @@ export function ProductDetailPage() {
         prefix="product-detail"
         backLabel={t("products.backToProducts")}
         // An archived product goes back to the archive it was opened from (the-archive-is-a-page-of-its-own).
-        onBack={() => navigate(archived ? "/products/archived" : "/products")}
+        onBack={() => navigate(to(archived ? "/products/archived" : "/products"))}
         name={product.name}
         titleRef={stick.title}
         sku={product.productCode}
@@ -576,8 +580,11 @@ export function ProductDetailPage() {
   const noStock = totalStock !== undefined && totalStock.readyQty === 0n;
   const openOrder = () => setStarting("order");
   const openRestock = () => setStarting("restock");
+  // From the root team's pick, Buat Pesanan and Restok open the root team's order and restock forms ON the picked team —
+  // each form keeps its selling team in the same `?team=` (root-manages-every-teams-orders-from-the-root-team,
+  // a-root-restock-picks-the-selling-team); inside a team `to` leaves the link as it was.
   const continueTo = (kind: StartKind, warehouse: bigint, quantity: number) =>
-    navigate((kind === "order" ? orderFormFor : restockFormFor)(product!.id, warehouse, quantity), {
+    navigate(to(kind === "order" ? orderFormFor(product!.id, warehouse, quantity) : restockFormFor(product!.id, warehouse, quantity)), {
       state: fromHere(location),
     });
 

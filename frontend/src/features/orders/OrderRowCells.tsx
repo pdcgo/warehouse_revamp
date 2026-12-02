@@ -66,6 +66,16 @@ function Nothing({ testId }: { testId?: string }) {
 }
 
 /**
+ * AN ORDER WITH NO MARKETPLACE REFERENCE, as this list's row reads it — the em-dash, never a blank and never our own id:
+ * only an order placed before the ref was required has none (an-order-ref-is-required-by-the-rpc). Exported for the
+ * other lists that name an order by its ref — the settlement list (the-settlement-list-reads-each-orders-ref-and-shop) —
+ * so such an order reads the same on each.
+ */
+export function OrderRefNone() {
+  return <Nothing testId="order-ref-none" />;
+}
+
+/**
  * THE MARKETPLACE'S NAME FOR THE ORDER, and where it has got to.
  *
  * ⚠ THE STATUS LIVES HERE (owner: *"status di bawah order_id"*), not in a column of its own. It had one
@@ -91,7 +101,7 @@ export function OrderRefCell({
   return (
     <Stack gap="0.5" minW="0" align="start">
       {value === "" ? (
-        <Nothing testId="order-ref-none" />
+        <OrderRefNone />
       ) : (
         <CopyText value={value} testId="order-ref" />
       )}
@@ -147,18 +157,24 @@ export function ReceiptCell({ code, channelId }: { code?: string; channelId?: bi
 export function OwnerCell({
   shop,
   team,
+  shopAction,
 }: {
   /** Resolved shop, for a selling team's list. `undefined` when the reader is not one. */
   shop?: { name?: string; marketplace?: Marketplace; shopId?: bigint };
   /** Resolved team, for every other reader. */
   team?: { teamName?: string; teamType?: TeamType; teamId?: bigint };
+  /**
+   * A small action on the shop's badge line (ShopItem `badgeAction`) — the seller's Pesanan row's ✎
+   * (an-orders-shop-is-fixed-from-the-list-row). Unset — every other caller, the drafts list included — the cell is as before.
+   */
+  shopAction?: ReactNode;
 }) {
   if (team) {
     return <TeamItem team={team} />;
   }
 
   if (shop) {
-    return <ShopItem shop={shop} />;
+    return <ShopItem shop={shop} badgeAction={shopAction} />;
   }
 
   return <Nothing testId="order-owner-none" />;
@@ -461,7 +477,7 @@ export function ShopRefCell({
         )}
         {mark}
       </Flex>
-      {ref === "" ? <Nothing testId="order-ref-none" /> : <CopyText value={ref} fontSize="xs" testId="order-ref" />}
+      {ref === "" ? <OrderRefNone /> : <CopyText value={ref} fontSize="xs" testId="order-ref" />}
     </Stack>
   );
 }

@@ -59,6 +59,7 @@ import { mockOutboundTrail } from "./shipmentMock";
 import { ShipmentLeg } from "./components/ShipmentLeg";
 import { OrderReferences } from "./components/OrderReferences";
 import { NotesSection, noteWriter } from "./components/NotesSection";
+import { actingTeamFor } from "../../features/orders/actingTeam";
 import { Rail } from "./components/Rail";
 import { StageStepper } from "./components/StageStepper";
 import { SummaryTiles } from "./components/SummaryTiles";
@@ -129,6 +130,10 @@ export function SellerOrderDetailPage() {
   const query = useOrder({ teamId, orderId: id });
   const order = query.data ?? null;
   const loading = query.isPending && id !== 0n;
+  // THE TEAM ITS ACTIONS ARE SENT AS — this team's own; from the ROOT team, the order's selling team, so Root's and the
+  // Administrator's moves, Edit Resi, Ganti toko and notes land on the order as that team's, each an override
+  // (root-manages-every-teams-orders-from-the-root-team). The page still READS as the root team, which reads every order.
+  const actingTeam = order ? actingTeamFor(current, order) : undefined;
 
   // The people on the timeline AND in Catatan — a note is a timeline row too (a-note-is-a-timeline-row), so one
   // lookup names both. The ids come from the rows; the order itself records no actor at all.
@@ -270,7 +275,7 @@ export function SellerOrderDetailPage() {
           <Fact label={t("orders.marketplace")}>
             {shop ? <MarketplaceBadge marketplace={shop.marketplace} size="sm" /> : undefined}
           </Fact>
-          {/* THE SHOP IT IS FILED UNDER — and, from the order's handover on, the fix of a wrong one beside it
+          {/* THE SHOP IT IS FILED UNDER — and, in every status, the fix of a wrong one beside it
               (an-orders-shop-is-fixed-and-counted-on-the-day). */}
           <Fact label={t("orders.shop")}>
             {shop ? (
@@ -278,7 +283,7 @@ export function SellerOrderDetailPage() {
                 <Text fontSize="sm" data-testid="order-shop-name">
                   {shop.name}
                 </Text>
-                <ChangeShopAction teamId={teamId} order={order} />
+                <ChangeShopAction teamId={actingTeam} order={order} />
               </Flex>
             ) : undefined}
           </Fact>
@@ -314,7 +319,7 @@ export function SellerOrderDetailPage() {
     >
       <NotesSection
         key={order.id.toString()}
-        teamId={noteWriter(teamId, order)}
+        teamId={noteWriter(actingTeam, order)}
         orderId={order.id}
         logs={order.timelineLogs}
         actors={actors.data}
@@ -438,7 +443,19 @@ export function SellerOrderDetailPage() {
             return {
               key: log.id.toString(),
               testId: `order-timeline-${timelineSlug(log)}`,
-              title: t(timelineTitleKey(log, steps.indexOf(log))),
+              // PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a mark*): the move
+              // made without the item scan reads *Dikemas · dipaksa, tanpa scan · oleh <who>*.
+              title: log.forced ? (
+                <>
+                  {t(timelineTitleKey(log, steps.indexOf(log)))}
+                  <span data-testid={`order-timeline-${timelineSlug(log)}-forced`}>
+                    {" · "}
+                    {who ? t("orders.timeline.forced", { who }) : t("orders.timeline.forcedNoActor")}
+                  </span>
+                </>
+              ) : (
+                t(timelineTitleKey(log, steps.indexOf(log)))
+              ),
               // When · from · who · note — the person drawn by the shared ActorName, so a row Root or the System
               // Administrator wrote from outside the team carries the "by Root team" badge (an-override-shows-a-platform-badge).
               meta: who ? (
@@ -534,6 +551,8 @@ export function SellerOrderDetailPage() {
         bare
         orderId={order.id}
         shopId={order.shopId}
+        // From the root team the ledger is read and posted as this team (actingTeamFor, inside the tab).
+        orderTeamId={order.teamId}
         orderRef={order.orderExternalRefId || String(order.id)}
         // The SAME total sistem the money section shows, so the ledger's margins and the page's agree.
         totalBeli={orderSpend(productCost, fees ?? 0, !anyCostMissing && fees !== null) ?? undefined}
@@ -602,7 +621,7 @@ export function SellerOrderDetailPage() {
                 phone, `⋯` alone. */}
             <Flex gap="1" align="center">
               <OrderActionBar
-                teamId={teamId}
+                teamId={actingTeam}
                 orderId={order.id}
                 stage={stage?.id}
                 warehouseId={order.warehouseId}

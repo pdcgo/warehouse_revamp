@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fromHere } from "../../../lib/cameFrom";
-import { Badge, Box, Button, Flex, HStack, Icon, Portal, SimpleGrid, Stack, Table, Text, Tooltip } from "@chakra-ui/react";
-import { Archive, Package, Pencil, Plus, RotateCcw, SearchX, Trash2 } from "lucide-react";
+import { Badge, Box, Button, Flex, Icon, Portal, SimpleGrid, Stack, Table, Text, Tooltip } from "@chakra-ui/react";
+import { Archive, Lock, Package, Pencil, Plus, RotateCcw, SearchX, Trash2 } from "lucide-react";
 import { rpcError } from "../../../api/clients";
 import type { Product } from "../../../gen/warehouse/product/v1/product_pb";
 import { ProductStatus } from "../../../gen/warehouse/product/v1/product_pb";
@@ -13,6 +13,7 @@ import { EmptyHint } from "../../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../../components/feedback/RefreshOverlay";
 import { GrowingPager } from "../../../components/chrome/GrowingPager";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../../components/chrome/RowMenu";
 import { SortableHeader, type SortState } from "../../../components/chrome/SortableHeader";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import { toaster } from "../../../components/feedback/Toaster";
@@ -33,13 +34,11 @@ import { PRESSABLE } from "../../../lib/motion";
 import { ProductLockControl } from "../../../features/products/ProductLock";
 import { QUIET_SALE_DAYS, STALE_STOCK_DAYS, daysAgo } from "../../../features/products/stockAge";
 import { useCanWrite } from "../../../features/team/TeamContext";
+import { useScopedPath } from "../../../features/team/RootTeamScope";
 import { tagsOfProduct } from "../../../features/products/tags/productTags";
 import { RestockTagChips } from "../../../features/restock/RestockTagChips";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up); Chakra's `_hover` honours `data-hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 // Which list this table is: a team's own catalogue, live or archived. A warehouse's Products is not this table — it is
 // what the warehouse holds (WarehouseStockList, a-warehouses-products-is-what-it-holds).
@@ -420,6 +419,8 @@ export function ProductsTable({
   tagIds = [],
 }: ProductsTableProps) {
   const navigate = useNavigate();
+  // A row's links keep the root team's pick (`?team=`) — and are exactly as written in any other team.
+  const to = useScopedPath();
   // The list as it stands — handed to the form, so its Back returns here with the filters kept (the-form-returns-where-it-was-opened).
   const location = useLocation();
   const { t } = useTranslation();
@@ -466,6 +467,10 @@ export function ProductsTable({
   const restoreProduct = useUnarchiveProduct();
   const deleteProduct = useDeleteProduct();
   const setLock = useSetProductLock();
+  // Which product's lock editor is open (its row menu's Ubah Kunci), and which act waits on its confirm — both mounted
+  // beside the rows, never inside a row's button.
+  const [lockEditing, setLockEditing] = useState<bigint | null>(null);
+  const [confirming, setConfirming] = useState<{ kind: "archive" | "delete"; product: Product } | null>(null);
 
   // THE TAGS ride on the rows (`ProductRowItem.tags`, the owning team's list — products-have-their-own-tag-list), and the
   // Tag filter narrows on the server inside the list's one count and page, so the pager counts the narrowed list.
@@ -560,7 +565,7 @@ export function ProductsTable({
 
   function openRow(product: Product) {
     if (opens) {
-      navigate(`/products/${product.id}`);
+      navigate(to(`/products/${product.id}`));
     }
   }
 
@@ -596,70 +601,51 @@ export function ProductsTable({
         totalReady={warehouseId === 0n ? stockOf(product)?.readyQty : undefined}
         editable={mode === "active" && writable}
         onSave={(fields) => saveLock(product, fields)}
+        // Opened from the row's menu (Ubah Kunci) — the cell reads as plain text, no ✎ in it.
+        editing={{ open: lockEditing === product.id, onOpenChange: (open) => setLockEditing(open ? product.id : null) }}
         testId={`lock-${product.productCode}`}
       />
     );
   }
 
-  // EACH ACTION A LABELLED BUTTON WITH ITS ICON (an-action-button-carries-its-icon) — the same on a row and at a phone
-  // block's foot.
-  function actions(product: Product) {
-    if (!writable) return null;
+  // A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208): a product has no
+  // status step, so the row keeps no button. A live product: Ubah, Ubah Kunci (the lock's editor — the Kunci cell reads as
+  // plain text, no ✎ in it), then Arsipkan (risky: red, last, after a rule); an archived one: Keluarkan dari Arsip, then
+  // Hapus (red). On a desktop they open from the row's ⋯ (a right-click is the browser's own), on a phone from the
+  // block's ⋯ as a bottom sheet. None while the admin team monitors the team — no menu, no ⋯.
+  //
+  //   ┌ Produk SL-03-ANG-002 ┐
+  //   │ ✎ Ubah               │   the product's form
+  //   │ 🔒 Ubah Kunci         │   the lock's popover under the Kunci cell (a modal on a phone)
+  //   │ ──────────────────── │
+  //   │ 🗄 Arsipkan           │   its confirm
+  //   └──────────────────────┘
+  function menuItems(product: Product): RowMenuItem[] {
+    if (!writable) return [];
+    const code = product.productCode;
 
-    return (
-      <HStack justify="end" gap="1.5">
-        {mode === "active" && (
-          <>
-            <Button
-              size="xs"
-              variant="outline"
-              data-testid={`edit-${product.productCode}`}
-              onClick={() => navigate(`/products/${product.id}/edit`, { state: fromHere(location) })}
-            >
-              <Icon as={Pencil} boxSize="4" />
-              {t("products.edit")}
-            </Button>
+    if (isArchived) {
+      return [
+        { id: "restore", label: t("products.restore"), icon: RotateCcw, testId: `restore-${code}`, onSelect: () => void restore(product) },
+        // DELETE confirms: it cannot be undone. Refused for a product with any history.
+        { id: "delete", label: t("products.delete"), icon: Trash2, testId: `delete-${code}`, danger: true, onSelect: () => setConfirming({ kind: "delete", product }) },
+      ];
+    }
 
-            <ConfirmDialog
-              title={t("products.archiveDialog.title")}
-              message={t("products.archiveDialog.message", { productCode: product.productCode })}
-              confirmLabel={t("products.archiveDialog.confirmLabel")}
-              onConfirm={() => archive(product)}
-              trigger={
-                <Button size="xs" variant="outline" colorPalette="error" data-testid={`archive-${product.productCode}`}>
-                  <Icon as={Archive} boxSize="4" />
-                  {t("products.archive")}
-                </Button>
-              }
-            />
-          </>
-        )}
-
-        {isArchived && (
-          <>
-            <Button size="xs" variant="outline" data-testid={`restore-${product.productCode}`} onClick={() => restore(product)}>
-              <Icon as={RotateCcw} boxSize="4" />
-              {t("products.restore")}
-            </Button>
-
-            {/* DELETE confirms: it cannot be undone. Refused for a product with any history. */}
-            <ConfirmDialog
-              title={t("products.deleteDialog.title")}
-              message={t("products.deleteDialog.message", { productCode: product.productCode })}
-              confirmLabel={t("products.deleteDialog.confirmLabel")}
-              onConfirm={() => remove(product)}
-              trigger={
-                <Button size="xs" variant="outline" colorPalette="error" data-testid={`delete-${product.productCode}`}>
-                  <Icon as={Trash2} boxSize="4" />
-                  {t("products.delete")}
-                </Button>
-              }
-            />
-          </>
-        )}
-      </HStack>
-    );
+    return [
+      {
+        id: "edit",
+        label: t("products.edit"),
+        icon: Pencil,
+        testId: `edit-${code}`,
+        onSelect: () => navigate(to(`/products/${product.id}/edit`), { state: fromHere(location) }),
+      },
+      { id: "lock", label: t("products.lock.edit"), icon: Lock, testId: `edit-lock-${code}`, onSelect: () => setLockEditing(product.id) },
+      { id: "archive", label: t("products.archive"), icon: Archive, testId: `archive-${code}`, danger: true, onSelect: () => setConfirming({ kind: "archive", product }) },
+    ];
   }
+
+  const menuTitle = (product: Product) => t("products.rowMenuTitle", { code: product.productCode });
 
   function list() {
     if (products.length === 0 && !error) {
@@ -773,12 +759,17 @@ export function ProductsTable({
                 </Fact>
               </SimpleGrid>
 
-              {/* THE FOOT: the lock, then the actions — the lock on Ubah's left (owner: *"di mobile kunci di kiri edit dan
-                  jadi modal"*, a-phone-edits-the-lock-in-a-modal), its editor a modal on a phone. A press here does
-                  not open the product. */}
+              {/* THE FOOT: the lock, then the row's ⋯ — its menu as a bottom sheet; Ubah Kunci there opens the lock's editor
+                  as a modal (a-phone-edits-the-lock-in-a-modal). A press here does not open the product. */}
               <Flex justify="flex-end" align="center" gap="1.5" wrap="wrap" onClick={(e) => e.stopPropagation()}>
                 {lockControl(product)}
-                {actions(product)}
+                <RowMenuButton
+                  title={menuTitle(product)}
+                  items={menuItems(product)}
+                  label={t("products.table.actions")}
+                  testId={`product-actions-${product.productCode}`}
+                  menuTestId={`product-row-menu-${product.productCode}`}
+                />
               </Flex>
             </Stack>
           ))}
@@ -845,60 +836,64 @@ export function ProductsTable({
 
           <Table.Body>
             {products.map((product) => (
-              <Table.Row
+              <RowMenu
                 key={product.id.toString()}
-                data-testid={`product-row-${product.productCode}`}
-                cursor={opens ? "pointer" : undefined}
-                css={LIGHTS_UP}
-                onClick={() => openRow(product)}
+                title={menuTitle(product)}
+                items={menuItems(product)}
+                testId={`product-row-menu-${product.productCode}`}
               >
-                <Table.Cell>{productItem(product)}</Table.Cell>
-                <Table.Cell data-testid={`product-tags-cell-${product.productCode}`}>
-                  <RestockTagChips tags={tagsOfProduct(product)} testId={`product-row-tags-${product.productCode}`} />
-                </Table.Cell>
+                <Table.Row
+                  data-testid={`product-row-${product.productCode}`}
+                  cursor={opens ? "pointer" : undefined}
+                  onClick={() => openRow(product)}
+                >
+                  <Table.Cell>{productItem(product)}</Table.Cell>
+                  <Table.Cell data-testid={`product-tags-cell-${product.productCode}`}>
+                    <RestockTagChips tags={tagsOfProduct(product)} testId={`product-row-tags-${product.productCode}`} />
+                  </Table.Cell>
 
-                <Table.Cell textAlign="end" data-testid={`cross-${product.productCode}`}>
-                  <CrossCell markupBps={product.crossMarkupBps} />
-                </Table.Cell>
-                <Table.Cell textAlign="end">
-                  <CostCell stock={stockOf(product)} markupBps={product.crossMarkupBps} productCode={product.productCode} />
-                </Table.Cell>
-                {/* The lock's popover must not also open the row. */}
-                <Table.Cell onClick={(e) => e.stopPropagation()}>{lockControl(product)}</Table.Cell>
-                <Table.Cell textAlign="end">
-                  <ReadyCell
-                    qty={stockOf(product)?.readyQty}
-                    value={stockOf(product)?.readyValue}
-                    lastOrderUnix={activityOf(product)?.lastOrderUnix}
-                    productCode={product.productCode}
-                  />
-                </Table.Cell>
-                <Table.Cell textAlign="end">
-                  <OngoingCell
-                    qty={stockOf(product)?.ongoingQty}
-                    value={stockOf(product)?.ongoingValueEst}
-                    lastRestockUnix={stockOf(product)?.lastRestockUnix}
-                    productCode={product.productCode}
-                  />
-                </Table.Cell>
-                {inTransitColumn && (
+                  <Table.Cell textAlign="end" data-testid={`cross-${product.productCode}`}>
+                    <CrossCell markupBps={product.crossMarkupBps} />
+                  </Table.Cell>
                   <Table.Cell textAlign="end">
-                    <InTransitCell
-                      qty={stockOf(product)?.inTransitQty}
-                      value={stockOf(product)?.inTransitValue}
+                    <CostCell stock={stockOf(product)} markupBps={product.crossMarkupBps} productCode={product.productCode} />
+                  </Table.Cell>
+                  {/* The lock as plain text — its editor opens from the row's menu, a popover under this cell. */}
+                  <Table.Cell>{lockControl(product)}</Table.Cell>
+                  <Table.Cell textAlign="end">
+                    <ReadyCell
+                      qty={stockOf(product)?.readyQty}
+                      value={stockOf(product)?.readyValue}
+                      lastOrderUnix={activityOf(product)?.lastOrderUnix}
                       productCode={product.productCode}
                     />
                   </Table.Cell>
-                )}
-                <Table.Cell data-testid={`stock-age-${product.productCode}`}>
-                  <StockAgeCell unix={stockOf(product)?.oldestBatchUnix} />
-                </Table.Cell>
-
-                {/* Row-action clicks must not bubble to the row's navigate. */}
-                <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                  {actions(product)}
-                </Table.Cell>
-              </Table.Row>
+                  <Table.Cell textAlign="end">
+                    <OngoingCell
+                      qty={stockOf(product)?.ongoingQty}
+                      value={stockOf(product)?.ongoingValueEst}
+                      lastRestockUnix={stockOf(product)?.lastRestockUnix}
+                      productCode={product.productCode}
+                    />
+                  </Table.Cell>
+                  {inTransitColumn && (
+                    <Table.Cell textAlign="end">
+                      <InTransitCell
+                        qty={stockOf(product)?.inTransitQty}
+                        value={stockOf(product)?.inTransitValue}
+                        productCode={product.productCode}
+                      />
+                    </Table.Cell>
+                  )}
+                  <Table.Cell data-testid={`stock-age-${product.productCode}`}>
+                    <StockAgeCell unix={stockOf(product)?.oldestBatchUnix} />
+                  </Table.Cell>
+                  {/* The row's ⋯ — its menu under it (nothing drawn while the team is monitored). */}
+                  <Table.Cell textAlign="end">
+                    <RowMenuDots label={t("products.table.actions")} testId={`product-actions-${product.productCode}`} />
+                  </Table.Cell>
+                </Table.Row>
+              </RowMenu>
             ))}
           </Table.Body>
         </Table.Root>
@@ -938,6 +933,32 @@ export function ProductsTable({
         }}
         testId="products-pager"
       />
+
+      {/* ARCHIVE and DELETE confirm — opened from a row's menu, mounted here beside the list. */}
+      {confirming?.kind === "archive" && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setConfirming(null);
+          }}
+          title={t("products.archiveDialog.title")}
+          message={t("products.archiveDialog.message", { productCode: confirming.product.productCode })}
+          confirmLabel={t("products.archiveDialog.confirmLabel")}
+          onConfirm={() => archive(confirming.product)}
+        />
+      )}
+      {confirming?.kind === "delete" && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setConfirming(null);
+          }}
+          title={t("products.deleteDialog.title")}
+          message={t("products.deleteDialog.message", { productCode: confirming.product.productCode })}
+          confirmLabel={t("products.deleteDialog.confirmLabel")}
+          onConfirm={() => remove(confirming.product)}
+        />
+      )}
     </Stack>
   );
 }

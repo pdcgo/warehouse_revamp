@@ -25,6 +25,10 @@ import { type FigureRangePicks, NO_FIGURE_RANGES } from "./SupplierRangeFilter";
 // team's live supplier. The owning team's NAME is not something supplier_service knows — it holds a team id —
 // so it is resolved through team_service's TeamByIds, sharing the teams cache (teamsByIdsQuery).
 //
+// The restock form's supplier popup reads the same page in two halves, one per tab
+// (the-supplier-popup-has-my-supplier-and-other-supplier-tabs): `scope` OWN for My Supplier, OTHER_TEAMS for Other
+// Supplier. Absent = EVERY_TEAM, Discover's.
+//
 // ⚠ So the search does NOT reach the team's name. `q` matches the supplier's name, address and contact and
 // its live stores' names, on the server; the team is picked instead, as `owner_team_id`
 // (discover-filters-by-the-team-that-keeps-it).
@@ -43,6 +47,8 @@ export interface DiscoverSupplier extends OwnedSupplier {
 export interface DiscoverQuery {
   /** Matched against the supplier's name, address and contact, and its live stores' names. */
   q: string;
+  /** Whose suppliers: absent = `EVERY_TEAM` (Discover); the restock popup's tabs ask `OWN` and `OTHER_TEAMS`. */
+  scope?: SupplierListScope;
   /** `UNSPECIFIED` = any; otherwise suppliers with at least one live store of this type. */
   channelType: Marketplace;
   /** The team that keeps the supplier; `0n` = any team. */
@@ -82,6 +88,7 @@ export type DiscoverPage = { suppliers: DiscoverSupplier[]; totalItems: number }
 
 export async function fetchDiscoverPage(client: QueryClient, teamId: bigint, query: DiscoverQuery): Promise<DiscoverPage> {
   const { q, channelType, ownerTeamId, page, pageSize } = query;
+  const scope = query.scope ?? SupplierListScope.EVERY_TEAM;
   const ranges = query.ranges ?? NO_FIGURE_RANGES;
   const warehouseId = query.warehouseId ?? 0n;
 
@@ -89,7 +96,7 @@ export async function fetchDiscoverPage(client: QueryClient, teamId: bigint, que
     teamId,
     filter: {
       q,
-      scope: SupplierListScope.EVERY_TEAM,
+      scope,
       channelType,
       ownerTeamId,
       // Narrowed on the server, before the page (the-range-pills-are-a-fixed-set, the-warehouse-filters-before-the-team).
@@ -117,10 +124,14 @@ export async function fetchDiscoverPage(client: QueryClient, teamId: bigint, que
 /**
  * `rereadOnReturn` — while a page comes back EMPTY, it is read again when the person returns to the tab: the restock
  * form's supplier popup, with nothing to list, sends them to make a supplier in a new tab, and it must be listed on
- * return (the-supplier-popup-points-to-create-supplier-when-none-exists, a-helper-link-opens-a-new-tab).
+ * return (the-supplier-popup-points-to-create-supplier-when-none-exists, a-helper-link-opens-a-new-tab). A function is
+ * asked at that moment as well — the popup's two tabs re-read only while BOTH are empty.
  */
-export function useDiscoverSuppliers(args: { teamId: bigint | undefined; rereadOnReturn?: boolean } & DiscoverQuery) {
+export function useDiscoverSuppliers(
+  args: { teamId: bigint | undefined; rereadOnReturn?: boolean | (() => boolean) } & DiscoverQuery,
+) {
   const { teamId, q, channelType, ownerTeamId, page, pageSize, rereadOnReturn = false } = args;
+  const scope = args.scope ?? SupplierListScope.EVERY_TEAM;
   const ranges = args.ranges ?? NO_FIGURE_RANGES;
   const warehouseId = args.warehouseId ?? 0n;
   const client = useQueryClient();
@@ -132,6 +143,7 @@ export function useDiscoverSuppliers(args: { teamId: bigint | undefined; rereadO
     // request is authorised in, and two callers must never share a cached answer.
     queryKey: key.suppliers(teamId, {
       discover: true,
+      scope,
       q,
       channelType,
       ownerTeamId: ownerTeamId.toString(),
@@ -143,9 +155,15 @@ export function useDiscoverSuppliers(args: { teamId: bigint | undefined; rereadO
     }),
     enabled: teamId !== undefined,
     ...(rereadOnReturn
-      ? { refetchOnWindowFocus: rereadOnReturnWhileEmpty((found: DiscoverPage) => found.suppliers.length === 0) }
+      ? {
+          refetchOnWindowFocus: rereadOnReturnWhileEmpty(
+            (found: DiscoverPage) =>
+              found.suppliers.length === 0 && (typeof rereadOnReturn === "function" ? rereadOnReturn() : true),
+          ),
+        }
       : {}),
-    queryFn: () => fetchDiscoverPage(client, teamId!, { q, channelType, ownerTeamId, ranges, warehouseId, page, pageSize }),
+    queryFn: () =>
+      fetchDiscoverPage(client, teamId!, { q, scope, channelType, ownerTeamId, ranges, warehouseId, page, pageSize }),
   });
 }
 

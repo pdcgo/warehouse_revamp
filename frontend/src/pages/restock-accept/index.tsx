@@ -390,7 +390,7 @@ export function RestockAcceptPage() {
   // in the lines.
   const infoColumn = (
     <Stack gap="section" minW="0" data-testid="accept-info">
-      <AcceptSummary request={request} narrow={wide} />
+      <AcceptSummary request={request} teamId={teamId} narrow={wide} />
       <Card.Root data-jump="charge" scrollMarginTop="calc(var(--accept-header-h, 0px) + 1rem)" css={FLASH_ON_LANDING}>
         <Card.Body>
           <ChargeSection

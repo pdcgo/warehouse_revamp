@@ -105,8 +105,6 @@ export const TandaiTibaInIndonesian: Story = {
   },
 };
 
-export const AsARow: Story = { args: { variant: "row", transfer: storyTransfer(602n) } };
-
 // Shipping records the label (the-sender-enters-the-courier-at-ship) and moves the transfer on.
 export const ShipRecordsTheLabel: Story = {
   args: { transfer: storyTransfer(602n) },

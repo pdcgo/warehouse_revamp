@@ -47,6 +47,22 @@ export const Column: Story = {
   },
 };
 
+// The lit item is marked by a line on its LEFT edge only — never a box round it
+// (a-lit-section-nav-item-is-a-left-line-only). An unlit item keeps the edge, clear.
+const CLEAR = "rgba(0, 0, 0, 0)";
+
+export const TheLitItemIsALeftLineOnly: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const lit = getComputedStyle(canvas.getByTestId("section-nav-info"));
+
+    await expect(lit.borderLeftWidth).toBe("2px");
+    await expect(lit.borderLeftColor).not.toBe(CLEAR);
+    await expect([lit.borderTopColor, lit.borderRightColor, lit.borderBottomColor]).toEqual([CLEAR, CLEAR, CLEAR]);
+    await expect(getComputedStyle(canvas.getByTestId("section-nav-price")).borderLeftColor).toBe(CLEAR);
+  },
+};
+
 // A phone: a strip of chips, the lit one solid.
 export const Chips: Story = {
   args: { compact: true },

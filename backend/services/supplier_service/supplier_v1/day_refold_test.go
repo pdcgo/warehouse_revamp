@@ -59,6 +59,32 @@ func supplierRefold(
 	return result
 }
 
+// restockRefoldDB opens the test transaction of a restock RE-FOLD test, holding the report's table lock FIRST (backlog
+// #237). `go test ./...` runs every package's tests at once on one database, each one transaction held to its end, and
+// another package's test folds live accepts there (app_development's restock acceptance, tools/san's warehouse
+// backfill): its fold holds ROW EXCLUSIVE on supplier_product_daily_reports, then upserts `figures_live_since`. A test
+// here that folded first holds that very row, and its re-fold's LOCK TABLE then waits on the other's ROW EXCLUSIVE while
+// the other waits on the row — 40P01 (day_refold_deadlock_race_test.go). Production never holds a fold's rows when it
+// asks for that lock (each fold commits on its own); a test does, so it asks FIRST, holding nothing yet: from then on
+// no other transaction writes the report, and this one only ever waited.
+func restockRefoldDB(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	db := san_testdb.DB(t)
+
+	err := lockRestockReport(db)
+	if err != nil {
+		t.Fatalf("lock the restock report first: %v", err)
+	}
+
+	return db
+}
+
+// lockRestockReport is restockRefoldDB's first statement: the re-fold's own table lock, taken before any row.
+func lockRestockReport(db *gorm.DB) error {
+	return db.Exec(`LOCK TABLE supplier_product_daily_reports IN SHARE ROW EXCLUSIVE MODE`).Error
+}
+
 // rowVersions is the ctid of every row of a supplier's day — any UPDATE moves it (the test is one transaction, so
 // `last_updated` cannot tell).
 func rowVersions(t *testing.T, db *gorm.DB, table, day string, supplier uint64) map[string]string {
@@ -149,7 +175,7 @@ func checkSaleRow(t *testing.T, db *gorm.DB, name, day string, supplier uint64, 
 // accept the same day; and a stray row. The re-fold counts both accepts, removes the stray, leaves the other supplier
 // alone and claims the lost accept — whose late redelivery then folds nothing. A second run changes nothing.
 func TestDayRefold_Restock_ALostAcceptIsRebuiltAndClaimed(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := restockRefoldDB(t)
 	svc := newService(t, db)
 
 	folded := accept(701, sellingA, rfSupplier, rfDay, line{product: 100, ordered: 10, total: 100_000, accepted: 9, broken: 1})
@@ -214,7 +240,7 @@ VALUES (CAST(? AS date), ?, 999, ?, 5, 7)`, rfDay, rfSupplier, sellingA).Error
 // A CORRECT DAY CHANGES NOTHING — and what counts is the accept AS IT WAS FOLDED (its claim), not as the log reads it
 // today: a restock whose line was edited after its accept leaves the folded day alone.
 func TestDayRefold_Restock_ACorrectDayChangesNothing(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := restockRefoldDB(t)
 	svc := newService(t, db)
 
 	first := accept(711, sellingA, rfSupplier, rfDay, line{product: 100, ordered: 10, total: 100_000, accepted: 10})
@@ -240,7 +266,7 @@ func TestDayRefold_Restock_ACorrectDayChangesNothing(t *testing.T) {
 
 // AN ACCEPT IN FLIGHT IS LEFT TO THE FOLD: accepted ten minutes ago, its event not yet folded — not counted, not claimed.
 func TestDayRefold_Restock_LeavesAnAcceptInFlightToTheFold(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := restockRefoldDB(t)
 	svc := newService(t, db)
 
 	now := time.Now().Add(-10 * time.Minute)
@@ -263,7 +289,7 @@ func TestDayRefold_Restock_LeavesAnAcceptInFlightToTheFold(t *testing.T) {
 
 // A DRY RUN WRITES NOTHING: the lost accept is reported, neither its row nor its claim stays.
 func TestDayRefold_Restock_ADryRunWritesNothing(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := restockRefoldDB(t)
 	svc := newService(t, db)
 
 	lost := accept(731, sellingA, rfSupplier, rfDay, line{product: 100, ordered: 2, total: 20_000, accepted: 2})

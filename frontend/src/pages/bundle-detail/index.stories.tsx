@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { BERAS, GULA, bundleFixture } from "../../../.storybook/bundleFixtures";
 import { users } from "../../../.storybook/fixtures";
-import { asTeam, marker, pickTeam, routedPage } from "../../../.storybook/pageStory";
+import { asTeam, besideTheOpenSidebar, marker, pickTeam, routedPage } from "../../../.storybook/pageStory";
 import { withProductState } from "../../../.storybook/productScenario";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -218,5 +218,24 @@ export const AnotherTeamsBundle: Story = {
     await expect(await within(canvasElement).findByTestId("bundle-detail-load-error", {}, { timeout: 4000 })).toHaveTextContent(
       "Bundle not found.",
     );
+  },
+};
+
+// THE PAGE FILLS THE CANVAS (the-bundle-pages-fill-the-canvas) — at 1920 beside the open sidebar the page is as wide as
+// the room the shell gives it, never held to a cap with the right of the screen left empty.
+export const FillsTheCanvasAt1920: Story = {
+  name: "1920 beside the sidebar · fills the canvas",
+  globals: { viewport: { value: "desktop1920" } },
+  decorators: [besideTheOpenSidebar],
+  play: async ({ canvasElement }) => {
+    const canvas = await opened(canvasElement);
+    await expect(window.innerWidth).toBe(1920);
+
+    const page = canvas.getByTestId("bundle-detail-page");
+    const room = page.parentElement!;
+    const pad = getComputedStyle(room);
+    const roomWidth = room.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+    await expect(roomWidth).toBeGreaterThan(1500);
+    await expect(Math.abs(page.getBoundingClientRect().width - roomWidth)).toBeLessThan(2);
   },
 };

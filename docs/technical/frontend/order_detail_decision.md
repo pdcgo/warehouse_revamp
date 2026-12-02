@@ -18,6 +18,7 @@ each old heading there now points here.
 | [the-return-leg-waits-for-tracking](#the-return-leg-waits-for-tracking) | no return shipment record now; the invented return leg leaves the detail, and the return resi is asked again with tracking |
 | [no-withdrawal-is-typed-on-an-order](#no-withdrawal-is-typed-on-an-order) | *Edit Withdrawal* and the `withdrawal` mark go — settlement imports the payout, a typed figure would be a second record |
 | [the-two-note-limits-stay-different](#the-two-note-limits-stay-different) | the create form's note keeps 2000 characters, *Add Note* keeps 500 |
+| [the-warehouse-order-page-has-no-settlement-tab](#the-warehouse-order-page-has-no-settlement-tab) | the warehouse's order page drops its Settlement tab — Info and Timeline only, no settlement read |
 
 ## the-order-detail-is-one-page-of-sections
 
@@ -122,6 +123,8 @@ flowchart LR
 ⚠ **The e2e now reads the seller page from the root seat**: the Pending stage (`data-stage="pending"`)
 instead of the word "Placed", `order-action-cancel` instead of `order-cancel`, the `tile-mp` tile
 instead of the old total line. The warehouse fulfilment test still reads the old page, tabs and all.
+
+🔄 *(2026-12-01)* The warehouse's old tabbed page loses its Settlement tab — [the-warehouse-order-page-has-no-settlement-tab](#the-warehouse-order-page-has-no-settlement-tab).
 
 ## settlement-replaces-withdrawal-on-the-order
 
@@ -307,3 +310,29 @@ flowchart LR
 | --- | --- |
 | unchanged | both contracts as built — nothing to build |
 | the box | *Add Note* counts to 500 and stops there; the create form keeps its own cap |
+
+---
+
+## the-warehouse-order-page-has-no-settlement-tab
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-01): *"A"*, **as recommended** — asked, after backlog #186 found it: the warehouse's order page has a Settlement tab, but a warehouse's settlement read is always refused (the RPC serves selling roles and Root / the Administrator, and the account is the selling team's), so the tab says *Not settled yet* on every order, settled or not — A hide the tab on the warehouse's order page (a warehouse sees no seller money); B show the read error there; C keep *Not settled yet*.
+
+**The verdict.** The warehouse's order page (`WarehouseOrderDetail`) has **no Settlement tab**: *Info* and *Timeline* only. A warehouse never reads the seller's settlement, so the page sends no settlement read at all.
+
+```mermaid
+flowchart LR
+  W["warehouse opens /orders/:orderId"] --> P["WarehouseOrderDetail - Info, Timeline"]
+  P -.->|"no tab, no read"| S["the seller's settlement"]
+```
+
+| | |
+| --- | --- |
+| why | the money after the fact is the seller's business, the same argument as [the-two-ends-are-two-screens](warehouse_order_list_decision.md#the-two-ends-are-two-screens) and [a-warehouse-sees-no-seller-money](../../business/order/order_statistic_metric_decision.md#a-warehouse-sees-no-seller-money); and the tab could only ever say something untrue |
+| not changed | the selling team's order page and the root team's (its Settlement section, #186); the rest of the warehouse page |
+| removed | the test id `order-detail-tab-settlement` (only that page drew it) and its words `orders.detail.tab.settlement` |
+
+It amends [the-detail-preview-became-the-order-detail](#the-detail-preview-became-the-order-detail)'s *warehouse keeps the old tabbed detail, untouched*: the old page keeps its tabs, less this one.
+
+⛔ Not built — backlog #194.
+
+✅ Built 2026-12-01 (backlog #194) — `WarehouseOrderDetail.tsx` draws *Info* and *Timeline* only; `SettlementTab`'s `absentWhenRefused` (#186) is gone, so a refused read shows its error wherever the tab is drawn; the test id `order-detail-tab-settlement` and `orders.detail.tab.settlement` removed. Stories: `order-detail/stories/Money.stories.tsx` *Warehouse: no Settlement tab, no settlement read* (the tab absent, no settlement read sent; mutant killed), `Phone.stories.tsx`'s warehouse tab row reads two tabs.

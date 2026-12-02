@@ -216,7 +216,7 @@ func TestSalesFold_ASaleIsFiledUnderTheWarehouseItWasTakenFrom(t *testing.T) {
 // A day re-fold rebuilds each warehouse's rows from the claims; a claim of an event that named no warehouse takes the
 // warehouse the log's event names.
 func TestDayRefold_Restock_RebuildsEveryWarehousesRows(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := restockRefoldDB(t)
 	svc := newService(t, db)
 
 	a := inWarehouse(accept(701, sellingA, rfSupplier, rfDay, line{product: 100, ordered: 10, total: 100_000, accepted: 10}), whA)

@@ -68,7 +68,7 @@ func perfDiscoverVolume(t *testing.T, db *gorm.DB) {
 		 WHERE p.n <= 25000`,
 
 		// 20 000 restocks, one line each; one in ten still ongoing, one in ten arrived — on their way.
-		`INSERT INTO restocks (team_id, warehouse_id, status, note)
+		`INSERT INTO restocks (team_id, warehouse_id, status, payment_type)
 		 SELECT p.team_id, 9610001 + p.n % 5,
 		        CASE WHEN p.n % 10 = 0 THEN 'ongoing' WHEN p.n % 10 = 1 THEN 'arrived' ELSE 'accepted' END,
 		        'perf-discover-cards ' || p.id
@@ -76,9 +76,9 @@ func perfDiscoverVolume(t *testing.T, db *gorm.DB) {
 		 WHERE p.n <= 20000`,
 
 		`INSERT INTO restock_items (restock_id, product_id, product_code, name, count, total, price_unit)
-		 SELECT r.id, split_part(r.note, ' ', 2)::bigint, 'DC', 'line', 5, 50000, 10000
+		 SELECT r.id, split_part(r.payment_type, ' ', 2)::bigint, 'DC', 'line', 5, 50000, 10000
 		 FROM restocks r
-		 WHERE r.note LIKE 'perf-discover-cards %'`,
+		 WHERE r.payment_type LIKE 'perf-discover-cards %'`,
 	}
 
 	for _, statement := range statements {

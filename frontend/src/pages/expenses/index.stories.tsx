@@ -13,6 +13,7 @@ import {
   LAST_MONTH,
   QUIET_TEAM,
 } from "../../../.storybook/expenseFixtures";
+import { openRowSheet } from "../../components/chrome/rowMenuStory";
 import { ExpenseKind } from "../../gen/warehouse/expense/v1/expense_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { formatDayShort, todayWibDateInput } from "../../lib/datetime";
@@ -102,7 +103,7 @@ const rowOrder = (canvas: ReturnType<typeof within>) =>
     .queryAllByTestId(/^expense-row-\d+$/)
     .map((el) => el.dataset.testid);
 
-/** The row's ⋯ menu is shut — gone from the DOM, or still mounted but hidden (it portals and animates out). */
+/** The row's menu is shut — gone from the DOM, or still mounted but hidden (it portals and animates out). */
 async function menuClosed(id: string) {
   await waitFor(() => {
     const item = screen.queryByTestId(`expense-adjust-${id}`);
@@ -110,9 +111,12 @@ async function menuClosed(id: string) {
   });
 }
 
-/** Open a row's overflow menu and wait for it — the menu portals and animates in. */
+/**
+ * Open a row's menu and wait for it — the row's ⋯: a dropdown on a desktop, a bottom sheet on a phone (#208,
+ * a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). It portals and animates in.
+ */
 async function openActions(canvas: ReturnType<typeof within>, id: string) {
-  await userEvent.click(canvas.getByTestId(`expense-actions-${id}`));
+  await openRowSheet(canvas.getByTestId(`expense-actions-${id}`), `expense-menu-${id}`);
   const adjust = await screen.findByTestId(`expense-adjust-${id}`);
   await waitFor(() => expect(adjust).toBeVisible());
 }
@@ -217,6 +221,8 @@ export const AnAdjustedExpense: Story = {
     await expect(correction.getByTestId("expense-amount-504")).toHaveTextContent("+Rp 50.000");
     await expect(correction.getByText("The invoice says 850.000")).toBeInTheDocument();
     await expect(correction.queryByTestId("expense-actions-504")).toBeNull();
+    // …while its expense has one.
+    await expect(canvas.getByTestId("expense-actions-503")).toBeVisible();
     // Same day as its expense (an-adjustment-counts-on-the-day-it-fixes).
     await expect(canvas.getByTestId("expense-date-504")).toHaveTextContent(formatDayShort(`${CURRENT_MONTH}-03`));
     await expect(canvas.getByTestId("expense-date-503")).toHaveTextContent(formatDayShort(`${CURRENT_MONTH}-03`));

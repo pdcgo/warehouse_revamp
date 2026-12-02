@@ -106,7 +106,7 @@ export const TheViewIsATabKeptInTheAddress: Story = {
   },
 };
 
-/** BUKA OPENS THAT ORDER'S PICK PAGE — where its parcel is still checked item by item before Sudah diambil. */
+/** BUKA OPENS THAT ORDER'S PICK PAGE — where its parcel is still checked item by item before Dikemas. */
 export const OpenGoesToTheOrdersPickPage: Story = {
   name: "Open goes to the order's pick page",
   globals: DESKTOP,

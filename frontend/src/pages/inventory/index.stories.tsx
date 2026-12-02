@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
+import { openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/sessionScenario";
 import { warehouseStockNothingHeld } from "../../../.storybook/warehouseStockListStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -133,10 +134,9 @@ export const HeldAtZeroIsListedAndAdjusted: Story = {
     await expect(canvas.getByTestId("stock-onhand-SL-03-ANG-002")).toHaveTextContent("0");
     await expect(canvas.getByTestId("stock-onhand-SL-03-ANG-004")).toHaveTextContent("0");
 
-    await userEvent.click(canvas.getByTestId("row-actions-SL-03-ANG-002"));
-    const adjust = await screen.findByTestId("adjust-SL-03-ANG-002");
-    await waitFor(() => expect(adjust).toBeVisible());
-    await userEvent.click(adjust);
+    // Adjust opens from the row's ⋯ menu (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+    const menu = await openRowSheet(within(canvas.getByTestId("stock-row-SL-03-ANG-002")).getByTestId("row-actions-SL-03-ANG-002"), "stock-row-menu-SL-03-ANG-002");
+    await pickRowMenuItem(menu, "adjust-SL-03-ANG-002");
 
     const dialog = await screen.findByTestId("adjust-dialog");
     await expect(dialog).toHaveTextContent("Minyak Goreng Sawit 2L — Karton");

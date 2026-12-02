@@ -21,7 +21,8 @@ import type {
   SettlementType,
   SourceType,
 } from "../../pages/order-settlement/model";
-import { OrderSettlementListDataType } from "../../gen/warehouse/settlement/v1/settlement_pb";
+import { OrderSettlementListDataType, OrderSettlementListTab } from "../../gen/warehouse/settlement/v1/settlement_pb";
+import type { SettlementTab } from "../../pages/order-settlement/settlementTab";
 
 const settlementTypeOf: Record<number, SettlementType> = {
   [WireSettlementType.INITIAL_TOTAL]: "initial_total",
@@ -64,6 +65,20 @@ export function settlementRowData(): OrderSettlementListDataType[] {
   return [OrderSettlementListDataType.SETTLEMENT];
 }
 
+// The list's tab row on the wire (the-settlement-list-prototype-is-accepted): *Semua* is the unset enum, so a request
+// with no tab is every order. The server picks each tab's rows — the rule is `tabClause` in settlement_list.go.
+const WIRE_TAB: Record<SettlementTab, OrderSettlementListTab> = {
+  all: OrderSettlementListTab.UNSPECIFIED,
+  awaiting: OrderSettlementListTab.AWAITING,
+  minus: OrderSettlementListTab.MINUS,
+  plus: OrderSettlementListTab.PLUS,
+  unrecorded: OrderSettlementListTab.UNRECORDED,
+};
+
+export function wireSettlementTab(tab: SettlementTab): OrderSettlementListTab {
+  return WIRE_TAB[tab];
+}
+
 export function entryFromWire(wire: WireSettlementEntry): SettlementEntry {
   return {
     id: String(wire.id),
@@ -88,7 +103,9 @@ export function entryFromWire(wire: WireSettlementEntry): SettlementEntry {
  * never learns the marketplace's reference, and the names and cost live in selling_service.
  *
  * So they are filled from what the CALLER already has. The panel is mounted on the order detail page,
- * which holds all four; the list screen has only the order id, and shows that.
+ * which holds all four. The LIST (the-settlement-list-reads-each-orders-ref-and-shop) fills the ref and the shop's name
+ * through `settlementListKnown` below — the ref asked of selling once per page, the name from the team's shop list — and
+ * until the ref arrives (or when its read failed) a row shows the order id, as a row with nothing known does.
  */
 export function settlementFromWire(
   wire: WireOrderSettlement,
@@ -108,10 +125,42 @@ export function settlementFromWire(
   };
 }
 
-/** The list's map-slice, back into the order `ids` established. */
+/**
+ * WHAT THE SETTLEMENT LIST KNOWS OF ITS PAGE'S ORDERS beyond settlement's rows
+ * (the-settlement-list-reads-each-orders-ref-and-shop), read fresh on every load — never a copy settlement keeps:
+ *
+ *   refs        each order's marketplace ref, from selling's OrderRefsByIds for the page — `undefined` while that read
+ *               runs or after it failed, and an order it did not answer stays unknown too
+ *   shopNames   the team's shops by id — the lists the page's shop filter (ShopSelect) already reads
+ */
+export interface SettlementListNames {
+  refs?: ReadonlyMap<bigint, string>;
+  shopNames?: ReadonlyMap<bigint, string>;
+}
+
+/**
+ * One list row's `known`, for `settlementFromWire`. A ref the read answered is the row's ref — TRIMMED, and "" for an
+ * order with none, which the row then draws as the order list's own row does (`OrderRefNone`); an unknown ref is left
+ * out, so the row keeps its order id. A shop missing from the team's list names nothing: its line stays empty.
+ */
+export function settlementListKnown(
+  wire: Pick<WireOrderSettlement, "orderId" | "shopId">,
+  names: SettlementListNames,
+): Partial<Pick<OrderSettlement, "orderRef" | "shopName">> {
+  const ref = names.refs?.get(wire.orderId);
+  const shopName = names.shopNames?.get(wire.shopId);
+
+  return {
+    ...(ref === undefined ? {} : { orderRef: ref.trim() }),
+    ...(shopName === undefined ? {} : { shopName }),
+  };
+}
+
+/** The list's map-slice, back into the order `ids` established — each row named by what the list knows. */
 export function settlementsFromList(
   items: OrderSettlementListResponseItem[],
   ids: bigint[],
+  names: SettlementListNames = {},
 ): OrderSettlement[] {
   const byId = new Map<bigint, WireOrderSettlement>();
 
@@ -128,6 +177,6 @@ export function settlementsFromList(
   return ids.flatMap((id) => {
     const row = byId.get(id);
 
-    return row ? [settlementFromWire(row)] : [];
+    return row ? [settlementFromWire(row, settlementListKnown(row, names))] : [];
   });
 }

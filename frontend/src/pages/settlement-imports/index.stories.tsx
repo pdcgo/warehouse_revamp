@@ -5,6 +5,7 @@ import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/p
 import { settlementImports, shops, teams } from "../../../.storybook/fixtures";
 import { settlementImportScenario } from "../../../.storybook/settlementImportScenario";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { formatUnixDateTime } from "../../lib/datetime";
 import { SettlementImportsPage } from "./index";
 
 // ⚠ PROTOTYPE for design_accept — docs/business/settlement/settlement_importer_decision.md.
@@ -99,6 +100,19 @@ export const EveryUploadIsARow: Story = {
     await expect(row).toHaveTextContent(SHOPEE.name);
     await expect(row).toHaveTextContent(`${done!.periodFrom} – ${done!.periodTo}`);
     await waitFor(() => expect(row).toHaveTextContent("Budi Santoso"));
+  },
+};
+
+// WHEN IT WAS UPLOADED IS WIB (a-table-date-is-short-and-every-time-is-wib, backlog #169) — 09:10 WIB on 28 Sep, written
+// as the seconds, read through the app's WIB formatter on any machine. Before, the row printed the browser's own
+// `toLocaleString()`: 02:10 on a laptop on UTC, 10:10 in Makassar.
+export const TheUploadTimeIsWib: Story = {
+  name: "Upload time is WIB",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(done!.createdAt?.seconds).toBe(1_790_561_400n); // 2026-09-28T09:10:00+07:00
+    await expect(canvas.getByTestId(`import-row-${done!.id}`)).toHaveTextContent(formatUnixDateTime(1_790_561_400n));
   },
 };
 

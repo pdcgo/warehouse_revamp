@@ -50,9 +50,6 @@ const PAGE_SIZE = 20;
 
 const RANK_BY_CODEC = oneOfCodec<SupplierRankBy>(["value", "brokenRate"]);
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up); Chakra's `_hover` honours `data-hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 // SupplierReportPage — which suppliers a team restocks from most, and which of them break or lose the most on the
 // way (the-figures-are-a-statistics-tab-and-a-supplier-report). A page under Inventories, beside My Supplier and
 // Discover Supplier.
@@ -248,9 +245,6 @@ export function SupplierReportPage() {
                 key={row.supplier.id.toString()}
                 data-testid={`supplier-report-row-${row.supplier.id}`}
                 cursor={row.supplier.deleted ? undefined : "pointer"}
-                // Every row lights up, every cell (a-table-row-lights-up) — a deleted one too: it is read across even
-                // though it opens nothing.
-                css={LIGHTS_UP}
                 onClick={() => open(row)}
               >
                 <Table.Cell>

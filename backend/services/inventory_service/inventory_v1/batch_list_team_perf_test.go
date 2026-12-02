@@ -58,7 +58,7 @@ func TestPerf_BatchList_OwnerTeam(t *testing.T) {
 		 FROM inventory_transactions t WHERE t.description = 'perf-team'`,
 		// The background's restocks carry transaction 0, which makes the planner seq-scan restocks under the batch read's
 		// join; a real restock names its own transaction (batch_detail_perf_test.go does the same).
-		`UPDATE restocks SET transaction_id = id + 10000000 WHERE note = 'perf-bg'`,
+		`UPDATE restocks SET transaction_id = id + 10000000 WHERE payment_type = 'perf-bg'`,
 	}
 
 	for i, statement := range statements {

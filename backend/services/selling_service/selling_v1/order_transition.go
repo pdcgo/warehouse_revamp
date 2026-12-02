@@ -17,9 +17,9 @@ var (
 	errOrderMissing     = errors.New("order not found")
 	errAlreadyCancelled = errors.New("order is already cancelled")
 	// Only a pending order is cancelled (who-may-cancel-a-pending-order). The warehouse hands a processed
-	// or picked order back to pending first; once the courier has it, what comes back is a RETURN.
+	// or packed order back to pending first; once the courier has it, what comes back is a RETURN.
 	errOnlyPendingCancels = errors.New("only a pending order can be cancelled — " +
-		"the warehouse hands a processed or picked order back to pending first")
+		"the warehouse hands a processed or packed order back to pending first")
 )
 
 // moveSide is which end of an order may make a move: its warehouse, its selling team, or either.
@@ -53,9 +53,9 @@ var orderMoves = map[orderMove]orderMoveRule{
 	// The warehouse.
 	{orderStatusPending, orderStatusProcessed}: {by: sideWarehouse},
 	{orderStatusProcessed, orderStatusPending}: {by: sideWarehouse, needsNote: true}, // goods on no rack
-	{orderStatusProcessed, orderStatusPicked}:  {by: sideWarehouse},
-	{orderStatusPicked, orderStatusPending}:    {by: sideWarehouse, needsNote: true}, // platform cancelled, unpacked
-	{orderStatusPicked, orderStatusShipping}:   {by: sideWarehouse},                  // the handover scan
+	{orderStatusProcessed, orderStatusPacked}:  {by: sideWarehouse},
+	{orderStatusPacked, orderStatusPending}:    {by: sideWarehouse, needsNote: true}, // platform cancelled, unpacked
+	{orderStatusPacked, orderStatusShipping}:   {by: sideWarehouse},                  // the handover scan
 
 	// Customer service, from the platform.
 	{orderStatusShipping, orderStatusShipped}:  {by: sideSelling},
@@ -122,6 +122,9 @@ type timelineMove struct {
 	// The warehouse that accepted a return (the-accept-records-where-it-was-accepted) — set by the return accept alone,
 	// onto its return_completed row; 0 for every other move.
 	acceptingWarehouseID uint64
+	// PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-scanning): the move was made without the item scan —
+	// set by OrderStatusChange alone, on a `processed → packed` its rule allowed; false for every other move.
+	forced bool
 }
 
 // setOrdersStatus is setOrderStatus for a batch that all moves INTO the same status: one UPDATE and one
@@ -162,7 +165,9 @@ func setOrdersStatus(
 			IsOverride: override,
 			// 0 except on the return accept's row (00034).
 			AcceptingWarehouseID: move.acceptingWarehouseID,
-			CreatedAt:            now,
+			// true only on a Paksa Dikemas row (00058).
+			Forced:    move.forced,
+			CreatedAt: now,
 		})
 	}
 

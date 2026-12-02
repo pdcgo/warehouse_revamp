@@ -18,9 +18,6 @@ import { useTeamsByIds } from "../teams/queries";
 import type { ProductSupplierRow } from "./adapt";
 import { useProductSupplierGoods } from "./queries";
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 const PAGE_SIZE = 20;
 
 // THE PRODUCT'S SUPPLIERS — who has delivered it, AT WHICH OF THEIR STORES it was bought, how often, how much, and when
@@ -152,7 +149,6 @@ export function SuppliersSection({
         {rows.map((r, i) => (
           <Table.Row
             key={r.id.toString()}
-            css={LIGHTS_UP}
             data-testid={`pd-supplier-row-${i}`}
             data-supplier-id={r.supplierId.toString()}
             data-store-id={r.storeId.toString()}

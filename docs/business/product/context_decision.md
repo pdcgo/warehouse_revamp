@@ -745,3 +745,74 @@ its product    ABC-SHOE-42  →  XYZ-SHOE-42   tagged need_reprint_code
 ✅ Built 2026-11-27 (#151) — *the reprint* is live, and the prototype gate is gone (`features/products/tags/teamCodePrototype.tsx`, `.storybook/teamCode141Stub.ts`, `.storybook/teamCode141Story.tsx` deleted): **Cetak ulang kode (N)** on the warehouse's Products list, N riding on the list's own read (`WarehouseStockList` `reprint_waiting`), hidden at 0 and for a monitor; the **Cetak Ulang Kode** page (`/products/reprint-labels`) — one label per shelf spot with the new code's QR and SKU, the spot and its quantity, the old code beside the product, on the device's Cetak Label setup; Cetak records the print for the products the run printed whole; a monitor reads with no Cetak. The accepted stories run on the live page (`Pages/Products/ProductReprintLabels`, `Pages/Products/Products/WarehouseReprint` on `.storybook/productReprintStub.ts`).
 
 🔄 *(2026-11-28)* **The width — settled.** Owner *"A"*, as recommended: the seller's list keeps scrolling inside its box ([the-sellers-products-list-scrolls-inside-its-box-with-the-tag-column](../../technical/frontend/products_decision.md#the-sellers-products-list-scrolls-inside-its-box-with-the-tag-column)); the ⚠ above needs no fit.
+
+---
+
+## the-root-team-picks-a-selling-team-to-manage-its-products
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-11-30): *"Root can manage product other team"*, then, asked how — A (recommended) the root team gets *Produk* with a team picker: any selling team, searched like *All teams*, the same picker #177 builds for Akun and Biaya; the picked team's product list and pages with every write as inside it, badged *by Root team*; no *Root team* entry, since team 1 owns no products; B one list of every selling team's products on team 1, with a Team column and filter, *New Product* asking the team first — a new cross-team read; C the switcher stays the only way — *"it can be straight or A"*: either the straight list (B) or A. A is built: the recommended one, and the smaller.
+
+**The verdict.** Root manages a selling team's products **from the root team**, through a team picker on a new *Produk* screen.
+
+| | |
+| --- | --- |
+| where | the root team's menu gets *Produk*; its page opens with a team picker — the selling teams, searched like the switcher's *All teams* ([the-switcher-offers-every-team](../user/context_decision.md#the-switcher-offers-every-team)); no *Root team* entry — only a selling team owns products ([only-a-selling-team-owns-a-catalogue](#only-a-selling-team-owns-a-catalogue)) |
+| the picked team | its product list and product pages — create, edit, archive, restore, delete, tags — read and written exactly as inside that team; the server already lets Root and the Administrator write any team's products ([the-product-writes-drop-the-warehouse-roles](#the-product-writes-drop-the-warehouse-roles)) |
+| what Root records | where the write records who acted — a tag, a bundle — the override is stamped and badged *by Root team* ([an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)); ⚠ a product's create and edit record nobody today (no *Riwayat Produk* line but a code change), so they carry no badge until the owner decides otherwise — asked with the prototype |
+| who | ⚠ my reading — Root and the Administrator, the root team's two roles that pass every team's scope (as #177); the admin team (`TEAM_TYPE_ADMIN`) is left as it is |
+| not changed | the switcher's *All teams* still reaches a team's whole Produk menu |
+| the straight list (B) | not built — fine to the owner too; built only if he asks |
+
+⛔ Not built — backlog #179 (a Storybook prototype and its accept first, then the screens).
+
+🔄 *(2026-11-30)* **Prototype built** (backlog #179, Storybook only — [design-accept-blocks](../../development_lifecycle_decision.md#design-accept-blocks)): `Pages/Products/Products/RootTeamPrototype` and `Layouts/Prototypes/RootTeamProducts`, on stubs — the root team's *Produk* for Root and the Administrator (above Inventory; the admin team's menu unchanged), a selling-team picker in a bar that carries the *Not a member — acting as …* strip, and under it the picked team's own list, archive, product page and form, the pick in the list's address (`?team=12`). No proto, migration or live change: the menu item rides `nav.ts`'s `menuPrototype` seam (null in the app) and only the stories mount the screens. It waits on the owner's design accept; the ⛔ line above stands.
+
+🔄 *(2026-11-30)* **Prototype accepted** — owner *"A"* ([the-root-team-products-prototype-is-accepted](#the-root-team-products-prototype-is-accepted)); the ⚠ *who* row is settled as drawn (Root and the Administrator). The *Riwayat Produk* line for an edit is still open. The ⛔ line above stands until the live build.
+
+🔄 *(2026-11-30)* The ⚠ *what Root records* row — settled: a Root edit writes a *Riwayat Produk* line with the *oleh tim Root* badge ([a-root-edit-of-a-product-writes-a-riwayat-line](#a-root-edit-of-a-product-writes-a-riwayat-line)); a create is not asked and stays as the row says.
+
+✅ **Built 2026-12-01** (backlog #179 part A) — the root team's *Produk* is live for Root and the System Administrator, directly above *Inventaris* (the phone's More sheet, between *Pengiriman* and *Inventaris*; the bottom bar and the admin team's menu unchanged — `layouts/nav.ts`, the prototype seam removed). On `/products` the root team gets the scope (`features/team/RootTeamScope.tsx`, one layout route over the list, archive, product page and form; built reusable for Akun and Biaya): the *Tim penjual* picker (`TeamSelect`, selling teams), and after a pick the picked team's own screens under the *Bukan anggota tim ini — bertindak sebagai Root.* strip, in a second team context entered by id (`TeamProvider`'s `teamId`, the switcher's way into a team Root is not in) — the shell and the session's team stay the root team's. The pick rides every address (`?team=12`) through ONE helper (`useScopedPath`): the rows, *Arsip*, *Produk Baru*, the page's back arrow and *Ubah*, the form's way back and its opened-from-the-page check, and *Buat Pesanan* (the root team's order form reads the same `?team=`). ⚠ my build details: a product address with no `?team=` — or one naming a team that is not a selling team — shows the pick prompt; Root who also holds a role in the picked team acts there as that member, without the strip. No server change: a Go test through the real access interceptor lets every RPC the screens call in for Root and the Administrator with the picked team as scope and the override mark, and the real product service stamps Root's tag rows as overrides (`backend/cmd/app_development/root_team_products_test.go`). Stories: `Pages/Products/Products/RootTeam`, `Layouts/RootTeamProducts`.
+
+---
+
+## the-root-team-products-prototype-is-accepted
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-11-30): *"A"*, **as recommended** — to the design accept of backlog #179 (Storybook `Pages/Products/Products/RootTeamPrototype` and `Layouts/Prototypes/RootTeamProducts`; screenshots `01_proposed_root_sidebar_produk_and_page_before_a_pick_1440.png` … `12_admin_team_menu_unchanged_1440.png`, today's root-team menu as 13–14, in `D:/hermes/profiles/revamp_dev/accepts/179/`): *"yes, build it live as shown"*.
+
+**The verdict.** The prototype is the design to build for [the-root-team-picks-a-selling-team-to-manage-its-products](#the-root-team-picks-a-selling-team-to-manage-its-products):
+
+| part | as accepted |
+| --- | --- |
+| the menu | the root team's *Produk*, directly above *Inventaris* (desktop sidebar); on a phone in the More sheet between *Pengiriman* and *Inventaris*, the bottom bar unchanged |
+| who | Root and the System Administrator on the root team (picture 03) — the ⚠ *my reading* of the verdict's *who* row is settled; the admin team's menu stays as today (picture 12) |
+| before a pick | the page's bar carries the *Tim penjual* picker (selling teams only, searched like *All teams*), the title *Produk*, a lead line and a prompt to pick; on a phone the picker is full width over the title |
+| after a pick | the *Bukan anggota tim ini — bertindak sebagai Root.* strip carries the picker; under it the picked team's own *Produk* list exactly as inside that team (Arsip, Produk Baru, figures, filters, rows; blocks on a phone); the pick rides the address (`/products?team=12`); the shell stays the root team's |
+| inside the team | its product page and *Produk Baru* form under the same strip + picker; back returns to the same `?team=` list; a product code composes under the picked team's code (SL-01); a write (create, edit, archive, restore, delete, tags) lands in the picked team |
+| not changed | the switcher's *All teams* still reaches a team's whole Produk menu |
+
+**What it does NOT settle:** whether a product edit writes a *Riwayat Produk* line (today only a team-code change does) — the open point, mock 15, asked next. ⛔ Not built — backlog #179's live build.
+
+🔄 *(2026-11-30)* **The open point — settled.** Owner *"A"*, as recommended: a Root edit writes a *Riwayat Produk* line ([a-root-edit-of-a-product-writes-a-riwayat-line](#a-root-edit-of-a-product-writes-a-riwayat-line)). Nothing is left open for the live build.
+
+✅ **Built 2026-12-01** (backlog #179 part A) — every row of the table above as drawn: the menu, who, the bar before and after a pick, the picked team's list, product page and form under the strip with the pick in the address and back returning to the same `?team=` list, a code composed under the picked team's code, the writes landing in the picked team, and the switcher's *All teams* unchanged ([the-root-team-picks-a-selling-team-to-manage-its-products](#the-root-team-picks-a-selling-team-to-manage-its-products) carries the build's details). The prototype files are deleted; its stories are the live ones.
+
+🔄 *(2026-12-01)* *Restok* on a product page in the scope — owner *"A"*: the restock form gets the *Tim penjual* picker, set to the picked team ([a-root-restock-picks-the-selling-team](../inventory/restock_decision.md#a-root-restock-picks-the-selling-team), backlog #199).
+
+---
+
+## a-root-edit-of-a-product-writes-a-riwayat-line
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-11-30): *"A"*, **as recommended** — asked, with the MOCK `D:/hermes/profiles/revamp_dev/accepts/179/15_MOCK_open_point_option_A_riwayat_line_for_an_edit_1440.png` (Root renames *Gula Aren Cair 500ml → 1L*; the product's *Riwayat Produk* shows *Produk diubah*, the old → new name, *oleh ani* and a green *oleh tim Root* badge), whether a Root edit of a team's product shows in that team: A (recommended) an edit by Root or the Administrator writes that line, the team's own edits stay as today; B every edit writes a line, the team's own too; C no line, as today.
+
+**The verdict.** When Root or the System Administrator edits a product of a team they act in as Root ([the-root-team-picks-a-selling-team-to-manage-its-products](#the-root-team-picks-a-selling-team-to-manage-its-products)), the product's **Riwayat Produk** gets a line:
+
+| | |
+| --- | --- |
+| the line | *Produk diubah* — each field the edit changed, old → new (as the mock's name line) |
+| who | the person who saved it (*oleh ani*) and the override badge *oleh tim Root*, as every override is stamped ([an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)) |
+| the team's own edits | write no line — as today (option B, not chosen) |
+| a code change | keeps its own line, as today ([the-team-code-and-product-tags-prototype-is-accepted](#the-team-code-and-product-tags-prototype-is-accepted)) |
+
+⛔ Not built — part of backlog #179's live build.
+
+✅ **Built 2026-12-01** (backlog #179 part B) — an edit by Root or the System Administrator from outside the team writes the line: `ProductUpdate`, when the call is an override (`san_auth.IsOverride`, the one rule of [an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)), appends ONE `updated` line to the product's history (`product_logs`, product `00013`) in the edit's own transaction, and only when something changed — each changed field old → new (the code, name, category, cross markup, lock and minimum stock; the description and the pictures named only, having no short text value), the person, the override flag. `ProductLogList` serves it (`PRODUCT_LOG_KIND_UPDATED`, `changes`) and the Riwayat Produk card draws *Produk diubah*, each field old → new, *oleh* and the person's name, the green *oleh tim Root* badge, beside the code change (`Pages/Products/ProductDetail/History`). The team's own edits write none; a refused edit writes none; a code change keeps its own line. ⚠ my build details: the changes ride on the line as a JSONB array, not a child table; the lock field reads *Tidak dikunci* → *Selalu dikunci* (it is `cross_locked` alone — the minimum stock is its own field).

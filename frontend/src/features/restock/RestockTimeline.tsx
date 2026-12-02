@@ -81,7 +81,7 @@ function lookOf(log: RestockLog): { icon: LucideIcon; titleKey: string; palette?
 // THE ICON SITS AT THE MIDDLE OF ITS STEP (owner: *"riwayat iconnya kurang pas, lebih bagus di tengah"*,
 // the-timeline-is-centred-and-lines-up) — Chakra draws it at the top. The connector is a column centring it, padded at its
 // foot by the same gap the content leaves below itself, so the middle is the content's and not the gap's.
-const CENTRED = {
+export const CENTRED = {
   display: "flex",
   flexDirection: "column",
   justifyContent: "center",
@@ -90,13 +90,14 @@ const CENTRED = {
 
 // Chakra zeroes the last step's gap as a bare `0`, which no `calc()` can add to a percentage — the last step's upper half
 // came out invalid and collapsed. A length keeps the sum valid.
-const LAST_GAP = { "& > :last-child": { "--timeline-content-gap": "0px" } } as const;
+export const LAST_GAP = { "& > :last-child": { "--timeline-content-gap": "0px" } } as const;
 
 // THE LINE RUNS ICON TO ICON (owner: *"garis riwayatnya masih belum ngikut"*). Chakra's line spans a step top to bottom and
 // is hidden on the last, which fits an icon at the TOP — under a centred one it stuck out above the first icon and stopped
 // short of the last. So each step draws two halves meeting at its icon's centre ((height − gap) / 2 from its top): one up
-// to the step before, one down to the step after. The first has no upper half, the last no lower one.
-function StepLines({ first, last }: { first: boolean; last: boolean }) {
+// to the step before, one down to the step after. The first has no upper half, the last no lower one. The notes' timeline
+// (RestockNoteTimeline) draws its steps the same way, so the two read alike on the page.
+export function StepLines({ first, last }: { first: boolean; last: boolean }) {
   return (
     <>
       {!first && (

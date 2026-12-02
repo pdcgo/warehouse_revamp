@@ -10,6 +10,7 @@ import (
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	sellingv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/selling/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
 
@@ -17,7 +18,8 @@ import (
 // reads the headline: the same figures over the whole scope (the-headline-is-the-metric-grouped-by-summary).
 //
 //   - The filters scope the numbers, never the keys (the-fill-step-scopes-its-numbers-by-the-filters): every asked key
-//     comes back for every asked metric, one with nothing in the scope all zero — never missing.
+//     comes back for every asked metric, one with nothing in the scope all zero — never missing. An asked 0 matches
+//     nothing (the-headline-is-the-sum-of-its-rows, owner 2026-11-30): it comes back all zero.
 //   - One answer per asked metric, in the asked order (one-call-answers-every-asked-metric).
 //   - A warehouse's money fields on an order metric are UNSET, never 0 (a-warehouse-sees-no-seller-money); Warehouse
 //     Fee's amount is set for it (a-warehouse-sees-its-own-fee-amount). Order status moves is counts only, every one
@@ -231,10 +233,14 @@ func (a *Analytic) metricByKey(
 			asked = append(asked, askedKey{text: strconv.FormatUint(id, 10), mapKey: protoreflect.ValueOfUint64(id).MapKey()})
 		}
 
-		if len(ids) > 0 {
+		// An asked 0 is looked up nowhere (san_metric.IDsToFill): a row recording no creator, shop, seller or warehouse
+		// is no row of an id group here (MetricSearch), so key 0 comes back all zero — never those orders.
+		lookup := san_metric.IDsToFill(ids)
+
+		if len(lookup) > 0 {
 			var rows []reportIDRow
 
-			err = query.Where(key.sql+" IN ?", ids).Scan(&rows).Error
+			err = query.Where(key.sql+" IN ?", lookup).Scan(&rows).Error
 			if err != nil {
 				return nil, dbError(err)
 			}

@@ -51,8 +51,6 @@ export const LostCanBeSignedFor: Story = {
   },
 };
 
-export const AsARow: Story = { args: { variant: "row" } };
-
 // SET ARRIVED ONLY MARKS (tiba-marks-and-terima-is-final; an-arrival-is-set-arrived — the dialog and its button say Set
 // Arrived): the dialog says stock waits for Terima, and its toast never says "received". THE COURIER'S CHARGE CAN BE NOTED
 // IN IT (the-cod-can-be-noted-when-the-box-arrives) — the amount alone, its note optional

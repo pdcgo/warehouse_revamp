@@ -7,6 +7,7 @@ import {
 } from "../../../.storybook/expenseFixtures";
 import { addExpensesForStory } from "../../../.storybook/expenseStub";
 import { postLogForStory } from "../../../.storybook/financialAccountStub";
+import { moveTheClock } from "../../../.storybook/heldClock";
 import { ExpenseOrigin } from "../../gen/warehouse/expense/v1/expense_pb";
 import { FinancialAccountChangeType as T } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { todayWibDateInput } from "../../lib/datetime";
@@ -61,6 +62,23 @@ export const MONTH = {
 } as const;
 
 const day = (d: number) => `${CURRENT_MONTH}-${String(d).padStart(2, "0")}`;
+
+/**
+ * THE KIT'S TODAY — 10:00 WIB on the 20th of CURRENT_MONTH, after every day a row here or a story's own is dated (2–16).
+ * The list reads newest day first, 20 rows to a page, so on a real day EARLIER than a row's that row lay in the future
+ * and pushed today's (#523, #524, an expense a story records) down — onto page 2 on the 1st and the 2nd (backlog #185:
+ * red from 1 Dec). Held, the month reads the same on every real day. CURRENT_MONTH is the real month, read once when
+ * the fixtures load; the page's month and every `todayWibDateInput()` read the held clock, so all three agree.
+ */
+export const KIT_TODAY = `${CURRENT_MONTH}-20T10:00:00+07:00`;
+
+/**
+ * A story file's beforeEach, FIRST — before anything reads today: holds the clock on KIT_TODAY (`.storybook/heldClock`,
+ * ticking on from it) and returns the cleanup that puts the real clock back. Return it from the beforeEach.
+ */
+export function onTheKitsToday(): () => void {
+  return moveTheClock(KIT_TODAY);
+}
 
 function typed(
   id: bigint,

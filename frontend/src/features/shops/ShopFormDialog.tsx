@@ -22,6 +22,7 @@ import { useTeam } from "../team/TeamContext";
 import { MarketplaceSelect } from "../../components/pickers/MarketplaceSelect";
 import { toaster } from "../../components/feedback/Toaster";
 import { useSaveShop } from "./queries";
+import { shopUrlProblem } from "./storeLink";
 
 // ShopFormDialog creates OR edits a shop in the CURRENT (selling) team. The team is the scope: it
 // travels in the message body (the backend's use_scope reads it there, never a header).
@@ -82,6 +83,10 @@ export function ShopFormDialog({
   const [shopCode, setShopCode] = useState(shop?.shopCode ?? "");
   const [marketplace, setMarketplace] = useState<Marketplace>(shop?.marketplace ?? Marketplace.UNSPECIFIED);
   const [description, setDescription] = useState(shop?.description ?? "");
+  // The storefront's link (a-shop-has-an-optional-url) — optional; checked by the server's rule before it is sent, its
+  // problem shown under the field until the field is typed in again.
+  const [url, setUrl] = useState(shop?.url ?? "");
+  const [urlError, setUrlError] = useState("");
 
   const canSave = name.trim() !== "" && shopCode.trim() !== "" && marketplace !== Marketplace.UNSPECIFIED;
 
@@ -94,6 +99,16 @@ export function ShopFormDialog({
 
     setError("");
 
+    const urlProblem = shopUrlProblem(url);
+    if (urlProblem !== null) {
+      setUrlError(t(urlProblem === "tooLong" ? "shops.form.urlTooLong" : "shops.form.urlInvalid"));
+      return;
+    }
+
+    // An edit sends the link only when it changed (absent = leave alone, "" = clear it); a create always sends it.
+    const link = url.trim();
+    const sendUrl = !editing || link !== (shop?.url ?? "");
+
     save.mutate(
       {
         teamId: current.teamId,
@@ -102,6 +117,7 @@ export function ShopFormDialog({
         shopCode,
         marketplace,
         description,
+        url: sendUrl ? link : undefined,
       },
       {
         onSuccess: () => {
@@ -116,6 +132,7 @@ export function ShopFormDialog({
             setShopCode("");
             setMarketplace(Marketplace.UNSPECIFIED);
             setDescription("");
+            setUrl("");
           }
 
           // The dialog is gone — in edit mode this reaches onOpenChange, which is what clears the
@@ -194,6 +211,25 @@ export function ShopFormDialog({
                   <Field.Root required>
                     <Field.Label>{t("shops.form.marketplace")}</Field.Label>
                     <MarketplaceSelect value={marketplace} onChange={setMarketplace} />
+                  </Field.Root>
+
+                  {/* URL TOKO — the storefront's link, optional, after the marketplace it lives on
+                      (a-shop-has-an-optional-url). Its problem shows under it, as a field's error does. */}
+                  <Field.Root invalid={urlError !== ""}>
+                    <Field.Label>{t("shops.form.url")}</Field.Label>
+                    <Input
+                      value={url}
+                      // Not `type="url"`: the browser's own check would stop the submit before ours could say what
+                      // is wrong under the field. The phone still offers its link keyboard.
+                      inputMode="url"
+                      placeholder={t("shops.form.urlPlaceholder")}
+                      data-testid="shop-form-url"
+                      onChange={(e) => {
+                        setUrl(e.target.value);
+                        setUrlError("");
+                      }}
+                    />
+                    {urlError !== "" && <Field.ErrorText data-testid="shop-form-url-error">{urlError}</Field.ErrorText>}
                   </Field.Root>
 
                   {/* A sentence of text is a Textarea (chakra-first-whenever-it-has-the-component). */}

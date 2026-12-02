@@ -16,7 +16,7 @@ import { on110AsJnt } from "./kit";
 // nothing else about the page changes (a reprint keeps its step).
 //
 // The orders, Gudang Pusat (11)'s: 110 (To confirm, printed, never changed), 103 (Dikonfirmasi — printed, then its resi
-// and label replaced), 105 (Sudah diambil — printed, then its label replaced), 101 (To confirm — its resi replaced, never
+// and label replaced), 105 (Dikemas — printed, then its label replaced), 101 (To confirm — its resi replaced, never
 // printed: nothing).
 //
 //   | story               | what it pins                                                                        |
@@ -25,7 +25,7 @@ import { on110AsJnt } from "./kit";
 //   | PrintClearsTheMarks | one Print — recorded for all four, the marks gone, the two To confirm moved           |
 //   | Phone               | the mark in each block, the blocks fit 390 px                                         |
 
-const IDS = [REPRINT.printedUnchanged, REPRINT.confirmed, REPRINT.picked, REPRINT.neverPrinted];
+const IDS = [REPRINT.printedUnchanged, REPRINT.confirmed, REPRINT.packed, REPRINT.neverPrinted];
 
 const Routed = routedPage(
   [
@@ -81,7 +81,7 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await page(canvasElement);
 
-    await waitFor(() => expect(marked(canvasElement)).toEqual([REPRINT.confirmed, REPRINT.picked].map(String).sort()));
+    await waitFor(() => expect(marked(canvasElement)).toEqual([REPRINT.confirmed, REPRINT.packed].map(String).sort()));
     await expect(canvas.getByTestId("print-receipts-list-line")).toHaveTextContent("4 orders · 2 to confirm · 2 to reprint");
     await expect(canvas.getByTestId(`print-receipts-label-${REPRINT.confirmed}`)).toHaveAttribute("data-label", "attached");
   },
@@ -98,7 +98,7 @@ export const PrintClearsTheMarks: Story = {
     await userEvent.click(canvas.getByTestId("print-receipts-print"));
     await waitFor(() => expect(canvas.getByTestId("print-receipts-result")).toBeVisible());
     await waitFor(() => expect(marked(canvasElement)).toEqual([]));
-    await expect(canvas.getByTestId(`print-receipts-label-${REPRINT.picked}`)).toHaveAttribute("data-label", "printed");
+    await expect(canvas.getByTestId(`print-receipts-label-${REPRINT.packed}`)).toHaveAttribute("data-label", "printed");
     await expect(canvas.getByTestId("print-receipts-list-line")).not.toHaveTextContent("to reprint");
     // ONE record, for every order the PDF took — the reprints and the first prints alike.
     await expect(reprintLabelScenario.recorded.map((ids) => ids.map(String).sort())).toEqual([IDS.map(String).sort()]);

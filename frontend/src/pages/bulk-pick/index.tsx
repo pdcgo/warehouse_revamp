@@ -35,7 +35,7 @@ const LIST_CONFIRMED = "/warehouse-orders?step=confirm";
 //     open one is mounted; the pick is kept in the address (`view=order`), as a list's filters are
 //     (a-lists-filters-live-in-the-url), and the ids are the page's one address, as Cetak Label's are.
 //   · A READ: it moves no status — the orders stay Dikonfirmasi, and each parcel is still checked by its item scan on its
-//     own pick page before Sudah diambil (the-item-scans-live-on-the-page). The page says so, and offers no move.
+//     own pick page before Dikemas (the-item-scans-live-on-the-page). The page says so, and offers no move.
 //   · The racks are the ones each take already drew from (the-placement-page-reads-racks-by-transaction-id); the list
 //     names them and nobody confirms them (a-wrong-rack-pick-waits-for-the-count).
 //   · No print: the single pick page has none, and the printed paper is the shipping label (order_clarify, the owner's

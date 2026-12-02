@@ -493,7 +493,8 @@ regained constantly; a refetch per alt-tab is a request storm, and staleness is 
 refetching whenever the screen actually asks something.
 
 **One buy-out, by name:** a picker with NOTHING to offer whose helper opens the page that fills it in a new tab re-reads
-that one query when the person comes back, and only while it is still empty — `rereadOnReturnWhileEmpty`
+its list when the person comes back, and only while it is still empty (the supplier popup: only its My Supplier tab,
+while that is empty) — `rereadOnReturnWhileEmpty`
 ([api/rereadOnReturn.ts](frontend/src/api/rereadOnReturn.ts),
 [a-helper-link-opens-a-new-tab](docs/business/inventory/restock_decision.md#a-helper-link-opens-a-new-tab)): the restock
 form's supplier popup and account box, the accept page's placement picker. A picker with something in it never re-reads
@@ -871,7 +872,7 @@ folders while being curated gallery components — if a component exports a `des
 ### The design system
 
 **A NEW SCREEN STARTS FROM [context_decision.md](docs/technical/frontend/context_decision.md)** — the owner's rules for
-EVERY screen (row hover, example placeholders, icons on actions, the growing pager, a Mobile story, …). Read its index
+EVERY screen (bold table headings and no row hover — bands only on the Analytic page, example placeholders, icons on actions, the growing pager, a Mobile story, …). Read its index
 before building or reworking a screen, and apply every row. (owner, 2026-10-10) These rules used to be recorded only in
 the file of the screen they were first said on, so the next screen never read them and the owner had to ask again.
 ⚠ **A rule the owner gives on a second screen is a rule for every screen** — record it in `context_decision.md`, not in
@@ -889,7 +890,7 @@ to see what exists; `graphify query "what shared components exist for <the thing
 | `entity/` | 6 | show a product / a team / a shop / a person the same way everywhere |
 | `badges/` | 6 | a status or a kind, in its ONE standard colour |
 | `feedback/` | 7 | what the app says back — `ConfirmDialog`, `EmptyHint`, `ImagePreview` (a small picture opened big — [a-small-picture-opens-its-preview](docs/technical/frontend/context_decision.md#a-small-picture-opens-its-preview)), `ListSkeleton`, `ReadyLine` (by a save button: the first thing missing, or ✓ ready), `RefreshOverlay`, `Toaster` |
-| `chrome/` | 9 | app furniture — `FilterBar`, `FilterChips`, `GrowingPager`, `SortableHeader`, `CompactActions` (a phone header's actions), `CopyText`, `Logo`, `Pagination`, `ColorModeToggle` |
+| `chrome/` | 17 | app furniture — `FilterBar`, `FilterChips`, `FilterPanel`, `StatsToggle`, `DetailSection`, `SectionNav`, `GrowingPager`, `SortableHeader`, `CompactActions` (a phone header's actions), `RowMenu` (a list row's not-crucial actions: `RowMenuDots`, the ⋯ in the desktop row's last cell, a dropdown under it; `RowMenuButton`'s ⋯ + bottom sheet on a phone's block), `RowStepButton` (a row's ONE crucial step: a short label, the full name in its tooltip), `RowTagsPopup` (what a row menu's *Ubah Tag* opens on every tagged list: a dialog as the menu's other edits, a bottom sheet on a phone, the domain's Tag box `compact` inside), `CopyText`, `Logo`, `Pagination`, `ColorModeToggle`, `FoldSection` (a page laid out as Settings — Settings, Profile: a card that folds from its title, the fold remembered under the page's own key) |
 | `inputs/` | 3 | a typed value, formatted or masked — money, a password, a quantity |
 | `charts/` | 1 | a graph — `LineGraph`, on Chakra's `@chakra-ui/charts` ([a-chart-is-chakras-chart](docs/technical/frontend/context_decision.md#a-chart-is-chakras-chart)); a screen never draws Recharts itself |
 
@@ -988,10 +989,20 @@ that off, and the audience for the switch is whoever is reviewing the design.
 
 More UI rules:
 
-- **Many row actions → an overflow `Menu`.** When a table row has several actions (roughly three
-  or more), collapse them behind a single overflow trigger (a kebab `IconButton`, `MoreHorizontal`)
-  opening a Chakra [`Menu`](https://chakra-ui.com/docs/components/menu) — not a row of buttons. **Every
-  menu item carries a leading icon** (lucide via `<Icon>`). One or two actions may stay inline.
+- **A row's actions are two groups** (owner, 2026-12-01 —
+  [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](docs/technical/frontend/context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click)). **Crucial** ones (the
+  row's next step, ONE short-labelled [`RowStepButton`](frontend/src/components/chrome/RowStepButton.tsx), the full name in its tooltip) sit at the row's **right end**. **Everything else** is a Chakra
+  [`Menu`](https://chakra-ui.com/docs/components/menu) opened from a **⋯ right after it** (🔄 2026-12-01 — the owner
+  moved it back from right-click only; a right-click opens nothing of ours, the browser's menu shows) — no ✎ inside a cell
+  — and by a ⋯ on each block on a phone, as a bottom sheet. **Every menu item
+  carries a leading icon** (lucide via `<Icon>`). The
+  component is [`RowMenu`](frontend/src/components/chrome/RowMenu.tsx) — `RowMenuDots` is the desktop row's ⋯ in its last
+  cell (a dropdown under it), `RowMenuButton` the phone block's ⋯; mount an item's dialog BESIDE the row, never inside
+  it, or a click in the portalled dialog bubbles to the row's own click and opens the record (#207: the custom-shipment
+  lists; the rest are #208). A tagged list's *Ubah Tag* opens [`RowTagsPopup`](frontend/src/components/chrome/RowTagsPopup.tsx)
+  with the domain's own Tag box `compact` — never a second tagging component (#233,
+  ubah-tag-is-in-every-tagged-lists-row-menu); mounted inside the row it stops its own clicks and gives the focus back
+  to the row's ⋯, mounted beside the rows it is given `returnFocus`.
   ⚠ **A disabled `Menu.Item` still fires its `onClick`** — Zag only skips *selecting* it, the DOM click goes through
   (owner: *"hapus disabled masih bisa ku klik"*). Act through the menu's `onSelect`, or give a disabled item no
   handler (`onClick={disabled ? undefined : …}`), and pin it with a story that clicks the disabled item.
@@ -1011,6 +1022,27 @@ More UI rules:
   warehouse detail, and every one that follows — is a dedicated route (`/users/:id`,
   `/teams/:id`, …), reached by clicking the row. A dialog is for a focused *action* (create, edit,
   confirm), not for *reading* an entity. Only use a dialog for a detail view on an explicit ask.
+- **One table look, set once** (owner, 2026-12-01 —
+  [a-statistic-table-is-banded-and-its-headings-bold](docs/technical/frontend/context_decision.md#a-statistic-table-is-banded-and-its-headings-bold)).
+  On **every** table every column heading is **bold** and the heading the list is sorted by — its label AND its arrow —
+  is rose (`brand.fg`, the picked tab's colour), the others keep a quiet ⇅. **Bands only where a table opts in** (owner,
+  2026-12-02: *"dont use banded row in operational data, like order, restock and other, for now use just in page
+  analytic"*): `<Table.Root striped>` — Chakra's own switch, restyled in [theme.ts](frontend/src/theme.ts)'s `table`
+  recipe to every second BODY row on the palest main tone, rose (`table.band`: rose-50 light, rose-950 dark), always,
+  not by hover (Chakra's grey odd-row stripe is dropped). Today only the Analytic page's table sets it
+  ([ReportTable](frontend/src/pages/analytic/components/ReportTable.tsx)); every other table — the operational lists and
+  the other reports — has plain rows. It lives in theme.ts's `table` recipe and
+  [`SortableHeader`](frontend/src/components/chrome/SortableHeader.tsx) — never a heading weight, a band colour or a
+  second switch per page. On a banded table the band is the ROW's ground and every cell inherits it, so a row that
+  paints its own ground (`bg=` on the `Table.Row`, Chakra's `_selected`) keeps it, and a held (sticky) cell painting
+  `bg` carries its row's band. Header and footer rows are never banded — a total row belongs in `Table.Footer`, not as
+  the last row of `Table.Body`. A phone's block per row is not a table row and is not banded.
+  **No table row lights up under the pointer** (owner: *"i change my mind, no hover"* —
+  [a-table-row-lights-up](docs/technical/frontend/context_decision.md#a-table-row-lights-up), reversed): never a
+  `LIGHTS_UP`, a row `_hover` or Chakra's `interactive` on a `Table.Root`; a row that opens its record keeps
+  `cursor="pointer"`, and a phone block that opens something keeps its PRESS tone (`_active`).
+  Pinned by *Components/Chrome/Table look* (`TableLook.stories.tsx`: a default table plain, a `striped` one banded) and
+  *Pages/Analytic/Banded table*.
 - **A table cell is at most TWO lines, and ONE context** (owner). Pairing is only for one fact read
   twice (the marketplace's date and the deadline that runs from it), never two questions sharing a cell
   (shop and warehouse were paired and that was wrong). A row's status sits UNDER its reference, so the

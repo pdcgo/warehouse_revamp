@@ -49,7 +49,7 @@ func TestPerf_OrderList_ReprintLabel(t *testing.T) {
 
 	var marked, ours int64
 
-	err := db.Raw(`SELECT count(*) FILTER (WHERE `+"(label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN ('pending', 'processed', 'picked'))"+`),
+	err := db.Raw(`SELECT count(*) FILTER (WHERE `+"(label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN ('pending', 'processed', 'packed'))"+`),
 		count(*) FROM orders WHERE warehouse_id = 900`).
 		Row().
 		Scan(&marked, &ours)
@@ -154,7 +154,7 @@ func TestPerf_OrderList_ReprintLabel(t *testing.T) {
 	// newest-first order. Put back after the run without it, inside the test's transaction.
 	err = db.Exec(`CREATE INDEX orders_reprint_label_idx ON orders (id)
 		WHERE label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at
-		AND status IN ('pending', 'processed', 'picked')`).Error
+		AND status IN ('pending', 'processed', 'packed')`).Error
 	if err != nil {
 		t.Fatal(err)
 	}

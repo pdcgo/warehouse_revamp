@@ -17,8 +17,9 @@ import (
 //
 //   - Only keys with figures in the scope — the rows are the keys this search sends
 //     (the-rows-are-the-keys-step-one-sends).
-//   - ⚠ An id of 0 — a row with no creator, or none of the others recorded — is LEFT OUT of an id group: the contract
-//     cannot send 0 back as a key (IDList's ids are > 0), so a row keyed 0 would be a row nobody can fill.
+//   - ⚠ An id of 0 — a row with no creator, or none of the others recorded — is LEFT OUT of an id group, and an asked 0
+//     fills nothing (MetricData): only a metric whose doc names key 0 as its own row serves one
+//     (the-headline-is-the-sum-of-its-rows, owner 2026-11-30 — every other metric keeps its answers as before).
 //   - A warehouse may not sort an order metric by money (a-warehouse-sees-no-seller-money): a sort that would rank by
 //     figures it is not shown is refused. Warehouse Fee's amount it is shown, and may sort by
 //     (a-warehouse-sees-its-own-fee-amount); Order status moves has only counts, each sortable by every reader.

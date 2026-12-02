@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Flex, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { TriangleAlert } from "lucide-react";
 
-import { AccountActions } from "../../../features/financialAccount/AccountActions";
+import { AccountRowDots } from "../../../features/financialAccount/AccountActions";
 import { BalanceText, ProviderBadge } from "../../../features/financialAccount/badges";
 import { TYPE_KEY, isUnknown } from "../../../features/financialAccount/vocab";
 import { type FinancialAccount, FinancialAccountStatus } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
@@ -19,7 +20,8 @@ import { PRESSABLE } from "../../../lib/motion";
 //   Dicek kemarin · [Operasional] [Melati Official] …         when it was checked, and what it is linked to
 //
 // The same facts and the same test ids as the table's row, so a rule pinned on one is pinned on both; the actions all
-// in the ⋯ menu, as a phone's header folds its own (`the-phone-header-is-one-row`). The whole block opens the account.
+// in the ⋯, as a phone's header folds its own (`the-phone-header-is-one-row`) — a bottom sheet (`AccountRowDots`, #216:
+// a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). The whole block opens the account.
 export function AccountBlock({
   account,
   balance,
@@ -47,6 +49,9 @@ export function AccountBlock({
   const id = account.id.toString();
   const archived = account.status === FinancialAccountStatus.ARCHIVED;
   const unknown = isUnknown(account);
+  const actions: ReactNode = canMove && (
+    <AccountRowDots teamId={teamId} account={account} balance={balance} shopNames={shopNames} canTransfer={canTransfer} />
+  );
 
   return (
     // It opens the account, so it lights up and gives under a thumb (a-table-row-lights-up, motion-is-small-quick-and-shared).
@@ -88,7 +93,7 @@ export function AccountBlock({
             </Text>
           )}
         </HStack>
-        {canMove && <AccountActions teamId={teamId} account={account} balance={balance} shopNames={shopNames} canTransfer={canTransfer} />}
+        {actions}
       </Flex>
 
       {/* An unknown account is never checked against a bank — the table's "—" says so in a column, but alone on a

@@ -2,7 +2,7 @@ import { Card, Field, Input, SimpleGrid } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { DatePicker } from "../../../components/datetime/DatePicker";
-import { todayDateInput } from "../../../lib/datetime";
+import { todayWibDateInput } from "../../../lib/datetime";
 
 // TWO OPTIONAL FACTS THE MARKETPLACE SHOWS ABOUT THE ORDER.
 //
@@ -42,13 +42,15 @@ export function ExtraInfoCard({
                 promises, and the buyer who asks for one is usually asking for the second. */}
             {/* ⚠ NEVER IN THE PAST (owner). A deadline is a promise about what is still to come;
                 yesterday is not a promise anybody can keep, and the same helper answers both ends of
-                the rule so the two cannot disagree at midnight. */}
+                the rule so the two cannot disagree at midnight. JAKARTA's today, and the clock typed
+                is WIB (a-table-date-is-short-and-every-time-is-wib, #169): a CS in Makassar after
+                23:00 WIB is not offered tomorrow as the first day. */}
             <DatePicker
               value={deadline}
               onChange={onDeadlineChange}
               withTime
               clearable
-              min={todayDateInput()}
+              min={todayWibDateInput()}
               testId="order-create-deadline"
             />
             <Field.HelperText>{t("orderForm.extra.deadlineHelp")}</Field.HelperText>

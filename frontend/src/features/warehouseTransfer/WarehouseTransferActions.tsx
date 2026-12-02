@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite, useTeam } from "../team/TeamContext";
 import { useNavigate } from "react-router-dom";
@@ -18,6 +19,8 @@ import {
 import { brokenOf, directionFor } from "./summary";
 import { canCorrectReceivedCount } from "../receivedCount/rules";
 import { CorrectReceivedCountDialog, type CorrectedLineInput } from "../receivedCount/CorrectReceivedCountDialog";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
+import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
@@ -66,18 +69,103 @@ const LOOK: Record<WarehouseTransferAction, { icon: LucideIcon; labelKey: string
   correctCount: { icon: ClipboardPen, labelKey: "receivedCount.action", slug: "correct-count" },
 };
 
+// THE LIST ROW'S ONE BUTTON (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208) — this
+// side's next step; every act is in the row's right-click menu (a phone block's ⋯), the button's own too:
+//
+//   A  created  → [Proses]        the menu: Proses
+//      process  → [Kirim]         the menu: Kirim
+//   B  shipped  → [Tandai Tiba]   the menu: Tandai Tiba · Terima      (the same step as Restok Masuk's)
+//      arrived  → [Terima]        the menu: Terima
+//      lost     → —               the menu: Tandai Tiba               (a late box is the rare case)
+const ROW_STEP: Partial<Record<S, WarehouseTransferAction>> = {
+  [S.CREATED]: "process",
+  [S.PROCESS]: "ship",
+  [S.SHIPPED]: "arrive",
+  [S.ARRIVED]: "accept",
+};
+
+/** Process, Ship, Sign and Accept, run the same from the list row and the transfer's own page. */
+function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
+  const navigate = useNavigate();
+  const [dialog, setDialog] = useState<"" | "process" | "ship" | "arrive">("");
+  const id = transfer.id.toString();
+  const close = () => setDialog("");
+
+  function run(action: Exclude<WarehouseTransferAction, "correctCount">) {
+    if (action === "accept") {
+      // Accepting is COUNTING and PUTTING AWAY, line by line — a form with sections, so a PAGE, not a dialog.
+      navigate(`/inventories/transfer/${id}/accept`);
+      return;
+    }
+    setDialog(action);
+  }
+
+  const dialogs = (
+    <>
+      {dialog === "process" && <ProcessDialog transfer={transfer} teamId={teamId} onClose={close} />}
+      {dialog === "ship" && <ShipDialog transfer={transfer} teamId={teamId} onClose={close} />}
+      {dialog === "arrive" && <ArriveDialog transfer={transfer} teamId={teamId} onClose={close} />}
+    </>
+  );
+
+  return { run, dialogs };
+}
+
+/**
+ * A LIST ROW's acts: its one step button (or null), every act as a menu item — the button's own under its id + `-menu`,
+ * so a test opening the menu finds each once — and the act's dialog, which the caller mounts BESIDE the row. A monitor
+ * has none (the-admin-team-monitors-read-only).
+ */
+export function useWarehouseTransferRow(
+  transfer: WarehouseTransfer,
+  teamId: bigint,
+): { title: string; items: RowMenuItem[]; step: ReactNode; dialog: ReactNode } {
+  const { t } = useTranslation();
+  const writable = useCanWrite();
+  const door = useTransferDoor(transfer, teamId);
+  const id = transfer.id.toString();
+  const actions = writable ? warehouseTransferActions(transfer.status, directionFor(transfer, teamId)) : [];
+  const wanted = ROW_STEP[transfer.status];
+  const step = wanted !== undefined && actions.includes(wanted) ? wanted : undefined;
+  const runRow = (action: WarehouseTransferAction) => {
+    if (action !== "correctCount") door.run(action);
+  };
+
+  return {
+    title: t("warehouseTransfer.actions.rowMenuTitle", { id }),
+    items: actions.map((action) => ({
+      id: action,
+      label: t(LOOK[action].labelKey),
+      icon: LOOK[action].icon,
+      testId: `transfer-action-${LOOK[action].slug}-${id}${action === step ? "-menu" : ""}`,
+      onSelect: () => runRow(action),
+    })),
+    step:
+      step === undefined ? null : (
+        <RowStepButton
+          icon={LOOK[step].icon}
+          label={t(LOOK[step].labelKey)}
+          fullLabel={t(LOOK[step].labelKey)}
+          testId={`transfer-action-${LOOK[step].slug}-${id}`}
+          onClick={() => runRow(step)}
+        />
+      ),
+    dialog: door.dialogs,
+  };
+}
+
 export interface WarehouseTransferActionsProps {
   transfer: WarehouseTransfer;
   /** The warehouse reading it — A or B, which decides the acts. */
   teamId: bigint;
-  /** `row` — small labelled buttons for a list row. `buttons` — a desktop header. `menu` — one ⋯, for a phone header. */
-  variant: "row" | "buttons" | "menu";
+  /** `buttons` — a desktop header. `menu` — one ⋯, for a phone header. A LIST row is `useWarehouseTransferRow`'s. */
+  variant: "buttons" | "menu";
 }
 
 export function WarehouseTransferActions({ transfer, teamId, variant }: WarehouseTransferActionsProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [dialog, setDialog] = useState<"" | "process" | "ship" | "arrive" | "correctCount">("");
+  const door = useTransferDoor(transfer, teamId);
+  const [correcting, setCorrecting] = useState(false);
   // Nothing to do here while the admin team monitors the team (the-admin-team-monitors-read-only).
   const writable = useCanWrite();
   const { current } = useTeam();
@@ -87,7 +175,6 @@ export function WarehouseTransferActions({ transfer, teamId, variant }: Warehous
   // the-received-count-prototype-is-accepted). The form's facts come with the detail for B only; without them there is no
   // form to open. ⚠ UX only — the server's policy is the boundary.
   const correctable =
-    variant !== "row" &&
     transfer.status === S.ACCEPTED &&
     transfer.items.length > 0 &&
     transfer.items.every((item) => item.correctionFacts !== undefined) &&
@@ -102,12 +189,11 @@ export function WarehouseTransferActions({ transfer, teamId, variant }: Warehous
   const id = transfer.id.toString();
 
   function run(action: WarehouseTransferAction) {
-    if (action === "accept") {
-      // Accepting is COUNTING and PUTTING AWAY, line by line — a form with sections, so a PAGE, not a dialog.
-      navigate(`/inventories/transfer/${id}/accept`);
+    if (action === "correctCount") {
+      setCorrecting(true);
       return;
     }
-    setDialog(action);
+    door.run(action);
   }
 
   return (
@@ -143,11 +229,10 @@ export function WarehouseTransferActions({ transfer, teamId, variant }: Warehous
           </Portal>
         </Menu.Root>
       ) : (
-        <HStack gap={variant === "row" ? "1" : "2"} justify="end" wrap="wrap">
+        <HStack gap="2" justify="end" wrap="wrap">
           {actions.map((action) => (
             <Button
               key={action}
-              size={variant === "row" ? "xs" : undefined}
               variant={LOOK[action].primary ? "solid" : "outline"}
               colorPalette={LOOK[action].primary ? "brand" : undefined}
               data-testid={`transfer-action-${LOOK[action].slug}-${id}`}
@@ -160,11 +245,7 @@ export function WarehouseTransferActions({ transfer, teamId, variant }: Warehous
         </HStack>
       )}
 
-      {dialog === "process" && <ProcessDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />}
-      {dialog === "ship" && (
-        <ShipDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />
-      )}
-      {dialog === "arrive" && <ArriveDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />}
+      {door.dialogs}
       {correctable && (
         <CorrectReceivedCountDialog
           subject="transfer"
@@ -182,8 +263,8 @@ export function WarehouseTransferActions({ transfer, teamId, variant }: Warehous
             batchHolds: item.correctionFacts?.batchHolds ?? 0n,
             shelves: (item.correctionFacts?.shelves ?? []).map((s) => ({ rackId: s.placementId, units: s.units })),
           }))}
-          open={dialog === "correctCount"}
-          onOpenChange={(open) => setDialog(open ? "correctCount" : "")}
+          open={correcting}
+          onOpenChange={setCorrecting}
           onSubmit={(lines: CorrectedLineInput[], reason: string) =>
             correct.mutateAsync({ teamId: transfer.toWarehouseId, transferId: transfer.id, reason, lines })
           }

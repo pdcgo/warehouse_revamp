@@ -27,7 +27,7 @@ type Answer =
 // SCAN LABEL OPENS THE PICK PAGE (scan-label-opens-the-pick-page) — the crew's way into an order, from the list's header:
 //
 //   scan ──▶ lookupLabel (this warehouse's orders: tracking number · marketplace ref · id, cancelled skipped)
-//              ├ one live order       → its pick page opens: racks for the walk, then the item scans, then Set Picked
+//              ├ one live order       → its pick page opens: racks for the walk, then the item scans, then Mark Packed
 //              ├ several              → all listed, NONE opened — the crew asks the selling team or the warehouse
 //              │                        admin (two-orders-on-one-label-are-shown-not-chosen), then opens the one to work
 //              └ none / only cancelled → the wrong sound and a sentence; nothing opens

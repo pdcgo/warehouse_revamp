@@ -21,7 +21,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	signer := san_auth.NewSigner("test-secret", time.Hour)
 	resolver := access_interceptors.NewDBRoleResolver(nil, san_caches.NewSkipCacheManager())
 
-	mux, err := NewServeMux(shipment_v1.NewService(nil), signer, resolver)
+	mux, err := NewServeMux(shipment_v1.NewService(nil, nil), signer, resolver)
 	if err != nil {
 		t.Fatalf("NewServeMux: %v", err)
 	}

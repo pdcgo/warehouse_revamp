@@ -462,7 +462,7 @@ func TestOrderTags_Policy(t *testing.T) {
 // ── Putting a tag on and taking it off ───────────────────────────────────────────────────────────────────────────
 
 var everyOrderStatus = []string{
-	"pending", "processed", "picked", "shipping", "shipped", "completed", "problem", "lost", "return", "return_completed",
+	"pending", "processed", "packed", "shipping", "shipped", "completed", "problem", "lost", "return", "return_completed",
 	"cancel",
 }
 
@@ -816,7 +816,7 @@ func seedOrderTagFixture(t *testing.T, db *gorm.DB, svc *selling_v1.Service) otF
 		wh:     map[uint64]uint64{},
 	}
 
-	statuses := []string{"pending", "processed", "picked", "shipping", "completed", "cancel", "return"}
+	statuses := []string{"pending", "processed", "packed", "shipping", "completed", "cancel", "return"}
 
 	for i := range 21 {
 		team, shop := uint64(2), melati

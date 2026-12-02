@@ -13,7 +13,7 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 // not say good or bad. Eight were given on 2026-09-24 (status-colours-are-carried-over-verbatim), the rest
 // on 2026-10-21:
 //
-//   picked              sky, with processed — both are the order inside the building
+//   packed              sky, with processed — both are the order inside the building
 //   shipping            cyan — handed to the courier; sky → cyan → blue runs in journey order
 //                       (shipping-is-cyan-and-picked-is-sky)
 //   return              red — claimed, coming back, nothing settled
@@ -25,7 +25,7 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 export type OrderStatusId =
   | "pending"
   | "processed"
-  | "picked"
+  | "packed"
   | "shipping"
   | "shipped"
   | "completed"
@@ -45,7 +45,7 @@ export interface OrderStatusMeta {
 export const ORDER_STATUSES: OrderStatusMeta[] = [
   { status: OrderStatus.PENDING, id: "pending", color: "amber" },
   { status: OrderStatus.PROCESSED, id: "processed", color: "sky" },
-  { status: OrderStatus.PICKED, id: "picked", color: "sky" },
+  { status: OrderStatus.PACKED, id: "packed", color: "sky" },
   { status: OrderStatus.SHIPPING, id: "shipping", color: "cyan" },
   { status: OrderStatus.SHIPPED, id: "shipped", color: "blue" },
   { status: OrderStatus.COMPLETED, id: "completed", color: "green" },
@@ -70,7 +70,7 @@ export function orderStatusLabelKey(status: OrderStatus): string {
 
 // OrderStatusBadge renders an order's status as a Chakra Badge in its standard colour (#68).
 export const description =
-  "An order's status as a standard-coloured Chakra Badge — the eleven of the status diagram, each in the owner's hue (pending amber; processed and picked sky; shipping cyan; shipped blue; completed green; problem and lost purple; return red; return_completed pink; cancel rose). A screen whose tabs use other names for the same states passes `label`, so the badge in the row reads what the tab above it says — the colour stays the status's.";
+  "An order's status as a standard-coloured Chakra Badge — the eleven of the status diagram, each in the owner's hue (pending amber; processed and packed sky; shipping cyan; shipped blue; completed green; problem and lost purple; return red; return_completed pink; cancel rose). A screen whose tabs use other names for the same states passes `label`, so the badge in the row reads what the tab above it says — the colour stays the status's.";
 
 export function OrderStatusBadge({
   status,

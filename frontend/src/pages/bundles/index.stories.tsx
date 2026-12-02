@@ -8,6 +8,7 @@ import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { withProductState } from "../../../.storybook/productScenario";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
+import { openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { BundlesPage } from "./index";
 
 // ⚠ PROTOTYPE for design_accept — the bundle pass (docs/business/product/product_bundle.md, product_bundle_decision.md).
@@ -66,8 +67,8 @@ export const MadeByAFormerUser: Story = {
   },
 };
 
-// A PHONE READS EACH BUNDLE AS A BLOCK (a-phone-reads-each-line-as-a-block): its name, what is in it, its actions at
-// the foot. No headings, so the sort is the Filter sheet's.
+// A PHONE READS EACH BUNDLE AS A BLOCK (a-phone-reads-each-line-as-a-block): its name with the row's ⋯ beside it, what is
+// in it. No headings, so the sort is the Filter sheet's.
 export const Mobile: Story = {
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
@@ -194,15 +195,23 @@ export const AnArchivedLine: Story = {
   },
 };
 
-// the-creator-or-an-admin-edits-a-bundle: a CS sees Edit and Delete on her own bundles only.
+// the-creator-or-an-admin-edits-a-bundle: a CS gets Edit and Delete on her own bundles only — the row's ⋯ menu
+// (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click); another's row opens no menu.
 export const ACsChangesOnlyHerOwn: Story = {
   beforeEach: standingAs(Role.SELLING_CS),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId(`edit-bundle-${HEMAT_ANI.id}`)).toBeVisible();
-    await expect(canvas.queryByTestId(`edit-bundle-${HEMAT_BUDI.id}`)).toBeNull();
-    await expect(canvas.queryByTestId(`delete-bundle-${HEMAT_BUDI.id}`)).toBeNull();
+    const menu = await openRowSheet(within(canvas.getByTestId(`bundle-row-${HEMAT_ANI.id}`)).getByTestId(`bundle-actions-${HEMAT_ANI.id}`), `bundle-row-menu-${HEMAT_ANI.id}`);
+    await expect(within(menu).getByTestId(`edit-bundle-${HEMAT_ANI.id}`)).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId(`bundle-row-menu-${HEMAT_ANI.id}`)).toBeNull());
+
+    await userEvent.pointer({ keys: "[MouseRight]", target: canvas.getByTestId(`bundle-row-${HEMAT_BUDI.id}`).querySelector("td")! });
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(screen.queryByTestId(`bundle-row-menu-${HEMAT_BUDI.id}`)).toBeNull();
+    await expect(screen.queryByTestId(`edit-bundle-${HEMAT_BUDI.id}`)).toBeNull();
+    await expect(screen.queryByTestId(`delete-bundle-${HEMAT_BUDI.id}`)).toBeNull();
     // She may still make one.
     await expect(canvas.getByTestId("open-create-bundle")).toBeVisible();
   },
@@ -214,8 +223,13 @@ export const AnAdminChangesEvery: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId(`edit-bundle-${HEMAT_BUDI.id}`)).toBeVisible();
-    await expect(canvas.getByTestId(`delete-bundle-${DAPUR.id}`)).toBeVisible();
+    const menu = await openRowSheet(within(canvas.getByTestId(`bundle-row-${HEMAT_BUDI.id}`)).getByTestId(`bundle-actions-${HEMAT_BUDI.id}`), `bundle-row-menu-${HEMAT_BUDI.id}`);
+    await expect(rowMenuOrder(menu)).toEqual([
+      `bundle-row-menu-${HEMAT_BUDI.id}-title`,
+      `edit-bundle-${HEMAT_BUDI.id}`,
+      `bundle-row-menu-${HEMAT_BUDI.id}-rule`,
+      `delete-bundle-${HEMAT_BUDI.id}`,
+    ]);
   },
 };
 
@@ -224,7 +238,8 @@ export const DeleteConfirms: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId(`delete-bundle-${THREE_PACK.id}`));
+    const menu = await openRowSheet(within(canvas.getByTestId(`bundle-row-${THREE_PACK.id}`)).getByTestId(`bundle-actions-${THREE_PACK.id}`), `bundle-row-menu-${THREE_PACK.id}`);
+    await pickRowMenuItem(menu, `delete-bundle-${THREE_PACK.id}`);
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
     await expect(screen.getByText(/Orders already made keep their products/)).toBeVisible();

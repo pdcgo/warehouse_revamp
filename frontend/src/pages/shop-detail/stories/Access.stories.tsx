@@ -3,6 +3,7 @@ import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/tes
 
 import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { shopClient } from "../../../api/clients";
+import { toaster } from "../../../components/feedback/Toaster";
 import { AtStore, SHOP_DETAIL_META, loaded } from "./kit";
 
 // SHOP DETAIL — who may work on it — the primary CS, Make Primary, the picker, removing a grant. The page's stories are grouped by the part of the screen they are about
@@ -67,6 +68,75 @@ export const CancellingMakePrimaryKeepsThePrimary: Story = {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await expect(canvas.getByTestId("shop-user-primary-ani")).toBeVisible();
     await expect(canvas.queryByTestId("shop-user-primary-budi")).toBeNull();
+  },
+};
+
+// THE ☆ CONFIRM MOVES THE PRIMARY THROUGH THE LIST'S OWN WRITE (the-primary-cs-reads-the-same-everywhere) —
+// useSetShopPrimary, whose answer waits for its re-read of the shop. So the confirm stays open, busy, until the badge has
+// moved; and the save writes ShopUserSetPrimary once, reads the shop once (no onChanged() on top of the hook's re-read)
+// and keeps the access list it already had — who holds the shop did not change.
+const shopReread = { holding: false, release: () => {} };
+
+export const MakePrimaryIsTheListsWrite: Story = {
+  name: "Make primary, shared write",
+  beforeEach: () => {
+    shopReread.holding = false;
+    const gate = new Promise<void>((resolve) => {
+      shopReread.release = resolve;
+    });
+    const real = shopClient.shopDetail.bind(shopClient);
+    // The page's first read goes through; the one after the save waits for release().
+    const detail = spyOn(shopClient, "shopDetail").mockImplementation((async (...args: Parameters<typeof real>) => {
+      if (shopReread.holding) {
+        await gate;
+      }
+
+      return real(...args);
+    }) as typeof real);
+    const write = spyOn(shopClient, "shopUserSetPrimary");
+    const access = spyOn(shopClient, "shopUserList");
+
+    return () => {
+      shopReread.release();
+      detail.mockRestore();
+      write.mockRestore();
+      access.mockRestore();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    toaster.remove();
+    const canvas = await loaded(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("shop-user-primary-ani")).toBeVisible());
+    const shopReads = callsOf(shopClient.shopDetail).length;
+    const accessReads = callsOf(shopClient.shopUserList).length;
+
+    await userEvent.click(canvas.getByTestId("make-primary-budi"));
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+    shopReread.holding = true;
+    await userEvent.click(within(dialog).getByTestId("confirm-action"));
+
+    // Written once, for Budi; the shop's re-read is out — and the confirm waits for it, busy, Ani still badged.
+    await waitFor(() => expect(callsOf(shopClient.shopDetail)).toHaveLength(shopReads + 1), { timeout: 5000 });
+    await expect(callsOf(shopClient.shopUserSetPrimary)).toHaveLength(1);
+    await expect(callsOf(shopClient.shopUserSetPrimary)[0]![0]).toMatchObject({ teamId: 12n, shopId: 21n, userId: 62n });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await expect(screen.getByRole("alertdialog")).toBeVisible();
+    await expect(within(dialog).getByTestId("confirm-action")).toHaveAttribute("data-loading");
+    await expect(canvas.getByTestId("shop-user-primary-ani")).toBeVisible();
+
+    // The re-read answers: the badge moves, the confirm closes, the toast says so.
+    shopReread.release();
+    await waitFor(() => expect(canvas.getByTestId("shop-user-primary-budi")).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await expect(canvas.queryByTestId("shop-user-primary-ani")).toBeNull();
+    await waitFor(() => expect(screen.getByText("Primary CS changed")).toBeVisible(), { timeout: 5000 });
+
+    // Nothing read twice after the save: one shop re-read, the access list kept.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await expect(callsOf(shopClient.shopDetail)).toHaveLength(shopReads + 1);
+    await expect(callsOf(shopClient.shopUserList)).toHaveLength(accessReads);
+    await expect(callsOf(shopClient.shopUserSetPrimary)).toHaveLength(1);
   },
 };
 

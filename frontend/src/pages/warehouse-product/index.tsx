@@ -25,7 +25,11 @@ import { MovementKind } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { isExpiringSoon } from "../../lib/expiry";
+// A shelf's and a batch's dates are Jakarta's day, in the app's language, through the one WIB formatter
+// (a-table-date-is-short-and-every-time-is-wib, backlog #169) — the page had its own, on the browser's zone.
+import { formatUnixDate } from "../../lib/datetime";
 import { formatRupiah } from "../../lib/money";
+import { formatRfc3339DateTime } from "../../lib/datetime";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { MovementTable } from "../../features/inventory/MovementTable";
 import { PLACEMENT_KINDS } from "../../features/inventory/movementKind";
@@ -50,14 +54,6 @@ function parseId(raw: string | undefined): bigint {
   } catch {
     return 0n;
   }
-}
-
-function formatDateUnix(unix: bigint): string {
-  return new Date(Number(unix) * 1000).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 // A shelf's count reads amber once its last opname is more than two weeks old — overdue for a re-count.
@@ -362,8 +358,11 @@ export function WarehouseProductPage() {
               {summary ? formatRupiah(summary.readyValue) : "—"}
             </Stat>
 
+            {/* When the shelf was last counted — the server's UTC instant as Jakarta's date and time, in a detail page's
+                full form (a-table-date-is-short-and-every-time-is-wib): a count at 00:01 WIB reads that day, not the day
+                before. */}
             <Stat label={t("warehouseProduct.lastOpname")} testId="warehouse-product-last-opname">
-              {lastOpname ? lastOpname.createdAt : t("warehouseProduct.neverCounted")}
+              {lastOpname ? formatRfc3339DateTime(lastOpname.createdAt) : t("warehouseProduct.neverCounted")}
             </Stat>
 
             <Stat label={t("warehouseProduct.incoming")} testId="warehouse-product-incoming">
@@ -453,12 +452,12 @@ export function WarehouseProductPage() {
                       {p.rackId === 0n ? t("racks.select.unplaced") : p.rackCode}
                     </Table.Cell>
                     <Table.Cell textAlign="end">{p.onHand.toString()}</Table.Cell>
-                    <Table.Cell>{d && d.lastOutUnix > 0n ? formatDateUnix(d.lastOutUnix) : "—"}</Table.Cell>
-                    <Table.Cell>{d && d.lastInUnix > 0n ? formatDateUnix(d.lastInUnix) : "—"}</Table.Cell>
+                    <Table.Cell>{d && d.lastOutUnix > 0n ? formatUnixDate(d.lastOutUnix) : "—"}</Table.Cell>
+                    <Table.Cell>{d && d.lastInUnix > 0n ? formatUnixDate(d.lastInUnix) : "—"}</Table.Cell>
                     <Table.Cell>
                       {opname > 0n ? (
                         <Text color={isStaleOpname(opname) ? "warning.fg" : undefined}>
-                          {formatDateUnix(opname)}
+                          {formatUnixDate(opname)}
                         </Text>
                       ) : (
                         "—"
@@ -579,7 +578,7 @@ export function WarehouseProductPage() {
                     <Table.Cell>
                       {b.expiresOnUnix > 0n ? (
                         <Text color={isExpiringSoon(b.expiresOnUnix) ? "warning.fg" : undefined}>
-                          {formatDateUnix(b.expiresOnUnix)}
+                          {formatUnixDate(b.expiresOnUnix)}
                         </Text>
                       ) : (
                         "—"

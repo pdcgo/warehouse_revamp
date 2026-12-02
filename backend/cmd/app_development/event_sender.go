@@ -35,8 +35,12 @@ const devProjectID = "warehouse-dev"
 // It takes no ctx because the ctx would only scope the CONSTRUCTION, and construction dials nothing —
 // every publish carries its own. Threading a context through the injector to be ignored would suggest
 // a cancellation this returns no way to honour.
+//
+// The emulator's address is the Config's (PubsubEmulatorHost), handed to the client as its connection — never
+// read here from the environment, so the stable build, which reads config.yaml alone, is not redirected by a
+// shell's PUBSUB_EMULATOR_HOST. The dev build still gets that variable, through its Config.
 func NewPubsubClient(cfg *Config) (*pubsub.Client, error) {
-	return event_source.NewPubsubEmulator(context.Background(), cfg.PubsubProject)
+	return event_source.NewPubsubEmulatorAt(context.Background(), cfg.PubsubEmulatorHost, cfg.PubsubProject)
 }
 
 // NewEventSender provides the EventSender the services publish through (#153).

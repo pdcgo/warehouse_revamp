@@ -26,7 +26,7 @@ var (
 var receiptEditable = map[string]bool{
 	orderStatusPending:   true,
 	orderStatusProcessed: true,
-	orderStatusPicked:    true,
+	orderStatusPacked:    true,
 }
 
 // OrderReceiptUpdate is EDIT RESI (the-seller-edits-the-resi-until-handover): the selling team replaces the tracking
@@ -37,7 +37,7 @@ var receiptEditable = map[string]bool{
 // NotFound like any other team: the marketplace issues the number on the seller's label, and the warehouse does not
 // edit it.
 //
-// THE ROW LOCK is what makes the status gate true at the write. A handover (picked → shipping, OrderStatusChange)
+// THE ROW LOCK is what makes the status gate true at the write. A handover (packed → shipping, OrderStatusChange)
 // locks the same row, so either the edit commits first and the parcel ships with the new number, or the handover
 // does and the edit is refused — never an edit written onto a parcel the courier already has. Two edits at once
 // queue the same way, and the second one's note names the first one's value as its old.

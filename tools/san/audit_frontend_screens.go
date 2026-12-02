@@ -173,8 +173,10 @@ var auditFirstScreens = []auditScreenDef{
 		Name: "restock-edit", Page: "restock-form", Route: "/inventories/restock/{open_restock}/edit", Role: "seller",
 		Ready: `[data-testid="restock-edit-page"]`, Rows: "#121 #122",
 		Save: &auditInteraction{
+			// The edit form has no restock-level note since #210 (a-restocks-notes-are-a-timeline-added-to-never-edited):
+			// the save and the typing probe use the first LINE's note. Names kept so the baseline still matches.
 			Name:  "RestockRequestUpdate (the note) — saves and opens the restock",
-			Steps: []auditStep{stepFill("restock-note", "audit catatan"), stepWait("restock-form-ready"), stepClick("submit-restock")},
+			Steps: []auditStep{stepFill("restock-line-0-note", "audit catatan"), stepWait("restock-form-ready"), stepClick("submit-restock")},
 			RPC:   "RestockRequestService/RestockRequestUpdate",
 		},
 		Probes: []auditInteraction{
@@ -182,7 +184,7 @@ var auditFirstScreens = []auditScreenDef{
 		},
 		Typing: []auditTypingField{
 			{Name: "line quantity", TestID: "restock-qty-0", Keys: auditQtyKeys},
-			{Name: "note", TestID: "restock-note", Keys: auditTextKeys},
+			{Name: "note", TestID: "restock-line-0-note", Keys: auditTextKeys},
 		},
 		Note: "The restock is already a query (useRestockRequest); its covers are a useEffect ProductByIds " +
 			"(pages/restock-form/index.tsx) — #122. The pickers run their own effects — #121.",

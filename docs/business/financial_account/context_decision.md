@@ -59,6 +59,9 @@ renamed and its references grepped (RULE 12), never quietly edited away. The ope
 | [prive-and-deposit-on-pengeluaran-are-the-accounts-capital](#prive-and-deposit-on-pengeluaran-are-the-accounts-capital) | a prive or deposit on Pengeluaran is the account's capital row | owner, as recommended | — |
 | [money-in-on-biaya-is-its-own-change-type](#money-in-on-biaya-is-its-own-change-type) | money in typed on Biaya is a money_in row on the account | owner, as recommended | — |
 | [the-expense-types-prototype-is-accepted](#the-expense-types-prototype-is-accepted) | the expense types design is accepted as drawn | owner, as recommended | — |
+| [a-warehouse-records-its-expenses](#a-warehouse-records-its-expenses) | a warehouse team records its expenses on the same Biaya screen as a selling team — Gaji, Operasional and Lainnya; no Iklan, no capital types | owner | — |
+| [five-types-for-a-warehouses-costs](#five-types-for-a-warehouses-costs) | five types join the one shared list — Sewa tempat, Bahan packing, Transport · bensin · parkir, Perbaikan · perawatan, Upah harian · lembur — and Listrik reads Listrik · air | owner, as recommended | — |
+| [the-root-team-manages-its-own-and-every-teams-money](#the-root-team-manages-its-own-and-every-teams-money) | the root team holds its own accounts and expenses, and its Akun and Biaya screens pick any team to manage as an override — owner C, against my recommendation | owner, against my recommendation | — |
 
 ## the-accounts-are-one-ledger
 
@@ -1441,6 +1444,14 @@ Also confirmed the same day: *"When create expense it need financial account"* �
 
 ✅ **Built 2026-11-04** (verified in code 2026-11-05) — `ExpenseCreate`'s `shopRule` (`expense_service/expense_v1/expense_create.go`): ADS needs a shop, every other kind names none (InvalidArgument).
 
+🔄 *(2026-11-30, owner in revamp_dev's desktop chat: *"shop in selling expense should optional"*)* **The shop on a selling team's expense is optional.** *Iklan Marketplace* keeps its shop field, but the form can be sent without one and the server takes `shop_id = 0` on it; a shop it names must still be the team's own. ⚠ My reading: only the type that shows a shop today changes — every other type still names none (the other reading, every type may name a shop, is the 2026-07-21 rule this entry reversed; say so if that is what was meant). An ads expense with no shop reads *Tanpa toko* where expenses are shown or grouped by shop (the list, the Ads expense metric's by-shop view). ⛔ Not built — backlog #173.
+
+✅ **Built 2026-11-30** (backlog #173) — `shopRule` (`expense_service/expense_v1/expense_create.go`) takes Iklan marketplace with `shop_id = 0`; a shop it names is still asked of the shop service (another team's or an unknown one is NotFound), and every other type still refuses a shop (`errAdsNeedsAShop` is gone; the `expense.proto` comments say *optional*). The record dialog keeps the shop field on Iklan marketplace, optional — *Toko (opsional)*, its placeholder, never in the missing list — and sends shop 0 when none is picked; the Biaya list reads *Tanpa toko* under an Iklan marketplace row naming none (`expense-shop-<id>`, `data-shop-id="0"`). Tests `expense_create_test.go`, `expense_types_test.go`, `expense_create_shop_test.go`; stories `RecordExpenseDialog` (*Ads Without A Shop Sends Shop 0*), `RecordTypes`, `ExpenseTypes` (*Ads · no shop*). ⚠ Not built: the Ads expense metric's by-shop *Tanpa toko* row — Analytic's key list refuses id 0 (`analytic_base` `IDList`, `gt: 0`), so an ads expense with no shop stays out of the by-shop rows and that view's headline alike (they still agree); put to the owner by revamp_dev.
+
+🔄 *(2026-11-30, owner *"A"*, as recommended)* The Ads expense metric's by-shop view gets its *Tanpa toko* row too: the Analytic contract takes key 0 (`analytic_base` `IDList.ids` loses `gt: 0`), expense's search keeps the ads with no shop as a row of their own — counted in the headline — and the screen labels key 0 *Tanpa toko* ([the-headline-is-the-sum-of-its-rows](../analytic/rpc_provide_decision.md#the-headline-is-the-sum-of-its-rows)). ⛔ Not built — backlog #178.
+
+✅ **Built 2026-11-30** (#178) — the Ads expense metric by shop draws the no-shop ads as one row keyed 0, *Tanpa toko* / *No shop* (`expense_v1/metric_search.go` `zeroIsARow`, `pages/analytic/format.ts` `keyLabel`), counted in the headline; details under [the-headline-is-the-sum-of-its-rows](../analytic/rpc_provide_decision.md#the-headline-is-the-sum-of-its-rows).
+
 ---
 
 ## the-paid-from-prototype-is-accepted
@@ -1524,6 +1535,8 @@ Also confirmed the same day: *"When create expense it need financial account"* �
 
 ✅ **Built 2026-11-20 (P1)** — `expense.proto` `ExpenseType` (18 types, appended) + `ExpenseRecord.type` / `ExpenseCreateRequest.type` / `ExpenseListFilter.type` / `ExpenseTotals` (`by_type`, `spending`, `money_in`, `capital`, `by_kind_untyped`); the fixed table `expense_service/expense_v1/expense_types.go` (group, direction, capital, names-a-shop); kind written from the type; migration `expense_service` 00007 (`type` column, no backfill — old rows *Tanpa jenis*). Screen: the grouped picker, *Grup › Jenis* rows, the group-or-type filter (`?kind=` + `?type=`), the month card — `pages/expenses/components/ExpenseTypeParts.tsx`, `features/expense/expenseTypes.ts`. Tests `expense_v1/expense_types_test.go`; stories `pages/expenses/stories/ExpenseTypes`, `RecordTypes`.
 
+🔄 *(2026-11-30, owner *"A"*)* Five more types and *Listrik · air*: [five-types-for-a-warehouses-costs](#five-types-for-a-warehouses-costs).
+
 ---
 
 ## prive-and-deposit-on-pengeluaran-are-the-accounts-capital
@@ -1579,3 +1592,75 @@ Wording: the README's table (en / id) — the prototype's.
 ✅ **Built 2026-11-20 (P1)** — as drawn, on Biaya: the table's groups, shop rule, spending, month total (givens 17–22), accounts, corrections, old rows *Tanpa jenis*, filter, phone fold; `ExpensesMetric` gains `money_in`, `capital_out`, `capital_in` (the group fields and `total` stay spending only; `metric_fold.go`'s flow key, migration 00007). Not yet: the old capital rows' one-time import and the account page's second door (P2).
 
 ✅ **Built 2026-11-20 (P2)** — the rest of *as drawn*: old rows — a selling team's Setor / Tarik Modal made before the build are brought into Biaya once by `san expense import-capital` (also a `dev setup` step; `--dry-run`): exact type (in → Setoran modal, out → Prive), the account row's amount, day, note, who and account, linked to it so nothing posts twice (run twice → once; a warehouse team's rows untouched; `tools/san/expense_test.go`). The second door's marks: *Dicatat di halaman akun* on Biaya, *manual · who* kept on the account, the dialog's line on a selling team's account only.
+
+---
+
+## a-warehouse-records-its-expenses
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-11-30): *"and warehouse should have expense menu too"* — said with *"shop in selling expense should optional"* ([an-expense-names-a-shop-only-for-ads](#an-expense-names-a-shop-only-for-ads) 🔄). Until now the Expenses screen (*Biaya*) was a selling team's alone (`layouts/nav.ts` `accountsFor`): a warehouse's expenses were only the automatic ones — the stock it writes off and a transfer's shipping ([a-transfers-shipping-posts-as-an-expense](#a-transfers-shipping-posts-as-an-expense)) — which its daily Statement already subtracts.
+
+**The verdict.** A **warehouse team records its expenses too**: *Biaya* is in its accounts menu, the same screen as a selling team's — record, adjust, cancel, the month's totals, the list and its filters, paid from one of the team's operational accounts.
+
+| | |
+| --- | --- |
+| who | ⚠ my spec — the team's managers (owner, admin), as on a selling team (`isTeamManager`; the server's expense RPCs are scoped to managers already) |
+| the types | ⚠ my spec — **Gaji**, **Operasional** and **Lainnya**; not **Iklan** (a warehouse sells nothing and has no shops), and not *Prive* / *Setoran modal* (a warehouse's Setor / Tarik Modal stays on its account page — [capital-joins-the-types](#capital-joins-the-types) brings only a selling team's onto Biaya) |
+| the automatic rows | the stock it writes off and a transfer's shipping show in its list as they post today — nothing new is written for them |
+| where else it shows | its daily Statement (income − expenses) and the Expenses metric, under *Warehouse* — both read every expense already |
+| not changed | a selling team's Biaya |
+
+⛔ Not built — backlog #174.
+
+🔄 *(2026-11-30, owner *"A"*)* Its types gain the five of [five-types-for-a-warehouses-costs](#five-types-for-a-warehouses-costs) — rent, packing, transport, repairs (Operasional), day wages and overtime (Gaji) — shared with a selling team.
+
+✅ **Built 2026-11-30** (backlog #174) — *Biaya* sits in a warehouse's accounts menu for its owner and admin, where a selling team has it (`layouts/nav.ts` `accountsFor`, after the account report); `ExpenseCreate`, `ExpenseList` and `ExpenseAdjust` admit `ROLE_WAREHOUSE_OWNER` / `ROLE_WAREHOUSE_ADMIN` (staff refused, as a selling CS); `ExpenseCreate` refuses an Iklan type, Prive and Setoran modal from a warehouse team — InvalidArgument naming why, asked first (`warehouseRule`, the team's side from `TeamSides`); the record dialog's picker offers Gaji, Operasional and Lainnya without the capital pair (`recordableTypes`), so no shop field; adjust, cancel, the month card, the list, its filter and the phone layout as a selling team's. Its stock-loss rows list as inventory posts them, with no Adjust / Cancel (⚠ my reading — a write-off is the stock's, never typed here); a transfer's shipping stays on the account only (it is no Biaya record). The Statement and the Expenses metric read the by-hand rows with no code change (ExpenseDaily sums every row of the team; the fold puts them under Warehouse). Tests `expense_create_warehouse_test.go` (the real access interceptor included), `expense_types_test.go`; `layouts/nav.test.ts`; stories `pages/expenses/stories/Warehouse.stories.tsx`. The 🔄's five types are not in it (backlog #175): added to the shared table under Gaji / Operasional, they reach a warehouse's picker through `recordableTypes` with no change there.
+
+---
+
+## five-types-for-a-warehouses-costs
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-11-30): *"any recomendation for expense type for warehouse ?"*, then **"A"**, as recommended, to: A add five types to the ONE shared list (a selling team may use them too) and relabel *Listrik* as *Listrik · air*; B the same five for warehouses only, hidden from a selling team — two lists to keep; C no new types, a warehouse makes do with *Perlengkapan* and *Uang keluar lain*.
+
+**The verdict.** Five types join the one list of [expense-types-sit-under-groups](#expense-types-sit-under-groups), for every team — the costs a warehouse runs on that had no type:
+
+| group | new type | covers |
+| --- | --- | --- |
+| Operasional | **Sewa tempat** | the building's rent |
+| Operasional | **Bahan packing** | boxes, tape, bubble wrap, plastic, thermal labels |
+| Operasional | **Transport · bensin · parkir** | runs to the courier or post office, fuel, parking |
+| Operasional | **Perbaikan · perawatan** | repairs to racks, trolleys, printers and scanners, the building |
+| Gaji | **Upah harian · lembur** | day labourers, overtime at peaks |
+
+| | |
+| --- | --- |
+| *Listrik* | relabelled **Listrik · air** — the same type, so water has a home; no row changes |
+| a warehouse's picker | Gaji, Operasional and Lainnya with the new types ([a-warehouse-records-its-expenses](#a-warehouse-records-its-expenses)) |
+| a selling team's picker | the new types too |
+| expenses already recorded | keep their type; nothing is re-typed |
+
+⛔ Not built — backlog #175.
+
+✅ **Built 2026-11-30** (backlog #175) — `expense.proto` `ExpenseType` gains, appended (none renumbered), `EXPENSE_TYPE_RENT` (19, *Sewa tempat*), `PACKING_MATERIAL` (20, *Bahan packing*), `TRANSPORT` (21, *Transport · bensin · parkir*), `REPAIRS` (22, *Perbaikan · perawatan*) under Operasional and `DAILY_WAGES` (23, *Upah harian · lembur*) under Gaji — money out, no shop, not capital, posted to the account as `expense` (`expense_v1/expense_types.go`'s table; no migration: `expense_records.type` and the report's `type` hold any number). They are in the one list: a selling team's picker and a warehouse's (`recordableTypes` lets them through; `warehouseRule` refuses only Iklan and the capital pair). The picker places them under their groups, the older types keeping their order: Gaji — Gaji pokok, **Upah harian · lembur**, Bonus, Iuran (BPJS); Operasional — **Sewa tempat**, Listrik · air, Internet, Dapur, Alat, Perlengkapan, **Bahan packing**, **Transport · bensin · parkir**, **Perbaikan · perawatan**, Biaya bank, Selisih (`features/expense/expenseTypes.ts`); en *Rent*, *Packing material*, *Transport · fuel · parking*, *Repairs · maintenance*, *Daily wages · overtime*. *Listrik* reads **Listrik · air** (en *Electricity · water*) — the label only. Everything that lists the types takes them from that one table: the month card's lines, the group-or-type filter, the rows' *Grup › Jenis*, Analytic's Expenses — five fields appended (`ExpensesMetric` 27–31: `rent`, `packing_material`, `transport`, `repairs`, `daily_wages`), shown under their groups in Biaya's order, so it offers 28 figures where [the-expense-metric-shows-each-type-not-the-three-summaries](../analytic/rpc_provide_decision.md#the-expense-metric-shows-each-type-not-the-three-summaries) counted 23. With it, a warehouse's Biaya no longer draws what it can never use: its month card has no Iklan group and no *Modal* at Rp 0, and its filter no Iklan group, Prive or Setoran modal — the same `recordableTypes` the record dialog reads (`ExpenseTypeParts.tsx`; either still draws if it carries a figure, so the groups add up to the total); a selling team's is unchanged. Tests `expense_v1/expense_types_warehouse_costs_test.go`, `expense_types_test.go`, `metric_types_test.go`, `expense_create_warehouse_test.go`, `financial_account_v1/expense_types_listener_test.go`; stories `pages/expenses/stories/Warehouse`, `RecordTypes`, `ExpenseTypes`, `pages/analytic/expense`.
+
+---
+
+## the-root-team-manages-its-own-and-every-teams-money
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-11-30): *"Account and Expense also can manage in root team"*, then, asked what it means — A the root team holds its own accounts and expenses, head office's money (recommended); B from inside the root team, Accounts and Biaya get a team picker to manage any selling or warehouse team's money without switching (what the switcher's *All teams* already reaches — [the-switcher-offers-every-team](../user/context_decision.md#the-switcher-offers-every-team)); C both — *"B"*, then *"oh C seems good"*: **C**, against my recommendation.
+
+**The verdict.** The **root team** gets *Akun* (the accounts list and the account report) and *Biaya* in its menu, and they do two things:
+
+| | |
+| --- | --- |
+| its own money | the root team holds accounts and records expenses as a team — head office's bank accounts and costs; the same screens as a warehouse's ([a-warehouse-records-its-expenses](#a-warehouse-records-its-expenses)) |
+| every team's money | a **team picker** on those screens: *Root team* (its own, the default) or any selling or warehouse team, searched like the switcher's *All teams*; the screen then reads and writes that team's accounts and expenses exactly as inside it — what Root records there is an override, stamped and badged *by Root team* ([an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)) |
+| who | ⚠ my spec — Root and the Administrator ([seeing-is-team-wide-moving-is-admin-and-up](#seeing-is-team-wide-moving-is-admin-and-up): *the root team, over every team*); the admin team (`TEAM_TYPE_ADMIN`) is not named and is left as it is |
+| the root team's expense types | ⚠ my spec — a warehouse's: Gaji, Operasional, Lainnya with [five-types-for-a-warehouses-costs](#five-types-for-a-warehouses-costs); no Iklan (head office has no shops), no *Prive* / *Setoran modal* (its capital stays on its account page) |
+| a picked team's types and shops | that team's — a selling team's full list and its shops, a warehouse's list |
+| not changed | switching into a team through *All teams* still works as today |
+
+⛔ Not built — backlog #176 (the root team's own accounts and Biaya) and #177 (the team picker).
+
+✅ **Built 2026-11-30 (#176 — its own money)** — the table's first row; the team picker (#177) is not in it. *Akun Keuangan* ▸ *Daftar Akun* · *Laporan Akun* · *Biaya* sits in the root team's Finance section for Root and the Administrator (`layouts/nav.ts` `rootTeamHoldsMoney`, `accountsFor`); no *Kewajiban* there — its RPCs admit Root, but no liability names the root team as a party, so its own list would always be empty; the admin team's menu and the root team's phone bar are unchanged. No proto change: every financial_account and expense request policy already names `ROLE_ROOT` and `ROLE_ADMINISTRATOR` (and the access interceptor admits the root team's two roles before any policy), and the account service asks no team type — the root team opens, lists, reads, reports, archives / restores, marks operational, transfers, records capital and reconciles its own accounts, and records, lists, adjusts and cancels its own expenses. Root in its OWN team holds its role there, so nothing it writes is an override (`is_override` false; the same person in a team it holds no role in still is — [an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service)). Its types are a warehouse's: #174's rule is now *Iklan and the capital pair are a selling team's alone* (`expense_create.go` `sellingTypesRule`) — a warehouse keeps its words, the root team is refused InvalidArgument *only a selling team records an ads expense — this team sells nothing and has no shops* / *only a selling team records Prive and Setoran modal on Biaya — this team's Setor / Tarik Modal stays on its account page*; `recordableTypes(teamType)` gives it a warehouse's picker, month card and filter. It has no shops (no withdrawals, no shop filter or links) and no Statement; its Setor / Tarik Modal stays on its account page (the capital door drops a team that does not sell). ⚠ Not decided: in Analytic's Expenses a root-team expense folds on neither side (seller 0, warehouse 0) — counted in the summary and time views, in no Seller or Warehouse row — [the-warehouse-is-its-own-group](../analytic/rpc_provide_decision.md#the-warehouse-is-its-own-group) names no group for it (asked as A/B/C). Tests `expense_v1/expense_create_root_team_test.go`, `financial_account_v1/root_team_accounts_test.go` (the real access interceptor); `layouts/nav.test.ts`; stories `pages/expenses/stories/RootTeam.stories.tsx`.
+
+✅ **Built 2026-12-01 (#177 — every team's money)** — the table's second row, in #179's accepted look ([the-root-team-products-prototype-is-accepted](../product/context_decision.md#the-root-team-products-prototype-is-accepted)). On the root team, for Root and the System Administrator, *Daftar Akun*, an account's page, *Laporan Akun* and *Biaya* sit under ONE scope (`router.tsx`: #179's `features/team/RootTeamScope.tsx` as a layout route over the four, with `features/financialAccount/rootTeamMoney.ts` `ROOT_MONEY_SCOPE`): no pick is the root team's OWN money — the screens as #176 built them, under a bar whose picker reads *Tim Root* (no pick prompt) — and the picker (`TeamSelect`: *Tim Root* first, then every selling team and warehouse, searched like *All teams*; never an admin team) enters the picked team by id in a second team context, under the *Bukan anggota tim ini — bertindak sebagai Root.* strip: its accounts, book, report and Biaya read and written exactly as inside it (a selling team's full types, Iklan and its shops included; a warehouse's list). The pick rides the address (`?team=12`) and every link between the screens through `useScopedPath` — a row to its account's page, the page's and the report's way back, *Laporan*, the report's account links, Biaya's *no operational account* link; picking *Tim Root* again (or clearing the field) drops it. A pick made on Biaya stays on Biaya, on the report on the report, on an account's page goes to the list. What Root writes there is stamped `is_override` by the server and badged *oleh tim Root* where a row names its person (the account book, Biaya). ⚠ my build details: a `?team=` naming no team the picker offers draws the bar and a prompt to pick; Root who also holds a role in the picked team acts there as that member, without the strip (as Produk). No server change: a Go test through the real access interceptor lets every RPC the screens call in for Root and the Administrator with a selling team's and a warehouse's id as scope and the override mark, refuses another team's Owner, and the real financial_account and expense services stamp every account row and Biaya row Root writes there (the payment Biaya posts included) — `backend/cmd/app_development/root_team_money_test.go`. Stories: `Pages/FinancialAccount/Accounts/RootTeam`, `Pages/Expenses/ExpensesPage/RootTeamPick`, `Layouts/RootTeamMoney`, `Components/Teams/TeamSelect/SeveralTypes`.

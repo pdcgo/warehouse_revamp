@@ -50,17 +50,19 @@ export const SortsFromTheHeadings: Story = {
   },
 };
 
-/** A row lights up under the pointer, every cell (a-table-row-lights-up) — and the whole row opens the shop. */
-export const TheWholeRowLightsUpAndOpens: Story = {
-  name: "Row lights up, opens",
+/** A row does NOT light up under the pointer (a-table-row-lights-up, reversed) — and the whole row opens the shop. */
+export const NoRowLightsUpTheRowOpens: Story = {
+  name: "No light, row opens",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const row = canvas.getByTestId("shop-row-MEL-SHP");
     const cells = within(row).getAllByRole("cell");
 
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
     row.removeAttribute("data-hover");
 
     await userEvent.click(cells[1]!);

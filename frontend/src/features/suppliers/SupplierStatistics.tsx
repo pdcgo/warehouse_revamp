@@ -34,11 +34,6 @@ const PAGE_SIZE = 10;
 
 const GRAIN_CODEC = oneOfCodec(PERIOD_GRAINS);
 
-// A ROW LIGHTS UP under the pointer, every cell of it (owner, on the Statistik tab: *"kasih hoverable"* — the supplier
-// list's `a-supplier-row-lights-up`), so a row of five figures can be read across. On the cells, not the row, so the
-// whole width turns; Chakra's `_hover` honours `data-hover`, which is how a story drives it.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 export const description =
   "A supplier's Statistics tab — on the manage detail and the discover detail alike. Two views of the same window: Over Time (the figures per day, month or year, newest first, quiet periods included) and By Product. Both read whose restocks (every team's, or one picked selling team's) over a period, under the window's six figures as a headline; only Over Time has a grain. Folded from the restock's accept, so a figure can lag an accept by the broker's delivery.";
 
@@ -359,7 +354,7 @@ function SeriesTable({
         </Table.Header>
         <Table.Body>
           {points.map((point) => (
-            <Table.Row key={point.at} data-testid={`statistics-series-row-${point.at}`} css={LIGHTS_UP}>
+            <Table.Row key={point.at} data-testid={`statistics-series-row-${point.at}`}>
               <Table.Cell>
                 <Text fontSize="sm">{formatPeriod(point.at, grain)}</Text>
               </Table.Cell>
@@ -441,7 +436,7 @@ function ProductTable({
         </Table.Header>
         <Table.Body>
           {rows.map((row) => (
-            <Table.Row key={row.key} data-testid={`statistics-product-row-${row.key}`} css={LIGHTS_UP}>
+            <Table.Row key={row.key} data-testid={`statistics-product-row-${row.key}`}>
               <Table.Cell>
                 <Box minW="14rem">
                   <ProductListItem product={productOf(row)} />

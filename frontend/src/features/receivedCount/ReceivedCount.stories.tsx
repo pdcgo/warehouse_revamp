@@ -11,6 +11,7 @@ import { RestockSellingDetailPage } from "../../pages/restock-selling-detail";
 import { WarehouseTransferWarehouseDetailPage } from "../../pages/warehouse-transfer-warehouse-detail";
 import { WarehouseTransferSellingDetailPage } from "../../pages/warehouse-transfer-selling-detail";
 import { BatchDetailPage } from "../../pages/batch-detail";
+import { noteTexts } from "../restock/storyNotes";
 
 // KOREKSI JUMLAH TERIMA / CORRECT RECEIVED COUNT, LIVE (docs/business/inventory/adjustment_decision.md:
 // the-warehouse-corrects-a-wrong-stock-in-alone, a-stock-in-correction-keeps-the-batch-price,
@@ -457,8 +458,10 @@ export const TheSellingTeamSeesTheMoney: Story = {
     await expect(row.getByText("Received count corrected · 20 → 18")).toBeVisible();
     await expect(row.getByText(/worth Rp 32\.333,333 · borne by the selling team/)).toBeVisible();
     await expect(await row.findByText("Dewi Lestari")).toBeVisible();
-    // The selling team's note is still theirs — a correction is never read as the selling team's edit.
-    await expect(canvas.getByTestId("restock-detail-note-selling-by")).toHaveTextContent("Ani Rahayu");
+    // The notes are the restock's own timeline (a-restocks-notes-are-a-timeline-added-to-never-edited) — a correction adds
+    // none and moves none.
+    const notes = canvas.getByTestId("restock-detail-note-section");
+    await waitFor(() => expect(noteTexts(notes)).toEqual(["Stok bulanan"]));
   },
 };
 

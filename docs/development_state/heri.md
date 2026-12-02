@@ -7,6 +7,19 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-01 · root team orders and money, warehouse expenses, settings — tested
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **Root manages any selling team's orders from its own team** | from the root team's Pesanan list and order page, Root and the Administrator cancel, ship, complete, edit the resi, change the shop, add notes and tags on any selling team's order, without switching; New Order and Import ask which selling team first; every write shows *by Root team* (#180, pickers accepted) |
+| **The root team keeps its own accounts and expenses** | head office opens its own financial accounts and records its own costs (Gaji, Operasional, Lainnya) on Akun and Biaya, like a warehouse; no ads or capital types (#176) |
+| **A warehouse records its costs, with five new expense types** | a warehouse's owner and admin record expenses on Biaya; new types Sewa tempat, Bahan packing, Transport · bensin · parkir, Perbaikan · perawatan, Upah harian · lembur; *Listrik* reads *Listrik · air* (#174, #175) |
+| **Ads with no shop count, shown as *Tanpa toko*** | an Iklan Marketplace expense may be recorded without a shop; Biaya and the Analytic Ads figure show it as *Tanpa toko*, and the headline adds up to its rows (#173, #178) |
+| **Settings at full width, in sections that fold** | every Settings card is a full-width section with its icon that folds and stays folded across reloads; Foto Tim and Nama Tim are one *Profil tim* section (#181) |
+| **Staging reads a YAML config; account rules are Go tests** | the stable build is configured by one YAML file instead of environment variables (#172); 30 financial-account givens are proven by Go tests through the real access check (#171) |
+
+**Next:** the two full-run reds on the date (#185) and root's order Settlement read (#186) are being fixed; then one full run; the commit waits on your go.
+
 ## 2026-11-28 · team code and product tags tested
 
 | What shipped | What it means for a person |

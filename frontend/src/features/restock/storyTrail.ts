@@ -22,7 +22,6 @@ export async function editLinesOf502ForStory() {
     invoiceRefId: request.invoiceRefId,
     financeAccountId: request.financeAccountId,
     shipmentCost: request.shipmentCost,
-    note: request.note,
     items: [
       ...request.items.map((it) => ({
         productId: it.productId,
@@ -50,9 +49,9 @@ export async function editLinesOf502ForStory() {
 
 /**
  * A COLLEAGUE edits restock 501 — on its way — THROUGH THE STUB, the way the edit form saves: the restock as stored with
- * Beras 10 → 12, the note left as it is. Call it from a story's play() while a note is open for editing: the screen still
- * holds the restock it read before, so a save that sent that copy back whole would write the old line over this one
- * (the-note-is-edited-in-any-status, #71).
+ * Beras 10 → 12 (an edit carries no restock note since backlog #218). Call it from a story's play() while the screen
+ * still holds the restock it read before, so a save that sent that copy back whole would write the old line over this
+ * one (the-note-is-edited-in-any-status, #71).
  */
 export async function aColleagueEditsALineOf501ForStory() {
   const { request } = await restockClient.restockRequestDetail({ teamId: 12n, requestId: 501n });
@@ -68,7 +67,6 @@ export async function aColleagueEditsALineOf501ForStory() {
     invoiceRefId: request.invoiceRefId,
     financeAccountId: request.financeAccountId,
     shipmentCost: request.shipmentCost,
-    note: request.note,
     items: request.items.map((it) => ({
       productId: it.productId,
       productCode: it.productCode,

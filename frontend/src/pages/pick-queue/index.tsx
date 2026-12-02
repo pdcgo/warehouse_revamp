@@ -16,7 +16,7 @@ import {
   Tabs,
   Text,
 } from "@chakra-ui/react";
-import { ArrowRight, ClipboardList, Download, PackageOpen, PackageSearch, Printer, ScanBarcode, ScanLine, SearchX, Truck, Undo2 } from "lucide-react";
+import { ArrowRight, ClipboardList, Download, PackageOpen, PackageSearch, Printer, ScanBarcode, ScanLine, SearchX, Truck, Undo2, Zap } from "lucide-react";
 import { Menu, Portal } from "@chakra-ui/react";
 
 import { rpcError } from "../../api/clients";
@@ -67,21 +67,29 @@ import { commonMoves, isBack, stepLabelKey, stepOfStatus } from "./steps";
 import type { WarehouseTab } from "./tabs";
 import { WAREHOUSE_TABS } from "./tabs";
 import { useStepMove } from "./useStepMove";
-import { RowActions } from "./components/RowActions";
+import { orderRowActs } from "./components/RowActions";
+import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
 import { StepBackDialog } from "./components/StepBackDialog";
 import { HandoverScanDialog } from "./components/HandoverScanDialog";
 import { FindParcelDialog } from "./components/FindParcelDialog";
 import { ReceiveReturnDialog } from "../../features/orders/ReceiveReturnDialog";
 import { ScanLabelDialog } from "./components/ScanLabelDialog";
+// KEMAS PESANAN — the pick station, a row's status popup and Paksa Dikemas (backlog #182,
+// the-pick-station-prototype-is-accepted).
+import { PickStation } from "./components/PickStation";
+import type { StationOpening } from "./components/PickStation";
+import { RowStatusPopup } from "./components/RowStatusPopup";
+import { ForceConfirm } from "./components/ForceConfirm";
+import { useAuth } from "../../features/auth/AuthContext";
 import { printReceiptsPath } from "../print-receipts/path";
-import { WarehouseStatusBadge } from "./components/WarehouseStatusBadge";
 // CETAK ULANG LABEL (a-changed-label-asks-the-warehouse-to-reprint): the badge beside the status, the phone block's line
 // and the *Perlu cetak ulang* filter — drawn from the server's `reprint_label` (the-reprint-label-prototype-is-accepted).
 import { ReprintLabelBlockLine, ReprintLabelFilter, StatusWithReprint } from "../../features/orders/ReprintLabel";
 import { RestockTagChips } from "../../features/restock/RestockTagChips";
 import { OrderTagFilter } from "../../features/orders/tags/OrderTagFilter";
 import { NO_TAGS, TAGS_CODEC, tagsOfOrder } from "../../features/orders/tags/orderTags";
-import { NO_ORDER_TAGS, useOrderTagCatalogue } from "../../features/orders/tags/tagQueries";
+import { NO_ORDER_TAGS, mayTagOrder, useOrderTagCatalogue } from "../../features/orders/tags/tagQueries";
+import { OrderRowTagsPopup } from "../../features/orders/tags/OrderRowTags";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -104,7 +112,7 @@ const EVERY_STATUS = ORDER_STATUSES.map((meta) => meta.status);
 // building that ships for many sellers has no business reading their prices.
 //
 // THE GAPS IT WENT LIVE WITH CLOSED:
-//   · Set Picked is the pick page's, after every line is scanned exact — no row menu or Change Step offers it
+//   · Mark Packed is the pick page's, after every line is scanned exact — no row menu or Change Step offers it
 //     (the-item-scans-live-on-the-page); the item scan lives on that one page, opened by Scan Label
 //     (the-pick-page-opens-first-by-the-label, scan-label-opens-the-pick-page);
 //   · a label is looked up on the server, every match shown, cancelled ones skipped — Scan Label and the handover alike
@@ -143,6 +151,9 @@ export function PickQueuePage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [findOrder, setFindOrder] = useState<Order | null>(null);
+  // *Ubah Tag* from a row's ⋯ (#233, ubah-tag-is-in-every-tagged-lists-row-menu): the order whose tag popup is open — the
+  // page's, beside the rows, as Cari Paket's; `open` false keeps it a beat for its closing motion.
+  const [tagging, setTagging] = useState<{ id: bigint; open: boolean } | null>(null);
   // SCAN LABEL (scan-label-opens-the-pick-page) and RECEIVE A RETURN (a-return-is-received-by-search-then-forced).
   const [scanLabelOpen, setScanLabelOpen] = useState(false);
   const [receiving, setReceiving] = useState(false);
@@ -154,6 +165,32 @@ export function PickQueuePage() {
   // The warehouse's Owner, Admin and Staff move orders and receive returns; a monitoring team reads only
   // (the-admin-team-monitors-read-only). Printing and exporting are reads, so they stay.
   const mayWrite = canWrite(current);
+  // KEMAS PESANAN (the-pick-station-design-is-accepted, its 🔄 point 3): a writer's first header action opens the pick
+  // station, in Scan Label's place — the phone's pinned icon too (scan-label-stays-an-icon-on-a-phone). A monitoring team
+  // keeps Scan Label: it opens an order's pick page to read. `stationOpen` carries the order a row's *Kemas dengan scan*
+  // put inside it, with a new token each opening so the station starts fresh.
+  const [stationOpen, setStationOpen] = useState<StationOpening | null>(null);
+  function openStation(order?: Order) {
+    setStationOpen((prev) => ({ token: (prev?.token ?? 0) + 1, order: order ?? null }));
+  }
+  const scanDoor =
+    mayWrite && warehouseId !== undefined
+      ? {
+          label: t("warehouseOrders.pickStation.door"),
+          icon: ScanBarcode,
+          testId: "warehouse-orders-pick-station",
+          onClick: () => openStation(),
+        }
+      : {
+          label: t("warehouseOrders.header.scanLabel"),
+          icon: ScanBarcode,
+          testId: "warehouse-orders-scan-label",
+          onClick: () => setScanLabelOpen(true),
+        };
+  // PAKSA DIKEMAS FOR THE TICKED ORDERS (Ubah Langkah — a-warehouse-may-force-an-order-to-picked-without-scanning): the
+  // orders waiting on its one confirm, and who the history will name.
+  const [forcingMany, setForcingMany] = useState<Order[] | null>(null);
+  const { identity } = useAuth();
   // The Tag filter's options — the orders' one list, every team's (OrderTagList, a picker feed).
   const tagCatalogue = useOrderTagCatalogue(current?.teamId).data ?? NO_ORDER_TAGS;
 
@@ -196,6 +233,8 @@ export function PickQueuePage() {
   const shopNames = useShopsByIds({ shopIds: (query.data?.orders ?? []).map((order) => order.shopId) }).data ?? NO_SHOPS;
 
   const orders = query.data?.orders ?? [];
+  // The order whose tag popup is open — none once a Tag filter's re-read has dropped its row (the popup goes with it).
+  const taggedOrder = tagging ? orders.find((order) => order.id === tagging.id) : undefined;
   // Who typed each order in — one UserByIDs for the page.
   const typistOf = useTypists(orders);
   const totalItems = query.data?.totalItems ?? 0;
@@ -270,7 +309,7 @@ export function PickQueuePage() {
 
   // DAFTAR AMBIL (the-bulk-pick-list-prototype-is-accepted): the ticked orders that are Dikonfirmasi go onto the pick
   // list, in the list's order; the others are skipped and the toast says how many, as Hand Over does for what is not
-  // picked (the-bulk-actions-are-always-on-screen). The page is opened with where it came from, so Back returns to the
+  // packed (the-bulk-actions-are-always-on-screen). The page is opened with where it came from, so Back returns to the
   // list as it was (a-form-returns-where-it-was-opened). A read — it moves nothing.
   function openPickList() {
     const processed = selectedOrders.filter((order) => order.status === OrderStatus.PROCESSED);
@@ -287,23 +326,46 @@ export function PickQueuePage() {
   }
 
   function handOverSelected() {
-    const picked = selectedOrders.filter((order) => order.status === OrderStatus.PICKED);
-    const skipped = selectedOrders.length - picked.length;
+    const packed = selectedOrders.filter((order) => order.status === OrderStatus.PACKED);
+    const skipped = selectedOrders.length - packed.length;
 
     if (skipped > 0) toaster.create({ type: "warning", title: t("warehouseOrders.bulk.skipped", { count: skipped }) });
-    if (picked.length > 0) void applyMove(picked, "handover");
+    if (packed.length > 0) void applyMove(packed, "handover");
   }
 
-  function rowActions(order: Order): ReactNode {
+  // A ROW'S ACTIONS (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): its one step button, and
+  // every action in its menu — the ⋯ at the row's end (a right-click opens nothing of ours) — the dialogs they open (Cari Paket,
+  // going back, the tag popup) are the page's, beside the rows. *Ubah Tag* only for whoever may tag the order (#233 — the
+  // order pages' gate: this warehouse ships it, every role but a monitor).
+  function rowActs(order: Order) {
+    return orderRowActs(
+      order,
+      {
+        canMove: mayWrite,
+        onMove: (to) => requestMove([order], to),
+        onFind: () => setFindOrder(order),
+        onPrint: () => printOne(order),
+        onTags: mayTagOrder(current, mayWrite, order) ? () => setTagging({ id: order.id, open: true }) : undefined,
+      },
+      t,
+    );
+  }
+
+  // A phone's block: the step button, then the ⋯ opening the same menu as a bottom sheet.
+  function blockActions(order: Order): ReactNode {
+    const acts = rowActs(order);
+
     return (
-      <RowActions
-        order={order}
-        canMove={mayWrite}
-        onMove={(to) => requestMove([order], to)}
-        onFind={() => setFindOrder(order)}
-        onPrint={() => printOne(order)}
-        onOpen={() => navigate(`/warehouse-orders/${order.id}`)}
-      />
+      <Flex align="center" gap="1">
+        {acts.step}
+        <RowMenuButton
+          title={acts.title}
+          items={acts.items}
+          label={t("warehouseOrders.row.actions")}
+          testId={`pick-queue-actions-${order.id}`}
+          menuTestId={`pick-queue-row-menu-${order.id}`}
+        />
+      </Flex>
     );
   }
 
@@ -369,11 +431,11 @@ export function PickQueuePage() {
             actions={[
               {
                 id: "scanLabel",
-                label: t("warehouseOrders.header.scanLabel"),
-                icon: ScanBarcode,
-                testId: "warehouse-orders-scan-label",
+                label: scanDoor.label,
+                icon: scanDoor.icon,
+                testId: scanDoor.testId,
                 pinned: true,
-                onClick: () => setScanLabelOpen(true),
+                onClick: scanDoor.onClick,
               },
               mayWrite && {
                 id: "handover",
@@ -394,14 +456,9 @@ export function PickQueuePage() {
           />
         ) : (
           <Flex align="center" gap="2" wrap="wrap">
-            <Button
-              size="xs"
-              variant="outline"
-              data-testid="warehouse-orders-scan-label"
-              onClick={() => setScanLabelOpen(true)}
-            >
-              <Icon as={ScanBarcode} boxSize="4" />
-              {t("warehouseOrders.header.scanLabel")}
+            <Button size="xs" variant="outline" data-testid={scanDoor.testId} onClick={scanDoor.onClick}>
+              <Icon as={scanDoor.icon} boxSize="4" />
+              {scanDoor.label}
             </Button>
             {mayWrite && (
               <Button size="xs" variant="outline" data-testid="warehouse-orders-handover" onClick={() => setHandoverOpen(true)}>
@@ -526,7 +583,9 @@ export function PickQueuePage() {
               count={selectedOrders.length}
               canWrite={mayWrite}
               moves={commonMoves(selectedOrders.map((order) => order.status))}
+              canForce={selectedOrders.length > 0 && selectedOrders.every((order) => order.status === OrderStatus.PROCESSED)}
               onMove={(to) => requestMove(selectedOrders, to)}
+              onForce={() => setForcingMany(selectedOrders)}
               onPickList={openPickList}
               onPrint={printSelected}
               onHandover={handOverSelected}
@@ -569,7 +628,8 @@ export function PickQueuePage() {
                         selected={selected.has(String(order.id))}
                         onToggle={() => toggle(order.id)}
                         onOpen={() => navigate(`/warehouse-orders/${order.id}`)}
-                        actions={rowActions(order)}
+                        actions={blockActions(order)}
+                        status={<RowStatusPopup order={order} warehouseId={warehouseId} mayWrite={mayWrite} onPackWithScan={openStation} />}
                       />
                     ))}
                   </Stack>
@@ -611,8 +671,10 @@ export function PickQueuePage() {
                             </Flex>
                           </Table.ColumnHeader>
                           <Table.ColumnHeader>{t("picking.table.status")}</Table.ColumnHeader>
-                          {/* The order's tags after its status, as on the restock lists (the-order-tags-prototype-is-accepted). */}
-                          <Table.ColumnHeader>{t("orders.tags.column")}</Table.ColumnHeader>
+                          {/* The order's tags after its status, as on the restock lists (the-order-tags-prototype-is-accepted).
+                              The first chip + N on one line in a narrow column, padded 4px a side (#231, as Pesanan's
+                              #223), so the name cells are not cut at 1440 beside the sidebar; a phone's block keeps three. */}
+                          <Table.ColumnHeader px="1">{t("orders.tags.column")}</Table.ColumnHeader>
                           <Table.ColumnHeader>{t("warehouseOrders.col.created")}</Table.ColumnHeader>
                           <Table.ColumnHeader>
                             {t("warehouseOrders.col.mpDate")}
@@ -623,13 +685,13 @@ export function PickQueuePage() {
                       <Table.Body>
                         {orders.map((order) => {
                           const facts = rowFacts(order, shopNames);
+                          const acts = rowActs(order);
 
                           return (
+                            <RowMenu key={String(order.id)} title={acts.title} items={acts.items} testId={`pick-queue-row-menu-${order.id}`}>
                             <Table.Row
-                              key={String(order.id)}
                               cursor="pointer"
                               bg={facts.overdue ? "error.subtle" : undefined}
-                              _hover={{ bg: facts.overdue ? "error.muted" : "bg.muted" }}
                               data-overdue={facts.overdue ? "true" : undefined}
                               onClick={() => navigate(`/warehouse-orders/${order.id}`)}
                               data-testid={`pick-queue-row-${order.id}`}
@@ -654,10 +716,15 @@ export function PickQueuePage() {
                                 {facts.quantity}
                               </Table.Cell>
                               <Table.Cell>
-                                <StatusWithReprint order={order} status={<WarehouseStatusBadge status={order.status} />} />
+                                <StatusWithReprint
+                                  order={order}
+                                  status={
+                                    <RowStatusPopup order={order} warehouseId={warehouseId} mayWrite={mayWrite} onPackWithScan={openStation} />
+                                  }
+                                />
                               </Table.Cell>
-                              <Table.Cell data-testid={`order-tags-cell-${order.id}`}>
-                                <RestockTagChips tags={tagsOfOrder(order)} testId={`order-tags-${order.id}`} />
+                              <Table.Cell px="1" data-testid={`order-tags-cell-${order.id}`}>
+                                <RestockTagChips tags={tagsOfOrder(order)} narrow testId={`order-tags-${order.id}`} />
                               </Table.Cell>
                               <Table.Cell>
                                 <DateAgoCell unix={order.createdAtUnix} testId={`pick-queue-created-${order.id}`} />
@@ -669,10 +736,17 @@ export function PickQueuePage() {
                                   under={facts.deadline !== undefined ? <DeadlineCell unix={facts.deadline} /> : undefined}
                                 />
                               </Table.Cell>
-                              <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                                {rowActions(order)}
+                              {/* The row's one step, then the ⋯ opening every action (a right-click opens nothing of ours);
+                                  both stop their own click. On ONE line (#231): the cell never wraps, so at 1440 beside the
+                                  sidebar, in Indonesian, the ⋯ never drops under the button (the table scrolls in its box). */}
+                              <Table.Cell textAlign="end" whiteSpace="nowrap">
+                                <Flex align="center" justify="flex-end" gap="1" wrap="nowrap">
+                                  {acts.step}
+                                  <RowMenuDots label={t("warehouseOrders.row.actions")} testId={`pick-queue-actions-${order.id}`} />
+                                </Flex>
                               </Table.Cell>
                             </Table.Row>
+                            </RowMenu>
                           );
                         })}
                       </Table.Body>
@@ -734,11 +808,41 @@ export function PickQueuePage() {
           </Stack>
 
       <ScanLabelDialog open={scanLabelOpen} warehouseId={warehouseId} onClose={() => setScanLabelOpen(false)} />
+      {mayWrite && warehouseId !== undefined && (
+        <PickStation warehouseId={warehouseId} opened={stationOpen} onClose={() => setStationOpen(null)} />
+      )}
+      {/* PAKSA DIKEMAS for the ticked Dikonfirmasi orders: one confirm, then ONE batch move with `forced` — each order moved
+          or refused with its reason, as every batch move (one-status-change-for-every-plain-move). */}
+      <ForceConfirm
+        open={forcingMany !== null}
+        count={forcingMany?.length ?? 0}
+        who={identity?.username ?? "—"}
+        onClose={() => setForcingMany(null)}
+        onConfirm={async () => {
+          const list = forcingMany ?? [];
+          setForcingMany(null);
+          await move(list, "packed", { forced: true });
+          setSelected(new Set());
+        }}
+      />
       {mayWrite && (
         <HandoverScanDialog open={handoverOpen} warehouseId={warehouseId} onClose={() => setHandoverOpen(false)} />
       )}
       {mayWrite && <ReceiveReturnDialog open={receiving} onOpenChange={setReceiving} warehouseId={current.teamId} />}
       <FindParcelDialog order={findOrder} onClose={() => setFindOrder(null)} />
+      {/* UBAH TAG (#233): the order pages' Tag box in the shared row-tag shell — a dialog as the menu's other edits open, a
+          bottom sheet on a phone. Mounted beside the rows, so it names the row's ⋯ for the focus to go back to. */}
+      {taggedOrder && tagging && (
+        <OrderRowTagsPopup
+          key={String(taggedOrder.id)}
+          order={taggedOrder}
+          rowRef={`#${taggedOrder.id}`}
+          phone={mobile}
+          open={tagging.open}
+          onOpenChange={(open) => setTagging({ id: taggedOrder.id, open })}
+          returnFocus={() => document.querySelector<HTMLElement>(`[data-testid="pick-queue-actions-${taggedOrder.id}"]`)}
+        />
+      )}
       <StepBackDialog
         open={goingBack !== null}
         count={goingBack?.length ?? 0}
@@ -787,6 +891,7 @@ function OrderBlock({
   onToggle,
   onOpen,
   actions,
+  status,
 }: {
   order: Order;
   team: string;
@@ -800,6 +905,8 @@ function OrderBlock({
   onToggle: () => void;
   onOpen: () => void;
   actions: ReactNode;
+  /** The Status badge — a writer's opens the status popup (a-row-status-popup-offers-picked-two-ways). */
+  status: ReactNode;
 }) {
   const { t } = useTranslation();
   const facts = rowFacts(order, shops);
@@ -821,7 +928,7 @@ function OrderBlock({
           <Box onClick={(e) => e.stopPropagation()}>
             <SelectBox id={order.id} checked={selected} onToggle={onToggle} />
           </Box>
-          <WarehouseStatusBadge status={order.status} />
+          {status}
           {facts.deadline !== undefined && (
             <DeadlineCell unix={facts.deadline} />
           )}
@@ -883,18 +990,21 @@ function SelectBox({ id, checked, onToggle }: { id: bigint; checked: boolean; on
 
 /**
  * WHAT CAN BE DONE TO SEVERAL ORDERS AT ONCE — the moves every selected order allows, the labels, the
- * handover of the picked ones, and the export. Always on screen; the actions that need a tick are off,
+ * handover of the packed ones, and the export. Always on screen; the actions that need a tick are off,
  * and the bar says why, until one is ticked. A monitoring team gets the two that only read: the labels
  * and the export.
  *
- * ⚠ CHANGE STEP NEVER OFFERS SUDAH DIAMBIL (the-item-scans-live-on-the-page): `moves` comes from the step table, which
- * leaves processed → picked to the pick page's Set Picked.
+ * ⚠ CHANGE STEP OFFERS DIKEMAS ONLY AS PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-scanning): `moves`
+ * comes from the step table, which leaves the plain processed → packed to the scan (the pick page, the station); when
+ * every ticked order is Dikonfirmasi (`canForce`) the menu adds *Paksa Dikemas* — one confirm, the batch moved `forced`.
  */
 function BulkBar({
   count,
   canWrite: mayWrite,
   moves,
+  canForce,
   onMove,
+  onForce,
   onPickList,
   onPrint,
   onHandover,
@@ -906,7 +1016,10 @@ function BulkBar({
   /** Whether this person may move orders — false for a team they only monitor. */
   canWrite: boolean;
   moves: WarehouseStep[];
+  /** Every ticked order is Dikonfirmasi — Paksa Dikemas may be offered. */
+  canForce: boolean;
   onMove: (to: WarehouseStep) => void;
+  onForce: () => void;
   /** Daftar Ambil — the ticked Dikonfirmasi orders' pick list (the-bulk-pick-list-prototype-is-accepted). */
   onPickList: () => void;
   /** Cetak Resi — opens the print page with the ticked orders. */
@@ -946,7 +1059,7 @@ function BulkBar({
       {mayWrite && (
         <Menu.Root>
           <Menu.Trigger asChild>
-            <Button size="xs" variant="outline" disabled={count === 0 || moves.length === 0} data-testid="pick-queue-bulk-move">
+            <Button size="xs" variant="outline" disabled={count === 0 || (moves.length === 0 && !canForce)} data-testid="pick-queue-bulk-move">
               <Icon as={ArrowRight} boxSize="4" />
               {t("warehouseOrders.bulk.changeStep")}
             </Button>
@@ -954,6 +1067,12 @@ function BulkBar({
           <Portal>
             <Menu.Positioner>
               <Menu.Content>
+                {canForce && (
+                  <Menu.Item value="force" data-testid="pick-queue-bulk-force" onClick={onForce}>
+                    <Icon as={Zap} boxSize="4" />
+                    {t("warehouseOrders.pickStation.force")}
+                  </Menu.Item>
+                )}
                 {moves.map((to) => (
                   <Menu.Item key={to} value={to} data-testid={`pick-queue-bulk-move-${to}`} onClick={() => onMove(to)}>
                     <Icon as={to === "toConfirm" ? Undo2 : ArrowRight} boxSize="4" />

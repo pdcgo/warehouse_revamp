@@ -22,6 +22,7 @@ function routedAt(id: bigint) {
 }
 
 const At601 = routedAt(601n);
+const At602 = routedAt(602n);
 const At603 = routedAt(603n);
 const At605 = routedAt(605n);
 const At609 = routedAt(609n);
@@ -96,6 +97,21 @@ export const AcceptedWithProblems: Story = {
     await expect(canvas.getByTestId("transfer-detail-loss")).toHaveTextContent("130.000");
     await expect(canvas.getByTestId("transfer-detail-on-site")).toHaveTextContent("5.000");
     await expect(canvas.queryByTestId(/transfer-action-/)).toBeNull();
+  },
+};
+
+/**
+ * warehouse_transfer.md 15 — `selling:owner` wants to call a transfer off, status process (Warehouse 1 is picking it) →
+ * cancel not offered; Edit Cost still is (cancel-before-processed-lost-only-in-transit).
+ */
+export const ProcessOffersNoCancel: Story = {
+  render: () => <At602 />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findByTestId("transfer-detail-title")).toHaveTextContent("602");
+    await waitFor(() => expect(canvas.getByTestId("transfer-action-edit-cost-602")).toBeInTheDocument());
+    await expect(canvas.queryByTestId("transfer-action-cancel-602")).toBeNull();
   },
 };
 

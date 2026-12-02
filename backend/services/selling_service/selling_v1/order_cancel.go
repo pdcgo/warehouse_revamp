@@ -55,7 +55,7 @@ func (s *Service) OrderCancel(
 		}
 
 		// PENDING ONLY (who-may-cancel-a-pending-order). The status diagram's one cancel edge is
-		// pending → cancel: a processed or picked order is first handed back to pending by the
+		// pending → cancel: a processed or packed order is first handed back to pending by the
 		// warehouse, which is the moment the goods are unpacked and re-shelved (#136), so the stock this
 		// returns is stock that is really on a shelf. Once the courier has it, putting the stock back
 		// would book goods onto a shelf while they are on a van.

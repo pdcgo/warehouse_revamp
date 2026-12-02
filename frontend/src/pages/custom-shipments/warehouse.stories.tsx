@@ -41,9 +41,10 @@ export const Default: Story = {
     await waitFor(() => expect(canvas.getByTestId("custom-shipment-other-807")).toHaveTextContent("Toko Kenanga"));
     await expect(canvas.getByTestId("custom-shipment-other-801")).toHaveTextContent("Toko Melati");
 
-    // NO MONEY BUT ITS OWN: no value column, no ⋯ (the team's acts), no Paket Baru.
+    // NO MONEY BUT ITS OWN: no value column, none of the team's acts (the row's ⋯ holds Ubah Tag alone —
+    // RowMenu.stories), no Paket Baru.
     await expect(canvas.queryByTestId("custom-shipment-value-801")).toBeNull();
-    await expect(canvas.queryByTestId("custom-shipment-actions-801")).toBeNull();
+    await expect(canvas.getByTestId("custom-shipment-actions-801")).toBeVisible();
     await expect(canvas.queryByTestId("open-create-custom-shipment")).toBeNull();
     await expect(canvas.getByTestId("custom-shipment-pay-802")).toHaveTextContent("Paid by the team");
     await expect(canvas.getByTestId("custom-shipment-pay-802")).not.toHaveTextContent("18.000");

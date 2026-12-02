@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
-import { PRODUCTS_META, loaded } from "./kit";
+import { ownerStockSample, patchProduct } from "../../../../.storybook/productStub";
+import { PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
 // PRODUCTS — the lock in the row (one-lock-three-ways): read there and edited from its popover, a minimum above the
 // stock badged as locked now, and the warehouse lens hiding that badge. The page's stories are grouped by the part of
@@ -16,9 +17,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Open the lock's popover on a row and wait for it — it portals, so it is found on `screen`. */
+/**
+ * Open the lock's popover on a row — Change Lock in the row's menu; the Kunci cell itself reads as plain text, no ✎ in it
+ * (#208) — and wait for it. It portals, so it is found on `screen`.
+ */
 async function openLock(canvas: ReturnType<typeof within>, productCode: string) {
-  await userEvent.click(canvas.getByTestId(`lock-${productCode}`));
+  await expect(canvas.getByTestId(`lock-${productCode}`).tagName).not.toBe("BUTTON");
+  await pickProductAct(canvas, productCode, `edit-lock-${productCode}`);
   const panel = await screen.findByTestId(`lock-${productCode}-panel`);
   await waitFor(() => expect(panel).toBeVisible());
   return within(panel);
@@ -83,5 +88,31 @@ export const TheLensHidesTheBadge: Story = {
     await pickTeam(canvas.getByTestId("product-warehouse-filter"), "WH-02");
     await waitFor(() => expect(canvas.queryByTestId("lock-SL-03-ANG-002-now")).toBeNull());
     await expect(canvas.getByTestId("lock-SL-03-ANG-002")).toHaveTextContent("Min 50 pcs");
+  },
+};
+
+/** ACCEPTANCE catalogue 20 — `selling:owner` wants to fix a product's details (lock: minimum stock 5 → 10 · total stock
+ * in all warehouses 8) · edit product · **marked Locked**. The given's shape on the fixture's stock: SL-03-ANG-002's
+ * minimum sits 3 under the total it holds in every warehouse (open, no badge) and is raised 2 over it — the badge says
+ * Locked. */
+export const ARaisedMinimumOverTheStockLocksIt: Story = {
+  name: "Minimum raised over the stock",
+  beforeEach: () => {
+    patchProduct(701n, { reservedStock: Number(ownerStockSample(701n, 15n, undefined)!.readyQty) - 3 });
+  },
+  play: async ({ canvasElement }) => {
+    const total = Number(ownerStockSample(701n, 15n, undefined)!.readyQty);
+    const canvas = await loaded(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("lock-SL-03-ANG-002")).toHaveTextContent(`Min ${total - 3} pcs`));
+    await expect(canvas.queryByTestId("lock-SL-03-ANG-002-now")).toBeNull();
+
+    const panel = await openLock(canvas, "SL-03-ANG-002");
+    const minimum = panel.getByTestId("lock-SL-03-ANG-002-field-minimum");
+    await userEvent.clear(minimum);
+    await userEvent.type(minimum, String(total + 2), { delay: 30 });
+    await userEvent.click(panel.getByTestId("lock-SL-03-ANG-002-save"));
+
+    await waitFor(() => expect(canvas.getByTestId("lock-SL-03-ANG-002")).toHaveTextContent(`Min ${total + 2} pcs`));
+    await waitFor(() => expect(canvas.getByTestId("lock-SL-03-ANG-002-now")).toHaveTextContent("Locked"), { timeout: 5000 });
   },
 };

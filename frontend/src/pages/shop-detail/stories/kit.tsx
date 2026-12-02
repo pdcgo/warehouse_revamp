@@ -1,6 +1,6 @@
 import { within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
+import { asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { ShopDetailPage } from "../index";
@@ -28,6 +28,10 @@ const routes = [
   marker("/shops", "at-shops"),
   marker("/financial-accounts", "at-accounts"),
   marker("/financial-accounts/:accountId", "at-account"),
+  // Aktivitas Toko's three pages (the-shop-page-has-the-order-pages-section-nav) — each says the query it was opened with.
+  markerWithSearch("/orders", "at-orders"),
+  markerWithSearch("/settlement/shop-entries", "at-shop-entries"),
+  markerWithSearch("/settlement/imports", "at-imports"),
 ];
 export const At = (shopId: number) => routedPage(routes, `/shops/${shopId}`);
 const AtOfficial = At(21);

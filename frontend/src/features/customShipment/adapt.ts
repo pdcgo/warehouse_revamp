@@ -21,6 +21,7 @@ import type {
   GoodsMissingNote,
   ReshipOption,
 } from "./customShipments";
+import { tagsFromWire } from "./tags/customShipmentTags";
 
 // THE WIRE → THE SCREENS' TYPES (customShipments.ts). One mapping, so the five screens read one parcel the same way.
 //
@@ -121,6 +122,8 @@ export function customShipmentFromWire(m: WireShipment): CustomShipment {
       missing: log.missing.map(missingLineOf),
     })),
     goodsMissing: m.goodsMissing ? goodsMissingOf(m.goodsMissing) : undefined,
+    // Backlog #193 — the parcel's tags, on list rows and every single-parcel answer (custom-shipments-have-their-own-tag-list).
+    tags: tagsFromWire(m.tags),
     createdByUserId: m.createdByUserId,
     createdAtUnix: m.createdAtUnix,
   };

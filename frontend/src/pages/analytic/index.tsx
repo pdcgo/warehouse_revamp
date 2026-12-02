@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { Box, Flex, HStack, Heading, Icon, Stack, Tabs, Tag, Text } from "@chakra-ui/react";
-import { ChartLine, Info, Table2 } from "lucide-react";
+import { Box, Button, Flex, HStack, Heading, Icon, Stack, Tabs, Tag, Text } from "@chakra-ui/react";
+import { ChartLine, Info, RotateCcw, Table2 } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { key, listQueryWhile } from "../../api/queryClient";
@@ -26,6 +26,14 @@ import {
   tableGroups,
 } from "../../features/analytic/catalogue";
 import { useAnalyticPeople } from "../../features/analytic/people";
+import {
+  forgetReport,
+  isTeamDefault,
+  openingParams,
+  rememberReport,
+  rememberedKey,
+  teamDefaultParams,
+} from "../../features/analytic/remembered";
 import { EMPTY_REPORT, type ReportKey, type ReportSort, answeredFields, loadReport } from "../../features/analytic/provider";
 import {
   DEFAULT_RANGE,
@@ -38,6 +46,7 @@ import {
 } from "../../features/analytic/url";
 import { jakartaWindowOf } from "../../lib/jakartaDay";
 import { useTeam } from "../../features/team/TeamContext";
+import { useAuth } from "../../features/auth/AuthContext";
 import { AccountsFilter } from "../../features/financialAccount/AccountsFilter";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useIsMobile } from "../../layouts/shell";
@@ -79,14 +88,26 @@ function sortValue(sort: ReportSort | null): string {
 // 2026-11-06 — so the screen carries no pending mark any more. A new metric is drawn as a Storybook prototype first.
 //
 // The whole state lives in the URL (the-report-lives-in-the-url), so a second tab is the compare view
-// (compare-in-another-tab-for-now).
+// (compare-in-another-tab-for-now). A BARE link — the menu's entry — opens the person's remembered report, else the
+// team's default (analytic-opens-on-the-teams-default-report, the-last-report-is-remembered-on-the-device).
 export function AnalyticPage() {
   const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
   const { current } = useTeam();
   const teamId = current?.teamId;
   const [params, setParams] = useSearchParams();
-  const state = parseReportState(params);
+  const { identity } = useAuth();
+  const teamType = current?.teamType;
+  // A BARE LINK OPENS THE REMEMBERED REPORT, ELSE THE TEAM'S DEFAULT — read in this render, so the empty hint never
+  // flashes first, then written into the link (replace), so Open in new tab and a sent link carry it. Not before the
+  // person and the team are known: together they say WHICH report is remembered (one per person per team).
+  const memoKey = identity && teamId !== undefined ? rememberedKey(identity.identityId, teamId) : undefined;
+  const opening = memoKey ? openingParams(params, memoKey, teamType)?.toString() : undefined;
+  const reportParams = opening !== undefined ? new URLSearchParams(opening) : params;
+  useEffect(() => {
+    if (opening !== undefined) setParams(new URLSearchParams(opening), { replace: true });
+  }, [opening, setParams]);
+  const state = parseReportState(reportParams);
 
   const defs = defsOf(state.metricIds);
   const shared: FilterType[] = defs.length > 0 ? sharedFilters(defs) : ["dateRange"];
@@ -135,7 +156,7 @@ export function AnalyticPage() {
   const query = useQuery({
     ...listQueryWhile(valid),
     // The URL is the state: one string covers every input, and `from`/`to` move with the clock on a relative range.
-    queryKey: key.analytic(teamId, { report: params.toString(), from, to }),
+    queryKey: key.analytic(teamId, { report: reportParams.toString(), from, to }),
     enabled: valid && sort !== null && teamId !== undefined,
     queryFn: () =>
       loadReport(
@@ -156,8 +177,21 @@ export function AnalyticPage() {
   const shown = answeredFields(defs, report, readerIsWarehouse);
   const names = useKeyNames(rowsGroup, report.keys, teamId);
 
-  const commit = (next: Partial<ReportState>, restart = true) =>
-    setParams(formatReportState({ ...state, ...next, ...(restart ? { page: 1 } : {}) }), { replace: true });
+  // Every change the person makes goes into the link — and is REMEMBERED on this device, unless it made the report the
+  // team's default again (the-last-report-is-remembered-on-the-device). A page turn alone is not remembered.
+  const commit = (next: Partial<ReportState>, restart = true) => {
+    const changed = { ...state, ...next, ...(restart ? { page: 1 } : {}) };
+    setParams(formatReportState(changed), { replace: true });
+    const pageOnly = Object.keys(next).every((k) => k === "page");
+    if (memoKey && !pageOnly) rememberReport(memoKey, changed, teamType);
+  };
+
+  // RESET TO DEFAULT — the team's default back, the remembered report forgotten. Root and the admin team have no
+  // default: the empty report.
+  const resetView = () => {
+    if (memoKey) forgetReport(memoKey);
+    setParams(teamDefaultParams(teamType), { replace: true });
+  };
 
   const metricLabel = (def: MetricDef) => t(`analytic.metric.${def.labelKey}`);
   const filterLabel = (f: FilterType) => t(`analytic.filter.${f}`);
@@ -340,6 +374,12 @@ export function AnalyticPage() {
           </Tag.Root>
         ))}
         <MetricPicker groupBy={state.groupBy} selected={state.metricIds} onToggle={toggleMetric} />
+        {memoKey && !isTeamDefault(state, teamType) && (
+          <Button variant="ghost" colorPalette="gray" size="sm" ms="auto" onClick={resetView} data-testid="analytic-reset">
+            <Icon as={RotateCcw} boxSize="4" />
+            {t("analytic.resetView")}
+          </Button>
+        )}
       </Flex>
 
       {/* THE FILTERS EVERY METRIC ON THE TABLE SHARES — the date range always; a shop, a product, a supplier only while every

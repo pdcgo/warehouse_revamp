@@ -123,10 +123,9 @@ export interface MovementTableProps {
   emptyText: string;
   /**
    * OPT-IN, per screen: with an icon the empty ledger is an `EmptyHint` — the icon, `emptyText` as its title and this
-   * line under it (an-empty-list-shows-a-hint) — its rows light up under the pointer (a-table-row-lights-up), and on a
-   * phone each movement is two lines instead of a table wider than the screen (a-phone-reads-each-line-as-a-block). A
-   * screen takes all three the day it is reworked; without the icon it keeps the plain grey line, resting rows and the
-   * table.
+   * line under it (an-empty-list-shows-a-hint) — and on a phone each movement is two lines instead of a table wider
+   * than the screen (a-phone-reads-each-line-as-a-block). A screen takes both the day it is reworked; without the icon
+   * it keeps the plain grey line and the table.
    */
   emptyIcon?: ElementType;
   emptyDescription?: ReactNode;
@@ -138,7 +137,6 @@ export interface MovementTableProps {
   warehouseLabel?: (warehouseId: bigint) => string;
   /** Used by the `product` column; without it a product shows as `#id`. */
   productLabel?: (productId: bigint) => string;
-  striped?: boolean;
   /**
    * HOW THE KIND IS SAID. `warehouse` (the default) names what happened at the shelf — Diterima, Diambil — under
    * *Kegiatan*: the warehouse's own screens. `transaction` names the transaction that moved the stock — Restok, Pesanan —
@@ -186,7 +184,6 @@ export function MovementTable({
   rackLabel,
   warehouseLabel,
   productLabel,
-  striped,
   wording = "warehouse",
   kindBadge = false,
   rackName,
@@ -222,7 +219,7 @@ export function MovementTable({
       kindOf(m)
     );
   const isMobile = useIsMobile();
-  // A reworked screen's ledger — the hint, the lit rows and the phone's lines come together (see `emptyIcon`).
+  // A reworked screen's ledger — the hint and the phone's lines come together (see `emptyIcon`).
   const reworked = emptyIcon !== undefined;
 
   const header: Record<MovementContextColumn, string> = {
@@ -442,7 +439,7 @@ export function MovementTable({
 
   return (
     <Stack gap="card">
-      <Table.Root size="sm" striped={striped} css={endsBare ? ENDS_BARE : undefined} data-testid={`${testId}-table`}>
+      <Table.Root size="sm" css={endsBare ? ENDS_BARE : undefined} data-testid={`${testId}-table`}>
         <Table.Header>
           <Table.Row>
             <Table.ColumnHeader>{t("inventory.movement.when")}</Table.ColumnHeader>
@@ -464,7 +461,6 @@ export function MovementTable({
             <Table.Row
               key={m.id.toString()}
               data-testid={`${testId}-row-${m.id}`}
-              css={reworked ? { _hover: { "& > td": { bg: "bg.muted" } } } : undefined}
             >
               <Table.Cell>{formatRfc3339DateTimeShort(m.createdAt)}</Table.Cell>
               {/* A price correction reads two lines (one-context-per-column-and-never-three-lines): what it did — the

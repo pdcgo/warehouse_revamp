@@ -24,9 +24,6 @@ import { formatRupiahNumber } from "../../../lib/money";
 import { type LineCorrectionView, lineCorrection } from "../../../features/receivedCount/corrections";
 import { missingMark } from "../../../features/receivedCount/marks";
 
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 // THE LINES, AS THE WAREHOUSE COUNTED THEM — what was ordered, what the box held, and WHERE the good units went. The Produk
 // section's content: the page's Section draws the card and its title, so this draws none (never a card inside a card).
 //
@@ -49,7 +46,7 @@ const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 //
 // THE SCREEN RULES (the-warehouse-restock-detail-follows-the-screen-rules): no cell is over two lines — the line's note is
 // an icon beside the product, a problem's note shares the line of what it was worth (one-context-per-column-and-never-three-
-// lines); a row lights up; on a phone each line is a block (a-phone-reads-each-line-as-a-block).
+// lines); on a phone each line is a block (a-phone-reads-each-line-as-a-block).
 //
 // IT FITS BESIDE THE OPEN SIDEBAR (backlog #48): the products column is what is left of the screen after the sidebar, the
 // nav and Kiriman's 20rem — 681px at 1600. So no cell holds the table wider than its words must: the product takes no
@@ -157,7 +154,7 @@ export function LinesCard({
             </Table.Header>
             <Table.Body>
               {items.map((item) => (
-                <Table.Row key={item.id.toString()} css={LIGHTS_UP} data-testid={`restock-detail-item-${item.productId}`}>
+                <Table.Row key={item.id.toString()} data-testid={`restock-detail-item-${item.productId}`}>
                   <Table.Cell>{productOf(item)}</Table.Cell>
                   <Table.Cell textAlign="end">{item.count.toString()}</Table.Cell>
                   <CountCell

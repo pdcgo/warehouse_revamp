@@ -20,16 +20,10 @@
 //                                                           bare "edited" with what it changed under it, each field
 //                                                           before and after (editChanges = restock_log_changes.go).
 //   a-product-appears-once-per-restock                      a product twice on one restock is refused.
-//   the-notes-are-one-per-writer                            the note keeps its OWN writer and time: the raise stamps
-//                                                           it, an edit or a note set only when it changes the note.
-//   the-note-is-edited-in-any-status                        NoteSet takes the raising team's note in every status, the
-//                                                           note alone, an edit's row with the note before and after;
-//                                                           the same note again writes nothing.
-//   the-warehouse-writes-its-own-note                       WarehouseNoteSet: the RECEIVING warehouse's own note (the
-//                                                           selling team reads NotFound), every status — when it may be
-//                                                           written is not decided — kept with its writer and time, an
-//                                                           edit's row with the warehouse note before and after; the
-//                                                           same note again writes nothing.
+//   the-notes-are-one-per-writer, the-note-is-edited-in-any-status, the-warehouse-writes-its-own-note
+//                                                           GONE with backlog #218: a restock keeps no note of its own
+//                                                           and NoteSet / WarehouseNoteSet are no more — its notes are
+//                                                           the timeline below. Old note trail rows still read.
 //   a-reference-in-use-stops-the-restock-form               Create, and an ongoing Update, refuse a resi or an Order ID
 //                                                           another restock of the team holds, not cancelled, letter
 //                                                           case and spaces aside — AlreadyExists with
@@ -43,6 +37,12 @@
 //                                                           detail serves corrected_from, missing_by_correction, the
 //                                                           money for the selling team only, the form's facts for the
 //                                                           receiving warehouse only, and count_corrections.
+//   a-restocks-notes-are-a-timeline-added-to-never-edited   NoteList: the restock's notes (restock_notes, 00068), newest
+//                                                           first, paged, read by either side (Detail's scope). NoteAdd:
+//                                                           one note, its SIDE from the team the call is scoped to,
+//                                                           trimmed, blank refused, any status, no trail row. The
+//                                                           fixtures' notes are restockNoteFixtures; a raise's note
+//                                                           (trimmed) is its first; an edit carries none and adds none.
 //   the-restock-tags-prototype-is-accepted (#87)            the ten tag RPCs, a restock's `tags`, the list's `tag_ids`
 //                                                           (ANY of) and Terima's problem tags — restockTagScenario.ts
 //                                                           plays the server's rules; either side tags (visible).
@@ -55,6 +55,7 @@ import {
   RestockActorRole,
   RestockDateField,
   RestockLogChangeField as CF,
+  RestockNoteSide,
   RestockProblemType,
   RestockReference,
   RestockReferenceInUseSchema,
@@ -66,7 +67,13 @@ import {
 import { unitHpp } from "../src/features/restock/counting";
 import { payingAccountRefusal } from "./financialAccountStub";
 import { racks } from "./fixtures";
-import { type ChangeFixture, type LineFixture, type RestockFixture, restockFixtures } from "./restockFixtures";
+import {
+  type ChangeFixture,
+  type LineFixture,
+  type RestockFixture,
+  restockFixtures,
+  restockNoteFixtures,
+} from "./restockFixtures";
 import { SELF_ID } from "./userStub";
 import {
   correctionFieldsOf,
@@ -110,6 +117,25 @@ import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 
 let rows: RestockFixture[] = [];
 
+// THE NOTES' TIMELINE (restock_notes, a-restocks-notes-are-a-timeline-added-to-never-edited) — a restock's ONLY notes
+// since backlog #218. `null` until the first read or write that needs it: then it is numbered from `noteSeeds` (the
+// fixtures' notes, restockNoteFixtures) — so a story that restamps or adds one in its `beforeEach`
+// (restockNoteByForStory, restockWarehouseNoteForStory) sees it on the timeline. Declared above the module-level reset
+// below (TDZ).
+type NoteRow = {
+  id: bigint;
+  requestId: bigint;
+  side: RestockNoteSide;
+  note: string;
+  createdByUserId: bigint;
+  isOverride: boolean;
+  createdAtUnix: bigint;
+};
+let notes: NoteRow[] | null = null;
+let noteSeeds: Omit<NoteRow, "id">[] = [];
+// A story's refusal for the next RestockRequestNoteAdd — the server's words (refuseNoteAddForStory); null takes it.
+let noteAddRefusal: string | null = null;
+
 /** `yyyy-mm-dd` naming a real day ("2026-02-30" does not). */
 function isCalendarDay(day: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
@@ -129,6 +155,89 @@ export function resetRestockStub() {
   resetRestockTagScenario(rows);
   // The resolutions, settled marks, Riwayat rows and inbound parcels (backlog #101) — empty until a story seeds them.
   resetRestockResolutionScenario();
+  notes = null;
+  noteSeeds = restockNoteFixtures.map((n) => ({ ...n, isOverride: n.isOverride ?? false }));
+  noteAddRefusal = null;
+}
+
+// The seeded notes, numbered: oldest first, then selling before warehouse, then by restock, so id order is time order —
+// as 00068 numbered the notes it moved in.
+function notesTable(): NoteRow[] {
+  if (notes) return notes;
+  const moved = noteSeeds.map((n) => ({ ...n }));
+  moved.sort((a, b) =>
+    a.createdAtUnix !== b.createdAtUnix
+      ? a.createdAtUnix < b.createdAtUnix
+        ? -1
+        : 1
+      : a.side !== b.side
+        ? a.side - b.side
+        : a.requestId < b.requestId
+          ? -1
+          : 1,
+  );
+  notes = moved.map((n, i) => ({ ...n, id: BigInt(i + 1) }));
+
+  return notes;
+}
+
+// One note added to the timeline — RestockRequestNoteAdd's row, and the raise's first note.
+function addNote(requestId: bigint, side: RestockNoteSide, note: string, by: bigint, isOverride: boolean): NoteRow {
+  const table = notesTable();
+  const row: NoteRow = {
+    id: table.reduce((max, n) => (n.id > max ? n.id : max), 0n) + 1n,
+    requestId,
+    side,
+    note,
+    createdByUserId: by,
+    isOverride,
+    createdAtUnix: now(),
+  };
+  table.push(row);
+
+  return row;
+}
+
+export type NoteForStory = {
+  side: "selling" | "warehouse";
+  note: string;
+  by: bigint;
+  at: bigint;
+  isOverride?: boolean;
+};
+
+/**
+ * For a story: restock `id`'s notes are exactly these, OLDEST FIRST (each added after the one before — the timeline reads
+ * them the other way round). Writer `0n` is a note kept before its writer was.
+ */
+export function restockNotesForStory(id: bigint, list: NoteForStory[]) {
+  const table = notesTable().filter((n) => n.requestId !== id);
+  let next = table.reduce((max, n) => (n.id > max ? n.id : max), 0n);
+  for (const n of list) {
+    next += 1n;
+    table.push({
+      id: next,
+      requestId: id,
+      side: n.side === "warehouse" ? RestockNoteSide.WAREHOUSE : RestockNoteSide.SELLING,
+      note: n.note,
+      createdByUserId: n.by,
+      isOverride: n.isOverride ?? false,
+      createdAtUnix: n.at,
+    });
+  }
+  notes = table;
+}
+
+/** For a story: the next RestockRequestNoteAdd is refused with these words (FailedPrecondition), then adds work again. */
+export function refuseNoteAddForStory(message: string) {
+  noteAddRefusal = message;
+}
+
+/** For a story: restock `id`'s notes as the stub holds them, newest first — what the server would serve either side. */
+export function restockNotesOf(id: bigint) {
+  return notesTable()
+    .filter((n) => n.requestId === id)
+    .sort((a, b) => (a.id > b.id ? -1 : 1));
 }
 
 /**
@@ -189,28 +298,40 @@ export function restockStepByForStory(id: bigint, step: "arrived" | "accepted", 
 }
 
 /**
- * For a story: who wrote restock `id`'s note, and when (the-notes-are-one-per-writer) — e.g. Root from outside the team,
- * or `0n, 0n` for a note written before its writer was kept.
+ * For a story's `beforeEach`: who wrote restock `id`'s selling note(s) on its timeline, and when — e.g. Root from outside
+ * the team, or `0n, 0n` for a note written before its writer was kept (writer 0 at the raise's time, as 00068 moved it).
  */
 export function restockNoteByForStory(id: bigint, userId: bigint, atUnix: bigint, isOverride = false) {
   const row = rows.find((r) => r.id === id);
   if (!row) throw new Error(`no restock ${id} in the stub`);
-  row.noteByUserId = userId;
-  row.noteAtUnix = atUnix;
-  row.noteByIsOverride = isOverride;
+  for (const n of noteSeeds) {
+    if (n.requestId !== id || n.side !== RestockNoteSide.SELLING) continue;
+    n.createdByUserId = atUnix > 0n ? userId : 0n;
+    n.isOverride = atUnix > 0n ? isOverride : false;
+    n.createdAtUnix = atUnix > 0n ? atUnix : row.createdAtUnix;
+  }
+  notes = null;
 }
 
 /**
- * For a story: the receiving warehouse's own note on restock `id`, who wrote it and when
- * (the-warehouse-writes-its-own-note) — e.g. Root from outside the warehouse.
+ * For a story's `beforeEach`: the receiving warehouse's note on restock `id`'s timeline, who wrote it and when — e.g.
+ * Root from outside the warehouse. `""` leaves the warehouse side without a note.
  */
 export function restockWarehouseNoteForStory(id: bigint, note: string, userId: bigint, atUnix: bigint, isOverride = false) {
   const row = rows.find((r) => r.id === id);
   if (!row) throw new Error(`no restock ${id} in the stub`);
-  row.warehouseNote = note;
-  row.warehouseNoteByUserId = userId;
-  row.warehouseNoteAtUnix = atUnix;
-  row.warehouseNoteByIsOverride = isOverride;
+  noteSeeds = noteSeeds.filter((n) => n.requestId !== id || n.side !== RestockNoteSide.WAREHOUSE);
+  if (note !== "") {
+    noteSeeds.push({
+      requestId: id,
+      side: RestockNoteSide.WAREHOUSE,
+      note,
+      createdByUserId: atUnix > 0n ? userId : 0n,
+      isOverride: atUnix > 0n ? isOverride : false,
+      createdAtUnix: atUnix > 0n ? atUnix : row.createdAtUnix,
+    });
+  }
+  notes = null;
 }
 
 /**
@@ -324,7 +445,6 @@ function editChanges(r: RestockFixture, req: UpdateIn): ChangeFixture[] {
   change(CF.INVOICE_REF, 0n, "", r.invoiceRefId, req.invoiceRefId);
   change(CF.FINANCE_ACCOUNT, 0n, "", id(r.financeAccountId), id(req.financeAccountId));
   change(CF.SHIPMENT_COST, 0n, "", amount(r.shipmentCost), amount(req.shipmentCost));
-  change(CF.NOTE, 0n, "", r.note, req.note);
 
   for (const it of req.items) {
     const old = r.items.find((l) => l.productId === it.productId);
@@ -450,7 +570,6 @@ type UpdateIn = {
   invoiceRefId: string;
   financeAccountId: bigint;
   shipmentCost: number;
-  note: string;
   items: LineIn[];
 };
 
@@ -741,10 +860,6 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       shipmentCost: req.shipmentCost,
       warehouseAdditionalCost: 0,
       warehouseAdditionalCostNote: "",
-      note: req.note,
-      // The raise writes the note — empty or not — so its writer is the raiser (the-notes-are-one-per-writer).
-      noteByUserId: SELF_ID,
-      noteAtUnix: now(),
       transactionId: 0n,
       createdByUserId: SELF_ID,
       arrivedByUserId: 0n,
@@ -760,6 +875,9 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
     r.items = newLines(r, req.items, 0);
     appendLog(r, S.UNSPECIFIED, S.ONGOING, "created");
     rows.push(r);
+    // A note at the raise is the timeline's first, trimmed (restock_request_create.go); a blank one adds none.
+    const first = req.note.trim();
+    if (first !== "") addNote(r.id, RestockNoteSide.SELLING, first, SELF_ID, false);
 
     return { request: toWire(r, true, req.teamId) };
   },
@@ -853,7 +971,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
 
   restockRequestUpdate(req) {
     // Which write a save called (restockWriteScenario.ts) — the edit form's, the whole restock.
-    restockWriteScenario.writes.push({ rpc: "RestockRequestUpdate", teamId: req.teamId, requestId: req.requestId, note: req.note });
+    restockWriteScenario.writes.push({ rpc: "RestockRequestUpdate", teamId: req.teamId, requestId: req.requestId });
     const r = raisedBy(req.teamId, req.requestId);
     onceEach(req.items);
 
@@ -862,12 +980,6 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       if (req.financeAccountId !== r.financeAccountId) refuseAccount(req.teamId, req.financeAccountId);
       refuseHeldReferences(req.teamId, r.id, req.receipt, req.invoiceRefId);
       const changes = editChanges(r, req);
-      // The note's own writer moves only when this edit changes the note.
-      if (req.note !== r.note) {
-        r.noteByUserId = SELF_ID;
-        r.noteAtUnix = now();
-        r.noteByIsOverride = false;
-      }
       r.warehouseId = req.warehouseId;
       r.receipt = req.receipt;
       r.receiptFile = req.receiptFile;
@@ -875,7 +987,6 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       r.invoiceRefId = req.invoiceRefId;
       r.financeAccountId = req.financeAccountId;
       r.shipmentCost = req.shipmentCost;
-      r.note = req.note;
       r.items = newLines(r, req.items, r.items.length + 10);
       appendLog(r, S.ONGOING, S.ONGOING, "edited", changes);
 
@@ -892,8 +1003,7 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
       req.shipmentId !== r.shipmentId ||
       req.invoiceRefId !== r.invoiceRefId ||
       req.financeAccountId !== r.financeAccountId ||
-      req.shipmentCost !== r.shipmentCost ||
-      req.note !== r.note;
+      req.shipmentCost !== r.shipmentCost;
     if (headerChanged) throw precondition("only the lines can change once the box has arrived");
 
     const changes = editChanges(r, req);
@@ -919,43 +1029,32 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
     return { request: toWire(r, true, req.teamId) };
   },
 
-  // THE NOTE ALONE, IN ANY STATUS (restock_request_note_set.go, the-note-is-edited-in-any-status): the raising team only
-  // (the warehouse reads NotFound), every status; a changed note stamps its writer and is an edit's row with the note
-  // before and after; the same note again writes nothing.
-  restockRequestNoteSet(req) {
-    // Which write a save called (restockWriteScenario.ts) — the note alone.
-    restockWriteScenario.writes.push({ rpc: "RestockRequestNoteSet", teamId: req.teamId, requestId: req.requestId, note: req.note });
-    const r = raisedBy(req.teamId, req.requestId);
-    if (req.note !== r.note) {
-      const changes: ChangeFixture[] = [{ field: CF.NOTE, productId: 0n, productName: "", before: r.note, after: req.note }];
-      r.note = req.note;
-      r.noteByUserId = SELF_ID;
-      r.noteAtUnix = now();
-      r.noteByIsOverride = false;
-      appendLog(r, r.status, r.status, "edited", changes);
-    }
+  // A RESTOCK'S NOTES, ONE TIMELINE (restock_request_note_list.go): whoever reads the restock — its raising team or its
+  // receiving warehouse (another team reads NotFound) — newest first, a page at a time.
+  restockRequestNoteList(req) {
+    const r = visible(req.teamId, req.requestId);
+    const { rows: page, pageInfo } = pageOf(restockNotesOf(r.id), req.page);
 
-    return { request: toWire(r, true, req.teamId) };
+    return { notes: page.map((n) => ({ ...n })), pageInfo };
   },
 
-  // THE RECEIVING WAREHOUSE'S OWN NOTE (restock_request_warehouse_note_set.go, the-warehouse-writes-its-own-note): the
-  // receiving warehouse only (the raising team reads NotFound), every status; a changed note stamps its writer and is an
-  // edit's row with the warehouse note before and after; the same note again writes nothing.
-  restockRequestWarehouseNoteSet(req) {
-    const r = comingTo(req.teamId, req.requestId);
-    const before = r.warehouseNote ?? "";
-    if (req.note !== before) {
-      const changes: ChangeFixture[] = [
-        { field: CF.WAREHOUSE_NOTE, productId: 0n, productName: "", before, after: req.note },
-      ];
-      r.warehouseNote = req.note;
-      r.warehouseNoteByUserId = SELF_ID;
-      r.warehouseNoteAtUnix = now();
-      r.warehouseNoteByIsOverride = false;
-      appendLog(r, r.status, r.status, "edited", changes);
+  // ONE NOTE ADDED (restock_request_note_add.go): its side from which of the restock's two teams the call is scoped to,
+  // trimmed, an empty or blank one refused, any status; nothing else of the restock moves and no trail row is written.
+  restockRequestNoteAdd(req) {
+    // Which write the add called, with what it sent (restockWriteScenario.ts).
+    restockWriteScenario.writes.push({ rpc: "RestockRequestNoteAdd", teamId: req.teamId, requestId: req.requestId, note: req.note });
+    if (noteAddRefusal !== null) {
+      const message = noteAddRefusal;
+      noteAddRefusal = null;
+      throw precondition(message);
     }
+    const note = req.note.trim();
+    if (note === "") throw invalid("the note is empty");
+    if ([...req.note].length > 1000) throw invalid("note: value length must be at most 1000 characters");
+    const r = visible(req.teamId, req.requestId);
+    const side = r.requestingTeamId === req.teamId ? RestockNoteSide.SELLING : RestockNoteSide.WAREHOUSE;
 
-    return { request: toWire(r, true, req.teamId) };
+    return { note: { ...addNote(r.id, side, note, SELF_ID, false) } };
   },
 
   // ── THE TAGS (#87) — restockTagScenario.ts plays the rules; a restock is tagged from EITHER side (visible). ──

@@ -301,7 +301,6 @@ export function WarehouseOrdersPage() {
                       <Table.Row
                         key={o.id.toString()}
                         cursor="pointer"
-                        _hover={{ bg: "bg.muted" }}
                         data-testid={`order-row-${o.id}`}
                         onClick={() => navigate(`/orders/${o.id}`)}
                       >

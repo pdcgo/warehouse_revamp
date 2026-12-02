@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { shops } from "../../../../.storybook/fixtures";
+import { pickTeam } from "../../../../.storybook/pageStory";
 import { orderImportScenario } from "../../../../.storybook/sessionScenario";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { ImportOrdersDialog } from "./ImportOrdersDialog";
@@ -114,7 +115,68 @@ export const ImportStreamsTheLog: Story = {
     await expect(screen.getByTestId("order-import-tally-moved")).toHaveTextContent("2");
     await expect(screen.getByTestId("order-import-not-applied")).toHaveTextContent("cancelled on the platform");
 
-    await expect(orderImportScenario.last).toEqual({ platform: "shopee", shopId: MELATI_SHOPEE.id, bytes: EXPORT.size });
+    // Inside a selling team there is no team to pick, and the file goes to the session's own team
+    // (root-manages-every-teams-orders-from-the-root-team asks the root team only).
+    await expect(screen.queryByTestId("orders-import-team-picker")).toBeNull();
+    await expect(orderImportScenario.last).toEqual({
+      platform: "shopee",
+      teamId: 12n,
+      shopId: MELATI_SHOPEE.id,
+      bytes: EXPORT.size,
+    });
+  },
+};
+
+// ── From the root team: the selling team first (root-manages-every-teams-orders-from-the-root-team) ─────────────
+//
+// The root team holds no shops, so the dialog asks which selling team before anything else; the storefronts, the shop
+// and the file follow, as inside that team, and the file goes to the PICKED team — never the root team's own id.
+
+const ROOT_TEAM = { teamId: 1n, pickTeam: true };
+
+/** The state worth looking at: the picker, empty, and nothing under it yet. */
+export const RootTeamPicksTheTeam: Story = {
+  name: "Root team: pick the team",
+  args: ROOT_TEAM,
+  play: async () => {
+    const picker = await screen.findByTestId("orders-import-team-picker");
+    await waitFor(() => expect(picker).toBeVisible());
+    await expect(screen.getByTestId("import-subtitle")).toHaveTextContent("Pick the selling team whose orders this file updates");
+    // No storefront before a team: its shops are what the next step offers.
+    await expect(screen.queryByTestId("import-marketplaces")).toBeNull();
+  },
+};
+
+/** The picked team's shops, and the file imported into that team. Another team picked drops the shop. */
+export const RootTeamImportsIntoThePickedTeam: Story = {
+  name: "Root team: import into the picked team",
+  args: ROOT_TEAM,
+  play: async () => {
+    await pickTeam(await screen.findByTestId("orders-import-team-picker"), "SL-01");
+    await pickMarketplace(Marketplace.SHOPEE);
+    await pickShop(MELATI_SHOPEE.id);
+
+    await userEvent.upload(screen.getByTestId("import-file-input"), EXPORT);
+
+    // Another team starts again from the storefronts: Melati's shop and the file chosen for it are not carried over.
+    await pickTeam(screen.getByTestId("orders-import-team-picker"), "SL-02");
+    await waitFor(() => expect(screen.getByTestId("import-marketplaces")).toBeVisible(), { timeout: 5000 });
+
+    await pickTeam(screen.getByTestId("orders-import-team-picker"), "SL-01");
+    await pickMarketplace(Marketplace.SHOPEE);
+    await expect(within(screen.getByTestId("import-shop")).getByTestId("shop-select")).toHaveValue("");
+    await expect(screen.getByTestId("import-file-name")).not.toHaveTextContent(EXPORT.name);
+    await pickShop(MELATI_SHOPEE.id);
+    await userEvent.upload(screen.getByTestId("import-file-input"), EXPORT);
+    await userEvent.click(screen.getByTestId("import-submit"));
+
+    await screen.findByTestId("order-import-summary");
+    await expect(orderImportScenario.last).toEqual({
+      platform: "shopee",
+      teamId: 12n,
+      shopId: MELATI_SHOPEE.id,
+      bytes: EXPORT.size,
+    });
   },
 };
 

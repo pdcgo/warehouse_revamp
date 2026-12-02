@@ -14,6 +14,8 @@ import { SHOPS_META, loaded } from "./stories/kit";
 //   Filters     the search, the marketplace and primary CS filters (each narrows the list), the URL, the empty hint
 //   Primary CS  its column, and Change Primary CS from the row's ⋯
 //   Rows        what a row shows, its sort, and how it opens the shop
+//   StoreLink   the storefront's link — the URL Toko field of New Shop and Edit, the ↗ beside a name (a-shop-has-an-optional-url)
+//   Tabs        Open · Closed · All above the filters, each with its count (open-and-closed-shops-are-tabs)
 
 const meta = {
   title: "Pages/Shops/Shops",
@@ -37,9 +39,11 @@ export const Mobile: Story = {
     const create = canvas.getByRole("button", { name: "New Shop" });
     await expect(create).toHaveAttribute("data-testid", "open-create-shop");
     await expect(create).not.toHaveTextContent("New Shop");
-    await expect(within(canvas.getByTestId("shop-row-MEL-SHP")).getByTestId("edit-MEL-SHP")).toBeVisible();
+    // The block's acts are its ⋯ (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): no button on it.
+    await expect(within(canvas.getByTestId("shop-row-MEL-SHP")).queryByTestId("edit-MEL-SHP")).toBeNull();
     await expect(within(canvas.getByTestId("shop-row-MEL-SHP")).getByTestId("shop-actions-MEL-SHP")).toBeVisible();
-    // The primary CS by name alone — no "Primary CS ·" before it.
-    await waitFor(() => expect(canvas.getByTestId("shop-primary-MEL-SHP")).toHaveTextContent(/^Ani Rahayu$/));
+    // The primary CS as a person (UserItem: avatar, name, @username) — no "Primary CS ·" before it.
+    await waitFor(() => expect(within(canvas.getByTestId("shop-primary-MEL-SHP")).getByText(/^Ani Rahayu$/)).toBeVisible());
+    await expect(canvas.getByTestId("shop-primary-MEL-SHP")).not.toHaveTextContent("Primary CS");
   },
 };

@@ -1,18 +1,24 @@
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Flex, Span, Spacer, Stack, Text } from "@chakra-ui/react";
+import { Flex, Span, Spacer, Stack, Text, chakra } from "@chakra-ui/react";
 
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
+import { RowMenuButton } from "../../components/chrome/RowMenu";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
 import type { CustomShipment } from "./customShipments";
 import { unitsOf } from "./customShipments";
 import { CustomShipmentKindBadge, CustomShipmentStatusBadge } from "./CustomShipmentBadges";
-import { SellingCustomShipmentActions } from "./SellingCustomShipmentActions";
+// #207 — the block's ⋯ opens the row's menu as a bottom sheet: Ubah Tag, Ubah Ongkir, Batalkan
+// (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+import { useCustomShipmentRowMenu } from "./rowMenu";
 // The *Barang tidak ketemu* badge on a line of its own while the parcel waits on the team (backlog #88 P6).
 import { GoodsMissingBlockLine } from "./GoodsMissing";
+// The parcel's tags (backlog #193) — the restock's chips, as the order lists draw theirs (the-order-tags-prototype-is-accepted);
+// since #202 tagged from the row (custom-shipment-tags-are-edited-in-the-row-too) — its sheet opened by the ⋯'s Ubah Tag.
+import { CustomShipmentRowTags } from "./tags/CustomShipmentRowTags";
 
 /** "Beras Pandan Wangi 5kg +1 lainnya" — the first product by name, the rest counted (the lists' items cell). */
 export function ItemsLine({ shipment }: { shipment: CustomShipment }) {
@@ -63,7 +69,8 @@ export function PayLine({ shipment, side }: { shipment: CustomShipment; side: "s
 // ONE PARCEL ON A PHONE — a block (a-phone-reads-each-line-as-a-block), the desktop row's facts one context per line, as
 // the transfer lists' blocks (the-transfer-lists-read-as-blocks-on-a-phone):
 //
-//   #801 [Diminta] [🎁 Sampel]                          ⋯     which, where it has got to, what it allows (the team's)
+//   #801 [Diminta] [🎁 Sampel]                          ⋯     which, where it has got to; ⋯ its menu (#207) — none, no ⋯
+//   [🔒 Cek Gudang] [Sampel VIP] [Fragile]                    its tags, the system's first (#193) — none, no line
 //   Bu Rina Kusuma · 0812-7777-1010                          who it goes to
 //   Gudang Pusat                                             the other end — the warehouse (team) / the owner (warehouse)
 //   Beras Pandan Wangi 5kg                      Rp 195.000   what is in it, and its value (the team's sample only)
@@ -90,6 +97,7 @@ export function CustomShipmentBlock({
   const id = shipment.id.toString();
   const stop = (e: MouseEvent) => e.stopPropagation();
   const value = side === "selling" && shipment.kind === "SAMPLE";
+  const menu = useCustomShipmentRowMenu(shipment, side);
 
   return (
     <Stack
@@ -109,13 +117,18 @@ export function CustomShipmentBlock({
         <CustomShipmentStatusBadge status={shipment.status} />
         <CustomShipmentKindBadge kind={shipment.kind} />
         <Spacer />
-        {side === "selling" && (
-          <Box display="inline-flex" flexShrink={0} onClick={stop}>
-            <SellingCustomShipmentActions shipment={shipment} variant="menu" />
-          </Box>
-        )}
+        <RowMenuButton
+          title={menu.title}
+          items={menu.items}
+          label={t("customShipment.actions.menu")}
+          testId={`custom-shipment-actions-${id}`}
+          menuTestId={`custom-shipment-row-menu-${id}`}
+        />
       </Flex>
       <GoodsMissingBlockLine shipment={shipment} />
+      {/* The parcel's tags — a line of chips under the status, wrapping across the block (as an order's block); the ⋯'s
+          Ubah Tag opens the parcel page's tagging in a bottom sheet (#202, #207). */}
+      <CustomShipmentRowTags parcel={shipment} phone tags={menu.tags} />
 
       <Text fontSize="sm" fontWeight="medium" wordBreak="break-word" data-testid={`custom-shipment-recipient-${id}`}>
         {shipment.recipient.name}
@@ -146,6 +159,11 @@ export function CustomShipmentBlock({
         {formatUnixDateTimeShort(shipment.createdAtUnix)}
         {createdBy && ` · ${t("customShipment.table.by", { name: createdBy })}`}
       </Text>
+
+      {/* The menu's dialogs — portalled, but a click in one bubbles through React's tree: it stops here. */}
+      <chakra.span display="contents" onClick={stop}>
+        {menu.dialog}
+      </chakra.span>
     </Stack>
   );
 }

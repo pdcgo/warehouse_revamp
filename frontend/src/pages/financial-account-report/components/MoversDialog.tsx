@@ -143,7 +143,6 @@ export function MoversDialog({
                       <Table.Row
                         key={r.id}
                         cursor={r.to ? "pointer" : undefined}
-                        _hover={r.to ? { bg: "bg.muted" } : undefined}
                         onClick={r.to ? () => navigate(r.to!) : undefined}
                         data-testid={`movers-row-${r.id}`}
                         data-zero={r.change === 0 || undefined}
@@ -175,6 +174,10 @@ export function MoversDialog({
                         </Table.Cell>
                       </Table.Row>
                     ))}
+                  </Table.Body>
+                  {/* THE TOTAL IS THE FOOTER — a total row keeps its own look, so it is never banded
+                      (a-statistic-table-is-banded-and-its-headings-bold). */}
+                  <Table.Footer>
                     <Table.Row data-testid={`movers-total-${kind}`}>
                       <Table.Cell>
                         <Text fontSize="sm" fontWeight="bold">
@@ -190,7 +193,7 @@ export function MoversDialog({
                         <BalanceText balance={close} bold />
                       </Table.Cell>
                     </Table.Row>
-                  </Table.Body>
+                  </Table.Footer>
                 </Table.Root>
               )}
             </Dialog.Body>

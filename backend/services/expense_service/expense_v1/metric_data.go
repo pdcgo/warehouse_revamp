@@ -16,9 +16,12 @@ import (
 //
 //   - The filters scope the numbers, never the keys (the-fill-step-scopes-its-numbers-by-the-filters): every asked key
 //     comes back, one with nothing all zero — never missing.
-//   - THE HEADLINE EQUALS THE ROWS (the-expense-prototype-is-accepted): `rows_group` names the table's group, and under
-//     an id group the headline counts only the entries that group has a key for — by Seller only sellers' expenses, by
-//     Warehouse only warehouses'. Unset, or a time group, every expense the reader can see.
+//   - THE HEADLINE EQUALS THE ROWS (the-expense-prototype-is-accepted, the-headline-is-the-sum-of-its-rows): `rows_group`
+//     names the table's group, and under an id group the headline counts only the entries that group has a key for — by
+//     Seller only sellers' expenses, by Warehouse only warehouses'; by Shop every ad, those naming no shop being key 0's
+//     row (zeroIsARow). Unset, or a time group, every expense the reader can see.
+//   - Key 0 is filled only where it is a row (by Shop: exactly the ads naming no shop, never in a real shop's row);
+//     under any other id group an asked 0 matches nothing and comes back all zero — never every expense.
 //   - A correction counts on the day it was made, for who made it (an-expense-correction-counts-on-the-day-it-is-made,
 //     an-expense-correction-counts-for-who-made-it) — the report holds it there; this read only sums.
 //   - `as_of_unix` is the read's own time: the report is written in the expense's own transaction, so it never lags.
@@ -85,7 +88,8 @@ func metricSummary(
 		return nil, invalidMetric("a summary takes no keys")
 	}
 
-	// Under an id group, only the entries that group has a key for — the rows' own sum.
+	// Under an id group, only the entries that group has a key for — the rows' own sum. By Shop that is every ad: those
+	// naming no shop are key 0's row (zeroIsARow).
 	switch rowsGroup {
 	case analytic_basev1.GroupType_GROUP_TYPE_UNSPECIFIED, analytic_basev1.GroupType_GROUP_TYPE_SUMMARY:
 	default:
@@ -94,7 +98,7 @@ func metricSummary(
 			return nil, err
 		}
 
-		if !key.isDay {
+		if !key.isDay && !zeroIsARow(rowsGroup) {
 			rows = rows.Where(key.sql + " <> 0")
 		}
 	}
@@ -213,14 +217,22 @@ func metricByKey(
 	ids := keys.GetIds().GetIds()
 	sums := make(map[uint64]MetricSums, len(ids))
 
+	// Every asked key comes back; only the keys that can be a row are looked up — 0 only by Shop (zeroIsARow), so an
+	// asked 0 anywhere else matches nothing and reads all zero.
+	lookup := make([]uint64, 0, len(ids))
+
 	for _, id := range ids {
 		sums[id] = MetricSums{}
+
+		if id != 0 || zeroIsARow(group) {
+			lookup = append(lookup, id)
+		}
 	}
 
-	if len(ids) > 0 {
+	if len(lookup) > 0 {
 		var found []metricIDRow
 
-		err = metricGrouped(rows.Where(key.sql+" IN ?", ids), key.sql).Scan(&found).Error
+		err = metricGrouped(rows.Where(key.sql+" IN ?", lookup), key.sql).Scan(&found).Error
 		if err != nil {
 			return nil, metricDBError(err)
 		}

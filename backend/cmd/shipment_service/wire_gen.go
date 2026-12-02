@@ -24,7 +24,9 @@ func InitializeApp() (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	service := shipment_v1.NewService(db)
+	configuration := config.Biteship
+	tracker := shipment_v1.NewTracker(configuration)
+	service := shipment_v1.NewService(db, tracker)
 	signer := NewSigner(config)
 	cacheManager := NewCache(config)
 	roleResolver := NewRoleResolver(db, cacheManager)

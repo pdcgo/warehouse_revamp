@@ -25,7 +25,9 @@ import { EmptyHint } from "../../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../../layouts/shell";
 import { useCanWrite } from "../../../features/team/TeamContext";
+import { useSetShopPrimary } from "../../../features/shops/queries";
 import type { ShopGrantsRead } from "../queries";
+import { shopSectionCard, shopSectionIcon } from "../sections";
 
 // ShopUsersSection manages who may work on a shop (#86). It lists the granted users (resolving the
 // opaque ids to names via UserByIDs), adds one via the shared UserSelect SCOPED TO THE TEAM — a shop is
@@ -72,6 +74,8 @@ export function ShopUsersSection({
   // MAKE PRIMARY CONFIRMS FIRST (owner: *"utama ada confirmnya"*) — it moves whose name the shop's no-order rows carry.
   const [promoting, setPromoting] = useState<{ id: bigint; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // …and moves it through the list's own write (the-primary-cs-reads-the-same-everywhere).
+  const setPrimary = useSetShopPrimary();
 
   // A person as a sentence names them — the name, else the username, else the id.
   const nameOf = (id: bigint) => {
@@ -115,20 +119,27 @@ export function ShopUsersSection({
     }
   }
 
+  // THE SHARED WRITE (the-primary-cs-reads-the-same-everywhere) — useSetShopPrimary, the list's Ganti CS Utama dialog's
+  // own: it answers once this page's shop is read again (and the list's marked stale), so the confirm closes on the
+  // moved badge. No onChanged() on top — that would ask ShopDetail a second time for the same save.
   async function makePrimary(userId: bigint) {
     try {
-      await shopClient.shopUserSetPrimary({ teamId, shopId, userId });
+      await setPrimary.mutateAsync({ teamId, shopId, userId });
       toaster.create({ type: "success", title: t("shops.users.primaryChanged") });
-      onChanged();
     } catch (err) {
       toaster.create({ type: "error", title: t("shops.users.makePrimaryFailed"), description: rpcError(err) });
     }
   }
 
   return (
-    <Card.Root data-testid="shop-users-section">
+    // A nav target (the-shop-page-has-the-order-pages-section-nav): its id, the scroll margin and the blink, and the nav
+    // item's icon beside its title.
+    <Card.Root {...shopSectionCard("access")} data-testid="shop-users-section">
       <Card.Header>
-        <Card.Title>{t("shops.users.title")}</Card.Title>
+        <Card.Title display="flex" alignItems="center" gap="2">
+          <Icon as={shopSectionIcon("access")} boxSize="5" color="fg.muted" />
+          {t("shops.users.title")}
+        </Card.Title>
         <Card.Description>{t("shops.users.description")}</Card.Description>
       </Card.Header>
       <Card.Body>
@@ -212,7 +223,7 @@ export function ShopUsersSection({
                       <UserItem user={u ?? { username: label, name: "", avatarUrl: "" }} />
                       {primary && (
                         <Badge colorPalette="brand" flexShrink={0} data-testid={`shop-user-primary-${label}`}>
-                          {t("shops.users.primaryBadge")}
+                          {t("shops.primaryBadge")}
                         </Badge>
                       )}
                     </HStack>

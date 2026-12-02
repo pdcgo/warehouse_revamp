@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/expense/v1/expense.proto.
  */
 export const file_warehouse_expense_v1_expense: GenFile = /*@__PURE__*/
-  fileDesc("CiJ3YXJlaG91c2UvZXhwZW5zZS92MS9leHBlbnNlLnByb3RvEhR3YXJlaG91c2UuZXhwZW5zZS52MSKjAwoNRXhwZW5zZVJlY29yZBIKCgJpZBgBIAEoBBIPCgd0ZWFtX2lkGAIgASgEEg8KB3Nob3BfaWQYAyABKAQSLwoEa2luZBgEIAEoDjIhLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VLaW5kEg4KBmFtb3VudBgFIAEoARITCgtvY2N1cnJlZF9hdBgGIAEoCRIMCgRub3RlGAcgASgJEhIKCmNyZWF0ZWRfYnkYCCABKAQSFwoPY3JlYXRlZF9hdF91bml4GAogASgDEhoKEmFkanVzdHNfZXhwZW5zZV9pZBgLIAEoBBISCgpuZXRfYW1vdW50GAwgASgBEhoKEmZpbmFuY2VfYWNjb3VudF9pZBgNIAEoBBITCgtpc19vdmVycmlkZRgOIAEoCBIvCgR0eXBlGA8gASgOMiEud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVR5cGUSMwoGb3JpZ2luGBAgASgOMiMud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZU9yaWdpbkoECAkQClIGdm9pZGVkIs4DChRFeHBlbnNlQ3JlYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARKkAQoEa2luZBgCIAEoDjIhLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VLaW5kQnO6SHC6AWgKK2V4cGVuc2VfY3JlYXRlLmtpbmQuc3RvY2tfbG9zc19pc19ub3RfdHlwZWQSLnN0b2NrIGxvc3MgaXMgcmVjb3JkZWQgYnkgaW52ZW50b3J5LCBub3QgdHlwZWQaCXRoaXMgIT0gNYIBAhABEiAKBmFtb3VudBgDIAEoAUIQukgNEgtAASEAAAAAAAAAABI4CgtvY2N1cnJlZF9hdBgEIAEoCUIjukggch4yHF5bMC05XXs0fS1bMC05XXsyfS1bMC05XXsyfSQSDwoHc2hvcF9pZBgFIAEoBBIWCgRub3RlGAYgASgJQgi6SAVyAxj0AxIjChJmaW5hbmNlX2FjY291bnRfaWQYByABKARCB7pIBDICIAASOwoEdHlwZRgIIAEoDjIhLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VUeXBlQgq6SAeCAQQQASAAOgqStRgGCgQBAgMEIk0KFUV4cGVuc2VDcmVhdGVSZXNwb25zZRI0CgdleHBlbnNlGAEgASgLMiMud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVJlY29yZCLGAQoRRXhwZW5zZUxpc3RGaWx0ZXISFQoEZnJvbRgBIAEoCUIHukgEcgIYChITCgJ0bxgCIAEoCUIHukgEcgIYChI5CgRraW5kGAMgASgOMiEud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUtpbmRCCLpIBYIBAhABEg8KB3Nob3BfaWQYBCABKAQSOQoEdHlwZRgFIAEoDjIhLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VUeXBlQgi6SAWCAQIQASLCAQoVRXhwZW5zZUxpc3RGaWx0ZXJTb3J0EjYKCXNvcnRfdHlwZRgBIAEoDjIjLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uU29ydFR5cGUSMwoHZ2VuZXJhbBgCIAEoDjIgLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbFNvcnRIABI3CgdleHBlbnNlGAMgASgOMiQud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVJvd1NvcnRIAEIDCgFzIrACChJFeHBlbnNlTGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESNwoGZmlsdGVyGAIgASgLMicud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUxpc3RGaWx0ZXISOQoEc29ydBgDIAEoCzIrLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VMaXN0RmlsdGVyU29ydBI/CgxkYXRhX3JlcXVlc3QYBCADKA4yKS53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlTGlzdERhdGFUeXBlEjsKBHBhZ2UYBSABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToKkrUYBgoEAQIDBCK8AwoNRXhwZW5zZVRvdGFscxINCgV0b3RhbBgBIAEoARJACgdieV9raW5kGAIgAygLMi8ud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVRvdGFscy5CeUtpbmRFbnRyeRJACgdieV90eXBlGAMgAygLMi8ud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVRvdGFscy5CeVR5cGVFbnRyeRIQCghzcGVuZGluZxgEIAEoARIQCghtb25leV9pbhgFIAEoARIPCgdjYXBpdGFsGAYgASgBEk8KD2J5X2tpbmRfdW50eXBlZBgHIAMoCzI2LndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VUb3RhbHMuQnlLaW5kVW50eXBlZEVudHJ5Gi0KC0J5S2luZEVudHJ5EgsKA2tleRgBIAEoBRINCgV2YWx1ZRgCIAEoAToCOAEaLQoLQnlUeXBlRW50cnkSCwoDa2V5GAEgASgFEg0KBXZhbHVlGAIgASgBOgI4ARo0ChJCeUtpbmRVbnR5cGVkRW50cnkSCwoDa2V5GAEgASgFEg0KBXZhbHVlGAIgASgBOgI4ASKkAwoORXhwZW5zZVJvd0l0ZW0SCgoCaWQYASABKAQSDwoHdGVhbV9pZBgCIAEoBBIPCgdzaG9wX2lkGAMgASgEEi8KBGtpbmQYBCABKA4yIS53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlS2luZBIOCgZhbW91bnQYBSABKAESEwoLb2NjdXJyZWRfYXQYBiABKAkSDAoEbm90ZRgHIAEoCRISCgpjcmVhdGVkX2J5GAggASgEEhcKD2NyZWF0ZWRfYXRfdW5peBgKIAEoAxIaChJhZGp1c3RzX2V4cGVuc2VfaWQYCyABKAQSEgoKbmV0X2Ftb3VudBgMIAEoARIaChJmaW5hbmNlX2FjY291bnRfaWQYDSABKAQSEwoLaXNfb3ZlcnJpZGUYDiABKAgSLwoEdHlwZRgPIAEoDjIhLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VUeXBlEjMKBm9yaWdpbhgQIAEoDjIjLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VPcmlnaW5KBAgJEApSBnZvaWRlZCKxAQoRRXhwZW5zZVJvd01hcEl0ZW0SRgoIbWFwX2RhdGEYASADKAsyNC53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlUm93TWFwSXRlbS5NYXBEYXRhRW50cnkaVAoMTWFwRGF0YUVudHJ5EgsKA2tleRgBIAEoBBIzCgV2YWx1ZRgCIAEoCzIkLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VSb3dJdGVtOgI4ASKSAQoXRXhwZW5zZUxpc3RSZXNwb25zZUl0ZW0SNgoHZ2VuZXJhbBgBIAEoCzIjLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbE1hcEl0ZW1IABI6CgdleHBlbnNlGAIgASgLMicud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVJvd01hcEl0ZW1IAEIDCgFkIscBChNFeHBlbnNlTGlzdFJlc3BvbnNlEjwKBWl0ZW1zGAEgAygLMi0ud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUxpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8SMwoGdG90YWxzGAQgASgLMiMud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVRvdGFscyLEAQoSRXhwZW5zZURhaWx5RmlsdGVyEjEKBGZyb20YASABKAlCI7pIIHIeMhxeWzAtOV17NH0tWzAtOV17Mn0tWzAtOV17Mn0kEi8KAnRvGAIgASgJQiO6SCByHjIcXlswLTldezR9LVswLTldezJ9LVswLTldezJ9JBI5CgRraW5kGAMgASgOMiEud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUtpbmRCCLpIBYIBAhABEg8KB3Nob3BfaWQYBCABKAQizgEKE0V4cGVuc2VEYWlseVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESQAoGZmlsdGVyGAIgASgLMigud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZURhaWx5RmlsdGVyQga6SAPIAQESSQoIZ3JvdXBfYnkYAyABKA4yJS53YXJlaG91c2UuYW5hbHl0aWNfYmFzZS52MS5Hcm91cFR5cGVCELpIDYIBChABGAAYAhgEGAU6DJK1GAgKBgECAwQGCSKwAQoORXhwZW5zZURheUl0ZW0SDAoEZGF0ZRgBIAEoCRIPCgdlbnRyaWVzGAIgASgEEg0KBXRvdGFsGAMgASgBEkEKB2J5X2tpbmQYBCADKAsyMC53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlRGF5SXRlbS5CeUtpbmRFbnRyeRotCgtCeUtpbmRFbnRyeRILCgNrZXkYASABKAUSDQoFdmFsdWUYAiABKAE6AjgBIn8KFEV4cGVuc2VEYWlseVJlc3BvbnNlEjIKBGRheXMYASADKAsyJC53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlRGF5SXRlbRIzCgZ0b3RhbHMYAiABKAsyIy53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlVG90YWxzIpcBChRFeHBlbnNlQWRqdXN0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIbCgpleHBlbnNlX2lkGAIgASgEQge6SAQyAiAAEiAKBmFtb3VudBgDIAEoAUIQukgNEgs5AAAAAAAAAABAARIWCgRub3RlGAQgASgJQgi6SAVyAxj0AzoKkrUYBgoEAQIDBCKGAQoVRXhwZW5zZUFkanVzdFJlc3BvbnNlEjcKCmFkanVzdG1lbnQYASABKAsyIy53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlUmVjb3JkEjQKB2V4cGVuc2UYAiABKAsyIy53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlUmVjb3JkKq4BCgtFeHBlbnNlS2luZBIcChhFWFBFTlNFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBFWFBFTlNFX0tJTkRfQURTEAESGAoURVhQRU5TRV9LSU5EX1BBWVJPTEwQAhIcChhFWFBFTlNFX0tJTkRfT1BFUkFUSU9OQUwQAxIWChJFWFBFTlNFX0tJTkRfT1RIRVIQBBIbChdFWFBFTlNFX0tJTkRfU1RPQ0tfTE9TUxAFKskECgtFeHBlbnNlVHlwZRIcChhFWFBFTlNFX1RZUEVfVU5TUEVDSUZJRUQQABIgChxFWFBFTlNFX1RZUEVfQURTX01BUktFVFBMQUNFEAESIAocRVhQRU5TRV9UWVBFX0NPTlRFTlRfRU5ET1JTRRACEh0KGUVYUEVOU0VfVFlQRV9CQVNJQ19TQUxBUlkQAxIWChJFWFBFTlNFX1RZUEVfQk9OVVMQBBIeChpFWFBFTlNFX1RZUEVfQ09OVFJJQlVUSU9OUxAFEhwKGEVYUEVOU0VfVFlQRV9FTEVDVFJJQ0lUWRAGEhkKFUVYUEVOU0VfVFlQRV9JTlRFUk5FVBAHEhgKFEVYUEVOU0VfVFlQRV9LSVRDSEVOEAgSFgoSRVhQRU5TRV9UWVBFX1RPT0xTEAkSGgoWRVhQRU5TRV9UWVBFX0VRVUlQTUVOVBAKEhkKFUVYUEVOU0VfVFlQRV9CQU5LX0ZFRRALEhwKGEVYUEVOU0VfVFlQRV9ESVNDUkVQQU5DWRAMEiIKHkVYUEVOU0VfVFlQRV9PVVRTSURFX0RFQlRfUEFJRBANEiwKKEVYUEVOU0VfVFlQRV9PVVRTSURFX1JFQ0VJVkFCTEVfUkVDRUlWRUQQDhIWChJFWFBFTlNFX1RZUEVfUFJJVkUQDxIgChxFWFBFTlNFX1RZUEVfQ0FQSVRBTF9ERVBPU0lUEBASGgoWRVhQRU5TRV9UWVBFX09USEVSX09VVBAREhkKFUVYUEVOU0VfVFlQRV9PVEhFUl9JThASKlAKDUV4cGVuc2VPcmlnaW4SHgoaRVhQRU5TRV9PUklHSU5fVU5TUEVDSUZJRUQQABIfChtFWFBFTlNFX09SSUdJTl9BQ0NPVU5UX1BBR0UQASqFAQoTRXhwZW5zZUxpc3REYXRhVHlwZRImCiJFWFBFTlNFX0xJU1RfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASIgoeRVhQRU5TRV9MSVNUX0RBVEFfVFlQRV9HRU5FUkFMEAESIgoeRVhQRU5TRV9MSVNUX0RBVEFfVFlQRV9FWFBFTlNFEAIqkgEKDkV4cGVuc2VSb3dTb3J0EiAKHEVYUEVOU0VfUk9XX1NPUlRfVU5TUEVDSUZJRUQQABIgChxFWFBFTlNFX1JPV19TT1JUX09DQ1VSUkVEX0FUEAESGwoXRVhQRU5TRV9ST1dfU09SVF9BTU9VTlQQAhIfChtFWFBFTlNFX1JPV19TT1JUX0NSRUFURURfQVQQAzK5AwoORXhwZW5zZVNlcnZpY2USaAoNRXhwZW5zZUNyZWF0ZRIqLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VDcmVhdGVSZXF1ZXN0Gisud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUNyZWF0ZVJlc3BvbnNlEmcKC0V4cGVuc2VMaXN0Eigud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUxpc3RSZXF1ZXN0Gikud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUxpc3RSZXNwb25zZSIDkAIBEmoKDEV4cGVuc2VEYWlseRIpLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VEYWlseVJlcXVlc3QaKi53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlRGFpbHlSZXNwb25zZSIDkAIBEmgKDUV4cGVuc2VBZGp1c3QSKi53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlQWRqdXN0UmVxdWVzdBorLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VBZGp1c3RSZXNwb25zZUJOWkxnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL2V4cGVuc2UvdjE7ZXhwZW5zZXYxYgZwcm90bzM", [file_buf_validate_validate, file_warehouse_analytic_base_v1_analytic, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
+  fileDesc("CiJ3YXJlaG91c2UvZXhwZW5zZS92MS9leHBlbnNlLnByb3RvEhR3YXJlaG91c2UuZXhwZW5zZS52MSKjAwoNRXhwZW5zZVJlY29yZBIKCgJpZBgBIAEoBBIPCgd0ZWFtX2lkGAIgASgEEg8KB3Nob3BfaWQYAyABKAQSLwoEa2luZBgEIAEoDjIhLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VLaW5kEg4KBmFtb3VudBgFIAEoARITCgtvY2N1cnJlZF9hdBgGIAEoCRIMCgRub3RlGAcgASgJEhIKCmNyZWF0ZWRfYnkYCCABKAQSFwoPY3JlYXRlZF9hdF91bml4GAogASgDEhoKEmFkanVzdHNfZXhwZW5zZV9pZBgLIAEoBBISCgpuZXRfYW1vdW50GAwgASgBEhoKEmZpbmFuY2VfYWNjb3VudF9pZBgNIAEoBBITCgtpc19vdmVycmlkZRgOIAEoCBIvCgR0eXBlGA8gASgOMiEud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVR5cGUSMwoGb3JpZ2luGBAgASgOMiMud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZU9yaWdpbkoECAkQClIGdm9pZGVkItADChRFeHBlbnNlQ3JlYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARKkAQoEa2luZBgCIAEoDjIhLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VLaW5kQnO6SHC6AWgKK2V4cGVuc2VfY3JlYXRlLmtpbmQuc3RvY2tfbG9zc19pc19ub3RfdHlwZWQSLnN0b2NrIGxvc3MgaXMgcmVjb3JkZWQgYnkgaW52ZW50b3J5LCBub3QgdHlwZWQaCXRoaXMgIT0gNYIBAhABEiAKBmFtb3VudBgDIAEoAUIQukgNEgtAASEAAAAAAAAAABI4CgtvY2N1cnJlZF9hdBgEIAEoCUIjukggch4yHF5bMC05XXs0fS1bMC05XXsyfS1bMC05XXsyfSQSDwoHc2hvcF9pZBgFIAEoBBIWCgRub3RlGAYgASgJQgi6SAVyAxj0AxIjChJmaW5hbmNlX2FjY291bnRfaWQYByABKARCB7pIBDICIAASOwoEdHlwZRgIIAEoDjIhLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VUeXBlQgq6SAeCAQQQASAAOgyStRgICgYBAgMEBgkiTQoVRXhwZW5zZUNyZWF0ZVJlc3BvbnNlEjQKB2V4cGVuc2UYASABKAsyIy53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlUmVjb3JkIsYBChFFeHBlbnNlTGlzdEZpbHRlchIVCgRmcm9tGAEgASgJQge6SARyAhgKEhMKAnRvGAIgASgJQge6SARyAhgKEjkKBGtpbmQYAyABKA4yIS53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlS2luZEIIukgFggECEAESDwoHc2hvcF9pZBgEIAEoBBI5CgR0eXBlGAUgASgOMiEud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVR5cGVCCLpIBYIBAhABIsIBChVFeHBlbnNlTGlzdEZpbHRlclNvcnQSNgoJc29ydF90eXBlGAEgASgOMiMud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25Tb3J0VHlwZRIzCgdnZW5lcmFsGAIgASgOMiAud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsU29ydEgAEjcKB2V4cGVuc2UYAyABKA4yJC53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlUm93U29ydEgAQgMKAXMisgIKEkV4cGVuc2VMaXN0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARI3CgZmaWx0ZXIYAiABKAsyJy53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlTGlzdEZpbHRlchI5CgRzb3J0GAMgASgLMisud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUxpc3RGaWx0ZXJTb3J0Ej8KDGRhdGFfcmVxdWVzdBgEIAMoDjIpLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VMaXN0RGF0YVR5cGUSOwoEcGFnZRgFIAEoCzIlLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uUGFnaW5hdGlvbkIGukgDyAEBOgyStRgICgYBAgMEBgkivAMKDUV4cGVuc2VUb3RhbHMSDQoFdG90YWwYASABKAESQAoHYnlfa2luZBgCIAMoCzIvLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VUb3RhbHMuQnlLaW5kRW50cnkSQAoHYnlfdHlwZRgDIAMoCzIvLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VUb3RhbHMuQnlUeXBlRW50cnkSEAoIc3BlbmRpbmcYBCABKAESEAoIbW9uZXlfaW4YBSABKAESDwoHY2FwaXRhbBgGIAEoARJPCg9ieV9raW5kX3VudHlwZWQYByADKAsyNi53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlVG90YWxzLkJ5S2luZFVudHlwZWRFbnRyeRotCgtCeUtpbmRFbnRyeRILCgNrZXkYASABKAUSDQoFdmFsdWUYAiABKAE6AjgBGi0KC0J5VHlwZUVudHJ5EgsKA2tleRgBIAEoBRINCgV2YWx1ZRgCIAEoAToCOAEaNAoSQnlLaW5kVW50eXBlZEVudHJ5EgsKA2tleRgBIAEoBRINCgV2YWx1ZRgCIAEoAToCOAEipAMKDkV4cGVuc2VSb3dJdGVtEgoKAmlkGAEgASgEEg8KB3RlYW1faWQYAiABKAQSDwoHc2hvcF9pZBgDIAEoBBIvCgRraW5kGAQgASgOMiEud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUtpbmQSDgoGYW1vdW50GAUgASgBEhMKC29jY3VycmVkX2F0GAYgASgJEgwKBG5vdGUYByABKAkSEgoKY3JlYXRlZF9ieRgIIAEoBBIXCg9jcmVhdGVkX2F0X3VuaXgYCiABKAMSGgoSYWRqdXN0c19leHBlbnNlX2lkGAsgASgEEhIKCm5ldF9hbW91bnQYDCABKAESGgoSZmluYW5jZV9hY2NvdW50X2lkGA0gASgEEhMKC2lzX292ZXJyaWRlGA4gASgIEi8KBHR5cGUYDyABKA4yIS53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlVHlwZRIzCgZvcmlnaW4YECABKA4yIy53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlT3JpZ2luSgQICRAKUgZ2b2lkZWQisQEKEUV4cGVuc2VSb3dNYXBJdGVtEkYKCG1hcF9kYXRhGAEgAygLMjQud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVJvd01hcEl0ZW0uTWFwRGF0YUVudHJ5GlQKDE1hcERhdGFFbnRyeRILCgNrZXkYASABKAQSMwoFdmFsdWUYAiABKAsyJC53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlUm93SXRlbToCOAEikgEKF0V4cGVuc2VMaXN0UmVzcG9uc2VJdGVtEjYKB2dlbmVyYWwYASABKAsyIy53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxNYXBJdGVtSAASOgoHZXhwZW5zZRgCIAEoCzInLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VSb3dNYXBJdGVtSABCAwoBZCLHAQoTRXhwZW5zZUxpc3RSZXNwb25zZRI8CgVpdGVtcxgBIAMoCzItLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VMaXN0UmVzcG9uc2VJdGVtEgsKA2lkcxgCIAMoBBIwCglwYWdlX2luZm8YAyABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvEjMKBnRvdGFscxgEIAEoCzIjLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VUb3RhbHMixAEKEkV4cGVuc2VEYWlseUZpbHRlchIxCgRmcm9tGAEgASgJQiO6SCByHjIcXlswLTldezR9LVswLTldezJ9LVswLTldezJ9JBIvCgJ0bxgCIAEoCUIjukggch4yHF5bMC05XXs0fS1bMC05XXsyfS1bMC05XXsyfSQSOQoEa2luZBgDIAEoDjIhLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VLaW5kQgi6SAWCAQIQARIPCgdzaG9wX2lkGAQgASgEIs4BChNFeHBlbnNlRGFpbHlSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEkAKBmZpbHRlchgCIAEoCzIoLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VEYWlseUZpbHRlckIGukgDyAEBEkkKCGdyb3VwX2J5GAMgASgOMiUud2FyZWhvdXNlLmFuYWx5dGljX2Jhc2UudjEuR3JvdXBUeXBlQhC6SA2CAQoQARgAGAIYBBgFOgyStRgICgYBAgMEBgkisAEKDkV4cGVuc2VEYXlJdGVtEgwKBGRhdGUYASABKAkSDwoHZW50cmllcxgCIAEoBBINCgV0b3RhbBgDIAEoARJBCgdieV9raW5kGAQgAygLMjAud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZURheUl0ZW0uQnlLaW5kRW50cnkaLQoLQnlLaW5kRW50cnkSCwoDa2V5GAEgASgFEg0KBXZhbHVlGAIgASgBOgI4ASJ/ChRFeHBlbnNlRGFpbHlSZXNwb25zZRIyCgRkYXlzGAEgAygLMiQud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZURheUl0ZW0SMwoGdG90YWxzGAIgASgLMiMud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZVRvdGFscyKZAQoURXhwZW5zZUFkanVzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGwoKZXhwZW5zZV9pZBgCIAEoBEIHukgEMgIgABIgCgZhbW91bnQYAyABKAFCELpIDRILOQAAAAAAAAAAQAESFgoEbm90ZRgEIAEoCUIIukgFcgMY9AM6DJK1GAgKBgECAwQGCSKGAQoVRXhwZW5zZUFkanVzdFJlc3BvbnNlEjcKCmFkanVzdG1lbnQYASABKAsyIy53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlUmVjb3JkEjQKB2V4cGVuc2UYAiABKAsyIy53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlUmVjb3JkKq4BCgtFeHBlbnNlS2luZBIcChhFWFBFTlNFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBFWFBFTlNFX0tJTkRfQURTEAESGAoURVhQRU5TRV9LSU5EX1BBWVJPTEwQAhIcChhFWFBFTlNFX0tJTkRfT1BFUkFUSU9OQUwQAxIWChJFWFBFTlNFX0tJTkRfT1RIRVIQBBIbChdFWFBFTlNFX0tJTkRfU1RPQ0tfTE9TUxAFKtcFCgtFeHBlbnNlVHlwZRIcChhFWFBFTlNFX1RZUEVfVU5TUEVDSUZJRUQQABIgChxFWFBFTlNFX1RZUEVfQURTX01BUktFVFBMQUNFEAESIAocRVhQRU5TRV9UWVBFX0NPTlRFTlRfRU5ET1JTRRACEh0KGUVYUEVOU0VfVFlQRV9CQVNJQ19TQUxBUlkQAxIWChJFWFBFTlNFX1RZUEVfQk9OVVMQBBIeChpFWFBFTlNFX1RZUEVfQ09OVFJJQlVUSU9OUxAFEhwKGEVYUEVOU0VfVFlQRV9FTEVDVFJJQ0lUWRAGEhkKFUVYUEVOU0VfVFlQRV9JTlRFUk5FVBAHEhgKFEVYUEVOU0VfVFlQRV9LSVRDSEVOEAgSFgoSRVhQRU5TRV9UWVBFX1RPT0xTEAkSGgoWRVhQRU5TRV9UWVBFX0VRVUlQTUVOVBAKEhkKFUVYUEVOU0VfVFlQRV9CQU5LX0ZFRRALEhwKGEVYUEVOU0VfVFlQRV9ESVNDUkVQQU5DWRAMEiIKHkVYUEVOU0VfVFlQRV9PVVRTSURFX0RFQlRfUEFJRBANEiwKKEVYUEVOU0VfVFlQRV9PVVRTSURFX1JFQ0VJVkFCTEVfUkVDRUlWRUQQDhIWChJFWFBFTlNFX1RZUEVfUFJJVkUQDxIgChxFWFBFTlNFX1RZUEVfQ0FQSVRBTF9ERVBPU0lUEBASGgoWRVhQRU5TRV9UWVBFX09USEVSX09VVBAREhkKFUVYUEVOU0VfVFlQRV9PVEhFUl9JThASEhUKEUVYUEVOU0VfVFlQRV9SRU5UEBMSIQodRVhQRU5TRV9UWVBFX1BBQ0tJTkdfTUFURVJJQUwQFBIaChZFWFBFTlNFX1RZUEVfVFJBTlNQT1JUEBUSGAoURVhQRU5TRV9UWVBFX1JFUEFJUlMQFhIcChhFWFBFTlNFX1RZUEVfREFJTFlfV0FHRVMQFypQCg1FeHBlbnNlT3JpZ2luEh4KGkVYUEVOU0VfT1JJR0lOX1VOU1BFQ0lGSUVEEAASHwobRVhQRU5TRV9PUklHSU5fQUNDT1VOVF9QQUdFEAEqhQEKE0V4cGVuc2VMaXN0RGF0YVR5cGUSJgoiRVhQRU5TRV9MSVNUX0RBVEFfVFlQRV9VTlNQRUNJRklFRBAAEiIKHkVYUEVOU0VfTElTVF9EQVRBX1RZUEVfR0VORVJBTBABEiIKHkVYUEVOU0VfTElTVF9EQVRBX1RZUEVfRVhQRU5TRRACKpIBCg5FeHBlbnNlUm93U29ydBIgChxFWFBFTlNFX1JPV19TT1JUX1VOU1BFQ0lGSUVEEAASIAocRVhQRU5TRV9ST1dfU09SVF9PQ0NVUlJFRF9BVBABEhsKF0VYUEVOU0VfUk9XX1NPUlRfQU1PVU5UEAISHwobRVhQRU5TRV9ST1dfU09SVF9DUkVBVEVEX0FUEAMyuQMKDkV4cGVuc2VTZXJ2aWNlEmgKDUV4cGVuc2VDcmVhdGUSKi53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlQ3JlYXRlUmVxdWVzdBorLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VDcmVhdGVSZXNwb25zZRJnCgtFeHBlbnNlTGlzdBIoLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VMaXN0UmVxdWVzdBopLndhcmVob3VzZS5leHBlbnNlLnYxLkV4cGVuc2VMaXN0UmVzcG9uc2UiA5ACARJqCgxFeHBlbnNlRGFpbHkSKS53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlRGFpbHlSZXF1ZXN0Gioud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZURhaWx5UmVzcG9uc2UiA5ACARJoCg1FeHBlbnNlQWRqdXN0Eioud2FyZWhvdXNlLmV4cGVuc2UudjEuRXhwZW5zZUFkanVzdFJlcXVlc3QaKy53YXJlaG91c2UuZXhwZW5zZS52MS5FeHBlbnNlQWRqdXN0UmVzcG9uc2VCTlpMZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3dhcmVob3VzZS9leHBlbnNlL3YxO2V4cGVuc2V2MWIGcHJvdG8z", [file_buf_validate_validate, file_warehouse_analytic_base_v1_analytic, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
 
 /**
  * One expense. Money is rupiah as a double, stored exact when the expense is recorded or corrected — never rounded
@@ -45,9 +45,10 @@ export type ExpenseRecord = Message<"warehouse.expense.v1.ExpenseRecord"> & {
   teamId: bigint;
 
   /**
-   * The shop the ads ran for — an ADS expense names one, every other kind names none
-   * (an-expense-names-a-shop-only-for-ads, which reverses the earlier "optional on every kind"). 0 = no shop. A row
-   * made before that rule keeps whatever shop it carries; an adjustment copies its expense's.
+   * The shop the ads ran for — a marketplace-ads expense MAY name one, every other type names none
+   * (an-expense-names-a-shop-only-for-ads, which reversed the earlier "optional on every kind"; since its 2026-11-30
+   * revision the ads' shop is optional too). 0 = no shop — on an ads expense, ads for no single shop (*Tanpa toko*). A
+   * row made before that rule keeps whatever shop it carries; an adjustment copies its expense's.
    *
    * @generated from field: uint64 shop_id = 3;
    */
@@ -196,9 +197,10 @@ export type ExpenseCreateRequest = Message<"warehouse.expense.v1.ExpenseCreateRe
   occurredAt: string;
 
   /**
-   * REQUIRED on the type ADS_MARKETPLACE, refused on every other type (an-expense-names-a-shop-only-for-ads, read per
-   * type — Konten · endorse names none): only the marketplace's ads name the shop they ran for. InvalidArgument either
-   * way — "an ads expense names its shop" / "only an ads expense names a shop". Checked by the handler, since the rule
+   * OPTIONAL on the type ADS_MARKETPLACE, refused on every other type (an-expense-names-a-shop-only-for-ads, read per
+   * type — Konten · endorse names none; optional since its 2026-11-30 revision): only the marketplace's ads name the shop
+   * they ran for, and 0 is ads for no single shop. A shop named on any other type is InvalidArgument, "only an ads
+   * expense names a shop"; a shop that is not one of the team's is NotFound. Checked by the handler, since the rule
    * spans two fields.
    *
    * @generated from field: uint64 shop_id = 5;
@@ -228,7 +230,9 @@ export type ExpenseCreateRequest = Message<"warehouse.expense.v1.ExpenseCreateRe
 
   /**
    * THE TYPE — REQUIRED (expense-types-sit-under-groups): it decides the group (`kind`), the direction and the change
-   * type the account posts. `amount` stays positive whichever way the money goes.
+   * type the account posts. `amount` stays positive whichever way the money goes. A WAREHOUSE team records Gaji,
+   * Operasional and Lainnya only (a-warehouse-records-its-expenses): an Iklan type, Prive or Setoran modal sent for a
+   * warehouse is InvalidArgument, naming why — checked by the handler, which asks team_service the team's type.
    *
    * @generated from field: warehouse.expense.v1.ExpenseType type = 8;
    */
@@ -905,8 +909,9 @@ export enum ExpenseKind {
   UNSPECIFIED = 0,
 
   /**
-   * Marketplace ads budget. The ONE kind that names a shop, and it must (an-expense-names-a-shop-only-for-ads). Posted to
-   * the paying account as `ads_expense` (ads-expense-joins-the-types).
+   * Marketplace ads budget. The ONE kind whose marketplace-ads type may name a shop (an-expense-names-a-shop-only-for-ads,
+   * optional since its 2026-11-30 revision). Posted to the paying account as `ads_expense` (ads-expense-joins-the-types).
+   * A selling team's alone: a warehouse records no ads (a-warehouse-records-its-expenses).
    *
    * @generated from enum value: EXPENSE_KIND_ADS = 1;
    */
@@ -993,8 +998,9 @@ export enum ExpenseType {
   UNSPECIFIED = 0,
 
   /**
-   * Iklan — posted as `ads_expense` (ads-expense-joins-the-types). The marketplace's ads are the ONE type that names a
-   * shop, and must (an-expense-names-a-shop-only-for-ads, read per type).
+   * Iklan — posted as `ads_expense` (ads-expense-joins-the-types). The marketplace's ads are the ONE type that may name
+   * a shop (an-expense-names-a-shop-only-for-ads, read per type — optional since its 2026-11-30 revision: 0 = ads for
+   * no single shop). A warehouse records no Iklan type (a-warehouse-records-its-expenses).
    *
    * @generated from enum value: EXPENSE_TYPE_ADS_MARKETPLACE = 1;
    */
@@ -1028,6 +1034,8 @@ export enum ExpenseType {
 
   /**
    * Operasional.
+   * Listrik · air — relabelled from *Listrik* (five-types-for-a-warehouses-costs: water has a home); the same type, no row
+   * changes.
    *
    * @generated from enum value: EXPENSE_TYPE_ELECTRICITY = 6;
    */
@@ -1085,14 +1093,16 @@ export enum ExpenseType {
   OUTSIDE_RECEIVABLE_RECEIVED = 14,
 
   /**
-   * CAPITAL OUT — the owner takes capital; posted as `capital`, minus. On ANY of the team's active accounts.
+   * CAPITAL OUT — the owner takes capital; posted as `capital`, minus. On ANY of the team's active accounts. A selling
+   * team's alone: a warehouse's capital stays on its account page (a-warehouse-records-its-expenses).
    *
    * @generated from enum value: EXPENSE_TYPE_PRIVE = 15;
    */
   PRIVE = 15,
 
   /**
-   * CAPITAL IN — the owner adds capital; posted as `capital`, plus. On ANY of the team's active accounts.
+   * CAPITAL IN — the owner adds capital; posted as `capital`, plus. On ANY of the team's active accounts. A selling
+   * team's alone, as Prive.
    *
    * @generated from enum value: EXPENSE_TYPE_CAPITAL_DEPOSIT = 16;
    */
@@ -1109,6 +1119,44 @@ export enum ExpenseType {
    * @generated from enum value: EXPENSE_TYPE_OTHER_IN = 18;
    */
   OTHER_IN = 18,
+
+  /**
+   * FIVE TYPES FOR A WAREHOUSE'S COSTS (five-types-for-a-warehouses-costs, backlog #175) — in the ONE shared list, for a
+   * selling team and a warehouse alike; each money out, posted as `expense`, naming no shop. Appended, never renumbered:
+   * the picker places them under their groups (features/expense/expenseTypes.ts), not by number.
+   * Operasional › Sewa tempat — the building's rent.
+   *
+   * @generated from enum value: EXPENSE_TYPE_RENT = 19;
+   */
+  RENT = 19,
+
+  /**
+   * Operasional › Bahan packing — boxes, tape, bubble wrap, plastic, thermal labels.
+   *
+   * @generated from enum value: EXPENSE_TYPE_PACKING_MATERIAL = 20;
+   */
+  PACKING_MATERIAL = 20,
+
+  /**
+   * Operasional › Transport · bensin · parkir — runs to the courier or post office, fuel, parking.
+   *
+   * @generated from enum value: EXPENSE_TYPE_TRANSPORT = 21;
+   */
+  TRANSPORT = 21,
+
+  /**
+   * Operasional › Perbaikan · perawatan — repairs to racks, trolleys, printers and scanners, the building.
+   *
+   * @generated from enum value: EXPENSE_TYPE_REPAIRS = 22;
+   */
+  REPAIRS = 22,
+
+  /**
+   * Gaji › Upah harian · lembur — day labourers, overtime at peaks.
+   *
+   * @generated from enum value: EXPENSE_TYPE_DAILY_WAGES = 23;
+   */
+  DAILY_WAGES = 23,
 }
 
 /**
@@ -1136,7 +1184,8 @@ export enum ExpenseOrigin {
    * posted there, by hand, and expense_service recorded it here as Setoran modal / Prive from the account's
    * `FinancialAccountCapitalRecorded` — the same one record, shown on Biaya with *Dicatat di halaman akun*. Its account
    * row keeps *manual · who*. Also every such act made before the second door was built, brought in once by
-   * `san expense import-capital`. A WAREHOUSE team's Setor / Tarik Modal never becomes one (Biaya is the selling team's).
+   * `san expense import-capital`. A WAREHOUSE team's Setor / Tarik Modal never becomes one: a warehouse records its
+   * expenses on Biaya too, but its capital stays on its account page (a-warehouse-records-its-expenses).
    *
    * @generated from enum value: EXPENSE_ORIGIN_ACCOUNT_PAGE = 1;
    */

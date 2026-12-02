@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { warehouseFeeOf } from "../../../../.storybook/warehouseFeeStub";
+import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 import { WarehouseFeeCard } from "./WarehouseFeeCard";
 
 // THE WAREHOUSE FEE CARD on Settings (warehouse-prices-balance-records) — one rate per warehouse:
@@ -16,6 +17,8 @@ const meta = {
   title: "Pages/Settings/WarehouseFeeCard",
   component: WarehouseFeeCard,
   args: { teamId: PUSAT, canEdit: true },
+  // Every section starts open: forget a fold another story left in the browser (settings-sections-start-open-and-remember-a-fold).
+  beforeEach: () => localStorage.removeItem(SETTINGS_FOLDED_KEY),
 } satisfies Meta<typeof WarehouseFeeCard>;
 
 export default meta;

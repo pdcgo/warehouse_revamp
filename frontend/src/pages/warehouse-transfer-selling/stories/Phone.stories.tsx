@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { teams } from "../../../../.storybook/fixtures";
 import { userNamedForStory } from "../../../../.storybook/userStub";
+import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { fitsTheScreen, tabsDoNotOverlap, theBadgeIsWhole } from "../../../features/warehouseTransfer/storyPhone";
 import { SELLING_META, loaded, openedByRoot, sellingAt } from "./kit";
 
@@ -55,19 +56,19 @@ export const TheBlock: Story = {
   },
 };
 
-// THE BLOCK OPENS THE TRANSFER; its ⋯ does not — the ⋯ offers what the status allows, as the desktop row's does.
+// THE BLOCK OPENS THE TRANSFER; its ⋯ does not — the ⋯ opens the desktop row's ⋯ menu as a bottom sheet (#208),
+// with what the status allows.
 export const TheBlockOpensTheTransfer: Story = {
   name: "A block opens the transfer, its ⋯ does not",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("transfer-actions-603"));
-    const items = await screen.findAllByRole("menuitem", {}, { timeout: 2000 });
-    await waitFor(() => expect(items[0]).toBeVisible());
-    const ids = screen.getAllByRole("menuitem").map((item) => item.dataset.testid ?? "");
-    await expect(ids).toContain("transfer-action-mark-lost-603");
+    const sheet = await openRowSheet(canvas.getByTestId("transfer-actions-603"), "transfer-menu-603");
+    await expect(rowMenuOrder(sheet)).toEqual(["transfer-menu-603-title", "transfer-action-edit-cost-603", "transfer-action-mark-lost-603"]);
+    await expect(within(sheet).getByTestId("transfer-menu-603-title")).toHaveTextContent("Transfer #603");
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
     await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("transfer-menu-603")).toBeNull(), { timeout: 5000 });
 
     await userEvent.click(canvas.getByTestId("transfer-route-601"));
     await canvas.findByTestId("at-transfer-detail");

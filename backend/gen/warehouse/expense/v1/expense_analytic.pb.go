@@ -308,7 +308,7 @@ type ExpensesMetric struct {
 	Bonus float64 `protobuf:"fixed64,12,opt,name=bonus,proto3" json:"bonus,omitempty"`
 	// EXPENSE_TYPE_CONTRIBUTIONS — Gaji › Iuran (BPJS).
 	Contributions float64 `protobuf:"fixed64,13,opt,name=contributions,proto3" json:"contributions,omitempty"`
-	// EXPENSE_TYPE_ELECTRICITY — Operasional › Listrik.
+	// EXPENSE_TYPE_ELECTRICITY — Operasional › Listrik · air.
 	Electricity float64 `protobuf:"fixed64,14,opt,name=electricity,proto3" json:"electricity,omitempty"`
 	// EXPENSE_TYPE_INTERNET — Operasional › Internet · paket data.
 	Internet float64 `protobuf:"fixed64,15,opt,name=internet,proto3" json:"internet,omitempty"`
@@ -333,7 +333,18 @@ type ExpensesMetric struct {
 	// EXPENSE_TYPE_OTHER_OUT — Lainnya › Uang keluar lain (spending).
 	OtherOut float64 `protobuf:"fixed64,25,opt,name=other_out,json=otherOut,proto3" json:"other_out,omitempty"`
 	// EXPENSE_TYPE_OTHER_IN — Lainnya › Uang masuk lain: money in, minus.
-	OtherIn       float64 `protobuf:"fixed64,26,opt,name=other_in,json=otherIn,proto3" json:"other_in,omitempty"`
+	OtherIn float64 `protobuf:"fixed64,26,opt,name=other_in,json=otherIn,proto3" json:"other_in,omitempty"`
+	// EXPENSE_TYPE_RENT — Operasional › Sewa tempat. It and the four after it are five-types-for-a-warehouses-costs
+	// (backlog #175): money out, so spending — each also in its group's field and in `total`.
+	Rent float64 `protobuf:"fixed64,27,opt,name=rent,proto3" json:"rent,omitempty"`
+	// EXPENSE_TYPE_PACKING_MATERIAL — Operasional › Bahan packing.
+	PackingMaterial float64 `protobuf:"fixed64,28,opt,name=packing_material,json=packingMaterial,proto3" json:"packing_material,omitempty"`
+	// EXPENSE_TYPE_TRANSPORT — Operasional › Transport · bensin · parkir.
+	Transport float64 `protobuf:"fixed64,29,opt,name=transport,proto3" json:"transport,omitempty"`
+	// EXPENSE_TYPE_REPAIRS — Operasional › Perbaikan · perawatan.
+	Repairs float64 `protobuf:"fixed64,30,opt,name=repairs,proto3" json:"repairs,omitempty"`
+	// EXPENSE_TYPE_DAILY_WAGES — Gaji › Upah harian · lembur.
+	DailyWages    float64 `protobuf:"fixed64,31,opt,name=daily_wages,json=dailyWages,proto3" json:"daily_wages,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -546,6 +557,41 @@ func (x *ExpensesMetric) GetOtherOut() float64 {
 func (x *ExpensesMetric) GetOtherIn() float64 {
 	if x != nil {
 		return x.OtherIn
+	}
+	return 0
+}
+
+func (x *ExpensesMetric) GetRent() float64 {
+	if x != nil {
+		return x.Rent
+	}
+	return 0
+}
+
+func (x *ExpensesMetric) GetPackingMaterial() float64 {
+	if x != nil {
+		return x.PackingMaterial
+	}
+	return 0
+}
+
+func (x *ExpensesMetric) GetTransport() float64 {
+	if x != nil {
+		return x.Transport
+	}
+	return 0
+}
+
+func (x *ExpensesMetric) GetRepairs() float64 {
+	if x != nil {
+		return x.Repairs
+	}
+	return 0
+}
+
+func (x *ExpensesMetric) GetDailyWages() float64 {
+	if x != nil {
+		return x.DailyWages
 	}
 	return 0
 }
@@ -1509,7 +1555,8 @@ const file_warehouse_expense_v1_expense_analytic_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12<\n" +
-	"\x05value\x18\x02 \x01(\v2&.warehouse.expense.v1.AdsExpenseMetricR\x05value:\x028\x01\"\xa4\t\n" +
+	"\x05value\x18\x02 \x01(\v2&.warehouse.expense.v1.AdsExpenseMetricR\x05value:\x028\x01\"\xf8\n" +
+	"\n" +
 	"\x0eExpensesMetric\x12\x1c\n" +
 	"\x03ads\x18\x01 \x01(\x01B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x03ads\x12$\n" +
@@ -1565,7 +1612,18 @@ const file_warehouse_expense_v1_expense_analytic_proto_rawDesc = "" +
 	"\tother_out\x18\x19 \x01(\x01B\n" +
 	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\botherOut\x12%\n" +
 	"\bother_in\x18\x1a \x01(\x01B\n" +
-	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\aotherIn:(\x9a\xb5\x18$\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\aotherIn\x12\x1e\n" +
+	"\x04rent\x18\x1b \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x04rent\x125\n" +
+	"\x10packing_material\x18\x1c \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\x0fpackingMaterial\x12(\n" +
+	"\ttransport\x18\x1d \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\ttransport\x12$\n" +
+	"\arepairs\x18\x1e \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\arepairs\x12+\n" +
+	"\vdaily_wages\x18\x1f \x01(\x01B\n" +
+	"\x9a\xb5\x18\x02\b\x01\xa0\xb5\x18\x03R\n" +
+	"dailyWages:(\x9a\xb5\x18$\n" +
 	"\x03\x01\x04\b\x12\x01\x01\x1a\b\x01\t\v\n" +
 	"\x02\x03\x04\x05\"\x10metrics/expenses\"\xbf\x01\n" +
 	"\x12ExpensesMetricByID\x12I\n" +

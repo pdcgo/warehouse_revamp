@@ -53,7 +53,7 @@ const at = (path: string) => routedPage([SHELL], path);
 
 // …and ONE REAL SCREEN, for looking at a page in its frame (owner: *"di appshell desktop aku mau ada story untuk contoh
 // pagenya"*): the team's supplier list. It is the screen that carries every rule a page owes the shell — a title with
-// its subtitle, the shared FilterBar, a table that lights up, labelled actions, the growing pager — so it is the one
+// its subtitle, the shared FilterBar, a banded table, labelled actions, the growing pager — so it is the one
 // to judge the frame against. Only the stories that NAME it mount it; the rule stories above stay on markers.
 const WITH_A_PAGE: RouteObject = {
   ...SHELL,

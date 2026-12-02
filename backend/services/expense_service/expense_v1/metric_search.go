@@ -18,7 +18,8 @@ import (
 //   - Only keys with an entry in the scope (the-rows-are-the-keys-step-one-sends): Ads expense's keys are the ads'
 //     own, Expenses' every typed kind's. A key whose entries net to 0 (an expense and its cancel) is still a row.
 //   - Seller ranks selling teams, Warehouse warehouse teams (the-warehouse-is-its-own-group): a warehouse team's
-//     expense is no Seller key, and the root team's neither. Id 0 — no shop, no known person — is never a key.
+//     expense is no Seller key, and the root team's neither. Id 0 — no seller, no warehouse, no known person — is never
+//     a key; but by SHOP the ads naming no shop are key 0, a row of their own (zeroIsARow).
 //   - No total: it reads limit + 1 and says whether another page follows (a-page-says-whether-another-follows).
 //
 // ONE statement: the scope grouped by the key, ordered, a page plus one.
@@ -58,7 +59,7 @@ func (s *Service) MetricSearch(
 	db := s.db.WithContext(ctx)
 
 	scope := metricRows(db, metricReaderOf(msg.GetTeamId()), filters, metric.adsOnly)
-	if !key.isDay {
+	if !key.isDay && !zeroIsARow(msg.GetGroupBy()) {
 		scope = scope.Where(key.sql + " <> 0")
 	}
 
@@ -112,4 +113,14 @@ func (s *Service) MetricSearch(
 	}
 
 	return connect.NewResponse(&expensev1.MetricSearchResponse{Keys: keys, HasNext: hasNext}), nil
+}
+
+// zeroIsARow reports whether id 0 is a row of its own under `group` — KEY 0 IS A GROUP'S OWN ROW FOR "NONE"
+// (the-headline-is-the-sum-of-its-rows, owner 2026-11-30; an-expense-names-a-shop-only-for-ads): by SHOP the ads naming
+// no shop — an Iklan marketplace sent without one, every Konten · endorse — are key 0, the screen's *Tanpa toko*, ranked,
+// filled and counted in the headline like any shop. Under every other id group 0 is no row and matches nothing, as
+// before: by Seller and by Warehouse it is the other side's expense (the-warehouse-is-its-own-group), by Created by an
+// entry no known person made.
+func zeroIsARow(group analytic_basev1.GroupType) bool {
+	return group == analytic_basev1.GroupType_GROUP_TYPE_SHOP
 }

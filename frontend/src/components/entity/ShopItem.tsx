@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Box, Stack, Text } from "@chakra-ui/react";
+import { Box, Flex, Stack, Text } from "@chakra-ui/react";
 
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { MarketplaceBadge } from "../badges/MarketplaceBadge";
@@ -13,6 +13,11 @@ export interface ShopItemProps {
   shop: { name?: string; marketplace?: Marketplace; shopId?: bigint };
   /** Optional trailing content: a check, actions, etc. */
   action?: ReactNode;
+  /**
+   * Optional content on the BADGE's line, after it — a small row action that must not widen the name's line (the
+   * Pesanan row's ✎, an-orders-shop-is-fixed-from-the-list-row). Unset, the badge line is exactly as before.
+   */
+  badgeAction?: ReactNode;
 }
 
 // ShopItem is the shared way to show a shop: its name, and the marketplace it sells on.
@@ -43,10 +48,11 @@ export interface ShopItemProps {
 export const description =
   "The shared way to show a shop — its name plus the marketplace as a standard-coloured MarketplaceBadge, because two storefronts often share a name and only the pair identifies one. An unresolved id falls back to `Shop #id` rather than a blank cell.";
 
-export function ShopItem({ shop, action }: ShopItemProps) {
+export function ShopItem({ shop, action, badgeAction }: ShopItemProps) {
   const named = (shop.name ?? "").trim();
   const name = named || (shop.shopId !== undefined ? `Shop #${shop.shopId}` : "—");
   const marketplace = shop.marketplace;
+  const badged = marketplace !== undefined && marketplace !== Marketplace.UNSPECIFIED;
 
   return (
     <Stack gap="0.5" w="full" minW="0" align="start" data-testid="shop-item">
@@ -54,10 +60,22 @@ export function ShopItem({ shop, action }: ShopItemProps) {
         {name}
       </Text>
 
-      {marketplace !== undefined && marketplace !== Marketplace.UNSPECIFIED && (
-        <Box flexShrink="0">
-          <MarketplaceBadge marketplace={marketplace} size="sm" />
-        </Box>
+      {badgeAction ? (
+        // The badge, then the action on its line — the name keeps the whole column.
+        <Flex align="center" gap="1" flexShrink="0">
+          {badged && (
+            <Box flexShrink="0">
+              <MarketplaceBadge marketplace={marketplace} size="sm" />
+            </Box>
+          )}
+          {badgeAction}
+        </Flex>
+      ) : (
+        badged && (
+          <Box flexShrink="0">
+            <MarketplaceBadge marketplace={marketplace} size="sm" />
+          </Box>
+        )
       )}
 
       {action}

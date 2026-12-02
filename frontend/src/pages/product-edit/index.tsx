@@ -23,6 +23,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
+import { useScopedPath } from "../../features/team/RootTeamScope";
 import { SAVE_PRODUCT, useSaveProduct } from "../../features/products/queries";
 import { useSeedOnce } from "../../lib/useSeedOnce";
 import { useProductRecord } from "./queries";
@@ -54,11 +55,14 @@ export function ProductEditPage() {
   // route sebelumnya, kalau sebelumnya di detail maka ke situ, jika tidak ke list"*, `the-form-returns-where-it-was-opened`).
   // Opened from the product's own page, it goes back there; from anywhere else — the list, a pasted link — to the list,
   // and to the list AS IT WAS when that is where it came from, its filters and search kept.
+  // Under the root team's pick (`?team=`) every one of these paths carries it — the product's own page compared WITH the
+  // pick, as the page that opened the form wrote its address — and in any other team each is exactly as written.
   const location = useLocation();
+  const to = useScopedPath();
   const from = cameFrom(location);
-  const detail = editing ? `/products/${productId}` : undefined;
+  const detail = editing ? to(`/products/${productId}`) : undefined;
   const fromList = from !== undefined && (from === "/products" || from.startsWith("/products?"));
-  const backTo = from !== undefined && from === detail ? detail : fromList ? from : "/products";
+  const backTo = from !== undefined && from === detail ? detail : fromList ? from : to("/products");
   const { current } = useTeam();
   const navigate = useNavigate();
   const { t } = useTranslation();

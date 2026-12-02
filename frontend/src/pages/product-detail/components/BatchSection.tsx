@@ -15,7 +15,6 @@ import type { StockBatch as OwnerBatchRow } from "../../../gen/warehouse/invento
 import { useIsMobile } from "../../../layouts/shell";
 import { formatUnixDate } from "../../../lib/datetime";
 import { formatRupiah } from "../../../lib/money";
-import { LIGHTS_UP } from "./parts";
 
 // The BATCH section — one product's units from one delivery, each with its own frozen cost. Its card and title are the
 // page's (the-product-page-is-one-page-of-sections).
@@ -156,7 +155,7 @@ export function BatchSection({
         </Table.Header>
         <Table.Body>
           {rows.map((b) => (
-            <Table.Row key={b.id.toString()} data-testid={`pd-batch-row-${b.id}`} css={LIGHTS_UP}>
+            <Table.Row key={b.id.toString()} data-testid={`pd-batch-row-${b.id}`}>
               {/* The DELIVERY, not the batch — the number on the receipt is what the owner has a record of, and the
                   batch id is an internal handle for the same event. */}
               <Table.Cell>#{b.deliveryId.toString()}</Table.Cell>

@@ -10,8 +10,6 @@ import { TeamSelect } from "../../../components/teams/TeamSelect";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import type { BundleMakes, LineMakes } from "../makes";
 
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 // WHAT ONE WAREHOUSE'S STOCK CAN MAKE (a-bundle-has-a-detail-page-that-counts-what-stock-can-make) — the warehouse
 // picked, the headline "Can make", and per product: how many go in one bundle, what is ready, how many bundles that is
 // enough for. The line that runs out first is marked, because that is the product to restock.
@@ -146,7 +144,7 @@ export function BundleStockCard({
               </Table.Header>
               <Table.Body>
                 {makes.lines.map((line, i) => (
-                  <Table.Row key={line.productId.toString()} css={LIGHTS_UP} data-testid={`bundle-stock-${i}`}>
+                  <Table.Row key={line.productId.toString()} data-testid={`bundle-stock-${i}`}>
                     <Table.Cell>{product(line)}</Table.Cell>
                     <Table.Cell textAlign="end">{line.quantity}</Table.Cell>
                     <Table.Cell textAlign="end" data-testid={`bundle-stock-${i}-ready`}>

@@ -20,7 +20,7 @@ type moveRefusal string
 // warehouse's confirm, pick, hand back and handover, and customer service's shipped, completed, problem,
 // lost and forced return. The table of who may make which move is orderMoves.
 //
-// EACH ORDER HAS ITS OWN RESULT. A handover scan of 30 parcels where 2 were never picked moves the 28 and
+// EACH ORDER HAS ITS OWN RESULT. A handover scan of 30 parcels where 2 were never packed moves the 28 and
 // says why the 2 did not — one refusal never blocks the rest, which is what a crew at a van needs.
 //
 // The scope is either end of the order, and WHICH end the caller is decides the moves it may make: the
@@ -33,8 +33,10 @@ func (s *Service) OrderStatusChange(
 	orderIDs := req.Msg.GetOrderIds()
 	to := orderStatusToText(req.Msg.GetTo())
 	note := strings.TrimSpace(req.Msg.GetNote())
+	// Paksa Dikemas — the move without the item scan; refused per order on any move but a warehouse's processed → packed.
+	forced := req.Msg.GetForced()
 
-	results, moved, err := s.moveOrders(ctx, teamID, orderIDs, to, note)
+	results, moved, err := s.moveOrders(ctx, teamID, orderIDs, to, note, forced)
 	if err != nil {
 		// The DATABASE failed, not a rule: the whole batch rolled back, so nothing moved, and every order says
 		// so. The crew scans again — a whole-batch retry is the natural one for a scan.
@@ -75,11 +77,15 @@ func (s *Service) OrderStatusChange(
 //
 // It returns, beside the results, each move it wrote — the order, the status it left and its timeline row — for the
 // events published once the batch commits.
+//
+// `forced` (Paksa Dikemas, a-warehouse-may-force-an-order-to-picked-without-scanning) marks every timeline row the batch
+// writes; refuseMove has already refused it on any order whose move is not a warehouse's processed → packed.
 func (s *Service) moveOrders(
 	ctx context.Context,
 	teamID uint64,
 	orderIDs []uint64,
 	to, note string,
+	forced bool,
 ) ([]*sellingv1.OrderStatusChangeResult, []statusMove, error) {
 	var (
 		results []*sellingv1.OrderStatusChangeResult
@@ -120,7 +126,7 @@ func (s *Service) moveOrders(
 				continue
 			}
 
-			refusal := refuseMove(order, teamID, to, note)
+			refusal := refuseMove(order, teamID, to, note, forced)
 			if refusal != "" {
 				result.Status = orderStatusFromText(order.Status)
 				result.RefusedReason = string(refusal)
@@ -137,7 +143,7 @@ func (s *Service) moveOrders(
 			order.Status = to
 			result.Moved = true
 			result.Status = orderStatusFromText(to)
-			moving = append(moving, timelineMove{order: order, from: from})
+			moving = append(moving, timelineMove{order: order, from: from, forced: forced})
 		}
 
 		logs, err := setOrdersStatus(tx, moving, to, eventActor(ctx), eventOverride(ctx), note)
@@ -160,7 +166,7 @@ func (s *Service) moveOrders(
 }
 
 // refuseMove is why this caller may not move this order to `to`, or "" when it may.
-func refuseMove(order *selling_service_models.Order, teamID uint64, to, note string) moveRefusal {
+func refuseMove(order *selling_service_models.Order, teamID uint64, to, note string, forced bool) moveRefusal {
 	from := order.Status
 
 	switch {
@@ -183,6 +189,14 @@ func refuseMove(order *selling_service_models.Order, teamID uint64, to, note str
 		}
 
 		return moveRefusal("only the selling team moves " + from + " to " + to)
+	}
+
+	// PAKSA DIKEMAS IS ONE MOVE ONLY (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a mark*): a
+	// confirmed order to packed without the item scan — the warehouse's, which the edge's rule above already requires.
+	// Any other move sent as forced is refused, so the history's *dipaksa, tanpa scan* never lands on a row it does not
+	// describe.
+	if forced && (from != orderStatusProcessed || to != orderStatusPacked) {
+		return moveRefusal("only a processed order moving to packed can be forced, not " + from + " to " + to)
 	}
 
 	if rule.needsNote && note == "" {

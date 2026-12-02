@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { PRODUCTS_META, loaded } from "./kit";
+import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
 // PRODUCTS — the archive (the-archive-is-a-page-of-its-own): its own page from the header's Arsip, Archive confirming
 // first, Unarchive bringing a product back under the code it kept, and Delete — for good, and only for a product never
@@ -40,7 +41,15 @@ export const TheArchiveIsAPageOfItsOwn: Story = {
 
     await expect(canvas.getByTestId("product-row-SL-03-ANG-001-L")).toHaveTextContent("Kemasan Lama");
     await expect(canvas.queryByTestId("product-row-SL-03-ANG-002")).toBeNull();
-    await expect(canvas.getByTestId("restore-SL-03-ANG-LAMA")).toBeVisible();
+    const menu = await openRowSheet(within(canvas.getByTestId("product-row-SL-03-ANG-LAMA")).getByTestId("product-actions-SL-03-ANG-LAMA"), "product-row-menu-SL-03-ANG-LAMA");
+    await expect(rowMenuOrder(menu)).toEqual([
+      "product-row-menu-SL-03-ANG-LAMA-title",
+      "restore-SL-03-ANG-LAMA",
+      "product-row-menu-SL-03-ANG-LAMA-rule",
+      "delete-SL-03-ANG-LAMA",
+    ]);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("product-row-menu-SL-03-ANG-LAMA")).toBeNull());
     // The lock only READS on an archived row — no button to open its editor.
     await expect(canvas.getByTestId("lock-SL-03-ANG-LAMA")).toHaveTextContent("Open");
     await expect(canvas.getByTestId("lock-SL-03-ANG-LAMA").tagName).not.toBe("BUTTON");
@@ -57,7 +66,7 @@ export const ArchiveConfirmsFirst: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("archive-SL-03-ANG-002"));
+    await pickProductAct(canvas, "SL-03-ANG-002", "archive-SL-03-ANG-002");
     const dialog = await screen.findByRole("alertdialog");
     await waitFor(() => expect(dialog).toBeVisible());
     await expect(dialog).toHaveTextContent("SL-03-ANG-002");
@@ -78,7 +87,7 @@ export const UnarchiveComesBackUnderTheCodeItKept: Story = {
     const canvas = await loaded(canvasElement);
     await openArchived(canvas);
 
-    await userEvent.click(canvas.getByTestId("restore-SL-03-ANG-001-L"));
+    await pickProductAct(canvas, "SL-03-ANG-001-L", "restore-SL-03-ANG-001-L");
     await waitFor(() => expect(canvas.queryByTestId("product-row-SL-03-ANG-001-L")).toBeNull());
     await expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(screen.getByText(/"SL-03-ANG-001-L" unarchived/)).toBeVisible(), { timeout: 5000 });
@@ -86,21 +95,23 @@ export const UnarchiveComesBackUnderTheCodeItKept: Story = {
 };
 
 /** DELETE, for good (a-used-product-is-archived-never-deleted) — offered on the Archived view, confirmed first. The edition
- * nobody ever stocked goes; one with a history is refused, and the toast says why: archive it instead. */
+ * nobody ever stocked goes; one with a history is refused, and the toast says why: archive it instead (ACCEPTANCE
+ * catalogue 28 — `selling:owner`, a product already in a restock, an order or stock · delete product · **cannot delete,
+ * says to archive it instead**). */
 export const DeleteRemovesOnlyANeverUsedProduct: Story = {
   name: "Delete, never used only",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await openArchived(canvas);
 
-    await userEvent.click(canvas.getByTestId("delete-SL-03-ANG-001-L"));
+    await pickProductAct(canvas, "SL-03-ANG-001-L", "delete-SL-03-ANG-001-L");
     let dialog = await screen.findByRole("alertdialog");
     await waitFor(() => expect(dialog).toBeVisible());
     await userEvent.click(within(dialog).getByTestId("confirm-action"));
-    await waitFor(() => expect(screen.getByText(/has a history/)).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByText(/has a history.*archive it instead/)).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByTestId("product-row-SL-03-ANG-001-L")).toBeVisible();
 
-    await userEvent.click(canvas.getByTestId("delete-SL-03-ANG-LAMA"));
+    await pickProductAct(canvas, "SL-03-ANG-LAMA", "delete-SL-03-ANG-LAMA");
     dialog = await screen.findByRole("alertdialog");
     await waitFor(() => expect(dialog).toBeVisible());
     await expect(dialog).toHaveTextContent("SL-03-ANG-LAMA");

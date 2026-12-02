@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { unlinkShopForStory } from "../../../../.storybook/financialAccountStub";
+import { setShopUrlForStory } from "../../../../.storybook/shopStub";
 import { AtStore, SHOP_DETAIL_META, asMelatiOwner, loaded } from "./kit";
 
 // SHOP DETAIL — the Shop Details panel — its fields, the two panels, the withdrawal account. The page's stories are grouped by the part of the screen they are about
@@ -33,6 +34,51 @@ export const TheShopsFields: Story = {
     await expect(within(info).queryByTestId("shop-detail-primary")).toBeNull();
     await expect(canvas.getAllByText("Shopee")).toHaveLength(1);
     await expect(within(info).getByTestId("shop-detail-description")).toHaveTextContent("—");
+  },
+};
+
+/** URL TOKO (a-shop-has-an-optional-url) — between Marketplace and Deskripsi: the link without its https:// and its
+ * trailing /, opening the store in a new tab, and a copy button that copies it whole. */
+export const TheShopsLink: Story = {
+  name: "URL Toko",
+  beforeEach: () => {
+    asMelatiOwner();
+    setShopUrlForStory(21n, "https://shopee.co.id/melati.official/");
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const info = canvas.getByTestId("shop-detail-info");
+    const line = within(info).getByTestId("shop-detail-url");
+    await expect(line).toHaveTextContent("Shop URL");
+    const link = within(line).getByTestId("shop-detail-url-link");
+    await expect(link).toHaveTextContent(/^shopee\.co\.id\/melati\.official$/);
+    await expect(link).toHaveAttribute("href", "https://shopee.co.id/melati.official/");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    // The copy button copies the WHOLE link, scheme and all.
+    const copy = within(line).getByTestId("shop-detail-url-copy");
+    await expect(copy).toHaveAccessibleName("Copy: https://shopee.co.id/melati.official/");
+    await expect(copy).toHaveTextContent(/^$/);
+
+    // Between Marketplace and Deskripsi.
+    const after = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    await expect(after(within(info).getByTestId("shop-detail-marketplace"), line)).toBe(true);
+    await expect(after(line, within(info).getByTestId("shop-detail-description"))).toBe(true);
+  },
+};
+
+/** A shop with no link reads "—" on its URL Toko line, as Deskripsi does — no link, no copy. */
+export const NoLinkReadsADash: Story = {
+  name: "No link",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const line = within(canvas.getByTestId("shop-detail-info")).getByTestId("shop-detail-url");
+    await expect(line).toHaveTextContent("Shop URL");
+    await expect(line).toHaveTextContent("—");
+    await expect(within(line).queryByTestId("shop-detail-url-link")).toBeNull();
+    await expect(within(line).queryByTestId("shop-detail-url-copy")).toBeNull();
   },
 };
 

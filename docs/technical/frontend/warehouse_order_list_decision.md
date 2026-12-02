@@ -32,6 +32,10 @@ each old heading there now points here.
 | [the-unboxing-warning-is-one-sentence-on-each-label](#the-unboxing-warning-is-one-sentence-on-each-label) | the unboxing switch prints one fixed sentence — *Wajib video unboxing saat membuka paket* (🔄 A) on every label page; the switch is remembered on the device |
 | [a-rows-print-label-opens-the-print-page](#a-rows-print-label-opens-the-print-page) | a list row's Print Label opens the print page with that one order (printing confirms it); the order page's label card only views the file |
 | [the-reprint-label-prototype-is-accepted](#the-reprint-label-prototype-is-accepted) | the Cetak ulang label design is accepted, with the filter and on Daftar Ambil |
+| [the-pick-station-design-is-accepted](#the-pick-station-design-is-accepted) | Pindai Label becomes Ambil Pesanan — a pick station dialog: scan a label, the order inside with racks, scan items; every line exact → Diambil by itself, next label at once; Paksa Diambil, Lewati, the session's count and list |
+| [a-row-status-popup-offers-picked-two-ways](#a-row-status-popup-offers-picked-two-ways) | a writer clicks a row's Status badge → a status popup with the order's allowed moves; for a confirmed order Picked two ways: Ambil dengan scan (the station with this order) and Paksa Diambil (no scan); the ⋯ menu stays |
+| [the-picked-step-reads-dikemas](#the-picked-step-reads-dikemas) | the picked status reads Dikemas (en Packed) on every screen — the crew packs right after the scan; the status inside, its moves and the server unchanged; the pick station's words follow (Paksa Dikemas) |
+| [the-pick-station-prototype-is-accepted](#the-pick-station-prototype-is-accepted) | the #182 Storybook prototype is accepted — Kemas Pesanan, one table, Set Dikemas in the footer, the forced mark stored on the move, the session count per tab, the smaller points as recommended; live after #183 |
 
 ## the-two-ends-are-two-screens
 
@@ -230,7 +234,7 @@ stateDiagram-v2
 🔄 *(2026-10-21)* **Superseded in part by the owner's status diagram**
 ([the-status-move-is-the-only-journey](../../business/order/context_decision.md#the-status-move-is-the-only-journey)): the
 moves are pending → processed → picked → shipping, a move back goes to **pending** (not Dikonfirmasi) with a note, and the
-skips went with the folded steps. The menu reads [steps.ts](../../../frontend/src/pages/pick-queue-next/steps.ts); the
+skips went with the folded steps. The menu reads [steps.ts](../../../frontend/src/pages/pick-queue/steps.ts); the
 server's table is `orderMoves`.
 
 ## scanning-is-the-crews-hands
@@ -583,6 +587,10 @@ The list's search box stays a search, not a scan field. ⚠ Not built.
 
 ✅ **Built 2026-11-09.** *Scan Label* in the header (`pages/pick-queue/components/ScanLabelDialog.tsx`); on a phone it joins Scan Handover and Receive a Return in the ⋯ (three actions fold, [a-phone-header-action-is-an-icon](context_decision.md#a-phone-header-action-is-an-icon)) and is a monitor's one icon. The lookup is OrderList's own `q` as this warehouse, keeping the rows whose tracking number, ref or id EQUALS the code in any case (an all-digit id pushed off the 100-row page is asked by `OrderDetail`): one live order → its pick page; several → listed with shop, status, date and units under the warning, none opened, each with its own *Open*; none or only cancelled → the wrong sound and a sentence.
 
+🔄 *(2026-11-30)* **Amended by [the-pick-station-design-is-accepted](#the-pick-station-design-is-accepted)** — owner *"A"*: *Pindai Label* becomes *Ambil Pesanan*, a pick station that picks order after order in a dialog; the pick page opens from its *Buka*. A monitoring team keeps *Pindai Label*.
+
+✅ Built 2026-12-01 (backlog #182): a writer's header opens the pick station (*Kemas Pesanan*) — [the-pick-station-prototype-is-accepted](#the-pick-station-prototype-is-accepted); *Scan Label* is a monitoring team's door, unchanged (`ScanLabelDialog`).
+
 ---
 
 ## the-warehouse-list-has-a-returns-tab
@@ -602,6 +610,10 @@ The list's search box stays a search, not a scan field. ⚠ Not built.
 **The verdict.** An exception to the fold, for this list only: on a phone **Scan Label is always its own icon** beside ⋯, and the rest of the header's actions (Scan Handover, Receive a Return) fold behind ⋯. It is the crew's action on almost every order, so it stays one tap. A monitor, who has only Scan Label, sees just its icon. Amends [scan-label-opens-the-pick-page](#scan-label-opens-the-pick-page)'s *"an icon on a phone"*. ⚠ Not built.
 
 ✅ Built 2026-11-09 — `CompactAction.pinned` in `components/chrome/CompactActions.tsx` (past two, a pinned action keeps its icon and only the others fold; story `APinnedActionStaysAnIcon`); the warehouse list's Scan Label is pinned (`pages/pick-queue/index.tsx`, story `Phone`).
+
+🔄 *(2026-11-30)* The pinned icon is **Ambil Pesanan** once [the-pick-station-design-is-accepted](#the-pick-station-design-is-accepted) is built (a monitor's stays *Pindai Label*).
+
+✅ Built 2026-12-01 (backlog #182): the pinned icon is *Kemas Pesanan* for a writer (`warehouse-orders-pick-station`, story `Phone`), *Pindai Label* for a monitor.
 
 ---
 
@@ -715,3 +727,137 @@ Wording: README's table (en / id) — *Cetak ulang label* is the decision's own 
 | seller's Edit Resi | one line when `label_printed_at_unix` > 0 | `edit-receipt-reprint-hint` |
 
 Stories (the prototype's, folded live): `Pages/Warehouse/PickQueuePage/ReprintLabel`, `Pages/Order/PickOrderPage/ReprintLabel`, `Pages/Warehouse/PrintReceipts/ReprintLabel`, `Features/Orders/EditReceiptDialog/ReprintLabel`, and new `Pages/Warehouse/BulkPick/ReprintLabel` (Daftar Ambil); the stub keeps the two stamps and the rule in `.storybook/reprintLabelScenario.ts`.
+
+---
+
+## the-pick-station-design-is-accepted
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-11-30), on picking many orders fast: *"in order page have one button open picker dialog, it search order and scan pick, so repetitive set pick on there, give your design to me first"*. Shown the design as MOCKS drawn over today's `Pages/Warehouse/PickQueuePage` stories (`D:/hermes/profiles/revamp_dev/accepts/q_pick_station/`, 01–02 BEFORE, 02–07 MOCK, `mock.js`) and asked: A (recommended) yes as drawn — the order turns Diambil by itself when every item matches, *Ambil Pesanan* replaces *Pindai Label*; B yes, but the crew presses *Set Diambil* themselves; C yes, but keep *Pindai Label* and add *Ambil Pesanan* beside it. Answer: *"A"*, **as recommended**.
+
+**The verdict.** The warehouse list's **Pindai Label** becomes **Ambil Pesanan**: one button opens a **pick station** — a dialog (full screen on a phone) where the crew picks order after order without leaving it.
+
+```mermaid
+flowchart LR
+  B["Ambil Pesanan"] --> L["scan a label - or type a resi / order no. + Enter"]
+  L --> O["the order inside: tags, note, lines with racks, scanned x of n"]
+  O --> S["scan each item - wrong or one too many refused with the sound"]
+  S -->|"every line exact"| D["Diambil by itself - green line, counted"]
+  D --> L
+  O -->|"Paksa Diambil - one confirm"| D
+  O -->|"Lewati"| L
+```
+
+| | |
+| --- | --- |
+| the button | **Ambil Pesanan** in the list's header in place of *Pindai Label*; on a phone the pinned icon ([scan-label-stays-an-icon-on-a-phone](#scan-label-stays-an-icon-on-a-phone)) |
+| opens on | a focused label field — *Pindai label pesanan*: a resi, marketplace ref or order id, looked up as today ([scan-label-opens-the-pick-page](#scan-label-opens-the-pick-page)); typed + Enter works too |
+| the header | *Ambil Pesanan* and **✓ N diambil sesi ini** (this session's count) |
+| an order found | shown INSIDE the station: the ref, shop, customer, courier, its status, tags and notes; each line — product, code, quantity, its racks, **Dipindai x / n** (green ✓ when exact) — then the focused *Pindai barang* field |
+| item scans | as the pick page ([the-item-scans-live-on-the-page](../../business/inventory/order_decision.md#the-item-scans-live-on-the-page)): counted in the station only; an unknown good or one too many refused with the wrong sound |
+| every line exact | the order turns **Sudah diambil BY ITSELF** (one `OrderStatusChange` to picked) — a green line *✓ <ref> diambil — semua barang cocok*, the count +1, the label field focused for the next order |
+| Set Diambil | a button too (off until every line is exact) — the same move by hand |
+| Paksa Diambil | the forced move ([a-warehouse-may-force-an-order-to-picked-without-scanning](../../business/inventory/order_decision.md#a-warehouse-may-force-an-order-to-picked-without-scanning)): one confirm, the history marks *dipaksa, tanpa scan* with who |
+| Lewati | clears the order unchanged; the label field is ready again |
+| Baru saja diambil | the session's picked orders, newest first — ref, shop · courier, time, *dipaksa, tanpa scan* when forced, and **Buka** (its pick page) |
+
+⚠ My readings (the build follows them unless the owner says otherwise): a label matching **several** live orders lists them and opens none, as today ([two-orders-on-one-label-are-shown-not-chosen](../../business/inventory/order_decision.md#two-orders-on-one-label-are-shown-not-chosen)) — the crew picks one; an order that is **not Dikonfirmasi** is shown with its status and *Buka*, with nothing to scan; a **missing good** goes back through the pick page (*Buka*), where the way back to pending lives; **a team that only monitors** keeps today's *Pindai Label* (it opens the pick page to read); the session's count and list live in that browser only; the pick page keeps its own *Set Picked* by hand.
+
+It amends [scan-label-opens-the-pick-page](#scan-label-opens-the-pick-page) (the scan now picks in the station; the pick page opens from *Buka*) and [the-item-scans-live-on-the-page](../../business/inventory/order_decision.md#the-item-scans-live-on-the-page) (in the station, every line exact moves the order by itself).
+
+⛔ Not built — backlog #182: the Storybook prototype and its accept first ([design-accept-blocks](../../development_lifecycle_decision.md#design-accept-blocks)), then live.
+
+🔄 *(2026-11-30)* A list row ALSO gets a status popup with Picked two ways — [a-row-status-popup-offers-picked-two-ways](#a-row-status-popup-offers-picked-two-ways); its *Ambil dengan scan* opens this station with the order already in it.
+
+🔄 *(2026-11-30)* **Words** — the status reads **Dikemas** ([the-picked-step-reads-dikemas](#the-picked-step-reads-dikemas)): *Diambil* here becomes *Dikemas* (*Paksa Dikemas*, *Set Dikemas*, *Kemas dengan scan*, *N dikemas sesi ini*).
+
+🔄 *(2026-11-30)* **Prototype built** (backlog #182, Storybook only — [design-accept-blocks](../../development_lifecycle_decision.md#design-accept-blocks)): `Pages/Warehouse/PickQueuePage/PickStationPrototype` on stubs — *Ambil Pesanan* in *Pindai Label*'s place for a writer (the pinned icon on a phone; a monitor keeps *Pindai Label*), the station with the real label lookup, the order inside (ref, shop, customer, courier, status, tags, notes, each line's racks), the pick page's own item scan, every line exact → one `OrderStatusChange` to picked by itself, *Paksa Dikemas* with its one confirm, *Lewati*, *Baru saja dikemas* with *Buka*, several / not Dikonfirmasi / none, full screen on a phone — its own words already say *Dikemas* ([the-picked-step-reads-dikemas](#the-picked-step-reads-dikemas)). No proto, migration or live change: the header rides `usePickStationDoor` in `pages/pick-queue/pickStationPrototype.tsx` (*Scan Label* unchanged in the app). It waits on the owner's design accept; the ⛔ line above stands.
+
+🔄 *(2026-12-01)* **Prototype accept, point 1 — one table** — the Storybook prototype (`D:/hermes/profiles/revamp_dev/accepts/182/`, 04) listed each line twice (the racks table, then the reused item scan's list) with the hand button inside the scan card; asked A (recommended) one table *Produk · Jml · Rak · Dipindai* as the mock, *Set Dikemas* in the footer beside *Paksa Dikemas* and *Lewati*, the pick page unchanged; B keep two lists; C one table on the pick page too. Owner: *"A"*. The live build gives the item scan an optional racks slot so the station draws ONE table; the pick page stays as it is.
+
+🔄 *(2026-12-01)* **Prototype accept, point 2 — the forced mark is stored** — the prototype showed *dipaksa, tanpa scan* only in the session list (07); asked A (recommended) a real mark on that status move — the history reads *Dikemas · dipaksa, tanpa scan · oleh <who>*, forced moves can be counted and filtered later; B a note line only, never countable; C the mark plus a *Dipaksa* tag on the list until handover. Owner: *"A"*. Live: `OrderStatusChange` takes a `forced` flag, allowed only for a warehouse writer's `processed → packed` (refused elsewhere), stored on that move's timeline row (a selling migration); the history line and every door that forces (the station, the row popup, *Ubah Langkah*) send it.
+
+🔄 *(2026-12-01)* **Prototype accept, point 3 — the button is Kemas Pesanan** — after the status became *Dikemas* ([the-picked-step-reads-dikemas](#the-picked-step-reads-dikemas)), asked A (recommended) **Kemas Pesanan**, matching the window's result and the row popup's *Kemas dengan scan*; B keep *Ambil Pesanan*; C *Pindai Kemas*. Owner: *"A"*. The header button, the phone's pinned icon and the station's title read *Kemas Pesanan* (en *Pack Orders*); *Ambil Pesanan* above is replaced.
+
+🔄 *(2026-12-01)* **The prototype is accepted** — [the-pick-station-prototype-is-accepted](#the-pick-station-prototype-is-accepted).
+
+✅ Built 2026-12-01 (backlog #182) as accepted — [the-pick-station-prototype-is-accepted](#the-pick-station-prototype-is-accepted)'s ✅ line: *Kemas Pesanan* in *Pindai Label*'s place for a writer, every line exact moves the order to Dikemas by itself, *Paksa Dikemas* sends `forced` and the history keeps *dipaksa, tanpa scan* with who.
+
+---
+
+## a-row-status-popup-offers-picked-two-ways
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-11-30), asked whether a list row still needs a status popup now that the pick station exists ([the-pick-station-design-is-accepted](#the-pick-station-design-is-accepted)) — A (recommended) no new popup, the row's ⋯ gains *Paksa Diambil*; B add the Status badge popup as well; C move every status change from ⋯ into the badge popup: *"Still needed, two way, set picked without scan good and normal"* — B, with Picked offered two ways.
+
+**The verdict.** Each row of the warehouse list gets a **status popup**, opened from its **Status** badge, as the owner first asked (*"Warehouse order page need change status online with popup"*). For a confirmed order it offers **Picked two ways**:
+
+| | |
+| --- | --- |
+| opened by | a click on the row's Status badge (desktop row and phone block); a writer only — a monitoring team's badge stays a plain badge |
+| lists | the moves this order may make today ([a-warehouse-step-moves-by-the-old-systems-table](#a-warehouse-step-moves-by-the-old-systems-table), the server's table) — a move back asks its note in the popup, as the step-back dialog does |
+| Picked, normal | **Ambil dengan scan** — the pick station opens with THIS order already in it, the item field focused (⚠ my reading of *"normal"*: the station, not the pick page) |
+| Picked, without scanning | **Paksa Diambil** — one confirm, the history marks *dipaksa, tanpa scan* with who ([a-warehouse-may-force-an-order-to-picked-without-scanning](../../business/inventory/order_decision.md#a-warehouse-may-force-an-order-to-picked-without-scanning)) |
+| the row after a move | updates in place, the list stays where it was |
+| the ⋯ menu | stays as today (find the parcel, print, open, its moves) — ⚠ my reading: B adds the popup, it takes nothing away |
+
+⛔ Not built — backlog #182, in the same Storybook prototype as the station and its accept.
+
+🔄 *(2026-11-30)* **Words** — the status reads **Dikemas** ([the-picked-step-reads-dikemas](#the-picked-step-reads-dikemas)): *Diambil* here becomes *Dikemas* (*Paksa Dikemas*, *Set Dikemas*, *Kemas dengan scan*, *N dikemas sesi ini*).
+
+🔄 *(2026-11-30)* **Prototype built** (backlog #182, with the pick station, Storybook only — [design-accept-blocks](../../development_lifecycle_decision.md#design-accept-blocks)): `Pages/Warehouse/PickQueuePage/StatusPopupPrototype` — a writer's Status badge (desktop row and phone block) opens the popup: the ⋯ menu's moves (`STEP_MOVES`), a move back asking its note inside, and for a Dikonfirmasi order *Kemas dengan scan* (the station with that order in it) and *Paksa Dikemas* (the station's confirm); a monitor's badge stays plain, the ⋯ menu is unchanged. The badge rides `RowStatusPopup`, which is the plain badge in the app. It waits on the owner's design accept; the ⛔ line above stands.
+
+🔄 *(2026-12-01)* **The prototype is accepted** — [the-pick-station-prototype-is-accepted](#the-pick-station-prototype-is-accepted).
+
+✅ Built 2026-12-01 (backlog #182, live): a writer's Status badge on the desktop row and the phone block (`pick-queue-status-<id>`) opens the popup (`pages/pick-queue/components/RowStatusPopup.tsx`) — the order's moves from `STEP_MOVES`, a move back with its required note inside, and for a Dikonfirmasi order *Kemas dengan scan* (the station with that order inside) and *Paksa Dikemas* (one confirm, the move sent `forced`); after a move the list re-reads, as the ⋯ menu's moves. A monitor's badge and an order with no move left stay the plain badge; the ⋯ menu is unchanged.
+
+---
+
+## the-picked-step-reads-dikemas
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-11-30): *"Is we have packed ?"* — told packing has no status ([picked-and-shipping-are-order-statuses](../../business/order/context_decision.md#picked-and-shipping-are-order-statuses)) — then *"Is packed more suitable than picked ?"*. Asked: A (recommended when the one who scans packs right away) rename *Sudah diambil* to **Dikemas** everywhere, the status unchanged inside; B keep *Sudah diambil*; C two steps, *Diambil* then *Dikemas*. Answer: *"Because after scan, it's packed directly"* — **A**.
+
+**The verdict.** The `picked` status is **named Dikemas** (en **Packed**) on every screen: after the item scan the crew packs the parcel at once, so an order in that status is a packed parcel waiting for the courier. Only the words change.
+
+| | |
+| --- | --- |
+| the status inside | unchanged — `ORDER_STATUS_PICKED`, `processed → picked`, `picked → shipping`; no proto, migration or server change |
+| renamed | every place the status is shown: the warehouse list's tab and badges, *Ubah Langkah*, the row menu and popup, the pick page, the seller's step filter and order badges (they read the same step labels), counts and exports' status text, the order's history line |
+| the pick station | its words follow: *✓ <ref> dikemas — semua barang cocok*, **N dikemas sesi ini**, *Set Dikemas*, **Paksa Dikemas** (*dipaksa, tanpa scan* unchanged), and the row popup's *Kemas dengan scan* — ⚠ my reading: the button keeps the accepted name *Ambil Pesanan* (asked with the prototype) |
+| packing | is no longer a step after the status — it happens with it, at the table |
+| tests | the e2e tester updates the texts its specs read; acceptance rows speak of the status by its new name from now on |
+
+It amends [picked-is-a-warehouse-step](../../business/order/context_decision.md#picked-is-a-warehouse-step) (*"Picked … not yet packed"*: in this warehouse the scan and the packing are one moment) and the words of [the-pick-station-design-is-accepted](#the-pick-station-design-is-accepted) and [a-row-status-popup-offers-picked-two-ways](#a-row-status-popup-offers-picked-two-ways).
+
+⛔ Not built — backlog #183 (words only).
+
+🔄 *(2026-11-30)* **The status inside is renamed too** — owner *"B"*, *"We don't go production, so it's safe"*: [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too). The *status inside — unchanged* row above no longer holds; the words stand.
+
+✅ Built 2026-12-01 (backlog #183, with [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too)). The status reads **Dikemas** / **Packed** on the warehouse list's tab and badges, *Ubah Langkah*, the row menu, the order page's stepper and history line (*Dikemas*), the seller's step filter, badges and date pill, and the Order status moves count; the pick page's button is **Tandai Dikemas** / **Mark Packed** (its help line and toast *Ditandai dikemas* / *Marked packed* follow); a not-yet-packed order reads **Belum dikemas** / **Not packed yet** (the handover's wrong step, the bar's skip toast). The pick station prototype's own words already said Dikemas; it now moves to `packed`. The custom shipment's pick page shares the item scan and keeps its own *Tandai Sudah Diambil* (its `picked` is not the order's).
+
+---
+
+## the-pick-station-prototype-is-accepted
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-12-01), shown the Storybook prototype of #182 (`D:/hermes/profiles/revamp_dev/accepts/182/`, 21 pictures, `frontend/src/pages/pick-queue/pickStationPrototype.tsx`) and asked its points one at a time: one table (*"A"*), the forced mark stored (*"A"*), the button *Kemas Pesanan* (*"A"*), then the whole prototype with the smaller points as recommended — A (recommended) accept, live after #183; B accept but change a point; C more pictures first. Answer: *"A"*.
+
+**The verdict.** The pick station and the row's status popup are accepted as the prototype draws them ([the-pick-station-design-is-accepted](#the-pick-station-design-is-accepted), [a-row-status-popup-offers-picked-two-ways](#a-row-status-popup-offers-picked-two-ways)), words per [the-picked-step-reads-dikemas](#the-picked-step-reads-dikemas), with:
+
+| | |
+| --- | --- |
+| the button | **Kemas Pesanan** (en *Pack Orders*) — the header, the phone's pinned icon, the station's title |
+| the order inside | ONE table *Produk · Jml · Rak · Dipindai* (the item scan takes the racks); *Set Dikemas* in the footer beside *Paksa Dikemas* and *Lewati*; the pick page unchanged |
+| the forced mark | stored: a `forced` flag on `OrderStatusChange`, only a warehouse writer's `processed → packed`, kept on that move's timeline row; the history reads *dikemas · dipaksa, tanpa scan · oleh <who>*; the station, the row popup and *Ubah Langkah* send it |
+| *N dikemas sesi ini* | counts until the browser tab closes (kept through a reload) |
+| an order open in the station | the label field locked; *Lewati* frees it |
+| a label on several live orders | each listed with *Buka*, none opened |
+| an order not Dikonfirmasi | its status and *Buka*, nothing to scan |
+| a missing good | the pick page, through *Buka* |
+| an order with no move left | its Status badge stays plain — no popup |
+| after a popup move | the row re-reads like the ⋯ menu's moves: it leaves its step tab, *Semua* shows its new badge |
+| a monitoring team | keeps *Pindai Label* (read only); its badge stays plain |
+| the forced confirm | the shared confirm dialog's colour |
+
+Live build: the prototype seam becomes the live list (no provider), `RackLine` moves to `features/picking` (two pages use it), the server takes the forced flag + its migration, the e2e tester gets the prototype's test ids.
+
+⛔ Not built live — backlog #182, after #183 (the status rename) is built.
+
+✅ Built 2026-12-01 (backlog #182, live). The prototype's seam is gone: `/warehouse-orders` draws the station and the popup itself (`pages/pick-queue/components/PickStation.tsx`, `RowStatusPopup.tsx`, `ForceConfirm.tsx`). **Kemas Pesanan** / *Pack Orders* is a writer's header door and the phone's pinned icon (`warehouse-orders-pick-station`), the station's title too; a monitor keeps *Pindai Label*. ONE table *Produk · Jml · Rak · Dipindai* — the item scan's new `racks` slot (`features/picking/ItemScan.tsx`, the pick page and the custom shipment's pick page unchanged), `RackLine` moved to `features/picking`; *Tandai Dikemas* in the footer beside *Paksa Dikemas* and *Lewati* (`pick-station-set`). The forced mark is stored: `OrderStatusChange.forced`, selling `00058` (`order_timeline_logs.forced`), sent by the station, the row popup and *Ubah Langkah* (`pick-queue-bulk-force`), read back on the order's history. *N dikemas sesi ini* and *Baru saja dikemas* are the browser tab's sessionStorage (`pages/pick-queue/pickSession.ts`, kept through a reload). Stories `Pages/Warehouse/PickQueuePage/PickStation`, `…/StatusPopup`, `…/BulkForce` keep the prototype's test ids.

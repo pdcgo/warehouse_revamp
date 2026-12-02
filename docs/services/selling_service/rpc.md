@@ -15,9 +15,9 @@ stateDiagram-v2
     [*] --> pending: OrderCreate (selling) - takes the stock (#149)
     pending --> processed: warehouse - confirms
     processed --> pending: warehouse - goods on no rack, a note
-    processed --> picked: warehouse - Set Picked
-    picked --> pending: warehouse - platform cancelled, a note
-    picked --> shipping: warehouse - the handover scan
+    processed --> packed: warehouse - Mark Packed (Dikemas)
+    packed --> pending: warehouse - platform cancelled, a note
+    packed --> shipping: warehouse - the handover scan
     shipping --> shipped: customer service
     shipping --> return: customer service, or the warehouse
     shipped --> completed: customer service
@@ -118,6 +118,7 @@ sequenceDiagram
 | not the caller's order | refused as *"not one of this team's orders"*, with no status, so a caller cannot probe ids |
 | `to: cancel`, `to: return_completed` | refused here: each has its own action |
 | a note | required for a move back to `pending`; written to the history row with the move |
+| `forced` | *Paksa Dikemas* ([a-warehouse-may-force-an-order-to-picked-without-scanning](../../business/inventory/order_decision.md#a-warehouse-may-force-an-order-to-picked-without-scanning), 🔄 *Stored as a mark*; #182): the move made without the item scan. Allowed only on a warehouse's `processed → packed` — any other move sent forced is refused for that order (*"only a processed order moving to packed can be forced, not … to …"*), the selling side already by the edge's rule. Kept on the move's timeline row (`order_timeline_logs.forced`, 00058), which `OrderDetail` reads back (`OrderTimelineLog.forced`). A batch sent forced marks every order it moves, in its one transaction. The pick station, a row's status popup and *Ubah Langkah* send it; the import never does. Measured (`order_status_change_forced_perf_test.go`): the same four statements, 20 orders 7.7 ms plain / 7.2 ms forced, 100 orders 17.2 / 15.1 ms; the order page's read unchanged (7 reads 19.06 ms without the column, 19.12 ms with it, 6 queries each, the timeline an index scan of `order_timeline_logs_order_idx`). Race: a forced and a scanned move of one parcel at once — one moves, one packed row, marked as the winner sent it (`TestRace_OrderStatusChange_ForcedAgainstTheScan`) |
 | two crew, one parcel, one second | the row lock serialises them: the second reads the status the first wrote and is refused as *"already shipping"* |
 | the event | after the commit, one `OrderStatusChanged` per moved order (from, to, actor, the timeline row) — the order metrics' feed ([the-status-changes-publish-nothing](../../business/order/order_statistic_metric_clarify.md#the-status-changes-publish-nothing)). Its `event_id` is `order-status-changed:<timeline row id>`, so a redelivery collides. Up to 16 publishes wait on the broker at once, so a 200-parcel handover is not 200 round trips in a row. A failed publish is logged and the move stands |
 | the save | one transaction of four statements for any batch ([a-batch-move-saves-in-one-transaction](../../technical/frontend/warehouse_order_list_decision.md#a-batch-move-saves-in-one-transaction)). Locked in **id order**, so two batches over the same orders queue rather than deadlock. A database failure rolls the batch back and every order answers *"could not be saved — try again"* |
@@ -128,7 +129,7 @@ sequenceDiagram
 | --- | --- | --- |
 | Create / Cancel | the **selling team** | the team that owns the order decides whether it stands |
 | the return accept | **the warehouse holding the parcel** — any, for an order in `return` | only the person holding the goods can say they are here, and the parcel may come back to a warehouse that did not ship it ([both-cs-and-the-warehouse-can-return-an-order](../../business/order/context_decision.md#both-cs-and-the-warehouse-can-return-an-order)) |
-| confirm, Set Picked, back to pending, the handover | the **order's warehouse** (#72) | the crew doing the work holds no role in the selling team |
+| confirm, Mark Packed, back to pending, the handover | the **order's warehouse** (#72) | the crew doing the work holds no role in the selling team |
 | shipped, completed, problem, lost | the **selling team** | customer service reads the platform |
 | a forced return | either | customer service claims it, or the warehouse forces it |
 
@@ -198,7 +199,7 @@ Cancel is allowed from **`pending` only**, and the stock goes back **exactly whe
 batches, because inventory's release on `OrderCancelled` (`releaseByKey`, by the order's key) reverses the take's own
 ledger rows rather than trusting quantities (a-rollback-reverses-its-log-rows).
 
-A `processed` or `picked` order is first handed back to `pending` by the warehouse — the moment the goods
+A `processed` or `packed` order is first handed back to `pending` by the warehouse — the moment the goods
 are unpacked and re-shelved — so the stock a cancel returns is really on a shelf. **After the handover a
 cancel is refused**: putting the stock back then would book goods onto a shelf while they are on a
 courier's van; the count would say something untrue until a human noticed. What comes back
@@ -946,7 +947,7 @@ sequenceDiagram
 | the day | the event's `occurred_at` as a Jakarta date — the placement, the cancel, the move's timeline row ([a-fact-counts-on-the-day-it-happened](../../business/order/order_statistic_metric_decision.md#a-fact-counts-on-the-day-it-happened)) |
 | the row | (day, metric, seller, shop, warehouse, creator) += 1 order, its `total_cost`, its `platform_total`, read off the order — the shop being the one the order was in AT the move (`shopAsOf`: the from-shop of the first `order_shop_changes` row after the move's timeline row, else the order's shop now), so a late event or a re-fold never files a past move under a shop the order only moved to later |
 | Warehouse Fee | a sixth `metric` value, `warehouse_fee` (00038), written by the SAME claim: a placement adds +1 and the order's frozen `warehouse_fee` to the placement day's fee row, a cancel −1 and the fee to the CANCEL day's row ([a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day](../../business/analytic/rpc_provide_decision.md#a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day)) — an earlier day is never re-folded, so a period can read negative. `order_count` = Fee transactions, `total` = Fee amount, `mp_total` 0. An order with no fee writes no fee row. The keys and filters are the order metrics' ([warehouse-fee-groups-like-the-order-metrics](../../business/analytic/rpc_provide_decision.md#warehouse-fee-groups-like-the-order-metrics)); `amount` is set for a warehouse ([a-warehouse-sees-its-own-fee-amount](../../business/analytic/rpc_provide_decision.md#a-warehouse-sees-its-own-fee-amount), `orderMetric.warehouseMoney`). Why a metric row and not a column: the signed row reuses every read (search, fill, summary, sort) unchanged, where a column on `created`/`cancelled` would need a cross-row net in each. The fee row is always the transaction's second report lock, so a placement and a cancel meeting on it queue (raced ×10, 0 deadlocks) |
-| Order status moves | ONE metric, eight COUNTS, each its own `metric` value (00052, 00053): a move INTO processed → `moves_confirmed`, INTO pending → `moves_back_to_pending` (only from processed or picked — the placement publishes OrderPlaced, never this), picked → `moves_picked`, shipping → `moves_handed_over`, shipped → `moves_shipped`, problem → `moves_problem`, completed → `moves_completed` (a resolve from problem too) — named by where the order went ([the-order-metric-ids-name-what-moved](../../business/order/order_statistic_metric_decision.md#the-order-metric-ids-name-what-moved)) — and **Disputes resolved** (2026-11-20, [the-order-status-moves-prototype-is-accepted](../../business/analytic/rpc_provide_decision.md#the-order-status-moves-prototype-is-accepted)'s 🔄 line): a resolve, problem → completed, ALSO +1 `moves_disputes_resolved` (00053) on the same day under the same keys, its `moves_completed` counted as before. A resolve is told from the order's TIMELINE — a row into completed whose previous status row is problem (`resolveSQL`) — by the fold (`addTheResolve`, one indexed read, rows into completed only, its second row after the Completed one in `metricLockRank`), the re-fold (`dayMoves`' `resolve` column, its claim kept as `problem → completed`) and a shop fix's counts alike. Folded from `OrderStatusChanged` by the same claim and row as the five, on the move's own day, under the order's creator, never the person who moved it; `order_count` +1, `total` and `mp_total` 0 — no money field (`selling_v1/order_analytic_moves.go`, `moveFigures`). The reads serve it with the five's machinery: `orderMetric.reports` lists its eight values, each proto field reads its own value's `order_count` (`metricField`), the search ranks by the sorted count's rows (`sumSQL`, a `FILTER (WHERE r.metric = …)`) over every key with any move, and the headline is the sum of its rows. A warehouse reads every count of the orders it ships ([a-warehouse-reads-the-orders-it-ships](../../business/order/order_statistic_metric_decision.md#a-warehouse-reads-the-orders-it-ships)) — pinned on the Go response (`TestOrderMovesData_EachReaderReadsItsOwn`); another team none. Counted from the fold onward ([the-order-metrics-count-from-the-fold-onward](../../business/order/order_statistic_metric_decision.md#the-order-metrics-count-from-the-fold-onward)): a move made before 00052 has no row Cost (`order_analytic_perf_test.go`, `-tags perfaudit`, 2026-11-19): the seed widened from 120 450 to 260 975 report rows (a year × 13 metric values); every read stays 1–2 queries, the moves' search over a warehouse's year 25.8 ms (48 545 rows by `order_daily_reports_warehouse_idx`), the heaviest read root's summary of all seven metrics 49.5 ms (was 33.5 ms for six over 120 450) — not heavy, no index added. The re-fold dry run over 20 000 orders, 40 000 moves and 2 000 fixes: 15.4 s, 42 012 queries — unchanged per order. After Disputes resolved (2026-11-20): the seed 281 050 rows (14 values), every read 1–2 queries, root's summary × 7 47.8 ms (49.6 ms before, same machine), the new rank of a seller's shops by disputes resolved over a year 8.2 ms; the re-fold of a day with no completes 13.49 → 13.65 s (42 012 queries both — the `CASE` keeps the lookup off other rows); a day of 20 000 completes, 15 000 of them resolves (`TestPerf_OrderMovesResolve_DayRefold`): 25.2 s, 75 013 queries (the dry run's per-move claim, as before), the resolve lookup an index scan of `order_timeline_logs_order_idx` ≈ 0.003 ms × 20 000 inside a 1.03 s day read — not heavy, no index added |
+| Order status moves | ONE metric, eight COUNTS, each its own `metric` value (00052, 00053): a move INTO processed → `moves_confirmed`, INTO pending → `moves_back_to_pending` (only from processed or packed — the placement publishes OrderPlaced, never this), packed → `moves_packed` (was `moves_picked` until selling 00057, [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too)), shipping → `moves_handed_over`, shipped → `moves_shipped`, problem → `moves_problem`, completed → `moves_completed` (a resolve from problem too) — named by where the order went ([the-order-metric-ids-name-what-moved](../../business/order/order_statistic_metric_decision.md#the-order-metric-ids-name-what-moved)) — and **Disputes resolved** (2026-11-20, [the-order-status-moves-prototype-is-accepted](../../business/analytic/rpc_provide_decision.md#the-order-status-moves-prototype-is-accepted)'s 🔄 line): a resolve, problem → completed, ALSO +1 `moves_disputes_resolved` (00053) on the same day under the same keys, its `moves_completed` counted as before. A resolve is told from the order's TIMELINE — a row into completed whose previous status row is problem (`resolveSQL`) — by the fold (`addTheResolve`, one indexed read, rows into completed only, its second row after the Completed one in `metricLockRank`), the re-fold (`dayMoves`' `resolve` column, its claim kept as `problem → completed`) and a shop fix's counts alike. Folded from `OrderStatusChanged` by the same claim and row as the five, on the move's own day, under the order's creator, never the person who moved it; `order_count` +1, `total` and `mp_total` 0 — no money field (`selling_v1/order_analytic_moves.go`, `moveFigures`). The reads serve it with the five's machinery: `orderMetric.reports` lists its eight values, each proto field reads its own value's `order_count` (`metricField`), the search ranks by the sorted count's rows (`sumSQL`, a `FILTER (WHERE r.metric = …)`) over every key with any move, and the headline is the sum of its rows. A warehouse reads every count of the orders it ships ([a-warehouse-reads-the-orders-it-ships](../../business/order/order_statistic_metric_decision.md#a-warehouse-reads-the-orders-it-ships)) — pinned on the Go response (`TestOrderMovesData_EachReaderReadsItsOwn`); another team none. Counted from the fold onward ([the-order-metrics-count-from-the-fold-onward](../../business/order/order_statistic_metric_decision.md#the-order-metrics-count-from-the-fold-onward)): a move made before 00052 has no row Cost (`order_analytic_perf_test.go`, `-tags perfaudit`, 2026-11-19): the seed widened from 120 450 to 260 975 report rows (a year × 13 metric values); every read stays 1–2 queries, the moves' search over a warehouse's year 25.8 ms (48 545 rows by `order_daily_reports_warehouse_idx`), the heaviest read root's summary of all seven metrics 49.5 ms (was 33.5 ms for six over 120 450) — not heavy, no index added. The re-fold dry run over 20 000 orders, 40 000 moves and 2 000 fixes: 15.4 s, 42 012 queries — unchanged per order. After Disputes resolved (2026-11-20): the seed 281 050 rows (14 values), every read 1–2 queries, root's summary × 7 47.8 ms (49.6 ms before, same machine), the new rank of a seller's shops by disputes resolved over a year 8.2 ms; the re-fold of a day with no completes 13.49 → 13.65 s (42 012 queries both — the `CASE` keeps the lookup off other rows); a day of 20 000 completes, 15 000 of them resolves (`TestPerf_OrderMovesResolve_DayRefold`): 25.2 s, 75 013 queries (the dry run's per-move claim, as before), the resolve lookup an index scan of `order_timeline_logs_order_idx` ≈ 0.003 ms × 20 000 inside a 1.03 s day read — not heavy, no index added |
 | a redelivery | the claim is the write: a second claim finds the row and folds nothing. Raced 40/40 |
 | the reads | one statement each, after the team-type lookup. A seller's or a warehouse's read uses its scope index (1–8 ms over 100 000 rows); root's scans (13–30 ms) |
 | an id of 0 | left out of an id group: `IDList` takes ids above 0 ([a-no-user-row-cannot-be-a-key](../../business/order/order_statistic_metric_clarify.md#a-no-user-row-cannot-be-a-key)) |
@@ -988,7 +989,7 @@ sequenceDiagram
 
     C->>S: OrderShopUpdate - team_id, order_id, shop_id
     S->>S: shopAccess - the new shop is the team's, and the caller writes it - else NotFound or PermissionDenied
-    S->>S: one transaction - the order FOR UPDATE, its status fixable, the same marketplace
+    S->>S: one transaction - the order FOR UPDATE in any status, the same marketplace
     S->>S: orders.shop_id, a note row Toko A to B, an order_shop_changes row naming the note
     S->>B: OrderShopChanged - after the commit, non-fatal
     B->>F: selling-order-fold-shop-changed
@@ -1001,14 +1002,14 @@ sequenceDiagram
 | --- | --- |
 | roles | `ROLE_ROOT`, `ROLE_ADMINISTRATOR`, `ROLE_SELLING_OWNER`, `ROLE_SELLING_ADMIN`, `ROLE_SELLING_CS` — every selling role (`selling:all`), scoped to the order's team; the warehouse reads NotFound |
 | the new shop | asked first (`shopAccess`, as every order write asks it): another team's → NotFound; no grant and not the team's owner/admin → PermissionDenied naming it; a CLOSED shop is taken (it refuses only new selling, and its statements still import) |
-| when | `shopFixable`: every status FROM HANDOVER ON — shipping, shipped, problem, completed, return, return_completed, lost (the owner's 🔄 of 2026-11-18 on [an-orders-shop-is-fixed-and-counted-on-the-day](../../business/order/context_decision.md#an-orders-shop-is-fixed-and-counted-on-the-day)): a platform statement may carry the order from then — the import posts a line to an order whatever its status, and customer service sets the statuses after handover by hand, so a paid order can still read shipped. Before handover (pending, processed, picked) and a cancelled order are REFUSED FailedPrecondition, never ignored. No status from handover on leads back to pending, so a fixed order is never cancelled |
+| when | EVERY status — pending, processed, packed, shipping, shipped, problem, completed, return, return_completed, lost and cancel (the owner's "C", 🔄 of 2026-12-01 on [an-orders-shop-is-fixed-and-counted-on-the-day](../../business/order/context_decision.md#an-orders-shop-is-fixed-and-counted-on-the-day), backlog #211): no status is refused, so none is listed — `shopFixable` and its FailedPrecondition are gone (the 2026-11-18 set, from handover on, is superseded). A fix stamps nothing on the label (`receipt_changed_at` is Edit Resi's alone), so it raises no *Cetak ulang label*. THE CANCEL: a fix before it files the cancel under the new shop; a fix after it carries the order's cancelled count over on the fix's day, as every other count (the metrics row) |
 | the marketplace | the order's shop now and the new one must match — FailedPrecondition otherwise (another marketplace's statement can never carry the order) |
 | the same shop | writes nothing, announces nothing |
 | the write | under the order's row lock (`loadScopedOrder`), so a fix and a status move — or two fixes — queue: `orders.shop_id`, a NOTE row (no status, from `selling`) reading `Toko: <old> → <new>`, and an `order_shop_changes` row (00051) naming that note — the record the metrics read a past move's shop from |
 | the event | `OrderShopChanged` (topic `order-shop-changed`), id `order-shop-changed:<change id>`, `occurred_at` the fix's instant. Two consumers, each its own subscription: the order metrics fold and settlement (`settlement-order-shop-changed`, [settlement rpc.md](../settlement_service/rpc.md#an-orders-account-moves-with-its-shop--moveordershop-2026-11-18)) |
-| the metrics | the fix's day only: for each metric the order had counted before the fix's note row — created, its timeline moves into cancel / return / return_completed / lost, and Warehouse Fee's net — −n with the order's frozen figures under the old shop and +n under the new (`shopMoveRows`, written in `metricLockRank` order, the fee row last). A move after the fix counts under the new shop by its own event; a late event of a move before it counts under the old shop (`shopAsOf`) and the fix's −1 nets it. Past days never change; the day re-fold rebuilds the same rows from `order_shop_changes` (`dayShopFixes`) |
-| tests | `order_shop_update_test.go`, `order_analytic_shop_fix_test.go`, raced in `order_shop_update_race_test.go` (two fixes chain; a fix against a return move, folded scrambled; crossing fixes fold with no deadlock); the import end to end in `cmd/app_development/order_shop_fix_import_test.go` |
-| cost | the day re-fold over 20 000 orders, 40 000 moves and 2 000 fixes of one team's day, one seed, old and new interleaved in one process (`order_shop_fix_perf_test.go`, `-tags perfaudit`): every event lost (the dry run claims all) 20.9 s / 40 010 queries before → 21.4 s / 42 012 after (+2.5 %: one claim per fix event, the claim loop's own shape — none per move or order); all claimed 1.11 s / 6 → 1.19 s / 8 (+7.5 %: the fixes' read, twice). The as-of lookup is an index scan on `order_shop_changes_order_idx` per move, the fixes' counts on `order_timeline_logs_order_idx` per fix. The time is the pre-existing claim-one-event-per-statement loop (≈17.8 s of the 21 s), unchanged by the fix — no index or rewrite proposed |
+| the metrics | the fix's day only: for each metric the order had counted before the fix's note row — created, its timeline moves into cancel / return / return_completed / lost, and Warehouse Fee's net — −n with the order's frozen figures under the old shop and +n under the new (`shopMoveRows`, written in `metricLockRank` order, the fee row last). A move after the fix counts under the new shop by its own event; a late event of a move before it counts under the old shop (`shopAsOf`) and the fix's −1 nets it. THE CANCEL is such a move: it counts under the shop the order was in at its own timeline row — the row INTO cancel, which `OrderCancelled` does not carry, so the fold looks it up (`shopAtCancel`: `cancelLogSQL`, then `shopAsOf`) and the re-fold reads that same row (`dayMoves`) — so a late, redelivered or re-folded cancel never lands on a shop the order only moved to later. A cancelled order fixed later moves `cancelled` −1 old / +1 new on the fix's day (`shopMoveCounts.Cancelled`), and Warehouse Fee's net (1 − cancels) is 0, so no fee row moves. Past days never change; the day re-fold rebuilds the same rows from `order_shop_changes` (`dayShopFixes`) |
+| tests | `order_shop_update_test.go` (`InEveryStatus`: the eleven statuses fixed, the warehouse NotFound and another marketplace FailedPrecondition in each, `receipt_changed_at` left unset; `Policy`: the five selling roles, a write — never a monitor), `order_analytic_shop_fix_test.go`, `order_analytic_shop_fix_cancel_test.go` (a cancel then a fix, its event before or after the fix's; a fix then a cancel, either fold order; a fix at packed, back to pending, on to shipped — each re-folded with identical rows), raced in `order_shop_update_race_test.go` (two fixes chain; a fix against a return move, folded scrambled; crossing fixes fold with no deadlock) and `order_shop_fix_cancel_race_test.go` (a fix against a cancel, both orders of arrival, folded scrambled and re-folded); the import end to end in `cmd/app_development/order_shop_fix_import_test.go` |
+| cost | the day re-fold over 20 000 orders, 40 000 moves and 2 000 fixes of one team's day, one seed, old and new interleaved in one process (`order_shop_fix_perf_test.go`, `-tags perfaudit`): every event lost (the dry run claims all) 20.9 s / 40 010 queries before → 21.4 s / 42 012 after (+2.5 %: one claim per fix event, the claim loop's own shape — none per move or order); all claimed 1.11 s / 6 → 1.19 s / 8 (+7.5 %: the fixes' read, twice). The as-of lookup is an index scan on `order_shop_changes_order_idx` per move, the fixes' counts on `order_timeline_logs_order_idx` per fix. The time is the pre-existing claim-one-event-per-statement loop (≈17.8 s of the 21 s), unchanged by the fix — no index or rewrite proposed. #211 (the cancel's shop): the re-fold's SQL is unchanged (42 012 queries before and after; its wall moved 33.2 s → 45.4 s on a host shared with other builders' Go tests — noise, not code). The CANCEL fold gains two index reads per cancel (`order_analytic_cancel_perf_test.go`, 20 000 cancelled orders, 2 000 fixed after the cancel, 200 folds a pass): 4 → 6 queries per fold; median wall per pass 1.27 / 2.73 / 1.29 s before → 2.03 / 1.85 / 2.89 s after (B/A interleaved, same seed) — within the host's noise, ≈ +3.7 ms per cancel at the medians; the row read on `order_timeline_logs_order_idx`, the as-of read on `order_shop_changes_order_idx` |
 
 ## Draft orders — `OrderDraftPush` and the blanks-only merge (#190, #191)
 
@@ -1427,6 +1428,44 @@ is refused, InvalidArgument. Perf: 3 queries, ≤ 4.3 ms median over 500 shops a
 | `no_primary` | `NOT EXISTS (SELECT 1 FROM shop_users WHERE shop_id = shops.id AND is_primary)` |
 | `writable` *(2026-11-05)* | none for a manager (the team's owner or admin, root or admin); anyone else `EXISTS (SELECT 1 FROM shop_users su WHERE su.shop_id = shops.id AND su.user_id = <caller>)` — the picker of a write. ⚠ planned as a `Seq Scan` on `shop_users` (≈5 ms at 30 000 grants): [ShopList.md](../../../audits/services/selling_service/performances/ShopList.md) recommends an index on `user_id` |
 
+**The tabs' counts — `with_status_counts`** *(2026-12-01,
+[open-and-closed-shops-are-tabs](../../technical/frontend/shops_decision.md#open-and-closed-shops-are-tabs))*. Asked, ShopList
+also answers `status_counts` (`open`, `closed`) beside its page: ONE `SELECT status, COUNT(*) … GROUP BY status` over the
+same WHERE minus the status — team, `q`, `marketplace`, `primary_user_id`, `no_primary` and the `writable` gate — so each
+`/shops` tab's count stands whichever tab is picked; *Semua* is the two together, summed by the screen. Not asked (every
+picker, the team page's list), the field is absent and no statement is added. Only `/shops`' own list read
+(`useShops`) asks it, so the tabs cost no second call. By `shops_team_status_idx` (Index Cond `team_id = ?` — the team's
+own rows alone, no scan across teams); 4 queries instead of 3, 3.2 ms median over 500 shops a team (20 teams, one in
+five closed — `TestPerf_ShopListFilters`) — fast, no index. Tests `shop_list_test.go`
+`TestShopList_StatusCountsFollowEachFilter` · `…IgnoreTheStatus` · `…OnlyWhenAsked` (one grouped read, absent when not
+asked), each mutation-checked.
+
+## A shop's storefront link — `url` on `ShopCreate` / `ShopUpdate` (2026-12-01)
+
+[a-shop-has-an-optional-url](../../business/shop/context_decision.md#a-shop-has-an-optional-url): a shop may carry the
+link to its storefront, for a person to open from the shop's page and the shops list. `Shop.url` rides on every answer
+that carries a `Shop` — ShopDetail, ShopList's shop slice, ShopAccessCheck and each write's answer, through the one
+converter (`mapper.go` `toProto`); `ShopByIds` answers `ShopBasic`, the basic fields only, and does not carry it. No new
+read and no new statement: the column is on the row the reads already load.
+
+```mermaid
+flowchart LR
+  R["ShopCreate url, ShopUpdate url (optional)"] --> T["trimmed - shopURL"]
+  T -->|"empty"| N["none - stored ''"]
+  T -->|"absolute http or https, a host, up to 500"| W["written"]
+  T -->|"anything else"| X["InvalidArgument"]
+  U["ShopUpdate without url"] --> K["left alone"]
+  C["a closed shop"] --> F["FailedPrecondition - reopen the shop first"]
+```
+
+| | |
+| --- | --- |
+| the column | `shops.url TEXT NOT NULL DEFAULT ''` (`00059_shop_url.sql`) — no index, not unique, not in ShopList's `q` |
+| the rule | `selling_v1/shop_url.go` `shopURL`: trimmed; `''` is none; otherwise `net/url` must parse it with scheme `http` or `https` and a host (`https:shopee.co.id`, `https://:443/x` refused), up to 500 characters — else InvalidArgument, *"the shop's link must be a full address starting with http:// or https://"* / *"… too long — up to 500 characters"*. The proto's `max_len: 500` caps the request before the handler |
+| ShopUpdate | `optional string url`: absent leaves it alone, sent `""` clears it, sent writes it by the same rule — checked before the row is read; a closed shop's edit is still refused ([a-closed-shop-locks-all-but-its-grants](../../business/shop/context_decision.md#a-closed-shop-locks-all-but-its-grants)) |
+| not checked | the marketplace's domain, uniqueness — never the shop's identity on the platform ([the-picked-shop-is-trusted-no-platform-ref](../../business/shop/context_decision.md#the-picked-shop-is-trusted-no-platform-ref)) |
+| tests | `shop_url_test.go` — create with / without / blank, update sets · leaves alone · clears, a closed shop refused, bad links refused on both (no scheme, `ftp://`, `javascript:`, no host, a port only, a bad host, 501 characters; 500 kept), every read carries it, the proto's cap — each mutation-checked |
+
 ## The primary CS — `ShopUserAdd` and `ShopUserSetPrimary`
 
 [the-primary-cs-is-a-flag-on-a-grant](../../business/shop/context_decision.md#the-primary-cs-is-a-flag-on-a-grant):
@@ -1656,6 +1695,44 @@ sequenceDiagram
 Tests: `order_print_by_ids_test.go` (asked order and facts, scope, 50 in one statement, the cap, no money, the policy) and
 `order_print_by_ids_perf_test.go` (`-tags perfaudit`).
 
+## The settlement list's refs — `OrderRefsByIds` (2026-12-02, backlog #232)
+
+The settlement list (`/settlement`) names each order by its marketplace ref and its shop
+([the-settlement-list-reads-each-orders-ref-and-shop](../../technical/frontend/order_settlement_decision.md#the-settlement-list-reads-each-orders-ref-and-shop)).
+Settlement's `OrderSettlement` carries the order id and `shop_id` only, and settlement never stores a copy of the ref —
+selling owns it — so the list page asks selling ONCE per page for the refs of the orders on it. No existing read fitted:
+`OrderList` has no ids, `OrderPrintByIds` and `OrderPickLines` are the warehouse's (warehouse roles, `warehouse_id`
+scope), `OrderByExternalRefs` goes the other way (refs in). The shop's name needs no call: the page already reads the
+team's shops for its shop filter (`ShopSelect asFilter` — `ShopList` open, then closed), and the rows are named from that
+same cache.
+
+```mermaid
+sequenceDiagram
+  participant P as settlement list page
+  participant S as settlement_service
+  participant O as selling_service
+  P->>S: OrderSettlementList - the page of accounts
+  S-->>P: rows - order id, shop id, figures
+  Note over P: rows draw at once - each reads its order id
+  P->>O: OrderRefsByIds - team_id = the selling team, order_ids = the page's ids, in the list's order
+  O->>O: orders WHERE id = ANY(ids) AND team_id = team - one statement
+  O-->>P: each found order in the asked order - order id, its current ref
+  Note over P: each row takes its ref - a failed read keeps the ids, no toast
+```
+
+| | |
+| --- | --- |
+| policy | ROOT, ADMINISTRATOR, SELLING_OWNER / ADMIN / CS — exactly `OrderSettlementListRequest`'s roles (`TestOrderRefsByIds_Policy` compares the two) — `NO_SIDE_EFFECTS`, as that list, so the admin team's monitor and an agent may read it |
+| the check | the order's SELLING team (`orders.team_id`) is the scoped team — the settlement list holds only its own accounts. Another team's order and an unknown id are both simply absent (never an error), so ids cannot be probed; the root team's own id holds no orders — it names the team, as the list does |
+| the cap | `order_ids` 1 to 200, unique, above 0 — the largest page `OrderSettlementList` answers (`CommonPagination.limit`); the HARD RULE 9 exemption (a detail read of the asked orders) |
+| the answer | `OrderRef`: `order_id`, `order_external_ref_id` as it is now — `""` for an order placed before the ref was required, which the row draws as the order list's row does (`OrderRefNone`, the em-dash). Nothing else; `TestOrderRefsByIds_CarriesOnlyTheRef` pins the field list |
+| the screen | `features/settlement/queries.ts` `useSettlementList`: the list's query, then `useSettlementOrderRefs` (one call per set of page ids, under the orders' query key) and `useSettlementShopNames` (the shop filter's two `useShopOptions` reads — the same keys, so no request); `settlementsFromList` names each row through `settlementFromWire`'s `known` (`settlementListKnown`). Until the refs answer a row reads its order id; an order the read did not answer keeps it |
+| cost | ONE statement whatever the count — `orders_pkey` index scan on `id = ANY(…)` (one array parameter, so every page size is the same prepared statement), the team a filter on those rows: over 50 000 orders, 50 own ids ≈0.09 ms in the database and 1.1–1.3 ms wall, 200 ids ≈0.23 ms / 1.3 ms (`TestPerf_OrderRefsByIds`). Not heavy — no audit file. The page makes one request more per load (the speed audit's figure is in the slice's hand-off) |
+
+Tests: `order_refs_by_ids_test.go` (asked order and the current ref, an order with no ref, another team's order and an
+unknown id, a page in one statement, the cap, the field list, the policy, and every role through the real access
+interceptor — a warehouse and another selling team refused) and `order_refs_by_ids_perf_test.go` (`-tags perfaudit`).
+
 ## Cetak ulang label — the print's record and the resi's change (2026-11-20, selling `00054`)
 
 [a-changed-label-asks-the-warehouse-to-reprint](../../business/inventory/order_decision.md#a-changed-label-asks-the-warehouse-to-reprint),
@@ -1674,7 +1751,7 @@ sequenceDiagram
   O->>DB: UPDATE label_printed_at = GREATEST(COALESCE(label_printed_at, readAt), readAt) - the INCLUDED ids only
   S->>O: OrderReceiptUpdate - a new number or file
   O->>DB: SELECT ... FOR UPDATE, then UPDATE receipt_changed_at = clock_timestamp()
-  Note over DB: marked = label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN (pending, processed, picked)
+  Note over DB: marked = label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN (pending, processed, packed)
 ```
 
 | | |
@@ -1684,7 +1761,7 @@ sequenceDiagram
 | the change's record | `OrderReceiptUpdate` stamps `receipt_changed_at` (and `updated_at`) only when the number or the file actually changes — a request naming only what is there writes nothing |
 | on the wire | `Order.reprint_label` (40) and `Order.label_printed_at_unix` (41, 0 = never — the seller's Edit Resi line); `OrderPrint.reprint_label` (8); `OrderPick.reprint_label` (9) |
 | the filter | `OrderListFilter.reprint_label` (16) / `OrderStatFilter.reprint_label` (14) — *Perlu cetak ulang*, in `scopedOrders`, so the tab counts follow it; its literal SQL is `reprintLabelCondition`, pinned to `needsReprint` by `TestReprintLabel_TheFilterAndTheRowAgree` |
-| the handover | `OrderStatusChange` picked → shipping refuses a marked order, each order on its own in a batch: *the label changed after it was printed — print the new label first* — the scan, the bar's *Serah Kurir* and the pick page alike |
+| the handover | `OrderStatusChange` packed → shipping refuses a marked order, each order on its own in a batch: *the label changed after it was printed — print the new label first* — the scan, the bar's *Serah Kurir* and the pick page alike |
 | no backfill | an order printed before `00054` carries no record, so nothing is marked until a print is recorded |
 | cost | the stamp is one `UPDATE … WHERE id IN` of the included ids, inside the print's short transaction. The filter: 50 000 orders, a warehouse shipping 16 667, 38 marked — OrderList 27.3 → **3.7 ms** (generic 29.8 → 2.6), OrderStat 10.7 → **1.5 ms**, with the partial index `orders_reprint_label_idx` (`00054`); unfiltered unchanged. The row's flag is two columns of the row already read: nil |
 
@@ -1716,7 +1793,7 @@ and `order_system_tag_*.go` on `order_tags.go`.
 - **Why the admin acts are their own messages**: inside a team scope `GetCallerRole` answers the scope's role, so a
   handler cannot tell Root from a team's owner; the platform roles are the proto's `request_policy` on separate requests
   (as the restock tags do).
-- **Every status**: a tag goes on and comes off a pending, picked, shipped, cancelled, returned … order alike
+- **Every status**: a tag goes on and comes off a pending, packed, shipped, cancelled, returned … order alike
   (`TestOrderTagAdd_BothSidesInEveryStatus`). A put-on already on, or a take-off not on, is no change; both answer the
   order's tags after. Who put a tag on is kept on its row (`added_by_user_id`, `added_by_is_override`); no timeline row.
 - **Concurrency** (`order_tags_race_test.go`): two creates of one new name → one tag (`ON CONFLICT ((lower(name))) DO

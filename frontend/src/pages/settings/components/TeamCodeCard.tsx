@@ -1,8 +1,11 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Card, Code, Field, Heading, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, Code, Field, Input, Stack, Text } from "@chakra-ui/react";
+import { Tag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { FoldSection, READABLE_FIELD_MAX_W, SAVE_AT_THE_RIGHT } from "../../../components/chrome/FoldSection";
+import { settingsFold } from "./settingsFolds";
 import { toaster } from "../../../components/feedback/Toaster";
 import { canWrite, useTeam } from "../../../features/team/TeamContext";
 import { TeamCodeConfirm } from "../../../features/teams/TeamCodeConfirm";
@@ -74,90 +77,87 @@ export function TeamCodeCard() {
   }
 
   return (
-    <Card.Root data-testid="settings-team-code-card">
-      <Card.Body>
-        <form onSubmit={submit}>
-          <Stack gap="card">
-            <Heading size="sm">{t("account.teamCode.title")}</Heading>
+    <FoldSection {...settingsFold("teamCode")} icon={Tag} title={t("account.teamCode.title")} testId="settings-team-code-card">
+      <form onSubmit={submit}>
+        <Stack gap="card">
+          <Text color="fg.muted" fontSize="xs" data-testid="settings-team-code-lead">
+            {t("account.teamCode.lead", { example: `${saved || "…"}-…` })}
+          </Text>
 
-            <Text color="fg.muted" fontSize="xs" data-testid="settings-team-code-lead">
-              {t("account.teamCode.lead", { example: `${saved || "…"}-…` })}
+          <Field.Root invalid={refused !== null || tooLong || change.error !== ""} maxW={READABLE_FIELD_MAX_W}>
+            <Field.Label>{t("account.teamCode.label")}</Field.Label>
+            <Input
+              value={code}
+              maxW="16rem"
+              disabled={!editable || !seeded || busy}
+              fontFamily="mono"
+              aria-label={t("account.teamCode.label")}
+              data-testid="settings-team-code"
+              onChange={(e) => {
+                setCode(e.target.value);
+                change.clear();
+              }}
+            />
+            {refused ? (
+              <Field.ErrorText data-testid="settings-team-code-refused">
+                {refused.why === "taken"
+                  ? t("account.teamCode.taken", { code: refused.code, team: refused.holder })
+                  : t("account.teamCode.former", { code: refused.code })}
+              </Field.ErrorText>
+            ) : change.error ? (
+              <Field.ErrorText data-testid="settings-team-code-error">{change.error}</Field.ErrorText>
+            ) : tooLong ? (
+              <Field.ErrorText data-testid="settings-team-code-too-long">
+                {t("account.teamCode.tooLong", { max: TEAM_CODE_MAX })}
+              </Field.ErrorText>
+            ) : (
+              <Field.HelperText data-testid="settings-team-code-help">
+                {t("account.teamCode.help", { max: TEAM_CODE_MAX })}
+              </Field.HelperText>
+            )}
+          </Field.Root>
+
+          {!editable && (
+            <Text color="fg.muted" fontSize="xs" data-testid="settings-team-code-hint">
+              {t("account.teamCode.onlyManagers")}
             </Text>
+          )}
 
-            <Field.Root invalid={refused !== null || tooLong || change.error !== ""}>
-              <Field.Label>{t("account.teamCode.label")}</Field.Label>
-              <Input
-                value={code}
-                maxW="16rem"
-                disabled={!editable || !seeded || busy}
-                fontFamily="mono"
-                aria-label={t("account.teamCode.label")}
-                data-testid="settings-team-code"
-                onChange={(e) => {
-                  setCode(e.target.value);
-                  change.clear();
-                }}
-              />
-              {refused ? (
-                <Field.ErrorText data-testid="settings-team-code-refused">
-                  {refused.why === "taken"
-                    ? t("account.teamCode.taken", { code: refused.code, team: refused.holder })
-                    : t("account.teamCode.former", { code: refused.code })}
-                </Field.ErrorText>
-              ) : change.error ? (
-                <Field.ErrorText data-testid="settings-team-code-error">{change.error}</Field.ErrorText>
-              ) : tooLong ? (
-                <Field.ErrorText data-testid="settings-team-code-too-long">
-                  {t("account.teamCode.tooLong", { max: TEAM_CODE_MAX })}
-                </Field.ErrorText>
-              ) : (
-                <Field.HelperText data-testid="settings-team-code-help">
-                  {t("account.teamCode.help", { max: TEAM_CODE_MAX })}
-                </Field.HelperText>
-              )}
-            </Field.Root>
+          {/* What Save would change, said before it is pressed — the old code, the new one. */}
+          {editable && changed && (
+            <Text fontSize="xs" color="fg.muted" data-testid="settings-team-code-change">
+              <Code>{saved}</Code> → <Code>{clean}</Code>
+            </Text>
+          )}
 
-            {!editable && (
-              <Text color="fg.muted" fontSize="xs" data-testid="settings-team-code-hint">
-                {t("account.teamCode.onlyManagers")}
-              </Text>
-            )}
+          {/* Save as every Settings section has it — at its own width, at the card's right end. */}
+          {editable && (
+            <Button
+              type="submit"
+              colorPalette="brand"
+              {...SAVE_AT_THE_RIGHT}
+              loading={busy}
+              disabled={!changed || tooLong}
+              data-testid="save-team-code"
+            >
+              {t("account.save")}
+            </Button>
+          )}
+        </Stack>
+      </form>
 
-            {/* What Save would change, said before it is pressed — the old code, the new one. */}
-            {editable && changed && (
-              <Text fontSize="xs" color="fg.muted" data-testid="settings-team-code-change">
-                <Code>{saved}</Code> → <Code>{clean}</Code>
-              </Text>
-            )}
-
-            {/* Save as every Settings card has it — the card's width (the name card's). */}
-            {editable && (
-              <Button
-                type="submit"
-                colorPalette="brand"
-                loading={busy}
-                disabled={!changed || tooLong}
-                data-testid="save-team-code"
-              >
-                {t("account.save")}
-              </Button>
-            )}
-          </Stack>
-        </form>
-
-        {change.confirming && (
-          <TeamCodeConfirm
-            open
-            onOpenChange={(open) => {
-              if (!open) change.closeConfirm();
-            }}
-            oldTeamCode={saved}
-            newTeamCode={change.confirming.code}
-            figures={change.confirming.figures}
-            onConfirm={confirm}
-          />
-        )}
-      </Card.Body>
-    </Card.Root>
+      {change.confirming && (
+        <TeamCodeConfirm
+          open
+          onOpenChange={(open) => {
+            if (!open) change.closeConfirm();
+          }}
+          oldTeamCode={saved}
+          newTeamCode={change.confirming.code}
+          figures={change.confirming.figures}
+          onConfirm={confirm}
+        />
+      )}
+    </FoldSection>
   );
 }

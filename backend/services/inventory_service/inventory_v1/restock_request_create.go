@@ -2,6 +2,7 @@ package inventory_v1
 
 import (
 	"context"
+	"strings"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -72,7 +73,6 @@ func (s *Service) RestockRequestCreate(
 		ShipmentID:       req.Msg.GetShipmentId(),
 		FinanceAccountID: req.Msg.GetFinanceAccountId(),
 		ShipmentCost:     req.Msg.GetShipmentCost(),
-		Note:             req.Msg.GetNote(),
 		Items:            restockItemModels(req.Msg.GetItems()),
 		// WHO RAISED IT, from the caller's identity rather than the request body — a client that could nominate its
 		// own author could file somebody else's name against a delivery.
@@ -82,15 +82,16 @@ func (s *Service) RestockRequestCreate(
 	// Subtotal, total and each line's unit price, from the lines as typed — stored with them (restockTotals).
 	restockTotals(&rr)
 
+	// The raise's note, as the timeline's first note would carry it.
+	note := strings.TrimSpace(req.Msg.GetNote())
+
 	// A STOCK TRANSACTION, though no stock moves: its report writes what the restock ORDERED onto Analytic's Restock as
 	// its last statement, on its own day (the-restock-before-the-accept-prototype-is-accepted, restock_metric_fold.go).
 	err = inventory_ledgers.StockTransaction(s.db.WithContext(ctx), func(tx *gorm.DB) error {
-		// The raise WRITES the note — empty or not — so its writer is whoever raised it, at the raise's own instant
-		// (the-notes-are-one-per-writer). CreatedAt is set here rather than by GORM so the note, the row, the trail's
-		// first row and the ordered on Analytic carry one moment — the transaction's.
+		// CreatedAt is set here rather than by GORM so the row, the trail's first row, the first note and the ordered on
+		// Analytic carry one moment — the transaction's.
 		raisedAt := inventory_ledgers.TxNow(tx)
 		rr.CreatedAt = raisedAt
-		stampNote(&rr, rr.CreatedByUserID, overrideFrom(ctx), raisedAt)
 
 		// GORM inserts the restock and its lines in this transaction, stamping their RestockID — a restock
 		// without its lines is not a restock.
@@ -105,6 +106,16 @@ func (s *Service) RestockRequestCreate(
 		logErr := recordRestockLog(tx, rr.ID, "", restockStatusOngoing, rr.CreatedByUserID, overrideFrom(ctx), restockLogCreated, rr.CreatedAt)
 		if logErr != nil {
 			return logErr
+		}
+
+		// A NOTE AT THE RAISE IS THE TIMELINE'S FIRST (a-restocks-notes-are-a-timeline-added-to-never-edited — *the raise*):
+		// the selling team's, by the raiser, at the raise's instant, in this transaction — trimmed, as an added note is.
+		// A raise with no note, or a blank one, adds none. The restock row keeps no note of its own (backlog #218).
+		if note != "" {
+			_, noteErr := addRestockNote(tx, rr.ID, inventory_service_models.RestockNoteSideSelling, note, rr.CreatedByUserID, overrideFrom(ctx), raisedAt)
+			if noteErr != nil {
+				return noteErr
+			}
 		}
 
 		// Asking a warehouse to stock a product is what makes that product VISIBLE to it (#142). In the same

@@ -109,6 +109,12 @@ export function parseReportState(params: URLSearchParams): ReportState {
   };
 }
 
+/**
+ * Every key a link's report is written with (formatReportState). A link with none of them is BARE — the menu's entry —
+ * and opens the remembered report, else the team's default (remembered.ts, analytic-opens-on-the-teams-default-report).
+ */
+export const REPORT_PARAMS = ["g", "m", "r", "shop", "product", "supplier", "team", "warehouse", "user", "acc", "s", "p", "n", "v"];
+
 export function formatReportState(state: ReportState): URLSearchParams {
   const params = new URLSearchParams();
   params.set("g", state.groupBy);

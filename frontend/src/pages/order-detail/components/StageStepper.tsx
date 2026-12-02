@@ -19,7 +19,7 @@ import type { OrderStage, OrderStageId } from "../../../features/orders/stages";
 // ⚠ THE COLOURS ARE CATEGORICAL — the stage hues from `stages.ts`, the one case the theme rule names as
 // hue-not-role. Done steps take the current stage's colour so the path reads as one travelled line.
 
-const JOURNEY: OrderStageId[] = ["pending", "processed", "picked", "shipping", "shipped", "completed"];
+const JOURNEY: OrderStageId[] = ["pending", "processed", "packed", "shipping", "shipped", "completed"];
 
 // ⚠ BELOW 360px A LABEL IS 11px, NOT 12 (backlog #106). At 320 — the narrowest phone
 // `nothing-runs-past-a-phones-edge` is judged on — even the one-word labels touched at 12px (*Pending* and
@@ -69,7 +69,7 @@ export function StageStepper({ stage }: { stage: OrderStage | undefined }) {
                   data-state={current ? "current" : done ? "done" : "todo"}
                 />
                 {/* ⚠ THE LABEL WRAPS UNDER ITS DOT (backlog #106, owner from his phone: *"This status journey is
-                    overlapping each other"*). On one line (`nowrap`) at 390px, *Sudah diambil*, *Sudah diserahkan*
+                    overlapping each other"*). On one line (`nowrap`) at 390px, *Sudah diambil* (Dikemas since #183), *Sudah diserahkan*
                     and *Dikirim* ran into each other; now a long label breaks into two lines, centred under its dot,
                     so none runs into the next. With room to spare — a desktop — each still reads on one line. Below
                     360px it is 11px (`NARROW_PHONE`). */}

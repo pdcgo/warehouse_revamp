@@ -48,9 +48,6 @@ import { type RackShelf, useRackShelf } from "./useRackShelf";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 function parseRackId(raw: string | undefined): bigint {
   if (!raw) return 0n;
 
@@ -608,8 +605,7 @@ function RackStockTable({ lines, products, teams, loading, error }: RackStockTab
             const { product, item } = productOf(line);
 
             return (
-              // A row lights up under the pointer, every cell (a-table-row-lights-up).
-              <Table.Row key={line.productId.toString()} css={LIGHTS_UP} data-testid={`rack-stock-row-${line.productId}`}>
+              <Table.Row key={line.productId.toString()} data-testid={`rack-stock-row-${line.productId}`}>
                 <Table.Cell>
                   <ProductListItem product={item} />
                 </Table.Cell>
@@ -726,8 +722,8 @@ function RackHistory({ ledger, testId }: RackHistoryProps) {
           productLabel={(id) => productNames.get(id.toString()) ?? `#${id}`}
           afterLabel={t("racks.detail.after")}
           emptyText={t("racks.detail.noHistory")}
-          // THE REWORKED LEDGER (an-empty-list-shows-a-hint, a-table-row-lights-up, a-phone-reads-each-line-as-a-block):
-          // an empty history is a hint, the rows light up, and a phone reads each movement as two lines.
+          // THE REWORKED LEDGER (an-empty-list-shows-a-hint, a-phone-reads-each-line-as-a-block): an empty history is a
+          // hint, and a phone reads each movement as two lines.
           emptyIcon={History}
           emptyDescription={t("racks.detail.noHistoryHint")}
         />

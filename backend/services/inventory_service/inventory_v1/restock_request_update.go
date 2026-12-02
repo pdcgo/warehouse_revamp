@@ -19,7 +19,7 @@ import (
 // edit screen is the create form re-opened — and how much of it may change depends on where the box is:
 //
 //	ongoing  → every field (a-restock-is-edited-only-while-ongoing).
-//	arrived  → the LINES only: count, total, note. Lines may be added, never removed
+//	arrived  → the LINES only: count, total, line note. Lines may be added, never removed
 //	           (the-lines-stay-editable-until-accepted, lines-can-be-added-not-removed-while-arrived). A NEW line may
 //	           name its supplier and store; a stored line keeps its own (a-line-added-after-arrival-names-its-supplier).
 //	           Any other field that differs from what is stored is refused.
@@ -27,6 +27,9 @@ import (
 //
 // Every edit is a row of the trail, the status unchanged (edits-are-in-the-same-trail), with what it changed under it —
 // each field before and after (restock_log_changes.go); an edit that changes nothing is still a row, with none.
+//
+// The restock's NOTE is not part of an edit: a restock's notes are a timeline, added to and never rewritten
+// (a-restocks-notes-are-a-timeline-added-to-never-edited — RestockRequestNoteAdd); the request carries none (backlog #218).
 //
 // The row is loaded FOR UPDATE and the status re-checked inside the transaction: the check and the write have to be
 // atomic, or an edit racing the warehouse's accept could land just after the box was counted.
@@ -168,13 +171,6 @@ func (s *Service) RestockRequestUpdate(
 
 		switch rr.Status {
 		case restockStatusOngoing:
-			// The note's OWN writer moves only when this edit changes the note (the-notes-are-one-per-writer) — an edit of
-			// the lines, the resi or the money leaves who wrote it, and when, as they were. Arrived refuses a note change
-			// here (editArrived): the note past the restock's way is RestockRequestNoteSet's.
-			if rr.Note != msg.GetNote() {
-				stampNote(&rr, actorFrom(ctx), overrideFrom(ctx), editedAt)
-			}
-
 			editErr = s.editOngoing(tx, &rr, msg, editedAt)
 		case restockStatusArrived:
 			editErr = editArrived(tx, &rr, stored, byProduct, msg, editedAt)
@@ -235,8 +231,8 @@ func (s *Service) RestockRequestUpdate(
 	}
 
 	// AFTER the commit, and only when the edit moved money: the amount changed, or the paying account did
-	// (an-edit-sends-the-difference, an-edit-may-move-the-payment-to-another-account). A note or a tracking number
-	// changes nothing the account holds.
+	// (an-edit-sends-the-difference, an-edit-may-move-the-payment-to-another-account). A tracking number changes nothing
+	// the account holds.
 	if rr.FinanceAccountID != oldAccount || !san_money.Equal(restockAmount(&rr), oldAmount) {
 		s.publishRestockMoney(ctx, restockUpdatedEvent(&rr, editLogID, oldAccount, oldAmount, actorFrom(ctx), editedAt))
 	}
@@ -267,9 +263,8 @@ func (s *Service) editOngoing(
 	rr.InvoiceRefID = msg.GetInvoiceRefId()
 	rr.FinanceAccountID = msg.GetFinanceAccountId()
 	rr.ShipmentCost = msg.GetShipmentCost()
-	rr.Note = msg.GetNote()
 
-	// A map, not the struct: GORM skips a struct's zero values, which is precisely backwards here — clearing the note
+	// A map, not the struct: GORM skips a struct's zero values, which is precisely backwards here — clearing the resi
 	// or zeroing the freight IS the edit, and a struct update would silently keep the old value.
 	updErr := tx.
 		Model(rr).
@@ -281,12 +276,7 @@ func (s *Service) editOngoing(
 			"invoice_ref_id":     rr.InvoiceRefID,
 			"finance_account_id": rr.FinanceAccountID,
 			"shipment_cost":      rr.ShipmentCost,
-			"note":               rr.Note,
-			// Who wrote the note and when — as stamped by the caller when the note changed, else as stored.
-			"note_by_user_id":     rr.NoteByUserID,
-			"note_by_is_override": rr.NoteByIsOverride,
-			"note_at":             rr.NoteAt,
-			"updated_at":          editedAt,
+			"updated_at":         editedAt,
 		}).
 		Error
 	if updErr != nil {
@@ -406,8 +396,7 @@ func restockFieldsUnchanged(rr *inventory_service_models.Restock, msg *inventory
 		rr.ShipmentID == msg.GetShipmentId() &&
 		rr.InvoiceRefID == msg.GetInvoiceRefId() &&
 		rr.FinanceAccountID == msg.GetFinanceAccountId() &&
-		san_money.Equal(rr.ShipmentCost, msg.GetShipmentCost()) &&
-		rr.Note == msg.GetNote()
+		san_money.Equal(rr.ShipmentCost, msg.GetShipmentCost())
 }
 
 // supplierAnswer is supplier_service's answer about one supplier, taken before any lock.

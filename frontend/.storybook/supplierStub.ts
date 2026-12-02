@@ -10,7 +10,7 @@
 //                                               stores are NOT marked — they hide with it.
 //   a-store-delete-is-soft-too                  SupplierChannelDelete marks the store: gone from every list.
 //
-// And the lists' shapes: SupplierList's OWN / EVERY_TEAM scope, its `q` over the supplier's name, address and
+// And the lists' shapes: SupplierList's OWN / EVERY_TEAM / OTHER_TEAMS scope, its `q` over the supplier's name, address and
 // contact and its live stores' names, its channel-type filter and its CHANNELS slice; SupplierChannelList's `q`
 // over a store's name, link and description, its type filter and its paging — all on the "server", here. Both
 // order newest first (id DESC), as the server does when no sort is sent. SupplierProductList (the Produk tab) reads
@@ -147,7 +147,12 @@ function channelTypeRequired(channelType: Marketplace) {
 export const supplierService: Partial<ServiceImpl<typeof SupplierService>> = {
   supplierList: (req) => {
     const q = (req.filter?.q ?? "").trim().toLowerCase();
-    const everyTeam = req.filter?.scope === SupplierListScope.EVERY_TEAM;
+    // The scope, as the server reads it: EVERY_TEAM any team; OTHER_TEAMS any team but the caller's (the restock popup's
+    // Other Supplier tab — the-supplier-popup-has-my-supplier-and-other-supplier-tabs); OWN and UNSPECIFIED the caller's.
+    const scope = req.filter?.scope ?? SupplierListScope.UNSPECIFIED;
+    const inScope = (teamId: bigint) =>
+      scope === SupplierListScope.EVERY_TEAM ||
+      (scope === SupplierListScope.OTHER_TEAMS ? teamId !== req.teamId : teamId === req.teamId);
     const channelType = req.filter?.channelType ?? Marketplace.UNSPECIFIED;
     // Discover's Team filter — the team that keeps the supplier. 0 = any team.
     const ownerTeamId = req.filter?.ownerTeamId ?? 0n;
@@ -162,7 +167,7 @@ export const supplierService: Partial<ServiceImpl<typeof SupplierService>> = {
 
     const found = newestFirst(
       suppliers
-        .filter((s) => !s.deleted && (everyTeam || s.teamId === req.teamId))
+        .filter((s) => !s.deleted && inScope(s.teamId))
         .filter((s) => ownerTeamId === 0n || s.teamId === ownerTeamId)
         .filter((s) => channelType === Marketplace.UNSPECIFIED || liveStoresOf(s.id).some((c) => c.channelType === channelType))
         .filter((s) => matches(q, s.name, s.address, s.contact, ...liveStoresOf(s.id).map((c) => c.name)))

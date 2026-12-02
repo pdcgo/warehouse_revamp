@@ -7,6 +7,7 @@ import { asRole } from "../../../../.storybook/sessionScenario";
 import { teamClient, userClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { PRODUCTS_META } from "./kit";
+import { openRowSheet, pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
 
 // PRODUCTS — a WAREHOUSE's Products: what it holds (a-warehouses-products-is-what-it-holds), a different screen on the
 // same path — other teams' goods with their owner and units on hand, none of the seller's columns, a row opening the
@@ -108,16 +109,15 @@ export const AWarehouseRowOpensTheWarehouseProductPage: Story = {
   },
 };
 
-/** The row's ⋯ and the action picked from it do not open the row — Adjust opens its dialog over the list. */
+/** The row's ⋯ menu and the action picked from it do not open the row — Adjust opens its dialog over the list. */
 export const AWarehouseRowsActionsDoNotOpenIt: Story = {
   name: "Row actions stay",
   play: async ({ canvasElement }) => {
     const canvas = await heldLoaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("row-actions-SKU-BERAS-5K"));
-    const adjust = await screen.findByTestId("adjust-SKU-BERAS-5K");
-    await waitFor(() => expect(adjust).toBeVisible());
-    await userEvent.click(adjust);
+    const menu = await openRowSheet(within(canvas.getByTestId("stock-row-SKU-BERAS-5K")).getByTestId("row-actions-SKU-BERAS-5K"), "stock-row-menu-SKU-BERAS-5K");
+    await expect(canvas.queryByTestId("at-warehouse-product")).toBeNull();
+    await pickRowMenuItem(menu, "adjust-SKU-BERAS-5K");
 
     const dialog = await screen.findByTestId("adjust-dialog");
     await expect(dialog).toHaveTextContent("Beras Pandan Wangi 5kg");

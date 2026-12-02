@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Field } from "@chakra-ui/react";
+import { Field, Stack, Text } from "@chakra-ui/react";
 import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import {
@@ -10,6 +10,7 @@ import {
   description,
   unixToDateTimeInput,
 } from "./DateTimePicker";
+import { formatUnixDateTime } from "../../lib/datetime";
 
 const meta = {
   title: "Components/Date & Time/DateTimePicker",
@@ -39,7 +40,7 @@ export const InsideAField: Story = {
       <Field.Root w="72">
         <Field.Label>Received at</Field.Label>
         <DateTimePicker {...args} value={value} onChange={setValue} clearable />
-        <Field.HelperText>Minute precision, local time.</Field.HelperText>
+        <Field.HelperText>Minute precision, Jakarta time.</Field.HelperText>
       </Field.Root>
     );
   },
@@ -56,10 +57,10 @@ export const ClearEmitsTheEmptyString: Story = {
   },
 };
 
-// ⚠ LOCAL TIME, never UTC. The value maps to the same wall clock the person is looking at — a
-// warehouse records "the lorry came at 09:30", and 09:30 has to keep meaning 09:30. A UTC round
-// trip would silently shift every recorded time by the offset.
-export const UnitConversionIsLocalTime: Story = {
+// ⚠ JAKARTA TIME, never the viewer's and never UTC (a-table-date-is-short-and-every-time-is-wib, backlog #169). A
+// warehouse records "the lorry came at 09:30", and 09:30 has to keep meaning 09:30 WIB on every machine that reads or
+// writes it — 02:30 UTC, written as the seconds rather than computed by the helper under test.
+export const UnitConversionIsJakartaTime: Story = {
   render: () => {
     const iso = "2026-08-15T09:30";
     const unix = dateTimeInputToUnix(iso);
@@ -76,10 +77,50 @@ export const UnitConversionIsLocalTime: Story = {
     );
   },
   play: async () => {
+    await expect(dateTimeInputToUnix("2026-08-15T09:30")).toBe(1_786_761_000n);
+    await expect(unixToDateTimeInput(1_786_761_000n)).toBe("2026-08-15T09:30");
     await expect(unixToDateTimeInput(dateTimeInputToUnix("2026-08-15T09:30"))).toBe("2026-08-15T09:30");
     // 0 is UNSET, not the epoch.
     await expect(unixToDateTimeInput(0n)).toBe("");
     await expect(dateTimeInputToUnix("")).toBe(0n);
+  },
+};
+
+// A TYPED 15:00 IS 15:00 WIB (a-table-date-is-short-and-every-time-is-wib, backlog #169): the button reads back what was
+// typed, and the value is 15:00 WIB's unix second — whatever the viewer's zone. Before, the clock was the VIEWER's: a
+// laptop on UTC typed 15:00 and the button read 22:00; a CS in Makassar's 15:00 was 14:00 WIB. On this WIB machine
+// the two agree, so the story is also run as those viewers (STORIES_TZ=UTC / STORIES_TZ=Asia/Makassar,
+// vitest.config.ts).
+const AT_15_WIB = 1_795_161_600n; // 2026-11-20T08:00:00Z
+
+export const ATypedClockIsWib: Story = {
+  name: "Typed 15:00 is WIB",
+  render: (args) => {
+    const [value, setValue] = useState("2026-11-20T09:30");
+
+    return (
+      <Stack w="72">
+        <DateTimePicker {...args} value={value} onChange={setValue} />
+        {/* What a caller sends for it — the field's own conversion. */}
+        <Text data-testid="datetime-sent">{dateTimeInputToUnix(value).toString()}</Text>
+      </Stack>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("datetime"));
+    const content = await screen.findByTestId("datetime-content");
+    await waitFor(() => expect(content).toBeVisible());
+
+    const time = within(content).getByTestId<HTMLInputElement>("datetime-time");
+    await userEvent.type(time, "15:00", { initialSelectionStart: 0, initialSelectionEnd: time.value.length });
+    await waitFor(() => expect(time).toHaveValue("15:00"));
+    await userEvent.keyboard("{Escape}");
+
+    // SHOWN: 15:00, read back in WIB. SENT: 15:00 WIB's second.
+    await waitFor(() => expect(canvas.getByTestId("datetime")).toHaveTextContent(formatUnixDateTime(AT_15_WIB)));
+    await expect(canvas.getByTestId("datetime-sent")).toHaveTextContent(AT_15_WIB.toString());
   },
 };
 

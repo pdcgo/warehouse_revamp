@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { personName as nameOfPerson } from "../../../lib/users";
-import { Alert, Card, Heading, Separator, Skeleton, Stack, Switch, Text } from "@chakra-ui/react";
+import { Alert, Separator, Skeleton, Stack, Switch, Text } from "@chakra-ui/react";
 import { Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +18,8 @@ import {
   useTeamAgentPolicy,
 } from "../../../features/agents/queries";
 import { useActors } from "../../../features/users/queries";
+import { FoldSection } from "../../../components/chrome/FoldSection";
+import { settingsFold } from "./settingsFolds";
 
 const PAGE_SIZE = 10;
 
@@ -65,91 +67,86 @@ export function TeamAgentsCard({ teamId }: TeamAgentsCardProps) {
   }
 
   return (
-    <Card.Root data-testid="settings-agents">
-      <Card.Body>
-        <Stack gap="card">
-          <Stack gap="1">
-            <Heading size="sm">{t("agents.title")}</Heading>
-            <Text color="fg.muted" fontSize="xs">
-              {t("agents.team.hint")}
-            </Text>
-          </Stack>
+    <FoldSection {...settingsFold("agents")} icon={Bot} title={t("agents.title")} testId="settings-agents">
+      <Stack gap="card">
+        <Text color="fg.muted" fontSize="xs">
+          {t("agents.team.hint")}
+        </Text>
 
-          {policy.isPending ? (
-            <Skeleton h="6" w="60%" />
-          ) : policy.isError ? (
-            <Alert.Root status="error" data-testid="settings-agents-policy-error">
-              <Alert.Indicator />
-              <Alert.Title>{rpcError(policy.error)}</Alert.Title>
-            </Alert.Root>
-          ) : (
-            <Switch.Root
-              checked={policy.data}
-              disabled={setPolicy.isPending}
-              onCheckedChange={(e) => void flip(!!e.checked)}
-              data-testid="settings-agents-members"
-            >
-              <Switch.HiddenInput />
-              <Switch.Control />
-              <Switch.Label>{t("agents.team.membersMayConnect")}</Switch.Label>
-            </Switch.Root>
-          )}
+        {policy.isPending ? (
+          <Skeleton h="6" w="60%" />
+        ) : policy.isError ? (
+          <Alert.Root status="error" data-testid="settings-agents-policy-error">
+            <Alert.Indicator />
+            <Alert.Title>{rpcError(policy.error)}</Alert.Title>
+          </Alert.Root>
+        ) : (
+          <Switch.Root
+            checked={policy.data}
+            disabled={setPolicy.isPending}
+            onCheckedChange={(e) => void flip(!!e.checked)}
+            data-testid="settings-agents-members"
+          >
+            <Switch.HiddenInput />
+            <Switch.Control />
+            <Switch.Label>{t("agents.team.membersMayConnect")}</Switch.Label>
+          </Switch.Root>
+        )}
 
-          <Separator />
+        <Separator />
 
-          <Stack gap="1">
-            <Text fontSize="sm" fontWeight="bold">
-              {t("agents.team.listTitle")}
-            </Text>
-            <Text color="fg.muted" fontSize="xs">
-              {t("agents.team.listHint")}
-            </Text>
-          </Stack>
-
-          {query.isPending ? (
-            <ListSkeleton rows={2} />
-          ) : query.isError ? (
-            <Alert.Root status="error" data-testid="settings-agents-error">
-              <Alert.Indicator />
-              <Alert.Title>{rpcError(query.error)}</Alert.Title>
-            </Alert.Root>
-          ) : connections.length === 0 ? (
-            <EmptyHint
-              size="sm"
-              icon={Bot}
-              title={t("agents.team.emptyTitle")}
-              description={t("agents.team.emptyHint")}
-              testId="settings-agents-empty"
-            />
-          ) : (
-            <RefreshOverlay busy={query.isFetching && !query.isPending}>
-              <Stack gap="0" separator={<Separator />}>
-                {connections.map((connection) => (
-                  <AgentConnectionRow
-                    key={connection.id.toString()}
-                    connection={connection}
-                    context={personName(connection.userId)}
-                    revoke={async () => {
-                      await revoke.mutateAsync({ teamId, connectionId: connection.id });
-                    }}
-                  />
-                ))}
-              </Stack>
-            </RefreshOverlay>
-          )}
-
-          {!query.isPending && !query.isError && (
-            <GrowingPager
-              page={page}
-              onPageChange={setPage}
-              hasNext={query.isPlaceholderData ? undefined : query.data?.hasNext}
-              resetKey={teamId.toString()}
-              pageSize={PAGE_SIZE}
-              testId="settings-agents-pager"
-            />
-          )}
+        <Stack gap="1">
+          <Text fontSize="sm" fontWeight="bold">
+            {t("agents.team.listTitle")}
+          </Text>
+          <Text color="fg.muted" fontSize="xs">
+            {t("agents.team.listHint")}
+          </Text>
         </Stack>
-      </Card.Body>
-    </Card.Root>
+
+        {query.isPending ? (
+          <ListSkeleton rows={2} />
+        ) : query.isError ? (
+          <Alert.Root status="error" data-testid="settings-agents-error">
+            <Alert.Indicator />
+            <Alert.Title>{rpcError(query.error)}</Alert.Title>
+          </Alert.Root>
+        ) : connections.length === 0 ? (
+          <EmptyHint
+            size="sm"
+            icon={Bot}
+            title={t("agents.team.emptyTitle")}
+            description={t("agents.team.emptyHint")}
+            testId="settings-agents-empty"
+          />
+        ) : (
+          <RefreshOverlay busy={query.isFetching && !query.isPending}>
+            <Stack gap="0" separator={<Separator />}>
+              {connections.map((connection) => (
+                <AgentConnectionRow
+                  key={connection.id.toString()}
+                  connection={connection}
+                  context={personName(connection.userId)}
+                  revoke={async () => {
+                    await revoke.mutateAsync({ teamId, connectionId: connection.id });
+                  }}
+                />
+              ))}
+            </Stack>
+          </RefreshOverlay>
+        )}
+
+        {!query.isPending && !query.isError && (
+          <GrowingPager
+            page={page}
+            onPageChange={setPage}
+            hasNext={query.isPlaceholderData ? undefined : query.data?.hasNext}
+            resetKey={teamId.toString()}
+            pageSize={PAGE_SIZE}
+            testId="settings-agents-pager"
+          />
+        )}
+      </Stack>
+    </FoldSection>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
@@ -50,7 +50,7 @@ import { RestockItemsCell } from "../../features/restock/RestockItemsCell";
 import { RESTOCK_STATUS_TABS, restockTab } from "../../features/restock/statusTabs";
 import { RESTOCK_DATE_FIELDS } from "../../features/restock/dateFields";
 import { askedQuantity, committedValue, shortfall } from "../../features/restock/summary";
-import { SellingRestockActions } from "../../features/restock/SellingRestockActions";
+import { SellingRestockRowDots, SellingRestockRowMenu, SellingRestockRowMenuDots } from "../../features/restock/SellingRestockActions";
 import { RestockTagChips } from "../../features/restock/RestockTagChips";
 import { RestockTagFilter } from "../../features/restock/RestockTagFilter";
 import { NO_TAGS, TAGS_CODEC, brokenTotal, tagsOfRequest } from "../../features/restock/restockTags";
@@ -85,10 +85,6 @@ import { ResolutionMark } from "../../features/restockResolution/ListMarks";
 import { RestockSettledFilter } from "../../gen/warehouse/inventory/v1/restock_resolution_pb";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up) — set on the cells, by Chakra's `_hover`,
-// which a story can drive with `data-hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 // The status tab and the date type as the URL carries them — only a tab, or a date, this list offers is read back.
 const STATUS_CODEC = oneOfCodec(RESTOCK_STATUS_TABS.map((item) => item.value));
@@ -427,23 +423,18 @@ export function RestockSellingPage() {
     );
   }
 
-  // The row's ⋯ — what the status allows, and Catatan in every status (owner: *"di listnya aku ingin ada modal
-  // menampilkan catatannya … di aksi, bisa edit juga"*, the-list-opens-the-notes-in-a-dialog), so every row has one now.
-  // Stops the row's navigate from firing when it is used — the dialog's clicks included, which bubble through the portal.
-  function rowActions(request: RestockRequest) {
+  // The row's acts — what the status allows, and Catatan in every status (owner: *"di listnya aku ingin ada modal
+  // menampilkan catatannya … di aksi, bisa edit juga"*, the-list-opens-the-notes-in-a-dialog), so every row has some. NO
+  // BUTTON (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the team's work ends once
+  // the restock is sent, so every act is in the row's menu — its ⋯ in the Aksi column (a right-click opens nothing); as a
+  // shortcut; a phone block's ⋯ opens it as a bottom sheet. The dialogs stand beside the row, so their clicks never open
+  // the restock.
+  const cancelReviewMark = <NotImplemented list={RESTOCK_SELLING_PENDING} id="cancelReview" />;
+
+  function rowDots(request: RestockRequest) {
     if (teamId === undefined) return null;
 
-    return (
-      <Box display="inline-flex" onClick={(e) => e.stopPropagation()}>
-        <SellingRestockActions
-          request={request}
-          teamId={teamId}
-          variant="menu"
-          withNotes
-          cancelReviewMark={<NotImplemented list={RESTOCK_SELLING_PENDING} id="cancelReview" />}
-        />
-      </Box>
-    );
+    return <SellingRestockRowDots request={request} teamId={teamId} cancelReviewMark={cancelReviewMark} />;
   }
 
   if (!current) {
@@ -603,7 +594,7 @@ export function RestockSellingPage() {
                       </Span>
                     )}
                   </Text>
-                  {rowActions(request)}
+                  {rowDots(request)}
                 </Flex>
               </Stack>
             );
@@ -643,85 +634,93 @@ export function RestockSellingPage() {
             {requests.map((request) => {
               const warehouse = warehouseTeams[request.warehouseId.toString()];
 
+              const row = (
+                  <Table.Row
+                    data-testid={`restock-row-${request.id}`}
+                    cursor="pointer"
+                    onClick={() => open(request)}
+                  >
+                    <Table.Cell data-testid={`restock-reference-${request.id}`}>
+                      <ReferenceCell request={request} />
+                    </Table.Cell>
+                    <Table.Cell minW="44" data-testid={`restock-supplier-${request.id}`}>
+                      <RowSupplier request={request} suppliers={suppliers} stores={stores} />
+                    </Table.Cell>
+                    {/* The shared TeamItem (owner) — avatar, name and type badge, so a warehouse reads the same here as it
+                        does in the switcher and on the returns list. An unresolved id still renders: TeamItem falls back
+                        to "Team #id" rather than a blank cell, which is the honest reading of a lookup that failed. */}
+                    <Table.Cell minW="52">
+                      <TeamItem
+                        team={{
+                          teamId: request.warehouseId,
+                          teamName: warehouse?.name,
+                          teamType: warehouse?.type,
+                          imageUrl: warehouse?.imageUrl,
+                        }}
+                      />
+                    </Table.Cell>
+                    <Table.Cell>
+                      <RestockItemsCell items={request.items} />
+                    </Table.Cell>
+                    <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`restock-value-${request.id}`}>
+                      {formatRupiahNumber(committedValue(request))}
+                    </Table.Cell>
+                    <Table.Cell>
+                      <ShipmentChannelBadge
+                        channelId={request.shipmentId}
+                        channel={couriers.data?.get(request.shipmentId.toString())}
+                      />
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Stack gap="1" align="start">
+                        {/* #101 — *N resolusi* / *Selesai* beside the status (the first line is the short one, so the column
+                            does not widen). */}
+                        <HStack gap="1">
+                          <RestockStatusBadge status={request.status} />
+                          <ResolutionMark request={request} compact />
+                        </HStack>
+                        {problemBadges(request)}
+                      </Stack>
+                    </Table.Cell>
+                    <Table.Cell data-testid={`restock-tags-cell-${request.id}`}>
+                      <RestockTagChips tags={tagsOfRequest(request)} testId={`restock-tags-${request.id}`} />
+                    </Table.Cell>
+                    {/* Created: when, and BY WHOM — one event, so one cell. Date AND TIME (owner): several restocks are
+                        raised in one morning, and the day alone cannot put them in order. */}
+                    <Table.Cell>
+                      {whenBy(
+                        request.createdAtUnix,
+                        request.createdByUserId,
+                        `restock-created-by-${request.id}`,
+                        request.createdByIsOverride,
+                      )}
+                    </Table.Cell>
+                    {/* Accepted: when the goods landed, and WHO counted them — the person on the other side to ask about
+                        a short delivery, with the "by Root team" badge when Root counted it in from outside the warehouse
+                        (an-override-shows-a-platform-badge). Empty until it happens, which is the honest reading of a
+                        request nobody has opened the box for. */}
+                    <Table.Cell>
+                      {whenBy(
+                        request.acceptedAtUnix,
+                        request.acceptedByUserId,
+                        `restock-accepted-by-${request.id}`,
+                        request.acceptedByIsOverride,
+                      )}
+                    </Table.Cell>
+                    {/* The row's ⋯ — its menu under it; it stops its own clicks. */}
+                    <Table.Cell textAlign="end">
+                      <SellingRestockRowMenuDots request={request} />
+                    </Table.Cell>
+                  </Table.Row>
+              );
+
+              // No team yet: no acts to offer, the row as it is.
+              if (teamId === undefined) return <Fragment key={request.id.toString()}>{row}</Fragment>;
+
               return (
-                <Table.Row
-                  key={request.id.toString()}
-                  data-testid={`restock-row-${request.id}`}
-                  cursor="pointer"
-                  css={LIGHTS_UP}
-                  onClick={() => open(request)}
-                >
-                  <Table.Cell data-testid={`restock-reference-${request.id}`}>
-                    <ReferenceCell request={request} />
-                  </Table.Cell>
-                  <Table.Cell minW="44" data-testid={`restock-supplier-${request.id}`}>
-                    <RowSupplier request={request} suppliers={suppliers} stores={stores} />
-                  </Table.Cell>
-                  {/* The shared TeamItem (owner) — avatar, name and type badge, so a warehouse reads the same here as it
-                      does in the switcher and on the returns list. An unresolved id still renders: TeamItem falls back
-                      to "Team #id" rather than a blank cell, which is the honest reading of a lookup that failed. */}
-                  <Table.Cell minW="52">
-                    <TeamItem
-                      team={{
-                        teamId: request.warehouseId,
-                        teamName: warehouse?.name,
-                        teamType: warehouse?.type,
-                        imageUrl: warehouse?.imageUrl,
-                      }}
-                    />
-                  </Table.Cell>
-                  <Table.Cell>
-                    <RestockItemsCell items={request.items} />
-                  </Table.Cell>
-                  <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`restock-value-${request.id}`}>
-                    {formatRupiahNumber(committedValue(request))}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <ShipmentChannelBadge
-                      channelId={request.shipmentId}
-                      channel={couriers.data?.get(request.shipmentId.toString())}
-                    />
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Stack gap="1" align="start">
-                      {/* #101 — *N resolusi* / *Selesai* beside the status (the first line is the short one, so the column
-                          does not widen). */}
-                      <HStack gap="1">
-                        <RestockStatusBadge status={request.status} />
-                        <ResolutionMark request={request} compact />
-                      </HStack>
-                      {problemBadges(request)}
-                    </Stack>
-                  </Table.Cell>
-                  <Table.Cell data-testid={`restock-tags-cell-${request.id}`}>
-                    <RestockTagChips tags={tagsOfRequest(request)} testId={`restock-tags-${request.id}`} />
-                  </Table.Cell>
-                  {/* Created: when, and BY WHOM — one event, so one cell. Date AND TIME (owner): several restocks are
-                      raised in one morning, and the day alone cannot put them in order. */}
-                  <Table.Cell>
-                    {whenBy(
-                      request.createdAtUnix,
-                      request.createdByUserId,
-                      `restock-created-by-${request.id}`,
-                      request.createdByIsOverride,
-                    )}
-                  </Table.Cell>
-                  {/* Accepted: when the goods landed, and WHO counted them — the person on the other side to ask about
-                      a short delivery, with the "by Root team" badge when Root counted it in from outside the warehouse
-                      (an-override-shows-a-platform-badge). Empty until it happens, which is the honest reading of a
-                      request nobody has opened the box for. */}
-                  <Table.Cell>
-                    {whenBy(
-                      request.acceptedAtUnix,
-                      request.acceptedByUserId,
-                      `restock-accepted-by-${request.id}`,
-                      request.acceptedByIsOverride,
-                    )}
-                  </Table.Cell>
-                  {/* An overflow MENU (owner): ongoing has three actions, and named items with leading icons are the
-                      house pattern for row actions. */}
-                  <Table.Cell textAlign="end">{rowActions(request)}</Table.Cell>
-                </Table.Row>
+                <SellingRestockRowMenu key={request.id.toString()} request={request} teamId={teamId} cancelReviewMark={cancelReviewMark}>
+                  {row}
+                </SellingRestockRowMenu>
               );
             })}
           </Table.Body>

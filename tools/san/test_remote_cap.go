@@ -74,7 +74,7 @@ func (c remoteCap) seconds() int {
 	return int(c.Total.Seconds())
 }
 
-// smokeRemoteCap is smoke's cap there — the figure it has had since #154: its own 10 min budget, the template, and the
+// smokeRemoteCap is smoke's cap there — the parts it has had since #154: its own 10 min budget, the template, and the
 // runner's cold first run. Every other kind's cap is at least this.
 func smokeRemoteCap() remoteCap {
 	return remoteCap{

@@ -19,7 +19,8 @@ Start from one big feature. Its other small features can stay an empty template 
 flowchart TD
   pick["pick ONE given + when"] --> list["the agent lists every candidate then, each with a recommendation"]
   list --> decide["the owner and the agent decide which thens go in"]
-  decide --> write["write the rows, every status untested"]
+  decide --> level["each then's test_type: the cheapest level that proves it"]
+  level --> write["write the rows, every status untested"]
   write --> next{"every given + when of the big feature written?"}
   next -->|no| pick
   write --> test["test one then, by hand or by the agent"]
@@ -41,7 +42,8 @@ stateDiagram-v2
 | --- | --- |
 | [one-row-per-then](#one-row-per-then) | an HTML table `id`, `given`, `when`, `then`, `status`: a given has one when, a when has many thens, each then its own row, id, given and when spanning them |
 | [the-seed-comes-before-the-givens](#the-seed-comes-before-the-givens) | a `## seed` before the first table: every item in `<code>`, named by number (`team: Selling 1`, `account: Account 1`), an account at Rp 0 |
-| [e2e-tests-one-role](#e2e-tests-one-role) | a `test_type` beside the id — in every table, the roles heading the given, the id numbering tests and each test with its own given — `e2e`, `integration` or `unittest`, set by the owner: e2e tests one role of the given as the example, integration and unittest every role it names |
+| [e2e-tests-one-role](#e2e-tests-one-role) | a `test_type` beside the id — in every table, the roles heading the given, the id numbering tests and each test with its own given — `e2e`, `frontend`, `integration` or `unittest`, set by the owner: e2e tests one role of the given as the example, frontend the roles its screen differs for, integration and unittest every role it names |
+| [the-cheapest-test-proves-a-then](#the-cheapest-test-proves-a-then) | each then at the cheapest level that proves it, picked before the scenario is written — `unittest`, then `integration`, then `frontend` for how a screen draws, and `e2e` only for what needs the whole wire, as one sample role; the tester flags an `e2e` row a cheaper level proves |
 | [given-is-who-wants-what-in-which-case](#given-is-who-wants-what-in-which-case) | one actor that CAN, what they want, and the case — every fact its thens rest on: `selling:all` wants to restock<br>(2 products · 1 warehouse · operational account · no shipping cost) |
 | [when-is-one-action](#when-is-one-action) | the action alone, in lowercase: `create restock`, `accept restock` |
 | [every-candidate-is-listed](#every-candidate-is-listed) | the agent lists every candidate then, including the ones it would leave out |
@@ -94,7 +96,7 @@ First laid in [financial_account/account.md](financial_account/account.md#seed).
 ## e2e-tests-one-role
 
 🆕 *(2026-11-30, owner)* A **`test_type`** column beside the id says which kind of test checks a when: `e2e`,
-`integration` or `unittest`. The owner sets it; the agent never fills it in.
+`frontend`, `integration` or `unittest`. The owner sets it; the agent never fills it in.
 
 🔄 *(2026-11-30, owner: *"standarize all acceptance table to have test field, and use term test_type not test"*)*
 **Every table has `test_type`**, named so — never `test`. The tables written before it got `<code>e2e</code>` on every
@@ -108,6 +110,7 @@ given (or splits it into an `e2e` and a `unittest` test) where he wants.
 | test type | roles it tests |
 | --- | --- |
 | `e2e` | **one** role the given names, as the example |
+| `frontend` | the role(s) the screen differs for — one when it draws the same for every role |
 | `integration` · `unittest` | every role the given names |
 
 - **The roles head the given**, on one line, then a `<br>` and what is wanted and the case — and since the given is per
@@ -130,6 +133,52 @@ given (or splits it into an `e2e` and a `unittest` test) where he wants.
 ```
 
 The column was laid first in [financial_account/account.md](financial_account/account.md#accounts), then in every table.
+
+## the-cheapest-test-proves-a-then
+
+🆕 *(2026-11-30, owner, in the tester's chat: *"i focused before creating scenario, we think how achive lower effort test
+than write all in e2e test"* — then **A**, as recommended)* The owner's *cheap to expensive*
+([the-full-e2e-waits-for-a-measured-yes](../development_lifecycle_decision.md#the-full-e2e-waits-for-a-measured-yes))
+applied where a scenario is written: **each then is checked at the cheapest level that can prove it**, chosen before the
+given is written — never every then in `e2e`.
+
+Walk down the ladder for each then and stop at the first level that proves it:
+
+| # | the then | `test_type` | roles |
+| --- | --- | --- | --- |
+| 1 | one RPC's rule — a figure, a list, a refusal, who may call it | `unittest` | every role the given names |
+| 2 | needs another service's event — a withdrawal reaching an account, a restock reaching a metric | `integration` | every role the given names |
+| 3 | how one screen draws its data — a label, a default, a sort, an empty state, a button shown or hidden — or a rule only the page holds (a form's own rule, a filter done in the browser) | `frontend` | the role(s) the screen differs for — one when it draws the same for every role |
+| 4 | only what needs the whole wire — the menu, the screen calling the real API, a flow across pages | `e2e` | **one sample role** — the given's first, the owner for `team:all` |
+
+- **Every act done on a screen keeps one `e2e` test** — record, adjust, match, mark, point, export: its outcome then
+  (the result the server made, read back on the screen or on another page) stays `e2e` as the sample role, even where a
+  `unittest` could prove that then alone; nothing cheaper proves the screen sends the right call. Only how the screen
+  draws goes to `frontend`. A filter keeps none ([e2e-tests-one-role](#e2e-tests-one-role): a filter has no `e2e`).
+- **One sample role is enough only when the screen is the same for every role.** A screen that differs by role — a button
+  hidden for `selling:cs`, a menu missing for `warehouse:staff` — gets its own given as that role: the server's refusal a
+  `unittest`, the hidden button a `frontend` test as that role (an `e2e` only when the difference needs the whole wire).
+- **Who picks:** the writer of the given sets its `test_type` ([e2e-tests-one-role](#e2e-tests-one-role)). **The tester
+  checks every new `e2e` row against the ladder before writing its spec**, and flags to the owner a then a cheaper level
+  can prove, instead of writing it into `e2e`.
+- `unittest` and `integration` are Go tests on the RPC (who may call one is read from its `request_policy`); `frontend`
+  is a test of the frontend alone, no server — a Storybook story drawing the screen from faked answers, or a frontend unit
+  test (vitest) of the page's own logic; `e2e` is a Playwright spec.
+
+🔄 *(2026-11-30, owner: **A**, as recommended, to *"a frontend test type for the thens that only check how a screen draws
+data, and the rules only the frontend holds?"*)* **`frontend` is the fourth `test_type`**, step 3 of the ladder — before,
+those thens stayed in the one-role `e2e`.
+
+🔄 *(2026-11-30, owner: **A**, as recommended, to *"every screen act keeps one e2e — its outcome then as the sample role
+— or strict cheapest, no e2e when every then can be proven cheaper?"*, after the financial_account pilot left 9 acts with
+no e2e)* **Every screen act keeps one `e2e`** (the first bullet above).
+
+Example — [financial_account/report.md](financial_account/report.md#open) id 1, *open account report*, `selling:all`,
+8 thens, runs as three identical `e2e` tests (owner, admin, cs). By the ladder it would be one `e2e` as `selling:owner`
+(the report opens from the menu and draws its cards and daily rows), a `unittest` on the report's figures (opening, net
+change, closing = opening + net change, one row per day, a transfer nets to zero — with exact amounts in the case), a
+`unittest` on its ranking (the biggest account and provider), and every role of `selling:all` may read it as a
+`unittest` on its `request_policy`.
 
 ## given-is-who-wants-what-in-which-case
 

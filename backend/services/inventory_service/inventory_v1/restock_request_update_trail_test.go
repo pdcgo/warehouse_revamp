@@ -88,14 +88,17 @@ var (
 	fInvoiceRef   = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_INVOICE_REF
 	fAccount      = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_FINANCE_ACCOUNT
 	fShipmentCost = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_SHIPMENT_COST
-	fNote         = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_NOTE
-	fAdded        = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_ADDED
-	fRemoved      = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_REMOVED
-	fCount        = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_COUNT
-	fTotal        = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_TOTAL
-	fLineNote     = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_NOTE
-	fSupplier     = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_SUPPLIER
-	fStore        = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_STORE
+	// The two old one-per-writer notes: no write says either since backlog #218, but the trail rows written before
+	// still read back (TestRestockLogChange_EveryStoredFieldReadsBack).
+	fNote          = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_NOTE
+	fWarehouseNote = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_WAREHOUSE_NOTE
+	fAdded         = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_ADDED
+	fRemoved       = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_REMOVED
+	fCount         = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_COUNT
+	fTotal         = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_TOTAL
+	fLineNote      = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_NOTE
+	fSupplier      = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_SUPPLIER
+	fStore         = inventoryv1.RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_STORE
 )
 
 // tcService knows Melati and Sinar, each with a live store.
@@ -124,7 +127,7 @@ func tcAsStored(r *inventoryv1.RestockRequest) *inventoryv1.RestockRequestUpdate
 		TeamId: arrSellingTeam, RequestId: r.GetId(),
 		WarehouseId: r.GetWarehouseId(), Receipt: r.GetReceipt(), ReceiptFile: r.GetReceiptFile(),
 		ShipmentId: r.GetShipmentId(), InvoiceRefId: r.GetInvoiceRefId(), FinanceAccountId: r.GetFinanceAccountId(),
-		ShipmentCost: r.GetShipmentCost(), Note: r.GetNote(), Items: items,
+		ShipmentCost: r.GetShipmentCost(), Items: items,
 	}
 }
 
@@ -168,7 +171,6 @@ func TestRestockRequestUpdate_TheTrailSaysWhatAnOngoingEditChanged(t *testing.T)
 	req.InvoiceRefId = "INV/NEW"
 	req.FinanceAccountId = arrAccount + 1
 	req.ShipmentCost = 25000.5
-	req.Note = "urgent"
 	req.Items = []*inventoryv1.RestockRequestItem{
 		{
 			ProductId: 100, ProductCode: "SKU-KAOS", Name: "Kaos", Count: 12, Total: 120000, Note: "extra stock",
@@ -189,7 +191,6 @@ func TestRestockRequestUpdate_TheTrailSaysWhatAnOngoingEditChanged(t *testing.T)
 		{fInvoiceRef, 0, "", "INV/OLD", "INV/NEW"},
 		{fAccount, 0, "", "7", "8"},
 		{fShipmentCost, 0, "", "20000", "25000.5"},
-		{fNote, 0, "", "", "urgent"},
 		{fCount, 100, "Kaos", "10", "12"},
 		{fTotal, 100, "Kaos", "100000", "120000"},
 		{fLineNote, 100, "Kaos", "", "extra stock"},

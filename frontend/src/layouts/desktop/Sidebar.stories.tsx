@@ -711,3 +711,23 @@ export const AMemberSeesTheAccountsAlone: Story = {
   },
 };
 
+/**
+ * docs/acceptances/balance/position.md 9 — `warehouse:staff` wants to see what is owed → cannot see liability: a
+ * warehouse's staff finds the accounts and their report, and no Liability (Kewajiban) — as a selling CS does
+ * (`A Member Sees The Accounts Alone` above, the given's `selling:cs`).
+ */
+export const AWarehouseStaffSeesNoLiability: Story = {
+  beforeEach: () => {
+    asTeam(WAREHOUSE.id)();
+    asRole(Role.WAREHOUSE_STAFF)();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const finance = within(await canvas.findByTestId("nav-section-nav.sectionFinance"));
+
+    await userEvent.click(finance.getByTestId("nav-group-toggle-nav.financialAccounts"));
+    await waitFor(() => expect(finance.getByRole("link", { name: "Accounts" })).toBeVisible());
+    // By its address, not its name: a warehouse's Liability carries its waiting count in its name ("Liability 1").
+    await expect(canvasElement.querySelector('a[href="/liability"]')).toBeNull();
+  },
+};

@@ -16,7 +16,8 @@
 #   STABLE_PUBSUB_PROJECT  warehouse-stable   its own emulator project: no dev event reaches it, none of its reaches dev
 #
 # What it leaves: bin/stable/app_development.exe (running, detached), prev/ (the exe it replaced), COMMIT, app.log,
-# app.pid, stable.env + start.cmd (its settings), data/documents/, and .build/<sha>/ (the export it was built from).
+# app.pid, config.yaml (its settings — the exe reads them from there, never from the environment) + start.cmd (which
+# sets nothing), data/documents/, and .build/<sha>/ (the export it was built from).
 name: stable
 jobs:
   export:
@@ -194,7 +195,9 @@ jobs:
           source bin/stable/run_settings.sh
           timeout 180 "$BUILD/san.exe" pubsub ensure --project "$PROJECT" --emulator --push-base-url "http://host.docker.internal:$PORT"
 
-  # Stop the running stable exe (only that one), keep it in prev/, put the new one in place, start it detached.
+  # Its settings into bin/stable/config.yaml — the stable exe reads them from there alone, never from the environment
+  # (pipeline/stable/write_config.sh). Then: stop the running stable exe (only that one), keep it in prev/, put the new
+  # one in place, start it detached through a start.cmd that sets nothing.
   swap:
     needs: [events]
     steps:
@@ -202,20 +205,10 @@ jobs:
           set -euo pipefail
           source bin/stable/run_settings.sh
           mkdir -p "$STABLE_DIR/data/documents"
-          {
-            echo "# The stable exe's settings — written by pipeline/stable.yaml, read by its swap step into start.cmd."
-            echo "ADDR=localhost:$PORT"
-            echo "DATABASE_URL=$DSN"
-            echo "ALLOWED_ORIGINS=$URL"
-            echo "INTERNAL_BASE_URL=$URL"
-            echo "PUBLIC_URL=$URL"
-            echo "APP_URL=$URL"
-            echo "DOCUMENT_BASE_URL=$URL/local-storage"
-            echo "DOCUMENT_STORAGE_DIR=$(cygpath -w "$STABLE_DIR/data/documents")"
-            echo "PUBSUB_PROJECT=$PROJECT"
-            echo "PUBSUB_EMULATOR_HOST=${PUBSUB_EMULATOR_HOST:-localhost:8085}"
-            echo "REDIS_ADDR="
-          } > "$STABLE_DIR/stable.env"
+          PORT="$PORT" DSN="$DSN" PROJECT="$PROJECT" DOCUMENTS="$(cygpath -w "$STABLE_DIR/data/documents")" \
+            EMULATOR="${PUBSUB_EMULATOR_HOST:-localhost:8085}" \
+            bash pipeline/stable/write_config.sh "$STABLE_DIR/config.yaml"
+          echo "✓ bin/stable/config.yaml — $URL, database $DB, events project $PROJECT"
           powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File pipeline/stable/swap.ps1 \
             -Dir "$(cygpath -w "$STABLE_DIR")" -Port "$PORT" -Commit "$SHA"
 

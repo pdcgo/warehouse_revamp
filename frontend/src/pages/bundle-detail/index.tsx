@@ -176,8 +176,10 @@ export function BundleDetailPage() {
     </HStack>
   );
 
+  // THE PAGE FILLS THE CANVAS (`the-bundle-pages-fill-the-canvas`) — no maxW, as the product form; a cap left the right
+  // of a wide screen empty.
   return (
-    <Stack gap="section" maxW="5xl" data-testid="bundle-detail-page">
+    <Stack gap="section" data-testid="bundle-detail-page">
       <Stack gap="1">
         <Flex align="center" gap="card">
           {back}

@@ -7,6 +7,9 @@ import { LoginPage } from "./pages/login/index";
 import { Layout } from "./layouts/Layout";
 import { TeamProvider, useTeam } from "./features/team/TeamContext";
 import { WriteRoute } from "./features/team/WriteRoute";
+import { RootTeamScope } from "./features/team/RootTeamScope";
+import { ROOT_PRODUCTS_SCOPE } from "./features/products/rootTeamProducts";
+import { ROOT_MONEY_SCOPE } from "./features/financialAccount/rootTeamMoney";
 import { TeamType } from "./gen/warehouse/team/v1/team_pb";
 import { labelsPath } from "./features/restock/labelsPath";
 
@@ -409,12 +412,24 @@ export const router = createBrowserRouter([
       { path: "categories", element: <CategoriesPage /> },
       // The courier catalogue — shipment_service (docs/business/shipment). Root only, from the nav.
       { path: "shipping", element: <ShipmentChannelsPage /> },
-      { path: "products", element: <ProductsPage /> },
-      // The archive, a page of its own (the-archive-is-a-page-of-its-own) — reached from the list's Arsip button.
-      { path: "products/archived", element: <ProductsPage archived /> },
+      // A TEAM'S PRODUCTS — its list, its archive, a product's page, the form. Under the ROOT team they are the scope of
+      // a picked selling team (RootTeamScope, the-root-team-picks-a-selling-team-to-manage-its-products): the picker over
+      // the picked team's own screens, the pick in the address (`?team=12`); in every other team, the screens alone.
+      {
+        element: <RootTeamScope spec={ROOT_PRODUCTS_SCOPE} />,
+        children: [
+          { path: "products", element: <ProductsPage /> },
+          // The archive, a page of its own (the-archive-is-a-page-of-its-own) — reached from the list's Arsip button.
+          { path: "products/archived", element: <ProductsPage archived /> },
+          { path: "products/new", element: write(<ProductEditPage />) },
+          // `products/:productId` ranks below every static `products/…` segment beside it (discover, bundles,
+          // reprint-labels) — the router ranks the routes flattened, so this layout changes no match.
+          { path: "products/:productId", element: <ProductDetailPage /> },
+          { path: "products/:productId/edit", element: write(<ProductEditPage />) },
+        ],
+      },
       { path: "products/discover", element: <DiscoverProductsPage /> },
       { path: "products/discover/:productId", element: <DiscoverProductDetailPage /> },
-      { path: "products/new", element: write(<ProductEditPage />) },
       // A selling team's bundles (docs/business/product/product_bundle.md). The
       // static segment outranks `products/:productId`, so "bundles" is never read as a product id.
       { path: "products/bundles", element: <BundlesPage /> },
@@ -424,13 +439,10 @@ export const router = createBrowserRouter([
       // A warehouse's reprint of changed codes (backlog #151) — read by a monitor too, so no write() gate: Cetak is the
       // page's own, for the warehouse's people. The static segment outranks `products/:productId`.
       { path: "products/reprint-labels", element: <ProductReprintLabelsPage /> },
-      { path: "products/:productId", element: <ProductDetailPage /> },
-      { path: "products/:productId/edit", element: write(<ProductEditPage />) },
       { path: "shops", element: <ShopsPage /> },
       { path: "shops/:shopId", element: <ShopDetailPage /> },
       { path: "orders", element: <OrdersPage /> },
-      // What the team spent that no order caused (#170).
-      { path: "expenses", element: <ExpensesPage /> },
+      // What the team spent that no order caused (#170) — `/expenses`, in the money scope below beside the accounts.
       // ⚠ /revenue and /profit are GONE with `revenue_service`, and there is deliberately no redirect:
       // both were made entirely of its expected margin, so there is nowhere truthful to send a reader.
       { path: "statement", element: <DailyStatementPage /> },
@@ -493,10 +505,21 @@ export const router = createBrowserRouter([
       { path: "settlement/shop-entries", element: <SettlementShopEntriesPage /> },
       { path: "settlement/imports", element: <SettlementImportsPage /> },
       { path: "settlement/imports/:fileId", element: <SettlementImportDetailPage /> },
-      // ⚠ "report" is a static segment, so it outranks :accountId — an account is never read as "report".
-      { path: "financial-accounts", element: <FinancialAccountsPage /> },
-      { path: "financial-accounts/report", element: <FinancialAccountReportPage /> },
-      { path: "financial-accounts/:accountId", element: <FinancialAccountDetailPage /> },
+      // A TEAM'S MONEY — its accounts, the account report, an account's page, and Biaya. Under the ROOT team they are its
+      // own by default, or the scope of a picked selling team or warehouse (RootTeamScope, #177,
+      // the-root-team-manages-its-own-and-every-teams-money): the picker over the screens, the pick in the address
+      // (`?team=12`); in every other team, the screens alone. One layout over all four, so moving between them keeps the
+      // picked team's context.
+      {
+        element: <RootTeamScope spec={ROOT_MONEY_SCOPE} />,
+        children: [
+          // ⚠ "report" is a static segment, so it outranks :accountId — an account is never read as "report".
+          { path: "financial-accounts", element: <FinancialAccountsPage /> },
+          { path: "financial-accounts/report", element: <FinancialAccountReportPage /> },
+          { path: "financial-accounts/:accountId", element: <FinancialAccountDetailPage /> },
+          { path: "expenses", element: <ExpensesPage /> },
+        ],
+      },
       // ⚠ BEFORE the :counterpartyId route. React Router ranks a static segment above a dynamic
       // one so the order is not load-bearing today — but reading it in this order is, because
       // "terms" would otherwise look like a counterparty id to anyone scanning the file.

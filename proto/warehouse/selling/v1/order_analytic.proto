@@ -312,7 +312,7 @@ message OrderLostCreatedMetricByDay {
 
 // ORDER STATUS MOVES (the-order-status-moves-prototype-is-accepted) — ONE metric, a COUNT per status an order moved TO
 // along its way out, each named by what happened to the order (the-order-metric-ids-name-what-moved): a resolve
-// (problem → completed) is a Completed, a picked or a processed order handed back (→ pending) is a Back to pending. The
+// (problem → completed) is a Completed, a packed or a processed order handed back (→ pending) is a Back to pending. The
 // placement's own pending row is Order Created's, never a Back to pending. Moves into cancel, return, return_completed
 // and lost are the five metrics' own, not counted here. Beside the seven, DISPUTES RESOLVED (the accept's 2026-11-20
 // line, the owner's checklist's *disputes resolved shown*) counts each resolve once more on its own: a resolve is one
@@ -353,17 +353,18 @@ message OrderMovesMetric {
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Back to pending: processed or picked → pending — the warehouse handed the order back.
+  // Back to pending: processed or packed → pending — the warehouse handed the order back.
   int64 back_to_pending_count = 2 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Picked: processed → picked — the package validated.
-  int64 picked_count = 3 [
+  // Packed (Dikemas): processed → packed — the package validated. Was `picked_count` (the-picked-status-is-renamed-
+  // packed-inside-too), same number.
+  int64 packed_count = 3 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY
   ];
-  // Handed over: picked → shipping — the parcel went to the courier.
+  // Handed over: packed → shipping — the parcel went to the courier.
   int64 handed_over_count = 4 [
     (warehouse.analytic_base.v1.metric_sort) = {can_sort: true},
     (warehouse.analytic_base.v1.field_stat_type) = FIELD_STAT_TYPE_QTY

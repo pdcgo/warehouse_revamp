@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Box, Card, Flex, Icon, Separator, Text, Timeline } from "@chakra-ui/react";
+import { Box, Card, Flex, Icon, Separator, Text, Timeline, chakra } from "@chakra-ui/react";
 import {
   AlertTriangle,
   Ban,
@@ -45,7 +45,7 @@ export interface TimelinePanelProps {
 const LOOK: Partial<Record<OrderStatus, { icon: LucideIcon; palette?: string }>> = {
   [OrderStatus.PENDING]: { icon: ShoppingCart },
   [OrderStatus.PROCESSED]: { icon: CheckCircle2 },
-  [OrderStatus.PICKED]: { icon: PackageCheck },
+  [OrderStatus.PACKED]: { icon: PackageCheck },
   [OrderStatus.SHIPPING]: { icon: Truck },
   [OrderStatus.SHIPPED]: { icon: Navigation },
   [OrderStatus.COMPLETED]: { icon: CircleCheck, palette: "green" },
@@ -76,7 +76,7 @@ export function timelineIcon(log: OrderTimelineLog, index: number): LucideIcon {
 export const TIMELINE_TITLE: Partial<Record<OrderStatus, string>> = {
   [OrderStatus.PENDING]: "orders.timeline.placed",
   [OrderStatus.PROCESSED]: "orders.timeline.confirmed",
-  [OrderStatus.PICKED]: "orders.timeline.picked",
+  [OrderStatus.PACKED]: "orders.timeline.packed",
   [OrderStatus.SHIPPING]: "orders.timeline.shipping",
   [OrderStatus.SHIPPED]: "orders.timeline.shipped",
   [OrderStatus.COMPLETED]: "orders.timeline.completed",
@@ -110,7 +110,7 @@ export function timelineTitleKey(log: OrderTimelineLog, index: number): string {
 const AWAITING_KEY: Partial<Record<OrderStatus, string>> = {
   [OrderStatus.PENDING]: "orders.timeline.awaitingConfirm",
   [OrderStatus.PROCESSED]: "orders.timeline.awaitingPick",
-  [OrderStatus.PICKED]: "orders.timeline.awaitingShip",
+  [OrderStatus.PACKED]: "orders.timeline.awaitingShip",
   [OrderStatus.SHIPPING]: "orders.timeline.awaitingShipped",
   [OrderStatus.SHIPPED]: "orders.timeline.awaitingDelivery",
   [OrderStatus.RETURN]: "orders.timeline.awaitingReturn",
@@ -210,6 +210,8 @@ function LogStep({
   const { t } = useTranslation();
   const testId = `order-timeline-${timelineSlug(log)}`;
   const fromKey = timelineFromKey(log.from);
+  // Who forced it, as the history line names them — the person, or the id that did not resolve.
+  const forcedBy = actor ? actor.name || actor.username : fallback;
 
   return (
     <Timeline.Item data-testid={testId}>
@@ -253,10 +255,20 @@ function LogStep({
           )}
 
           <Box>
-            <Timeline.Title>{title}</Timeline.Title>
-            {/* Date AND TIME. Several orders are confirmed in one morning and picked the same
+            <Timeline.Title>
+              {title}
+              {/* PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a mark*): the
+                  move made without the item scan reads *Dikemas · dipaksa, tanpa scan · oleh <who>*. */}
+              {log.forced && (
+                <chakra.span color="warning.fg" data-testid={`${testId}-forced`}>
+                  {" · "}
+                  {forcedBy ? t("orders.timeline.forced", { who: forcedBy }) : t("orders.timeline.forcedNoActor")}
+                </chakra.span>
+              )}
+            </Timeline.Title>
+            {/* Date AND TIME. Several orders are confirmed in one morning and packed the same
                 afternoon — the day alone cannot put those in order, and "how long did it sit between
-                confirmed and picked" is the question this tab is opened to answer. */}
+                confirmed and packed" is the question this tab is opened to answer. */}
             {/* WHICH SIDE, then when. The two teams act on one order, and "was this the warehouse or us?" is
                 half of what this tab is opened to answer. */}
             <Timeline.Description data-testid={`${testId}-when`}>
@@ -285,7 +297,7 @@ export function timelineSlug(log: OrderTimelineLog): string {
 const SLUG: Partial<Record<OrderStatus, string>> = {
   [OrderStatus.PENDING]: "pending",
   [OrderStatus.PROCESSED]: "processed",
-  [OrderStatus.PICKED]: "picked",
+  [OrderStatus.PACKED]: "packed",
   [OrderStatus.SHIPPING]: "shipping",
   [OrderStatus.SHIPPED]: "shipped",
   [OrderStatus.COMPLETED]: "completed",

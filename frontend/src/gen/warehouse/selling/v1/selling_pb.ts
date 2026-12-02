@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/selling/v1/selling.proto.
  */
 export const file_warehouse_selling_v1_selling: GenFile = /*@__PURE__*/
-  fileDesc("CiJ3YXJlaG91c2Uvc2VsbGluZy92MS9zZWxsaW5nLnByb3RvEhR3YXJlaG91c2Uuc2VsbGluZy52MSKHAgoEU2hvcBIKCgJpZBgBIAEoBBIPCgd0ZWFtX2lkGAIgASgEEgwKBG5hbWUYAyABKAkSEQoJc2hvcF9jb2RlGAQgASgJEjoKC21hcmtldHBsYWNlGAUgASgOMiUud2FyZWhvdXNlLm1hcmtldHBsYWNlLnYxLk1hcmtldHBsYWNlEhMKC2Rlc2NyaXB0aW9uGAYgASgJEhcKD3ByaW1hcnlfdXNlcl9pZBgIIAEoBBIwCgZzdGF0dXMYCSABKA4yIC53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wU3RhdHVzEhYKDmNsb3NlZF9hdF91bml4GAogASgDSgQIBxAIUgdkZWxldGVkItwBChFTaG9wQ3JlYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIYCgRuYW1lGAIgASgJQgq6SAdyBRABGIABEhwKCXNob3BfY29kZRgDIAEoCUIJukgGcgQQARggEkYKC21hcmtldHBsYWNlGAQgASgOMiUud2FyZWhvdXNlLm1hcmtldHBsYWNlLnYxLk1hcmtldHBsYWNlQgq6SAeCAQQQASAAEh0KC2Rlc2NyaXB0aW9uGAUgASgJQgi6SAVyAxjoBzoKkrUYBgoEAQIDBCI+ChJTaG9wQ3JlYXRlUmVzcG9uc2USKAoEc2hvcBgBIAEoCzIaLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3AipQIKD1Nob3BMaXN0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARI0CgZmaWx0ZXIYAiABKAsyJC53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wTGlzdEZpbHRlchI2CgRzb3J0GAMgASgLMigud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcExpc3RGaWx0ZXJTb3J0EjwKDGRhdGFfcmVxdWVzdBgEIAMoDjImLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BMaXN0RGF0YVR5cGUSOwoEcGFnZRgFIAEoCzIlLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uUGFnaW5hdGlvbkIGukgDyAEBOguStRgHCgUBAgMEBSLpAQoOU2hvcExpc3RGaWx0ZXISEgoBcRgBIAEoCUIHukgEcgIYZBJECgttYXJrZXRwbGFjZRgCIAEoDjIlLndhcmVob3VzZS5tYXJrZXRwbGFjZS52MS5NYXJrZXRwbGFjZUIIukgFggECEAESFwoPcHJpbWFyeV91c2VyX2lkGAMgASgEEhIKCm5vX3ByaW1hcnkYBCABKAgSEAoId3JpdGFibGUYBSABKAgSPgoGc3RhdHVzGAYgASgOMiQud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcExpc3RTdGF0dXNCCLpIBYIBAhABIrkBChJTaG9wTGlzdEZpbHRlclNvcnQSNgoJc29ydF90eXBlGAEgASgOMiMud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25Tb3J0VHlwZRIzCgdnZW5lcmFsGAIgASgOMiAud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsU29ydEgAEjEKBHNob3AYAyABKA4yIS53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wUm93U29ydEgAQgMKAXMioQEKDlNob3BSb3dNYXBJdGVtEkMKCG1hcF9kYXRhGAEgAygLMjEud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFJvd01hcEl0ZW0uTWFwRGF0YUVudHJ5GkoKDE1hcERhdGFFbnRyeRILCgNrZXkYASABKAQSKQoFdmFsdWUYAiABKAsyGi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wOgI4ASKJAQoUU2hvcExpc3RSZXNwb25zZUl0ZW0SNgoHZ2VuZXJhbBgBIAEoCzIjLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbE1hcEl0ZW1IABI0CgRzaG9wGAIgASgLMiQud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFJvd01hcEl0ZW1IAEIDCgFkIowBChBTaG9wTGlzdFJlc3BvbnNlEjkKBWl0ZW1zGAEgAygLMioud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcExpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8iWAoRU2hvcERldGFpbFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGAoHc2hvcF9pZBgCIAEoBEIHukgEMgIgADoLkrUYBwoFAQIDBAUiPgoSU2hvcERldGFpbFJlc3BvbnNlEigKBHNob3AYASABKAsyGi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wIsECChFTaG9wVXBkYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIYCgdzaG9wX2lkGAIgASgEQge6SAQyAiAAEh0KBG5hbWUYAyABKAlCCrpIB3IFEAEYgAFIAIgBARIhCglzaG9wX2NvZGUYBCABKAlCCbpIBnIEEAEYIEgBiAEBEksKC21hcmtldHBsYWNlGAUgASgOMiUud2FyZWhvdXNlLm1hcmtldHBsYWNlLnYxLk1hcmtldHBsYWNlQgq6SAeCAQQQASAASAKIAQESIgoLZGVzY3JpcHRpb24YBiABKAlCCLpIBXIDGOgHSAOIAQE6CpK1GAYKBAECAwRCBwoFX25hbWVCDAoKX3Nob3BfY29kZUIOCgxfbWFya2V0cGxhY2VCDgoMX2Rlc2NyaXB0aW9uIj4KElNob3BVcGRhdGVSZXNwb25zZRIoCgRzaG9wGAEgASgLMhoud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcCJWChBTaG9wQ2xvc2VSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhgKB3Nob3BfaWQYAiABKARCB7pIBDICIAA6CpK1GAYKBAECAwQiPQoRU2hvcENsb3NlUmVzcG9uc2USKAoEc2hvcBgBIAEoCzIaLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3AiVwoRU2hvcFJlb3BlblJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGAoHc2hvcF9pZBgCIAEoBEIHukgEMgIgADoKkrUYBgoEAQIDBCI+ChJTaG9wUmVvcGVuUmVzcG9uc2USKAoEc2hvcBgBIAEoCzIaLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3AitQIKE1Nob3BVc2VyTGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESOAoGZmlsdGVyGAIgASgLMigud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVzZXJMaXN0RmlsdGVyEjoKBHNvcnQYAyABKAsyLC53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wVXNlckxpc3RGaWx0ZXJTb3J0EkAKDGRhdGFfcmVxdWVzdBgEIAMoDjIqLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVc2VyTGlzdERhdGFUeXBlEjsKBHBhZ2UYBSABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToLkrUYBwoFAQIDBAUiLgoSU2hvcFVzZXJMaXN0RmlsdGVyEhgKB3Nob3BfaWQYASABKARCB7pIBDICIAAiigEKFlNob3BVc2VyTGlzdEZpbHRlclNvcnQSNgoJc29ydF90eXBlGAEgASgOMiMud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25Tb3J0VHlwZRIzCgdnZW5lcmFsGAIgASgOMiAud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsU29ydEgAQgMKAXMiVwoYU2hvcFVzZXJMaXN0UmVzcG9uc2VJdGVtEjYKB2dlbmVyYWwYASABKAsyIy53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxNYXBJdGVtSABCAwoBZCKUAQoUU2hvcFVzZXJMaXN0UmVzcG9uc2USPQoFaXRlbXMYASADKAsyLi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wVXNlckxpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8icgoSU2hvcFVzZXJBZGRSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhgKB3Nob3BfaWQYAiABKARCB7pIBDICIAASGAoHdXNlcl9pZBgDIAEoBEIHukgEMgIgADoKkrUYBgoEAQIDBCIVChNTaG9wVXNlckFkZFJlc3BvbnNlInUKFVNob3BVc2VyUmVtb3ZlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIYCgdzaG9wX2lkGAIgASgEQge6SAQyAiAAEhgKB3VzZXJfaWQYAyABKARCB7pIBDICIAA6CpK1GAYKBAECAwQiGAoWU2hvcFVzZXJSZW1vdmVSZXNwb25zZSJ5ChlTaG9wVXNlclNldFByaW1hcnlSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhgKB3Nob3BfaWQYAiABKARCB7pIBDICIAASGAoHdXNlcl9pZBgDIAEoBEIHukgEMgIgADoKkrUYBgoEAQIDBCJGChpTaG9wVXNlclNldFByaW1hcnlSZXNwb25zZRIoCgRzaG9wGAEgASgLMhoud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcCJ3ChZTaG9wQWNjZXNzQ2hlY2tSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhgKB3Nob3BfaWQYAiABKARCB7pIBDICIAASGAoHdXNlcl9pZBgDIAEoBEIHukgEMgIgADoLkrUYBwoFAQIDBAUidAoXU2hvcEFjY2Vzc0NoZWNrUmVzcG9uc2USKAoEc2hvcBgBIAEoCzIaLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3ASFwoPcHJpbWFyeV91c2VyX2lkGAIgASgEEhYKDmlzX2hhdmVfYWNjZXNzGAMgASgIIpgBChBTaG9wQnlJZHNSZXF1ZXN0Ej0KBmZpbHRlchgBIAEoCzIlLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BCeUlkc0ZpbHRlckIGukgDyAEBEj0KDGRhdGFfcmVxdWVzdBgCIAMoDjInLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BCeUlkc0RhdGFUeXBlOgaStRgCIAEiMwoPU2hvcEJ5SWRzRmlsdGVyEiAKA2lkcxgBIAMoBEITukgQkgENCAEQyAEYASIEMgIgACJyCglTaG9wQmFzaWMSCgoCaWQYASABKAQSDwoHdGVhbV9pZBgCIAEoBBIMCgRuYW1lGAMgASgJEjoKC21hcmtldHBsYWNlGAQgASgOMiUud2FyZWhvdXNlLm1hcmtldHBsYWNlLnYxLk1hcmtldHBsYWNlIqoBChBTaG9wQmFzaWNNYXBJdGVtEkUKCG1hcF9kYXRhGAEgAygLMjMud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcEJhc2ljTWFwSXRlbS5NYXBEYXRhRW50cnkaTwoMTWFwRGF0YUVudHJ5EgsKA2tleRgBIAEoBBIuCgV2YWx1ZRgCIAEoCzIfLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BCYXNpYzoCOAEijQEKFVNob3BCeUlkc1Jlc3BvbnNlSXRlbRI2CgdnZW5lcmFsGAEgASgLMiMud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsTWFwSXRlbUgAEjcKBWJhc2ljGAIgASgLMiYud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcEJhc2ljTWFwSXRlbUgAQgMKAWQiUwoVU2hvcEJ5SWRzUmVzcG9uc2VMaXN0EjoKBWl0ZW1zGAEgAygLMisud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcEJ5SWRzUmVzcG9uc2VJdGVtIrEBChFTaG9wQnlJZHNSZXNwb25zZRJBCgVpdGVtcxgBIAMoCzIyLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BCeUlkc1Jlc3BvbnNlLkl0ZW1zRW50cnkaWQoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSOgoFdmFsdWUYAiABKAsyKy53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wQnlJZHNSZXNwb25zZUxpc3Q6AjgBKlcKClNob3BTdGF0dXMSGwoXU0hPUF9TVEFUVVNfVU5TUEVDSUZJRUQQABIUChBTSE9QX1NUQVRVU19PUEVOEAESFgoSU0hPUF9TVEFUVVNfQ0xPU0VEEAIqhAEKDlNob3BMaXN0U3RhdHVzEiAKHFNIT1BfTElTVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIZChVTSE9QX0xJU1RfU1RBVFVTX09QRU4QARIbChdTSE9QX0xJU1RfU1RBVFVTX0NMT1NFRBACEhgKFFNIT1BfTElTVF9TVEFUVVNfQUxMEAMqdgoQU2hvcExpc3REYXRhVHlwZRIjCh9TSE9QX0xJU1RfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASHwobU0hPUF9MSVNUX0RBVEFfVFlQRV9HRU5FUkFMEAESHAoYU0hPUF9MSVNUX0RBVEFfVFlQRV9TSE9QEAIqdwoLU2hvcFJvd1NvcnQSHQoZU0hPUF9ST1dfU09SVF9VTlNQRUNJRklFRBAAEhQKEFNIT1BfUk9XX1NPUlRfSUQQARIWChJTSE9QX1JPV19TT1JUX05BTUUQAhIbChdTSE9QX1JPV19TT1JUX1NIT1BfQ09ERRADKmYKFFNob3BVc2VyTGlzdERhdGFUeXBlEigKJFNIT1BfVVNFUl9MSVNUX0RBVEFfVFlQRV9VTlNQRUNJRklFRBAAEiQKIFNIT1BfVVNFUl9MSVNUX0RBVEFfVFlQRV9HRU5FUkFMEAEqfgoRU2hvcEJ5SWRzRGF0YVR5cGUSJQohU0hPUF9CWV9JRFNfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASIQodU0hPUF9CWV9JRFNfREFUQV9UWVBFX0dFTkVSQUwQARIfChtTSE9QX0JZX0lEU19EQVRBX1RZUEVfQkFTSUMQAjLdCQoLU2hvcFNlcnZpY2USXwoKU2hvcENyZWF0ZRInLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BDcmVhdGVSZXF1ZXN0Gigud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcENyZWF0ZVJlc3BvbnNlEl4KCFNob3BMaXN0EiUud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcExpc3RSZXF1ZXN0GiYud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcExpc3RSZXNwb25zZSIDkAIBEmQKClNob3BEZXRhaWwSJy53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wRGV0YWlsUmVxdWVzdBooLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BEZXRhaWxSZXNwb25zZSIDkAIBEl8KClNob3BVcGRhdGUSJy53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wVXBkYXRlUmVxdWVzdBooLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVcGRhdGVSZXNwb25zZRJcCglTaG9wQ2xvc2USJi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wQ2xvc2VSZXF1ZXN0Gicud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcENsb3NlUmVzcG9uc2USXwoKU2hvcFJlb3BlbhInLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BSZW9wZW5SZXF1ZXN0Gigud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFJlb3BlblJlc3BvbnNlEmoKDFNob3BVc2VyTGlzdBIpLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVc2VyTGlzdFJlcXVlc3QaKi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wVXNlckxpc3RSZXNwb25zZSIDkAIBEmIKC1Nob3BVc2VyQWRkEigud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVzZXJBZGRSZXF1ZXN0Gikud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVzZXJBZGRSZXNwb25zZRJrCg5TaG9wVXNlclJlbW92ZRIrLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVc2VyUmVtb3ZlUmVxdWVzdBosLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVc2VyUmVtb3ZlUmVzcG9uc2USdwoSU2hvcFVzZXJTZXRQcmltYXJ5Ei8ud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVzZXJTZXRQcmltYXJ5UmVxdWVzdBowLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVc2VyU2V0UHJpbWFyeVJlc3BvbnNlEnMKD1Nob3BBY2Nlc3NDaGVjaxIsLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BBY2Nlc3NDaGVja1JlcXVlc3QaLS53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wQWNjZXNzQ2hlY2tSZXNwb25zZSIDkAIBElwKCVNob3BCeUlkcxImLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BCeUlkc1JlcXVlc3QaJy53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wQnlJZHNSZXNwb25zZUJOWkxnaXRodWIuY29tL3BkY2dvL3dhcmVob3VzZV9yZXZhbXAvYmFja2VuZC9nZW4vd2FyZWhvdXNlL3NlbGxpbmcvdjE7c2VsbGluZ3YxYgZwcm90bzM", [file_buf_validate_validate, file_warehouse_common_v1_page, file_warehouse_common_v1_list, file_warehouse_marketplace_v1_marketplace, file_warehouse_role_base_v1_role]);
+  fileDesc("CiJ3YXJlaG91c2Uvc2VsbGluZy92MS9zZWxsaW5nLnByb3RvEhR3YXJlaG91c2Uuc2VsbGluZy52MSKUAgoEU2hvcBIKCgJpZBgBIAEoBBIPCgd0ZWFtX2lkGAIgASgEEgwKBG5hbWUYAyABKAkSEQoJc2hvcF9jb2RlGAQgASgJEjoKC21hcmtldHBsYWNlGAUgASgOMiUud2FyZWhvdXNlLm1hcmtldHBsYWNlLnYxLk1hcmtldHBsYWNlEhMKC2Rlc2NyaXB0aW9uGAYgASgJEhcKD3ByaW1hcnlfdXNlcl9pZBgIIAEoBBIwCgZzdGF0dXMYCSABKA4yIC53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wU3RhdHVzEhYKDmNsb3NlZF9hdF91bml4GAogASgDEgsKA3VybBgLIAEoCUoECAcQCFIHZGVsZXRlZCLzAQoRU2hvcENyZWF0ZVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGAoEbmFtZRgCIAEoCUIKukgHcgUQARiAARIcCglzaG9wX2NvZGUYAyABKAlCCbpIBnIEEAEYIBJGCgttYXJrZXRwbGFjZRgEIAEoDjIlLndhcmVob3VzZS5tYXJrZXRwbGFjZS52MS5NYXJrZXRwbGFjZUIKukgHggEEEAEgABIdCgtkZXNjcmlwdGlvbhgFIAEoCUIIukgFcgMY6AcSFQoDdXJsGAYgASgJQgi6SAVyAxj0AzoKkrUYBgoEAQIDBCI+ChJTaG9wQ3JlYXRlUmVzcG9uc2USKAoEc2hvcBgBIAEoCzIaLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3AiwQIKD1Nob3BMaXN0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARI0CgZmaWx0ZXIYAiABKAsyJC53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wTGlzdEZpbHRlchI2CgRzb3J0GAMgASgLMigud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcExpc3RGaWx0ZXJTb3J0EjwKDGRhdGFfcmVxdWVzdBgEIAMoDjImLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BMaXN0RGF0YVR5cGUSOwoEcGFnZRgFIAEoCzIlLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uUGFnaW5hdGlvbkIGukgDyAEBEhoKEndpdGhfc3RhdHVzX2NvdW50cxgGIAEoCDoLkrUYBwoFAQIDBAUi6QEKDlNob3BMaXN0RmlsdGVyEhIKAXEYASABKAlCB7pIBHICGGQSRAoLbWFya2V0cGxhY2UYAiABKA4yJS53YXJlaG91c2UubWFya2V0cGxhY2UudjEuTWFya2V0cGxhY2VCCLpIBYIBAhABEhcKD3ByaW1hcnlfdXNlcl9pZBgDIAEoBBISCgpub19wcmltYXJ5GAQgASgIEhAKCHdyaXRhYmxlGAUgASgIEj4KBnN0YXR1cxgGIAEoDjIkLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BMaXN0U3RhdHVzQgi6SAWCAQIQASK5AQoSU2hvcExpc3RGaWx0ZXJTb3J0EjYKCXNvcnRfdHlwZRgBIAEoDjIjLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uU29ydFR5cGUSMwoHZ2VuZXJhbBgCIAEoDjIgLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbFNvcnRIABIxCgRzaG9wGAMgASgOMiEud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFJvd1NvcnRIAEIDCgFzIqEBCg5TaG9wUm93TWFwSXRlbRJDCghtYXBfZGF0YRgBIAMoCzIxLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BSb3dNYXBJdGVtLk1hcERhdGFFbnRyeRpKCgxNYXBEYXRhRW50cnkSCwoDa2V5GAEgASgEEikKBXZhbHVlGAIgASgLMhoud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcDoCOAEiiQEKFFNob3BMaXN0UmVzcG9uc2VJdGVtEjYKB2dlbmVyYWwYASABKAsyIy53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxNYXBJdGVtSAASNAoEc2hvcBgCIAEoCzIkLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BSb3dNYXBJdGVtSABCAwoBZCLPAQoQU2hvcExpc3RSZXNwb25zZRI5CgVpdGVtcxgBIAMoCzIqLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BMaXN0UmVzcG9uc2VJdGVtEgsKA2lkcxgCIAMoBBIwCglwYWdlX2luZm8YAyABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvEkEKDXN0YXR1c19jb3VudHMYBCABKAsyKi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wTGlzdFN0YXR1c0NvdW50cyI0ChRTaG9wTGlzdFN0YXR1c0NvdW50cxIMCgRvcGVuGAEgASgEEg4KBmNsb3NlZBgCIAEoBCJYChFTaG9wRGV0YWlsUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIYCgdzaG9wX2lkGAIgASgEQge6SAQyAiAAOguStRgHCgUBAgMEBSI+ChJTaG9wRGV0YWlsUmVzcG9uc2USKAoEc2hvcBgBIAEoCzIaLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3Ai5QIKEVNob3BVcGRhdGVSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhgKB3Nob3BfaWQYAiABKARCB7pIBDICIAASHQoEbmFtZRgDIAEoCUIKukgHcgUQARiAAUgAiAEBEiEKCXNob3BfY29kZRgEIAEoCUIJukgGcgQQARggSAGIAQESSwoLbWFya2V0cGxhY2UYBSABKA4yJS53YXJlaG91c2UubWFya2V0cGxhY2UudjEuTWFya2V0cGxhY2VCCrpIB4IBBBABIABIAogBARIiCgtkZXNjcmlwdGlvbhgGIAEoCUIIukgFcgMY6AdIA4gBARIaCgN1cmwYByABKAlCCLpIBXIDGPQDSASIAQE6CpK1GAYKBAECAwRCBwoFX25hbWVCDAoKX3Nob3BfY29kZUIOCgxfbWFya2V0cGxhY2VCDgoMX2Rlc2NyaXB0aW9uQgYKBF91cmwiPgoSU2hvcFVwZGF0ZVJlc3BvbnNlEigKBHNob3AYASABKAsyGi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wIlYKEFNob3BDbG9zZVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGAoHc2hvcF9pZBgCIAEoBEIHukgEMgIgADoKkrUYBgoEAQIDBCI9ChFTaG9wQ2xvc2VSZXNwb25zZRIoCgRzaG9wGAEgASgLMhoud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcCJXChFTaG9wUmVvcGVuUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIYCgdzaG9wX2lkGAIgASgEQge6SAQyAiAAOgqStRgGCgQBAgMEIj4KElNob3BSZW9wZW5SZXNwb25zZRIoCgRzaG9wGAEgASgLMhoud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcCK1AgoTU2hvcFVzZXJMaXN0UmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARI4CgZmaWx0ZXIYAiABKAsyKC53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wVXNlckxpc3RGaWx0ZXISOgoEc29ydBgDIAEoCzIsLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVc2VyTGlzdEZpbHRlclNvcnQSQAoMZGF0YV9yZXF1ZXN0GAQgAygOMioud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVzZXJMaXN0RGF0YVR5cGUSOwoEcGFnZRgFIAEoCzIlLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uUGFnaW5hdGlvbkIGukgDyAEBOguStRgHCgUBAgMEBSIuChJTaG9wVXNlckxpc3RGaWx0ZXISGAoHc2hvcF9pZBgBIAEoBEIHukgEMgIgACKKAQoWU2hvcFVzZXJMaXN0RmlsdGVyU29ydBI2Cglzb3J0X3R5cGUYASABKA4yIy53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblNvcnRUeXBlEjMKB2dlbmVyYWwYAiABKA4yIC53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxTb3J0SABCAwoBcyJXChhTaG9wVXNlckxpc3RSZXNwb25zZUl0ZW0SNgoHZ2VuZXJhbBgBIAEoCzIjLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbE1hcEl0ZW1IAEIDCgFkIpQBChRTaG9wVXNlckxpc3RSZXNwb25zZRI9CgVpdGVtcxgBIAMoCzIuLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVc2VyTGlzdFJlc3BvbnNlSXRlbRILCgNpZHMYAiADKAQSMAoJcGFnZV9pbmZvGAMgASgLMh0ud2FyZWhvdXNlLmNvbW1vbi52MS5QYWdlSW5mbyJyChJTaG9wVXNlckFkZFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGAoHc2hvcF9pZBgCIAEoBEIHukgEMgIgABIYCgd1c2VyX2lkGAMgASgEQge6SAQyAiAAOgqStRgGCgQBAgMEIhUKE1Nob3BVc2VyQWRkUmVzcG9uc2UidQoVU2hvcFVzZXJSZW1vdmVSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhgKB3Nob3BfaWQYAiABKARCB7pIBDICIAASGAoHdXNlcl9pZBgDIAEoBEIHukgEMgIgADoKkrUYBgoEAQIDBCIYChZTaG9wVXNlclJlbW92ZVJlc3BvbnNlInkKGVNob3BVc2VyU2V0UHJpbWFyeVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGAoHc2hvcF9pZBgCIAEoBEIHukgEMgIgABIYCgd1c2VyX2lkGAMgASgEQge6SAQyAiAAOgqStRgGCgQBAgMEIkYKGlNob3BVc2VyU2V0UHJpbWFyeVJlc3BvbnNlEigKBHNob3AYASABKAsyGi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wIncKFlNob3BBY2Nlc3NDaGVja1JlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGAoHc2hvcF9pZBgCIAEoBEIHukgEMgIgABIYCgd1c2VyX2lkGAMgASgEQge6SAQyAiAAOguStRgHCgUBAgMEBSJ0ChdTaG9wQWNjZXNzQ2hlY2tSZXNwb25zZRIoCgRzaG9wGAEgASgLMhoud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcBIXCg9wcmltYXJ5X3VzZXJfaWQYAiABKAQSFgoOaXNfaGF2ZV9hY2Nlc3MYAyABKAgimAEKEFNob3BCeUlkc1JlcXVlc3QSPQoGZmlsdGVyGAEgASgLMiUud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcEJ5SWRzRmlsdGVyQga6SAPIAQESPQoMZGF0YV9yZXF1ZXN0GAIgAygOMicud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcEJ5SWRzRGF0YVR5cGU6BpK1GAIgASIzCg9TaG9wQnlJZHNGaWx0ZXISIAoDaWRzGAEgAygEQhO6SBCSAQ0IARDIARgBIgQyAiAAInIKCVNob3BCYXNpYxIKCgJpZBgBIAEoBBIPCgd0ZWFtX2lkGAIgASgEEgwKBG5hbWUYAyABKAkSOgoLbWFya2V0cGxhY2UYBCABKA4yJS53YXJlaG91c2UubWFya2V0cGxhY2UudjEuTWFya2V0cGxhY2UiqgEKEFNob3BCYXNpY01hcEl0ZW0SRQoIbWFwX2RhdGEYASADKAsyMy53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wQmFzaWNNYXBJdGVtLk1hcERhdGFFbnRyeRpPCgxNYXBEYXRhRW50cnkSCwoDa2V5GAEgASgEEi4KBXZhbHVlGAIgASgLMh8ud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcEJhc2ljOgI4ASKNAQoVU2hvcEJ5SWRzUmVzcG9uc2VJdGVtEjYKB2dlbmVyYWwYASABKAsyIy53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxNYXBJdGVtSAASNwoFYmFzaWMYAiABKAsyJi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wQmFzaWNNYXBJdGVtSABCAwoBZCJTChVTaG9wQnlJZHNSZXNwb25zZUxpc3QSOgoFaXRlbXMYASADKAsyKy53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wQnlJZHNSZXNwb25zZUl0ZW0isQEKEVNob3BCeUlkc1Jlc3BvbnNlEkEKBWl0ZW1zGAEgAygLMjIud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcEJ5SWRzUmVzcG9uc2UuSXRlbXNFbnRyeRpZCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI6CgV2YWx1ZRgCIAEoCzIrLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BCeUlkc1Jlc3BvbnNlTGlzdDoCOAEqVwoKU2hvcFN0YXR1cxIbChdTSE9QX1NUQVRVU19VTlNQRUNJRklFRBAAEhQKEFNIT1BfU1RBVFVTX09QRU4QARIWChJTSE9QX1NUQVRVU19DTE9TRUQQAiqEAQoOU2hvcExpc3RTdGF0dXMSIAocU0hPUF9MSVNUX1NUQVRVU19VTlNQRUNJRklFRBAAEhkKFVNIT1BfTElTVF9TVEFUVVNfT1BFThABEhsKF1NIT1BfTElTVF9TVEFUVVNfQ0xPU0VEEAISGAoUU0hPUF9MSVNUX1NUQVRVU19BTEwQAyp2ChBTaG9wTGlzdERhdGFUeXBlEiMKH1NIT1BfTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIfChtTSE9QX0xJU1RfREFUQV9UWVBFX0dFTkVSQUwQARIcChhTSE9QX0xJU1RfREFUQV9UWVBFX1NIT1AQAip3CgtTaG9wUm93U29ydBIdChlTSE9QX1JPV19TT1JUX1VOU1BFQ0lGSUVEEAASFAoQU0hPUF9ST1dfU09SVF9JRBABEhYKElNIT1BfUk9XX1NPUlRfTkFNRRACEhsKF1NIT1BfUk9XX1NPUlRfU0hPUF9DT0RFEAMqZgoUU2hvcFVzZXJMaXN0RGF0YVR5cGUSKAokU0hPUF9VU0VSX0xJU1RfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASJAogU0hPUF9VU0VSX0xJU1RfREFUQV9UWVBFX0dFTkVSQUwQASp+ChFTaG9wQnlJZHNEYXRhVHlwZRIlCiFTSE9QX0JZX0lEU19EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIhCh1TSE9QX0JZX0lEU19EQVRBX1RZUEVfR0VORVJBTBABEh8KG1NIT1BfQllfSURTX0RBVEFfVFlQRV9CQVNJQxACMt0JCgtTaG9wU2VydmljZRJfCgpTaG9wQ3JlYXRlEicud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcENyZWF0ZVJlcXVlc3QaKC53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wQ3JlYXRlUmVzcG9uc2USXgoIU2hvcExpc3QSJS53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wTGlzdFJlcXVlc3QaJi53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wTGlzdFJlc3BvbnNlIgOQAgESZAoKU2hvcERldGFpbBInLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BEZXRhaWxSZXF1ZXN0Gigud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcERldGFpbFJlc3BvbnNlIgOQAgESXwoKU2hvcFVwZGF0ZRInLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVcGRhdGVSZXF1ZXN0Gigud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVwZGF0ZVJlc3BvbnNlElwKCVNob3BDbG9zZRImLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BDbG9zZVJlcXVlc3QaJy53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wQ2xvc2VSZXNwb25zZRJfCgpTaG9wUmVvcGVuEicud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFJlb3BlblJlcXVlc3QaKC53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wUmVvcGVuUmVzcG9uc2USagoMU2hvcFVzZXJMaXN0Eikud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVzZXJMaXN0UmVxdWVzdBoqLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BVc2VyTGlzdFJlc3BvbnNlIgOQAgESYgoLU2hvcFVzZXJBZGQSKC53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wVXNlckFkZFJlcXVlc3QaKS53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wVXNlckFkZFJlc3BvbnNlEmsKDlNob3BVc2VyUmVtb3ZlEisud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVzZXJSZW1vdmVSZXF1ZXN0Giwud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVzZXJSZW1vdmVSZXNwb25zZRJ3ChJTaG9wVXNlclNldFByaW1hcnkSLy53YXJlaG91c2Uuc2VsbGluZy52MS5TaG9wVXNlclNldFByaW1hcnlSZXF1ZXN0GjAud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcFVzZXJTZXRQcmltYXJ5UmVzcG9uc2UScwoPU2hvcEFjY2Vzc0NoZWNrEiwud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcEFjY2Vzc0NoZWNrUmVxdWVzdBotLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BBY2Nlc3NDaGVja1Jlc3BvbnNlIgOQAgESXAoJU2hvcEJ5SWRzEiYud2FyZWhvdXNlLnNlbGxpbmcudjEuU2hvcEJ5SWRzUmVxdWVzdBonLndhcmVob3VzZS5zZWxsaW5nLnYxLlNob3BCeUlkc1Jlc3BvbnNlQk5aTGdpdGh1Yi5jb20vcGRjZ28vd2FyZWhvdXNlX3JldmFtcC9iYWNrZW5kL2dlbi93YXJlaG91c2Uvc2VsbGluZy92MTtzZWxsaW5ndjFiBnByb3RvMw", [file_buf_validate_validate, file_warehouse_common_v1_page, file_warehouse_common_v1_list, file_warehouse_marketplace_v1_marketplace, file_warehouse_role_base_v1_role]);
 
 /**
  * @generated from message warehouse.selling.v1.Shop
@@ -77,6 +77,14 @@ export type Shop = Message<"warehouse.selling.v1.Shop"> & {
    * @generated from field: int64 closed_at_unix = 10;
    */
   closedAtUnix: bigint;
+
+  /**
+   * The link to its storefront on the marketplace, for a person to open (a-shop-has-an-optional-url) — "" = none.
+   * Never the shop's identity: nothing checks or searches it (the-picked-shop-is-trusted-no-platform-ref).
+   *
+   * @generated from field: string url = 11;
+   */
+  url: string;
 };
 
 /**
@@ -116,6 +124,14 @@ export type ShopCreateRequest = Message<"warehouse.selling.v1.ShopCreateRequest"
    * @generated from field: string description = 5;
    */
   description: string;
+
+  /**
+   * Optional, "" = none (a-shop-has-an-optional-url). Trimmed by the service; when given, an absolute http:// or
+   * https:// link with a host — anything else InvalidArgument.
+   *
+   * @generated from field: string url = 6;
+   */
+  url: string;
 };
 
 /**
@@ -170,6 +186,14 @@ export type ShopListRequest = Message<"warehouse.selling.v1.ShopListRequest"> & 
    * @generated from field: warehouse.common.v1.CommonPagination page = 5;
    */
   page?: CommonPagination | undefined;
+
+  /**
+   * Also answer how many shops each status holds under the same filter MINUS its status — the /shops tabs' counts
+   * (open-and-closed-shops-are-tabs). Asked only by the list screen, so a picker's read costs nothing more.
+   *
+   * @generated from field: bool with_status_counts = 6;
+   */
+  withStatusCounts: boolean;
 };
 
 /**
@@ -335,6 +359,13 @@ export type ShopListResponse = Message<"warehouse.selling.v1.ShopListResponse"> 
    * @generated from field: warehouse.common.v1.PageInfo page_info = 3;
    */
   pageInfo?: PageInfo | undefined;
+
+  /**
+   * Set only when the request asked `with_status_counts`; absent otherwise.
+   *
+   * @generated from field: warehouse.selling.v1.ShopListStatusCounts status_counts = 4;
+   */
+  statusCounts?: ShopListStatusCounts | undefined;
 };
 
 /**
@@ -343,6 +374,32 @@ export type ShopListResponse = Message<"warehouse.selling.v1.ShopListResponse"> 
  */
 export const ShopListResponseSchema: GenMessage<ShopListResponse> = /*@__PURE__*/
   messageDesc(file_warehouse_selling_v1_selling, 8);
+
+/**
+ * How many of the team's shops are open and how many closed, under the request's q, marketplace, primary CS,
+ * no-primary and writable filters — never its status, so each tab's count stands whichever tab is picked
+ * (open-and-closed-shops-are-tabs). The ALL tab is the two together.
+ *
+ * @generated from message warehouse.selling.v1.ShopListStatusCounts
+ */
+export type ShopListStatusCounts = Message<"warehouse.selling.v1.ShopListStatusCounts"> & {
+  /**
+   * @generated from field: uint64 open = 1;
+   */
+  open: bigint;
+
+  /**
+   * @generated from field: uint64 closed = 2;
+   */
+  closed: bigint;
+};
+
+/**
+ * Describes the message warehouse.selling.v1.ShopListStatusCounts.
+ * Use `create(ShopListStatusCountsSchema)` to create a new message.
+ */
+export const ShopListStatusCountsSchema: GenMessage<ShopListStatusCounts> = /*@__PURE__*/
+  messageDesc(file_warehouse_selling_v1_selling, 9);
 
 /**
  * A shop of the team, OPEN OR CLOSED — a closed shop's page still reads (a-closed-shop-locks-all-but-its-grants).
@@ -366,7 +423,7 @@ export type ShopDetailRequest = Message<"warehouse.selling.v1.ShopDetailRequest"
  * Use `create(ShopDetailRequestSchema)` to create a new message.
  */
 export const ShopDetailRequestSchema: GenMessage<ShopDetailRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 9);
+  messageDesc(file_warehouse_selling_v1_selling, 10);
 
 /**
  * @generated from message warehouse.selling.v1.ShopDetailResponse
@@ -383,7 +440,7 @@ export type ShopDetailResponse = Message<"warehouse.selling.v1.ShopDetailRespons
  * Use `create(ShopDetailResponseSchema)` to create a new message.
  */
 export const ShopDetailResponseSchema: GenMessage<ShopDetailResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 10);
+  messageDesc(file_warehouse_selling_v1_selling, 11);
 
 /**
  * Refused on a CLOSED shop — FailedPrecondition, "reopen the shop first" (a-closed-shop-locks-all-but-its-grants).
@@ -422,6 +479,14 @@ export type ShopUpdateRequest = Message<"warehouse.selling.v1.ShopUpdateRequest"
    * @generated from field: optional string description = 6;
    */
   description?: string | undefined;
+
+  /**
+   * The storefront's link (a-shop-has-an-optional-url): absent = leave alone, sent "" = clear it, sent = the same rule
+   * as ShopCreate's.
+   *
+   * @generated from field: optional string url = 7;
+   */
+  url?: string | undefined;
 };
 
 /**
@@ -429,7 +494,7 @@ export type ShopUpdateRequest = Message<"warehouse.selling.v1.ShopUpdateRequest"
  * Use `create(ShopUpdateRequestSchema)` to create a new message.
  */
 export const ShopUpdateRequestSchema: GenMessage<ShopUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 11);
+  messageDesc(file_warehouse_selling_v1_selling, 12);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUpdateResponse
@@ -446,7 +511,7 @@ export type ShopUpdateResponse = Message<"warehouse.selling.v1.ShopUpdateRespons
  * Use `create(ShopUpdateResponseSchema)` to create a new message.
  */
 export const ShopUpdateResponseSchema: GenMessage<ShopUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 12);
+  messageDesc(file_warehouse_selling_v1_selling, 13);
 
 /**
  * Closes a shop of the team: `status = closed`, `closed_at` now. Never refused for its drafts — they stay waiting
@@ -473,7 +538,7 @@ export type ShopCloseRequest = Message<"warehouse.selling.v1.ShopCloseRequest"> 
  * Use `create(ShopCloseRequestSchema)` to create a new message.
  */
 export const ShopCloseRequestSchema: GenMessage<ShopCloseRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 13);
+  messageDesc(file_warehouse_selling_v1_selling, 14);
 
 /**
  * @generated from message warehouse.selling.v1.ShopCloseResponse
@@ -490,7 +555,7 @@ export type ShopCloseResponse = Message<"warehouse.selling.v1.ShopCloseResponse"
  * Use `create(ShopCloseResponseSchema)` to create a new message.
  */
 export const ShopCloseResponseSchema: GenMessage<ShopCloseResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 14);
+  messageDesc(file_warehouse_selling_v1_selling, 15);
 
 /**
  * Reopens a closed shop of the team. Refused — FailedPrecondition, naming that shop — while an OPEN shop of the team
@@ -516,7 +581,7 @@ export type ShopReopenRequest = Message<"warehouse.selling.v1.ShopReopenRequest"
  * Use `create(ShopReopenRequestSchema)` to create a new message.
  */
 export const ShopReopenRequestSchema: GenMessage<ShopReopenRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 15);
+  messageDesc(file_warehouse_selling_v1_selling, 16);
 
 /**
  * @generated from message warehouse.selling.v1.ShopReopenResponse
@@ -533,7 +598,7 @@ export type ShopReopenResponse = Message<"warehouse.selling.v1.ShopReopenRespons
  * Use `create(ShopReopenResponseSchema)` to create a new message.
  */
 export const ShopReopenResponseSchema: GenMessage<ShopReopenResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 16);
+  messageDesc(file_warehouse_selling_v1_selling, 17);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserListRequest
@@ -570,7 +635,7 @@ export type ShopUserListRequest = Message<"warehouse.selling.v1.ShopUserListRequ
  * Use `create(ShopUserListRequestSchema)` to create a new message.
  */
 export const ShopUserListRequestSchema: GenMessage<ShopUserListRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 17);
+  messageDesc(file_warehouse_selling_v1_selling, 18);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserListFilter
@@ -587,7 +652,7 @@ export type ShopUserListFilter = Message<"warehouse.selling.v1.ShopUserListFilte
  * Use `create(ShopUserListFilterSchema)` to create a new message.
  */
 export const ShopUserListFilterSchema: GenMessage<ShopUserListFilter> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 18);
+  messageDesc(file_warehouse_selling_v1_selling, 19);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserListFilterSort
@@ -615,7 +680,7 @@ export type ShopUserListFilterSort = Message<"warehouse.selling.v1.ShopUserListF
  * Use `create(ShopUserListFilterSortSchema)` to create a new message.
  */
 export const ShopUserListFilterSortSchema: GenMessage<ShopUserListFilterSort> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 19);
+  messageDesc(file_warehouse_selling_v1_selling, 20);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserListResponseItem
@@ -638,7 +703,7 @@ export type ShopUserListResponseItem = Message<"warehouse.selling.v1.ShopUserLis
  * Use `create(ShopUserListResponseItemSchema)` to create a new message.
  */
 export const ShopUserListResponseItemSchema: GenMessage<ShopUserListResponseItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 20);
+  messageDesc(file_warehouse_selling_v1_selling, 21);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserListResponse
@@ -667,7 +732,7 @@ export type ShopUserListResponse = Message<"warehouse.selling.v1.ShopUserListRes
  * Use `create(ShopUserListResponseSchema)` to create a new message.
  */
 export const ShopUserListResponseSchema: GenMessage<ShopUserListResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 21);
+  messageDesc(file_warehouse_selling_v1_selling, 22);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserAddRequest
@@ -694,7 +759,7 @@ export type ShopUserAddRequest = Message<"warehouse.selling.v1.ShopUserAddReques
  * Use `create(ShopUserAddRequestSchema)` to create a new message.
  */
 export const ShopUserAddRequestSchema: GenMessage<ShopUserAddRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 22);
+  messageDesc(file_warehouse_selling_v1_selling, 23);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserAddResponse
@@ -707,7 +772,7 @@ export type ShopUserAddResponse = Message<"warehouse.selling.v1.ShopUserAddRespo
  * Use `create(ShopUserAddResponseSchema)` to create a new message.
  */
 export const ShopUserAddResponseSchema: GenMessage<ShopUserAddResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 23);
+  messageDesc(file_warehouse_selling_v1_selling, 24);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserRemoveRequest
@@ -734,7 +799,7 @@ export type ShopUserRemoveRequest = Message<"warehouse.selling.v1.ShopUserRemove
  * Use `create(ShopUserRemoveRequestSchema)` to create a new message.
  */
 export const ShopUserRemoveRequestSchema: GenMessage<ShopUserRemoveRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 24);
+  messageDesc(file_warehouse_selling_v1_selling, 25);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserRemoveResponse
@@ -747,7 +812,7 @@ export type ShopUserRemoveResponse = Message<"warehouse.selling.v1.ShopUserRemov
  * Use `create(ShopUserRemoveResponseSchema)` to create a new message.
  */
 export const ShopUserRemoveResponseSchema: GenMessage<ShopUserRemoveResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 25);
+  messageDesc(file_warehouse_selling_v1_selling, 26);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserSetPrimaryRequest
@@ -776,7 +841,7 @@ export type ShopUserSetPrimaryRequest = Message<"warehouse.selling.v1.ShopUserSe
  * Use `create(ShopUserSetPrimaryRequestSchema)` to create a new message.
  */
 export const ShopUserSetPrimaryRequestSchema: GenMessage<ShopUserSetPrimaryRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 26);
+  messageDesc(file_warehouse_selling_v1_selling, 27);
 
 /**
  * @generated from message warehouse.selling.v1.ShopUserSetPrimaryResponse
@@ -793,7 +858,7 @@ export type ShopUserSetPrimaryResponse = Message<"warehouse.selling.v1.ShopUserS
  * Use `create(ShopUserSetPrimaryResponseSchema)` to create a new message.
  */
 export const ShopUserSetPrimaryResponseSchema: GenMessage<ShopUserSetPrimaryResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 27);
+  messageDesc(file_warehouse_selling_v1_selling, 28);
 
 /**
  * @generated from message warehouse.selling.v1.ShopAccessCheckRequest
@@ -822,7 +887,7 @@ export type ShopAccessCheckRequest = Message<"warehouse.selling.v1.ShopAccessChe
  * Use `create(ShopAccessCheckRequestSchema)` to create a new message.
  */
 export const ShopAccessCheckRequestSchema: GenMessage<ShopAccessCheckRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 28);
+  messageDesc(file_warehouse_selling_v1_selling, 29);
 
 /**
  * @generated from message warehouse.selling.v1.ShopAccessCheckResponse
@@ -858,7 +923,7 @@ export type ShopAccessCheckResponse = Message<"warehouse.selling.v1.ShopAccessCh
  * Use `create(ShopAccessCheckResponseSchema)` to create a new message.
  */
 export const ShopAccessCheckResponseSchema: GenMessage<ShopAccessCheckResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 29);
+  messageDesc(file_warehouse_selling_v1_selling, 30);
 
 /**
  * SHOPS BY ID, ACROSS TEAMS (the-warehouse-row-fills-from-shop-and-user-by-ids): a warehouse ships other teams'
@@ -889,7 +954,7 @@ export type ShopByIdsRequest = Message<"warehouse.selling.v1.ShopByIdsRequest"> 
  * Use `create(ShopByIdsRequestSchema)` to create a new message.
  */
 export const ShopByIdsRequestSchema: GenMessage<ShopByIdsRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 30);
+  messageDesc(file_warehouse_selling_v1_selling, 31);
 
 /**
  * @generated from message warehouse.selling.v1.ShopByIdsFilter
@@ -906,7 +971,7 @@ export type ShopByIdsFilter = Message<"warehouse.selling.v1.ShopByIdsFilter"> & 
  * Use `create(ShopByIdsFilterSchema)` to create a new message.
  */
 export const ShopByIdsFilterSchema: GenMessage<ShopByIdsFilter> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 31);
+  messageDesc(file_warehouse_selling_v1_selling, 32);
 
 /**
  * What anyone signed in may know about a shop.
@@ -942,7 +1007,7 @@ export type ShopBasic = Message<"warehouse.selling.v1.ShopBasic"> & {
  * Use `create(ShopBasicSchema)` to create a new message.
  */
 export const ShopBasicSchema: GenMessage<ShopBasic> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 32);
+  messageDesc(file_warehouse_selling_v1_selling, 33);
 
 /**
  * @generated from message warehouse.selling.v1.ShopBasicMapItem
@@ -959,7 +1024,7 @@ export type ShopBasicMapItem = Message<"warehouse.selling.v1.ShopBasicMapItem"> 
  * Use `create(ShopBasicMapItemSchema)` to create a new message.
  */
 export const ShopBasicMapItemSchema: GenMessage<ShopBasicMapItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 33);
+  messageDesc(file_warehouse_selling_v1_selling, 34);
 
 /**
  * @generated from message warehouse.selling.v1.ShopByIdsResponseItem
@@ -988,7 +1053,7 @@ export type ShopByIdsResponseItem = Message<"warehouse.selling.v1.ShopByIdsRespo
  * Use `create(ShopByIdsResponseItemSchema)` to create a new message.
  */
 export const ShopByIdsResponseItemSchema: GenMessage<ShopByIdsResponseItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 34);
+  messageDesc(file_warehouse_selling_v1_selling, 35);
 
 /**
  * @generated from message warehouse.selling.v1.ShopByIdsResponseList
@@ -1005,7 +1070,7 @@ export type ShopByIdsResponseList = Message<"warehouse.selling.v1.ShopByIdsRespo
  * Use `create(ShopByIdsResponseListSchema)` to create a new message.
  */
 export const ShopByIdsResponseListSchema: GenMessage<ShopByIdsResponseList> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 35);
+  messageDesc(file_warehouse_selling_v1_selling, 36);
 
 /**
  * Keyed by shop id.
@@ -1024,7 +1089,7 @@ export type ShopByIdsResponse = Message<"warehouse.selling.v1.ShopByIdsResponse"
  * Use `create(ShopByIdsResponseSchema)` to create a new message.
  */
 export const ShopByIdsResponseSchema: GenMessage<ShopByIdsResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_selling_v1_selling, 36);
+  messageDesc(file_warehouse_selling_v1_selling, 37);
 
 /**
  * A shop's life (a-shop-is-closed-never-deleted): created open, closed and reopened, never deleted.

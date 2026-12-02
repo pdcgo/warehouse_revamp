@@ -432,8 +432,9 @@ func askedKeys(group analytic_basev1.GroupType, key lostKey, keys *analytic_base
 
 // rankKeys orders every key with a figure by one field — the key, DESC, breaking every tie (the-key-breaks-every-tie) —
 // and answers one page and whether another follows (a-page-says-whether-another-follows). An id group leaves key 0 out
-// (a batch naming no supplier): IDList's ids are > 0, so it could never be filled — its units still count in every
-// other group and in the headline.
+// (a batch naming no supplier): these metrics serve no row for "none" (the-headline-is-the-sum-of-its-rows, owner
+// 2026-11-30 — only a metric whose doc says so does), and stockMetricData fills an asked 0 with nothing — its units
+// still count in every other group and in the headline.
 func rankKeys(
 	rows map[string]figures,
 	isDay bool,
@@ -647,9 +648,16 @@ func (s *Service) stockMetricData(
 
 	rows := map[string]figures{}
 
-	if len(keys) > 0 {
+	// Every asked key comes back (keyedData), but an asked 0 under an id group is looked up nowhere: a batch naming no
+	// supplier is no row here (rankKeys), so key 0 comes back all zero — never those units.
+	lookup := keys
+	if !key.isDay {
+		lookup = slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return k == "0" })
+	}
+
+	if len(lookup) > 0 {
 		rows, err = m.read()(db, stockQuery{
-			reader: reader, filters: filters, group: group, key: key, keys: keys, days: days, today: readToday(ctx),
+			reader: reader, filters: filters, group: group, key: key, keys: lookup, days: days, today: readToday(ctx),
 		})
 		if err != nil {
 			return nil, lostDBError(err)

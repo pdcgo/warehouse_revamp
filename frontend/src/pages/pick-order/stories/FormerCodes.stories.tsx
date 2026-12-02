@@ -80,7 +80,7 @@ export const OldOrderNewSticker: Story = {
     await scan(input, "KPP-L");
     await scan(input, "TOP-01");
     await waitFor(() => expect(canvas.getByTestId("pick-scan-complete")).toBeInTheDocument());
-    await expect(canvas.getByTestId("pick-order-set-picked")).toBeEnabled();
+    await expect(canvas.getByTestId("pick-order-set-packed")).toBeEnabled();
 
     await expect(productCodeScenario.calls).toEqual([{ teamId: WAREHOUSE, productIds: [301n, 302n, 303n] }]);
   },

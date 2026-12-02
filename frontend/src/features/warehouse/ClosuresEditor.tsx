@@ -21,7 +21,19 @@ import { toaster } from "../../components/feedback/Toaster";
 // the warehouse's profile a load (#122; it used to ask for it again here). A write re-reads that profile AND the
 // warehouse's receiving state — both under its `warehouseInfo` key — so the list and the order form's closed-day warning
 // move together.
-export function ClosuresEditor({ warehouseId, closures }: { warehouseId: bigint; closures: WarehouseClosure[] }) {
+//
+// `bare` (Settings, settings-is-full-width-sections-that-fold): drawn inside a section that is already a card and already
+// titled — Settings' own *Hari Tutup* section, which folds — so it renders no card and no title of its own (never a card
+// inside a card), only its help line, the list and the add row. Off by default: Edit warehouse draws it as it always has.
+export function ClosuresEditor({
+  warehouseId,
+  closures,
+  bare = false,
+}: {
+  warehouseId: bigint;
+  closures: WarehouseClosure[];
+  bare?: boolean;
+}) {
   const { t } = useTranslation();
   const invalidateWarehouseInfo = useInvalidateWarehouseInfo();
 
@@ -63,69 +75,83 @@ export function ClosuresEditor({ warehouseId, closures }: { warehouseId: bigint;
     }
   }
 
+  const help = (
+    <Text fontSize="xs" color="fg.muted">
+      {t("warehouseHours.closuresHelp")}
+    </Text>
+  );
+
+  const body = (
+    <Stack gap="field">
+      {bare ? (
+        help
+      ) : (
+        <Stack gap="0.5">
+          <Heading size="sm">{t("warehouseHours.closuresTitle")}</Heading>
+          {help}
+        </Stack>
+      )}
+
+      {closures.length === 0 ? (
+        <Text fontSize="sm" color="fg.muted" data-testid="warehouse-closures-empty">
+          {t("warehouseHours.closuresEmpty")}
+        </Text>
+      ) : (
+        <Stack gap="1">
+          {closures.map((c) => (
+            <HStack key={c.id.toString()} justify="space-between" data-testid={`warehouse-closure-${c.id}`}>
+              <Text fontSize="sm">
+                {c.firstDay === c.lastDay ? c.firstDay : `${c.firstDay} – ${c.lastDay}`} · {c.reason}
+              </Text>
+              <ConfirmDialog
+                title={t("warehouseHours.closureDeleteTitle")}
+                message={t("warehouseHours.closureDeleteMessage", { reason: c.reason })}
+                confirmLabel={t("warehouseHours.closureDeleteConfirm")}
+                onConfirm={() => del(c.id)}
+                trigger={
+                  <IconButton size="xs" variant="ghost" aria-label={t("warehouseHours.closureDeleteTitle")} data-testid={`warehouse-closure-delete-${c.id}`}>
+                    <Icon as={Trash2} boxSize="4" />
+                  </IconButton>
+                }
+              />
+            </HStack>
+          ))}
+        </Stack>
+      )}
+
+      <Flex gap="field" wrap="wrap" align="end">
+        <Field.Root required w="auto">
+          <Field.Label>{t("warehouseHours.firstDay")}</Field.Label>
+          <DatePicker value={firstDay} onChange={setFirstDay} testId="closure-first-day" />
+        </Field.Root>
+        <Field.Root required w="auto">
+          <Field.Label>{t("warehouseHours.lastDay")}</Field.Label>
+          <DatePicker value={lastDay} onChange={setLastDay} testId="closure-last-day" />
+        </Field.Root>
+        <Field.Root required flex="1" minW="48">
+          <Field.Label>{t("warehouseHours.reason")}</Field.Label>
+          <Input
+            value={reason}
+            placeholder={t("warehouseHours.reasonPlaceholder")}
+            onChange={(e) => setReason(e.target.value)}
+            data-testid="closure-reason"
+          />
+        </Field.Root>
+        <Button size="xs" colorPalette="brand" disabled={!ready} loading={add.isPending} onClick={submit} data-testid="closure-add">
+          <Icon as={Plus} boxSize="4" />
+          {t("warehouseHours.addClosure")}
+        </Button>
+      </Flex>
+    </Stack>
+  );
+
+  if (bare) {
+    return body;
+  }
+
   return (
     <Card.Root data-testid="warehouse-closures">
-      <Card.Body>
-        <Stack gap="field">
-          <Stack gap="0.5">
-            <Heading size="sm">{t("warehouseHours.closuresTitle")}</Heading>
-            <Text fontSize="xs" color="fg.muted">
-              {t("warehouseHours.closuresHelp")}
-            </Text>
-          </Stack>
-
-          {closures.length === 0 ? (
-            <Text fontSize="sm" color="fg.muted" data-testid="warehouse-closures-empty">
-              {t("warehouseHours.closuresEmpty")}
-            </Text>
-          ) : (
-            <Stack gap="1">
-              {closures.map((c) => (
-                <HStack key={c.id.toString()} justify="space-between" data-testid={`warehouse-closure-${c.id}`}>
-                  <Text fontSize="sm">
-                    {c.firstDay === c.lastDay ? c.firstDay : `${c.firstDay} – ${c.lastDay}`} · {c.reason}
-                  </Text>
-                  <ConfirmDialog
-                    title={t("warehouseHours.closureDeleteTitle")}
-                    message={t("warehouseHours.closureDeleteMessage", { reason: c.reason })}
-                    confirmLabel={t("warehouseHours.closureDeleteConfirm")}
-                    onConfirm={() => del(c.id)}
-                    trigger={
-                      <IconButton size="xs" variant="ghost" aria-label={t("warehouseHours.closureDeleteTitle")} data-testid={`warehouse-closure-delete-${c.id}`}>
-                        <Icon as={Trash2} boxSize="4" />
-                      </IconButton>
-                    }
-                  />
-                </HStack>
-              ))}
-            </Stack>
-          )}
-
-          <Flex gap="field" wrap="wrap" align="end">
-            <Field.Root required w="auto">
-              <Field.Label>{t("warehouseHours.firstDay")}</Field.Label>
-              <DatePicker value={firstDay} onChange={setFirstDay} testId="closure-first-day" />
-            </Field.Root>
-            <Field.Root required w="auto">
-              <Field.Label>{t("warehouseHours.lastDay")}</Field.Label>
-              <DatePicker value={lastDay} onChange={setLastDay} testId="closure-last-day" />
-            </Field.Root>
-            <Field.Root required flex="1" minW="48">
-              <Field.Label>{t("warehouseHours.reason")}</Field.Label>
-              <Input
-                value={reason}
-                placeholder={t("warehouseHours.reasonPlaceholder")}
-                onChange={(e) => setReason(e.target.value)}
-                data-testid="closure-reason"
-              />
-            </Field.Root>
-            <Button size="xs" colorPalette="brand" disabled={!ready} loading={add.isPending} onClick={submit} data-testid="closure-add">
-              <Icon as={Plus} boxSize="4" />
-              {t("warehouseHours.addClosure")}
-            </Button>
-          </Flex>
-        </Stack>
-      </Card.Body>
+      <Card.Body>{body}</Card.Body>
     </Card.Root>
   );
 }

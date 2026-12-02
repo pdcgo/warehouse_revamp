@@ -63,6 +63,13 @@ func (s *Service) OrderSettlementList(
 		query = query.Where("CAST(order_id AS TEXT) LIKE ?", "%"+q+"%")
 	}
 
+	// The tab row narrows the SAME filtered query, so the count, the page and the sums below all read it
+	// (#the-settlement-list-prototype-is-accepted). Semua adds nothing.
+	tab := tabClause(filter.GetTab())
+	if tab != "" {
+		query = query.Where(tab)
+	}
+
 	var total int64
 
 	err := query.Count(&total).Error
@@ -206,3 +213,42 @@ func sortClause(sort *settlementv1.OrderSettlementListFilterSort) string {
 // recordedSale is the SQL test for an account whose sale was recorded: `initial_total` is not zero within the tolerance
 // (san_money.ZeroBelow).
 const recordedSale = "abs(initial_total) >= " + san_money.ZeroBelow
+
+// paidOut is the SQL test for an account with a PAYOUT: a live `fund` row of the order — not itself a reversal
+// (`reverses_id IS NULL`) and not reversed by a later row (a-correction-is-a-new-row: a reversal is a new row pointing
+// BACK at the one it undoes, and a row is reversed once). A payout reversed in full is no payout
+// (#the-settlement-list-prototype-is-accepted), so its order is back in *Belum cair*. Any other entry — an ads fee, a
+// marketplace adjustment — is not a payout. The same reading as the ledger's live sale (`hasLiveInitialTotal`).
+//
+// ⚠ `fund.team_id = order_settlements.team_id` changes no answer — an order's rows are its account's team's (a post on
+// another team's account is errWrongTeam, a shop move stays in the team) — but it is what keeps the read to ONE team:
+// the planner turns the EXISTS into a hash semi/anti join, and without the equality its hash side is EVERY team's
+// payout rows. With it the team's constant reaches the log scan (measured at 100 000 orders a team, two teams: the
+// Belum cair count 240 → 102 ms; settlement_list_tab_perf_test.go). An `OFFSET 0` fence (a per-order probe) was
+// ~100× slower.
+const paidOut = "EXISTS (SELECT 1 FROM settlement_logs fund" +
+	" WHERE fund.order_id = order_settlements.order_id" +
+	" AND fund.team_id = order_settlements.team_id" +
+	" AND fund.settlement_type = '" + typeFund + "'" +
+	" AND fund.reverses_id IS NULL" +
+	" AND NOT EXISTS (SELECT 1 FROM settlement_logs undo WHERE undo.reverses_id = fund.id))"
+
+// tabClause is the ONE SQL rule for the list's tab row (#the-settlement-list-prototype-is-accepted) — "" for Semua.
+// Besides Semua an order sits in at most one tab, checked in this order: no recorded sale → *Tanpa harga jual*; a
+// recorded sale with no payout → *Belum cair*; else the balance's sign → *minus* / *plus*. A balance that is zero
+// within the tolerance (san_money.ZeroBelow, as recordedSale) is in Semua only. The stories' copy of the rule is
+// `pages/order-settlement/settlementTab.ts`.
+func tabClause(tab settlementv1.OrderSettlementListTab) string {
+	switch tab {
+	case settlementv1.OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_UNRECORDED:
+		return "NOT (" + recordedSale + ")"
+	case settlementv1.OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_AWAITING:
+		return "(" + recordedSale + ") AND NOT " + paidOut
+	case settlementv1.OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_MINUS:
+		return "(" + recordedSale + ") AND " + paidOut + " AND last_balance <= -" + san_money.ZeroBelow
+	case settlementv1.OrderSettlementListTab_ORDER_SETTLEMENT_LIST_TAB_PLUS:
+		return "(" + recordedSale + ") AND " + paidOut + " AND last_balance >= " + san_money.ZeroBelow
+	default:
+		return ""
+	}
+}

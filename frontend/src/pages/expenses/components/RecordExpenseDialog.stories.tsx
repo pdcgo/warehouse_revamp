@@ -28,7 +28,10 @@ import { RecordExpenseDialog } from "./RecordExpenseDialog";
 //   |                                | it, and the payload carries it (an-expense-must-name-the-account-that-paid)    |
 //   | RecordWithNoOperationalAccount | no operational account: the picker says so, a hint links to Accounts, and Save |
 //   |                                | stays off — the form cannot be sent, as a restock's cannot                    |
-//   | ShopIsOnlyForAds               | the shop shows on Ads only and is required there; any other kind sends 0      |
+//   | ShopIsOnlyForAds               | the shop shows on Ads only, optional there; any other kind sends 0            |
+//   | AdsWithoutAShopSendsShop0      | Ads with no shop picked: the field says it is optional (label + placeholder), |
+//   |                                | nothing is missing, Save sends shop_id 0 (an-expense-names-a-shop-only-for-ads |
+//   |                                | 🔄 2026-11-30)                                                                |
 //   | ARefusedAccountIsSaidCleanly   | an account unmarked since the picker loaded: the server's FailedPrecondition  |
 //   |                                | names it in the dialog, the pick drops and the picker re-reads what may pay   |
 //
@@ -328,8 +331,9 @@ export const ShopIsOnlyForAds: Story = {
 
     await pickKind(ExpenseKind.ADS);
     await waitFor(() => expect(screen.getByTestId("expense-shop-field")).toBeVisible(), { timeout: 5000 });
-    await expect(screen.getByTestId("expense-form-missing-shop")).toHaveTextContent("the shop the ads ran for");
-    await expect(save).toBeDisabled();
+    // Optional: nothing is missing for it, so Save stays on.
+    await expect(screen.queryByTestId("expense-form-missing-shop")).toBeNull();
+    await expect(save).toBeEnabled();
     await pickShop(shops[0]!.id);
     await waitFor(() => expect(save).toBeEnabled());
 
@@ -341,6 +345,38 @@ export const ShopIsOnlyForAds: Story = {
     await waitFor(() => expect(expenseScenario.lastCreate?.kind).toBe(ExpenseKind.PAYROLL));
     await expect(expenseScenario.lastCreate?.shopId).toBe(0n);
     await expect(expenseScenario.lastCreate?.financeAccountId).toBe(BCA_OPERASIONAL);
+  },
+};
+
+// ADS FOR NO SINGLE SHOP (an-expense-names-a-shop-only-for-ads, its 🔄 of 2026-11-30): Iklan marketplace keeps its shop
+// field, but it is OPTIONAL — its label and its placeholder say so, it is not on the missing list, and Save sends
+// shop_id 0 when none is picked. Saved, the month behind the dialog moves.
+export const AdsWithoutAShopSendsShop0: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+    const save = screen.getByTestId("submit-cost");
+
+    await pickKind(ExpenseKind.ADS);
+    const field = await screen.findByTestId("expense-shop-optional");
+    await waitFor(() => expect(field).toBeVisible(), { timeout: 5000 });
+    await expect(field.querySelector("label")).toHaveTextContent("Shop (optional)");
+    await expect(within(field).getByTestId("shop-select")).toHaveAttribute(
+      "placeholder",
+      "No shop — pick one if the ads ran for it",
+    );
+    await expect(within(field).getByTestId("shop-select")).toHaveValue("");
+    await expect(field.querySelector('[data-part="required-indicator"]')).toBeNull();
+
+    await userEvent.type(screen.getByTestId("expense-amount"), "750000", { delay: 20 });
+    await pickAccount(BCA_OPERASIONAL);
+    await expect(screen.queryByTestId("expense-form-missing")).toBeNull();
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+
+    await waitFor(() => expect(expenseScenario.lastCreate?.type).toBe(ExpenseType.ADS_MARKETPLACE));
+    await expect(expenseScenario.lastCreate?.shopId).toBe(0n);
+    await expect(expenseScenario.lastCreate?.kind).toBe(ExpenseKind.ADS);
+    await waitFor(() => expect(canvas.getByTestId("probe-total")).toHaveTextContent("Rp 7.100.000"));
   },
 };
 

@@ -1169,6 +1169,11 @@ func (x *SortOption) GetRankMinSample() int64 {
 
 // IDList — the keys of an id group: SHOP, PRODUCT, SUPPLIER, TEAM, USER, WAREHOUSE, ACCOUNT — and for PROVIDER and
 // CHANGE_TYPE the enum's number. At most a page.
+//
+// KEY 0 IS A GROUP'S OWN ROW FOR "NONE" (the-headline-is-the-sum-of-its-rows, owner 2026-11-30): a fact with no group —
+// an ads expense naming no shop — is a row of its own, in the rows and in the headline, so 0 is a key like any other.
+// Only a metric whose doc says so serves it (Ads expense by shop: *Tanpa toko*); every other metric treats a 0 it is
+// asked to fill as "no such key" — it matches nothing, never everything.
 type IDList struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ids           []uint64               `protobuf:"varint,1,rep,packed,name=ids,proto3" json:"ids,omitempty"`
@@ -1448,9 +1453,9 @@ const file_warehouse_analytic_base_v1_analytic_proto_rawDesc = "" +
 	"\n" +
 	"SortOption\x12\x19\n" +
 	"\bcan_sort\x18\x01 \x01(\bR\acanSort\x12&\n" +
-	"\x0frank_min_sample\x18\x02 \x01(\x03R\rrankMinSample\"-\n" +
-	"\x06IDList\x12#\n" +
-	"\x03ids\x18\x01 \x03(\x04B\x11\xbaH\x0e\x92\x01\v\x10\xc8\x01\x18\x01\"\x042\x02 \x00R\x03ids\"L\n" +
+	"\x0frank_min_sample\x18\x02 \x01(\x03R\rrankMinSample\"'\n" +
+	"\x06IDList\x12\x1d\n" +
+	"\x03ids\x18\x01 \x03(\x04B\v\xbaH\b\x92\x01\x05\x10\xc8\x01\x18\x01R\x03ids\"L\n" +
 	"\aDayList\x12A\n" +
 	"\x04days\x18\x01 \x03(\tB-\xbaH*\x92\x01'\x10\xc8\x01\x18\x01\" r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\x04days\"\x84\x01\n" +
 	"\n" +

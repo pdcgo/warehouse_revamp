@@ -34,6 +34,10 @@ and moved here on 2026-10-02; each old heading there now points here.
 | [the-add-entry-note-is-a-textarea](#the-add-entry-note-is-a-textarea) | the add-entry note is a three-row `Textarea`, not a one-line input |
 | [the-post-entry-button-is-in-the-main-tone](#the-post-entry-button-is-in-the-main-tone) | **Buat Entri** is filled in the main tone, rose, like every other form's submit |
 | [the-direction-drops-uang](#the-direction-drops-uang) | the direction reads **Masuk ke kita** / **Diambil dari kita** — *Uang* in front made both cards run long |
+| [the-settlement-list-is-blocks-on-a-phone](#the-settlement-list-is-blocks-on-a-phone) | on a phone each order is a three-line block (ref + Penyesuaian · shop · Harga jual / Diterima) that opens the order page; GrowingPager, centred, no per-page on a phone |
+| [the-settlement-list-has-adjustment-tabs](#the-settlement-list-has-adjustment-tabs) | a tab row under the filters — Semua · Penyesuaian minus · Penyesuaian plus · Tanpa harga jual — narrows the rows and the cards; kept in the URL; a new filter on the contract |
+| [the-settlement-list-prototype-is-accepted](#the-settlement-list-prototype-is-accepted) | the settlement list prototype is the design to build: five tabs (Belum cair second), the tab on the contract, phone blocks that open the order, the GrowingPager |
+| [the-settlement-list-reads-each-orders-ref-and-shop](#the-settlement-list-reads-each-orders-ref-and-shop) | the list shows each order's ref and shop as they are now: the page asks selling for its orders' refs in one call, the shop names come from the team's shops |
 
 ## the-settlement-list-always-shows-its-pager
 
@@ -638,3 +642,145 @@ Arah
 
 The field is already labelled **Arah**, and the amount under it is the money — the word said nothing the form did
 not, and on a phone it wrapped both cards to two lines.
+
+---
+
+## the-settlement-list-is-blocks-on-a-phone
+
+> Owner, in chat (2026-12-01), asked *"any better page layout for settlement list page ?"* and shown three mocks —
+> A: phone blocks; B: A plus a tab row; C: keep today's — *"B, and when order can click to order detail"*.
+> As recommended for the phone half (B carries A's blocks).
+
+*Applies [a-phone-reads-each-line-as-a-block](context_decision.md#a-phone-reads-each-line-as-a-block), as
+[the-ledger-is-blocks-on-a-phone](#the-ledger-is-blocks-on-a-phone) did for the ledger.* Today a phone shows the
+desktop's five-column table: it scrolls sideways and **Penyesuaian** — the figure the list sorts by — sits past the
+right edge.
+
+```
+LZ-4471955                              −Rp 85.000
+Melati Official
+Harga jual Rp 85.000 · Diterima Rp 0
+─────────────────────────────────────────────────
+TK-88120411                             +Rp 4.000
+Melati Store
+⚠ Harga jual marketplace tidak tercatat
+                 ‹ [1] 2 ›
+```
+
+| | |
+| --- | --- |
+| a block (phone) | line 1 the order ref and **Penyesuaian**, signed and coloured on the right · line 2 the shop, muted · line 3 *Harga jual …* · *Diterima …*; an order with no recorded selling price says so on line 3 and carries no Penyesuaian |
+| a click (owner: *"when order can click to order detail"*) | the **whole block** opens the order page `/orders/<id>`, whose Settlement section is the order's ledger — what the desktop row already does; the block keeps the row's `settlement-row-<id>` test id |
+| the desktop | the table as it is |
+| the pager | the shared `GrowingPager` ([every-list-pages-with-the-growing-pager](context_decision.md#every-list-pages-with-the-growing-pager) — this list was still on the old `Pagination`), always on screen ([the-settlement-list-always-shows-its-pager](#the-settlement-list-always-shows-its-pager)); on a phone centred with no per-page selector ([a-phone-pager-is-centred-without-a-page-size](context_decision.md#a-phone-pager-is-centred-without-a-page-size)) |
+| how | `useIsMobile` — a JS breakpoint, never CSS hiding |
+| what is given up | the phone's sort-by-heading: a phone sorts from the sort picker in its filter sheet, as now |
+
+**What it amends:** [the-settlement-list-always-shows-its-pager](#the-settlement-list-always-shows-its-pager) — the
+per-page selector stays on a desktop only (the phone rule is the newer, app-wide one).
+
+**What it does NOT settle:** the tab row — [the-settlement-list-has-adjustment-tabs](#the-settlement-list-has-adjustment-tabs).
+
+⛔ Not built. `pages/order-settlement/index.tsx` draws the one table at every width; its `Mobile` story is a picture
+with no `play()`. Next: a Storybook prototype for the owner's accept, then the live build (backlog #212).
+
+🔄 Prototype built 2026-12-01 (backlog #212 P1) — awaiting the owner's accept.
+
+✅ Built 2026-12-01 (backlog #212 P2) — the live route draws the blocks (`components/SettlementListBlock.tsx`) and, above them, the tab row scrolling in its own width, as accepted in [the-settlement-list-prototype-is-accepted](#the-settlement-list-prototype-is-accepted).
+
+---
+
+## the-settlement-list-has-adjustment-tabs
+
+> Owner, in chat (2026-12-01): *"B, and when order can click to order detail"* — picking, from the mock
+> `02_B_desktop_tabs.png`, the order list's tab row over the table. As drawn; the tab names were marked as my example
+> and he kept them.
+
+```
+[⌕ ID order]  [Semua toko ⌄]  [Terakhir bergerak · Semua tanggal]
+Semua · Penyesuaian minus · Penyesuaian plus · Tanpa harga jual
+──────────────────────────────────────────────────────────────
+[Pesanan] [Harga jual] [Diterima] [Penyesuaian]     ← follow the tab
+Order · Toko · Harga jual · Diterima · Penyesuaian
+```
+
+| | |
+| --- | --- |
+| where | a line-tab row between the filter bar and the cards — the order list's place and look ([a-selected-tab-is-bold](context_decision.md#a-selected-tab-is-bold)); on a phone it scrolls inside its own width |
+| the tabs | **Semua** (default) · **Penyesuaian minus** (`last_balance < 0`) · **Penyesuaian plus** (`last_balance > 0`) · **Tanpa harga jual** (no recorded sale) |
+| ⚠ my reading: an unrecorded sale | only in *Tanpa harga jual* (and *Semua*): its balance is payout with nothing to measure against, so it is never a minus or a plus — the list's own rule ([the-settlement-list-sorts-by-its-headings](#the-settlement-list-sorts-by-its-headings)) |
+| ⚠ my reading: an exact match (Penyesuaian 0) | in *Semua* only |
+| counts | none on the tabs — the cards say how many ([the-status-tabs-carry-no-counts](order_list_decision.md#the-status-tabs-carry-no-counts), read the same way) |
+| the cards | follow the tab, like every filter ([the-settlement-list-summary-is-the-order-lists-cards](#the-settlement-list-summary-is-the-order-lists-cards)); they stay open — no *Statistik* button joins the row |
+| the URL | the tab is kept in it, with the other filters; changing it starts the pager over |
+| the server | `OrderSettlementListFilter` gains the tab (an enum); the count, the page and the sums all read it. A new filter, so it amends [the-settlement-list-filters-what-the-contract-can](#the-settlement-list-filters-what-the-contract-can) |
+| what is given up | nothing on screen; a contract field and its query |
+
+**What it does NOT settle:** an order still waiting for its payout. Its balance is minus the whole selling price, so
+it reads as *Penyesuaian minus* — while [the-margin-breakdown-opens-from-rincian](#the-margin-breakdown-opens-from-rincian)
+says the gap before a payout is money still to come, not a deduction. Asked next (2026-12-01).
+
+⛔ Not built. Next: the Storybook prototype (backlog #212).
+
+🔄 Prototype built 2026-12-01 (backlog #212 P1) — awaiting the owner's accept.
+
+🔄 2026-12-01 — the awaiting-payout point, owner *"A"* (as recommended): a fifth tab **Belum cair** (EN *Awaiting payout*), second in the row — Semua · Belum cair · Penyesuaian minus · Penyesuaian plus · Tanpa harga jual. An order sits in at most one tab besides Semua, checked in this order: no recorded sale → *Tanpa harga jual*; a recorded sale with no payout (`SETTLEMENT_TYPE_FUND`, *Pencairan*) → *Belum cair*; then the balance's sign → minus / plus; an exact 0 → Semua only. ⚠ my reading, not asked: a payout reversed in full is no payout — the order is back in *Belum cair*. Drawn in the prototype (`pages/order-settlement/settlementTab.ts`); the live build mirrors the rule in the list's query.
+
+✅ Built 2026-12-01 (backlog #212 P2) — the five tabs are live, as accepted in [the-settlement-list-prototype-is-accepted](#the-settlement-list-prototype-is-accepted); the server's rule is `tabClause` in `settlement_list.go`, the stories' copy `pages/order-settlement/settlementTab.ts`.
+
+---
+
+## the-settlement-list-prototype-is-accepted
+
+> Owner (Heri), in chat (2026-12-01): *"A and banded row is rose pimary color"* — A, as recommended, to: accept the
+> prototype (`accepts/q_settlement_list_layout/proto/`) with the small points as I listed them. The band's colour is
+> the app-wide table look's — recorded there
+> ([a-statistic-table-is-banded-and-its-headings-bold](context_decision.md#a-statistic-table-is-banded-and-its-headings-bold)).
+
+**The verdict.** The prototype is the design to build:
+
+| part | as accepted |
+| --- | --- |
+| the tab row | **Semua · Belum cair · Penyesuaian minus · Penyesuaian plus · Tanpa harga jual**, between the filter bar and the cards; no counts; on a phone it scrolls in its own width |
+| which tab an order sits in | Semua always, and at most one other, checked in this order: no recorded sale → *Tanpa harga jual*; a recorded sale with no payout (`SETTLEMENT_TYPE_FUND`) → *Belum cair*; else the balance's sign → *minus* / *plus*; an exact 0 → Semua only |
+| a reversed payout | a payout reversed in full is no payout — the order is back in *Belum cair* |
+| the cards | follow the tab, as every filter; they stay open — no *Statistik* button joins the row |
+| the address | the tab is kept in the URL (`?tab=`) with the other filters; changing it starts the pager over |
+| the server | the tab is a field of `OrderSettlementListFilter`; the count, the page and the sums all read it |
+| a phone | each order a three-line block (ref + Penyesuaian · shop · Harga jual / Diterima) that opens `/orders/<id>`; Penyesuaian at the desktop cell's weight; the no-price warning may wrap |
+| the desktop | the table, its heading sort and the per-page selector as they are; the `GrowingPager` (always on screen) |
+
+**What it does NOT settle:** nothing open.
+
+⛔ Not built live. The prototype is in `pages/order-settlement` (the page takes an optional `tabs` prop the route does
+not pass yet; `settlementTab.ts` filters the stories' rows). Backlog #212 P2.
+
+✅ Built 2026-12-01 (backlog #212 P2) — live. `OrderSettlementListFilter.tab` (`OrderSettlementListTab`: UNSPECIFIED = *Semua*, AWAITING, MINUS, PLUS, UNRECORDED; `defined_only`) narrows the count, the page and the sums through ONE SQL rule, `tabClause` + `paidOut` in `settlement_service/settlement_v1/settlement_list.go`: no recorded sale → *Tanpa harga jual*; a recorded sale with no live `fund` row (not itself a reversal, not reversed) → *Belum cair*; else the balance past `san_money.ZeroBelow` → *minus* / *plus*; a balance zero within it → *Semua* only. The route keeps `?tab=` (`all` left out of the URL), a new tab starts the pager over, and the query key carries the tab (`features/settlement/queries.ts`). Pinned by `settlement_list_tab_test.go` (one order per case — every tab's ids, count and sums) and `features/settlement/settlementTab.test.ts`. Pictures: `accepts/q_settlement_list_layout/live/`.
+
+## the-settlement-list-reads-each-orders-ref-and-shop
+
+> Owner (Heri), in chat (2026-12-02): *"A"* — to *"How should the list get the order ref and shop name? A
+> (recommended): the list page fetches the refs for the orders on screen from the selling service, in one call per
+> page. Shop names come from the team's shop list, which the page already loads for its shop filter. Names and refs
+> always show their current value. B: settlement saves a copy of the order ref when the order's settlement starts.
+> Reading is a little faster, but a later change to the ref or a shop rename won't show on the list."*
+
+The gap (the tester, `e2e_report/tester/20261202-113118-212-settlement-list-tabs-and-phone-blocks.md`, *Seen while
+testing*): the accepted phone block's line 1 read the order **id** and line 2 (the shop) was an empty line; the
+desktop *Toko* cell was empty too. Settlement's `OrderSettlement` carries `shop_id` but no names and no ref, and
+`settlementFromWire` fell back to the id and `""`.
+
+**The verdict.**
+
+| part | as decided |
+| --- | --- |
+| the order ref | read from selling for the orders on the page: ONE by-ids read per page (no call per row), roles as the settlement list's own read, scoped to the caller's team — selling owns the ref, settlement never stores a copy |
+| ⚠ my reading — an order with no marketplace ref | shown exactly as Pesanan's row shows it (its own fallback), so an order reads the same on both lists |
+| the shop | its name from the team's shops the page already loads for the shop filter (`ShopSelect`'s list) — no new call |
+| ⚠ my reading — while the refs load | the row draws at once with the order id and fills the ref when it arrives; a failed ref read leaves the id, never blanks the row |
+| where it shows | the phone block's line 1 and line 2, and the desktop table's order and *Toko* cells |
+| current, not frozen | a renamed shop or a changed ref shows on the next load; settlement's rows stay as they are (no migration) |
+
+⛔ Not built — backlog #232.
+
+✅ Built 2026-12-02 (backlog #232) — the list asks selling's new `OrderRefsByIds` ONCE per page with the page's order ids (1–200; the settlement list's own roles; the caller's team only — another team's or an unknown id is simply left out; one primary-key read, `selling_v1/order_refs_by_ids.go`). The shop names come from the two `ShopList` reads the shop filter already makes (no new request). `useSettlementList` feeds both through `settlementFromWire`'s `known` (`settlementListKnown`): a row draws at once with the order id and takes the ref when the read answers; a failed read keeps the id (no blank, no toast); an order with no marketplace ref reads the order list's own em-dash (`OrderRefNone`, now exported from `OrderRowCells` and used by both); a shop missing from the team's list leaves its line empty. Desktop Order + *Toko* cells (`settlement-cell-ref-<id>`, `settlement-cell-shop-<id>`, new — not under the row's `settlement-row-` prefix) and the phone block's lines 1 and 2. No settlement proto change, no migration. Speed: /settlement 6 → 7 requests (exactly one `OrderRefsByIds` per load) and the waiting chain 1 → 2 (`ShopList → OrderRefsByIds`) — the audit's two FIX lines are this decision's cost; rows draw before the refs. Pinned by `order_refs_by_ids_test.go` (7 tests, every allowed role through the real interceptor, refusals; 8 Go mutants killed) and *Pages/Order settlement/Ref and shop* (6 story mutants killed).

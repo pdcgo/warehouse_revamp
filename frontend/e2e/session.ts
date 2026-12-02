@@ -10,8 +10,8 @@ import { signInStatePath } from "./env";
 //
 // Only on a FRESH page (about:blank — a test's first sign-in): a page already signed in as someone else may still be
 // renewing that person's token (CheckAccess on every load), and a late answer would write it back over the reused one.
-// Such a page, and every role nobody saved, signs in through the form exactly as before. auth.spec.ts, profile.spec.ts
-// and users.spec.ts keep their own form sign-in: signing in, and what a password change does to it, is what they test.
+// Such a page, and every role nobody saved, signs in through the form exactly as before. auth_wants_to_sign_in.spec.ts, profile_wants_to_edit.spec.ts
+// and user_root_team_wants_to_manage_users.spec.ts keep their own form sign-in: signing in, and what a password change does to it, is what they test.
 export async function signIn(page: Page, username: string, password: string): Promise<void> {
   const state = signInStatePath(username);
   const fresh = page.url() === "about:blank";
@@ -28,7 +28,7 @@ export async function signIn(page: Page, username: string, password: string): Pr
 
   // ⚠ A page already signed in (a second sign-in inside one test) renews that person's token on load (CheckAccess) and
   // writes the answer back: cleared before it lands, the old session is restored and /login redirects straight back
-  // into the app — the Username field never shows. Let it settle first, as users.spec.ts does. Seen under the CPU load
+  // into the app — the Username field never shows. Let it settle first, as user_root_team_wants_to_manage_users.spec.ts does. Seen under the CPU load
   // of five parallel workers (2026-11-14); a fresh page has no token, so nothing to wait for.
   if (!fresh) {
     await page.waitForLoadState("networkidle");

@@ -172,6 +172,9 @@ enum SupplierListScope {
   SUPPLIER_LIST_SCOPE_OWN = 1;
   // Every team's — the Discover Supplier page (discover-searches-every-teams-suppliers).
   SUPPLIER_LIST_SCOPE_EVERY_TEAM = 2;
+  // Every team's EXCEPT the caller's (the request's team_id) — the restock form's supplier popup, its Other Supplier
+  // tab (the-supplier-popup-has-my-supplier-and-other-supplier-tabs); its My Supplier tab reads OWN.
+  SUPPLIER_LIST_SCOPE_OTHER_TEAMS = 3;
 }
 
 message SupplierListFilter {

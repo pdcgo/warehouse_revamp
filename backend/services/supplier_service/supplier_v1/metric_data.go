@@ -9,6 +9,7 @@ import (
 
 	analytic_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/analytic_base/v1"
 	supplierv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/supplier/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
 	"github.com/pdcgo/warehouse_revamp/backend/services/supplier_service/supplier_service_models"
 )
 
@@ -16,7 +17,8 @@ import (
 // headline: the same figures over the whole scope (the-headline-is-the-metric-grouped-by-summary).
 //
 //   - The filters scope the numbers, never the keys (the-fill-step-scopes-its-numbers-by-the-filters): every asked key
-//     comes back, one with nothing in the scope all zero — never missing (the-rows-are-the-keys-step-one-sends).
+//     comes back, one with nothing in the scope all zero — never missing (the-rows-are-the-keys-step-one-sends). An
+//     asked 0 matches nothing (the-headline-is-the-sum-of-its-rows, owner 2026-11-30): it comes back all zero.
 //   - A period's key is its first day — the Monday of a week, the 1st of a month, 1 January.
 //   - One answer per asked metric (one-call-answers-every-asked-metric); this service has one.
 //
@@ -125,7 +127,11 @@ func (s *Service) supplierMetricData(
 		items[id] = metricToProto(supplier_service_models.SupplierFigureSums{})
 	}
 
-	if len(ids) > 0 {
+	// An asked 0 is looked up nowhere (san_metric.IDsToFill): no supplier or product is keyed 0, so key 0 comes back all
+	// zero — never a row the report might hold under 0.
+	lookup := san_metric.IDsToFill(ids)
+
+	if len(lookup) > 0 {
 		type row struct {
 			Key uint64
 			supplier_service_models.SupplierFigureSums
@@ -143,7 +149,7 @@ func (s *Service) supplierMetricData(
 			var rows []row
 
 			err = read.from.
-				Where(group.key+" IN ?", ids).
+				Where(group.key+" IN ?", lookup).
 				Select(group.key + " AS key, " + read.sums).
 				Group(group.key).
 				Scan(&rows).

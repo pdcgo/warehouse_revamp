@@ -36,9 +36,6 @@ import { formatRupiahNumber } from "../../../lib/money";
 import { POST, blockTextOf, decidedTextOf, isWithdrawn, orderPathOf } from "./found";
 import { FoundRequestStatusBadge } from "./FoundRequestStatusBadge";
 
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 export interface FoundRequestDetailProps {
   /** The request to read; null = shut. */
   request: FoundRequest | null;
@@ -178,7 +175,7 @@ function Body({
           </Table.Header>
           <Table.Body>
             {r.lines.map((l, i) => (
-              <Table.Row key={i} css={LIGHTS_UP} data-testid={`found-detail-line-${i}`}>
+              <Table.Row key={i} data-testid={`found-detail-line-${i}`}>
                 <Table.Cell>
                   <Badge colorPalette={POST[l.type].color}>{t(POST[l.type].key)}</Badge>
                 </Table.Cell>

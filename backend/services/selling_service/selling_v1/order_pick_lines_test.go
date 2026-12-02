@@ -110,7 +110,7 @@ func TestOrderPickLines_EachOrderWithItsLinesInTheAskedOrder(t *testing.T) {
 		lines: []selling_service_models.OrderItem{{ProductID: 301, ProductCode: "KPH-M", Name: "Kaos Polos Hitam — M", Quantity: 1}},
 	})
 	noTake, _ := insertPickOrder(t, db, pickOrder{
-		warehouse: testWarehouse, status: "picked", ref: "SP-103",
+		warehouse: testWarehouse, status: "packed", ref: "SP-103",
 		lines: []selling_service_models.OrderItem{{ProductID: 302, ProductCode: "KPP-L", Name: "Kaos Polos Putih — L", Quantity: 3}},
 	})
 
@@ -139,9 +139,9 @@ func TestOrderPickLines_EachOrderWithItsLinesInTheAskedOrder(t *testing.T) {
 		t.Fatalf("order %d = %+v, want take 70102 with Kaos ×1", second, got[0])
 	}
 
-	if got[2].GetTransactionId() != 0 || got[2].GetStatus() != sellingv1.OrderStatus_ORDER_STATUS_PICKED ||
+	if got[2].GetTransactionId() != 0 || got[2].GetStatus() != sellingv1.OrderStatus_ORDER_STATUS_PACKED ||
 		len(got[2].GetLines()) != 1 || got[2].GetLines()[0].GetQuantity() != 3 {
-		t.Fatalf("order %d = %+v, want no take, picked, Kaos Putih ×3", noTake, got[2])
+		t.Fatalf("order %d = %+v, want no take, packed, Kaos Putih ×3", noTake, got[2])
 	}
 }
 

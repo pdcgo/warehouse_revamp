@@ -20,6 +20,9 @@ func InitializeApp() (*App, error) {
 		NewSigner,
 		NewRoleResolver,
 
+		// Biteship's tracking client, from the config's `biteship` (nil with no key) — see shipment_v1/tracker.go.
+		wire.FieldsOf(new(*Config), "Biteship"),
+		shipment_v1.NewTracker,
 		shipment_v1.NewService,
 
 		NewServeMux,

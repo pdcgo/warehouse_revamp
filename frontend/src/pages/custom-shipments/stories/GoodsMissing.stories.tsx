@@ -7,6 +7,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { PHONE, SELLING_META, sellingAt, warehouseAt } from "../../../features/customShipment/storyKit";
 import { seedGoodsMissing } from "../../../features/customShipment/goodsMissingStoryKit";
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
+import { rightClickRow } from "../../../components/chrome/rowMenuStory";
 
 // *BARANG TIDAK KETEMU* — backlog #88 P6, `missing-goods-leave-a-note-on-the-custom-shipment`, LIVE: the LISTS.
 // Toko Melati (12) on its *Kirim Paket* list, the warehouse's notes seeded into the stub (goodsMissingStoryKit — on 801
@@ -58,8 +59,9 @@ export const Default: Story = {
     const badge = canvas.getByTestId("custom-shipment-goods-missing-801");
     await expect(Math.abs(status.getBoundingClientRect().top - badge.getBoundingClientRect().top)).toBeLessThan(4);
     await expect(canvas.queryByTestId("custom-shipment-goods-missing-806")).toBeNull();
-    // Batalkan is still the team's, on the row's ⋯.
-    await expect(canvas.getByTestId("custom-shipment-actions-801")).toBeVisible();
+    // Batalkan is still the team's, in the row's right-click menu (#207).
+    const { menu } = await rightClickRow(canvas.getByTestId("custom-shipment-row-801"), "custom-shipment-row-menu-801");
+    await expect(within(menu).getByTestId("custom-shipment-action-cancel-801")).toBeVisible();
   },
 };
 

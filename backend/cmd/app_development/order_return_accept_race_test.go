@@ -86,7 +86,7 @@ func TestRace_OrderReturnAccept_OneReturnTransaction(t *testing.T) {
 
 		for _, to := range []sellingv1.OrderStatus{
 			sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
-			sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+			sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 			sellingv1.OrderStatus_ORDER_STATUS_SHIPPING,
 		} {
 			raceMoveTo(t, svc, ocWarehouse, orderID, to)

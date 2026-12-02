@@ -35,6 +35,7 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [an-orders-resi-links-to-the-couriers-tracking-page](#an-orders-resi-links-to-the-couriers-tracking-page) | for now an order's resi links to its courier's own tracking page; an aggregator showing the tracking on the order comes later |
 | [the-tracking-link-prototype-is-accepted](#the-tracking-link-prototype-is-accepted) | the resi tracking-link design is accepted, the list's ↗ included |
 | [a-tracking-link-must-carry-the-resi](#a-tracking-link-must-carry-the-resi) | a courier's tracking link must carry {resi}; one without it is refused |
+| [an-orders-tracking-is-read-through-biteship](#an-orders-tracking-is-read-through-biteship) | the later A arrives: Biteship reads a resi's tracking through `backend/pkgs/san_biteship`; shipment keeps the last answer; the order shows status + history beside the link — it reports, it moves no status |
 
 ---
 
@@ -113,6 +114,8 @@ flowchart LR
 
 **The verdict.** Tracking belongs to shipment, and is not designed in this pass. The question of whether
 tracking **moves** an order's status or only **reports** it waits with it.
+
+🔄 *(2026-12-02)* Tracking is designed now as a READ — [an-orders-tracking-is-read-through-biteship](#an-orders-tracking-is-read-through-biteship): it reports a resi's status and history; the order's status does not move from it. Whether it ever moves it stays open.
 
 ---
 
@@ -743,6 +746,8 @@ update, reported in the clarify's [the-channel-list-names-three](./context_clari
 
 ✅ **Built 2026-11-20** (backlog #103) — the **Now** verdict: an order's resi links to its courier's own tracking page, one link per channel kept by root (`ShipmentChannel.tracking_url`, shipment `00003`, no backfill — every courier starts with none); the app still reads no tracking itself, so [tracking-is-deferred](#tracking-is-deferred)'s open point stays open. The screens are [the-tracking-link-prototype-is-accepted](#the-tracking-link-prototype-is-accepted)'s. Flow: [rpc.md](../../services/shipment_service/rpc.md#shipmentchannelcreate--shipmentchannelupdate--the-tracking-link).
 
+🔄 *(2026-12-02)* **The Later: A arrives.** Owner: *"can in pkgs we have san_biteship, and implementing check tracking ?"* → [an-orders-tracking-is-read-through-biteship](#an-orders-tracking-is-read-through-biteship): the aggregator is Biteship; the link stays beside the tracking. ⛔ Not built — backlog #228, #229.
+
 ---
 
 ## the-tracking-link-prototype-is-accepted
@@ -770,3 +775,36 @@ update, reported in the clarify's [the-channel-list-names-three](./context_clari
 ⚠ Not built (backlog #103).
 
 ✅ **Built 2026-11-20** (backlog #103) — refused on the form (*Link harus memuat {resi}, di tempat nomor resi*, Simpan off) and by the server (`InvalidArgument` *the tracking link must hold {resi} where the resi goes*, on create and update), and by the table's CHECK `shipment_channels_tracking_url_shape`. Pinned by `TestShipmentChannelTrackingLink_RefusesEachForItsOwnReason` and the `Refuses a link without {resi}` story.
+
+---
+
+## an-orders-tracking-is-read-through-biteship
+
+> Owner (Heri), in chat (2026-12-02, `revamp_dev` desktop chat): *"can in pkgs we have san_biteship, and implementing check tracking ?"* — his own instruction: the **Later: A** of [an-orders-resi-links-to-the-couriers-tracking-page](#an-orders-resi-links-to-the-couriers-tracking-page) (*"later we add A, but now B"*, 2026-11-20) arrives, with the aggregator named.
+
+**The verdict.** The tracking aggregator is **Biteship** — its public tracking (`GET /v1/trackings/:waybill_id/couriers/:courier_code`) reads any resi from any source, one paid lookup each (Rp10 a request on the free plan; a monthly quota on the paid ones). A new package `backend/pkgs/san_biteship` is the only code that talks to it. Shipment owns the read ([tracking-is-deferred](#tracking-is-deferred)) and keeps the last answer per courier + resi, so a repeat view costs no lookup; the order shows the latest status and its history, the #103 link staying beside it. Tracking **reports** only — the order's status never moves from it, so [tracking-is-deferred](#tracking-is-deferred)'s open point stays open.
+
+```mermaid
+flowchart LR
+  P["order page opens"] --> R["ShipmentTrackingGet: channel id + resi"]
+  R --> K{"kept copy under 30 min, or a final status?"}
+  K -->|"yes"| A["answer the kept copy - no lookup"]
+  K -->|"no"| B["san_biteship: GET /v1/trackings/resi/couriers/code"]
+  B --> S["keep it in shipment_trackings"] --> A2["answer: status + history"]
+```
+
+| point | ⚠ my spec |
+| --- | --- |
+| the package | `backend/pkgs/san_biteship`, inside this repo (a package of the root module, like `san_config`) — no own repo; `New(apiKey, opts…)` + `PublicTracking(ctx, waybill, courierCode)`; typed statuses; named errors (no key, refused key, resi not found, any other API error with its code and message); no retry, goroutine or timer — the caller decides; README, `doc.go`, a compiled `example_test.go`; tested against a fake server only — no test calls Biteship |
+| the key | `biteship.api_key` in the app config (config.yaml / env `BITESHIP_API_KEY`) and `biteship.base_url` (default `https://api.biteship.com`; a test or the e2e backend points it at a fake). Never committed — the repo is public. No key → the read answers *not configured*, makes no call, and nothing else changes |
+| which courier | a channel gains `biteship_courier_code` (`''` = Biteship cannot track it; that courier's orders keep the link only), seeded by a shipment migration: `jne`→jne, `jnt`→jnt, `sicepat`→sicepat, `anteraja`→anteraja, `idexpress`→idexpress, `pos`→pos, `jntcargo`→jntcargo, `gosend`→gojek, `grabexpress`→grab; `spx`, `lex` → `''` (not on Biteship's courier list). Root keeps it, like the tracking link ([only-root-manages-channels](#only-root-manages-channels)); its field on *Channel Pengiriman* comes with the screens |
+| the read | `ShipmentTrackingGet` (channel id + resi) on shipment → a state (*tracked*, *courier not trackable*, *not configured*, *resi not found yet*, *lookup failed*), the latest status, the history newest first (time, status, note), Biteship's courier link, and when it was read. Signed-in users only — a lookup costs money (the channel reads stay public) |
+| what is kept | one row per courier code + resi (trimmed, case kept) in a new `shipment_trackings`: the last answer and when it was read. A copy read in the last 30 minutes answers without a lookup; a final status (delivered, returned, cancelled, disposed) is never looked up again; a failed lookup answers the kept copy, if any, as *lookup failed*. No lock is held across the call — two opens at the same second may both pay; one row stays |
+| which records | orders only (the decision's scope). Restock, custom-shipment and return resis can call the same read later — not in this build |
+| the screens | the seller's and the warehouse's order pages, beside the resi and its ↗ link; *Channel Pengiriman*'s courier-code field. Drawn first — mock → the owner's accept → Storybook prototype → live |
+
+*(Not asked — the build's defaults)*: the 30-minute window, a 10 s timeout per lookup, Biteship's statuses read in Indonesian words on the screens.
+
+⛔ Not built — backlog #228 (the package + shipment's read), #229 (the screens).
+
+✅ **Built 2026-12-02** (backlog #228) — the package and shipment's read, no screen yet: `backend/pkgs/san_biteship` (`New` + `WithBaseURL` / `WithHTTPClient`, `PublicTracking` — one request, no retry; typed `Status` with `Final()`; `ErrNoAPIKey` / `ErrUnauthorized` / `ErrNotFound` / `*APIError`; tested against a fake server only); the config's `biteship.api_key` / `biteship.base_url` (env `BITESHIP_API_KEY` / `BITESHIP_BASE_URL`) in both servers — no key, no client, and the read answers *not configured*; `ShipmentChannel.biteship_courier_code` seeded by shipment `00004` as the *which courier* row says (deleted channels too), root only on create and update (absent leaves it, `""` clears it); `ShipmentTrackingGet` (`ShipmentTrackingService`, any signed-in user) answers *tracked*, *not trackable*, *not configured*, *not found* or *lookup failed*, keeping one row per courier code + resi in `shipment_trackings` (30 minutes, a final status for good, an upsert, no lock across the lookup). Where Biteship's docs are silent the build maps a not-found from its code `40003003` or HTTP 404. The screens are #229. Flow: [rpc.md](../../services/shipment_service/rpc.md#shipmenttrackingget--a-resis-tracking-through-biteship).

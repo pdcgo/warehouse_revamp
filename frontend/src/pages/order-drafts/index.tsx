@@ -9,16 +9,15 @@ import {
   Flex,
   Heading,
   Icon,
-  IconButton,
-  Menu,
-  Portal,
   Stack,
   Table,
   Text,
 } from "@chakra-ui/react";
-import { Eye, FilePen, MoreHorizontal, Trash2 } from "lucide-react";
+import { FilePen, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
+import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { Pagination } from "../../components/chrome/Pagination";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
@@ -257,6 +256,7 @@ export function OrderDraftsPage() {
                   <Table.ColumnHeader>{t("orderDrafts.created")}</Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orderDrafts.updated")}</Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orderDrafts.lines")}</Table.ColumnHeader>
+                  {/* No row has a button (#208): the column holds each row's ⋯, the one way into its menu. */}
                   <Table.ColumnHeader textAlign="end">{t("orders.actions")}</Table.ColumnHeader>
                 </Table.Row>
               </Table.Header>
@@ -265,12 +265,28 @@ export function OrderDraftsPage() {
                 {drafts.map((d) => {
                   const gaps = draftGaps(d);
                   const author = personName(actors.data?.get(d.authorUserId.toString()));
+                  // THE ROW'S MENU (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click):
+                  // no button — a draft has no status steps — and *Lihat Detail* left it, since the row's click opens the
+                  // draft. What remains is *Hapus Draf Pesanan*, risky, red; it asks first in the page's own dialog. The
+                  // row's ⋯ opens it (a dropdown on a desktop, a sheet on a phone); a right-click opens nothing of ours.
+                  const menuTitle = t("orderDrafts.rowMenuTitle", { ref: d.externalId || `#${d.id}` });
+                  const menuItems: RowMenuItem[] = writable
+                    ? [
+                        {
+                          id: "delete",
+                          label: t("orderDrafts.deleteOneTitle"),
+                          icon: Trash2,
+                          danger: true,
+                          testId: `draft-delete-${d.id}`,
+                          onSelect: () => setDeleting(d),
+                        },
+                      ]
+                    : [];
 
-                  return (
+                  const row = (
                     <Table.Row
                       key={d.id.toString()}
                       cursor={writable ? "pointer" : undefined}
-                      _hover={{ bg: "bg.muted" }}
                       data-testid={`draft-row-${d.id}`}
                       onClick={writable ? () => navigate(`/orders/new?draft=${d.id}`) : undefined}
                     >
@@ -342,47 +358,28 @@ export function OrderDraftsPage() {
                         <Text data-testid={`draft-lines-${d.id}`}>{d.itemCount}</Text>
                       </Table.Cell>
 
-                      <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                        {writable && (
-                        <Menu.Root>
-                          <Menu.Trigger asChild>
-                            <IconButton
-                              size="xs"
-                              variant="ghost"
-                              aria-label={t("orders.actions")}
-                              data-testid={`draft-actions-${d.id}`}
-                            >
-                              <Icon as={MoreHorizontal} boxSize="4" />
-                            </IconButton>
-                          </Menu.Trigger>
-
-                          <Portal>
-                            <Menu.Positioner>
-                              <Menu.Content>
-                                <Menu.Item
-                                  value="open"
-                                  data-testid={`draft-open-${d.id}`}
-                                  onClick={() => navigate(`/orders/new?draft=${d.id}`)}
-                                >
-                                  <Icon as={Eye} boxSize="4" />
-                                  {t("orders.viewDetail")}
-                                </Menu.Item>
-                                <Menu.Item
-                                  value="delete"
-                                  color="fg.error"
-                                  data-testid={`draft-delete-${d.id}`}
-                                  onClick={() => setDeleting(d)}
-                                >
-                                  <Icon as={Trash2} boxSize="4" />
-                                  {t("orderDrafts.deleteOneTitle")}
-                                </Menu.Item>
-                              </Menu.Content>
-                            </Menu.Positioner>
-                          </Portal>
-                        </Menu.Root>
+                      <Table.Cell textAlign="end">
+                        {isMobile ? (
+                          <RowMenuButton
+                            title={menuTitle}
+                            items={menuItems}
+                            label={t("orders.actions")}
+                            testId={`draft-actions-${d.id}`}
+                            menuTestId={`draft-menu-${d.id}`}
+                          />
+                        ) : (
+                          <RowMenuDots label={t("orders.actions")} testId={`draft-actions-${d.id}`} />
                         )}
                       </Table.Cell>
                     </Table.Row>
+                  );
+
+                  return isMobile ? (
+                    row
+                  ) : (
+                    <RowMenu key={d.id.toString()} title={menuTitle} items={menuItems} testId={`draft-menu-${d.id}`}>
+                      {row}
+                    </RowMenu>
                   );
                 })}
               </Table.Body>

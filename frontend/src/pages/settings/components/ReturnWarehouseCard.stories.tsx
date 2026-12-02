@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { teams } from "../../../../.storybook/fixtures";
 import { returnWarehouseOf } from "../../../../.storybook/returnConfigurationStub";
 import { ReturnWarehouseCard } from "./ReturnWarehouseCard";
+import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 
 // THE RETURN WAREHOUSE CARD on Settings (the-return-warehouse-lives-in-team-return-configurations) — where a
 // selling team's returned parcels are received. It is the editor the create check waits on
@@ -19,6 +20,8 @@ const meta = {
   title: "Pages/Settings/ReturnWarehouseCard",
   component: ReturnWarehouseCard,
   args: { teamId: MELATI, canEdit: true },
+  // Every section starts open: forget a fold another story left in the browser (settings-sections-start-open-and-remember-a-fold).
+  beforeEach: () => localStorage.removeItem(SETTINGS_FOLDED_KEY),
 } satisfies Meta<typeof ReturnWarehouseCard>;
 
 export default meta;

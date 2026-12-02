@@ -130,8 +130,10 @@ export default async function globalSetup(): Promise<void> {
   // The order form's AddressPicker needs regions to be pickable at all, but making every e2e run load
   // the whole country would cost seconds and couple the suite to upstream reference data. Five rows
   // prove the cascade and the snapshot; the loader is the same one production uses.
+  // Since #153 region_service's 00003 migration seeds the whole country (91,599 rows), so `--replace` empties
+  // `regions` first — without it a region search / the order form's one-exact-match pre-fill finds several.
   run(
-    `go run ../tools/san region load-seed --file ../frontend/e2e/fixtures/regions.csv --dsn "${TEST_DSN}"`,
+    `go run ../tools/san region load-seed --file ../frontend/e2e/fixtures/regions.csv --replace --dsn "${TEST_DSN}"`,
   );
 
   // The migration creates root with an EMPTY password, which bcrypt can never match. Without this
@@ -139,6 +141,6 @@ export default async function globalSetup(): Promise<void> {
   run(`go run ../tools/san seed root --password ${ROOT_PASSWORD} --dsn "${TEST_DSN}"`);
 
   // Sign in ONCE per role and save it (Playwright storageState) — specs reuse it instead of typing the form in every
-  // test (e2e/session.ts). auth.spec.ts still types it: signing in is what it tests.
+  // test (e2e/session.ts). auth_wants_to_sign_in.spec.ts still types it: signing in is what it tests.
   await saveSignIns();
 }

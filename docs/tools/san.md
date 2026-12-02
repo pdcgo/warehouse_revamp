@@ -970,7 +970,7 @@ exit 124 every time and could never turn green; `full` had 24 h, a guess.
 
 | kind | the cap there |
 | --- | --- |
-| `smoke` | 30 min 20 s, as since #154: its own 10 min budget + the template (20 s) + a cold first run — the least cap of every kind |
+| `smoke` | 30 min 45 s: its own 10 min budget + the template (45 s — [measured](#parallel-workers---workers-n) for #170; 30 min 20 s from #154 until then) + a cold first run — the least cap of every kind |
 | `affected --run` | its batches' caps added up — they run one after another on the runner's one seat, each under its own ([the caps](#the-batches-and-their-caps)) — + the template + the HTML report's merge (10 min) + a cold first run + the margin |
 | `full` | go test's 30 min and Storybook's 20 min (the parts it runs) + the template + the SLOWEST worker's batch caps added up (the workers run at once) + the merge + a cold first run + the margin |
 | `accept-run <stamp>` | 10 min for each story file re-run + each load-failed batch's fresh batches under that batch's cap + the merge + a cold first run + the margin; with the hidden `--there` (no plan made here) the old 3 h |
@@ -984,12 +984,12 @@ backend/services/inventory_service/db_migrations/00066_supplier_sold_totals.sql`
 
 ```
 (development.yaml e2e_test.type ssh: a real run goes to pdc@192.168.1.100:22, on the commit — these batches one after another
- on its one seat; capped there at 13h8m38s = 11h28m25s 35 batches' caps one after another + 20s the template + 10m0s the HTML report's merge + 20m0s a cold npm ci and Go build + 1h9m53s margin, a tenth, at least 10m)
+ on its one seat; capped there at 13h9m5s = 11h28m25s 35 batches' caps one after another + 45s the template + 10m0s the HTML report's merge + 20m0s a cold npm ci and Go build + 1h9m55s margin, a tenth, at least 10m)
 ```
 
-and `full --dry-run` on the owner's 6 workers there: `capped there at 3h48m52s = 30m0s go test's cap + 20m0s Storybook's
-cap + 20s the template + 2h9m33s w2's 7 batch caps (the most of 6 workers) + 10m0s the HTML report's merge + 20m0s a
-cold npm ci and Go build + 18m59s margin, a tenth, at least 10m`.
+and `full --dry-run` on the owner's 6 workers there: `capped there at 3h49m20s = 30m0s go test's cap + 20m0s Storybook's
+cap + 45s the template + 2h9m33s w2's 7 batch caps (the most of 6 workers) + 10m0s the HTML report's merge + 20m0s a
+cold npm ci and Go build + 19m2s margin, a tenth, at least 10m`.
 
 **The plan there reads the very spec times a plan here reads.** `full` and `affected --run` send every `run.json` of
 this checkout that holds the newest recorded time of some spec (an e2e timed on at most 3 workers — the runs
@@ -1323,8 +1323,12 @@ killed; 8080/8081/5174/5175 are never used. The dev servers and the dev database
 **The template.** `warehouse_test_tpl` is made once per run with the steps `e2e/global-setup.ts` takes — `db
 reset-test`, `migrate up-all` (the same service order — region_service's `00003` inserts the whole country), `region
 load-seed --replace` of `e2e/fixtures/regions.csv` (the country out, its five rows in), `seed root` with the password
-read from `global-setup.ts` — about 20 s (the regions' migration added ~6 s, 2026-11-30); then every batch of every worker clones it instead of
-migrating. It is dropped at the end.
+read from `global-setup.ts`; then every batch of every worker clones it instead of migrating. It is dropped at the end.
+It costs **45 s** in the plan (`templateCost`) — measured for backlog #170 on 2026-11-30, three runs each: 30–37 s in a
+run's fresh copy (a new folder per run, where the first `go run` compiles the main module, 18–22 s), 11–13 s on the live
+tree (`--isolated`), region_service's `00003` taking ~4.5 s of either; on the e2e PC 8 s (the copy there sits at one
+path and its Go cache stays, so nothing compiles) — so the figure measured here covers that PC. Before #170 it was
+20 s, from 15 s measured on 2026-11-14.
 
 **Sharing out** (N > 1). The specs are placed **longest first**, each on the worker with the least work so far (LPT), by the
 per-spec times the newest recorded full runs hold (`e2e_report/runs/*/run.json`), else an old `summary.txt`
@@ -1385,7 +1389,7 @@ full run — the plan
   3 e2e        76 specs on ONE worker
                ONE worker with its OWN database (a clone of warehouse_test_tpl), API and UI ports and events project — nothing the live tree's runs use (warehouse_test, :8081/:5175);
                name order, batches of up to 6 specs, orders.spec.ts alone, the restock family (restock*.spec.ts) together; each on a fresh clone, capped at 3× its estimate, at least 9m50s (restock 25m0s)
-       tpl  warehouse_test_tpl — migrated + seeded once (db reset-test, migrate up-all, region load-seed, seed root), about 20s
+       tpl  warehouse_test_tpl — migrated + seeded once (db reset-test, migrate up-all, region load-seed, seed root), about 45s
        w1  db warehouse_test_w1 · API :8181 · UI :5181 · events warehouse-e2e-w1 · 76 specs in 14 batches · about 62 min
            b1  a_warehouse_picker_needs_no_two_letters.spec.ts (6s) auth.spec.ts (19s) bundles.spec.ts (18s) expenses.spec.ts (19s) finance_metrics.spec.ts (11s) financial_accounts.spec.ts (42s)  · about 116s · cap 9m50s
            b2  found_requests.spec.ts (29s) inventory.spec.ts (4s) language.spec.ts (4s) liability.spec.ts (19s) opname_sessions.spec.ts (23s) order_drafts.spec.ts (20s)  · about 98s · cap 9m50s
@@ -2818,7 +2822,7 @@ built from, one event per move — and every figure is the order's own frozen on
 | the timeline row INTO `cancel` | `order-cancelled:<order>` | `cancelled` +1 … — and `warehouse_fee` −1, −the fee |
 | a timeline row INTO `return` / `lost` | `order-status-changed:<timeline row>` | `return_created` / `lost_created` |
 | the timeline row INTO `return_completed` | `order-return-accepted:<order>` | `return_arrived` |
-| a timeline row INTO `processed` · `pending` (after the placement's own row) · `picked` · `shipping` · `shipped` · `problem` · `completed` | `order-status-changed:<timeline row>` | Order status moves: `moves_confirmed` · `moves_back_to_pending` · `moves_picked` · `moves_handed_over` · `moves_shipped` · `moves_problem` · `moves_completed` +1, no money — a row into `completed` whose previous status row is `problem` (a resolve) also `moves_disputes_resolved` +1, from the same event |
+| a timeline row INTO `processed` · `pending` (after the placement's own row) · `packed` · `shipping` · `shipped` · `problem` · `completed` | `order-status-changed:<timeline row>` | Order status moves: `moves_confirmed` · `moves_back_to_pending` · `moves_packed` · `moves_handed_over` · `moves_shipped` · `moves_problem` · `moves_completed` +1, no money — a row into `completed` whose previous status row is `problem` (a resolve) also `moves_disputes_resolved` +1, from the same event |
 
 ### A supplier's figures — `supplier-restock-daily` · `supplier-sale-daily`
 
@@ -3943,7 +3947,7 @@ STABLE_COMMIT=<sha> go run ./tools/san pipeline run ./pipeline/stable.yaml    # 
 | `frontend` | `node_modules` = a junction to the live `frontend/node_modules` when the commit's `package-lock.json` is the live one, else `npm ci`; `npm run build` with `VITE_API_URL=same-origin` (the screens call the server that loaded them); the junction is taken away; `dist/` is copied into the export's `backend/cmd/app_development/stable/web/` |
 | `build` | from the export's root: `go build -tags stable -trimpath -ldflags "-X …/stable.Commit=<sha>" -o bin/stable/app_development.new.exe ./backend/cmd/app_development`, and the commit's own `san.exe` |
 | `events` | `san pubsub ensure --project warehouse-stable --emulator --push-base-url http://host.docker.internal:8095` — its own topics and push subscriptions; idempotent, not a migration |
-| `swap` | writes `bin/stable/stable.env`, then [`pipeline/stable/swap.ps1`](../../pipeline/stable/swap.ps1): refuses when another program holds the port; stops the running stable exe — **only** the process whose image is `bin\stable\app_development.exe`, by `app.pid` and then by that path; moves it (and its `COMMIT`) into `bin/stable/prev/`; puts the new one in place; starts it **detached** through `start.cmd` |
+| `swap` | writes `bin/stable/config.yaml`, the exe's settings ([`pipeline/stable/write_config.sh`](../../pipeline/stable/write_config.sh), below), then [`pipeline/stable/swap.ps1`](../../pipeline/stable/swap.ps1): refuses when another program holds the port; stops the running stable exe — **only** the process whose image is `bin\stable\app_development.exe`, by `app.pid` and then by that path; moves it (and its `COMMIT`) into `bin/stable/prev/`; puts the new one in place; writes `start.cmd`, which **sets nothing**, and removes a `stable.env` an older run left; starts it **detached** through `start.cmd` |
 | `health` | waits for `GET /healthz` to answer `{"commit":"<sha>"}` and prints the URL — or the end of `app.log` |
 
 **Settings** — each can be set by the caller:
@@ -3955,11 +3959,32 @@ STABLE_COMMIT=<sha> go run ./tools/san pipeline run ./pipeline/stable.yaml    # 
 | `STABLE_DATABASE` | `warehouse_stable` | on the docker-compose Postgres (`POSTGRES_HOST`/`PORT`/`USER`/`PASSWORD`, san's defaults); `postgres` and `warehouse_test*` are refused |
 | `STABLE_PUBSUB_PROJECT` | `warehouse-stable` | its own emulator project, pushing to its own port: no dev event reaches it, none of its reaches the dev server |
 
-The exe runs with `ADDR=localhost:8095`, its own `DATABASE_URL`, `ALLOWED_ORIGINS` / `INTERNAL_BASE_URL` /
-`PUBLIC_URL` / `APP_URL` = `http://localhost:8095`, `DOCUMENT_BASE_URL=http://localhost:8095/local-storage`,
-`DOCUMENT_STORAGE_DIR=bin\stable\data\documents`, `PUBSUB_PROJECT=warehouse-stable`, and `REDIS_ADDR` empty — the
-in-process cache, so no keyspace is shared with dev. JWT and document secrets are the dev defaults (local only; the
-browser keeps the stable app's sign-in apart from dev's — another origin).
+**Its settings are `bin/stable/config.yaml`, not environment variables**
+([🔄 2026-11-30](../technical/development/workflow_decision.md#a-stable-build-is-app-development-exe-in-bin)). The swap
+step writes it on every run ([`pipeline/stable/write_config.sh`](../../pipeline/stable/write_config.sh) — each value a
+single-quoted YAML scalar, so a password holding `#`, `:`, `'` or `\` reads back as given). The stable exe
+(`-tags stable`) reads it from **its own folder** — found by the exe's path, whatever folder it is started from — and
+**nothing else**: a window's `ADDR`, `DATABASE_URL`, `PUBSUB_EMULATOR_HOST` … are never read. The keys are the `yaml:`
+tags of [`Config`](../../backend/cmd/app_development/config.go):
+
+| key | value | |
+| --- | --- | --- |
+| `addr` | `localhost:8095` | the API, `/mcp`, the documents and the screens |
+| `database_url` | the stable database's DSN | `dbname=warehouse_stable` |
+| `allowed_origins` | `[http://localhost:8095]` | a list |
+| `internal_base_url` · `public_url` · `app_url` | `http://localhost:8095` | |
+| `document_base_url` | `http://localhost:8095/local-storage` | |
+| `document_storage_dir` | `…\bin\stable\data\documents` | a full Windows path |
+| `pubsub_project` | `warehouse-stable` | |
+| `pubsub_emulator_host` | `localhost:8085` | the pipeline's `PUBSUB_EMULATOR_HOST`, else the emulator's port. Handed to the Pub/Sub client as its connection, so a shell's `PUBSUB_EMULATOR_HOST` changes nothing |
+| `redis_addr` | empty | the in-process cache, so no keyspace is shared with dev |
+
+Every key but `redis_addr` is **required**: a `config.yaml` missing, unreadable or leaving one out stops the exe at start,
+with the file's path (and the key) in `app.log` — never a fall back to the dev defaults, which are the dev server's port,
+database and project. JWT and document secrets are not in it: the dev defaults (local only; the browser keeps the
+stable app's sign-in apart from dev's — another origin). A hand edit of `config.yaml` holds until the next pipeline run,
+which writes it again — restart the exe to read it. The **dev** build is unchanged: its defaults, then `./config.yaml`
+when there is one, then the environment.
 
 **The first time**, by hand — the pipeline prints the same when the database is missing:
 
@@ -3977,12 +4002,24 @@ preflight stops with `go run ./tools/san migrate up-all --dsn …` to run first.
 
 **What it leaves in `bin/stable/`** (gitignored): `app_development.exe` running detached (it outlives the pipeline run
 — a step's own processes are stopped when the step ends, so the launcher is started through WMI, outside them),
-`COMMIT`, `app.pid`, `app.log` (appended, a `---- <time> start commit <sha>` line per start), `stable.env` +
+`COMMIT`, `app.pid`, `app.log` (appended, a `---- <time> start commit <sha>` line per start), `config.yaml` +
 `start.cmd`, `data/documents/`, `prev/` (the exe it replaced, with its `COMMIT`) and `.build/<sha>/` (the export).
 
 - **Stop it:** `taskkill /PID <the number in bin\stable\app.pid> /F`.
 - **Roll back:** stop it, `move /Y bin\stable\prev\app_development.exe bin\stable\app_development.exe`, then
-  `bin\stable\start.cmd` (it runs in that window).
+  `bin\stable\start.cmd` (it runs in that window). The exe in `prev\` reads the same `config.yaml`; one built before
+  2026-11-30 reads it too, as the `./config.yaml` of the folder `start.cmd` moves into — but lets that window's
+  environment override it, as it always did.
+- **Start it by hand:** `bin\stable\start.cmd`. It sets no variable, and `setlocal` keeps its `cd` inside it, so the
+  window is left as it was: a `san dev run` there afterwards is the dev server on `:8080` and the dev database. (Before
+  2026-11-30 its `set` lines stayed in the window, and the next `san dev run` came up on `:8095` against
+  `warehouse_stable`.)
+- **Tests:** `go test ./backend/cmd/app_development/ -run 'TestTheStable|TestTheDevBuild|TestThePubsubClient|TestThePipelines'`
+  — both loaders, and `write_config.sh` run and read back into `Config`. The tag's own pick needs `-tags stable`, and
+  that build needs the `web/` folder only an export holds: hand it a stub through an overlay — `go test -tags stable
+  -overlay <a JSON mapping backend/cmd/app_development/stable/web/index.html to any file>
+  ./backend/cmd/app_development/stable/` (the same overlay lets `go vet -tags stable` and `go build -tags stable` run
+  in the live tree).
 - ⚠ **The emulator keeps topics in memory**: after Docker restarts, the stable exe publishes into nothing until the
   pipeline runs again (or `pubsub ensure --project warehouse-stable --emulator --push-base-url http://host.docker.internal:8095`).
 
@@ -4001,6 +4038,10 @@ preflight stops with `go run ./tools/san migrate up-all --dsn …` to run first.
 | `✗ … lacks N migration(s) that commit … carries` | (stable) `migrate up-all --dsn …` by hand, then run it again |
 | `port 8095 is held by …` | (stable) another program has the port — it is never stopped; free it or set `STABLE_PORT` |
 | `/healthz never answered commit …` | (stable) the new exe did not come up: the end of `app.log` is printed — roll back as above |
+| `the stable build reads its settings only from the config.yaml beside its exe … cannot find the file` | (stable, in `app.log`) no `config.yaml` beside the exe — the pipeline's swap step writes it; never copy in one that names the dev database |
+| `the stable build reads its settings only … config.yaml does not set <key>` | (stable, in `app.log`) a hand-edited `config.yaml` lost a key — every key of the table above but `redis_addr` is required; run the pipeline to write it again |
+| `✗ the stable setting <key> holds a line break …` | (stable) a `STABLE_*` / `POSTGRES_*` value holds a line break or another control character; `config.yaml` was not written |
+| `no …\config.yaml - the swap step writes it first` | (stable) `swap.ps1` was run without the step that writes `config.yaml` |
 
 ---
 
@@ -4090,8 +4131,8 @@ this document in the same commit.
 | [`frontend/e2e/smoke.txt`](../../frontend/e2e/smoke.txt) · [`affected.txt`](../../frontend/e2e/affected.txt) | the smoke set, and the finder's mapping |
 | [`deploy.go`](../../tools/san/deploy.go) | `deploy`: the deployable services, the plan, the preflight, the gcloud calls |
 | [`pipeline.go`](../../tools/san/pipeline.go) | `pipeline run`: the root, the file, `san_ops_pipeline`'s Load and Run, the run folder line, the exit code |
-| [`pipeline/stable.yaml`](../../pipeline/stable.yaml) · [`pipeline/stable/swap.ps1`](../../pipeline/stable/swap.ps1) | the stable build's pipeline, and its swap (stop, prev/, start detached) |
-| [`backend/cmd/app_development/stable`](../../backend/cmd/app_development/stable/) | the stable build's part of the server: the screens handler, `/healthz` with the commit, the `stable`-tagged embed |
+| [`pipeline/stable.yaml`](../../pipeline/stable.yaml) · [`pipeline/stable/swap.ps1`](../../pipeline/stable/swap.ps1) · [`pipeline/stable/write_config.sh`](../../pipeline/stable/write_config.sh) | the stable build's pipeline, its swap (stop, prev/, start detached through a `start.cmd` that sets nothing) and the writer of its `config.yaml` |
+| [`backend/cmd/app_development/stable`](../../backend/cmd/app_development/stable/) | the stable build's part of the server: the screens handler, `/healthz` with the commit, the `stable`-tagged embed, and where `Config` is read from (`config.go`: the `config.yaml` beside the exe alone with the tag, `./config.yaml` + the environment without) |
 | [`backend/cmd/shipment_service`](../../backend/cmd/shipment_service/) | the entry point `deploy` builds for shipment_service — its own Wire, config and chain |
 | [`.gcloudignore`](../../.gcloudignore) | what `deploy` uploads: `go.mod`, `go.sum`, `backend/` |
 | [`pkgs/san_dbtarget`](../../backend/pkgs/san_dbtarget/) | the Local/Production choice, shared with `cmd/tool` |

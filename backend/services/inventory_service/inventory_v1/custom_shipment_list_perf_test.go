@@ -93,45 +93,45 @@ func perfReshipBackground(t *testing.T, db *gorm.DB) {
 		`INSERT INTO restock_problem_items (restock_id, product_id, problem_type, count, note)
 		 SELECT ri.restock_id, ri.product_id, 'broken', 1 + (ri.restock_id / 10) % 3, 'pecah'
 		 FROM restock_items ri JOIN restocks r ON r.id = ri.restock_id
-		 WHERE r.note = 'perf-bg' AND r.id % 10 = 0 AND ri.product_id IN (100001, 100002)`,
+		 WHERE r.payment_type = 'perf-bg' AND r.id % 10 = 0 AND ri.product_id IN (100001, 100002)`,
 
 		// The rest of the platform: twenty more selling teams, 2 000 received restocks each over the same three years,
 		// one in ten with two broken lines — so a team's options are judged among every team's problem rows.
-		`INSERT INTO restocks (team_id, warehouse_id, status, finance_account_id, note, accepted_at)
+		`INSERT INTO restocks (team_id, warehouse_id, status, finance_account_id, payment_type, accepted_at)
 		 SELECT 10 + g % 20, 1 + g % 20, 'accepted', 7, 'perf-other', NOW() - (40000 - g) * INTERVAL '40 minutes'
 		 FROM generate_series(1, 40000) g`,
 
 		`INSERT INTO restock_items (restock_id, product_id, product_code, name, count, total, price_unit, received_count)
 		 SELECT r.id, 300000 + k, 'SKU-OT', 'other', 10, 10000, 1000, 10
-		 FROM restocks r CROSS JOIN generate_series(1, 5) k WHERE r.note = 'perf-other'`,
+		 FROM restocks r CROSS JOIN generate_series(1, 5) k WHERE r.payment_type = 'perf-other'`,
 
 		`INSERT INTO restock_problem_items (restock_id, product_id, problem_type, count, note)
 		 SELECT ri.restock_id, ri.product_id, 'broken', 2, 'pecah'
 		 FROM restock_items ri JOIN restocks r ON r.id = ri.restock_id
-		 WHERE r.note = 'perf-other' AND r.id % 10 = 0 AND ri.product_id IN (300001, 300002)`,
+		 WHERE r.payment_type = 'perf-other' AND r.id % 10 = 0 AND ri.product_id IN (300001, 300002)`,
 
 		// THE BUSY TEAM 50: 10 000 received restocks over three years (accepted_at written at insert, as Terima does),
 		// one in ten with two broken lines of 1–3 units; a third of those lines on a live reship of 1, a third on a
 		// cancelled one.
-		`INSERT INTO restocks (team_id, warehouse_id, status, finance_account_id, note, accepted_at)
+		`INSERT INTO restocks (team_id, warehouse_id, status, finance_account_id, payment_type, accepted_at)
 		 SELECT 50, 1 + g % 20, 'accepted', 7, 'perf-busy-50', NOW() - (10000 - g) * INTERVAL '150 minutes'
 		 FROM generate_series(1, 10000) g`,
 
 		`INSERT INTO restock_items (restock_id, product_id, product_code, name, count, total, price_unit, received_count)
 		 SELECT r.id, 400000 + k, 'SKU-50-' || k, 'Barang ' || k, 10, 10000, 1000, 10
-		 FROM restocks r CROSS JOIN generate_series(1, 5) k WHERE r.note = 'perf-busy-50'`,
+		 FROM restocks r CROSS JOIN generate_series(1, 5) k WHERE r.payment_type = 'perf-busy-50'`,
 
 		`INSERT INTO restock_problem_items (restock_id, product_id, problem_type, count, note)
 		 SELECT ri.restock_id, ri.product_id, 'broken', 1 + (ri.restock_id / 10) % 3, 'pecah'
 		 FROM restock_items ri JOIN restocks r ON r.id = ri.restock_id
-		 WHERE r.note = 'perf-busy-50' AND (r.id / 7) % 10 = 0 AND ri.product_id IN (400001, 400002)`,
+		 WHERE r.payment_type = 'perf-busy-50' AND (r.id / 7) % 10 = 0 AND ri.product_id IN (400001, 400002)`,
 
 		`INSERT INTO custom_shipments (team_id, warehouse_id, kind, status, restock_id, recipient_name, shipment_channel_id,
 		                               payer, idempotency_key, note)
 		 SELECT 50, r.warehouse_id, 'restock_reship', CASE WHEN p.id % 3 = 0 THEN 'requested' ELSE 'cancelled' END, r.id,
 		        'supplier', 9, 'warehouse', 'busy50-' || p.id, 'perf-busy-50'
 		 FROM restock_problem_items p JOIN restocks r ON r.id = p.restock_id
-		 WHERE r.note = 'perf-busy-50' AND p.id % 3 <> 2`,
+		 WHERE r.payment_type = 'perf-busy-50' AND p.id % 3 <> 2`,
 
 		`INSERT INTO custom_shipment_items (custom_shipment_id, product_id, product_code, name, quantity, restock_item_id)
 		 SELECT c.id, ri.product_id, ri.product_code, ri.name, 1, ri.id

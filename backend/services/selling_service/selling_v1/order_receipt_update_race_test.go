@@ -47,13 +47,13 @@ func editNotes(t *testing.T, db *gorm.DB, orderID uint64) []string {
 	return notes
 }
 
-// pickedRaceOrder is a race order the warehouse has confirmed and picked — the handover's starting point.
-func pickedRaceOrder(t *testing.T, svc *selling_v1.Service, shopID uint64) uint64 {
+// packedRaceOrder is a race order the warehouse has confirmed and packed — the handover's starting point.
+func packedRaceOrder(t *testing.T, svc *selling_v1.Service, shopID uint64) uint64 {
 	t.Helper()
 
 	orderID := raceOrder(t, svc, shopID)
 	moveOrder(t, svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, "")
-	moveOrder(t, svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, orderID, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 
 	return orderID
 }
@@ -117,7 +117,7 @@ func TestRace_OrderReceiptUpdate_AgainstTheHandover(t *testing.T) {
 	const edits = 4
 
 	for round := range 20 {
-		orderID := pickedRaceOrder(t, svc, shopID)
+		orderID := packedRaceOrder(t, svc, shopID)
 
 		var shipped *sellingv1.OrderStatusChangeResult
 
@@ -176,7 +176,7 @@ func TestInterleave_OrderReceiptUpdate_WaitsForTheHandover(t *testing.T) {
 	svc := newService(t, h.DB())
 	shopID := insertShop(t, h.DB(), raceOrderTeam, "Race Resi", "RR-3", "shopee")
 
-	orderID := pickedRaceOrder(t, svc, shopID)
+	orderID := packedRaceOrder(t, svc, shopID)
 
 	var a *sellingv1.OrderStatusChangeResult
 

@@ -69,12 +69,12 @@ function parseOrderId(raw: string | undefined): bigint {
 // The warehouse's forward moves of the status diagram that are a plain button, each an OrderStatusChange: confirm, and
 // the handover. A move back to pending is the list's (it asks for a reason).
 //
-// ⚠ SET PICKED IS NOT ONE OF THEM (the-item-scans-live-on-the-page): a processed order moves to picked only from the
+// ⚠ MARK PACKED IS NOT ONE OF THEM (the-item-scans-live-on-the-page): a processed order moves to packed only from the
 // item scan below the racks, once every line is scanned exact. The plain "Mark Picked" this ladder used to offer moved an
 // order with nothing scanned at all.
 const NEXT_STEP: Partial<Record<OrderStatus, { labelKey: string; toastKey: string; to: OrderStatus }>> = {
   [OrderStatus.PENDING]: { labelKey: "picking.action.confirm", toastKey: "picking.toast.confirmed", to: OrderStatus.PROCESSED },
-  [OrderStatus.PICKED]: { labelKey: "picking.action.markHandedOver", toastKey: "picking.toast.handedOver", to: OrderStatus.SHIPPING },
+  [OrderStatus.PACKED]: { labelKey: "picking.action.markHandedOver", toastKey: "picking.toast.handedOver", to: OrderStatus.SHIPPING },
 };
 
 // PickOrderPage — one order, its lines, and WHICH SHELF to walk to for each (#151).
@@ -129,10 +129,10 @@ export function PickOrderPage() {
     await moveTo(step.to, step.toastKey);
   }
 
-  // SET PICKED — the item scan's one write, once every line is exact (the-item-scans-live-on-the-page). A second person's
-  // Set Picked on the same order is refused by the server and says so; the order stays picked.
-  async function setPicked() {
-    await moveTo(OrderStatus.PICKED, "picking.toast.picked");
+  // MARK PACKED — the item scan's one write, once every line is exact (the-item-scans-live-on-the-page). A second person's
+  // Mark Packed on the same order is refused by the server and says so; the order stays packed.
+  async function setPacked() {
+    await moveTo(OrderStatus.PACKED, "picking.toast.packed");
   }
 
   async function moveTo(to: OrderStatus, toastKey: string) {
@@ -454,7 +454,7 @@ export function PickOrderPage() {
       </Card.Root>
 
       {/* ONE PAGE, THE RACKS FIRST (the-pick-page-opens-first-by-the-label): the walk reads the shelves above, and back at
-          the table the same page takes the item scans, then Set Picked. Keyed by the order, so another order's page never
+          the table the same page takes the item scans, then Mark Packed. Keyed by the order, so another order's page never
           inherits a count. */}
       {scanning && (
         <ItemScan
@@ -462,7 +462,8 @@ export function PickOrderPage() {
           items={order.items}
           codes={query.data?.codes}
           setting={moveMutation.isPending}
-          onSetPicked={() => void setPicked()}
+          step="packed"
+          onSetPicked={() => void setPacked()}
         />
       )}
     </Stack>

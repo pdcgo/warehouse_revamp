@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { patchProduct } from "../../../../.storybook/productStub";
 import { PRODUCTS_META, loaded } from "./kit";
 
 // PRODUCTS — what a row shows: its dates under its stock, the cost range and the cross price under it, the SKU that
@@ -133,17 +134,37 @@ export const TheHeadingSortsByName: Story = {
   },
 };
 
-/** A row lights up under the pointer, every cell (a-table-row-lights-up) — and the whole row opens the product. */
-export const TheWholeRowLightsUp: Story = {
-  name: "Lights up",
+/** A row does NOT light up under the pointer (a-table-row-lights-up, reversed): its cells keep their ground. */
+export const NoRowLightsUp: Story = {
+  name: "Does not light up",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const row = canvas.getByTestId("product-row-SL-03-ANG-001");
     const cells = within(row).getAllByRole("cell");
 
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
     row.removeAttribute("data-hover");
+  },
+};
+
+/** ACCEPTANCE catalogue 5 — `selling:owner` wants to sell a new product (no image) · create product · **shown in the
+ * product list without a main photo**: SL-03-ANG-001 with no picture is listed, its cover the package placeholder — no
+ * photo drawn for it. */
+export const AProductWithNoImageHasNoMainPhoto: Story = {
+  name: "No image, no main photo",
+  beforeEach: () => {
+    patchProduct(700n, { defaultImageUrl: "", defaultImageThumbnailUrl: "", images: [] });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const row = canvas.getByTestId("product-row-SL-03-ANG-001");
+
+    await expect(row).toHaveTextContent("SL-03-ANG-001");
+    await expect(row.querySelector("img[src]")).toBeNull();
+    await expect(within(row).getByTestId("product-list-item-700")).toBeInTheDocument();
   },
 };

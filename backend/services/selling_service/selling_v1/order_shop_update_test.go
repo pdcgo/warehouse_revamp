@@ -2,6 +2,7 @@ package selling_v1_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -25,7 +26,7 @@ func completedOrder(t *testing.T, svc *selling_v1.Service, shopID uint64) uint64
 
 	id := placeOrderAs(t, svc, asUser(7), 2, shopID)
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, "")
-	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
 	moveOrder(t, svc, 2, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPED, "")
 	moveOrder(t, svc, 2, id, sellingv1.OrderStatus_ORDER_STATUS_COMPLETED, "")
@@ -189,7 +190,7 @@ func TestOrderShopUpdate_TheNewShopNeedsAGrantOrAManager(t *testing.T) {
 	// The order is placed (and walked) by the owner, who may write every shop.
 	id := placeOrderAs(t, svc, asUser(owner), 2, wrong)
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED, "")
-	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PICKED, "")
+	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_PACKED, "")
 	moveOrder(t, svc, testWarehouse, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "")
 	moveOrder(t, svc, 2, id, sellingv1.OrderStatus_ORDER_STATUS_SHIPPED, "")
 	moveOrder(t, svc, 2, id, sellingv1.OrderStatus_ORDER_STATUS_COMPLETED, "")
@@ -249,54 +250,101 @@ func TestOrderShopUpdate_AClosedShopIsTaken(t *testing.T) {
 	}
 }
 
-// WHEN: from handover on — shipping, shipped, problem, completed, return, return completed, lost (a statement may carry
-// the order from then; customer service sets those statuses by hand). Before handover (pending, processed, picked) and
-// a cancelled order are REFUSED (FailedPrecondition), never ignored.
-func TestOrderShopUpdate_FromHandoverOn(t *testing.T) {
+// WHEN: in EVERY status (the owner's "C" of 2026-12-01 on an-orders-shop-is-fixed-and-counted-on-the-day) — pending,
+// processed, packed, shipping, shipped, problem, completed, return, return completed, lost and cancelled alike; no
+// status is refused. The other rules hold in each: the order's warehouse reads NotFound, a shop of another marketplace
+// is FailedPrecondition, and the fix stamps nothing on the label — `receipt_changed_at` stays unset, so no Cetak ulang
+// label is raised (the 🔄 line's ⚠ my spec).
+func TestOrderShopUpdate_InEveryStatus(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
 	wrong := insertShop(t, db, 2, "Melati Official", "MO", "shopee")
 	right := insertShop(t, db, 2, "Melati Store", "MS", "shopee")
+	other := insertShop(t, db, 2, "Melati Tokped", "MT", "tokopedia")
+	warehouseShop := insertShop(t, db, testWarehouse, "Gudang", "GD", "shopee")
 
-	for _, tc := range []struct {
-		status string
-		takes  bool
-	}{
-		{"pending", false}, {"processed", false}, {"picked", false}, {"cancel", false},
-		{"shipping", true}, {"shipped", true}, {"problem", true},
-		{"completed", true}, {"return", true}, {"return_completed", true}, {"lost", true},
-	} {
-		t.Run(tc.status, func(t *testing.T) {
+	for _, status := range everyOrderStatus {
+		t.Run(status, func(t *testing.T) {
 			id := placeOrder(t, svc, 2, wrong)
 
 			// The status alone is under test, so it is set directly; completedOrder walks the real moves.
-			err := db.Exec(`UPDATE orders SET status = ? WHERE id = ?`, tc.status, id).Error
+			err := db.Exec(`UPDATE orders SET status = ? WHERE id = ?`, status, id).Error
 			if err != nil {
 				t.Fatalf("set status: %v", err)
 			}
 
-			_, err = fixShop(svc, asUser(7), 2, id, right)
-			if !tc.takes {
-				cerr := wantCode(t, err, connect.CodeFailedPrecondition)
-				if cerr.Message() != "an order's shop is fixed from handover on — shipping, shipped, problem, completed, return, return completed or lost" {
-					t.Fatalf("refusal = %q", cerr.Message())
-				}
+			_, err = fixShop(svc, asUser(9), testWarehouse, id, warehouseShop)
+			wantCode(t, err, connect.CodeNotFound)
 
-				if orderShop(t, db, id) != wrong {
-					t.Fatalf("a %s order moved", tc.status)
-				}
+			_, err = fixShop(svc, asUser(7), 2, id, other)
+			wantCode(t, err, connect.CodeFailedPrecondition)
 
-				return
+			if orderShop(t, db, id) != wrong {
+				t.Fatalf("a refused fix moved the %s order", status)
 			}
 
+			fixed, err := fixShop(svc, asUser(7), 2, id, right)
 			if err != nil {
-				t.Fatalf("a %s order's fix: %v", tc.status, err)
+				t.Fatalf("a %s order's fix: %v", status, err)
 			}
 
-			if orderShop(t, db, id) != right {
-				t.Fatalf("a %s order did not move", tc.status)
+			if orderShop(t, db, id) != right || fixed.GetShopId() != right {
+				t.Fatalf("a %s order did not move (row %d, answer %d)", status, orderShop(t, db, id), fixed.GetShopId())
+			}
+
+			changes := shopChanges(t, db, id)
+			if len(changes) != 1 || changes[0].FromShopID != wrong || changes[0].ToShopID != right {
+				t.Fatalf("a %s order's changes = %+v, want one %d → %d", status, changes, wrong, right)
+			}
+
+			var stamped bool
+
+			err = db.Raw(`SELECT receipt_changed_at IS NOT NULL FROM orders WHERE id = ?`, id).Scan(&stamped).Error
+			if err != nil {
+				t.Fatalf("read receipt_changed_at: %v", err)
+			}
+
+			if stamped {
+				t.Fatalf("a %s order's fix stamped receipt_changed_at — it would raise Cetak ulang label", status)
+			}
+
+			var current string
+
+			err = db.Raw(`SELECT status FROM orders WHERE id = ?`, id).Scan(&current).Error
+			if err != nil {
+				t.Fatalf("read status: %v", err)
+			}
+
+			if current != status {
+				t.Fatalf("the fix moved a %s order to %s", status, current)
 			}
 		})
+	}
+}
+
+// WHO MAY CALL IT (the proto's ACL): every selling role, Root and the Administrator, scoped to the order's team — no
+// warehouse role, and a WRITE (not NO_SIDE_EFFECTS), so the admin team's monitor never reaches it whatever the status.
+func TestOrderShopUpdate_Policy(t *testing.T) {
+	roles, scoped, read := otPolicy(t, "OrderShopUpdateRequest", "OrderShopUpdate")
+
+	want := []role_basev1.Role{
+		role_basev1.Role_ROLE_ROOT,
+		role_basev1.Role_ROLE_ADMINISTRATOR,
+		role_basev1.Role_ROLE_SELLING_OWNER,
+		role_basev1.Role_ROLE_SELLING_ADMIN,
+		role_basev1.Role_ROLE_SELLING_CS,
+	}
+
+	if !slices.Equal(roles, want) {
+		t.Errorf("OrderShopUpdate roles = %v, want %v", roles, want)
+	}
+
+	if !scoped {
+		t.Error("OrderShopUpdate has no team scope")
+	}
+
+	if read {
+		t.Error("OrderShopUpdate is marked a read — a monitor would reach it")
 	}
 }
 

@@ -10,6 +10,7 @@ who may change it, what happens to a borrowed line — is in
 | decision | what it decided |
 | --- | --- |
 | [a-bundle-has-a-detail-page-that-counts-what-stock-can-make](#a-bundle-has-a-detail-page-that-counts-what-stock-can-make) | a bundle opens on a detail page — its recipe, and how many bundles one warehouse's stock can make, with the product that runs out first; the form moves to `…/edit` |
+| [the-bundle-pages-fill-the-canvas](#the-bundle-pages-fill-the-canvas) | the bundle's page and its form fill the canvas — no `maxW`; the first build's `5xl` / `7xl` caps go, nothing else moves |
 
 ---
 
@@ -53,3 +54,35 @@ flowchart LR
 | a locked or archived line | no figures, the unavailable note; left out of *Can make*, because an order fills that slot with something else ([a-borrowed-product-never-blocks-its-owner](../../business/product/product_bundle_decision.md#a-borrowed-product-never-blocks-its-owner)) |
 | Edit and Delete | beside the name, for whoever may change the bundle; on a phone in `⋯` ([the-phone-header-is-one-row](context_decision.md#the-phone-header-is-one-row)) |
 | the reads | `BundleByIds`, `ProductByIds`, and one `StockAvailability` per warehouse for all the bundle's products — the total across warehouses is what the reserve is tested against |
+
+---
+
+## the-bundle-pages-fill-the-canvas
+
+> Owner, in chat (2026-12-01): *"lets discuss about bundle page, why its not full ?"* — then *"A"*: both bundle pages
+> fill the screen, over a Details card beside the stock (B) and today's widths (C). As recommended.
+
+**The verdict.** The bundle's page and its form fill the canvas, as the product form does. Their caps came with the
+first bundle build (2026-10-22, `5xl` on the page, `7xl` on the form) and no decision asked for them; on a 1920 screen
+they left ~600px and ~350px empty at the right.
+
+```
+before (1920)   [ ← Paket Hemat ……………… 1024px ]                       (empty)
+after           [ ← Paket Hemat ……………………………………………………………………… the canvas ]
+```
+
+| | |
+| --- | --- |
+| the bundle's page | `/products/bundles/:id` — no `maxW` (was `5xl`) |
+| the form | `/products/bundles/:id/edit` and `…/new` — no `maxW` (was `7xl`); its Details column keeps its `sm` width from `lg`, the lines card takes the rest |
+| why | as [the-form-fills-the-canvas-in-three-cards](products_decision.md#the-form-fills-the-canvas-in-three-cards): a cap leaves the right of a wide screen empty |
+| not changed | every part and its order — the header, the warning, the stock card, the form's two columns; the list (already full); a phone; every test id — the tester only re-runs |
+| what is given up | nothing kept the pages narrow on purpose |
+
+It takes the bundle form and detail off [a-narrowed-page-stays-at-the-left](context_decision.md#a-narrowed-page-stays-at-the-left)'s
+list — they are no longer narrowed.
+
+⛔ Not built. Today `pages/bundle-detail/index.tsx` ~180 holds the page to `maxW="5xl"`, `pages/bundle-edit/index.tsx`
+~234 to `maxW="7xl"`.
+
+✅ **Built 2026-12-01** (#205). `pages/bundle-detail/index.tsx` and `pages/bundle-edit/index.tsx` lose their `maxW`; nothing else moved, no test id changed. Pinned by `Pages/Products/BundleDetail` and `Pages/Products/BundleEdit` *1920 beside the sidebar · fills the canvas* (`FillsTheCanvasAt1920`): the page is the width of the room beside the open sidebar — with the old `5xl` / `7xl` put back, both go red.

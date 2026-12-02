@@ -9,6 +9,12 @@
 // held in Gudang Pusat and Gudang Cabang, and was TA before; Toko Melati holds SL-01; Toko Kenanga was KNG before SL-02.
 // Minyak (700), 702 and Tepung Karton (703) took SL-03-… two days ago when Budi Santoso changed the code — the Riwayat
 // Produk lines.
+//
+// A ROOT EDIT'S LINE (backlog #179 part B, a-root-edit-of-a-product-writes-a-riwayat-line; product_v1/product_update_log.go):
+// ProductUpdate, called by Root or the Administrator from OUTSIDE the team (the person's platform role, a member of other
+// teams only — sessionScenario's `asPlatformOnly`), adds an `updated` line here — each field it changed, old → new as the
+// server stores them, the signed-in person, badged; the team's own edits add none, and neither does an edit that changes
+// nothing (productStub.ts calls `recordProductEdit`).
 
 import { ConnectError, Code } from "@connectrpc/connect";
 
@@ -18,8 +24,10 @@ import type {
 } from "../src/gen/warehouse/team/v1/team_pb";
 import { TeamCodePreviewVerdict, TeamCodeTakenSchema, TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import type { ProductLogListRequest } from "../src/gen/warehouse/product/v1/product_log_pb";
-import { ProductLogKind } from "../src/gen/warehouse/product/v1/product_log_pb";
-import { teams } from "./fixtures";
+import { ProductLogField, ProductLogKind } from "../src/gen/warehouse/product/v1/product_log_pb";
+import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
+import { teams, users } from "./fixtures";
+import { sessionScenario } from "./sessionScenario";
 
 const DAY = 24n * 3600n;
 const nowUnix = () => BigInt(Math.floor(Date.now() / 1000));
@@ -46,6 +54,13 @@ const SAMPLE_PARTS: Record<string, string> = { "12": "BERAS-5K", "13": "GULA-1K"
 /** Budi Santoso (fixtures.ts users) — who changed Toko Anggrek's code. */
 const BUDI = 62n;
 
+/** One field an `updated` line changed, as the server stores it (ProductLogChange). */
+export interface StubLogChange {
+  field: ProductLogField;
+  oldValue: string;
+  newValue: string;
+}
+
 interface StubLog {
   id: bigint;
   productId: bigint;
@@ -54,6 +69,9 @@ interface StubLog {
   actorId: bigint;
   isOverride: boolean;
   createdAtUnix: bigint;
+  /** Absent = a `code_changed` line (the team code edit's). */
+  kind?: ProductLogKind;
+  changes?: StubLogChange[];
 }
 
 function defaultLogs(): StubLog[] {
@@ -86,6 +104,7 @@ export function resetTeamCodeStub() {
   teamCodeScenario.previews.length = 0;
   teamCodeScenario.updates.length = 0;
   teamCodeScenario.logReads.length = 0;
+  productEditScenario.lines.length = 0;
   formerCodes = [...FORMER_CODES];
   logs = defaultLogs();
   takenInBetween = null;
@@ -125,13 +144,108 @@ export function productLogsForStory(productId: bigint, count: number, { override
 }
 
 /**
+ * A `beforeEach`: the product's history gains an `updated` line — Root (or whoever `actorId` is) edited it from outside the
+ * team an hour ago, changing `changes` — on top of whatever lines it has (Minyak keeps its code change beside it).
+ */
+export function productEditLineForStory(
+  productId: bigint,
+  changes: StubLogChange[],
+  { actorId = users[0]!.id, override = true, id = 9500n } = {},
+) {
+  return () => {
+    logs = [
+      ...logs,
+      { id, productId, oldCode: "", newCode: "", actorId, isOverride: override, createdAtUnix: nowUnix() - 3600n, kind: ProductLogKind.UPDATED, changes },
+    ];
+  };
+}
+
+/**
+ * Whether a write in `teamId` is an OVERRIDE — the stub's san_auth.IsOverride: Root or the Administrator, and not a member
+ * of that team (sessionScenario.memberOf names the teams they are in; `null` = every team, so never an override).
+ */
+export function isOverrideForStory(teamId: bigint): boolean {
+  const platform = sessionScenario.role === Role.ROOT || sessionScenario.role === Role.ADMINISTRATOR;
+
+  return platform && sessionScenario.memberOf !== null && !sessionScenario.memberOf.includes(teamId);
+}
+
+/** What ProductUpdate changes of a product, field by field in the form's order — the server's editChanges. */
+export function productEditChanges(
+  before: {
+    productCode: string;
+    name: string;
+    description: string;
+    categoryId: bigint;
+    images: { url: string; thumbnailUrl: string }[];
+    crossMarkupBps: number;
+    crossLocked: boolean;
+    reservedStock: number;
+  },
+  req: {
+    name?: string;
+    description?: string;
+    categoryId?: bigint;
+    images?: { items?: { url: string; thumbnailUrl: string }[] };
+    crossMarkupBps?: number;
+    crossLocked?: boolean;
+    reservedStock?: number;
+  },
+  newCode: string,
+): StubLogChange[] {
+  const out: StubLogChange[] = [];
+  const add = (field: ProductLogField, oldValue = "", newValue = "") => out.push({ field, oldValue, newValue });
+  const sent = req.images?.items ?? [];
+  const sameGallery =
+    sent.length === before.images.length &&
+    sent.every((im, i) => im.url === before.images[i]!.url && (im.thumbnailUrl ?? "") === (before.images[i]!.thumbnailUrl ?? ""));
+
+  if (newCode !== before.productCode) add(ProductLogField.PRODUCT_CODE, before.productCode, newCode);
+  if (req.name !== undefined && req.name !== before.name) add(ProductLogField.NAME, before.name, req.name);
+  if (req.description !== undefined && req.description !== before.description) add(ProductLogField.DESCRIPTION);
+  if (req.categoryId !== undefined && req.categoryId !== before.categoryId) {
+    add(ProductLogField.CATEGORY, before.categoryId.toString(), req.categoryId.toString());
+  }
+  if (req.images && !sameGallery) add(ProductLogField.IMAGES);
+  if (req.crossMarkupBps !== undefined && req.crossMarkupBps !== before.crossMarkupBps) {
+    add(ProductLogField.CROSS_MARKUP, String(before.crossMarkupBps), String(req.crossMarkupBps));
+  }
+  if (req.crossLocked !== undefined && req.crossLocked !== before.crossLocked) {
+    add(ProductLogField.CROSS_LOCKED, String(before.crossLocked), String(req.crossLocked));
+  }
+  if (req.reservedStock !== undefined && req.reservedStock !== before.reservedStock) {
+    add(ProductLogField.RESERVED_STOCK, String(before.reservedStock), String(req.reservedStock));
+  }
+
+  return out;
+}
+
+/** What the screens' ProductUpdate calls left on the history this story — each override edit's line. */
+export const productEditScenario = { lines: [] as { productId: bigint; changes: StubLogChange[] }[] };
+
+/**
+ * ProductUpdate's history line (productStub.ts, after the edit landed): written only for an OVERRIDE that changed
+ * something, by the signed-in person (fixtures' first user), badged — the server's writeEditLine.
+ */
+export function recordProductEdit(teamId: bigint, productId: bigint, changes: StubLogChange[]) {
+  if (!isOverrideForStory(teamId) || changes.length === 0) return;
+
+  const id = logs.reduce((max, log) => (log.id > max ? log.id : max), 9000n) + 1n;
+  logs = [
+    ...logs,
+    { id, productId, oldCode: "", newCode: "", actorId: users[0]!.id, isOverride: true, createdAtUnix: nowUnix(), kind: ProductLogKind.UPDATED, changes },
+  ];
+  productEditScenario.lines.push({ productId, changes });
+}
+
+/**
  * The codes a product carried before, newest line first — its history's `old_code`s, as the Riwayat Produk card lists
  * them. What ProductCodesByIds answers as former codes and what the product search matches whole (backlog #152 —
  * productCodeScenario.ts).
  */
 export function formerCodesInHistory(productId: bigint): string[] {
   return logs
-    .filter((log) => log.productId === productId)
+    .filter((log) => log.productId === productId && (log.kind ?? ProductLogKind.CODE_CHANGED) === ProductLogKind.CODE_CHANGED)
     .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
     .map((log) => log.oldCode);
 }
@@ -229,7 +343,9 @@ export const teamCodeService = {
     const start = (page - 1) * limit;
 
     return {
-      logs: mine.slice(start, start + limit).map((log) => ({ ...log, kind: ProductLogKind.CODE_CHANGED })),
+      logs: mine
+        .slice(start, start + limit)
+        .map((log) => ({ ...log, kind: log.kind ?? ProductLogKind.CODE_CHANGED, changes: log.changes ?? [] })),
       pageInfo: { currentPage: page, totalItems: BigInt(mine.length), totalPage: Math.ceil(mine.length / limit) },
     };
   },

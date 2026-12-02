@@ -5,6 +5,7 @@ import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { SettingsPage } from "../index";
+import { forgetFolds } from "./kit";
 
 // SETTINGS — THE TEAM PICTURE SPEAKS THE PAGE'S LANGUAGE (backlog #155): its button and the line under it were written in
 // English on every language; they are i18n keys now (`account.teamPicture*`, beside the profile picture's
@@ -19,6 +20,8 @@ const meta = {
   beforeEach: () => {
     asTeam(ANGGREK)();
     asRole(Role.SELLING_OWNER)();
+    // Every section starts open: forget a fold another story left in the browser.
+    forgetFolds();
   },
 } satisfies Meta<typeof SettingsPage>;
 

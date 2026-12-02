@@ -33,9 +33,6 @@ import { ExpirySelect } from "./components/ExpirySelect";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 const EXPIRY_CODEC = enumCodec<number>([
   BatchExpiryFilter.UNSPECIFIED,
   BatchExpiryFilter.EXPIRING_SOON,
@@ -341,7 +338,6 @@ export function BatchesPage() {
               <Table.Row
                 key={b.id.toString()}
                 cursor="pointer"
-                css={LIGHTS_UP}
                 data-testid={`batches-row-${b.id}`}
                 onClick={() => open(b)}
               >

@@ -25,10 +25,29 @@ export const liabilityPaymentScenario = {
   statusOf: {} as Record<string, number>,
 };
 
+// A TEAM'S OWN PAIRS AS A STORY NEEDS THEM (docs/acceptances/balance payment 9, position 3 and 8): the fixtures hold
+// Gudang Pusat's (11) pairs only, and every other team reads its mirror — so a warehouse that owes a selling team after
+// an overpayment, or a selling team another selling team owes, cannot be drawn from them. `positionsOf` replaces the
+// rows LiabilityPositionList answers that team (and the pair page's balance with them); `termsOf` adds the limits that
+// team set to its LiabilityTermsList. Keyed by team id; set in a story's `beforeEach`, reset per story.
+export type ScenarioPosition = {
+  counterpartyId: bigint;
+  balance: number;
+  oldestUnsettledAtUnix: bigint;
+  awaitingConfirmation: number;
+};
+export type ScenarioTerms = { teamId: bigint; counterpartyId: bigint; creditLimit: number | undefined; reason: string };
+export const liabilityPairScenario = {
+  positionsOf: {} as Record<string, ScenarioPosition[]>,
+  termsOf: {} as Record<string, ScenarioTerms[]>,
+};
+
 export function resetLiabilityListCalls() {
   liabilityListCalls.positions = [];
   liabilityListCalls.logs = [];
   liabilityListCalls.payments = [];
   liabilityListCalls.termsHistory = [];
   liabilityPaymentScenario.statusOf = {};
+  liabilityPairScenario.positionsOf = {};
+  liabilityPairScenario.termsOf = {};
 }

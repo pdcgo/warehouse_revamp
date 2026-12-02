@@ -517,6 +517,10 @@ list's Catatan dialog under the warehouse's badge with who and when (`WarehouseN
 may be written is still not decided — nothing refuses a status. The selling note's stand-in for an old note never reads the
 warehouse's write as the restock's last edit.
 
+🔄 **2026-12-01** — the two blocks become ONE timeline of many notes, each under its team's badge with writer and time, the last added on top; the `note*` / `warehouse_note*` columns leave `restocks` for `restock_notes` ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — the two one-note blocks are ONE timeline (`RestockNoteTimeline`, [a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)): both teams' notes, the last added on top, each under its team's badge with its writer and time; a note kept before its writer was reads *penulis tidak tercatat* at the raise's time. The stand-in by-line (*perubahan terakhir restok — …*) and the blocks' test ids are gone. Pinned by `TheNotesAreOneTimeline`, `AnOldNotesWriterIsNotRecorded` and the component's *Read ·* stories.
+
 ## the-list-opens-the-notes-in-a-dialog
 
 > Owner, in chat (2026-11-02): *"di listnya aku ingin ada modal menampilkan catatannya atau dialog bukan modal di aksi,
@@ -546,6 +550,10 @@ row ⋯                          ┌ Catatan Restok ─────────�
 | the marks | the list's pending list gains the two note marks (6, 7), the dialog carrying them |
 | what it replaces | *"a record has no menu at all"* — accepted, lost and cancelled rows have Catatan alone |
 
+🔄 **2026-12-01** — the dialog stays on the ⋯ *Catatan*, and now shows the notes' timeline with an add box over it — no edit ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — the ⋯ *Catatan* dialog shows its title, the restock's reference, the timeline with the add box over it ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)) and *Tutup* alone at its foot; what is typed survives a click outside; an add keeps the dialog open, the box empty and the new note on top; a monitoring team reads it with no box. Pinned by `NotesOpenFromTheRowAndAdd`, `AnEmptyBoxClosesOnAClickOutside`, `MonitoringReadsTheNotes`.
+
 ## the-note-is-edited-from-a-button
 
 > Owner, in chat (2026-11-02): *"editnya dimana?"* — the textarea open from the start did not read as the edit; offered a
@@ -572,6 +580,10 @@ Untuk promo 10.10
 | saving | **does not close the dialog** (owner: *"close saat save maksudku"* — the complaint was the save, not Ubah): it goes back to reading, the saved note in place, *Ubah* offered again; *Tutup* or × closes |
 | pinned by | `NotesOpenFromTheRowAndSave` — the note read, Ubah, the dialog still open, the focus in the textarea, saved |
 | on the page too | owner: *"edit di detailnya?"* — the restock page's Catatan section edits the same way: Ubah, in place, saved and read again. One component, `SellingNote` (`features/restock`), for the dialog and the section; *Batal · Simpan Catatan* sit under the textarea in both, and the dialog's foot is *Tutup* alone. The reason it is closed is said in the dialog only — on the page it would sit under every record. Pinned by `TheNoteIsEditedOnThePage`, `ARecordsNoteHasNoUbah` |
+
+🔄 **2026-12-01** — REVERSED: a note is no longer edited — *Ubah* goes; a note is added from the box over the timeline ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — no *Ubah* anywhere: `SellingNote` and `NoteEditor` are gone, and a note is added from the box over the timeline, on the restock pages and in the list's dialog alike ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
 
 ## the-product-lines-open-in-a-dialog
 
@@ -665,6 +677,10 @@ sent back through `RestockRequestUpdate`, so a colleague's line edit made while 
 note was open is kept. Nothing visible changed: the same Ubah, toast, note and by-line, and the Riwayat's row is the one a
 note-only edit wrote (the note before and after). The edit form still saves the whole restock.
 
+🔄 **2026-12-01** — REVERSED for editing (no note is edited any more); the *any status* part stays for ADDING a note ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — a note is ADDED in every status, cancelled and lost included, from both teams' screens ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)); pinned by the *Accepted · added* stories on both restock pages and the list.
+
 ## the-timeline-names-its-people-small
 
 > Owner, in chat (2026-11-02): *"riwayat usernya terlalu besar, gambar kecil dan nama saja"*; and *"Unit baik masuk stok jadi
@@ -701,6 +717,10 @@ note-only edit wrote (the note before and after). The edit form still saves the 
 | a tap outside | does not throw a typed note away — in the sheet as in the dialog; Batal or × do |
 | on a desktop | unchanged — the edit in place, the buttons at the end |
 | pinned by | `OnAPhoneTheNoteIsEditedInASheet`, `OnAPhoneBatalLeavesTheNote` (the restock page), `OnAPhoneTheDialogEditsInPlace`, and `NotesOpenFromTheRowAndSave` for Tutup (the list) |
+
+🔄 **2026-12-01** — the sheet now ADDS a note (no edit): on a phone the page's add opens it; the popup adds in place ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — on a phone a restock page's **Tambah Catatan** opens the bottom sheet (*Tambah Catatan*, the textarea focused, its count, *Batal* | *Simpan* as two halves; *Batal* or × throw the words away, a tap outside does not); the list's popup adds in place. Pinned by `OnAPhoneTheAddIsASheet`, `OnAPhoneBatalAddsNothing`, `OnAPhoneThePopupAddsInPlace`.
 
 ## the-label-photo-is-foto-resi
 
@@ -1599,6 +1619,10 @@ NotFound), and its change is an edit's row on the Riwayat (*Catatan gudang “�
 back with who and when; the `warehouseNoteKept` mark (`dropped`) is gone. FROM WHEN the warehouse may write it stays
 undecided ([the-notes-are-one-per-writer](#the-notes-are-one-per-writer)) — no status rule was picked: the page offers its
 Ubah in every status, and the server refuses none. Spec: [rpc.md](../../services/inventory_service/rpc.md#the-warehouses-note--its-own-writer-written-by-the-receiving-warehouse-built-2026-11-16).
+
+🔄 **2026-12-01** — the warehouse ADDS notes to the restock's one timeline (badged *Gudang*) instead of rewriting its own note; `RestockRequestWarehouseNoteSet` gives way to `RestockRequestNoteAdd` ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)).
+
+✅ **Built 2026-12-01 (#210)** — the warehouse's page adds to the restock's one timeline ([a-restocks-notes-are-a-timeline-added-to-never-edited](../../business/inventory/restock_decision.md#a-restocks-notes-are-a-timeline-added-to-never-edited)): the server badges the note *Gudang*, it lands on top, and no status refuses one. Its *Ubah*, `WarehouseNoteBlock` and the screen's call of `RestockRequestWarehouseNoteSet` are gone. Pinned by `TheWarehouseAddsAsGudang` (page and component).
 
 ## the-charge-is-asked-for-before-it-is-filled
 
@@ -2713,6 +2737,8 @@ What it replaces: `sku/batch-id` in the QR of an accepted restock's sticker.
 ✅ Built 2026-11-18 — live on both lists and both details (backlog #87). The Storybook gate (`features/restock/restockTagsPrototype.tsx`, `.storybook/restockTagStory.tsx`) is deleted; `features/restock/tagQueries.ts` reads the app-wide list (`RestockTagList`, one large first page — a picker feed) and writes through the real RPCs (inventory rpc.md *Restock tags*). `RestockTagFilter` takes **several tags, any of them** (`?tag=1,2`, counted on the phone's Filter and cleared by Hapus Filter), sent as `RestockRequestListFilter.tag_ids` by the list, Statistik and Ekspor alike — one predicate on the server (`restockListScope`), and the file gains a *Tag* column after Status. The Tag column is drawn on both lists always; the Tag box on both details, in every status. Stories, on the stub's real RPCs (`.storybook/restockTagScenario.ts`): `RestockSelling/Tags` (7, incl. any-of and *Statistik and Ekspor follow*), `RestockWarehouse/Tags` (3), `RestockSellingDetail/Tags` (14, incl. *tag a received / a lost restock*), `RestockWarehouseDetail/Tags` (2); the `Live · …` BEFORE stories went with the gate, and the two lists' column-order stories (`Rows`) gained *Tags*.
 
 ✅ Built 2026-11-19 — *on accepted rows kurang N · rusak N* now reaches both lists (backlog #89): `RestockRequestList` fills each line's `problems` with its missing and broken units by ONE grouped statement per page over the page's accepted restocks (`withRestockProblemCounts`, the counts alone — no price, note or photo; the #154 cut stays: no full problem or placement preload). The Storybook stub's list rows carry the same shape (counts only, accepted rows only, no placements), so a list reading more fails in its story. Test `restock_request_list_problems_test.go`; perf `TestPerf_RestockRequestListProblemCounts` (inventory rpc.md, *RestockRequestList — each accepted row's missing and broken counts*).
+
+🔄 *(2026-12-02)* **Restok Masuk: one chip, not two.** On the warehouse's restock list (Restok Masuk) the Tag column is now the first chip + `+N` in a fixed narrow column (*kurang N · rusak N* under it on accepted rows, as before), so a row's step button and its ⋯ stay on one line in Indonesian (owner *"A"*, [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) 🔄 2026-12-02). The seller's restock list, the details and phones unchanged. ✅ built by #223.
 
 ---
 

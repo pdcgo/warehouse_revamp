@@ -77,23 +77,30 @@ export function TypeMarks({ def, size = "sm", testIdPrefix }: { def: ExpenseType
  * THE TYPE PICKER — the types under their group's heading (expense-types-sit-under-groups). A plain Chakra Select, not a
  * search: the set is static and small, changed by a proto edit (a-picker-over-data-that-grows-is-a-search-select's
  * exception, as ExpenseKindSelect). The trigger reads *Group › Type*; money in and capital carry their marks.
+ *
+ * `types` narrows what it offers — a warehouse's (recordableTypes, a-warehouse-records-its-expenses): a group none of
+ * whose types is offered is not drawn at all, heading included.
  */
 export function ExpenseTypeSelect({
   value,
   onChange,
   disabled,
+  types = EXPENSE_TYPES,
   testId = "expense-type-select",
 }: {
   value: ExpenseType;
   onChange: (typeId: ExpenseType) => void;
   disabled?: boolean;
+  /** The types offered — every type unless narrowed. */
+  types?: readonly ExpenseTypeDef[];
   testId?: string;
 }) {
   const { t } = useTranslation();
   const collection = useMemo(
-    () => createListCollection({ items: EXPENSE_TYPES.map((d) => ({ label: typeLabel(t, d), value: String(d.id) })) }),
-    [t],
+    () => createListCollection({ items: types.map((d) => ({ label: typeLabel(t, d), value: String(d.id) })) }),
+    [t, types],
   );
+  const groups = TYPE_GROUPS.filter((group) => types.some((d) => d.group === group));
   const picked = typeDef(value);
 
   return (
@@ -121,10 +128,10 @@ export function ExpenseTypeSelect({
       <Portal>
         <Select.Positioner>
           <Select.Content>
-            {TYPE_GROUPS.map((group) => (
+            {groups.map((group) => (
               <Select.ItemGroup key={group} data-testid={`${testId}-group-${group}`}>
                 <GroupHeading group={group} />
-                {EXPENSE_TYPES.filter((d) => d.group === group).map((d) => (
+                {types.filter((d) => d.group === group).map((d) => (
                   <Select.Item item={collection.items.find((i) => i.value === String(d.id))!} key={d.id} data-testid={`${testId}-${d.key}`}>
                     <Select.ItemText flex="1">{typeLabel(t, d)}</Select.ItemText>
                     <TypeMarks def={d} size="xs" />
@@ -239,30 +246,38 @@ const ANY = "any";
  * (`?kind=` the group, `?type=` the one type — a-lists-filters-live-in-the-url): picking a type also sets its group, so
  * an old `?kind=` link still opens the group. The trigger keeps today's test id and the groups keep today's option
  * ids, so a spec that picks a kind still finds it.
+ *
+ * `types` is what THIS team may use (recordableTypes — the record dialog's own source): a group none of them sits under
+ * is not offered, and neither is a type outside them — a warehouse's filter has no Iklan and no Prive / Setoran modal
+ * (a-warehouse-records-its-expenses), a selling team's every group and type.
  */
 export function ExpenseTypeFilter({
   kind,
   type,
   onChange,
+  types = EXPENSE_TYPES,
   testId = "expenses-kind-filter",
 }: {
   kind: ExpenseKind;
   type: ExpenseType;
   onChange: (kind: ExpenseKind, type: ExpenseType) => void;
+  /** The types this team may use — every type unless narrowed. */
+  types?: readonly ExpenseTypeDef[];
   testId?: string;
 }) {
   const { t } = useTranslation();
+  const groups = useMemo(() => groupsOf(types), [types]);
 
   const collection = useMemo(() => {
     const items = [{ label: t("expenses.kind.any"), value: ANY }];
-    for (const group of TYPE_GROUPS) {
+    for (const group of groups) {
       items.push({ label: t("expenses.types.allOf", { group: expenseKindLabel(t, group) }), value: `g${group}` });
-      for (const d of EXPENSE_TYPES.filter((x) => x.group === group)) items.push({ label: typeLabel(t, d), value: `t${d.id}` });
+      for (const d of types.filter((x) => x.group === group)) items.push({ label: typeLabel(t, d), value: `t${d.id}` });
     }
     items.push({ label: expenseKindLabel(t, ExpenseKind.STOCK_LOSS), value: `g${ExpenseKind.STOCK_LOSS}` });
 
     return createListCollection({ items });
-  }, [t]);
+  }, [t, types, groups]);
 
   const filterDef = typeDef(type);
   const selected = filterDef ? `t${filterDef.id}` : kind === ExpenseKind.UNSPECIFIED ? ANY : `g${kind}`;
@@ -309,10 +324,10 @@ export function ExpenseTypeFilter({
               <Select.ItemText>{item(ANY).label}</Select.ItemText>
               <Select.ItemIndicator />
             </Select.Item>
-            {TYPE_GROUPS.map((group) => (
+            {groups.map((group) => (
               <Select.ItemGroup key={group} data-testid={`${testId}-group-${group}`}>
                 <GroupHeading group={group} />
-                {[`g${group}`, ...EXPENSE_TYPES.filter((d) => d.group === group).map((d) => `t${d.id}`)].map((value) => {
+                {[`g${group}`, ...types.filter((d) => d.group === group).map((d) => `t${d.id}`)].map((value) => {
                   const def = value.startsWith("t") ? typeDef(Number(value.slice(1))) : undefined;
 
                   return (
@@ -356,10 +371,18 @@ interface GroupTotal {
   lines: TypeLine[];
 }
 
-/** The card's shape: the four groups always (an empty one reads Rp 0, as the kinds did), stock loss only with rows; each
- * group's lines its rows from before the types first, then its types in the picker's order — only those with a figure. */
-function monthOf(w: ExpenseTotals) {
-  const kinds = [...TYPE_GROUPS, ...(w.byKind[ExpenseKind.STOCK_LOSS] !== undefined ? [ExpenseKind.STOCK_LOSS] : [])];
+/** The groups `types` reaches, in the picker's order — a warehouse's are Gaji, Operasional and Lainnya. */
+function groupsOf(types: readonly ExpenseTypeDef[]): ExpenseKind[] {
+  return TYPE_GROUPS.filter((group) => types.some((d) => d.group === group));
+}
+
+/** The card's shape: every group the team's types reach always (an empty one reads Rp 0, as the kinds did) — and one
+ * they do not reach only with a figure, so no money is ever hidden — stock loss only with rows; each group's lines its
+ * rows from before the types first, then its types in the picker's order — only those with a figure. */
+function monthOf(w: ExpenseTotals, types: readonly ExpenseTypeDef[]) {
+  const reached = groupsOf(types);
+  const shown = TYPE_GROUPS.filter((kind) => reached.includes(kind) || (w.byKind[kind] ?? 0) !== 0);
+  const kinds = [...shown, ...(w.byKind[ExpenseKind.STOCK_LOSS] !== undefined ? [ExpenseKind.STOCK_LOSS] : [])];
   const groups: GroupTotal[] = kinds.map((kind) => {
     const lines: TypeLine[] = [];
     const untyped = w.byKindUntyped[kind] ?? 0;
@@ -388,12 +411,27 @@ function monthOf(w: ExpenseTotals) {
  * A group lists only the types that have a figure this month, its rows from before the types first as *Tanpa jenis*.
  * On a phone the groups fold: the figure on the line, its types on a tap. Every figure is the server's
  * (ExpenseList.totals, signed by the type's direction): nothing is summed here.
+ *
+ * `types` is what THIS team may use (recordableTypes — the record dialog's own source): a group none of them reaches,
+ * and *Modal* when none is capital, are not drawn at Rp 0 — a warehouse's card has no Iklan and no Modal
+ * (a-warehouse-records-its-expenses); a selling team's has every group and Modal. Either is drawn after all if it
+ * carries a figure, so the groups still add up to the month's total.
  */
-export function ExpenseTypeTotals({ totals: wire, isMobile }: { totals: ExpenseTotals; isMobile: boolean }) {
+export function ExpenseTypeTotals({
+  totals: wire,
+  isMobile,
+  types = EXPENSE_TYPES,
+}: {
+  totals: ExpenseTotals;
+  isMobile: boolean;
+  /** The types this team may use — every type unless narrowed. */
+  types?: readonly ExpenseTypeDef[];
+}) {
   const { t } = useTranslation();
-  const totals = monthOf(wire);
+  const totals = monthOf(wire, types);
+  const showsCapital = types.some((d) => d.capital) || totals.capital !== 0;
 
-  const summary = [
+  const summary: { key: string; label: string; short?: string; value: number; testId: string; tone?: string; hint?: string }[] = [
     { key: "spending", label: t("expenses.types.spending"), value: totals.spending, testId: "expenses-total-spending" },
     {
       key: "moneyIn",
@@ -402,15 +440,19 @@ export function ExpenseTypeTotals({ totals: wire, isMobile }: { totals: ExpenseT
       testId: "expenses-total-money-in",
       tone: totals.moneyIn !== 0 ? "success.fg" : undefined,
     },
-    {
-      key: "capital",
-      label: t("expenses.types.capitalNet"),
-      // A phone's three cells are narrow: the short word, its figure under it.
-      short: t("expenses.types.capital"),
-      value: totals.capital,
-      testId: "expenses-total-capital",
-      hint: t("expenses.types.capitalHint"),
-    },
+    ...(showsCapital
+      ? [
+          {
+            key: "capital",
+            label: t("expenses.types.capitalNet"),
+            // A phone's three cells are narrow: the short word, its figure under it.
+            short: t("expenses.types.capital"),
+            value: totals.capital,
+            testId: "expenses-total-capital",
+            hint: t("expenses.types.capitalHint"),
+          },
+        ]
+      : []),
   ];
 
   if (isMobile) {
@@ -427,7 +469,7 @@ export function ExpenseTypeTotals({ totals: wire, isMobile }: { totals: ExpenseT
                 {formatRupiah(totals.total)}
               </Text>
             </Flex>
-            <SimpleGrid columns={3} gap="2">
+            <SimpleGrid columns={summary.length} gap="2">
               {summary.map((s) => (
                 <Stack key={s.key} gap="0" minW="0">
                   <Text fontSize="xs" color="fg.muted" truncate>
@@ -453,7 +495,7 @@ export function ExpenseTypeTotals({ totals: wire, isMobile }: { totals: ExpenseT
     <Card.Root data-testid="expenses-totals">
       <Card.Body>
         <Stack gap="card">
-          <SimpleGrid columns={4} gap="card" data-testid="expenses-totals-summary">
+          <SimpleGrid columns={summary.length + 1} gap="card" data-testid="expenses-totals-summary">
             {summary.map((s) => (
               <Stack key={s.key} gap="0">
                 <Text fontSize="xs" color="fg.muted">

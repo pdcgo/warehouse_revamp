@@ -7,22 +7,22 @@
 # so those are listed too. Renaming or moving one of these tests means updating this file.
 
 ## sign in
-auth.spec.ts › root logs in, lands in the app, and sees the root team
+app/auth_wants_to_sign_in.spec.ts › root logs in, lands in the app, and sees the root team
 
 ## place an order (and the Team Balance it posts)
-the_order_keeps_exact_figures.spec.ts › Exact: a warehouse holding one unit at Rp 12.666,99, a 2,5% fee, and a shop
-the_order_keeps_exact_figures.spec.ts › Exact: the form previews the exact figures, and the order stores exactly those
-the_order_keeps_exact_figures.spec.ts › Exact: Team Balance posts the exact fee the order froze
+inventory/order_selling_wants_to_create_at_exact_figures.spec.ts › Exact: a warehouse holding one unit at Rp 12.666,99, a 2,5% fee, and a shop
+inventory/order_selling_wants_to_create_at_exact_figures.spec.ts › Exact: the form previews the exact figures, and the order stores exactly those
+inventory/order_selling_wants_to_create_at_exact_figures.spec.ts › Exact: Team Balance posts the exact fee the order froze
 
 ## accept a restock
-restock_warehouse_wants_to_accept.spec.ts › warehouse:all wants to accept a restock › warehouse:owner accept restock (status: arrived · all received · new product · no COD · 1 supplier)
+inventory/restock_warehouse_wants_to_accept.spec.ts › warehouse:all wants to accept a restock › warehouse:owner accept restock (status: arrived · all received · new product · no COD · 1 supplier)
 
 ## a transfer
-transfers.spec.ts › Transfer: two warehouses, stock at A, and an operational account to pay the trip
-transfers.spec.ts › Transfer: the team opens it on the form, paying the trip from the operational account
-transfers.spec.ts › Transfer: A processes and ships it
-transfers.spec.ts › Transfer: B counts it in with the courier's charge — the stock is at B
+inventory/transfer_wants_to_move_stock.spec.ts › Transfer: two warehouses, stock at A, and an operational account to pay the trip
+inventory/transfer_wants_to_move_stock.spec.ts › Transfer: the team opens it on the form, paying the trip from the operational account
+inventory/transfer_wants_to_move_stock.spec.ts › Transfer: A processes and ships it
+inventory/transfer_wants_to_move_stock.spec.ts › Transfer: B counts it in with the courier's charge — the stock is at B
 
 ## accept a return
-the_return_goes_back_on_the_shelf.spec.ts › setup: a seller returning to its own return warehouse, an order of 4 shipped and claimed back
-the_return_goes_back_on_the_shelf.spec.ts › Accept: 1 broken with a note, 1 missing, the 2 sound back on the return warehouse's rack
+inventory/return_warehouse_wants_to_accept.spec.ts › setup: a seller returning to its own return warehouse, an order of 4 shipped and claimed back
+inventory/return_warehouse_wants_to_accept.spec.ts › Accept: 1 broken with a note, 1 missing, the 2 sound back on the return warehouse's rack

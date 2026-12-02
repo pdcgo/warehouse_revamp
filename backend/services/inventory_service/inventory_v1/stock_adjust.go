@@ -36,8 +36,9 @@ var (
 //
 //   - RECOUNT (or unspecified) corrects one product on one rack TO a counted figure: a shortfall leaves the owner's
 //     batches oldest first, a surplus is minted at the owner's newest price here, an exact count writes a 0 rack row.
-//     A shortfall is written off and owed like a lost unit (a-recount-shortfall-is-written-off-and-owed); a surplus
-//     moves no money.
+//     A shortfall is written off and owed like a lost unit (a-recount-shortfall-is-written-off-and-owed), and writes the
+//     count's `lost` register rows, one per batch taken — so Lost stock counts it and a later found claims it back; a
+//     surplus moves no money.
 //   - DAMAGED / LOST are a REPORT AT THE SHELF — the stock-problem register's second door
 //     (an-adjustment-writes-the-same-problem-row): a `problem` transaction of the batch's owner, its rows saying broken
 //     or lost, and one warehouse_stock_problems row for the named batch at its price (post_problem.go). Written off to

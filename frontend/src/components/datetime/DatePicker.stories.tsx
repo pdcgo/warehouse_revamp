@@ -55,6 +55,22 @@ export const TodayIsJakartasNotMakassars: Story = {
   play: async ({ canvasElement }) => expectTodayMarked(canvasElement, JAKARTA_BEHIND_MAKASSAR.jakartaDay),
 };
 
+// …AND WITH A TIME ROW TOO (backlog #169): the value is then a Jakarta wall clock, so the calendar's today is Jakarta's
+// as well. Before, a time row left the picker on its UTC default, which at 00:30 WIB still marked yesterday.
+export const WithATimeTodayIsJakartasNotUtcs: Story = {
+  name: "With a time, Jakarta's today (UTC)",
+  args: { withTime: true },
+  beforeEach: () => moveTheClock(JAKARTA_AHEAD_OF_UTC.at),
+  play: async ({ canvasElement }) => expectTodayMarked(canvasElement, JAKARTA_AHEAD_OF_UTC.jakartaDay),
+};
+
+export const WithATimeTodayIsJakartasNotMakassars: Story = {
+  name: "With a time, Jakarta's today (Makassar)",
+  args: { withTime: true },
+  beforeEach: () => moveTheClock(JAKARTA_BEHIND_MAKASSAR.at),
+  play: async ({ canvasElement }) => expectTodayMarked(canvasElement, JAKARTA_BEHIND_MAKASSAR.jakartaDay),
+};
+
 export const WithValue: Story = { args: { value: "2026-08-15" } };
 
 export const Clearable: Story = { args: { value: "2026-08-15", clearable: true } };
@@ -172,7 +188,7 @@ export const ClearEmitsTheEmptyString: Story = {
   },
 };
 
-// The unit convention the whole picker family shares: seconds, LOCAL time, and 0 = unset. It is
+// The unit convention the whole picker family shares: seconds, JAKARTA days, and 0 = unset. It is
 // re-exported from the picker so a caller imports the control and its converter from one place.
 //
 // ⚠ `atEndOfDay` is REQUIRED, and it is not a formatting detail. A calendar date is a whole day, but

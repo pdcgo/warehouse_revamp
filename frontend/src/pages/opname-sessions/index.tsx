@@ -223,7 +223,6 @@ export function OpnameSessionsPage() {
                         <Table.Row
                           key={s.id.toString()}
                           cursor={manager || s.status === OpnameSessionStatus.ACTIVE ? "pointer" : undefined}
-                          _hover={{ bg: "bg.subtle" }}
                           onClick={() => open(s)}
                           data-testid={`opname-session-row-${s.id}`}
                         >

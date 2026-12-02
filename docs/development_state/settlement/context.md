@@ -145,8 +145,14 @@ card, the Manual badge. The owner declined a column to carry them (*"ga perlu"*)
   Run them before trusting the new `ORDER BY` and the filtered sums.
 - No performance audit of the new `ORDER BY` — it sorts on expressions, so `(team_id, last_balance)` no longer
   serves it.
-- Order column still shows the internal id and Shop is blank on live — the ref needs an order lookup by many ids,
-  the name the team's shop list.
+- ~~Order column still shows the internal id and Shop is blank on live — the ref needs an order lookup by many ids,
+  the name the team's shop list.~~ ✅ built 2026-12-02 (backlog #232,
+  [the-settlement-list-reads-each-orders-ref-and-shop](../../technical/frontend/order_settlement_decision.md#the-settlement-list-reads-each-orders-ref-and-shop)):
+  the page asks selling's `OrderRefsByIds` once per page for its orders' current refs
+  ([rpc.md](../../services/selling_service/rpc.md#the-settlement-lists-refs--orderrefsbyids-2026-12-02-backlog-232)) and names
+  each shop from the shop filter's own lists (no request) — the desktop Order and Shop cells, the phone block's lines 1
+  and 2. A row reads its order id until the refs answer (and after a failed read); an order with no marketplace ref
+  reads the order list's em-dash (`OrderRefNone`). Settlement stores no copy (no migration).
 - Open with the owner: whether *Terjual* and the entry types *Estimasi* / *Pembayaran* are renamed, and a label for
   `system_adjustment` (it has none).
 

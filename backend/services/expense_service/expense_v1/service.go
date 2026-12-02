@@ -97,10 +97,17 @@ var (
 	// Every expense a person types names the account that paid it (an-expense-must-name-the-account-that-paid). The
 	// validation interceptor says it first (`uint64.gt = 0`); this is the handler not trusting a caller that skips it.
 	errNoAccount = errors.New("finance_account_id: an expense names the account that paid it")
-	// Only an ADS expense names a shop, and it must (an-expense-names-a-shop-only-for-ads). The words are the screen's
-	// own (the Storybook stub says the same).
-	errAdsNeedsAShop    = errors.New("an ads expense names its shop")
+	// Only the marketplace's ads name a shop (an-expense-names-a-shop-only-for-ads; since its 🔄 of 2026-11-30 an ads
+	// expense may also name none). The words are the screen's own (the Storybook stub says the same).
 	errShopIsForAdsOnly = errors.New("only an ads expense names a shop")
+	// A warehouse records Gaji, Operasional and Lainnya (a-warehouse-records-its-expenses) — never the Iklan group, and
+	// never Prive / Setoran modal, whose door on a warehouse is its account page's Setor / Tarik Modal.
+	errWarehouseRecordsNoAds            = errors.New("a warehouse records no ads expense — it sells nothing and has no shops")
+	errWarehouseCapitalOnTheAccountPage = errors.New("a warehouse records Prive and Setoran modal on its account page, as Setor / Tarik Modal — not on Biaya")
+	// The same two for any other team that sells nothing — the root team, head office, records a warehouse's types
+	// (the-root-team-manages-its-own-and-every-teams-money): Iklan and the capital pair are a selling team's alone.
+	errOnlySellingRecordsAds         = errors.New("only a selling team records an ads expense — this team sells nothing and has no shops")
+	errOnlySellingRecordsCapitalHere = errors.New("only a selling team records Prive and Setoran modal on Biaya — this team's Setor / Tarik Modal stays on its account page")
 	// The account is not one the team may pay an expense from — wrapped with its name (accountRefusal).
 	errNotOperational = errors.New("not one of the team's active operational accounts")
 	// Prive / Setoran modal take any ACTIVE account of the team — wrapped with its name.
@@ -116,8 +123,9 @@ var (
 func costErr(err error) error {
 	switch {
 	case errors.Is(err, errBadDate), errors.Is(err, errZeroCorrection), errors.Is(err, errZeroExpense), errors.Is(err, errNoAccount),
-		errors.Is(err, errAdsNeedsAShop), errors.Is(err, errShopIsForAdsOnly), errors.Is(err, errNoType),
-		errors.Is(err, errTypeNotInGroup):
+		errors.Is(err, errShopIsForAdsOnly), errors.Is(err, errNoType), errors.Is(err, errTypeNotInGroup),
+		errors.Is(err, errWarehouseRecordsNoAds), errors.Is(err, errWarehouseCapitalOnTheAccountPage),
+		errors.Is(err, errOnlySellingRecordsAds), errors.Is(err, errOnlySellingRecordsCapitalHere):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		// NotFound, never PermissionDenied: another team's cost must be indistinguishable from one that

@@ -153,8 +153,9 @@ type ProductServiceClient interface {
 	ProductSystemTagRemove(context.Context, *connect.Request[v1.ProductSystemTagRemoveRequest]) (*connect.Response[v1.ProductSystemTagRemoveResponse], error)
 	// ── THE PRODUCT'S HISTORY (backlog #149; messages in product_log.proto) ───────────────────────────────────────────
 	//
-	// A product's history lines, newest first — today the code it took when its team's code changed (old → new, who,
-	// when): the product page's Riwayat Produk card.
+	// A product's history lines, newest first — the code it took when its team's code changed (old → new, who, when)
+	// and, since #179, each edit Root or the Administrator saved from outside the team (each changed field old → new,
+	// who, when, badged): the product page's Riwayat Produk card.
 	ProductLogList(context.Context, *connect.Request[v1.ProductLogListRequest]) (*connect.Response[v1.ProductLogListResponse], error)
 	// The codes that still find known products — each one's code now and every former code (backlog #152): the pick pages'
 	// item scan, once per page. Each side only its own, as ProductTagsByIds.
@@ -514,8 +515,9 @@ type ProductServiceHandler interface {
 	ProductSystemTagRemove(context.Context, *connect.Request[v1.ProductSystemTagRemoveRequest]) (*connect.Response[v1.ProductSystemTagRemoveResponse], error)
 	// ── THE PRODUCT'S HISTORY (backlog #149; messages in product_log.proto) ───────────────────────────────────────────
 	//
-	// A product's history lines, newest first — today the code it took when its team's code changed (old → new, who,
-	// when): the product page's Riwayat Produk card.
+	// A product's history lines, newest first — the code it took when its team's code changed (old → new, who, when)
+	// and, since #179, each edit Root or the Administrator saved from outside the team (each changed field old → new,
+	// who, when, badged): the product page's Riwayat Produk card.
 	ProductLogList(context.Context, *connect.Request[v1.ProductLogListRequest]) (*connect.Response[v1.ProductLogListResponse], error)
 	// The codes that still find known products — each one's code now and every former code (backlog #152): the pick pages'
 	// item scan, once per page. Each side only its own, as ProductTagsByIds.

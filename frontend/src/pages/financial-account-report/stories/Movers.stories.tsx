@@ -64,6 +64,17 @@ export const ByAccount: Story = {
     await expect(within(dialog).getByTestId("movers-total-account")).toHaveTextContent("Total");
     await expect(within(dialog).getByTestId("movers-total-account")).toHaveTextContent(signed(5_143_500));
     await expect(within(dialog).getByTestId("movers-total-account")).toHaveTextContent(rp(16_443_500));
+    // Seven accounts above it: as a body row the total was the eighth.
+    const total = within(dialog).getByTestId("movers-total-account");
+    // THE TOTAL IS THE FOOTER — a total row keeps its own look. And THE ACCOUNT REPORT IS NOT BANDED: only the Analytic
+    // page's tables opt in to the band (a-statistic-table-is-banded-and-its-headings-bold, owner 2026-12-02: *"for now
+    // use just in page analytic"*), so no account's row nor the total carries the rose.
+    await expect(total.closest("tfoot")).not.toBeNull();
+    const bodyCells = rows.flatMap((row) => Array.from(row.querySelectorAll(":scope > td")));
+    await expect(bodyCells.length).toBeGreaterThan(0);
+    for (const cell of [...bodyCells, ...Array.from(total.querySelectorAll(":scope > td"))]) {
+      await expect(getComputedStyle(cell).backgroundColor).not.toBe("rgb(255, 241, 242)");
+    }
   },
 };
 

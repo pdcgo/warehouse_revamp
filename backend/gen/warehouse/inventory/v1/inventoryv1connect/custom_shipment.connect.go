@@ -75,6 +75,36 @@ const (
 	// CustomShipmentServiceCustomShipmentReceiveProcedure is the fully-qualified name of the
 	// CustomShipmentService's CustomShipmentReceive RPC.
 	CustomShipmentServiceCustomShipmentReceiveProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentReceive"
+	// CustomShipmentServiceCustomShipmentTagListProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentTagList RPC.
+	CustomShipmentServiceCustomShipmentTagListProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentTagList"
+	// CustomShipmentServiceCustomShipmentTagManageListProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentTagManageList RPC.
+	CustomShipmentServiceCustomShipmentTagManageListProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentTagManageList"
+	// CustomShipmentServiceCustomShipmentTagCreateProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentTagCreate RPC.
+	CustomShipmentServiceCustomShipmentTagCreateProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentTagCreate"
+	// CustomShipmentServiceCustomShipmentTagSystemCreateProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentTagSystemCreate RPC.
+	CustomShipmentServiceCustomShipmentTagSystemCreateProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentTagSystemCreate"
+	// CustomShipmentServiceCustomShipmentTagRenameProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentTagRename RPC.
+	CustomShipmentServiceCustomShipmentTagRenameProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentTagRename"
+	// CustomShipmentServiceCustomShipmentTagDeleteProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentTagDelete RPC.
+	CustomShipmentServiceCustomShipmentTagDeleteProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentTagDelete"
+	// CustomShipmentServiceCustomShipmentTagAddProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentTagAdd RPC.
+	CustomShipmentServiceCustomShipmentTagAddProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentTagAdd"
+	// CustomShipmentServiceCustomShipmentTagRemoveProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentTagRemove RPC.
+	CustomShipmentServiceCustomShipmentTagRemoveProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentTagRemove"
+	// CustomShipmentServiceCustomShipmentSystemTagAddProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentSystemTagAdd RPC.
+	CustomShipmentServiceCustomShipmentSystemTagAddProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentSystemTagAdd"
+	// CustomShipmentServiceCustomShipmentSystemTagRemoveProcedure is the fully-qualified name of the
+	// CustomShipmentService's CustomShipmentSystemTagRemove RPC.
+	CustomShipmentServiceCustomShipmentSystemTagRemoveProcedure = "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentSystemTagRemove"
 )
 
 // CustomShipmentServiceClient is a client for the warehouse.inventory.v1.CustomShipmentService
@@ -124,6 +154,30 @@ type CustomShipmentServiceClient interface {
 	// matching tag back on, the settled mark lifted). The door charge is final here and owed through Team Balance, posted
 	// from CustomShipmentReceived.
 	CustomShipmentReceive(context.Context, *connect.Request[v1.CustomShipmentReceiveRequest]) (*connect.Response[v1.CustomShipmentReceiveResponse], error)
+	// ── CUSTOM SHIPMENT TAGS (backlog #192, custom-shipments-have-their-own-tag-list; messages in
+	// custom_shipment_tag.proto) ─────────────────────────────────────────────────────────────────────────────────────
+	//
+	// The custom shipments' OWN tag list — apart from the orders', the restocks' and the products' — one for every team,
+	// system and custom tags; a parcel's tags are one set for both of its sides.
+	//
+	// The custom shipments' list, every team's — the lists' Tag filter and the parcel page's add box.
+	CustomShipmentTagList(context.Context, *connect.Request[v1.CustomShipmentTagListRequest]) (*connect.Response[v1.CustomShipmentTagListResponse], error)
+	// The admins' manage dialog: each tag with how many parcels carry it.
+	CustomShipmentTagManageList(context.Context, *connect.Request[v1.CustomShipmentTagManageListRequest]) (*connect.Response[v1.CustomShipmentTagManageListResponse], error)
+	// A custom tag; a name already on the custom shipments' list answers that tag, never a twin.
+	CustomShipmentTagCreate(context.Context, *connect.Request[v1.CustomShipmentTagCreateRequest]) (*connect.Response[v1.CustomShipmentTagCreateResponse], error)
+	// A system tag, by an admin; the same one-name-one-tag answer.
+	CustomShipmentTagSystemCreate(context.Context, *connect.Request[v1.CustomShipmentTagSystemCreateRequest]) (*connect.Response[v1.CustomShipmentTagSystemCreateResponse], error)
+	// Rename, the admins' alone.
+	CustomShipmentTagRename(context.Context, *connect.Request[v1.CustomShipmentTagRenameRequest]) (*connect.Response[v1.CustomShipmentTagRenameResponse], error)
+	// Delete, the admins' alone — off every parcel too.
+	CustomShipmentTagDelete(context.Context, *connect.Request[v1.CustomShipmentTagDeleteRequest]) (*connect.Response[v1.CustomShipmentTagDeleteResponse], error)
+	// A custom tag on / off a parcel — either side, every role but a monitor, every status.
+	CustomShipmentTagAdd(context.Context, *connect.Request[v1.CustomShipmentTagAddRequest]) (*connect.Response[v1.CustomShipmentTagAddResponse], error)
+	CustomShipmentTagRemove(context.Context, *connect.Request[v1.CustomShipmentTagRemoveRequest]) (*connect.Response[v1.CustomShipmentTagRemoveResponse], error)
+	// An admin's system tag on / off a parcel.
+	CustomShipmentSystemTagAdd(context.Context, *connect.Request[v1.CustomShipmentSystemTagAddRequest]) (*connect.Response[v1.CustomShipmentSystemTagAddResponse], error)
+	CustomShipmentSystemTagRemove(context.Context, *connect.Request[v1.CustomShipmentSystemTagRemoveRequest]) (*connect.Response[v1.CustomShipmentSystemTagRemoveResponse], error)
 }
 
 // NewCustomShipmentServiceClient constructs a client for the
@@ -225,25 +279,97 @@ func NewCustomShipmentServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentReceive")),
 			connect.WithClientOptions(opts...),
 		),
+		customShipmentTagList: connect.NewClient[v1.CustomShipmentTagListRequest, v1.CustomShipmentTagListResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentTagListProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		customShipmentTagManageList: connect.NewClient[v1.CustomShipmentTagManageListRequest, v1.CustomShipmentTagManageListResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentTagManageListProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagManageList")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		customShipmentTagCreate: connect.NewClient[v1.CustomShipmentTagCreateRequest, v1.CustomShipmentTagCreateResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentTagCreateProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagCreate")),
+			connect.WithClientOptions(opts...),
+		),
+		customShipmentTagSystemCreate: connect.NewClient[v1.CustomShipmentTagSystemCreateRequest, v1.CustomShipmentTagSystemCreateResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentTagSystemCreateProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagSystemCreate")),
+			connect.WithClientOptions(opts...),
+		),
+		customShipmentTagRename: connect.NewClient[v1.CustomShipmentTagRenameRequest, v1.CustomShipmentTagRenameResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentTagRenameProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagRename")),
+			connect.WithClientOptions(opts...),
+		),
+		customShipmentTagDelete: connect.NewClient[v1.CustomShipmentTagDeleteRequest, v1.CustomShipmentTagDeleteResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentTagDeleteProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagDelete")),
+			connect.WithClientOptions(opts...),
+		),
+		customShipmentTagAdd: connect.NewClient[v1.CustomShipmentTagAddRequest, v1.CustomShipmentTagAddResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentTagAddProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagAdd")),
+			connect.WithClientOptions(opts...),
+		),
+		customShipmentTagRemove: connect.NewClient[v1.CustomShipmentTagRemoveRequest, v1.CustomShipmentTagRemoveResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentTagRemoveProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagRemove")),
+			connect.WithClientOptions(opts...),
+		),
+		customShipmentSystemTagAdd: connect.NewClient[v1.CustomShipmentSystemTagAddRequest, v1.CustomShipmentSystemTagAddResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentSystemTagAddProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentSystemTagAdd")),
+			connect.WithClientOptions(opts...),
+		),
+		customShipmentSystemTagRemove: connect.NewClient[v1.CustomShipmentSystemTagRemoveRequest, v1.CustomShipmentSystemTagRemoveResponse](
+			httpClient,
+			baseURL+CustomShipmentServiceCustomShipmentSystemTagRemoveProcedure,
+			connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentSystemTagRemove")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // customShipmentServiceClient implements CustomShipmentServiceClient.
 type customShipmentServiceClient struct {
-	customShipmentCreate        *connect.Client[v1.CustomShipmentCreateRequest, v1.CustomShipmentCreateResponse]
-	customShipmentList          *connect.Client[v1.CustomShipmentListRequest, v1.CustomShipmentListResponse]
-	customShipmentDetail        *connect.Client[v1.CustomShipmentDetailRequest, v1.CustomShipmentDetailResponse]
-	customShipmentCostSet       *connect.Client[v1.CustomShipmentCostSetRequest, v1.CustomShipmentCostSetResponse]
-	customShipmentCancel        *connect.Client[v1.CustomShipmentCancelRequest, v1.CustomShipmentCancelResponse]
-	customShipmentPicked        *connect.Client[v1.CustomShipmentPickedRequest, v1.CustomShipmentPickedResponse]
-	customShipmentHandover      *connect.Client[v1.CustomShipmentHandoverRequest, v1.CustomShipmentHandoverResponse]
-	customShipmentReshipOptions *connect.Client[v1.CustomShipmentReshipOptionsRequest, v1.CustomShipmentReshipOptionsResponse]
-	customShipmentMissingReport *connect.Client[v1.CustomShipmentMissingReportRequest, v1.CustomShipmentMissingReportResponse]
-	customShipmentResiSet       *connect.Client[v1.CustomShipmentResiSetRequest, v1.CustomShipmentResiSetResponse]
-	customShipmentPricesSet     *connect.Client[v1.CustomShipmentPricesSetRequest, v1.CustomShipmentPricesSetResponse]
-	customShipmentMarkLost      *connect.Client[v1.CustomShipmentMarkLostRequest, v1.CustomShipmentMarkLostResponse]
-	customShipmentArrive        *connect.Client[v1.CustomShipmentArriveRequest, v1.CustomShipmentArriveResponse]
-	customShipmentReceive       *connect.Client[v1.CustomShipmentReceiveRequest, v1.CustomShipmentReceiveResponse]
+	customShipmentCreate          *connect.Client[v1.CustomShipmentCreateRequest, v1.CustomShipmentCreateResponse]
+	customShipmentList            *connect.Client[v1.CustomShipmentListRequest, v1.CustomShipmentListResponse]
+	customShipmentDetail          *connect.Client[v1.CustomShipmentDetailRequest, v1.CustomShipmentDetailResponse]
+	customShipmentCostSet         *connect.Client[v1.CustomShipmentCostSetRequest, v1.CustomShipmentCostSetResponse]
+	customShipmentCancel          *connect.Client[v1.CustomShipmentCancelRequest, v1.CustomShipmentCancelResponse]
+	customShipmentPicked          *connect.Client[v1.CustomShipmentPickedRequest, v1.CustomShipmentPickedResponse]
+	customShipmentHandover        *connect.Client[v1.CustomShipmentHandoverRequest, v1.CustomShipmentHandoverResponse]
+	customShipmentReshipOptions   *connect.Client[v1.CustomShipmentReshipOptionsRequest, v1.CustomShipmentReshipOptionsResponse]
+	customShipmentMissingReport   *connect.Client[v1.CustomShipmentMissingReportRequest, v1.CustomShipmentMissingReportResponse]
+	customShipmentResiSet         *connect.Client[v1.CustomShipmentResiSetRequest, v1.CustomShipmentResiSetResponse]
+	customShipmentPricesSet       *connect.Client[v1.CustomShipmentPricesSetRequest, v1.CustomShipmentPricesSetResponse]
+	customShipmentMarkLost        *connect.Client[v1.CustomShipmentMarkLostRequest, v1.CustomShipmentMarkLostResponse]
+	customShipmentArrive          *connect.Client[v1.CustomShipmentArriveRequest, v1.CustomShipmentArriveResponse]
+	customShipmentReceive         *connect.Client[v1.CustomShipmentReceiveRequest, v1.CustomShipmentReceiveResponse]
+	customShipmentTagList         *connect.Client[v1.CustomShipmentTagListRequest, v1.CustomShipmentTagListResponse]
+	customShipmentTagManageList   *connect.Client[v1.CustomShipmentTagManageListRequest, v1.CustomShipmentTagManageListResponse]
+	customShipmentTagCreate       *connect.Client[v1.CustomShipmentTagCreateRequest, v1.CustomShipmentTagCreateResponse]
+	customShipmentTagSystemCreate *connect.Client[v1.CustomShipmentTagSystemCreateRequest, v1.CustomShipmentTagSystemCreateResponse]
+	customShipmentTagRename       *connect.Client[v1.CustomShipmentTagRenameRequest, v1.CustomShipmentTagRenameResponse]
+	customShipmentTagDelete       *connect.Client[v1.CustomShipmentTagDeleteRequest, v1.CustomShipmentTagDeleteResponse]
+	customShipmentTagAdd          *connect.Client[v1.CustomShipmentTagAddRequest, v1.CustomShipmentTagAddResponse]
+	customShipmentTagRemove       *connect.Client[v1.CustomShipmentTagRemoveRequest, v1.CustomShipmentTagRemoveResponse]
+	customShipmentSystemTagAdd    *connect.Client[v1.CustomShipmentSystemTagAddRequest, v1.CustomShipmentSystemTagAddResponse]
+	customShipmentSystemTagRemove *connect.Client[v1.CustomShipmentSystemTagRemoveRequest, v1.CustomShipmentSystemTagRemoveResponse]
 }
 
 // CustomShipmentCreate calls warehouse.inventory.v1.CustomShipmentService.CustomShipmentCreate.
@@ -319,6 +445,64 @@ func (c *customShipmentServiceClient) CustomShipmentReceive(ctx context.Context,
 	return c.customShipmentReceive.CallUnary(ctx, req)
 }
 
+// CustomShipmentTagList calls warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagList.
+func (c *customShipmentServiceClient) CustomShipmentTagList(ctx context.Context, req *connect.Request[v1.CustomShipmentTagListRequest]) (*connect.Response[v1.CustomShipmentTagListResponse], error) {
+	return c.customShipmentTagList.CallUnary(ctx, req)
+}
+
+// CustomShipmentTagManageList calls
+// warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagManageList.
+func (c *customShipmentServiceClient) CustomShipmentTagManageList(ctx context.Context, req *connect.Request[v1.CustomShipmentTagManageListRequest]) (*connect.Response[v1.CustomShipmentTagManageListResponse], error) {
+	return c.customShipmentTagManageList.CallUnary(ctx, req)
+}
+
+// CustomShipmentTagCreate calls
+// warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagCreate.
+func (c *customShipmentServiceClient) CustomShipmentTagCreate(ctx context.Context, req *connect.Request[v1.CustomShipmentTagCreateRequest]) (*connect.Response[v1.CustomShipmentTagCreateResponse], error) {
+	return c.customShipmentTagCreate.CallUnary(ctx, req)
+}
+
+// CustomShipmentTagSystemCreate calls
+// warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagSystemCreate.
+func (c *customShipmentServiceClient) CustomShipmentTagSystemCreate(ctx context.Context, req *connect.Request[v1.CustomShipmentTagSystemCreateRequest]) (*connect.Response[v1.CustomShipmentTagSystemCreateResponse], error) {
+	return c.customShipmentTagSystemCreate.CallUnary(ctx, req)
+}
+
+// CustomShipmentTagRename calls
+// warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagRename.
+func (c *customShipmentServiceClient) CustomShipmentTagRename(ctx context.Context, req *connect.Request[v1.CustomShipmentTagRenameRequest]) (*connect.Response[v1.CustomShipmentTagRenameResponse], error) {
+	return c.customShipmentTagRename.CallUnary(ctx, req)
+}
+
+// CustomShipmentTagDelete calls
+// warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagDelete.
+func (c *customShipmentServiceClient) CustomShipmentTagDelete(ctx context.Context, req *connect.Request[v1.CustomShipmentTagDeleteRequest]) (*connect.Response[v1.CustomShipmentTagDeleteResponse], error) {
+	return c.customShipmentTagDelete.CallUnary(ctx, req)
+}
+
+// CustomShipmentTagAdd calls warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagAdd.
+func (c *customShipmentServiceClient) CustomShipmentTagAdd(ctx context.Context, req *connect.Request[v1.CustomShipmentTagAddRequest]) (*connect.Response[v1.CustomShipmentTagAddResponse], error) {
+	return c.customShipmentTagAdd.CallUnary(ctx, req)
+}
+
+// CustomShipmentTagRemove calls
+// warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagRemove.
+func (c *customShipmentServiceClient) CustomShipmentTagRemove(ctx context.Context, req *connect.Request[v1.CustomShipmentTagRemoveRequest]) (*connect.Response[v1.CustomShipmentTagRemoveResponse], error) {
+	return c.customShipmentTagRemove.CallUnary(ctx, req)
+}
+
+// CustomShipmentSystemTagAdd calls
+// warehouse.inventory.v1.CustomShipmentService.CustomShipmentSystemTagAdd.
+func (c *customShipmentServiceClient) CustomShipmentSystemTagAdd(ctx context.Context, req *connect.Request[v1.CustomShipmentSystemTagAddRequest]) (*connect.Response[v1.CustomShipmentSystemTagAddResponse], error) {
+	return c.customShipmentSystemTagAdd.CallUnary(ctx, req)
+}
+
+// CustomShipmentSystemTagRemove calls
+// warehouse.inventory.v1.CustomShipmentService.CustomShipmentSystemTagRemove.
+func (c *customShipmentServiceClient) CustomShipmentSystemTagRemove(ctx context.Context, req *connect.Request[v1.CustomShipmentSystemTagRemoveRequest]) (*connect.Response[v1.CustomShipmentSystemTagRemoveResponse], error) {
+	return c.customShipmentSystemTagRemove.CallUnary(ctx, req)
+}
+
 // CustomShipmentServiceHandler is an implementation of the
 // warehouse.inventory.v1.CustomShipmentService service.
 type CustomShipmentServiceHandler interface {
@@ -366,6 +550,30 @@ type CustomShipmentServiceHandler interface {
 	// matching tag back on, the settled mark lifted). The door charge is final here and owed through Team Balance, posted
 	// from CustomShipmentReceived.
 	CustomShipmentReceive(context.Context, *connect.Request[v1.CustomShipmentReceiveRequest]) (*connect.Response[v1.CustomShipmentReceiveResponse], error)
+	// ── CUSTOM SHIPMENT TAGS (backlog #192, custom-shipments-have-their-own-tag-list; messages in
+	// custom_shipment_tag.proto) ─────────────────────────────────────────────────────────────────────────────────────
+	//
+	// The custom shipments' OWN tag list — apart from the orders', the restocks' and the products' — one for every team,
+	// system and custom tags; a parcel's tags are one set for both of its sides.
+	//
+	// The custom shipments' list, every team's — the lists' Tag filter and the parcel page's add box.
+	CustomShipmentTagList(context.Context, *connect.Request[v1.CustomShipmentTagListRequest]) (*connect.Response[v1.CustomShipmentTagListResponse], error)
+	// The admins' manage dialog: each tag with how many parcels carry it.
+	CustomShipmentTagManageList(context.Context, *connect.Request[v1.CustomShipmentTagManageListRequest]) (*connect.Response[v1.CustomShipmentTagManageListResponse], error)
+	// A custom tag; a name already on the custom shipments' list answers that tag, never a twin.
+	CustomShipmentTagCreate(context.Context, *connect.Request[v1.CustomShipmentTagCreateRequest]) (*connect.Response[v1.CustomShipmentTagCreateResponse], error)
+	// A system tag, by an admin; the same one-name-one-tag answer.
+	CustomShipmentTagSystemCreate(context.Context, *connect.Request[v1.CustomShipmentTagSystemCreateRequest]) (*connect.Response[v1.CustomShipmentTagSystemCreateResponse], error)
+	// Rename, the admins' alone.
+	CustomShipmentTagRename(context.Context, *connect.Request[v1.CustomShipmentTagRenameRequest]) (*connect.Response[v1.CustomShipmentTagRenameResponse], error)
+	// Delete, the admins' alone — off every parcel too.
+	CustomShipmentTagDelete(context.Context, *connect.Request[v1.CustomShipmentTagDeleteRequest]) (*connect.Response[v1.CustomShipmentTagDeleteResponse], error)
+	// A custom tag on / off a parcel — either side, every role but a monitor, every status.
+	CustomShipmentTagAdd(context.Context, *connect.Request[v1.CustomShipmentTagAddRequest]) (*connect.Response[v1.CustomShipmentTagAddResponse], error)
+	CustomShipmentTagRemove(context.Context, *connect.Request[v1.CustomShipmentTagRemoveRequest]) (*connect.Response[v1.CustomShipmentTagRemoveResponse], error)
+	// An admin's system tag on / off a parcel.
+	CustomShipmentSystemTagAdd(context.Context, *connect.Request[v1.CustomShipmentSystemTagAddRequest]) (*connect.Response[v1.CustomShipmentSystemTagAddResponse], error)
+	CustomShipmentSystemTagRemove(context.Context, *connect.Request[v1.CustomShipmentSystemTagRemoveRequest]) (*connect.Response[v1.CustomShipmentSystemTagRemoveResponse], error)
 }
 
 // NewCustomShipmentServiceHandler builds an HTTP handler from the service implementation. It
@@ -462,6 +670,68 @@ func NewCustomShipmentServiceHandler(svc CustomShipmentServiceHandler, opts ...c
 		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentReceive")),
 		connect.WithHandlerOptions(opts...),
 	)
+	customShipmentServiceCustomShipmentTagListHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentTagListProcedure,
+		svc.CustomShipmentTagList,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	customShipmentServiceCustomShipmentTagManageListHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentTagManageListProcedure,
+		svc.CustomShipmentTagManageList,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagManageList")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	customShipmentServiceCustomShipmentTagCreateHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentTagCreateProcedure,
+		svc.CustomShipmentTagCreate,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagCreate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	customShipmentServiceCustomShipmentTagSystemCreateHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentTagSystemCreateProcedure,
+		svc.CustomShipmentTagSystemCreate,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagSystemCreate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	customShipmentServiceCustomShipmentTagRenameHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentTagRenameProcedure,
+		svc.CustomShipmentTagRename,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagRename")),
+		connect.WithHandlerOptions(opts...),
+	)
+	customShipmentServiceCustomShipmentTagDeleteHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentTagDeleteProcedure,
+		svc.CustomShipmentTagDelete,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagDelete")),
+		connect.WithHandlerOptions(opts...),
+	)
+	customShipmentServiceCustomShipmentTagAddHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentTagAddProcedure,
+		svc.CustomShipmentTagAdd,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagAdd")),
+		connect.WithHandlerOptions(opts...),
+	)
+	customShipmentServiceCustomShipmentTagRemoveHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentTagRemoveProcedure,
+		svc.CustomShipmentTagRemove,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentTagRemove")),
+		connect.WithHandlerOptions(opts...),
+	)
+	customShipmentServiceCustomShipmentSystemTagAddHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentSystemTagAddProcedure,
+		svc.CustomShipmentSystemTagAdd,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentSystemTagAdd")),
+		connect.WithHandlerOptions(opts...),
+	)
+	customShipmentServiceCustomShipmentSystemTagRemoveHandler := connect.NewUnaryHandler(
+		CustomShipmentServiceCustomShipmentSystemTagRemoveProcedure,
+		svc.CustomShipmentSystemTagRemove,
+		connect.WithSchema(customShipmentServiceMethods.ByName("CustomShipmentSystemTagRemove")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.inventory.v1.CustomShipmentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CustomShipmentServiceCustomShipmentCreateProcedure:
@@ -492,6 +762,26 @@ func NewCustomShipmentServiceHandler(svc CustomShipmentServiceHandler, opts ...c
 			customShipmentServiceCustomShipmentArriveHandler.ServeHTTP(w, r)
 		case CustomShipmentServiceCustomShipmentReceiveProcedure:
 			customShipmentServiceCustomShipmentReceiveHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentTagListProcedure:
+			customShipmentServiceCustomShipmentTagListHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentTagManageListProcedure:
+			customShipmentServiceCustomShipmentTagManageListHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentTagCreateProcedure:
+			customShipmentServiceCustomShipmentTagCreateHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentTagSystemCreateProcedure:
+			customShipmentServiceCustomShipmentTagSystemCreateHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentTagRenameProcedure:
+			customShipmentServiceCustomShipmentTagRenameHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentTagDeleteProcedure:
+			customShipmentServiceCustomShipmentTagDeleteHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentTagAddProcedure:
+			customShipmentServiceCustomShipmentTagAddHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentTagRemoveProcedure:
+			customShipmentServiceCustomShipmentTagRemoveHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentSystemTagAddProcedure:
+			customShipmentServiceCustomShipmentSystemTagAddHandler.ServeHTTP(w, r)
+		case CustomShipmentServiceCustomShipmentSystemTagRemoveProcedure:
+			customShipmentServiceCustomShipmentSystemTagRemoveHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -555,4 +845,44 @@ func (UnimplementedCustomShipmentServiceHandler) CustomShipmentArrive(context.Co
 
 func (UnimplementedCustomShipmentServiceHandler) CustomShipmentReceive(context.Context, *connect.Request[v1.CustomShipmentReceiveRequest]) (*connect.Response[v1.CustomShipmentReceiveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentReceive is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentTagList(context.Context, *connect.Request[v1.CustomShipmentTagListRequest]) (*connect.Response[v1.CustomShipmentTagListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagList is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentTagManageList(context.Context, *connect.Request[v1.CustomShipmentTagManageListRequest]) (*connect.Response[v1.CustomShipmentTagManageListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagManageList is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentTagCreate(context.Context, *connect.Request[v1.CustomShipmentTagCreateRequest]) (*connect.Response[v1.CustomShipmentTagCreateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagCreate is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentTagSystemCreate(context.Context, *connect.Request[v1.CustomShipmentTagSystemCreateRequest]) (*connect.Response[v1.CustomShipmentTagSystemCreateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagSystemCreate is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentTagRename(context.Context, *connect.Request[v1.CustomShipmentTagRenameRequest]) (*connect.Response[v1.CustomShipmentTagRenameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagRename is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentTagDelete(context.Context, *connect.Request[v1.CustomShipmentTagDeleteRequest]) (*connect.Response[v1.CustomShipmentTagDeleteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagDelete is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentTagAdd(context.Context, *connect.Request[v1.CustomShipmentTagAddRequest]) (*connect.Response[v1.CustomShipmentTagAddResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagAdd is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentTagRemove(context.Context, *connect.Request[v1.CustomShipmentTagRemoveRequest]) (*connect.Response[v1.CustomShipmentTagRemoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagRemove is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentSystemTagAdd(context.Context, *connect.Request[v1.CustomShipmentSystemTagAddRequest]) (*connect.Response[v1.CustomShipmentSystemTagAddResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentSystemTagAdd is not implemented"))
+}
+
+func (UnimplementedCustomShipmentServiceHandler) CustomShipmentSystemTagRemove(context.Context, *connect.Request[v1.CustomShipmentSystemTagRemoveRequest]) (*connect.Response[v1.CustomShipmentSystemTagRemoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.CustomShipmentService.CustomShipmentSystemTagRemove is not implemented"))
 }

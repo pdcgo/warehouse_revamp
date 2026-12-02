@@ -36,9 +36,6 @@ import { type DiscoverView, DiscoverViewSwitch } from "./components/DiscoverView
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up); Chakra's `_hover` honours `data-hover`.
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 // DiscoverSuppliersPage searches suppliers ACROSS EVERY TEAM — "who sells this, anywhere in the company?"
 // (manage-and-discover-are-two-pages). It is independent of the Suppliers page, which lists the suppliers THIS
 // team keeps and manages: nothing here is editable, each row names the team that keeps the supplier, and a row
@@ -208,7 +205,6 @@ export function DiscoverSuppliersPage() {
               key={s.id.toString()}
               data-testid={`discover-supplier-row-${s.id}`}
               cursor="pointer"
-              css={LIGHTS_UP}
               onClick={() => open(s)}
             >
               <Table.Cell>

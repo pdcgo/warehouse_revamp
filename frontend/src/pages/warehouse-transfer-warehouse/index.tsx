@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, Flex, Heading, SegmentGroup, Spinner, Span, Stack, Table, Tabs, Text } from "@chakra-ui/react";
@@ -9,6 +10,7 @@ import {
   WarehouseTransferDirection,
   WarehouseTransferStatus,
 } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+import type { WarehouseTransfer } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
@@ -16,7 +18,8 @@ import { useShipmentChannelsByIds } from "../../features/shipment/queries";
 import { useWarehouseTransfers } from "../../features/warehouseTransfer/queries";
 import { TRANSFER_STATUS_TABS, transferTab } from "../../features/warehouseTransfer/statusTabs";
 import { TransferItemsCell } from "../../features/warehouseTransfer/TransferItemsCell";
-import { WarehouseTransferActions } from "../../features/warehouseTransfer/WarehouseTransferActions";
+import { useWarehouseTransferRow } from "../../features/warehouseTransfer/WarehouseTransferActions";
+import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
 import { useIsMobile } from "../../layouts/shell";
 import { WarehouseTransferBlock } from "./components/WarehouseTransferBlock";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
@@ -327,11 +330,12 @@ export function WarehouseTransferWarehousePage() {
                         const createdBy = actorLabel(transfer.createdByUserId);
 
                         return (
+                          <TransferRowActs key={transfer.id.toString()} transfer={transfer} teamId={teamId}>
+                            {(acts) => (
+                          <RowMenu title={acts.title} items={acts.items} testId={`transfer-row-menu-${transfer.id}`}>
                           <Table.Row
-                            key={transfer.id.toString()}
                             data-testid={`transfer-row-${transfer.id}`}
                             cursor="pointer"
-                            _hover={{ bg: "bg.subtle" }}
                             onClick={() => navigate(`/inventories/transfer/${transfer.id}`)}
                           >
                             <Table.Cell>
@@ -386,14 +390,18 @@ export function WarehouseTransferWarehousePage() {
                                 )}
                               </Stack>
                             </Table.Cell>
-                            <Table.Cell textAlign="end" onClick={(e) => e.stopPropagation()}>
-                              <WarehouseTransferActions
-                                transfer={transfer}
-                                teamId={teamId}
-                                variant="row"
-                              />
+                            {/* The one step at the row's end, then the ⋯ opening every act (a right-click opens the
+                                same menu). */}
+                            <Table.Cell textAlign="end">
+                              <Flex align="center" justify="flex-end" gap="1">
+                                {acts.step}
+                                <RowMenuDots label={t("warehouseTransfer.actions.menu")} testId={`transfer-actions-${transfer.id}`} />
+                              </Flex>
                             </Table.Cell>
                           </Table.Row>
+                          </RowMenu>
+                            )}
+                          </TransferRowActs>
                         );
                       })}
                     </Table.Body>
@@ -424,5 +432,28 @@ export function WarehouseTransferWarehousePage() {
         </Tabs.Content>
       </Tabs.Root>
     </Stack>
+  );
+}
+
+/**
+ * ONE TRANSFER'S ROW ACTS (backlog #208) — a component, so each row holds its own dialog state; the dialog is drawn
+ * BESIDE the row, never inside it, so a click in it never reaches the row's own click.
+ */
+function TransferRowActs({
+  transfer,
+  teamId,
+  children,
+}: {
+  transfer: WarehouseTransfer;
+  teamId: bigint;
+  children: (acts: ReturnType<typeof useWarehouseTransferRow>) => ReactNode;
+}) {
+  const acts = useWarehouseTransferRow(transfer, teamId);
+
+  return (
+    <>
+      {children(acts)}
+      {acts.dialog}
+    </>
   );
 }

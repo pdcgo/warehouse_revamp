@@ -892,7 +892,11 @@ type CustomShipment struct {
 	LostByUserId     uint64 `protobuf:"varint,35,opt,name=lost_by_user_id,json=lostByUserId,proto3" json:"lost_by_user_id,omitempty"`
 	LostAtUnix       int64  `protobuf:"varint,36,opt,name=lost_at_unix,json=lostAtUnix,proto3" json:"lost_at_unix,omitempty"`
 	// INBOUND: why the seller gave it up; "" when none.
-	LostReason    string `protobuf:"bytes,37,opt,name=lost_reason,json=lostReason,proto3" json:"lost_reason,omitempty"`
+	LostReason string `protobuf:"bytes,37,opt,name=lost_reason,json=lostReason,proto3" json:"lost_reason,omitempty"`
+	// Backlog #192 — its tags (custom-shipments-have-their-own-tag-list), the system's first, then by name; ONE set, the
+	// same on the owning selling team's side and the warehouse's. List rows and every single-parcel answer (Detail and the
+	// writes) carry it. `custom_shipment_count` is 0 here. No money in it — both sides read it whole.
+	Tags          []*CustomShipmentTag `protobuf:"bytes,38,rep,name=tags,proto3" json:"tags,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1184,6 +1188,13 @@ func (x *CustomShipment) GetLostReason() string {
 		return x.LostReason
 	}
 	return ""
+}
+
+func (x *CustomShipment) GetTags() []*CustomShipmentTag {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
 }
 
 // One line to send: a SAMPLE names a product of the team's own; a RESHIP names a restock line (its product may be sent
@@ -1565,7 +1576,11 @@ type CustomShipmentListFilter struct {
 	// Backlog #101 — which way. UNSPECIFIED reads BOTH for the selling team and the root team (its Kirim Paket lists the
 	// inbound parcels under Semua) and OUTBOUND for a warehouse (its queue is what it ships; it reads the parcels coming
 	// in with INBOUND, its incoming list).
-	Direction     CustomShipmentDirection `protobuf:"varint,5,opt,name=direction,proto3,enum=warehouse.inventory.v1.CustomShipmentDirection" json:"direction,omitempty"`
+	Direction CustomShipmentDirection `protobuf:"varint,5,opt,name=direction,proto3,enum=warehouse.inventory.v1.CustomShipmentDirection" json:"direction,omitempty"`
+	// Backlog #192 — only parcels carrying ANY of these custom-shipment tags (custom-shipments-have-their-own-tag-list,
+	// its ⚠ row *the lists*: several tags, any of them). Empty = any tag or none. Inside the list's one scope, so the rows
+	// and the tab counts narrow alike.
+	TagIds        []uint64 `protobuf:"varint,6,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1633,6 +1648,13 @@ func (x *CustomShipmentListFilter) GetDirection() CustomShipmentDirection {
 		return x.Direction
 	}
 	return CustomShipmentDirection_CUSTOM_SHIPMENT_DIRECTION_UNSPECIFIED
+}
+
+func (x *CustomShipmentListFilter) GetTagIds() []uint64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
 }
 
 type CustomShipmentListResponse struct {
@@ -3386,7 +3408,7 @@ var File_warehouse_inventory_v1_custom_shipment_proto protoreflect.FileDescripto
 
 const file_warehouse_inventory_v1_custom_shipment_proto_rawDesc = "" +
 	"\n" +
-	",warehouse/inventory/v1/custom_shipment.proto\x12\x16warehouse.inventory.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a!warehouse/role_base/v1/role.proto\"\x80\x01\n" +
+	",warehouse/inventory/v1/custom_shipment.proto\x12\x16warehouse.inventory.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a0warehouse/inventory/v1/custom_shipment_tag.proto\x1a!warehouse/role_base/v1/role.proto\"\x80\x01\n" +
 	"\x17CustomShipmentRecipient\x12\x1e\n" +
 	"\x04name\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x04name\x12\x1f\n" +
@@ -3442,7 +3464,7 @@ const file_warehouse_inventory_v1_custom_shipment_proto_rawDesc = "" +
 	"isOverride\x12 \n" +
 	"\vdescription\x18\a \x01(\tR\vdescription\x12A\n" +
 	"\x04kind\x18\b \x01(\x0e2-.warehouse.inventory.v1.CustomShipmentLogKindR\x04kind\x12K\n" +
-	"\amissing\x18\t \x03(\v21.warehouse.inventory.v1.CustomShipmentMissingItemR\amissing\"\xaf\r\n" +
+	"\amissing\x18\t \x03(\v21.warehouse.inventory.v1.CustomShipmentMissingItemR\amissing\"\xee\r\n" +
 	"\x0eCustomShipment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
@@ -3486,7 +3508,8 @@ const file_warehouse_inventory_v1_custom_shipment_proto_rawDesc = "" +
 	"\flost_at_unix\x18$ \x01(\x03R\n" +
 	"lostAtUnix\x12\x1f\n" +
 	"\vlost_reason\x18% \x01(\tR\n" +
-	"lostReasonB\x10\n" +
+	"lostReason\x12=\n" +
+	"\x04tags\x18& \x03(\v2).warehouse.inventory.v1.CustomShipmentTagR\x04tagsB\x10\n" +
 	"\x0e_shipping_costB\b\n" +
 	"\x06_total\"\x84\x01\n" +
 	"\x12CustomShipmentLine\x12\x1d\n" +
@@ -3525,13 +3548,14 @@ const file_warehouse_inventory_v1_custom_shipment_proto_rawDesc = "" +
 	"\x06filter\x18\x02 \x01(\v20.warehouse.inventory.v1.CustomShipmentListFilterR\x06filter\x12A\n" +
 	"\x04page\x18\x03 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\x0e\x92\xb5\x18\n" +
 	"\n" +
-	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xc7\x02\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xf0\x02\n" +
 	"\x18CustomShipmentListFilter\x12N\n" +
 	"\x06status\x18\x01 \x01(\x0e2,.warehouse.inventory.v1.CustomShipmentStatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12H\n" +
 	"\x04kind\x18\x02 \x01(\x0e2*.warehouse.inventory.v1.CustomShipmentKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04kind\x12\x15\n" +
 	"\x01q\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x12!\n" +
 	"\fwarehouse_id\x18\x04 \x01(\x04R\vwarehouseId\x12W\n" +
-	"\tdirection\x18\x05 \x01(\x0e2/.warehouse.inventory.v1.CustomShipmentDirectionB\b\xbaH\x05\x82\x01\x02\x10\x01R\tdirection\"\xab\x01\n" +
+	"\tdirection\x18\x05 \x01(\x0e2/.warehouse.inventory.v1.CustomShipmentDirectionB\b\xbaH\x05\x82\x01\x02\x10\x01R\tdirection\x12'\n" +
+	"\atag_ids\x18\x06 \x03(\x04B\x0e\xbaH\v\x92\x01\b\x102\"\x042\x02 \x00R\x06tagIds\"\xab\x01\n" +
 	"\x1aCustomShipmentListResponse\x12Q\n" +
 	"\x10custom_shipments\x18\x01 \x03(\v2&.warehouse.inventory.v1.CustomShipmentR\x0fcustomShipments\x12:\n" +
 	"\tpage_info\x18\x02 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"l\n" +
@@ -3691,7 +3715,7 @@ const file_warehouse_inventory_v1_custom_shipment_proto_rawDesc = "" +
 	"\"CUSTOM_SHIPMENT_LOG_KIND_COST_EDIT\x10\x02\x12*\n" +
 	"&CUSTOM_SHIPMENT_LOG_KIND_GOODS_MISSING\x10\x03\x12&\n" +
 	"\"CUSTOM_SHIPMENT_LOG_KIND_RESI_EDIT\x10\x04\x12'\n" +
-	"#CUSTOM_SHIPMENT_LOG_KIND_PRICE_EDIT\x10\x052\xa0\x0f\n" +
+	"#CUSTOM_SHIPMENT_LOG_KIND_PRICE_EDIT\x10\x052\xd6\x1a\n" +
 	"\x15CustomShipmentService\x12\x81\x01\n" +
 	"\x14CustomShipmentCreate\x123.warehouse.inventory.v1.CustomShipmentCreateRequest\x1a4.warehouse.inventory.v1.CustomShipmentCreateResponse\x12\x80\x01\n" +
 	"\x12CustomShipmentList\x121.warehouse.inventory.v1.CustomShipmentListRequest\x1a2.warehouse.inventory.v1.CustomShipmentListResponse\"\x03\x90\x02\x01\x12\x86\x01\n" +
@@ -3706,7 +3730,17 @@ const file_warehouse_inventory_v1_custom_shipment_proto_rawDesc = "" +
 	"\x17CustomShipmentPricesSet\x126.warehouse.inventory.v1.CustomShipmentPricesSetRequest\x1a7.warehouse.inventory.v1.CustomShipmentPricesSetResponse\x12\x87\x01\n" +
 	"\x16CustomShipmentMarkLost\x125.warehouse.inventory.v1.CustomShipmentMarkLostRequest\x1a6.warehouse.inventory.v1.CustomShipmentMarkLostResponse\x12\x81\x01\n" +
 	"\x14CustomShipmentArrive\x123.warehouse.inventory.v1.CustomShipmentArriveRequest\x1a4.warehouse.inventory.v1.CustomShipmentArriveResponse\x12\x84\x01\n" +
-	"\x15CustomShipmentReceive\x124.warehouse.inventory.v1.CustomShipmentReceiveRequest\x1a5.warehouse.inventory.v1.CustomShipmentReceiveResponseBRZPgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1;inventoryv1b\x06proto3"
+	"\x15CustomShipmentReceive\x124.warehouse.inventory.v1.CustomShipmentReceiveRequest\x1a5.warehouse.inventory.v1.CustomShipmentReceiveResponse\x12\x89\x01\n" +
+	"\x15CustomShipmentTagList\x124.warehouse.inventory.v1.CustomShipmentTagListRequest\x1a5.warehouse.inventory.v1.CustomShipmentTagListResponse\"\x03\x90\x02\x01\x12\x9b\x01\n" +
+	"\x1bCustomShipmentTagManageList\x12:.warehouse.inventory.v1.CustomShipmentTagManageListRequest\x1a;.warehouse.inventory.v1.CustomShipmentTagManageListResponse\"\x03\x90\x02\x01\x12\x8a\x01\n" +
+	"\x17CustomShipmentTagCreate\x126.warehouse.inventory.v1.CustomShipmentTagCreateRequest\x1a7.warehouse.inventory.v1.CustomShipmentTagCreateResponse\x12\x9c\x01\n" +
+	"\x1dCustomShipmentTagSystemCreate\x12<.warehouse.inventory.v1.CustomShipmentTagSystemCreateRequest\x1a=.warehouse.inventory.v1.CustomShipmentTagSystemCreateResponse\x12\x8a\x01\n" +
+	"\x17CustomShipmentTagRename\x126.warehouse.inventory.v1.CustomShipmentTagRenameRequest\x1a7.warehouse.inventory.v1.CustomShipmentTagRenameResponse\x12\x8a\x01\n" +
+	"\x17CustomShipmentTagDelete\x126.warehouse.inventory.v1.CustomShipmentTagDeleteRequest\x1a7.warehouse.inventory.v1.CustomShipmentTagDeleteResponse\x12\x81\x01\n" +
+	"\x14CustomShipmentTagAdd\x123.warehouse.inventory.v1.CustomShipmentTagAddRequest\x1a4.warehouse.inventory.v1.CustomShipmentTagAddResponse\x12\x8a\x01\n" +
+	"\x17CustomShipmentTagRemove\x126.warehouse.inventory.v1.CustomShipmentTagRemoveRequest\x1a7.warehouse.inventory.v1.CustomShipmentTagRemoveResponse\x12\x93\x01\n" +
+	"\x1aCustomShipmentSystemTagAdd\x129.warehouse.inventory.v1.CustomShipmentSystemTagAddRequest\x1a:.warehouse.inventory.v1.CustomShipmentSystemTagAddResponse\x12\x9c\x01\n" +
+	"\x1dCustomShipmentSystemTagRemove\x12<.warehouse.inventory.v1.CustomShipmentSystemTagRemoveRequest\x1a=.warehouse.inventory.v1.CustomShipmentSystemTagRemoveResponseBRZPgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/inventory/v1;inventoryv1b\x06proto3"
 
 var (
 	file_warehouse_inventory_v1_custom_shipment_proto_rawDescOnce sync.Once
@@ -3723,55 +3757,76 @@ func file_warehouse_inventory_v1_custom_shipment_proto_rawDescGZIP() []byte {
 var file_warehouse_inventory_v1_custom_shipment_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_warehouse_inventory_v1_custom_shipment_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_warehouse_inventory_v1_custom_shipment_proto_goTypes = []any{
-	(CustomShipmentKind)(0),                     // 0: warehouse.inventory.v1.CustomShipmentKind
-	(CustomShipmentDirection)(0),                // 1: warehouse.inventory.v1.CustomShipmentDirection
-	(CustomShipmentStatus)(0),                   // 2: warehouse.inventory.v1.CustomShipmentStatus
-	(CustomShipmentPayer)(0),                    // 3: warehouse.inventory.v1.CustomShipmentPayer
-	(CustomShipmentLogKind)(0),                  // 4: warehouse.inventory.v1.CustomShipmentLogKind
-	(*CustomShipmentRecipient)(nil),             // 5: warehouse.inventory.v1.CustomShipmentRecipient
-	(*CustomShipmentItem)(nil),                  // 6: warehouse.inventory.v1.CustomShipmentItem
-	(*CustomShipmentMissingItem)(nil),           // 7: warehouse.inventory.v1.CustomShipmentMissingItem
-	(*CustomShipmentGoodsMissing)(nil),          // 8: warehouse.inventory.v1.CustomShipmentGoodsMissing
-	(*CustomShipmentLog)(nil),                   // 9: warehouse.inventory.v1.CustomShipmentLog
-	(*CustomShipment)(nil),                      // 10: warehouse.inventory.v1.CustomShipment
-	(*CustomShipmentLine)(nil),                  // 11: warehouse.inventory.v1.CustomShipmentLine
-	(*CustomShipmentCreateRequest)(nil),         // 12: warehouse.inventory.v1.CustomShipmentCreateRequest
-	(*CustomShipmentReturnResolution)(nil),      // 13: warehouse.inventory.v1.CustomShipmentReturnResolution
-	(*CustomShipmentCreateResponse)(nil),        // 14: warehouse.inventory.v1.CustomShipmentCreateResponse
-	(*CustomShipmentListRequest)(nil),           // 15: warehouse.inventory.v1.CustomShipmentListRequest
-	(*CustomShipmentListFilter)(nil),            // 16: warehouse.inventory.v1.CustomShipmentListFilter
-	(*CustomShipmentListResponse)(nil),          // 17: warehouse.inventory.v1.CustomShipmentListResponse
-	(*CustomShipmentDetailRequest)(nil),         // 18: warehouse.inventory.v1.CustomShipmentDetailRequest
-	(*CustomShipmentDetailResponse)(nil),        // 19: warehouse.inventory.v1.CustomShipmentDetailResponse
-	(*CustomShipmentCostSetRequest)(nil),        // 20: warehouse.inventory.v1.CustomShipmentCostSetRequest
-	(*CustomShipmentCostSetResponse)(nil),       // 21: warehouse.inventory.v1.CustomShipmentCostSetResponse
-	(*CustomShipmentCancelRequest)(nil),         // 22: warehouse.inventory.v1.CustomShipmentCancelRequest
-	(*CustomShipmentCancelResponse)(nil),        // 23: warehouse.inventory.v1.CustomShipmentCancelResponse
-	(*CustomShipmentPickedRequest)(nil),         // 24: warehouse.inventory.v1.CustomShipmentPickedRequest
-	(*CustomShipmentPickedResponse)(nil),        // 25: warehouse.inventory.v1.CustomShipmentPickedResponse
-	(*CustomShipmentHandoverRequest)(nil),       // 26: warehouse.inventory.v1.CustomShipmentHandoverRequest
-	(*CustomShipmentHandoverResponse)(nil),      // 27: warehouse.inventory.v1.CustomShipmentHandoverResponse
-	(*CustomShipmentReshipOptionsRequest)(nil),  // 28: warehouse.inventory.v1.CustomShipmentReshipOptionsRequest
-	(*CustomShipmentReshipLine)(nil),            // 29: warehouse.inventory.v1.CustomShipmentReshipLine
-	(*CustomShipmentReshipOption)(nil),          // 30: warehouse.inventory.v1.CustomShipmentReshipOption
-	(*CustomShipmentReshipOptionsResponse)(nil), // 31: warehouse.inventory.v1.CustomShipmentReshipOptionsResponse
-	(*CustomShipmentMissingLine)(nil),           // 32: warehouse.inventory.v1.CustomShipmentMissingLine
-	(*CustomShipmentMissingReportRequest)(nil),  // 33: warehouse.inventory.v1.CustomShipmentMissingReportRequest
-	(*CustomShipmentMissingReportResponse)(nil), // 34: warehouse.inventory.v1.CustomShipmentMissingReportResponse
-	(*CustomShipmentResiSetRequest)(nil),        // 35: warehouse.inventory.v1.CustomShipmentResiSetRequest
-	(*CustomShipmentResiSetResponse)(nil),       // 36: warehouse.inventory.v1.CustomShipmentResiSetResponse
-	(*CustomShipmentLinePrice)(nil),             // 37: warehouse.inventory.v1.CustomShipmentLinePrice
-	(*CustomShipmentPricesSetRequest)(nil),      // 38: warehouse.inventory.v1.CustomShipmentPricesSetRequest
-	(*CustomShipmentPricesSetResponse)(nil),     // 39: warehouse.inventory.v1.CustomShipmentPricesSetResponse
-	(*CustomShipmentMarkLostRequest)(nil),       // 40: warehouse.inventory.v1.CustomShipmentMarkLostRequest
-	(*CustomShipmentMarkLostResponse)(nil),      // 41: warehouse.inventory.v1.CustomShipmentMarkLostResponse
-	(*CustomShipmentArriveRequest)(nil),         // 42: warehouse.inventory.v1.CustomShipmentArriveRequest
-	(*CustomShipmentArriveResponse)(nil),        // 43: warehouse.inventory.v1.CustomShipmentArriveResponse
-	(*CustomShipmentReceivedLine)(nil),          // 44: warehouse.inventory.v1.CustomShipmentReceivedLine
-	(*CustomShipmentReceiveRequest)(nil),        // 45: warehouse.inventory.v1.CustomShipmentReceiveRequest
-	(*CustomShipmentReceiveResponse)(nil),       // 46: warehouse.inventory.v1.CustomShipmentReceiveResponse
-	(*v1.CommonPagination)(nil),                 // 47: warehouse.common.v1.CommonPagination
-	(*v1.PageInfo)(nil),                         // 48: warehouse.common.v1.PageInfo
+	(CustomShipmentKind)(0),                       // 0: warehouse.inventory.v1.CustomShipmentKind
+	(CustomShipmentDirection)(0),                  // 1: warehouse.inventory.v1.CustomShipmentDirection
+	(CustomShipmentStatus)(0),                     // 2: warehouse.inventory.v1.CustomShipmentStatus
+	(CustomShipmentPayer)(0),                      // 3: warehouse.inventory.v1.CustomShipmentPayer
+	(CustomShipmentLogKind)(0),                    // 4: warehouse.inventory.v1.CustomShipmentLogKind
+	(*CustomShipmentRecipient)(nil),               // 5: warehouse.inventory.v1.CustomShipmentRecipient
+	(*CustomShipmentItem)(nil),                    // 6: warehouse.inventory.v1.CustomShipmentItem
+	(*CustomShipmentMissingItem)(nil),             // 7: warehouse.inventory.v1.CustomShipmentMissingItem
+	(*CustomShipmentGoodsMissing)(nil),            // 8: warehouse.inventory.v1.CustomShipmentGoodsMissing
+	(*CustomShipmentLog)(nil),                     // 9: warehouse.inventory.v1.CustomShipmentLog
+	(*CustomShipment)(nil),                        // 10: warehouse.inventory.v1.CustomShipment
+	(*CustomShipmentLine)(nil),                    // 11: warehouse.inventory.v1.CustomShipmentLine
+	(*CustomShipmentCreateRequest)(nil),           // 12: warehouse.inventory.v1.CustomShipmentCreateRequest
+	(*CustomShipmentReturnResolution)(nil),        // 13: warehouse.inventory.v1.CustomShipmentReturnResolution
+	(*CustomShipmentCreateResponse)(nil),          // 14: warehouse.inventory.v1.CustomShipmentCreateResponse
+	(*CustomShipmentListRequest)(nil),             // 15: warehouse.inventory.v1.CustomShipmentListRequest
+	(*CustomShipmentListFilter)(nil),              // 16: warehouse.inventory.v1.CustomShipmentListFilter
+	(*CustomShipmentListResponse)(nil),            // 17: warehouse.inventory.v1.CustomShipmentListResponse
+	(*CustomShipmentDetailRequest)(nil),           // 18: warehouse.inventory.v1.CustomShipmentDetailRequest
+	(*CustomShipmentDetailResponse)(nil),          // 19: warehouse.inventory.v1.CustomShipmentDetailResponse
+	(*CustomShipmentCostSetRequest)(nil),          // 20: warehouse.inventory.v1.CustomShipmentCostSetRequest
+	(*CustomShipmentCostSetResponse)(nil),         // 21: warehouse.inventory.v1.CustomShipmentCostSetResponse
+	(*CustomShipmentCancelRequest)(nil),           // 22: warehouse.inventory.v1.CustomShipmentCancelRequest
+	(*CustomShipmentCancelResponse)(nil),          // 23: warehouse.inventory.v1.CustomShipmentCancelResponse
+	(*CustomShipmentPickedRequest)(nil),           // 24: warehouse.inventory.v1.CustomShipmentPickedRequest
+	(*CustomShipmentPickedResponse)(nil),          // 25: warehouse.inventory.v1.CustomShipmentPickedResponse
+	(*CustomShipmentHandoverRequest)(nil),         // 26: warehouse.inventory.v1.CustomShipmentHandoverRequest
+	(*CustomShipmentHandoverResponse)(nil),        // 27: warehouse.inventory.v1.CustomShipmentHandoverResponse
+	(*CustomShipmentReshipOptionsRequest)(nil),    // 28: warehouse.inventory.v1.CustomShipmentReshipOptionsRequest
+	(*CustomShipmentReshipLine)(nil),              // 29: warehouse.inventory.v1.CustomShipmentReshipLine
+	(*CustomShipmentReshipOption)(nil),            // 30: warehouse.inventory.v1.CustomShipmentReshipOption
+	(*CustomShipmentReshipOptionsResponse)(nil),   // 31: warehouse.inventory.v1.CustomShipmentReshipOptionsResponse
+	(*CustomShipmentMissingLine)(nil),             // 32: warehouse.inventory.v1.CustomShipmentMissingLine
+	(*CustomShipmentMissingReportRequest)(nil),    // 33: warehouse.inventory.v1.CustomShipmentMissingReportRequest
+	(*CustomShipmentMissingReportResponse)(nil),   // 34: warehouse.inventory.v1.CustomShipmentMissingReportResponse
+	(*CustomShipmentResiSetRequest)(nil),          // 35: warehouse.inventory.v1.CustomShipmentResiSetRequest
+	(*CustomShipmentResiSetResponse)(nil),         // 36: warehouse.inventory.v1.CustomShipmentResiSetResponse
+	(*CustomShipmentLinePrice)(nil),               // 37: warehouse.inventory.v1.CustomShipmentLinePrice
+	(*CustomShipmentPricesSetRequest)(nil),        // 38: warehouse.inventory.v1.CustomShipmentPricesSetRequest
+	(*CustomShipmentPricesSetResponse)(nil),       // 39: warehouse.inventory.v1.CustomShipmentPricesSetResponse
+	(*CustomShipmentMarkLostRequest)(nil),         // 40: warehouse.inventory.v1.CustomShipmentMarkLostRequest
+	(*CustomShipmentMarkLostResponse)(nil),        // 41: warehouse.inventory.v1.CustomShipmentMarkLostResponse
+	(*CustomShipmentArriveRequest)(nil),           // 42: warehouse.inventory.v1.CustomShipmentArriveRequest
+	(*CustomShipmentArriveResponse)(nil),          // 43: warehouse.inventory.v1.CustomShipmentArriveResponse
+	(*CustomShipmentReceivedLine)(nil),            // 44: warehouse.inventory.v1.CustomShipmentReceivedLine
+	(*CustomShipmentReceiveRequest)(nil),          // 45: warehouse.inventory.v1.CustomShipmentReceiveRequest
+	(*CustomShipmentReceiveResponse)(nil),         // 46: warehouse.inventory.v1.CustomShipmentReceiveResponse
+	(*CustomShipmentTag)(nil),                     // 47: warehouse.inventory.v1.CustomShipmentTag
+	(*v1.CommonPagination)(nil),                   // 48: warehouse.common.v1.CommonPagination
+	(*v1.PageInfo)(nil),                           // 49: warehouse.common.v1.PageInfo
+	(*CustomShipmentTagListRequest)(nil),          // 50: warehouse.inventory.v1.CustomShipmentTagListRequest
+	(*CustomShipmentTagManageListRequest)(nil),    // 51: warehouse.inventory.v1.CustomShipmentTagManageListRequest
+	(*CustomShipmentTagCreateRequest)(nil),        // 52: warehouse.inventory.v1.CustomShipmentTagCreateRequest
+	(*CustomShipmentTagSystemCreateRequest)(nil),  // 53: warehouse.inventory.v1.CustomShipmentTagSystemCreateRequest
+	(*CustomShipmentTagRenameRequest)(nil),        // 54: warehouse.inventory.v1.CustomShipmentTagRenameRequest
+	(*CustomShipmentTagDeleteRequest)(nil),        // 55: warehouse.inventory.v1.CustomShipmentTagDeleteRequest
+	(*CustomShipmentTagAddRequest)(nil),           // 56: warehouse.inventory.v1.CustomShipmentTagAddRequest
+	(*CustomShipmentTagRemoveRequest)(nil),        // 57: warehouse.inventory.v1.CustomShipmentTagRemoveRequest
+	(*CustomShipmentSystemTagAddRequest)(nil),     // 58: warehouse.inventory.v1.CustomShipmentSystemTagAddRequest
+	(*CustomShipmentSystemTagRemoveRequest)(nil),  // 59: warehouse.inventory.v1.CustomShipmentSystemTagRemoveRequest
+	(*CustomShipmentTagListResponse)(nil),         // 60: warehouse.inventory.v1.CustomShipmentTagListResponse
+	(*CustomShipmentTagManageListResponse)(nil),   // 61: warehouse.inventory.v1.CustomShipmentTagManageListResponse
+	(*CustomShipmentTagCreateResponse)(nil),       // 62: warehouse.inventory.v1.CustomShipmentTagCreateResponse
+	(*CustomShipmentTagSystemCreateResponse)(nil), // 63: warehouse.inventory.v1.CustomShipmentTagSystemCreateResponse
+	(*CustomShipmentTagRenameResponse)(nil),       // 64: warehouse.inventory.v1.CustomShipmentTagRenameResponse
+	(*CustomShipmentTagDeleteResponse)(nil),       // 65: warehouse.inventory.v1.CustomShipmentTagDeleteResponse
+	(*CustomShipmentTagAddResponse)(nil),          // 66: warehouse.inventory.v1.CustomShipmentTagAddResponse
+	(*CustomShipmentTagRemoveResponse)(nil),       // 67: warehouse.inventory.v1.CustomShipmentTagRemoveResponse
+	(*CustomShipmentSystemTagAddResponse)(nil),    // 68: warehouse.inventory.v1.CustomShipmentSystemTagAddResponse
+	(*CustomShipmentSystemTagRemoveResponse)(nil), // 69: warehouse.inventory.v1.CustomShipmentSystemTagRemoveResponse
 }
 var file_warehouse_inventory_v1_custom_shipment_proto_depIdxs = []int32{
 	7,  // 0: warehouse.inventory.v1.CustomShipmentGoodsMissing.lines:type_name -> warehouse.inventory.v1.CustomShipmentMissingItem
@@ -3787,70 +3842,91 @@ var file_warehouse_inventory_v1_custom_shipment_proto_depIdxs = []int32{
 	9,  // 10: warehouse.inventory.v1.CustomShipment.logs:type_name -> warehouse.inventory.v1.CustomShipmentLog
 	8,  // 11: warehouse.inventory.v1.CustomShipment.goods_missing:type_name -> warehouse.inventory.v1.CustomShipmentGoodsMissing
 	1,  // 12: warehouse.inventory.v1.CustomShipment.direction:type_name -> warehouse.inventory.v1.CustomShipmentDirection
-	0,  // 13: warehouse.inventory.v1.CustomShipmentCreateRequest.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
-	11, // 14: warehouse.inventory.v1.CustomShipmentCreateRequest.lines:type_name -> warehouse.inventory.v1.CustomShipmentLine
-	5,  // 15: warehouse.inventory.v1.CustomShipmentCreateRequest.recipient:type_name -> warehouse.inventory.v1.CustomShipmentRecipient
-	3,  // 16: warehouse.inventory.v1.CustomShipmentCreateRequest.payer:type_name -> warehouse.inventory.v1.CustomShipmentPayer
-	13, // 17: warehouse.inventory.v1.CustomShipmentCreateRequest.resolution:type_name -> warehouse.inventory.v1.CustomShipmentReturnResolution
-	10, // 18: warehouse.inventory.v1.CustomShipmentCreateResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	16, // 19: warehouse.inventory.v1.CustomShipmentListRequest.filter:type_name -> warehouse.inventory.v1.CustomShipmentListFilter
-	47, // 20: warehouse.inventory.v1.CustomShipmentListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	2,  // 21: warehouse.inventory.v1.CustomShipmentListFilter.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	0,  // 22: warehouse.inventory.v1.CustomShipmentListFilter.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
-	1,  // 23: warehouse.inventory.v1.CustomShipmentListFilter.direction:type_name -> warehouse.inventory.v1.CustomShipmentDirection
-	10, // 24: warehouse.inventory.v1.CustomShipmentListResponse.custom_shipments:type_name -> warehouse.inventory.v1.CustomShipment
-	48, // 25: warehouse.inventory.v1.CustomShipmentListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	10, // 26: warehouse.inventory.v1.CustomShipmentDetailResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	10, // 27: warehouse.inventory.v1.CustomShipmentCostSetResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	10, // 28: warehouse.inventory.v1.CustomShipmentCancelResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	10, // 29: warehouse.inventory.v1.CustomShipmentPickedResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	10, // 30: warehouse.inventory.v1.CustomShipmentHandoverResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	47, // 31: warehouse.inventory.v1.CustomShipmentReshipOptionsRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	29, // 32: warehouse.inventory.v1.CustomShipmentReshipOption.lines:type_name -> warehouse.inventory.v1.CustomShipmentReshipLine
-	30, // 33: warehouse.inventory.v1.CustomShipmentReshipOptionsResponse.options:type_name -> warehouse.inventory.v1.CustomShipmentReshipOption
-	48, // 34: warehouse.inventory.v1.CustomShipmentReshipOptionsResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	32, // 35: warehouse.inventory.v1.CustomShipmentMissingReportRequest.lines:type_name -> warehouse.inventory.v1.CustomShipmentMissingLine
-	10, // 36: warehouse.inventory.v1.CustomShipmentMissingReportResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	10, // 37: warehouse.inventory.v1.CustomShipmentResiSetResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	37, // 38: warehouse.inventory.v1.CustomShipmentPricesSetRequest.lines:type_name -> warehouse.inventory.v1.CustomShipmentLinePrice
-	10, // 39: warehouse.inventory.v1.CustomShipmentPricesSetResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	10, // 40: warehouse.inventory.v1.CustomShipmentMarkLostResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	10, // 41: warehouse.inventory.v1.CustomShipmentArriveResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	44, // 42: warehouse.inventory.v1.CustomShipmentReceiveRequest.lines:type_name -> warehouse.inventory.v1.CustomShipmentReceivedLine
-	10, // 43: warehouse.inventory.v1.CustomShipmentReceiveResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
-	12, // 44: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCreate:input_type -> warehouse.inventory.v1.CustomShipmentCreateRequest
-	15, // 45: warehouse.inventory.v1.CustomShipmentService.CustomShipmentList:input_type -> warehouse.inventory.v1.CustomShipmentListRequest
-	18, // 46: warehouse.inventory.v1.CustomShipmentService.CustomShipmentDetail:input_type -> warehouse.inventory.v1.CustomShipmentDetailRequest
-	20, // 47: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCostSet:input_type -> warehouse.inventory.v1.CustomShipmentCostSetRequest
-	22, // 48: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCancel:input_type -> warehouse.inventory.v1.CustomShipmentCancelRequest
-	24, // 49: warehouse.inventory.v1.CustomShipmentService.CustomShipmentPicked:input_type -> warehouse.inventory.v1.CustomShipmentPickedRequest
-	26, // 50: warehouse.inventory.v1.CustomShipmentService.CustomShipmentHandover:input_type -> warehouse.inventory.v1.CustomShipmentHandoverRequest
-	28, // 51: warehouse.inventory.v1.CustomShipmentService.CustomShipmentReshipOptions:input_type -> warehouse.inventory.v1.CustomShipmentReshipOptionsRequest
-	33, // 52: warehouse.inventory.v1.CustomShipmentService.CustomShipmentMissingReport:input_type -> warehouse.inventory.v1.CustomShipmentMissingReportRequest
-	35, // 53: warehouse.inventory.v1.CustomShipmentService.CustomShipmentResiSet:input_type -> warehouse.inventory.v1.CustomShipmentResiSetRequest
-	38, // 54: warehouse.inventory.v1.CustomShipmentService.CustomShipmentPricesSet:input_type -> warehouse.inventory.v1.CustomShipmentPricesSetRequest
-	40, // 55: warehouse.inventory.v1.CustomShipmentService.CustomShipmentMarkLost:input_type -> warehouse.inventory.v1.CustomShipmentMarkLostRequest
-	42, // 56: warehouse.inventory.v1.CustomShipmentService.CustomShipmentArrive:input_type -> warehouse.inventory.v1.CustomShipmentArriveRequest
-	45, // 57: warehouse.inventory.v1.CustomShipmentService.CustomShipmentReceive:input_type -> warehouse.inventory.v1.CustomShipmentReceiveRequest
-	14, // 58: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCreate:output_type -> warehouse.inventory.v1.CustomShipmentCreateResponse
-	17, // 59: warehouse.inventory.v1.CustomShipmentService.CustomShipmentList:output_type -> warehouse.inventory.v1.CustomShipmentListResponse
-	19, // 60: warehouse.inventory.v1.CustomShipmentService.CustomShipmentDetail:output_type -> warehouse.inventory.v1.CustomShipmentDetailResponse
-	21, // 61: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCostSet:output_type -> warehouse.inventory.v1.CustomShipmentCostSetResponse
-	23, // 62: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCancel:output_type -> warehouse.inventory.v1.CustomShipmentCancelResponse
-	25, // 63: warehouse.inventory.v1.CustomShipmentService.CustomShipmentPicked:output_type -> warehouse.inventory.v1.CustomShipmentPickedResponse
-	27, // 64: warehouse.inventory.v1.CustomShipmentService.CustomShipmentHandover:output_type -> warehouse.inventory.v1.CustomShipmentHandoverResponse
-	31, // 65: warehouse.inventory.v1.CustomShipmentService.CustomShipmentReshipOptions:output_type -> warehouse.inventory.v1.CustomShipmentReshipOptionsResponse
-	34, // 66: warehouse.inventory.v1.CustomShipmentService.CustomShipmentMissingReport:output_type -> warehouse.inventory.v1.CustomShipmentMissingReportResponse
-	36, // 67: warehouse.inventory.v1.CustomShipmentService.CustomShipmentResiSet:output_type -> warehouse.inventory.v1.CustomShipmentResiSetResponse
-	39, // 68: warehouse.inventory.v1.CustomShipmentService.CustomShipmentPricesSet:output_type -> warehouse.inventory.v1.CustomShipmentPricesSetResponse
-	41, // 69: warehouse.inventory.v1.CustomShipmentService.CustomShipmentMarkLost:output_type -> warehouse.inventory.v1.CustomShipmentMarkLostResponse
-	43, // 70: warehouse.inventory.v1.CustomShipmentService.CustomShipmentArrive:output_type -> warehouse.inventory.v1.CustomShipmentArriveResponse
-	46, // 71: warehouse.inventory.v1.CustomShipmentService.CustomShipmentReceive:output_type -> warehouse.inventory.v1.CustomShipmentReceiveResponse
-	58, // [58:72] is the sub-list for method output_type
-	44, // [44:58] is the sub-list for method input_type
-	44, // [44:44] is the sub-list for extension type_name
-	44, // [44:44] is the sub-list for extension extendee
-	0,  // [0:44] is the sub-list for field type_name
+	47, // 13: warehouse.inventory.v1.CustomShipment.tags:type_name -> warehouse.inventory.v1.CustomShipmentTag
+	0,  // 14: warehouse.inventory.v1.CustomShipmentCreateRequest.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
+	11, // 15: warehouse.inventory.v1.CustomShipmentCreateRequest.lines:type_name -> warehouse.inventory.v1.CustomShipmentLine
+	5,  // 16: warehouse.inventory.v1.CustomShipmentCreateRequest.recipient:type_name -> warehouse.inventory.v1.CustomShipmentRecipient
+	3,  // 17: warehouse.inventory.v1.CustomShipmentCreateRequest.payer:type_name -> warehouse.inventory.v1.CustomShipmentPayer
+	13, // 18: warehouse.inventory.v1.CustomShipmentCreateRequest.resolution:type_name -> warehouse.inventory.v1.CustomShipmentReturnResolution
+	10, // 19: warehouse.inventory.v1.CustomShipmentCreateResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	16, // 20: warehouse.inventory.v1.CustomShipmentListRequest.filter:type_name -> warehouse.inventory.v1.CustomShipmentListFilter
+	48, // 21: warehouse.inventory.v1.CustomShipmentListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	2,  // 22: warehouse.inventory.v1.CustomShipmentListFilter.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	0,  // 23: warehouse.inventory.v1.CustomShipmentListFilter.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
+	1,  // 24: warehouse.inventory.v1.CustomShipmentListFilter.direction:type_name -> warehouse.inventory.v1.CustomShipmentDirection
+	10, // 25: warehouse.inventory.v1.CustomShipmentListResponse.custom_shipments:type_name -> warehouse.inventory.v1.CustomShipment
+	49, // 26: warehouse.inventory.v1.CustomShipmentListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	10, // 27: warehouse.inventory.v1.CustomShipmentDetailResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	10, // 28: warehouse.inventory.v1.CustomShipmentCostSetResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	10, // 29: warehouse.inventory.v1.CustomShipmentCancelResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	10, // 30: warehouse.inventory.v1.CustomShipmentPickedResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	10, // 31: warehouse.inventory.v1.CustomShipmentHandoverResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	48, // 32: warehouse.inventory.v1.CustomShipmentReshipOptionsRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	29, // 33: warehouse.inventory.v1.CustomShipmentReshipOption.lines:type_name -> warehouse.inventory.v1.CustomShipmentReshipLine
+	30, // 34: warehouse.inventory.v1.CustomShipmentReshipOptionsResponse.options:type_name -> warehouse.inventory.v1.CustomShipmentReshipOption
+	49, // 35: warehouse.inventory.v1.CustomShipmentReshipOptionsResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	32, // 36: warehouse.inventory.v1.CustomShipmentMissingReportRequest.lines:type_name -> warehouse.inventory.v1.CustomShipmentMissingLine
+	10, // 37: warehouse.inventory.v1.CustomShipmentMissingReportResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	10, // 38: warehouse.inventory.v1.CustomShipmentResiSetResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	37, // 39: warehouse.inventory.v1.CustomShipmentPricesSetRequest.lines:type_name -> warehouse.inventory.v1.CustomShipmentLinePrice
+	10, // 40: warehouse.inventory.v1.CustomShipmentPricesSetResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	10, // 41: warehouse.inventory.v1.CustomShipmentMarkLostResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	10, // 42: warehouse.inventory.v1.CustomShipmentArriveResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	44, // 43: warehouse.inventory.v1.CustomShipmentReceiveRequest.lines:type_name -> warehouse.inventory.v1.CustomShipmentReceivedLine
+	10, // 44: warehouse.inventory.v1.CustomShipmentReceiveResponse.custom_shipment:type_name -> warehouse.inventory.v1.CustomShipment
+	12, // 45: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCreate:input_type -> warehouse.inventory.v1.CustomShipmentCreateRequest
+	15, // 46: warehouse.inventory.v1.CustomShipmentService.CustomShipmentList:input_type -> warehouse.inventory.v1.CustomShipmentListRequest
+	18, // 47: warehouse.inventory.v1.CustomShipmentService.CustomShipmentDetail:input_type -> warehouse.inventory.v1.CustomShipmentDetailRequest
+	20, // 48: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCostSet:input_type -> warehouse.inventory.v1.CustomShipmentCostSetRequest
+	22, // 49: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCancel:input_type -> warehouse.inventory.v1.CustomShipmentCancelRequest
+	24, // 50: warehouse.inventory.v1.CustomShipmentService.CustomShipmentPicked:input_type -> warehouse.inventory.v1.CustomShipmentPickedRequest
+	26, // 51: warehouse.inventory.v1.CustomShipmentService.CustomShipmentHandover:input_type -> warehouse.inventory.v1.CustomShipmentHandoverRequest
+	28, // 52: warehouse.inventory.v1.CustomShipmentService.CustomShipmentReshipOptions:input_type -> warehouse.inventory.v1.CustomShipmentReshipOptionsRequest
+	33, // 53: warehouse.inventory.v1.CustomShipmentService.CustomShipmentMissingReport:input_type -> warehouse.inventory.v1.CustomShipmentMissingReportRequest
+	35, // 54: warehouse.inventory.v1.CustomShipmentService.CustomShipmentResiSet:input_type -> warehouse.inventory.v1.CustomShipmentResiSetRequest
+	38, // 55: warehouse.inventory.v1.CustomShipmentService.CustomShipmentPricesSet:input_type -> warehouse.inventory.v1.CustomShipmentPricesSetRequest
+	40, // 56: warehouse.inventory.v1.CustomShipmentService.CustomShipmentMarkLost:input_type -> warehouse.inventory.v1.CustomShipmentMarkLostRequest
+	42, // 57: warehouse.inventory.v1.CustomShipmentService.CustomShipmentArrive:input_type -> warehouse.inventory.v1.CustomShipmentArriveRequest
+	45, // 58: warehouse.inventory.v1.CustomShipmentService.CustomShipmentReceive:input_type -> warehouse.inventory.v1.CustomShipmentReceiveRequest
+	50, // 59: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagList:input_type -> warehouse.inventory.v1.CustomShipmentTagListRequest
+	51, // 60: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagManageList:input_type -> warehouse.inventory.v1.CustomShipmentTagManageListRequest
+	52, // 61: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagCreate:input_type -> warehouse.inventory.v1.CustomShipmentTagCreateRequest
+	53, // 62: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagSystemCreate:input_type -> warehouse.inventory.v1.CustomShipmentTagSystemCreateRequest
+	54, // 63: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagRename:input_type -> warehouse.inventory.v1.CustomShipmentTagRenameRequest
+	55, // 64: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagDelete:input_type -> warehouse.inventory.v1.CustomShipmentTagDeleteRequest
+	56, // 65: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagAdd:input_type -> warehouse.inventory.v1.CustomShipmentTagAddRequest
+	57, // 66: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagRemove:input_type -> warehouse.inventory.v1.CustomShipmentTagRemoveRequest
+	58, // 67: warehouse.inventory.v1.CustomShipmentService.CustomShipmentSystemTagAdd:input_type -> warehouse.inventory.v1.CustomShipmentSystemTagAddRequest
+	59, // 68: warehouse.inventory.v1.CustomShipmentService.CustomShipmentSystemTagRemove:input_type -> warehouse.inventory.v1.CustomShipmentSystemTagRemoveRequest
+	14, // 69: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCreate:output_type -> warehouse.inventory.v1.CustomShipmentCreateResponse
+	17, // 70: warehouse.inventory.v1.CustomShipmentService.CustomShipmentList:output_type -> warehouse.inventory.v1.CustomShipmentListResponse
+	19, // 71: warehouse.inventory.v1.CustomShipmentService.CustomShipmentDetail:output_type -> warehouse.inventory.v1.CustomShipmentDetailResponse
+	21, // 72: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCostSet:output_type -> warehouse.inventory.v1.CustomShipmentCostSetResponse
+	23, // 73: warehouse.inventory.v1.CustomShipmentService.CustomShipmentCancel:output_type -> warehouse.inventory.v1.CustomShipmentCancelResponse
+	25, // 74: warehouse.inventory.v1.CustomShipmentService.CustomShipmentPicked:output_type -> warehouse.inventory.v1.CustomShipmentPickedResponse
+	27, // 75: warehouse.inventory.v1.CustomShipmentService.CustomShipmentHandover:output_type -> warehouse.inventory.v1.CustomShipmentHandoverResponse
+	31, // 76: warehouse.inventory.v1.CustomShipmentService.CustomShipmentReshipOptions:output_type -> warehouse.inventory.v1.CustomShipmentReshipOptionsResponse
+	34, // 77: warehouse.inventory.v1.CustomShipmentService.CustomShipmentMissingReport:output_type -> warehouse.inventory.v1.CustomShipmentMissingReportResponse
+	36, // 78: warehouse.inventory.v1.CustomShipmentService.CustomShipmentResiSet:output_type -> warehouse.inventory.v1.CustomShipmentResiSetResponse
+	39, // 79: warehouse.inventory.v1.CustomShipmentService.CustomShipmentPricesSet:output_type -> warehouse.inventory.v1.CustomShipmentPricesSetResponse
+	41, // 80: warehouse.inventory.v1.CustomShipmentService.CustomShipmentMarkLost:output_type -> warehouse.inventory.v1.CustomShipmentMarkLostResponse
+	43, // 81: warehouse.inventory.v1.CustomShipmentService.CustomShipmentArrive:output_type -> warehouse.inventory.v1.CustomShipmentArriveResponse
+	46, // 82: warehouse.inventory.v1.CustomShipmentService.CustomShipmentReceive:output_type -> warehouse.inventory.v1.CustomShipmentReceiveResponse
+	60, // 83: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagList:output_type -> warehouse.inventory.v1.CustomShipmentTagListResponse
+	61, // 84: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagManageList:output_type -> warehouse.inventory.v1.CustomShipmentTagManageListResponse
+	62, // 85: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagCreate:output_type -> warehouse.inventory.v1.CustomShipmentTagCreateResponse
+	63, // 86: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagSystemCreate:output_type -> warehouse.inventory.v1.CustomShipmentTagSystemCreateResponse
+	64, // 87: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagRename:output_type -> warehouse.inventory.v1.CustomShipmentTagRenameResponse
+	65, // 88: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagDelete:output_type -> warehouse.inventory.v1.CustomShipmentTagDeleteResponse
+	66, // 89: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagAdd:output_type -> warehouse.inventory.v1.CustomShipmentTagAddResponse
+	67, // 90: warehouse.inventory.v1.CustomShipmentService.CustomShipmentTagRemove:output_type -> warehouse.inventory.v1.CustomShipmentTagRemoveResponse
+	68, // 91: warehouse.inventory.v1.CustomShipmentService.CustomShipmentSystemTagAdd:output_type -> warehouse.inventory.v1.CustomShipmentSystemTagAddResponse
+	69, // 92: warehouse.inventory.v1.CustomShipmentService.CustomShipmentSystemTagRemove:output_type -> warehouse.inventory.v1.CustomShipmentSystemTagRemoveResponse
+	69, // [69:93] is the sub-list for method output_type
+	45, // [45:69] is the sub-list for method input_type
+	45, // [45:45] is the sub-list for extension type_name
+	45, // [45:45] is the sub-list for extension extendee
+	0,  // [0:45] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_inventory_v1_custom_shipment_proto_init() }
@@ -3858,6 +3934,7 @@ func file_warehouse_inventory_v1_custom_shipment_proto_init() {
 	if File_warehouse_inventory_v1_custom_shipment_proto != nil {
 		return
 	}
+	file_warehouse_inventory_v1_custom_shipment_tag_proto_init()
 	file_warehouse_inventory_v1_custom_shipment_proto_msgTypes[1].OneofWrappers = []any{}
 	file_warehouse_inventory_v1_custom_shipment_proto_msgTypes[5].OneofWrappers = []any{}
 	file_warehouse_inventory_v1_custom_shipment_proto_msgTypes[21].OneofWrappers = []any{}

@@ -23,6 +23,10 @@ import { goodOf, shortOf, valueOf } from "../../features/restockResolution/resol
 import { InboundStatusBadge } from "../../features/restockResolution/ResolutionSection";
 import { InboundKindBadge } from "../../features/restockResolution/InboundRows";
 import { InboundActions } from "../../features/restockResolution/InboundActions";
+// The parcel's tags (backlog #193) — a supplier's reshipping is a custom shipment too, tagged by both sides alike
+// (custom-shipments-have-their-own-tag-list: *in every status, outbound and inbound alike*).
+import { CustomShipmentTagsBox } from "../../features/customShipment/tags/CustomShipmentTagsBox";
+import { useCustomShipmentTags } from "../../features/customShipment/tags/tagQueries";
 
 function parseId(raw: string | undefined): bigint {
   try {
@@ -51,6 +55,7 @@ export function CustomShipmentInboundPage() {
   const side = current?.teamType === TeamType.WAREHOUSE ? "warehouse" : "selling";
   const query = useInboundParcel({ teamId: current?.teamId, id: parseId(parcelId) });
   const parcel = query.data ?? undefined;
+  const tagsApi = useCustomShipmentTags(parcel);
   const teams = useTeamsByIds({ ids: parcel ? [parcel.teamId, parcel.warehouseId] : [] });
   const couriers = useShipmentChannelsByIds(parcel ? [parcel.shipmentChannelId] : []);
   const actors = useActors(parcel ? [parcel.createdByUserId, parcel.arrivedByUserId, parcel.receivedByUserId, parcel.lostByUserId] : []);
@@ -178,6 +183,18 @@ export function CustomShipmentInboundPage() {
                 )}
               </Stack>
             )}
+          </Stack>
+        </Card.Body>
+      </Card.Root>
+
+      {/* THE PARCEL'S TAGS (#193, the-order-tags-prototype-is-accepted) — after the parcel: this page has no Catatan. */}
+      <Card.Root data-testid="custom-shipment-tags-card">
+        <Card.Body>
+          <Stack gap="card">
+            <Text fontSize="sm" fontWeight="medium" color="fg.muted">
+              {t("customShipment.tags.title")}
+            </Text>
+            <CustomShipmentTagsBox parcelId={parcel.id} tags={parcel.tags} api={tagsApi} />
           </Stack>
         </Card.Body>
       </Card.Root>

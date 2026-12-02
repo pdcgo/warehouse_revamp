@@ -73,17 +73,19 @@ export const SamplesFillTheGaps: Story = {
   },
 };
 
-/** A delivery row lights up under the pointer, every cell (a-table-row-lights-up). */
-export const ABatchRowLightsUp: Story = {
-  name: "Batch row lights up",
+/** A delivery row does NOT light up under the pointer (a-table-row-lights-up, reversed): its cells keep their ground. */
+export const ABatchRowDoesNotLightUp: Story = {
+  name: "Batch row does not light up",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     const row = await canvas.findByTestId("pd-batch-row-7001");
     const cells = within(row).getAllByRole("cell");
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
     row.removeAttribute("data-hover");
   },
 };

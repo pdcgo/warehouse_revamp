@@ -16,13 +16,13 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
 )
 
-// NewServeMux mounts shipment_service — ShipmentChannelService and ReceiptService — behind the same interceptor
-// chain the dev server builds, and nothing else.
+// NewServeMux mounts shipment_service — ShipmentChannelService, ReceiptService and ShipmentTrackingService — behind
+// the same interceptor chain the dev server builds, and nothing else.
 //
 // ⚠ NO AGENT VERIFIER AND NO TEAM KINDS. Both read user_service's and team_service's state, which this binary
 // does not carry. Without a verifier an AI-agent bearer (`wha_…`) answers Unauthenticated; without team kinds no
 // admin-team monitoring applies — and neither changes a shipment answer: the channel reads are public, the
-// channel writes are root's, and the label check takes any signed-in user.
+// channel writes are root's, and the label check and the tracking read take any signed-in user.
 func NewServeMux(
 	shipment *shipment_v1.Service,
 	signer *san_auth.Signer,

@@ -22,10 +22,13 @@ const (
 	restockChangeInvoiceRef     = "invoice_ref"
 	restockChangeFinanceAccount = "finance_account"
 	restockChangeShipmentCost   = "shipment_cost"
-	restockChangeNote           = "note"
 
-	// The receiving warehouse's own note (the-warehouse-writes-its-own-note, 00053) — written by
-	// RestockRequestWarehouseNoteSet alone, never by an edit (restockEditChanges never says it).
+	// THE OLD ONE-PER-WRITER NOTES — no write says either any more: a restock's notes are a timeline, added to and never
+	// edited (a-restocks-notes-are-a-timeline-added-to-never-edited, backlog #218). The words stay because the trail rows
+	// written before still carry them (the Riwayat reads them; the field CHECK keeps them): the selling team's note, once
+	// changed by an edit or RestockRequestNoteSet, and the receiving warehouse's own (00053), once changed by
+	// RestockRequestWarehouseNoteSet.
+	restockChangeNote          = "note"
 	restockChangeWarehouseNote = "warehouse_note"
 
 	// A line's — named by its product (a-product-appears-once-per-restock).
@@ -89,7 +92,6 @@ func restockEditChanges(
 	change(restockChangeInvoiceRef, 0, "", rr.InvoiceRefID, msg.GetInvoiceRefId())
 	change(restockChangeFinanceAccount, 0, "", changeID(rr.FinanceAccountID), changeID(msg.GetFinanceAccountId()))
 	amount(restockChangeShipmentCost, 0, "", rr.ShipmentCost, msg.GetShipmentCost())
-	change(restockChangeNote, 0, "", rr.Note, msg.GetNote())
 
 	byProduct := make(map[uint64]*inventory_service_models.RestockItem, len(stored))
 	for i := range stored {

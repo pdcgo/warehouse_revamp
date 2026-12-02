@@ -78,6 +78,21 @@ export const ADraftOnTheRefWarns: Story = {
   },
 };
 
+// FROM THE ROOT TEAM (backlog #186) — the New Order's picked selling team rides on the draft link (`&team=`), so the new
+// tab opens that team's form with the draft, not the root team's picker.
+export const ADraftLinkCarriesThePickedTeam: Story = {
+  args: { finding: DRAFT, pickedTeamId: 12n },
+  play: async () => {
+    const dialog = await screen.findByTestId("duplicate-ref-dialog");
+    await waitFor(() => expect(dialog).toBeVisible());
+
+    await expect(within(dialog).getByTestId("duplicate-ref-draft-link-201")).toHaveAttribute(
+      "href",
+      "/orders/new?draft=201&team=12",
+    );
+  },
+};
+
 // A COLLEAGUE'S DRAFT ON THE REF — the read is team-wide, so it warns; but only its author can open a draft, so it is
 // named "A colleague's draft #202", dated, and is NOT a link. The caller's own draft beside it still links.
 export const AColleaguesDraftIsNamedWithoutALink: Story = {

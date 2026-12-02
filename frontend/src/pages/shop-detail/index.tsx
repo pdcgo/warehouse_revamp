@@ -1,8 +1,23 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, DataList, Flex, Grid, HStack, Heading, Icon, Stack, Text } from "@chakra-ui/react";
-import { ArrowLeft, Lock, LockOpen, Pencil } from "lucide-react";
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  DataList,
+  Flex,
+  Grid,
+  HStack,
+  Heading,
+  Icon,
+  Link,
+  Stack,
+  Text,
+  useBreakpointValue,
+} from "@chakra-ui/react";
+import { ArrowLeft, ExternalLink, Lock, LockOpen, Pencil } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useReopenShop, useShop } from "../../features/shops/queries";
@@ -10,15 +25,30 @@ import { useIsMobile } from "../../layouts/shell";
 import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { CopyText } from "../../components/chrome/CopyText";
+import { SectionNav } from "../../components/chrome/SectionNav";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { ShopFormDialog } from "../../features/shops/ShopFormDialog";
 import { CloseShopDialog } from "../../features/shops/CloseShopDialog";
 import { ShopStatusBadge } from "../../features/shops/ShopStatusBadge";
 import { isShopClosed } from "../../features/shops/status";
+import { shopUrlText } from "../../features/shops/storeLink";
 import { formatUnixDate } from "../../lib/datetime";
+import { useScrollSpy } from "../../lib/useScrollSpy";
+import { ShopActivityCard } from "./components/ShopActivityCard";
 import { ShopUsersSection } from "./components/ShopUsersSection";
 import { useShopGrants } from "./queries";
+import {
+  SHOP_LEFT_SECTIONS,
+  SHOP_LEFT_SECTIONS_NO_ACTIVITY,
+  SHOP_SECTIONS,
+  SHOP_SECTION_KEYS,
+  SHOP_SECTION_KEYS_NO_ACTIVITY,
+  shopActivityRows,
+  shopSectionCard,
+  shopSectionDomId,
+  shopSectionIcon,
+} from "./sections";
 import { WithdrawalAccountCard } from "./components/WithdrawalAccountCard";
 
 function parseShopId(raw: string | undefined): bigint {
@@ -37,16 +67,23 @@ function parseShopId(raw: string | undefined): bigint {
 // `the-shop-screens-follow-the-screen-rules`), the supplier page's shape:
 //
 //   ← Kembali ke Toko
-//   Melati Official                                           [✎ Ubah] [🔒 Tutup Toko]   ← one row; icons on a phone
-//   ┌ Detail Toko ─────────────────┐ ┌ Pengguna dengan Akses ──────────────────────┐  ← two panels from `lg`
-//   │ Kode         MEL-SHP ⧉       │ │ [Ketik username anggota      ] [Tambah]     │
-//   │ Marketplace  [Shopee]        │ │ Ani Rahayu  @ani  [CS utama]           ⊖    │
-//   │                              │ │ Budi Santoso @budi              ☆      ⊖    │
-//   │ Deskripsi    —               │ └─────────────────────────────────────────────┘
-//   └──────────────────────────────┘
-//   ┌ Akun Penarikan ──────────────┐   ← under the details; none → a link to the accounts
-//   │ [BCA] BCA Operasional [Buka ›]│
-//   └──────────────────────────────┘
+//   Melati Official                                                     [✎ Ubah] [🔒 Tutup Toko]   ← one row; icons on a phone
+//   ┌ nav ──────────┐ ┌ Detail Toko ─────────────────┐ ┌ Pengguna dengan Akses ──────────────────────┐  ← two panels from `lg`
+//   │▌Detail Toko   │ │ Kode         MEL-SHP ⧉       │ │ [Ketik username anggota      ] [Tambah]     │
+//   │ Akun Penarikan│ │ Marketplace  [Shopee]        │ │ Ani Rahayu  @ani  [CS utama]           ⊖    │
+//   │ Akses         │ │                              │ │ Budi Santoso @budi              ☆      ⊖    │
+//   │ Aktivitas     │ │ Deskripsi    —               │ └─────────────────────────────────────────────┘
+//   └───────────────┘ └──────────────────────────────┘
+//                     ┌ Akun Penarikan ──────────────┐   ← under the details; none → a link to the accounts
+//                     │ [BCA] BCA Operasional [Buka ›]│
+//                     └──────────────────────────────┘
+//                     ┌ Aktivitas Toko ──────────────┐   ← shortcuts to the pages that narrow to this shop
+//                     │ Pesanan            [Buka ›]  │
+//                     └──────────────────────────────┘
+//
+// THE NAV ON THE LEFT IS THE ORDER PAGE'S (the-shop-page-has-the-order-pages-section-nav): SectionNav + useScrollSpy, a
+// click scrolls its card under the top and the card blinks; on a phone it is chips under the title row, sticking to
+// the top while the page scrolls. sections.ts is the one list the nav and the cards both read.
 //
 // The page's title is the shop's name — "Detail Toko" names the card of its facts, not the page. Close Shop is here
 // too, as on the list, so a phone (whose list block opens the page) can reach it. There is no delete
@@ -85,6 +122,49 @@ export function ShopDetailPage() {
   const shop = query.data ?? null;
   const closed = isShopClosed(shop);
   const loading = query.isPending && id !== 0n;
+
+  // ── The section nav's own state (the-shop-page-has-the-order-pages-section-nav), before the early returns: hooks may
+  // not be conditional. ───────────────────────────────────────────────────────────────────────────────────────────────
+  // AKTIVITAS TOKO's rows — the pages this person's menu offers (nav.ts); none → no card and no nav item.
+  const activityRows = useMemo(() => shopActivityRows(current?.teamType, current?.role), [current?.teamType, current?.role]);
+  const hasActivity = activityRows.length > 0;
+  const sectionKeys = hasActivity ? SHOP_SECTION_KEYS : SHOP_SECTION_KEYS_NO_ACTIVITY;
+  // The two panels stand side by side from `lg`; then scrolling lights the LEFT panel's cards only (the access card's
+  // top is level with Detail Toko's). `ssr: false` reads the screen on the first render, as the order page does.
+  const sideBySide = useBreakpointValue({ base: false, lg: true }, { ssr: false }) ?? false;
+  const leftKeys = hasActivity ? SHOP_LEFT_SECTIONS : SHOP_LEFT_SECTIONS_NO_ACTIVITY;
+
+  // ON A PHONE THE CHIP STRIP STICKS TO THE TOP (⚠ *my spec*) — its height measured and published as
+  // `--detail-header-h`, so a jump lands a card's title just under it, and the reading line sits below it. A desktop has
+  // no sticky header here, so the line is a little under the top.
+  const strip = useRef<HTMLDivElement>(null);
+  const [stripHeight, setStripHeight] = useState(0);
+  const ready = shop !== null;
+
+  const { active, scrollTo } = useScrollSpy(ready, strip, sectionKeys, shopSectionDomId, sideBySide ? leftKeys : undefined);
+  // The nav's items — the short labels, translated (each card keeps its full title).
+  const navSections = useMemo(
+    () =>
+      SHOP_SECTIONS.filter((s) => sectionKeys.includes(s.key)).map((s) => ({ key: s.key, label: t(s.navKey), icon: s.icon })),
+    [sectionKeys, t],
+  );
+
+  useEffect(() => {
+    const el = strip.current;
+
+    if (!el) {
+      setStripHeight(0);
+      return;
+    }
+
+    const measure = () => setStripHeight(el.getBoundingClientRect().height);
+    const observer = new ResizeObserver(measure);
+
+    measure();
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, [ready, isMobile]);
 
   // A malformed id in the URL is not a failed request — the query never runs for it (`enabled`), so its message is
   // produced here rather than by an error the server never saw.
@@ -198,7 +278,12 @@ export function ShopDetailPage() {
 
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
-    <Stack gap="section" animationStyle="enter" data-testid="shop-detail-page">
+    <Stack
+      gap="section"
+      animationStyle="enter"
+      data-testid="shop-detail-page"
+      style={{ ["--detail-header-h" as string]: `${stripHeight}px` }}
+    >
       {back}
 
       {/* THE NAME AND ITS ACTIONS — one row; on a phone it stays one row, the actions their icons
@@ -217,6 +302,21 @@ export function ShopDetailPage() {
         </Flex>
       </Stack>
 
+      {/* ON A PHONE THE NAVIGATION IS CHIPS UNDER THE TITLE ROW (the order page's `SectionNav compact`) — there is no left
+          — and the strip STICKS to the top while the page scrolls (⚠ *my spec*). ⚠ Its background is opaque, or the
+          cards scroll visibly through it. A JS branch: exactly one nav is mounted. */}
+      {isMobile && (
+        <Box ref={strip} position="sticky" top="0" zIndex={10} bg="bg" py="2" data-testid="shop-detail-nav-strip">
+          <SectionNav
+            compact
+            sections={navSections}
+            ariaLabel={t("shops.detail.nav.label")}
+            active={active}
+            onSelect={scrollTo}
+          />
+        </Box>
+      )}
+
       {/* A CLOSED SHOP'S PAGE SAYS WHAT IT STILL DOES, under the title: the day it closed, what it refuses,
           what keeps working, what is locked (the closed-shop decisions). Reopen is the header's. */}
       {closed && (
@@ -233,25 +333,54 @@ export function ShopDetailPage() {
         </Alert.Root>
       )}
 
-      {/* TWO PANELS, DETAIL AND ACCESS (owner: *"untuk toko taruh detail di atas"*, *"yang sekarang saja, tapi ui
-          kurang"*, then *"space terlalu banyak, coba jadi 2 panel, detail dan akses"*) — side by side from `lg`, HALF AND
-          HALF (*"detail terlalu kecil"* — at 2 : 3 it read as a footnote to the access panel); stacked, the detail first,
-          below it. Each its own card, neither inside the other. */}
-      <Grid
-        templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }}
-        gap="section"
-        alignItems="start"
-        data-testid="shop-detail-panels"
-      >
-        {/* THE LEFT PANEL — the shop's details, and under them where its withdrawals land (owner: *"di bawah detail ada
-            akun penarikan, jika tidak ada kasih link ke rekeningnya"*). */}
-        <Stack gap="section" minW="0">
+      {/* THE NAVIGATION, THEN THE PANELS (the-shop-page-has-the-order-pages-section-nav) — the order page's 13rem column on
+          the left, sticky, beside the two panels; on a phone the chips above stand in for it.
+
+          ⚠ `minmax(0, 1fr)`, NOT `1fr`, so a wide value scrolls in its own box rather than pushing the page; and
+          `alignItems="start"`, or the nav's cell stretches to the panels' full height and `position: sticky` has nothing
+          to stick within. */}
+      <Grid templateColumns={isMobile ? "minmax(0, 1fr)" : "13rem minmax(0, 1fr)"} gap="section" alignItems="start">
+        {!isMobile && (
+          <Box position="sticky" top="calc(var(--detail-header-h, 0px) + 1rem)">
+            <SectionNav sections={navSections} ariaLabel={t("shops.detail.nav.label")} active={active} onSelect={scrollTo} />
+          </Box>
+        )}
+
+        {/* TWO PANELS, DETAIL AND ACCESS (owner: *"untuk toko taruh detail di atas"*, *"yang sekarang saja, tapi ui
+            kurang"*, then *"space terlalu banyak, coba jadi 2 panel, detail dan akses"*) — side by side from `lg`, HALF
+            AND HALF (*"detail terlalu kecil"* — at 2 : 3 it read as a footnote to the access panel); stacked, the detail
+            first, below it. Each its own card, neither inside the other.
+
+            THE LEFT PANEL is the shop's details, under them where its withdrawals land (owner: *"di bawah detail ada akun
+            penarikan, jika tidak ada kasih link ke rekeningnya"*), and under that Aktivitas Toko; the right is who works on
+            it. ⚠ ONE TREE, IN THE NAV'S ORDER — Detail Toko, Akun Penarikan, Akses, Aktivitas — so stacked (a phone) the
+            cards run as the chips do, and from `lg` the grid PLACES them: the left three down column 1, the access card in
+            column 2 spanning their rows. The last left row is `1fr`, so an access card taller than the left panel adds
+            its height there (under Aktivitas Toko, which stays its own height) rather than gaps between the left cards.
+            No card exists twice and none re-mounts when the window crosses `lg` (the picker keeps what is typed). */}
+        <Grid
+          templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }}
+          templateRows={{ base: "none", lg: hasActivity ? "auto auto 1fr" : "auto 1fr" }}
+          gap="section"
+          alignItems="start"
+          minW="0"
+          data-testid="shop-detail-panels"
+        >
           {/* DETAIL TOKO — what the page already showed, as a label · value list (Chakra's DataList) at the body's own
               size: one line per fact, the description wrapping in its value. No primary CS here — the access panel beside
               it marks who it is (owner: *"di detail tidak perlu ada cs utama"*). */}
-          <Card.Root data-testid="shop-detail-info">
+          <Card.Root
+            {...shopSectionCard("details")}
+            gridColumn={{ lg: "1" }}
+            gridRow={{ lg: "1" }}
+            minW="0"
+            data-testid="shop-detail-info"
+          >
             <Card.Header>
-              <Card.Title>{t("shops.detail.title")}</Card.Title>
+              <Card.Title display="flex" alignItems="center" gap="2">
+                <Icon as={shopSectionIcon("details")} boxSize="5" color="fg.muted" />
+                {t("shops.detail.title")}
+              </Card.Title>
             </Card.Header>
             <Card.Body>
               <DataList.Root orientation="horizontal" size="md" gap="4">
@@ -267,6 +396,32 @@ export function ShopDetailPage() {
                     <MarketplaceBadge marketplace={shop.marketplace} />
                   </DataList.ItemValue>
                 </DataList.Item>
+                {/* URL TOKO — the storefront's link (a-shop-has-an-optional-url): read without its https://, opening the
+                    store in a new tab, and copied whole by the copy button beside it. None reads "—", as Deskripsi. */}
+                <DataList.Item data-testid="shop-detail-url">
+                  <DataList.ItemLabel minW="7rem">{t("shops.detail.url")}</DataList.ItemLabel>
+                  {shop.url ? (
+                    <DataList.ItemValue>
+                      <HStack gap="1.5" align="center" minW="0">
+                        <Link
+                          href={shop.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          colorPalette="brand"
+                          wordBreak="break-all"
+                          gap="1"
+                          data-testid="shop-detail-url-link"
+                        >
+                          {shopUrlText(shop.url)}
+                          <Icon as={ExternalLink} boxSize="3.5" flexShrink={0} />
+                        </Link>
+                        <CopyText value={shop.url} display="" testId="shop-detail-url-copy" />
+                      </HStack>
+                    </DataList.ItemValue>
+                  ) : (
+                    <DataList.ItemValue color="fg.subtle">—</DataList.ItemValue>
+                  )}
+                </DataList.Item>
                 <DataList.Item data-testid="shop-detail-description">
                   <DataList.ItemLabel minW="7rem">{t("shops.detail.description")}</DataList.ItemLabel>
                   {/* An absent value reads "—", never a blank. */}
@@ -278,17 +433,29 @@ export function ShopDetailPage() {
             </Card.Body>
           </Card.Root>
 
-          <WithdrawalAccountCard teamId={current.teamId} shop={shop} closed={closed} />
-        </Stack>
+          <Box gridColumn={{ lg: "1" }} gridRow={{ lg: "2" }} minW="0">
+            <WithdrawalAccountCard teamId={current.teamId} shop={shop} closed={closed} />
+          </Box>
 
-        {/* WHO WORKS ON IT — the access panel; the section draws its own card. */}
-        <ShopUsersSection
-          teamId={current.teamId}
-          shopId={shop.id}
-          primaryUserId={shop.primaryUserId}
-          grants={grants}
-          onChanged={() => void query.refetch()}
-        />
+          {/* WHO WORKS ON IT — the access panel; the section draws its own card. */}
+          <Box gridColumn={{ lg: "2" }} gridRow={{ lg: "1 / -1" }} minW="0">
+            <ShopUsersSection
+              teamId={current.teamId}
+              shopId={shop.id}
+              primaryUserId={shop.primaryUserId}
+              grants={grants}
+              onChanged={() => void query.refetch()}
+            />
+          </Box>
+
+          {/* AKTIVITAS TOKO — under Akun Penarikan, shortcuts to the pages that narrow to this shop; a closed shop keeps
+              it (its orders and statements still exist). None of its pages on this person's menu → no card. */}
+          {hasActivity && (
+            <Box gridColumn={{ lg: "1" }} gridRow={{ lg: "3" }} minW="0">
+              <ShopActivityCard shopId={shop.id} rows={activityRows} />
+            </Box>
+          )}
+        </Grid>
       </Grid>
 
       {/* The close — it stays on the page, which then reads as closed. */}

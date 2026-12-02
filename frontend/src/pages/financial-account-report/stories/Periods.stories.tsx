@@ -16,7 +16,8 @@ type Story = StoryObj<typeof meta>;
 
 // The table holds every type (owner: *"full data untuk tabelnya saja"*) — ten since *Uang masuk*
 // (money-in-on-biaya-is-its-own-change-type): Periode held on the left, Saldo akhir on the
-// right, and a row lights up under the pointer, its held cells with it (owner: *"tabel report kasih hover per row"*).
+// right, and NO row lights up under the pointer, its held cells included (a-table-row-lights-up, reversed — the
+// owner: *"i change my mind, no hover"*).
 //
 // ⚠ HOVER IS DRIVEN BY `data-hover`, which Chakra's `_hover` honours — a synthetic pointer event sets no CSS `:hover`,
 // so `userEvent.hover` alone would assert nothing.
@@ -33,11 +34,11 @@ export const TheTableHoldsEveryType: Story = {
 
     const row = within(table).getAllByRole("row")[1]!;
     const cells = within(row).getAllByRole("cell");
-    const resting = getComputedStyle(cells[12]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[12]!).backgroundColor).not.toBe(resting));
-    await expect(getComputedStyle(cells[12]!).backgroundColor).toBe(getComputedStyle(cells[5]!).backgroundColor);
-    await expect(getComputedStyle(cells[0]!).backgroundColor).toBe(getComputedStyle(cells[5]!).backgroundColor);
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
   },
 };
 

@@ -17,43 +17,29 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_service_models"
 )
 
-var (
-	// errShopFixStatus is a fix asked of an order not handed over yet, or cancelled.
-	errShopFixStatus = errors.New("an order's shop is fixed from handover on — shipping, shipped, problem, " +
-		"completed, return, return completed or lost")
-	// errShopFixMarketplace is a shop of another marketplace (a-shops-marketplace-and-team-are-fixed): its statements
-	// are another platform's, so the order can never be in them.
-	errShopFixMarketplace = errors.New("the order's shop can only be fixed to a shop of the same marketplace")
-)
-
-// shopFixable is where an order's shop may be fixed (an-orders-shop-is-fixed-and-counted-on-the-day, settled in chat
-// 2026-11-18): every status FROM HANDOVER ON. A platform statement may carry the order from then — the import posts a
-// line to an order whatever its status, and customer service sets the statuses after handover by hand, so an order the
-// platform has paid can still read shipped. Before handover (pending, processed, picked) and a cancelled order are
-// REFUSED with errShopFixStatus, never ignored: the platform has paid nothing for them. No status from handover on ever
-// leads back to pending, so a fixed order is never cancelled (shopAsOf's cancel rule).
-var shopFixable = map[string]bool{
-	orderStatusShipping:        true,
-	orderStatusShipped:         true,
-	orderStatusProblem:         true,
-	orderStatusCompleted:       true,
-	orderStatusReturn:          true,
-	orderStatusReturnCompleted: true,
-	orderStatusLost:            true,
-}
+// errShopFixMarketplace is a shop of another marketplace (a-shops-marketplace-and-team-are-fixed): its statements are
+// another platform's, so the order can never be in them.
+var errShopFixMarketplace = errors.New("the order's shop can only be fixed to a shop of the same marketplace")
 
 // OrderShopUpdate is FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day): an order filed under the
 // wrong shop moves to another shop of the same team and marketplace, so that shop's statement — refused while the order
 // sat elsewhere (a-file-with-another-shops-orders-is-refused) — imports.
+//
+// IN EVERY STATUS (the owner's "C", 2026-12-01): pending through lost, a cancelled order included — a wrong shop is
+// fixed the moment it is seen, and the reports move that same day. No status is refused, so none is listed. A fix after
+// a cancel takes the order's cancelled count with it, as every other count it had; a cancel after a fix counts under
+// the new shop (shopAsOf, which finds the shop at the cancel's own timeline row). A fix stamps nothing on the label
+// (`receipt_changed_at` is Edit Resi's alone), so it raises no Cetak ulang label.
 //
 // THE NEW SHOP is asked first, outside the transaction, the way every order write asks it (refuseShopWrite): another
 // team's shop reads NotFound (the scope), and the caller must WRITE it — a grant, or the team's owner or admin
 // (a-write-needs-a-grant-or-a-manager). A closed shop is taken: it refuses only new selling
 // (a-closed-shop-refuses-only-new-selling), and its statements still import.
 //
-// THE ROW LOCK (loadScopedOrder) serialises the fix with every status move and every other fix of the order: the moves
-// committed before it are on the timeline before its note row, so OrderShopChanged's consumers carry over exactly what
-// the order had counted by then, and a move committed after it is counted under the new shop by its own event.
+// THE ROW LOCK (loadScopedOrder) serialises the fix with every status move, the cancel and every other fix of the order:
+// the moves committed before it are on the timeline before its note row, so OrderShopChanged's consumers carry over
+// exactly what the order had counted by then, and a move committed after it is counted under the new shop by its own
+// event.
 //
 // THE RECORD is a note row — no status, from `selling` — naming the old and the new shop, as Edit Resi's is, plus an
 // `order_shop_changes` row: the change the order metrics read a past move's shop from (shopAsOf). A request naming the
@@ -89,10 +75,6 @@ func (s *Service) OrderShopUpdate(
 		loadErr := loadScopedOrder(tx, teamID, req.Msg.GetOrderId(), &order)
 		if loadErr != nil {
 			return loadErr
-		}
-
-		if !shopFixable[order.Status] {
-			return errShopFixStatus
 		}
 
 		if order.ShopID == target.ID {
@@ -169,7 +151,7 @@ func (s *Service) OrderShopUpdate(
 		return nil
 	})
 	if err != nil {
-		if errors.Is(err, errShopFixStatus) || errors.Is(err, errShopFixMarketplace) {
+		if errors.Is(err, errShopFixMarketplace) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 

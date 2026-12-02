@@ -75,7 +75,7 @@ func TestFold_ACorrectionMovesTheFiguresOnItsOwnDay(t *testing.T) {
 // THE DAY'S RE-FOLD COUNTS A CORRECTION — a lost one (never delivered, over an hour old) is claimed and counted beside
 // the day's accepts, and a late redelivery then folds nothing.
 func TestDayRefold_Restock_ALostCorrectionIsRebuiltAndClaimed(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := restockRefoldDB(t)
 	svc := newService(t, db)
 
 	acceptDay := accept(801, sellingA, rfSupplier, rfDay, line{product: 100, ordered: 10, total: 100_000, accepted: 10})

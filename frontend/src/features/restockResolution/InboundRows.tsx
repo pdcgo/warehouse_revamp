@@ -1,7 +1,7 @@
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Badge, Box, Flex, HStack, Icon, Span, Spacer, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Flex, HStack, Icon, Span, Spacer, Stack, Table, Text, chakra } from "@chakra-ui/react";
 import { Redo2 } from "lucide-react";
 
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
@@ -10,6 +10,8 @@ import { useShipmentChannelsByIds } from "../shipment/queries";
 import { useActors } from "../users/queries";
 import { ShipmentChannelBadge } from "../../components/badges/ShipmentChannelBadge";
 import { CopyText } from "../../components/chrome/CopyText";
+import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import { useCanWrite } from "../team/TeamContext";
 import { formatUnixDateTimeShort } from "../../lib/datetime";
 import { formatRupiahNumber } from "../../lib/money";
 import { PRESSABLE } from "../../lib/motion";
@@ -17,7 +19,12 @@ import { personName } from "../../lib/users";
 import type { InboundParcel } from "./resolutions";
 import { inboundParcelPath, unitsOf, valueOf } from "./resolutions";
 import { InboundStatusBadge } from "./ResolutionSection";
-import { InboundActions } from "./InboundActions";
+import { InboundActions, useInboundActItems } from "./InboundActions";
+// Backlog #193 — an inbound parcel's tags on the seller's Kirim Paket list, as an outbound one's (the restock's chips);
+// #202 — tagged from the row, as an outbound row's (custom-shipment-tags-are-edited-in-the-row-too); since #207 from the
+// row's menu (*Ubah Tag*), with the seller's acts on the parcel (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+import { CustomShipmentRowTags } from "../customShipment/tags/CustomShipmentRowTags";
+import { useRowMenuTitle, useRowTagsItem } from "../customShipment/rowMenu";
 
 // THE INBOUND RESHIPPING PARCELS ON THE LISTS THAT ALREADY EXIST, beside today's rows (the accepted prototype's places):
 //
@@ -185,7 +192,11 @@ export function WarehouseInboundRows({ parcels, phone }: { parcels: InboundParce
   );
 }
 
-// ── THE SELLER'S KIRIM PAKET — one row in its table's nine columns, a block on a phone ───────────────────────────────────
+// ── THE SELLER'S KIRIM PAKET — one row in its table's nine columns (Tag since #193; no Aksi since #207), a block on a phone ──────────
+//
+// ITS ACTS ARE THE ROW'S MENU (#207): none of the seller's is its next step on an inbound parcel (the supplier sends it,
+// the warehouse signs and counts it) — Ubah Resi / Ubah Harga correct it, Tandai Hilang gives it up — so the row carries
+// no button: right-click (the block's ⋯ on a phone) offers Ubah Tag, Ubah Resi, Ubah Harga, then Tandai Hilang (red, last).
 
 /** The page's inbound parcels on the seller's list — their names (warehouse, courier, who asked) resolved in one read each. */
 export function SellingInboundRows({ parcels, phone }: { parcels: InboundParcel[]; phone: boolean }) {
@@ -229,6 +240,11 @@ export function SellingInboundRow({
   const navigate = useNavigate();
   const stop = (e: MouseEvent) => e.stopPropagation();
   const open = () => navigate(inboundParcelPath(p.id));
+  const title = useRowMenuTitle(p.id);
+  const acting = useCanWrite();
+  const tagsItem = useRowTagsItem(p);
+  const acts = useInboundActItems(p, "selling");
+  const items = [tagsItem.item, ...acts.items];
   const fromLine = t("restockResolution.inbound.fromSupplier", { name: supplierOf(t, p) });
   const forLine = t("restockResolution.inbound.forRestockShort", { id: p.restockId.toString() });
 
@@ -240,10 +256,15 @@ export function SellingInboundRow({
           <InboundStatusBadge status={p.status} />
           <InboundKindBadge />
           <Spacer />
-          <Box display="inline-flex" onClick={stop}>
-            <InboundActions parcel={p} side="selling" variant="compact" />
-          </Box>
+          <RowMenuButton
+            title={title}
+            items={items}
+            label={t("customShipment.actions.menu")}
+            testId={`inbound-actions-${p.id}`}
+            menuTestId={`custom-shipment-row-menu-${p.id}`}
+          />
         </Flex>
+        <CustomShipmentRowTags parcel={p} phone tags={tagsItem.tags} />
         <Text fontSize="sm" fontWeight="medium" wordBreak="break-word">
           {fromLine}
           <Span color="fg.muted" fontWeight="normal">{` · ${forLine}`}</Span>
@@ -265,59 +286,75 @@ export function SellingInboundRow({
           {formatUnixDateTimeShort(p.createdAtUnix)}
           {by && ` · ${t("customShipment.table.by", { name: by })}`}
         </Text>
+
+        {/* The menu's dialogs — portalled, but a click in one bubbles through React's tree: it stops here. */}
+        <chakra.span display="contents" onClick={stop}>
+          {acts.dialog}
+        </chakra.span>
       </Stack>
     );
   }
 
   return (
-    <Table.Row data-testid={`custom-shipment-row-in-${p.id}`} cursor="pointer" _hover={{ bg: "bg.subtle" }} onClick={open}>
-      <Table.Cell>
-        <Stack gap="1" align="start">
-          <Span fontWeight="medium">#{p.id.toString()}</Span>
-          <InboundStatusBadge status={p.status} />
-        </Stack>
-      </Table.Cell>
-      <Table.Cell>
-        <InboundKindBadge />
-      </Table.Cell>
-      <Table.Cell>
-        <Stack gap="0">
-          <Span>{fromLine}</Span>
-          <Span fontSize="xs" color="fg.muted">
-            {forLine}
-          </Span>
-        </Stack>
-      </Table.Cell>
-      <Table.Cell>{warehouseName}</Table.Cell>
-      <Table.Cell>
-        <ItemsCell parcel={p} />
-      </Table.Cell>
-      <Table.Cell onClick={stop}>
-        <Stack gap="0" align="start">
-          <ShipmentChannelBadge channelId={p.shipmentChannelId} channel={courier} />
-          <Span fontSize="xs" color="fg.muted">
-            {p.resi || t("restockResolution.inbound.noResi")}
-          </Span>
-        </Stack>
-      </Table.Cell>
-      <Table.Cell>
-        <Stack gap="0">
-          <Span fontSize="sm" whiteSpace="nowrap">
-            {formatUnixDateTimeShort(p.createdAtUnix)}
-          </Span>
-          {by && (
-            <Span fontSize="xs" color="fg.muted">
-              {t("customShipment.table.by", { name: by })}
-            </Span>
+    <>
+      <RowMenu title={title} items={items} testId={`custom-shipment-row-menu-${p.id}`}>
+        <Table.Row data-testid={`custom-shipment-row-in-${p.id}`} cursor="pointer" onClick={open}>
+          <Table.Cell>
+            <Stack gap="1" align="start">
+              <Span fontWeight="medium">#{p.id.toString()}</Span>
+              <InboundStatusBadge status={p.status} />
+            </Stack>
+          </Table.Cell>
+          <Table.Cell>
+            <InboundKindBadge />
+          </Table.Cell>
+          <Table.Cell>
+            <Stack gap="0">
+              <Span>{fromLine}</Span>
+              <Span fontSize="xs" color="fg.muted">
+                {forLine}
+              </Span>
+            </Stack>
+          </Table.Cell>
+          <Table.Cell>{warehouseName}</Table.Cell>
+          <Table.Cell>
+            <ItemsCell parcel={p} />
+          </Table.Cell>
+          <Table.Cell onClick={stop}>
+            <Stack gap="0" align="start">
+              <ShipmentChannelBadge channelId={p.shipmentChannelId} channel={courier} />
+              <Span fontSize="xs" color="fg.muted">
+                {p.resi || t("restockResolution.inbound.noResi")}
+              </Span>
+            </Stack>
+          </Table.Cell>
+          <Table.Cell data-testid={`custom-shipment-list-tags-cell-${p.id}`}>
+            <CustomShipmentRowTags parcel={p} phone={false} tags={tagsItem.tags} />
+          </Table.Cell>
+          <Table.Cell>
+            <Stack gap="0">
+              <Span fontSize="sm" whiteSpace="nowrap">
+                {formatUnixDateTimeShort(p.createdAtUnix)}
+              </Span>
+              {by && (
+                <Span fontSize="xs" color="fg.muted">
+                  {t("customShipment.table.by", { name: by })}
+                </Span>
+              )}
+            </Stack>
+          </Table.Cell>
+          <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`inbound-value-${p.id}`}>
+            {formatRupiahNumber(valueOf(p))}
+          </Table.Cell>
+          {/* The list's ⋯ column (pages/custom-shipments): this parcel's acts open from its ⋯, a right-click as the shortcut. */}
+          {acting && (
+            <Table.Cell textAlign="end">
+              <RowMenuDots label={t("customShipment.actions.menu")} testId={`inbound-actions-${p.id}`} />
+            </Table.Cell>
           )}
-        </Stack>
-      </Table.Cell>
-      <Table.Cell textAlign="end" whiteSpace="nowrap" data-testid={`inbound-value-${p.id}`}>
-        {formatRupiahNumber(valueOf(p))}
-      </Table.Cell>
-      <Table.Cell textAlign="end" onClick={stop}>
-        <InboundActions parcel={p} side="selling" variant="compact" />
-      </Table.Cell>
-    </Table.Row>
+        </Table.Row>
+      </RowMenu>
+      {acts.dialog}
+    </>
   );
 }

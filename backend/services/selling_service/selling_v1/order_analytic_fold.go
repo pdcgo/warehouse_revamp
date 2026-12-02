@@ -54,13 +54,13 @@ func (a *Analytic) FoldHandler() event_source.PushHandler {
 }
 
 // foldMove is which metric an event counts for, its order, and the timeline row it was built from — the row whose
-// shop it counts under (shopAsOf). logID is 0 for the placement, which comes before every row; current says the
-// order's shop now is the move's (a cancel — see shopAsOf).
+// shop it counts under (shopAsOf). logID is 0 for the placement, which comes before every row; cancel says the move is
+// the cancel, whose event carries no row: its row is looked up (shopAtCancel).
 type foldMove struct {
 	metric  string
 	orderID uint64
 	logID   uint64
-	current bool
+	cancel  bool
 }
 
 // foldTarget is which metric an event counts for — an empty metric when it counts for none.
@@ -69,7 +69,7 @@ func foldTarget(event *eventsv1.Event) foldMove {
 	case event.GetOrderPlaced() != nil:
 		return foldMove{metric: reportCreated, orderID: event.GetOrderPlaced().GetOrderId()}
 	case event.GetOrderCancelled() != nil:
-		return foldMove{metric: reportCancelled, orderID: event.GetOrderCancelled().GetOrderId(), current: true}
+		return foldMove{metric: reportCancelled, orderID: event.GetOrderCancelled().GetOrderId(), cancel: true}
 	case event.GetOrderReturnAccepted() != nil:
 		// The move into `return_completed` is the return accept's own event — OrderStatusChange refuses that move, so
 		// OrderStatusChanged never carries it.
@@ -87,7 +87,7 @@ func foldTarget(event *eventsv1.Event) foldMove {
 		}
 
 		// ORDER STATUS MOVES — named by the status the order moved TO (the-order-metric-ids-name-what-moved): a resolve
-		// is a Completed (and a Disputes resolved beside it — fold), a hand back from processed or picked a Back to
+		// is a Completed (and a Disputes resolved beside it — fold), a hand back from processed or packed a Back to
 		// pending. The placement publishes OrderPlaced, never this, so a move into pending here is always a hand back.
 		report, ok := moveReportOf(moved.GetToStatus())
 		if ok {
@@ -117,7 +117,7 @@ func foldTarget(event *eventsv1.Event) foldMove {
 // genuinely reprocesses rather than being recognised as "already done" with nothing counted.
 //
 // WAREHOUSE FEE rides the same claim: a placement also adds +1 and + the order's frozen `warehouse_fee` to the fee row of
-// the placement's day, and a cancel −1 and − the fee to the fee row of the CANCEL's day
+// the placement's day, and a cancel −1 and − the fee to the fee row of the CANCEL's day, under the shop of the cancel
 // (a-warehouse-fee-counts-on-its-day-and-a-cancel-takes-it-back-on-its-day) — the placement's day is never re-folded. An
 // order with no fee (a server built without a pricer) writes no fee row, so its cancel takes nothing back. The fee row
 // is always the transaction's SECOND lock, after the move's own row, so two folds never wait on each other in a cycle.
@@ -165,11 +165,14 @@ func (a *Analytic) fold(ctx context.Context, event *eventsv1.Event, target foldM
 			return err
 		}
 
-		if !target.current {
+		if target.cancel {
+			order.ShopID, err = shopAtCancel(tx, &order)
+		} else {
 			order.ShopID, err = shopAsOf(tx, &order, target.logID)
-			if err != nil {
-				return fmt.Errorf("order metrics: %s's shop at the move: %w", event.GetEventId(), err)
-			}
+		}
+
+		if err != nil {
+			return fmt.Errorf("order metrics: %s's shop at the move: %w", event.GetEventId(), err)
 		}
 
 		err = addToReport(tx, day, metric, &order, moveFigures(metric, order.TotalCost, order.PlatformTotal))

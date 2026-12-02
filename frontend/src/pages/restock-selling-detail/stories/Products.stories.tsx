@@ -210,10 +210,10 @@ export const OnAPhoneEachLineIsABlock: Story = {
   },
 };
 
-// A PRODUCT ROW LIGHTS UP UNDER THE POINTER, every cell (a-table-row-lights-up); a line that came as ordered says so,
-// in the success tone (the-count-is-one-adjustment-column).
-export const AProductRowLightsUpAndStaysTwoLines: Story = {
-  name: "Lights up",
+// A PRODUCT ROW DOES NOT LIGHT UP UNDER THE POINTER (a-table-row-lights-up, reversed): its cells keep their ground; a
+// line that came as ordered says so, in the success tone (the-count-is-one-adjustment-column).
+export const AProductRowDoesNotLightUpAndStaysTwoLines: Story = {
+  name: "Does not light up",
   render: () => <At503 />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
@@ -221,9 +221,11 @@ export const AProductRowLightsUpAndStaysTwoLines: Story = {
 
     const row = canvas.getByTestId("restock-detail-item-74");
     const cells = within(row).getAllByRole("cell");
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
 
     // 503's tea came as ordered.
     await expect(canvas.getByTestId("restock-detail-adjustment-72")).toHaveTextContent("As ordered");

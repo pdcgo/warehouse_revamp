@@ -15,8 +15,9 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/supplier_service/supplier_service_models"
 )
 
-// SupplierList pages live suppliers — the caller's team's (OWN, My Supplier) or every team's (EVERY_TEAM,
-// Discover Supplier — discover-searches-every-teams-suppliers). `q` reads the supplier's name, address and
+// SupplierList pages live suppliers — the caller's team's (OWN, My Supplier), every team's (EVERY_TEAM,
+// Discover Supplier — discover-searches-every-teams-suppliers) or every team's but the caller's (OTHER_TEAMS, the restock
+// popup's Other Supplier tab — the-supplier-popup-has-my-supplier-and-other-supplier-tabs). `q` reads the supplier's name, address and
 // contact AND its live stores' names; `channel_type` keeps suppliers with at least one live store of that
 // type; `owner_team_id` keeps the suppliers one team keeps (discover-filters-by-the-team-that-keeps-it). The CHANNELS
 // slice brings each supplier's live stores along, for Discover's badges.
@@ -49,11 +50,20 @@ func (s *Service) SupplierList(
 		Model(&supplier_service_models.Supplier{}).
 		Where("suppliers.deleted_at IS NULL")
 
-	if filter.GetScope() != supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_EVERY_TEAM {
+	switch filter.GetScope() {
+	case supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_EVERY_TEAM:
+		// Every team's — no team condition.
+	case supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_OTHER_TEAMS:
+		// Every team's but the caller's — the restock popup's Other Supplier tab
+		// (the-supplier-popup-has-my-supplier-and-other-supplier-tabs).
+		query = query.Where("suppliers.team_id <> ?", msg.GetTeamId())
+	default:
+		// OWN, and UNSPECIFIED read as OWN.
 		query = query.Where("suppliers.team_id = ?", msg.GetTeamId())
 	}
 
-	// Under OWN this can only narrow to nothing or to the same set — the two conditions are simply ANDed.
+	// Under OWN this can only narrow to nothing or to the same set, under OTHER_TEAMS naming the caller's own team
+	// narrows to nothing — the two conditions are simply ANDed.
 	if ownerTeamID := filter.GetOwnerTeamId(); ownerTeamID != 0 {
 		query = query.Where("suppliers.team_id = ?", ownerTeamID)
 	}

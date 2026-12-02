@@ -166,6 +166,10 @@ export function minimumIsUsable(minimum: string): boolean {
 /**
  * The setting as a row reads it, and — where it may be changed — the button that opens the editor in a popover. A
  * minimum in force right now carries a Terkunci badge, in the warning tone.
+ *
+ * `editing` hands the opening to the caller (a list row, #208: no ✎ in a cell — the row's menu carries *Ubah Kunci*): the
+ * setting is then drawn as plain text, the editor a popover anchored under it on a desktop, a modal on a phone, opened
+ * and closed by the caller's state.
  */
 export function ProductLockControl({
   product,
@@ -173,6 +177,7 @@ export function ProductLockControl({
   editable,
   onSave,
   presentation,
+  editing,
   testId,
 }: {
   product: LockFields;
@@ -184,15 +189,29 @@ export function ProductLockControl({
   onSave: (fields: { crossLocked: boolean; reservedStock?: number }) => Promise<boolean>;
   /** Where the editor opens — by default a popover on a desktop and a modal on a phone; a story pins one. */
   presentation?: "popover" | "dialog";
+  /** The caller opens the editor (a row menu's *Ubah Kunci*): no trigger button, the setting reads as plain text. */
+  editing?: { open: boolean; onOpenChange: (open: boolean) => void };
   testId: string;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const label = useLockLabel();
-  const [open, setOpen] = useState(false);
+  const [openHere, setOpenHere] = useState(false);
   const [mode, setMode] = useState<LockMode>(lockModeOf(product));
   const [minimum, setMinimum] = useState(product.reservedStock > 0 ? String(product.reservedStock) : "");
   const [saving, setSaving] = useState(false);
+  const open = editing ? editing.open : openHere;
+  const setOpen = (next: boolean) => (editing ? editing.onOpenChange(next) : setOpenHere(next));
+
+  // Opened by the caller, the editor starts from what the product says now, as a click on the trigger does below.
+  const [seenOpen, setSeenOpen] = useState(open);
+  if (editing && open !== seenOpen) {
+    setSeenOpen(open);
+    if (open) {
+      setMode(lockModeOf(product));
+      setMinimum(product.reservedStock > 0 ? String(product.reservedStock) : "");
+    }
+  }
 
   const current = lockModeOf(product);
   const lockedNow = lockedByMinimumNow(product, totalReady);
@@ -250,6 +269,12 @@ export function ProductLockControl({
       {reading}
     </Button>
   );
+  // Opened by the caller: the setting as plain text, where the trigger stood.
+  const plain = (
+    <HStack gap="1.5" data-testid={testId}>
+      {reading}
+    </HStack>
+  );
   const field = (
     <LockModeField mode={mode} onModeChange={setMode} minimum={minimum} onMinimumChange={setMinimum} testId={`${testId}-field`} />
   );
@@ -274,11 +299,12 @@ export function ProductLockControl({
   if (asDialog) {
     return (
       <HStack gap="1.5">
+        {editing && plain}
         <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)}>
-          <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
+          {!editing && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
           <Portal>
             <Dialog.Backdrop />
-            <Dialog.Positioner>
+            <Dialog.Positioner onClick={editing ? (e) => e.stopPropagation() : undefined}>
               <Dialog.Content data-testid={`${testId}-panel`}>
                 <Dialog.Header>
                   <Dialog.Title>{t("products.lock.edit")}</Dialog.Title>
@@ -300,9 +326,10 @@ export function ProductLockControl({
   return (
     <HStack gap="1.5">
       <Popover.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} positioning={{ placement: "bottom-end" }}>
-        <Popover.Trigger asChild>{trigger}</Popover.Trigger>
+        {editing ? <Popover.Anchor asChild>{plain}</Popover.Anchor> : <Popover.Trigger asChild>{trigger}</Popover.Trigger>}
         <Portal>
-          <Popover.Positioner>
+          {/* Portalled, yet inside the row for React — a click in the editor never reaches the row's own click. */}
+          <Popover.Positioner onClick={editing ? (e) => e.stopPropagation() : undefined}>
             {/* Wide enough for the three pills on one line. */}
             <Popover.Content w="30rem" maxW="calc(100vw - 2rem)" data-testid={`${testId}-panel`}>
               <Popover.Header>

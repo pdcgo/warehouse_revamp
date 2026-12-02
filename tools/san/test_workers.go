@@ -73,8 +73,11 @@ const (
 	// singleBatchOverhead is the same for a single-run batch, which migrates instead of cloning: the 2026-11-13 run's
 	// ten batches took 2063 s, their tests about 1810 s.
 	singleBatchOverhead = 25 * time.Second
-	// templateCost is migrating and seeding the template once per run — 15 s measured on 2026-11-14.
-	templateCost = 20 * time.Second
+	// templateCost is migrating and seeding the template once per run — 15 s measured on 2026-11-14; 30–37 s on
+	// 2026-11-30 (#170) in a run's fresh copy, where the first `go run` compiles the main module (18–22 s) and
+	// region_service's 00003 puts the whole country into every migrate up-all (#153, ~4.5 s); 11–13 s on the live
+	// tree (--isolated); 8 s on the e2e PC, whose copy and Go cache stay put.
+	templateCost = 45 * time.Second
 	// secsPerTest is a test's time when nothing better is known (the 2026-11-13 run: ~2000 s over ~313 tests).
 	secsPerTest = 6.5
 	// parallelSlowdown is how much slower a spec runs beside the other workers than alone (CPU shared): ×1.1 over the

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -58,7 +59,8 @@ type RecountedLine struct {
 
 // PostRecount corrects ONE rack to the counted figures, all lines in one database transaction:
 //
-//   - short: the units leave the rack, and the owner's batches oldest first, at their value;
+//   - short: the units leave the rack, and the owner's batches oldest first, at their value — and, as a count's shortage,
+//     one `lost` register row per batch taken, folded into Lost stock (a-recount-shortfall-is-written-off-and-owed);
 //   - over: the units go on the rack, minted as one batch at the owner's newest batch price here (0 when none);
 //   - exact: a rack row of 0, so the rack reads as counted.
 //
@@ -153,6 +155,12 @@ func PostRecount(tx *gorm.DB, r Recount) ([]models.InventoryTransaction, []Recou
 	mints := make([]inventory_ledgers.Mint, 0, len(surplus))
 	mintedLine := make([]int, 0, len(surplus))
 
+	// A shortfall's register rows, and the lost ones as the lost-stock fold reads them.
+	var problems []models.WarehouseStockProblem
+	var lost []lostRow
+
+	placement := r.PlacementID
+
 	for i := range out {
 		line := &out[i]
 		if line.OwnerTeamID == 0 {
@@ -190,6 +198,17 @@ func PostRecount(tx *gorm.DB, r Recount) ([]models.InventoryTransaction, []Recou
 			}
 
 			_, line.Value = inventory_ledgers.TotalTaken(taken)
+
+			// THE SHORTFALL IS A LOSS IN CUSTODY (a-recount-shortfall-is-written-off-and-owed): the count's own `lost` rows,
+			// one per batch taken at its price, claimable by a later found (a-shortage-writes-a-row-per-batch,
+			// an-adjustment-writes-the-same-problem-row) — on the counted rack (a-problem-row-names-its-rack), under the
+			// recount's note, in the recount's transaction.
+			register, lostRows := takenProblems(locked, taken, models.WarehouseStockProblem{
+				WarehouseID: r.WarehouseID, TeamID: line.OwnerTeamID, ProductID: line.ProductID, TransactionID: t.ID,
+				PlacementID: &placement, Note: r.Description, ProblemType: models.ProblemLost,
+			})
+			problems = append(problems, register...)
+			lost = append(lost, lostRows...)
 		case delta > 0:
 			mints = append(mints, inventory_ledgers.Mint{
 				Transaction: t, TeamID: line.OwnerTeamID, ProductID: line.ProductID, Count: delta,
@@ -226,6 +245,13 @@ func PostRecount(tx *gorm.DB, r Recount) ([]models.InventoryTransaction, []Recou
 		return nil, nil, err
 	}
 
+	if len(problems) > 0 {
+		err = tx.CreateInBatches(&problems, 500).Error
+		if err != nil {
+			return nil, nil, fmt.Errorf("stock problems: %w", err)
+		}
+	}
+
 	itemsOf := map[uint64][]inventory_ledgers.ItemLine{}
 
 	for _, line := range out {
@@ -257,6 +283,13 @@ func PostRecount(tx *gorm.DB, r Recount) ([]models.InventoryTransaction, []Recou
 		}
 
 		posted = append(posted, txOf[team])
+	}
+
+	// A shortfall written off as lost is lost stock (inventory-lost-counts-the-warehouses-custody-losses), as a count's
+	// and a lost adjust's are — the report rows are the last locks of the recount's writes.
+	err = foldLost(tx, time.Now(), lost)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	return posted, out, nil

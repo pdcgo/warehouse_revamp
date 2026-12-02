@@ -1,7 +1,8 @@
 import { useState } from "react";
+import type { MouseEvent, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
-import { Button, Field, HStack, Icon, IconButton, Menu, Portal, Stack, Textarea } from "@chakra-ui/react";
+import { Button, Field, HStack, Icon, IconButton, Menu, Portal, Stack, Textarea, chakra } from "@chakra-ui/react";
 import { Ban, MoreHorizontal, PackageX, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -13,6 +14,8 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { FinancialAccountSelect } from "../../components/pickers/FinancialAccountSelect";
+import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
 
 // WHAT THE SELLING TEAM MAY DO TO ITS TRANSFER, BY STATUS — the one matrix both the selling list's row menu and the
 // selling detail's header read:
@@ -27,6 +30,12 @@ import { FinancialAccountSelect } from "../../components/pickers/FinancialAccoun
 // Edit Cost covers the shipping cost, its paying account and the note — never the lines
 // (a-transfers-lines-are-never-edited), and only until accepted (the-shipping-expense-reaches-the-account-by-event).
 // Processing, shipping, signing and accepting are the warehouses', and never appear here.
+//
+// ON THE LIST, NO BUTTON (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the next
+// step of a transfer is always a warehouse's, so every act of the team's is in the row's menu — its ⋯
+// (`transfer-actions-<id>`; a right-click opens nothing), the block's ⋯ sheet on a phone — Batalkan Transfer last in red
+// after a rule (`SellingTransferRowMenu` + `SellingTransferRowMenuDots`, `SellingTransferRowDots`). The transfer's page
+// keeps its buttons (desktop) and its ⋯ (phone header).
 export type SellingTransferAction = "editCost" | "cancel" | "markLost";
 
 export function sellingTransferActions(status: S): SellingTransferAction[] {
@@ -53,20 +62,35 @@ const LOOK: Record<SellingTransferAction, { icon: LucideIcon; labelKey: string; 
 export interface SellingTransferActionsProps {
   transfer: WarehouseTransfer;
   teamId: bigint;
-  /** `menu` — one ⋯ trigger (a list row, a phone header). `buttons` — labelled buttons (a desktop header). */
+  /** `menu` — one ⋯ trigger (a phone header). `buttons` — labelled buttons (a desktop header). A list row: `SellingTransferRowMenu`. */
   variant: "menu" | "buttons";
+}
+
+/** What this transfer offers the reader now (none while monitored), and the dialog of the one picked. */
+function useSellingTransferActs(transfer: WarehouseTransfer, teamId: bigint) {
+  const [dialog, setDialog] = useState<"" | SellingTransferAction>("");
+  // Nothing to do here while the admin team monitors the team (the-admin-team-monitors-read-only).
+  const writable = useCanWrite();
+  const actions = writable ? sellingTransferActions(transfer.status) : [];
+
+  // Mounted only while open, so each opening starts from the transfer as it is now.
+  const dialogs = (
+    <>
+      {dialog === "editCost" && <EditCostDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />}
+      {dialog === "cancel" && <CancelDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />}
+      {dialog === "markLost" && <MarkLostDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />}
+    </>
+  );
+
+  return { actions, setDialog, dialogs };
 }
 
 // The actions, and the three dialogs behind them. Nothing renders when the status allows nothing — a disabled button
 // would offer an act the server can only refuse.
 export function SellingTransferActions({ transfer, teamId, variant }: SellingTransferActionsProps) {
   const { t } = useTranslation();
-  const [dialog, setDialog] = useState<"" | SellingTransferAction>("");
-  // Nothing to do here while the admin team monitors the team (the-admin-team-monitors-read-only).
-  const writable = useCanWrite();
-
-  const actions = sellingTransferActions(transfer.status);
-  if (actions.length === 0 || !writable) return null;
+  const { actions, setDialog, dialogs } = useSellingTransferActs(transfer, teamId);
+  if (actions.length === 0) return null;
 
   const id = transfer.id.toString();
 
@@ -120,12 +144,78 @@ export function SellingTransferActions({ transfer, teamId, variant }: SellingTra
         </Menu.Root>
       )}
 
-      {/* Mounted only while open, so each opening starts from the transfer as it is now. */}
-      {dialog === "editCost" && (
-        <EditCostDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />
-      )}
-      {dialog === "cancel" && <CancelDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />}
-      {dialog === "markLost" && <MarkLostDialog transfer={transfer} teamId={teamId} onClose={() => setDialog("")} />}
+      {dialogs}
+    </>
+  );
+}
+
+/** A list row's items (`transfer-action-<slug>-<id>`, as the ⋯ had them), its menu's first line and the dialogs. */
+function useRowItems(transfer: WarehouseTransfer, teamId: bigint) {
+  const { t } = useTranslation();
+  const { actions, setDialog, dialogs } = useSellingTransferActs(transfer, teamId);
+  const id = transfer.id.toString();
+  const items: RowMenuItem[] = actions.map((action) => ({
+    id: action,
+    label: t(LOOK[action].labelKey),
+    icon: LOOK[action].icon,
+    danger: LOOK[action].danger,
+    testId: `transfer-action-${LOOK[action].slug}-${id}`,
+    onSelect: () => setDialog(action),
+  }));
+
+  return { title: t("warehouseTransfer.actions.rowMenuTitle", { id }), items, dialogs };
+}
+
+/** A DESKTOP ROW of the selling list: its ⋯ opens the team's acts; the dialogs stand beside the row. */
+export function SellingTransferRowMenu({
+  transfer,
+  teamId,
+  children,
+}: {
+  transfer: WarehouseTransfer;
+  teamId: bigint;
+  /** The row — one element taking a ref and props. */
+  children: ReactElement;
+}) {
+  const { title, items, dialogs } = useRowItems(transfer, teamId);
+
+  return (
+    <>
+      <RowMenu title={title} items={items} testId={`transfer-menu-${transfer.id}`}>
+        {children}
+      </RowMenu>
+      {dialogs}
+    </>
+  );
+}
+
+/** A DESKTOP ROW's ⋯ (`transfer-actions-<id>`, as before) — inside `SellingTransferRowMenu`'s row, its last cell. */
+export function SellingTransferRowMenuDots({ transfer }: { transfer: WarehouseTransfer }) {
+  const { t } = useTranslation();
+
+  return <RowMenuDots label={t("warehouseTransfer.actions.menu")} testId={`transfer-actions-${transfer.id}`} />;
+}
+
+const stop = (e: MouseEvent) => e.stopPropagation();
+
+/** A PHONE BLOCK's ⋯ (`transfer-actions-<id>`, as before): the same items as a bottom sheet. Nothing when none. */
+export function SellingTransferRowDots({ transfer, teamId }: { transfer: WarehouseTransfer; teamId: bigint }) {
+  const { t } = useTranslation();
+  const { title, items, dialogs } = useRowItems(transfer, teamId);
+
+  return (
+    <>
+      <RowMenuButton
+        title={title}
+        items={items}
+        label={t("warehouseTransfer.actions.menu")}
+        testId={`transfer-actions-${transfer.id}`}
+        menuTestId={`transfer-menu-${transfer.id}`}
+      />
+      {/* The dialogs — portalled, but a click in one bubbles through React's tree to the block: it stops here. */}
+      <chakra.span display="contents" onClick={stop}>
+        {dialogs}
+      </chakra.span>
     </>
   );
 }

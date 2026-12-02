@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { userClient } from "../../../api/clients";
-import { SHOPS_META, loaded } from "./kit";
+import { SHOPS_META, loaded, shopMenu } from "./kit";
 
 // SHOPS — the primary CS — its own column, and Change Primary CS from the row's ⋯.
 // The page's stories are grouped by the part of the screen they are about
@@ -16,10 +16,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// The primary CS action lives in the row's ⋯ — open it, and hand back the item (the menu portals).
+// The primary CS action lives in the row's right-click menu — open it, and hand back the item (the menu portals).
 async function primaryItem(canvas: ReturnType<typeof within>, code: string) {
-  await userEvent.click(canvas.getByTestId(`shop-actions-${code}`));
-  const item = await screen.findByTestId(`shop-primary-change-${code}`);
+  const item = (await shopMenu(canvas, code)).getByTestId(`shop-primary-change-${code}`);
   await waitFor(() => expect(item).toBeVisible());
   return item;
 }
@@ -55,7 +54,6 @@ export const ThePrimaryCsHasItsOwnColumn: Story = {
     await expect(canvas.getByTestId("shop-primary-MEL-LAZ")).toHaveTextContent("Eko Prasetyo");
     await expect(within(canvas.getByTestId("shop-primary-MEL-TOK")).getByTestId("shop-no-primary-MEL-TOK")).toBeVisible();
 
-    await expect(canvas.getByTestId("edit-MEL-SHP")).toBeVisible();
     await expect(canvas.queryByTestId("shop-primary-change-MEL-SHP")).toBeNull();
     await expect(await primaryItem(canvas, "MEL-SHP")).toHaveTextContent("Change Primary CS");
     await userEvent.keyboard("{Escape}");
@@ -64,8 +62,65 @@ export const ThePrimaryCsHasItsOwnColumn: Story = {
   },
 };
 
-/** Change Primary CS offers the shop's granted users only, the current one marked; picking another and saving moves the
- * column — and the row does not open under the click. */
+// THE PRIMARY CS IS DRAWN AS A PERSON (the-primary-cs-reads-the-same-everywhere, owner: *"B"*) — UserItem: the avatar,
+// the name and the @username under it, as the users table, the access panel and the dialog draw a person; the table's
+// cell and the phone block's line alike. A shop with none keeps its words, with no avatar.
+async function thePersonIsDrawn(canvas: ReturnType<typeof within>, code: string, name: string, username: string) {
+  const cell: HTMLElement = canvas.getByTestId(`shop-primary-${code}`);
+  await waitFor(() => expect(within(cell).getByText(name)).toBeVisible(), { timeout: 5000 });
+
+  const avatars = cell.querySelectorAll<HTMLElement>(".chakra-avatar__root");
+  await expect(avatars).toHaveLength(1);
+  await expect(avatars[0]).toBeVisible();
+  const handle = within(cell).getByText(`@${username}`);
+  await expect(handle).toBeVisible();
+
+  // Two lines beside the avatar: the name, then the @username under it.
+  const nameBox = within(cell).getByText(name).getBoundingClientRect();
+  const handleBox = handle.getBoundingClientRect();
+  await expect(avatars[0]!.getBoundingClientRect().right).toBeLessThanOrEqual(nameBox.left);
+  await expect(nameBox.bottom).toBeLessThanOrEqual(handleBox.top + 1);
+}
+
+async function theNoneHasNoAvatar(canvas: ReturnType<typeof within>, code: string) {
+  const cell: HTMLElement = canvas.getByTestId(`shop-primary-${code}`);
+  await expect(within(cell).getByTestId(`shop-no-primary-${code}`)).toHaveTextContent(/^No primary CS$/);
+  await expect(cell.querySelector(".chakra-avatar__root")).toBeNull();
+  await expect(cell).not.toHaveTextContent("@");
+}
+
+/** The column draws each primary CS as a person — the avatar, the name, the @username under it; a shop with none keeps
+ * its words and no avatar. */
+export const ThePrimaryCsIsAPerson: Story = {
+  name: "A person in the column",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await thePersonIsDrawn(canvas, "MEL-SHP", "Ani Rahayu", "ani");
+    await thePersonIsDrawn(canvas, "MEL-LAZ", "Eko Prasetyo", "eko");
+    await theNoneHasNoAvatar(canvas, "MEL-TOK");
+  },
+};
+
+/** On a phone the block's line draws the same person — avatar, name, @username, with no *Primary CS ·* before it; a shop
+ * with none keeps its words and no avatar. */
+export const ThePhoneLineIsAPerson: Story = {
+  name: "A person on a phone",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await expect(within(canvas.getByTestId("shops-table")).queryAllByRole("columnheader")).toHaveLength(0);
+    await expect(within(canvas.getByTestId("shop-row-MEL-SHP")).getByTestId("shop-primary-MEL-SHP")).toBeVisible();
+    await thePersonIsDrawn(canvas, "MEL-SHP", "Ani Rahayu", "ani");
+    await expect(canvas.getByTestId("shop-primary-MEL-SHP")).not.toHaveTextContent("Primary CS");
+    await theNoneHasNoAvatar(canvas, "MEL-TOK");
+  },
+};
+
+/** Change Primary CS offers the shop's granted users only, the current one badged *Primary* — the access panel's word
+ * (the-primary-cs-reads-the-same-everywhere); picking another and saving moves the column — and the row does not open
+ * under the click. */
 export const ChangeMovesThePrimaryCs: Story = {
   name: "Change",
   play: async ({ canvasElement }) => {
@@ -77,7 +132,9 @@ export const ChangeMovesThePrimaryCs: Story = {
     await expect(canvas.queryByTestId("at-shop-detail")).toBeNull();
 
     const ani = await within(dialog).findByTestId("primary-cs-option-ani");
-    await expect(ani).toHaveTextContent("Current");
+    await waitFor(() => expect(within(ani).getByText(/^Primary$/)).toBeVisible());
+    await expect(ani).not.toHaveTextContent("Current");
+    await expect(within(dialog).getByTestId("primary-cs-option-budi")).not.toHaveTextContent("Primary");
     await expect(within(dialog).queryByTestId("primary-cs-option-eko")).toBeNull();
     await expect(within(dialog).getByTestId("primary-cs-save")).toBeDisabled();
 

@@ -39,7 +39,7 @@ func perfCustomShipmentBackground(t *testing.T, db *gorm.DB) {
 		                               payer, idempotency_key, note)
 		 SELECT r.team_id, r.warehouse_id, 'restock_reship', (ARRAY['requested','picked','handed_over','cancelled'])[1 + r.id % 4],
 		        r.id, 'bg', 9, 'warehouse', 'bg-r-' || r.id, 'perf-bg'
-		 FROM restocks r WHERE r.note = 'perf-bg'`,
+		 FROM restocks r WHERE r.payment_type = 'perf-bg'`,
 
 		`INSERT INTO custom_shipment_items (custom_shipment_id, product_id, product_code, name, quantity, restock_item_id)
 		 SELECT c.id, ri.product_id, ri.product_code, ri.name, 1, ri.id

@@ -371,6 +371,29 @@ message OrderSettlementListFilter {
 
   // Free text over the order reference.
   string q = 4;
+
+  // The tab row (#the-settlement-list-prototype-is-accepted): narrows the count, the page AND the sums alike.
+  // UNSPECIFIED is *Semua* — every order.
+  OrderSettlementListTab tab = 5 [(buf.validate.field).enum = {defined_only: true}];
+}
+
+// Which ONE tab besides *Semua* an order sits in — at most one, checked in this order (the accepted table):
+//   no recorded sale → UNRECORDED; a recorded sale with no PAYOUT → AWAITING; else the balance's sign → MINUS / PLUS.
+// An exact match (balance 0 within the money tolerance) is in *Semua* only.
+//
+// A PAYOUT is a live `SETTLEMENT_TYPE_FUND` row of the order: not itself a reversal, and not reversed — a payout
+// reversed in full is no payout, so the order is back in AWAITING. Any other entry (an ads fee) is not a payout.
+enum OrderSettlementListTab {
+  // Semua — every order.
+  ORDER_SETTLEMENT_LIST_TAB_UNSPECIFIED = 0;
+  // Belum cair — a recorded sale with no payout yet.
+  ORDER_SETTLEMENT_LIST_TAB_AWAITING = 1;
+  // Penyesuaian minus — a payout, and the balance below zero.
+  ORDER_SETTLEMENT_LIST_TAB_MINUS = 2;
+  // Penyesuaian plus — a payout, and the balance above zero.
+  ORDER_SETTLEMENT_LIST_TAB_PLUS = 3;
+  // Tanpa harga jual — no recorded sale.
+  ORDER_SETTLEMENT_LIST_TAB_UNRECORDED = 4;
 }
 
 // Which measure ranks the list. The direction (`sort_type`) applies to the NAMED measure: DESC is the

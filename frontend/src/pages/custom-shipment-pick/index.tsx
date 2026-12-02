@@ -20,6 +20,9 @@ import { GoodsMissingAction, GoodsMissingNotice } from "../../features/customShi
 import { ItemScan } from "../../features/picking/ItemScan";
 import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
+// The parcel's tags (backlog #193, custom-shipments-have-their-own-tag-list) — the Tags box, before the team's note.
+import { CustomShipmentTagsBox } from "../../features/customShipment/tags/CustomShipmentTagsBox";
+import { useCustomShipmentTags } from "../../features/customShipment/tags/tagQueries";
 
 export function parseShipmentId(raw: string | undefined): bigint {
   try {
@@ -58,6 +61,8 @@ export function CustomShipmentPickPage() {
   const back = () => navigate(CUSTOM_SHIPMENTS_PATH);
   const warehouse = current?.teamType === TeamType.WAREHOUSE;
   const query = useCustomShipmentPick({ warehouseId: warehouse ? current?.teamId : undefined, id });
+  // The tags API — the parcel's warehouse tags it too (every role but a monitor, every status).
+  const tagsApi = useCustomShipmentTags(query.data?.shipment ?? undefined);
 
   if (!current || !warehouse) {
     return (
@@ -155,6 +160,20 @@ export function CustomShipmentPickPage() {
       {/* On a phone the one step is a full-width button under the title — the thumb's reach, as the pick page's. */}
       {isMobile && handover && <Box>{handover}</Box>}
       <GoodsMissingNotice shipment={shipment} side="warehouse" />
+
+      {/* THE PARCEL'S TAGS (#193, the-order-tags-prototype-is-accepted), on the page the warehouse's queue opens: the crew
+          sees and tags the same tags the selling team does — before the team's note, as the order pick page's Tag box
+          sits before its notes. */}
+      <Card.Root data-testid="custom-shipment-tags-card">
+        <Card.Body>
+          <Stack gap="card">
+            <Text fontSize="sm" fontWeight="medium" color="fg.muted">
+              {t("customShipment.tags.title")}
+            </Text>
+            <CustomShipmentTagsBox parcelId={shipment.id} tags={shipment.tags} api={tagsApi} />
+          </Stack>
+        </Card.Body>
+      </Card.Root>
 
       {shipment.note && (
         <Card.Root borderColor="warning.emphasized" borderWidth="1px" data-testid="custom-shipment-pick-note">

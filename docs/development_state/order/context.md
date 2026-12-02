@@ -784,3 +784,38 @@ OrderList, OrderStat and OrderExport share it through `scopedOrders`. Nothing on
 | perf | old and new in one process on one seed, twice, tables vacuumed (`TestPerf_OrderList_Root`, `TestPerf_OrderStat`, `-tags perfaudit`): root's tracking number 74 → 3.8 ms custom / 74 → 3.1 ms generic; a warehouse's 54 → 4.1 / 75 → 3.2 ms; the stat 58–65 → 1.6–2.4 ms; a warehouse's searched file 82–115 → 8–12 ms. ⚠ a term naming every order 56 → 77 ms custom (102 → 88 generic) and a broad term's file +1–10 % — written in the [OrderList audit](../../../audits/services/selling_service/performances/OrderList.md), finding 1 closed |
 | probes repaired on the way | `TestPerf_OrderList_Root`'s DEFERRED step failed (`return_warehouse_id` now follows `status_at`) — it logs "applied"; `TestPerf_OrderStat`'s shape E scanned a double into `item_count` — cast to `bigint` (the ⚠ of 2026-11-06 above) |
 | checks | gofmt on the changed files; root `go build ./...` + `go vet ./...`; `go vet -tags perfaudit` / `-tags raceaudit` on selling; `go test -count=1 -p 1 ./backend/services/selling_service/...` green; e2e `orders.spec.ts` (29 passed, its 2 standing skips) and `the_warehouse_list.spec.ts` (5 — Scan Label and Retur search through OrderList) on the live tree, `san test smoke` 11 passed (`level2/20261115-112836-smoke`); `lint:mermaid` |
+
+## 2026-12-01 — the order status `picked` is `packed`, inside and on screen (backlog #183)
+
+[the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too),
+[the-picked-step-reads-dikemas](../../technical/frontend/warehouse_order_list_decision.md#the-picked-step-reads-dikemas).
+The status after the item scan is **`packed`** from the database to the screen, which reads *Dikemas* / *Packed*. Every
+`picked` ORDER status in the sections above reads `packed` from today; the sections keep their own words as written.
+
+| | |
+| --- | --- |
+| proto | `ORDER_STATUS_PACKED = 5` (`ORDER_STATUS_PICKED` reserved); `ORDER_DATE_FIELD_ENTERED_PACKED = 4`; `OrderMovesMetric.packed_count = 3` |
+| migration | selling `00057_order_status_picked_becomes_packed`: `orders.status`, `order_timeline_logs.status`, `order_daily_reports.metric` (`moves_packed`, CHECK), `order_event_logs.raw` (`fromStatus` / `toStatus` of a claimed `OrderStatusChanged`), `orders_reprint_label_idx` recreated; a Down that turns each back. No other service stores an order status |
+| Go | `orderStatusPacked = "packed"`, the move table, `reportMovesPacked`, the re-fold and shop-fix counts (`Packed`), `reprintLabelCondition`; server texts follow the stored name (*already packed*, *still packed here*, the cancel refusal) |
+| screens | `OrderStatus.PACKED`; step / tab id `packed` (`?step=packed`); stage id `packed` (`?status=packed`, `?date=packed`); i18n `orders.step.packed`, `orders.stage.packed`, `orders.timeline.packed`, `picking.toast.packed`, `picking.scan.setPacked` + `helpPacked`, `analytic.fieldOf.ordersMoves.packed_count` |
+| kept | the act of picking (pick page, pick station, *Daftar Ambil*, ItemScan's name and its `onSetPicked`); a custom shipment's own `picked` — ItemScan takes `step`, default `picked` for the custom shipment page (`pick-order-set-picked`, *Tandai Sudah Diambil*), `packed` from an order's pages (`pick-order-set-packed`, *Tandai Dikemas*) |
+| tests | `order_status_packed_migration_test.go` (Up and Down on old-way rows; 7 mutations killed); selling + `cmd/app_development` whole packages, selling raceaudit, `TestPerf_OrderList_ReprintLabel` (the recreated index serves the filter); the whole Storybook; `test:unit` |
+| dev database | 00057 applied (up, down, up) |
+
+## 2026-12-01 — the pick station, a row's status popup and Paksa Dikemas are live (backlog #182)
+
+[the-pick-station-prototype-is-accepted](../../technical/frontend/warehouse_order_list_decision.md#the-pick-station-prototype-is-accepted),
+[the-pick-station-design-is-accepted](../../technical/frontend/warehouse_order_list_decision.md#the-pick-station-design-is-accepted),
+[a-row-status-popup-offers-picked-two-ways](../../technical/frontend/warehouse_order_list_decision.md#a-row-status-popup-offers-picked-two-ways),
+[a-warehouse-may-force-an-order-to-picked-without-scanning](../../business/inventory/order_decision.md#a-warehouse-may-force-an-order-to-picked-without-scanning).
+
+| | |
+| --- | --- |
+| proto | `OrderStatusChangeRequest.forced = 5`; `OrderTimelineLog.forced = 9` |
+| migration | selling `00058_order_timeline_forced`: `order_timeline_logs.forced BOOLEAN NOT NULL DEFAULT false` |
+| Go | `refuseMove(…, forced)` refuses `forced` on any move but `processed → packed`; `timelineMove.forced` → `setOrdersStatus` writes it on the row; `timelineLogToProto` reads it; the import's `moveOrders` passes `false` |
+| the station | `pages/pick-queue/components/PickStation.tsx` (`PickStation`, `refOf`), its session `pages/pick-queue/pickSession.ts` (sessionStorage `warehouse_revamp.pickStation.<warehouse>`), the one table through `features/picking/ItemScan.tsx`'s `racks` slot (`ownButton={false}`, `onComplete`), `RackLine` moved to `features/picking/RackLine.tsx` (the bulk pick list and the station) |
+| the popup | `pages/pick-queue/components/RowStatusPopup.tsx` on the desktop row and the phone block (`OrderBlock`'s `status`); `ForceConfirm.tsx` shared by the station, the popup and *Ubah Langkah* |
+| the list | `pages/pick-queue/index.tsx`: a writer's header door `warehouse-orders-pick-station` (*Kemas Pesanan*, the phone's pinned icon), a monitor's `warehouse-orders-scan-label`; Change Step's `pick-queue-bulk-force` when every ticked order is Dikonfirmasi; `useStepMove(…).move(…, { forced })`. The prototype file and its provider are gone |
+| the history | `pages/order-detail/components/TimelinePanel.tsx` and `SellerOrderDetail.tsx`: `order-timeline-packed-forced` — *Dikemas · dipaksa, tanpa scan · oleh <who>* (`orders.timeline.forced` / `forcedNoActor`) |
+| stories | `Pages/Warehouse/PickQueuePage/PickStation` (13), `…/StatusPopup` (10), `…/BulkForce` (2), the list's `ChangeStepOffersPackedOnlyForced`, the Scan Label stories as a monitor, `Phone`'s pinned door; `Pages/Order/OrderDetailPage/Timeline` + 2; stub `statusChangeScenario` records `forced`, `keep` / `logs`, `withForcedPack` |

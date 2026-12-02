@@ -567,3 +567,121 @@ func TestSupplierList_AWarehouseFiltersOnlyByItself(t *testing.T) {
 		t.Fatalf("a seller filtering by any warehouse = %v, %v — want Benang", got.GetIds(), err)
 	}
 }
+
+// sellingC is a third selling team, for the OTHER_TEAMS scope — "every other team" must reach more than one.
+const sellingC uint64 = 14
+
+// THE OTHER SUPPLIER TAB (the-supplier-popup-has-my-supplier-and-other-supplier-tabs): OTHER_TEAMS lists every other
+// team's live suppliers — two other teams here — and never the caller's own, never a deleted one; the total counts the
+// same set, so the tab's number and its pages agree.
+func TestSupplierList_OtherTeamsScopeIsEveryTeamButMine(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	insertSupplier(t, db, sellingA, "Mine")
+	theirsB := insertSupplier(t, db, sellingB, "Theirs B")
+	goneB := insertSupplier(t, db, sellingB, "Gone B")
+	theirsC := insertSupplier(t, db, sellingC, "Theirs C")
+	softDelete(t, db, &supplier_service_models.Supplier{}, goneB.ID)
+
+	others := supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_OTHER_TEAMS
+
+	got := list(t, svc, &supplierv1.SupplierListFilter{Scope: others})
+	if !slices.Equal(got.GetIds(), []uint64{theirsC.ID, theirsB.ID}) || got.GetPageInfo().GetTotalItems() != 2 {
+		t.Fatalf("other-teams ids = %v (total %d), want [%d %d] (total 2)",
+			got.GetIds(), got.GetPageInfo().GetTotalItems(), theirsC.ID, theirsB.ID)
+	}
+
+	// A page of one still counts both — the count is the scope's, not the page's.
+	resp, err := svc.SupplierList(context.Background(), connect.NewRequest(&supplierv1.SupplierListRequest{
+		TeamId: sellingA,
+		Filter: &supplierv1.SupplierListFilter{Scope: others},
+		Page:   page(1, 1),
+	}))
+	if err != nil {
+		t.Fatalf("SupplierList other-teams page 1: %v", err)
+	}
+
+	info := resp.Msg.GetPageInfo()
+	if !slices.Equal(resp.Msg.GetIds(), []uint64{theirsC.ID}) || info.GetTotalItems() != 2 || info.GetTotalPage() != 2 {
+		t.Fatalf("other-teams page 1 of 1 = %v, info %+v — want [%d], 2 items over 2 pages", resp.Msg.GetIds(), info, theirsC.ID)
+	}
+
+	// The same scope asked by team B: A's and C's, never B's own.
+	respB, err := svc.SupplierList(context.Background(), connect.NewRequest(&supplierv1.SupplierListRequest{
+		TeamId: sellingB,
+		Filter: &supplierv1.SupplierListFilter{Scope: others},
+		Page:   page(1, 50),
+	}))
+	if err != nil {
+		t.Fatalf("SupplierList other-teams as B: %v", err)
+	}
+
+	if slices.Contains(respB.Msg.GetIds(), theirsB.ID) || respB.Msg.GetPageInfo().GetTotalItems() != 2 {
+		t.Fatalf("other-teams as B = %v (total %d), want A's and C's only", respB.Msg.GetIds(), respB.Msg.GetPageInfo().GetTotalItems())
+	}
+}
+
+// OTHER_TEAMS combines with q and with channel_type — each narrows the other teams' suppliers, and the caller's own
+// match stays out (it is the My Supplier tab's), counted right.
+func TestSupplierList_OtherTeamsScopeCombinesWithSearchAndChannelType(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	mine := insertSupplier(t, db, sellingA, "Kain Mine")
+	insertChannel(t, db, mine.ID, "shopee", "Mine Store")
+	kainB := insertSupplier(t, db, sellingB, "Kain B")
+	insertChannel(t, db, kainB.ID, "tiktok", "B Store")
+	byStoreC := insertSupplier(t, db, sellingC, "PT C")
+	insertChannel(t, db, byStoreC.ID, "shopee", "Kain Grosir C")
+	insertSupplier(t, db, sellingC, "Benang C")
+
+	others := supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_OTHER_TEAMS
+
+	byQ := list(t, svc, &supplierv1.SupplierListFilter{Scope: others, Q: "kain"})
+	if !slices.Equal(byQ.GetIds(), []uint64{byStoreC.ID, kainB.ID}) || byQ.GetPageInfo().GetTotalItems() != 2 {
+		t.Fatalf("other-teams q=kain ids = %v (total %d), want [%d %d]",
+			byQ.GetIds(), byQ.GetPageInfo().GetTotalItems(), byStoreC.ID, kainB.ID)
+	}
+
+	byType := list(t, svc, &supplierv1.SupplierListFilter{Scope: others, ChannelType: marketplacev1.Marketplace_MARKETPLACE_SHOPEE})
+	if !slices.Equal(byType.GetIds(), []uint64{byStoreC.ID}) || byType.GetPageInfo().GetTotalItems() != 1 {
+		t.Fatalf("other-teams shopee ids = %v (total %d), want [%d]",
+			byType.GetIds(), byType.GetPageInfo().GetTotalItems(), byStoreC.ID)
+	}
+
+	both := list(t, svc, &supplierv1.SupplierListFilter{
+		Scope:       others,
+		Q:           "kain",
+		ChannelType: marketplacev1.Marketplace_MARKETPLACE_TIKTOK,
+	})
+	if !slices.Equal(both.GetIds(), []uint64{kainB.ID}) || both.GetPageInfo().GetTotalItems() != 1 {
+		t.Fatalf("other-teams q=kain + tiktok ids = %v (total %d), want [%d]",
+			both.GetIds(), both.GetPageInfo().GetTotalItems(), kainB.ID)
+	}
+}
+
+// owner_team_id still ANDs under OTHER_TEAMS: naming another team keeps that team's, naming the caller's own team
+// narrows to nothing.
+func TestSupplierList_OtherTeamsWithMyOwnTeamIsEmpty(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	insertSupplier(t, db, sellingA, "Mine")
+	theirsB := insertSupplier(t, db, sellingB, "Theirs B")
+	insertSupplier(t, db, sellingC, "Theirs C")
+
+	others := supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_OTHER_TEAMS
+
+	mineOnly := list(t, svc, &supplierv1.SupplierListFilter{Scope: others, OwnerTeamId: sellingA})
+	if len(mineOnly.GetIds()) != 0 || mineOnly.GetPageInfo().GetTotalItems() != 0 {
+		t.Fatalf("other-teams narrowed to my own team = %v (total %d), want none",
+			mineOnly.GetIds(), mineOnly.GetPageInfo().GetTotalItems())
+	}
+
+	onlyB := list(t, svc, &supplierv1.SupplierListFilter{Scope: others, OwnerTeamId: sellingB})
+	if !slices.Equal(onlyB.GetIds(), []uint64{theirsB.ID}) || onlyB.GetPageInfo().GetTotalItems() != 1 {
+		t.Fatalf("other-teams narrowed to team B = %v (total %d), want [%d]",
+			onlyB.GetIds(), onlyB.GetPageInfo().GetTotalItems(), theirsB.ID)
+	}
+}

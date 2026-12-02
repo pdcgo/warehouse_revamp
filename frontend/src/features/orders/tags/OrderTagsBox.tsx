@@ -33,7 +33,22 @@ import { OrderTagManageDialog } from "./OrderTagManageDialog";
 //     reader that is neither side (the root team, a return warehouse that does not ship it) sees the tags read-only;
 //   · RENAME AND DELETE ARE THE ADMINS': only Root / the Administrator see *Kelola tag* (OrderTagManageDialog).
 
-export function OrderTagsBox({ orderId, tags, api }: { orderId: bigint; tags: OrderTag[]; api: OrderTagsApi }) {
+export function OrderTagsBox({
+  orderId,
+  tags,
+  api,
+  compact = false,
+}: {
+  orderId: bigint;
+  tags: OrderTag[];
+  api: OrderTagsApi;
+  /**
+   * In a list row's popup (#233 — ubah-tag-is-in-every-tagged-lists-row-menu: Pesanan and the warehouse's order list open
+   * this box from the row's *Ubah Tag*): the same chips, × and add box, without the hint line and *Kelola tag pesanan* —
+   * the admins' rename and delete stay on the order's page. As CustomShipmentTagsBox's `compact`.
+   */
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
   const [managing, setManaging] = useState(false);
   const hasSystem = tags.some((tag) => tag.type === "SYSTEM");
@@ -67,19 +82,24 @@ export function OrderTagsBox({ orderId, tags, api }: { orderId: bigint; tags: Or
 
       {api.writable && <TagAdder orderId={orderId} on={tags} api={api} />}
 
-      <Flex align="center" gap="2" wrap="wrap">
-        <Text fontSize="xs" color="fg.muted" flex="1" minW="12rem" data-testid="order-tags-hint">
-          {hint}
-        </Text>
-        {api.admin && (
-          <Button size="xs" variant="outline" colorPalette="gray" onClick={() => setManaging(true)} data-testid="order-tag-manage">
-            <Icon as={Settings2} boxSize="4" />
-            {t("orders.tags.manage.open")}
-          </Button>
-        )}
-      </Flex>
+      {/* The hint and the admins' Kelola tag pesanan — the order pages' only; a row's popup goes without both (#233). */}
+      {!compact && (
+        <>
+          <Flex align="center" gap="2" wrap="wrap">
+            <Text fontSize="xs" color="fg.muted" flex="1" minW="12rem" data-testid="order-tags-hint">
+              {hint}
+            </Text>
+            {api.admin && (
+              <Button size="xs" variant="outline" colorPalette="gray" onClick={() => setManaging(true)} data-testid="order-tag-manage">
+                <Icon as={Settings2} boxSize="4" />
+                {t("orders.tags.manage.open")}
+              </Button>
+            )}
+          </Flex>
 
-      {api.admin && <OrderTagManageDialog api={api} open={managing} onOpenChange={setManaging} />}
+          {api.admin && <OrderTagManageDialog api={api} open={managing} onOpenChange={setManaging} />}
+        </>
+      )}
     </Stack>
   );
 }

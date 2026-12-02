@@ -13,7 +13,7 @@ import (
 
 // ShipmentChannelCreate adds a courier. A code already held by ANY row is refused, and when that row is
 // deleted the message says to restore it (a-deleted-code-is-restored-not-recreated). Its optional tracking link is
-// checked first (tracking_url.go).
+// checked first (tracking_url.go), then its optional Biteship code (biteship_courier_code.go) — absent is "".
 //
 // The pre-check only chooses the MESSAGE. Two creates racing past it both reach the INSERT, and the
 // unique index refuses the second as AlreadyExists (dbError) — correctness never rests on the check.
@@ -24,6 +24,11 @@ func (s *Service) ShipmentChannelCreate(
 	code := req.Msg.GetCode()
 
 	trackingURL, err := checkTrackingURL(req.Msg.GetTrackingUrl())
+	if err != nil {
+		return nil, err
+	}
+
+	biteshipCode, err := checkBiteshipCode(req.Msg.GetBiteshipCourierCode())
 	if err != nil {
 		return nil, err
 	}
@@ -54,6 +59,8 @@ func (s *Service) ShipmentChannelCreate(
 		Name:        req.Msg.GetName(),
 		Desc:        req.Msg.GetDesc(),
 		TrackingURL: trackingURL,
+
+		BiteshipCourierCode: biteshipCode,
 	}
 
 	err = s.db.

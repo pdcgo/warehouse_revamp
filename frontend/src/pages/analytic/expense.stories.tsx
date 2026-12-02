@@ -29,7 +29,8 @@ import { AnalyticPage } from "./index";
 //   Ads expense   `amount`; filters team, shop, user, date range; groups seller, warehouse, created by, time, and shop
 //                 (expense-has-ads-and-expenses, the-expense-metrics-follow-the-decisions-already-made).
 //   Expenses      one field per TYPED kind — Ads, Payroll, Operational, Other — the total, and one field per expense
-//                 TYPE in Biaya's words (backlog #107) — 23 figures; NO Stock loss
+//                 TYPE in Biaya's words and order (backlog #107; the five of five-types-for-a-warehouses-costs since
+//                 #175) — 28 figures; NO Stock loss
 //                 (stock-loss-stays-out-of-analytic-expenses), and not the three #99 summaries money in, Prive and
 //                 Setoran modal, which the answer still carries (the-expense-metric-shows-each-type-not-the-three-
 //                 summaries). The same filters and groups without shop. A warehouse team's expense sits under
@@ -420,20 +421,26 @@ export const ExpensesByDay: Story = {
 };
 
 // EACH EXPENSE TYPE IS A COLUMN, IN BIAYA'S WORDS (backlog #107; acceptance analytic/expense_metric.md givens 6–22 —
-// *<type> shown*) — after the total, the eighteen types in Biaya's order, each headed with the words Biaya's
+// *<type> shown*) — after the total, the twenty-three types in Biaya's order (#175's five under their groups, as the
+// picker places them — not at the end, where the proto appends their fields), each headed with the words Biaya's
 // month card uses. Toko Melati's utilities on the 10th sit under Electricity and its ads under Marketplace ads; the rent
 // on the 1st reads as a row from before the types: Operational and the total hold it, no type does.
 const TYPE_WORDS = [
   "Marketplace ads",
   "Content · endorsement",
   "Basic salary",
+  "Daily wages · overtime",
   "Bonus",
   "Contributions (BPJS)",
-  "Electricity",
+  "Rent",
+  "Electricity · water",
   "Internet · data package",
   "Kitchen · team meals",
   "Tools",
   "Equipment",
+  "Packing material",
+  "Transport · fuel · parking",
+  "Repairs · maintenance",
   "Bank fee",
   "Discrepancy · unrecorded transaction",
   "Outside debt paid",
@@ -444,7 +451,19 @@ const TYPE_WORDS = [
   "Other money in",
 ];
 
-const OPERATIONAL_TYPES = ["electricity", "internet", "kitchen", "tools", "equipment", "bank_fee", "discrepancy"];
+const OPERATIONAL_TYPES = [
+  "rent",
+  "electricity",
+  "internet",
+  "kitchen",
+  "tools",
+  "equipment",
+  "packing_material",
+  "transport",
+  "repairs",
+  "bank_fee",
+  "discrepancy",
+];
 
 export const EachTypeIsAColumnInBiayasWords: Story = {
   render: () => <ExpensesDaily />,
@@ -530,8 +549,9 @@ export const TheTotalMovesAsBiayasMonthTotal: Story = {
 
 // NOT THE THREE #99 SUMMARIES (the-expense-metric-shows-each-type-not-the-three-summaries) — on the 15th the answer still
 // carries money in, Prive and Setoran modal (the proto keeps them; the stub answers them as expense_service does, from
-// EXPENSES_AS_SERVED), but the screen offers the four groups, the total and the eighteen types — 23 figures: 23 headline
-// cards, 23 columns after the period, 23 sorts, and no card, column, cell or sort of the three. Each is read through its
+// EXPENSES_AS_SERVED), but the screen offers the four groups, the total and the twenty-three types — 28 figures (23 until
+// backlog #175's five): 28 headline cards, 28 columns after the period, 28 sorts, and no card, column, cell or sort of the
+// three. Each is read through its
 // type instead. Beside the open sidebar at 1440, as the app draws it: the table may scroll in its own box, the page not.
 const SHOWN_FIELDS = [...EXPENSE_KIND_FIELDS, "total", ...EXPENSE_TYPE_FIELDS];
 
@@ -543,13 +563,18 @@ const TYPE_WORDS_ID = [
   "Iklan marketplace",
   "Konten · endorse",
   "Gaji pokok",
+  "Upah harian · lembur",
   "Bonus",
   "Iuran (BPJS)",
-  "Listrik",
+  "Sewa tempat",
+  "Listrik · air",
   "Internet · paket data",
   "Dapur · makan tim",
   "Alat",
   "Perlengkapan",
+  "Bahan packing",
+  "Transport · bensin · parkir",
+  "Perbaikan · perawatan",
   "Biaya bank",
   "Selisih · transaksi tak tercatat",
   "Utang luar dibayar",
@@ -562,13 +587,13 @@ const TYPE_WORDS_ID = [
 
 const testIdsOf = (els: HTMLElement[], strip: RegExp) => els.map((e) => e.getAttribute("data-testid")!.replace(strip, ""));
 
-/** The 23 and only the 23 — headline, columns in `words`, sorts — and the page fits beside the sidebar. */
-async function onlyTheTwentyThree(canvasElement: HTMLElement, words: string[]) {
+/** The 28 and only the 28 — headline, columns in `words`, sorts — and the page fits beside the sidebar. */
+async function onlyTheShownFigures(canvasElement: HTMLElement, words: string[]) {
   const canvas = await loaded(canvasElement);
   await expect(window.innerWidth).toBe(1440);
 
-  // The catalogue offers the 23; the served message still has the three.
-  await expect(SHOWN_FIELDS).toHaveLength(23);
+  // The catalogue offers the 28; the served message still has the three.
+  await expect(SHOWN_FIELDS).toHaveLength(28);
   await expect(metricById(EXPENSES)?.fields.map((f) => f.name).join(",")).toBe(SHOWN_FIELDS.join(","));
   const served = EXPENSES_AS_SERVED.fields.map((f) => f.name);
   for (const f of THE_THREE) await expect(served).toContain(f);
@@ -577,7 +602,7 @@ async function onlyTheTwentyThree(canvasElement: HTMLElement, words: string[]) {
   const cards = testIdsOf(canvas.getAllByTestId(/^analytic-headline-[a-z_]+-value$/), /^analytic-headline-|-value$/g);
   await expect(cards.join(",")).toBe(SHOWN_FIELDS.join(","));
 
-  // The period, then the 23 headed in the screen's words — a sort on each.
+  // The period, then the 28 headed in the screen's words — a sort on each.
   const table = within(canvas.getByTestId("analytic-table"));
   const headings = table.getAllByRole("columnheader").map(headingText);
   await expect(headings.slice(1).join("|")).toBe(words.join("|"));
@@ -603,7 +628,7 @@ export const NotTheThreeSummaries: Story = {
   globals: AT_1440,
   beforeEach: [capitalAndMoneyIn],
   play: async ({ canvasElement }) => {
-    const headings = await onlyTheTwentyThree(canvasElement, [...KIND_LABELS, ...TYPE_WORDS]);
+    const headings = await onlyTheShownFigures(canvasElement, [...KIND_LABELS, ...TYPE_WORDS]);
     for (const word of ["Money in", "Prive", "Capital deposit"]) await expect(headings).not.toContain(word);
   },
 };
@@ -616,7 +641,7 @@ export const NotTheThreeSummariesInIndonesian: Story = {
   globals: { ...AT_1440, locale: "id" },
   beforeEach: [capitalAndMoneyIn],
   play: async ({ canvasElement }) => {
-    const headings = await onlyTheTwentyThree(canvasElement, [...KIND_LABELS_ID, ...TYPE_WORDS_ID]);
+    const headings = await onlyTheShownFigures(canvasElement, [...KIND_LABELS_ID, ...TYPE_WORDS_ID]);
     await expect(headings.filter((h) => h === "Setoran modal")).toHaveLength(1);
     for (const word of ["Uang masuk", "Prive"]) await expect(headings).not.toContain(word);
   },

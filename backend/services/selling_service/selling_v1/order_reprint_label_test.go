@@ -45,7 +45,7 @@ func reprintOrder(t *testing.T, svc *selling_v1.Service, shopID uint64, to selli
 
 	for _, step := range []sellingv1.OrderStatus{
 		sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
-		sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+		sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 	} {
 		if to == sellingv1.OrderStatus_ORDER_STATUS_PENDING {
 			break
@@ -151,7 +151,7 @@ func TestReprintLabel_AChangeAfterThePrintMarksIt(t *testing.T) {
 	for _, step := range []sellingv1.OrderStatus{
 		sellingv1.OrderStatus_ORDER_STATUS_PENDING,
 		sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
-		sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+		sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 	} {
 		orderID := reprintOrder(t, svc, shop, step)
 
@@ -213,7 +213,7 @@ func TestReprintLabel_ThePrintPagesPrintClearsItTheViewerDoesNot(t *testing.T) {
 	svc := reprintService(t, db)
 	shop := insertShop(t, db, 2, "Toko Melati", "MEL-RP", "shopee")
 
-	orderID := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+	orderID := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 
 	printLabels(t, svc, testWarehouse, true, orderID)
 	changeResi(t, svc, orderID, "JNE-NEW")
@@ -234,13 +234,13 @@ func TestReprintLabel_ThePrintPagesPrintClearsItTheViewerDoesNot(t *testing.T) {
 	}
 
 	// A reprint keeps the step and writes no timeline row.
-	if got := orderStatus(t, svc, orderID); got != sellingv1.OrderStatus_ORDER_STATUS_PICKED {
+	if got := orderStatus(t, svc, orderID); got != sellingv1.OrderStatus_ORDER_STATUS_PACKED {
 		t.Fatalf("the reprint moved the order to %v", got)
 	}
 
 	_, rows := lastLog(t, svc, orderID)
 	if rows != 4 {
-		t.Fatalf("%d timeline rows, want 4 (placed, processed, picked, the edit) — a print writes none", rows)
+		t.Fatalf("%d timeline rows, want 4 (placed, processed, packed, the edit) — a print writes none", rows)
 	}
 }
 
@@ -331,13 +331,13 @@ func TestReprintLabel_FromShippingOnNothingIsMarked(t *testing.T) {
 	shop := insertShop(t, db, 2, "Toko Melati", "MEL-RP", "shopee")
 
 	for _, status := range []string{"shipping", "shipped", "completed", "problem", "return", "return_completed", "lost", "cancel"} {
-		orderID := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+		orderID := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 
 		printLabels(t, svc, testWarehouse, true, orderID)
 		changeResi(t, svc, orderID, "JNE-NEW")
 
 		if !reprintMarked(t, db, svc, orderID) {
-			t.Fatal("setup: the order is not marked while picked")
+			t.Fatal("setup: the order is not marked while packed")
 		}
 
 		setStatus(t, db, orderID, status)
@@ -356,16 +356,16 @@ func TestReprintLabel_TheFilterListsOnlyTheMarkedAndTheTabsFollow(t *testing.T) 
 	shop := insertShop(t, db, 2, "Toko Melati", "MEL-RP", "shopee")
 
 	markedProcessed := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED)
-	markedPicked := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+	markedPacked := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 	printedOnly := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PROCESSED)
-	changedOnly := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+	changedOnly := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 	untouched := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PENDING)
 
 	printLabels(t, svc, testWarehouse, true, markedProcessed)
-	printLabels(t, svc, testWarehouse, true, markedPicked)
+	printLabels(t, svc, testWarehouse, true, markedPacked)
 	printLabels(t, svc, testWarehouse, true, printedOnly)
 	changeResi(t, svc, markedProcessed, "JNE-A")
-	changeResi(t, svc, markedPicked, "JNE-B")
+	changeResi(t, svc, markedPacked, "JNE-B")
 	changeResi(t, svc, changedOnly, "JNE-C")
 
 	got := warehouseRows(t, svc, testWarehouse, true)
@@ -377,7 +377,7 @@ func TestReprintLabel_TheFilterListsOnlyTheMarkedAndTheTabsFollow(t *testing.T) 
 
 	slices.Sort(ids)
 
-	want := []uint64{markedProcessed, markedPicked}
+	want := []uint64{markedProcessed, markedPacked}
 	slices.Sort(want)
 
 	if !slices.Equal(ids, want) {
@@ -398,9 +398,9 @@ func TestReprintLabel_TheFilterListsOnlyTheMarkedAndTheTabsFollow(t *testing.T) 
 		counts[row.GetStatus()] = row.GetCount()
 	}
 
-	if counts[sellingv1.OrderStatus_ORDER_STATUS_PROCESSED] != 1 || counts[sellingv1.OrderStatus_ORDER_STATUS_PICKED] != 1 ||
+	if counts[sellingv1.OrderStatus_ORDER_STATUS_PROCESSED] != 1 || counts[sellingv1.OrderStatus_ORDER_STATUS_PACKED] != 1 ||
 		counts[sellingv1.OrderStatus_ORDER_STATUS_PENDING] != 0 || len(counts) != 2 {
-		t.Fatalf("the tab counts under Perlu cetak ulang = %v, want processed 1 and picked 1 only", counts)
+		t.Fatalf("the tab counts under Perlu cetak ulang = %v, want processed 1 and packed 1 only", counts)
 	}
 
 	// The whole list, unfiltered, still reads all five.
@@ -429,7 +429,7 @@ func TestReprintLabel_TheFilterAndTheRowAgree(t *testing.T) {
 		{"changed the same instant", "now() - interval '1 hour'", "now() - interval '1 hour'"},
 	}
 	statuses := []string{
-		"pending", "processed", "picked", "shipping", "shipped", "completed", "problem", "return", "return_completed",
+		"pending", "processed", "packed", "shipping", "shipped", "completed", "problem", "return", "return_completed",
 		"lost", "cancel",
 	}
 
@@ -460,7 +460,7 @@ func TestReprintLabel_TheFilterAndTheRowAgree(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			want := stamp.name == "changed after the print" && (status == "pending" || status == "processed" || status == "picked")
+			want := stamp.name == "changed after the print" && (status == "pending" || status == "processed" || status == "packed")
 			orders = append(orders, order{id: orderID, label: stamp.name + " / " + status, want: want})
 		}
 	}
@@ -484,15 +484,15 @@ func TestReprintLabel_TheFilterAndTheRowAgree(t *testing.T) {
 
 // A MARKED PARCEL IS NOT HANDED OVER (a-parcel-marked-for-reprint-is-not-handed-over), from every door — the scan and
 // the pick page's Tandai Diserahkan move one order, the bar's Serah Kurir many; all three are OrderStatusChange to
-// shipping. Each order has its own result: the marked one is refused with its reason and stays picked, the unmarked one
+// shipping. Each order has its own result: the marked one is refused with its reason and stays packed, the unmarked one
 // in the same batch moves. Reprinted, it goes.
 func TestReprintLabel_TheHandoverRefusesAMarkedParcel(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := reprintService(t, db)
 	shop := insertShop(t, db, 2, "Toko Melati", "MEL-RP", "shopee")
 
-	marked := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
-	unmarked := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+	marked := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
+	unmarked := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 
 	printLabels(t, svc, testWarehouse, true, marked, unmarked)
 	changeResi(t, svc, marked, "JNE-NEW")
@@ -502,8 +502,8 @@ func TestReprintLabel_TheHandoverRefusesAMarkedParcel(t *testing.T) {
 	// One order: the scan, the pick page.
 	alone := changeStatus(t, svc, testWarehouse, sellingv1.OrderStatus_ORDER_STATUS_SHIPPING, "", marked)
 	if alone[0].GetMoved() || alone[0].GetRefusedReason() != reason ||
-		alone[0].GetStatus() != sellingv1.OrderStatus_ORDER_STATUS_PICKED {
-		t.Fatalf("the marked parcel alone = %+v, want refused %q, still picked", alone[0], reason)
+		alone[0].GetStatus() != sellingv1.OrderStatus_ORDER_STATUS_PACKED {
+		t.Fatalf("the marked parcel alone = %+v, want refused %q, still packed", alone[0], reason)
 	}
 
 	// The bar's Serah Kurir: the batch moves what it can.
@@ -516,8 +516,8 @@ func TestReprintLabel_TheHandoverRefusesAMarkedParcel(t *testing.T) {
 		t.Fatalf("the unmarked parcel in the batch = %+v, want moved", batch[1])
 	}
 
-	if got := orderStatus(t, svc, marked); got != sellingv1.OrderStatus_ORDER_STATUS_PICKED {
-		t.Fatalf("the marked parcel is %v, want still picked", got)
+	if got := orderStatus(t, svc, marked); got != sellingv1.OrderStatus_ORDER_STATUS_PACKED {
+		t.Fatalf("the marked parcel is %v, want still packed", got)
 	}
 
 	// Reprinted, it is handed over.
@@ -533,7 +533,7 @@ func TestReprintLabel_OnlyTheShippingWarehouse(t *testing.T) {
 	svc := reprintService(t, db)
 	shop := insertShop(t, db, 2, "Toko Melati", "MEL-RP", "shopee")
 
-	orderID := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PICKED)
+	orderID := reprintOrder(t, svc, shop, sellingv1.OrderStatus_ORDER_STATUS_PACKED)
 
 	printLabels(t, svc, testWarehouse, true, orderID)
 	changeResi(t, svc, orderID, "JNE-NEW")

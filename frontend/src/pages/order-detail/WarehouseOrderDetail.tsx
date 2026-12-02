@@ -7,7 +7,6 @@ import { rpcError } from "../../api/clients";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useOrder, useCancelOrder } from "../../features/orders/queries";
-import { SettlementTab } from "./components/SettlementTab";
 import { useActors } from "../../features/users/queries";
 import { OrderStatusBadge } from "../../components/badges/OrderStatusBadge";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
@@ -256,7 +255,7 @@ export function WarehouseOrderDetailPage() {
 
                 The status still reads PENDING here until the building acts, which is the honest thing for
                 this screen to show: it is waiting on somebody else. Cancel stays — calling an order off is
-                still this team's decision, from PENDING only: a processed or picked order is handed back to
+                still this team's decision, from PENDING only: a processed or packed order is handed back to
                 pending by the warehouse first (who-may-cancel-a-pending-order). */}
 
             {cancellable && (
@@ -363,17 +362,9 @@ export function WarehouseOrderDetailPage() {
           >
             {t("orders.detail.tab.timeline")}
           </Tabs.Trigger>
-          {/* THIRD, and last, because it is the money AFTER the fact — the order exists and has
-              happened before the marketplace pays anything against it
-              (order-detail-manages-the-ledger). */}
-          <Tabs.Trigger
-            value="settlement"
-            flexShrink={mobile ? 0 : undefined}
-            whiteSpace={mobile ? "nowrap" : undefined}
-            data-testid="order-detail-tab-settlement"
-          >
-            {t("orders.detail.tab.settlement")}
-          </Tabs.Trigger>
+          {/* NO SETTLEMENT TAB (the-warehouse-order-page-has-no-settlement-tab): the marketplace's money after the fact is
+              the seller's business, and a warehouse's read of it is refused anyway — the tab could only ever say
+              *Not settled yet*, settled or not. The selling team's page keeps its Settlement section. */}
           {/* The line slides down the list to the picked tab, and the panel fades in (motion-is-small-quick-and-shared). */}
           <Tabs.Indicator />
         </Tabs.List>
@@ -404,17 +395,6 @@ export function WarehouseOrderDetailPage() {
 
         <Tabs.Content value="timeline" flex="1" minW="0" animationStyle="swap">
           <TimelinePanel order={order} actors={actors.data} actorFallback={actorFallback} />
-        </Tabs.Content>
-
-        {/* The four values passed down are the ones settlement is forbidden to know — it never sees
-            the marketplace reference, and the names and goodsCost belong to selling_service. This page
-            already holds all of them. */}
-        <Tabs.Content value="settlement" flex="1" minW="0" animationStyle="swap">
-          <SettlementTab
-            orderId={order.id}
-            shopId={order.shopId}
-            orderRef={order.orderExternalRefId || String(order.id)}
-          />
         </Tabs.Content>
       </Tabs.Root>
     </Stack>

@@ -299,7 +299,7 @@ export function useUpdateOrderShop() {
 // keeps `useCancelOrder`: it does more than move a status.
 //
 // ⚠ IT RESOLVES EVEN WHEN SOME ORDERS WERE REFUSED. Each order has its own result — a handover scan of
-// 30 where 2 were never picked moves the 28 — so the caller reads `results` and says what did not move.
+// 30 where 2 were never packed moves the 28 — so the caller reads `results` and says what did not move.
 // Only a failed CALL (no team, the network) rejects.
 //
 // ⚠ IT INVALIDATES STOCK TOO. No move here takes stock off a shelf today (the take happens at create),

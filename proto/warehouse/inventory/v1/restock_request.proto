@@ -118,16 +118,21 @@ service RestockRequestService {
   // KOREKSI JUMLAH TERIMA — the receiving warehouse corrects an ACCEPTED restock's received count
   // (the-warehouse-corrects-a-wrong-stock-in-alone), under the restock row's lock; see received_count.proto.
   rpc RestockReceivedCountCorrect(RestockReceivedCountCorrectRequest) returns (RestockReceivedCountCorrectResponse);
-  // The selling team writes ITS NOTE on the restock alone, in EVERY status (the-note-is-edited-in-any-status) — on its
-  // way, at the door, and once accepted, lost or cancelled — under the restock row's lock; nothing else of the restock
-  // moves. The note's own writer and time are kept with it (the-notes-are-one-per-writer), and the trail gets an edit's
-  // row saying what the note was and now is (edits-are-in-the-same-trail).
-  rpc RestockRequestNoteSet(RestockRequestNoteSetRequest) returns (RestockRequestNoteSetResponse);
-  // The RECEIVING WAREHOUSE writes ITS OWN NOTE on the restock (the-warehouse-writes-its-own-note) — its one writer
-  // (three-notes-one-writer-each, the-notes-are-one-per-writer), under the restock row's lock; nothing else moves. Kept
-  // with its own writer and time, and the trail gets an edit's row saying what it was and now is
-  // (edits-are-in-the-same-trail). The selling team reads it, never writes it.
-  rpc RestockRequestWarehouseNoteSet(RestockRequestWarehouseNoteSetRequest) returns (RestockRequestWarehouseNoteSetResponse);
+  // `RestockRequestNoteSet` (the selling team's one note) and `RestockRequestWarehouseNoteSet` (the receiving
+  // warehouse's one note) are DELETED (a-restocks-notes-are-a-timeline-added-to-never-edited, backlog #218): a restock's
+  // notes are the timeline below, added to and never edited. Their NAMES are reserved — never add an rpc by either name;
+  // their requests and responses further down keep only `reserved` lines.
+
+  // A RESTOCK'S NOTES ARE A TIMELINE, ADDED TO AND NEVER EDITED (a-restocks-notes-are-a-timeline-added-to-never-edited):
+  // either of the restock's two teams adds ONE note — its side from which of the two the call is scoped to — in every
+  // status. Writes no trail row: the timeline is its own history.
+  rpc RestockRequestNoteAdd(RestockRequestNoteAddRequest) returns (RestockRequestNoteAddResponse);
+  // The restock's notes, the last added on top, a page at a time — read by whoever reads the restock (Detail's policy).
+  rpc RestockRequestNoteList(RestockRequestNoteListRequest) returns (RestockRequestNoteListResponse) {
+    // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // RESTOCK TAGS (backlog #87; messages in restock_tag.proto) — one app-wide list, unique names, a SYSTEM tag the
   // admins' and the app's, a CUSTOM tag anyone's who may tag (custom-tags-are-shared-system-tags-are-the-admins-and-the-apps).
@@ -365,7 +370,8 @@ enum RestockLogChangeField {
   RESTOCK_LOG_CHANGE_FIELD_FINANCE_ACCOUNT = 6;
   // The shipping the selling team paid, an amount.
   RESTOCK_LOG_CHANGE_FIELD_SHIPMENT_COST = 7;
-  // The selling team's note on the restock.
+  // The selling team's note on the restock — written by an edit or the old note set until the notes became a timeline
+  // (backlog #218); nothing writes it now, and the trail rows that carry it still read.
   RESTOCK_LOG_CHANGE_FIELD_NOTE = 8;
 
   // A line — `product_id` and `product_name` say which.
@@ -386,7 +392,7 @@ enum RestockLogChangeField {
   RESTOCK_LOG_CHANGE_FIELD_LINE_STORE = 15;
 
   // The RECEIVING WAREHOUSE's own note on the restock (the-warehouse-writes-its-own-note) — a field of the restock
-  // itself, written by RestockRequestWarehouseNoteSet alone, never by the selling team's edit.
+  // itself, written by the deleted RestockRequestWarehouseNoteSet alone (backlog #218); the trail rows it wrote still read.
   RESTOCK_LOG_CHANGE_FIELD_WAREHOUSE_NOTE = 16;
 
   // A RESOLUTION row's (RestockLogKind): `after` = the resolution's id (`restock_resolutions.id`); no product.
@@ -457,27 +463,9 @@ message RestockRequest {
   // RestockDoorPhotos, never by this id (the-detail-pages-show-the-slip-and-the-broken-rack).
   string warehouse_additional_cost_file = 47;
 
-  // The SELLING team's note on the restock as a whole (three-notes-one-writer-each).
-  string note = 18;
-  // WHO WROTE THAT NOTE, AND WHEN (the-notes-are-one-per-writer) — the note's OWN writer, never the restock's last edit:
-  // set at the raise (the note is written then, empty or not), and by an edit or a note set that CHANGES the note; an
-  // edit that changes only a line, the resi or the money leaves them. A user_service id (0 = not recorded), unix
-  // seconds (0 = not recorded), and whether that writer was Root or the System Administrator acting from outside the
-  // team (an-override-shows-a-platform-badge). 0 / 0 / false on a restock whose note was last written before they were
-  // kept (00050): nothing is invented for it — the screen says it falls back to the restock's last raise or edit.
-  uint64 note_by_user_id = 44;
-  int64 note_at_unix = 45;
-  bool note_by_is_override = 46;
-
-  // THE RECEIVING WAREHOUSE'S OWN NOTE on the restock as a whole (the-warehouse-writes-its-own-note) — its one writer is
-  // the warehouse (three-notes-one-writer-each, the-notes-are-one-per-writer); the selling team reads it. "" = none.
-  string warehouse_note = 48;
-  // WHO WROTE IT, AND WHEN — stamped by RestockRequestWarehouseNoteSet when it CHANGES the note, never by anything else:
-  // a user_service id (0 = never written), unix seconds (0 = never written), and whether that writer was Root or the
-  // System Administrator acting from outside the warehouse (an-override-shows-a-platform-badge).
-  uint64 warehouse_note_by_user_id = 49;
-  int64 warehouse_note_at_unix = 50;
-  bool warehouse_note_by_is_override = 51;
+  // A restock's notes are NOT fields of it any more: they are its timeline, `RestockRequestNoteList`
+  // (a-restocks-notes-are-a-timeline-added-to-never-edited). The old one-per-writer notes — `note` and
+  // `warehouse_note`, each with its writer, override mark and time — are reserved below (backlog #218).
 
   // The inventory transaction the accept made; 0 until accepted.
   uint64 transaction_id = 32;
@@ -534,6 +522,10 @@ message RestockRequest {
   reserved 4, 5, 6, 7, 8, 12, 14, 19, 25, 26;
   reserved "product_id", "sku", "name", "quantity", "shipping_code", "order_id", "supplier_id", "cod_shipping_fee",
     "events", "cost_lines";
+  // The old one-per-writer notes, removed when the notes became a timeline (backlog #218).
+  reserved 18, 44, 45, 46, 48, 49, 50, 51;
+  reserved "note", "note_by_user_id", "note_at_unix", "note_by_is_override", "warehouse_note",
+    "warehouse_note_by_user_id", "warehouse_note_at_unix", "warehouse_note_by_is_override";
 }
 
 message RestockRequestCreateRequest {
@@ -568,6 +560,8 @@ message RestockRequestCreateRequest {
     gte: 0
     finite: true
   }];
+  // The raise's note: a non-empty one (trimmed) is the restock's FIRST timeline note — the selling team's, by the raiser,
+  // at the raise (a-restocks-notes-are-a-timeline-added-to-never-edited). Blank adds none.
   string note = 15 [(buf.validate.field).string.max_len = 1000];
 
   reserved 3, 4, 5, 6, 7, 9, 11, 14;
@@ -1122,10 +1116,13 @@ message RestockRequestUpdateRequest {
     gte: 0
     finite: true
   }];
-  string note = 11 [(buf.validate.field).string.max_len = 1000];
 
   reserved 4, 7, 10, 12;
   reserved "shipping_code", "supplier_id", "payment_type";
+  // The restock's note, gone from the edit when the notes became a timeline: a note is ADDED (RestockRequestNoteAdd),
+  // never rewritten by an edit (a-restocks-notes-are-a-timeline-added-to-never-edited, backlog #218).
+  reserved 11;
+  reserved "note";
 }
 
 message RestockRequestUpdateResponse {
@@ -1461,73 +1458,135 @@ message RestockReceivedCountCorrectResponse {
   RestockRequest request = 1;
 }
 
-// THE SELLING TEAM'S NOTE, ALONE, IN ANY STATUS (owner: "catatan bisa diedit kapanpun", the-note-is-edited-in-any-status).
-// Its one writer is the selling team (three-notes-one-writer-each), so the roles are RestockRequestUpdate's and the scope
-// is the RAISING team: another team's restock — the receiving warehouse's included — reads NotFound. Every status takes
-// it: ongoing, arrived, accepted, lost and cancelled. Only `note` changes; the rest of the restock, its lines and its
-// money stay as stored, so no money event is sent. A note equal to the stored one changes nothing and writes nothing.
-// A changed one stamps the note's writer and time (RestockRequest.note_by_user_id / note_at_unix) and writes an edit's
-// row on the trail — the status unchanged — with ONE change under it, the note before and after
-// (edits-are-in-the-same-trail).
+// RestockRequestNoteSet and RestockRequestWarehouseNoteSet — DELETED (a-restocks-notes-are-a-timeline-added-to-never-edited,
+// backlog #218). They overwrote the restock's one selling note and its one warehouse note; a restock's notes are now a
+// timeline, added to and never edited (RestockRequestNoteAdd, RestockRequestNoteList below). Protobuf cannot reserve a
+// service method or a message NAME, so the four messages stay as empty tombstones: their names cannot be defined again,
+// and every field number and name they had is reserved.
 message RestockRequestNoteSetRequest {
+  reserved 1, 2, 3;
+  reserved "team_id", "request_id", "note";
+}
+
+message RestockRequestNoteSetResponse {
+  reserved 1;
+  reserved "request";
+}
+
+message RestockRequestWarehouseNoteSetRequest {
+  reserved 1, 2, 3;
+  reserved "team_id", "request_id", "note";
+}
+
+message RestockRequestWarehouseNoteSetResponse {
+  reserved 1;
+  reserved "request";
+}
+
+// ── A restock's notes, a timeline (a-restocks-notes-are-a-timeline-added-to-never-edited) ─────────────────────────────
+
+// Whose words a restock's note is. APPEND ONLY.
+enum RestockNoteSide {
+  // Never written by the server.
+  RESTOCK_NOTE_SIDE_UNSPECIFIED = 0;
+  // The selling team that raised the restock (`restocks.team_id`) — badged *Penjual*.
+  RESTOCK_NOTE_SIDE_SELLING = 1;
+  // The warehouse the restock goes to (`restocks.warehouse_id`) — badged *Gudang*.
+  RESTOCK_NOTE_SIDE_WAREHOUSE = 2;
+}
+
+// ONE note on a restock — a row of `restock_notes` (inventory 00068), added once and never edited or removed by anyone,
+// Root included.
+message RestockNote {
+  // The note's own id — the order the notes were added in; the timeline reads it newest first.
+  uint64 id = 1;
+  // The restock it is on.
+  uint64 request_id = 2;
+  // Which of the restock's two teams wrote it.
+  RestockNoteSide side = 3;
+  // The words, as added — never empty, at most 1000 characters.
+  string note = 4;
+  // Who added it — an opaque user_service id, resolved to a name at read time; 0 = not recorded (a note written before
+  // its writer was kept, inventory 00050).
+  uint64 created_by_user_id = 5;
+  // The writer was Root or the System Administrator acting in a team they hold no role in
+  // (an-override-is-stamped-in-every-service) — the screen shows the shared *by Root team* badge
+  // (an-override-shows-a-platform-badge).
+  bool is_override = 6;
+  // When it was added, unix seconds.
+  int64 created_at_unix = 7;
+}
+
+// ADD ONE NOTE to a restock (a-restocks-notes-are-a-timeline-added-to-never-edited). The roles are the raising selling
+// team's writers (Owner, Admin, CS — RestockRequestUpdate's) and the receiving warehouse's members (Owner, Admin, Staff),
+// Root and the Administrator as an override — the roles of the two one-note writes it replaced. The SIDE is decided by
+// which of the restock's two teams `team_id` is — the raising team writes *selling*, the receiving warehouse *warehouse*;
+// any other team reads NotFound. Every status takes it, cancelled and lost included: from which status
+// the warehouse may write stays undecided, so nothing refuses one. The server trims the note; an empty or blank one is
+// INVALID_ARGUMENT. Nothing else of the restock moves, no money event is sent and no trail row is written.
+message RestockRequestNoteAddRequest {
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
       ROLE_ADMINISTRATOR,
       ROLE_SELLING_OWNER,
       ROLE_SELLING_ADMIN,
-      ROLE_SELLING_CS
-    ]
-  };
-
-  uint64 team_id = 1 [
-    (buf.validate.field).uint64.gt = 0,
-    (warehouse.role_base.v1.use_scope) = true
-  ];
-  uint64 request_id = 2 [(buf.validate.field).uint64.gt = 0];
-  // The whole note as it should now read — the same limit as the raise and the edit; empty clears it.
-  string note = 3 [(buf.validate.field).string.max_len = 1000];
-}
-
-message RestockRequestNoteSetResponse {
-  RestockRequest request = 1;
-}
-
-// THE RECEIVING WAREHOUSE'S OWN NOTE (the-warehouse-writes-its-own-note: *"bisa mengubah catatan warehouse"*). Its one
-// writer is the warehouse (three-notes-one-writer-each, the-notes-are-one-per-writer), so the roles are the warehouse's —
-// any member, as signing for the box is — and the scope is the RECEIVING warehouse: another team's restock, the raising
-// selling team's included, reads NotFound. A SEPARATE request from RestockRequestNoteSet because the ACL lives on the
-// message: the two notes have different writers and different scopes.
-//
-// FROM WHICH STATUS the warehouse may write it is NOT decided (the owner: *"aku tidak punya hak untuk memutuskannya"*,
-// the-notes-are-one-per-writer) — so no status is refused here: the warehouse's restock page offers its Ubah in every
-// status, and this takes it in every status. Only `warehouse_note` changes; nothing else of the restock moves and no
-// money event is sent. A note equal to the stored one changes nothing and writes nothing. A changed one stamps its writer
-// and time (RestockRequest.warehouse_note_by_user_id / warehouse_note_at_unix) and writes an edit's row on the trail — the
-// status unchanged — with ONE change under it, RESTOCK_LOG_CHANGE_FIELD_WAREHOUSE_NOTE before and after.
-message RestockRequestWarehouseNoteSetRequest {
-  option (warehouse.role_base.v1.request_policy) = {
-    roles: [
-      ROLE_ROOT,
-      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_CS,
       ROLE_WAREHOUSE_OWNER,
       ROLE_WAREHOUSE_ADMIN,
       ROLE_WAREHOUSE_STAFF
     ]
   };
 
-  // The receiving warehouse — must be the restock's.
+  // The team the note is written from — the restock's raising selling team or its receiving warehouse.
   uint64 team_id = 1 [
     (buf.validate.field).uint64.gt = 0,
     (warehouse.role_base.v1.use_scope) = true
   ];
+  // The restock the note goes on.
   uint64 request_id = 2 [(buf.validate.field).uint64.gt = 0];
-  // The whole note as it should now read — the selling note's limit (both are edited by one editor); empty clears it.
+  // The note — the raise's limit. Trimmed by the server; empty or blank is refused.
   string note = 3 [(buf.validate.field).string.max_len = 1000];
 }
 
-message RestockRequestWarehouseNoteSetResponse {
-  RestockRequest request = 1;
+message RestockRequestNoteAddResponse {
+  // The note as stored — its id, side, writer and time.
+  RestockNote note = 1;
+}
+
+// A RESTOCK'S NOTES, the last added on top (id DESC), a page at a time (HARD RULE 9: a restock's notes grow without
+// bound). Whoever reads the restock reads its notes — RestockRequestDetail's policy and its two-sided scope: the raising
+// team or the receiving warehouse; any other team reads NotFound. Both teams read both sides' notes.
+message RestockRequestNoteListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  // The team reading — the restock's raising selling team or its receiving warehouse.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The restock whose notes are read.
+  uint64 request_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The page — RestockRequestList's cursor.
+  warehouse.common.v1.CommonPagination page = 3 [(buf.validate.field).required = true];
+}
+
+message RestockRequestNoteListResponse {
+  // This page of the restock's notes, newest first.
+  repeated RestockNote notes = 1;
+  // Where the page sits among all the restock's notes.
+  warehouse.common.v1.PageInfo page_info = 2;
 }
 
 // The restock as the selling team now reads it — settled, its problem tags off.

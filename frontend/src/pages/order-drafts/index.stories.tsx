@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage, LocationProbe } from "../../../.storybook/pageStory";
 import { orderDrafts, shops, teams, users } from "../../../.storybook/fixtures";
+import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { OrderDraftsPage } from "./index";
 
 // THE DRAFTS TAB OF THE ORDERS SCREEN — its own route (#195), drawn as the seller list's Drafts tab
@@ -27,7 +28,9 @@ import { OrderDraftsPage } from "./index";
 //   | TheRowOpensTheDraft             | the whole row is the way in                                  |
 //   | CopyingTheReferenceStaysHere    | the reference copies, and does not open the draft            |
 //   | AStageTabGoesBackToTheList      | the strip is shared — a stage tab returns to /orders        |
-//   | OneDraftDeletesFromItsMenu      | the kebab's delete confirms, like the bulk one               |
+//   | OneDraftDeletesFromItsMenu      | the ⋯ (a right-click: nothing): Hapus Draf Pesanan, red      |
+//   |                                 | (Lihat Detail left) — confirms, like the bulk one            |
+//   | (stories/RowMenu)               | the phone: each row's ⋯ opens the same item as a sheet       |
 //   | BulkDeleteConfirmsFirst         | destructive → ConfirmDialog, and the toast counts            |
 
 const SELLER = teams[1]!; // Toko Melati (12) — the only team with drafts
@@ -318,16 +321,26 @@ export const ItsOwnList: Story = {
   },
 };
 
-/** One draft, from its own menu — destructive, so it confirms, and names the reference it removes. */
+/**
+ * One draft, from its own menu — the row's ⋯ (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click,
+ * #208; a right-click on the row opens nothing of ours): the menu names the draft and holds *Hapus Draf Pesanan* alone,
+ * red (*Lihat Detail* left it — the row's click opens the draft); it does not open the draft. Destructive, so it
+ * confirms, and names the reference it removes.
+ */
 export const OneDraftDeletesFromItsMenu: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const row = await canvas.findByTestId(`draft-row-${READY.id}`);
 
-    await userEvent.click(await canvas.findByTestId(`draft-actions-${READY.id}`));
+    await expect(within(canvas.getByTestId("order-drafts-table")).getByRole("columnheader", { name: /actions/i })).toBeVisible();
+    await rightClickOpensNothing(row, `draft-menu-${READY.id}`);
 
-    const item = await screen.findByTestId(`draft-delete-${READY.id}`);
-    await waitFor(() => expect(item).toBeVisible());
-    await userEvent.click(item);
+    const menu = await openRowSheet(canvas.getByTestId(`draft-actions-${READY.id}`), `draft-menu-${READY.id}`);
+    await expect(within(menu).getByTestId(`draft-menu-${READY.id}-title`)).toHaveTextContent(`Draft ${READY.externalId}`);
+    await expect(rowMenuOrder(menu)).toEqual([`draft-menu-${READY.id}-title`, `draft-delete-${READY.id}`]);
+    await expect(within(menu).queryByTestId(`draft-open-${READY.id}`)).toBeNull();
+    await expect(canvas.queryByTestId("at-order-form")).toBeNull();
+    await pickRowMenuItem(menu, `draft-delete-${READY.id}`);
 
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
@@ -335,6 +348,8 @@ export const OneDraftDeletesFromItsMenu: Story = {
     await userEvent.click(confirm);
 
     await expect(await screen.findByText("1 draft(s) deleted")).toBeInTheDocument();
+    // The dialog stands beside the row — its clicks never opened the draft.
+    await expect(canvas.queryByTestId("at-order-form")).toBeNull();
   },
 };
 

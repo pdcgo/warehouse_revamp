@@ -37,6 +37,7 @@ import {
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../gen/warehouse/team/v1/team_pb";
 import { canImportSettlement, canManageUsers, canReportFound, isTeamManager } from "../lib/roles";
+import { actsForEveryTeam } from "../features/team/rootTeamReach";
 
 export interface MenuItem {
   to: string;
@@ -233,6 +234,13 @@ function settlementFor(role: Role | undefined): MenuEntry | undefined {
 // page hides the buttons that move money from anyone below admin, and the server refuses them anyway.
 const FINANCIAL_ACCOUNTS: MenuItem = { to: "/financial-accounts", label: "nav.financialAccounts", icon: Landmark };
 
+// THE ROOT TEAM HOLDS ITS OWN MONEY (the-root-team-manages-its-own-and-every-teams-money, its first row): head office's
+// bank accounts and its costs, on the same screens a warehouse has — for the root team's own two roles, Root and the
+// Administrator. The admin team (TeamType.ADMIN) is not named there and has no accounts.
+function rootTeamHoldsMoney(teamType: TeamType | undefined, role: Role | undefined): boolean {
+  return teamType === TeamType.ROOT && (role === Role.ROOT || role === Role.ADMINISTRATOR);
+}
+
 // THE ACCOUNTS AND WHAT MOVES THEM, ONE SUB-MENU (owner: *"ketiganya jadi 1 menu dan submenu apa bisa?"* — on the
 // proposal: *"pakai usulanmu, kedepannya kita ingin menu di samping tidak kepanjangan"*, `the-accounts-hold-what-moves-them`).
 // An account is where the money sits; an expense is paid FROM one and a team payment moves money between two
@@ -241,8 +249,9 @@ const FINANCIAL_ACCOUNTS: MenuItem = { to: "/financial-accounts", label: "nav.fi
 //
 //   Akun Keuangan ▸  Daftar Akun · Laporan Akun · Biaya · Kewajiban
 //
-// Every member sees the accounts and their report (seeing-is-team-wide-moving-is-admin-and-up); Biaya is a selling
-// team's manager's, Kewajiban both team types' managers' — their gates are unchanged, only where they sit moved.
+// Every member sees the accounts and their report (seeing-is-team-wide-moving-is-admin-and-up); Biaya and Kewajiban are
+// both team types' managers' — a warehouse records its expenses too since a-warehouse-records-its-expenses, in the same
+// place as a selling team's.
 // Settlement stays a group of its own: its withdrawals do reach an account, but its job — matching what a
 // marketplace paid per order — is another.
 function accountsFor(teamType: TeamType | undefined, role: Role | undefined): MenuGroup {
@@ -250,13 +259,20 @@ function accountsFor(teamType: TeamType | undefined, role: Role | undefined): Me
     { ...FINANCIAL_ACCOUNTS, label: "nav.accountsList" },
     { to: "/financial-accounts/report", label: "nav.accountsReport", icon: ChartColumn },
   ];
-  // Costs (#170) are the MANAGER's: CostList is scoped to the team's managers on the server too.
-  if (teamType === TeamType.SELLING && isTeamManager(role)) {
+  // Costs (#170) are the MANAGER's: ExpenseList is scoped to the team's managers on the server too — a selling team's,
+  // and a warehouse's since it records its own (a-warehouse-records-its-expenses). Its staff, like a selling CS, never.
+  // The ROOT team's too — head office records its own costs (the-root-team-manages-its-own-and-every-teams-money), for
+  // its two roles, Root and the Administrator.
+  if (
+    ((teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) && isTeamManager(role)) ||
+    rootTeamHoldsMoney(teamType, role)
+  ) {
     children.push(EXPENSES);
   }
   // Liability is back office for both team types that can be a counterparty — a selling team owes its warehouse, a
-  // warehouse is owed by the teams it fulfils for; isTeamManager is the role set the RPCs are policed on.
-  if (isTeamManager(role)) {
+  // warehouse is owed by the teams it fulfils for; isTeamManager is the role set the RPCs are policed on. Not the root
+  // team: its RPCs admit Root, but no liability ever names the root team as a party, so its own list is always empty.
+  if (teamType !== TeamType.ROOT && isTeamManager(role)) {
     children.push(LIABILITY);
   }
 
@@ -394,6 +410,14 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     if (role === Role.ROOT) {
       operations.push(SHIPPING);
     }
+    // THE ROOT TEAM'S PRODUK (the-root-team-picks-a-selling-team-to-manage-its-products, as
+    // the-root-team-products-prototype-is-accepted drew it) — directly ABOVE Inventory, for Root and the System
+    // Administrator: its page picks a selling team and manages that team's catalogue (RootTeamScope). A flat item, not a
+    // selling team's Products group — Discover and Bundles are a selling team's own. The admin team is left as it is, and
+    // the phone's bottom bar too: Produk is in the More sheet, between Pengiriman and Inventaris.
+    if (actsForEveryTeam(teamType, role)) {
+      operations.push(PRODUCTS);
+    }
     // Stock lives at warehouses; root/admin oversee every warehouse's inventory (they pick one).
     operations.push(INVENTORY);
   }
@@ -432,7 +456,8 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
 
   // THE MONEY SECTION IS TWO GROUPS FOR A SELLING TEAM (`the-accounts-hold-what-moves-them`, `the-sidebar-stays-short`):
   // the accounts with what moves them, then settlement. The accounts lead — where the money is, before the flows.
-  if (teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) {
+  // The ROOT team's own accounts and Biaya too, for Root and the Administrator (rootTeamHoldsMoney) — no Kewajiban there.
+  if (teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE || rootTeamHoldsMoney(teamType, role)) {
     finance.push(accountsFor(teamType, role));
   }
 

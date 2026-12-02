@@ -13,6 +13,8 @@ import { formatUnixDate } from "../../../lib/datetime";
 import { SettlementImportsPage } from "../../settlement-imports";
 import { ShopDetailPage } from "../../shop-detail";
 import { ShopsPage } from "../index";
+import { shopMenu, shutShopMenu } from "./kit";
+import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 
 // CLOSE A SHOP — the accepted design (the-close-shop-prototype-is-accepted), now live over ShopList `status`, ShopClose
 // and ShopReopen (the stub plays the server's rules, .storybook/shopStub.ts).
@@ -21,7 +23,7 @@ import { ShopsPage } from "../index";
 //
 //   | decision                                  | the rule                                              | story                                   |
 //   | ----------------------------------------- | ----------------------------------------------------- | --------------------------------------- |
-//   | a-shop-is-closed-never-deleted            | open by default, closed by a filter · no delete       | TheListShowsOpenShopsByDefault, …Closed… |
+//   | a-shop-is-closed-never-deleted            | open by default, closed by a tab · no delete          | TheListShowsOpenShopsByDefault, …Closed… |
 //   | a-closed-shop-refuses-only-new-selling    | the order form's picker never offers it ·             | TheOrderFormsPickerNeverOffersAClosedShop |
 //   | a-close-leaves-the-drafts-waiting         | the order form keeps a draft's closed shop, badged    | TheOrderFormKeepsADraftsClosedShop      |
 //   |                                           | the statement import still takes it                   | TheStatementImportOffersAClosedShop     |
@@ -99,11 +101,12 @@ async function detail(canvasElement: HTMLElement) {
 }
 
 async function pickStatus(canvasElement: HTMLElement, status: "open" | "closed" | "all") {
-  const canvas = within(canvasElement);
-  await userEvent.click(canvas.getByTestId("shops-status-select"));
-  const option = await canvas.findByTestId(`shops-status-option-${status}`);
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  // The status is a row of tabs since open-and-closed-shops-are-tabs.
+  await userEvent.click(within(canvasElement).getByTestId(`shops-tab-${status}`));
+}
+
+async function onTab(canvasElement: HTMLElement, status: "open" | "closed" | "all") {
+  await waitFor(() => expect(within(canvasElement).getByTestId(`shops-tab-${status}`)).toHaveAttribute("aria-selected", "true"));
 }
 
 // A toast may still be on screen from the story before — find at least one.
@@ -119,20 +122,23 @@ async function alertDialog() {
 
 // ── The list ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** OPEN BY DEFAULT (a-shop-is-closed-never-deleted): the status filter reads *Open shops*, the closed Melati Store is not
+/** OPEN BY DEFAULT (a-shop-is-closed-never-deleted): the Open tab is picked, the closed Melati Store is not
  * listed, and every open row offers Close in Delete's place — there is no delete at all. */
 export const TheListShowsOpenShopsByDefault: Story = {
   name: "List, open by default",
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
 
-    await expect(canvas.getByTestId("shops-status-select")).toHaveTextContent("Open shops");
+    await onTab(canvasElement, "open");
     await expect(canvas.queryByTestId("shop-row-MEL-TOK")).toBeNull();
     for (const code of ["MEL-SHP", "MEL-LAZ", "MEL-TIK"]) {
       const row = within(canvas.getByTestId(`shop-row-${code}`));
-      await expect(row.getByTestId(`close-${code}`)).toHaveTextContent(/^Close$/);
-      await expect(row.getByTestId(`edit-${code}`)).toBeVisible();
       await expect(row.queryByTestId(`shop-closed-${code}`)).toBeNull();
+      // Close and Edit are the row's ⋯ menu (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+      const menu = await shopMenu(canvas, code);
+      await expect(menu.getByTestId(`close-${code}`)).toHaveTextContent(/^Close$/);
+      await expect(menu.getByTestId(`edit-${code}`)).toBeVisible();
+      await shutShopMenu(code);
     }
     await expect(canvas.queryAllByTestId(/^delete-/)).toHaveLength(0);
     // Open is the default, not a filter — nothing counted, nothing in the URL.
@@ -140,11 +146,11 @@ export const TheListShowsOpenShopsByDefault: Story = {
   },
 };
 
-/** CLOSED BY A FILTER: *Closed shops* lists only Melati Store, its badge (with the day) under its name, Reopen in Close's
+/** THE CLOSED TAB: it lists only Melati Store, its badge (with the day) under its name, Reopen in Close's
  * place, no Edit (a-closed-shop-locks-all-but-its-grants) — and the primary CS action still in its ⋯ (grants stay
  * editable). The pick is in the URL. */
 export const TheClosedFilterListsTheClosedShops: Story = {
-  name: "Closed filter",
+  name: "Closed tab lists closed",
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
 
@@ -154,15 +160,19 @@ export const TheClosedFilterListsTheClosedShops: Story = {
 
     const row = within(canvas.getByTestId("shop-row-MEL-TOK"));
     await expect(row.getByTestId("shop-closed-MEL-TOK")).toHaveTextContent(/^Closed · /);
-    await expect(row.getByTestId("reopen-MEL-TOK")).toHaveTextContent(/^Reopen$/);
-    await expect(row.queryByTestId("edit-MEL-TOK")).toBeNull();
-    await expect(row.queryByTestId("close-MEL-TOK")).toBeNull();
-    await expect(row.getByTestId("shop-actions-MEL-TOK")).toBeVisible();
+    // Its menu: the primary CS (grants stay editable), then Reopen — no Edit, no Close.
+    const menu = await shopMenu(canvas, "MEL-TOK");
+    await expect(rowMenuOrder(screen.getByTestId("shop-row-menu-MEL-TOK"))).toEqual([
+      "shop-row-menu-MEL-TOK-title",
+      "shop-primary-change-MEL-TOK",
+      "reopen-MEL-TOK",
+    ]);
+    await expect(menu.getByTestId("reopen-MEL-TOK")).toHaveTextContent(/^Reopen$/);
+    await shutShopMenu("MEL-TOK");
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("status=closed"));
-    // Closed is a filter: Clear puts the list back on Open.
-    await userEvent.click(canvas.getByTestId("shops-filter-clear"));
-    await canvas.findByTestId("shop-row-MEL-SHP");
-    await expect(canvas.getByTestId("shops-status-select")).toHaveTextContent("Open shops");
+    // The tab is not a filter (open-and-closed-shops-are-tabs): nothing to clear, and it stays on Closed.
+    await expect(canvas.queryByTestId("shops-filter-clear")).toBeNull();
+    await onTab(canvasElement, "closed");
   },
 };
 
@@ -173,7 +183,7 @@ export const AllListsBothTheClosedOneBadged: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement, "MEL-TOK");
 
-    await expect(canvas.getByTestId("shops-status-select")).toHaveTextContent("All shops");
+    await onTab(canvasElement, "all");
     for (const code of ["MEL-SHP", "MEL-TOK", "MEL-LAZ", "MEL-TIK"]) {
       await expect(canvas.getByTestId(`shop-row-${code}`)).toBeVisible();
     }
@@ -191,7 +201,7 @@ export const CloseConfirmsWhatItDoes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement, "MEL-LAZ");
 
-    await userEvent.click(canvas.getByTestId("close-MEL-LAZ"));
+    await userEvent.click((await shopMenu(canvas, "MEL-LAZ")).getByTestId("close-MEL-LAZ"));
     const box = await alertDialog();
     await expect(within(box).getByRole("heading", { name: "Close Shop" })).toBeVisible();
     await expect(box).toHaveTextContent("Close Melati Grosir? You can reopen it later.");
@@ -219,14 +229,15 @@ export const ReopenPutsItBackOnTheOpenList: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement, "MEL-TOK");
 
-    await userEvent.click(canvas.getByTestId("reopen-MEL-TOK"));
+    await userEvent.click((await shopMenu(canvas, "MEL-TOK")).getByTestId("reopen-MEL-TOK"));
     await toast("Melati Store is open again");
     await canvas.findByTestId("shops-none-closed");
     await expect(canvas.getByTestId("shops-none-closed")).toHaveTextContent("No closed shops");
 
     await pickStatus(canvasElement, "open");
     const row = within(await canvas.findByTestId("shop-row-MEL-TOK"));
-    await expect(row.getByTestId("close-MEL-TOK")).toBeVisible();
+    await expect((await shopMenu(canvas, "MEL-TOK")).getByTestId("close-MEL-TOK")).toBeVisible();
+    await shutShopMenu("MEL-TOK");
     await expect(row.queryByTestId("shop-closed-MEL-TOK")).toBeNull();
   },
 };
@@ -248,7 +259,7 @@ export const ReopenIsRefusedWhileAnOpenShopHoldsTheCode: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement, "MEL-TOK");
 
-    await userEvent.click(canvas.getByTestId("reopen-MEL-TOK"));
+    await userEvent.click((await shopMenu(canvas, "MEL-TOK")).getByTestId("reopen-MEL-TOK"));
     await toast("Could not reopen the shop");
     await toast(/the open shop Melati Store Baru holds the code MEL-TOK/);
     await expect(within(canvas.getByTestId("shop-row-MEL-TOK")).getByTestId("shop-closed-MEL-TOK")).toBeVisible();
@@ -270,8 +281,8 @@ export const NoClosedShopSaysSo: Story = {
   },
 };
 
-/** A PHONE — each shop a block; the closed one's badge under its name and Reopen at its foot; the status filter stands in
- * the Filter sheet with the others (a-phone-filters-from-a-sheet). */
+/** A PHONE — each shop a block; the closed one's badge under its name and Reopen at its foot; the status tabs above the
+ * search, never in the Filter sheet (open-and-closed-shops-are-tabs). */
 export const Mobile: Story = {
   name: "Phone",
   globals: { viewport: { value: "mobile2" } },
@@ -282,13 +293,19 @@ export const Mobile: Story = {
     await expect(within(canvas.getByTestId("shops-table")).queryAllByRole("columnheader")).toHaveLength(0);
     const block = within(canvas.getByTestId("shop-row-MEL-TOK"));
     await expect(block.getByTestId("shop-closed-MEL-TOK")).toBeVisible();
-    await expect(block.getByTestId("reopen-MEL-TOK")).toBeVisible();
-    await expect(within(canvas.getByTestId("shop-row-MEL-SHP")).getByTestId("close-MEL-SHP")).toBeVisible();
+    // Its acts are the block's ⋯ — a bottom sheet: the primary CS, then Reopen.
+    await expect(block.queryByTestId("reopen-MEL-TOK")).toBeNull();
+    const acts = await openRowSheet(block.getByTestId("shop-actions-MEL-TOK"), "shop-row-menu-MEL-TOK");
+    await expect(rowMenuOrder(acts)).toEqual(["shop-row-menu-MEL-TOK-title", "shop-primary-change-MEL-TOK", "reopen-MEL-TOK"]);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("shop-row-menu-MEL-TOK")).toBeNull());
+    await expect(within(canvas.getByTestId("shop-row-MEL-SHP")).getByTestId("shop-actions-MEL-SHP")).toBeVisible();
+    await onTab(canvasElement, "all");
 
     await userEvent.click(canvas.getByTestId("shops-filter-open"));
     const sheet = await screen.findByTestId("shops-filter-sheet");
     await waitFor(() => expect(sheet).toBeVisible());
-    await expect(within(sheet).getByTestId("shops-status-select")).toHaveTextContent("All shops");
+    await expect(within(sheet).queryByTestId("shops-tab-all")).toBeNull();
   },
 };
 
@@ -490,16 +507,20 @@ export const TheOrderFormKeepsADraftsClosedShop: Story = {
 // ── No delete anywhere ─────────────────────────────────────────────────────────────────────────────────────────────
 // What the screens USED to show — Delete, a closed shop missing from the import — is gone: these pin the live behaviour.
 
-/** The list: the status filter, Close on every open row, no Delete — and the closed shop is off the default list. */
+/** The list: the status tabs, Close on every open row, no Delete — and the closed shop is off the default list. */
 export const TheLiveListClosesAndNeverDeletes: Story = {
   name: "Live list closes",
   render: () => <List />,
   play: async ({ canvasElement }) => {
     const canvas = await listed(canvasElement);
 
-    await expect(canvas.getByTestId("shops-status-filter")).toBeVisible();
-    await expect(canvas.getByTestId("close-MEL-SHP")).toHaveTextContent(/^Close$/);
-    await expect(canvas.getByTestId("edit-MEL-SHP")).toBeVisible();
+    await expect(canvas.getByTestId("shops-tab-open")).toBeVisible();
+    await expect(canvas.queryByTestId("shops-status-filter")).toBeNull();
+    const menu = await shopMenu(canvas, "MEL-SHP");
+    await expect(menu.getByTestId("close-MEL-SHP")).toHaveTextContent(/^Close$/);
+    await expect(menu.getByTestId("edit-MEL-SHP")).toBeVisible();
+    await expect(menu.queryAllByTestId(/^delete-/)).toHaveLength(0);
+    await shutShopMenu("MEL-SHP");
     await expect(canvas.queryAllByTestId(/^delete-/)).toHaveLength(0);
     await expect(canvas.queryByTestId("shop-row-MEL-TOK")).toBeNull();
   },

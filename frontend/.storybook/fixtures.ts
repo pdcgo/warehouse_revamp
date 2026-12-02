@@ -454,14 +454,14 @@ const orderRows = [
   { id: 102n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PENDING, customerName: "Pak Budi", customerPhone: "0812-3456-0002", platformTotal: 176_500, goodsCost: 107_520, orderExternalRefId: "TK-88120347", shipmentChannelId: 93n, createdByUserId: 62n, createdAtUnix: daysAgo(2) },
   { id: 103n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.PROCESSED, customerName: "Ibu Citra", customerPhone: "0812-3456-0003", platformTotal: 92_000, goodsCost: 55_040, orderExternalRefId: "SP-2409-8852", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(3) },
   { id: 104n, teamId: 12n, warehouseId: 11n, shopId: 23n, status: OrderStatus.PROCESSED, customerName: "Pak Dedi", customerPhone: "0812-3456-0004", platformTotal: 413_000, goodsCost: 257_280, orderExternalRefId: "LZ-4471902", shipmentChannelId: 95n, createdByUserId: 63n, createdAtUnix: daysAgo(4) },
-  { id: 105n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PICKED, customerName: "Bu Eka", customerPhone: "0812-3456-0005", platformTotal: 303_500, goodsCost: 189_440, orderExternalRefId: "TK-88120388", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(5) },
+  { id: 105n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.PACKED, customerName: "Bu Eka", customerPhone: "0812-3456-0005", platformTotal: 303_500, goodsCost: 189_440, orderExternalRefId: "TK-88120388", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(5) },
   { id: 106n, teamId: 12n, warehouseId: 11n, shopId: 21n, status: OrderStatus.SHIPPING, customerName: "Pak Firman", customerPhone: "0812-3456-0006", platformTotal: 137_000, goodsCost: 82_560, orderExternalRefId: "SP-2409-8877", shipmentChannelId: 93n, createdByUserId: 62n, createdAtUnix: daysAgo(6) },
   { id: 107n, teamId: 12n, warehouseId: 14n, shopId: 21n, status: OrderStatus.CANCEL, customerName: "Bu Gita", customerPhone: "0812-3456-0007", shipmentChannelId: 91n, createdByUserId: 0n, createdAtUnix: daysAgo(8) },
   { id: 108n, teamId: 12n, warehouseId: 11n, shopId: 22n, status: OrderStatus.SHIPPING, customerName: "Pak Hasan", customerPhone: "0812-3456-0008", goodsCost: 307_200, orderExternalRefId: "TK-88120411", shipmentChannelId: 95n, createdByUserId: 62n, createdAtUnix: daysAgo(120) },
   { id: 109n, teamId: 12n, warehouseId: 14n, shopId: 23n, status: OrderStatus.PROCESSED, customerName: "Bu Indah", customerPhone: "0812-3456-0009", platformTotal: 258_000, goodsCost: 161_280, orderExternalRefId: "LZ-4471955", shipmentChannelId: 91n, createdByUserId: 65n, createdAtUnix: daysAgo(1) },
 
   { id: 110n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PENDING, customerName: "Pak Joko", customerPhone: "0813-9999-0001", buyerUsername: "joko_kenanga", platformTotal: 628_000, goodsCost: 395_520, orderExternalRefId: "SP-2410-1002", shipmentChannelId: 95n, createdByUserId: 61n, createdAtUnix: daysAgo(2) },
-  { id: 111n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PICKED, customerName: "Bu Kartika", customerPhone: "0813-9999-0002", shipmentChannelId: 91n, createdByUserId: 61n, createdAtUnix: daysAgo(3) },
+  { id: 111n, teamId: 13n, warehouseId: 11n, shopId: 24n, status: OrderStatus.PACKED, customerName: "Bu Kartika", customerPhone: "0813-9999-0002", shipmentChannelId: 91n, createdByUserId: 61n, createdAtUnix: daysAgo(3) },
 ];
 
 // ── The three facts a row has carried since 00018/00019 ─────────────────────────────────────────
@@ -477,7 +477,7 @@ const CARRIERS = ["JP", "SPX", "AJ"];
 
 export const STATUS_OFFSET: Partial<Record<OrderStatus, number>> = {
   [OrderStatus.PROCESSED]: 3 * 3600,
-  [OrderStatus.PICKED]: 5 * 3600,
+  [OrderStatus.PACKED]: 5 * 3600,
   [OrderStatus.SHIPPING]: 20 * 3600,
   [OrderStatus.SHIPPED]: 26 * 3600,
   [OrderStatus.COMPLETED]: 4 * DAY,

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { restockClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import { useInvalidateStock } from "../inventory/queries";
-import { useActors, WHO_FILTER_SIZE } from "../users/queries";
+import { fetchActors, useActors, WHO_FILTER_SIZE } from "../users/queries";
 import type { RestockActorRole, RestockRequest } from "../../gen/warehouse/inventory/v1/restock_request_pb";
 import {
   RestockDateField,
@@ -533,6 +533,56 @@ export function useRestockActors(userIds: bigint[]) {
   return useActors(userIds);
 }
 
+// A RESTOCK'S NOTES, ONE TIMELINE (a-restocks-notes-are-a-timeline-added-to-never-edited) — both teams' notes, the last
+// added on top, a page at a time (RestockRequestNoteList: Detail's policy, so whoever reads the restock reads them). Read
+// only where the timeline is drawn — the restock pages' Catatan section, the list's ⋯ Catatan popup once opened, Terima's
+// summary — never with the restock itself, so the page draws the moment the restock arrives.
+// FIVE A PAGE (owner: "make note limit 5", 2026-12-02): past five the pager shows; five or fewer, none.
+export const RESTOCK_NOTES_PAGE = 5;
+
+// THE NOTES' WRITERS, BY NAME — a name lookup, read to label a note (HARD RULE 10's one buy-out, `referenceQuery`), keyed
+// exactly as the shared actor lookup (useActors / useRestockActors) so the page's own lookup of the same people answers
+// it: the notes arrive AFTER the restock, and the Riwayat (or Terima's *Orang*) has by then asked for the raiser already —
+// on the plain default this lookup would ask UserByIDs for the same people a second time (the speed audit's duplicate).
+// ⚠ Keep the key in step with useActors' (features/users/queries.ts) — a drift costs that one request again, pinned by
+// the story that counts the restock page's UserByIDs (RestockSellingDetail/Notes, *One lookup of the people*).
+export function useNoteWriters(userIds: bigint[]) {
+  const wanted = [...new Set(userIds.filter((id) => id > 0n))].sort();
+
+  return useQuery({
+    queryKey: key.users(undefined, { actors: wanted.join(",") }),
+    ...referenceQuery,
+    enabled: wanted.length > 0,
+    queryFn: () => fetchActors(wanted),
+  });
+}
+
+/** The restock's notes, every page — what an added note makes stale. */
+export function restockNotesKey(teamId: bigint | undefined, requestId: bigint) {
+  return key.restock(teamId, { notes: requestId.toString() });
+}
+
+export function useRestockNotes(args: { teamId: bigint | undefined; requestId: bigint; page: number }) {
+  const { teamId, requestId, page } = args;
+
+  return useQuery({
+    queryKey: key.restock(teamId, { notes: requestId.toString(), page }),
+    // A page turn refines the same question (HARD RULE 10): the page before stays on screen under the overlay. A new
+    // restock is a new subject — the timeline is keyed by it, so it starts fresh.
+    ...listQuery,
+    enabled: teamId !== undefined && requestId > 0n,
+    queryFn: async () => {
+      const res = await restockClient.restockRequestNoteList({
+        teamId: teamId!,
+        requestId,
+        page: { page, limit: RESTOCK_NOTES_PAGE },
+      });
+
+      return { notes: res.notes, totalItems: Number(res.pageInfo?.totalItems ?? 0n) };
+    },
+  });
+}
+
 // A restock's lifecycle is the reason this is broad.
 //
 // Cancelling moves a row between tabs. Accepting moves it AND changes stock. Editing changes the
@@ -577,28 +627,17 @@ export function useSaveRestockRequest() {
   });
 }
 
-// THE SELLING TEAM'S NOTE ALONE, IN ANY STATUS (the-note-is-edited-in-any-status) — RestockRequestNoteSet changes the note
-// and nothing else: no line, no stock, no money, so the restock domain is all it makes stale. The server keeps who wrote
-// it and when (the-notes-are-one-per-writer) and puts the change on the trail.
-export function useSetRestockNote() {
-  const invalidate = useInvalidateRestock();
+// ADDING A NOTE TO THE RESTOCK'S TIMELINE (a-restocks-notes-are-a-timeline-added-to-never-edited) — RestockRequestNoteAdd
+// writes ONE row of `restock_notes`, its side from the team the call is scoped to, in any status, and nothing else: no
+// line, no stock, no money and no trail row. So it makes stale exactly the restock's notes — every page of them, re-read,
+// never patched by hand — and nothing of the restock itself. (The old note sets, RestockRequestNoteSet and
+// RestockRequestWarehouseNoteSet, are gone since backlog #218: the timeline is a restock's only notes.)
+export function useAddRestockNote() {
+  const client = useQueryClient();
 
   return useMutation({
-    mutationFn: (vars: Parameters<typeof restockClient.restockRequestNoteSet>[0]) => restockClient.restockRequestNoteSet(vars),
-    onSuccess: () => invalidate(),
-  });
-}
-
-// THE RECEIVING WAREHOUSE'S OWN NOTE (the-warehouse-writes-its-own-note) — RestockRequestWarehouseNoteSet changes that note
-// and nothing else, so, as the selling note's, the restock domain is all it makes stale. The server keeps who wrote it and
-// when (the-notes-are-one-per-writer) and puts the change on the trail.
-export function useSetWarehouseNote() {
-  const invalidate = useInvalidateRestock();
-
-  return useMutation({
-    mutationFn: (vars: Parameters<typeof restockClient.restockRequestWarehouseNoteSet>[0]) =>
-      restockClient.restockRequestWarehouseNoteSet(vars),
-    onSuccess: () => invalidate(),
+    mutationFn: (vars: { teamId: bigint; requestId: bigint; note: string }) => restockClient.restockRequestNoteAdd(vars),
+    onSuccess: (_res, vars) => client.invalidateQueries({ queryKey: restockNotesKey(vars.teamId, vars.requestId) }),
   });
 }
 

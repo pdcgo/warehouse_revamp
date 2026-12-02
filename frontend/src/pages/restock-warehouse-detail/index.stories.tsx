@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { At503, WAREHOUSE_DETAIL_META, loaded } from "./stories/kit";
 
@@ -48,9 +48,10 @@ export const Default: Story = {
     await expect(canvas.queryAllByTestId(/^restock-detail-supplier-/)).toHaveLength(0);
     await expect(canvas.getByTestId("restock-detail-items")).not.toHaveTextContent("Rp");
 
+    // The notes, one timeline (a-restocks-notes-are-a-timeline-added-to-never-edited): the selling team's read here, no Ubah.
     const notes = canvas.getByTestId("restock-detail-note-section");
-    await expect(within(notes).getByTestId("restock-detail-note")).toHaveTextContent("Untuk promo 10.10");
-    await expect(within(notes).queryByTestId("restock-notes-edit")).toBeNull();
+    await waitFor(() => expect(within(notes).getByTestId("restock-note-list")).toHaveTextContent("Untuk promo 10.10"));
+    await expect(within(notes).queryByRole("button", { name: /^edit$/i })).toBeNull();
   },
 };
 

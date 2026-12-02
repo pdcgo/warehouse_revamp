@@ -37,11 +37,11 @@ func raceLinker() *fakeLinker {
 	return &fakeLinker{owners: owners}
 }
 
-// printedRaceOrder is a picked race order whose label doc-race-old the print page has printed — committed.
+// printedRaceOrder is a packed race order whose label doc-race-old the print page has printed — committed.
 func printedRaceOrder(t *testing.T, h *san_race.Harness, svc *selling_v1.Service, shopID uint64) uint64 {
 	t.Helper()
 
-	orderID := pickedRaceOrder(t, svc, shopID)
+	orderID := packedRaceOrder(t, svc, shopID)
 
 	err := h.DB().
 		Exec(`UPDATE orders SET receipt_document_id = 'doc-race-old', receipt_filename = 'old.pdf',

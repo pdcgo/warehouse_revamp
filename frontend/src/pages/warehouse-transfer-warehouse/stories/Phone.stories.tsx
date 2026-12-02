@@ -6,6 +6,7 @@ import { userNamedForStory } from "../../../../.storybook/userStub";
 import { transferWire } from "../../../../.storybook/warehouseTransferStub";
 import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { fitsTheScreen, tabsDoNotOverlap, theBadgeIsWhole } from "../../../features/warehouseTransfer/storyPhone";
+import { openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { WAREHOUSE_META, loaded, openedByRoot, warehouseAt } from "./kit";
 
 // TRANSFER WAREHOUSE ON A PHONE (the-transfer-lists-read-as-blocks-on-a-phone, accepted 2026-11-14) — below `md` the
@@ -64,8 +65,18 @@ export const Incoming: Story = {
     await expect(within(block).getByTestId("transfer-action-arrive-608")).toBeVisible();
     await fitsTheScreen(canvasElement);
 
-    await userEvent.click(within(block).getByTestId("transfer-action-accept-608"));
+    // Accept is in the block's ⋯ (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): the step is
+    // signing for the box.
+    await expect(within(block).queryByTestId("transfer-action-accept-608")).toBeNull();
+    const sheet = await openRowSheet(within(block).getByTestId("transfer-actions-608"), "transfer-row-menu-608");
+    await expect(rowMenuOrder(sheet)).toEqual([
+      "transfer-row-menu-608-title",
+      "transfer-action-arrive-608-menu",
+      "transfer-action-accept-608",
+    ]);
+    await pickRowMenuItem(sheet, "transfer-action-accept-608");
     await canvas.findByTestId("at-transfer-accept");
+    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
   },
 };
 

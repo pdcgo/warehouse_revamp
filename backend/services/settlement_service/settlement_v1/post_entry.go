@@ -9,7 +9,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	role_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/role_base/v1"
 	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
 	"github.com/pdcgo/warehouse_revamp/backend/services/settlement_service/settlement_service_models"
 )
@@ -26,6 +28,17 @@ func (s *Service) SettlementPost(
 	req *connect.Request[settlementv1.SettlementPostRequest],
 ) (*connect.Response[settlementv1.SettlementPostResponse], error) {
 	msg := req.Msg
+
+	// ⚠ A TEAM ADMIN MAY NOT ADD THE SALE (#initial-total-is-postable-by-cs-and-owners). The policy lets the selling
+	// admin in for every other type, so the one type it may not author is refused here, by the caller's role in the
+	// scoped team — a narrowing the proto has no words for. A REVERSAL of a sale stays open to the admin, as every
+	// reversal is (the undo, not a new figure). The order's own opening row never comes through this door: it is
+	// posted in-process (openSale → PostEntry), so no caller role is read for it.
+	if msg.GetSettlementType() == settlementv1.SettlementType_SETTLEMENT_TYPE_INITIAL_TOTAL &&
+		msg.GetReversesId() == 0 &&
+		san_auth.GetCallerRole(ctx) == role_basev1.Role_ROLE_SELLING_ADMIN {
+		return nil, errSaleNotTeamAdmins
+	}
 
 	result, err := s.postEntry(ctx, PostInput{
 		TeamID:          msg.GetTeamId(),
@@ -139,6 +152,12 @@ type PostResult struct {
 type postOptions struct {
 	// Take the cancel's amount from the account's LIVE sale rather than from the input. See CancelInput.
 	changeFromLiveSale bool
+
+	// The post is one of the ORDER'S OWN EVENTS from selling — the placement (openSale → PostEntry, source `order`) or
+	// the cancel (CancelSale) — never the statement import nor a person's SettlementPost. Only such a post that OPENS
+	// the account opens it under the order's latest fix's shop (openUnderLatestFix), and only such a post naming a shop
+	// the order was in before a recorded fix lands under the account's shop instead of being refused (orderLeftShop).
+	orderEvent bool
 }
 
 // setState attaches whichever account the write actually touched. Taken by value and stored as a
@@ -171,8 +190,15 @@ func derefOrder(id *uint64) uint64 {
 }
 
 // PostEntry is the in-process write path. See PostInput.
+//
+// Its one production caller is the order's own placement event (openSale, topic `order-placed`), so a post from source
+// `order` here IS an order event (postOptions.orderEvent) — a placement delivered after a fix moved the account lands
+// on it, and one that opens the account opens it under the latest fix's shop. Every other source keeps the plain
+// rules; the wire (SettlementPost) never sets it, whatever source it names.
 func (s *Service) PostEntry(ctx context.Context, in PostInput) (PostResult, error) {
-	return s.postEntry(ctx, in, postOptions{})
+	return s.postEntry(ctx, in, postOptions{
+		orderEvent: in.SourceType == settlementv1.SourceType_SOURCE_TYPE_ORDER,
+	})
 }
 
 // CancelSale posts an order's `initial_total_cancel`, taking the amount from the live sale. See
@@ -190,7 +216,7 @@ func (s *Service) CancelSale(ctx context.Context, in CancelInput) (PostResult, e
 		ActorID:    in.ActorID,
 		IsOverride: in.IsOverride,
 		Note:       in.Note,
-	}, postOptions{changeFromLiveSale: true})
+	}, postOptions{changeFromLiveSale: true, orderEvent: true})
 }
 
 func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions) (PostResult, error) {
@@ -281,6 +307,9 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 			// order's shop was fixed and the account moved, MoveOrderShop) is answered with its own row, as every
 			// retry is, and writes nothing (an-orders-shop-is-fixed-and-counted-on-the-day).
 			wrongShop bool
+
+			// The shop a late order event NAMED, when it was re-addressed to the account's shop below; 0 otherwise.
+			namedShop uint64
 		)
 
 		if in.OrderID != 0 {
@@ -293,16 +322,15 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 				CreatedByUserID: in.CreatedByUserID,
 			}
 
-			err := tx.
+			inserted := tx.
 				Clauses(clause.OnConflict{DoNothing: true}).
-				Create(&opening).
-				Error
-			if err != nil {
-				return dbError(err)
+				Create(&opening)
+			if inserted.Error != nil {
+				return dbError(inserted.Error)
 			}
 
 			// Now guaranteed present, so this serialises every concurrent poster on one order.
-			err = tx.
+			err := tx.
 				Clauses(clause.Locking{Strength: "UPDATE"}).
 				Where("order_id = ?", in.OrderID).
 				Take(&orderState).
@@ -318,7 +346,42 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 				return errWrongTeam
 			}
 
+			// ⚠ THE ORDER EVENT THAT OPENS THE ACCOUNT OPENS IT WHERE THE LATEST FIX FILED THE ORDER (#222,
+			// an-orders-shop-is-fixed-and-counted-on-the-day). A fix of the order's shop can reach settlement before the
+			// account exists — the fix and the placement arrive on different topics, in any order — and moves nothing
+			// then; opened under the shop the event names, the account would stay on the old shop for good. Only when
+			// the insert above actually created the account, and only for the order's own events: an account the
+			// statement import or a person's post opens is opened under the shop it names, as ever.
+			if inserted.RowsAffected == 1 && opts.orderEvent {
+				err = openUnderLatestFix(tx, &orderState)
+				if err != nil {
+					return dbError(err)
+				}
+			}
+
 			wrongShop = orderState.ShopID != in.ShopID
+
+			// ⚠ A LATE ORDER EVENT LANDS ON THE ACCOUNT'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day). An
+			// event of the order emitted before a fix of its shop and delivered after settlement filed the account under
+			// a later shop still names the old one; refused, it would be redelivered until it dead-lettered, the sale
+			// left open. So when it names a shop the order was in before a recorded fix — selling's own move on any
+			// claim, whatever order the fixes arrived in — it posts under the account's shop: the same figures per shop
+			// and type, and the same balance, as when it landed first and the move then carried it. ONLY the order's own
+			// events (opts.orderEvent): the statement import and a person's post still name the account's shop or are
+			// refused (a-file-with-another-shops-orders-is-refused). Read on a mismatch only, under the account's lock
+			// taken above — the lock every move takes. Its key is unchanged.
+			if wrongShop && opts.orderEvent {
+				left, err := orderLeftShop(tx, in.OrderID, in.ShopID)
+				if err != nil {
+					return dbError(err)
+				}
+
+				if left {
+					namedShop = in.ShopID
+					in.ShopID = orderState.ShopID
+					wrongShop = false
+				}
+			}
 
 			prevBalance = orderState.LastBalance
 		} else {
@@ -392,7 +455,14 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 		// order 0, so comparing the order alone let a shop row's key held by ANOTHER shop — or another
 		// team's shop — come back as this caller's own "already written", with nothing written for it.
 		// A shop belongs to one team, so comparing the shop covers the team.
-		if existing.ID != 0 &&
+		//
+		// A late order event re-addressed above may find its own row under the shop it NAMED — posted before the
+		// move, which then carried it to this shop: that is its retry, answered as it was before the move.
+		heldUnderNamedShop := namedShop != 0 &&
+			derefOrder(existing.OrderID) == in.OrderID &&
+			existing.ShopID == namedShop
+
+		if existing.ID != 0 && !heldUnderNamedShop &&
 			(derefOrder(existing.OrderID) != in.OrderID || existing.ShopID != in.ShopID) {
 			return errUniqueIDTaken
 		}

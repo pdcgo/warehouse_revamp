@@ -59,8 +59,8 @@ func TestRemoteCapOfA194SpecPlanOutlastsItsHours(t *testing.T) {
 			"(%s) plus the cold first run", c.Total, caps)
 	}
 
-	// 43214 s of caps + 20 s template + 600 s merge = 43834 s; a tenth of it (4383 s) as the margin; + 1200 s cold
-	if want := 43834*time.Second + 4383400*time.Millisecond + remoteColdCost; c.Total != want {
+	// 43214 s of caps + 45 s template + 600 s merge = 43859 s; a tenth of it (4385.9 s) as the margin; + 1200 s cold
+	if want := 43859*time.Second + 4385900*time.Millisecond + remoteColdCost; c.Total != want {
 		t.Fatalf("cap %s, want %s: %s", c.Total, want, c)
 	}
 
@@ -69,12 +69,13 @@ func TestRemoteCapOfA194SpecPlanOutlastsItsHours(t *testing.T) {
 	}
 }
 
-// Smoke keeps the figure it has had since #154, and no plan is ever capped below it.
+// Smoke keeps the parts its figure has had since #154 — its own 10 min, the template, a cold first run: 30 min 45 s
+// since #170 re-measured the template (30 min 20 s before) — and no plan is ever capped below it.
 func TestRemoteCapOfSmokeKeepsItsFigure(t *testing.T) {
 	want := smokeCap + templateCost + 20*time.Minute
 
-	if got := smokeRemoteCap().Total; got != want || got != 30*time.Minute+20*time.Second {
-		t.Fatalf("smoke's cap there: %s, want %s", got, want)
+	if got := smokeRemoteCap().Total; got != want || got != 30*time.Minute+45*time.Second {
+		t.Fatalf("smoke's cap there: %s, want %s and 30m45s", got, want)
 	}
 
 	if got := remoteRunCap(remoteRequest{Kind: "smoke"}).Total; got != want {
@@ -82,7 +83,7 @@ func TestRemoteCapOfSmokeKeepsItsFigure(t *testing.T) {
 	}
 
 	empty := planRemoteCap(nil)
-	if empty.Total != want || !strings.Contains(empty.String(), "raised to smoke's 30m20s") {
+	if empty.Total != want || !strings.Contains(empty.String(), "raised to smoke's 30m45s") {
 		t.Fatalf("a plan with nothing in it is raised to smoke's cap: %s", empty)
 	}
 
@@ -123,8 +124,8 @@ func TestRemoteCapOfAPlanOverNWorkersIsItsSlowestWorker(t *testing.T) {
 
 	c := fullRemoteCap(true, true, wp)
 
-	// 1800 go + 1200 Storybook + 20 template + 2100 w2 + 600 merge = 5720 s; margin 10 min (a tenth is 572 s); cold
-	if want := 5720*time.Second + remoteCapMarginMin + remoteColdCost; c.Total != want {
+	// 1800 go + 1200 Storybook + 45 template + 2100 w2 + 600 merge = 5745 s; margin 10 min (a tenth is 574.5 s); cold
+	if want := 5745*time.Second + remoteCapMarginMin + remoteColdCost; c.Total != want {
 		t.Fatalf("3 workers: cap %s, want %s: %s", c.Total, want, c)
 	}
 
@@ -252,10 +253,10 @@ func TestRemoteDryRunsPrintTheCapAndTheSendsCarryIt(t *testing.T) {
 	t.Setenv(inRunnerEnv, "")
 	writeTree(t, root, map[string]string{devConfigFile: ownerShapeYAML})
 
-	// the edit spec alone (3 × 646 s) and the smoke entry (590 s): 2528 s + 20 s + 600 s, 10 min margin, 20 min cold
+	// the edit spec alone (3 × 646 s) and the smoke entry (590 s): 2528 s + 45 s + 600 s, 10 min margin, 20 min cold
 	out, err := runSan(t, root, "test", "affected", "--files", "frontend/e2e/restock_selling_wants_to_edit.spec.ts",
 		"--run", "--dry-run")
-	if err != nil || !strings.Contains(out, "capped there at 1h22m28s = ") ||
+	if err != nil || !strings.Contains(out, "capped there at 1h22m53s = ") ||
 		!strings.Contains(out, "2 batches' caps one after another") {
 		t.Fatalf("affected --run --dry-run under type ssh: %v\n%s", err, out)
 	}
@@ -275,7 +276,7 @@ func TestRemoteDryRunsPrintTheCapAndTheSendsCarryIt(t *testing.T) {
 
 	req, _, _ := testerSends(t, root, "affected", "--files", "frontend/e2e/restock_selling_wants_to_edit.spec.ts",
 		"--run")
-	if req.Cap.Total != 4948*time.Second || len(req.Seeded) != 1 || req.Seed == nil {
+	if req.Cap.Total != 4973*time.Second || len(req.Seeded) != 1 || req.Seed == nil {
 		t.Fatalf("affected --run sends its plan's cap and this checkout's spec times: %s, seeded %v", req.Cap,
 			req.Seeded)
 	}

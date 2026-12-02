@@ -12,6 +12,7 @@ import type { InboundParcel } from "../restockResolution/resolutions";
 import { inboundFromWire, isInbound } from "../restockResolution/resolutions";
 import { withSupplierNames } from "../restockResolution/queries";
 import { type ScanCodes, readScanCodes } from "../picking/scanCodes";
+import { NO_TAGS as NO_TAG_IDS } from "./tags/customShipmentTags";
 
 // THE CUSTOM SHIPMENTS' READS AND WRITES — inventory_service's CustomShipmentService (backlog #88), for the five accepted
 // screens (the-custom-shipments-prototype-is-accepted). Every read is the current team's: the server answers the selling
@@ -36,12 +37,17 @@ export interface CustomShipmentListArgs {
    * `CustomShipmentListFilter.direction`), so its inbound parcels come back among the outbound ones, as `inbound`.
    */
   inboundKind?: boolean;
+  /**
+   * Backlog #193 — the Tag filter: a parcel carrying ANY of these (custom-shipments-have-their-own-tag-list); none = any
+   * tag or none. The server's `tag_ids`, inside the list's one scope, so the rows and the count narrow alike.
+   */
+  tagIds?: readonly bigint[];
   page: number;
   pageSize: number;
 }
 
 export function useCustomShipments(args: CustomShipmentListArgs) {
-  const { teamId, status, kind, warehouseId, q, inboundKind = false, page, pageSize } = args;
+  const { teamId, status, kind, warehouseId, q, inboundKind = false, tagIds = NO_TAG_IDS, page, pageSize } = args;
 
   return useQuery({
     // EVERY filter is the server's (the list is paged), so every one is in the key.
@@ -51,6 +57,7 @@ export function useCustomShipments(args: CustomShipmentListArgs) {
       kind: inboundKind ? "SUPPLIER_RESHIPPING" : (kind ?? ""),
       warehouseId: warehouseId.toString(),
       q,
+      tagIds: tagIds.join(","),
       page,
       pageSize,
     }),
@@ -59,7 +66,13 @@ export function useCustomShipments(args: CustomShipmentListArgs) {
     queryFn: async () => {
       const res = await customShipmentClient.customShipmentList({
         teamId: teamId!,
-        filter: { status: wireStatus(status), kind: inboundKind ? WireKind.SUPPLIER_RESHIPPING : wireKind(kind), q, warehouseId },
+        filter: {
+          status: wireStatus(status),
+          kind: inboundKind ? WireKind.SUPPLIER_RESHIPPING : wireKind(kind),
+          q,
+          warehouseId,
+          tagIds: [...tagIds],
+        },
         page: { page, limit: pageSize },
       });
       // The page's inbound parcels (backlog #101) apart from the outbound ones — each drawn its own way — their

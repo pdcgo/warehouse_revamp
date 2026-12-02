@@ -11,6 +11,7 @@ import {
 import { toaster } from "../../../components/feedback/Toaster";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { SettingsPage } from "../index";
+import { forgetFolds } from "./kit";
 
 // SETTINGS — THE TEAM CODE (backlog #150, LIVE; accepted as the-team-code-and-product-tags-prototype-is-accepted). A
 // selling team's *Kode tim* card: the code shown to its people, edited by its Owner and Admin, a confirm that says what
@@ -30,6 +31,8 @@ const meta = {
   beforeEach: () => {
     asTeam(ANGGREK)();
     asRole(Role.SELLING_OWNER)();
+    // Every section starts open: forget a fold another story left in the browser.
+    forgetFolds();
   },
 } satisfies Meta<typeof SettingsPage>;
 

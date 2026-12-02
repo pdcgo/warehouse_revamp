@@ -76,12 +76,13 @@ export const TheStatementExplainsTheBalance: Story = {
   },
 };
 
-// A statement row lights up under the pointer, every cell of it (owner: *"hoverable juga"*, `a-statement-row-lights-up`);
-// the last column reads Saldo (owner: *"saldo setelah jadi saldo saja"*).
+// A statement row does NOT light up under the pointer (a-table-row-lights-up, reversed — the owner: *"i change my
+// mind, no hover"*): its cells keep the ground they rest on. The last column reads Saldo (owner: *"saldo setelah jadi
+// saldo saja"*).
 //
 // ⚠ HOVER IS DRIVEN BY `data-hover`, which Chakra's `_hover` honours — a synthetic pointer event sets no CSS `:hover`.
-export const AStatementRowLightsUp: Story = {
-  name: "Row lights up",
+export const AStatementRowDoesNotLightUp: Story = {
+  name: "Row does not light up",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, expectedBalance["1301"]!);
 
@@ -90,10 +91,11 @@ export const AStatementRowLightsUp: Story = {
 
     const row = firstRow(canvas);
     const cells = within(row).getAllByRole("cell");
-    const resting = getComputedStyle(cells[0]!).backgroundColor;
+    const resting = cells.map((cell) => getComputedStyle(cell).backgroundColor);
     row.setAttribute("data-hover", "");
-    await waitFor(() => expect(getComputedStyle(cells[0]!).backgroundColor).not.toBe(resting));
-    await expect(getComputedStyle(cells[4]!).backgroundColor).toBe(getComputedStyle(cells[0]!).backgroundColor);
+    // A beat past the hover's 120ms, so a light easing in would have landed.
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(cells.map((cell) => getComputedStyle(cell).backgroundColor)).toEqual(resting);
   },
 };
 

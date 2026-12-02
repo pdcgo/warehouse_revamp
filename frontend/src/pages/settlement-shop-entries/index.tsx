@@ -283,7 +283,7 @@ export function SettlementShopEntriesPage() {
               </Stack>
             ) : (
               <Table.ScrollArea>
-                <Table.Root size="sm" interactive data-testid="shop-entries-table">
+                <Table.Root size="sm" data-testid="shop-entries-table">
                   <Table.Header>
                     <Table.Row>
                       <Table.ColumnHeader>{t("settlementShopEntries.col.date")}</Table.ColumnHeader>

@@ -4,12 +4,12 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import type { OrderStageId } from "./stages";
 
 // WHAT YOU CAN DO TO AN ORDER, BY THE STATUS IT IS IN (owner) — the whole table in one place, so the
-// kebab is a rendering of a rule rather than a pile of conditions.
+// row's menu and its one button are a rendering of a rule rather than a pile of conditions.
 //
 // The owner gave it in the OLD system's status names, and it lands on the eleven like this:
 //
 //   created           → pending            Batalkan Order, Edit Resi
-//   process           → processed, picked  Edit Resi
+//   process           → processed, packed  Edit Resi
 //   shipped           → shipping           Jadikan Dikirim, Retur Barang — handed over, not yet moving
 //   courrier_shipped  → shipped            Retur Barang, Selesaikan Order — moving; + Tandai Bermasalah (#11),
 //                                          + Jadikan Lost (every-allowed-move-has-a-button)
@@ -112,13 +112,13 @@ const RESOLVE_DISPUTE: RowAction = {
  * The owner's table, keyed by status.
  *
  * `lost`, `return_completed` and `cancel` are deliberately empty — all three are ends. `completed` offers only
- * the return: its Edit Withdrawal went (no-withdrawal-is-typed-on-an-order). An empty list still renders the
- * kebab, because "open the order" is always offered.
+ * the return: its Edit Withdrawal went (no-withdrawal-is-typed-on-an-order). An empty list opens no menu on the
+ * row (the browser's own shows) — the row's click opens the order (#208: *Lihat Detail* left the menu).
  */
 const BY_STAGE: Record<OrderStageId, RowAction[]> = {
   pending: [CANCEL, EDIT_RECEIPT],
   processed: [EDIT_RECEIPT],
-  picked: [EDIT_RECEIPT],
+  packed: [EDIT_RECEIPT],
   shipping: [SHIP, RETURN_GOODS],
   shipped: [RETURN_GOODS, COMPLETE, MARK_PROBLEM, MARK_LOST],
   completed: [RETURN_GOODS],
@@ -128,6 +128,25 @@ const BY_STAGE: Record<OrderStageId, RowAction[]> = {
   return_completed: [],
   cancel: [],
 };
+
+/**
+ * THE ROW'S ONE BUTTON — the team's next step for the status (owner, a-rows-crucial-actions-sit-at-its-right-the-rest-open-
+ * on-right-click, backlog #208): handed over → *Jadikan Dikirim*, moving → *Selesaikan Order*. Every other action of the
+ * table above is in the row's ⋯ menu (a phone's ⋯ sheet), and so are these two, under their full names. `problem` has
+ * none: a dispute ends three ways (Selesaikan Sengketa, Retur Barang, Jadikan Lost) and none is the usual one (owner
+ * "A"). Not a second table — it only MARKS one action of BY_STAGE, and only where that action is offered to the reader.
+ */
+export const ROW_STEP: Partial<Record<OrderStageId, RowActionId>> = {
+  shipping: "ship",
+  shipped: "complete",
+};
+
+/** The row's button among what this order offers its reader, or none. */
+export function rowStepOf(stage: OrderStageId | undefined, offered: RowAction[]): RowAction | undefined {
+  const step = stage === undefined ? undefined : ROW_STEP[stage];
+
+  return step === undefined ? undefined : offered.find((action) => action.id === step);
+}
 
 /**
  * What this order offers its reader, in menu order.

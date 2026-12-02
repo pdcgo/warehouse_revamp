@@ -7,7 +7,7 @@ import { DESKTOP, ListThenPage, PHONE, SCENE, VIEWPORTS, bulkPickScene, fitsTheS
 // THE WAY IN — the warehouse list's bulk bar on the Dikonfirmasi tab (the-bulk-pick-list-prototype-is-accepted). The bar
 // is on screen from the start and an action that needs a tick waits for one (the-bulk-actions-are-always-on-screen);
 // Daftar Ambil (en "Pick List") opens the ticked Dikonfirmasi orders, in the list's order, and skips the others as Hand
-// Over skips what is not picked. Every action the bar had before stays beside it.
+// Over skips what is not packed. Every action the bar had before stays beside it.
 
 const meta = {
   title: "Pages/Warehouse/BulkPick/Entry",
@@ -82,7 +82,7 @@ export const PickListOpensTheTickedOrders: Story = {
 };
 
 /**
- * WHAT IS NOT DIKONFIRMASI IS SKIPPED, AND SAID — on Semua, a picked order ticked beside a confirmed one: the toast counts
+ * WHAT IS NOT DIKONFIRMASI IS SKIPPED, AND SAID — on Semua, a packed order ticked beside a confirmed one: the toast counts
  * the skipped one, and the page lists the confirmed one alone.
  */
 export const ItSkipsWhatIsNotConfirmed: Story = {
@@ -93,7 +93,7 @@ export const ItSkipsWhatIsNotConfirmed: Story = {
     await userEvent.click(await canvas.findByTestId("pick-tab-all", {}, { timeout: 5000 }));
 
     await tick(canvasElement, 103n);
-    await tick(canvasElement, 105n); // picked
+    await tick(canvasElement, 105n); // packed
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-pick-list"));
 
     await expect((await screen.findAllByText("1 not Confirmed — skipped")).length).toBeGreaterThan(0);
@@ -111,7 +111,7 @@ export const NothingConfirmedOpensNothing: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByTestId("pick-tab-all", {}, { timeout: 5000 }));
 
-    await tick(canvasElement, 105n); // picked
+    await tick(canvasElement, 105n); // packed
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-pick-list"));
 
     await expect((await screen.findAllByText("None of the ticked orders is Confirmed")).length).toBeGreaterThan(0);

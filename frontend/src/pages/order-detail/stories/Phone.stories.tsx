@@ -64,7 +64,8 @@ async function tabs(canvasElement: HTMLElement) {
   const root = await canvas.findByTestId("order-detail-tabs", {}, { timeout: 4000 });
   await canvas.findByTestId("order-detail-notes", {}, { timeout: 4000 });
   const row = within(root).getByRole("tablist");
-  const triggers = ["info", "timeline", "settlement"].map((key) => canvas.getByTestId(`order-detail-tab-${key}`));
+  // Two tabs: the warehouse's page has no Settlement tab (the-warehouse-order-page-has-no-settlement-tab).
+  const triggers = ["info", "timeline"].map((key) => canvas.getByTestId(`order-detail-tab-${key}`));
 
   return { canvas, root, row, triggers };
 }
@@ -123,9 +124,9 @@ async function expectWideCards(panel: HTMLElement, floor: number) {
 }
 
 /**
- * ON A PHONE THE TABS GO ACROSS THE TOP. Info, Timeline, Settlement in one row above the panel; the panel takes the
+ * ON A PHONE THE TABS GO ACROSS THE TOP. Info and Timeline in one row above the panel; the panel takes the
  * screen's width, so every card on Info is ≥ 340px, Add Note and the Tags hint sit inside their cards, and the page never
- * scrolls sideways — on Timeline and Settlement too.
+ * scrolls sideways — on Timeline too. No Settlement tab (the-warehouse-order-page-has-no-settlement-tab).
  */
 export const WarehouseTabsGoAcrossOnAPhone: Story = {
   name: "Warehouse — on a phone the tabs go across the top",
@@ -143,8 +144,8 @@ export const WarehouseTabsGoAcrossOnAPhone: Story = {
     await expectInside(canvas.getByTestId("order-tags-hint"), canvas.getByTestId("order-detail-tags"));
     await expectNothingPastTheEdge(row);
 
-    // The other two tabs read at the same width.
-    for (const key of ["timeline", "settlement"]) {
+    // The other tab reads at the same width.
+    for (const key of ["timeline"]) {
       await userEvent.click(canvas.getByTestId(`order-detail-tab-${key}`));
       await waitFor(() => expect(openPanel(root).id).toContain(key));
       await expect(openPanel(root).getBoundingClientRect().width).toBeGreaterThanOrEqual(CARD_FLOOR_390);

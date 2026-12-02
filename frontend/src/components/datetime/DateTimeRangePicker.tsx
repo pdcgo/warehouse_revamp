@@ -2,13 +2,14 @@ import { useState } from "react";
 import { Button, Field, Flex, Icon, Input, Popover, Stack, Text, useBreakpointValue } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Clock, ChevronDown, X } from "lucide-react";
-import { parseLocalDateTime, unixSeconds } from "../../lib/datetime";
+import { dateTimeInputToUnix, formatUnixDateTime, unixSeconds } from "../../lib/datetime";
 
 /**
  * A datetime range, the full Grafana control — DateRangePicker with time-of-day, so its quick ranges
  * reach down to MINUTES ("Last 5 minutes").
  *   - RELATIVE — "the last N minutes, ending now". Stored as the minute count, so it stays live.
- *   - ABSOLUTE — explicit `from`/`to` as `yyyy-mm-ddThh:mm` (local). `""` is an OPEN end.
+ *   - ABSOLUTE — explicit `from`/`to` as `yyyy-mm-ddThh:mm`, a JAKARTA wall clock (WIB, whatever the viewer's zone —
+ *     a-table-date-is-short-and-every-time-is-wib). `""` is an OPEN end.
  */
 export type DateTimeRange =
   | { kind: "relative"; minutes: number }
@@ -45,12 +46,8 @@ export function resolveRange(range: DateTimeRange, now: Date = new Date()): { fr
     const from = new Date(now.getTime() - range.minutes * 60_000);
     return { fromUnix: unixSeconds(from), toUnix: unixSeconds(now) };
   }
-  const from = parseLocalDateTime(range.from);
-  const to = parseLocalDateTime(range.to);
-  return {
-    fromUnix: from ? unixSeconds(from) : 0n,
-    toUnix: to ? unixSeconds(to) : 0n,
-  };
+  // Each end read as JAKARTA's clock (backlog #169): 08:00 is 08:00 WIB, the same second on every machine.
+  return { fromUnix: dateTimeInputToUnix(range.from), toUnix: dateTimeInputToUnix(range.to) };
 }
 
 /** True when the range selects everything — no bound on either side. */
@@ -79,7 +76,7 @@ export interface DateTimeRangePickerProps {
 // window as DateRangePicker (a live relative shortcut or an explicit From/To), but at minute
 // resolution with time-of-day. It emits a DateTimeRange and leaves `resolveRange` to the caller.
 export function DateTimeRangePicker({ value, onChange, disabled, testId }: DateTimeRangePickerProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   // A PHONE GETS THE PANEL STACKED, AT THE SCREEN'S WIDTH (a-date-range-panel-fits-a-phone) — side by side the panes
   // are ~28rem, past a phone's edge. A JS breakpoint, so one layout mounts.
@@ -87,17 +84,11 @@ export function DateTimeRangePicker({ value, onChange, disabled, testId }: DateT
   const [draftFrom, setDraftFrom] = useState(value.kind === "absolute" ? value.from : "");
   const [draftTo, setDraftTo] = useState(value.kind === "absolute" ? value.to : "");
 
+  // The window as typed, read back through the app's WIB formatter — an end is a Jakarta wall clock, so 08:00 reads
+  // 08:00 on any machine (a-table-date-is-short-and-every-time-is-wib).
   const fmt = (iso: string) => {
-    const d = parseLocalDateTime(iso);
-    return d
-      ? d.toLocaleString(i18n.language, {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : "";
+    const unix = dateTimeInputToUnix(iso);
+    return unix > 0n ? formatUnixDateTime(unix) : "";
   };
 
   function triggerLabel(): string {

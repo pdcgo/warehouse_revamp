@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { shipmentChannels } from "../../../.storybook/fixtures";
 import { DESKTOP, PHONE, TAG_VIEWPORTS } from "../../../.storybook/restockTagKit";
 import { channelTrackingUrls, trackingLinkScenario, trackingLinksForStory } from "../../../.storybook/trackingLinkStub";
+import { openRowSheet, pickRowMenuItem } from "../../components/chrome/rowMenuStory";
 import { ShipmentChannelsPage } from "./index";
 
 // THE CHANNELS SCREEN — EACH COURIER'S TRACKING LINK (the-tracking-link-prototype-is-accepted,
@@ -33,10 +34,12 @@ const JNE_LINK = channelTrackingUrls.find((c) => c.code === "jne")!.trackingUrl;
 /** user-event reads `{` and `[` as key names — doubled, they are typed as themselves. */
 const literally = (text: string) => text.replace(/[{[]/g, (c) => c + c);
 
-/** Opens the edit dialog of a channel and answers its tracking-link field. */
+/** Opens the edit dialog of a channel — Ubah in the row's menu, from its ⋯ (a dropdown on a desktop, a sheet on a phone). */
 async function editLinkOf(canvasElement: HTMLElement, code: string) {
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByTestId(`edit-${code}`, {}, { timeout: 4000 }));
+  const row = await canvas.findByTestId(`shipment-channel-row-${code}`, {}, { timeout: 4000 });
+  const menu = await openRowSheet(within(row).getByTestId(`shipment-channel-actions-${code}`), `shipment-channel-row-menu-${code}`);
+  await pickRowMenuItem(menu, `edit-${code}`);
   const field = await screen.findByTestId("shipment-channel-tracking-url");
   await waitFor(() => expect(field).toBeVisible());
   return field;

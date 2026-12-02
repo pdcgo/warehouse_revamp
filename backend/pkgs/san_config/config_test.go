@@ -3,6 +3,7 @@ package san_config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -203,6 +204,51 @@ func TestMalformedYamlAlwaysFails(t *testing.T) {
 	err := NewConfiguration(&cfg, NewOptionalYamlSecretProvider(path))
 	if err == nil {
 		t.Fatal("a malformed yaml file must fail even when the provider is optional")
+	}
+}
+
+// Required keys: a file that must say everything itself refuses to load when it leaves one out — absent or with no
+// value — naming the file and each key, and writes nothing into dst. An empty string is a value.
+func TestRequiredKeys(t *testing.T) {
+	cases := []struct {
+		name    string
+		body    string
+		missing []string
+	}{
+		{name: "all set", body: "name: n\nport: 1\norigins: []\n"},
+		{name: "empty string is set", body: "name: ''\nport: 1\norigins: [a]\n"},
+		{name: "one absent", body: "name: n\norigins: [a]\n", missing: []string{"port"}},
+		{name: "a key with no value", body: "name:\nport: 1\norigins: [a]\n", missing: []string{"name"}},
+		{name: "empty file", body: "", missing: []string{"name", "port", "origins"}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := writeYaml(t, tc.body)
+			cfg := testConfig{Name: "before", Port: 7}
+
+			err := NewConfiguration(&cfg, &YamlSecretProvider{Path: path, Required: []string{"name", "port", "origins"}})
+			if len(tc.missing) == 0 {
+				if err != nil {
+					t.Fatalf("every required key is set, got: %v", err)
+				}
+
+				return
+			}
+
+			if err == nil {
+				t.Fatalf("a file leaving out %v must fail", tc.missing)
+			}
+
+			want := path + " does not set " + strings.Join(tc.missing, ", ")
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q, want it to say %q", err, want)
+			}
+
+			if cfg.Name != "before" || cfg.Port != 7 {
+				t.Errorf("a refused file wrote into dst: %+v", cfg)
+			}
+		})
 	}
 }
 

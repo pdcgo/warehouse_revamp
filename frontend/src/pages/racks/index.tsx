@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Badge, Box, Button, Flex, Heading, HStack, Icon, IconButton, Span, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, Heading, Icon, Span, Stack, Table, Text } from "@chakra-ui/react";
 import { Pencil, Plus, SearchX, Trash2, Warehouse } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { Rack } from "../../gen/warehouse/inventory/v1/rack_pb";
 import type { RackTotals } from "../../features/racks/adapt";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { canSetUpRacks } from "../../lib/roles";
 import { useDeleteRack, useRackStat, useRacks } from "./queries";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { FilterBar, FilterSearch } from "../../components/chrome/FilterBar";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
@@ -25,9 +27,6 @@ import { RackFormDialog } from "./components/RackFormDialog";
 import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 // RacksPage lists the CURRENT team's racks (#129) — the physical places inside ONE warehouse, since
 // a warehouse IS a team. Every RPC carries `current.teamId` in its body: the team is the scope, and
@@ -45,13 +44,17 @@ const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
 //   Rak di gudang ini — kode yang tertempel di rak, dan apa isinya.
 //   [⌕ Cari kode atau nama            ×]
 //   Kode     Nama            Deskripsi              Produk   Stok   Aksi
-//   A-01-1   Aisle A bawah   Dekat pintu bongkar         3     25   [✎] [🗑]
+//   A-01-1   Aisle A bawah   Dekat pintu bongkar         3     25   [⋯]   ⋯: Ubah · ── · Hapus (red)
 //                                                   ‹ [1] ›    ← the growing pager, always on screen
 //
 // On a phone the header's action is its icon, the search stays in the row, and each rack is a block.
 export function RacksPage() {
   const { current } = useTeam();
-  const writable = canWrite(current);
+  // WHO SETS RACKS UP — the warehouse's Owner and Admin (and Root, the Administrator); staff read the list and move goods
+  // on a rack's page, and are offered no New Rack, no Edit and no Delete (placement.md given 9, the-accept-page-points-
+  // to-the-racks-page: staff reach Racks and are refused the create there). Nothing either while the admin team monitors
+  // the warehouse (the-admin-team-monitors-read-only).
+  const setsUp = canWrite(current) && canSetUpRacks(current?.role);
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -63,6 +66,8 @@ export function RacksPage() {
   const [pageSize, setPageSize] = useState(20);
   // The form, open on a new rack (`{}`) or on the rack being edited; null when shut.
   const [form, setForm] = useState<{ rack?: Rack } | null>(null);
+  // The rack whose Delete is being confirmed — its confirm mounted once, beside the list, never inside a row.
+  const [deleting, setDeleting] = useState<Rack | null>(null);
 
   const teamId = current?.teamId;
   // Typed, then settled — a word is one request to the server, not one per key.
@@ -137,50 +142,39 @@ export function RacksPage() {
     );
   }
 
-  // A row's two acts — Edit and Delete, kept inline (two stay named by their icons). Each stops the row's navigate. None
-  // while the admin team monitors the warehouse (the-admin-team-monitors-read-only).
-  function rowActions(rack: Rack) {
-    if (!writable) return null;
+  // A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208) — a rack has no
+  // status step, so the row keeps no button: Edit, then Delete (risky: red, last, after a rule) open from the row's ⋯ (a
+  // right-click is the browser's own) and from the block's ⋯ on a phone. None for staff, nor while the admin team
+  // monitors the warehouse
+  // (`setsUp`) — no menu, no ⋯.
+  //
+  //   ┌ Rak A-01-2 ┐
+  //   │ ✎ Ubah     │
+  //   │ ────────── │
+  //   │ 🗑 Hapus    │   its confirm, then RackDelete (refused while the rack holds stock)
+  //   └────────────┘
+  function menuItems(rack: Rack): RowMenuItem[] {
+    if (!setsUp) return [];
 
-    return (
-      <HStack justify="end" gap="1" onClick={(e) => e.stopPropagation()}>
-        <IconButton
-          size="xs"
-          variant="ghost"
-          aria-label={t("racks.editOne", { code: rack.code })}
-          title={t("racks.editOne", { code: rack.code })}
-          data-testid={`edit-rack-${rack.code}`}
-          onClick={() => setForm({ rack })}
-        >
-          <Icon as={Pencil} boxSize="4" />
-        </IconButton>
-
-        <ConfirmDialog
-          title={t("racks.deleteRack")}
-          message={t("racks.deleteConfirm", { code: rack.code })}
-          confirmLabel={t("racks.delete")}
-          onConfirm={() => remove(rack)}
-          trigger={
-            <IconButton
-              size="xs"
-              variant="ghost"
-              colorPalette="error"
-              aria-label={t("racks.deleteOne", { code: rack.code })}
-              title={t("racks.deleteOne", { code: rack.code })}
-              data-testid={`delete-rack-${rack.code}`}
-            >
-              <Icon as={Trash2} boxSize="4" />
-            </IconButton>
-          }
-        />
-      </HStack>
-    );
+    return [
+      { id: "edit", label: t("racks.editAction"), icon: Pencil, testId: `edit-rack-${rack.code}`, onSelect: () => setForm({ rack }) },
+      {
+        id: "delete",
+        label: t("racks.delete"),
+        icon: Trash2,
+        testId: `delete-rack-${rack.code}`,
+        danger: true,
+        onSelect: () => setDeleting(rack),
+      },
+    ];
   }
+
+  const menuTitle = (rack: Rack) => t("racks.rowMenuTitle", { code: rack.code });
 
   function list() {
     if (racks.length === 0 && !error) {
       // AN EMPTY LIST SAYS WHAT NEXT (an-empty-list-shows-a-hint) — nothing matches: clear the search; none at all:
-      // register the first.
+      // register the first. That hint is a write, so it goes with New Rack: staff are told only that there is none.
       return filtering ? (
         <EmptyHint
           icon={SearchX}
@@ -197,12 +191,14 @@ export function RacksPage() {
         <EmptyHint
           icon={Warehouse}
           title={t("racks.none")}
-          description={t("racks.emptyHint")}
+          description={setsUp ? t("racks.emptyHint") : undefined}
           action={
-            <Button colorPalette="brand" onClick={() => setForm({})}>
-              <Icon as={Plus} boxSize="4" />
-              {t("racks.form.newRack")}
-            </Button>
+            setsUp ? (
+              <Button colorPalette="brand" onClick={() => setForm({})}>
+                <Icon as={Plus} boxSize="4" />
+                {t("racks.form.newRack")}
+              </Button>
+            ) : undefined
           }
           testId="racks-empty"
         />
@@ -212,7 +208,7 @@ export function RacksPage() {
     if (isMobile) {
       // A PHONE READS EACH RACK AS A BLOCK (a-phone-reads-each-line-as-a-block):
       //
-      //   A-01-1  Aisle A bawah                          [✎] [🗑]
+      //   A-01-1  Aisle A bawah                             [⋯]   ← the row's menu as a bottom sheet
       //   3 produk · 25 pcs
       //   Dekat pintu bongkar
       return (
@@ -240,7 +236,13 @@ export function RacksPage() {
                   <Text fontSize="sm" color="fg.muted" truncate flex="1" minW="0">
                     {rack.name}
                   </Text>
-                  {rowActions(rack)}
+                  <RowMenuButton
+                    title={menuTitle(rack)}
+                    items={menuItems(rack)}
+                    label={t("racks.table.actions")}
+                    testId={`rack-actions-${rack.code}`}
+                    menuTestId={`rack-row-menu-${rack.code}`}
+                  />
                 </Flex>
                 <Text fontSize="sm">
                   <Span data-testid={`rack-products-${rack.code}`}>
@@ -274,7 +276,8 @@ export function RacksPage() {
               <Table.ColumnHeader>{t("racks.table.description")}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{t("racks.table.products")}</Table.ColumnHeader>
               <Table.ColumnHeader textAlign="end">{t("racks.table.stock")}</Table.ColumnHeader>
-              <Table.ColumnHeader textAlign="end">{t("racks.table.actions")}</Table.ColumnHeader>
+              {/* No act on a row for whoever does not set racks up — and so no column for them. */}
+              {setsUp && <Table.ColumnHeader textAlign="end">{t("racks.table.actions")}</Table.ColumnHeader>}
             </Table.Row>
           </Table.Header>
 
@@ -283,44 +286,44 @@ export function RacksPage() {
               const totals = totalsOf(rack);
 
               return (
-                <Table.Row
-                  key={rack.id.toString()}
-                  data-testid={`rack-row-${rack.code}`}
-                  cursor="pointer"
-                  css={LIGHTS_UP}
-                  onClick={() => open(rack)}
-                >
-                  {/* The code is what is painted on the shelf — it IS the rack's identity, so it carries the row. An
-                      empty rack says so UNDER it, where a row's status sits (one-context-per-column-and-never-three-
-                      lines). */}
-                  <Table.Cell whiteSpace="nowrap">
-                    <Stack gap="1" align="start">
-                      <Text fontWeight="bold">{rack.code}</Text>
-                      {isEmpty(rack) && emptyBadge(rack)}
-                    </Stack>
-                  </Table.Cell>
-                  <Table.Cell maxW="56">
-                    <Text lineClamp={1} title={rack.name}>
-                      {rack.name}
-                    </Text>
-                  </Table.Cell>
-                  {/* At most two lines, cut, the whole on its hover (one-context-per-column-and-never-three-lines). */}
-                  <Table.Cell color="fg.muted" maxW="md">
-                    <Text lineClamp={2} title={rack.description}>
-                      {rack.description}
-                    </Text>
-                  </Table.Cell>
-                  {/* HOW MANY PRODUCTS, then the rack's STOCK COUNT, its products summed
-                      (a-rack-shows-its-stock-count-for-now). Both shown at 0 too: an empty rack is the one that can be
-                      deleted, and the one worth knowing about. */}
-                  <Table.Cell textAlign="end" data-testid={`rack-products-${rack.code}`}>
-                    {totals?.productCount ?? 0}
-                  </Table.Cell>
-                  <Table.Cell textAlign="end" fontWeight="bold" data-testid={`rack-stock-${rack.code}`}>
-                    {(totals?.stockCount ?? 0n).toString()}
-                  </Table.Cell>
-                  <Table.Cell textAlign="end">{rowActions(rack)}</Table.Cell>
-                </Table.Row>
+                <RowMenu key={rack.id.toString()} title={menuTitle(rack)} items={menuItems(rack)} testId={`rack-row-menu-${rack.code}`}>
+                  <Table.Row data-testid={`rack-row-${rack.code}`} cursor="pointer" onClick={() => open(rack)}>
+                    {/* The code is what is painted on the shelf — it IS the rack's identity, so it carries the row. An
+                        empty rack says so UNDER it, where a row's status sits (one-context-per-column-and-never-three-
+                        lines). */}
+                    <Table.Cell whiteSpace="nowrap">
+                      <Stack gap="1" align="start">
+                        <Text fontWeight="bold">{rack.code}</Text>
+                        {isEmpty(rack) && emptyBadge(rack)}
+                      </Stack>
+                    </Table.Cell>
+                    <Table.Cell maxW="56">
+                      <Text lineClamp={1} title={rack.name}>
+                        {rack.name}
+                      </Text>
+                    </Table.Cell>
+                    {/* At most two lines, cut, the whole on its hover (one-context-per-column-and-never-three-lines). */}
+                    <Table.Cell color="fg.muted" maxW="md">
+                      <Text lineClamp={2} title={rack.description}>
+                        {rack.description}
+                      </Text>
+                    </Table.Cell>
+                    {/* HOW MANY PRODUCTS, then the rack's STOCK COUNT, its products summed
+                        (a-rack-shows-its-stock-count-for-now). Both shown at 0 too: an empty rack is the one that can be
+                        deleted, and the one worth knowing about. */}
+                    <Table.Cell textAlign="end" data-testid={`rack-products-${rack.code}`}>
+                      {totals?.productCount ?? 0}
+                    </Table.Cell>
+                    <Table.Cell textAlign="end" fontWeight="bold" data-testid={`rack-stock-${rack.code}`}>
+                      {(totals?.stockCount ?? 0n).toString()}
+                    </Table.Cell>
+                    {setsUp && (
+                      <Table.Cell textAlign="end">
+                        <RowMenuDots label={t("racks.table.actions")} testId={`rack-actions-${rack.code}`} />
+                      </Table.Cell>
+                    )}
+                  </Table.Row>
+                </RowMenu>
               );
             })}
           </Table.Body>
@@ -342,8 +345,8 @@ export function RacksPage() {
             {t("racks.subtitle")}
           </Text>
         </Stack>
-        {/* Nothing to change while the admin team monitors the warehouse (the-admin-team-monitors-read-only). */}
-        {!writable ? null : isMobile ? (
+        {/* Only who sets racks up — never staff, nor the admin team monitoring the warehouse (`setsUp`). */}
+        {!setsUp ? null : isMobile ? (
           <CompactActions
             menuLabel={t("racks.table.actions")}
             actions={[
@@ -432,6 +435,20 @@ export function RacksPage() {
         }}
         testId="racks-pager"
       />
+
+      {/* DELETE confirms (destructive) — opened from a row's menu, mounted here beside the list. */}
+      {deleting && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setDeleting(null);
+          }}
+          title={t("racks.deleteRack")}
+          message={t("racks.deleteConfirm", { code: deleting.code })}
+          confirmLabel={t("racks.delete")}
+          onConfirm={() => remove(deleting)}
+        />
+      )}
 
       {/* One form, a new rack or the row being edited. Keyed so it opens fresh each time. */}
       {form && (

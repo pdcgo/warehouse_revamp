@@ -3,6 +3,8 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { shipmentChannels } from "../../../.storybook/fixtures";
 import { LocationProbe, routedPage } from "../../../.storybook/pageStory";
+import { formatUnixDate } from "../../lib/datetime";
+import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { ShipmentChannelsPage } from "./index";
 
 // ⚠ PROTOTYPE for design_accept — docs/business/shipment/context_decision.md.
@@ -24,6 +26,18 @@ type Story = StoryObj<typeof meta>;
 // ── The states worth looking at ─────────────────────────────────────────────────────────────────
 
 export const Default: Story = {};
+
+// THE LAST CHANGE'S DAY IS JAKARTA'S (a-table-date-is-short-and-every-time-is-wib, backlog #169) — the stub's seed, 09:00
+// WIB on 1 Sep, read through the app's WIB formatter. Before, the cell printed the browser's own
+// `toLocaleDateString()`, in the browser's zone and format.
+export const TheLastChangeIsJakartasDay: Story = {
+  name: "Last change on Jakarta's day",
+  play: async ({ canvasElement }) => {
+    const row = await within(canvasElement).findByTestId(`shipment-channel-row-${jne!.code}`);
+
+    await expect(row).toHaveTextContent(formatUnixDate(1_788_228_000n)); // 2026-09-01T09:00:00+07:00
+  },
+};
 
 export const WithDeletedShown: Story = {
   play: async ({ canvasElement }) => {
@@ -83,7 +97,8 @@ export const DeleteConfirmsAndSoftDeletes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.click(await canvas.findByTestId(`delete-${jne!.code}`));
+    const menu = await openRowSheet(within(await canvas.findByTestId(`shipment-channel-row-${jne!.code}`)).getByTestId(`shipment-channel-actions-${jne!.code}`), `shipment-channel-row-menu-${jne!.code}`);
+    await pickRowMenuItem(menu, `delete-${jne!.code}`);
 
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
@@ -105,14 +120,11 @@ export const ADeletedChannelIsRestored: Story = {
     await canvas.findByTestId(`shipment-channel-row-${jne!.code}`);
     await userEvent.click(canvas.getByText("Show deleted channels"));
 
-    await canvas.findByTestId(`restore-${pos!.code}`);
-    await expect(canvas.queryByTestId(`edit-${pos!.code}`)).toBeNull();
-    await expect(canvas.queryByTestId(`delete-${pos!.code}`)).toBeNull();
+    const menu = await openRowSheet(within(await canvas.findByTestId(`shipment-channel-row-${pos!.code}`)).getByTestId(`shipment-channel-actions-${pos!.code}`), `shipment-channel-row-menu-${pos!.code}`);
+    await expect(rowMenuOrder(menu)).toEqual([`shipment-channel-row-menu-${pos!.code}-title`, `restore-${pos!.code}`]);
+    await pickRowMenuItem(menu, `restore-${pos!.code}`);
 
-    await userEvent.click(canvas.getByTestId(`restore-${pos!.code}`));
-
-    const status = canvas.getByTestId(`shipment-channel-status-${pos!.code}`);
-    await waitFor(() => expect(status).toHaveTextContent("Live"));
+    await waitFor(() => expect(canvas.getByTestId(`shipment-channel-status-${pos!.code}`)).toHaveTextContent("Live"), { timeout: 5000 });
   },
 };
 
@@ -139,7 +151,8 @@ export const EditingKeepsTheCode: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.click(await canvas.findByTestId(`edit-${jne!.code}`));
+    const menu = await openRowSheet(within(await canvas.findByTestId(`shipment-channel-row-${jne!.code}`)).getByTestId(`shipment-channel-actions-${jne!.code}`), `shipment-channel-row-menu-${jne!.code}`);
+    await pickRowMenuItem(menu, `edit-${jne!.code}`);
 
     const code = await screen.findByTestId("shipment-channel-code");
     await waitFor(() => expect(code).toBeVisible());
@@ -169,5 +182,72 @@ export const NewChannelAppears: Story = {
     await userEvent.click(screen.getByTestId("shipment-channel-save"));
 
     await canvas.findByTestId("shipment-channel-row-anteraja");
+  },
+};
+
+// ── A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208) ──────────
+
+/** The colour reads as red — the error tone's foreground, whatever the exact shade. */
+const isRed = (el: HTMLElement) => {
+  const [r = 0, g = 0, b = 0] = (getComputedStyle(el).color.match(/\d+/g) ?? []).map(Number);
+  return r > 150 && r > g * 1.5 && r > b * 1.5;
+};
+
+/**
+ * THE ROW'S ⋯ on JNE opens *Courier JNE* under itself: Edit, a rule, Delete last in red — no ✎ / 🗑 icon on a row any
+ * more; a right-click opens nothing of ours, and a row still opens nothing (the page has no courier page).
+ */
+export const TheRowsDotsOpenTheMenu: Story = {
+  name: "The row's ⋯ opens the menu",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = await canvas.findByTestId(`shipment-channel-row-${jne!.code}`);
+    const headers = [...canvasElement.querySelectorAll("thead th")].map((th) => th.textContent?.trim());
+    await expect(headers.at(-1)).toBe("Actions");
+    await expect(canvasElement.querySelectorAll("[data-testid^='edit-'], [data-testid^='delete-']")).toHaveLength(0);
+
+    // A right-click on the row opens nothing of ours — the browser's own menu (owner "B", 2026-12-01).
+    await rightClickOpensNothing(row, `shipment-channel-row-menu-${jne!.code}`);
+    const menu = await openRowSheet(within(row).getByTestId(`shipment-channel-actions-${jne!.code}`), `shipment-channel-row-menu-${jne!.code}`);
+    await expect(within(menu).getByTestId(`shipment-channel-row-menu-${jne!.code}-title`)).toHaveTextContent("Courier JNE");
+    await expect(rowMenuOrder(menu)).toEqual([
+      `shipment-channel-row-menu-${jne!.code}-title`,
+      `edit-${jne!.code}`,
+      `shipment-channel-row-menu-${jne!.code}-rule`,
+      `delete-${jne!.code}`,
+    ]);
+    await expect(isRed(within(menu).getByTestId(`delete-${jne!.code}`))).toBe(true);
+    await expect(isRed(within(menu).getByTestId(`edit-${jne!.code}`))).toBe(false);
+    // The menu stands under the ⋯.
+    await waitFor(() =>
+      expect(menu.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        within(row).getByTestId(`shipment-channel-actions-${jne!.code}`).getBoundingClientRect().bottom - 2,
+      ),
+    );
+  },
+};
+
+/**
+ * ON A PHONE the table stays a table, so each row keeps a ⋯ in its last column, opening the same items as a bottom
+ * sheet — Delete confirms; a right-click there opens nothing of ours.
+ */
+export const PhoneSheet: Story = {
+  name: "Phone — the row's ⋯",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = await canvas.findByTestId(`shipment-channel-row-${jne!.code}`);
+    const sheet = await openRowSheet(within(row).getByTestId(`shipment-channel-actions-${jne!.code}`), `shipment-channel-row-menu-${jne!.code}`);
+    await expect(rowMenuOrder(sheet)).toEqual([
+      `shipment-channel-row-menu-${jne!.code}-title`,
+      `edit-${jne!.code}`,
+      `shipment-channel-row-menu-${jne!.code}-rule`,
+      `delete-${jne!.code}`,
+    ]);
+    await pickRowMenuItem(sheet, `delete-${jne!.code}`);
+    await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeVisible(), { timeout: 5000 });
+    await userEvent.click(screen.getByTestId("confirm-dismiss"));
+    await waitFor(() => expect(screen.queryByTestId("confirm-action")).toBeNull());
+    await expect(canvas.getByTestId(`shipment-channel-row-${jne!.code}`)).toBeInTheDocument();
   },
 };

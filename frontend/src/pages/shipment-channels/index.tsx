@@ -4,10 +4,7 @@ import {
   Badge,
   Checkbox,
   Flex,
-  HStack,
   Heading,
-  Icon,
-  IconButton,
   Input,
   Spacer,
   Spinner,
@@ -15,11 +12,12 @@ import {
   Table,
   Text,
 } from "@chakra-ui/react";
-import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
+import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
+import { useIsMobile } from "../../layouts/shell";
 import { Pagination } from "../../components/chrome/Pagination";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
@@ -29,6 +27,7 @@ import {
   useShipmentChannels,
 } from "../../features/shipment/queries";
 import { ShipmentChannelFormDialog } from "./components/ShipmentChannelFormDialog";
+import { formatUnixDate } from "../../lib/datetime";
 import { boolCodec, textCodec, useUrlState } from "../../lib/urlState";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -54,6 +53,9 @@ export function ShipmentChannelsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [editing, setEditing] = useState<ShipmentChannel | null>(null);
+  // The channel whose Delete is being confirmed — the confirm is mounted once, beside the table, never inside a row.
+  const [deleting, setDeleting] = useState<ShipmentChannel | null>(null);
+  const isMobile = useIsMobile();
 
   const query = useShipmentChannels({ q, includeDeleted, page, pageSize });
   const deleteChannel = useDeleteShipmentChannel();
@@ -85,6 +87,30 @@ export function ShipmentChannelsPage() {
       },
     );
   }
+
+  // A ROW'S ACTS ARE ITS MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208): a courier has
+  // no status step, so the row keeps no button. A live courier's Ubah, then Hapus (risky: red, last, after a rule); a
+  // deleted one's Pulihkan. They open from the row's ⋯ in its Actions column — a dropdown under it on a desktop (a
+  // right-click is the browser's own; the row opens nothing on a click, as before), a bottom sheet on a phone, where this
+  // table stays a table.
+  //
+  //   ┌ Kurir J&T  ┐        ┌ Kurir Lion   ┐
+  //   │ ✎ Ubah     │        │ ↺ Pulihkan   │   a deleted courier
+  //   │ ────────── │        └──────────────┘
+  //   │ 🗑 Hapus    │
+  //   └────────────┘
+  function menuItems(channel: ShipmentChannel): RowMenuItem[] {
+    if (channel.isDeleted) {
+      return [{ id: "restore", label: t("shipmentChannels.restore"), icon: ArchiveRestore, testId: `restore-${channel.code}`, onSelect: () => restore(channel) }];
+    }
+
+    return [
+      { id: "edit", label: t("shipmentChannels.edit"), icon: Pencil, testId: `edit-${channel.code}`, onSelect: () => setEditing(channel) },
+      { id: "delete", label: t("shipmentChannels.delete"), icon: Trash2, testId: `delete-${channel.code}`, danger: true, onSelect: () => setDeleting(channel) },
+    ];
+  }
+
+  const menuTitle = (channel: ShipmentChannel) => t("shipmentChannels.rowMenuTitle", { name: channel.name });
 
   return (
     <Stack gap="section">
@@ -145,84 +171,58 @@ export function ShipmentChannelsPage() {
 
               <Table.Body>
                 {channels.map((channel) => (
-                  <Table.Row key={channel.id.toString()} data-testid={`shipment-channel-row-${channel.code}`}>
-                    <Table.Cell fontFamily="mono">{channel.code}</Table.Cell>
-                    <Table.Cell color={channel.isDeleted ? "fg.muted" : undefined}>{channel.name}</Table.Cell>
-                    <Table.Cell color="fg.muted" maxW="xs" truncate>
-                      {channel.desc || "—"}
-                    </Table.Cell>
-                    <Table.Cell
-                      fontFamily="mono"
-                      fontSize="xs"
-                      color={channel.trackingUrl ? undefined : "fg.muted"}
-                      maxW="xs"
-                      truncate
-                      title={channel.trackingUrl || undefined}
-                      data-testid={`shipment-channel-tracking-${channel.code}`}
-                    >
-                      {channel.trackingUrl || "—"}
-                    </Table.Cell>
-                    <Table.Cell>
-                      <Badge
-                        colorPalette={channel.isDeleted ? "gray" : "success"}
-                        data-testid={`shipment-channel-status-${channel.code}`}
+                  <RowMenu
+                    key={channel.id.toString()}
+                    title={menuTitle(channel)}
+                    items={isMobile ? [] : menuItems(channel)}
+                    testId={`shipment-channel-row-menu-${channel.code}`}
+                  >
+                    <Table.Row data-testid={`shipment-channel-row-${channel.code}`}>
+                      <Table.Cell fontFamily="mono">{channel.code}</Table.Cell>
+                      <Table.Cell color={channel.isDeleted ? "fg.muted" : undefined}>{channel.name}</Table.Cell>
+                      <Table.Cell color="fg.muted" maxW="xs" truncate>
+                        {channel.desc || "—"}
+                      </Table.Cell>
+                      <Table.Cell
+                        fontFamily="mono"
+                        fontSize="xs"
+                        color={channel.trackingUrl ? undefined : "fg.muted"}
+                        maxW="xs"
+                        truncate
+                        title={channel.trackingUrl || undefined}
+                        data-testid={`shipment-channel-tracking-${channel.code}`}
                       >
-                        {channel.isDeleted ? t("shipmentChannels.deleted") : t("shipmentChannels.live")}
-                      </Badge>
-                    </Table.Cell>
-                    <Table.Cell color="fg.muted">
-                      {channel.updatedAt ? timestampDate(channel.updatedAt).toLocaleDateString() : "—"}
-                    </Table.Cell>
+                        {channel.trackingUrl || "—"}
+                      </Table.Cell>
+                      <Table.Cell>
+                        <Badge
+                          colorPalette={channel.isDeleted ? "gray" : "success"}
+                          data-testid={`shipment-channel-status-${channel.code}`}
+                        >
+                          {channel.isDeleted ? t("shipmentChannels.deleted") : t("shipmentChannels.live")}
+                        </Badge>
+                      </Table.Cell>
+                      <Table.Cell color="fg.muted">
+                        {/* Jakarta's day (a-table-date-is-short-and-every-time-is-wib, #169), not the browser's. */}
+                        {channel.updatedAt ? formatUnixDate(channel.updatedAt.seconds) : "—"}
+                      </Table.Cell>
 
-                    <Table.Cell textAlign="end">
-                      <HStack justify="end" gap="1">
-                        {channel.isDeleted ? (
-                          <IconButton
-                            size="xs"
-                            variant="ghost"
-                            colorPalette="success"
-                            aria-label={t("shipmentChannels.restore")}
-                            data-testid={`restore-${channel.code}`}
-                            loading={restoreChannel.isPending && restoreChannel.variables?.channelId === channel.id}
-                            onClick={() => restore(channel)}
-                          >
-                            <Icon as={ArchiveRestore} boxSize="4" />
-                          </IconButton>
+                      {/* The row's ⋯: the menu under it on a desktop (a right-click is the browser's own), a sheet on a phone. */}
+                      <Table.Cell textAlign="end">
+                        {isMobile ? (
+                          <RowMenuButton
+                            title={menuTitle(channel)}
+                            items={menuItems(channel)}
+                            label={t("shipmentChannels.actions")}
+                            testId={`shipment-channel-actions-${channel.code}`}
+                            menuTestId={`shipment-channel-row-menu-${channel.code}`}
+                          />
                         ) : (
-                          <>
-                            <IconButton
-                              size="xs"
-                              variant="ghost"
-                              aria-label={t("shipmentChannels.edit")}
-                              data-testid={`edit-${channel.code}`}
-                              onClick={() => setEditing(channel)}
-                            >
-                              <Icon as={Pencil} boxSize="4" />
-                            </IconButton>
-
-                            <ConfirmDialog
-                              title={t("shipmentChannels.deleteTitle")}
-                              message={t("shipmentChannels.deleteConfirm", { name: channel.name })}
-                              confirmLabel={t("shipmentChannels.delete")}
-                              destructive
-                              onConfirm={() => remove(channel)}
-                              trigger={
-                                <IconButton
-                                  size="xs"
-                                  variant="ghost"
-                                  colorPalette="error"
-                                  aria-label={t("shipmentChannels.delete")}
-                                  data-testid={`delete-${channel.code}`}
-                                >
-                                  <Icon as={Trash2} boxSize="4" />
-                                </IconButton>
-                              }
-                            />
-                          </>
+                          <RowMenuDots label={t("shipmentChannels.actions")} testId={`shipment-channel-actions-${channel.code}`} />
                         )}
-                      </HStack>
-                    </Table.Cell>
-                  </Table.Row>
+                      </Table.Cell>
+                    </Table.Row>
+                  </RowMenu>
                 ))}
               </Table.Body>
             </Table.Root>
@@ -247,6 +247,21 @@ export function ShipmentChannelsPage() {
           setPage(1);
         }}
       />
+
+      {/* DELETE confirms — a soft delete; opened from a row's menu, mounted here beside the table. */}
+      {deleting && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setDeleting(null);
+          }}
+          title={t("shipmentChannels.deleteTitle")}
+          message={t("shipmentChannels.deleteConfirm", { name: deleting.name })}
+          confirmLabel={t("shipmentChannels.delete")}
+          destructive
+          onConfirm={() => remove(deleting)}
+        />
+      )}
 
       {editing && (
         <ShipmentChannelFormDialog

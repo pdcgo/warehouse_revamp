@@ -20,14 +20,15 @@ export function useStepMove(warehouseId: bigint | undefined) {
   /**
    * Moves these orders to `to` and returns each one's result ([] when nothing could be asked).
    * `note` is the reason a move back needs. `quiet` leaves the feedback to the caller (the scan dialogs
-   * answer with a sound).
+   * answer with a sound). `forced` is Paksa Dikemas — processed → packed without the item scan, marked on each
+   * order's history (a-warehouse-may-force-an-order-to-picked-without-scanning); the server refuses it on any other move.
    */
   async function move(
     list: Order[],
     to: WarehouseStep,
-    opts: { note?: string; quiet?: boolean } = {},
+    opts: { note?: string; quiet?: boolean; forced?: boolean } = {},
   ): Promise<OrderStatusChangeResult[]> {
-    const { note = "", quiet = false } = opts;
+    const { note = "", quiet = false, forced = false } = opts;
 
     if (warehouseId === undefined || list.length === 0) return [];
 
@@ -37,6 +38,7 @@ export function useStepMove(warehouseId: bigint | undefined) {
         orderIds: list.map((order) => order.id),
         to: statusOfStep(to),
         note,
+        forced,
       });
 
       if (!quiet) {

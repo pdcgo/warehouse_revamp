@@ -9,7 +9,7 @@ import { FilterField } from "../../components/chrome/FilterBar";
 // the-reprint-label-prototype-is-accepted): the seller changed an order's resi or label AFTER the warehouse printed it, so
 // the parcel's label is old. The SERVER decides it — `Order.reprint_label` / `OrderPrint.reprint_label` /
 // `OrderPick.reprint_label`: printed (the print page's Print records it, OrderLabels `record_print`), changed after (Edit
-// Resi stamps it), and still in the building (pending, processed, picked). These pieces only draw that answer:
+// Resi stamps it), and still in the building (pending, processed, packed). These pieces only draw that answer:
 //
 //   the badge          the seller list's *No settlement account* badge, copied (SellerOrders.tsx `rowBadgesFor`: warning,
 //                      `sm`, a 3-sized icon) — beside the status on one line (a cell is at most two lines)

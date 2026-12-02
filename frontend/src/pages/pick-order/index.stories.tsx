@@ -39,10 +39,10 @@ import { PickOrderPage } from "./index";
 //   | TheReturnWarehouseAccepts…      | the configured return warehouse opens a return's accept      |
 //   | ForceReturnOnTheOrderPage       | shipped → Force Return, confirmed → Accept Return, the page   |
 //   | ForceReturnIsOnlyForAParcel…    | a pending order offers no Force Return                       |
-//   | SetPickedIsTheScans             | processed: the racks, then the item scans — wrong refused,   |
-//   |                                 | too many refused, every line exact turns Set Picked on       |
-//   | NoPlainMarkPicked               | a processed order has no plain "Mark Picked" to press        |
-//   | OnlyAProcessedOrderIsScanned    | a pending or picked order shows no item scan                 |
+//   | SetPackedIsTheScans             | processed: the racks, then the item scans — wrong refused,   |
+//   |                                 | too many refused, every line exact turns Mark Packed on      |
+//   | NoPlainMarkPacked               | a processed order has no plain "Mark Packed" to press        |
+//   | OnlyAProcessedOrderIsScanned    | a pending or packed order shows no item scan                 |
 //   | AMonitorReadsThePickPageOnly    | a monitoring team reads the racks; no scan, no step          |
 //   | ALostOrdersParcelIsReportedFound | a LOST order's parcel back here: Report Found names the order |
 //   | NoReportFoundWhileShipping      | an order still on its way offers no Report Found             |
@@ -309,7 +309,7 @@ export const ForceReturnIsOnlyForAParcelThatLeft: Story = {
   },
 };
 
-// ── Set Picked is the scan's (the-item-scans-live-on-the-page, the-pick-page-opens-first-by-the-label) ────────────────
+// ── Mark Packed is the scan's (the-item-scans-live-on-the-page, the-pick-page-opens-first-by-the-label) ────────────────
 
 /** What a handheld scanner does: types the whole code, then presses Enter. */
 async function scan(input: HTMLElement, code: string) {
@@ -317,11 +317,11 @@ async function scan(input: HTMLElement, code: string) {
 }
 
 /**
- * ONE PAGE: THE RACKS FOR THE WALK, THEN THE ITEM SCANS, THEN SET PICKED. An item not on the order is refused, every line
- * counts up to its quantity, Set Picked turns on only when every line is exact, one more is refused, and Set Picked is
- * the one write — processed → picked.
+ * ONE PAGE: THE RACKS FOR THE WALK, THEN THE ITEM SCANS, THEN MARK PACKED. An item not on the order is refused, every line
+ * counts up to its quantity, Mark Packed turns on only when every line is exact, one more is refused, and Mark Packed is
+ * the one write — processed → packed.
  */
-export const SetPickedIsTheScans: Story = {
+export const SetPackedIsTheScans: Story = {
   render: () => <AtProcessed />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -333,13 +333,13 @@ export const SetPickedIsTheScans: Story = {
 
     const input = canvas.getByTestId("pick-scan-input");
     await waitFor(() => expect(input).toHaveFocus());
-    const setPicked = canvas.getByTestId("pick-order-set-picked");
-    await expect(setPicked).toHaveTextContent("Set Picked");
-    await expect(setPicked).toBeDisabled();
+    const setPacked = canvas.getByTestId("pick-order-set-packed");
+    await expect(setPacked).toHaveTextContent("Mark Packed");
+    await expect(setPacked).toBeDisabled();
 
     await scan(input, "NO-SUCH-SKU");
     await expect(canvas.getByTestId("pick-scan-problem")).toHaveTextContent("Not on this order: NO-SUCH-SKU");
-    await expect(setPicked).toBeDisabled();
+    await expect(setPacked).toBeDisabled();
 
     for (const line of PROCESSED.items) {
       for (let n = 0; n < line.quantity; n += 1) {
@@ -349,7 +349,7 @@ export const SetPickedIsTheScans: Story = {
     }
     await waitFor(() => expect(canvas.getByTestId("pick-scan-complete")).toBeInTheDocument());
     await expect(canvas.queryByTestId("pick-scan-problem")).toBeNull();
-    await expect(setPicked).toBeEnabled();
+    await expect(setPacked).toBeEnabled();
 
     // One more of the first line is too many — refused, and the count stays exact.
     const first = PROCESSED.items[0]!;
@@ -357,25 +357,28 @@ export const SetPickedIsTheScans: Story = {
     await expect(canvas.getByTestId("pick-scan-problem")).toHaveTextContent("more than ordered");
     await expect(canvas.getByTestId(`pick-scan-line-${first.id}`)).toHaveTextContent(`${first.quantity} / ${first.quantity}`);
 
-    await userEvent.click(setPicked);
-    await expect((await screen.findAllByText("Marked picked")).length).toBeGreaterThan(0);
+    await userEvent.click(setPacked);
+    await expect((await screen.findAllByText("Marked packed")).length).toBeGreaterThan(0);
     await expect(statusChangeScenario.calls.at(-1)).toEqual({
       teamId: WAREHOUSE.id,
       orderIds: [PROCESSED.id],
-      to: OrderStatus.PICKED,
+      to: OrderStatus.PACKED,
     });
   },
 };
 
-/** NO PLAIN "MARK PICKED": a processed order offers no step button — the scan is the only way to picked. */
-export const NoPlainMarkPicked: Story = {
+/** NO PLAIN "MARK PACKED": a processed order offers no step button — the scan is the only way to packed. */
+export const NoPlainMarkPacked: Story = {
   render: () => <AtProcessed />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await canvas.findByTestId("pick-scan", {}, { timeout: 4000 });
     await expect(canvas.queryByTestId("pick-order-advance")).toBeNull();
-    await expect(canvas.queryByText("Mark Picked")).toBeNull();
+    // The scan's own Mark Packed is the only one: no step button says it.
+    await expect(canvas.getAllByText("Mark Packed").map((el) => el.closest("button")?.dataset.testid)).toEqual([
+      "pick-order-set-packed",
+    ]);
     // The barcode is parked, and says so where the scan is.
     await expect(canvas.getAllByTestId("not-implemented-barcode").length).toBeGreaterThan(0);
   },
@@ -391,12 +394,12 @@ export const OnlyAProcessedOrderIsScanned: Story = {
   },
 };
 
-const PICKED = orders.find((o) => o.warehouseId === WAREHOUSE.id && o.status === OrderStatus.PICKED)!;
-const AtPicked = Routed(`/warehouse-orders/${PICKED.id}`);
+const PACKED = orders.find((o) => o.warehouseId === WAREHOUSE.id && o.status === OrderStatus.PACKED)!;
+const AtPacked = Routed(`/warehouse-orders/${PACKED.id}`);
 
-/** …and a picked one is handed over next, with no scan left on it. */
-export const APickedOrderGoesToTheHandover: Story = {
-  render: () => <AtPicked />,
+/** …and a packed one is handed over next, with no scan left on it. */
+export const APackedOrderGoesToTheHandover: Story = {
+  render: () => <AtPacked />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
@@ -405,7 +408,7 @@ export const APickedOrderGoesToTheHandover: Story = {
   },
 };
 
-/** A MONITOR READS THE PAGE ONLY — the racks and the lines, and no item scan, no Set Picked, no step. */
+/** A MONITOR READS THE PAGE ONLY — the racks and the lines, and no item scan, no Mark Packed, no step. */
 export const AMonitorReadsThePickPageOnly: Story = {
   beforeEach: () => {
     asAdminTeam()();
@@ -417,7 +420,7 @@ export const AMonitorReadsThePickPageOnly: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("pick-list-table")).toBeInTheDocument(), { timeout: 4000 });
     await expect(canvas.queryByTestId("pick-scan")).toBeNull();
-    await expect(canvas.queryByTestId("pick-order-set-picked")).toBeNull();
+    await expect(canvas.queryByTestId("pick-order-set-packed")).toBeNull();
     await expect(canvas.queryByTestId("pick-order-advance")).toBeNull();
   },
 };

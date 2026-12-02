@@ -35,9 +35,9 @@ func raceTimelineRow(t *testing.T, h *san_race.Harness, orderID uint64, status s
 }
 
 // TWO MOVES OF ONE ORDER AND TWO ORDERS ON ONE DAY AT ONCE, × 10 rounds: orders A and B (same day, shop, warehouse and
-// creator) are each confirmed and picked, and A's confirm is delivered twice — five folds together. A's two moves lock
+// creator) are each confirmed and packed, and A's confirm is delivered twice — five folds together. A's two moves lock
 // two different rows; A's and B's confirms queue on one row, as do their picks. Every round adds exactly 2 to the
-// Confirmed row and 2 to the Picked row: nothing lost, the redelivery counted once, no deadlock.
+// Confirmed row and 2 to the Packed row: nothing lost, the redelivery counted once, no deadlock.
 func TestRace_OrderMovesFold_TwoMovesOfOneOrderAndTwoOrdersOnOneDay(t *testing.T) {
 	h := orderRaceHarness(t)
 	cleanShopFixFold(t, h)
@@ -52,9 +52,9 @@ func TestRace_OrderMovesFold_TwoMovesOfOneOrderAndTwoOrdersOnOneDay(t *testing.T
 		confirmA := movedBy(a, raceTimelineRow(t, h, a, "processed"), "pending", "processed", 55, foldAt)
 		events := []*eventsv1.Event{
 			confirmA,
-			movedBy(a, raceTimelineRow(t, h, a, "picked"), "processed", "picked", 55, foldAt),
+			movedBy(a, raceTimelineRow(t, h, a, "packed"), "processed", "packed", 55, foldAt),
 			movedBy(b, raceTimelineRow(t, h, b, "processed"), "pending", "processed", 55, foldAt),
-			movedBy(b, raceTimelineRow(t, h, b, "picked"), "processed", "picked", 55, foldAt),
+			movedBy(b, raceTimelineRow(t, h, b, "packed"), "processed", "packed", 55, foldAt),
 			confirmA, // the redelivery
 		}
 
@@ -76,8 +76,8 @@ func TestRace_OrderMovesFold_TwoMovesOfOneOrderAndTwoOrdersOnOneDay(t *testing.T
 			t.Fatalf("round %d: Confirmed counts %d, want %d — an increment was lost or the redelivery counted", round, got, want)
 		}
 
-		if got := foldCount(t, h, "moves_picked"); got != want {
-			t.Fatalf("round %d: Picked counts %d, want %d — an increment was lost", round, got, want)
+		if got := foldCount(t, h, "moves_packed"); got != want {
+			t.Fatalf("round %d: Packed counts %d, want %d — an increment was lost", round, got, want)
 		}
 	}
 }

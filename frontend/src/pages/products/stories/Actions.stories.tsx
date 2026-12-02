@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
-import { PRODUCTS_META, loaded } from "./kit";
+import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
 // PRODUCTS — what opens a page: a live row opens the product, Edit its form, New Product an empty one — and none of the
 // writes offered to the admin team monitoring. The page's stories are grouped by the part of the screen they are about
@@ -32,7 +33,7 @@ export const EditOpensTheForm: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("edit-SL-03-ANG-001"));
+    await pickProductAct(canvas, "SL-03-ANG-001", "edit-SL-03-ANG-001");
     await waitFor(() => expect(canvas.getByTestId("at-product-edit")).toBeInTheDocument());
   },
 };
@@ -61,5 +62,78 @@ export const MonitoringOffersNoWrite: Story = {
     await expect(canvas.queryByTestId("open-create-product")).toBeNull();
     await expect(canvas.queryByTestId("edit-SL-03-ANG-001")).toBeNull();
     await expect(canvas.queryByTestId("archive-SL-03-ANG-001")).toBeNull();
+    // No row menu either — a right-click opens nothing of ours, and the lock only reads.
+    await userEvent.pointer({ keys: "[MouseRight]", target: canvas.getByTestId("product-row-SL-03-ANG-001").querySelector("td")! });
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(screen.queryByTestId("product-row-menu-SL-03-ANG-001")).toBeNull();
+  },
+};
+
+// ── the row's menu (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, #208) ───────────────────
+
+/** The colour reads as red — the error tone's foreground, whatever the exact shade. */
+const isRed = (el: HTMLElement) => {
+  const [r = 0, g = 0, b = 0] = (getComputedStyle(el).color.match(/\d+/g) ?? []).map(Number);
+  return r > 150 && r > g * 1.5 && r > b * 1.5;
+};
+
+const ORDER_002 = [
+  "product-row-menu-SL-03-ANG-002-title",
+  "edit-SL-03-ANG-002",
+  "edit-lock-SL-03-ANG-002",
+  "product-row-menu-SL-03-ANG-002-rule",
+  "archive-SL-03-ANG-002",
+];
+
+/**
+ * THE ROW'S ⋯ opens *Product SL-03-ANG-002* under itself: Edit, Change Lock, a rule, Archive last in red — no Edit /
+ * Archive button on the row any more, and the Kunci cell plain text (no ✎). A right-click on the row opens nothing of
+ * ours (owner "B"). Change Lock opens the lock's editor under the Kunci cell; nothing opens the product.
+ */
+export const TheRowsMenu: Story = {
+  name: "Row menu — the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const row = canvas.getByTestId("product-row-SL-03-ANG-002");
+    await expect(within(row).queryByRole("button", { name: "Change Lock" })).toBeNull();
+    await expect(canvas.getByTestId("lock-SL-03-ANG-002").tagName).not.toBe("BUTTON");
+    await expect(canvasElement.querySelectorAll("[data-testid^='edit-'], [data-testid^='archive-']")).toHaveLength(0);
+
+    // A right-click on the row opens nothing of ours — the browser's own menu (owner "B", 2026-12-01).
+    await rightClickOpensNothing(row, "product-row-menu-SL-03-ANG-002");
+
+    const dots = within(row).getByTestId("product-actions-SL-03-ANG-002");
+    const menu = await openRowSheet(dots, "product-row-menu-SL-03-ANG-002");
+    await expect(rowMenuOrder(menu)).toEqual(ORDER_002);
+    await expect(isRed(within(menu).getByTestId("archive-SL-03-ANG-002"))).toBe(true);
+    await expect(isRed(within(menu).getByTestId("edit-lock-SL-03-ANG-002"))).toBe(false);
+    await waitFor(() => expect(menu.getBoundingClientRect().top).toBeGreaterThanOrEqual(dots.getBoundingClientRect().bottom - 2));
+    await pickRowMenuItem(menu, "edit-lock-SL-03-ANG-002");
+    const panel = await screen.findByTestId("lock-SL-03-ANG-002-panel");
+    await waitFor(() => expect(panel).toBeVisible());
+    // Under the Kunci cell, and a click in it does not open the product.
+    await waitFor(() =>
+      expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(canvas.getByTestId("lock-SL-03-ANG-002").getBoundingClientRect().bottom - 2),
+    );
+    await userEvent.click(within(panel).getByTestId("lock-SL-03-ANG-002-field-mode-always"));
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(canvas.queryByTestId("at-product-detail")).toBeNull();
+  },
+};
+
+/** ON A PHONE the block's ⋯ opens the same items as a sheet; Change Lock there opens the lock's modal, not the product. */
+export const PhoneSheet: Story = {
+  name: "Phone — the block's ⋯",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const block = within(canvas.getByTestId("product-row-SL-03-ANG-002"));
+    const sheet = await openRowSheet(block.getByTestId("product-actions-SL-03-ANG-002"), "product-row-menu-SL-03-ANG-002");
+    await expect(rowMenuOrder(sheet)).toEqual(ORDER_002);
+
+    await pickRowMenuItem(sheet, "edit-lock-SL-03-ANG-002");
+    const dialog = await screen.findByTestId("lock-SL-03-ANG-002-panel");
+    await waitFor(() => expect(within(dialog).getByTestId("lock-SL-03-ANG-002-field-mode-open")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.queryByTestId("at-product-detail")).toBeNull();
   },
 };

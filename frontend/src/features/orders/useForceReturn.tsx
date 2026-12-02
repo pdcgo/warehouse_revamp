@@ -13,7 +13,7 @@ import { useOrderStatusChange } from "./queries";
 // customer service has not claimed it back yet. The crew moves the order to `return` itself, then accepts it.
 //
 // ⚠ ONLY FROM THE FOUR STATUSES THE STATUS MOVE GIVES A `return` EDGE (a-forced-return-follows-the-status-move): the goods
-// left the building. A pending, processed or picked order never left, and an end status has nowhere to go — so they are
+// left the building. A pending, processed or packed order never left, and an end status has nowhere to go — so they are
 // never offered it, and the receive search says why in a sentence instead.
 //
 // It is the existing plain move (OrderStatusChange to `return`) — no new server rule — behind a ConfirmDialog, because

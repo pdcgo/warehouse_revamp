@@ -71,7 +71,7 @@ func TestPerf_ProductSupplierGoods(t *testing.T) {
 		 FROM (SELECT id, warehouse_id, price_unit, row_number() OVER (ORDER BY id) n
 		       FROM batches WHERE product_id = %d AND transaction_id IN
 		         (SELECT id FROM inventory_transactions WHERE description = 'perf-psg-target')) b
-		 JOIN (SELECT id, row_number() OVER (ORDER BY id) n FROM restocks WHERE note = 'perf-bg') r ON r.n = b.n
+		 JOIN (SELECT id, row_number() OVER (ORDER BY id) n FROM restocks WHERE payment_type = 'perf-bg') r ON r.n = b.n
 		 JOIN LATERAL (SELECT id FROM restock_items WHERE restock_id = r.id ORDER BY id LIMIT 1) i ON TRUE
 		 JOIN LATERAL (SELECT id FROM placements WHERE description = 'perf-bg' ORDER BY id LIMIT 1) p ON TRUE
 		 CROSS JOIN (SELECT id FROM inventory_transactions WHERE description = 'perf-psg-fix') a

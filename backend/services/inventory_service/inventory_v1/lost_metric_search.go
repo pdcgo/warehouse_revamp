@@ -17,8 +17,9 @@ import (
 // stock are ranked by stockMetricSearch (inventory_metric_shared.go).
 //
 //   - Only keys with a loss in the scope (the-rows-are-the-keys-step-one-sends).
-//   - ⚠ Supplier 0 — a batch naming no supplier — is LEFT OUT of the Supplier group: IDList's ids are > 0, so a row keyed
-//     0 could never be filled. Its units still count in every other group and in the headline.
+//   - ⚠ Supplier 0 — a batch naming no supplier — is LEFT OUT of the Supplier group, and an asked 0 fills nothing: only a
+//     metric whose doc names key 0 as its own row serves one (the-headline-is-the-sum-of-its-rows, owner 2026-11-30 —
+//     every other metric keeps its answers as before). Its units still count in every other group and in the headline.
 //   - Both fields are every reader's (a-warehouse-sees-its-lost-amount): a warehouse may sort by the amount.
 //   - No total: it reads limit + 1 and says whether another page follows (a-page-says-whether-another-follows).
 //

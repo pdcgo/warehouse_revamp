@@ -4,9 +4,13 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { transferWire } from "../../../../.storybook/warehouseTransferStub";
 import { userNamedForStory } from "../../../../.storybook/userStub";
 import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
+import { asAdminTeam } from "../../../../.storybook/sessionScenario";
+import { openRowMenu, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { WAREHOUSE_META, loaded, openedByRoot } from "./kit";
 
-// TRANSFER WAREHOUSE — what a DESKTOP row shows and the acts it runs. The page's stories are grouped by the part of the
+// TRANSFER WAREHOUSE — what a DESKTOP row shows and the acts it runs: ONE button, this side's next step, then a ⋯ opening
+// every act (a right-click opens the same menu), the button's own as `<its id>-menu` (a-rows-crucial-actions-sit-at-its-
+// right-the-rest-open-on-right-click, backlog #208). The page's stories are grouped by the part of the
 // screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -53,7 +57,17 @@ export const Incoming: Story = {
     await userEvent.click(canvas.getByTestId("transfer-direction-incoming"));
     await waitFor(() => expect(canvas.queryByTestId("transfer-row-601")).toBeNull());
     await expect(canvas.getByTestId("transfer-row-608")).toBeInTheDocument();
-    await expect(canvas.getByTestId("transfer-action-accept-608")).toBeInTheDocument();
+    // A shipped box's step is signing for it (the same as Restok Masuk's); Accept is one right-click away.
+    await expect(canvas.getByTestId("transfer-action-arrive-608")).toHaveTextContent(/^Set Arrived$/);
+    await expect(canvas.queryByTestId("transfer-action-accept-608")).toBeNull();
+    const { menu } = await rightClickRow(canvas.getByTestId("transfer-row-608"), "transfer-row-menu-608");
+    await expect(within(menu).getByTestId("transfer-row-menu-608-title")).toHaveTextContent("Transfer #608");
+    await expect(rowMenuOrder(menu)).toEqual([
+      "transfer-row-menu-608-title",
+      "transfer-action-arrive-608-menu",
+      "transfer-action-accept-608",
+    ]);
+    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
   },
 };
 
@@ -64,8 +78,11 @@ export const AcceptOpensTheCount: Story = {
     const canvas = await loaded(canvasElement);
 
     await userEvent.click(canvas.getByTestId("transfer-direction-incoming"));
-    await userEvent.click(await canvas.findByTestId("transfer-action-accept-608"));
+    // Accept is in the row's menu, behind its ⋯.
+    const { menu } = await openRowMenu(await canvas.findByTestId("transfer-row-608"), "transfer-row-menu-608");
+    await pickRowMenuItem(menu, "transfer-action-accept-608");
     await canvas.findByTestId("at-transfer-accept");
+    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
   },
 };
 
@@ -139,5 +156,35 @@ export const OpenedByRootFromOutside: Story = {
     await expect(badge.getBoundingClientRect().top).toBeGreaterThanOrEqual(created.getBoundingClientRect().top - 1);
     await expect(badge.getBoundingClientRect().bottom).toBeLessThanOrEqual(created.getBoundingClientRect().bottom + 4);
     await expect(within(canvas.getByTestId("transfers-table")).getAllByTestId("root-team-badge")).toHaveLength(1);
+  },
+};
+
+// AN OUTGOING ROW'S MENU holds its step by its full name — 601's Process; the row ends with its ⋯ after the button. A
+// right-click never opens the transfer.
+export const OutgoingRightClick: Story = {
+  name: "Outgoing — the right-click menu",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const cells = [...canvas.getByTestId("transfer-row-601").querySelectorAll("td")];
+    await expect(cells.at(-1)!.contains(canvas.getByTestId("transfer-actions-601"))).toBe(true);
+    const { menu } = await rightClickRow(canvas.getByTestId("transfer-row-601"), "transfer-row-menu-601");
+    await expect(rowMenuOrder(menu)).toEqual(["transfer-row-menu-601-title", "transfer-action-process-601-menu"]);
+    await pickRowMenuItem(menu, "transfer-action-process-601-menu");
+    await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeVisible(), { timeout: 5000 });
+    await userEvent.click(screen.getByTestId("confirm-dismiss"));
+    await new Promise((r) => setTimeout(r, 200));
+    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
+  },
+};
+
+// A MONITOR (the admin team reading this warehouse) has no act: no button, and the row's right-click is the browser's own.
+export const AMonitorHasNoActs: Story = {
+  name: "Monitor — no button, no menu",
+  beforeEach: () => asAdminTeam()(),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvasElement.querySelectorAll("[data-testid^='transfer-action-']")).toHaveLength(0);
+    await expect(canvasElement.querySelectorAll("[data-testid^='transfer-actions-']")).toHaveLength(0);
+    await expect(canvas.getByTestId("transfer-row-601")).not.toHaveAttribute("tabindex");
   },
 };

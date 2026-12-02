@@ -13,7 +13,7 @@ import {
   releaseSlowAnswer,
   withOrderAnswers,
 } from "../../../../.storybook/orderAnswerStub";
-import { todayDateInput } from "../../../lib/datetime";
+import { todayWibDateInput } from "../../../lib/datetime";
 import { OrderCreatePage } from "../index";
 
 // THE ORDER FORM'S LOCK AND TRY AGAIN (backlog #10 slice 2) — the-form-locks-until-it-is-answered,
@@ -83,7 +83,7 @@ async function pickOrderDate(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByTestId("order-create-order-date"));
   const content = await screen.findByTestId("order-create-order-date-content");
   await waitFor(() => expect(content).toBeVisible());
-  const today = content.querySelector<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${todayDateInput()}"]`);
+  const today = content.querySelector<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${todayWibDateInput()}"]`);
   await userEvent.click(today!);
   await userEvent.keyboard("{Escape}");
 }

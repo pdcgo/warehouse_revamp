@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -24,6 +25,7 @@ import { useCanWrite } from "../team/TeamContext";
 import { CourierCharge } from "../restock/CourierCharge";
 import { toRupiah } from "../restock/counting";
 import { CompactActions } from "../../components/chrome/CompactActions";
+import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
@@ -73,15 +75,12 @@ function failed(t: (key: string) => string, err: unknown) {
   toaster.create({ type: "error", title: t("restockResolution.toast.failed"), description: rpcError(err) });
 }
 
-/** The acts, as labelled buttons (a desktop header, a list row) or a phone header's icons. */
+/** The acts, as labelled buttons (a desktop header, the warehouse's list row) or a phone header's icons. */
 export function InboundActions({ parcel, side, variant }: { parcel: InboundParcel; side: "selling" | "warehouse"; variant: "buttons" | "compact" | "row" }) {
   const { t } = useTranslation();
-  const writable = useCanWrite();
-  const [open, setOpen] = useState<Act | "">("");
-  const acts = writable ? inboundActs(parcel, side) : [];
-  if (acts.length === 0) return null;
+  const { items, dialog } = useInboundActItems(parcel, side);
+  if (items.length === 0) return null;
   const id = parcel.id.toString();
-  const close = () => setOpen("");
 
   return (
     <>
@@ -89,43 +88,67 @@ export function InboundActions({ parcel, side, variant }: { parcel: InboundParce
         <CompactActions
           menuLabel={t("restock.actions.menu")}
           menuTestId={`inbound-actions-${id}`}
-          actions={acts.map((act) => ({
-            id: act,
-            label: t(LOOK[act].labelKey),
-            icon: LOOK[act].icon,
-            danger: LOOK[act].danger,
-            testId: `inbound-action-${LOOK[act].slug}-${id}`,
-            onClick: () => setOpen(act),
-          }))}
+          actions={items.map((item) => ({ ...item, onClick: item.onSelect }))}
         />
       ) : (
         <HStack gap="2" justify="flex-end">
-          {acts.map((act) => (
+          {items.map((item) => (
             <Button
-              key={act}
+              key={item.id}
               size={variant === "row" ? "xs" : undefined}
-              variant={act === "arrive" || act === "receive" ? "solid" : "outline"}
-              colorPalette={LOOK[act].danger ? "error" : act === "receive" || act === "arrive" ? "brand" : undefined}
-              data-testid={`inbound-action-${LOOK[act].slug}-${id}`}
+              variant={item.id === "arrive" || item.id === "receive" ? "solid" : "outline"}
+              colorPalette={item.danger ? "error" : item.id === "receive" || item.id === "arrive" ? "brand" : undefined}
+              data-testid={item.testId}
               onClick={(e) => {
                 e.stopPropagation();
-                setOpen(act);
+                item.onSelect();
               }}
             >
-              <Icon as={LOOK[act].icon} boxSize="4" />
-              {t(LOOK[act].labelKey)}
+              <Icon as={item.icon} boxSize="4" />
+              {item.label}
             </Button>
           ))}
         </HStack>
       )}
 
-      {open === "resi" && <ResiDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
-      {open === "prices" && <PricesDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
-      {open === "lost" && <LostDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
-      {open === "arrive" && <ArriveDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
-      {open === "receive" && <ReceiveDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
+      {dialog}
     </>
   );
+}
+
+/**
+ * The acts as row-menu items (`inbound-action-<slug>-<id>`, Tandai Hilang risky: last, red, after a rule) and the dialog
+ * of the one picked — the selling list's inbound rows (#207: none of the seller's is its next step, so all sit in the
+ * row's menu). The caller mounts `dialog` outside anything that opens the parcel on a click.
+ */
+export function useInboundActItems(parcel: InboundParcel, side: "selling" | "warehouse"): { items: RowMenuItem[]; dialog: ReactNode } {
+  const { t } = useTranslation();
+  const writable = useCanWrite();
+  const [open, setOpen] = useState<Act | "">("");
+  const id = parcel.id.toString();
+  const close = () => setOpen("");
+
+  const items = (writable ? inboundActs(parcel, side) : []).map((act) => ({
+    id: act,
+    label: t(LOOK[act].labelKey),
+    icon: LOOK[act].icon,
+    danger: LOOK[act].danger,
+    testId: `inbound-action-${LOOK[act].slug}-${id}`,
+    onSelect: () => setOpen(act),
+  }));
+
+  return {
+    items,
+    dialog: (
+      <>
+        {open === "resi" && <ResiDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
+        {open === "prices" && <PricesDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
+        {open === "lost" && <LostDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
+        {open === "arrive" && <ArriveDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
+        {open === "receive" && <ReceiveDialog parcel={parcel} teamId={writerOf(parcel, side)} onClose={close} />}
+      </>
+    ),
+  };
 }
 
 function ResiDialog({ parcel, teamId, onClose }: { parcel: InboundParcel; teamId: bigint; onClose: () => void }) {

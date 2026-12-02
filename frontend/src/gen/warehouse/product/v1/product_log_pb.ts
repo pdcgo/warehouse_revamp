@@ -16,7 +16,38 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/product/v1/product_log.proto.
  */
 export const file_warehouse_product_v1_product_log: GenFile = /*@__PURE__*/
-  fileDesc("CiZ3YXJlaG91c2UvcHJvZHVjdC92MS9wcm9kdWN0X2xvZy5wcm90bxIUd2FyZWhvdXNlLnByb2R1Y3QudjEixAEKClByb2R1Y3RMb2cSCgoCaWQYASABKAQSEgoKcHJvZHVjdF9pZBgCIAEoBBIyCgRraW5kGAMgASgOMiQud2FyZWhvdXNlLnByb2R1Y3QudjEuUHJvZHVjdExvZ0tpbmQSEAoIb2xkX2NvZGUYBCABKAkSEAoIbmV3X2NvZGUYBSABKAkSEAoIYWN0b3JfaWQYBiABKAQSEwoLaXNfb3ZlcnJpZGUYByABKAgSFwoPY3JlYXRlZF9hdF91bml4GAggASgDIpwBChVQcm9kdWN0TG9nTGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGwoKcHJvZHVjdF9pZBgCIAEoBEIHukgEMgIgABI7CgRwYWdlGAMgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQE6C5K1GAcKBQECAwQFInoKFlByb2R1Y3RMb2dMaXN0UmVzcG9uc2USLgoEbG9ncxgBIAMoCzIgLndhcmVob3VzZS5wcm9kdWN0LnYxLlByb2R1Y3RMb2cSMAoJcGFnZV9pbmZvGAIgASgLMh0ud2FyZWhvdXNlLmNvbW1vbi52MS5QYWdlSW5mbyJwChhQcm9kdWN0Q29kZXNCeUlkc1JlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESJgoLcHJvZHVjdF9pZHMYAiADKARCEbpIDpIBCwgBEMgBIgQyAiAAOg6StRgKCggBAgMEBQYJCCI6CgxQcm9kdWN0Q29kZXMSFAoMcHJvZHVjdF9jb2RlGAEgASgJEhQKDGZvcm1lcl9jb2RlcxgCIAMoCSK4AQoZUHJvZHVjdENvZGVzQnlJZHNSZXNwb25zZRJJCgVpdGVtcxgBIAMoCzI6LndhcmVob3VzZS5wcm9kdWN0LnYxLlByb2R1Y3RDb2Rlc0J5SWRzUmVzcG9uc2UuSXRlbXNFbnRyeRpQCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBIxCgV2YWx1ZRgCIAEoCzIiLndhcmVob3VzZS5wcm9kdWN0LnYxLlByb2R1Y3RDb2RlczoCOAEqVQoOUHJvZHVjdExvZ0tpbmQSIAocUFJPRFVDVF9MT0dfS0lORF9VTlNQRUNJRklFRBAAEiEKHVBST0RVQ1RfTE9HX0tJTkRfQ09ERV9DSEFOR0VEEAFCTlpMZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3dhcmVob3VzZS9wcm9kdWN0L3YxO3Byb2R1Y3R2MWIGcHJvdG8z", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
+  fileDesc("CiZ3YXJlaG91c2UvcHJvZHVjdC92MS9wcm9kdWN0X2xvZy5wcm90bxIUd2FyZWhvdXNlLnByb2R1Y3QudjEibgoQUHJvZHVjdExvZ0NoYW5nZRI0CgVmaWVsZBgBIAEoDjIlLndhcmVob3VzZS5wcm9kdWN0LnYxLlByb2R1Y3RMb2dGaWVsZBIRCglvbGRfdmFsdWUYAiABKAkSEQoJbmV3X3ZhbHVlGAMgASgJIv0BCgpQcm9kdWN0TG9nEgoKAmlkGAEgASgEEhIKCnByb2R1Y3RfaWQYAiABKAQSMgoEa2luZBgDIAEoDjIkLndhcmVob3VzZS5wcm9kdWN0LnYxLlByb2R1Y3RMb2dLaW5kEhAKCG9sZF9jb2RlGAQgASgJEhAKCG5ld19jb2RlGAUgASgJEhAKCGFjdG9yX2lkGAYgASgEEhMKC2lzX292ZXJyaWRlGAcgASgIEhcKD2NyZWF0ZWRfYXRfdW5peBgIIAEoAxI3CgdjaGFuZ2VzGAkgAygLMiYud2FyZWhvdXNlLnByb2R1Y3QudjEuUHJvZHVjdExvZ0NoYW5nZSKcAQoVUHJvZHVjdExvZ0xpc3RSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhsKCnByb2R1Y3RfaWQYAiABKARCB7pIBDICIAASOwoEcGFnZRgDIAEoCzIlLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uUGFnaW5hdGlvbkIGukgDyAEBOguStRgHCgUBAgMEBSJ6ChZQcm9kdWN0TG9nTGlzdFJlc3BvbnNlEi4KBGxvZ3MYASADKAsyIC53YXJlaG91c2UucHJvZHVjdC52MS5Qcm9kdWN0TG9nEjAKCXBhZ2VfaW5mbxgCIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8icAoYUHJvZHVjdENvZGVzQnlJZHNSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEiYKC3Byb2R1Y3RfaWRzGAIgAygEQhG6SA6SAQsIARDIASIEMgIgADoOkrUYCgoIAQIDBAUGCQgiOgoMUHJvZHVjdENvZGVzEhQKDHByb2R1Y3RfY29kZRgBIAEoCRIUCgxmb3JtZXJfY29kZXMYAiADKAkiuAEKGVByb2R1Y3RDb2Rlc0J5SWRzUmVzcG9uc2USSQoFaXRlbXMYASADKAsyOi53YXJlaG91c2UucHJvZHVjdC52MS5Qcm9kdWN0Q29kZXNCeUlkc1Jlc3BvbnNlLkl0ZW1zRW50cnkaUAoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSMQoFdmFsdWUYAiABKAsyIi53YXJlaG91c2UucHJvZHVjdC52MS5Qcm9kdWN0Q29kZXM6AjgBKnMKDlByb2R1Y3RMb2dLaW5kEiAKHFBST0RVQ1RfTE9HX0tJTkRfVU5TUEVDSUZJRUQQABIhCh1QUk9EVUNUX0xPR19LSU5EX0NPREVfQ0hBTkdFRBABEhwKGFBST0RVQ1RfTE9HX0tJTkRfVVBEQVRFRBACKsMCCg9Qcm9kdWN0TG9nRmllbGQSIQodUFJPRFVDVF9MT0dfRklFTERfVU5TUEVDSUZJRUQQABIiCh5QUk9EVUNUX0xPR19GSUVMRF9QUk9EVUNUX0NPREUQARIaChZQUk9EVUNUX0xPR19GSUVMRF9OQU1FEAISIQodUFJPRFVDVF9MT0dfRklFTERfREVTQ1JJUFRJT04QAxIeChpQUk9EVUNUX0xPR19GSUVMRF9DQVRFR09SWRAEEhwKGFBST0RVQ1RfTE9HX0ZJRUxEX0lNQUdFUxAFEiIKHlBST0RVQ1RfTE9HX0ZJRUxEX0NST1NTX01BUktVUBAGEiIKHlBST0RVQ1RfTE9HX0ZJRUxEX0NST1NTX0xPQ0tFRBAHEiQKIFBST0RVQ1RfTE9HX0ZJRUxEX1JFU0VSVkVEX1NUT0NLEAhCTlpMZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3dhcmVob3VzZS9wcm9kdWN0L3YxO3Byb2R1Y3R2MWIGcHJvdG8z", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
+
+/**
+ * One field an `updated` line changed.
+ *
+ * @generated from message warehouse.product.v1.ProductLogChange
+ */
+export type ProductLogChange = Message<"warehouse.product.v1.ProductLogChange"> & {
+  /**
+   * @generated from field: warehouse.product.v1.ProductLogField field = 1;
+   */
+  field: ProductLogField;
+
+  /**
+   * The value before and after, as stored (see each field) — both empty for a field named only (description, images).
+   *
+   * @generated from field: string old_value = 2;
+   */
+  oldValue: string;
+
+  /**
+   * @generated from field: string new_value = 3;
+   */
+  newValue: string;
+};
+
+/**
+ * Describes the message warehouse.product.v1.ProductLogChange.
+ * Use `create(ProductLogChangeSchema)` to create a new message.
+ */
+export const ProductLogChangeSchema: GenMessage<ProductLogChange> = /*@__PURE__*/
+  messageDesc(file_warehouse_product_v1_product_log, 0);
 
 /**
  * One line of a product's history.
@@ -52,15 +83,17 @@ export type ProductLog = Message<"warehouse.product.v1.ProductLog"> & {
   newCode: string;
 
   /**
-   * The opaque user_service id of whoever changed the team code; resolved to a name at read time, never snapshotted.
+   * The opaque user_service id of whoever changed the team code — or saved the edit; resolved to a name at read time,
+   * never snapshotted.
    *
    * @generated from field: uint64 actor_id = 6;
    */
   actorId: bigint;
 
   /**
-   * THIS LINE'S ACTOR WAS AN OVERRIDE — Root or the Administrator changed the code of a team they hold no role in
-   * (an-override-is-stamped-in-every-service); the screen shows the shared "by Root team" badge beside the person.
+   * THIS LINE'S ACTOR WAS AN OVERRIDE — Root or the Administrator changed the code, or edited the product, of a team they
+   * hold no role in (an-override-is-stamped-in-every-service); the screen shows the shared "by Root team" badge beside
+   * the person. Always true on an `updated` line.
    *
    * @generated from field: bool is_override = 7;
    */
@@ -70,6 +103,14 @@ export type ProductLog = Message<"warehouse.product.v1.ProductLog"> & {
    * @generated from field: int64 created_at_unix = 8;
    */
   createdAtUnix: bigint;
+
+  /**
+   * An `updated` line's changed fields, in the form's order (code, name, description, category, pictures, markup, lock,
+   * minimum stock) — never empty there; empty on a `code_changed` line.
+   *
+   * @generated from field: repeated warehouse.product.v1.ProductLogChange changes = 9;
+   */
+  changes: ProductLogChange[];
 };
 
 /**
@@ -77,12 +118,13 @@ export type ProductLog = Message<"warehouse.product.v1.ProductLog"> & {
  * Use `create(ProductLogSchema)` to create a new message.
  */
 export const ProductLogSchema: GenMessage<ProductLog> = /*@__PURE__*/
-  messageDesc(file_warehouse_product_v1_product_log, 0);
+  messageDesc(file_warehouse_product_v1_product_log, 1);
 
 /**
- * A product's history, newest first, paged (HARD RULE 9: it grows with every code change). Read by the team that OWNS the
- * product — its Owner, Admin and CS — and Root / the Administrator; never a warehouse (its product page draws no history)
- * and never another team (Discover draws none). A product that is not the team's — or does not exist — is NotFound.
+ * A product's history, newest first, paged (HARD RULE 9: it grows with every code change and every Root edit). Read by
+ * the team that OWNS the product — its Owner, Admin and CS — and Root / the Administrator; never a warehouse (its product
+ * page draws no history) and never another team (Discover draws none). A product that is not the team's — or does not
+ * exist — is NotFound. The team reads Root's edit lines too: that is the point of them (an override is seen).
  *
  * @generated from message warehouse.product.v1.ProductLogListRequest
  */
@@ -110,7 +152,7 @@ export type ProductLogListRequest = Message<"warehouse.product.v1.ProductLogList
  * Use `create(ProductLogListRequestSchema)` to create a new message.
  */
 export const ProductLogListRequestSchema: GenMessage<ProductLogListRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_product_v1_product_log, 1);
+  messageDesc(file_warehouse_product_v1_product_log, 2);
 
 /**
  * @generated from message warehouse.product.v1.ProductLogListResponse
@@ -132,7 +174,7 @@ export type ProductLogListResponse = Message<"warehouse.product.v1.ProductLogLis
  * Use `create(ProductLogListResponseSchema)` to create a new message.
  */
 export const ProductLogListResponseSchema: GenMessage<ProductLogListResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_product_v1_product_log, 2);
+  messageDesc(file_warehouse_product_v1_product_log, 3);
 
 /**
  * THE CODES THAT STILL FIND A PRODUCT (backlog #152, #141 P4) — a-team-code-change-recomposes-its-product-codes, its 🔄 *an
@@ -168,7 +210,7 @@ export type ProductCodesByIdsRequest = Message<"warehouse.product.v1.ProductCode
  * Use `create(ProductCodesByIdsRequestSchema)` to create a new message.
  */
 export const ProductCodesByIdsRequestSchema: GenMessage<ProductCodesByIdsRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_product_v1_product_log, 3);
+  messageDesc(file_warehouse_product_v1_product_log, 4);
 
 /**
  * One product's codes.
@@ -197,7 +239,7 @@ export type ProductCodes = Message<"warehouse.product.v1.ProductCodes"> & {
  * Use `create(ProductCodesSchema)` to create a new message.
  */
 export const ProductCodesSchema: GenMessage<ProductCodes> = /*@__PURE__*/
-  messageDesc(file_warehouse_product_v1_product_log, 4);
+  messageDesc(file_warehouse_product_v1_product_log, 5);
 
 /**
  * @generated from message warehouse.product.v1.ProductCodesByIdsResponse
@@ -216,7 +258,7 @@ export type ProductCodesByIdsResponse = Message<"warehouse.product.v1.ProductCod
  * Use `create(ProductCodesByIdsResponseSchema)` to create a new message.
  */
 export const ProductCodesByIdsResponseSchema: GenMessage<ProductCodesByIdsResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_product_v1_product_log, 5);
+  messageDesc(file_warehouse_product_v1_product_log, 6);
 
 /**
  * @generated from enum warehouse.product.v1.ProductLogKind
@@ -233,6 +275,16 @@ export enum ProductLogKind {
    * @generated from enum value: PRODUCT_LOG_KIND_CODE_CHANGED = 1;
    */
   CODE_CHANGED = 1,
+
+  /**
+   * Root or the Administrator edited the product of a team they hold no role in — ProductUpdate as an override
+   * (a-root-edit-of-a-product-writes-a-riwayat-line, an-override-is-stamped-in-every-service): `changes` lists each
+   * field the edit changed, `old_code` / `new_code` are empty, `is_override` is true. Written only when something
+   * changed; the team's own edits write no line (the decision's option B, not chosen).
+   *
+   * @generated from enum value: PRODUCT_LOG_KIND_UPDATED = 2;
+   */
+  UPDATED = 2,
 }
 
 /**
@@ -240,4 +292,78 @@ export enum ProductLogKind {
  */
 export const ProductLogKindSchema: GenEnum<ProductLogKind> = /*@__PURE__*/
   enumDesc(file_warehouse_product_v1_product_log, 0);
+
+/**
+ * A field of the product an edit can change — ProductUpdate's fields, each named on the screen.
+ *
+ * @generated from enum warehouse.product.v1.ProductLogField
+ */
+export enum ProductLogField {
+  /**
+   * @generated from enum value: PRODUCT_LOG_FIELD_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * A correction of the team's part of the code — old → new code, whole, as stored.
+   *
+   * @generated from enum value: PRODUCT_LOG_FIELD_PRODUCT_CODE = 1;
+   */
+  PRODUCT_CODE = 1,
+
+  /**
+   * The name — old → new, as saved.
+   *
+   * @generated from enum value: PRODUCT_LOG_FIELD_NAME = 2;
+   */
+  NAME = 2,
+
+  /**
+   * The description — NAMED ONLY (no old → new): up to 1 000 characters, no short text value for a line.
+   *
+   * @generated from enum value: PRODUCT_LOG_FIELD_DESCRIPTION = 3;
+   */
+  DESCRIPTION = 3,
+
+  /**
+   * The category — old → new category ids in decimal; the screen names them from the category tree.
+   *
+   * @generated from enum value: PRODUCT_LOG_FIELD_CATEGORY = 4;
+   */
+  CATEGORY = 4,
+
+  /**
+   * The pictures — NAMED ONLY (no old → new): a gallery has no short text value.
+   *
+   * @generated from enum value: PRODUCT_LOG_FIELD_IMAGES = 5;
+   */
+  IMAGES = 5,
+
+  /**
+   * The cross markup — old → new basis points in decimal ("1250" = 12.5%).
+   *
+   * @generated from enum value: PRODUCT_LOG_FIELD_CROSS_MARKUP = 6;
+   */
+  CROSS_MARKUP = 6,
+
+  /**
+   * The lock for other teams — old → new "true" / "false".
+   *
+   * @generated from enum value: PRODUCT_LOG_FIELD_CROSS_LOCKED = 7;
+   */
+  CROSS_LOCKED = 7,
+
+  /**
+   * The lock's minimum stock (the hold-back, one-lock-three-ways) — old → new units in decimal.
+   *
+   * @generated from enum value: PRODUCT_LOG_FIELD_RESERVED_STOCK = 8;
+   */
+  RESERVED_STOCK = 8,
+}
+
+/**
+ * Describes the enum warehouse.product.v1.ProductLogField.
+ */
+export const ProductLogFieldSchema: GenEnum<ProductLogField> = /*@__PURE__*/
+  enumDesc(file_warehouse_product_v1_product_log, 1);
 

@@ -20,6 +20,8 @@ func toProto(c *shipment_service_models.ShipmentChannel) *shipmentv1.ShipmentCha
 		CreatedAt:   timestamppb.New(c.CreatedAt),
 		UpdatedAt:   timestamppb.New(c.UpdatedAt),
 		TrackingUrl: c.TrackingURL,
+
+		BiteshipCourierCode: c.BiteshipCourierCode,
 	}
 }
 

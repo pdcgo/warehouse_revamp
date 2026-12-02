@@ -112,6 +112,10 @@ const PROVIDER_KEY: Record<string, string> = { "1": "cash", "2": "bca", "3": "bn
 
 export function keyLabel(group: TableGroup, key: string, t: TFunction, language: string, names?: Map<string, string>): string {
   if (!isTimeGroup(group)) {
+    // KEY 0 IS A GROUP'S OWN ROW FOR "NONE" (the-headline-is-the-sum-of-its-rows, owner 2026-11-30): a shop row keyed 0
+    // holds what names no shop — Ads expense's ads sent without one — and reads Biaya's own words for it, *Tanpa toko*.
+    if (group === "shop" && key === "0") return t("expenses.noShop");
+
     const named = names?.get(key);
     if (named) return named;
 

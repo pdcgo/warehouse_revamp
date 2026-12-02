@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Card, Flex, Icon, SimpleGrid, Span, Stack, Table, Text } from "@chakra-ui/react";
 import { TriangleAlert } from "lucide-react";
@@ -20,8 +21,19 @@ import { CustomShipmentKindBadge, payerKey } from "./CustomShipmentBadges";
 // its goods*); the warehouse sees none of it (a-warehouse-sees-no-seller-money), only the ongkir IT paid
 // (the-warehouse-sees-the-ongkir-it-paid) — and its pick list.
 
-/** Where it goes, how, and who pays — the parcel as the person writing the label reads it. */
-export function ParcelCard({ shipment, side }: { shipment: CustomShipment; side: "selling" | "warehouse" }) {
+/**
+ * Where it goes, how, and who pays — the parcel as the person writing the label reads it. `tags` — the page's Tags box
+ * (backlog #193), drawn the card's full width right before Catatan, as the order pages put theirs before the notes.
+ */
+export function ParcelCard({
+  shipment,
+  side,
+  tags,
+}: {
+  shipment: CustomShipment;
+  side: "selling" | "warehouse";
+  tags?: ReactNode;
+}) {
   const { t } = useTranslation();
   const teams = useTeamsByIds({ ids: [shipment.teamId, shipment.warehouseId] });
   const couriers = useShipmentChannelsByIds([shipment.shipmentChannelId]);
@@ -126,6 +138,16 @@ export function ParcelCard({ shipment, side }: { shipment: CustomShipment; side:
             value={formatUnixDateTime(shipment.createdAtUnix)}
             testId="custom-shipment-detail-created"
           />
+          {/* THE PARCEL'S TAGS (#193, the-order-tags-prototype-is-accepted) — before Catatan, the card's full width, labelled
+              as every field here. Not a DetailField: its value is clamped to three lines, and a Tags box holds a picker. */}
+          {tags && (
+            <Stack gap="1.5" minW="0" gridColumn={{ md: "span 2" }} data-testid="custom-shipment-detail-tags">
+              <Text fontSize="xs" fontWeight="medium" color="fg.muted" textTransform="uppercase">
+                {t("customShipment.tags.title")}
+              </Text>
+              {tags}
+            </Stack>
+          )}
           {/* The warehouse reads the team's note in its own card above the pick list, as an order's notes are read. */}
           {side === "selling" && shipment.note && (
             <DetailField label={t("customShipment.detail.note")} value={shipment.note} testId="custom-shipment-detail-note" />

@@ -66,7 +66,7 @@ func TestRestockMoneyEvents_CreateAnnouncesTheAmountPaid(t *testing.T) {
 }
 
 // An edit sends what moved: a changed amount carries old and new, a moved account carries both accounts, and an edit
-// that moves no money — a note — sends nothing.
+// that moves no money — the store's Order ID — sends nothing.
 func TestRestockMoneyEvents_AnEditSendsOnlyWhatMovedMoney(t *testing.T) {
 	sent := &sentEvents{}
 	svc := moneyService(t, sent)
@@ -90,10 +90,10 @@ func TestRestockMoneyEvents_AnEditSendsOnlyWhatMovedMoney(t *testing.T) {
 	}
 
 	sent.events = nil
-	edit(func(r *inventoryv1.RestockRequestUpdateRequest) { r.Note = "urgent, for the sale" })
+	edit(func(r *inventoryv1.RestockRequestUpdateRequest) { r.InvoiceRefId = "ORDER-2026-77" })
 
 	if len(sent.events) != 0 {
-		t.Fatalf("a note-only edit published %d events, want none", len(sent.events))
+		t.Fatalf("an Order-ID-only edit published %d events, want none", len(sent.events))
 	}
 
 	edit(func(r *inventoryv1.RestockRequestUpdateRequest) { r.Items[0].Count, r.Items[0].Total = 12, 120000 })

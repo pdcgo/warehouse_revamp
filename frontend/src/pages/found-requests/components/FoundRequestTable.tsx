@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
-import { Box, Button, Flex, HStack, Icon, Link, Span, Stack, Table, Text } from "@chakra-ui/react";
+import { Box, Flex, HStack, Link, Span, Stack, Table, Text } from "@chakra-ui/react";
 import { Check, Undo2, X } from "lucide-react";
 
 import {
@@ -12,15 +12,15 @@ import {
 import type { Product } from "../../../gen/warehouse/product/v1/product_pb";
 import type { Team } from "../../../gen/warehouse/team/v1/team_pb";
 import { TeamItem } from "../../../components/entity/TeamItem";
+import { RowMenu, RowMenuButton, RowMenuDots } from "../../../components/chrome/RowMenu";
+import type { RowMenuItem } from "../../../components/chrome/RowMenu";
+import { RowStepButton } from "../../../components/chrome/RowStepButton";
 import { ProductListItem } from "../../../components/products/ProductListItem";
 import { useIsMobile } from "../../../layouts/shell";
 import { formatUnixDateTimeShort } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
 import { blockTextOf, decidedTextOf, isWithdrawn, orderPathOf } from "./found";
 import { FoundRequestStatusBadge } from "./FoundRequestStatusBadge";
-
-// A ROW LIGHTS UP UNDER THE POINTER, every cell of it (a-table-row-lights-up) — and it opens the request's Rincian.
-const LIGHTS_UP = { cursor: "pointer", _hover: { "& > td": { bg: "bg.muted" } } } as const;
 
 export interface FoundRequestTableProps {
   requests: FoundRequest[];
@@ -41,12 +41,15 @@ export interface FoundRequestTableProps {
 // THE FOUND STOCK LIST AS EVERY LIST IS (owner: *"listnya buat seperti yang lain, atau tabel saja"*,
 // the-found-list-is-a-table) — one request a row, two lines a cell at most, and its Rincian behind a click on the row:
 //
-//   No.            Produk                       Pemilik          Ditemukan   Dilaporkan       Nilai               Aksi
-//   #301           [img] Beras Pandan 5kg       [TM] Toko Melati 4 unit      Budi Santoso     Klaim Rp 189.000    [✓ Setujui] [✕ Tolak]
+//   No.            Produk                       Pemilik          Ditemukan   Dilaporkan       Nilai
+//   #301           [img] Beras Pandan 5kg       [TM] Toko Melati 4 unit      Budi Santoso     Klaim Rp 189.000    [✓ Setujui]
 //   [Menunggu]           SKU-BERAS-5K ⧉                         B-02-1      10 Nov 09:12     Baru Rp 65.000
 //
 // The status sits under the reference, so the badges line up down the page (one-context-per-column-and-never-three-
-// lines); why Setujui is off sits under the buttons. A phone reads each request as a block (a-phone-reads-each-line-as-a-
+// lines). ONE button on a waiting row — Setujui, the warehouse's next step on a waiting report
+// (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208); every act in the row's ⋯
+// menu (a phone block's ⋯ sheet): Setujui by its name, then Tolak in red after a rule — or Tarik, the reporter's own. A blocked
+// row (your own report, an opname counting the product) has no Setujui at all; why stays in the button's place. A phone reads each request as a block (a-phone-reads-each-line-as-a-
 // block). What it posts, line by line, and the reporter's note are the Rincian's — the list carries them already, so it
 // opens with no second read.
 export function FoundRequestTable(props: FoundRequestTableProps) {
@@ -143,50 +146,59 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
     );
   };
 
-  // Setujui and Tolak (Tarik, the reporter's own) — and why Setujui is off, under them. A click here never opens the row.
-  const actions = (r: FoundRequest): ReactNode => {
-    if (r.status !== FoundRequestStatus.WAITING || !withActions) return null;
+  // A waiting row's acts: Setujui as its one button (none when blocked — why takes its place), and every act in its menu —
+  // Setujui by its name (`<its id>-menu`), Tolak (red) or the reporter's own Tarik. The dialogs are the page's, beside the
+  // rows; a click on the button never opens the row.
+  const rowActs = (r: FoundRequest): { items: RowMenuItem[]; step: ReactNode } => {
+    if (r.status !== FoundRequestStatus.WAITING || !withActions) return { items: [], step: null };
     const blocked = r.block !== FoundRequestApproveBlock.UNSPECIFIED;
     const own = r.block === FoundRequestApproveBlock.OWN_REPORT;
     const why = blockTextOf(r, t);
+    const approvable = canApprove && !blocked;
 
-    return (
-      <Stack gap="1" align="flex-start" onClick={(e) => e.stopPropagation()}>
-        <HStack gap="2">
-          {canApprove && (
-            <Button
-              size="xs"
-              colorPalette="brand"
-              disabled={blocked}
-              // A disabled button is given no handler, so nothing can reach the write through it.
-              onClick={blocked ? undefined : () => onApprove(r)}
-              data-testid={`found-request-approve-${r.id}`}
-            >
-              <Icon as={Check} boxSize="4" />
-              {t("foundRequest.approve")}
-            </Button>
-          )}
-          {canReject && (
-            <Button size="xs" variant="outline" onClick={() => onReject(r)} data-testid={`found-request-reject-${r.id}`}>
-              <Icon as={own ? Undo2 : X} boxSize="4" />
-              {t(own ? "foundRequest.withdraw" : "foundRequest.reject")}
-            </Button>
-          )}
-        </HStack>
-        {canApprove && blocked && why && (
-          <Text
-            fontSize="xs"
-            color={own ? "fg.muted" : "warning.fg"}
-            maxW="18rem"
-            data-testid={`found-request-block-${r.id}`}
-            data-block={r.block}
-          >
-            {why}
-          </Text>
-        )}
-      </Stack>
-    );
+    const items: RowMenuItem[] = [
+      ...(approvable
+        ? [{ id: "approve", label: t("foundRequest.approve"), icon: Check, testId: `found-request-approve-${r.id}-menu`, onSelect: () => onApprove(r) }]
+        : []),
+      ...(canReject
+        ? [
+            {
+              id: "reject",
+              label: t(own ? "foundRequest.withdraw" : "foundRequest.reject"),
+              icon: own ? Undo2 : X,
+              testId: `found-request-reject-${r.id}`,
+              danger: !own,
+              onSelect: () => onReject(r),
+            },
+          ]
+        : []),
+    ];
+
+    const step = approvable ? (
+      <RowStepButton
+        icon={Check}
+        label={t("foundRequest.approve")}
+        fullLabel={t("foundRequest.approve")}
+        testId={`found-request-approve-${r.id}`}
+        onClick={() => onApprove(r)}
+      />
+    ) : canApprove && blocked && why ? (
+      <Text
+        fontSize="xs"
+        color={own ? "fg.muted" : "warning.fg"}
+        maxW="18rem"
+        data-testid={`found-request-block-${r.id}`}
+        data-block={r.block}
+      >
+        {why}
+      </Text>
+    ) : null;
+
+    return { items, step };
   };
+  // The actions column — while a row waits and this person may act on it: its button (or why there is none) and its ⋯.
+  const stepColumn = withActions && requests.some((r) => r.status === FoundRequestStatus.WAITING);
+  const menuTitle = (r: FoundRequest) => t("foundRequest.rowMenuTitle", { id: r.id.toString() });
 
   const units = (r: FoundRequest) => t("foundRequest.table.units", { count: Number(r.stockCount) });
 
@@ -205,7 +217,10 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
   if (isMobile) {
     return (
       <Stack gap="3" data-testid="found-requests-list">
-        {requests.map((r) => (
+        {requests.map((r) => {
+          const acts = rowActs(r);
+
+          return (
           // A BLOCK PER REQUEST — it opens the Rincian, so it lights up under a finger too.
           <Stack
             key={r.id.toString()}
@@ -214,7 +229,7 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
             borderRadius="md"
             p="3"
             cursor="pointer"
-            _hover={{ bg: "bg.muted" }}
+            _active={{ bg: "bg.muted" }}
             onClick={() => onOpen(r)}
             data-testid={`found-request-${r.id}`}
           >
@@ -243,9 +258,22 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
                   </Text>
                 )}
             {value(r)}
-            {actions(r)}
+            {/* The one step (or why there is none), then the ⋯ opening every act as a bottom sheet. */}
+            {(acts.step !== null || acts.items.length > 0) && (
+              <Flex align="center" justify="space-between" gap="2" onClick={(e) => e.stopPropagation()}>
+                <Box minW="0">{acts.step}</Box>
+                <RowMenuButton
+                  title={menuTitle(r)}
+                  items={acts.items}
+                  label={t("foundRequest.rowActions")}
+                  testId={`found-request-actions-${r.id}`}
+                  menuTestId={`found-request-row-menu-${r.id}`}
+                />
+              </Flex>
+            )}
           </Stack>
-        ))}
+          );
+        })}
       </Stack>
     );
   }
@@ -263,14 +291,17 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
             <Table.ColumnHeader>{t("foundRequest.table.reported")}</Table.ColumnHeader>
             {showDecided && <Table.ColumnHeader>{t("foundRequest.table.decided")}</Table.ColumnHeader>}
             <Table.ColumnHeader>{t("foundRequest.table.value")}</Table.ColumnHeader>
-            {withActions && <Table.ColumnHeader>{t("foundRequest.table.actions")}</Table.ColumnHeader>}
+            {stepColumn && <Table.ColumnHeader>{t("foundRequest.table.actions")}</Table.ColumnHeader>}
           </Table.Row>
         </Table.Header>
         <Table.Body>
-          {requests.map((r) => (
+          {requests.map((r) => {
+            const acts = rowActs(r);
+
+            return (
+            <RowMenu key={r.id.toString()} title={menuTitle(r)} items={acts.items} testId={`found-request-row-menu-${r.id}`}>
             <Table.Row
-              key={r.id.toString()}
-              css={LIGHTS_UP}
+              cursor="pointer"
               onClick={() => onOpen(r)}
               data-testid={`found-request-${r.id}`}
               verticalAlign="top"
@@ -306,9 +337,18 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
               </Table.Cell>
               {showDecided && <Table.Cell>{decided(r)}</Table.Cell>}
               <Table.Cell>{value(r)}</Table.Cell>
-              {withActions && <Table.Cell>{actions(r)}</Table.Cell>}
+              {stepColumn && (
+                <Table.Cell>
+                  <Flex align="center" justify="space-between" gap="2">
+                    <Box minW="0">{acts.step}</Box>
+                    <RowMenuDots label={t("foundRequest.rowActions")} testId={`found-request-actions-${r.id}`} />
+                  </Flex>
+                </Table.Cell>
+              )}
             </Table.Row>
-          ))}
+            </RowMenu>
+            );
+          })}
         </Table.Body>
       </Table.Root>
     </Box>

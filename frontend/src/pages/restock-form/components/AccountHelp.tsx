@@ -4,6 +4,7 @@ import { CircleAlert } from "lucide-react";
 
 import { HelperLink } from "../../../components/feedback/HelperLink";
 import { canWrite, useTeam } from "../../../features/team/TeamContext";
+import { withTeamPick } from "../../../features/team/rootTeamReach";
 import { nothingToPick, useFinancialAccountOptions } from "../../../features/financialAccount/queries";
 import { canMoveAccountMoney } from "../../../lib/roles";
 
@@ -44,8 +45,12 @@ export function useAccountHelp(teamId: bigint): AccountHelpCase | null {
   return nothingToPick(every.data) ? "none" : "unmarked";
 }
 
-/** The account box's line under the picker — what is missing, and the link to fix it for those who can. */
-export function AccountHelp({ teamId }: { teamId: bigint }) {
+/**
+ * The account box's line under the picker — what is missing, and the link to fix it for those who can. `linkTeam` is
+ * the root team's pick (a-root-restock-picks-the-selling-team): the link then opens THAT team's accounts, in the root
+ * team's money scope (`?team=12`), not the root team's own; 0n (every other team) leaves the link as it was.
+ */
+export function AccountHelp({ teamId, linkTeam = 0n }: { teamId: bigint; linkTeam?: bigint }) {
   const { t } = useTranslation();
   const helpCase = useAccountHelp(teamId);
 
@@ -73,7 +78,11 @@ export function AccountHelp({ teamId }: { teamId: bigint }) {
         {said}
       </Text>
       {helpCase !== "ask" && (
-        <HelperLink href={ACCOUNTS_PAGE} label={t("restock.form.openAccounts")} testId="restock-finance-account-open" />
+        <HelperLink
+          href={withTeamPick(ACCOUNTS_PAGE, linkTeam)}
+          label={t("restock.form.openAccounts")}
+          testId="restock-finance-account-open"
+        />
       )}
     </Flex>
   );

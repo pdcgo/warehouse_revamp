@@ -19,7 +19,7 @@ import (
 const (
 	orderStatusPending         = "pending"
 	orderStatusProcessed       = "processed"
-	orderStatusPicked          = "picked"
+	orderStatusPacked          = "packed"
 	orderStatusShipping        = "shipping"
 	orderStatusShipped         = "shipped"
 	orderStatusCompleted       = "completed"
@@ -35,7 +35,7 @@ const (
 var orderStatusTexts = map[string]sellingv1.OrderStatus{
 	orderStatusPending:         sellingv1.OrderStatus_ORDER_STATUS_PENDING,
 	orderStatusProcessed:       sellingv1.OrderStatus_ORDER_STATUS_PROCESSED,
-	orderStatusPicked:          sellingv1.OrderStatus_ORDER_STATUS_PICKED,
+	orderStatusPacked:          sellingv1.OrderStatus_ORDER_STATUS_PACKED,
 	orderStatusShipping:        sellingv1.OrderStatus_ORDER_STATUS_SHIPPING,
 	orderStatusShipped:         sellingv1.OrderStatus_ORDER_STATUS_SHIPPED,
 	orderStatusCompleted:       sellingv1.OrderStatus_ORDER_STATUS_COMPLETED,
@@ -98,6 +98,8 @@ func timelineLogToProto(log *selling_service_models.OrderTimelineLog) *sellingv1
 		AcceptingWarehouseId: log.AcceptingWarehouseID,
 		// Whether THIS row's actor was Root or the System Administrator from outside the team (the "by Root team" badge).
 		IsOverride: log.IsOverride,
+		// Paksa Dikemas — the move made without the item scan (true only on such a `packed` row).
+		Forced: log.Forced,
 	}
 }
 

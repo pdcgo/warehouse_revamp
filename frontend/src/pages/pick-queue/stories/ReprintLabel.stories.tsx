@@ -9,11 +9,12 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 import { PrintReceiptsPage } from "../../print-receipts/index";
 import { PickQueuePage } from "../index";
+import { openRowMenu, openRowSheet } from "../../../components/chrome/rowMenuStory";
 
 // CETAK ULANG LABEL on the WAREHOUSE'S ORDER LIST (a-changed-label-asks-the-warehouse-to-reprint, accepted as drawn in
 // the-reprint-label-prototype-is-accepted) — live: the badge is the server's `Order.reprint_label`, read by the real list
 // against the stub (.storybook/reprintLabelScenario.ts keeps the two stamps and the server's rule). Gudang Pusat (11) on
-// /warehouse-orders: 103 (Dikonfirmasi — printed 3 h ago, resi and label replaced 1 h ago) and 105 (Sudah diambil —
+// /warehouse-orders: 103 (Dikonfirmasi — printed 3 h ago, resi and label replaced 1 h ago) and 105 (Dikemas —
 // printed 5 h ago, label replaced 40 min ago) are marked; 104 (changed BEFORE its print), 101 (changed, never printed) and
 // 110 (printed, never changed) are not.
 //
@@ -28,7 +29,7 @@ import { PickQueuePage } from "../index";
 //   | TheBarsHandoverRefusesIt       | the bar's Serah Kurir: the server refuses the marked one in its own words       |
 
 const WAREHOUSE = 11n; // Gudang Pusat
-const MARKED = [REPRINT.confirmed, REPRINT.picked].map(String).sort();
+const MARKED = [REPRINT.confirmed, REPRINT.packed].map(String).sort();
 const UNMARKED = [REPRINT.changedBeforeThePrint, REPRINT.neverPrinted, REPRINT.printedUnchanged];
 const resiOf = (id: bigint) => orders.find((o) => o.id === id)!.receiptCode;
 
@@ -50,7 +51,7 @@ const routes = [
 
 const AtAll = routedPage(routes, "/warehouse-orders?step=all");
 const AtAllFiltered = routedPage(routes, "/warehouse-orders?step=all&reprint=1");
-const AtPicked = routedPage(routes, "/warehouse-orders?step=picked");
+const AtPacked = routedPage(routes, "/warehouse-orders?step=packed");
 
 const PHONE = { viewport: { value: "phone390" } };
 
@@ -81,6 +82,19 @@ async function rowOf(canvasElement: HTMLElement, id: bigint) {
   return waitFor(() => canvas.queryByTestId(`pick-queue-row-${id}`) ?? canvas.getByTestId(`pick-queue-block-${id}`), {
     timeout: 4000,
   });
+}
+
+/**
+ * A ROW'S MENU (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) — a right-click on the desktop row, the
+ * ⋯ on a phone's block (the same items as a bottom sheet). Returns the open menu.
+ */
+async function openMenuOf(canvasElement: HTMLElement, id: bigint): Promise<HTMLElement> {
+  const row = await rowOf(canvasElement, id);
+  if (row.dataset.testid === `pick-queue-block-${id}`) {
+    return openRowSheet(within(row).getByTestId(`pick-queue-actions-${id}`), `pick-queue-row-menu-${id}`);
+  }
+
+  return (await openRowMenu(row, `pick-queue-row-menu-${id}`)).menu;
 }
 
 /** Every order showing the badge, by id. */
@@ -149,8 +163,8 @@ export const Phone: Story = {
     await canvas.findByTestId(`pick-queue-block-${REPRINT.confirmed}`, {}, { timeout: 4000 });
 
     await waitFor(() => expect(badged(canvasElement)).toEqual(MARKED));
-    const block = canvas.getByTestId(`pick-queue-block-${REPRINT.picked}`);
-    await expect(within(block).getByTestId(`order-reprint-label-${REPRINT.picked}`)).toBeVisible();
+    const block = canvas.getByTestId(`pick-queue-block-${REPRINT.packed}`);
+    await expect(within(block).getByTestId(`order-reprint-label-${REPRINT.packed}`)).toBeVisible();
     await fitsTheScreen(canvasElement);
   },
 };
@@ -179,9 +193,9 @@ export const NeedsReprintFilter: Story = {
       );
     }
     await waitFor(() => expect(badged(canvasElement)).toEqual(MARKED));
-    // The tabs count the marked only — one Dikonfirmasi (103), one Sudah diambil (105).
+    // The tabs count the marked only — one Dikonfirmasi (103), one Dikemas (105).
     await waitFor(() => expect(canvas.getByTestId("pick-tab-count-confirm")).toHaveTextContent(/^1$/));
-    await expect(canvas.getByTestId("pick-tab-count-picked")).toHaveTextContent(/^1$/);
+    await expect(canvas.getByTestId("pick-tab-count-packed")).toHaveTextContent(/^1$/);
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("reprint=1"));
 
     // Clear — every order back, and the address without it.
@@ -215,7 +229,7 @@ export const PrintLabelClearsTheBadge: Story = {
     await rowOf(canvasElement, id);
     await waitFor(() => expect(badged(canvasElement)).toEqual(MARKED));
 
-    await userEvent.click(canvas.getByTestId(`pick-queue-actions-${id}`));
+    await openMenuOf(canvasElement, id);
     const item = await screen.findByTestId(`pick-queue-print-${id}`);
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
@@ -231,27 +245,27 @@ export const PrintLabelClearsTheBadge: Story = {
     await expect(reprintLabelScenario.recorded).toEqual([[id]]);
 
     await userEvent.click(canvas.getByTestId("print-receipts-back"));
-    await rowOf(canvasElement, REPRINT.picked);
-    await waitFor(() => expect(badged(canvasElement)).toEqual([String(REPRINT.picked)]));
+    await rowOf(canvasElement, REPRINT.packed);
+    await waitFor(() => expect(badged(canvasElement)).toEqual([String(REPRINT.packed)]));
   },
 };
 
-// THE HANDOVER SCAN KEEPS A MARKED PARCEL BACK (a-parcel-marked-for-reprint-is-not-handed-over): 105 is Sudah diambil but
-// its label changed after the print — *Reprint the label first*, the wrong sound, no move asked; 111, picked and
+// THE HANDOVER SCAN KEEPS A MARKED PARCEL BACK (a-parcel-marked-for-reprint-is-not-handed-over): 105 is Dikemas but
+// its label changed after the print — *Reprint the label first*, the wrong sound, no move asked; 111, packed and
 // unmarked, is handed over at once.
 export const HandoverRefusesAMarkedParcel: Story = {
   name: "Handover scan refuses a marked parcel",
   play: async ({ canvasElement }) => {
-    await rowOf(canvasElement, REPRINT.picked);
+    await rowOf(canvasElement, REPRINT.packed);
     await headerAction(canvasElement, "warehouse-orders-handover");
     const dialog = within(await screen.findByTestId("handover-dialog"));
 
-    await userEvent.type(dialog.getByTestId("handover-scan"), `${resiOf(REPRINT.picked)}{Enter}`, { delay: 10 });
-    const entry = await dialog.findByTestId(`handover-entry-${resiOf(REPRINT.picked)}`);
+    await userEvent.type(dialog.getByTestId("handover-scan"), `${resiOf(REPRINT.packed)}{Enter}`, { delay: 10 });
+    const entry = await dialog.findByTestId(`handover-entry-${resiOf(REPRINT.packed)}`);
     await waitFor(() => expect(entry).toHaveAttribute("data-state", "reprint"));
     await expect(entry).toHaveTextContent("Reprint the label first");
-    await expect(dialog.getByTestId(`handover-reprint-${resiOf(REPRINT.picked)}`)).toHaveTextContent(
-      `Order #${REPRINT.picked}: its label changed after it was printed`,
+    await expect(dialog.getByTestId(`handover-reprint-${resiOf(REPRINT.packed)}`)).toHaveTextContent(
+      `Order #${REPRINT.packed}: its label changed after it was printed`,
     );
     await expect(statusChangeScenario.calls).toHaveLength(0);
 
@@ -261,17 +275,17 @@ export const HandoverRefusesAMarkedParcel: Story = {
   },
 };
 
-// THE BAR'S SERAH KURIR — another door to the same move: 105 and 111 ticked on Sudah diambil, one move for both; the
+// THE BAR'S SERAH KURIR — another door to the same move: 105 and 111 ticked on Dikemas, one move for both; the
 // server refuses 105 in its own words and moves 111, and the toast names why 105 stayed.
 export const TheBarsHandoverRefusesIt: Story = {
   name: "The bar's Serah Kurir refuses a marked parcel",
-  render: () => <AtPicked />,
+  render: () => <AtPacked />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await rowOf(canvasElement, REPRINT.picked);
+    await rowOf(canvasElement, REPRINT.packed);
     await rowOf(canvasElement, 111n);
 
-    await userEvent.click(canvas.getByTestId(`pick-queue-select-${REPRINT.picked}`));
+    await userEvent.click(canvas.getByTestId(`pick-queue-select-${REPRINT.packed}`));
     await userEvent.click(canvas.getByTestId("pick-queue-select-111"));
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-handover"));
 
@@ -280,11 +294,11 @@ export const TheBarsHandoverRefusesIt: Story = {
     const [call] = statusChangeScenario.calls;
     await expect({ ...call, orderIds: call!.orderIds.map(String).sort() }).toEqual({
       teamId: WAREHOUSE,
-      orderIds: [String(REPRINT.picked), "111"],
+      orderIds: [String(REPRINT.packed), "111"],
       to: OrderStatus.SHIPPING,
     });
     await expect(
-      await screen.findByText(new RegExp(`#${REPRINT.picked}: the label changed after it was printed — print the new label first`)),
+      await screen.findByText(new RegExp(`#${REPRINT.packed}: the label changed after it was printed — print the new label first`)),
     ).toBeVisible();
   },
 };

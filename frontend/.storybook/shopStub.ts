@@ -17,9 +17,13 @@
 //   the-primary-cs-is-a-flag-on-a-grant
 //                                      the FIRST user granted a shop becomes its primary CS; removing the primary's
 //                                      grant leaves the shop with none (0); Make Primary needs a grant.
+//   a-shop-has-an-optional-url         ShopCreate / ShopUpdate take `url` by the server's rule (InvalidArgument
+//                                      otherwise); an edit without it leaves it alone, "" clears it. No fixture has one —
+//                                      `setShopUrlForStory`; what each write sent is in `shopWrites`.
 //
 // And the list's shape: ShopList's `q` over the name and the code, its marketplace / primary CS / no-primary / writable filters, its sort by name or code, its paging — newest first
-// (id DESC) when no sort is sent.
+// (id DESC) when no sort is sent — and, asked `withStatusCounts`, the open and closed counts under every filter but the
+// status (open-and-closed-shops-are-tabs).
 //
 // WRITEABLE: a shop added in one step is on the list in the next. Module state survives between stories in one tab —
 // preview.tsx calls `resetShopStub()` in its `beforeEach`.
@@ -44,6 +48,46 @@ interface ShopRow {
   /** When it closed, unix seconds; 0 while open. */
   closedAtUnix: bigint;
   primaryUserId: bigint;
+  /** The storefront's link, "" = none (a-shop-has-an-optional-url). No fixture has one; a story gives it one. */
+  url: string;
+}
+
+// WHAT THE SHOP WRITES SENT, in order — a story asserts on the request as the server would get it: an edit that leaves the
+// link alone sends no `url` at all (`req.url === undefined`; an unset proto3 `optional` is absent). Emptied in place by
+// resetShopStub.
+export interface ShopCreateCall {
+  teamId: bigint;
+  name: string;
+  shopCode: string;
+  url?: string;
+}
+export interface ShopUpdateCall {
+  teamId: bigint;
+  shopId: bigint;
+  name?: string;
+  url?: string;
+}
+export const shopWrites: { creates: ShopCreateCall[]; updates: ShopUpdateCall[] } = { creates: [], updates: [] };
+
+// The server's link rule (selling_v1/shop_url.go — a-shop-has-an-optional-url), played here on its own so a story about
+// the FORM's check can tell the two apart: trimmed; "" is none; otherwise an absolute http(s) link with a host, up to 500
+// characters — anything else InvalidArgument, the server's words.
+function stubShopUrl(raw: string | undefined): string {
+  const link = (raw ?? "").trim();
+  if (link === "") return "";
+  if ([...link].length > 500) {
+    throw new ConnectError("the shop's link is too long — up to 500 characters", Code.InvalidArgument);
+  }
+  let host = "";
+  try {
+    host = /^https?:\/\//i.test(link) ? new URL(link).hostname : "";
+  } catch {
+    host = "";
+  }
+  if (host === "") {
+    throw new ConnectError("the shop's link must be a full address starting with http:// or https://", Code.InvalidArgument);
+  }
+  return link;
 }
 
 // Who may work on each shop — the grants, in the order they were given. Melati Official has two (Ani, its primary,
@@ -68,7 +112,9 @@ export function setShopWriter(userId: bigint | null) {
 export function resetShopStub() {
   writer = null;
   grants = new Map(Object.entries(GRANTS).map(([id, users]) => [id, [...users]]));
-  rows = shopFixtures.map((s) => ({ ...s, primaryUserId: grants.get(s.id.toString())?.[0] ?? 0n }));
+  rows = shopFixtures.map((s) => ({ ...s, url: "", primaryUserId: grants.get(s.id.toString())?.[0] ?? 0n }));
+  shopWrites.creates.length = 0;
+  shopWrites.updates.length = 0;
 }
 
 resetShopStub();
@@ -122,12 +168,15 @@ type ListReq = {
     status?: ShopListStatus;
   };
   sort?: { sortType?: CommonSortType; s?: { case?: string; value?: unknown } };
+  /** The /shops tabs' counts (open-and-closed-shops-are-tabs): answered only when asked. */
+  withStatusCounts?: boolean;
 };
 
-// ShopList's WHERE and ORDER BY — its `status` open by default (UNSPECIFIED), closed, or all.
-function selectShops(req: ListReq): ShopRow[] {
+// ShopList's WHERE and ORDER BY — its `status` open by default (UNSPECIFIED), closed, or all. `anyStatus` drops the status
+// alone, as the server's `status_counts` read does: every other filter still narrows.
+function selectShops(req: ListReq, anyStatus = false): ShopRow[] {
   const f = req.filter ?? {};
-  const status = f.status ?? ShopListStatus.UNSPECIFIED;
+  const status = anyStatus ? ShopListStatus.ALL : (f.status ?? ShopListStatus.UNSPECIFIED);
   // A person and nobody at once cannot both hold — the server answers InvalidArgument.
   if (f.noPrimary && (f.primaryUserId ?? 0n) > 0n) {
     throw new ConnectError("a shop cannot both have this primary cs and have none", Code.InvalidArgument);
@@ -157,7 +206,17 @@ function selectShops(req: ListReq): ShopRow[] {
 }
 
 export const shopService = {
-  shopList: (req: ListReq & { page?: PageReq }) => paged("shop", selectShops(req), req.page),
+  // `statusCounts` beside the page only when the request asks `withStatusCounts` — the open and closed shops under every
+  // filter but the status (open-and-closed-shops-are-tabs); absent otherwise, as the server's.
+  shopList: (req: ListReq & { page?: PageReq }) => {
+    const answer = paged("shop", selectShops(req), req.page);
+    if (!req.withStatusCounts) return answer;
+
+    const any = selectShops(req, true);
+    const closed = any.filter(isClosed).length;
+
+    return { ...answer, statusCounts: { open: BigInt(any.length - closed), closed: BigInt(closed) } };
+  },
 
   shopDetail: (req: { teamId: bigint; shopId: bigint }) => ({ shop: find(req.teamId, req.shopId) }),
 
@@ -187,7 +246,16 @@ export const shopService = {
     ),
   }),
 
-  shopCreate: (req: { teamId: bigint; name: string; shopCode: string; marketplace: Marketplace; description: string }) => {
+  shopCreate: (req: {
+    teamId: bigint;
+    name: string;
+    shopCode: string;
+    marketplace: Marketplace;
+    description: string;
+    url?: string;
+  }) => {
+    shopWrites.creates.push({ teamId: req.teamId, name: req.name, shopCode: req.shopCode, url: req.url });
+    const url = stubShopUrl(req.url);
     const id = rows.reduce((max, r) => (r.id > max ? r.id : max), 0n) + 1n;
     const shop: ShopRow = {
       id,
@@ -199,6 +267,7 @@ export const shopService = {
       status: ShopStatus.OPEN,
       closedAtUnix: 0n,
       primaryUserId: 0n,
+      url,
     };
     rows.push(shop);
     return { shop };
@@ -211,11 +280,16 @@ export const shopService = {
     shopCode: string;
     marketplace: Marketplace;
     description: string;
+    url?: string;
   }) => {
+    shopWrites.updates.push({ teamId: req.teamId, shopId: req.shopId, name: req.name, url: req.url });
+    // The link is checked before the row is read, as the server's (absent = leave alone, "" = clear it).
+    const url = req.url === undefined ? undefined : stubShopUrl(req.url);
     const shop = find(req.teamId, req.shopId);
     // A closed shop is locked until it is reopened (a-closed-shop-locks-all-but-its-grants).
     if (isClosed(shop)) throw new ConnectError("the shop is closed — reopen the shop first", Code.FailedPrecondition);
     Object.assign(shop, { name: req.name, shopCode: req.shopCode, marketplace: req.marketplace, description: req.description });
+    if (url !== undefined) shop.url = url;
     return { shop };
   },
 
@@ -298,7 +372,14 @@ export function addShopForStory(
   grantees: bigint[] = [],
 ) {
   grants.set(shop.id.toString(), [...grantees]);
-  rows.push({ ...shop, description: "", status: ShopStatus.OPEN, closedAtUnix: 0n, primaryUserId: grantees[0] ?? 0n });
+  rows.push({ ...shop, description: "", status: ShopStatus.OPEN, closedAtUnix: 0n, primaryUserId: grantees[0] ?? 0n, url: "" });
+}
+
+/** A STORY'S SETUP: shop `shopId` carries `url` as its storefront link (a-shop-has-an-optional-url). Gone at resetShopStub. */
+export function setShopUrlForStory(shopId: bigint, url: string) {
+  const row = rows.find((r) => r.id === shopId);
+  if (!row) throw new Error(`no shop ${shopId} in the stub`);
+  row.url = url;
 }
 
 /** The stub's shop `shopId` — and whether the story's writer may write it (a-write-needs-a-grant-or-a-manager). */

@@ -73,12 +73,12 @@ func perfLedgerBackground(t *testing.T, db *gorm.DB) {
 		`INSERT INTO idempotency_order_check (idempotency_key, transaction_id)
 		 SELECT 'bg:' || t.id, t.id FROM inventory_transactions t WHERE t.description = 'perf-bg'`,
 
-		`INSERT INTO restocks (team_id, warehouse_id, status, finance_account_id, note)
+		`INSERT INTO restocks (team_id, warehouse_id, status, finance_account_id, payment_type)
 		 SELECT 2, 1 + g % 20, 'accepted', 7, 'perf-bg' FROM generate_series(1, 10000) g`,
 
 		`INSERT INTO restock_items (restock_id, product_id, product_code, name, count, total, price_unit, received_count)
 		 SELECT r.id, 100000 + k, 'SKU-BG', 'background', 10, 10000, 1000, 10
-		 FROM restocks r CROSS JOIN generate_series(1, 5) k WHERE r.note = 'perf-bg'`,
+		 FROM restocks r CROSS JOIN generate_series(1, 5) k WHERE r.payment_type = 'perf-bg'`,
 	}
 
 	for _, statement := range statements {

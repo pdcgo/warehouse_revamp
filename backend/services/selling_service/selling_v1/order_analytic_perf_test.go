@@ -27,7 +27,7 @@ import (
 // warehouses and 7 creators.
 func perfReportRows() []selling_service_models.OrderDailyReport {
 	metrics := []string{"created", "cancelled", "return_created", "return_arrived", "lost_created", "warehouse_fee",
-		"moves_confirmed", "moves_back_to_pending", "moves_picked", "moves_handed_over", "moves_shipped", "moves_problem",
+		"moves_confirmed", "moves_back_to_pending", "moves_packed", "moves_handed_over", "moves_shipped", "moves_problem",
 		"moves_completed", "moves_disputes_resolved"}
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 

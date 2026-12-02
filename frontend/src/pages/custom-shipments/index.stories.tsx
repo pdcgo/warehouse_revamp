@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { customShipmentListTerms, customShipmentScenario } from "../../../.storybook/customShipmentScenario";
+import { pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { PHONE, SELLING_META, sellingAt } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 
@@ -150,35 +151,44 @@ export const OneLetterIsSearchedToo: Story = {
   },
 };
 
-// ⋯ OFFERS WHAT THE STEP ALLOWS (sellingActions): a requested *Gudang bayar* parcel — Cancel only; a picked *Kami bayar*
-// one — Edit Shipping Cost only (no cancel once the goods are in the basket); a handed-over one — nothing.
+// THE ROW'S MENU OFFERS WHAT THE STEP ALLOWS (sellingActions), after Ubah Tag (#207 — a right-click, no ⋯ on the row): a
+// requested *Gudang bayar* parcel — Cancel, last after a rule; a picked *Kami bayar* one — Edit Shipping Cost (no cancel
+// once the goods are in the basket); a handed-over one — Ubah Tag alone.
 export const EachRowOffersWhatItsStepAllows: Story = {
   name: "Each row offers what its step allows",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    const order = async (id: string) => {
+      const { menu } = await rightClickRow(canvas.getByTestId(`custom-shipment-row-${id}`), `custom-shipment-row-menu-${id}`);
+      const ids = rowMenuOrder(menu);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByTestId(`custom-shipment-row-menu-${id}`)).toBeNull());
+      return ids;
+    };
 
-    await userEvent.click(canvas.getByTestId("custom-shipment-actions-801"));
-    await waitFor(() => expect(screen.getByTestId("custom-shipment-action-cancel-801")).toBeVisible(), { timeout: 5000 });
-    await expect(screen.queryByTestId("custom-shipment-action-edit-cost-801")).toBeNull();
-    await userEvent.keyboard("{Escape}");
-
-    await userEvent.click(canvas.getByTestId("custom-shipment-actions-802"));
-    await waitFor(() => expect(screen.getByTestId("custom-shipment-action-edit-cost-802")).toBeVisible(), { timeout: 5000 });
-    await expect(screen.queryByTestId("custom-shipment-action-cancel-802")).toBeNull();
-    await userEvent.keyboard("{Escape}");
-
-    await expect(canvas.queryByTestId("custom-shipment-actions-804")).toBeNull();
+    await expect(await order("801")).toEqual([
+      "custom-shipment-row-menu-801-title",
+      "custom-shipment-action-edit-tags-801",
+      "custom-shipment-row-menu-801-rule",
+      "custom-shipment-action-cancel-801",
+    ]);
+    await expect(await order("802")).toEqual([
+      "custom-shipment-row-menu-802-title",
+      "custom-shipment-action-edit-tags-802",
+      "custom-shipment-action-edit-cost-802",
+    ]);
+    await expect(await order("804")).toEqual(["custom-shipment-row-menu-804-title", "custom-shipment-action-edit-tags-804"]);
   },
 };
 
-// A CANCEL FROM THE ROW'S ⋯ — the server's write, and the list re-reads: 801 moves to Cancelled where it stands.
+// A CANCEL FROM THE ROW'S MENU — the server's write, and the list re-reads: 801 moves to Cancelled where it stands.
 export const ARowCancelsFromItsMenu: Story = {
   name: "A row cancels from its menu",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("custom-shipment-actions-801"));
-    await userEvent.click(await screen.findByTestId("custom-shipment-action-cancel-801"));
+    const { menu } = await rightClickRow(canvas.getByTestId("custom-shipment-row-801"), "custom-shipment-row-menu-801");
+    await pickRowMenuItem(menu, "custom-shipment-action-cancel-801");
     await userEvent.click(await screen.findByTestId("confirm-action"));
 
     await waitFor(() =>

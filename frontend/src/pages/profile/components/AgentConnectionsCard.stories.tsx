@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { agentConnectionExists, withNoAgentConnections } from "../../../../.storybook/agentStub";
 import { AgentConnectionsCard } from "./AgentConnectionsCard";
+import { PROFILE_FOLDED_KEY } from "./profileFolds";
 
 // MY AI AGENTS on /profile (an-agent-gets-its-own-team-credential). The stub signs in as Ani, who reads Toko Melati from
 // ChatGPT (701, used two hours ago) and every team from Claude (702, never used) — and Dewi's and Eko's connections are
@@ -11,6 +12,8 @@ import { AgentConnectionsCard } from "./AgentConnectionsCard";
 const meta = {
   title: "Pages/Profile/AgentConnectionsCard",
   component: AgentConnectionsCard,
+  // Profile's Agen AI section (profile-is-laid-out-as-settings) starts open: forget a fold another story left behind.
+  beforeEach: () => localStorage.removeItem(PROFILE_FOLDED_KEY),
 } satisfies Meta<typeof AgentConnectionsCard>;
 
 export default meta;

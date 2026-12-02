@@ -1,8 +1,12 @@
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { Alert, Stack, Text } from "@chakra-ui/react";
+import { Code, ConnectError } from "@connectrpc/connect";
 
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { canWrite, useTeam } from "../../../features/team/TeamContext";
+import { actingTeamFor } from "../../../features/orders/actingTeam";
+import { rpcError } from "../../../api/clients";
 import { useOrderSettlement, usePostSettlementEntry } from "../../../features/settlement/queries";
 import { OrderLedgerPanel } from "../../order-settlement/components/OrderLedgerPanel";
 import type { EntryDraft } from "../../order-settlement/components/AddEntryDialog";
@@ -18,6 +22,17 @@ import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 // ⚠ This is where the fields settlement cannot know are filled in. The service never learns the
 // marketplace reference or the order's goods_cost (HARD RULE 3), so both are handed down from the order
 // this tab is mounted on — which already holds them.
+//
+// ⚠ FROM THE ROOT TEAM IT READS AND POSTS AS THE ORDER'S OWN SELLING TEAM (root-manages-every-teams-orders-from-the-root-team,
+// backlog #186) — `actingTeamFor`, the one helper every order action goes through. Settlement checks that the ACCOUNT is
+// the named team's (`settlement_detail.go`), so the root team's own id was refused, and the refusal read as *Not settled
+// yet*. The server lets Root and the Administrator in by the root-team bypass and stamps the post as an override
+// (`settlement_v1/settlement_root_team_test.go`). Inside a team it is the reader's own team, as before.
+
+/** Whether the read's failure is settlement's NotFound — an order never settled, a real answer rather than a failure. */
+function isNeverSettled(err: unknown): boolean {
+  return err instanceof ConnectError && err.code === Code.NotFound;
+}
 
 /** The write set, mapped to the prototype's role union. */
 function postingRoleOf(role: Role | undefined): PostingRole | undefined {
@@ -42,6 +57,8 @@ function postingRoleOf(role: Role | undefined): PostingRole | undefined {
 export interface SettlementTabProps {
   orderId: bigint;
   shopId: bigint;
+  /** The order's own selling team — from the root team the ledger is read and posted as it (`actingTeamFor`). */
+  orderTeamId: bigint;
   /**
    * What settlement cannot know, from the order this tab sits on.
    *
@@ -62,11 +79,15 @@ export function SettlementTab({
   orderId,
   shopId,
   orderRef,
+  orderTeamId,
   totalBeli,
   bare = false,
 }: SettlementTabProps) {
+  const { t } = useTranslation();
   const { current } = useTeam();
-  const teamId = current?.teamId;
+  // The team the ledger is read and posted AS: the reader's — or, from the root team, the order's selling team.
+  const teamId = actingTeamFor(current, { teamId: orderTeamId });
+  // Root and the Administrator in the root team post as `root` / `admin`: every type the team's owner may post.
   const role = postingRoleOf(current?.role);
 
   const query = useOrderSettlement({
@@ -116,6 +137,22 @@ export function SettlementTab({
 
   if (query.isPending) {
     return <ListSkeleton rows={3} testId="settlement-loading" />;
+  }
+
+  // ⚠ A REFUSAL IS NOT "NOT SETTLED". Only NotFound means the order has no account; any other failure — another team's
+  // account (permission_denied), the server unreachable — says so, or a settled order would read as never settled.
+  if (query.isError && !isNeverSettled(query.error)) {
+    return (
+      <Alert.Root status="error" data-testid="settlement-read-error">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Title>{t("orderDetail.settlement.readFailed")}</Alert.Title>
+          <Alert.Description>
+            <Text data-testid="settlement-read-error-reason">{rpcError(query.error)}</Text>
+          </Alert.Description>
+        </Alert.Content>
+      </Alert.Root>
+    );
   }
 
   // ⚠ NEVER SETTLED IS NOT SETTLED TO ZERO. The service returns NotFound rather than a zeroed row,

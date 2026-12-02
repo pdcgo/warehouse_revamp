@@ -110,7 +110,7 @@ export const ListedInWalkOrder: Story = {
 };
 
 /**
- * THE ORDERS STAY DIKONFIRMASI — the page says so, offers no move in either view (no Set Picked, no step change), and
+ * THE ORDERS STAY DIKONFIRMASI — the page says so, offers no move in either view (no Mark Packed, no step change), and
  * reading both views moves nothing: no OrderStatusChange reaches the server.
  */
 export const TheOrdersStayConfirmed: Story = {
@@ -125,10 +125,10 @@ export const TheOrdersStayConfirmed: Story = {
     await userEvent.click(canvas.getByTestId("bulk-pick-view-product"));
     await canvas.findByTestId("bulk-pick-by-product");
 
-    for (const move of ["pick-order-advance", "pick-order-set-picked", "pick-queue-bulk-move"]) {
+    for (const move of ["pick-order-advance", "pick-order-set-packed", "pick-queue-bulk-move"]) {
       await expect(canvas.queryByTestId(move)).toBeNull();
     }
-    await expect(canvas.queryByRole("button", { name: /picked|confirm/i })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: /packed|picked|confirm/i })).toBeNull();
     await expect(statusChangeScenario.calls).toEqual([]);
   },
 };

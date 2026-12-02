@@ -275,7 +275,8 @@ const (
 	RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_FINANCE_ACCOUNT RestockLogChangeField = 6
 	// The shipping the selling team paid, an amount.
 	RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_SHIPMENT_COST RestockLogChangeField = 7
-	// The selling team's note on the restock.
+	// The selling team's note on the restock — written by an edit or the old note set until the notes became a timeline
+	// (backlog #218); nothing writes it now, and the trail rows that carry it still read.
 	RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_NOTE RestockLogChangeField = 8
 	// A line — `product_id` and `product_name` say which.
 	// Added by the edit: `after` is its count; its total, note, supplier and store, when given, follow as their own
@@ -294,7 +295,7 @@ const (
 	// The line's store, a supplier channel id.
 	RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_LINE_STORE RestockLogChangeField = 15
 	// The RECEIVING WAREHOUSE's own note on the restock (the-warehouse-writes-its-own-note) — a field of the restock
-	// itself, written by RestockRequestWarehouseNoteSet alone, never by the selling team's edit.
+	// itself, written by the deleted RestockRequestWarehouseNoteSet alone (backlog #218); the trail rows it wrote still read.
 	RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_WAREHOUSE_NOTE RestockLogChangeField = 16
 	// A RESOLUTION row's (RestockLogKind): `after` = the resolution's id (`restock_resolutions.id`); no product.
 	RestockLogChangeField_RESTOCK_LOG_CHANGE_FIELD_RESOLUTION RestockLogChangeField = 17
@@ -738,6 +739,59 @@ func (x RestockRequestByIdsDataType) Number() protoreflect.EnumNumber {
 // Deprecated: Use RestockRequestByIdsDataType.Descriptor instead.
 func (RestockRequestByIdsDataType) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{11}
+}
+
+// Whose words a restock's note is. APPEND ONLY.
+type RestockNoteSide int32
+
+const (
+	// Never written by the server.
+	RestockNoteSide_RESTOCK_NOTE_SIDE_UNSPECIFIED RestockNoteSide = 0
+	// The selling team that raised the restock (`restocks.team_id`) — badged *Penjual*.
+	RestockNoteSide_RESTOCK_NOTE_SIDE_SELLING RestockNoteSide = 1
+	// The warehouse the restock goes to (`restocks.warehouse_id`) — badged *Gudang*.
+	RestockNoteSide_RESTOCK_NOTE_SIDE_WAREHOUSE RestockNoteSide = 2
+)
+
+// Enum value maps for RestockNoteSide.
+var (
+	RestockNoteSide_name = map[int32]string{
+		0: "RESTOCK_NOTE_SIDE_UNSPECIFIED",
+		1: "RESTOCK_NOTE_SIDE_SELLING",
+		2: "RESTOCK_NOTE_SIDE_WAREHOUSE",
+	}
+	RestockNoteSide_value = map[string]int32{
+		"RESTOCK_NOTE_SIDE_UNSPECIFIED": 0,
+		"RESTOCK_NOTE_SIDE_SELLING":     1,
+		"RESTOCK_NOTE_SIDE_WAREHOUSE":   2,
+	}
+)
+
+func (x RestockNoteSide) Enum() *RestockNoteSide {
+	p := new(RestockNoteSide)
+	*p = x
+	return p
+}
+
+func (x RestockNoteSide) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RestockNoteSide) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_inventory_v1_restock_request_proto_enumTypes[12].Descriptor()
+}
+
+func (RestockNoteSide) Type() protoreflect.EnumType {
+	return &file_warehouse_inventory_v1_restock_request_proto_enumTypes[12]
+}
+
+func (x RestockNoteSide) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RestockNoteSide.Descriptor instead.
+func (RestockNoteSide) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{12}
 }
 
 // RestockProblemItem — units of one line that did not become stock (restock_problem_items).
@@ -1330,26 +1384,6 @@ type RestockRequest struct {
 	// Terima: the document id of the receiving warehouse's upload, "" = none (always "" while there is no charge). Opened through
 	// RestockDoorPhotos, never by this id (the-detail-pages-show-the-slip-and-the-broken-rack).
 	WarehouseAdditionalCostFile string `protobuf:"bytes,47,opt,name=warehouse_additional_cost_file,json=warehouseAdditionalCostFile,proto3" json:"warehouse_additional_cost_file,omitempty"`
-	// The SELLING team's note on the restock as a whole (three-notes-one-writer-each).
-	Note string `protobuf:"bytes,18,opt,name=note,proto3" json:"note,omitempty"`
-	// WHO WROTE THAT NOTE, AND WHEN (the-notes-are-one-per-writer) — the note's OWN writer, never the restock's last edit:
-	// set at the raise (the note is written then, empty or not), and by an edit or a note set that CHANGES the note; an
-	// edit that changes only a line, the resi or the money leaves them. A user_service id (0 = not recorded), unix
-	// seconds (0 = not recorded), and whether that writer was Root or the System Administrator acting from outside the
-	// team (an-override-shows-a-platform-badge). 0 / 0 / false on a restock whose note was last written before they were
-	// kept (00050): nothing is invented for it — the screen says it falls back to the restock's last raise or edit.
-	NoteByUserId     uint64 `protobuf:"varint,44,opt,name=note_by_user_id,json=noteByUserId,proto3" json:"note_by_user_id,omitempty"`
-	NoteAtUnix       int64  `protobuf:"varint,45,opt,name=note_at_unix,json=noteAtUnix,proto3" json:"note_at_unix,omitempty"`
-	NoteByIsOverride bool   `protobuf:"varint,46,opt,name=note_by_is_override,json=noteByIsOverride,proto3" json:"note_by_is_override,omitempty"`
-	// THE RECEIVING WAREHOUSE'S OWN NOTE on the restock as a whole (the-warehouse-writes-its-own-note) — its one writer is
-	// the warehouse (three-notes-one-writer-each, the-notes-are-one-per-writer); the selling team reads it. "" = none.
-	WarehouseNote string `protobuf:"bytes,48,opt,name=warehouse_note,json=warehouseNote,proto3" json:"warehouse_note,omitempty"`
-	// WHO WROTE IT, AND WHEN — stamped by RestockRequestWarehouseNoteSet when it CHANGES the note, never by anything else:
-	// a user_service id (0 = never written), unix seconds (0 = never written), and whether that writer was Root or the
-	// System Administrator acting from outside the warehouse (an-override-shows-a-platform-badge).
-	WarehouseNoteByUserId     uint64 `protobuf:"varint,49,opt,name=warehouse_note_by_user_id,json=warehouseNoteByUserId,proto3" json:"warehouse_note_by_user_id,omitempty"`
-	WarehouseNoteAtUnix       int64  `protobuf:"varint,50,opt,name=warehouse_note_at_unix,json=warehouseNoteAtUnix,proto3" json:"warehouse_note_at_unix,omitempty"`
-	WarehouseNoteByIsOverride bool   `protobuf:"varint,51,opt,name=warehouse_note_by_is_override,json=warehouseNoteByIsOverride,proto3" json:"warehouse_note_by_is_override,omitempty"`
 	// The inventory transaction the accept made; 0 until accepted.
 	TransactionId uint64 `protobuf:"varint,32,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
 	// Who did what, and when — user_service ids, 0 = not yet or not recorded; unix seconds, 0 = not yet.
@@ -1553,62 +1587,6 @@ func (x *RestockRequest) GetWarehouseAdditionalCostFile() string {
 	return ""
 }
 
-func (x *RestockRequest) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-func (x *RestockRequest) GetNoteByUserId() uint64 {
-	if x != nil {
-		return x.NoteByUserId
-	}
-	return 0
-}
-
-func (x *RestockRequest) GetNoteAtUnix() int64 {
-	if x != nil {
-		return x.NoteAtUnix
-	}
-	return 0
-}
-
-func (x *RestockRequest) GetNoteByIsOverride() bool {
-	if x != nil {
-		return x.NoteByIsOverride
-	}
-	return false
-}
-
-func (x *RestockRequest) GetWarehouseNote() string {
-	if x != nil {
-		return x.WarehouseNote
-	}
-	return ""
-}
-
-func (x *RestockRequest) GetWarehouseNoteByUserId() uint64 {
-	if x != nil {
-		return x.WarehouseNoteByUserId
-	}
-	return 0
-}
-
-func (x *RestockRequest) GetWarehouseNoteAtUnix() int64 {
-	if x != nil {
-		return x.WarehouseNoteAtUnix
-	}
-	return 0
-}
-
-func (x *RestockRequest) GetWarehouseNoteByIsOverride() bool {
-	if x != nil {
-		return x.WarehouseNoteByIsOverride
-	}
-	return false
-}
-
 func (x *RestockRequest) GetTransactionId() uint64 {
 	if x != nil {
 		return x.TransactionId
@@ -1769,8 +1747,10 @@ type RestockRequestCreateRequest struct {
 	// REQUIRED — every restock names the account that paid (a-restock-must-name-the-account-that-paid).
 	FinanceAccountId uint64 `protobuf:"varint,16,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	// Zero is legitimate (free shipping).
-	ShipmentCost  float64 `protobuf:"fixed64,13,opt,name=shipment_cost,json=shipmentCost,proto3" json:"shipment_cost,omitempty"`
-	Note          string  `protobuf:"bytes,15,opt,name=note,proto3" json:"note,omitempty"`
+	ShipmentCost float64 `protobuf:"fixed64,13,opt,name=shipment_cost,json=shipmentCost,proto3" json:"shipment_cost,omitempty"`
+	// The raise's note: a non-empty one (trimmed) is the restock's FIRST timeline note — the selling team's, by the raiser,
+	// at the raise (a-restocks-notes-are-a-timeline-added-to-never-edited). Blank adds none.
+	Note          string `protobuf:"bytes,15,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4122,7 +4102,6 @@ type RestockRequestUpdateRequest struct {
 	// accounts stores 0 — so the rule is the handler's, not a field constraint that would lock such a restock's lines.
 	FinanceAccountId uint64  `protobuf:"varint,13,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	ShipmentCost     float64 `protobuf:"fixed64,9,opt,name=shipment_cost,json=shipmentCost,proto3" json:"shipment_cost,omitempty"`
-	Note             string  `protobuf:"bytes,11,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -4225,13 +4204,6 @@ func (x *RestockRequestUpdateRequest) GetShipmentCost() float64 {
 		return x.ShipmentCost
 	}
 	return 0
-}
-
-func (x *RestockRequestUpdateRequest) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
 }
 
 type RestockRequestUpdateResponse struct {
@@ -5500,20 +5472,13 @@ func (x *RestockReceivedCountCorrectResponse) GetRequest() *RestockRequest {
 	return nil
 }
 
-// THE SELLING TEAM'S NOTE, ALONE, IN ANY STATUS (owner: "catatan bisa diedit kapanpun", the-note-is-edited-in-any-status).
-// Its one writer is the selling team (three-notes-one-writer-each), so the roles are RestockRequestUpdate's and the scope
-// is the RAISING team: another team's restock — the receiving warehouse's included — reads NotFound. Every status takes
-// it: ongoing, arrived, accepted, lost and cancelled. Only `note` changes; the rest of the restock, its lines and its
-// money stay as stored, so no money event is sent. A note equal to the stored one changes nothing and writes nothing.
-// A changed one stamps the note's writer and time (RestockRequest.note_by_user_id / note_at_unix) and writes an edit's
-// row on the trail — the status unchanged — with ONE change under it, the note before and after
-// (edits-are-in-the-same-trail).
+// RestockRequestNoteSet and RestockRequestWarehouseNoteSet — DELETED (a-restocks-notes-are-a-timeline-added-to-never-edited,
+// backlog #218). They overwrote the restock's one selling note and its one warehouse note; a restock's notes are now a
+// timeline, added to and never edited (RestockRequestNoteAdd, RestockRequestNoteList below). Protobuf cannot reserve a
+// service method or a message NAME, so the four messages stay as empty tombstones: their names cannot be defined again,
+// and every field number and name they had is reserved.
 type RestockRequestNoteSetRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	TeamId    uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	RequestId uint64                 `protobuf:"varint,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// The whole note as it should now read — the same limit as the raise and the edit; empty clears it.
-	Note          string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5548,30 +5513,8 @@ func (*RestockRequestNoteSetRequest) Descriptor() ([]byte, []int) {
 	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{63}
 }
 
-func (x *RestockRequestNoteSetRequest) GetTeamId() uint64 {
-	if x != nil {
-		return x.TeamId
-	}
-	return 0
-}
-
-func (x *RestockRequestNoteSetRequest) GetRequestId() uint64 {
-	if x != nil {
-		return x.RequestId
-	}
-	return 0
-}
-
-func (x *RestockRequestNoteSetRequest) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
 type RestockRequestNoteSetResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Request       *RestockRequest        `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5606,32 +5549,8 @@ func (*RestockRequestNoteSetResponse) Descriptor() ([]byte, []int) {
 	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{64}
 }
 
-func (x *RestockRequestNoteSetResponse) GetRequest() *RestockRequest {
-	if x != nil {
-		return x.Request
-	}
-	return nil
-}
-
-// THE RECEIVING WAREHOUSE'S OWN NOTE (the-warehouse-writes-its-own-note: *"bisa mengubah catatan warehouse"*). Its one
-// writer is the warehouse (three-notes-one-writer-each, the-notes-are-one-per-writer), so the roles are the warehouse's —
-// any member, as signing for the box is — and the scope is the RECEIVING warehouse: another team's restock, the raising
-// selling team's included, reads NotFound. A SEPARATE request from RestockRequestNoteSet because the ACL lives on the
-// message: the two notes have different writers and different scopes.
-//
-// FROM WHICH STATUS the warehouse may write it is NOT decided (the owner: *"aku tidak punya hak untuk memutuskannya"*,
-// the-notes-are-one-per-writer) — so no status is refused here: the warehouse's restock page offers its Ubah in every
-// status, and this takes it in every status. Only `warehouse_note` changes; nothing else of the restock moves and no
-// money event is sent. A note equal to the stored one changes nothing and writes nothing. A changed one stamps its writer
-// and time (RestockRequest.warehouse_note_by_user_id / warehouse_note_at_unix) and writes an edit's row on the trail — the
-// status unchanged — with ONE change under it, RESTOCK_LOG_CHANGE_FIELD_WAREHOUSE_NOTE before and after.
 type RestockRequestWarehouseNoteSetRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The receiving warehouse — must be the restock's.
-	TeamId    uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	RequestId uint64 `protobuf:"varint,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// The whole note as it should now read — the selling note's limit (both are edited by one editor); empty clears it.
-	Note          string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5666,30 +5585,8 @@ func (*RestockRequestWarehouseNoteSetRequest) Descriptor() ([]byte, []int) {
 	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{65}
 }
 
-func (x *RestockRequestWarehouseNoteSetRequest) GetTeamId() uint64 {
-	if x != nil {
-		return x.TeamId
-	}
-	return 0
-}
-
-func (x *RestockRequestWarehouseNoteSetRequest) GetRequestId() uint64 {
-	if x != nil {
-		return x.RequestId
-	}
-	return 0
-}
-
-func (x *RestockRequestWarehouseNoteSetRequest) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
 type RestockRequestWarehouseNoteSetResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Request       *RestockRequest        `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5724,9 +5621,341 @@ func (*RestockRequestWarehouseNoteSetResponse) Descriptor() ([]byte, []int) {
 	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{66}
 }
 
-func (x *RestockRequestWarehouseNoteSetResponse) GetRequest() *RestockRequest {
+// ONE note on a restock — a row of `restock_notes` (inventory 00068), added once and never edited or removed by anyone,
+// Root included.
+type RestockNote struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The note's own id — the order the notes were added in; the timeline reads it newest first.
+	Id uint64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The restock it is on.
+	RequestId uint64 `protobuf:"varint,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Which of the restock's two teams wrote it.
+	Side RestockNoteSide `protobuf:"varint,3,opt,name=side,proto3,enum=warehouse.inventory.v1.RestockNoteSide" json:"side,omitempty"`
+	// The words, as added — never empty, at most 1000 characters.
+	Note string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	// Who added it — an opaque user_service id, resolved to a name at read time; 0 = not recorded (a note written before
+	// its writer was kept, inventory 00050).
+	CreatedByUserId uint64 `protobuf:"varint,5,opt,name=created_by_user_id,json=createdByUserId,proto3" json:"created_by_user_id,omitempty"`
+	// The writer was Root or the System Administrator acting in a team they hold no role in
+	// (an-override-is-stamped-in-every-service) — the screen shows the shared *by Root team* badge
+	// (an-override-shows-a-platform-badge).
+	IsOverride bool `protobuf:"varint,6,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	// When it was added, unix seconds.
+	CreatedAtUnix int64 `protobuf:"varint,7,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockNote) Reset() {
+	*x = RestockNote{}
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockNote) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockNote) ProtoMessage() {}
+
+func (x *RestockNote) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[67]
 	if x != nil {
-		return x.Request
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockNote.ProtoReflect.Descriptor instead.
+func (*RestockNote) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *RestockNote) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *RestockNote) GetRequestId() uint64 {
+	if x != nil {
+		return x.RequestId
+	}
+	return 0
+}
+
+func (x *RestockNote) GetSide() RestockNoteSide {
+	if x != nil {
+		return x.Side
+	}
+	return RestockNoteSide_RESTOCK_NOTE_SIDE_UNSPECIFIED
+}
+
+func (x *RestockNote) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *RestockNote) GetCreatedByUserId() uint64 {
+	if x != nil {
+		return x.CreatedByUserId
+	}
+	return 0
+}
+
+func (x *RestockNote) GetIsOverride() bool {
+	if x != nil {
+		return x.IsOverride
+	}
+	return false
+}
+
+func (x *RestockNote) GetCreatedAtUnix() int64 {
+	if x != nil {
+		return x.CreatedAtUnix
+	}
+	return 0
+}
+
+// ADD ONE NOTE to a restock (a-restocks-notes-are-a-timeline-added-to-never-edited). The roles are the raising selling
+// team's writers (Owner, Admin, CS — RestockRequestUpdate's) and the receiving warehouse's members (Owner, Admin, Staff),
+// Root and the Administrator as an override — the roles of the two one-note writes it replaced. The SIDE is decided by
+// which of the restock's two teams `team_id` is — the raising team writes *selling*, the receiving warehouse *warehouse*;
+// any other team reads NotFound. Every status takes it, cancelled and lost included: from which status
+// the warehouse may write stays undecided, so nothing refuses one. The server trims the note; an empty or blank one is
+// INVALID_ARGUMENT. Nothing else of the restock moves, no money event is sent and no trail row is written.
+type RestockRequestNoteAddRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The team the note is written from — the restock's raising selling team or its receiving warehouse.
+	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// The restock the note goes on.
+	RequestId uint64 `protobuf:"varint,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// The note — the raise's limit. Trimmed by the server; empty or blank is refused.
+	Note          string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockRequestNoteAddRequest) Reset() {
+	*x = RestockRequestNoteAddRequest{}
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockRequestNoteAddRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockRequestNoteAddRequest) ProtoMessage() {}
+
+func (x *RestockRequestNoteAddRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockRequestNoteAddRequest.ProtoReflect.Descriptor instead.
+func (*RestockRequestNoteAddRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *RestockRequestNoteAddRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *RestockRequestNoteAddRequest) GetRequestId() uint64 {
+	if x != nil {
+		return x.RequestId
+	}
+	return 0
+}
+
+func (x *RestockRequestNoteAddRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type RestockRequestNoteAddResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The note as stored — its id, side, writer and time.
+	Note          *RestockNote `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockRequestNoteAddResponse) Reset() {
+	*x = RestockRequestNoteAddResponse{}
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockRequestNoteAddResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockRequestNoteAddResponse) ProtoMessage() {}
+
+func (x *RestockRequestNoteAddResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockRequestNoteAddResponse.ProtoReflect.Descriptor instead.
+func (*RestockRequestNoteAddResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *RestockRequestNoteAddResponse) GetNote() *RestockNote {
+	if x != nil {
+		return x.Note
+	}
+	return nil
+}
+
+// A RESTOCK'S NOTES, the last added on top (id DESC), a page at a time (HARD RULE 9: a restock's notes grow without
+// bound). Whoever reads the restock reads its notes — RestockRequestDetail's policy and its two-sided scope: the raising
+// team or the receiving warehouse; any other team reads NotFound. Both teams read both sides' notes.
+type RestockRequestNoteListRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The team reading — the restock's raising selling team or its receiving warehouse.
+	TeamId uint64 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// The restock whose notes are read.
+	RequestId uint64 `protobuf:"varint,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// The page — RestockRequestList's cursor.
+	Page          *v1.CommonPagination `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockRequestNoteListRequest) Reset() {
+	*x = RestockRequestNoteListRequest{}
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockRequestNoteListRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockRequestNoteListRequest) ProtoMessage() {}
+
+func (x *RestockRequestNoteListRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockRequestNoteListRequest.ProtoReflect.Descriptor instead.
+func (*RestockRequestNoteListRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *RestockRequestNoteListRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *RestockRequestNoteListRequest) GetRequestId() uint64 {
+	if x != nil {
+		return x.RequestId
+	}
+	return 0
+}
+
+func (x *RestockRequestNoteListRequest) GetPage() *v1.CommonPagination {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type RestockRequestNoteListResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// This page of the restock's notes, newest first.
+	Notes []*RestockNote `protobuf:"bytes,1,rep,name=notes,proto3" json:"notes,omitempty"`
+	// Where the page sits among all the restock's notes.
+	PageInfo      *v1.PageInfo `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockRequestNoteListResponse) Reset() {
+	*x = RestockRequestNoteListResponse{}
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockRequestNoteListResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockRequestNoteListResponse) ProtoMessage() {}
+
+func (x *RestockRequestNoteListResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockRequestNoteListResponse.ProtoReflect.Descriptor instead.
+func (*RestockRequestNoteListResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *RestockRequestNoteListResponse) GetNotes() []*RestockNote {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
+func (x *RestockRequestNoteListResponse) GetPageInfo() *v1.PageInfo {
+	if x != nil {
+		return x.PageInfo
 	}
 	return nil
 }
@@ -5741,7 +5970,7 @@ type RestockRequestSettleResponse struct {
 
 func (x *RestockRequestSettleResponse) Reset() {
 	*x = RestockRequestSettleResponse{}
-	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[67]
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5753,7 +5982,7 @@ func (x *RestockRequestSettleResponse) String() string {
 func (*RestockRequestSettleResponse) ProtoMessage() {}
 
 func (x *RestockRequestSettleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[67]
+	mi := &file_warehouse_inventory_v1_restock_request_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5766,7 +5995,7 @@ func (x *RestockRequestSettleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockRequestSettleResponse.ProtoReflect.Descriptor instead.
 func (*RestockRequestSettleResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{67}
+	return file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *RestockRequestSettleResponse) GetRequest() *RestockRequest {
@@ -5840,7 +6069,7 @@ const file_warehouse_inventory_v1_restock_request_proto_rawDesc = "" +
 	"product_id\x18\x02 \x01(\x04R\tproductId\x12!\n" +
 	"\fproduct_name\x18\x03 \x01(\tR\vproductName\x12\x16\n" +
 	"\x06before\x18\x04 \x01(\tR\x06before\x12\x14\n" +
-	"\x05after\x18\x05 \x01(\tR\x05after\"\xe5\x12\n" +
+	"\x05after\x18\x05 \x01(\tR\x05after\"\xcd\x11\n" +
 	"\x0eRestockRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12,\n" +
 	"\x12requesting_team_id\x18\x02 \x01(\x04R\x10requestingTeamId\x12!\n" +
@@ -5861,16 +6090,7 @@ const file_warehouse_inventory_v1_restock_request_proto_rawDesc = "" +
 	"\x05total\x18\x1f \x01(\x01R\x05total\x12:\n" +
 	"\x19warehouse_additional_cost\x18& \x01(\x01R\x17warehouseAdditionalCost\x12C\n" +
 	"\x1ewarehouse_additional_cost_note\x18' \x01(\tR\x1bwarehouseAdditionalCostNote\x12C\n" +
-	"\x1ewarehouse_additional_cost_file\x18/ \x01(\tR\x1bwarehouseAdditionalCostFile\x12\x12\n" +
-	"\x04note\x18\x12 \x01(\tR\x04note\x12%\n" +
-	"\x0fnote_by_user_id\x18, \x01(\x04R\fnoteByUserId\x12 \n" +
-	"\fnote_at_unix\x18- \x01(\x03R\n" +
-	"noteAtUnix\x12-\n" +
-	"\x13note_by_is_override\x18. \x01(\bR\x10noteByIsOverride\x12%\n" +
-	"\x0ewarehouse_note\x180 \x01(\tR\rwarehouseNote\x128\n" +
-	"\x19warehouse_note_by_user_id\x181 \x01(\x04R\x15warehouseNoteByUserId\x123\n" +
-	"\x16warehouse_note_at_unix\x182 \x01(\x03R\x13warehouseNoteAtUnix\x12@\n" +
-	"\x1dwarehouse_note_by_is_override\x183 \x01(\bR\x19warehouseNoteByIsOverride\x12%\n" +
+	"\x1ewarehouse_additional_cost_file\x18/ \x01(\tR\x1bwarehouseAdditionalCostFile\x12%\n" +
 	"\x0etransaction_id\x18  \x01(\x04R\rtransactionId\x12+\n" +
 	"\x12created_by_user_id\x18\x14 \x01(\x04R\x0fcreatedByUserId\x12+\n" +
 	"\x12arrived_by_user_id\x18# \x01(\x04R\x0farrivedByUserId\x12-\n" +
@@ -5892,9 +6112,9 @@ const file_warehouse_inventory_v1_restock_request_proto_rawDesc = "" +
 	"\x10resolution_count\x186 \x01(\rR\x0fresolutionCount\x12&\n" +
 	"\x0fsettled_at_unix\x187 \x01(\x03R\rsettledAtUnix\x12+\n" +
 	"\x12settled_by_user_id\x188 \x01(\x04R\x0fsettledByUserId\x123\n" +
-	"\x16settled_by_is_override\x189 \x01(\bR\x13settledByIsOverrideJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\f\x10\rJ\x04\b\x0e\x10\x0fJ\x04\b\x13\x10\x14J\x04\b\x19\x10\x1aJ\x04\b\x1a\x10\x1bR\n" +
+	"\x16settled_by_is_override\x189 \x01(\bR\x13settledByIsOverrideJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\f\x10\rJ\x04\b\x0e\x10\x0fJ\x04\b\x13\x10\x14J\x04\b\x19\x10\x1aJ\x04\b\x1a\x10\x1bJ\x04\b\x12\x10\x13J\x04\b,\x10-J\x04\b-\x10.J\x04\b.\x10/J\x04\b0\x101J\x04\b1\x102J\x04\b2\x103J\x04\b3\x104R\n" +
 	"product_idR\x03skuR\x04nameR\bquantityR\rshipping_codeR\border_idR\vsupplier_idR\x10cod_shipping_feeR\x06eventsR\n" +
-	"cost_lines\"\xf9\x04\n" +
+	"cost_linesR\x04noteR\x0fnote_by_user_idR\fnote_at_unixR\x13note_by_is_overrideR\x0ewarehouse_noteR\x19warehouse_note_by_user_idR\x16warehouse_note_at_unixR\x1dwarehouse_note_by_is_override\"\xf9\x04\n" +
 	"\x1bRestockRequestCreateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12*\n" +
 	"\fwarehouse_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\vwarehouseId\x12J\n" +
@@ -6077,7 +6297,7 @@ const file_warehouse_inventory_v1_restock_request_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x12M\n" +
-	"\x05value\x18\x02 \x01(\v27.warehouse.inventory.v1.RestockRequestByIdsResponseListR\x05value:\x028\x01\"\xd5\x04\n" +
+	"\x05value\x18\x02 \x01(\v27.warehouse.inventory.v1.RestockRequestByIdsResponseListR\x05value:\x028\x01\"\xc3\x04\n" +
 	"\x1bRestockRequestUpdateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
@@ -6090,10 +6310,9 @@ const file_warehouse_inventory_v1_restock_request_proto_rawDesc = "" +
 	"shipmentId\x12-\n" +
 	"\x0einvoice_ref_id\x18\b \x01(\tB\a\xbaH\x04r\x02\x18dR\finvoiceRefId\x12,\n" +
 	"\x12finance_account_id\x18\r \x01(\x04R\x10financeAccountId\x125\n" +
-	"\rshipment_cost\x18\t \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\fshipmentCost\x12\x1c\n" +
-	"\x04note\x18\v \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\x04note:\v\x92\xb5\x18\a\n" +
+	"\rshipment_cost\x18\t \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\fshipmentCost:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05J\x04\b\x04\x10\x05J\x04\b\a\x10\bJ\x04\b\n" +
-	"\x10\vJ\x04\b\f\x10\rR\rshipping_codeR\vsupplier_idR\fpayment_type\"`\n" +
+	"\x10\vJ\x04\b\f\x10\rJ\x04\b\v\x10\fR\rshipping_codeR\vsupplier_idR\fpayment_typeR\x04note\"`\n" +
 	"\x1cRestockRequestUpdateResponse\x12@\n" +
 	"\arequest\x18\x01 \x01(\v2&.warehouse.inventory.v1.RestockRequestR\arequest\"\xe4\x02\n" +
 	"\x1bRestockRequestArriveRequest\x12$\n" +
@@ -6200,23 +6419,42 @@ const file_warehouse_inventory_v1_restock_request_proto_rawDesc = "" +
 	"\x92\xb5\x18\x06\n" +
 	"\x04\x01\x02\x06\t\"g\n" +
 	"#RestockReceivedCountCorrectResponse\x12@\n" +
-	"\arequest\x18\x01 \x01(\v2&.warehouse.inventory.v1.RestockRequestR\arequest\"\x97\x01\n" +
-	"\x1cRestockRequestNoteSetRequest\x12$\n" +
+	"\arequest\x18\x01 \x01(\v2&.warehouse.inventory.v1.RestockRequestR\arequest\"K\n" +
+	"\x1cRestockRequestNoteSetRequestJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03J\x04\b\x03\x10\x04R\ateam_idR\n" +
+	"request_idR\x04note\".\n" +
+	"\x1dRestockRequestNoteSetResponseJ\x04\b\x01\x10\x02R\arequest\"T\n" +
+	"%RestockRequestWarehouseNoteSetRequestJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03J\x04\b\x03\x10\x04R\ateam_idR\n" +
+	"request_idR\x04note\"7\n" +
+	"&RestockRequestWarehouseNoteSetResponseJ\x04\b\x01\x10\x02R\arequest\"\x83\x02\n" +
+	"\vRestockNote\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\x04R\trequestId\x12;\n" +
+	"\x04side\x18\x03 \x01(\x0e2'.warehouse.inventory.v1.RestockNoteSideR\x04side\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\x12+\n" +
+	"\x12created_by_user_id\x18\x05 \x01(\x04R\x0fcreatedByUserId\x12\x1f\n" +
+	"\vis_override\x18\x06 \x01(\bR\n" +
+	"isOverride\x12&\n" +
+	"\x0fcreated_at_unix\x18\a \x01(\x03R\rcreatedAtUnix\"\x9a\x01\n" +
+	"\x1cRestockRequestNoteAddRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
 	"request_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\trequestId\x12\x1c\n" +
-	"\x04note\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\x04note:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x03\x04\x05\"a\n" +
-	"\x1dRestockRequestNoteSetResponse\x12@\n" +
-	"\arequest\x18\x01 \x01(\v2&.warehouse.inventory.v1.RestockRequestR\arequest\"\xa0\x01\n" +
-	"%RestockRequestWarehouseNoteSetRequest\x12$\n" +
+	"\x04note\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\x04note:\x0e\x92\xb5\x18\n" +
+	"\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"X\n" +
+	"\x1dRestockRequestNoteAddResponse\x127\n" +
+	"\x04note\x18\x01 \x01(\v2#.warehouse.inventory.v1.RestockNoteR\x04note\"\xc0\x01\n" +
+	"\x1dRestockRequestNoteListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
-	"request_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\trequestId\x12\x1c\n" +
-	"\x04note\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\x04note:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x06\t\b\"j\n" +
-	"&RestockRequestWarehouseNoteSetResponse\x12@\n" +
-	"\arequest\x18\x01 \x01(\v2&.warehouse.inventory.v1.RestockRequestR\arequest\"`\n" +
+	"request_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\trequestId\x12A\n" +
+	"\x04page\x18\x03 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\x0e\x92\xb5\x18\n" +
+	"\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"\x97\x01\n" +
+	"\x1eRestockRequestNoteListResponse\x129\n" +
+	"\x05notes\x18\x01 \x03(\v2#.warehouse.inventory.v1.RestockNoteR\x05notes\x12:\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"`\n" +
 	"\x1cRestockRequestSettleResponse\x12@\n" +
 	"\arequest\x18\x01 \x01(\v2&.warehouse.inventory.v1.RestockRequestR\arequest*\xf2\x01\n" +
 	"\x14RestockRequestStatus\x12&\n" +
@@ -6290,7 +6528,11 @@ const file_warehouse_inventory_v1_restock_request_proto_rawDesc = "" +
 	"\x1bRestockRequestByIdsDataType\x120\n" +
 	",RESTOCK_REQUEST_BY_IDS_DATA_TYPE_UNSPECIFIED\x10\x00\x124\n" +
 	"0RESTOCK_REQUEST_BY_IDS_DATA_TYPE_RESTOCK_REQUEST\x10\x01\x12+\n" +
-	"'RESTOCK_REQUEST_BY_IDS_DATA_TYPE_LABELS\x10\x022\xe7!\n" +
+	"'RESTOCK_REQUEST_BY_IDS_DATA_TYPE_LABELS\x10\x02*t\n" +
+	"\x0fRestockNoteSide\x12!\n" +
+	"\x1dRESTOCK_NOTE_SIDE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19RESTOCK_NOTE_SIDE_SELLING\x10\x01\x12\x1f\n" +
+	"\x1bRESTOCK_NOTE_SIDE_WAREHOUSE\x10\x022\xd4!\n" +
 	"\x15RestockRequestService\x12\x81\x01\n" +
 	"\x14RestockRequestCreate\x123.warehouse.inventory.v1.RestockRequestCreateRequest\x1a4.warehouse.inventory.v1.RestockRequestCreateResponse\x12\x80\x01\n" +
 	"\x12RestockRequestList\x121.warehouse.inventory.v1.RestockRequestListRequest\x1a2.warehouse.inventory.v1.RestockRequestListResponse\"\x03\x90\x02\x01\x12z\n" +
@@ -6310,8 +6552,8 @@ const file_warehouse_inventory_v1_restock_request_proto_rawDesc = "" +
 	"\x13RestockReceiptPhoto\x122.warehouse.inventory.v1.RestockReceiptPhotoRequest\x1a3.warehouse.inventory.v1.RestockReceiptPhotoResponse\"\x03\x90\x02\x01\x12}\n" +
 	"\x11RestockDoorPhotos\x120.warehouse.inventory.v1.RestockDoorPhotosRequest\x1a1.warehouse.inventory.v1.RestockDoorPhotosResponse\"\x03\x90\x02\x01\x12\x96\x01\n" +
 	"\x1bRestockReceivedCountCorrect\x12:.warehouse.inventory.v1.RestockReceivedCountCorrectRequest\x1a;.warehouse.inventory.v1.RestockReceivedCountCorrectResponse\x12\x84\x01\n" +
-	"\x15RestockRequestNoteSet\x124.warehouse.inventory.v1.RestockRequestNoteSetRequest\x1a5.warehouse.inventory.v1.RestockRequestNoteSetResponse\x12\x9f\x01\n" +
-	"\x1eRestockRequestWarehouseNoteSet\x12=.warehouse.inventory.v1.RestockRequestWarehouseNoteSetRequest\x1a>.warehouse.inventory.v1.RestockRequestWarehouseNoteSetResponse\x12t\n" +
+	"\x15RestockRequestNoteAdd\x124.warehouse.inventory.v1.RestockRequestNoteAddRequest\x1a5.warehouse.inventory.v1.RestockRequestNoteAddResponse\x12\x8c\x01\n" +
+	"\x16RestockRequestNoteList\x125.warehouse.inventory.v1.RestockRequestNoteListRequest\x1a6.warehouse.inventory.v1.RestockRequestNoteListResponse\"\x03\x90\x02\x01\x12t\n" +
 	"\x0eRestockTagList\x12-.warehouse.inventory.v1.RestockTagListRequest\x1a..warehouse.inventory.v1.RestockTagListResponse\"\x03\x90\x02\x01\x12\x86\x01\n" +
 	"\x14RestockTagManageList\x123.warehouse.inventory.v1.RestockTagManageListRequest\x1a4.warehouse.inventory.v1.RestockTagManageListResponse\"\x03\x90\x02\x01\x12u\n" +
 	"\x10RestockTagCreate\x12/.warehouse.inventory.v1.RestockTagCreateRequest\x1a0.warehouse.inventory.v1.RestockTagCreateResponse\x12\x87\x01\n" +
@@ -6337,8 +6579,8 @@ func file_warehouse_inventory_v1_restock_request_proto_rawDescGZIP() []byte {
 	return file_warehouse_inventory_v1_restock_request_proto_rawDescData
 }
 
-var file_warehouse_inventory_v1_restock_request_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
-var file_warehouse_inventory_v1_restock_request_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
+var file_warehouse_inventory_v1_restock_request_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
+var file_warehouse_inventory_v1_restock_request_proto_msgTypes = make([]protoimpl.MessageInfo, 76)
 var file_warehouse_inventory_v1_restock_request_proto_goTypes = []any{
 	(RestockRequestStatus)(0),                      // 0: warehouse.inventory.v1.RestockRequestStatus
 	(RestockPaymentType)(0),                        // 1: warehouse.inventory.v1.RestockPaymentType
@@ -6352,259 +6594,268 @@ var file_warehouse_inventory_v1_restock_request_proto_goTypes = []any{
 	(RestockActorListDataType)(0),                  // 9: warehouse.inventory.v1.RestockActorListDataType
 	(RestockActorSort)(0),                          // 10: warehouse.inventory.v1.RestockActorSort
 	(RestockRequestByIdsDataType)(0),               // 11: warehouse.inventory.v1.RestockRequestByIdsDataType
-	(*RestockProblemItem)(nil),                     // 12: warehouse.inventory.v1.RestockProblemItem
-	(*RestockPlacement)(nil),                       // 13: warehouse.inventory.v1.RestockPlacement
-	(*RestockRequestItem)(nil),                     // 14: warehouse.inventory.v1.RestockRequestItem
-	(*RestockLog)(nil),                             // 15: warehouse.inventory.v1.RestockLog
-	(*RestockLogChange)(nil),                       // 16: warehouse.inventory.v1.RestockLogChange
-	(*RestockRequest)(nil),                         // 17: warehouse.inventory.v1.RestockRequest
-	(*RestockRequestCreateRequest)(nil),            // 18: warehouse.inventory.v1.RestockRequestCreateRequest
-	(*RestockRequestCreateResponse)(nil),           // 19: warehouse.inventory.v1.RestockRequestCreateResponse
-	(*RestockReferenceHeld)(nil),                   // 20: warehouse.inventory.v1.RestockReferenceHeld
-	(*RestockReferenceInUse)(nil),                  // 21: warehouse.inventory.v1.RestockReferenceInUse
-	(*RestockRequestListRequest)(nil),              // 22: warehouse.inventory.v1.RestockRequestListRequest
-	(*RestockRequestListFilter)(nil),               // 23: warehouse.inventory.v1.RestockRequestListFilter
-	(*RestockRequestMapItem)(nil),                  // 24: warehouse.inventory.v1.RestockRequestMapItem
-	(*RestockRequestListResponseItem)(nil),         // 25: warehouse.inventory.v1.RestockRequestListResponseItem
-	(*RestockRequestListResponse)(nil),             // 26: warehouse.inventory.v1.RestockRequestListResponse
-	(*RestockRequestDetailRequest)(nil),            // 27: warehouse.inventory.v1.RestockRequestDetailRequest
-	(*RestockRequestDetailResponse)(nil),           // 28: warehouse.inventory.v1.RestockRequestDetailResponse
-	(*RestockActorListFilter)(nil),                 // 29: warehouse.inventory.v1.RestockActorListFilter
-	(*RestockActorListFilterSort)(nil),             // 30: warehouse.inventory.v1.RestockActorListFilterSort
-	(*RestockActorListRequest)(nil),                // 31: warehouse.inventory.v1.RestockActorListRequest
-	(*RestockActorItem)(nil),                       // 32: warehouse.inventory.v1.RestockActorItem
-	(*RestockActorMapItem)(nil),                    // 33: warehouse.inventory.v1.RestockActorMapItem
-	(*RestockActorListResponseItem)(nil),           // 34: warehouse.inventory.v1.RestockActorListResponseItem
-	(*RestockActorListResponse)(nil),               // 35: warehouse.inventory.v1.RestockActorListResponse
-	(*RestockInboundPreview)(nil),                  // 36: warehouse.inventory.v1.RestockInboundPreview
-	(*RestockInboundStatFilter)(nil),               // 37: warehouse.inventory.v1.RestockInboundStatFilter
-	(*RestockInboundStatRequest)(nil),              // 38: warehouse.inventory.v1.RestockInboundStatRequest
-	(*RestockInboundStatResponse)(nil),             // 39: warehouse.inventory.v1.RestockInboundStatResponse
-	(*RestockCodPaidStatRequest)(nil),              // 40: warehouse.inventory.v1.RestockCodPaidStatRequest
-	(*RestockCodPaidStatResponse)(nil),             // 41: warehouse.inventory.v1.RestockCodPaidStatResponse
-	(*RestockSellingStatRequest)(nil),              // 42: warehouse.inventory.v1.RestockSellingStatRequest
-	(*RestockSellingPile)(nil),                     // 43: warehouse.inventory.v1.RestockSellingPile
-	(*RestockSellingAccount)(nil),                  // 44: warehouse.inventory.v1.RestockSellingAccount
-	(*RestockSellingStatResponse)(nil),             // 45: warehouse.inventory.v1.RestockSellingStatResponse
-	(*RestockRequestExportRequest)(nil),            // 46: warehouse.inventory.v1.RestockRequestExportRequest
-	(*RestockRequestExportResponse)(nil),           // 47: warehouse.inventory.v1.RestockRequestExportResponse
-	(*RestockRequestByIdsRequest)(nil),             // 48: warehouse.inventory.v1.RestockRequestByIdsRequest
-	(*RestockRequestByIdsFilter)(nil),              // 49: warehouse.inventory.v1.RestockRequestByIdsFilter
-	(*RestockLabelSet)(nil),                        // 50: warehouse.inventory.v1.RestockLabelSet
-	(*RestockRequestByIdsResponseItem)(nil),        // 51: warehouse.inventory.v1.RestockRequestByIdsResponseItem
-	(*RestockRequestByIdsResponseList)(nil),        // 52: warehouse.inventory.v1.RestockRequestByIdsResponseList
-	(*RestockRequestByIdsResponse)(nil),            // 53: warehouse.inventory.v1.RestockRequestByIdsResponse
-	(*RestockRequestUpdateRequest)(nil),            // 54: warehouse.inventory.v1.RestockRequestUpdateRequest
-	(*RestockRequestUpdateResponse)(nil),           // 55: warehouse.inventory.v1.RestockRequestUpdateResponse
-	(*RestockRequestArriveRequest)(nil),            // 56: warehouse.inventory.v1.RestockRequestArriveRequest
-	(*RestockRequestArriveResponse)(nil),           // 57: warehouse.inventory.v1.RestockRequestArriveResponse
-	(*RestockRequestAcceptRequest)(nil),            // 58: warehouse.inventory.v1.RestockRequestAcceptRequest
-	(*RestockRequestReceivedLine)(nil),             // 59: warehouse.inventory.v1.RestockRequestReceivedLine
-	(*RestockRequestAcceptResponse)(nil),           // 60: warehouse.inventory.v1.RestockRequestAcceptResponse
-	(*RestockRequestMarkLostRequest)(nil),          // 61: warehouse.inventory.v1.RestockRequestMarkLostRequest
-	(*RestockRequestMarkLostResponse)(nil),         // 62: warehouse.inventory.v1.RestockRequestMarkLostResponse
-	(*RestockRequestCancelRequest)(nil),            // 63: warehouse.inventory.v1.RestockRequestCancelRequest
-	(*RestockRequestCancelResponse)(nil),           // 64: warehouse.inventory.v1.RestockRequestCancelResponse
-	(*RestockRequestLabelsRequest)(nil),            // 65: warehouse.inventory.v1.RestockRequestLabelsRequest
-	(*RestockLabel)(nil),                           // 66: warehouse.inventory.v1.RestockLabel
-	(*RestockRequestLabelsResponse)(nil),           // 67: warehouse.inventory.v1.RestockRequestLabelsResponse
-	(*RestockReceiptPhotoRequest)(nil),             // 68: warehouse.inventory.v1.RestockReceiptPhotoRequest
-	(*RestockReceiptPhotoResponse)(nil),            // 69: warehouse.inventory.v1.RestockReceiptPhotoResponse
-	(*RestockDoorPhotosRequest)(nil),               // 70: warehouse.inventory.v1.RestockDoorPhotosRequest
-	(*RestockBrokenPhoto)(nil),                     // 71: warehouse.inventory.v1.RestockBrokenPhoto
-	(*RestockDoorPhotosResponse)(nil),              // 72: warehouse.inventory.v1.RestockDoorPhotosResponse
-	(*RestockReceivedCountCorrectRequest)(nil),     // 73: warehouse.inventory.v1.RestockReceivedCountCorrectRequest
-	(*RestockReceivedCountCorrectResponse)(nil),    // 74: warehouse.inventory.v1.RestockReceivedCountCorrectResponse
-	(*RestockRequestNoteSetRequest)(nil),           // 75: warehouse.inventory.v1.RestockRequestNoteSetRequest
-	(*RestockRequestNoteSetResponse)(nil),          // 76: warehouse.inventory.v1.RestockRequestNoteSetResponse
-	(*RestockRequestWarehouseNoteSetRequest)(nil),  // 77: warehouse.inventory.v1.RestockRequestWarehouseNoteSetRequest
-	(*RestockRequestWarehouseNoteSetResponse)(nil), // 78: warehouse.inventory.v1.RestockRequestWarehouseNoteSetResponse
-	(*RestockRequestSettleResponse)(nil),           // 79: warehouse.inventory.v1.RestockRequestSettleResponse
-	nil,                                            // 80: warehouse.inventory.v1.RestockRequestMapItem.MapDataEntry
-	nil,                                            // 81: warehouse.inventory.v1.RestockActorMapItem.MapDataEntry
-	nil,                                            // 82: warehouse.inventory.v1.RestockRequestByIdsResponse.ItemsEntry
-	(*ReceivedCountLineFacts)(nil),                 // 83: warehouse.inventory.v1.ReceivedCountLineFacts
-	(*ReceivedCountCorrection)(nil),                // 84: warehouse.inventory.v1.ReceivedCountCorrection
-	(*RestockTag)(nil),                             // 85: warehouse.inventory.v1.RestockTag
-	(*RestockResolution)(nil),                      // 86: warehouse.inventory.v1.RestockResolution
-	(*v1.CommonPagination)(nil),                    // 87: warehouse.common.v1.CommonPagination
-	(RestockSettledFilter)(0),                      // 88: warehouse.inventory.v1.RestockSettledFilter
-	(*v1.GeneralMapItem)(nil),                      // 89: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),                            // 90: warehouse.common.v1.PageInfo
-	(v1.CommonSortType)(0),                         // 91: warehouse.common.v1.CommonSortType
-	(*ReceivedCountLine)(nil),                      // 92: warehouse.inventory.v1.ReceivedCountLine
-	(*RestockTagListRequest)(nil),                  // 93: warehouse.inventory.v1.RestockTagListRequest
-	(*RestockTagManageListRequest)(nil),            // 94: warehouse.inventory.v1.RestockTagManageListRequest
-	(*RestockTagCreateRequest)(nil),                // 95: warehouse.inventory.v1.RestockTagCreateRequest
-	(*RestockTagSystemCreateRequest)(nil),          // 96: warehouse.inventory.v1.RestockTagSystemCreateRequest
-	(*RestockTagRenameRequest)(nil),                // 97: warehouse.inventory.v1.RestockTagRenameRequest
-	(*RestockTagDeleteRequest)(nil),                // 98: warehouse.inventory.v1.RestockTagDeleteRequest
-	(*RestockRequestTagAddRequest)(nil),            // 99: warehouse.inventory.v1.RestockRequestTagAddRequest
-	(*RestockRequestTagRemoveRequest)(nil),         // 100: warehouse.inventory.v1.RestockRequestTagRemoveRequest
-	(*RestockRequestSystemTagAddRequest)(nil),      // 101: warehouse.inventory.v1.RestockRequestSystemTagAddRequest
-	(*RestockRequestSystemTagRemoveRequest)(nil),   // 102: warehouse.inventory.v1.RestockRequestSystemTagRemoveRequest
-	(*RestockResolutionCreateRequest)(nil),         // 103: warehouse.inventory.v1.RestockResolutionCreateRequest
-	(*RestockRequestSettleRequest)(nil),            // 104: warehouse.inventory.v1.RestockRequestSettleRequest
-	(*RestockTagListResponse)(nil),                 // 105: warehouse.inventory.v1.RestockTagListResponse
-	(*RestockTagManageListResponse)(nil),           // 106: warehouse.inventory.v1.RestockTagManageListResponse
-	(*RestockTagCreateResponse)(nil),               // 107: warehouse.inventory.v1.RestockTagCreateResponse
-	(*RestockTagSystemCreateResponse)(nil),         // 108: warehouse.inventory.v1.RestockTagSystemCreateResponse
-	(*RestockTagRenameResponse)(nil),               // 109: warehouse.inventory.v1.RestockTagRenameResponse
-	(*RestockTagDeleteResponse)(nil),               // 110: warehouse.inventory.v1.RestockTagDeleteResponse
-	(*RestockRequestTagAddResponse)(nil),           // 111: warehouse.inventory.v1.RestockRequestTagAddResponse
-	(*RestockRequestTagRemoveResponse)(nil),        // 112: warehouse.inventory.v1.RestockRequestTagRemoveResponse
-	(*RestockRequestSystemTagAddResponse)(nil),     // 113: warehouse.inventory.v1.RestockRequestSystemTagAddResponse
-	(*RestockRequestSystemTagRemoveResponse)(nil),  // 114: warehouse.inventory.v1.RestockRequestSystemTagRemoveResponse
-	(*RestockResolutionCreateResponse)(nil),        // 115: warehouse.inventory.v1.RestockResolutionCreateResponse
+	(RestockNoteSide)(0),                           // 12: warehouse.inventory.v1.RestockNoteSide
+	(*RestockProblemItem)(nil),                     // 13: warehouse.inventory.v1.RestockProblemItem
+	(*RestockPlacement)(nil),                       // 14: warehouse.inventory.v1.RestockPlacement
+	(*RestockRequestItem)(nil),                     // 15: warehouse.inventory.v1.RestockRequestItem
+	(*RestockLog)(nil),                             // 16: warehouse.inventory.v1.RestockLog
+	(*RestockLogChange)(nil),                       // 17: warehouse.inventory.v1.RestockLogChange
+	(*RestockRequest)(nil),                         // 18: warehouse.inventory.v1.RestockRequest
+	(*RestockRequestCreateRequest)(nil),            // 19: warehouse.inventory.v1.RestockRequestCreateRequest
+	(*RestockRequestCreateResponse)(nil),           // 20: warehouse.inventory.v1.RestockRequestCreateResponse
+	(*RestockReferenceHeld)(nil),                   // 21: warehouse.inventory.v1.RestockReferenceHeld
+	(*RestockReferenceInUse)(nil),                  // 22: warehouse.inventory.v1.RestockReferenceInUse
+	(*RestockRequestListRequest)(nil),              // 23: warehouse.inventory.v1.RestockRequestListRequest
+	(*RestockRequestListFilter)(nil),               // 24: warehouse.inventory.v1.RestockRequestListFilter
+	(*RestockRequestMapItem)(nil),                  // 25: warehouse.inventory.v1.RestockRequestMapItem
+	(*RestockRequestListResponseItem)(nil),         // 26: warehouse.inventory.v1.RestockRequestListResponseItem
+	(*RestockRequestListResponse)(nil),             // 27: warehouse.inventory.v1.RestockRequestListResponse
+	(*RestockRequestDetailRequest)(nil),            // 28: warehouse.inventory.v1.RestockRequestDetailRequest
+	(*RestockRequestDetailResponse)(nil),           // 29: warehouse.inventory.v1.RestockRequestDetailResponse
+	(*RestockActorListFilter)(nil),                 // 30: warehouse.inventory.v1.RestockActorListFilter
+	(*RestockActorListFilterSort)(nil),             // 31: warehouse.inventory.v1.RestockActorListFilterSort
+	(*RestockActorListRequest)(nil),                // 32: warehouse.inventory.v1.RestockActorListRequest
+	(*RestockActorItem)(nil),                       // 33: warehouse.inventory.v1.RestockActorItem
+	(*RestockActorMapItem)(nil),                    // 34: warehouse.inventory.v1.RestockActorMapItem
+	(*RestockActorListResponseItem)(nil),           // 35: warehouse.inventory.v1.RestockActorListResponseItem
+	(*RestockActorListResponse)(nil),               // 36: warehouse.inventory.v1.RestockActorListResponse
+	(*RestockInboundPreview)(nil),                  // 37: warehouse.inventory.v1.RestockInboundPreview
+	(*RestockInboundStatFilter)(nil),               // 38: warehouse.inventory.v1.RestockInboundStatFilter
+	(*RestockInboundStatRequest)(nil),              // 39: warehouse.inventory.v1.RestockInboundStatRequest
+	(*RestockInboundStatResponse)(nil),             // 40: warehouse.inventory.v1.RestockInboundStatResponse
+	(*RestockCodPaidStatRequest)(nil),              // 41: warehouse.inventory.v1.RestockCodPaidStatRequest
+	(*RestockCodPaidStatResponse)(nil),             // 42: warehouse.inventory.v1.RestockCodPaidStatResponse
+	(*RestockSellingStatRequest)(nil),              // 43: warehouse.inventory.v1.RestockSellingStatRequest
+	(*RestockSellingPile)(nil),                     // 44: warehouse.inventory.v1.RestockSellingPile
+	(*RestockSellingAccount)(nil),                  // 45: warehouse.inventory.v1.RestockSellingAccount
+	(*RestockSellingStatResponse)(nil),             // 46: warehouse.inventory.v1.RestockSellingStatResponse
+	(*RestockRequestExportRequest)(nil),            // 47: warehouse.inventory.v1.RestockRequestExportRequest
+	(*RestockRequestExportResponse)(nil),           // 48: warehouse.inventory.v1.RestockRequestExportResponse
+	(*RestockRequestByIdsRequest)(nil),             // 49: warehouse.inventory.v1.RestockRequestByIdsRequest
+	(*RestockRequestByIdsFilter)(nil),              // 50: warehouse.inventory.v1.RestockRequestByIdsFilter
+	(*RestockLabelSet)(nil),                        // 51: warehouse.inventory.v1.RestockLabelSet
+	(*RestockRequestByIdsResponseItem)(nil),        // 52: warehouse.inventory.v1.RestockRequestByIdsResponseItem
+	(*RestockRequestByIdsResponseList)(nil),        // 53: warehouse.inventory.v1.RestockRequestByIdsResponseList
+	(*RestockRequestByIdsResponse)(nil),            // 54: warehouse.inventory.v1.RestockRequestByIdsResponse
+	(*RestockRequestUpdateRequest)(nil),            // 55: warehouse.inventory.v1.RestockRequestUpdateRequest
+	(*RestockRequestUpdateResponse)(nil),           // 56: warehouse.inventory.v1.RestockRequestUpdateResponse
+	(*RestockRequestArriveRequest)(nil),            // 57: warehouse.inventory.v1.RestockRequestArriveRequest
+	(*RestockRequestArriveResponse)(nil),           // 58: warehouse.inventory.v1.RestockRequestArriveResponse
+	(*RestockRequestAcceptRequest)(nil),            // 59: warehouse.inventory.v1.RestockRequestAcceptRequest
+	(*RestockRequestReceivedLine)(nil),             // 60: warehouse.inventory.v1.RestockRequestReceivedLine
+	(*RestockRequestAcceptResponse)(nil),           // 61: warehouse.inventory.v1.RestockRequestAcceptResponse
+	(*RestockRequestMarkLostRequest)(nil),          // 62: warehouse.inventory.v1.RestockRequestMarkLostRequest
+	(*RestockRequestMarkLostResponse)(nil),         // 63: warehouse.inventory.v1.RestockRequestMarkLostResponse
+	(*RestockRequestCancelRequest)(nil),            // 64: warehouse.inventory.v1.RestockRequestCancelRequest
+	(*RestockRequestCancelResponse)(nil),           // 65: warehouse.inventory.v1.RestockRequestCancelResponse
+	(*RestockRequestLabelsRequest)(nil),            // 66: warehouse.inventory.v1.RestockRequestLabelsRequest
+	(*RestockLabel)(nil),                           // 67: warehouse.inventory.v1.RestockLabel
+	(*RestockRequestLabelsResponse)(nil),           // 68: warehouse.inventory.v1.RestockRequestLabelsResponse
+	(*RestockReceiptPhotoRequest)(nil),             // 69: warehouse.inventory.v1.RestockReceiptPhotoRequest
+	(*RestockReceiptPhotoResponse)(nil),            // 70: warehouse.inventory.v1.RestockReceiptPhotoResponse
+	(*RestockDoorPhotosRequest)(nil),               // 71: warehouse.inventory.v1.RestockDoorPhotosRequest
+	(*RestockBrokenPhoto)(nil),                     // 72: warehouse.inventory.v1.RestockBrokenPhoto
+	(*RestockDoorPhotosResponse)(nil),              // 73: warehouse.inventory.v1.RestockDoorPhotosResponse
+	(*RestockReceivedCountCorrectRequest)(nil),     // 74: warehouse.inventory.v1.RestockReceivedCountCorrectRequest
+	(*RestockReceivedCountCorrectResponse)(nil),    // 75: warehouse.inventory.v1.RestockReceivedCountCorrectResponse
+	(*RestockRequestNoteSetRequest)(nil),           // 76: warehouse.inventory.v1.RestockRequestNoteSetRequest
+	(*RestockRequestNoteSetResponse)(nil),          // 77: warehouse.inventory.v1.RestockRequestNoteSetResponse
+	(*RestockRequestWarehouseNoteSetRequest)(nil),  // 78: warehouse.inventory.v1.RestockRequestWarehouseNoteSetRequest
+	(*RestockRequestWarehouseNoteSetResponse)(nil), // 79: warehouse.inventory.v1.RestockRequestWarehouseNoteSetResponse
+	(*RestockNote)(nil),                            // 80: warehouse.inventory.v1.RestockNote
+	(*RestockRequestNoteAddRequest)(nil),           // 81: warehouse.inventory.v1.RestockRequestNoteAddRequest
+	(*RestockRequestNoteAddResponse)(nil),          // 82: warehouse.inventory.v1.RestockRequestNoteAddResponse
+	(*RestockRequestNoteListRequest)(nil),          // 83: warehouse.inventory.v1.RestockRequestNoteListRequest
+	(*RestockRequestNoteListResponse)(nil),         // 84: warehouse.inventory.v1.RestockRequestNoteListResponse
+	(*RestockRequestSettleResponse)(nil),           // 85: warehouse.inventory.v1.RestockRequestSettleResponse
+	nil,                                            // 86: warehouse.inventory.v1.RestockRequestMapItem.MapDataEntry
+	nil,                                            // 87: warehouse.inventory.v1.RestockActorMapItem.MapDataEntry
+	nil,                                            // 88: warehouse.inventory.v1.RestockRequestByIdsResponse.ItemsEntry
+	(*ReceivedCountLineFacts)(nil),                 // 89: warehouse.inventory.v1.ReceivedCountLineFacts
+	(*ReceivedCountCorrection)(nil),                // 90: warehouse.inventory.v1.ReceivedCountCorrection
+	(*RestockTag)(nil),                             // 91: warehouse.inventory.v1.RestockTag
+	(*RestockResolution)(nil),                      // 92: warehouse.inventory.v1.RestockResolution
+	(*v1.CommonPagination)(nil),                    // 93: warehouse.common.v1.CommonPagination
+	(RestockSettledFilter)(0),                      // 94: warehouse.inventory.v1.RestockSettledFilter
+	(*v1.GeneralMapItem)(nil),                      // 95: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),                            // 96: warehouse.common.v1.PageInfo
+	(v1.CommonSortType)(0),                         // 97: warehouse.common.v1.CommonSortType
+	(*ReceivedCountLine)(nil),                      // 98: warehouse.inventory.v1.ReceivedCountLine
+	(*RestockTagListRequest)(nil),                  // 99: warehouse.inventory.v1.RestockTagListRequest
+	(*RestockTagManageListRequest)(nil),            // 100: warehouse.inventory.v1.RestockTagManageListRequest
+	(*RestockTagCreateRequest)(nil),                // 101: warehouse.inventory.v1.RestockTagCreateRequest
+	(*RestockTagSystemCreateRequest)(nil),          // 102: warehouse.inventory.v1.RestockTagSystemCreateRequest
+	(*RestockTagRenameRequest)(nil),                // 103: warehouse.inventory.v1.RestockTagRenameRequest
+	(*RestockTagDeleteRequest)(nil),                // 104: warehouse.inventory.v1.RestockTagDeleteRequest
+	(*RestockRequestTagAddRequest)(nil),            // 105: warehouse.inventory.v1.RestockRequestTagAddRequest
+	(*RestockRequestTagRemoveRequest)(nil),         // 106: warehouse.inventory.v1.RestockRequestTagRemoveRequest
+	(*RestockRequestSystemTagAddRequest)(nil),      // 107: warehouse.inventory.v1.RestockRequestSystemTagAddRequest
+	(*RestockRequestSystemTagRemoveRequest)(nil),   // 108: warehouse.inventory.v1.RestockRequestSystemTagRemoveRequest
+	(*RestockResolutionCreateRequest)(nil),         // 109: warehouse.inventory.v1.RestockResolutionCreateRequest
+	(*RestockRequestSettleRequest)(nil),            // 110: warehouse.inventory.v1.RestockRequestSettleRequest
+	(*RestockTagListResponse)(nil),                 // 111: warehouse.inventory.v1.RestockTagListResponse
+	(*RestockTagManageListResponse)(nil),           // 112: warehouse.inventory.v1.RestockTagManageListResponse
+	(*RestockTagCreateResponse)(nil),               // 113: warehouse.inventory.v1.RestockTagCreateResponse
+	(*RestockTagSystemCreateResponse)(nil),         // 114: warehouse.inventory.v1.RestockTagSystemCreateResponse
+	(*RestockTagRenameResponse)(nil),               // 115: warehouse.inventory.v1.RestockTagRenameResponse
+	(*RestockTagDeleteResponse)(nil),               // 116: warehouse.inventory.v1.RestockTagDeleteResponse
+	(*RestockRequestTagAddResponse)(nil),           // 117: warehouse.inventory.v1.RestockRequestTagAddResponse
+	(*RestockRequestTagRemoveResponse)(nil),        // 118: warehouse.inventory.v1.RestockRequestTagRemoveResponse
+	(*RestockRequestSystemTagAddResponse)(nil),     // 119: warehouse.inventory.v1.RestockRequestSystemTagAddResponse
+	(*RestockRequestSystemTagRemoveResponse)(nil),  // 120: warehouse.inventory.v1.RestockRequestSystemTagRemoveResponse
+	(*RestockResolutionCreateResponse)(nil),        // 121: warehouse.inventory.v1.RestockResolutionCreateResponse
 }
 var file_warehouse_inventory_v1_restock_request_proto_depIdxs = []int32{
 	2,   // 0: warehouse.inventory.v1.RestockProblemItem.type:type_name -> warehouse.inventory.v1.RestockProblemType
-	13,  // 1: warehouse.inventory.v1.RestockRequestItem.placements:type_name -> warehouse.inventory.v1.RestockPlacement
-	12,  // 2: warehouse.inventory.v1.RestockRequestItem.problems:type_name -> warehouse.inventory.v1.RestockProblemItem
-	83,  // 3: warehouse.inventory.v1.RestockRequestItem.correction_facts:type_name -> warehouse.inventory.v1.ReceivedCountLineFacts
+	14,  // 1: warehouse.inventory.v1.RestockRequestItem.placements:type_name -> warehouse.inventory.v1.RestockPlacement
+	13,  // 2: warehouse.inventory.v1.RestockRequestItem.problems:type_name -> warehouse.inventory.v1.RestockProblemItem
+	89,  // 3: warehouse.inventory.v1.RestockRequestItem.correction_facts:type_name -> warehouse.inventory.v1.ReceivedCountLineFacts
 	0,   // 4: warehouse.inventory.v1.RestockLog.from_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
 	0,   // 5: warehouse.inventory.v1.RestockLog.to_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	16,  // 6: warehouse.inventory.v1.RestockLog.changes:type_name -> warehouse.inventory.v1.RestockLogChange
+	17,  // 6: warehouse.inventory.v1.RestockLog.changes:type_name -> warehouse.inventory.v1.RestockLogChange
 	3,   // 7: warehouse.inventory.v1.RestockLog.kind:type_name -> warehouse.inventory.v1.RestockLogKind
 	4,   // 8: warehouse.inventory.v1.RestockLogChange.field:type_name -> warehouse.inventory.v1.RestockLogChangeField
 	0,   // 9: warehouse.inventory.v1.RestockRequest.status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	14,  // 10: warehouse.inventory.v1.RestockRequest.items:type_name -> warehouse.inventory.v1.RestockRequestItem
+	15,  // 10: warehouse.inventory.v1.RestockRequest.items:type_name -> warehouse.inventory.v1.RestockRequestItem
 	1,   // 11: warehouse.inventory.v1.RestockRequest.payment_type:type_name -> warehouse.inventory.v1.RestockPaymentType
-	15,  // 12: warehouse.inventory.v1.RestockRequest.logs:type_name -> warehouse.inventory.v1.RestockLog
-	84,  // 13: warehouse.inventory.v1.RestockRequest.count_corrections:type_name -> warehouse.inventory.v1.ReceivedCountCorrection
-	85,  // 14: warehouse.inventory.v1.RestockRequest.tags:type_name -> warehouse.inventory.v1.RestockTag
-	86,  // 15: warehouse.inventory.v1.RestockRequest.resolutions:type_name -> warehouse.inventory.v1.RestockResolution
-	14,  // 16: warehouse.inventory.v1.RestockRequestCreateRequest.items:type_name -> warehouse.inventory.v1.RestockRequestItem
-	17,  // 17: warehouse.inventory.v1.RestockRequestCreateResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
+	16,  // 12: warehouse.inventory.v1.RestockRequest.logs:type_name -> warehouse.inventory.v1.RestockLog
+	90,  // 13: warehouse.inventory.v1.RestockRequest.count_corrections:type_name -> warehouse.inventory.v1.ReceivedCountCorrection
+	91,  // 14: warehouse.inventory.v1.RestockRequest.tags:type_name -> warehouse.inventory.v1.RestockTag
+	92,  // 15: warehouse.inventory.v1.RestockRequest.resolutions:type_name -> warehouse.inventory.v1.RestockResolution
+	15,  // 16: warehouse.inventory.v1.RestockRequestCreateRequest.items:type_name -> warehouse.inventory.v1.RestockRequestItem
+	18,  // 17: warehouse.inventory.v1.RestockRequestCreateResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
 	5,   // 18: warehouse.inventory.v1.RestockReferenceHeld.reference:type_name -> warehouse.inventory.v1.RestockReference
 	0,   // 19: warehouse.inventory.v1.RestockReferenceHeld.holder_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	20,  // 20: warehouse.inventory.v1.RestockReferenceInUse.held:type_name -> warehouse.inventory.v1.RestockReferenceHeld
-	23,  // 21: warehouse.inventory.v1.RestockRequestListRequest.filter:type_name -> warehouse.inventory.v1.RestockRequestListFilter
+	21,  // 20: warehouse.inventory.v1.RestockReferenceInUse.held:type_name -> warehouse.inventory.v1.RestockReferenceHeld
+	24,  // 21: warehouse.inventory.v1.RestockRequestListRequest.filter:type_name -> warehouse.inventory.v1.RestockRequestListFilter
 	7,   // 22: warehouse.inventory.v1.RestockRequestListRequest.data_request:type_name -> warehouse.inventory.v1.RestockRequestListDataType
-	87,  // 23: warehouse.inventory.v1.RestockRequestListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	93,  // 23: warehouse.inventory.v1.RestockRequestListRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	0,   // 24: warehouse.inventory.v1.RestockRequestListFilter.status:type_name -> warehouse.inventory.v1.RestockRequestStatus
 	6,   // 25: warehouse.inventory.v1.RestockRequestListFilter.date_field:type_name -> warehouse.inventory.v1.RestockDateField
-	88,  // 26: warehouse.inventory.v1.RestockRequestListFilter.settled:type_name -> warehouse.inventory.v1.RestockSettledFilter
-	80,  // 27: warehouse.inventory.v1.RestockRequestMapItem.map_data:type_name -> warehouse.inventory.v1.RestockRequestMapItem.MapDataEntry
-	89,  // 28: warehouse.inventory.v1.RestockRequestListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	24,  // 29: warehouse.inventory.v1.RestockRequestListResponseItem.restock_request:type_name -> warehouse.inventory.v1.RestockRequestMapItem
-	25,  // 30: warehouse.inventory.v1.RestockRequestListResponse.items:type_name -> warehouse.inventory.v1.RestockRequestListResponseItem
-	90,  // 31: warehouse.inventory.v1.RestockRequestListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	17,  // 32: warehouse.inventory.v1.RestockRequestDetailResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
+	94,  // 26: warehouse.inventory.v1.RestockRequestListFilter.settled:type_name -> warehouse.inventory.v1.RestockSettledFilter
+	86,  // 27: warehouse.inventory.v1.RestockRequestMapItem.map_data:type_name -> warehouse.inventory.v1.RestockRequestMapItem.MapDataEntry
+	95,  // 28: warehouse.inventory.v1.RestockRequestListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	25,  // 29: warehouse.inventory.v1.RestockRequestListResponseItem.restock_request:type_name -> warehouse.inventory.v1.RestockRequestMapItem
+	26,  // 30: warehouse.inventory.v1.RestockRequestListResponse.items:type_name -> warehouse.inventory.v1.RestockRequestListResponseItem
+	96,  // 31: warehouse.inventory.v1.RestockRequestListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	18,  // 32: warehouse.inventory.v1.RestockRequestDetailResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
 	8,   // 33: warehouse.inventory.v1.RestockActorListFilter.role:type_name -> warehouse.inventory.v1.RestockActorRole
-	91,  // 34: warehouse.inventory.v1.RestockActorListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	97,  // 34: warehouse.inventory.v1.RestockActorListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
 	10,  // 35: warehouse.inventory.v1.RestockActorListFilterSort.actor:type_name -> warehouse.inventory.v1.RestockActorSort
-	29,  // 36: warehouse.inventory.v1.RestockActorListRequest.filter:type_name -> warehouse.inventory.v1.RestockActorListFilter
-	30,  // 37: warehouse.inventory.v1.RestockActorListRequest.sort:type_name -> warehouse.inventory.v1.RestockActorListFilterSort
+	30,  // 36: warehouse.inventory.v1.RestockActorListRequest.filter:type_name -> warehouse.inventory.v1.RestockActorListFilter
+	31,  // 37: warehouse.inventory.v1.RestockActorListRequest.sort:type_name -> warehouse.inventory.v1.RestockActorListFilterSort
 	9,   // 38: warehouse.inventory.v1.RestockActorListRequest.data_request:type_name -> warehouse.inventory.v1.RestockActorListDataType
-	87,  // 39: warehouse.inventory.v1.RestockActorListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	81,  // 40: warehouse.inventory.v1.RestockActorMapItem.map_data:type_name -> warehouse.inventory.v1.RestockActorMapItem.MapDataEntry
-	33,  // 41: warehouse.inventory.v1.RestockActorListResponseItem.actor:type_name -> warehouse.inventory.v1.RestockActorMapItem
-	34,  // 42: warehouse.inventory.v1.RestockActorListResponse.items:type_name -> warehouse.inventory.v1.RestockActorListResponseItem
-	90,  // 43: warehouse.inventory.v1.RestockActorListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	37,  // 44: warehouse.inventory.v1.RestockInboundStatRequest.filter:type_name -> warehouse.inventory.v1.RestockInboundStatFilter
-	36,  // 45: warehouse.inventory.v1.RestockInboundStatResponse.preview:type_name -> warehouse.inventory.v1.RestockInboundPreview
-	23,  // 46: warehouse.inventory.v1.RestockSellingStatRequest.filter:type_name -> warehouse.inventory.v1.RestockRequestListFilter
+	93,  // 39: warehouse.inventory.v1.RestockActorListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	87,  // 40: warehouse.inventory.v1.RestockActorMapItem.map_data:type_name -> warehouse.inventory.v1.RestockActorMapItem.MapDataEntry
+	34,  // 41: warehouse.inventory.v1.RestockActorListResponseItem.actor:type_name -> warehouse.inventory.v1.RestockActorMapItem
+	35,  // 42: warehouse.inventory.v1.RestockActorListResponse.items:type_name -> warehouse.inventory.v1.RestockActorListResponseItem
+	96,  // 43: warehouse.inventory.v1.RestockActorListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	38,  // 44: warehouse.inventory.v1.RestockInboundStatRequest.filter:type_name -> warehouse.inventory.v1.RestockInboundStatFilter
+	37,  // 45: warehouse.inventory.v1.RestockInboundStatResponse.preview:type_name -> warehouse.inventory.v1.RestockInboundPreview
+	24,  // 46: warehouse.inventory.v1.RestockSellingStatRequest.filter:type_name -> warehouse.inventory.v1.RestockRequestListFilter
 	0,   // 47: warehouse.inventory.v1.RestockSellingPile.status:type_name -> warehouse.inventory.v1.RestockRequestStatus
 	0,   // 48: warehouse.inventory.v1.RestockSellingAccount.status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	43,  // 49: warehouse.inventory.v1.RestockSellingStatResponse.total:type_name -> warehouse.inventory.v1.RestockSellingPile
-	43,  // 50: warehouse.inventory.v1.RestockSellingStatResponse.by_status:type_name -> warehouse.inventory.v1.RestockSellingPile
-	44,  // 51: warehouse.inventory.v1.RestockSellingStatResponse.by_account:type_name -> warehouse.inventory.v1.RestockSellingAccount
-	23,  // 52: warehouse.inventory.v1.RestockRequestExportRequest.filter:type_name -> warehouse.inventory.v1.RestockRequestListFilter
-	49,  // 53: warehouse.inventory.v1.RestockRequestByIdsRequest.filter:type_name -> warehouse.inventory.v1.RestockRequestByIdsFilter
+	44,  // 49: warehouse.inventory.v1.RestockSellingStatResponse.total:type_name -> warehouse.inventory.v1.RestockSellingPile
+	44,  // 50: warehouse.inventory.v1.RestockSellingStatResponse.by_status:type_name -> warehouse.inventory.v1.RestockSellingPile
+	45,  // 51: warehouse.inventory.v1.RestockSellingStatResponse.by_account:type_name -> warehouse.inventory.v1.RestockSellingAccount
+	24,  // 52: warehouse.inventory.v1.RestockRequestExportRequest.filter:type_name -> warehouse.inventory.v1.RestockRequestListFilter
+	50,  // 53: warehouse.inventory.v1.RestockRequestByIdsRequest.filter:type_name -> warehouse.inventory.v1.RestockRequestByIdsFilter
 	11,  // 54: warehouse.inventory.v1.RestockRequestByIdsRequest.data_request:type_name -> warehouse.inventory.v1.RestockRequestByIdsDataType
-	66,  // 55: warehouse.inventory.v1.RestockLabelSet.labels:type_name -> warehouse.inventory.v1.RestockLabel
-	17,  // 56: warehouse.inventory.v1.RestockRequestByIdsResponseItem.restock_request:type_name -> warehouse.inventory.v1.RestockRequest
-	50,  // 57: warehouse.inventory.v1.RestockRequestByIdsResponseItem.labels:type_name -> warehouse.inventory.v1.RestockLabelSet
-	51,  // 58: warehouse.inventory.v1.RestockRequestByIdsResponseList.items:type_name -> warehouse.inventory.v1.RestockRequestByIdsResponseItem
-	82,  // 59: warehouse.inventory.v1.RestockRequestByIdsResponse.items:type_name -> warehouse.inventory.v1.RestockRequestByIdsResponse.ItemsEntry
-	14,  // 60: warehouse.inventory.v1.RestockRequestUpdateRequest.items:type_name -> warehouse.inventory.v1.RestockRequestItem
-	17,  // 61: warehouse.inventory.v1.RestockRequestUpdateResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
-	17,  // 62: warehouse.inventory.v1.RestockRequestArriveResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
-	59,  // 63: warehouse.inventory.v1.RestockRequestAcceptRequest.lines:type_name -> warehouse.inventory.v1.RestockRequestReceivedLine
-	13,  // 64: warehouse.inventory.v1.RestockRequestReceivedLine.placements:type_name -> warehouse.inventory.v1.RestockPlacement
-	17,  // 65: warehouse.inventory.v1.RestockRequestAcceptResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
-	17,  // 66: warehouse.inventory.v1.RestockRequestMarkLostResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
-	17,  // 67: warehouse.inventory.v1.RestockRequestCancelResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
-	66,  // 68: warehouse.inventory.v1.RestockRequestLabelsResponse.labels:type_name -> warehouse.inventory.v1.RestockLabel
-	71,  // 69: warehouse.inventory.v1.RestockDoorPhotosResponse.broken:type_name -> warehouse.inventory.v1.RestockBrokenPhoto
-	92,  // 70: warehouse.inventory.v1.RestockReceivedCountCorrectRequest.lines:type_name -> warehouse.inventory.v1.ReceivedCountLine
-	17,  // 71: warehouse.inventory.v1.RestockReceivedCountCorrectResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
-	17,  // 72: warehouse.inventory.v1.RestockRequestNoteSetResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
-	17,  // 73: warehouse.inventory.v1.RestockRequestWarehouseNoteSetResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
-	17,  // 74: warehouse.inventory.v1.RestockRequestSettleResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
-	17,  // 75: warehouse.inventory.v1.RestockRequestMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.RestockRequest
-	32,  // 76: warehouse.inventory.v1.RestockActorMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.RestockActorItem
-	52,  // 77: warehouse.inventory.v1.RestockRequestByIdsResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.RestockRequestByIdsResponseList
-	18,  // 78: warehouse.inventory.v1.RestockRequestService.RestockRequestCreate:input_type -> warehouse.inventory.v1.RestockRequestCreateRequest
-	22,  // 79: warehouse.inventory.v1.RestockRequestService.RestockRequestList:input_type -> warehouse.inventory.v1.RestockRequestListRequest
-	31,  // 80: warehouse.inventory.v1.RestockRequestService.RestockActorList:input_type -> warehouse.inventory.v1.RestockActorListRequest
-	27,  // 81: warehouse.inventory.v1.RestockRequestService.RestockRequestDetail:input_type -> warehouse.inventory.v1.RestockRequestDetailRequest
-	54,  // 82: warehouse.inventory.v1.RestockRequestService.RestockRequestUpdate:input_type -> warehouse.inventory.v1.RestockRequestUpdateRequest
-	56,  // 83: warehouse.inventory.v1.RestockRequestService.RestockRequestArrive:input_type -> warehouse.inventory.v1.RestockRequestArriveRequest
-	58,  // 84: warehouse.inventory.v1.RestockRequestService.RestockRequestAccept:input_type -> warehouse.inventory.v1.RestockRequestAcceptRequest
-	61,  // 85: warehouse.inventory.v1.RestockRequestService.RestockRequestMarkLost:input_type -> warehouse.inventory.v1.RestockRequestMarkLostRequest
-	63,  // 86: warehouse.inventory.v1.RestockRequestService.RestockRequestCancel:input_type -> warehouse.inventory.v1.RestockRequestCancelRequest
-	65,  // 87: warehouse.inventory.v1.RestockRequestService.RestockRequestLabels:input_type -> warehouse.inventory.v1.RestockRequestLabelsRequest
-	38,  // 88: warehouse.inventory.v1.RestockRequestService.RestockInboundStat:input_type -> warehouse.inventory.v1.RestockInboundStatRequest
-	40,  // 89: warehouse.inventory.v1.RestockRequestService.RestockCodPaidStat:input_type -> warehouse.inventory.v1.RestockCodPaidStatRequest
-	42,  // 90: warehouse.inventory.v1.RestockRequestService.RestockSellingStat:input_type -> warehouse.inventory.v1.RestockSellingStatRequest
-	46,  // 91: warehouse.inventory.v1.RestockRequestService.RestockRequestExport:input_type -> warehouse.inventory.v1.RestockRequestExportRequest
-	48,  // 92: warehouse.inventory.v1.RestockRequestService.RestockRequestByIds:input_type -> warehouse.inventory.v1.RestockRequestByIdsRequest
-	68,  // 93: warehouse.inventory.v1.RestockRequestService.RestockReceiptPhoto:input_type -> warehouse.inventory.v1.RestockReceiptPhotoRequest
-	70,  // 94: warehouse.inventory.v1.RestockRequestService.RestockDoorPhotos:input_type -> warehouse.inventory.v1.RestockDoorPhotosRequest
-	73,  // 95: warehouse.inventory.v1.RestockRequestService.RestockReceivedCountCorrect:input_type -> warehouse.inventory.v1.RestockReceivedCountCorrectRequest
-	75,  // 96: warehouse.inventory.v1.RestockRequestService.RestockRequestNoteSet:input_type -> warehouse.inventory.v1.RestockRequestNoteSetRequest
-	77,  // 97: warehouse.inventory.v1.RestockRequestService.RestockRequestWarehouseNoteSet:input_type -> warehouse.inventory.v1.RestockRequestWarehouseNoteSetRequest
-	93,  // 98: warehouse.inventory.v1.RestockRequestService.RestockTagList:input_type -> warehouse.inventory.v1.RestockTagListRequest
-	94,  // 99: warehouse.inventory.v1.RestockRequestService.RestockTagManageList:input_type -> warehouse.inventory.v1.RestockTagManageListRequest
-	95,  // 100: warehouse.inventory.v1.RestockRequestService.RestockTagCreate:input_type -> warehouse.inventory.v1.RestockTagCreateRequest
-	96,  // 101: warehouse.inventory.v1.RestockRequestService.RestockTagSystemCreate:input_type -> warehouse.inventory.v1.RestockTagSystemCreateRequest
-	97,  // 102: warehouse.inventory.v1.RestockRequestService.RestockTagRename:input_type -> warehouse.inventory.v1.RestockTagRenameRequest
-	98,  // 103: warehouse.inventory.v1.RestockRequestService.RestockTagDelete:input_type -> warehouse.inventory.v1.RestockTagDeleteRequest
-	99,  // 104: warehouse.inventory.v1.RestockRequestService.RestockRequestTagAdd:input_type -> warehouse.inventory.v1.RestockRequestTagAddRequest
-	100, // 105: warehouse.inventory.v1.RestockRequestService.RestockRequestTagRemove:input_type -> warehouse.inventory.v1.RestockRequestTagRemoveRequest
-	101, // 106: warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagAdd:input_type -> warehouse.inventory.v1.RestockRequestSystemTagAddRequest
-	102, // 107: warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagRemove:input_type -> warehouse.inventory.v1.RestockRequestSystemTagRemoveRequest
-	103, // 108: warehouse.inventory.v1.RestockRequestService.RestockResolutionCreate:input_type -> warehouse.inventory.v1.RestockResolutionCreateRequest
-	104, // 109: warehouse.inventory.v1.RestockRequestService.RestockRequestSettle:input_type -> warehouse.inventory.v1.RestockRequestSettleRequest
-	19,  // 110: warehouse.inventory.v1.RestockRequestService.RestockRequestCreate:output_type -> warehouse.inventory.v1.RestockRequestCreateResponse
-	26,  // 111: warehouse.inventory.v1.RestockRequestService.RestockRequestList:output_type -> warehouse.inventory.v1.RestockRequestListResponse
-	35,  // 112: warehouse.inventory.v1.RestockRequestService.RestockActorList:output_type -> warehouse.inventory.v1.RestockActorListResponse
-	28,  // 113: warehouse.inventory.v1.RestockRequestService.RestockRequestDetail:output_type -> warehouse.inventory.v1.RestockRequestDetailResponse
-	55,  // 114: warehouse.inventory.v1.RestockRequestService.RestockRequestUpdate:output_type -> warehouse.inventory.v1.RestockRequestUpdateResponse
-	57,  // 115: warehouse.inventory.v1.RestockRequestService.RestockRequestArrive:output_type -> warehouse.inventory.v1.RestockRequestArriveResponse
-	60,  // 116: warehouse.inventory.v1.RestockRequestService.RestockRequestAccept:output_type -> warehouse.inventory.v1.RestockRequestAcceptResponse
-	62,  // 117: warehouse.inventory.v1.RestockRequestService.RestockRequestMarkLost:output_type -> warehouse.inventory.v1.RestockRequestMarkLostResponse
-	64,  // 118: warehouse.inventory.v1.RestockRequestService.RestockRequestCancel:output_type -> warehouse.inventory.v1.RestockRequestCancelResponse
-	67,  // 119: warehouse.inventory.v1.RestockRequestService.RestockRequestLabels:output_type -> warehouse.inventory.v1.RestockRequestLabelsResponse
-	39,  // 120: warehouse.inventory.v1.RestockRequestService.RestockInboundStat:output_type -> warehouse.inventory.v1.RestockInboundStatResponse
-	41,  // 121: warehouse.inventory.v1.RestockRequestService.RestockCodPaidStat:output_type -> warehouse.inventory.v1.RestockCodPaidStatResponse
-	45,  // 122: warehouse.inventory.v1.RestockRequestService.RestockSellingStat:output_type -> warehouse.inventory.v1.RestockSellingStatResponse
-	47,  // 123: warehouse.inventory.v1.RestockRequestService.RestockRequestExport:output_type -> warehouse.inventory.v1.RestockRequestExportResponse
-	53,  // 124: warehouse.inventory.v1.RestockRequestService.RestockRequestByIds:output_type -> warehouse.inventory.v1.RestockRequestByIdsResponse
-	69,  // 125: warehouse.inventory.v1.RestockRequestService.RestockReceiptPhoto:output_type -> warehouse.inventory.v1.RestockReceiptPhotoResponse
-	72,  // 126: warehouse.inventory.v1.RestockRequestService.RestockDoorPhotos:output_type -> warehouse.inventory.v1.RestockDoorPhotosResponse
-	74,  // 127: warehouse.inventory.v1.RestockRequestService.RestockReceivedCountCorrect:output_type -> warehouse.inventory.v1.RestockReceivedCountCorrectResponse
-	76,  // 128: warehouse.inventory.v1.RestockRequestService.RestockRequestNoteSet:output_type -> warehouse.inventory.v1.RestockRequestNoteSetResponse
-	78,  // 129: warehouse.inventory.v1.RestockRequestService.RestockRequestWarehouseNoteSet:output_type -> warehouse.inventory.v1.RestockRequestWarehouseNoteSetResponse
-	105, // 130: warehouse.inventory.v1.RestockRequestService.RestockTagList:output_type -> warehouse.inventory.v1.RestockTagListResponse
-	106, // 131: warehouse.inventory.v1.RestockRequestService.RestockTagManageList:output_type -> warehouse.inventory.v1.RestockTagManageListResponse
-	107, // 132: warehouse.inventory.v1.RestockRequestService.RestockTagCreate:output_type -> warehouse.inventory.v1.RestockTagCreateResponse
-	108, // 133: warehouse.inventory.v1.RestockRequestService.RestockTagSystemCreate:output_type -> warehouse.inventory.v1.RestockTagSystemCreateResponse
-	109, // 134: warehouse.inventory.v1.RestockRequestService.RestockTagRename:output_type -> warehouse.inventory.v1.RestockTagRenameResponse
-	110, // 135: warehouse.inventory.v1.RestockRequestService.RestockTagDelete:output_type -> warehouse.inventory.v1.RestockTagDeleteResponse
-	111, // 136: warehouse.inventory.v1.RestockRequestService.RestockRequestTagAdd:output_type -> warehouse.inventory.v1.RestockRequestTagAddResponse
-	112, // 137: warehouse.inventory.v1.RestockRequestService.RestockRequestTagRemove:output_type -> warehouse.inventory.v1.RestockRequestTagRemoveResponse
-	113, // 138: warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagAdd:output_type -> warehouse.inventory.v1.RestockRequestSystemTagAddResponse
-	114, // 139: warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagRemove:output_type -> warehouse.inventory.v1.RestockRequestSystemTagRemoveResponse
-	115, // 140: warehouse.inventory.v1.RestockRequestService.RestockResolutionCreate:output_type -> warehouse.inventory.v1.RestockResolutionCreateResponse
-	79,  // 141: warehouse.inventory.v1.RestockRequestService.RestockRequestSettle:output_type -> warehouse.inventory.v1.RestockRequestSettleResponse
-	110, // [110:142] is the sub-list for method output_type
-	78,  // [78:110] is the sub-list for method input_type
-	78,  // [78:78] is the sub-list for extension type_name
-	78,  // [78:78] is the sub-list for extension extendee
-	0,   // [0:78] is the sub-list for field type_name
+	67,  // 55: warehouse.inventory.v1.RestockLabelSet.labels:type_name -> warehouse.inventory.v1.RestockLabel
+	18,  // 56: warehouse.inventory.v1.RestockRequestByIdsResponseItem.restock_request:type_name -> warehouse.inventory.v1.RestockRequest
+	51,  // 57: warehouse.inventory.v1.RestockRequestByIdsResponseItem.labels:type_name -> warehouse.inventory.v1.RestockLabelSet
+	52,  // 58: warehouse.inventory.v1.RestockRequestByIdsResponseList.items:type_name -> warehouse.inventory.v1.RestockRequestByIdsResponseItem
+	88,  // 59: warehouse.inventory.v1.RestockRequestByIdsResponse.items:type_name -> warehouse.inventory.v1.RestockRequestByIdsResponse.ItemsEntry
+	15,  // 60: warehouse.inventory.v1.RestockRequestUpdateRequest.items:type_name -> warehouse.inventory.v1.RestockRequestItem
+	18,  // 61: warehouse.inventory.v1.RestockRequestUpdateResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
+	18,  // 62: warehouse.inventory.v1.RestockRequestArriveResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
+	60,  // 63: warehouse.inventory.v1.RestockRequestAcceptRequest.lines:type_name -> warehouse.inventory.v1.RestockRequestReceivedLine
+	14,  // 64: warehouse.inventory.v1.RestockRequestReceivedLine.placements:type_name -> warehouse.inventory.v1.RestockPlacement
+	18,  // 65: warehouse.inventory.v1.RestockRequestAcceptResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
+	18,  // 66: warehouse.inventory.v1.RestockRequestMarkLostResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
+	18,  // 67: warehouse.inventory.v1.RestockRequestCancelResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
+	67,  // 68: warehouse.inventory.v1.RestockRequestLabelsResponse.labels:type_name -> warehouse.inventory.v1.RestockLabel
+	72,  // 69: warehouse.inventory.v1.RestockDoorPhotosResponse.broken:type_name -> warehouse.inventory.v1.RestockBrokenPhoto
+	98,  // 70: warehouse.inventory.v1.RestockReceivedCountCorrectRequest.lines:type_name -> warehouse.inventory.v1.ReceivedCountLine
+	18,  // 71: warehouse.inventory.v1.RestockReceivedCountCorrectResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
+	12,  // 72: warehouse.inventory.v1.RestockNote.side:type_name -> warehouse.inventory.v1.RestockNoteSide
+	80,  // 73: warehouse.inventory.v1.RestockRequestNoteAddResponse.note:type_name -> warehouse.inventory.v1.RestockNote
+	93,  // 74: warehouse.inventory.v1.RestockRequestNoteListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	80,  // 75: warehouse.inventory.v1.RestockRequestNoteListResponse.notes:type_name -> warehouse.inventory.v1.RestockNote
+	96,  // 76: warehouse.inventory.v1.RestockRequestNoteListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	18,  // 77: warehouse.inventory.v1.RestockRequestSettleResponse.request:type_name -> warehouse.inventory.v1.RestockRequest
+	18,  // 78: warehouse.inventory.v1.RestockRequestMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.RestockRequest
+	33,  // 79: warehouse.inventory.v1.RestockActorMapItem.MapDataEntry.value:type_name -> warehouse.inventory.v1.RestockActorItem
+	53,  // 80: warehouse.inventory.v1.RestockRequestByIdsResponse.ItemsEntry.value:type_name -> warehouse.inventory.v1.RestockRequestByIdsResponseList
+	19,  // 81: warehouse.inventory.v1.RestockRequestService.RestockRequestCreate:input_type -> warehouse.inventory.v1.RestockRequestCreateRequest
+	23,  // 82: warehouse.inventory.v1.RestockRequestService.RestockRequestList:input_type -> warehouse.inventory.v1.RestockRequestListRequest
+	32,  // 83: warehouse.inventory.v1.RestockRequestService.RestockActorList:input_type -> warehouse.inventory.v1.RestockActorListRequest
+	28,  // 84: warehouse.inventory.v1.RestockRequestService.RestockRequestDetail:input_type -> warehouse.inventory.v1.RestockRequestDetailRequest
+	55,  // 85: warehouse.inventory.v1.RestockRequestService.RestockRequestUpdate:input_type -> warehouse.inventory.v1.RestockRequestUpdateRequest
+	57,  // 86: warehouse.inventory.v1.RestockRequestService.RestockRequestArrive:input_type -> warehouse.inventory.v1.RestockRequestArriveRequest
+	59,  // 87: warehouse.inventory.v1.RestockRequestService.RestockRequestAccept:input_type -> warehouse.inventory.v1.RestockRequestAcceptRequest
+	62,  // 88: warehouse.inventory.v1.RestockRequestService.RestockRequestMarkLost:input_type -> warehouse.inventory.v1.RestockRequestMarkLostRequest
+	64,  // 89: warehouse.inventory.v1.RestockRequestService.RestockRequestCancel:input_type -> warehouse.inventory.v1.RestockRequestCancelRequest
+	66,  // 90: warehouse.inventory.v1.RestockRequestService.RestockRequestLabels:input_type -> warehouse.inventory.v1.RestockRequestLabelsRequest
+	39,  // 91: warehouse.inventory.v1.RestockRequestService.RestockInboundStat:input_type -> warehouse.inventory.v1.RestockInboundStatRequest
+	41,  // 92: warehouse.inventory.v1.RestockRequestService.RestockCodPaidStat:input_type -> warehouse.inventory.v1.RestockCodPaidStatRequest
+	43,  // 93: warehouse.inventory.v1.RestockRequestService.RestockSellingStat:input_type -> warehouse.inventory.v1.RestockSellingStatRequest
+	47,  // 94: warehouse.inventory.v1.RestockRequestService.RestockRequestExport:input_type -> warehouse.inventory.v1.RestockRequestExportRequest
+	49,  // 95: warehouse.inventory.v1.RestockRequestService.RestockRequestByIds:input_type -> warehouse.inventory.v1.RestockRequestByIdsRequest
+	69,  // 96: warehouse.inventory.v1.RestockRequestService.RestockReceiptPhoto:input_type -> warehouse.inventory.v1.RestockReceiptPhotoRequest
+	71,  // 97: warehouse.inventory.v1.RestockRequestService.RestockDoorPhotos:input_type -> warehouse.inventory.v1.RestockDoorPhotosRequest
+	74,  // 98: warehouse.inventory.v1.RestockRequestService.RestockReceivedCountCorrect:input_type -> warehouse.inventory.v1.RestockReceivedCountCorrectRequest
+	81,  // 99: warehouse.inventory.v1.RestockRequestService.RestockRequestNoteAdd:input_type -> warehouse.inventory.v1.RestockRequestNoteAddRequest
+	83,  // 100: warehouse.inventory.v1.RestockRequestService.RestockRequestNoteList:input_type -> warehouse.inventory.v1.RestockRequestNoteListRequest
+	99,  // 101: warehouse.inventory.v1.RestockRequestService.RestockTagList:input_type -> warehouse.inventory.v1.RestockTagListRequest
+	100, // 102: warehouse.inventory.v1.RestockRequestService.RestockTagManageList:input_type -> warehouse.inventory.v1.RestockTagManageListRequest
+	101, // 103: warehouse.inventory.v1.RestockRequestService.RestockTagCreate:input_type -> warehouse.inventory.v1.RestockTagCreateRequest
+	102, // 104: warehouse.inventory.v1.RestockRequestService.RestockTagSystemCreate:input_type -> warehouse.inventory.v1.RestockTagSystemCreateRequest
+	103, // 105: warehouse.inventory.v1.RestockRequestService.RestockTagRename:input_type -> warehouse.inventory.v1.RestockTagRenameRequest
+	104, // 106: warehouse.inventory.v1.RestockRequestService.RestockTagDelete:input_type -> warehouse.inventory.v1.RestockTagDeleteRequest
+	105, // 107: warehouse.inventory.v1.RestockRequestService.RestockRequestTagAdd:input_type -> warehouse.inventory.v1.RestockRequestTagAddRequest
+	106, // 108: warehouse.inventory.v1.RestockRequestService.RestockRequestTagRemove:input_type -> warehouse.inventory.v1.RestockRequestTagRemoveRequest
+	107, // 109: warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagAdd:input_type -> warehouse.inventory.v1.RestockRequestSystemTagAddRequest
+	108, // 110: warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagRemove:input_type -> warehouse.inventory.v1.RestockRequestSystemTagRemoveRequest
+	109, // 111: warehouse.inventory.v1.RestockRequestService.RestockResolutionCreate:input_type -> warehouse.inventory.v1.RestockResolutionCreateRequest
+	110, // 112: warehouse.inventory.v1.RestockRequestService.RestockRequestSettle:input_type -> warehouse.inventory.v1.RestockRequestSettleRequest
+	20,  // 113: warehouse.inventory.v1.RestockRequestService.RestockRequestCreate:output_type -> warehouse.inventory.v1.RestockRequestCreateResponse
+	27,  // 114: warehouse.inventory.v1.RestockRequestService.RestockRequestList:output_type -> warehouse.inventory.v1.RestockRequestListResponse
+	36,  // 115: warehouse.inventory.v1.RestockRequestService.RestockActorList:output_type -> warehouse.inventory.v1.RestockActorListResponse
+	29,  // 116: warehouse.inventory.v1.RestockRequestService.RestockRequestDetail:output_type -> warehouse.inventory.v1.RestockRequestDetailResponse
+	56,  // 117: warehouse.inventory.v1.RestockRequestService.RestockRequestUpdate:output_type -> warehouse.inventory.v1.RestockRequestUpdateResponse
+	58,  // 118: warehouse.inventory.v1.RestockRequestService.RestockRequestArrive:output_type -> warehouse.inventory.v1.RestockRequestArriveResponse
+	61,  // 119: warehouse.inventory.v1.RestockRequestService.RestockRequestAccept:output_type -> warehouse.inventory.v1.RestockRequestAcceptResponse
+	63,  // 120: warehouse.inventory.v1.RestockRequestService.RestockRequestMarkLost:output_type -> warehouse.inventory.v1.RestockRequestMarkLostResponse
+	65,  // 121: warehouse.inventory.v1.RestockRequestService.RestockRequestCancel:output_type -> warehouse.inventory.v1.RestockRequestCancelResponse
+	68,  // 122: warehouse.inventory.v1.RestockRequestService.RestockRequestLabels:output_type -> warehouse.inventory.v1.RestockRequestLabelsResponse
+	40,  // 123: warehouse.inventory.v1.RestockRequestService.RestockInboundStat:output_type -> warehouse.inventory.v1.RestockInboundStatResponse
+	42,  // 124: warehouse.inventory.v1.RestockRequestService.RestockCodPaidStat:output_type -> warehouse.inventory.v1.RestockCodPaidStatResponse
+	46,  // 125: warehouse.inventory.v1.RestockRequestService.RestockSellingStat:output_type -> warehouse.inventory.v1.RestockSellingStatResponse
+	48,  // 126: warehouse.inventory.v1.RestockRequestService.RestockRequestExport:output_type -> warehouse.inventory.v1.RestockRequestExportResponse
+	54,  // 127: warehouse.inventory.v1.RestockRequestService.RestockRequestByIds:output_type -> warehouse.inventory.v1.RestockRequestByIdsResponse
+	70,  // 128: warehouse.inventory.v1.RestockRequestService.RestockReceiptPhoto:output_type -> warehouse.inventory.v1.RestockReceiptPhotoResponse
+	73,  // 129: warehouse.inventory.v1.RestockRequestService.RestockDoorPhotos:output_type -> warehouse.inventory.v1.RestockDoorPhotosResponse
+	75,  // 130: warehouse.inventory.v1.RestockRequestService.RestockReceivedCountCorrect:output_type -> warehouse.inventory.v1.RestockReceivedCountCorrectResponse
+	82,  // 131: warehouse.inventory.v1.RestockRequestService.RestockRequestNoteAdd:output_type -> warehouse.inventory.v1.RestockRequestNoteAddResponse
+	84,  // 132: warehouse.inventory.v1.RestockRequestService.RestockRequestNoteList:output_type -> warehouse.inventory.v1.RestockRequestNoteListResponse
+	111, // 133: warehouse.inventory.v1.RestockRequestService.RestockTagList:output_type -> warehouse.inventory.v1.RestockTagListResponse
+	112, // 134: warehouse.inventory.v1.RestockRequestService.RestockTagManageList:output_type -> warehouse.inventory.v1.RestockTagManageListResponse
+	113, // 135: warehouse.inventory.v1.RestockRequestService.RestockTagCreate:output_type -> warehouse.inventory.v1.RestockTagCreateResponse
+	114, // 136: warehouse.inventory.v1.RestockRequestService.RestockTagSystemCreate:output_type -> warehouse.inventory.v1.RestockTagSystemCreateResponse
+	115, // 137: warehouse.inventory.v1.RestockRequestService.RestockTagRename:output_type -> warehouse.inventory.v1.RestockTagRenameResponse
+	116, // 138: warehouse.inventory.v1.RestockRequestService.RestockTagDelete:output_type -> warehouse.inventory.v1.RestockTagDeleteResponse
+	117, // 139: warehouse.inventory.v1.RestockRequestService.RestockRequestTagAdd:output_type -> warehouse.inventory.v1.RestockRequestTagAddResponse
+	118, // 140: warehouse.inventory.v1.RestockRequestService.RestockRequestTagRemove:output_type -> warehouse.inventory.v1.RestockRequestTagRemoveResponse
+	119, // 141: warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagAdd:output_type -> warehouse.inventory.v1.RestockRequestSystemTagAddResponse
+	120, // 142: warehouse.inventory.v1.RestockRequestService.RestockRequestSystemTagRemove:output_type -> warehouse.inventory.v1.RestockRequestSystemTagRemoveResponse
+	121, // 143: warehouse.inventory.v1.RestockRequestService.RestockResolutionCreate:output_type -> warehouse.inventory.v1.RestockResolutionCreateResponse
+	85,  // 144: warehouse.inventory.v1.RestockRequestService.RestockRequestSettle:output_type -> warehouse.inventory.v1.RestockRequestSettleResponse
+	113, // [113:145] is the sub-list for method output_type
+	81,  // [81:113] is the sub-list for method input_type
+	81,  // [81:81] is the sub-list for extension type_name
+	81,  // [81:81] is the sub-list for extension extendee
+	0,   // [0:81] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_inventory_v1_restock_request_proto_init() }
@@ -6635,8 +6886,8 @@ func file_warehouse_inventory_v1_restock_request_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_inventory_v1_restock_request_proto_rawDesc), len(file_warehouse_inventory_v1_restock_request_proto_rawDesc)),
-			NumEnums:      12,
-			NumMessages:   71,
+			NumEnums:      13,
+			NumMessages:   76,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

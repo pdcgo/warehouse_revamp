@@ -101,7 +101,8 @@ async function openAllSupplier(canvas: Canvas) {
 // ── The supplier popup (given 15, 16) ───────────────────────────────────────────────────────────────
 
 // NO SUPPLIER IN ANY TEAM — the popup has nothing to list, so it says so and links to the suppliers page (where Tambah
-// Pemasok is), in a new tab. A search with no match is not that: the helper goes while a search is typed.
+// Pemasok is), in a new tab. A search with no match is not that: the helper goes while a search is typed. With nothing
+// anywhere it stays on My Supplier, where the helper makes the team's own (the-supplier-popup-has-my-supplier-and-other-supplier-tabs).
 export const NoSupplierAnywhereLinksToCreateSupplier: Story = {
   name: "Supplier · none anywhere → Create Supplier",
   beforeEach: () => noSuppliersForStory(),
@@ -109,9 +110,10 @@ export const NoSupplierAnywhereLinksToCreateSupplier: Story = {
     const canvas = await loaded(canvasElement, "restock-create-page");
     const dialog = await openAllSupplier(canvas);
 
-    await waitFor(() => expect(dialog.getByTestId(`${ALL}-empty`)).toHaveTextContent("No suppliers yet."), {
+    await waitFor(() => expect(dialog.getByTestId(`${ALL}-empty`)).toHaveTextContent("Your team has no supplier yet."), {
       timeout: 4000,
     });
+    await expect(dialog.getByTestId(`${ALL}-tab-mine`)).toHaveAttribute("aria-selected", "true");
     const link = dialog.getByTestId(`${ALL}-create-supplier`);
     await expectANewTabLink(link, "/inventories/suppliers");
     await expect(link).toHaveAccessibleName("Create Supplier, opens in a new tab");
@@ -141,20 +143,29 @@ export const CsGetsTheCreateSupplierLinkToo: Story = {
   },
 };
 
-// NONE OF ITS OWN, OTHER TEAMS' THERE (given 16) — the popup lists them, and there is no helper: the line picks one of
-// theirs. Nothing in the list is the team's own.
+// NONE OF ITS OWN, OTHER TEAMS' THERE (given 30) — the popup opens on Other Supplier and lists them, with no helper
+// there: the line can pick one of theirs. My Supplier says the team has none and links to Create Supplier
+// (the-my-supplier-tab-links-to-create-supplier-when-empty).
 export const OtherTeamsSuppliersNoHelper: Story = {
-  name: "Supplier · none of its own → other teams', no helper",
+  name: "Supplier · none of its own → other teams' listed, the link on My Supplier",
   beforeEach: () => noSuppliersForStory(12n),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "restock-create-page");
     const dialog = await openAllSupplier(canvas);
 
     const list = await dialog.findByTestId(`${ALL}-suppliers`, {}, { timeout: 4000 });
+    await expect(dialog.getByTestId(`${ALL}-tab-others`)).toHaveAttribute("aria-selected", "true");
     await expect(within(list).getAllByTestId(/^restock-all-supplier-picker-supplier-\d+$/).length).toBeGreaterThan(0);
     await expect(within(list).queryByText("Your team")).toBeNull();
     await expect(dialog.queryByTestId(`${ALL}-empty`)).toBeNull();
     await expect(dialog.queryByTestId(`${ALL}-create-supplier`)).toBeNull();
+    await waitFor(() => expect(dialog.getByTestId(`${ALL}-tab-mine-count`)).toHaveTextContent(/^0$/), { timeout: 4000 });
+
+    await userEvent.click(dialog.getByTestId(`${ALL}-tab-mine`));
+    await waitFor(() => expect(dialog.getByTestId(`${ALL}-empty`)).toHaveTextContent("Your team has no supplier yet."), {
+      timeout: 4000,
+    });
+    await expectANewTabLink(dialog.getByTestId(`${ALL}-create-supplier`), "/inventories/suppliers");
   },
 };
 
@@ -181,8 +192,12 @@ export const BackFromCreateSupplierTheNewOneIsListed: Story = {
     const made = await supplierClient.supplierCreate({ teamId: 12n, name: "Toko Bahan Baru", contact: "", address: "", description: "" });
     const id = made.supplier!.id;
 
+    // My Supplier reads again (Other Supplier does not — the trip adds nothing there), and the new one is listed on it.
     comeBack();
     await waitFor(() => expect(supplierReads).toBe(asked + 1), { timeout: 4000 });
+    await waitFor(() => expect(dialog.getByTestId("restock-line-0-picker-tab-mine")).toHaveAttribute("aria-selected", "true"), {
+      timeout: 4000,
+    });
     await userEvent.click(await dialog.findByTestId(`restock-line-0-picker-supplier-${id}`, {}, { timeout: 4000 }));
     await expect(dialog.queryByTestId("restock-line-0-picker-create-supplier")).toBeNull();
     // A stall: no store, so "no store" is chosen for it.
@@ -197,7 +212,7 @@ export const BackFromCreateSupplierTheNewOneIsListed: Story = {
 };
 
 // A POPUP WITH SUPPLIERS NEVER RE-READS ON A TAB SWITCH — the re-read is for an empty list only; otherwise the app keeps
-// its no-refetch-on-focus rule (HARD RULE 10).
+// its no-refetch-on-focus rule (HARD RULE 10). Two reads on opening: both tabs' first page.
 export const ASupplierListDoesNotRereadOnReturn: Story = {
   name: "Supplier · something listed → no re-read on return",
   beforeEach: recordReads,
@@ -205,11 +220,42 @@ export const ASupplierListDoesNotRereadOnReturn: Story = {
     const canvas = await loaded(canvasElement, "restock-create-page");
     const dialog = await openAllSupplier(canvas);
     await dialog.findByTestId(`${ALL}-suppliers`, {}, { timeout: 4000 });
-    await waitFor(() => expect(supplierReads).toBe(1));
+    await waitFor(() => expect(supplierReads).toBe(2));
 
     comeBack();
     await aBeat();
-    await expect(supplierReads).toBe(1);
+    await expect(supplierReads).toBe(2);
+  },
+};
+
+// NONE OF ITS OWN, OTHER TEAMS' LISTED — My Supplier's helper sends the person to make one, so My Supplier (and only it)
+// reads again on return, and the new supplier is there to connect (the-my-supplier-tab-links-to-create-supplier-when-empty).
+export const NoneOfItsOwnMySupplierRereadsOnReturn: Story = {
+  name: "Supplier · none of its own → My Supplier reads again on return",
+  beforeEach: () => {
+    noSuppliersForStory(12n);
+    return recordReads();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-create-page");
+    const dialog = await openAllSupplier(canvas);
+    await dialog.findByTestId(`${ALL}-suppliers`, {}, { timeout: 4000 });
+    await waitFor(() => expect(supplierReads).toBe(2));
+
+    await userEvent.click(dialog.getByTestId(`${ALL}-tab-mine`));
+    await dialog.findByTestId(`${ALL}-create-supplier`, {}, { timeout: 4000 });
+
+    // …in the other tab: Tambah Pemasok.
+    const made = await supplierClient.supplierCreate({ teamId: 12n, name: "Toko Bahan Baru", contact: "", address: "", description: "" });
+    const id = made.supplier!.id;
+
+    comeBack();
+    await waitFor(() => expect(supplierReads).toBe(3), { timeout: 4000 });
+    await dialog.findByTestId(`${ALL}-supplier-${id}`, {}, { timeout: 4000 });
+    await expect(dialog.getByTestId(`${ALL}-tab-mine`)).toHaveAttribute("aria-selected", "true");
+    await expect(dialog.queryByTestId(`${ALL}-create-supplier`)).toBeNull();
+    await aBeat();
+    await expect(supplierReads).toBe(3);
   },
 };
 
@@ -240,6 +286,28 @@ export const AdminWithNoneMarkedIsToldToMarkOne: Story = {
   name: "Account · none marked, as admin → mark one",
   beforeEach: () => {
     asRole(Role.SELLING_ADMIN)();
+    noOperationalAccountForStory(12n);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "restock-create-page");
+
+    const help = await canvas.findByTestId("restock-finance-account-missing", {}, { timeout: 4000 });
+    await expect(help).toHaveAttribute("data-case", "unmarked");
+    await expect(canvas.getByTestId("restock-finance-account-missing-text")).toHaveTextContent(
+      "No account marked operational — mark one.",
+    );
+    await expectANewTabLink(canvas.getByTestId("restock-finance-account-open"), "/financial-accounts");
+  },
+};
+
+/**
+ * restock.md 34 — `selling:owner` wants to restock (Product 1, Warehouse 1), Account 1 … Account 4, none operational →
+ * the account box says mark one operational — with the link to Financial Accounts, as the admin's (given 18).
+ */
+export const OwnerWithNoneMarkedIsToldToMarkOne: Story = {
+  name: "Account · none marked, as owner → mark one",
+  beforeEach: () => {
+    asRole(Role.SELLING_OWNER)();
     noOperationalAccountForStory(12n);
   },
   play: async ({ canvasElement }) => {

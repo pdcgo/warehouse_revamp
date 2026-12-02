@@ -54,6 +54,9 @@ func InitializeApp() (*App, error) {
 		team_v1.NewService,
 		// team_service's ProductCodeRecomposer → product_service's set-based recompose, in the team code change's tx (#149).
 		NewProductCodeRecomposer,
+		// Biteship's tracking client, from the config's `biteship` (nil with no key) — see shipment_v1/tracker.go.
+		wire.FieldsOf(new(*Config), "Biteship"),
+		shipment_v1.NewTracker,
 		shipment_v1.NewService,
 		product_v1.NewService,
 		// What product_service's Delete asks first — see product_history.go.

@@ -3,9 +3,10 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
 import { transferRaisedByForStory } from "../../../../.storybook/warehouseTransferStub";
+import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { SELLING_META, loaded, openedByRoot } from "./kit";
 
-// TRANSFER SELLING — what a DESKTOP row shows, what it opens, and its ⋯. The page's stories are grouped by the part of
+// TRANSFER SELLING — what a DESKTOP row shows, what it opens, and its menu (#208: its ⋯ only; no button). The page's stories are grouped by the part of
 // the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -69,19 +70,50 @@ export const ProblemsAreOnTheRow: Story = {
   },
 };
 
-// A row's ⋯ offers what its status allows: a shipped transfer can be given up, never cancelled.
+// A row's ⋯ menu offers what its status allows: a shipped transfer can be given up, never cancelled.
 export const ShippedRowOffersMarkLost: Story = {
   name: "A shipped row offers Mark Lost",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await userEvent.click(canvas.getByTestId("transfer-actions-603"));
-    const items = await screen.findAllByRole("menuitem", {}, { timeout: 2000 });
-    await waitFor(() => expect(items[0]).toBeVisible());
-    const ids = screen.getAllByRole("menuitem").map((item) => item.dataset.testid ?? "");
+    const menu = await openRowSheet(canvas.getByTestId("transfer-actions-603"), "transfer-menu-603");
+    await expect(rowMenuOrder(menu)).toEqual(["transfer-menu-603-title", "transfer-action-edit-cost-603", "transfer-action-mark-lost-603"]);
+    await expect(within(menu).queryByTestId("transfer-action-cancel-603")).toBeNull();
+  },
+};
 
-    await expect(ids).toContain("transfer-action-mark-lost-603");
-    await expect(ids).not.toContain("transfer-action-cancel-603");
+// a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click (backlog #208, owner's 🔄 *"three dot in right is
+// better than right click"*): the next step of a transfer is the warehouses', so no row has a button — the Aksi column
+// holds the row's ⋯ (`transfer-actions-<id>`), opening the menu under it — its first line naming the transfer, Batalkan
+// Transfer last in red after a rule; neither it nor an item opens the transfer, and the item's dialog stands beside the
+// row. A right-click on the row opens nothing of ours (owner "B").
+export const NoButtonTheDotsOpenTheMenu: Story = {
+  name: "No button: the ⋯ opens the menu, a right-click nothing",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const table = canvas.getByTestId("transfers-table");
+
+    await expect(within(table).getByRole("columnheader", { name: /actions/i })).toBeVisible();
+    await rightClickOpensNothing(canvas.getByTestId("transfer-row-601"), "transfer-menu-601");
+    const menu = await openRowSheet(canvas.getByTestId("transfer-actions-601"), "transfer-menu-601");
+    await expect(within(menu).getByTestId("transfer-menu-601-title")).toHaveTextContent("Transfer #601");
+    await expect(rowMenuOrder(menu)).toEqual([
+      "transfer-menu-601-title",
+      "transfer-action-edit-cost-601",
+      "transfer-menu-601-rule",
+      "transfer-action-cancel-601",
+    ]);
+    const color = (testId: string) => getComputedStyle(within(menu).getByTestId(testId)).color;
+    await expect(color("transfer-action-cancel-601")).not.toBe(color("transfer-action-edit-cost-601"));
+    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
+
+    // Its dialog opens beside the row: closing it leaves the list where it was.
+    await pickRowMenuItem(menu, "transfer-action-cancel-601");
+    const confirm = await screen.findByTestId("confirm-action");
+    await waitFor(() => expect(confirm).toBeVisible(), { timeout: 5000 });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("confirm-action")).toBeNull(), { timeout: 5000 });
+    await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
   },
 };
 

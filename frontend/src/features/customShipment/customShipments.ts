@@ -37,6 +37,8 @@
 //     A reship's units a note named are not offered again once that reship is cancelled — ReshipLine's `not_found`
 //     (missing-reship-units-are-not-offered-again).
 
+import type { CustomShipmentTag } from "./tags/customShipmentTags";
+
 export type CustomShipmentKind = "SAMPLE" | "RESTOCK_RESHIP";
 export type CustomShipmentStatus = "REQUESTED" | "PICKED" | "HANDED_OVER" | "CANCELLED";
 export type CustomShipmentPayer = "TEAM" | "WAREHOUSE";
@@ -146,6 +148,8 @@ export interface CustomShipment {
   logs: CustomShipmentLog[];
   /** The OPEN goods-missing note — the latest while REQUESTED; absent once picked, handed over or cancelled. On list rows too. */
   goodsMissing?: GoodsMissingNote;
+  /** The parcel's tags (backlog #193, custom-shipments-have-their-own-tag-list), the system's first — both sides read them. */
+  tags: CustomShipmentTag[];
   createdByUserId: bigint;
   createdAtUnix: bigint;
 }

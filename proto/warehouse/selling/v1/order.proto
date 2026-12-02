@@ -29,16 +29,16 @@ service OrderService {
   }
 
   // Cancel: PENDING -> CANCEL (terminal), and only the SELLING team (who-may-cancel-a-pending-order). The
-  // warehouse hands a processed or picked order back to PENDING first. It returns the stock, publishes
+  // warehouse hands a processed or packed order back to PENDING first. It returns the stock, publishes
   // OrderCancelled and cancels the sale, which is why it is not one of OrderStatusChange's plain moves.
   rpc OrderCancel(OrderCancelRequest) returns (OrderCancelResponse);
 
   // EVERY PLAIN MOVE of the status diagram (one-status-change-for-every-plain-move): the warehouse's
-  // confirm, pick, hand back and handover, and customer service's shipped, completed, problem, lost and
+  // confirm, pack, hand back and handover, and customer service's shipped, completed, problem, lost and
   // forced return. The server holds the table of who may make which move. Many orders at once — a
   // handover scan of 30 parcels is one call, with a result per order.
   //
-  //   pending → processed → picked → shipping → shipped → completed
+  //   pending → processed → packed → shipping → shipped → completed
   //   shipping / shipped / problem / completed → return · shipped / problem / return → lost
   //
   // Cancel and the return accept do more than move a status, so they keep their own RPCs (OrderCancel,
@@ -64,13 +64,13 @@ service OrderService {
   // Never edited and never deleted — a correction is a new note.
   rpc OrderNoteCreate(OrderNoteCreateRequest) returns (OrderNoteCreateResponse);
   // EDIT RESI (the-seller-edits-the-resi-until-handover): the selling team replaces the tracking number, the label
-  // file, or both, while the parcel is still in the building — pending, processed, picked. From shipping on the
+  // file, or both, while the parcel is still in the building — pending, processed, packed. From shipping on the
   // courier has scanned the number, so it is refused. Each edit leaves a note row naming the old and the new.
   rpc OrderReceiptUpdate(OrderReceiptUpdateRequest) returns (OrderReceiptUpdateResponse);
   // FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day): the selling team moves an order filed under
   // the wrong shop to another shop of the SAME team and marketplace (a-shops-marketplace-and-team-are-fixed) that the
-  // caller may write (a-write-needs-a-grant-or-a-manager), in any status from handover on — shipping, shipped, problem,
-  // completed, return, return_completed, lost; an order before handover, or cancelled, is refused. A note row names the
+  // caller may write (a-write-needs-a-grant-or-a-manager), in EVERY status — pending through lost, a cancelled order
+  // included (the owner's "C", 2026-12-01); no status is refused. A note row names the
   // old and the new shop; OrderShopChanged moves the order's settlement account to the new shop, so that shop's
   // statement imports, and the order metrics count the move on the day of the fix — the old shop −1, the new +1 — never
   // re-filing a past day.
@@ -172,6 +172,16 @@ service OrderService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  // THE SETTLEMENT LIST'S REFS (the-settlement-list-reads-each-orders-ref-and-shop): the marketplace reference of each
+  // order on one page of the settlement list, in ONE call per page. Selling owns the ref; settlement never stores a copy,
+  // so the list always reads its current value. Asked by the same roles as OrderSettlementList, for the caller's own
+  // orders only.
+  rpc OrderRefsByIds(OrderRefsByIdsRequest) returns (OrderRefsByIdsResponse) {
+    // A READ — no row, no event, no file (an-agent-only-reads-for-now, the-admin-team-monitors-read-only), as
+    // OrderSettlementList, whose page it names.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // ── ORDER TAGS (backlog #100, orders-have-their-own-tag-list; messages in order_tag.proto) ─────────────────────────
   //
   // The orders' OWN tag list — apart from the restocks' — one for every team, system and custom tags.
@@ -208,11 +218,12 @@ service OrderService {
 //
 // The numbers 1, 2, 3, 5 and 6 are kept from the old six, so an old value still means the status its
 // rows were migrated to (00015): placed→pending, confirmed→processed, cancelled→cancel, packed→picked,
-// shipped→shipping. Old picking (4) became processed, and is reserved.
+// shipped→shipping. Old picking (4) became processed, and is reserved. 5 took its old name back in selling 00057
+// (the-picked-status-is-renamed-packed-inside-too): picked→packed, so ORDER_STATUS_PICKED is the reserved name now.
 enum OrderStatus {
   reserved 4;
   reserved "ORDER_STATUS_PLACED", "ORDER_STATUS_CONFIRMED", "ORDER_STATUS_CANCELLED",
-    "ORDER_STATUS_PICKING", "ORDER_STATUS_PACKED";
+    "ORDER_STATUS_PICKING", "ORDER_STATUS_PICKED";
 
   ORDER_STATUS_UNSPECIFIED = 0;
   // Created, waiting for the warehouse.
@@ -221,8 +232,8 @@ enum OrderStatus {
   ORDER_STATUS_PROCESSED = 2;
   // Called off by the selling team, from pending only. Terminal.
   ORDER_STATUS_CANCEL = 3;
-  // The warehouse set it picked: done, waiting for the handover.
-  ORDER_STATUS_PICKED = 5;
+  // The warehouse set it packed (Dikemas): every good scanned and packed, waiting for the handover.
+  ORDER_STATUS_PACKED = 5;
   // Handed to the courier, by the warehouse's handover scan.
   ORDER_STATUS_SHIPPING = 6;
   // Customer service saw it moving on the platform.
@@ -267,6 +278,10 @@ message OrderTimelineLog {
   // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
   // From `order_timeline_logs.is_override`; false when no person is recorded.
   bool is_override = 8;
+  // THE MOVE WAS FORCED, NO SCAN (a-warehouse-may-force-an-order-to-picked-without-scanning, 🔄 *Stored as a mark*) — a
+  // warehouse's *Paksa Dikemas*: `processed → packed` without the item scan. From `order_timeline_logs.forced`; true only
+  // on such a `packed` row, false on every other.
+  bool forced = 9;
 }
 
 // OrderItem is one order line. product_id is an OPAQUE product_service id; product code/name are a SNAPSHOT
@@ -587,10 +602,10 @@ message Order {
 
   // CETAK ULANG LABEL (a-changed-label-asks-the-warehouse-to-reprint): the seller changed the resi or the label file
   // (OrderReceiptUpdate) AFTER the warehouse last printed this order's label on the print page (OrderLabels with
-  // `record_print`), and the parcel is still in the building — pending, processed or picked. True until the label is
+  // `record_print`), and the parcel is still in the building — pending, processed or packed. True until the label is
   // printed again. Computed from two stamps on the row:
   //
-  //   label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN (pending, processed, picked)
+  //   label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND status IN (pending, processed, packed)
   //
   // A change before any print marks nothing (the first print takes the new label), and nothing is marked from shipping
   // on. A marked order is not handed over (a-parcel-marked-for-reprint-is-not-handed-over).
@@ -618,10 +633,11 @@ enum OrderDateField {
 
   // THE FIRST TIME THE ORDER ENTERED A STATUS (the-order-list-filters-by-seven-dates), read from its timeline — an
   // order bounced back into Diproses keeps the day it was first processed. An order that never entered the status
-  // matches no window. The five statuses a person asks "when" about: Diproses, Sudah diambil, Sudah diserahkan,
+  // matches no window. The five statuses a person asks "when" about: Diproses, Dikemas, Sudah diserahkan,
   // Selesai, Retur. The rest are not offered, and are not here.
   ORDER_DATE_FIELD_ENTERED_PROCESSED = 3;
-  ORDER_DATE_FIELD_ENTERED_PICKED = 4;
+  // Entered `packed` (the-picked-status-is-renamed-packed-inside-too — was ENTERED_PICKED, same number).
+  ORDER_DATE_FIELD_ENTERED_PACKED = 4;
   ORDER_DATE_FIELD_ENTERED_SHIPPING = 5;
   ORDER_DATE_FIELD_ENTERED_COMPLETED = 6;
   ORDER_DATE_FIELD_ENTERED_RETURN = 7;
@@ -1192,6 +1208,11 @@ message OrderStatusChangeRequest {
   }];
   // Why: required for a move back to pending, and written to the order's history with the move.
   string note = 4 [(buf.validate.field).string.max_len = 500];
+  // PAKSA DIKEMAS — the move made WITHOUT the item scan (a-warehouse-may-force-an-order-to-picked-without-scanning, its
+  // 🔄 *Stored as a mark*): allowed ONLY for the order's warehouse moving `processed → packed`; any other move, or the
+  // selling side, is refused per order in words. Kept on the move's timeline row (`OrderTimelineLog.forced`), so the
+  // history reads *dipaksa, tanpa scan* with who. A batch with it marks every order it moves.
+  bool forced = 5;
 }
 
 message OrderStatusChangeResponse {
@@ -1199,7 +1220,7 @@ message OrderStatusChangeResponse {
   repeated OrderStatusChangeResult results = 1;
 }
 
-// One order's outcome. A refusal never blocks the rest: 30 scanned, 28 moved, 2 "not picked yet".
+// One order's outcome. A refusal never blocks the rest: 30 scanned, 28 moved, 2 "not packed yet".
 message OrderStatusChangeResult {
   uint64 order_id = 1;
   bool moved = 2;
@@ -2001,4 +2022,57 @@ message OrderPrintByIdsResponse {
   // The asked orders that ship from the warehouse, in the asked order. Another warehouse's order, or no such order, is
   // simply absent — the two read alike, so ids cannot be probed.
   repeated OrderPrint orders = 1;
+}
+
+// ── OrderRefsByIds ───────────────────────────────────────────────────────────────────────────────────────────────────
+//
+// THE SETTLEMENT LIST'S REFS (the-settlement-list-reads-each-orders-ref-and-shop): the orders on one page of the
+// settlement list, each with its marketplace reference, read when the page draws — so a ref corrected on the order shows
+// on the list's next load. Nothing else: the list's figures are settlement's, its shop names the team's shop list.
+
+message OrderRefsByIdsRequest {
+  // The settlement list's own readers (OrderSettlementListRequest's roles): the selling team's people, and Root and the
+  // Administrator — a warehouse sees no seller's settlement list.
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  // The selling team — the scope. Only ITS orders (`orders.team_id`) are answered, as the settlement list holds only
+  // its own accounts.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+
+  // The orders on the page, in the list's order. 1 to 200 — the largest page OrderSettlementList answers
+  // (CommonPagination's limit) — and that cap is what bounds the answer (the HARD RULE 9 exemption: a detail read of the
+  // asked orders, never a growing list).
+  repeated uint64 order_ids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+    unique: true
+    items: {
+      uint64: {gt: 0}
+    }
+  }];
+}
+
+// One asked order and its marketplace reference.
+message OrderRef {
+  uint64 order_id = 1;
+  // `Order.order_external_ref_id` as it is now; "" for an order placed before the ref was required
+  // (an-order-ref-is-required-by-the-rpc) — the screen then reads it as the order list's row does.
+  string order_external_ref_id = 2;
+}
+
+message OrderRefsByIdsResponse {
+  // The asked orders of the team, in the asked order. Another team's order, or no such order, is simply absent — the
+  // two read alike, so ids cannot be probed.
+  repeated OrderRef refs = 1;
 }

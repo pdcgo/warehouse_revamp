@@ -5,9 +5,6 @@ import { Package } from "lucide-react";
 
 import type { DerivedProduct, DerivedProducts } from "./adapt";
 
-// A ROW LIGHTS UP under the pointer, every cell of it (a-table-row-lights-up).
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
-
 // PRODUK TURUNAN — the link a RETURN TO ANOTHER TEAM makes between two products (owner: *"barang yang retur ke team beda
 // team"*), shown BOTH WAYS, because the product on screen can be either end of it (owner: *"bisa jadi yang sekarang itu
 // juga turunan"*). It IS the return map (produk-turunan-is-the-return-map):
@@ -161,7 +158,7 @@ export function DerivedSection({ derived, loading, error }: { derived?: DerivedP
                       </Table.Header>
                       <Table.Body>
                         {shown.to.map((item, i) => (
-                          <Table.Row key={i} css={LIGHTS_UP} data-testid={`pd-derived-row-${i}`}>
+                          <Table.Row key={i} data-testid={`pd-derived-row-${i}`}>
                             <Table.Cell>
                               {/* WITH ITS PICTURE (owner: *"produk turunan di modal ada gambarnya"*) — a product is
                                   recognised by what it looks like before its name is read. */}

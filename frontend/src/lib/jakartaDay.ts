@@ -18,6 +18,7 @@ import type { DateRange } from "../components/datetime/DateRangePicker";
 const DAY_MS = 86_400_000;
 const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const WALL_CLOCK_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
 /** Days since 1970-01-01 on the Jakarta calendar, for an instant in unix MILLISECONDS. */
 function dayNumberOfMs(ms: number): number {
@@ -119,6 +120,25 @@ export function jakartaUnixWindowOf(range: DateRange, now: Date = new Date()): {
   const { from, to } = jakartaWindowOf(range, now);
 
   return { fromUnix: jakartaDayStartUnix(from), toUnix: jakartaDayEndUnix(to) };
+}
+
+/**
+ * A JAKARTA WALL CLOCK — `yyyy-mm-ddThh:mm`, what a date-and-time field holds — → unix SECONDS: the instant at which
+ * Jakarta's clocks read it (a-table-date-is-short-and-every-time-is-wib, backlog #169). A typed 15:00 is 15:00 WIB
+ * whatever the viewer's machine says: the same second from a laptop on UTC as from a CS in Makassar. The same plain
+ * arithmetic as the days above — read the parts on the UTC calendar, take the seven hours off. `""`/malformed → `0n`.
+ */
+export function jakartaWallClockUnix(s: string): bigint {
+  const m = WALL_CLOCK_RE.exec(s);
+  if (!m) return 0n;
+
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0));
+  return Number.isNaN(ms) ? 0n : BigInt((ms - JAKARTA_OFFSET_MS) / 1000);
+}
+
+/** unix SECONDS → the Jakarta wall clock it reads, `yyyy-mm-ddThh:mm` (to the minute); `0n` and below → `""`. */
+export function jakartaWallClockOfUnix(unix: bigint): string {
+  return unix <= 0n ? "" : new Date(Number(unix) * 1000 + JAKARTA_OFFSET_MS).toISOString().slice(0, 16);
 }
 
 /** How many JAKARTA calendar days ago an instant (unix seconds) was — 0 for today; `0n` and the future are 0. */

@@ -7,10 +7,7 @@ import { MarketplaceBadge } from "../../../components/badges/MarketplaceBadge";
 import { CopyText } from "../../../components/chrome/CopyText";
 import { OrderCourierBadge } from "../../../features/orders/OrderCourierBadge";
 import { ReprintLabelBadge, ReprintLabelBlockLine } from "../../../features/orders/ReprintLabel";
-import { RackLine } from "./RackLine";
-
-/** Every new table's row lights up under the pointer, every cell (a-table-row-lights-up). */
-const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
+import { RackLine } from "../../../features/picking/RackLine";
 
 /**
  * PER PESANAN — *each order shown with its products and racks* (acceptance inventory/order.md, bulk pick order, grouped
@@ -18,7 +15,7 @@ const LIGHTS_UP = { _hover: { "& > td": { bg: "bg.muted" } } } as const;
  * courier and its resi) and lists its lines with the racks ITS take drew them from — the single pick page's table, once
  * per order.
  *
- * **Buka** opens that order's pick page, where the parcel is still checked item by item before Sudah diambil
+ * **Buka** opens that order's pick page, where the parcel is still checked item by item before Dikemas
  * (the-item-scans-live-on-the-page) — this list moves no status.
  */
 export function ByOrderView({
@@ -104,7 +101,6 @@ function OrderCard({ pick, onOpen }: { pick: OrderPick; onOpen: () => void }) {
               {pick.lines.map((line) => (
                 <Table.Row
                   key={line.productId.toString()}
-                  css={LIGHTS_UP}
                   data-testid={`bulk-pick-order-line-${order.id}-${line.productId}`}
                   data-quantity={line.quantity}
                 >

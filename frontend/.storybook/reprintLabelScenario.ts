@@ -26,8 +26,8 @@ export const reprintLabelScenario = {
   viewed: [] as bigint[][],
 };
 
-/** The steps the mark can show on — where Edit Resi is offered (pending, processed, picked). */
-const CARRIES = new Set<OrderStatus>([OrderStatus.PENDING, OrderStatus.PROCESSED, OrderStatus.PICKED]);
+/** The steps the mark can show on — where Edit Resi is offered (pending, processed, packed). */
+const CARRIES = new Set<OrderStatus>([OrderStatus.PENDING, OrderStatus.PROCESSED, OrderStatus.PACKED]);
 
 /** The server's rule: printed, changed after the print, and still in the building. */
 export function reprintLabelOf(orderId: bigint, status: OrderStatus): boolean {
@@ -82,8 +82,8 @@ export function withLabelEvents(events: Record<string, { printed?: number; chang
 export const REPRINT = {
   /** Dikonfirmasi (processed), Toko Melati — printed 3 h ago, its resi AND label replaced 1 h ago → marked. */
   confirmed: 103n,
-  /** Sudah diambil (picked), Toko Melati — printed 5 h ago, its label file replaced 40 min ago → marked. */
-  picked: 105n,
+  /** Dikemas (packed), Toko Melati — printed 5 h ago, its label file replaced 40 min ago → marked. */
+  packed: 105n,
   /** Dikonfirmasi — its label replaced 6 h ago, printed 4 h ago: the print took the new label → nothing. */
   changedBeforeThePrint: 104n,
   /** Perlu konfirmasi — its resi replaced 2 h ago, never printed → nothing (the first print takes the new label). */
@@ -103,7 +103,7 @@ const resiOf = (id: bigint) => orders.find((o) => o.id === id)!.receiptCode;
 export function withReprintedOrders(): () => void {
   withLabelEvents({
     [REPRINT.confirmed.toString()]: { printed: 3, changed: 1 },
-    [REPRINT.picked.toString()]: { printed: 5, changed: 0.66 },
+    [REPRINT.packed.toString()]: { printed: 5, changed: 0.66 },
     [REPRINT.changedBeforeThePrint.toString()]: { printed: 4, changed: 6 },
     [REPRINT.neverPrinted.toString()]: { changed: 2 },
     [REPRINT.printedUnchanged.toString()]: { printed: 2 },
@@ -117,7 +117,7 @@ export function withReprintedOrders(): () => void {
       note: `Resi: ${resiOf(REPRINT.confirmed).slice(0, -3)}771 → ${resiOf(REPRINT.confirmed)} · Label: resi-103-lama.pdf → resi-103.pdf`,
       at: BigInt(Math.floor(now - 3600)),
     },
-    [REPRINT.picked.toString()]: {
+    [REPRINT.packed.toString()]: {
       note: "Label: resi-105-salah.pdf → resi-105.pdf",
       at: BigInt(Math.floor(now - 0.66 * 3600)),
     },

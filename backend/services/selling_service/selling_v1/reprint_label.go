@@ -9,7 +9,7 @@ import (
 // file (OrderReceiptUpdate). A change AFTER the print marks the order until the label is printed again; a change before
 // any print marks nothing, since the first print takes the new label anyway.
 //
-// It marks only a parcel still in the building — pending, processed, picked: the steps Edit Resi is offered on
+// It marks only a parcel still in the building — pending, processed, packed: the steps Edit Resi is offered on
 // (receiptEditable). From shipping on the courier has the parcel, the edit is refused, and nothing is marked.
 //
 // THE RULE IS WRITTEN TWICE, once for a row in hand (needsReprint) and once as SQL for the list's filter
@@ -22,7 +22,7 @@ var reprintLabelCarries = receiptEditable
 // `reprint_label` (the-reprint-label-prototype-is-accepted). The statuses are literals, so the planner can match a
 // partial index on them.
 const reprintLabelCondition = `(label_printed_at IS NOT NULL AND receipt_changed_at > label_printed_at AND ` +
-	`status IN ('pending', 'processed', 'picked'))`
+	`status IN ('pending', 'processed', 'packed'))`
 
 // reprintRefusal is why the handover refuses a marked parcel (a-parcel-marked-for-reprint-is-not-handed-over) — a
 // sentence for the person who asked, as every refusal in a batch result is.

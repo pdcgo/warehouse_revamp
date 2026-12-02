@@ -24,7 +24,8 @@ export const description =
 //     a new withdrawal account link
 //     edits to its name, code, description
 //   Its code MEL-TOK is freed for a new shop.
-//   ⚠ It has no primary CS — choose one, or its last statements cannot be imported.     (only when it has none)
+//   ⚠ No primary CS — choose one, or its last statements cannot be imported.     (only when it has none; it opens as every
+//     "none" of the shop screens does — the-primary-cs-reads-the-same-everywhere)
 //                                                           [Cancel] [Close Shop]
 //
 // The close is never refused for drafts (a-close-leaves-the-drafts-waiting), so the dialog warns and never blocks.

@@ -66,7 +66,7 @@ function parseRequestId(raw: string | undefined): bigint {
 //   │ Kiriman      │   ┌ Produk ── the cards, the lines ──────────────────────┐   ┌ Kiriman ── Dari · Kurir ·   ┐
 //   │              │                                                            │   Ongkir COD · Foto label · … ┘
 //   │              │   ┌ Produk ── picture, the count, the places ─────────────┐
-//   │ Produk       │   ┌ Catatan ── the selling team's, read · this warehouse's, written ┐
+//   │ Produk       │   ┌ Catatan ── both teams' notes, one timeline, the last on top · add one ┐
 //   │ Catatan      │   ┌ Riwayat                                                 ┐
 //   └ Riwayat      ┘
 //
@@ -262,13 +262,9 @@ export function RestockWarehouseDetailPage() {
     <RestockTagsBox requestId={request.id} tags={tagsOfRequest(request)} api={tagsApi} />,
     "restock-detail-tags-section",
   );
-  // ONE NOTE PER WRITER (the-notes-are-one-per-writer) — the selling team's, READ here, never changed; this warehouse's,
-  // WRITTEN here and kept with its writer and time (the-warehouse-writes-its-own-note).
-  const note = section(
-    "note",
-    <RestockNotes request={request} teamId={teamId} side="warehouse" />,
-    "restock-detail-note-section",
-  );
+  // THE NOTES, ONE TIMELINE (a-restocks-notes-are-a-timeline-added-to-never-edited) — both teams' notes, the last added on
+  // top; this warehouse ADDS its own, badged Gudang by the server, and edits none.
+  const note = section("note", <RestockNotes request={request} teamId={teamId} />, "restock-detail-note-section");
   // The trail, and under an edit what it changed (edits-are-in-the-same-trail) — the box's side only: no price, total,
   // supplier, store, account, Order ID or shipping (the-warehouse-reads-the-box-not-the-purchase), so no `purchase`.
   const timeline = section(

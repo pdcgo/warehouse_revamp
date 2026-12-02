@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 
 import { ExpenseKind, ExpenseType } from "../../gen/warehouse/expense/v1/expense_pb";
+import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { expenseKindLabel } from "../../components/pickers/ExpenseKindSelect";
 
 // THE EXPENSE TYPES ON THE SCREEN — backlog #99, accepted as drawn (the-expense-types-prototype-is-accepted,
@@ -26,7 +27,8 @@ export interface ExpenseTypeDef {
   direction: ExpenseDirection;
   /** Prive / Setoran modal — the account's capital row. */
   capital?: boolean;
-  /** The one type that names its shop, and must (an-expense-names-a-shop-only-for-ads, read per type). */
+  /** The one type that may name its shop — optional since 2026-11-30 (an-expense-names-a-shop-only-for-ads, read per
+   *  type): none is ads for no single shop, read *Tanpa toko*. */
   namesShop?: boolean;
 }
 
@@ -38,18 +40,31 @@ export const TYPE_GROUPS: readonly ExpenseKind[] = [
   ExpenseKind.OTHER,
 ];
 
-/** Every type, under its group, in the picker's order — the accepted table. */
+/**
+ * Every type, under its group, in the picker's order — the accepted table, and since backlog #175 the five of
+ * five-types-for-a-warehouses-costs, placed among them rather than by their number (the enum is append-only): under Gaji
+ * *Upah harian · lembur* beside *Gaji pokok* — both pay for the work; under Operasional *Sewa tempat* first, before the
+ * building's power and water (*Listrik · air*) and internet, then the day's running costs — kitchen, tools, equipment,
+ * *Bahan packing*, *Transport · bensin · parkir* — and their upkeep, *Perbaikan · perawatan*; the bank's fee and the
+ * discrepancy stay last. The types already there keep their order. Each `key` is also its Analytic field in snake case
+ * (catalogue.ts `typeFieldOf`: `packingMaterial` → `packing_material`, expense_analytic.proto).
+ */
 export const EXPENSE_TYPES: readonly ExpenseTypeDef[] = [
   { id: ExpenseType.ADS_MARKETPLACE, key: "adsMarketplace", group: ExpenseKind.ADS, direction: "out", namesShop: true },
   { id: ExpenseType.CONTENT_ENDORSE, key: "contentEndorse", group: ExpenseKind.ADS, direction: "out" },
   { id: ExpenseType.BASIC_SALARY, key: "basicSalary", group: ExpenseKind.PAYROLL, direction: "out" },
+  { id: ExpenseType.DAILY_WAGES, key: "dailyWages", group: ExpenseKind.PAYROLL, direction: "out" },
   { id: ExpenseType.BONUS, key: "bonus", group: ExpenseKind.PAYROLL, direction: "out" },
   { id: ExpenseType.CONTRIBUTIONS, key: "contributions", group: ExpenseKind.PAYROLL, direction: "out" },
+  { id: ExpenseType.RENT, key: "rent", group: ExpenseKind.OPERATIONAL, direction: "out" },
   { id: ExpenseType.ELECTRICITY, key: "electricity", group: ExpenseKind.OPERATIONAL, direction: "out" },
   { id: ExpenseType.INTERNET, key: "internet", group: ExpenseKind.OPERATIONAL, direction: "out" },
   { id: ExpenseType.KITCHEN, key: "kitchen", group: ExpenseKind.OPERATIONAL, direction: "out" },
   { id: ExpenseType.TOOLS, key: "tools", group: ExpenseKind.OPERATIONAL, direction: "out" },
   { id: ExpenseType.EQUIPMENT, key: "equipment", group: ExpenseKind.OPERATIONAL, direction: "out" },
+  { id: ExpenseType.PACKING_MATERIAL, key: "packingMaterial", group: ExpenseKind.OPERATIONAL, direction: "out" },
+  { id: ExpenseType.TRANSPORT, key: "transport", group: ExpenseKind.OPERATIONAL, direction: "out" },
+  { id: ExpenseType.REPAIRS, key: "repairs", group: ExpenseKind.OPERATIONAL, direction: "out" },
   { id: ExpenseType.BANK_FEE, key: "bankFee", group: ExpenseKind.OPERATIONAL, direction: "out" },
   { id: ExpenseType.DISCREPANCY, key: "discrepancy", group: ExpenseKind.OPERATIONAL, direction: "out" },
   { id: ExpenseType.OUTSIDE_DEBT_PAID, key: "outsideDebtPaid", group: ExpenseKind.OTHER, direction: "out" },
@@ -60,6 +75,22 @@ export const EXPENSE_TYPES: readonly ExpenseTypeDef[] = [
   { id: ExpenseType.OTHER_IN, key: "otherIn", group: ExpenseKind.OTHER, direction: "in" },
 ];
 
+/**
+ * The types a team RECORDS on Biaya — every type for a SELLING team; for any team that sells nothing — a WAREHOUSE
+ * (a-warehouse-records-its-expenses) and the ROOT team, head office (the-root-team-manages-its-own-and-every-teams-money:
+ * its types are a warehouse's) — Gaji, Operasional and Lainnya without Prive / Setoran modal: it has no shops (no
+ * Iklan), and its Setor / Tarik Modal stays on its account page. Iklan and the capital pair are a selling team's alone;
+ * the server refuses the rest (expense_create.go's sellingTypesRule). The five of five-types-for-a-warehouses-costs are in
+ * both lists. Also what a team's Biaya SHOWS: its filter and its month card offer only the groups — and Modal only when —
+ * these types reach (ExpenseTypeParts.tsx).
+ */
+export function recordableTypes(teamType: TeamType | undefined): readonly ExpenseTypeDef[] {
+  return teamType === TeamType.SELLING ? EXPENSE_TYPES : NON_SELLING_TYPES;
+}
+
+// One array, so a picker memoised on it is built once.
+const NON_SELLING_TYPES: readonly ExpenseTypeDef[] = EXPENSE_TYPES.filter((d) => d.group !== ExpenseKind.ADS && !d.capital);
+
 /** A type's facts; undefined on UNSPECIFIED — a row recorded before the types (its group only), or a stock loss. */
 export const typeDef = (id: ExpenseType | number | undefined): ExpenseTypeDef | undefined =>
   EXPENSE_TYPES.find((d) => d.id === id);
@@ -67,10 +98,10 @@ export const typeDef = (id: ExpenseType | number | undefined): ExpenseTypeDef | 
 /** A type by its key — the URL's `?type=` and the test ids. */
 export const typeByKey = (key: string): ExpenseTypeDef | undefined => EXPENSE_TYPES.find((d) => d.key === key);
 
-/** The type's own words — "Listrik". */
+/** The type's own words — "Listrik · air". */
 export const typeLabel = (t: TFunction, def: ExpenseTypeDef): string => t(`expenses.types.type.${def.key}`);
 
-/** Group › type — "Operasional › Listrik"; a row recorded before the types reads its group alone. */
+/** Group › type — "Operasional › Listrik · air"; a row recorded before the types reads its group alone. */
 export function fullTypeLabel(t: TFunction, group: ExpenseKind, def: ExpenseTypeDef | undefined): string {
   return def ? `${expenseKindLabel(t, group)} › ${typeLabel(t, def)}` : expenseKindLabel(t, group);
 }

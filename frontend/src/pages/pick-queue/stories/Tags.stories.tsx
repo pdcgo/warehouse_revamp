@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
+import { LocationProbe, SIDEBAR_OPEN, asTeam, besideTheOpenSidebar, marker, routedPage } from "../../../../.storybook/pageStory";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
 import { orderExportScenario } from "../../../../.storybook/sessionScenario";
 import { PickQueuePage } from "../index";
@@ -9,10 +9,12 @@ import { PickQueuePage } from "../index";
 // THE WAREHOUSE'S ORDER LIST — ITS TAGS (backlog #100, live since the-order-tags-prototype-is-accepted). The warehouse that
 // ships an order sees and filters the same tags the selling team does — the order's own (orders-have-their-own-tag-list:
 // the restock tags' rules on the orders' own list), on the restock tags' accepted design
-// (the-restock-tags-prototype-is-accepted): a Tags column after Status (two chips + `+N`, at most two lines), a line of
-// chips in a phone's block, and a Tag filter beside the courier's — several tags, an order shown when it carries ANY of
-// them, kept in the address and sent as the list's `tag_ids` (so the tab counts follow). The stub's OrderService plays
-// the tags (.storybook/orderTagScenario.ts).
+// (the-restock-tags-prototype-is-accepted): a Tags column after Status, a line of chips in a phone's block, and a Tag
+// filter beside the courier's — several tags, an order shown when it carries ANY of them, kept in the address and sent as
+// the list's `tag_ids` (so the tab counts follow). The stub's OrderService plays the tags (.storybook/orderTagScenario.ts).
+// Since #231 (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, 🔄 2026-12-02 *Order Gudang too*) a
+// desktop row shows its FIRST chip + `+N` on one line in a narrow column, as Pesanan does since #223, so no name cell is
+// cut at 1440 beside the open sidebar; a phone's block keeps its line of chips (up to three).
 //
 // The scene: Gudang Pusat (11) ships Toko Melati's 101 (Kemasan Ulang — its own — + Kirim Pagi + VIP), 103 (an admin's
 // *Audit Admin*), 104 (VIP), 105 (Kemasan Ulang) and Toko Kenanga's 110 (Bonus Stiker).
@@ -76,7 +78,8 @@ const shownIds = (canvasElement: HTMLElement) =>
 /**
  * CHIPS ON EVERY ROW — a Tags column right after Status, before the dates: the selling team's tags and the warehouse's
  * own alike (101's *Kemasan Ulang* is Gudang Pusat's), another seller's too (Toko Kenanga's *Bonus Stiker* on 110), the
- * system's first and locked (103). An order with none draws nothing.
+ * system's first and locked (103). 101's FIRST chip by name and a `+2` naming Kirim Pagi and VIP on hover, on one line
+ * (#231). An order with none draws nothing.
  */
 export const ChipsOnEveryRow: Story = {
   name: "Chips on every row",
@@ -90,11 +93,101 @@ export const ChipsOnEveryRow: Story = {
     await expect(headers[headers.indexOf("Tags") + 1]).toBe("Date");
 
     const chips101 = canvas.getByTestId("order-tags-101");
-    await expect([...chips101.querySelectorAll("[data-tag-type]")].map((el) => el.textContent)).toEqual(["Kemasan Ulang", "Kirim Pagi"]);
-    await expect(canvas.getByTestId("order-tags-101-more")).toHaveAttribute("title", "VIP");
+    await expect([...chips101.querySelectorAll("[data-tag-type]")].map((el) => el.textContent)).toEqual(["Kemasan Ulang"]);
+    const first = canvas.getByTestId(`order-tags-101-${TAG.kemasanUlang}`);
+    const more = canvas.getByTestId("order-tags-101-more");
+    await expect(first).toHaveAttribute("title", "Kemasan Ulang");
+    await expect(more).toHaveTextContent("+2");
+    await expect(more).toHaveAttribute("title", "Kirim Pagi, VIP");
     await expect(canvas.getByTestId(`order-tags-110-${TAG.bonusStiker}`)).toHaveTextContent("Bonus Stiker");
     await expect(canvas.getByTestId(`order-tags-103-${TAG.audit}-lock`)).toBeInTheDocument();
     await expect(canvas.getByTestId("order-tags-cell-102")).toBeEmptyDOMElement();
+
+    // ONE line (#231): the first chip and its `+2` share a top, and the `+2` stays inside the narrow column.
+    await expect(Math.abs(first.getBoundingClientRect().top - more.getBoundingClientRect().top)).toBeLessThan(4);
+    await expect(more.getBoundingClientRect().right).toBeLessThanOrEqual(chips101.getBoundingClientRect().right + 0.5);
+  },
+};
+
+/** The name cells the narrow Tag column gives the width back to (#231) — each must read whole. */
+const WHOLE = ["order-created-person", "order-created-team", "order-shop-name"];
+
+const isCut = (el: HTMLElement) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1;
+
+/** The middle of an element's box, top to bottom — a step button and its ⋯ on one line share it. */
+const middle = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return r.top + r.height / 2;
+};
+
+/** The story's sidebar spacer widened by `extra` px — the page as a narrower window draws it. */
+function sidebarPlus(canvasElement: HTMLElement, extra: number) {
+  const spacer = canvasElement.ownerDocument.querySelector<HTMLElement>('[data-testid="story-sidebar-width"]')!;
+  spacer.style.width = `calc(${SIDEBAR_OPEN} + ${extra}px)`;
+}
+
+/** The 10px page scrollbar Windows Chrome draws beside a long list — the runner draws none, so the spacer plays it. */
+const WINDOWS_SCROLLBAR = 10;
+
+/**
+ * AT 1440 BESIDE THE OPEN SIDEBAR, IN INDONESIAN, WITH THE WINDOWS PAGE SCROLLBAR (#231) — the rows with long names
+ * (*Kenanga Official*, *Budi Santoso*, *Eko Prasetyo*, *Ani Rahayu*, *Melati Store*): the table does not scroll
+ * sideways, and no person, team, shop name or "… yang lalu" line is cut (16 were before); 101's Tag cell is its first chip
+ * + `+2` within 6rem, the cell and its heading padded 4px a side; every step button and its ⋯ share one line — still so
+ * when the window is 80px narrower (the cell never wraps; the table scrolls in its box instead).
+ */
+export const At1440NothingIsCut: Story = {
+  name: "1440 beside the sidebar — names whole, the step and its ⋯ on one line",
+  globals: { ...DESKTOP, locale: "id" },
+  decorators: [besideTheOpenSidebar],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, 101n);
+    await canvas.findByTestId("pick-queue-step-101", {}, { timeout: 4000 });
+    await expect(window.innerWidth).toBe(1440);
+    sidebarPlus(canvasElement, WINDOWS_SCROLLBAR);
+
+    const table = canvas.getByTestId("pick-queue-table");
+    const box = table.parentElement!;
+    await waitFor(() => expect(box.clientWidth).toBeLessThan(1140));
+    await waitFor(() => expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth));
+
+    const cells = [
+      ...WHOLE.flatMap((id) => [...table.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)]),
+      ...table.querySelectorAll<HTMLElement>('[data-testid^="pick-queue-created-"][data-testid$="-ago"]'),
+    ];
+    await expect(cells.length).toBeGreaterThan(30);
+    await expect(cells.filter(isCut).map((el) => el.textContent)).toEqual([]);
+    const shops = new Set([...table.querySelectorAll('[data-testid="order-shop-name"]')].map((el) => el.textContent));
+    await expect(shops).toContain("Kenanga Official");
+
+    const tags101 = canvas.getByTestId("order-tags-101");
+    await expect(tags101.querySelectorAll("[data-tag-type]")).toHaveLength(1);
+    await expect(canvas.getByTestId("order-tags-101-more")).toHaveTextContent("+2");
+    await expect(tags101.getBoundingClientRect().width).toBeLessThanOrEqual(96.5);
+    // The narrow column pads 4px a side, not 8, on its rows and its heading alike.
+    const cell101 = getComputedStyle(canvas.getByTestId("order-tags-cell-101"));
+    await expect([cell101.paddingInlineStart, cell101.paddingInlineEnd]).toEqual(["4px", "4px"]);
+    const firstRow = table.querySelector("tbody tr")!;
+    const tagColumn = [...firstRow.children].findIndex((td) => td.matches('[data-testid^="order-tags-cell-"]'));
+    const head = getComputedStyle(table.querySelectorAll("thead th")[tagColumn]);
+    await expect([head.paddingInlineStart, head.paddingInlineEnd]).toEqual(["4px", "4px"]);
+
+    const steps = [...table.querySelectorAll<HTMLElement>('[data-testid^="pick-queue-step-"]')];
+    await expect(steps.length).toBeGreaterThanOrEqual(5);
+    const oneLine = async () => {
+      for (const step of steps) {
+        const id = step.getAttribute("data-testid")!.replace("pick-queue-step-", "");
+        const dots = canvas.getByTestId(`pick-queue-actions-${id}`);
+        await expect(Math.abs(middle(step) - middle(dots))).toBeLessThan(4);
+        await expect(dots.getBoundingClientRect().left).toBeGreaterThanOrEqual(step.getBoundingClientRect().right);
+      }
+    };
+    await oneLine();
+
+    sidebarPlus(canvasElement, WINDOWS_SCROLLBAR + 80);
+    await waitFor(() => expect(box.clientWidth).toBeLessThan(1060));
+    await oneLine();
   },
 };
 

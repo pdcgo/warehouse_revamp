@@ -7,7 +7,7 @@ import { ShopByIdsDataType, ShopRowSort } from "../../gen/warehouse/selling/v1/s
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { peopleFor } from "../users/queries";
 import { shopListRowData, shopsFromList } from "./adapt";
-import { SHOP_LIST_STATUS, type ShopStatusFilter } from "./status";
+import { SHOP_LIST_STATUS, type ShopStatusFilter, shopStatusCounts } from "./status";
 
 /** The two columns the contract can order a team's shops by. */
 export type ShopSortKey = "name" | "code";
@@ -64,11 +64,14 @@ export function useShops(args: {
           : undefined,
         dataRequest: shopListRowData(),
         page: { page, limit: pageSize },
+        // The tabs' counts ride on this same read (open-and-closed-shops-are-tabs) — no second call for them.
+        withStatusCounts: true,
       });
 
       return {
         shops: shopsFromList(res.items, res.ids),
         totalItems: Number(res.pageInfo?.totalItems ?? 0n),
+        statusCounts: shopStatusCounts(res.statusCounts),
       };
     },
   });
@@ -208,10 +211,26 @@ export function useTeamShops(args: { teamId: bigint }) {
 
 // Broad: an edit changes the row in the list AND the detail page, and a close changes every page
 // after it. One invalidation covers both screens.
+//
+// `keepAccess` spares the reads of WHO MAY WORK ON A SHOP — the shop page's grants and the primary-CS dialog's people,
+// each a ShopUserList + UserByIDs: a write that changes only the shop row (its primary CS) leaves them true, and asking
+// them again would be two requests after the save for nothing (the speed audit's after-save count).
 export function useInvalidateShops() {
   const client = useQueryClient();
 
-  return () => client.invalidateQueries({ queryKey: ["shops"] });
+  return (opts?: { keepAccess?: boolean }) =>
+    client.invalidateQueries(
+      opts?.keepAccess
+        ? { queryKey: ["shops"], predicate: (query) => !isShopAccessRead(query.queryKey) }
+        : { queryKey: ["shops"] },
+    );
+}
+
+/** A read of who holds a shop: its key's params name `grants` (the shop page's) or `users` (the primary-CS dialog's). */
+function isShopAccessRead(queryKey: readonly unknown[]): boolean {
+  const params = queryKey[2];
+
+  return typeof params === "object" && params !== null && ("grants" in params || "users" in params);
 }
 
 // ── Writes (#177) ───────────────────────────────────────────────────────────────────────────────
@@ -240,6 +259,11 @@ interface SaveShopVars {
   shopCode: string;
   marketplace: Marketplace;
   description: string;
+  /**
+   * The storefront's link (a-shop-has-an-optional-url). A create sends it ("" = none); an edit sends it only when it
+   * changed — absent leaves the stored link alone, "" clears it.
+   */
+  url?: string;
 }
 
 // Create or edit a shop. ONE hook for both, because the edit form IS the create form re-opened on an
@@ -279,12 +303,16 @@ export function useReopenShop() {
 
 // Make primary — the shop's primary CS moves to another of its granted users. The shop row carries
 // `primary_user_id`, so the list and the shop's page both change.
+//
+// THE ONE WRITE of it (the-primary-cs-reads-the-same-everywhere): the list's Ganti CS Utama dialog and the shop page's
+// ☆ confirm both move the primary here, so both screens refresh alike — and each answers only once its screen has
+// re-read. Who holds the shop does not change, so the access reads are kept (`keepAccess`).
 export function useSetShopPrimary() {
   const invalidate = useInvalidateShops();
 
   return useMutation({
     mutationFn: (vars: { teamId: bigint; shopId: bigint; userId: bigint }) => shopClient.shopUserSetPrimary(vars),
-    onSuccess: () => invalidate(),
+    onSuccess: () => invalidate({ keepAccess: true }),
   });
 }
 

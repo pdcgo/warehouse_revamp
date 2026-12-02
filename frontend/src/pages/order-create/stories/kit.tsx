@@ -7,7 +7,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { products, shops } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { seedReturnMap } from "../../../../.storybook/returnConfigurationStub";
-import { todayDateInput } from "../../../lib/datetime";
+import { todayWibDateInput } from "../../../lib/datetime";
 import { OrderCreatePage } from "../index";
 
 // WHAT EVERY ORDER-CREATE STORY FILE SHARES — the page's stories are split by the part of the screen they are about
@@ -133,7 +133,7 @@ export async function pickOrderDate(canvasElement: HTMLElement) {
   const content = await screen.findByTestId("order-create-order-date-content");
   await waitFor(() => expect(content).toBeVisible());
 
-  const today = content.querySelector<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${todayDateInput()}"]`);
+  const today = content.querySelector<HTMLElement>(`[data-part="table-cell-trigger"][data-value="${todayWibDateInput()}"]`);
   await userEvent.click(today!);
   await userEvent.keyboard("{Escape}");
 }

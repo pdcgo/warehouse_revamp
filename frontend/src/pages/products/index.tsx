@@ -5,6 +5,7 @@ import { Badge, Box, Button, Flex, HStack, Heading, Icon, Stack, Text } from "@c
 import { Archive, ArrowLeft, Plus, Printer } from "lucide-react";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { useScopedPath } from "../../features/team/RootTeamScope";
 import { useTeams } from "../../features/teams/queries";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
@@ -160,6 +161,8 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
   const location = useLocation();
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  // Every link of the list keeps the root team's pick (`?team=`) — and is exactly as written in any other team.
+  const to = useScopedPath();
 
   // THE SEARCH, THE WAREHOUSE LENS AND THE SORT LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back
   // from a product, opens the same narrowed list.
@@ -233,9 +236,9 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
   }
 
   // The list as it stands rides along, so the form's Back returns to it filtered (the-form-returns-where-it-was-opened).
-  const openCreate = () => navigate("/products/new", { state: fromHere(location) });
+  const openCreate = () => navigate(to("/products/new"), { state: fromHere(location) });
   const writable = canWrite(current);
-  const openArchive = () => navigate("/products/archived");
+  const openArchive = () => navigate(to("/products/archived"));
 
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
@@ -247,7 +250,7 @@ function CatalogueProductsPage({ archived }: { archived: boolean }) {
           variant="ghost"
           alignSelf="flex-start"
           data-testid="products-archive-back"
-          onClick={() => navigate("/products")}
+          onClick={() => navigate(to("/products"))}
         >
           <Icon as={ArrowLeft} boxSize="4" />
           {t("products.backToProducts")}

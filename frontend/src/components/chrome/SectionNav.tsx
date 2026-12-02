@@ -98,10 +98,13 @@ export function SectionNav<K extends string>({
               variant="ghost"
               justifyContent="flex-start"
               w="full"
-              // The rule on the left edge is the marker; the tint alone is too quiet to find at a
+              // The rule on the left edge is the marker — and ONLY that edge: the Button recipe borders
+              // every side 1px, so colouring `borderColor` drew a box round the lit item
+              // (a-lit-section-nav-item-is-a-left-line-only). The tint alone is too quiet to find at a
               // glance, and bold alone shifts the width of the label.
               borderStartWidth="2px"
-              borderColor={on ? "brand.solid" : "transparent"}
+              borderColor="transparent"
+              borderStartColor={on ? "brand.solid" : "transparent"}
               roundedStart="0"
               bg={on ? "bg.muted" : undefined}
               color={on ? "fg" : "fg.muted"}
