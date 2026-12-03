@@ -243,6 +243,11 @@
     "copied": "Tersalin",
     "copyFailed": "Gagal menyalin — pilih teksnya dan salin manual",
     "filters": "Filter",
+    "apply": "Terapkan",
+    "reset": "Reset",
+    "activeFilters": "Filter aktif",
+    "removeFilter": "Hapus filter {{name}}",
+    "all": "Semua",
     "done": "Selesai",
     "sortBy": "Urutkan menurut {{column}}",
     "previousPage": "Halaman sebelumnya",
@@ -4283,7 +4288,13 @@
     },
     "filter": {
       "team": "Semua tim",
-      "courier": "Semua jasa kirim"
+      "courier": "Semua jasa kirim",
+      "group": {
+        "marketplace": "Marketplace",
+        "courier": "Jasa kirim",
+        "tag": "Tag",
+        "reprint": "Cetak ulang"
+      }
     },
     "header": {
       "scanHandover": "Pindai Serah Kurir",
@@ -4291,12 +4302,14 @@
     },
     "bulk": {
       "selected": "{{count}} dipilih",
-      "changeStep": "Ubah Langkah",
+      "changeStep": "Ubah Status",
       "print": "Cetak Resi",
-      "handover": "Serah Kurir",
-      "clear": "Batal Pilih",
+      "handover": "Serahkan ke Kurir",
+      "clear": "Batalkan Pilihan",
       "skipped": "{{count}} belum selesai dikemas — dilewati",
-      "hint": "Centang order untuk aksi massal",
+      "title": "Pilih order untuk aksi massal",
+      "hint": "Centang order yang ingin diproses secara bersamaan.",
+      "ofTotal_other": "dari {{count}} order",
       "exportSelected": "Ekspor {{count}}",
       "exportAll": "Ekspor Semua"
     },
@@ -4312,6 +4325,7 @@
       "selectAll": "Pilih semua order di halaman ini",
       "detail": "Detail Pesanan",
       "confirmShort": "Konfirmasi",
+      "handoverShort": "Serah Kurir",
       "menuTitle": "Order #{{id}}"
     },
     "back": {
@@ -6131,7 +6145,7 @@
   },
   "bulkPick": {
     "title": "Daftar Ambil",
-    "bar": "Daftar Ambil",
+    "bar": "Ambil Pesanan",
     "summary_other": "{{count}} pesanan · {{units}} barang",
     "view": {
       "product": "Per Produk",

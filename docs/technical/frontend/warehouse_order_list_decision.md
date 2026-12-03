@@ -15,7 +15,7 @@ each old heading there now points here.
 | [the-warehouse-filters-by-team-marketplace-and-courier](#the-warehouse-filters-by-team-marketplace-and-courier) | search, date, seller team, marketplace, courier — and the shipment state only where parcels have been handed over |
 | [a-warehouse-step-moves-by-the-old-systems-table](#a-warehouse-step-moves-by-the-old-systems-table) | the old system's transition table: skips forward allowed, back only to Dikonfirmasi and with a reason |
 | [scanning-is-the-crews-hands](#scanning-is-the-crews-hands) | three scans — handover, find a parcel, validate the items — plus selection, bulk actions, labels and export |
-| [the-bulk-actions-are-always-on-screen](#the-bulk-actions-are-always-on-screen) | the action bar shows from the start; tick-only actions are off until a tick, and Export takes the filtered list when nothing is ticked |
+| [the-bulk-actions-are-always-on-screen](#the-bulk-actions-are-always-on-screen) | the action bar shows from the start; tick-only actions are off until a tick, and Export takes the filtered list when nothing is ticked (🔄 2026-12-02: Export is in the header's actions again, not the bar — [export-is-a-header-action](#export-is-a-header-action)) (2026-12-03: held — tried over the table's header and dropped, [the-bulk-actions-stay-above-the-table](#the-bulk-actions-stay-above-the-table)) (🔄 2026-12-03: no disabled buttons — with nothing ticked the bar is an instruction, [the-bulk-bar-instructs-until-a-tick](#the-bulk-bar-instructs-until-a-tick)) |
 | [the-warehouse-row-fills-from-shop-and-user-by-ids](#the-warehouse-row-fills-from-shop-and-user-by-ids) | the row's shop and marketplace come from a new unscoped `ShopByIds`, its creator from `UserByIDs`, and `item_quantity` from the list |
 | [the-filter-gains-seller-marketplace-and-courier](#the-filter-gains-seller-marketplace-and-courier) | `OrderListFilter` gains seller team, marketplace and courier; the shipment-state switch is dropped for the status tabs |
 | [one-status-change-for-every-plain-move](#one-status-change-for-every-plain-move) | one `OrderStatusChange(order_ids, to, note)` for every plain move, many orders at once; cancel and return accept keep their own RPCs |
@@ -53,6 +53,14 @@ each old heading there now points here.
 | [a-label-is-invalid-by-three-simple-checks](#a-label-is-invalid-by-three-simple-checks) | a label is *Tidak valid* when none is attached, it is not a PDF or a picture, or the resi holds anything but letters, digits, - and \|; it opens unticked, and only one whose file is drawn prints |
 | [the-print-is-answered-in-toasts](#the-print-is-answered-in-toasts) | what a print did is a toast — how many went to the printer, which did not and why, the move; no alert over the page |
 | [a-printed-label-is-remembered-for-a-day](#a-printed-label-is-remembered-for-a-day) | a printed label is kept 24 hours on the device: a green check, unticked as the page opens, ticked again by *Sudah dicetak* |
+| [export-is-a-header-action](#export-is-a-header-action) | Export is one of the header's actions — a line of the ⋯ on a writer's desktop, a button after Pindai Resi for a monitor — the ticked rows when there are any, else every row the filters show; off the bulk bar |
+| [a-tabs-count-is-in-the-main-tone](#a-tabs-count-is-in-the-main-tone) | each step tab's count is a badge in the main tone — the number red — on a tab chosen or not |
+| [the-two-scans-stay-on-the-desktop-header](#the-two-scans-stay-on-the-desktop-header) | the header's four actions on a desktop: Pindai Resi and Pindai Serah Kurir stay buttons, Ekspor and Terima Retur are lines of the ⋯ |
+| [the-warehouse-filters-fold-behind-one-button](#the-warehouse-filters-fold-behind-one-button) | on a desktop the strip is the search, the date, the team and one Filter button; marketplace, courier, tag and Cetak ulang are its panel of chips — a draft, applied by Terapkan, emptied by Reset; the button counts what is applied — 🔄 the foot has Terapkan and Reset both on the right ([a-filter-panels-buttons-sit-on-the-right](context_decision.md#a-filter-panels-buttons-sit-on-the-right)); what the panel holds is named under the strip ([active-filters-are-a-line-of-chips-under-the-strip](context_decision.md#active-filters-are-a-line-of-chips-under-the-strip)) |
+| [the-search-fills-the-strip](#the-search-fills-the-strip) | on a desktop the search takes all the room the strip leaves — no cap, no gap after Reset |
+| [the-bulk-actions-stay-above-the-table](#the-bulk-actions-stay-above-the-table) | the bulk actions stay in the bar above the table from the start — tried over the table's header for a day and dropped |
+| [the-bulk-bar-instructs-until-a-tick](#the-bulk-bar-instructs-until-a-tick) | the bulk bar is a card: with nothing ticked an instruction and no buttons; with a tick *n dipilih dari N order*, Ubah Status (solid), Ambil Order, Cetak Resi, Serahkan ke Kurir behind ⋯, Batalkan Pilihan; one line on a wide screen — 🔄 each action only when it takes a ticked order, counted when not all; Ambil Pesanan; no ⋯ ([a-bulk-action-counts-the-orders-it-takes](#a-bulk-action-counts-the-orders-it-takes)) |
+| [a-bulk-action-counts-the-orders-it-takes](#a-bulk-action-counts-the-orders-it-takes) | a bulk action is on the card only when it takes one of the ticked orders, with a number when it takes fewer than all — Ubah Status (each line of its menu too, Paksa Selesai Dikemas among them), Ambil Pesanan (Dikemas), Serahkan ke Kurir (Selesai dikemas, out of the ⋯, which is gone); Cetak Resi takes them all; Batalkan Pilihan carries an ✕ |
 | [the-confirm-is-asked-before-printing](#the-confirm-is-asked-before-printing) | Print first asks *Konfirmasi Pesanan* when a To confirm order is among what prints — *Batal* prints nothing, *Hanya Cetak* prints, *Ubah Status* prints and moves them to Dikonfirmasi; its statuses are badges, its orders a list — the AWB and the Order ID copyable, the courier |
 
 ## the-two-ends-are-two-screens
@@ -1391,6 +1399,306 @@ summary already say what is printed.
 | gone | the result alert, its *Baru dipindah* on a row, *Buka PDF* |
 | built | `index.tsx`; stories *Asked, then printed and confirmed*, *A reprint keeps its step* (Print) |
 
+## a-tabs-count-is-in-the-main-tone
+
+> Owner, in chat (2026-12-02), on the warehouse order list: *"angka di tab buat merah"*.
+
+```
+before                                              now
+Perlu konfirmasi (12)  Dikonfirmasi (4)  …          Perlu konfirmasi (12)  Dikonfirmasi (4)  …
+                 └ grey                                              └ rose ground, the number red
+```
+
+| | |
+| --- | --- |
+| the count | the tab's badge `colorPalette="brand"`, `subtle` — the number in `brand.fg` on a light rose ground; the same on the chosen tab and the others |
+| applied | the warehouse order list's step tabs (`pages/pick-queue`) |
+| not yet | the seller's order tabs (`features/orders/OrderTabs.tsx`) and the returns' tabs (`pages/returns`) keep their grey count — this page only, as [a-page-button-is-the-default-size](context_decision.md#a-page-button-is-the-default-size) (*"halaman ini saja dulu"*); said on a second screen, it becomes a rule for every screen |
+| pinned by | `Pages/Warehouse Order/List` *The Tabs Are the Warehouse's Steps* — each count red |
+
+## export-is-a-header-action
+
+> Owner, in chat (2026-12-02), on the warehouse order list: *"export masuk action di atas"*.
+
+```
+before                                                         now
+Pesanan [Gudang Pusat]   [Pindai Resi] [Serah Terima] [Retur]  Pesanan [Gudang Pusat]  [⤓ Ekspor Semua] [Pindai Resi] [Serah Terima] [Retur]
+[Pilih order…] [Ubah Langkah] [Daftar Ambil] [Cetak Resi]      [Pilih order…] [Ubah Langkah] [Daftar Ambil] [Cetak Resi]
+               [Serahkan] [⤓ Ekspor Semua]                                    [Serahkan]
+```
+
+| | |
+| --- | --- |
+| where | the header's actions, grey outline — as the seller's list has its Ekspor ([one-export-is-the-list-as-a-file](#one-export-is-the-list-as-a-file)). On a writer's desktop the header has four, so it is the ⋯'s first line; a monitor's is a button after Pindai Resi ([the-two-scans-stay-on-the-desktop-header](#the-two-scans-stay-on-the-desktop-header)) |
+| what it takes | unchanged — the ticked rows when there are any (*Ekspor 3*), else every row the filters show (*Ekspor Semua*); never off; its progress on its button or its line |
+| a monitor | has it — it reads ([monitoring-keeps-what-only-reads](context_decision.md#monitoring-keeps-what-only-reads)) |
+| a phone | one of the header's actions ([a-phone-header-action-is-an-icon](context_decision.md#a-phone-header-action-is-an-icon)): beside the pinned Pindai Resi it folds behind ⋯ with Pindai Serah Terima and Terima Retur; a monitor's two (Pindai Resi, Ekspor) stay icons. While it runs, its line says the progress and is off |
+| the bar | Ubah Langkah, Daftar Ambil, Cetak Resi, Serahkan, Hapus pilihan — the actions on the ticked rows |
+| its test id | `pick-queue-bulk-export`, kept from the bar — the tester's specs reach for it by that name |
+| built | `pages/pick-queue/index.tsx`; stories *The Actions Are There from the Start* (in the header, not the bar; *Export All* → *Export 1*), *Export Takes the Ticked Rows* (BulkBar), *Mobile* (the ⋯) |
+
+## the-two-scans-stay-on-the-desktop-header
+
+> Owner, in chat (2026-12-02): *"desktop action di atas maksimal 3, … kalau lebih dari 3 yang ditampilkan adalah 2 yang
+> penting, sisanya di ellipsis"* ([a-desktop-header-shows-three-actions](context_decision.md#a-desktop-header-shows-three-actions)).
+> Which two is the agent's pick — the owner may swap it.
+
+```
+before
+Pesanan [Gudang Pusat]   [⤓ Ekspor Semua] [Pindai Resi] [Pindai Serah Kurir] [Terima Retur]
+
+now
+Pesanan [Gudang Pusat]                    [Pindai Resi] [Pindai Serah Kurir] [⋯]
+                                                                             ├ ⤓ Ekspor Semua
+                                                                             └ ↩ Terima Retur
+```
+
+| | |
+| --- | --- |
+| kept | **Pindai Resi** and **Pindai Serah Kurir** — the two scans the crew makes all day: a label to open an order ([scan-label-opens-the-pick-page](#scan-label-opens-the-pick-page)), the courier's parcels at the handover |
+| behind ⋯ | **Ekspor** (a report, now and then) and **Terima Retur** (a parcel back at the door — fewer than the orders going out); in the menu Terima Retur is a line like the others, without its brand fill |
+| a monitor | two — Pindai Resi and Ekspor — both buttons, no ⋯ |
+| a phone | unchanged — Pindai Resi pinned, the rest behind ⋯ ([scan-label-stays-an-icon-on-a-phone](#scan-label-stays-an-icon-on-a-phone)) |
+| order | Pindai Resi first on both shells — one list now (`HeaderActions`); Ekspor, the desktop's first button since [export-is-a-header-action](#export-is-a-header-action), is the ⋯'s first line, and second for a monitor |
+| test ids | unchanged; a line of the ⋯ carries its button's |
+| ⚠ the tester's specs | `the_warehouse_list.spec.ts` (Terima Retur and Ekspor *visible*), `order_wants_to_return.spec.ts` and `order_warehouse_wants_to_accept_return.spec.ts` (click `pick-queue-receive`), `order_wants_to_export.spec.ts` and `the_order_tags.spec.ts` (click `pick-queue-bulk-export`) reach for them as buttons — on a desktop they now open the ⋯ first. Reported, not edited |
+| built | `pages/pick-queue/index.tsx` (`HeaderActions`, `important` on the two scans); stories *Header* (the two, the ⋯'s lines, a line opens Terima Retur), *Bulk Bar* (Ekspor in the ⋯), *Tags*, *Mobile* |
+
+## the-warehouse-filters-fold-behind-one-button
+
+> Owner, in chat (2026-12-02): *"sekarang kita compact filternya, filter penting adalah search dan tanggal, sisanya
+> dijadikan 1 pada 1 trigger"*; then, on the first drawing, *"tim keluar dari filter, yang lainnya jadi bukan select,
+> tapi tinggal klik di filter, lalu tidak otomatis terapkan, ada button di panel filter, ada terapkan dan reset"*.
+
+```
+before — seven controls, two rows
+[⌕ Cari …        ] [📅 Semua tanggal] [Semua tim ⌄] [Semua marketplace ⌄] [Semua jasa kirim ⌄]
+[Semua tag ⌄] ☐ Perlu cetak ulang
+
+now — one row, and a panel of chips
+[⌕ Cari …        ] [📅 Semua tanggal] [Semua tim ⌄] [⚙ Filter 1]  Hapus Filter
+                                                    ╭────────────────────────────────────╮
+                                                    │ Marketplace                        │
+                                                    │ (Semua) (Shopee) (Tokopedia) …     │
+                                                    │ Jasa kirim                         │
+                                                    │ (Semua) (JNE) (J&T) (SiCepat)      │
+                                                    │ Tag                                │
+                                                    │ (Semua) (Audit Admin) (VIP) …      │
+                                                    │ Cetak ulang                        │
+                                                    │ (Semua) (Perlu cetak ulang)        │
+                                                    ├────────────────────────────────────┤
+                                                    │ Reset                  [Terapkan]  │
+                                                    ╰────────────────────────────────────╯
+```
+
+| | |
+| --- | --- |
+| in the strip | **the search**, **the date** — the two the owner named important — and **the team** (*"tim keluar dari filter"*), then **Filter**, then *Hapus Filter* while anything narrows |
+| behind Filter | a panel under the button (28rem): **Marketplace**, **Jasa kirim**, **Tag**, **Cetak ulang** — each a labelled group of chips (`FilterGroup` + `FilterChips`), no select. Marketplace, Jasa kirim and Cetak ulang choose one (*Semua* first); Tag chooses several (`FilterChipSet`), an order shown when it carries any |
+| not applied as clicked | a chip changes the panel's **draft** only — the list, the address and the button's number stay. **Terapkan** applies the whole panel at once and closes it; **Reset** sets every group back to *Semua* in the panel and applies nothing until Terapkan; closing it any other way (a click outside, Esc) throws the draft away — reopened, it shows what is applied |
+| the number | on the button, the panel's filters that are APPLIED; none, no number |
+| Hapus Filter | unchanged — in the strip, clearing every filter, the panel's with it |
+| a phone | unchanged — the search in the row, everything else (the date and the team too) in the bottom sheet behind Filter, the pickers applied as they change ([a-phone-filters-from-a-sheet](context_decision.md#a-phone-filters-from-a-sheet)) |
+| the components | `FilterMore` (`components/chrome/FilterBar.tsx`) — the button and the panel; `onOpen` / `onApply` / `onReset` make it a draft with the foot, without them it applies as it changes. In the phone's sheet it is nothing. `FilterChipSet` (`FilterChips.tsx`) — the chips choosing several |
+| test ids | the button, the panel and the number carry the bar's `-open`, `-sheet`, `-count`, as the phone's do; the foot `-reset`, `-apply`; the groups keep the old filters' ids (`warehouse-orders-marketplace-filter` …); the chips are `warehouse-orders-<group>-chip-<value>` — the All chip `-0` for marketplace and courier, `-all` for tag and Cetak ulang |
+| ⚠ the tester's specs | `the_changed_label_is_reprinted.spec.ts` (ticks `warehouse-orders-reprint-filter`) and `the_order_tags.spec.ts` (types into the tag filter's combobox) — on a desktop it is now a chip in the panel and Terapkan. Reported, not edited |
+| built | `pages/pick-queue/index.tsx` (the draft, `NO_FOLDED`); stories *Filters* (*Desktop — the panel's chips apply on Terapkan*, *Desktop — closing without Terapkan throws the draft away*, the seller in the strip), *Tags* (two tag chips, Terapkan), *Reprint Label*; `Components/Chrome/FilterBar` *Lesser Filters Fold behind One Button*, `Components/Chrome/FilterChips` *Several at Once* |
+
+```mermaid
+stateDiagram-v2
+  [*] --> Closed
+  Closed --> Draft: Filter — the draft copies what is applied
+  Draft --> Draft: a chip — the list does not move
+  Draft --> Draft: Reset — every group back to Semua
+  Draft --> Closed: Terapkan — the draft is applied
+  Draft --> Closed: a click outside or Esc — the draft is thrown away
+```
+
+## the-search-fills-the-strip
+
+> Owner, in chat (2026-12-03), on the warehouse order list: *"search full"*.
+
+```
+before — the search stops at 24rem, and the strip ends in a gap
+[⌕ Cari …          ] [📅 Semua tanggal ⌄] [Semua tim ⌄] [⚙ Filter] [↺ Reset]
+
+now — the search takes the rest
+[⌕ Cari …                                ] [📅 Semua tanggal ⌄] [Semua tim ⌄] [⚙ Filter] [↺ Reset]
+```
+
+| | |
+| --- | --- |
+| the rule | on a desktop the search grows into **all the room the strip leaves**, with no width cap; the strip ends at Reset |
+| the component | `FilterSearch`'s `fill` — no `sm` cap, and the strip then draws no Spacer, so a page's actions would still sit at its end |
+| a phone | unchanged — the search already fills its row |
+| applied | the warehouse order list only; every other list keeps its search up to `sm` |
+| pinned by | *Filters* — *Desktop — the active filters are a line of chips* (the search meets the date, Reset meets the strip's end) |
+
+## the-bulk-actions-stay-above-the-table
+
+> Owner, in chat (2026-12-03), on the warehouse order list: *"action checkbox taruh di header, menutupi dibuat oleh sampai
+> tanggal mp, ada teks untuk memberitahu bahwa centang digunakan untuk aksi order secara massal"*; three rounds on the
+> drawing; then *"jelek sih ternyata, bulk actionnya muncul dari awal saja, tidak di header lagi, ada keterangan centang
+> order untuk melakukan aksi masal"*.
+
+```
+tried and dropped — the actions over the table's header once a row is ticked
+▣ │ 2 dipilih [→ Ubah Langkah] [Daftar Ambil] [Cetak Resi] [Serah Kurir]                     │
+
+kept — the bar above the table, from the start
+╭────────────────────────────────────────────────────────────────────────────────────────╮
+│ Centang order untuk melakukan aksi secara massal  [→ Ubah Langkah] [Daftar Ambil] [Cetak Resi] [Serah Kurir] │
+╰────────────────────────────────────────────────────────────────────────────────────────╯
+☐ │ Dibuat oleh │ Toko MP │ AWB │ Jumlah │ Status │ Tag │ Tanggal │ Tanggal MP │   │
+```
+
+| | |
+| --- | --- |
+| the verdict | the bulk actions stay in **the bar above the table, on screen from the start** — [the-bulk-actions-are-always-on-screen](#the-bulk-actions-are-always-on-screen) holds, on both shells |
+| the bar's words | 🔄 the same day the bar became a card with its own words — [the-bulk-bar-instructs-until-a-tick](#the-bulk-bar-instructs-until-a-tick) |
+| what was tried | for a day the actions lay over the table's header once a row was ticked — from Dibuat oleh to the table's end, a 44px header with 32px buttons, the tick-all box letting go in place of Batal Pilih — and a line of its own said what the ticks were for, drawn four places. The owner's verdict on it: *"jelek"*. Do not bring the actions into the header again |
+| what went back | the header is its titles at its own height; the tick-all box is plain again (no dash); the line of its own is gone — the bar says it |
+| test ids | unchanged — `pick-queue-bulk-bar`, `pick-queue-bulk-hint`, `pick-queue-bulk-clear` |
+| pinned by | *Bulk Bar* — *The Card Instructs Until A Tick* (the card above the table and not in it) |
+
+```mermaid
+flowchart LR
+  A["the-bulk-actions-are-always-on-screen — the bar from the start"] --> T["2026-12-03 — tried: the actions over the header once ticked"]
+  T -->|the owner: jelek| K["the-bulk-actions-stay-above-the-table — the bar again"]
+  K --> C["the-bulk-bar-instructs-until-a-tick — the bar as a card, drawn by the owner"]
+```
+
+## the-bulk-bar-instructs-until-a-tick
+
+> Owner, in chat (2026-12-03), with a drawing of two states — *"Kondisi A — Belum ada pesanan dipilih … Tidak perlu
+> menampilkan empat tombol disabled. Cukup berikan instruksi."* and *"Kondisi B — Satu atau beberapa pesanan dipilih"*:
+> *"bulk action jadi seperti ini, mungkin kalau layar lebar bisa jadi 1 line — ubah langkah -> ubah status, daftar ambil
+> -> ambil order, serah kurir -> serahkan ke kurir"*.
+
+```
+A — nothing ticked: an instruction, no buttons
+╭─────────────────────────────────────────────────────────────────────╮
+│ ☑ Pilih order untuk aksi massal                           0 dipilih │
+│─────────────────────────────────────────────────────────────────────│
+│ Centang order yang ingin diproses secara bersamaan.                 │
+╰─────────────────────────────────────────────────────────────────────╯
+
+B — a row ticked: the count of the list's total, and the actions
+╭─────────────────────────────────────────────────────────────────────╮
+│ (3 dipilih) dari 9 order                           Batalkan Pilihan │
+│─────────────────────────────────────────────────────────────────────│
+│ [→ Ubah Status] [▤ Ambil Order] [⎙ Cetak Resi] [⋯]                  │
+╰─────────────────────────────────────────────────────────────────────╯
+                                                   └ 🚚 Serahkan ke Kurir
+
+a wide screen (xl and up) — each state one line
+│ ☑ Pilih order untuk aksi massal  Centang order yang ingin diproses …           0 dipilih │
+│ (3 dipilih) dari 9 order  [→ Ubah Status] [Ambil Order] [Cetak Resi] [⋯]  Batalkan Pilihan │
+```
+
+| | |
+| --- | --- |
+| the card | above the table, on screen from the start ([the-bulk-actions-stay-above-the-table](#the-bulk-actions-stay-above-the-table)) — a bordered card, no fill; two rows split by a line, or one line from `xl` up |
+| nothing ticked | the ☑ icon and **Pilih order untuk aksi massal** in bold, **0 dipilih** at the end, and under the line **Centang order yang ingin diproses secara bersamaan.** — **no buttons**, not even disabled ones |
+| a tick | the count as a badge (`primary`, the drawing's blue) — **n dipilih** — then **dari N order**, N the orders the list holds under its filters and tab; **Batalkan Pilihan** at the end, a red ghost button with an ✕ (owner, the same day: *"batalkan pilihan ada icon"*) |
+| the actions | **Ubah Status** — the one solid, in the main tone, the moves every ticked order allows (off when they share none); **Ambil Order** and **Cetak Resi** outlined; **Serahkan ke Kurir** behind **⋯**, as drawn. A monitor: Ambil Order and Cetak Resi only, no ⋯ |
+| the height | each row is 36px in both states, so the list under the card does not move when the first row is ticked. A phone's narrower card wraps its buttons to a second line |
+| the words | *pesanan* in the drawing is *order* here — the owner's own word in this list (*"ambil order"*, *"centang order"*) |
+| renamed | Ubah Langkah → **Ubah Status**; the bar's Daftar Ambil → **Ambil Order** (the pick page keeps its title, *Daftar Ambil*); Serah Kurir → **Serahkan ke Kurir**; Batal Pilih → **Batalkan Pilihan** (a button, Title Case). English: Change Status, Pick Orders, Hand Over to Courier, Clear Selection |
+| test ids | kept — `pick-queue-bulk-bar`, `-count` (the badge alone, so *"3 selected"* is still its whole text), `-hint`, `-move`, `-pick-list`, `-print`, `-handover` (now a line of the ⋯), `-clear`; new: `-title`, `-of`, `-more` (the ⋯) |
+| ⚠ the tester's specs | `the_warehouse_list.spec.ts` (*Monitor*: `pick-queue-bulk-print` visible **before** a tick — there are no buttons until one); `order_warehouse_wants_to_hand_over.spec.ts` and `the_changed_label_is_reprinted.spec.ts` (click `pick-queue-bulk-handover` straight away — it is behind `pick-queue-bulk-more` now). Reported, not edited |
+| built | `pages/pick-queue/index.tsx` (`BulkBar`); stories *Bulk Bar* (*The Card Instructs Until A Tick*, the handover through ⋯), *Access*, *Reprint Label*, *Change Step* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): [the-bulk-actions-are-always-on-screen](#the-bulk-actions-are-always-on-screen)
+— *"An action that needs a selection is disabled, and the bar says why beside it"*. The bar is still on screen from the
+start; it no longer shows disabled actions — the instruction is the whole of it until a tick. The same sentence stands in
+[the-bulk-pick-list-prototype-is-accepted](#the-bulk-pick-list-prototype-is-accepted)'s door row (*"always on screen,
+disabled until a tick"*). Both are append-only and keep their words; the first's index row carries a 🔄. The renamed
+buttons keep their old names in the older sections of this file (Ubah Langkah, Daftar Ambil, Serah Kurir) — each is
+recorded with the words it had that day.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Instruction
+  Instruction: nothing ticked — Pilih order untuk aksi massal, 0 dipilih, the instruction, no buttons
+  Actions: ticked — n dipilih dari N order, Ubah Status, Ambil Order, Cetak Resi, ⋯ Serahkan ke Kurir, Batalkan Pilihan
+  Instruction --> Actions: a row ticked
+  Actions --> Instruction: Batalkan Pilihan, or the last tick undone
+```
+
+## a-bulk-action-counts-the-orders-it-takes
+
+> Owner, in chat (2026-12-03): *"ambil order -> ambil pesanan / keluarkan juga action yang relevan dengan statusnya, di
+> button yang tidak bisa mengubah semua line kasih jumlahnya, misal di ambil order hanya status dikonfirmasi ke bawah,
+> jadi numnya sesuai itu"* — and, a moment later, *"sama ellipsisnya tidak perlu"*.
+
+```
+5 ticked on Semua — 1 Perlu konfirmasi · 2 Dikemas · 1 Selesai dikemas · 1 Sudah diserahkan
+╭───────────────────────────────────────────────────────────────────────────────╮
+│ (5 dipilih) dari 9 order                                     Batalkan Pilihan │
+│───────────────────────────────────────────────────────────────────────────────│
+│ [→ Ubah Status (4)] [▤ Ambil Pesanan (2)] [⎙ Cetak Resi] [🚚 Serahkan ke Kurir (1)] │
+╰───────────────────────────────────────────────────────────────────────────────╯
+        └ ⚡ Paksa Selesai Dikemas         (2)
+          → Pindah ke Dikemas              (1)
+          → Pindah ke Sudah diserahkan     (1)
+          ↶ Kembalikan ke Perlu konfirmasi (3)
+
+1 ticked, Perlu konfirmasi — what takes it, and no numbers
+│ [→ Ubah Status] [⎙ Cetak Resi]                                                 │
+```
+
+| action | there when | its number | runs on |
+| --- | --- | --- | --- |
+| **Ubah Status** (solid) | a writer, and a ticked order can move at all (Sudah diserahkan cannot) | the ticked orders that can move | — its menu: **every move ONE ticked order allows**, not only the ones they all share, each line with its own number; the plain Selesai dikemas never ([the-item-scans-live-on-the-page](../../business/inventory/order_decision.md#the-item-scans-live-on-the-page)) |
+| a line of its menu | that move is allowed to one ticked order | the ticked orders it is allowed to | those orders only; going back still asks a reason |
+| ↳ **Paksa Selesai Dikemas** | a ticked order is Dikemas | the Dikemas ones | those only, after its one confirm, sent `forced` — no longer only when EVERY ticked order is Dikemas |
+| **Ambil Pesanan** | a ticked order is Dikemas (`processed`) — a monitor too, it reads | the Dikemas ones | those — the pick page packs only a Dikemas order |
+| **Cetak Resi** | always, on a tick | none — it takes every ticked order | all of them; the print page sorts a label that cannot print into *Tidak valid* |
+| **Serahkan ke Kurir** | a writer, and a ticked order is Selesai dikemas (`packed`) | the Selesai dikemas ones | those — **out on the card**, the ⋯ gone |
+
+| | |
+| --- | --- |
+| the number | a small round number after the label, **only when the action does not take every ticked order** — three ticked, all Dikemas: *Ambil Pesanan*; one of them Perlu konfirmasi: *Ambil Pesanan 2*. Lighter on the solid button, `bg.emphasized` on an outlined one, at the end of a menu line |
+| an action that takes none | not on the card at all — never a disabled button, as the card already does before a tick ([the-bulk-bar-instructs-until-a-tick](#the-bulk-bar-instructs-until-a-tick)) |
+| *"dikonfirmasi ke bawah"* | read as **the confirmed step only** — `processed`, which the steps call *Dikemas* since [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too): the pick page packs only that one, so a Perlu konfirmasi order on it would be goods walked for nothing. If the owner meant Perlu konfirmasi too, Ambil Pesanan's number widens and nothing else changes |
+| the toasts | kept — *n bukan Dikemas — dilewati* and *n belum selesai dikemas — dilewati*; the number already said it, but an acceptance names the second (*processed orders skipped with warning*) |
+| renamed | the bar's Ambil Order → **Ambil Pesanan**, the row menu's word; English stays *Pick Orders*. The card's own title and hint keep *order* |
+| Batalkan Pilihan | an ✕ before its words (owner, the same day: *"batalkan pilihan ada icon"*) |
+| test ids | new: `pick-queue-bulk-move-count`, `-pick-list-count`, `-handover-count`, `-move-<step>-count`, `-force-count`; `pick-queue-bulk-handover` is a button on the card again; `-more` gone |
+| ⚠ the tester's specs | `order_warehouse_wants_to_hand_over.spec.ts` and `the_changed_label_is_reprinted.spec.ts` click `pick-queue-bulk-handover` straight away — they match again. `the_warehouse_list.spec.ts` (*Monitor*) still expects `pick-queue-bulk-print` before a tick. Reported, not edited |
+| built | `pages/pick-queue/index.tsx` (`BulkBar`, `TakesCount`), `steps.ts` (`bulkMoves`, `allowsMove`, `hasMove` — `commonMoves` gone); stories *Bulk Bar* (*Every Action Counts What It Takes*, *Hand Over Skips What Is Not Picked* on Semua), *BulkForce* (*A mix forces the Dikemas one only*), *Access*, *Reprint Label*. A row's step button keeps its short *Serah Kurir* (`row.handoverShort`) while the card's reads *Serahkan ke Kurir* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): [the-bulk-bar-instructs-until-a-tick](#the-bulk-bar-instructs-until-a-tick),
+written the same morning — *"Ubah Status … the moves every ticked order allows (off when they share none); Ambil Order and
+Cetak Resi outlined; Serahkan ke Kurir behind ⋯"* and its test-id row (*"`-handover` (now a line of the ⋯)"*, *"`-more`
+(the ⋯)"*). The menu is the union now, Ambil Order is Ambil Pesanan and shows only for a Dikonfirmasi order, and there
+is no ⋯. Its index row carries a 🔄. And the list's *Paksa Dikemas* line (built 2026-12-01 under
+[a-warehouse-may-force-an-order-to-picked-without-scanning](../../business/inventory/order_decision.md#a-warehouse-may-force-an-order-to-picked-without-scanning))
+was offered only when every ticked order was Dikemas — a mix offered nothing (the *BulkForce* story *A mix is not
+forced*). It is offered for the Dikemas ones now, counted; the business decision's words — *"Ubah Langkah for ticked
+Dikonfirmasi orders"* — still hold, and that story is renamed *A mix forces the Dikemas one only*. [the-bulk-actions-are-always-on-screen](#the-bulk-actions-are-always-on-screen)'s
+*"Hand Over … skips what is not picked"* still holds — the skip is now counted on the button before it runs.
+
+```mermaid
+flowchart LR
+  T[the ticked orders] --> S{each one's status}
+  S -->|Perlu konfirmasi| M1[Ubah Status: Pindah ke Dikemas]
+  S -->|Dikemas| P[Ambil Pesanan]
+  S -->|Dikemas| F[Ubah Status: Paksa Selesai Dikemas]
+  S -->|Dikemas| M2[Ubah Status: Kembalikan ke Perlu konfirmasi]
+  S -->|Selesai dikemas| H[Serahkan ke Kurir]
+  S -->|Selesai dikemas| M2
+  S -->|Selesai dikemas| M3[Ubah Status: Pindah ke Sudah diserahkan]
+  S -->|any| C[Cetak Resi, no number]
+  P --> N[a number when it takes fewer than all]
+  F --> N
+  H --> N
+  M1 --> N
+  M2 --> N
+  M3 --> N
+```
+
 # Contradiction
 
 ## the-print-page-left-three-decisions-behind
@@ -1440,4 +1748,54 @@ flowchart LR
   B --> C["renamed: a-label-is-invalid-by-three-simple-checks"]
   D["agent: the move asked after the print"] --> E["owner: asked before, the print on its answer"]
   E --> F["renamed: the-confirm-is-asked-before-printing"]
+```
+
+## export-went-to-the-bar-and-back
+
+[the-bulk-actions-are-always-on-screen](#the-bulk-actions-are-always-on-screen) (2026-10-01) said, of Export: *"It moved off
+the header into the bar, so there is one Export, not two."* The owner's *"export masuk action di atas"* (2026-12-02) puts it
+back in the header — still ONE Export, so the reason it gave (no second button) holds; only its place reverses.
+
+| it said | now |
+| --- | --- |
+| Export on the bulk bar, beside the actions on the ticked rows | Export first in the header's actions ([export-is-a-header-action](#export-is-a-header-action)); the bar holds only what acts on the ticked rows |
+
+**→ Recommend:** the later word holds — the earlier row carries a 🔄. The move to the bar was the agent's, written as a
+consequence of the owner's *"aksi yang perlu centang apa tidak bisa muncul dari awal saja?"*, not something he asked for;
+a placement the owner did not say is marked *the build's way* where it is written, so it reads as open to his word. The
+tester's specs (`order_wants_to_export`, `the_order_tags`, `the_warehouse_list`) still find it — its test id is kept.
+
+```mermaid
+flowchart LR
+  A["2026-10-01: Export moved off the header into the bar"] --> B["2026-12-02 owner: export masuk action di atas"]
+  B --> C["Export first in the header, one Export still"]
+```
+
+## the-filter-strip-held-every-filter
+
+[the-warehouse-filters-by-team-marketplace-and-courier](#the-warehouse-filters-by-team-marketplace-and-courier) draws
+the team, marketplace and courier filters in the **filter strip**; since
+[the-warehouse-filters-fold-behind-one-button](#the-warehouse-filters-fold-behind-one-button) the marketplace and the
+courier — with the tag filter and *Perlu cetak ulang* — are chips in a panel behind one Filter button on a desktop, applied
+on Terapkan. The team stays in the strip. The section is append-only and keeps its diagram; what each filter narrows is
+unchanged.
+
+| site | it said | now |
+| --- | --- | --- |
+| [the-warehouse-filters-by-team-marketplace-and-courier](#the-warehouse-filters-by-team-marketplace-and-courier) | marketplace and courier in the strip, a search select and a list | chips in the panel, on Terapkan |
+| [order_list_decision.md](order_list_decision.md#the-order-tags-prototype-is-accepted) | *the Tag filter beside the courier filter* | still after the courier's — chips in the panel, several at once |
+| *Perlu cetak ulang*, a checkbox in its own FilterField ([the-reprint-label-prototype-is-accepted](#the-reprint-label-prototype-is-accepted)) | a ticked box in the strip | the panel's *Cetak ulang* group, *Semua* / *Perlu cetak ulang*; the box stays on a phone |
+| CLAUDE.md — *a picker over data that GROWS is a SEARCH SELECT*; `TeamSelect`, `ShopSelect`… | tags (each team adds its own) and couriers grow, so a search select | every option a chip, on the owner's word for this panel |
+
+**→ Recommend:** the later word holds here. The one to watch is the tags: chips have no search, and a team's tag list grows
+— the panel already scrolls inside (60dvh), but past ~20 tags a *Tag* group of chips becomes the scroll the search-select
+rule exists to avoid. Then fold it (*+12 lagi*) or put a search above its chips; the courier list is bounded enough.
+
+```mermaid
+flowchart LR
+  O["the strip — every filter a picker"] -->|"moved by"| N["the-warehouse-filters-fold-behind-one-button — chips, Terapkan"]
+  N --> M["marketplace, courier"]
+  N --> G["tag — several"]
+  N --> R["Perlu cetak ulang"]
+  N -.->|"against"| S["CLAUDE.md — a growing picker is a search select"]
 ```

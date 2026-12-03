@@ -4,12 +4,18 @@ import type { ReactNode } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Box, Button, Icon } from "@chakra-ui/react";
 import { Plus } from "lucide-react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { ALL_DATES, DateRangePicker, isAllDates } from "../datetime/DateRangePicker";
 import type { DateRange } from "../datetime/DateRangePicker";
 import { TeamSelect } from "../teams/TeamSelect";
-import { FilterBar, FilterField, FilterSearch, description } from "./FilterBar";
+import { MARKETPLACES } from "../pickers/MarketplaceSelect";
+import { marketplaceLabel } from "../badges/MarketplaceBadge";
+import { BrandLogo } from "../badges/BrandLogo";
+import { FilterChips } from "./FilterChips";
+import { FilterGroup } from "./FilterPanel";
+import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { FilterBar, FilterField, FilterMore, FilterSearch, description } from "./FilterBar";
 
 // The bar as a list page actually uses it: the caller owns the filter state, the bar owns where the
 // controls sit. Every story drives this, because a filter strip with pinned values cannot be typed
@@ -230,5 +236,176 @@ export const SearchHasAnIconAndClears: Story = {
     await expect(canvas.queryByTestId("bar-search-clear")).not.toBeInTheDocument();
     // The search was the only filter, so the strip is at rest again.
     await expect(canvas.queryByTestId("filter-bar-clear")).not.toBeInTheDocument();
+  },
+};
+
+// THE LESSER FILTERS FOLD BEHIND ONE BUTTON (the-warehouse-filters-fold-behind-one-button) — the search and the date stay
+// in the strip; the marketplace is a panel of chips behind Filter. A click there is the panel's DRAFT: Terapkan applies it
+// and closes the panel, Reset empties it, and the button counts what is applied.
+function FoldedFilters() {
+  const [q, setQ] = useState("");
+  const [range, setRange] = useState<DateRange>(ALL_DATES);
+  const [marketplace, setMarketplace] = useState(Marketplace.UNSPECIFIED);
+  const [draft, setDraft] = useState(Marketplace.UNSPECIFIED);
+  const more = marketplace !== Marketplace.UNSPECIFIED ? 1 : 0;
+  const active = q.trim() !== "" || !isAllDates(range) || more > 0;
+
+  return (
+    <FilterBar
+      active={active}
+      count={more + (q.trim() !== "" ? 1 : 0) + (isAllDates(range) ? 0 : 1)}
+      // What the PANEL narrows, named — a line of chips under the strip; the search and the date show themselves.
+      applied={[
+        ...(marketplace !== Marketplace.UNSPECIFIED
+          ? [
+              {
+                id: "marketplace",
+                group: "Marketplace",
+                label: marketplaceLabel(marketplace),
+                leading: <BrandLogo marketplace={marketplace} />,
+                onRemove: () => setMarketplace(Marketplace.UNSPECIFIED),
+              },
+            ]
+          : []),
+      ]}
+      onClear={() => {
+        setQ("");
+        setRange(ALL_DATES);
+        setMarketplace(Marketplace.UNSPECIFIED);
+      }}
+    >
+      <FilterSearch value={q} onChange={setQ} placeholder="Search orders" testId="bar-search" />
+      <FilterField w="auto">
+        <DateRangePicker value={range} onChange={setRange} testId="bar-date" />
+      </FilterField>
+      <FilterMore
+        count={more}
+        onOpen={() => setDraft(marketplace)}
+        onApply={() => setMarketplace(draft)}
+        onReset={() => setDraft(Marketplace.UNSPECIFIED)}
+      >
+        <FilterGroup label="Marketplace" testId="bar-marketplace">
+          <FilterChips
+            value={draft}
+            all={Marketplace.UNSPECIFIED}
+            allLabel="All"
+            options={MARKETPLACES.map((m) => ({ value: m, label: marketplaceLabel(m) }))}
+            ariaLabel="Marketplace"
+            onChange={setDraft}
+            testId="bar-marketplace-chip"
+          />
+        </FilterGroup>
+      </FilterMore>
+    </FilterBar>
+  );
+}
+
+export const LesserFiltersFoldBehindOneButton: Story = {
+  render: () => <FoldedFilters />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const open = canvas.getByTestId("filter-bar-open");
+    // The runner's canvas decides the shell: on a phone the date is in the sheet too — this is the desktop's rule.
+    if (!canvas.queryByTestId("bar-date")) return;
+
+    // In the strip: the search, the date, Filter — no number yet.
+    await expect(canvas.getByTestId("bar-search")).toBeVisible();
+    await expect(open).toHaveTextContent("Filters");
+    await expect(canvas.queryByTestId("bar-marketplace")).toBeNull();
+    await expect(canvas.queryByTestId("filter-bar-count")).toBeNull();
+
+    // Filter opens the panel: chips, and Reset · Apply at its foot — both on the right, Apply at the end
+    // (a-filter-panels-buttons-sit-on-the-right).
+    await userEvent.click(open);
+    const sheet = await screen.findByTestId("filter-bar-sheet");
+    await waitFor(() => expect(sheet).toBeVisible());
+    const panel = sheet.getBoundingClientRect();
+    const apply = within(sheet).getByTestId("filter-bar-apply").getBoundingClientRect();
+    const reset = within(sheet).getByTestId("filter-bar-reset").getBoundingClientRect();
+    await expect(reset.left).toBeGreaterThan(panel.left + panel.width / 2);
+    await expect(reset.right).toBeLessThan(apply.left);
+    await expect(panel.right - apply.right).toBeLessThan(32);
+    const shopee = within(sheet).getByTestId(`bar-marketplace-chip-${Marketplace.SHOPEE}`);
+
+    // A click is a draft — nothing is counted, Reset still off — until Apply.
+    await userEvent.click(shopee);
+    await expect(shopee).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.queryByTestId("filter-bar-count")).toBeNull();
+    await expect(canvas.getByTestId("filter-bar-clear")).toBeDisabled();
+    await userEvent.click(within(sheet).getByTestId("filter-bar-apply"));
+    await waitFor(() => expect(canvas.getByTestId("filter-bar-count")).toHaveTextContent("1"));
+    await expect(canvas.getByTestId("filter-bar-clear")).toBeEnabled();
+
+    // Reset empties the panel, and nothing is applied until Apply.
+    await userEvent.click(open);
+    await waitFor(() => expect(within(sheet).getByTestId("filter-bar-reset")).toBeVisible());
+    await userEvent.click(within(sheet).getByTestId("filter-bar-reset"));
+    await expect(within(sheet).getByTestId(`bar-marketplace-chip-${Marketplace.UNSPECIFIED}`)).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.getByTestId("filter-bar-count")).toHaveTextContent("1");
+    await userEvent.click(within(sheet).getByTestId("filter-bar-apply"));
+    await waitFor(() => expect(canvas.queryByTestId("filter-bar-count")).toBeNull());
+  },
+};
+
+/**
+ * WHAT THE PANEL NARROWS IS NAMED (active-filters-are-a-line-of-chips-under-the-strip) — a small line under the strip, a
+ * chip per panel filter with its own ×, the marketplace's with its logo. The search is not in it — the field shows itself.
+ * Reset is not in it either: it is in the strip, after Filter — outlined, red, with its icon, never a bare red word — and
+ * there from the start, disabled while nothing narrows the list.
+ */
+export const TheActiveFiltersAreALine: Story = {
+  render: () => <FoldedFilters />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The runner's canvas decides the shell: on a phone Reset stays in the sheet — this is the desktop's rule.
+    if (!canvas.queryByTestId("bar-date")) return;
+    await expect(canvas.queryByTestId("filter-bar-applied")).toBeNull();
+    // Reset is there from the start, off: nothing to reset yet — and named Reset, with its icon.
+    await expect(canvas.getByTestId("filter-bar-clear")).toBeDisabled();
+    await expect(canvas.getByTestId("filter-bar-clear")).toHaveTextContent(/^Reset$/);
+
+    // The search narrows the list — Reset comes on, but no line: the field already says what it holds.
+    await userEvent.type(canvas.getByTestId("bar-search"), "INV-22", { delay: 40 });
+    await waitFor(() => expect(canvas.getByTestId("filter-bar-clear")).toBeEnabled());
+    await expect(canvas.queryByTestId("filter-bar-applied")).toBeNull();
+
+    await userEvent.click(canvas.getByTestId("filter-bar-open"));
+    const sheet = await screen.findByTestId("filter-bar-sheet");
+    await waitFor(() => expect(sheet).toBeVisible());
+    await userEvent.click(within(sheet).getByTestId(`bar-marketplace-chip-${Marketplace.SHOPEE}`));
+    await userEvent.click(within(sheet).getByTestId("filter-bar-apply"));
+
+    const line = await canvas.findByTestId("filter-bar-applied");
+    await expect(line).toHaveTextContent(/^Active filters\s*Marketplace: Shopee$/);
+    const shopee = within(line).getByTestId("filter-bar-applied-marketplace");
+    const logo = within(shopee).getByTestId(`brand-logo-marketplace-${Marketplace.SHOPEE}`);
+    await expect(logo).toBeVisible();
+    // Small, but not tight: a 24px chip, its logo clear of the round end.
+    const chip = shopee.getBoundingClientRect();
+    await expect(Math.round(chip.height)).toBe(24);
+    await expect(logo.getBoundingClientRect().left - chip.left).toBeGreaterThanOrEqual(8);
+
+    // Reset is in the STRIP, right after Filter on its row — a button with its icon — and is the only one.
+    const reset = canvas.getByTestId("filter-bar-clear");
+    await expect(within(line).queryByTestId("filter-bar-clear")).toBeNull();
+    await expect(reset.querySelector("svg.lucide-rotate-ccw")).not.toBeNull();
+    await expect(canvas.getAllByTestId("filter-bar-clear")).toHaveLength(1);
+    const open = canvas.getByTestId("filter-bar-open").getBoundingClientRect();
+    await expect(reset.getBoundingClientRect().left).toBeGreaterThan(open.right);
+    await expect(Math.abs(reset.getBoundingClientRect().top - open.top)).toBeLessThan(8);
+    await expect(line.getBoundingClientRect().top).toBeGreaterThan(open.bottom);
+
+    // An × sets its one filter back; the rest stay.
+    const remove = within(line).getByTestId("filter-bar-applied-marketplace-remove");
+    await expect(remove).toHaveAccessibleName("Remove the Marketplace filter");
+    await userEvent.click(remove);
+    // Its only chip gone, the line goes; the search stays, and Reset stays on.
+    await waitFor(() => expect(canvas.queryByTestId("filter-bar-applied")).toBeNull());
+    await expect(canvas.getByTestId("bar-search")).toHaveValue("INV-22");
+
+    // Reset empties everything, and turns itself off — it stays where it is, so nothing in the strip moves.
+    await userEvent.click(canvas.getByTestId("filter-bar-clear"));
+    await waitFor(() => expect(canvas.getByTestId("filter-bar-clear")).toBeDisabled());
+    await expect(canvas.getByTestId("bar-search")).toHaveValue("");
   },
 };

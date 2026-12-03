@@ -72,7 +72,9 @@ export const TheDoor: Story = {
     await rowOf(canvasElement, 102n);
 
     const door = canvas.getByTestId("warehouse-orders-pick-station");
-    if (canvas.queryByTestId("warehouse-orders-actions")) {
+    // A phone draws it as an icon; a desktop's header has a ⋯ as well (a-desktop-header-shows-three-actions), so the shell
+    // is read off the door itself.
+    if (door.hasAttribute("aria-label")) {
       await expect(door).toHaveAttribute("aria-label", tr("warehouseOrders.pickStation.door"));
     } else {
       await expect(door).toHaveTextContent(tr("warehouseOrders.pickStation.door"));

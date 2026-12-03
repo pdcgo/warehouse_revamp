@@ -7,7 +7,7 @@ import { PICK_META, loaded } from "./stories/kit";
 // FIRST, straight under it. Its rules are grouped by the part of the screen they are about, one file each in ./stories
 // (stories-are-grouped-by-the-part-of-the-screen):
 //
-//   Entry      the ways in — the list's Daftar Ambil, a row's Ambil Pesanan — and Back
+//   Entry      the ways in — the list's and a row's Ambil Pesanan — and Back
 //   Orders     id, AWB and the count over its state; a box once fulfilled; the button under the list marks them picked
 //   Products   a card per product or one per order under its AWB; the count over its state; a pill per rack; the picture
 //   Scan       a scanner heard without a field; by hand − + Penuhi; Menunggu · Sebagian · Diambil; the progress

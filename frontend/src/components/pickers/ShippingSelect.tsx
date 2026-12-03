@@ -20,7 +20,7 @@ export interface ShippingSelectProps {
 //
 // A Chakra Combobox (#146) rather than a NativeSelect: the courier catalogue is curated but it is a
 // list of dozens, and a searchable field beats scrolling a native dropdown to find "JNE REG".
-export const description = "Searchable courier picker (Chakra Combobox) backed by the shipping catalogue — matches on name or code, and each option renders as its ShippingBadge, the same colour the courier wears everywhere else. Emits a courier code, and can be cleared back to none.";
+export const description = "Searchable courier picker (Chakra Combobox) backed by the shipping catalogue — matches on name or code, and each option renders as its ShippingBadge, the logo the courier carries everywhere else. Emits a courier code, and can be cleared back to none.";
 
 export function ShippingSelect({
   value,
@@ -124,7 +124,7 @@ export function ShippingSelect({
                     data-testid={`shipping-select-option-${courier.code}`}
                   >
                     {/* The BADGE, not the bare name — a courier is shown the same way here as in every
-                        table and detail (the-courier-has-one-colour). It resolves the name from the same
+                        table and detail (a-marketplace-and-a-courier-carry-their-logo). It resolves the name from the same
                         catalogue this picker already loaded, so it costs no second read. */}
                     <ShippingBadge code={courier.code} />
                     <Combobox.ItemIndicator />

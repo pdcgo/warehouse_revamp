@@ -39,8 +39,8 @@ export const OpensOnClickWithTheWholeCatalogue: Story = {
 };
 
 // A courier is shown the SAME WAY everywhere, this list included: the option is a ShippingBadge, not a
-// line of text. The colour is what the eye finds in a list of couriers it already knows; the name is
-// inside the badge, so the colour is never the only cue.
+// line of text. The logo is what the eye finds in a list of couriers it already knows; the name is
+// inside the badge, so the logo is never the only cue.
 export const OptionsCarryTheCourierBadge: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

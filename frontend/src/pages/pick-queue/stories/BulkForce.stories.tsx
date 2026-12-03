@@ -16,7 +16,7 @@ import { AtAll, WAREHOUSE, rowOf, setUp, tick, tr } from "./pickStationKit";
 //   | story                          | what it pins                                                                  |
 //   | ------------------------------ | ----------------------------------------------------------------------------- |
 //   | ForcesTheTickedOrders          | one confirm (count, who), then one OrderStatusChange to packed sent `forced`  |
-//   | AMixIsNotForced                | a ticked Perlu konfirmasi beside a Dikonfirmasi: no Paksa Dikemas offered      |
+//   | AMixForcesTheDikemasOnly       | a ticked Perlu konfirmasi beside a Dikemas: forced is the Dikemas one, counted |
 
 const meta = {
   title: "Pages/Warehouse Order/List/BulkForce",
@@ -70,18 +70,31 @@ export const ForcesTheTickedOrders: Story = {
   },
 };
 
-/** A MIX — a Perlu konfirmasi ticked beside a Dikonfirmasi — is not forced: Change Step offers only what every order allows. */
-export const AMixIsNotForced: Story = {
-  name: "A mix is not forced",
+/**
+ * A MIX — a Perlu konfirmasi ticked beside a Dikemas — FORCES THE DIKEMAS ONE ONLY (owner: *"di button yang tidak bisa
+ * mengubah semua line kasih jumlahnya"*, a-bulk-action-counts-the-orders-it-takes): Paksa Selesai Dikemas is offered for
+ * the one that allows it, with its number, and the batch carries that one alone.
+ */
+export const AMixForcesTheDikemasOnly: Story = {
+  name: "A mix forces the Dikemas one only",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, PENDING);
     await tick(canvasElement, PENDING);
     await tick(canvasElement, CONFIRMED_A);
 
-    // Nothing every ticked order allows: the button stays off, so no Paksa Dikemas either.
-    await expect(canvas.getByTestId("pick-queue-bulk-move")).toBeDisabled();
-    await expect(screen.queryByTestId("pick-queue-bulk-force")).toBeNull();
-    await expect(statusChangeScenario.calls).toHaveLength(0);
+    await userEvent.click(canvas.getByTestId("pick-queue-bulk-move"));
+    const force = await screen.findByTestId("pick-queue-bulk-force");
+    await waitFor(() => expect(force).toBeVisible());
+    await expect(screen.getByTestId("pick-queue-bulk-force-count")).toHaveTextContent(/^1$/);
+    await userEvent.click(force);
+
+    const confirm = await screen.findByTestId("confirm-action");
+    await waitFor(() => expect(confirm).toBeVisible());
+    await userEvent.click(confirm);
+    await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
+    await expect(statusChangeScenario.calls[0]).toEqual(
+      expect.objectContaining({ teamId: WAREHOUSE, orderIds: [CONFIRMED_A], to: OrderStatus.PACKED, forced: true }),
+    );
   },
 };

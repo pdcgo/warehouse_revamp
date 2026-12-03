@@ -34,7 +34,7 @@ const Routed = routedPage(
     // Cetak Resi and a row's Print Label open the print page (Pages/Warehouse Order/Print Labels) — mounted for real,
     // so a story shows the way in lands.
     { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
-    // A row opens the order's page; Daftar Ambil and a row's Ambil Pesanan the one pick page; Scan Label the pick of
+    // A row opens the order's page; the bar's Ambil Pesanan and a row's the one pick page; Scan Label the pick of
     // the order it found, at its own address (the-pick-page-takes-any-number-of-orders).
     marker("/warehouse-orders/:orderId/detail", "at-order-page"),
     markerWithSearch("/warehouse-orders/pick", "at-pick-page"),
@@ -55,8 +55,9 @@ export const LIST_META = {
 };
 
 /**
- * WHERE THE FILTER CONTROLS ARE. On a phone every control but the search sits in a bottom sheet behind
- * the Filter button, and the runner's canvas is phone-width — so open it when it is there.
+ * WHERE THE FILTER CONTROLS ARE — behind the Filter button on both shells: on a phone every control but the search in a
+ * bottom sheet, on a desktop all but the search and the date in a popover (the-warehouse-filters-fold-behind-one-button).
+ * Both carry the same test ids, so this opens whichever the canvas has.
  */
 export async function filterControls(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);

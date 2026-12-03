@@ -1,7 +1,7 @@
 import { Badge, HStack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
-import { courierColor } from "./ShippingBadge";
+import { BrandLogo } from "./BrandLogo";
 
 // ShipmentChannelBadge shows an order's courier from its shipment_channel_id.
 //
@@ -15,9 +15,10 @@ import { courierColor } from "./ShippingBadge";
 //  - an unknown id   → "#id", gray. Never a borrowed name.
 //
 // For records that store the channel ID; ShippingBadge serves records still storing a CODE, from the
-// same catalogue (the-old-catalogue-bridges-by-code). The colour map is shared, keyed by code.
+// same catalogue (the-old-catalogue-bridges-by-code). Both are gray with the courier's logo — the logo is its only
+// colour (a-marketplace-and-a-courier-carry-their-logo).
 export const description =
-  "An order's courier from its shipment_channel_id — standard colour by code, a deleted channel still named and marked, an unknown id shown as #id, no id as “—”.";
+  "An order's courier from its shipment_channel_id — a gray badge with its logo by code (BrandLogo), a deleted channel still named and marked, an unknown id shown as #id, no id as “—”.";
 
 export interface ShipmentChannelBadgeProps {
   channelId: bigint;
@@ -58,7 +59,8 @@ export function ShipmentChannelBadge({ channelId, channel }: ShipmentChannelBadg
   }
 
   return (
-    <Badge colorPalette={courierColor(channel.code)} data-testid={`shipment-channel-badge-${channel.code}`}>
+    <Badge colorPalette="gray" data-testid={`shipment-channel-badge-${channel.code}`}>
+      <BrandLogo courier={channel.code} />
       {channel.name}
     </Badge>
   );

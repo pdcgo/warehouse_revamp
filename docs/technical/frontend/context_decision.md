@@ -21,7 +21,7 @@ when it applies one of these.
 | [a-chosen-option-is-in-the-main-tone](#a-chosen-option-is-in-the-main-tone) | a chosen radio and the calendar's chosen day are drawn in the main tone, rose — the form's button colour, never the default near-black | [settlement add entry](order_settlement_decision.md#the-add-entry-form-picks-with-chakra-controls) |
 | [chakra-first-whenever-it-has-the-component](#chakra-first-whenever-it-has-the-component) | when Chakra has the component, the screen uses it — its full one, not a native element dressed up | [settlement add entry](order_settlement_decision.md#the-add-entry-form-picks-with-chakra-controls) |
 | [a-money-field-shows-0-until-typed](#a-money-field-shows-0-until-typed) | every money field shows a **0** placeholder until something is typed — the placeholder, never the value | every `CurrencyInput` |
-| [clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold) | **Hapus filter** is red and bold — on every list, in the row and in the phone's sheet | [financial accounts](financial_accounts_decision.md#the-accounts-list-has-every-filter-the-contract-has) |
+| [clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold) | **Hapus filter** is red and bold — on every list, in the row and in the phone's sheet — 🔄 on a list with the active-filters line it is Reset, outlined with its icon, in the strip after Filter, there from the start and disabled while nothing narrows ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) | [financial accounts](financial_accounts_decision.md#the-accounts-list-has-every-filter-the-contract-has) |
 | [a-selected-tab-is-in-the-main-tone](#a-selected-tab-is-in-the-main-tone) | the picked tab's text and underline are rose, on every tab row | [financial accounts](financial_accounts_decision.md#the-accounts-type-is-a-tab-row) |
 | [a-search-select-reopens-whole](#a-search-select-reopens-whole) | a search select searches only what is typed — opened again after a pick, it shows every option | every search select |
 | [a-checked-box-is-in-the-main-tone](#a-checked-box-is-in-the-main-tone) | a ticked checkbox is rose, as a chosen radio is — on every screen; 🔄 a switch that is on too | [financial accounts](financial_accounts_decision.md#a-dialog-choice-is-a-radio-pill) |
@@ -62,12 +62,12 @@ when it applies one of these.
 | [the-sidebar-stays-short](#the-sidebar-stays-short) | the sidebar must not grow long — related screens become one sub-menu, a child names only its screen, a section holds a few entries | the sidebar, every new screen |
 | [the-more-sheet-is-a-menu-and-a-profile](#the-more-sheet-is-a-menu-and-a-profile) | the phone's menu sheet is two views switched at its foot — the **menu** with a search, and the **profile** with Edit Profil, Tema, Bahasa and Keluar; Profil is no longer a menu line | the phone shell |
 | [an-empty-list-shows-a-hint](#an-empty-list-shows-a-hint) | an empty table or list shows `EmptyHint` — an icon, the title, a line on why or what next, and the action that fills it or clears the filter — not a bare grey line | every list |
-| [every-filter-clears-from-its-own-x](#every-filter-clears-from-its-own-x) | a filter with a value carries an × that clears it — a select's at its end, a panel trigger's attached to it, the search's inside it beside its search icon — besides the strip's Hapus Filter | the supplier screens first; the search on every list |
+| [every-filter-clears-from-its-own-x](#every-filter-clears-from-its-own-x) | a filter with a value carries an × that clears it — a select's at its end, a panel trigger's attached to it, the search's inside it beside its search icon — besides the strip's Hapus Filter — 🔄 a folded filter's × is its chip in the active-filters line ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) | the supplier screens first; the search on every list |
 | [the-quick-ranges-are-days-then-months-then-years](#the-quick-ranges-are-days-then-months-then-years) | a date range's quick picks are Today, 7 and 14 days, then 1, 3 and 6 months and 1 year — counted on the calendar; a dated screen opens on the last month | every `DateRangePicker` |
 | [a-lists-filters-live-in-the-url](#a-lists-filters-live-in-the-url) | a list's filters, its sort and a tab that narrows it are kept in the URL — a refresh, Back, or a pasted link opens the same narrowed list | every list with filters |
 | [a-phone-header-action-is-an-icon](#a-phone-header-action-is-an-icon) | on a phone a header's actions are their icons; past two they all fold into ⋯ — it REPLACES "every action into ⋯, even one" of [the-phone-header-is-one-row](#the-phone-header-is-one-row) | every phone header |
 | [a-one-type-picker-shows-the-name-alone](#a-one-type-picker-shows-the-name-alone) | a team filter that offers ONE type (warehouses, selling teams) shows its pick as the name alone — no type badge | the supplier screens, the seller's orders |
-| [a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes) | an × and Hapus Filter fade in as they appear, the phone's Filter count pops when it changes, a chip's pick turns in 120ms — the results never fade | every `FilterBar` |
+| [a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes) | an × and Hapus Filter fade in as they appear, the phone's Filter count pops when it changes, a chip's pick turns in 120ms — the results never fade — 🔄 Reset, on a list with the active-filters line, does not appear: it is there from the start and turns on ([active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip)) | every `FilterBar` |
 | [motion-is-small-quick-and-shared](#motion-is-small-quick-and-shared) | motion is pure CSS from the theme: a page rises and fades in, a swap fades in place, a first load is a skeleton, one tab underline slides, a hover answers in 120ms — and a refresh moves nothing | the supplier screens first |
 | [a-picker-dialog-keeps-its-height](#a-picker-dialog-keeps-its-height) | a picker dialog has a FIXED height — `min(88dvh, 48rem)`, on a desktop and a phone alike — and only its list scrolls | the product picker, then the bundle picker |
 | [a-counted-line-is-three-columns](#a-counted-line-is-three-columns) | a screen that counts line by line gives each line Accept Delivery's frame — what it is · what you type · what it means — in a fixed shape, under a sticky header | Accept Delivery, then the stock count's Count page |
@@ -140,7 +140,12 @@ when it applies one of these.
 | [a-default-story-fills-the-canvas](#a-default-story-fills-the-canvas) | a page's Default story pins no viewport — it fills Storybook's canvas; the test run draws it at 1200 × 900; a pin is for a story about a width | the print page's Default, 2026-12-02 |
 | [a-dialog-opens-in-the-middle](#a-dialog-opens-in-the-middle) | every dialog opens in the middle of the screen — the theme's default (`placement: "center"`), never a prop on each; a drawer keeps its edge | the print page's Konfirmasi Pesanan, 2026-12-02 |
 | [an-icons-words-are-chakras-tooltip](#an-icons-words-are-chakras-tooltip) | an icon that says something on hover says it in Chakra's tooltip (`IconHint`), never the browser's `title`; its `aria-label` stays for a screen reader | the print page's AWB row, 2026-12-02 |
+| [a-page-button-is-the-default-size](#a-page-button-is-the-default-size) | a page's buttons — its header, a bulk bar, an empty list's — take the theme's size (`sm`, 36px); `xs` is a table row's action alone | the warehouse order list, 2026-12-02 |
 | [the-courier-label-is-resi](#the-courier-label-is-resi) | in Indonesian the courier's printed label is *resi* on every screen — *Resi*, *Tanpa resi*, *Cetak ulang resi*, *Pindai Resi*; a product's sticker stays *label*; English keeps *label* | [restock](restock_decision.md#the-label-photo-is-foto-resi), the print page, 2026-12-02 |
+| [a-desktop-header-shows-three-actions](#a-desktop-header-shows-three-actions) | a desktop header shows three actions at most; past three, the two the page marks important stay labelled buttons and the rest fold behind one ⋯ — `HeaderActions`, one list for both shells | the warehouse order list, 2026-12-02 |
+| [a-marketplace-and-a-courier-carry-their-logo](#a-marketplace-and-a-courier-carry-their-logo) | a marketplace and a courier carry their logo before their name in every badge, filter chip and the couriers' own list — every seeded courier has one; square, or a wordmark for JNE, J&T, J&T Cargo, TIKI, NCS, Grab and LEX; `BrandLogo`, a decorative picture on a white plate in dark mode; a courier's badge is gray, its logo its only colour | the warehouse order list's Filter panel, 2026-12-03 |
+| [a-filter-panels-buttons-sit-on-the-right](#a-filter-panels-buttons-sit-on-the-right) | a filter panel's foot has both buttons on the right — Reset, then Terapkan at the end — `FilterMore` | the warehouse order list's Filter panel, 2026-12-03 |
+| [active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip) | while the Filter panel narrows a list, a small line under the strip names each of its filters as a chip with its own × — not the search, the date or the team; Reset — an outlined red button with its icon, in place of the red word — sits in the strip after Filter, there from the start and disabled while nothing narrows; on a phone the line scrolls and Reset stays in the sheet — `FilterBar`'s `applied` | the warehouse order list, 2026-12-03 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -3292,3 +3297,189 @@ before — the browser's title, after a second       now — Chakra's tooltip
 | applied | the print page's AWB row — the label's icon, the reprint's, the printed check (on the preview too) |
 | not yet | an icon elsewhere that still says its words with `title` moves to `IconHint` when its screen is next worked on |
 | pinned by | `Components/Feedback/IconHint` *Shows on Hover* — no `title`, the words in the tooltip |
+
+## a-page-button-is-the-default-size
+
+> Owner, in chat (2026-12-02): *"kenapa button di warehouse order list kecil semua? padahal di halaman lain normal"*; to the
+> recommendation, *"yaps, halaman ini saja dulu, beberapa hal nanti akan kurombak"*.
+
+```
+before — every button xs (32px, 12px type)            now — the theme's size (36px, 14px type)
+[Pindai Resi] [Pindai Serah Terima] [Terima Retur]     [ Pindai Resi ] [ Pindai Serah Terima ] [ Terima Retur ]
+3 dipilih [Ubah Langkah] [Daftar Ambil] [Cetak Resi]   3 dipilih [ Ubah Langkah ] [ Daftar Ambil ] [ Cetak Resi ] …
+row  … ⋯                                               row  … ⋯   ← a row's action stays xs
+```
+
+| | |
+| --- | --- |
+| the rule | a page's buttons — its header's actions, a bulk bar's, an empty list's *Hapus filter* — carry **no size**: the theme's default (`button: { defaultVariants: { size: "sm" } }`, 36px, 14px type) |
+| `xs` | a table row's own action alone — the ⋯ — as CLAUDE.md has it: an explicit size is an override, and rare |
+| why | the warehouse order list set `xs` on all ten of its buttons since it was first built (2026-11-09) — never asked for; a bar of six read as small beside every page drawn at the default |
+| applied | the warehouse order list (`pages/pick-queue`) — the header's three, the bulk bar's six, the empty list's one |
+| not yet | the headers of Produk, Toko, a product's page, Akun Keuangan and others still say `xs` — **this page only for now** (owner); the others when their screens are reworked |
+
+## a-desktop-header-shows-three-actions
+
+> Owner, in chat (2026-12-02), on the warehouse order list: *"desktop action di atas maksimal 3, jika lebih buat ellipsis
+> untuk buka action lainnya, kalau lebih dari 3 yang ditampilkan adalah 2 yang penting, sisanya di ellipsis"*.
+
+```
+three or fewer — every one a button
+Pesanan [Gudang Pusat]                          [Pindai Resi] [⤓ Ekspor Semua]
+
+four or more — the two important ones, then ⋯
+Pesanan [Gudang Pusat]          [Pindai Resi] [Pindai Serah Kurir] [⋯]
+                                                                   ├ ⤓ Ekspor Semua
+                                                                   └ ↩ Terima Retur
+```
+
+| | |
+| --- | --- |
+| the rule | a desktop header holds **three** actions at most. Past three, **two** stay labelled buttons and the rest are lines of one `⋯`, each its icon and its name — two buttons and the ⋯ fill the same three places; never three and a menu of one |
+| which two | the two the page marks `important` — a page decision, named in that page's record; with none marked, the first two |
+| order | the kept two in the page's reading order, the ⋯ last; its lines in the same order |
+| the component | `HeaderActions` (`components/chrome/`) — ONE list for both shells: the desktop's buttons, and on a phone `CompactActions` (icons, past two the ⋯ — [a-phone-header-action-is-an-icon](#a-phone-header-action-is-an-icon)). An action's `important` is the desktop's, its `pinned` the phone's; a line of the ⋯ keeps its button's test id |
+| a running action | `loading` — the button spins with its label (an export's progress); an icon or a line of the ⋯ is off meanwhile |
+| applied | the warehouse order list — four for its writers: Pindai Resi and Pindai Serah Kurir stay, Ekspor and Terima Retur behind ⋯ ([the-two-scans-stay-on-the-desktop-header](warehouse_order_list_decision.md#the-two-scans-stay-on-the-desktop-header)); a monitor has two, both buttons |
+| not yet | other headers with more than three on a desktop — a product's page has four (Pesanan Baru, Restock, Ubah, Arsipkan) — move to `HeaderActions` when their screens are next worked on, each page naming its two |
+| pinned by | `Components/Chrome/HeaderActions` — *Three Are Buttons*, *Past Three Two Important Stay*, *None Marked Keeps the First Two*, *A Left Out Action Does Not Count*, *A Running Action Spins*; the list's *Header* story |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): [a-phone-header-action-is-an-icon](#a-phone-header-action-is-an-icon)
+says of *a desktop*: *"unchanged — the labelled buttons"*. Still true up to three; past three this section holds. That
+section is append-only and keeps its words. Stale sites, each brought in line: `CompactActions`' description (*the desktop
+keeps its labelled buttons*, unbounded), and the warehouse list's [export-is-a-header-action](warehouse_order_list_decision.md#export-is-a-header-action)
+(*first, grey* — a line of the ⋯ now, for a writer).
+
+```mermaid
+flowchart LR
+  P["a-phone-header-action-is-an-icon — a desktop unchanged, every button"] -->|narrowed by| D["a-desktop-header-shows-three-actions — three at most, past three two and a ⋯"]
+  D --> C1["CompactActions description"]
+  D --> C2["export-is-a-header-action — Ekspor first"]
+  D --> C3["a product's page — four, not yet"]
+```
+
+## a-marketplace-and-a-courier-carry-their-logo
+
+> Owner, in chat (2026-12-02): *"kita apa sudah punya gambar marketplace dan jasa kirim?"*, then *"coba kamu carikan yang
+> pas"*; on the proposals (2026-12-03): *"jnt pakai logo tulisan jnt, yang tulisan ncs warna biru, lainnya oke dan bisa
+> diterapkan"*; then, of the dev data's couriers, *"belum semua punya logo"*; then, of the AWB column, *"warna di awb
+> tidak seusai, karena gambar sebelumnya memang tidak ada"* (2026-12-03).
+
+```
+a badge                                  a filter chip — the warehouse list's panel, Discover's store type
+[■ Shopee]  [JNE JNE]  [J&T J&T]         (Semua) (■ Shopee) (■ Tokopedia) (JNE JNE) …
+ ^ square    ^ wordmark                   ^ All carries none
+```
+
+| | |
+| --- | --- |
+| the rule | a marketplace and a courier carry their **logo before their name**, wherever a badge or a filter chip shows them. The logo never replaces the name: the name is what is read, and what a test finds |
+| square, 16 × 16 | an app icon or a symbol — Shopee, Tokopedia, Lazada, TikTok, Blibli, Bukalapak; SiCepat, SPX Express, AnterAja, Pos Indonesia, GoSend (Gojek's symbol), Ninja Xpress, Lion Parcel, ID Express, SAP Express, Wahana |
+| wide, 32 × 12 | a brand that IS a wordmark — JNE, J&T Cargo, TIKI, GrabExpress (the Grab letters), LEX; J&T and NCS by the owner's pick (J&T's red wordmark over its mascot app icon, NCS's blue letters over its app icon, cropped to the letters) |
+| every seeded courier | every code the shipment service seeds has a logo — `jne`, `jnt`, `sicepat` (00001); `spx`, `grabexpress`, `jntcargo`, `idexpress`, `lex`, `anteraja`, `gosend`, `pos` (00002). The first pass mapped the owner's list and missed five of these — what the dev data showed (*"belum semua punya logo"*); the BrandLogo story now lists every seeded code, so a new seed without a logo shows as a gap there |
+| a courier's badge | **gray** — the theme's subtle badge, its logo the courier's only colour. The per-courier colours (JNE blue, SiCepat orange, Pos yellow, …) were a stand-in for a picture and disagreed with it once the logo came — SiCepat's badge orange around a red logo; the five added couriers had none at all. Gone, with `courierColor` |
+| a marketplace's badge | keeps its brand colour (`marketplace.<name>` in theme.ts) — those tones were drawn from the same brands, so the badge and the logo agree |
+| dark mode | each logo sits on a small white plate — the dark-blue wordmarks (JNE, Pos, NCS, TIKI) vanish on a dark badge otherwise |
+| no logo | Other or an unrecognised marketplace, a courier code with no file, a **deleted** courier (struck through — a logo would make it look live), an unknown id (`#id`), and the All chip: the name alone |
+| the component | `BrandLogo` (`components/badges/`) — a map by marketplace and one by courier **code** (the stable key a shipment stores). Drawn by `MarketplaceBadge`, `ShipmentChannelBadge` (so `OrderCourierBadge` and `ShipmentChannelSelect` too), `ShippingBadge`, and a `FilterChips` option's `leading` |
+| drawn as | a decorative background on a span, `aria-hidden` — never an `<img>`: not read aloud, and never caught by a test reaching for a row's picture (a product photo, a resi preview) |
+| the files | `frontend/src/assets/brands/` — trimmed PNGs (64 px square, or 48 px tall) and clean SVGs; each one's source and licence in its `CREDITS.md`. Every logo is its owner's trademark, shown only to say which marketplace or courier a row is |
+| applied | every marketplace and courier badge, and every picker drawing one (`MarketplaceSelect`, `ShopSelect`, `ShipmentChannelSelect`); the warehouse order list's Filter panel (Marketplace, Jasa kirim); Discover's store-type chips; the couriers' own list (Jasa Kirim) before each name, a deleted one without |
+| not yet | a marketplace or courier written as plain text — an import dialog's sentence, a shop's tinted chip in `AccountLinks` — stays text |
+| pinned by | `Components/Badges/BrandLogo` — *Every Marketplace*, *Every Courier*, *A New Courier Draws Nothing*; `MarketplaceBadge`'s *Every Marketplace*; `ShipmentChannelBadge`'s *Every Case*; the warehouse list's Filters story |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): CLAUDE.md says *"lucide is the only icon source"*. A
+brand's logo is not an icon — it is the brand's own picture, and lucide draws none. lucide stays the only ICON source;
+CLAUDE.md now says so in one clause.
+
+**What it reverses** (HARD RULE 11): a courier's standard colour — `the-courier-has-one-colour` (#126), a rule
+recorded only in code, never in a doc: `ShippingBadge`'s `COURIER_COLORS` and every description that leaned on it.
+Stale sites, each brought in line: `ShippingBadge` (the map and `courierColor` removed), `ShipmentChannelBadge`,
+`ShippingSelect` and `ShipmentChannelSelect`'s descriptions, `OrderCourierBadge`'s comment, two story comments, and
+CLAUDE.md's *categorical colour: a courier, a team type, …* (a courier taken out of that list).
+
+```mermaid
+flowchart LR
+  F["assets/brands — the files and CREDITS.md"] --> B["BrandLogo — by marketplace, by courier code"]
+  B --> M["MarketplaceBadge"]
+  B --> S["ShipmentChannelBadge"]
+  B --> SH["ShippingBadge"]
+  B --> C["a FilterChips option's leading"]
+  M --> MS["MarketplaceSelect, ShopSelect, every list"]
+  S --> O["OrderCourierBadge, ShipmentChannelSelect"]
+  C --> P["the warehouse list's Filter panel, Discover's store type"]
+  L["CLAUDE.md — lucide is the only icon source"] -.->|narrowed: a logo is not an icon| B
+  K["the-courier-has-one-colour — a hue per courier, in code only"] -.->|reversed: the badge is gray| S
+```
+
+## a-filter-panels-buttons-sit-on-the-right
+
+> Owner, in chat (2026-12-03), on the warehouse order list's Filter panel: *"filter panel resetnya di kanan, kirinya
+> terapkan"*; once Terapkan had gone to the left edge, *"panel filter terapkan dan reset di kanan"*; and once both were
+> on the right, Terapkan first, *"terapkan di kanannya reset"*.
+
+```
+before                                    now
+│ Reset                  [Terapkan] │     │                 Reset [Terapkan] │
+```
+
+| | |
+| --- | --- |
+| the rule | a filter panel's foot has **both buttons on the right** — **Reset**, a gray ghost, then **Terapkan at the end**, the brand fill — and nothing on the left |
+| the tries | three messages the same day: the first was read as Terapkan at the left edge and Reset at the right; the second put both on the right, Terapkan first; the third put Terapkan to Reset's right. The name records what held through all three: both on the right |
+| the component | `FilterMore`'s foot (`components/chrome/FilterBar.tsx`), so every panel that applies on Terapkan has it |
+| applied | the warehouse order list's Filter panel — the only one so far |
+| pinned by | `Components/Chrome/FilterBar` — *Lesser Filters Fold Behind One Button*; the warehouse list's *Desktop — the active filters are a line of chips* |
+
+## active-filters-are-a-line-of-chips-under-the-strip
+
+> Owner, in chat (2026-12-03), on the warehouse order list: *"ada petunjuk filter apa saja yang aktif, ditaruh mana?
+> desain reset all sekarang pun kurang, cuma muncul kalau ada filter dan teks merah saja"*; on the first line: *"filter
+> aktif terlalu besar, filternya cuma yang masuk ke panel filter saja, reset semua jangan di filter aktif"*; on the
+> smaller chips: *"terlalu mepet"*; then *"reset semua jadi reset saja tapi muncul dari awal dan disable kalau tidak ada
+> filter apapun"*.
+
+```
+before — the panel's filters say a NUMBER, and the reset is a red word
+[⌕ Cari …] [📅 7 hari terakhir ⌄] [Semua tim ⌄] [⚙ Filter 3]  Hapus filter
+
+now — Reset always in the strip, and a small line under it names what the panel holds
+[⌕ Cari …] [📅 7 hari terakhir ⌄] [Semua tim ⌄] [⚙ Filter 3] [↺ Reset]
+
+nothing narrowing — Reset is there, off, and there is no line
+[⌕ Cari …] [📅 Semua tanggal ⌄] [Semua tim ⌄] [⚙ Filter] [↺ Reset]   (disabled)
+Filter aktif  (■ Marketplace: Shopee ×) (JNE Jasa kirim: JNE ×) (Cetak ulang: Perlu cetak ulang ×)
+```
+
+| | |
+| --- | --- |
+| where | a line **under the filter strip**, the strip's last row at the full width — the place the eye goes from the controls to the list. Not inside the panel (closed most of the time) and not on the Filter button (a number says how many, never which) |
+| what it names | **only the Filter panel's filters**, in the panel's order — marketplace and courier with their logo ([a-marketplace-and-a-courier-carry-their-logo](#a-marketplace-and-a-courier-carry-their-logo)), **each tag a chip of its own**, Cetak ulang. Not the search, the date or the team: their own controls in the strip already show what they hold |
+| a chip | **small but not tight** — Chakra's `md` tag, 24px tall, 12px text; 10px inside its round start, 6px between the logo, the words and the ×, 8px between chips. *group: value* — the group muted, the value in the main tone; pale rose with a rose border, as a picked chip in the panel ([a-chosen-option-is-in-the-main-tone](#a-chosen-option-is-in-the-main-tone)); its **×** sets that one filter back to all **at once**, as a select's own × does ([every-filter-clears-from-its-own-x](#every-filter-clears-from-its-own-x)) |
+| the label | *Filter aktif* before the chips, in 12px muted text |
+| Reset | named **Reset**, not Reset Semua. **In the strip, right after the Filter button** — never in the line. An **outlined red button with its icon** (↺), never a bare red word; every filter back to all at once, the search, the date and the team too. **There from the start**: disabled while nothing narrows the list, on once anything does — a search alone included, with no line under it then — so the strip never shifts when the first filter is set. It keeps the test id the strip's Clear had (`<bar>-clear`) |
+| when | the line is there only while the panel narrows something — an empty "Filter aktif" line would take a row from the list all day. It fades in when it comes |
+| a phone | the same line under the search and the Filter button, one row that scrolls sideways (a phone's height is the list's); Reset stays at the sheet's foot, the same outlined red button, there and disabled as on a desktop |
+| the component | `FilterBar`'s `applied` — the panel's filters as `{ id, group, label, leading?, onRemove }`; given (even empty), the strip's red Clear becomes Reset. Test ids: `<bar>-applied`, a chip `<bar>-applied-<id>`, its × `<bar>-applied-<id>-remove` |
+| applied | the warehouse order list |
+| not yet | every other list keeps the red *Hapus filter* ([clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold)) until its screen is next worked on — it passes `applied` and the line comes with it |
+| pinned by | `Components/Chrome/FilterBar` — *The Active Filters Are A Line*; the warehouse list's *Desktop — the active filters are a line of chips* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): [clear-filters-is-red-and-bold](#clear-filters-is-red-and-bold)
+says the Clear is *"`colorPalette="error"`, bold, still a ghost button"* on every list. On a list with the line it is
+Reset — still red and in the same place in the strip, now outlined and with its icon; the red ghost word stays on
+the lists not yet reworked. [every-filter-clears-from-its-own-x](#every-filter-clears-from-its-own-x)'s *"Hapus Filter
+stays"* holds — as Reset on such a list. [a-filter-answers-as-it-changes](#a-filter-answers-as-it-changes) has *Hapus Filter*
+fade in as it appears; Reset does not appear — it is there from the start and only turns on. The three sections are
+append-only and keep their words; their index rows carry a 🔄. Stale sites, each brought in line: `FilterBar`'s
+description and its rule-3 comment (*"CLEAR EXISTS ONLY WHILE FILTERING"* — kept for the lists without the line),
+CLAUDE.md's `chrome/` row.
+
+```mermaid
+flowchart LR
+  R["clear-filters-is-red-and-bold — a red ghost word, every list"] -->|narrowed by| A["active-filters-are-a-line-of-chips-under-the-strip — Reset, outlined, always there, off until a filter"]
+  F["a-filter-answers-as-it-changes — Hapus Filter fades in"] -->|narrowed: Reset never appears, it turns on| A
+  X["every-filter-clears-from-its-own-x — Hapus Filter stays"] -->|held, renamed| A
+  A --> W["the warehouse order list — applied"]
+  A --> N["every other list — not yet"]
+```

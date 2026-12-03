@@ -458,7 +458,7 @@ export const router = createBrowserRouter([
       { path: "warehouse-orders", element: <PickQueuePage /> },
       // THE PICK PAGE, ONE FOR ANY NUMBER OF ORDERS (the-pick-page-takes-any-number-of-orders): their products in one walk,
       // the progress of the scan, what has to be taken, and the orders it is for; Set Picked moves them all at once. Opened
-      // by the list's Daftar Ambil, a row's Ambil Pesanan and the order's page with `?ids=…` — every warehouse role
+      // by the list's and a row's Ambil Pesanan and the order's page with `?ids=…` — every warehouse role
       // reaches it, and only a writer scans. A static segment, so it ranks above `:orderId`.
       { path: "warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
       // Where the bulk pick list lived, before it and the one order's pick page became one page — the same orders land.

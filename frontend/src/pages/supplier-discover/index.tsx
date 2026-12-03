@@ -19,6 +19,7 @@ import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { MARKETPLACES } from "../../components/pickers/MarketplaceSelect";
 import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
+import { BrandLogo } from "../../components/badges/BrandLogo";
 import { FilterChips } from "../../components/chrome/FilterChips";
 import { TeamItem } from "../../components/entity/TeamItem";
 import { TeamSelect } from "../../components/teams/TeamSelect";
@@ -304,7 +305,8 @@ export function DiscoverSuppliersPage() {
           onChange={(m) => refilter(() => setChannelType(m))}
           all={Marketplace.UNSPECIFIED}
           allLabel={t("suppliers.discover.typeChipAll")}
-          options={MARKETPLACES.map((m) => ({ value: m, label: marketplaceLabel(m) }))}
+          // Each type carries its logo, as its badge does (a-marketplace-and-a-courier-carry-their-logo).
+          options={MARKETPLACES.map((m) => ({ value: m, label: marketplaceLabel(m), leading: <BrandLogo marketplace={m} /> }))}
           ariaLabel={t("suppliers.discover.typeAll")}
           scroll={isMobile}
           testId="discover-suppliers-type-filter"

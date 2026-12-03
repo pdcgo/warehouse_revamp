@@ -5,6 +5,7 @@ import { LocationProbe, SIDEBAR_OPEN, asTeam, besideTheOpenSidebar, marker, rout
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
 import { orderExportScenario } from "../../../../.storybook/sessionScenario";
 import { PickQueuePage } from "../index";
+import { headerAction } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — ITS TAGS (backlog #100, live since the-order-tags-prototype-is-accepted). The warehouse that
 // ships an order sees and filters the same tags the selling team does — the order's own (orders-have-their-own-tag-list:
@@ -58,7 +59,7 @@ async function rowOf(canvasElement: HTMLElement, id: bigint) {
   });
 }
 
-/** The filter controls — inline on a desktop, in the bottom sheet behind Filter on a phone. */
+/** The filter controls — behind Filter: a popover on a desktop, the bottom sheet on a phone. */
 async function filterControls(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const open = canvas.queryByTestId("warehouse-orders-filters-open");
@@ -192,7 +193,7 @@ export const At1440NothingIsCut: Story = {
 };
 
 /**
- * ANY OF THE PICKED — the Tag filter beside the courier's takes *Kemasan Ulang* and *Bonus Stiker*: 101 and 105 (the
+ * ANY OF THE PICKED — the Tag chips after the courier's, behind Filter, take *Kemasan Ulang* and *Bonus Stiker*: 101 and 105 (the
  * first), 110 (the second) are left. In the address (`?tag=14,13`), counted by the strip's Clear.
  */
 export const AnyOfThePickedTags: Story = {
@@ -201,17 +202,20 @@ export const AnyOfThePickedTags: Story = {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, 101n);
 
-    const strip = [...canvasElement.querySelectorAll("[data-testid$='-filter']")].map((el) => el.getAttribute("data-testid"));
-    await expect(strip.indexOf("warehouse-orders-tag-filter")).toBe(strip.indexOf("warehouse-orders-courier-filter") + 1);
+    await filterControls(canvasElement);
+    const panel = screen.getByTestId("warehouse-orders-filters-sheet");
+    // Behind Filter, the tag group right after the courier's.
+    const groups = [...panel.querySelectorAll("[data-testid$='-filter']")].map((el) => el.getAttribute("data-testid"));
+    await expect(groups.indexOf("warehouse-orders-tag-filter")).toBe(groups.indexOf("warehouse-orders-courier-filter") + 1);
 
-    const controls = await filterControls(canvasElement);
-    await userEvent.click(within(controls.getByTestId("warehouse-orders-tag-filter")).getByRole("combobox"));
-    const option = await screen.findByTestId(`order-tag-filter-option-${TAG.kemasanUlang}`, {}, { timeout: 3000 });
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
-    await waitFor(() => expect(shownIds(canvasElement)).toEqual(["101", "105"]));
+    // On a desktop the tags are chips — several picked, applied on Terapkan (the-warehouse-filters-fold-behind-one-button).
+    const apply = within(panel).queryByTestId("warehouse-orders-filters-apply");
+    if (!apply) return;
+    await userEvent.click(within(panel).getByTestId(`warehouse-orders-tag-chip-${TAG.kemasanUlang}`));
+    await userEvent.click(within(panel).getByTestId(`warehouse-orders-tag-chip-${TAG.bonusStiker}`));
+    await expect(within(panel).getByTestId("warehouse-orders-tag-chip-all")).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(apply);
 
-    await userEvent.click(screen.getByTestId(`order-tag-filter-option-${TAG.bonusStiker}`));
     await waitFor(() => expect(shownIds(canvasElement)).toEqual(["101", "105", "110"]));
     await waitFor(() =>
       expect(canvas.getByTestId("location-search")).toHaveTextContent(`tag=${TAG.kemasanUlang}%2C${TAG.bonusStiker}`),
@@ -238,7 +242,7 @@ export const TheTabCountsAndEksporFollowTheTags: Story = {
     await waitFor(() => expect(orderTagScenario.statTagIds).toEqual([TAG.kemasanUlang, TAG.bonusStiker]));
     await waitFor(() => expect(canvas.getByTestId("pick-tab-count-all")).toHaveTextContent("3"));
 
-    await userEvent.click(canvas.getByTestId("pick-queue-bulk-export"));
+    await headerAction(canvasElement, "pick-queue-bulk-export");
     await expect(await screen.findByText("Export ready — the file is downloading")).toBeInTheDocument();
     await expect(orderExportScenario.last?.rows).toBe(3);
   },

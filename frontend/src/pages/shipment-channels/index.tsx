@@ -4,6 +4,7 @@ import {
   Badge,
   Checkbox,
   Flex,
+  HStack,
   Heading,
   Input,
   Spacer,
@@ -16,6 +17,7 @@ import { ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
 import { RowMenu, RowMenuButton, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
+import { BrandLogo } from "../../components/badges/BrandLogo";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { useIsMobile } from "../../layouts/shell";
 import { Pagination } from "../../components/chrome/Pagination";
@@ -179,7 +181,13 @@ export function ShipmentChannelsPage() {
                   >
                     <Table.Row data-testid={`shipment-channel-row-${channel.code}`}>
                       <Table.Cell fontFamily="mono">{channel.code}</Table.Cell>
-                      <Table.Cell color={channel.isDeleted ? "fg.muted" : undefined}>{channel.name}</Table.Cell>
+                      {/* The name after its logo, as every badge draws it — a deleted one without (a-marketplace-and-a-courier-carry-their-logo). */}
+                      <Table.Cell color={channel.isDeleted ? "fg.muted" : undefined}>
+                        <HStack gap="1.5">
+                          {!channel.isDeleted && <BrandLogo courier={channel.code} />}
+                          {channel.name}
+                        </HStack>
+                      </Table.Cell>
                       <Table.Cell color="fg.muted" maxW="xs" truncate>
                         {channel.desc || "—"}
                       </Table.Cell>

@@ -10,13 +10,15 @@ import {
   Flex,
   Heading,
   Icon,
+  Separator,
   Spacer,
   Stack,
   Table,
   Tabs,
   Text,
+  useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowRight, ClipboardList, Download, PackageOpen, PackageSearch, Printer, ScanBarcode, ScanLine, SearchX, Truck, Undo2, Zap } from "lucide-react";
+import { ArrowRight, ClipboardList, Download, PackageOpen, PackageSearch, Printer, ScanBarcode, ScanLine, SearchX, SquareCheck, Truck, Undo2, X, Zap } from "lucide-react";
 import { Menu, Portal } from "@chakra-ui/react";
 
 import { rpcError } from "../../api/clients";
@@ -25,10 +27,16 @@ import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
-import { CompactActions } from "../../components/chrome/CompactActions";
+import { HeaderActions } from "../../components/chrome/HeaderActions";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { type AppliedFilter, FilterBar, FilterField, FilterMore, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterChipSet, FilterChips } from "../../components/chrome/FilterChips";
+import { FilterGroup } from "../../components/chrome/FilterPanel";
+import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
+import { BrandLogo } from "../../components/badges/BrandLogo";
+import { useShipmentChannelOptions } from "../../features/shipment/queries";
+import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { MARKETPLACES, MarketplaceSelect } from "../../components/pickers/MarketplaceSelect";
 import { ShipmentChannelSelect } from "../../components/pickers/ShipmentChannelSelect";
@@ -63,7 +71,8 @@ import { formatUnixDateTimeShort, formatUnixRelative } from "../../lib/datetime"
 import { useDebounced } from "../../lib/useDebounced";
 import { boolCodec, dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import type { WarehouseStep } from "./steps";
-import { commonMoves, isBack, stepLabelKey, stepOfStatus } from "./steps";
+import { allowsMove, bulkMoves, hasMove, isBack, stepLabelKey, stepOfStatus } from "./steps";
+import type { BulkMove } from "./steps";
 import type { WarehouseTab } from "./tabs";
 import { WAREHOUSE_TABS } from "./tabs";
 import { useStepMove } from "./useStepMove";
@@ -119,6 +128,17 @@ const EVERY_STATUS = ORDER_STATUSES.map((meta) => meta.status);
 //     (two-orders-on-one-label-are-shown-not-chosen);
 //   · Retur after Sudah diserahkan, with Receive a Return in the header (the-warehouse-list-has-a-returns-tab);
 //   · a monitoring team reads it all and writes nothing (canWrite, as the old page had it).
+/** What the Filter panel holds (the-warehouse-filters-fold-behind-one-button) — its draft, applied on Terapkan. */
+interface FoldedFilters {
+  marketplace: Marketplace;
+  courier: bigint;
+  tagIds: bigint[];
+  reprint: boolean;
+}
+
+const NO_FOLDED: FoldedFilters = { marketplace: Marketplace.UNSPECIFIED, courier: 0n, tagIds: [], reprint: false };
+const NO_COURIERS: ShipmentChannel[] = [];
+
 export function PickQueuePage() {
   const { current } = useTeam();
   const navigate = useNavigate();
@@ -193,6 +213,20 @@ export function PickQueuePage() {
   const { identity } = useAuth();
   // The Tag filter's options — the orders' one list, every team's (OrderTagList, a picker feed).
   const tagCatalogue = useOrderTagCatalogue(current?.teamId).data ?? NO_ORDER_TAGS;
+  // The couriers, for the Filter panel's chips — the courier picker's own feed.
+  const couriers = useShipmentChannelOptions().data ?? NO_COURIERS;
+
+  // THE FILTER PANEL'S DRAFT (the-warehouse-filters-fold-behind-one-button): on a desktop the panel's chips change this,
+  // not the list — Terapkan applies it, Reset empties it, and opening the panel copies what is applied into it.
+  const [draft, setDraft] = useState<FoldedFilters>(NO_FOLDED);
+  const seedDraft = () => setDraft({ marketplace, courier, tagIds, reprint });
+  const applyDraft = () =>
+    refilter(() => {
+      setMarketplace(draft.marketplace);
+      setCourier(draft.courier);
+      setTagIds(draft.tagIds);
+      setReprint(draft.reprint);
+    });
 
   const debouncedSearch = useDebounced(search.trim());
   const filters: OrderFilters = useMemo(() => {
@@ -219,6 +253,9 @@ export function PickQueuePage() {
     tagIds.length > 0,
   ].filter(Boolean).length;
   const filtered = filterCount > 0;
+  // The ones behind the desktop's Filter button (the-warehouse-filters-fold-behind-one-button) — its number, what is
+  // APPLIED (the panel's draft is not counted until Terapkan).
+  const moreCount = [marketplace !== Marketplace.UNSPECIFIED, courier > 0n, tagIds.length > 0, reprint].filter(Boolean).length;
 
   const activeTab = WAREHOUSE_TABS.find((item) => item.id === tab) ?? WAREHOUSE_TABS[0]!;
   const status = activeTab.status ?? OrderStatus.UNSPECIFIED;
@@ -229,6 +266,45 @@ export function PickQueuePage() {
   const stat = summariseOrderStat(useOrderStat({ teamId: warehouseId, filters }).data);
   const teams = useTeams({ page: 1, pageSize: 200, reference: true });
   const teamName = (id: bigint) => teams.data?.teams.find((team) => team.id === id)?.name ?? "";
+
+  // WHAT THE PANEL IS NARROWING, NAMED (active-filters-are-a-line-of-chips-under-the-strip) — only the Filter panel's
+  // four, in its order, each a chip with an × that sets it back at once. The search, the date and the team are not here:
+  // their own controls already show what they hold. Each tag is a chip of its own.
+  const group = (key: string) => t(`warehouseOrders.filter.group.${key}`);
+  const pickedCourier = couriers.find((c) => c.id === courier);
+  const applied: AppliedFilter[] = [
+    ...(marketplace !== Marketplace.UNSPECIFIED
+      ? [
+          {
+            id: "marketplace",
+            group: group("marketplace"),
+            label: marketplaceLabel(marketplace),
+            leading: <BrandLogo marketplace={marketplace} />,
+            onRemove: () => refilter(() => setMarketplace(Marketplace.UNSPECIFIED)),
+          },
+        ]
+      : []),
+    ...(courier > 0n
+      ? [
+          {
+            id: "courier",
+            group: group("courier"),
+            label: pickedCourier?.name ?? `#${courier}`,
+            leading: pickedCourier ? <BrandLogo courier={pickedCourier.code} /> : undefined,
+            onRemove: () => refilter(() => setCourier(0n)),
+          },
+        ]
+      : []),
+    ...tagIds.map((id) => ({
+      id: `tag-${id}`,
+      group: group("tag"),
+      label: tagCatalogue.find((tag) => tag.id === id)?.name ?? `#${id}`,
+      onRemove: () => refilter(() => setTagIds(tagIds.filter((other) => other !== id))),
+    })),
+    ...(reprint
+      ? [{ id: "reprint", group: group("reprint"), label: t("orders.reprintLabel.filter"), onRemove: () => refilter(() => setReprint(false)) }]
+      : []),
+  ];
   // The page's shops, named across teams in one read (the-warehouse-row-fills-from-shop-and-user-by-ids).
   const shopNames = useShopsByIds({ shopIds: (query.data?.orders ?? []).map((order) => order.shopId) }).data ?? NO_SHOPS;
 
@@ -251,7 +327,36 @@ export function PickQueuePage() {
 
   const { move } = useStepMove(warehouseId);
   const selectedOrders = orders.filter((order) => selected.has(String(order.id)));
+  // WHAT EACH BULK ACTION TAKES (owner: *"keluarkan juga action yang relevan dengan statusnya, di button yang tidak bisa
+  // mengubah semua line kasih jumlahnya"*, a-bulk-action-counts-the-orders-it-takes) — the card shows an action only when
+  // it takes one of the ticked orders, and its number when it does not take them all.
+  const tickedStatuses = selectedOrders.map((order) => order.status);
+  const tickedMoves = bulkMoves(tickedStatuses);
+  const movable = tickedStatuses.filter(hasMove).length;
+  const pickable = tickedStatuses.filter((status) => status === OrderStatus.PROCESSED).length;
+  const handable = tickedStatuses.filter((status) => status === OrderStatus.PACKED).length;
+
   const exporter = useOrderExport();
+  // EXPORT — IN THE HEADER'S ACTIONS (owner: *"export masuk action di atas"*, export-is-a-header-action): the ticked rows
+  // when there are any, else every row the filters show (the-bulk-actions-are-always-on-screen); never off. It reads, so a
+  // monitor has it too. Its test id is the one it had on the bar — the tester's specs reach for it by that name.
+  const exportLabel = exporter.progress
+    ? t("orders.export.running", { done: exporter.progress.done, total: exporter.progress.total })
+    : undefined;
+  const exportOrders = () =>
+    warehouseId !== undefined &&
+    void exporter.start({
+      teamId: warehouseId,
+      filters,
+      status,
+      view: OrderExportView.WAREHOUSE,
+      orderIds: selectedOrders.map((order) => order.id),
+      statuses,
+    });
+  const exportWords =
+    selectedOrders.length > 0
+      ? t("warehouseOrders.bulk.exportSelected", { count: selectedOrders.length })
+      : t("warehouseOrders.bulk.exportAll");
   const allOnPageSelected = orders.length > 0 && orders.every((order) => selected.has(String(order.id)));
 
   function toggle(id: bigint) {
@@ -307,7 +412,7 @@ export function PickQueuePage() {
     openPrintPage(selectedOrders);
   }
 
-  // DAFTAR AMBIL (the-bulk-pick-list-prototype-is-accepted): the ticked orders that are Dikonfirmasi go onto the pick
+  // AMBIL PESANAN (the-bulk-pick-list-prototype-is-accepted): the ticked orders that are Dikemas go onto the pick
   // list, in the list's order; the others are skipped and the toast says how many, as Hand Over does for what is not
   // packed (the-bulk-actions-are-always-on-screen). The page is opened with where it came from, so Back returns to the
   // list as it was (a-form-returns-where-it-was-opened). A read — it moves nothing.
@@ -334,7 +439,7 @@ export function PickQueuePage() {
   }
 
   // A ROW OPENS THE ORDER'S PAGE (owner: *"dari order klik langsung buka detail saja"*,
-  // the-pick-page-takes-any-number-of-orders) — to read it; picking is the bar's Daftar Ambil, a row's Ambil Pesanan,
+  // the-pick-page-takes-any-number-of-orders) — to read it; picking is the bar's or a row's Ambil Pesanan,
   // or a scanned label. With the way back to the list as it was.
   function openDetail(orderId: bigint) {
     navigate(`/warehouse-orders/${orderId}/detail`, { state: fromHere(location) });
@@ -422,10 +527,12 @@ export function PickQueuePage() {
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
     <Stack gap="section" animationStyle="enter">
-      {/* A PHONE'S HEADER IS ONE ROW (the-phone-header-is-one-row), its actions their icons — past two they fold into ⋯
-          (a-phone-header-action-is-an-icon); the desktop keeps the labelled buttons. Scan Label first: it is how the crew
-          opens an order (scan-label-opens-the-pick-page), and it only reads, so a monitor has it too. It is PINNED — always
-          its own icon, the others behind ⋯ (scan-label-stays-an-icon-on-a-phone). */}
+      {/* THE HEADER'S ACTIONS, ONE LIST FOR BOTH SHELLS (HeaderActions). A phone's header is one row
+          (the-phone-header-is-one-row), its actions their icons — past two they fold into ⋯ (a-phone-header-action-is-an-icon);
+          Scan Label is PINNED, always its own icon (scan-label-stays-an-icon-on-a-phone): it is how the crew opens an order
+          (scan-label-opens-the-pick-page), and it only reads, so a monitor has it too. A desktop shows three at most
+          (a-desktop-header-shows-three-actions): past three the two IMPORTANT ones — the two scans the crew makes all day,
+          Scan Label and Scan Handover (the-two-scans-stay-on-the-desktop-header) — and Export and Receive a Return behind ⋯. */}
       <Flex align="center" gap="card" wrap={mobile ? "nowrap" : "wrap"} data-testid="warehouse-orders-header">
         <Heading size="md" flexShrink={0}>
           {t("picking.title")}
@@ -434,78 +541,74 @@ export function PickQueuePage() {
           {current.teamName}
         </Badge>
         <Spacer />
-        {mobile ? (
-          <CompactActions
-            menuLabel={t("orders.actions")}
-            menuTestId="warehouse-orders-actions"
-            actions={[
-              {
-                id: "scanLabel",
-                label: scanDoor.label,
-                icon: scanDoor.icon,
-                testId: scanDoor.testId,
-                pinned: true,
-                onClick: scanDoor.onClick,
-              },
-              mayWrite && {
-                id: "handover",
-                label: t("warehouseOrders.header.scanHandover"),
-                icon: ScanLine,
-                testId: "warehouse-orders-handover",
-                onClick: () => setHandoverOpen(true),
-              },
-              mayWrite && {
-                id: "receive",
-                label: t("picking.action.receiveReturn"),
-                icon: PackageOpen,
-                primary: true,
-                testId: "pick-queue-receive",
-                onClick: () => setReceiving(true),
-              },
-            ]}
-          />
-        ) : (
-          <Flex align="center" gap="2" wrap="wrap">
-            <Button size="xs" variant="outline" data-testid={scanDoor.testId} onClick={scanDoor.onClick}>
-              <Icon as={scanDoor.icon} boxSize="4" />
-              {scanDoor.label}
-            </Button>
-            {mayWrite && (
-              <Button size="xs" variant="outline" data-testid="warehouse-orders-handover" onClick={() => setHandoverOpen(true)}>
-                <Icon as={ScanLine} boxSize="4" />
-                {t("warehouseOrders.header.scanHandover")}
-              </Button>
-            )}
-            {/* RECEIVE A RETURN (a-return-is-received-by-search-then-forced) — the parcel came back to the door. */}
-            {mayWrite && (
-              <Button size="xs" colorPalette="brand" data-testid="pick-queue-receive" onClick={() => setReceiving(true)}>
-                <Icon as={PackageOpen} boxSize="4" />
-                {t("picking.action.receiveReturn")}
-              </Button>
-            )}
-          </Flex>
-        )}
+        <HeaderActions
+          menuLabel={t("orders.actions")}
+          menuTestId="warehouse-orders-actions"
+          actions={[
+            {
+              id: "scanLabel",
+              label: scanDoor.label,
+              icon: scanDoor.icon,
+              testId: scanDoor.testId,
+              pinned: true,
+              important: true,
+              onClick: scanDoor.onClick,
+            },
+            {
+              id: "export",
+              label: exportLabel ?? exportWords,
+              icon: Download,
+              testId: "pick-queue-bulk-export",
+              loading: exportLabel !== undefined,
+              onClick: exportOrders,
+            },
+            mayWrite && {
+              id: "handover",
+              label: t("warehouseOrders.header.scanHandover"),
+              icon: ScanLine,
+              testId: "warehouse-orders-handover",
+              important: true,
+              onClick: () => setHandoverOpen(true),
+            },
+            // RECEIVE A RETURN (a-return-is-received-by-search-then-forced) — the parcel came back to the door.
+            mayWrite && {
+              id: "receive",
+              label: t("picking.action.receiveReturn"),
+              icon: PackageOpen,
+              primary: true,
+              testId: "pick-queue-receive",
+              onClick: () => setReceiving(true),
+            },
+          ]}
+        />
       </Flex>
 
       {/* THE CREW'S FILTERS (owner — `the-warehouse-filters-by-team-marketplace-and-courier`). No "filter
-          type" and no second status: one search box looks everywhere, and the steps are the tabs. */}
+          type" and no second status: one search box looks everywhere, and the steps are the tabs. On a desktop the search
+          and the date stay in the strip — the two used every visit — and the rest fold behind one Filter button
+          (the-warehouse-filters-fold-behind-one-button); a phone has them all in its sheet already. The team stays in the
+          strip too, and the panel's chips apply on Terapkan, not as they are clicked. */}
       <FilterBar
         active={filtered}
         count={filterCount}
+        applied={applied}
         testId="warehouse-orders-filters"
         onClear={clearFilters}
       >
+        {/* The search takes all the room the strip leaves (owner: *"search full"*, the-search-fills-the-strip). */}
         <FilterSearch
           value={search}
           onChange={(value) => refilter(() => setSearch(value))}
           placeholder={t("orders.searchPlaceholder")}
           testId="warehouse-orders-search"
+          fill
         />
         <FilterField w="auto">
           <DateRangePicker value={range} onChange={(r) => refilter(() => setRange(r))} testId="warehouse-orders-date" />
         </FilterField>
 
-        {/* WHOSE ORDER — the selling team. A search select: sellers grow with the business. */}
+        {/* WHOSE ORDER — the selling team, in the strip (owner: *"tim keluar dari filter"*). A search select: sellers grow
+            with the business. */}
         <FilterField w="15rem" testId="warehouse-orders-team-filter">
           <TeamSelect
             teamType={TeamType.SELLING}
@@ -517,30 +620,89 @@ export function PickQueuePage() {
           />
         </FilterField>
 
-        <FilterField w="15rem" testId="warehouse-orders-marketplace-filter">
-          <MarketplaceSelect
-            value={marketplace}
-            placeholder={t("orders.marketplaceAll")}
-            onChange={(m) => refilter(() => setMarketplace(m))}
-          />
-        </FilterField>
-
-        {/* THE COURIER — what parcels are grouped by before a pickup. */}
-        <FilterField w="15rem" testId="warehouse-orders-courier-filter">
-          <ShipmentChannelSelect
-            value={courier}
-            placeholder={t("warehouseOrders.filter.courier")}
-            onChange={(channelId) => refilter(() => setCourier(channelId))}
-          />
-        </FilterField>
-
-        {/* THE TAG FILTER, beside the courier's (as on the seller's restock list). */}
-        <FilterField w="15rem" testId="warehouse-orders-tag-filter">
-          <OrderTagFilter tags={tagCatalogue} value={tagIds} onChange={(ids) => refilter(() => setTagIds(ids))} />
-        </FilterField>
-
-        <ReprintLabelFilter checked={reprint} onChange={(on) => refilter(() => setReprint(on))} />
-
+        <FilterMore count={moreCount} onOpen={seedDraft} onApply={applyDraft} onReset={() => setDraft(NO_FOLDED)}>
+          {mobile ? (
+            // A PHONE'S SHEET is unchanged — the pickers, each applied as it changes (a-phone-filters-from-a-sheet).
+            <>
+              <FilterField w="15rem" testId="warehouse-orders-marketplace-filter">
+                <MarketplaceSelect
+                  value={marketplace}
+                  placeholder={t("orders.marketplaceAll")}
+                  onChange={(m) => refilter(() => setMarketplace(m))}
+                />
+              </FilterField>
+              <FilterField w="15rem" testId="warehouse-orders-courier-filter">
+                <ShipmentChannelSelect
+                  value={courier}
+                  placeholder={t("warehouseOrders.filter.courier")}
+                  onChange={(channelId) => refilter(() => setCourier(channelId))}
+                />
+              </FilterField>
+              <FilterField w="15rem" testId="warehouse-orders-tag-filter">
+                <OrderTagFilter tags={tagCatalogue} value={tagIds} onChange={(ids) => refilter(() => setTagIds(ids))} />
+              </FilterField>
+              <ReprintLabelFilter checked={reprint} onChange={(on) => refilter(() => setReprint(on))} />
+            </>
+          ) : (
+            // A DESKTOP'S PANEL — every option a chip, one click; the pick is the draft until Terapkan.
+            <>
+              <FilterGroup label={t("warehouseOrders.filter.group.marketplace")} testId="warehouse-orders-marketplace-filter">
+                <FilterChips
+                  value={draft.marketplace}
+                  all={Marketplace.UNSPECIFIED}
+                  allLabel={t("common.all")}
+                  // Each chip carries the logo its badge carries (a-marketplace-and-a-courier-carry-their-logo).
+                  options={MARKETPLACES.map((m) => ({
+                    value: m,
+                    label: marketplaceLabel(m),
+                    leading: <BrandLogo marketplace={m} />,
+                  }))}
+                  ariaLabel={t("warehouseOrders.filter.group.marketplace")}
+                  onChange={(m) => setDraft((d) => ({ ...d, marketplace: m }))}
+                  testId="warehouse-orders-marketplace-chip"
+                />
+              </FilterGroup>
+              {/* THE COURIER — what parcels are grouped by before a pickup. */}
+              <FilterGroup label={t("warehouseOrders.filter.group.courier")} testId="warehouse-orders-courier-filter">
+                <FilterChips
+                  value={draft.courier.toString()}
+                  all="0"
+                  allLabel={t("common.all")}
+                  options={couriers.map((c) => ({
+                    value: c.id.toString(),
+                    label: c.name,
+                    leading: <BrandLogo courier={c.code} />,
+                  }))}
+                  ariaLabel={t("warehouseOrders.filter.group.courier")}
+                  onChange={(id) => setDraft((d) => ({ ...d, courier: BigInt(id) }))}
+                  testId="warehouse-orders-courier-chip"
+                />
+              </FilterGroup>
+              {/* THE TAGS — several at once, an order shown when it carries ANY. */}
+              <FilterGroup label={t("warehouseOrders.filter.group.tag")} testId="warehouse-orders-tag-filter">
+                <FilterChipSet
+                  value={draft.tagIds.map(String)}
+                  allLabel={t("common.all")}
+                  options={tagCatalogue.map((tag) => ({ value: tag.id.toString(), label: tag.name }))}
+                  ariaLabel={t("warehouseOrders.filter.group.tag")}
+                  onChange={(ids) => setDraft((d) => ({ ...d, tagIds: ids.map((id) => BigInt(id)) }))}
+                  testId="warehouse-orders-tag-chip"
+                />
+              </FilterGroup>
+              <FilterGroup label={t("warehouseOrders.filter.group.reprint")} testId="warehouse-orders-reprint-filter">
+                <FilterChips
+                  value={draft.reprint ? "on" : "all"}
+                  all="all"
+                  allLabel={t("common.all")}
+                  options={[{ value: "on", label: t("orders.reprintLabel.filter") }]}
+                  ariaLabel={t("warehouseOrders.filter.group.reprint")}
+                  onChange={(v) => setDraft((d) => ({ ...d, reprint: v === "on" }))}
+                  testId="warehouse-orders-reprint-chip"
+                />
+              </FilterGroup>
+            </>
+          )}
+        </FilterMore>
       </FilterBar>
 
       <Tabs.Root
@@ -564,8 +726,9 @@ export function PickQueuePage() {
                 data-testid={`pick-tab-${item.id}`}
               >
                 {t(item.labelKey)}
+                {/* The count in the main tone (owner: *"angka di tab buat merah"*, a-tabs-count-is-in-the-main-tone). */}
                 {count !== undefined && (
-                  <Badge size="xs" variant="subtle" data-testid={`pick-tab-count-${item.id}`}>
+                  <Badge size="xs" variant="subtle" colorPalette="brand" data-testid={`pick-tab-count-${item.id}`}>
                     {count}
                   </Badge>
                 )}
@@ -586,37 +749,26 @@ export function PickQueuePage() {
               </Text>
             )}
 
-            {/* THE ACTION BAR — ON SCREEN FROM THE START (owner: *"aksi yang perlu centang apa tidak bisa muncul
-                dari awal saja?"*). An action that waits for a tick says so on the bar instead of appearing
-                out of nowhere; Export never waits — with nothing ticked it takes the whole filtered list. */}
+            {/* THE ACTION CARD — ON SCREEN FROM THE START (owner: *"aksi yang perlu centang apa tidak bisa muncul
+                dari awal saja?"*, the-bulk-actions-are-always-on-screen): an instruction until a row is ticked, the actions
+                after (the-bulk-bar-instructs-until-a-tick). Tried in the table's header for a day and dropped (owner: *"jelek
+                sih ternyata"*, the-bulk-actions-stay-above-the-table). Export is in the header's actions
+                (export-is-a-header-action). */}
             <BulkBar
               count={selectedOrders.length}
+              total={totalItems}
               canWrite={mayWrite}
-              moves={commonMoves(selectedOrders.map((order) => order.status))}
-              canForce={selectedOrders.length > 0 && selectedOrders.every((order) => order.status === OrderStatus.PROCESSED)}
-              onMove={(to) => requestMove(selectedOrders, to)}
-              onForce={() => setForcingMany(selectedOrders)}
+              moves={tickedMoves}
+              movable={movable}
+              pickable={pickable}
+              handable={handable}
+              // A move runs on the ticked orders that allow it — its number on the menu said how many.
+              onMove={(to) => requestMove(selectedOrders.filter((order) => allowsMove(order.status, to)), to)}
+              // Paksa Selesai Dikemas takes the Dikemas ones, as Ambil Pesanan does — counted the same way.
+              onForce={() => setForcingMany(selectedOrders.filter((order) => order.status === OrderStatus.PROCESSED))}
               onPickList={openPickList}
               onPrint={printSelected}
               onHandover={handOverSelected}
-              exportLabel={
-                exporter.progress
-                  ? t("orders.export.running", { done: exporter.progress.done, total: exporter.progress.total })
-                  : undefined
-              }
-              onExport={() =>
-                warehouseId !== undefined &&
-                void exporter.start({
-                  teamId: warehouseId,
-                  filters,
-                  status,
-                  view: OrderExportView.WAREHOUSE,
-                  // The bar's selection when there is one, else every row the filters show
-                  // (the-bulk-actions-are-always-on-screen).
-                  orderIds: selectedOrders.map((order) => order.id),
-                  statuses,
-                })
-              }
               onClear={() => setSelected(new Set())}
             />
 
@@ -789,7 +941,7 @@ export function PickQueuePage() {
                 }
                 action={
                   filtered ? (
-                    <Button size="xs" variant="outline" data-testid="pick-queue-empty-clear" onClick={clearFilters}>
+                    <Button variant="outline" data-testid="pick-queue-empty-clear" onClick={clearFilters}>
                       {t("orders.clearFilters")}
                     </Button>
                   ) : undefined
@@ -999,96 +1151,134 @@ function SelectBox({ id, checked, onToggle }: { id: bigint; checked: boolean; on
 }
 
 /**
- * WHAT CAN BE DONE TO SEVERAL ORDERS AT ONCE — the moves every selected order allows, the labels, the
- * handover of the packed ones, and the export. Always on screen; the actions that need a tick are off,
- * and the bar says why, until one is ticked. A monitoring team gets the two that only read: the labels
- * and the export.
+ * WHAT CAN BE DONE TO SEVERAL ORDERS AT ONCE — a card above the list, on screen from the start
+ * (the-bulk-actions-are-always-on-screen), in two states (owner, drawn: *"Tidak perlu menampilkan empat tombol disabled.
+ * Cukup berikan instruksi."*, the-bulk-bar-instructs-until-a-tick):
  *
- * ⚠ CHANGE STEP OFFERS DIKEMAS ONLY AS PAKSA DIKEMAS (a-warehouse-may-force-an-order-to-picked-without-scanning): `moves`
- * comes from the step table, which leaves the plain processed → packed to the scan (the pick page, the station); when
- * every ticked order is Dikonfirmasi (`canForce`) the menu adds *Paksa Dikemas* — one confirm, the batch moved `forced`.
+ *   nothing ticked                                   3 ticked — 1 Perlu konfirmasi, 2 Dikemas
+ *   ╭──────────────────────────────────────────╮     ╭──────────────────────────────────────────────╮
+ *   │ ☑ Pilih order untuk aksi massal 0 dipilih│     │ (3 dipilih) dari 9 order      Batalkan Pilihan│
+ *   ├──────────────────────────────────────────┤     ├──────────────────────────────────────────────┤
+ *   │ Centang order yang ingin diproses …      │     │ [→ Ubah Status] [Ambil Pesanan 2] [Cetak Resi]│
+ *   ╰──────────────────────────────────────────╯     ╰──────────────────────────────────────────────╯
+ *
+ * No disabled buttons while nothing is ticked — the instruction says what to do. A tick brings the actions THAT TAKE ONE
+ * OF THE TICKED ORDERS, each with its number when it does not take them all (owner: *"keluarkan juga action yang relevan
+ * dengan statusnya, di button yang tidak bisa mengubah semua line kasih jumlahnya"*,
+ * a-bulk-action-counts-the-orders-it-takes): Ubah Status the one solid (a move per line of its menu, each counted the same
+ * way), Ambil Pesanan (the Dikemas), Cetak Resi (all of them — the print page says which label is not valid) and
+ * Serahkan ke Kurir (the Selesai dikemas). No ⋯ (owner: *"ellipsisnya tidak perlu"*). On a wide screen each state is ONE
+ * line (owner: *"mungkin kalau layar lebar bisa jadi 1 line"*). Both states are the same height, so the list under the
+ * card never moves when the first row is ticked. A monitoring team gets the two that only read: Ambil Pesanan and Cetak
+ * Resi.
+ *
+ * ⚠ UBAH STATUS OFFERS SELESAI DIKEMAS ONLY AS PAKSA SELESAI DIKEMAS (the-item-scans-live-on-the-page,
+ * a-warehouse-may-force-an-order-to-picked-without-scanning): `moves` comes from the step table, which leaves the plain
+ * processed → packed to the scan (the pick page, the station); when a ticked order is Dikemas the menu adds *Paksa Selesai
+ * Dikemas* for those — one confirm, the batch moved `forced`.
  */
 function BulkBar({
   count,
+  total,
   canWrite: mayWrite,
   moves,
-  canForce,
+  movable,
+  pickable,
+  handable,
   onMove,
   onForce,
   onPickList,
   onPrint,
   onHandover,
-  onExport,
-  exportLabel,
   onClear,
 }: {
   count: number;
+  /** How many orders the list holds under its filters and tab — the "of n" beside the count. */
+  total: number;
   /** Whether this person may move orders — false for a team they only monitor. */
   canWrite: boolean;
-  moves: WarehouseStep[];
-  /** Every ticked order is Dikonfirmasi — Paksa Dikemas may be offered. */
-  canForce: boolean;
+  /** Every move a ticked order allows, with how many of them allow it. */
+  moves: BulkMove[];
+  /** How many ticked orders may be moved anywhere — Ubah Status's own number. */
+  movable: number;
+  /** How many ticked orders are Dikemas — what Ambil Pesanan and Paksa Selesai Dikemas take. */
+  pickable: number;
+  /** How many ticked orders are Selesai dikemas — what Serahkan ke Kurir takes. */
+  handable: number;
   onMove: (to: WarehouseStep) => void;
+  /** Paksa Selesai Dikemas — the ticked Dikemas orders, moved `forced` after one confirm. */
   onForce: () => void;
-  /** Daftar Ambil — the ticked Dikonfirmasi orders' pick list (the-bulk-pick-list-prototype-is-accepted). */
+  /** Ambil Pesanan — the ticked Dikemas orders' pick page (the-bulk-pick-list-prototype-is-accepted). */
   onPickList: () => void;
   /** Cetak Resi — opens the print page with the ticked orders. */
   onPrint: () => void;
   onHandover: () => void;
-  onExport: () => void;
-  /** "Exporting 200 / 456" while an export runs; undefined otherwise. */
-  exportLabel?: string;
   onClear: () => void;
 }) {
   const { t } = useTranslation();
+  const wide = useBreakpointValue({ base: false, xl: true }) ?? false;
+  const ticked = count > 0;
 
-  return (
-    <Flex
-      align="center"
-      gap="2"
-      wrap="wrap"
-      px="3"
-      py="2"
-      borderWidth="1px"
-      borderColor="border"
-      borderRadius="l2"
-      bg="bg.subtle"
-      data-testid="pick-queue-bulk-bar"
-    >
-      {count > 0 ? (
-        <Text fontSize="sm" fontWeight="bold" me="2" data-testid="pick-queue-bulk-count">
-          {t("warehouseOrders.bulk.selected", { count })}
-        </Text>
-      ) : (
-        // WHY the buttons beside it are off — beside the disabled things, never left to be guessed.
-        <Text fontSize="sm" color="fg.muted" me="2" data-testid="pick-queue-bulk-hint">
-          {t("warehouseOrders.bulk.hint")}
-        </Text>
-      )}
+  // WHAT IS PICKED — the instruction's title, or the count of the list's total.
+  const head = ticked ? (
+    <Flex align="center" gap="2" flexShrink="0">
+      <Badge colorPalette="primary" variant="subtle" data-testid="pick-queue-bulk-count">
+        {t("warehouseOrders.bulk.selected", { count })}
+      </Badge>
+      <Text textStyle="xs" color="fg.muted" whiteSpace="nowrap" data-testid="pick-queue-bulk-of">
+        {t("warehouseOrders.bulk.ofTotal", { count: total })}
+      </Text>
+    </Flex>
+  ) : (
+    <Flex align="center" gap="2" flexShrink="0">
+      <Icon as={SquareCheck} boxSize="4" color="fg.muted" />
+      <Text textStyle="sm" fontWeight="bold" data-testid="pick-queue-bulk-title">
+        {t("warehouseOrders.bulk.title")}
+      </Text>
+    </Flex>
+  );
 
-      {mayWrite && (
+  // AT THE END — how many are picked (none), or the way to let them go.
+  const end = ticked ? (
+    <Button variant="ghost" colorPalette="error" flexShrink="0" data-testid="pick-queue-bulk-clear" onClick={onClear}>
+      <Icon as={X} boxSize="4" />
+      {t("warehouseOrders.bulk.clear")}
+    </Button>
+  ) : (
+    <Text textStyle="xs" color="fg.muted" flexShrink="0" whiteSpace="nowrap">
+      {t("warehouseOrders.bulk.selected", { count: 0 })}
+    </Text>
+  );
+
+  // WHAT TO DO — the instruction, or the actions that take one of the ticked orders.
+  const body = ticked ? (
+    <Flex align="center" gap="2" wrap="wrap">
+      {mayWrite && movable > 0 && (
         <Menu.Root>
           <Menu.Trigger asChild>
-            <Button size="xs" variant="outline" disabled={count === 0 || (moves.length === 0 && !canForce)} data-testid="pick-queue-bulk-move">
+            <Button colorPalette="brand" data-testid="pick-queue-bulk-move">
               <Icon as={ArrowRight} boxSize="4" />
               {t("warehouseOrders.bulk.changeStep")}
+              <TakesCount n={movable} of={count} solid testId="pick-queue-bulk-move-count" />
             </Button>
           </Menu.Trigger>
           <Portal>
             <Menu.Positioner>
               <Menu.Content>
-                {canForce && (
+                {pickable > 0 && (
                   <Menu.Item value="force" data-testid="pick-queue-bulk-force" onClick={onForce}>
                     <Icon as={Zap} boxSize="4" />
                     {t("warehouseOrders.pickStation.force")}
+                    <TakesCount n={pickable} of={count} ms="auto" testId="pick-queue-bulk-force-count" />
                   </Menu.Item>
                 )}
-                {moves.map((to) => (
+                {moves.map(({ to, count: takes }) => (
                   <Menu.Item key={to} value={to} data-testid={`pick-queue-bulk-move-${to}`} onClick={() => onMove(to)}>
                     <Icon as={to === "toConfirm" ? Undo2 : ArrowRight} boxSize="4" />
                     {t(to === "toConfirm" ? "warehouseOrders.row.backTo" : "warehouseOrders.row.moveTo", {
                       step: t(stepLabelKey(to)),
                     })}
+                    <TakesCount n={takes} of={count} ms="auto" testId={`pick-queue-bulk-move-${to}-count`} />
                   </Menu.Item>
                 ))}
               </Menu.Content>
@@ -1097,53 +1287,99 @@ function BulkBar({
         </Menu.Root>
       )}
 
-      {/* DAFTAR AMBIL — THE TICKED ORDERS' GOODS IN ONE WALK (the-bulk-pick-list-prototype-is-accepted): a read, so a
-          monitor has it too; it waits for a tick like the others (the-bulk-actions-are-always-on-screen) and skips what
-          is not Dikonfirmasi. */}
-      <Button size="xs" variant="outline" disabled={count === 0} data-testid="pick-queue-bulk-pick-list" onClick={onPickList}>
-        <Icon as={ClipboardList} boxSize="4" />
-        {t("bulkPick.bar")}
-      </Button>
+      {/* AMBIL PESANAN — THE TICKED ORDERS' GOODS IN ONE WALK (the-bulk-pick-list-prototype-is-accepted): a read, so a
+          monitor has it too; it takes the Dikemas only, so it is here only when one of them is. */}
+      {pickable > 0 && (
+        <Button variant="outline" data-testid="pick-queue-bulk-pick-list" onClick={onPickList}>
+          <Icon as={ClipboardList} boxSize="4" />
+          {t("bulkPick.bar")}
+          <TakesCount n={pickable} of={count} testId="pick-queue-bulk-pick-list-count" />
+        </Button>
+      )}
 
-      {/* Cetak Resi — the print page with the ticked orders (the-print-page-and-the-courier-count-prototype-is-accepted). */}
-      <Button
-        size="xs"
-        variant="outline"
-        disabled={count === 0}
-        data-testid="pick-queue-bulk-print"
-        onClick={onPrint}
-      >
+      {/* Cetak Resi — the print page with every ticked order (the-print-page-and-the-courier-count-prototype-is-accepted);
+          a label that cannot print is said there, under Tidak valid, so it carries no number here. */}
+      <Button variant="outline" data-testid="pick-queue-bulk-print" onClick={onPrint}>
         <Icon as={Printer} boxSize="4" />
         {t("warehouseOrders.bulk.print")}
       </Button>
 
-      {mayWrite && (
-        <Button size="xs" variant="outline" disabled={count === 0} data-testid="pick-queue-bulk-handover" onClick={onHandover}>
+      {/* SERAHKAN KE KURIR — the Selesai dikemas only, a writer's only; out on the card, no ⋯. */}
+      {mayWrite && handable > 0 && (
+        <Button variant="outline" data-testid="pick-queue-bulk-handover" onClick={onHandover}>
           <Icon as={Truck} boxSize="4" />
           {t("warehouseOrders.bulk.handover")}
-        </Button>
-      )}
-
-      {/* Never off: the selection when there is one, else every order the filters show. */}
-      <Button
-        size="xs"
-        variant="outline"
-        colorPalette="gray"
-        data-testid="pick-queue-bulk-export"
-        loading={exportLabel !== undefined}
-        loadingText={exportLabel}
-        onClick={onExport}
-      >
-        <Icon as={Download} boxSize="4" />
-        {count > 0 ? t("warehouseOrders.bulk.exportSelected", { count }) : t("warehouseOrders.bulk.exportAll")}
-      </Button>
-
-      <Spacer />
-      {count > 0 && (
-        <Button size="xs" variant="ghost" data-testid="pick-queue-bulk-clear" onClick={onClear}>
-          {t("warehouseOrders.bulk.clear")}
+          <TakesCount n={handable} of={count} testId="pick-queue-bulk-handover-count" />
         </Button>
       )}
     </Flex>
+  ) : (
+    <Text textStyle="xs" color="fg.muted" data-testid="pick-queue-bulk-hint">
+      {t("warehouseOrders.bulk.hint")}
+    </Text>
+  );
+
+  return (
+    <Box
+      borderWidth="1px"
+      borderColor="border"
+      borderRadius="l3"
+      px="4"
+      py="3"
+      data-testid="pick-queue-bulk-bar"
+      data-ticked={ticked ? "true" : undefined}
+    >
+      {wide ? (
+        // ONE LINE on a wide screen — 36px, whether a button is in it or not.
+        <Flex align="center" gap="4" minH="9">
+          {head}
+          {body}
+          <Spacer />
+          {end}
+        </Flex>
+      ) : (
+        // TWO ROWS split by a line — each 36px in both states, so the card keeps its height when the first row is ticked.
+        <Stack gap="3">
+          <Flex align="center" gap="2" minH="9">
+            {head}
+            <Spacer />
+            {end}
+          </Flex>
+          <Separator />
+          <Flex align="center" minH="9">
+            {body}
+          </Flex>
+        </Stack>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * HOW MANY OF THE TICKED ORDERS AN ACTION TAKES — a small round number after its label, shown only when it does not take
+ * them all (a-bulk-action-counts-the-orders-it-takes): *Ambil Pesanan 2* with three ticked. Lighter on the solid button.
+ */
+function TakesCount({ n, of, solid = false, ms, testId }: { n: number; of: number; solid?: boolean; ms?: string; testId: string }) {
+  if (n >= of) return null;
+
+  return (
+    <Box
+      as="span"
+      display="inline-flex"
+      alignItems="center"
+      justifyContent="center"
+      minW="5"
+      h="5"
+      px="1.5"
+      ms={ms}
+      borderRadius="full"
+      textStyle="xs"
+      fontWeight="bold"
+      bg={solid ? "whiteAlpha.300" : "bg.emphasized"}
+      color={solid ? "inherit" : "fg"}
+      data-testid={testId}
+    >
+      {n}
+    </Box>
   );
 }

@@ -11,7 +11,7 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 //
 // ⚠ MARK PACKED IS THE SCAN'S (the-item-scans-live-on-the-page, the-warehouse-order-list-is-accepted): processed → packed
 // happens only on the order's one pick page, once every line is scanned exact. The server still allows the edge — the
-// page's Mark Packed is that move — so it is this table, which feeds the row menu and the bulk Change Step, that leaves
+// page's Mark Packed is that move — so it is this table, which feeds the row menu and the bulk Ubah Status, that leaves
 // it out.
 //
 // Going BACK is only ever to Perlu konfirmasi — goods on no rack, or the platform cancelled and the parcel
@@ -64,14 +64,33 @@ export function stepLabelKey(step: WarehouseStep): string {
   return step === "toConfirm" ? "warehouseOrders.tab.toConfirm" : `orders.step.${step}`;
 }
 
-/** The moves every one of these orders allows — what a bulk change may offer. */
-export function commonMoves(statuses: OrderStatus[]): WarehouseStep[] {
-  const sets = statuses.map((status) => {
-    const step = stepOfStatus(status);
-    return new Set(step ? STEP_MOVES[step] : []);
-  });
+/** Whether an order at this status may be moved to `to` by a menu. */
+export function allowsMove(status: OrderStatus, to: WarehouseStep): boolean {
+  const step = stepOfStatus(status);
+  return step !== undefined && STEP_MOVES[step].includes(to);
+}
 
-  if (sets.length === 0) return [];
+/** Whether an order at this status may be moved anywhere by a menu. */
+export function hasMove(status: OrderStatus): boolean {
+  const step = stepOfStatus(status);
+  return step !== undefined && STEP_MOVES[step].length > 0;
+}
 
-  return [...sets[0]!].filter((target) => sets.every((set) => set.has(target)));
+/** A move the bulk Ubah Status offers, and how many of the ticked orders it takes. */
+export interface BulkMove {
+  to: WarehouseStep;
+  count: number;
+}
+
+/**
+ * EVERY MOVE ONE OF THESE ORDERS ALLOWS, with how many allow it (a-bulk-action-counts-the-orders-it-takes) — not only
+ * the moves they ALL allow: a move runs on the ticked orders that allow it, and its number says how many that is.
+ * Forward moves first, the move back last.
+ */
+export function bulkMoves(statuses: OrderStatus[]): BulkMove[] {
+  const targets: WarehouseStep[] = [...STEPS.filter((step) => step !== "toConfirm"), "toConfirm"];
+
+  return targets
+    .map((to) => ({ to, count: statuses.filter((status) => allowsMove(status, to)).length }))
+    .filter((item) => item.count > 0);
 }

@@ -79,6 +79,11 @@ export const TheTabsAreTheWarehousesSteps: Story = {
       expect(canvas.getByTestId("pick-tab-count-toConfirm")).toHaveTextContent(String(NEW_HERE.length)),
     );
     await expect(canvas.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
+    // Each count in the main tone, red (owner: *"angka di tab buat merah"*) — on a tab chosen or not.
+    for (const id of ["toConfirm", "handover"]) {
+      const [r, g, b] = getComputedStyle(canvas.getByTestId(`pick-tab-count-${id}`)).color.match(/\d+/g)!.map(Number);
+      await expect(r! - Math.max(g!, b!)).toBeGreaterThan(60);
+    }
     await expect(canvas.getByTestId("pick-tab-handover")).toBeEnabled();
     await expect(canvas.getByTestId("pick-tab-count-handover")).toBeInTheDocument();
 

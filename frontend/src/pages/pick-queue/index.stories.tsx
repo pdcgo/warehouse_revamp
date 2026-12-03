@@ -16,6 +16,7 @@ import { LIST_META, NEW_HERE, rowOf } from "./stories/kit";
 //   Filters         the crew's filters, in the URL; the seller narrows; nothing matches says so
 //   Find Parcel     a wrong label is not it, the right one is a match
 //   Handover        mass and one by one; per courier; several on one label; a cancelled twin skipped
+//   Header          a desktop shows three actions at most — the two scans, Export and Receive behind ⋯
 //   Print           Cetak Resi and a row's Print Label land on the print page
 //   Receive Return  already in return, accepted, forced, not found, never left
 //   ReprintLabel    Cetak ulang label on the rows, its filter, the handover refusing it
@@ -45,8 +46,8 @@ export const Default: Story = {
 /**
  * A PHONE (every-page-has-a-mobile-story) — the header stays one row: the title, the team, then Kemas Pesanan as its own
  * icon — pinned, the crew's action on almost every order (scan-label-stays-an-icon-on-a-phone, its 🔄: the pinned icon is
- * Kemas Pesanan since #182) — and one ⋯ holding Scan Handover and Receive a Return by name
- * (a-phone-header-action-is-an-icon).
+ * Kemas Pesanan since #182) — and one ⋯ holding Export (export-is-a-header-action), Scan Handover and Receive a Return
+ * by name (a-phone-header-action-is-an-icon).
  */
 export const Mobile: Story = {
   name: "Mobile",
@@ -55,12 +56,13 @@ export const Mobile: Story = {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, NEW_HERE[0]!.id);
 
-    const menu = canvas.queryByTestId("warehouse-orders-actions");
-    // The runner's canvas decides the shell: on a desktop-width canvas the header keeps its labelled buttons.
-    if (!menu) {
-      await expect(canvas.getByTestId("warehouse-orders-pick-station")).toHaveTextContent("Pack Orders");
+    // The runner's canvas decides the shell: on a desktop-width canvas Kemas Pesanan is a labelled button, not an icon.
+    const scan = canvas.getByTestId("warehouse-orders-pick-station");
+    if (!scan.hasAttribute("aria-label")) {
+      await expect(scan).toHaveTextContent("Pack Orders");
       return;
     }
+    const menu = canvas.getByTestId("warehouse-orders-actions");
 
     const title = canvas.getByRole("heading", { name: "Orders" });
     const centre = (el: HTMLElement) => {
@@ -70,12 +72,12 @@ export const Mobile: Story = {
     await expect(Math.abs(centre(title) - centre(menu))).toBeLessThan(8);
 
     // Kemas Pesanan is an icon on the title's row, named for a screen reader — not a line of the menu.
-    const scan = canvas.getByTestId("warehouse-orders-pick-station");
     await expect(scan).toHaveAttribute("aria-label", "Pack Orders");
     await expect(Math.abs(centre(title) - centre(scan))).toBeLessThan(8);
 
     await userEvent.click(menu);
     for (const [id, name] of [
+      ["pick-queue-bulk-export", "Export All"],
       ["warehouse-orders-handover", "Scan Handover"],
       ["pick-queue-receive", "Receive a Return"],
     ] as const) {

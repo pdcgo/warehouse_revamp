@@ -3,7 +3,7 @@ import { HStack, Icon, IconButton, Menu, Portal } from "@chakra-ui/react";
 import { MoreHorizontal } from "lucide-react";
 
 export const description =
-  "A page header's actions on a phone: each one an ICON (its name the button's label), and past two, one ⋯ menu holding all of them with their names. The page's committing action is the brand fill, a destructive one red; a ⚠ mark sits beside its icon, or at the end of its menu line. The desktop keeps its labelled buttons — this is the phone's drawing of the same actions.";
+  "A page header's actions on a phone: each one an ICON (its name the button's label), and past two, one ⋯ menu holding all of them with their names. The page's committing action is the brand fill, a destructive one red; a ⚠ mark sits beside its icon, or at the end of its menu line. The desktop keeps its labelled buttons, at most three (`HeaderActions` draws both from one list) — this is the phone's drawing of the same actions.";
 
 /** How many icons a phone header holds before the actions fold into ⋯. */
 export const COMPACT_LIMIT = 2;
@@ -24,11 +24,66 @@ export interface CompactAction {
   /** The test id the desktop button carries, so a test finds the action on both. */
   testId?: string;
   disabled?: boolean;
+  /** Running (an export under way) — the desktop button spins with its label; an icon or a menu line is off meanwhile. */
+  loading?: boolean;
   /**
    * ALWAYS ITS OWN ICON, even past two: the rest fold behind ⋯ beside it. An exception a page's decision grants to the
    * action its people take on almost every visit (the warehouse list's Scan Label, `scan-label-stays-an-icon-on-a-phone`).
    */
   pinned?: boolean;
+  /**
+   * One of the TWO a desktop header keeps as labelled buttons when it has more than three (`HeaderActions`,
+   * `a-desktop-header-shows-three-actions`). The page says which two; with none said, the first two are kept.
+   */
+  important?: boolean;
+}
+
+/**
+ * THE ⋯ MENU — the folded actions, each its icon and its name, a destructive one red, a ⚠ mark at the end of its line.
+ * Shared by both drawings of a header: the phone's (past two) and the desktop's (past three).
+ */
+export function ActionsMenu({
+  items,
+  menuLabel,
+  menuTestId,
+}: {
+  items: CompactAction[];
+  menuLabel: string;
+  menuTestId?: string;
+}) {
+  return (
+    <Menu.Root positioning={{ placement: "bottom-end" }}>
+      <Menu.Trigger asChild>
+        <IconButton size="sm" variant="outline" colorPalette="gray" aria-label={menuLabel} flexShrink={0} data-testid={menuTestId}>
+          <Icon as={MoreHorizontal} boxSize="4" />
+        </IconButton>
+      </Menu.Trigger>
+      <Portal>
+        <Menu.Positioner>
+          <Menu.Content>
+            {items.map((action) => {
+              const off = action.disabled || action.loading;
+              return (
+                <Menu.Item
+                  key={action.id}
+                  value={action.id}
+                  color={action.danger ? "fg.error" : undefined}
+                  disabled={off}
+                  data-testid={action.testId}
+                  // A disabled item's DOM click still fires — the menu only skips SELECTING it — so it gets no handler.
+                  onClick={off ? undefined : action.onClick}
+                >
+                  <Icon as={action.icon} boxSize="4" />
+                  {action.label}
+                  {action.mark}
+                </Menu.Item>
+              );
+            })}
+          </Menu.Content>
+        </Menu.Positioner>
+      </Portal>
+    </Menu.Root>
+  );
 }
 
 // A PHONE'S HEADER ACTIONS ARE ICONS, AND PAST TWO THEY FOLD (owner: *"di mobile, action di atas itu sangat memakan
@@ -66,7 +121,7 @@ export function CompactActions({
         colorPalette={action.primary ? "brand" : action.danger ? "error" : "gray"}
         aria-label={action.label}
         title={action.label}
-        disabled={action.disabled}
+        disabled={action.disabled || action.loading}
         data-testid={action.testId}
         onClick={action.onClick}
       >
@@ -76,36 +131,7 @@ export function CompactActions({
     </HStack>
   );
 
-  const menuOf = (items: CompactAction[]) => (
-    <Menu.Root positioning={{ placement: "bottom-end" }}>
-      <Menu.Trigger asChild>
-        <IconButton size="sm" variant="outline" colorPalette="gray" aria-label={menuLabel} flexShrink={0} data-testid={menuTestId}>
-          <Icon as={MoreHorizontal} boxSize="4" />
-        </IconButton>
-      </Menu.Trigger>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content>
-            {items.map((action) => (
-              <Menu.Item
-                key={action.id}
-                value={action.id}
-                color={action.danger ? "fg.error" : undefined}
-                disabled={action.disabled}
-                data-testid={action.testId}
-                // A disabled item's DOM click still fires — the menu only skips SELECTING it — so it gets no handler.
-                onClick={action.disabled ? undefined : action.onClick}
-              >
-                <Icon as={action.icon} boxSize="4" />
-                {action.label}
-                {action.mark}
-              </Menu.Item>
-            ))}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
-  );
+  const menuOf = (items: CompactAction[]) => <ActionsMenu items={items} menuLabel={menuLabel} menuTestId={menuTestId} />;
 
   if (shown.length <= COMPACT_LIMIT) {
     return (

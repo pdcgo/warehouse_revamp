@@ -27,7 +27,7 @@ import { openRowMenu, openRowSheet } from "../../../components/chrome/rowMenuSto
 //   | OpensFiltered                  | ?reprint=1 opens the list filtered, the box ticked                              |
 //   | PrintLabelClearsTheBadge       | the row's ⋯ Print Label → the print page marks it → Print records it → gone     |
 //   | HandoverRefusesAMarkedParcel   | the scan keeps a marked parcel back (Reprint the label first), hands one over   |
-//   | TheBarsHandoverRefusesIt       | the bar's Serah Kurir: the server refuses the marked one in its own words       |
+//   | TheBarsHandoverRefusesIt       | the bar's Serahkan ke Kurir: the server refuses the marked one in its own words       |
 
 const WAREHOUSE = 11n; // Gudang Pusat
 const MARKED = [REPRINT.confirmed, REPRINT.packed].map(String).sort();
@@ -121,7 +121,7 @@ async function headerAction(canvasElement: HTMLElement, testId: string) {
   await userEvent.click(item);
 }
 
-/** The Perlu cetak ulang box — in the strip on a desktop, in the bottom sheet behind Filter on a phone. */
+/** The Perlu cetak ulang filter — behind Filter: a chip in the panel on a desktop, the box in the bottom sheet on a phone. */
 async function reprintFilter(canvasElement: HTMLElement) {
   const open = within(canvasElement).queryByTestId("warehouse-orders-filters-open");
   if (open) await userEvent.click(open);
@@ -186,6 +186,9 @@ export const NeedsReprintFilter: Story = {
 
     const filter = await reprintFilter(canvasElement);
     await userEvent.click(within(filter).getByText("Needs reprint"));
+    // On a desktop the panel applies on Terapkan (the-warehouse-filters-fold-behind-one-button).
+    const apply = screen.queryByTestId("warehouse-orders-filters-apply");
+    if (apply) await userEvent.click(apply);
     // The strip counts it as a filter — its Clear is on screen.
     await waitFor(() => expect(screen.getAllByTestId("warehouse-orders-filters-clear").length).toBeGreaterThan(0));
     const done = screen.queryByTestId("warehouse-orders-filters-done");
@@ -219,7 +222,10 @@ export const OpensFiltered: Story = {
     await expect(within(canvasElement).queryByTestId(`pick-queue-row-${REPRINT.neverPrinted}`)).toBeNull();
 
     const filter = await reprintFilter(canvasElement);
-    await expect(filter).toHaveAttribute("data-state", "checked");
+    // The panel's chip chosen on a desktop, the sheet's box ticked on a phone.
+    const chip = within(filter).queryByTestId("warehouse-orders-reprint-chip-on");
+    if (chip) await expect(chip).toHaveAttribute("aria-pressed", "true");
+    else await expect(filter).toHaveAttribute("data-state", "checked");
   },
 };
 
@@ -283,7 +289,7 @@ export const HandoverRefusesAMarkedParcel: Story = {
 // THE BAR'S SERAH KURIR — another door to the same move: 105 and 111 ticked on Dikemas, one move for both; the
 // server refuses 105 in its own words and moves 111, and the toast names why 105 stayed.
 export const TheBarsHandoverRefusesIt: Story = {
-  name: "The bar's Serah Kurir refuses a marked parcel",
+  name: "The bar's Serahkan ke Kurir refuses a marked parcel",
   render: () => <AtPacked />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -292,6 +298,9 @@ export const TheBarsHandoverRefusesIt: Story = {
 
     await userEvent.click(canvas.getByTestId(`pick-queue-select-${REPRINT.packed}`));
     await userEvent.click(canvas.getByTestId("pick-queue-select-111"));
+    // Serahkan ke Kurir is out on the card, no ⋯ — and takes both, so it carries no number
+    // (a-bulk-action-counts-the-orders-it-takes).
+    await expect(canvas.queryByTestId("pick-queue-bulk-handover-count")).toBeNull();
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-handover"));
 
     // One move for both, in the list's order (newest first).

@@ -166,6 +166,8 @@ export const EditingKeepsTheCode: Story = {
 
     const row = await canvas.findByTestId(`shipment-channel-row-${jne!.code}`);
     await waitFor(() => expect(row).toHaveTextContent("JNE Express"));
+    // The name keeps its logo — keyed by the code, not the name an admin just edited.
+    await expect(within(row).getByTestId(`brand-logo-courier-${jne!.code}`)).toBeVisible();
   },
 };
 

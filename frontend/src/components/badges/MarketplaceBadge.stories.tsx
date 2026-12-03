@@ -44,7 +44,8 @@ export const ACountOfOneShowsNone: Story = {
 // The whole point of the component: ONE place owns marketplace → colour, so a marketplace looks the
 // same in every table, dropdown and detail panel. Seeing them together is how that mapping stays a
 // decision rather than independent guesses — review it in BOTH colour modes (toolbar), since every
-// colour here is tuned per mode.
+// colour here is tuned per mode. Each carries its LOGO before the name; Other has none
+// (a-marketplace-and-a-courier-carry-their-logo).
 export const EveryMarketplace: Story = {
   render: () => (
     <HStack gap="2" wrap="wrap">
@@ -66,6 +67,14 @@ export const EveryMarketplace: Story = {
 
     await expect(canvas.getByTestId(`marketplace-badge-${Marketplace.SHOPEE}`)).toHaveTextContent("Shopee");
     await expect(canvas.getByTestId(`marketplace-badge-${Marketplace.TIKTOK}`)).toHaveTextContent("TikTok");
+
+    for (const m of [Marketplace.SHOPEE, Marketplace.TOKOPEDIA, Marketplace.LAZADA, Marketplace.TIKTOK, Marketplace.BLIBLI, Marketplace.BUKALAPAK]) {
+      const badge = canvas.getByTestId(`marketplace-badge-${m}`);
+      // The logo comes first, and says nothing: the name is what is read.
+      await expect(badge.firstElementChild).toHaveAttribute("data-testid", `brand-logo-marketplace-${m}`);
+      await expect(badge.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    }
+    await expect(within(canvas.getByTestId(`marketplace-badge-${Marketplace.OTHER}`)).queryByTestId(/^brand-logo-/)).toBeNull();
   },
 };
 

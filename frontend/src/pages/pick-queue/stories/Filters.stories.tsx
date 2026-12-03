@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LocationProbe, routedPage } from "../../../../.storybook/pageStory";
 import { teams } from "../../../../.storybook/fixtures";
+import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { PickQueuePage } from "../index";
 import { LIST_META, HERE, NEW_HERE, filterControls, rowOf } from "./kit";
 
@@ -26,11 +27,207 @@ export const TheFiltersAreTheCrews: Story = {
     await rowOf(canvasElement, NEW_HERE[0]!.id);
 
     await expect(canvas.getByTestId("warehouse-orders-search")).toBeInTheDocument();
+    // On a desktop the date and the team are in the strip; on a phone, in the sheet with the rest.
+    const date = canvas.queryByTestId("warehouse-orders-date");
+    const team = canvas.queryByTestId("warehouse-orders-team-filter");
     const controls = await filterControls(canvasElement);
-    await expect(controls.getByTestId("warehouse-orders-date")).toBeInTheDocument();
-    await expect(controls.getByTestId("warehouse-orders-team-filter")).toBeInTheDocument();
+    await expect(date ?? controls.getByTestId("warehouse-orders-date")).toBeInTheDocument();
+    await expect(team ?? controls.getByTestId("warehouse-orders-team-filter")).toBeInTheDocument();
     await expect(controls.getByTestId("warehouse-orders-marketplace-filter")).toBeInTheDocument();
     await expect(controls.getByTestId("warehouse-orders-courier-filter")).toBeInTheDocument();
+  },
+};
+
+/**
+ * THE SEARCH, THE DATE AND THE TEAM STAY; THE REST ARE A PANEL OF CHIPS (owner: *"filter penting adalah search dan
+ * tanggal, sisanya dijadikan 1 pada 1 trigger"*, then *"tim keluar dari filter, yang lainnya jadi bukan select, tapi
+ * tinggal klik di filter, lalu tidak otomatis terapkan, ada button di panel filter, ada terapkan dan reset"* —
+ * the-warehouse-filters-fold-behind-one-button). On a desktop the strip is the search, the date, the team and Filter;
+ * the panel is Marketplace, Jasa kirim, Tag and Cetak ulang as chips. A click is a draft — the list does not move;
+ * Terapkan applies it and closes the panel, Reset empties the panel and applies nothing.
+ */
+const AtTheList = routedPage(
+  [{ path: "/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> }],
+  "/warehouse-orders",
+);
+
+export const TheSearchTheDateAndTheTeamStay: Story = {
+  name: "Desktop — the panel's chips apply on Terapkan",
+  render: () => <AtTheList />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, NEW_HERE[0]!.id);
+    const strip = canvas.getByTestId("warehouse-orders-filters");
+    // The runner's canvas decides the shell: on a phone the date is in the sheet too (the Mobile story).
+    if (!within(strip).queryByTestId("warehouse-orders-date")) return;
+
+    // The strip: search, date, team, Filter — and none of the folded ones.
+    await expect(within(strip).getByTestId("warehouse-orders-search")).toBeVisible();
+    await expect(within(strip).getByTestId("warehouse-orders-team-filter")).toBeVisible();
+    const open = within(strip).getByTestId("warehouse-orders-filters-open");
+    await expect(open).toHaveTextContent("Filters");
+    for (const id of ["marketplace", "courier", "tag", "reprint"]) {
+      await expect(within(strip).queryByTestId(`warehouse-orders-${id}-filter`)).toBeNull();
+    }
+
+    // The panel: four groups of chips, each starting at All.
+    await userEvent.click(open);
+    const panel = await screen.findByTestId("warehouse-orders-filters-sheet");
+    await waitFor(() => expect(panel).toBeVisible());
+    const groups = [...panel.querySelectorAll("[data-testid$='-filter']")].map((el) => el.getAttribute("data-testid"));
+    await expect(groups).toEqual([
+      "warehouse-orders-marketplace-filter",
+      "warehouse-orders-courier-filter",
+      "warehouse-orders-tag-filter",
+      "warehouse-orders-reprint-filter",
+    ]);
+    await expect(within(panel).queryByRole("combobox")).toBeNull();
+    // Each All chip is named by what "no narrowing" is held as — 0 for the marketplace and the courier.
+    for (const all of ["marketplace-chip-0", "courier-chip-0", "tag-chip-all", "reprint-chip-all"]) {
+      await expect(within(panel).getByTestId(`warehouse-orders-${all}`)).toHaveAttribute("aria-pressed", "true");
+    }
+    // A marketplace's chip and a courier's carry the logo their badge carries; All carries none
+    // (a-marketplace-and-a-courier-carry-their-logo).
+    const shopeeChip = within(panel).getByTestId(`warehouse-orders-marketplace-chip-${Marketplace.SHOPEE}`);
+    await expect(within(shopeeChip).getByTestId(`brand-logo-marketplace-${Marketplace.SHOPEE}`)).toBeVisible();
+    await expect(within(within(panel).getByTestId("warehouse-orders-courier-chip-91")).getByTestId("brand-logo-courier-jne")).toBeVisible();
+    await expect(within(within(panel).getByTestId("warehouse-orders-courier-chip-0")).queryByTestId(/^brand-logo-/)).toBeNull();
+
+    // A click is a draft: the chip is chosen, the list and the button's number are not moved.
+    const needsReprint = within(panel).getByTestId("warehouse-orders-reprint-chip-on");
+    await userEvent.click(needsReprint);
+    await expect(needsReprint).toHaveAttribute("aria-pressed", "true");
+    await expect(within(strip).queryByTestId("warehouse-orders-filters-count")).toBeNull();
+    await expect(canvas.getByTestId("location-search")).not.toHaveTextContent("reprint");
+
+    // Terapkan: applied, the panel closes, the button counts it.
+    await userEvent.click(within(panel).getByTestId("warehouse-orders-filters-apply"));
+    await waitFor(() => expect(screen.queryByTestId("warehouse-orders-filters-sheet")).not.toBeVisible());
+    await waitFor(() => expect(within(strip).getByTestId("warehouse-orders-filters-count")).toHaveTextContent("1"));
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("reprint=1"));
+
+    // Reopened, it shows what is applied; Reset empties the panel and applies nothing…
+    await userEvent.click(open);
+    await waitFor(() => expect(screen.getByTestId("warehouse-orders-reprint-chip-on")).toHaveAttribute("aria-pressed", "true"));
+    await userEvent.click(screen.getByTestId("warehouse-orders-filters-reset"));
+    await expect(screen.getByTestId("warehouse-orders-reprint-chip-all")).toHaveAttribute("aria-pressed", "true");
+    await expect(within(strip).getByTestId("warehouse-orders-filters-count")).toHaveTextContent("1");
+
+    // …until Terapkan.
+    await userEvent.click(screen.getByTestId("warehouse-orders-filters-apply"));
+    await waitFor(() => expect(within(strip).queryByTestId("warehouse-orders-filters-count")).toBeNull());
+    await waitFor(() => expect(canvas.getByTestId("location-search")).not.toHaveTextContent("reprint"));
+  },
+};
+
+/**
+ * WHAT THE PANEL IS NARROWING, NAMED (owner: *"ada petunjuk filter apa saja yang aktif, ditaruh mana?"*, then *"filter
+ * aktif terlalu besar, filternya cuma yang masuk ke panel filter saja, reset semua jangan di filter aktif"*,
+ * active-filters-are-a-line-of-chips-under-the-strip) — applied, the panel's picks are small chips under the strip in its
+ * order, a logo where there is one, each with an × that sets it back at once. The search is not one of them — it fills the
+ * strip (the-search-fills-the-strip). Reset is in the strip, after Filter, there from the start and off until something
+ * narrows. The panel's foot has Reset and Terapkan both on the right, Terapkan at the end
+ * (a-filter-panels-buttons-sit-on-the-right).
+ */
+export const TheActiveFiltersAreNamed: Story = {
+  name: "Desktop — the active filters are a line of chips",
+  render: () => <AtTheList />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, NEW_HERE[0]!.id);
+    const strip = canvas.getByTestId("warehouse-orders-filters");
+    // The runner's canvas decides the shell: a phone keeps Reset in its sheet (the Mobile story) — the desktop's rule.
+    if (!within(strip).queryByTestId("warehouse-orders-date")) return;
+    await expect(canvas.queryByTestId("warehouse-orders-filters-applied")).toBeNull();
+    // Reset is there from the start, off; the search takes the room between the strip's start and the date.
+    const resetButton = within(strip).getByTestId("warehouse-orders-filters-clear");
+    await expect(resetButton).toBeDisabled();
+    await expect(resetButton).toHaveTextContent(/^Reset$/);
+    const search = within(strip).getByTestId("warehouse-orders-search").parentElement!.getBoundingClientRect();
+    const date = within(strip).getByTestId("warehouse-orders-date").getBoundingClientRect();
+    await expect(date.left - search.right).toBeLessThan(24);
+    await expect(strip.getBoundingClientRect().right - resetButton.getBoundingClientRect().right).toBeLessThan(2);
+
+    // The search narrows the list: Reset comes on, but no line — the field already shows what it holds.
+    await userEvent.type(within(strip).getByTestId("warehouse-orders-search"), "INV", { delay: 40 });
+    await waitFor(() => expect(resetButton).toBeEnabled());
+    await expect(canvas.queryByTestId("warehouse-orders-filters-applied")).toBeNull();
+
+    await userEvent.click(within(strip).getByTestId("warehouse-orders-filters-open"));
+    const panel = await screen.findByTestId("warehouse-orders-filters-sheet");
+    await waitFor(() => expect(panel).toBeVisible());
+    // Reset and Terapkan, both in the panel's right half, Terapkan at the end.
+    const box = panel.getBoundingClientRect();
+    const apply = within(panel).getByTestId("warehouse-orders-filters-apply");
+    const reset = within(panel).getByTestId("warehouse-orders-filters-reset");
+    await expect(reset.getBoundingClientRect().left).toBeGreaterThan(box.left + box.width / 2);
+    await expect(reset.getBoundingClientRect().right).toBeLessThan(apply.getBoundingClientRect().left);
+
+    await userEvent.click(within(panel).getByTestId(`warehouse-orders-marketplace-chip-${Marketplace.SHOPEE}`));
+    await userEvent.click(within(panel).getByTestId("warehouse-orders-courier-chip-91"));
+    await userEvent.click(within(panel).getByTestId("warehouse-orders-reprint-chip-on"));
+    await userEvent.click(apply);
+
+    const line = await within(strip).findByTestId("warehouse-orders-filters-applied");
+    const chips = [...line.querySelectorAll("[data-testid^='warehouse-orders-filters-applied-']")]
+      .map((el) => el.getAttribute("data-testid")!.replace("warehouse-orders-filters-applied-", ""))
+      .filter((id) => !id.endsWith("-remove"));
+    await expect(chips).toEqual(["marketplace", "courier", "reprint"]);
+    const jne = within(line).getByTestId("warehouse-orders-filters-applied-courier");
+    await expect(jne).toHaveTextContent("Courier: JNE");
+    await expect(within(jne).getByTestId("brand-logo-courier-jne")).toBeVisible();
+    await expect(line).not.toHaveTextContent("INV");
+    // Small, but not tight (owner: *"terlalu mepet"*): a 24px chip, its logo clear of the round end, a gap between chips.
+    const shopee = within(line).getByTestId("warehouse-orders-filters-applied-marketplace").getBoundingClientRect();
+    await expect(Math.round(shopee.height)).toBe(24);
+    await expect(within(jne).getByTestId("brand-logo-courier-jne").getBoundingClientRect().left - jne.getBoundingClientRect().left).toBeGreaterThanOrEqual(8);
+    await expect(jne.getBoundingClientRect().left - shopee.right).toBeGreaterThanOrEqual(8);
+    // Reset is not in the line — it is in the strip, after Filter, on the strip's row.
+    await expect(within(line).queryByTestId("warehouse-orders-filters-clear")).toBeNull();
+    const open = within(strip).getByTestId("warehouse-orders-filters-open").getBoundingClientRect();
+    const resetAll = within(strip).getByTestId("warehouse-orders-filters-clear").getBoundingClientRect();
+    await expect(resetAll.left).toBeGreaterThan(open.right);
+    await expect(Math.abs(resetAll.top - open.top)).toBeLessThan(8);
+
+    // An × sets that one back at once — the address and the button's number follow.
+    await userEvent.click(within(line).getByTestId("warehouse-orders-filters-applied-courier-remove"));
+    await waitFor(() => expect(canvas.getByTestId("location-search")).not.toHaveTextContent("courier"));
+    await waitFor(() => expect(within(strip).getByTestId("warehouse-orders-filters-count")).toHaveTextContent("2"));
+
+    // Reset clears every one — the search too — the line goes, and Reset turns itself off where it is.
+    await userEvent.click(within(strip).getByTestId("warehouse-orders-filters-clear"));
+    await waitFor(() => expect(canvas.queryByTestId("warehouse-orders-filters-applied")).toBeNull());
+    await waitFor(() => expect(resetButton).toBeDisabled());
+    await expect(within(strip).getByTestId("warehouse-orders-search")).toHaveValue("");
+    await waitFor(() => expect(canvas.getByTestId("location-search")).not.toHaveTextContent("marketplace"));
+  },
+};
+
+/** Closed without Terapkan, the panel's clicks are thrown away — reopened, it shows what is applied. */
+export const ClosingThrowsTheDraftAway: Story = {
+  name: "Desktop — closing without Terapkan throws the draft away",
+  render: () => <AtTheList />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, NEW_HERE[0]!.id);
+    const strip = canvas.getByTestId("warehouse-orders-filters");
+    if (!within(strip).queryByTestId("warehouse-orders-date")) return;
+
+    const open = within(strip).getByTestId("warehouse-orders-filters-open");
+    await userEvent.click(open);
+    const shopee = await screen.findByTestId(`warehouse-orders-marketplace-chip-${Marketplace.SHOPEE}`);
+    await waitFor(() => expect(shopee).toBeVisible());
+    await userEvent.click(shopee);
+    await expect(shopee).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByTestId("warehouse-orders-filters-sheet")).not.toBeVisible());
+    await expect(canvas.getByTestId("location-search")).not.toHaveTextContent("marketplace");
+
+    await userEvent.click(open);
+    await waitFor(() =>
+      expect(screen.getByTestId("warehouse-orders-marketplace-chip-0")).toHaveAttribute("aria-pressed", "true"),
+    );
   },
 };
 
@@ -70,8 +267,11 @@ export const TheSellerFilterNarrowsTheRows: Story = {
     await userEvent.click(canvas.getByTestId("pick-tab-all"));
     await rowOf(canvasElement, NEW_HERE[0]!.id);
 
-    const controls = await filterControls(canvasElement);
-    await userEvent.click(within(controls.getByTestId("warehouse-orders-team-filter")).getByRole("combobox"));
+    // In the strip on a desktop, in the sheet on a phone.
+    const teamFilter =
+      canvas.queryByTestId("warehouse-orders-team-filter") ??
+      (await filterControls(canvasElement)).getByTestId("warehouse-orders-team-filter");
+    await userEvent.click(within(teamFilter).getByRole("combobox"));
 
     const option = await screen.findByTestId(`team-select-option-${kenanga.teamCode}`);
     await waitFor(() => expect(option).toBeVisible());
@@ -84,9 +284,7 @@ export const TheSellerFilterNarrowsTheRows: Story = {
     );
     await rowOf(canvasElement, kenangaOrder.id);
     // Every option is a selling team, so the pick reads as its name alone (a-one-type-picker-shows-the-name-alone).
-    await expect(
-      within(controls.getByTestId("warehouse-orders-team-filter")).queryByTestId(`team-type-badge-${kenanga.type}`),
-    ).toBeNull();
+    await expect(within(teamFilter).queryByTestId(`team-type-badge-${kenanga.type}`)).toBeNull();
   },
 };
 

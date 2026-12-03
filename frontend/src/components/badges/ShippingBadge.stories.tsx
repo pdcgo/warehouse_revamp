@@ -60,7 +60,7 @@ export const NoCourier: Story = {
   },
 };
 
-// A courier added to the catalogue after the colour map was written falls back to gray and shows the
+// A courier added to the catalogue after the logo map was written has no logo and shows the
 // code itself. Degrading rather than crashing is deliberate — the catalogue is curated at runtime.
 export const UnknownCourier: Story = {
   args: { code: "kurir-baru" },

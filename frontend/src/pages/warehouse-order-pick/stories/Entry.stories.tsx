@@ -6,7 +6,7 @@ import { PickQueuePage } from "../../pick-queue/index";
 import { WarehouseOrderPickPage } from "../index";
 import { PICK_META } from "./kit";
 
-// THE PICK PAGE — the ways in, and Back (the-pick-page-takes-any-number-of-orders): the list's Daftar Ambil with the
+// THE PICK PAGE — the ways in, and Back (the-pick-page-takes-any-number-of-orders): the list's Ambil Pesanan with the
 // ticked Dikonfirmasi orders, a row's Ambil Pesanan with its one order, and Scan Label at the order's own address.
 // The list and the pick page are mounted for real.
 
@@ -42,7 +42,7 @@ async function tick(canvasElement: HTMLElement, id: bigint) {
   await userEvent.click(within(within(canvasElement).getByTestId(`pick-queue-select-${id}`)).getByRole("checkbox", { hidden: true }));
 }
 
-// DAFTAR AMBIL — the ticked Dikonfirmasi orders land on the one pick page, in the list's order; Back is the list on the
+// AMBIL PESANAN — the ticked Dikonfirmasi orders land on the one pick page, in the list's order; Back is the list on the
 // tab it was on.
 export const FromTheBar: Story = {
   name: "From the bar",

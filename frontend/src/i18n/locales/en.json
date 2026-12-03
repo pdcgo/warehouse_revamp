@@ -243,6 +243,11 @@
     "copied": "Copied",
     "copyFailed": "Could not copy — select the text and copy it by hand",
     "filters": "Filters",
+    "apply": "Apply",
+    "reset": "Reset",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove the {{name}} filter",
+    "all": "All",
     "done": "Done",
     "sortBy": "Sort by {{column}}",
     "previousPage": "Previous page",
@@ -4312,7 +4317,13 @@
     },
     "filter": {
       "team": "All teams",
-      "courier": "All couriers"
+      "courier": "All couriers",
+      "group": {
+        "marketplace": "Marketplace",
+        "courier": "Courier",
+        "tag": "Tag",
+        "reprint": "Reprint"
+      }
     },
     "header": {
       "scanHandover": "Scan Handover",
@@ -4320,12 +4331,15 @@
     },
     "bulk": {
       "selected": "{{count}} selected",
-      "changeStep": "Change Step",
+      "changeStep": "Change Status",
       "print": "Print Labels",
-      "handover": "Hand Over",
+      "handover": "Hand Over to Courier",
       "clear": "Clear Selection",
       "skipped": "{{count}} not packed yet — skipped",
-      "hint": "Tick orders for bulk actions",
+      "title": "Select orders for bulk actions",
+      "hint": "Tick the orders to process together.",
+      "ofTotal_one": "of {{count}} order",
+      "ofTotal_other": "of {{count}} orders",
       "exportSelected": "Export {{count}}",
       "exportAll": "Export All"
     },
@@ -4341,6 +4355,7 @@
       "selectAll": "Select every order on this page",
       "detail": "Order Detail",
       "confirmShort": "Confirm",
+      "handoverShort": "Hand Over",
       "menuTitle": "Order #{{id}}"
     },
     "back": {
@@ -6166,7 +6181,7 @@
   },
   "bulkPick": {
     "title": "Pick List",
-    "bar": "Pick List",
+    "bar": "Pick Orders",
     "summary_one": "{{count}} order · {{units}} units",
     "summary_other": "{{count}} orders · {{units}} units",
     "view": {

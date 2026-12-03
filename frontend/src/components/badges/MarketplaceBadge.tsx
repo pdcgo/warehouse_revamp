@@ -1,5 +1,6 @@
 import { Badge, type BadgeProps, Span } from "@chakra-ui/react";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { BrandLogo } from "./BrandLogo";
 
 // marketplaceLabel is the shared display name for a marketplace — the badge's text, the picker's
 // options, and any caller that shows a marketplace. It lives HERE, with the colour, because this file
@@ -55,7 +56,7 @@ export function marketplaceKey(m: Marketplace): string {
 // MarketplaceBadge renders a shop's marketplace as a Chakra Badge in its standard colour (#84).
 // This is THE way to show a marketplace type — never render the label as bare text.
 export const description =
-  "A shop's marketplace as a Chakra Badge in its brand colour, adapted for light and dark mode (Shopee orange-red, Tokopedia green, Lazada blue, …). Pass `count` for how many there are — \"Shopee ×3\", the count inside the badge, a step quieter; one shows no count.";
+  "A shop's marketplace as a Chakra Badge in its brand colour, adapted for light and dark mode (Shopee orange-red, Tokopedia green, Lazada blue, …), its logo before the name (BrandLogo; Other has none). Pass `count` for how many there are — \"Shopee ×3\", the count inside the badge, a step quieter; one shows no count.";
 
 export interface MarketplaceBadgeProps {
   marketplace: Marketplace;
@@ -78,6 +79,7 @@ export function MarketplaceBadge({ marketplace, size, count }: MarketplaceBadgeP
       size={size}
       data-testid={`marketplace-badge-${marketplace}`}
     >
+      <BrandLogo marketplace={marketplace} />
       {marketplaceLabel(marketplace)}
       {count !== undefined && count > 1 && <Span opacity={0.7}>×{count}</Span>}
     </Badge>

@@ -888,9 +888,9 @@ to see what exists; `graphify query "what shared components exist for <the thing
 | `pickers/` | 16 | choose a thing — every `*Select`, `ProductPicker`, `AddressPicker` |
 | `datetime/` | 6 | the date/time family — the pickers, plus `PeriodGrainPicker`, the resolution a range is read at |
 | `entity/` | 6 | show a product / a team / a shop / a person the same way everywhere |
-| `badges/` | 6 | a status or a kind, in its ONE standard colour |
+| `badges/` | 10 | a status or a kind, in its ONE standard colour — and `BrandLogo`, a marketplace's or a courier's logo before its name |
 | `feedback/` | 8 | what the app says back — `ConfirmDialog` (a third way out with `extraAction`), `EmptyHint`, `IconHint` (an icon's words on hover, in Chakra's tooltip — [an-icons-words-are-chakras-tooltip](docs/technical/frontend/context_decision.md#an-icons-words-are-chakras-tooltip)), `ImagePreview` (a small picture opened big — [a-small-picture-opens-its-preview](docs/technical/frontend/context_decision.md#a-small-picture-opens-its-preview)), `ListSkeleton`, `ReadyLine` (by a save button: the first thing missing, or ✓ ready), `RefreshOverlay`, `Toaster` |
-| `chrome/` | 17 | app furniture — `FilterBar`, `FilterChips`, `FilterPanel`, `StatsToggle`, `DetailSection`, `SectionNav`, `GrowingPager`, `SortableHeader`, `CompactActions` (a phone header's actions), `RowMenu` (a list row's not-crucial actions: `RowMenuDots`, the ⋯ in the desktop row's last cell, a dropdown under it; `RowMenuButton`'s ⋯ + bottom sheet on a phone's block), `RowStepButton` (a row's ONE crucial step: a short label, the full name in its tooltip), `RowTagsPopup` (what a row menu's *Ubah Tag* opens on every tagged list: a dialog as the menu's other edits, a bottom sheet on a phone, the domain's Tag box `compact` inside), `CopyText`, `Logo`, `Pagination`, `ColorModeToggle`, `FoldSection` (a page laid out as Settings — Settings, Profile: a card that folds from its title, the fold remembered under the page's own key) |
+| `chrome/` | 18 | app furniture — `FilterBar` (with `FilterMore`: the lesser filters behind one Filter button on a desktop — a draft panel with Reset and Terapkan on its right; and `applied`: a small line under the strip naming each of the panel's filters as a chip with its ×, while the strip's Clear becomes Reset — there from the start, disabled while nothing narrows), `FilterSearch` (`fill`: all the room the strip leaves), `FilterChips` (and `FilterChipSet`, several at once), `FilterPanel`, `StatsToggle`, `DetailSection`, `SectionNav`, `GrowingPager`, `SortableHeader`, `HeaderActions` (a header's actions from one list — three at most on a desktop, [a-desktop-header-shows-three-actions](docs/technical/frontend/context_decision.md#a-desktop-header-shows-three-actions)), `CompactActions` (a phone header's actions), `RowMenu` (a list row's not-crucial actions: `RowMenuDots`, the ⋯ in the desktop row's last cell, a dropdown under it; `RowMenuButton`'s ⋯ + bottom sheet on a phone's block), `RowStepButton` (a row's ONE crucial step: a short label, the full name in its tooltip), `RowTagsPopup` (what a row menu's *Ubah Tag* opens on every tagged list: a dialog as the menu's other edits, a bottom sheet on a phone, the domain's Tag box `compact` inside), `CopyText`, `Logo`, `Pagination`, `ColorModeToggle`, `FoldSection` (a page laid out as Settings — Settings, Profile: a card that folds from its title, the fold remembered under the page's own key) |
 | `inputs/` | 3 | a typed value, formatted or masked — money, a password, a quantity |
 | `charts/` | 1 | a graph — `LineGraph`, on Chakra's `@chakra-ui/charts` ([a-chart-is-chakras-chart](docs/technical/frontend/context_decision.md#a-chart-is-chakras-chart)); a screen never draws Recharts itself |
 
@@ -1150,7 +1150,7 @@ are set. Three things are centralised there on purpose:
   ⚠ **A status is written as its ROLE, never as a hue** — `colorPalette="success"`,
   `color="warning.fg"`, not `"green"` / `"orange.fg"`. A hue name (`green`, `orange`, `purple`, …) is
   only for **categorical** colour, where the colour tells things apart rather than saying good or bad:
-  a courier, a team type, an order's lifecycle step. Written as a hue, a status is a colour that a
+  a team type, an order's lifecycle step. Written as a hue, a status is a colour that a
   palette change silently misses.
 - **The TYPE SCALE is four sizes and one weight** (owner). Lato ships no 500/600, so the levels are
   told apart by SIZE and COLOUR with bold as the single strong weight: page title 22, card title 18,
@@ -1190,6 +1190,11 @@ are set. Three things are centralised there on purpose:
   as unfinished.
 - **Marketplaces carry their BRAND colour**, adapted per colour mode: `marketplace.<name>.bg` / `.fg` in
   theme.ts, read only by `MarketplaceBadge`. A new marketplace gets its own pair there, not a hue.
+- **A marketplace and a courier carry their LOGO before their name** — [`BrandLogo`](frontend/src/components/badges/BrandLogo.tsx),
+  drawn by the marketplace and courier badges and by a `FilterChips` option's `leading`. A courier's badge is GRAY —
+  its logo is its only colour; a marketplace's keeps its brand colour, which matches its logo; the files and their sources are
+  [frontend/src/assets/brands/](frontend/src/assets/brands/CREDITS.md). A new one is a file, a line in the map (a courier
+  by its CODE) and a row in `CREDITS.md` ([a-marketplace-and-a-courier-carry-their-logo](docs/technical/frontend/context_decision.md#a-marketplace-and-a-courier-carry-their-logo)).
 - **Team types carry their own colour too**: `teamType.<type>.badge` / `.avatar` / `.fg` in theme.ts,
   read only by [`TeamTypeBadge`](frontend/src/components/badges/TeamTypeBadge.tsx) — which also exports
   the avatar tint (`teamTypeAvatar`) and the name (`teamTypeLabel`). TeamItem, TeamSelect, TeamSwitcher,
@@ -1197,7 +1202,7 @@ are set. Three things are centralised there on purpose:
 
 **Icons come from [lucide-react](https://lucide.dev), rendered through Chakra's `<Icon>` wrapper.**
 Import the named icon, then wrap it: `import { Pencil } from "lucide-react"` →
-`<Icon as={Pencil} boxSize="4" />`. lucide is the only icon source; `<Icon>` is what makes the
+`<Icon as={Pencil} boxSize="4" />`. lucide is the only icon source (a brand's LOGO is not an icon — it is `BrandLogo`); `<Icon>` is what makes the
 icon obey Chakra's sizing/colour tokens, so **size is a `boxSize` token, not a raw pixel prop**
 (`"4"` = 16px, the size for an `xs` row action). Do **not** import lucide icons bare
 (`<Pencil size={16} />`), and do **not** use emoji or ad-hoc unicode glyphs (`✎`, `🔑`, `⏸`) as
