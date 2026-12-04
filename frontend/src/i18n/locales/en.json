@@ -3563,6 +3563,22 @@
     "receive": {
       "title": "Receive a Return",
       "intro": "Scan the label on the parcel, or type its order ref or tracking number and press Enter.",
+      "scanHint": "Scan the label of a parcel that came back — its order is looked up in this warehouse, no click needed.",
+      "finds": {
+        "title": "What a scan can find",
+        "return": {
+          "when": "In return",
+          "then": "Accept Return: count its goods, then rack them"
+        },
+        "force": {
+          "when": "Shipped, completed or in a problem",
+          "then": "Force Return first, then Accept Return"
+        },
+        "never": {
+          "when": "Never left, cancelled or lost",
+          "then": "it cannot be received, and the reason is shown"
+        }
+      },
       "placeholder": "Order ref or tracking number",
       "search": "Search",
       "searching": "Searching…",
@@ -4316,11 +4332,13 @@
   },
   "warehouseOrders": {
     "col": {
+      "id": "ID",
       "createdBy": "Created by",
       "shop": "Marketplace shop",
       "awb": "AWB",
       "created": "Date",
-      "mpDate": "Marketplace date"
+      "mpDate": "Marketplace date",
+      "items": "Items"
     },
     "tab": {
       "toConfirm": "To confirm",
@@ -4336,6 +4354,27 @@
         "reprint": "Reprint"
       }
     },
+    "pile": {
+      "title": "Find in the Pile",
+      "textLabel": "Tracking numbers to find",
+      "placeholder": "Paste or type tracking numbers, one per line",
+      "help": "One tracking number per line. Shift+Enter searches. Only a line with something in it is counted.",
+      "valid": "Valid {{count}}",
+      "invalid": "Not valid {{count}}",
+      "repeated_one": "{{count}} repeated line counted once",
+      "repeated_other": "{{count}} repeated lines counted once",
+      "search": "Search",
+      "total": "Total",
+      "found": "Found",
+      "notFound": "Not found yet",
+      "scanHint": "Scan the label of each parcel in the pile — one on the list is marked Found, no click needed.",
+      "answer": {
+        "found": "Found: {{code}}",
+        "again": "Already found: {{code}}",
+        "notListed": "Not on the list: {{code}}"
+      },
+      "edit": "Edit List"
+    },
     "header": {
       "scanHandover": "Scan to Hand Over",
       "scanLabel": "Scan Label"
@@ -4349,7 +4388,6 @@
       "hint": "Tick the orders to process together.",
       "ofTotal_one": "of {{count}} order",
       "ofTotal_other": "of {{count}} orders",
-      "exportSelected": "Export {{count}}",
       "exportAll": "Export All"
     },
     "moveConfirm": {
@@ -4370,7 +4408,7 @@
       "select": "Select order {{id}}",
       "selectAll": "Select every order on this page",
       "detail": "Order Detail",
-      "confirmShort": "Confirm",
+      "pickShort": "Pick",
       "handoverShort": "Hand Over",
       "menuTitle": "Order #{{id}}"
     },
@@ -4429,35 +4467,26 @@
     "pickStation": {
       "door": "Scan to Pack",
       "title": "Scan to Pack",
-      "count_one": "{{count}} packed this session",
-      "count_other": "{{count}} packed this session",
-      "labelHelp": "Only this warehouse's Packing orders are packed here. Any other order is shown with its status.",
-      "scanHint": "Scan a label to put its order on the table, then scan the goods — an order whose every item matches is Packed by itself.",
-      "manualPlaceholder": "Type a label's number or an item's code and press Enter",
-      "unknown": "{{code}} is neither a label of this warehouse's orders nor an item an order on the table wants.",
-      "placed": "{{name}} → into {{ref}}",
-      "table_one": "On the table ({{count}})",
-      "table_other": "On the table ({{count}})",
-      "takeOff": "Take off the Table",
-      "recent": "Just packed",
-      "recentEmpty": "Nothing packed yet this session.",
-      "forcedMark": "forced, no scan",
-      "done": "{{ref}} packed — every item matches ({{units}} of {{units}}). Scan the next label.",
-      "doneForced": "{{ref}} packed — forced, no scan. Scan the next label.",
+      "labelHelp": "Only this warehouse's Packing orders go into the list. Any other order is shown with its status.",
+      "scanHint": "Scan a label — its order goes into the list. Then Pick Orders opens the pick list with all of them.",
+      "list_one": "Scanned orders ({{count}})",
+      "list_other": "Scanned orders ({{count}})",
+      "remove": "Remove from the list",
+      "pick_one": "Pick Orders {{count}}",
+      "pick_other": "Pick Orders {{count}}",
       "force": "Force Packed",
       "forceTitle": "Force Packed without a scan?",
       "forceBody": "{{ref}} becomes Packed without its items scanned. The order's history records forced, no scan by {{who}}.",
       "forceConfirm": "Yes, Force Packed",
-      "notConfirmed": "Nothing to pack here: only an order in Packing is packed in the station.",
+      "notConfirmed": "Not taken into the list: only an order in Packing is picked.",
       "refused": "Not moved: {{reason}}",
-      "moveFailed": "The order could not be moved.",
       "statusPopup": {
         "title": "Change status",
         "open": "Change the status of {{ref}}",
         "now": "Now",
         "moveTo": "Move to {{step}}",
         "scan": "Pack with scan",
-        "scanHint": "Opens Scan to Pack with this order in it",
+        "scanHint": "Opens Scan to Pack with this order in its list",
         "forceHint": "Packed without scanning its items",
         "forcedToast": "{{ref}} packed — forced, no scan."
       },

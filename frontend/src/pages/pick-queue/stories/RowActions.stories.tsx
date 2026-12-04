@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
+import { LocationProbe, asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { asAdminTeam, orderLabelScenario } from "../../../../.storybook/sessionScenario";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
@@ -10,17 +10,19 @@ import { PickQueuePage } from "../index";
 import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
 
 // THE WAREHOUSE'S ORDER LIST — A ROW'S ACTIONS (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
-// At most ONE button at the row's right end — the crew's next step, a short label, the full name in its tooltip — then
+// At most ONE button at the row's right end — the step's MAIN action (the-rows-button-is-its-steps-main-action), a short
+// label, the full name in its tooltip — then
 // a ⋯ opening every action (owner, 2026-12-01: *"three dot in right is better than right click"*; a right-click on the
 // row opens the same menu as a shortcut); on a phone the block keeps the button and its ⋯ opens the same menu as a bottom
 // sheet. The row's own click opens the order's page (/warehouse-orders/:id/detail), so Ambil Pesanan — the one pick
 // page with this order (the-pick-page-takes-any-number-of-orders) — closes the menu's plain items.
 //
 //   Gudang Pusat (11), tab Semua      the button          the menu
-//   101 Perlu konfirmasi              Konfirmasi          Pindah ke Dikonfirmasi · Cetak Resi
-//   103 Dikonfirmasi, a label file    Cetak Resi          Cetak Resi · ── · Kembalikan ke Perlu konfirmasi
-//   104 Dikonfirmasi, no label file   —                   Tidak Ada File Resi (greyed) · ── · Kembalikan ke …
-//   105 Dikemas                       Serah Kurir         Pindah ke Sudah diserahkan · Cari Paket · Cetak Resi · ── · Kembalikan ke …
+//   101 Perlu konfirmasi, a file      Cetak Resi          Pindah ke Dikemas · Cetak Resi
+//   102 Perlu konfirmasi, no file     —                   Pindah ke Dikemas · Tidak Ada File Resi (greyed)
+//   103 Dikemas, a label file         Ambil               Cetak Resi · … · Ambil Pesanan · ── · Kembalikan ke Perlu konfirmasi
+//   104 Dikemas, no label file        Ambil               Tidak Ada File Resi (greyed) · … · ── · Kembalikan ke …
+//   105 Selesai dikemas               Serahkan            Pindah ke Sudah diserahkan · Cari Paket · Cetak Resi · ── · Kembalikan ke …
 //   106 Sudah diserahkan              —                   Cari Paket · Cetak Resi
 //
 // The Status badge's popup (StatusPopup.stories) and the bulk bar are unchanged. Since #233 every menu of a crew that may
@@ -38,22 +40,34 @@ const Routed = routedPage(
       ),
     },
     marker("/warehouse-orders/print", "at-print-page"),
+    markerWithSearch("/warehouse-orders/pick", "at-pick-page"),
     marker("/warehouse-orders/:orderId", "at-pick-order"),
   ],
   "/warehouse-orders?step=all",
 );
 
 const DESKTOP = { viewport: { value: "desktop1440" } };
+const NARROW_DESKTOP = { viewport: { value: "desktop1280" } };
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
   title: "Pages/Warehouse Order/List/RowActions",
   component: PickQueuePage,
-  parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: PHONE_VIEWPORTS } },
+  parameters: {
+    signedIn: true,
+    dataRouter: true,
+    layout: "fullscreen",
+    viewport: {
+      options: {
+        ...PHONE_VIEWPORTS,
+        desktop1280: { name: "Desktop 1280", styles: { width: "1280px", height: "800px" }, type: "desktop" },
+      },
+    },
+  },
   beforeEach: () => {
     asTeam(11n)();
-    // 103 carries a label file on its row; 104, at the same step, none.
-    orderLabelScenario.labelled = [103n, 105n, 106n];
+    // 101 and 103 carry a label file on their rows; 102 and 104, at the same steps, none.
+    orderLabelScenario.labelled = [101n, 103n, 105n, 106n];
     toaster.remove();
   },
   globals: DESKTOP,
@@ -78,12 +92,14 @@ const isRed = (el: HTMLElement) => {
 const headers = (canvasElement: HTMLElement) => [...canvasElement.querySelectorAll("thead th")].map((th) => th.textContent?.trim());
 
 /**
- * THE BUTTON IS THE STEP'S — *Confirm* on 101 (its tooltip the full *Move to Confirmed*), *Print Label* on 103,
- * *Hand Over* on 105 (*Move to Handed over*); none on 104 (no label file) nor 106 (handed over). Every row ends with its
- * ⋯ (`pick-queue-actions-<id>`), after the button; the last column stays unlabelled.
+ * THE BUTTON IS THE STEP'S MAIN ACTION (owner: *"perlu konfirmasi actnya cetak resi, dikemas actnya ambil, selesai dikemas
+ * actnya serahkan, sudah diserahkan tidak ada selain ellipsisnya"*) — *Print Label* on 101, *Pick* on 103 and 104 (a label
+ * file or not — picking needs none; its tooltip *Pick Order*), *Hand Over* on 105 (*Move to Handed over*); none on 102
+ * (Perlu konfirmasi with no label file) nor 106 (handed over). Every row ends with its ⋯ (`pick-queue-actions-<id>`), after
+ * the button; the last column stays unlabelled.
  */
 export const TheButtonIsTheSteps: Story = {
-  name: "Desktop — one button, the step's",
+  name: "Desktop — one button, the step's main action",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await expect(headers(canvasElement).at(-1)).toBe("");
@@ -95,23 +111,25 @@ export const TheButtonIsTheSteps: Story = {
     const step = canvas.getByTestId("pick-queue-step-105").getBoundingClientRect();
     await expect(step.right).toBeLessThanOrEqual(canvas.getByTestId("pick-queue-actions-105").getBoundingClientRect().left);
 
-    await expect(canvas.getByTestId("pick-queue-step-101")).toHaveTextContent(/^Confirm$/);
-    await expect(canvas.getByTestId("pick-queue-step-103")).toHaveTextContent(/^Print Label$/);
+    await expect(canvas.getByTestId("pick-queue-step-101")).toHaveTextContent(/^Print Label$/);
+    await expect(canvas.getByTestId("pick-queue-step-103")).toHaveTextContent(/^Pick$/);
+    await expect(canvas.getByTestId("pick-queue-step-104")).toHaveTextContent(/^Pick$/);
     await expect(canvas.getByTestId("pick-queue-step-105")).toHaveTextContent(/^Hand Over$/);
     // The handover carries the courier's truck wherever it is offered (hand-over-is-a-line-of-ubah-status).
     await expect(canvas.getByTestId("pick-queue-step-105").querySelector("svg.lucide-truck")).not.toBeNull();
-    await expect(canvas.getByTestId("pick-queue-step-101").querySelector("svg.lucide-arrow-right")).not.toBeNull();
-    await expect(canvas.queryByTestId("pick-queue-step-104")).toBeNull();
+    await expect(canvas.getByTestId("pick-queue-step-101").querySelector("svg.lucide-printer")).not.toBeNull();
+    await expect(canvas.getByTestId("pick-queue-step-103").querySelector("svg.lucide-clipboard-list")).not.toBeNull();
+    await expect(canvas.queryByTestId("pick-queue-step-102")).toBeNull();
     await expect(canvas.queryByTestId("pick-queue-step-106")).toBeNull();
     // The button sits in the row's last cell.
     const last = [...canvas.getByTestId("pick-queue-row-105").querySelectorAll("td")].at(-1)!;
     await expect(last.contains(canvas.getByTestId("pick-queue-step-105"))).toBe(true);
 
-    await userEvent.hover(canvas.getByTestId("pick-queue-step-101"));
-    const tip = await screen.findByTestId("pick-queue-step-101-tip", {}, { timeout: 3000 });
+    await userEvent.hover(canvas.getByTestId("pick-queue-step-103"));
+    const tip = await screen.findByTestId("pick-queue-step-103-tip", {}, { timeout: 3000 });
     await waitFor(() => expect(tip).toBeVisible(), { timeout: 5000 });
-    await expect(tip).toHaveTextContent("Move to Packing");
-    await userEvent.unhover(canvas.getByTestId("pick-queue-step-101"));
+    await expect(tip).toHaveTextContent("Pick Order");
+    await userEvent.unhover(canvas.getByTestId("pick-queue-step-103"));
 
     await userEvent.hover(canvas.getByTestId("pick-queue-step-105"));
     const handover = await screen.findByTestId("pick-queue-step-105-tip", {}, { timeout: 3000 });
@@ -155,14 +173,39 @@ export const RightClickOpensTheRowsMenu: Story = {
 };
 
 /**
- * A DIKONFIRMASI ROW WITH NO LABEL FILE (104) has no button; its menu keeps the greyed *No Receipt File* — picking it
- * does nothing — and Back to To Confirm.
+ * BELOW 1440 ONLY THE ⋯ (owner: *"di layar bawah 1440 actionnya cuma ellipsis yang 1 per status itu tidak ada karena
+ * memakan tempat"*, a-rows-button-shows-only-from-1440) — at 1280 no row has its step button; every row keeps its ⋯ in
+ * its last cell, and the ⋯ still holds the step under its full name.
  */
-export const NoLabelFileNoButton: Story = {
-  name: "Desktop — no label file: no button, the greyed item",
+export const Below1440OnlyTheDots: Story = {
+  name: "Desktop below 1440 — only the ⋯",
+  globals: NARROW_DESKTOP,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(canvas.queryByTestId("pick-queue-step-104")).toBeNull();
+    await expect(window.innerWidth).toBe(1280);
+    await expect(canvasElement.querySelectorAll('[data-testid^="pick-queue-step-"]')).toHaveLength(0);
+    for (const id of ["101", "103", "105", "106"]) {
+      const cells = [...canvas.getByTestId(`pick-queue-row-${id}`).querySelectorAll("td")];
+      await expect(cells.at(-1)!.contains(canvas.getByTestId(`pick-queue-actions-${id}`))).toBe(true);
+    }
+
+    await userEvent.click(canvas.getByTestId("pick-queue-actions-105"));
+    const menu = await screen.findByTestId("pick-queue-row-menu-105", {}, { timeout: 3000 });
+    await waitFor(() => expect(within(menu).getByTestId("pick-queue-move-105-handover")).toBeVisible(), { timeout: 5000 });
+  },
+};
+
+/**
+ * A DIKEMAS ROW WITH NO LABEL FILE (104) keeps its *Pick* — picking needs no file; its menu keeps the greyed *No Receipt
+ * File* — picking it does nothing — and Back to To Confirm. A Perlu konfirmasi row with none (102) has no button: its main
+ * action is printing.
+ */
+export const NoLabelFileNoButton: Story = {
+  name: "Desktop — no label file: no Print Label, the greyed item",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(canvas.queryByTestId("pick-queue-step-102")).toBeNull();
+    await expect(canvas.getByTestId("pick-queue-step-104")).toHaveTextContent("Pick");
     const { menu } = await rightClickRow(canvas.getByTestId("pick-queue-row-104"), "pick-queue-row-menu-104");
     await expect(rowMenuOrder(menu)).toEqual([
       "pick-queue-row-menu-104-title",
@@ -183,36 +226,50 @@ export const NoLabelFileNoButton: Story = {
 };
 
 /**
- * THE BUTTON ACTS AND NEVER OPENS THE ORDER — 101's *Confirm* moves it (Moved to Packing) once its confirm, naming the
- * order, says yes (a-move-confirms-first-and-a-bulk-one-lists-its-orders); the row stays on the list.
+ * THE BUTTON ACTS AND NEVER OPENS THE ORDER — 103's *Pick* opens the one pick page with that order (the menu's Pick
+ * Order), not the order's own page.
  */
-export const TheButtonMovesTheOrder: Story = {
-  name: "Desktop — Confirm moves it, the order stays closed",
+export const ThePickButtonOpensThePickPage: Story = {
+  name: "Desktop — Pick opens the pick page",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await userEvent.click(canvas.getByTestId("pick-queue-step-101"));
+    await userEvent.click(canvas.getByTestId("pick-queue-step-103"));
+    await canvas.findByTestId("at-pick-page", {}, { timeout: 4000 });
+    await expect(canvas.getByTestId("location-search")).toHaveTextContent("?ids=103");
+  },
+};
+
+/**
+ * 105's *Hand Over* moves it once its confirm, naming the order, says yes (a-move-confirms-first-and-a-bulk-one-lists-its-orders);
+ * the order stays closed.
+ */
+export const TheButtonMovesTheOrder: Story = {
+  name: "Desktop — Hand Over moves it, the order stays closed",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await userEvent.click(canvas.getByTestId("pick-queue-step-105"));
     const dialog = await moveConfirmDialog();
-    await expect(within(dialog).getByTestId("pick-queue-move-confirm-message")).toHaveTextContent("SP-2409-8841");
+    await expect(within(dialog).getByTestId("pick-queue-move-confirm-message")).toHaveTextContent("TK-88120388");
     await confirmMove();
-    await waitFor(() => expect(screen.getByText(/Moved to Packing/)).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByText(/Moved to Handed over/)).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
   },
 };
 
-/** 103's *Print Label* opens the print page with that order — as the menu's Print Label does. */
+/** 101's *Print Label* opens the print page with that order — as the menu's Print Label does. */
 export const ThePrintButtonOpensThePrintPage: Story = {
   name: "Desktop — Print Label opens the print page",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await userEvent.click(canvas.getByTestId("pick-queue-step-103"));
+    await userEvent.click(canvas.getByTestId("pick-queue-step-101"));
     await canvas.findByTestId("at-print-page", {}, { timeout: 4000 });
     await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
   },
 };
 
 /**
- * A MONITOR (the admin team reading Gudang Pusat) moves nothing: no *Confirm* on 101, no *Hand Over* on 105 — but
- * *Print Label* stays on 103 (printing changes nothing); 105's menu holds Find Parcel and Print Label only.
+ * A MONITOR (the admin team reading Gudang Pusat) moves nothing: no *Pick* on 103, no *Hand Over* on 105 — but
+ * *Print Label* stays on 101 (printing changes nothing); 105's menu holds Find Parcel and Print Label only.
  */
 export const AMonitorKeepsOnlyWhatReads: Story = {
   name: "Monitor — only the print button, no move in the menu",
@@ -222,9 +279,9 @@ export const AMonitorKeepsOnlyWhatReads: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(canvas.queryByTestId("pick-queue-step-101")).toBeNull();
+    await expect(canvas.queryByTestId("pick-queue-step-103")).toBeNull();
     await expect(canvas.queryByTestId("pick-queue-step-105")).toBeNull();
-    await expect(canvas.getByTestId("pick-queue-step-103")).toHaveTextContent("Print Label");
+    await expect(canvas.getByTestId("pick-queue-step-101")).toHaveTextContent("Print Label");
     const { menu } = await rightClickRow(canvas.getByTestId("pick-queue-row-105"), "pick-queue-row-menu-105");
     await expect(rowMenuOrder(menu)).toEqual([
       "pick-queue-row-menu-105-title",
@@ -236,18 +293,18 @@ export const AMonitorKeepsOnlyWhatReads: Story = {
 };
 
 /**
- * ON A PHONE the block keeps its one button beside a ⋯ (`pick-queue-actions-<id>`), and the ⋯ opens the same menu as a
- * bottom sheet: 101 — Move to Confirmed, Print Label. Nothing runs past the screen's edge.
+ * ON A PHONE the block has only its ⋯ (`pick-queue-actions-<id>`) — a phone is under 1440
+ * (a-rows-button-shows-only-from-1440) — and the ⋯ opens the same menu as a bottom sheet: 101 — Move to Packing, Print
+ * Label. Nothing runs past the screen's edge.
  */
 export const PhoneBlockButtonAndSheet: Story = {
-  name: "Phone — the button, and the ⋯ sheet",
+  name: "Phone — only the ⋯, its sheet",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "pick-queue-block-101");
     await expect(window.innerWidth).toBe(390);
     const block = canvas.getByTestId("pick-queue-block-101");
-    await expect(within(block).getByTestId("pick-queue-step-101")).toHaveTextContent("Confirm");
-    await expect(within(canvas.getByTestId("pick-queue-block-104")).queryByTestId("pick-queue-step-104")).toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-testid^="pick-queue-step-"]')).toHaveLength(0);
 
     const sheet = await openRowSheet(within(block).getByTestId("pick-queue-actions-101"), "pick-queue-row-menu-101");
     await expect(within(sheet).getByTestId("pick-queue-row-menu-101-title")).toHaveTextContent("Order #101");

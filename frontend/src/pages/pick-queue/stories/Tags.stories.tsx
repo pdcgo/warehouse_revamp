@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, SIDEBAR_OPEN, asTeam, besideTheOpenSidebar, marker, routedPage } from "../../../../.storybook/pageStory";
 import { DESKTOP, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
-import { orderExportScenario } from "../../../../.storybook/sessionScenario";
+import { orderExportScenario, orderLabelScenario } from "../../../../.storybook/sessionScenario";
 import { PickQueuePage } from "../index";
 import { headerAction } from "./kit";
 
@@ -102,7 +102,9 @@ export const ChipsOnEveryRow: Story = {
     await expect(more).toHaveAttribute("title", "Kirim Pagi, VIP");
     await expect(canvas.getByTestId(`order-tags-110-${TAG.bonusStiker}`)).toHaveTextContent("Bonus Stiker");
     await expect(canvas.getByTestId(`order-tags-103-${TAG.audit}-lock`)).toBeInTheDocument();
-    await expect(canvas.getByTestId("order-tags-cell-102")).toBeEmptyDOMElement();
+    // No tag says so — the table's "—" (no-tag-is-a-dash).
+    await expect(canvas.getByTestId("order-tags-102-none")).toHaveTextContent(/^—$/);
+    await expect(canvas.getByTestId("order-tags-cell-102").querySelector("[data-tag-type]")).toBeNull();
 
     // ONE line (#231): the first chip and its `+2` share a top, and the `+2` stays inside the narrow column.
     await expect(Math.abs(first.getBoundingClientRect().top - more.getBoundingClientRect().top)).toBeLessThan(4);
@@ -141,6 +143,10 @@ export const At1440NothingIsCut: Story = {
   name: "1440 beside the sidebar — names whole, the step and its ⋯ on one line",
   globals: { ...DESKTOP, locale: "id" },
   decorators: [besideTheOpenSidebar],
+  // 101's label file on its row, so its button is the widest — Cetak Resi (the-rows-button-is-its-steps-main-action).
+  beforeEach: () => {
+    orderLabelScenario.labelled = [101n];
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, 101n);

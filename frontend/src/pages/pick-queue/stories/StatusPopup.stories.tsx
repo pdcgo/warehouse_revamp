@@ -25,7 +25,7 @@ import { confirmMove } from "./moveConfirmStory";
 //   | AForwardMoveUpdatesItsRow      | one OrderStatusChange; the list re-reads, the row's badge reads the new step  |
 //   | AMoveBackAsksItsNote           | the warning and a required reason inside the popup                             |
 //   | AMoveBackSendsItsNote          | the reason travels with the move                                               |
-//   | PickWithScanOpensTheStation    | the station opens with this order on its table, the field focused              |
+//   | PickWithScanOpensTheStation    | the station opens with this order in its list, the field focused               |
 //   | ForcePackedFromThePopup        | one confirm (order and who), then the move sent `forced`                       |
 //   | NoMoveLeftIsAPlainBadge        | a handed-over order has no move here — its badge opens nothing                 |
 //   | AMonitorsBadgeIsPlain          | a monitoring team's badge opens nothing                                        |
@@ -157,18 +157,16 @@ export const AMoveBackSendsItsNote: Story = {
   },
 };
 
-/** KEMAS DENGAN SCAN opens the pick station with THIS order already on the table — its products ready to scan. */
+/** KEMAS DENGAN SCAN opens the pick station with THIS order already in its list — Ambil Pesanan takes it, or scan more. */
 export const PickWithScanOpensTheStation: Story = {
   name: "Kemas dengan scan opens the station",
   play: async ({ canvasElement }) => {
     const popup = await openPopup(canvasElement, CONFIRMED);
     await userEvent.click(within(popup).getByTestId(`pick-queue-status-scan-${CONFIRMED}`));
 
-    await waitFor(() => expect(screen.getByTestId(`pick-station-order-${CONFIRMED}`)).toHaveAttribute("data-order-id", CONFIRMED.toString()), {
-      timeout: 5000,
-    });
-    await expect(screen.getByTestId(`pick-station-order-ref-${CONFIRMED}`)).toHaveTextContent(CONFIRMED_REF);
-    await waitFor(() => expect(screen.getByTestId(`pick-station-line-${CONFIRMED}-301`)).toHaveTextContent("0 / 1"), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByTestId(`pick-station-order-${CONFIRMED}`)).toBeInTheDocument(), { timeout: 5000 });
+    await expect(screen.getByTestId(`pick-station-ref-${CONFIRMED}`)).toHaveTextContent(CONFIRMED_REF);
+    await expect(screen.getByTestId("pick-station-pick")).toBeEnabled();
     const field = await screen.findByTestId("pick-station-label", {}, { timeout: 5000 });
     await waitFor(() => expect(field).toHaveFocus());
     await expect(statusChangeScenario.calls).toHaveLength(0);

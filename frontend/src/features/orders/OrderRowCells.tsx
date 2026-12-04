@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { Badge, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { Clock } from "lucide-react";
 
 import { ShopItem } from "../../components/entity/ShopItem";
-import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
+import { BrandLogo } from "../../components/badges/BrandLogo";
+import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
 import { OrderCourierBadge } from "./OrderCourierBadge";
 import { TeamItem } from "../../components/entity/TeamItem";
 import { RootTeamBadge } from "../../components/entity/ActorName";
@@ -57,7 +58,8 @@ function Under({ children, testId, title }: { children: ReactNode; testId?: stri
 }
 
 /** An em-dash for a one-line cell with nothing in it. */
-function Nothing({ testId }: { testId?: string }) {
+/** A cell with nothing to say — the table's one "—", muted. */
+export function Nothing({ testId }: { testId?: string }) {
   return (
     <Text color="fg.subtle" data-testid={testId}>
       —
@@ -448,8 +450,10 @@ export function PersonTeamCell({ person, team, mark }: { person: string; team: s
 }
 
 /**
- * THE STOREFRONT AND ITS NAME FOR THE ORDER — `[Shopee] Melati Official` over the order id the
- * marketplace prints on the label, which is what a packer matches the parcel against (copyable).
+ * THE STOREFRONT AND ITS NAME FOR THE ORDER — the marketplace's logo and the shop's name, `(S) Melati Official`, over the
+ * order id the marketplace prints on the label, which is what a packer matches the parcel against (copyable). No
+ * marketplace NAME (owner: *"toko cuma perlu gambar dan nama toko, nama marketplace di tabel tidak perlu"*,
+ * a-shop-cell-is-its-logo-and-its-name) — the logo says it; hovering it says the name.
  */
 export function ShopRefCell({
   shop,
@@ -467,7 +471,9 @@ export function ShopRefCell({
       <Flex align="center" gap="1.5" minW="0">
         {shop ? (
           <>
-            <MarketplaceBadge marketplace={shop.marketplace} size="sm" />
+            <Box as="span" display="inline-flex" flexShrink={0} title={marketplaceLabel(shop.marketplace)}>
+              <BrandLogo marketplace={shop.marketplace} />
+            </Box>
             <Text lineClamp={1} data-testid="order-shop-name">
               {shop.name}
             </Text>

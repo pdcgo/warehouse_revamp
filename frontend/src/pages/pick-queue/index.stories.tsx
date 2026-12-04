@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
-import { LIST_META, NEW_HERE, rowOf } from "./stories/kit";
+import { LIST_META, LIVE, NEW_HERE, rowOf } from "./stories/kit";
 
 // THE WAREHOUSE'S ORDER LIST — /warehouse-orders, the old system's columns
 // (`the-warehouse-row-is-the-old-systems-columns`),
@@ -24,6 +24,9 @@ import { LIST_META, NEW_HERE, rowOf } from "./stories/kit";
 //   Scan Label      one opens, several listed, a cancelled twin skipped, none, only cancelled
 //   Tabs            the warehouse's steps counted, Dikemas then Selesai dikemas; Retur — both, and only this warehouse's
 //   Tags            the order's tags on the rows and their filter
+//
+// Default and Mobile are LIVE (the-list-story-is-live) — the real pages behind the list, every move kept; the part
+// files land on markers and check a move was sent.
 
 const meta = {
   title: "Pages/Warehouse Order/List",
@@ -33,7 +36,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/**
+ * LIVE (the-list-story-is-live): every page the list opens is the real one and every move stays — confirm an order, scan
+ * its resi into *Pindai untuk Kemas*, *Ambil Pesanan*, scan its goods (103 and 104: KPH-M), *Selesai dikemas*: it is in
+ * that tab when you come back.
+ */
 export const Default: Story = {
+  ...LIVE,
   play: async ({ canvasElement }) => {
     for (const o of NEW_HERE) {
       await rowOf(canvasElement, o.id);
@@ -50,6 +59,7 @@ export const Default: Story = {
  * by name (a-phone-header-action-is-an-icon).
  */
 export const Mobile: Story = {
+  ...LIVE,
   name: "Mobile",
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {

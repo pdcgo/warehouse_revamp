@@ -2,9 +2,13 @@ import { screen, userEvent, waitFor, within, expect } from "storybook/test";
 
 import { asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { orders, teams } from "../../../../.storybook/fixtures";
+import { keepStatusMoves } from "../../../../.storybook/sessionScenario";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { deadlineUrgency, hoursFromNow, orderDeadline } from "../../../features/orders/deadline";
+import { OrderReturnAcceptPage } from "../../order-return-accept";
 import { PrintReceiptsPage } from "../../print-receipts/index";
+import { WarehouseOrderDetailPage } from "../../warehouse-order-detail";
+import { WarehouseOrderPickPage } from "../../warehouse-order-pick";
 import { PickQueuePage } from "../index";
 import { openRowMenu, openRowSheet } from "../../../components/chrome/rowMenuStory";
 
@@ -45,6 +49,30 @@ const Routed = routedPage(
   ],
   "/warehouse-orders",
 );
+
+/**
+ * THE LIST AS THE APP HAS IT — Default and Mobile (the-list-story-is-live): every page the list opens mounted for real,
+ * at the router's own addresses, and the stub KEEPS every move (`keepStatusMoves`), so a confirm, a pick page's
+ * *Selesai dikemas* or a Paksa lands the order in its tab and its count, as it does live. The part files keep `Routed`'s
+ * markers: their assertions are where a click LANDS and that a move was SENT.
+ */
+const LiveRouted = routedPage(
+  [
+    { path: "/warehouse-orders", element: <PickQueuePage /> },
+    { path: "/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+    { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
+    { path: "/warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
+    { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
+    { path: "/warehouse-orders/:orderId/accept-return", element: <OrderReturnAcceptPage /> },
+  ],
+  "/warehouse-orders",
+);
+
+/** A live story's own part — spread on the story, over LIST_META (the-list-story-is-live). */
+export const LIVE = {
+  beforeEach: keepStatusMoves,
+  render: () => <LiveRouted />,
+};
 
 /** Everything in a file's meta but its title. */
 export const LIST_META = {

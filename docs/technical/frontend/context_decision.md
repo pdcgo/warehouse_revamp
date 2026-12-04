@@ -3026,6 +3026,13 @@ What it replaces: on a phone, a popover and a combobox list under a section card
 | Stok Gudang · Produk · Rak · Toko · Pemasok · Bundel · Kurir · Pengguna | — | their items; Produk's Kunci cell is text, *Ubah Kunci* is an item |
 | custom shipments (#207) | — | the ⋯ back with its old ids |
 
+🔄 *(2026-12-04)* **Order Gudang's button is its step's main action** — *Cetak Resi* on Perlu konfirmasi, *Ambil* on Dikemas,
+*Serahkan* on Selesai dikemas, nothing on Sudah diserahkan; *Konfirmasi* is the ⋯'s
+([the-rows-button-is-its-steps-main-action](warehouse_order_list_decision.md#the-rows-button-is-its-steps-main-action)) —
+and only on a screen 1440px wide or more; below, and on a phone, the ⋯ alone
+([a-rows-button-shows-only-from-1440](warehouse_order_list_decision.md#a-rows-button-shows-only-from-1440)). Said on this
+list only — the others keep their button below 1440.
+
 ⛔ **Not built: Akun Keuangan** — `RowMenu`'s item has no hint line, so today's greyed *Arsipkan · hanya saat nol* cannot be drawn; backlog #216.
 
 **Contradiction found and fixed (2026-12-01).** The split table above listed *Koreksi Jumlah Terima* in Restok Masuk's menu; the owner's earlier [the-received-count-prototype-is-accepted](../../business/inventory/adjustment_decision.md#the-received-count-prototype-is-accepted) says *never in list rows*. That decision stands: it stays on the restock's and the transfer's own page (the builder stopped on it). Cause: the split table was drawn from the list's actions without grepping the per-action decisions.

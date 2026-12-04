@@ -33,6 +33,31 @@ export const EveryColumnSaysItsFact: Story = {
 };
 
 /**
+ * THE ROW'S OWN NUMBER, ITS SHOP, AN EMPTY TAG (owner, 2026-12-04): #101 right of its box (the-order-id-is-right-of-the-box);
+ * the shop is its marketplace's logo and its name, no marketplace name (a-shop-cell-is-its-logo-and-its-name); a row with
+ * no tag says — (no-tag-is-a-dash).
+ */
+export const TheIdTheShopAndNoTag: Story = {
+  name: "The #id, the shop's logo and name, no tag a dash",
+  play: async ({ canvasElement }) => {
+    const row = await rowOf(canvasElement, 101n);
+    const id = within(row).getByTestId("pick-queue-id-101");
+    await expect(id).toHaveTextContent(/^#101$/);
+    const box = within(row).getByTestId("pick-queue-select-101");
+    await expect(id.getBoundingClientRect().left).toBeGreaterThanOrEqual(box.getBoundingClientRect().right);
+
+    const shop = await within(row).findByTestId("order-shop-name");
+    await waitFor(() => expect(shop).toHaveTextContent("Melati Official"));
+    const cell = shop.parentElement!;
+    await expect(cell.querySelector('[data-testid^="brand-logo-marketplace-"]')).not.toBeNull();
+    await expect(cell.textContent).not.toMatch(/Shopee|Tokopedia|Lazada|TikTok/);
+
+    await waitFor(() => expect(canvasElement.querySelector('[data-testid^="order-tags-"][data-testid$="-none"]')).not.toBeNull());
+    await expect(canvasElement.querySelector('[data-testid^="order-tags-"][data-testid$="-none"]')).toHaveTextContent("—");
+  },
+};
+
+/**
  * LATE IS LOUD — the deadline takes the MP date's second line when the order has one, and an overdue
  * order tints its whole row (or block), as on the seller's list.
  */
@@ -70,12 +95,13 @@ export const TheRowNamesItsShopAndCountsItsUnits: Story = {
 
     await waitFor(() => expect(row).toHaveTextContent("Melati Official"));
 
-    // Its own column on a desktop row; "Qty 4" on a phone block.
+    // Its own column on a desktop row, headed Items (owner: *"Jumlah -> Barang"*); "Items 4" on a phone block.
     const qtyCell = within(canvasElement).queryByTestId("pick-queue-qty-101");
     if (qtyCell) {
       await expect(qtyCell).toHaveTextContent(/^4$/);
+      await expect(within(canvasElement).getByRole("columnheader", { name: "Items" })).toBeInTheDocument();
     } else {
-      await expect(row).toHaveTextContent(/Qty\s*4/);
+      await expect(row).toHaveTextContent(/Items\s*4/);
     }
   },
 };

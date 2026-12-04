@@ -9,13 +9,13 @@ each old heading there now points here.
 | decision | what it settles |
 | --- | --- |
 | [the-two-ends-are-two-screens](#the-two-ends-are-two-screens) | the warehouse keeps its old list — almost nothing on the seller's row is a fact a picker acts on — 🔄 the old list retired since, its screen is `/warehouse-orders` ([the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired)) |
-| [the-warehouse-row-is-the-old-systems-columns](#the-warehouse-row-is-the-old-systems-columns) | the warehouse list's row: created by, marketplace shop, AWB, qty, status, date, MP date — the deadline replaces the MP date's "ago" when there is one |
+| [the-warehouse-row-is-the-old-systems-columns](#the-warehouse-row-is-the-old-systems-columns) | the warehouse list's row: created by, marketplace shop, AWB, qty, status, date, MP date — the deadline replaces the MP date's "ago" when there is one — 🔄 2026-12-04: the order's #id right of its box, Qty headed *Barang*, the shop its logo and name, no tag a dash ([the-order-id-is-right-of-the-box](#the-order-id-is-right-of-the-box), [the-quantity-column-is-barang](#the-quantity-column-is-barang), [a-shop-cell-is-its-logo-and-its-name](#a-shop-cell-is-its-logo-and-its-name), [no-tag-is-a-dash](#no-tag-is-a-dash)) |
 | [the-warehouse-tabs-are-the-processed-steps](#the-warehouse-tabs-are-the-processed-steps) | the warehouse's tabs are Perlu konfirmasi, the four steps of Diproses and Semua — not the order's statuses; a row's badge says its tab's word — 🔄 a switched-off *Selesai dikemas* tab since ([the-packed-step-is-shown-ahead-of-its-status](#the-packed-step-is-shown-ahead-of-its-status)) |
 | [the-confirmed-step-reads-dikonfirmasi](#the-confirmed-step-reads-dikonfirmasi) | the CONFIRMED step is named "Dikonfirmasi", not "Perlu konfirmasi" |
 | [the-warehouse-filters-by-team-marketplace-and-courier](#the-warehouse-filters-by-team-marketplace-and-courier) | search, date, seller team, marketplace, courier — and the shipment state only where parcels have been handed over |
 | [a-warehouse-step-moves-by-the-old-systems-table](#a-warehouse-step-moves-by-the-old-systems-table) | the old system's transition table: skips forward allowed, back only to Dikonfirmasi and with a reason |
 | [scanning-is-the-crews-hands](#scanning-is-the-crews-hands) | three scans — handover, find a parcel, validate the items — plus selection, bulk actions, labels and export — 🔄 2026-12-04: the handover scan has no *Ambil massal* switch, it always collects and hands over with one button ([the-handover-scan-is-always-a-mass](#the-handover-scan-is-always-a-mass)) |
-| [the-bulk-actions-are-always-on-screen](#the-bulk-actions-are-always-on-screen) | the action bar shows from the start; tick-only actions are off until a tick, and Export takes the filtered list when nothing is ticked (🔄 2026-12-02: Export is in the header's actions again, not the bar — [export-is-a-header-action](#export-is-a-header-action)) (2026-12-03: held — tried over the table's header and dropped, [the-bulk-actions-stay-above-the-table](#the-bulk-actions-stay-above-the-table)) (🔄 2026-12-03: no disabled buttons — with nothing ticked the bar is an instruction, [the-bulk-bar-instructs-until-a-tick](#the-bulk-bar-instructs-until-a-tick)) |
+| [the-bulk-actions-are-always-on-screen](#the-bulk-actions-are-always-on-screen) | the action bar shows from the start; tick-only actions are off until a tick, and Export takes the filtered list when nothing is ticked (🔄 2026-12-02: Export is in the header's actions again, not the bar — [export-is-a-header-action](#export-is-a-header-action)) (2026-12-03: held — tried over the table's header and dropped, [the-bulk-actions-stay-above-the-table](#the-bulk-actions-stay-above-the-table)) (🔄 2026-12-03: no disabled buttons — with nothing ticked the bar is an instruction, [the-bulk-bar-instructs-until-a-tick](#the-bulk-bar-instructs-until-a-tick)) (🔄 2026-12-04: Export takes the filtered list ticked or not — [export-takes-every-row-the-filter-holds](#export-takes-every-row-the-filter-holds)) |
 | [the-warehouse-row-fills-from-shop-and-user-by-ids](#the-warehouse-row-fills-from-shop-and-user-by-ids) | the row's shop and marketplace come from a new unscoped `ShopByIds`, its creator from `UserByIDs`, and `item_quantity` from the list |
 | [the-filter-gains-seller-marketplace-and-courier](#the-filter-gains-seller-marketplace-and-courier) | `OrderListFilter` gains seller team, marketplace and courier; the shipment-state switch is dropped for the status tabs |
 | [one-status-change-for-every-plain-move](#one-status-change-for-every-plain-move) | one `OrderStatusChange(order_ids, to, note)` for every plain move, many orders at once; cancel and return accept keep their own RPCs |
@@ -31,10 +31,10 @@ each old heading there now points here.
 | [the-print-page-and-the-courier-count-prototype-is-accepted](#the-print-page-and-the-courier-count-prototype-is-accepted) | the print page (Cetak Resi → chosen orders, confirm after printing ON each time) and the handover's count per courier are accepted as drawn — 🔄 the page shows each label, not a list ([the-print-page-previews-each-label](#the-print-page-previews-each-label)) |
 | [the-unboxing-warning-is-one-sentence-on-each-label](#the-unboxing-warning-is-one-sentence-on-each-label) | the unboxing switch prints one fixed sentence — *Wajib video unboxing saat membuka paket* (🔄 A) on every label page; the switch is remembered on the device — 🔄 replaced by the owner's box, drawn by the page ([the-warning-box-prints-at-the-labels-foot](#the-warning-box-prints-at-the-labels-foot)) |
 | [a-rows-print-label-opens-the-print-page](#a-rows-print-label-opens-the-print-page) | a list row's Print Label opens the print page with that one order (printing confirms it); the order page's label card only views the file |
-| [the-pick-station-design-is-accepted](#the-pick-station-design-is-accepted) | Pindai Label becomes Ambil Pesanan — a pick station dialog: scan a label, the order inside with racks, scan items; every line exact → Diambil by itself, next label at once; Paksa Diambil, Lewati, the session's count and list — 🔄 2026-12-04: labels put orders on a TABLE, a product fills the first order still short, no Lewati ([the-pick-station-packs-a-table-of-orders](#the-pick-station-packs-a-table-of-orders)) |
+| [the-pick-station-design-is-accepted](#the-pick-station-design-is-accepted) | Pindai Label becomes Ambil Pesanan — a pick station dialog: scan a label, the order inside with racks, scan items; every line exact → Diambil by itself, next label at once; Paksa Diambil, Lewati, the session's count and list — 🔄 2026-12-04: labels put orders on a TABLE, a product fills the first order still short, no Lewati ([the-pick-station-packs-a-table-of-orders](#the-pick-station-packs-a-table-of-orders)) — 🔄 2026-12-04, later: the station only LISTS the orders, the pick page picks them ([the-pick-scan-lists-orders-for-the-pick-page](#the-pick-scan-lists-orders-for-the-pick-page)) |
 | [a-row-status-popup-offers-picked-two-ways](#a-row-status-popup-offers-picked-two-ways) | a writer clicks a row's Status badge → a status popup with the order's allowed moves; for a confirmed order Picked two ways: Ambil dengan scan (the station with this order) and Paksa Diambil (no scan); the ⋯ menu stays (🔄 2026-12-03: a move asks first — [a-move-confirms-first-and-a-bulk-one-lists-its-orders](#a-move-confirms-first-and-a-bulk-one-lists-its-orders)) |
 | [the-picked-step-reads-dikemas](#the-picked-step-reads-dikemas) | the picked status reads Dikemas (en Packed) on every screen — the crew packs right after the scan; the status inside, its moves and the server unchanged; the pick station's words follow (Paksa Dikemas) |
-| [the-pick-station-prototype-is-accepted](#the-pick-station-prototype-is-accepted) | the #182 Storybook prototype is accepted — Kemas Pesanan, one table, Set Dikemas in the footer, the forced mark stored on the move, the session count per tab, the smaller points as recommended; live after #183 — 🔄 2026-12-03: the door is *Pindai untuk Kemas* ([both-scans-listen-with-a-pulse-under-the-manual-field](#both-scans-listen-with-a-pulse-under-the-manual-field)) — 🔄 2026-12-04: a table of orders instead of one inside; *Paksa* and *Lepas dari Meja* in each order's ⋯, no footer, no *Lewati* ([the-pick-station-packs-a-table-of-orders](#the-pick-station-packs-a-table-of-orders)) |
+| [the-pick-station-prototype-is-accepted](#the-pick-station-prototype-is-accepted) | the #182 Storybook prototype is accepted — Kemas Pesanan, one table, Set Dikemas in the footer, the forced mark stored on the move, the session count per tab, the smaller points as recommended; live after #183 — 🔄 2026-12-03: the door is *Pindai untuk Kemas* ([both-scans-listen-with-a-pulse-under-the-manual-field](#both-scans-listen-with-a-pulse-under-the-manual-field)) — 🔄 2026-12-04: a table of orders instead of one inside; *Paksa* and *Lepas dari Meja* in each order's ⋯, no footer, no *Lewati* ([the-pick-station-packs-a-table-of-orders](#the-pick-station-packs-a-table-of-orders)) — 🔄 2026-12-04, later: no item scan, no Paksa and no session count in the station — a list for the pick page ([the-pick-scan-lists-orders-for-the-pick-page](#the-pick-scan-lists-orders-for-the-pick-page)) |
 | [the-reprint-label-prototype-is-accepted](#the-reprint-label-prototype-is-accepted) | the Cetak ulang label design is accepted, with the filter and on Daftar Ambil — 🔄 it reads *Cetak ulang resi* in Indonesian since 2026-12-02 ([the-courier-label-is-resi](context_decision.md#the-courier-label-is-resi)) |
 | [the-warehouse-order-pages-share-one-folder](#the-warehouse-order-pages-share-one-folder) | every warehouse order screen but the returns' is one Storybook folder, `Pages/Warehouse Order` — List, Detail, Print Labels, Bulk Pick, Pick — 🔄 Bulk Pick is gone from it: List, Detail, Print Labels, Pick ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) |
 | [the-old-warehouse-list-is-retired](#the-old-warehouse-list-is-retired) | the old warehouse list at `/orders` is deleted; a warehouse team on `/orders` lands on `/warehouse-orders` |
@@ -53,9 +53,9 @@ each old heading there now points here.
 | [a-label-is-invalid-by-three-simple-checks](#a-label-is-invalid-by-three-simple-checks) | a label is *Tidak valid* when none is attached, it is not a PDF or a picture, or the resi holds anything but letters, digits, - and \|; it opens unticked, and only one whose file is drawn prints |
 | [the-print-is-answered-in-toasts](#the-print-is-answered-in-toasts) | what a print did is a toast — how many went to the printer, which did not and why, the move; no alert over the page |
 | [a-printed-label-is-remembered-for-a-day](#a-printed-label-is-remembered-for-a-day) | a printed label is kept 24 hours on the device: a green check, unticked as the page opens, ticked again by *Sudah dicetak* |
-| [export-is-a-header-action](#export-is-a-header-action) | Export is one of the header's actions — a line of the ⋯ on a writer's desktop, a button after Pindai Resi for a monitor — the ticked rows when there are any, else every row the filters show; off the bulk bar |
+| [export-is-a-header-action](#export-is-a-header-action) | Export is one of the header's actions — a line of the ⋯ on a writer's desktop, a button after Pindai Resi for a monitor — the ticked rows when there are any, else every row the filters show; off the bulk bar — 🔄 2026-12-04: every row the filters show, always ([export-takes-every-row-the-filter-holds](#export-takes-every-row-the-filter-holds)) |
 | [a-tabs-count-is-in-the-main-tone](#a-tabs-count-is-in-the-main-tone) | each step tab's count is a badge in the main tone — the number red — on a tab chosen or not |
-| [the-two-scans-stay-on-the-desktop-header](#the-two-scans-stay-on-the-desktop-header) | the header's four actions on a desktop: Pindai Resi and Pindai Serah Kurir stay buttons, Ekspor and Terima Retur are lines of the ⋯ — 🔄 2026-12-03: they read *Pindai untuk Kemas* and *Pindai untuk Diserahkan* ([both-scans-listen-with-a-pulse-under-the-manual-field](#both-scans-listen-with-a-pulse-under-the-manual-field)) |
+| [the-two-scans-stay-on-the-desktop-header](#the-two-scans-stay-on-the-desktop-header) | the header's four actions on a desktop: Pindai Resi and Pindai Serah Kurir stay buttons, Ekspor and Terima Retur are lines of the ⋯ — 🔄 2026-12-03: they read *Pindai untuk Kemas* and *Pindai untuk Diserahkan* ([both-scans-listen-with-a-pulse-under-the-manual-field](#both-scans-listen-with-a-pulse-under-the-manual-field)) — 🔄 2026-12-04: *Cari di Tumpukan* joins the ⋯, after Terima Retur ([find-in-the-pile-is-a-list-of-resi](#find-in-the-pile-is-a-list-of-resi)) |
 | [the-warehouse-filters-fold-behind-one-button](#the-warehouse-filters-fold-behind-one-button) | on a desktop the strip is the search, the date, the team and one Filter button; marketplace, courier, tag and Cetak ulang are its panel of chips — a draft, applied by Terapkan, emptied by Reset; the button counts what is applied — 🔄 the foot has Terapkan and Reset both on the right ([a-filter-panels-buttons-sit-on-the-right](context_decision.md#a-filter-panels-buttons-sit-on-the-right)); what the panel holds is named under the strip ([active-filters-are-a-line-of-chips-under-the-strip](context_decision.md#active-filters-are-a-line-of-chips-under-the-strip)) |
 | [the-search-fills-the-strip](#the-search-fills-the-strip) | on a desktop the search takes all the room the strip leaves — no cap, no gap after Reset |
 | [the-bulk-actions-stay-above-the-table](#the-bulk-actions-stay-above-the-table) | the bulk actions stay in the bar above the table from the start — tried over the table's header for a day and dropped |
@@ -63,11 +63,23 @@ each old heading there now points here.
 | [a-bulk-action-counts-the-orders-it-takes](#a-bulk-action-counts-the-orders-it-takes) | a bulk action is on the card only when it takes one of the ticked orders, with a number when it takes fewer than all — Ubah Status (each line of its menu too, Paksa Selesai Dikemas among them), Ambil Pesanan (Dikemas), Serahkan ke Kurir (Selesai dikemas, out of the ⋯, which is gone); Cetak Resi takes them all; Batalkan Pilihan carries an ✕ — 🔄 2026-12-03: no Serahkan ke Kurir button, the handover is a line of Ubah Status ([hand-over-is-a-line-of-ubah-status](#hand-over-is-a-line-of-ubah-status)) |
 | [a-move-confirms-first-and-a-bulk-one-lists-its-orders](#a-move-confirms-first-and-a-bulk-one-lists-its-orders) | every action on the list that changes an order asks first — a row's step, a ⋯ or status-popup move, a line of the bulk Ubah Status — its title and yes the act's own words, from → to as badges; one order named, several listed (AWB and Order ID copyable, the courier) with who is left out; going back and Paksa list theirs too; what reads, opens a page or scans does not ask |
 | [hand-over-is-a-line-of-ubah-status](#hand-over-is-a-line-of-ubah-status) | the bar's *Serahkan ke Kurir* was the same move as Ubah Status's *Pindah ke Sudah diserahkan* — the button is gone, the handover is that line; it carries the courier's truck wherever it is offered (the bar, a row's ⋯ and step button, the status popup); its confirm reads *Pindah ke Sudah diserahkan* and says what it skips before it runs, the toast after it gone |
-| [both-scans-listen-with-a-pulse-under-the-manual-field](#both-scans-listen-with-a-pulse-under-the-manual-field) | the header's two scans are *Pindai untuk Kemas* and *Pindai untuk Diserahkan*, their dialogs titled so; each hears the scanner without a field (a button focused included) under a big pulsing scan icon with its words under it (`ScanHint` `stage`, the pick page's, now shared), the manual field on top as *Input manual* |
+| [both-scans-listen-with-a-pulse-under-the-manual-field](#both-scans-listen-with-a-pulse-under-the-manual-field) | the header's two scans are *Pindai untuk Kemas* and *Pindai untuk Diserahkan*, their dialogs titled so; each hears the scanner without a field (a button focused included) under a big pulsing scan icon with its words under it (`ScanHint` `stage`, the pick page's, now shared), the manual field on top as *Input manual* — 🔄 2026-12-04: the icon only while nothing is listed ([the-scan-icon-shows-only-before-a-list](#the-scan-icon-shows-only-before-a-list)) |
 | [the-empty-bulk-bar-counts-nothing](#the-empty-bulk-bar-counts-nothing) | with nothing ticked the bulk card shows its title and instruction only — no *0 dipilih* |
-| [the-pick-station-packs-a-table-of-orders](#the-pick-station-packs-a-table-of-orders) | *Pindai untuk Kemas* packs MANY at once — resi first: each label puts its order on a table; then the products, into the same field: each to the first order still short of it, saying which; an order whose products are all exact moves to Selesai dikemas by itself, alone; Buka, Paksa and *Lepas dari Meja* in its ⋯ |
+| [the-pick-station-packs-a-table-of-orders](#the-pick-station-packs-a-table-of-orders) | *Pindai untuk Kemas* packs MANY at once — resi first: each label puts its order on a table; then the products, into the same field: each to the first order still short of it, saying which; an order whose products are all exact moves to Selesai dikemas by itself, alone; Buka, Paksa and *Lepas dari Meja* in its ⋯ — 🔄 2026-12-04, the same day: replaced — the station only lists, the pick page picks ([the-pick-scan-lists-orders-for-the-pick-page](#the-pick-scan-lists-orders-for-the-pick-page)) |
 | [the-handover-scan-is-always-a-mass](#the-handover-scan-is-always-a-mass) | *Pindai untuk Diserahkan* has no *Ambil massal* switch: every good scan is *Siap* in the list and *Serahkan n Paket* hands them over together |
+| [export-takes-every-row-the-filter-holds](#export-takes-every-row-the-filter-holds) | *Ekspor Semua* writes every row the filters and the tab hold — a tick never narrows it |
+| [the-scan-icon-shows-only-before-a-list](#the-scan-icon-shows-only-before-a-list) | the two scan dialogs' big pulsing icon shows only while their list is empty — the station's listed orders, the handover's scanned parcels — 🔄 2026-12-04: *Terima Retur* has it too, until its first search ([receive-a-return-says-what-a-scan-finds](#receive-a-return-says-what-a-scan-finds)) |
+| [the-pick-scan-lists-orders-for-the-pick-page](#the-pick-scan-lists-orders-for-the-pick-page) | *Pindai untuk Kemas* is a scan or a typed resi and nothing more: each Dikemas order goes into a list (the AWB, the Order ID, the courier, ✕), and *Ambil Pesanan n* opens the pick page with all of them — its goods are scanned there; the station moves nothing |
 | [the-confirm-is-asked-before-printing](#the-confirm-is-asked-before-printing) | Print first asks *Konfirmasi Pesanan* when a To confirm order is among what prints — *Batal* prints nothing, *Hanya Cetak* prints, *Ubah Status* prints and moves them to Dikonfirmasi; its statuses are badges, its orders a list — the AWB and the Order ID copyable, the courier |
+| [the-rows-button-is-its-steps-main-action](#the-rows-button-is-its-steps-main-action) | a row's one button beside its ⋯ is its step's MAIN action: Perlu konfirmasi *Cetak Resi*, Dikemas *Ambil*, Selesai dikemas *Serahkan*, Sudah diserahkan nothing but the ⋯ — 🔄 2026-12-04, later: only from 1440 wide ([a-rows-button-shows-only-from-1440](#a-rows-button-shows-only-from-1440)) |
+| [a-rows-button-shows-only-from-1440](#a-rows-button-shows-only-from-1440) | under a 1440px screen a row has only its ⋯ — the step button takes too much room; a phone's block too |
+| [the-order-id-is-right-of-the-box](#the-order-id-is-right-of-the-box) | the order's `#id` sits right of its checkbox — a column of its own on a desktop, after the box on a phone's block |
+| [the-quantity-column-is-barang](#the-quantity-column-is-barang) | the units column reads *Barang* (EN *Items*), not *Jumlah* |
+| [a-shop-cell-is-its-logo-and-its-name](#a-shop-cell-is-its-logo-and-its-name) | a row's shop is the marketplace's logo and the shop's name — no marketplace name; the Retur list's shared cell too |
+| [no-tag-is-a-dash](#no-tag-is-a-dash) | a row with no tag says `—` in its Tag cell, as every empty cell of the table |
+| [receive-a-return-says-what-a-scan-finds](#receive-a-return-says-what-a-scan-finds) | *Terima Retur* before its first search: the scan dialogs' pulsing icon, then what a scan can find — in return, shipped, never left — each with what follows; the scanner is heard without the field |
+| [the-list-story-is-live](#the-list-story-is-live) | Storybook's *List* Default and Mobile mount the real pages the list opens and keep every move, so *Selesai dikemas* fills as it does live |
+| [find-in-the-pile-is-a-list-of-resi](#find-in-the-pile-is-a-list-of-resi) | *Cari di Tumpukan* in the header's ⋯: a tall text of resi, one per line, counted valid / not valid; Shift+Enter or *Cari* lists them; the gun marks each found — no field, no request; the summary Total · Ditemukan (green) · Belum ditemukan (amber) |
 
 ## the-two-ends-are-two-screens
 
@@ -1967,6 +1979,296 @@ flowchart LR
   L -->|anything else| E[its row and the wrong sound]
   R --> B[Serahkan n Paket]
   B --> M[one move, packed to shipping]
+```
+
+## export-takes-every-row-the-filter-holds
+
+> Owner, in chat (2026-12-04): *"export itu semuanya sesuai filter"*.
+
+```
+before                                         now
+nothing ticked  ⤓ Ekspor Semua  → the filter   nothing ticked  ⤓ Ekspor Semua  → the filter
+3 ticked        ⤓ Ekspor 3      → the 3        3 ticked        ⤓ Ekspor Semua  → the filter
+```
+
+| | |
+| --- | --- |
+| what it writes | every row the filters and the step tab hold — `OrderExport` with no `order_ids`; the ticks are for the bulk card's moves, never for the file |
+| its words | always *Ekspor Semua* (en *Export All*); *Ekspor n* (`warehouseOrders.bulk.exportSelected`) gone |
+| unchanged | in the header's actions ([export-is-a-header-action](#export-is-a-header-action)), never off, a monitor has it, its progress on its line, test id `pick-queue-bulk-export` |
+| ⚠ the tester's specs | any spec that ticks rows and expects the file to hold only them, or the line to read *Ekspor n* — reported, not edited |
+| built | `pages/pick-queue/index.tsx`; stories *Bulk Bar* (*The card instructs until a tick* — *Export All* after a tick too; *Export takes every row the filter holds*, which replaced *Export takes the ticked rows*) |
+
+**What it narrows** (HARD RULE 11): [the-bulk-actions-are-always-on-screen](#the-bulk-actions-are-always-on-screen) and
+[export-is-a-header-action](#export-is-a-header-action) — *the ticked rows when there are any* (🔄 on both rows). The
+seller's list keeps its own Export as it is; this record is the warehouse list's.
+
+```mermaid
+flowchart LR
+  F[the filters and the tab] --> E[Ekspor Semua]
+  T[ticked rows] -.->|never| E
+  E --> X[OrderExport, every row]
+```
+
+## the-scan-icon-shows-only-before-a-list
+
+> Owner, in chat (2026-12-04): *"yang scan ada icon fulsenya hilangkan kalau udah ada listnya, muncul hanya jika belum ada
+> input"*.
+
+```
+nothing listed yet                          a list
+Input manual                                Input manual
+[ Ketik nomor resi …            ]           [ Ketik nomor resi …            ]
+            (((  ▣  )))                     Pesanan dipindai (2)
+   Scan resi — …                            AWB · Order ID · Kurir · ✕ …
+```
+
+| | |
+| --- | --- |
+| Pindai untuk Kemas | the icon while its LIST is empty; gone once an order is in it; back when the last one is taken out with its ✕ ([the-pick-scan-lists-orders-for-the-pick-page](#the-pick-scan-lists-orders-for-the-pick-page)) |
+| Pindai untuk Diserahkan | the icon until the first scan lands in the list — a wrong one too, since its row is the list; the scanned rows stay after a handover, so it does not come back in that opening |
+| unchanged | the scanner is heard without a field either way (`useScannerEvents`) — the icon only says so; the manual field stays on top; the pick page's `line` hint is its own ([the-scan-hint-pulses-under-the-products-line](warehouse_order_pick_decision.md#the-scan-hint-pulses-under-the-products-line)) |
+| built | `PickStation.tsx`, `HandoverScanDialog.tsx`; stories *PickStation* (*A scan needs no field* — gone; *✕ takes an order out* — back), *Handover* (*The scanner is heard without the field* — gone after the first parcel) |
+
+**What it narrows** (HARD RULE 11): [both-scans-listen-with-a-pulse-under-the-manual-field](#both-scans-listen-with-a-pulse-under-the-manual-field)
+drew the icon under the manual field always (🔄 on its row).
+
+```mermaid
+flowchart LR
+  O[the dialog opens] --> I[the icon]
+  I -->|an order or a parcel in the list| L[the list, no icon]
+  L -->|the station's list emptied by its ✕| I
+```
+
+## the-pick-scan-lists-orders-for-the-pick-page
+
+> Owner, in chat (2026-12-04): *"pindai sesimpel scan atau isi manual, kasih gambaran list dan nanti listnya akan masuk ke
+> daftar ambil"* — then *"sekarang tidak kulihat seperti itu"*.
+
+```
+Pindai untuk Kemas                                              ✕
+Input manual
+[ Ketik nomor resi lalu tekan Enter                         ]
+Hanya pesanan Dikemas gudang ini yang masuk daftar. …
+Pesanan dipindai (2)
+┌ AWB             Order ID         Kurir          ┐
+│ JP0962959311 ⧉  SP-2409-8852 ⧉   [JNE]        ✕ │   ← newest on top
+│ JP0962959299 ⧉  SP-2409-8841 ⧉   [JNE]        ✕ │
+└─────────────────────────────────────────────────┘
+                            [Batal] [▤ Ambil Pesanan 2]  → /warehouse-orders/pick?ids=101,103
+```
+
+| | |
+| --- | --- |
+| a scan | the gun, or the manual field and Enter — a resi, a marketplace ref or an id, looked up on the server as before |
+| one live Dikemas order | INTO THE LIST, newest on top, once (its label again is the same order); the fulfilled sound |
+| anything else | answered as before, nothing listed: another step with its status and *Buka*; several, each with *Buka*; none or only cancelled, the wrong sound and a sentence |
+| the list | the confirm's own list (`OrderConfirmList`): the AWB and the Order ID copyable, the courier's badge — and a ✕ per row (*Hapus dari daftar*); *Pesanan dipindai (n)* over it |
+| Ambil Pesanan n | the footer's one action, off while the list is empty: the pick page with these orders in the order they were scanned (`pickPath`), Back returning to the list — the bar's *Ambil Pesanan*, the same page. The goods are scanned THERE and the orders marked Selesai dikemas there ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) |
+| gone from the station | the item scan and its table, the move by itself, *Paksa Selesai Dikemas* (still in a row's popup and the bulk *Ubah Status*), *Lepas dari Meja* (now the ✕), *N selesai dikemas sesi ini* and *Baru saja selesai dikemas* (`pickSession.ts` deleted) |
+| *Kemas dengan scan* | a row's popup opens the station with that order already listed — one more scan, or straight to *Ambil Pesanan 1* |
+| ⚠ my readings | nothing is kept: closing the dialog drops the list; the list is not capped here — the pick page reads at most 50 (`BULK_PICK_MAX`) |
+| test ids | `pick-station-list`, `pick-station-orders`, per order `pick-station-order-<id>`, `-awb-<id>`, `-ref-<id>`, `-courier-<id>`, `-remove-<id>`; `pick-station-pick`, `pick-station-cancel`. Gone: the table's ids ([the-pick-station-packs-a-table-of-orders](#the-pick-station-packs-a-table-of-orders)), `pick-station-count`, `pick-station-done`, `pick-station-recent-*` |
+| ⚠ the tester's specs | `order_warehouse_wants_to_pack_at_the_station.spec.ts` packs inside the station (item scans, the auto move, Paksa, the session count) — that is the pick page's now. Reported, not edited |
+| built | `PickStation.tsx` (rewritten — a list), `OrderConfirmList` (`remove`), `usePickCounts` (`names` / `forget` gone — the pick page and the item scan's card share it), i18n `pickStation.list` / `remove` / `pick` (the table's and the session's words gone); stories *PickStation* (*A label goes into the list*, *✕ takes an order out*, *Ambil Pesanan opens the pick list*, the rest re-aimed), *Status Popup*, *AcceptanceOrder* 68 · 69 now on the pick page the list opens, 73 |
+
+**What it narrows** (HARD RULE 11): it replaces [the-pick-station-packs-a-table-of-orders](#the-pick-station-packs-a-table-of-orders),
+written the same day (🔄 on its row), and takes the packing out of
+[the-pick-station-design-is-accepted](#the-pick-station-design-is-accepted) and
+[the-pick-station-prototype-is-accepted](#the-pick-station-prototype-is-accepted) — the item scan inside, *Set* / *Paksa*
+in the station, the session count (🔄 on both rows). The forced mark itself stays: the popup and *Ubah Status* send it.
+
+```mermaid
+flowchart LR
+  S[a scan or a typed resi] --> L[lookupLabel]
+  L -->|one live Dikemas| A[into the list, newest on top]
+  L -->|anything else| X[its answer, nothing listed]
+  A --> P[Ambil Pesanan n]
+  P --> G[the pick page, these orders - the goods scanned there]
+```
+
+## the-rows-button-is-its-steps-main-action
+
+> Owner, in chat (2026-12-04): *"di dekstop 1 action yang muncul di sebelah ellipsis adalah action utama untuk statusnya
+> -> perlu konfirmasi actnya cetak resi, dikemas actnya ambil, selesai dikemas actnya serahkan, sudah diserahkan tidak ada
+> selain ellipsisnya"*.
+
+```
+step               the row's end                  does
+Perlu konfirmasi   [🖨 Cetak Resi] [⋯]            the print page with this order (its confirm-after-printing, as the bar's)
+Dikemas            [▤ Ambil] [⋯]                  the pick page with this order (the ⋯'s Ambil Pesanan)
+Selesai dikemas    [🚚 Serahkan] [⋯]              asks, then moves it to Sudah diserahkan
+Sudah diserahkan   [⋯]                            —
+```
+
+| | |
+| --- | --- |
+| replaced | *Konfirmasi* on Perlu konfirmasi (the move stays in the ⋯, *Pindah ke Dikemas*), *Cetak Resi* on Dikemas (in its ⋯), *Serah Kurir* renamed *Serahkan* (EN *Hand Over*, unchanged) |
+| ⚠ my readings | Perlu konfirmasi with no label file has no button — its main action cannot run; the ⋯'s greyed *Tidak Ada File Resi* says why. Dikemas keeps *Ambil* without a file — picking needs none. A monitor keeps *Cetak Resi* (a read); *Ambil* and *Serahkan* are the crew's. 🔄 only from 1440 wide, and never on a phone's block ([a-rows-button-shows-only-from-1440](#a-rows-button-shows-only-from-1440)) |
+| tooltips | *Cetak Resi* · *Ambil Pesanan* · *Pindah ke Sudah diserahkan* |
+| ⚠ the tester's specs | `order_warehouse_wants_to_take_the_next_step_from_the_row.spec.ts` presses *Confirm* on a Perlu konfirmasi row; `order_wants_to_tag.spec.ts` (≈ line 824) reads a row's step button — reported, not edited |
+| built | `RowActions.tsx` (`stepOf`: print · pick · handover), i18n `warehouseOrders.row.pickShort` (*Ambil* / *Pick*), `handoverShort` *Serahkan*, `confirmShort` gone; stories *RowActions* (*one button, the step's main action*, *Pick opens the pick page*, *Hand Over moves it*, *Print Label opens the print page*, the monitor's, the phone's), *Tags* (1440: 101 labelled, so its *Cetak Resi* is the widest), *Access* |
+
+**What it narrows** (HARD RULE 11): the button column of the Order Gudang row in
+[context_decision.md](context_decision.md)'s #208 table (*Konfirmasi · Cetak Resi · Serah Kurir*) — 🔄 noted there.
+
+```mermaid
+flowchart LR
+  P[Perlu konfirmasi] -->|Cetak Resi| PR[the print page]
+  D[Dikemas] -->|Ambil| PK[the pick page]
+  S[Selesai dikemas] -->|Serahkan| H[Sudah diserahkan]
+  H2[Sudah diserahkan] --> N[only the dots]
+```
+
+## a-rows-button-shows-only-from-1440
+
+> Owner, in chat (2026-12-04): *"di layar bawah 1440 actionnya cuma ellipsis yang 1 per status itu tidak ada karena
+> memakan tempat"*.
+
+```
+≥ 1440px                                   < 1440px (a desktop at 1280, a laptop, a phone)
+… │ 2 jam lalu │ [▤ Ambil] [⋯]             … │ 2 jam lalu │ [⋯]
+```
+
+| | |
+| --- | --- |
+| the line | the SCREEN's width, 1440px (90em) — `useIsWide` in `layouts/shell.ts`, a JS breakpoint as `useIsMobile`, beside it; at exactly 1440 the button shows |
+| below | the row's last cell is its ⋯ alone; the ⋯ still holds every move under its full name, the print, Ambil Pesanan |
+| ⚠ my readings | the WINDOW's width, not the table's — the sidebar open or closed does not move it. A phone's block is under 1440, so it has only its ⋯ too (the button it had is gone). This list only — Pesanan, Restok Masuk, the transfer lists and Stok Ditemukan still show their row button below 1440; it becomes every list's rule when the owner says so ([context_decision.md](context_decision.md)) |
+| ⚠ the tester's specs | Playwright opens at 1280 by default, so any spec pressing `pick-queue-step-<id>` on this list finds no button — `order_warehouse_wants_to_take_the_next_step_from_the_row.spec.ts`, `order_wants_to_tag.spec.ts` (≈ line 824). Reported, not edited |
+| built | `shell.ts` (`useIsWide`, one `useMatches` under both hooks), `pages/pick-queue/index.tsx` (`wide && acts.step`; the block's actions the ⋯ alone); stories *RowActions › Desktop below 1440 — only the ⋯* (a 1280 viewport), *Phone — only the ⋯, its sheet* |
+
+```mermaid
+flowchart LR
+  W{screen at least 1440px} -->|yes| B[the step button, then the dots]
+  W -->|no| D[the dots alone]
+```
+
+## the-order-id-is-right-of-the-box
+
+> Owner, in chat (2026-12-04): *"#id ada di kanan checkbox"*.
+
+`☐ | #101 | Dibuat oleh | Toko MP | …` — a column of its own headed *ID*, its left padding dropped so it reads with the box;
+a click on it opens the order, as the row. On a phone: `☐ #101 [status] …`, the block's first line. Test id
+`pick-queue-id-<id>`; story *Rows › The #id, the shop's logo and name, no tag a dash*.
+
+## the-quantity-column-is-barang
+
+> Owner, in chat (2026-12-04): *"Jumlah -> Barang"*.
+
+The units column (`item_quantity`) is headed *Barang* (EN *Items*); a phone's block reads *Barang 4*. Its own key,
+`warehouseOrders.col.items` — `orders.qty` (*Jumlah*) is shared with other screens and stays. Story *Rows › The row names
+its shop and counts its units*.
+
+## a-shop-cell-is-its-logo-and-its-name
+
+> Owner, in chat (2026-12-04): *"toko cuma perlu gambar dan nama toko, nama marketplace di tabel tidak perlu"*.
+
+```
+before                                   after
+[S Shopee] Melati Official               (S) Melati Official        ← the logo; hover names the marketplace
+SP-2409-8841 ⧉                           SP-2409-8841 ⧉
+```
+
+The marketplace badge (logo + name) gives way to `BrandLogo` alone, its `title` the marketplace's name; a marketplace
+with no logo (Lainnya) shows the shop's name only. ⚠ **My reading:** `ShopRefCell` is shared, so the Retur list
+(`pages/returns`) reads the same — one cell, one look. The phone's block does the same. The filter chips keep their
+labels.
+
+## no-tag-is-a-dash
+
+> Owner, in chat (2026-12-04): *"tag terlalu kosong kalau tidak ada"*.
+
+A row with no tag shows `—` (`order-tags-<id>-none`), the table's one "nothing" mark (`Nothing`, now exported from
+`OrderRowCells`) — as an AWB with no resi or a shop not found. ⚠ **My reading:** a dash, not a word or a `+ Tag` — every
+other empty cell of the table is a dash, and *Ubah Tag* stays in the ⋯. The phone's block still shows no tag line.
+Stories *Tags › Chips on every row*, *TagEdit › add from the row*.
+
+## receive-a-return-says-what-a-scan-finds
+
+> Owner, in chat (2026-12-04): *"terima return kasih sedikit keterangan atau ornamen saat belum ada ordernya biar tidak
+> terlalu sepi"*.
+
+```
+Terima Retur                                                         ✕
+Scan resi pada paket, atau ketik nomor pesanan atau resinya …
+[ Nomor pesanan atau resi                                   ] [🔍]
+                              (((  ▣  )))
+         Scan resi paket yang kembali — pesanannya dicari di gudang ini, …
+──────────────────────────────────────────────────────────────────────
+Yang bisa ditemukan
+(✓) Status Retur — Terima Retur: hitung barangnya, lalu taruh di rak
+(↶) Sudah dikirim, selesai atau bermasalah — Paksa Retur dulu, lalu Terima Retur
+(⊘) Belum keluar gudang, batal atau lost — tidak bisa diterima, alasannya ditampilkan
+```
+
+| | |
+| --- | --- |
+| the ornament | `ScanHint` stage — the icon the other two scan dialogs show ([the-scan-icon-shows-only-before-a-list](#the-scan-icon-shows-only-before-a-list)) — under the field |
+| the words | the three things a search can find, in the tones of what follows (success, warning, gray), each with its next step — the dialog's own rule (`FoundOrder`) said before the first scan |
+| gone | once something was searched — the results take the place; a new opening starts empty again |
+| ⚠ my reading | the scanner is heard WITHOUT the field too (`useScannerEvents`), as in the other two scan dialogs — the pulsing icon says so; a scan in the field stays the field's |
+| where | `ReceiveReturnDialog` (features/orders) — the list's header and Inventaris › Retur alike |
+| built | i18n `picking.receive.scanHint`, `picking.receive.finds.*`; stories *Receive Return › Before the first scan*, *A scan needs no field* |
+
+## the-list-story-is-live
+
+> Owner, in chat (2026-12-04): *"apa selesai dikemas sudah ada statusnya dan berfungsi? kulihat tidak bekerja"*.
+
+The status is there and works end to end — the tab, the pick page's *Tandai Selesai Dikemas*, the backend move
+(`processed → packed`, selling 00057). Two things made it look dead:
+
+| where | why | fixed |
+| --- | --- | --- |
+| the running app | the dev database was 9 migrations behind the code — selling 00057 (`picked` → `packed`) and 00058 among them | `san migrate up-all` on the LOCAL database; the API that was started before the pull needs a restart (`san dev run`) |
+| Storybook | *List*'s Default and Mobile answered every move and forgot it, and the pick page behind them was a marker | Default and Mobile mount the real pick, print, detail and accept pages, and keep every move (`LIVE` in `stories/kit.tsx`) |
+
+The part files keep their markers — they check where a click LANDS and that a move was SENT. Story *PickStation › The
+whole way to Selesai dikemas* walks it: a resi into the list, *Ambil Pesanan*, KPH-M scanned, ticked, marked, Back — 103
+in Selesai dikemas, out of Dikemas.
+
+## find-in-the-pile-is-a-list-of-resi
+
+> Owner, in chat (2026-12-04): *"satu action lagi di ellipsis atas, namanya Cari di Tumpukan — awalnya teks area yang
+> tinggi, diisi resi yang dipisah by breakline, ada total line valid atau resi valid, resi tidak valid, cuma yang ada
+> isinya saja yang dihitung — shift enter atau cari, lalu munculkan list resinya saja … tanpa request api apapun — di atas
+> ada summary total, ditemukan dan belum ditemukan — list sesimpel nama dan status ditemukannya itu"*; then *"kasih
+> keterangan pakai scan, pakai alert scan yang ada pulse, lalu ketika scan sesuai, maka status ditemukan, summarynya kasih
+> warna yang sesuai"*; then *"input manualnya hilangkan saja"*.
+
+```
+the text                                         the list
+Resi yang dicari                                 [Total 3]  [Ditemukan 1]  [Belum ditemukan 2]   gray · green · amber
+┌───────────────────────────────────────┐        ((▣)) Scan resi setiap paket di tumpukan — …    the pulsing alert
+│ JP0962959299                           │        ✓ Ditemukan: JP0962959299
+│ SPX-1|2                                │        JP0962959299                 [Ditemukan]
+│ resi salah!                            │        SPX-1|2                      [Belum ditemukan]
+└───────────────────────────────────────┘        TK-88120388                  [Belum ditemukan]
+[Resi valid 2] [Tidak valid 1]
+                        [Batal] [🔍 Cari]                              [Ubah Daftar] [Tutup]
+```
+
+| | |
+| --- | --- |
+| the door | a line of the header's ⋯ (after *Terima Retur*), icon `ScanSearch`; a phone's ⋯ the same |
+| the text | a tall textarea, one resi per line; a gun scanning into it types each resi and a new line. Under it the counts — *Resi valid n*, *Tidak valid m* — of the lines with something in them; an empty line is not counted |
+| valid | the print page's rule — letters, digits, `-` and `|` ([a-label-is-invalid-by-three-simple-checks](#a-label-is-invalid-by-three-simple-checks)), now `features/orders/awb.ts` for both |
+| Cari | the button or Shift+Enter (a plain Enter is a new line); off while nothing is valid |
+| the list | the valid resi only, in the order written — each its resi and a badge, *Ditemukan* (success) or *Belum ditemukan* (warning); only the rows scroll |
+| the summary | Total (plain), Ditemukan (success), Belum ditemukan (warning) — `SummaryCard`'s new `tone` |
+| found | a SCAN: the gun, heard from the window with no field (`useScannerEvents`), the pick page's pulsing alert (`ScanHint` line) saying so; a resi on the list → its row Ditemukan, the good sound, *Ditemukan: …*; again → *Sudah ditemukan: …*; not on it → the wrong sound, *Tidak ada di daftar: …* |
+| no request | nothing is read from or written to the server — the list matches only what was written |
+| ⚠ my readings | a resi written twice is one (*n baris ganda dihitung sekali*); case aside (`jp…` is `JP…`); a not-valid line is counted, then left out of the list; the list and its marks stay while the page is open — closing the dialog keeps them, *Ubah Daftar* goes back to the text and keeps the marks of what is still on it, a reload starts again; for the crew only — a monitor gets no such line (its header keeps no ⋯) |
+| test ids | `warehouse-orders-pile`; `pile-search` (`data-phase` text / list), `-text`, `-valid` / `-invalid` (`data-count`), `-repeated`, `-search`, `-cancel`; `-summary`, `-total` / `-found` / `-not-found` (`-value`, `data-tone`), `-scan-hint`, `-answer` (`data-state`), `-list`, `-item-<resi>` (`data-found`), `-status-<resi>`, `-edit`, `-close` |
+| built | `pages/pick-queue/components/PileSearchDialog.tsx`, `features/orders/awb.ts` (moved out of `print-receipts/validity.ts`), `SummaryCard` `tone`, i18n `warehouseOrders.pile.*`; stories *Pile Search* (five) |
+
+```mermaid
+flowchart LR
+  T[a text of resi] -->|Shift+Enter or Cari| L[the list, every row Belum ditemukan]
+  L --> S{a scan}
+  S -->|on the list| F[its row Ditemukan, the counts move]
+  S -->|not on it| W[the wrong sound, nothing marked]
+  L -->|Ubah Daftar| T
 ```
 
 # Contradiction

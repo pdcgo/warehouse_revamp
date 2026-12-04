@@ -3,29 +3,30 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { orders } from "../../../../.storybook/fixtures";
 import { keepStatusMoves, withOrderStatus } from "../../../../.storybook/sessionScenario";
-import { openRowSheet, pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import i18n from "../../../i18n/config";
+import { WarehouseOrderPickPage } from "../../warehouse-order-pick";
 import { PickQueuePage } from "../index";
-import { pickSessionKey, writePickSession, type StationPick } from "../pickSession";
 
 // WHAT THE PICK STATION'S STORIES SHARE (backlog #182 — ./PickStation.stories.tsx, ./StatusPopup.stories.tsx,
-// ./BulkForce.stories.tsx).
+// ./BulkForce.stories.tsx, ./AcceptanceOrder.stories.tsx).
 //
-// Gudang Pusat (11) on /warehouse-orders. Order 101 (SP-2409-8841, Toko Melati) is read Dikonfirmasi here — the fixture
+// Gudang Pusat (11) on /warehouse-orders. Order 101 (SP-2409-8841, Toko Melati) is read Dikemas here — the fixture
 // written out in full: three lines (KPH-M ×2 from A-01-1 and A-01-2 · KPP-L ×1 unplaced · TOP-01 ×1 with no recorded
-// rack), a note from each side, three tags. 103 and 104 are Dikonfirmasi with one line (KPH-M ×1, B-02-1); 102 and 110
-// wait for a confirm; 105 and 111 are Dikemas; 106 and 108 handed over. The stub KEEPS every move these stories make
+// rack), a note from each side, three tags. 103 and 104 are Dikemas with one line (KPH-M ×1, B-02-1); 102 and 110 wait
+// for a confirm; 105 and 111 are Selesai dikemas; 106 and 108 handed over. The stub KEEPS every move these stories make
 // (`keepStatusMoves`): a moved order reads in its new status — the list re-reads it, as live — and its history row joins
 // its timeline, with the forced mark.
 //
+// Pindai untuk Kemas's *Ambil Pesanan* lands on the REAL pick page (the-pick-scan-lists-orders-for-the-pick-page), so a
+// story may carry on there — its goods scanned, as the crew does.
+//
 // TO SCAN BY HAND in Storybook (type it into the field, then Enter — that is what the gun does): an order's resi
-// (101 → its fixture resi, below), its marketplace ref (SP-2409-8841) or its id puts it on the table; a product by its
-// code (KPH-M, KPP-L, TOP-01) goes into the same field (the-pick-station-packs-a-table-of-orders). 101 wants KPH-M ×2,
-// KPP-L ×1 and TOP-01 ×1 (products 301, 302, 303); 103 (SP-2409-8852) and 104 want KPH-M ×1 each.
+// (101 → its fixture resi, below), its marketplace ref (SP-2409-8841) or its id puts it in the list; on the pick page, a
+// product by its code (KPH-M, KPP-L, TOP-01).
 
 export const WAREHOUSE = 11n;
-/** The full order, read Dikonfirmasi for these stories. */
+/** The full order, read Dikemas for these stories. */
 export const FULL = 101n;
 export const FULL_REF = "SP-2409-8841";
 
@@ -45,6 +46,15 @@ const routes = [
       </>
     ),
   },
+  {
+    path: "/warehouse-orders/pick",
+    element: (
+      <>
+        <WarehouseOrderPickPage />
+        <LocationProbe hidden />
+      </>
+    ),
+  },
   marker("/warehouse-orders/:orderId", "at-pick-order"),
 ];
 
@@ -53,26 +63,12 @@ export const AtList = routedPage(routes, "/warehouse-orders");
 /** Semua — every order of the building on one page, so a row's popup is there whatever its step. */
 export const AtAll = routedPage(routes, "/warehouse-orders?step=all");
 
-/** The meta's `beforeEach`: Gudang Pusat, 101 read Dikonfirmasi, the moves kept, and this tab's station session empty. */
+/** The meta's `beforeEach`: Gudang Pusat, 101 read Dikemas, the moves kept. */
 export function setUp() {
   asTeam(WAREHOUSE)();
   withOrderStatus(FULL, OrderStatus.PROCESSED)();
   keepStatusMoves();
-  sessionStorage.removeItem(pickSessionKey(WAREHOUSE));
 }
-
-/** A `beforeEach`: these orders were packed earlier in this tab's session (what a reload finds in sessionStorage). */
-export function withPickSession(session: StationPick[]) {
-  return () => writePickSession(WAREHOUSE, session);
-}
-
-const minutesAgo = (m: number) => BigInt(Math.floor(Date.now() / 1000) - m * 60);
-
-/** Two orders packed earlier this session (both Dikemas in the fixtures) — the second one forced. */
-export const EARLIER: StationPick[] = [
-  { id: 105n, ref: "TK-88120388", shopId: 22n, channelId: 91n, atUnix: minutesAgo(2), forced: false },
-  { id: 111n, ref: "#111", shopId: 24n, channelId: 91n, atUnix: minutesAgo(4), forced: true },
-];
 
 /** The row's own element — a table row on a desktop canvas, a block on a phone. */
 export async function rowOf(canvasElement: HTMLElement, id: bigint) {
@@ -105,29 +101,20 @@ export async function scan(input: HTMLElement, code: string) {
   await userEvent.type(input, `${code}{Enter}`, { delay: 10 });
 }
 
-/** An order's product lines on the station's table — `pick-station-line-<order>-<product>`. */
-export const linesOf = (orderId: bigint) => screen.queryAllByTestId(new RegExp(`^pick-station-line-${orderId}-\\d+$`));
-
-/** One product's line of an order on the table. */
-export const lineOf = (orderId: bigint, productId: bigint) => screen.getByTestId(`pick-station-line-${orderId}-${productId}`);
-
-/**
- * Scans a label in the station and waits for its order ON THE TABLE, its products drawn
- * (the-pick-station-packs-a-table-of-orders). Products are scanned into the same field.
- */
-export async function scanOntoTable(label: HTMLElement, code: string, id: bigint) {
+/** Scans a label in the station and waits for its order in the list (the-pick-scan-lists-orders-for-the-pick-page). */
+export async function scanIntoList(label: HTMLElement, code: string, id: bigint) {
   await scan(label, code);
-  await waitFor(() => expect(screen.getByTestId(`pick-station-order-${id}`)).toHaveAttribute("data-order-id", id.toString()), {
-    timeout: 5000,
-  });
-  await waitFor(() => expect(linesOf(id).length).toBeGreaterThan(0), { timeout: 5000 });
+  await waitFor(() => expect(screen.getByTestId(`pick-station-order-${id}`)).toBeInTheDocument(), { timeout: 5000 });
 }
 
-/** Opens an order's ⋯ on the table (a dropdown on a desktop, a sheet on a phone) and picks one of its items. */
-export async function orderAction(orderId: bigint, itemTestId: string) {
-  const menu = await openRowSheet(screen.getByTestId(`pick-station-actions-${orderId}`), `pick-station-menu-${orderId}`);
-  await pickRowMenuItem(menu, itemTestId);
-}
+/** The station's list, top to bottom — the newest scan first. */
+export const listedIds = () =>
+  [...screen.getByTestId("pick-station-orders").querySelectorAll('[data-testid^="pick-station-order-"]')].map((row) =>
+    row.getAttribute("data-testid")!.replace("pick-station-order-", ""),
+  );
 
-/** 101's items, each as often as ordered — every line exact. */
-export const FULL_SCANS = ["KPH-M", "KPH-M", "KPP-L", "TOP-01"];
+/** Scans a code as a handheld scanner does on a page with no field — a burst of keys and Enter, nothing focused. */
+export async function scanOnThePage(code: string) {
+  (document.activeElement as HTMLElement | null)?.blur();
+  await userEvent.keyboard(`${code}{Enter}`);
+}

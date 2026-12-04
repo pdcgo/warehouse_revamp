@@ -3537,6 +3537,22 @@
     "receive": {
       "title": "Terima Retur",
       "intro": "Scan resi pada paket, atau ketik nomor pesanan atau resinya lalu tekan Enter.",
+      "scanHint": "Scan resi paket yang kembali — pesanannya dicari di gudang ini, tanpa perlu klik apa pun.",
+      "finds": {
+        "title": "Yang bisa ditemukan",
+        "return": {
+          "when": "Status Retur",
+          "then": "Terima Retur: hitung barangnya, lalu taruh di rak"
+        },
+        "force": {
+          "when": "Sudah dikirim, selesai atau bermasalah",
+          "then": "Paksa Retur dulu, lalu Terima Retur"
+        },
+        "never": {
+          "when": "Belum keluar gudang, batal atau lost",
+          "then": "tidak bisa diterima, alasannya ditampilkan"
+        }
+      },
       "placeholder": "Nomor pesanan atau resi",
       "search": "Cari",
       "searching": "Mencari…",
@@ -4287,11 +4303,13 @@
   },
   "warehouseOrders": {
     "col": {
+      "id": "ID",
       "createdBy": "Dibuat oleh",
       "shop": "Toko MP",
       "awb": "AWB",
       "created": "Tanggal",
-      "mpDate": "Tanggal MP"
+      "mpDate": "Tanggal MP",
+      "items": "Barang"
     },
     "tab": {
       "toConfirm": "Perlu konfirmasi",
@@ -4307,6 +4325,27 @@
         "reprint": "Cetak ulang"
       }
     },
+    "pile": {
+      "title": "Cari di Tumpukan",
+      "textLabel": "Resi yang dicari",
+      "placeholder": "Tempel atau ketik resi, satu per baris",
+      "help": "Satu resi per baris. Shift+Enter untuk mencari. Hanya baris yang berisi yang dihitung.",
+      "valid": "Resi valid {{count}}",
+      "invalid": "Tidak valid {{count}}",
+      "repeated_one": "{{count}} baris ganda dihitung sekali",
+      "repeated_other": "{{count}} baris ganda dihitung sekali",
+      "search": "Cari",
+      "total": "Total",
+      "found": "Ditemukan",
+      "notFound": "Belum ditemukan",
+      "scanHint": "Scan resi setiap paket di tumpukan — yang ada di daftar langsung ditandai Ditemukan, tanpa perlu klik apa pun.",
+      "answer": {
+        "found": "Ditemukan: {{code}}",
+        "again": "Sudah ditemukan: {{code}}",
+        "notListed": "Tidak ada di daftar: {{code}}"
+      },
+      "edit": "Ubah Daftar"
+    },
     "header": {
       "scanHandover": "Pindai untuk Diserahkan",
       "scanLabel": "Pindai Resi"
@@ -4319,7 +4358,6 @@
       "title": "Pilih order untuk aksi massal",
       "hint": "Centang order yang ingin diproses secara bersamaan.",
       "ofTotal_other": "dari {{count}} order",
-      "exportSelected": "Ekspor {{count}}",
       "exportAll": "Ekspor Semua"
     },
     "moveConfirm": {
@@ -4338,8 +4376,8 @@
       "select": "Pilih order {{id}}",
       "selectAll": "Pilih semua order di halaman ini",
       "detail": "Detail Pesanan",
-      "confirmShort": "Konfirmasi",
-      "handoverShort": "Serah Kurir",
+      "pickShort": "Ambil",
+      "handoverShort": "Serahkan",
       "menuTitle": "Order #{{id}}"
     },
     "back": {
@@ -4396,33 +4434,24 @@
     "pickStation": {
       "door": "Pindai untuk Kemas",
       "title": "Pindai untuk Kemas",
-      "count": "{{count}} selesai dikemas sesi ini",
-      "labelHelp": "Hanya pesanan Dikemas gudang ini yang bisa ditandai Selesai dikemas. Pesanan lain ditampilkan dengan statusnya.",
-      "scanHint": "Scan resi untuk menaruh pesanannya di meja, lalu scan barangnya — pesanan yang barangnya cocok semua otomatis Selesai dikemas.",
-      "manualPlaceholder": "Ketik nomor resi atau kode barang lalu tekan Enter",
-      "unknown": "{{code}} bukan resi pesanan gudang ini dan bukan barang pesanan di meja.",
-      "placed": "{{name}} → masukkan ke {{ref}}",
-      "table_other": "Pesanan di meja ({{count}})",
-      "takeOff": "Lepas dari Meja",
-      "recent": "Baru saja selesai dikemas",
-      "recentEmpty": "Belum ada pesanan yang selesai dikemas di sesi ini.",
-      "forcedMark": "dipaksa, tanpa scan",
-      "done": "{{ref}} selesai dikemas — semua barang cocok ({{units}} dari {{units}}). Pindai label berikutnya.",
-      "doneForced": "{{ref}} selesai dikemas — dipaksa, tanpa scan. Pindai label berikutnya.",
+      "labelHelp": "Hanya pesanan Dikemas gudang ini yang masuk daftar. Pesanan lain ditampilkan dengan statusnya.",
+      "scanHint": "Scan resi — pesanannya masuk daftar. Lalu Ambil Pesanan membuka daftar ambil untuk semuanya.",
+      "list_other": "Pesanan dipindai ({{count}})",
+      "remove": "Hapus dari daftar",
+      "pick_other": "Ambil Pesanan {{count}}",
       "force": "Paksa Selesai Dikemas",
       "forceTitle": "Paksa Selesai Dikemas tanpa scan?",
       "forceBody": "{{ref}} jadi Selesai dikemas tanpa barangnya dipindai. Riwayat pesanan mencatat dipaksa, tanpa scan oleh {{who}}.",
       "forceConfirm": "Ya, Paksa Selesai Dikemas",
-      "notConfirmed": "Tidak ada yang dikemas di sini: hanya pesanan Dikemas yang ditandai Selesai dikemas di stasiun ini.",
+      "notConfirmed": "Tidak masuk daftar: hanya pesanan Dikemas yang diambil.",
       "refused": "Tidak dipindah: {{reason}}",
-      "moveFailed": "Pesanan tidak bisa dipindah.",
       "statusPopup": {
         "title": "Ubah status",
         "open": "Ubah status {{ref}}",
         "now": "Sekarang",
         "moveTo": "Pindah ke {{step}}",
         "scan": "Kemas dengan scan",
-        "scanHint": "Membuka Pindai untuk Kemas dengan pesanan ini",
+        "scanHint": "Membuka Pindai untuk Kemas dengan pesanan ini di daftarnya",
         "forceHint": "Selesai dikemas tanpa memindai barangnya",
         "forcedToast": "{{ref}} selesai dikemas — dipaksa, tanpa scan."
       },
