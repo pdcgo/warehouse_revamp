@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { shipmentChannels } from "../../../.storybook/fixtures";
 import { LocationProbe, routedPage } from "../../../.storybook/pageStory";
 import { formatUnixDate } from "../../lib/datetime";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { ShipmentChannelsPage } from "./index";
 
 // ⚠ PROTOTYPE for design_accept — docs/business/shipment/context_decision.md.
@@ -251,5 +251,17 @@ export const PhoneSheet: Story = {
     await userEvent.click(screen.getByTestId("confirm-dismiss"));
     await waitFor(() => expect(screen.queryByTestId("confirm-action")).toBeNull());
     await expect(canvas.getByTestId(`shipment-channel-row-${jne!.code}`)).toBeInTheDocument();
+  },
+};
+
+/**
+ * EDIT'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): JNE's ⋯ → Edit, then Esc, three times over with
+ * the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const EditGivesTheFocusBack: Story = {
+  name: "Desktop — Edit's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const row = await within(canvasElement).findByTestId(`shipment-channel-row-${jne!.code}`, {}, { timeout: 4000 });
+    await dialogGivesTheFocusBack(row, `shipment-channel-row-menu-${jne!.code}`, `edit-${jne!.code}`);
   },
 };

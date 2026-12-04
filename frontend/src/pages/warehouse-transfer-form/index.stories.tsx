@@ -40,7 +40,7 @@ type Story = StoryObj<typeof meta>;
 // The new transfer's id — one past the fixtures' last.
 const NEW_ID = 610n;
 
-// Toko Melati's BCA Operasional — active, marked operational (financialAccountFixtures).
+// Toko Melati's BCA Operasional — active (financialAccountFixtures).
 const BCA_OPS = 1301n;
 
 async function pickBeras() {
@@ -143,10 +143,10 @@ export const ACostNeedsAnAccount: Story = {
   },
 };
 
-// The account paying the trip must be one of the team's ACTIVE OPERATIONAL accounts, exactly as a restock's
-// (a-transfer-names-its-paying-account, operational-accounts-pay-for-operations). BCA Operasional is picked, then an
-// admin unmarks it before Save: the server refuses — FailedPrecondition, naming the account — its words are said, the
-// form stays where it is, and nothing is opened.
+// The account paying the trip must be one of the team's ACTIVE accounts, exactly as a restock's
+// (a-transfer-names-its-paying-account, any-active-account-pays). BCA Operasional is picked, then an admin archives it
+// before Save: the server refuses — FailedPrecondition, naming the account — its words are said, the form stays where it
+// is, and nothing is opened.
 export const ARefusedPayingAccountIsSaid: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await route(canvasElement);

@@ -22,14 +22,28 @@ func (s *Service) RequestUpload(
 ) (*connect.Response[documentv1.RequestUploadResponse], error) {
 	msg := req.Msg
 
-	if msg.GetSizeBytes() > s.cfg.MaxSizeBytes {
-		return nil, connect.NewError(connect.CodeInvalidArgument,
-			fmt.Errorf("file too large: %d bytes exceeds the %d-byte limit", msg.GetSizeBytes(), s.cfg.MaxSizeBytes))
-	}
-
 	resourceText, err := resourceTypeToText(msg.GetResourceType())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	err = requireAppFileUploader(ctx, msg.GetTeamId(), resourceText)
+	if err != nil {
+		return nil, err
+	}
+
+	// An app icon is a PNG, JPEG or WebP — on the type declared here, and on the bytes ConfirmUpload finds.
+	err = requireContentType(resourceText, msg.GetContentType())
+	if err != nil {
+		return nil, err
+	}
+
+	// The type's own cap (maxSizeFor): 15 MiB, an app file 50 MiB, an app icon 1 MiB. ConfirmUpload holds it again on
+	// the bytes that land.
+	maxSize := s.maxSizeFor(resourceText)
+	if msg.GetSizeBytes() > maxSize {
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			fmt.Errorf("file too large: %d bytes exceeds the %d-byte limit of its type (%s)", msg.GetSizeBytes(), maxSize, resourceText))
 	}
 
 	documentID, err := newID()

@@ -117,6 +117,88 @@ func TestOrderDraftByExternalRefs_FindsTheTeamsDraftsInTheShop(t *testing.T) {
 	}
 }
 
+// NO SHOP (0) = EVERY SHOP OF THE TEAM (the-panel-marks-what-is-already-in-our-system): the extension's side panel asks
+// without a shop and is answered the team's drafts on its refs in every shop — a shopless push too — and still never
+// another team's, never a `manual` one; a ref no draft carries is absent.
+func TestOrderDraftByExternalRefs_NoShopFindsEveryShopOfTheTeam(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	const team uint64 = 2
+
+	shop := insertShop(t, db, team, "Mark Shop", "MS1", "shopee")
+	otherShop := insertShop(t, db, team, "Mark Other", "MS2", "shopee")
+	otherTeams := insertShop(t, db, 3, "Mark Team 3", "MS3", "shopee")
+
+	inShop := pushDraftOn(t, svc, 7, team, shop, "scraper-app", "SHP-1")
+	inOtherShop := pushDraftOn(t, svc, 8, team, otherShop, "other-app", "SHP-1") // the same ref, another shop
+	elsewhere := pushDraftOn(t, svc, 9, team, otherShop, "scraper-app", "SHP-2")
+	shopless := pushDraftOn(t, svc, 7, team, 0, "san-warehouse-extension", "SHP-5") // Kirim without a shop
+	pushDraftOn(t, svc, 50, 3, otherTeams, "scraper-app", "SHP-1")                  // another team — never answered
+	pushDraftOn(t, svc, 50, 3, otherTeams, "scraper-app", "SHP-6")                  // another team's ref only
+	pushDraftOn(t, svc, 7, team, shop, "manual", "SHP-3")                           // a form-saved draft — its id is no ref
+
+	resp, err := svc.OrderDraftByExternalRefs(asUser(7), connect.NewRequest(&sellingv1.OrderDraftByExternalRefsRequest{
+		TeamId: team,
+		Filter: &sellingv1.OrderDraftByExternalRefsFilter{
+			Refs: []string{"SHP-1", "SHP-2", "SHP-3", "SHP-5", "SHP-6", "SHP-9"},
+		},
+	}))
+	if err != nil {
+		t.Fatalf("OrderDraftByExternalRefs: %v", err)
+	}
+
+	found := func(ref string) map[uint64]*sellingv1.OrderDraftRefItem {
+		list := resp.Msg.GetItems()[ref]
+		if list == nil || len(list.GetItems()) != 1 {
+			return nil
+		}
+
+		return list.GetItems()[0].GetDraftRef().GetMapData()
+	}
+
+	one := found("SHP-1")
+	if len(one) != 2 || one[inShop] == nil || one[inOtherShop] == nil {
+		t.Fatalf("SHP-1 = %v, want drafts %d and %d — both shops of the team, never the other team's", one, inShop, inOtherShop)
+	}
+
+	if one[inShop].GetShopId() != shop || one[inOtherShop].GetShopId() != otherShop {
+		t.Errorf("SHP-1 shops = %d, %d, want %d, %d", one[inShop].GetShopId(), one[inOtherShop].GetShopId(), shop, otherShop)
+	}
+
+	two := found("SHP-2")
+	if len(two) != 1 || two[elsewhere] == nil {
+		t.Fatalf("SHP-2 = %v, want draft %d in the other shop", two, elsewhere)
+	}
+
+	five := found("SHP-5")
+	if len(five) != 1 || five[shopless] == nil || five[shopless].GetShopId() != 0 {
+		t.Fatalf("SHP-5 = %v, want the shopless draft %d", five, shopless)
+	}
+
+	for _, ref := range []string{"SHP-3", "SHP-6", "SHP-9"} {
+		if _, ok := resp.Msg.GetItems()[ref]; ok {
+			t.Errorf("%s must be ABSENT (a manual draft, another team's, or no draft at all)", ref)
+		}
+	}
+
+	// The same refs IN A SHOP stay narrowed to it — the order form's duplicate warning, unchanged.
+	inOne, err := svc.OrderDraftByExternalRefs(asUser(7), connect.NewRequest(&sellingv1.OrderDraftByExternalRefsRequest{
+		TeamId: team,
+		Filter: &sellingv1.OrderDraftByExternalRefsFilter{
+			ShopId: shop,
+			Refs:   []string{"SHP-1", "SHP-2", "SHP-5"},
+		},
+	}))
+	if err != nil {
+		t.Fatalf("OrderDraftByExternalRefs in a shop: %v", err)
+	}
+
+	if got := inOne.Msg.GetItems(); len(got) != 1 || len(got["SHP-1"].GetItems()[0].GetDraftRef().GetMapData()) != 1 {
+		t.Fatalf("in shop %d = %v, want only SHP-1's draft in that shop", shop, got)
+	}
+}
+
 // Nothing on the refs → an empty map, not an error.
 func TestOrderDraftByExternalRefs_NothingFoundIsEmpty(t *testing.T) {
 	db := san_testdb.DB(t)
@@ -174,7 +256,8 @@ func TestOrderDraftByExternalRefs_Policy(t *testing.T) {
 	}
 }
 
-// The read is bounded: a shop is required, and at most 50 refs — a form asks for one.
+// The read is bounded: at most 50 refs — a form asks for one, the side panel at most a Shopee page's 40. The shop is
+// optional: 0 asks every shop of the team (the-panel-marks-what-is-already-in-our-system).
 func TestOrderDraftByExternalRefsRequest_IsBounded(t *testing.T) {
 	v, err := protovalidate.New()
 	if err != nil {
@@ -202,10 +285,14 @@ func TestOrderDraftByExternalRefsRequest_IsBounded(t *testing.T) {
 		t.Fatalf("50 refs must pass: %v", err)
 	}
 
+	err = v.Validate(req(0, refs(40)))
+	if err != nil {
+		t.Fatalf("no shop (every shop of the team) must pass: %v", err)
+	}
+
 	for name, bad := range map[string]*sellingv1.OrderDraftByExternalRefsRequest{
 		"51 refs":    req(31, refs(51)),
 		"no refs":    req(31, nil),
-		"no shop":    req(0, refs(1)),
 		"empty ref":  req(31, []string{""}),
 		"repeat ref": req(31, []string{"A", "A"}),
 		"no filter":  {TeamId: 2},

@@ -150,9 +150,7 @@ export function MakePaymentDialog({
                     <CurrencyInput value={amount} onChange={setAmount} disabled={busy} data-testid="record-amount" />
                   </Field.Root>
 
-                  {/* PAID FROM — any active account of yours, not only the operational ones: those
-                      are what a RESTOCK may be paid from (operational-accounts-pay-for-operations),
-                      and settling a debt with another team is not an operation. */}
+                  {/* PAID FROM — any active account of yours, as every Paid from (any-active-account-pays). */}
                   <Field.Root required>
                     <Field.Label>{t("liabilityDetail.recordFromAccount")}</Field.Label>
                     <FinancialAccountSelect

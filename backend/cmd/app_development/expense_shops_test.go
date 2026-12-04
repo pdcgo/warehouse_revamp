@@ -14,11 +14,11 @@ import (
 	expense_v1 "github.com/pdcgo/warehouse_revamp/backend/services/expense_service/expense_v1"
 )
 
-// everyAccountPays answers every account as the team's active operational one: these tests are about the shop.
+// everyAccountPays answers every account as one of the team's active ones: these tests are about the shop.
 type everyAccountPays struct{}
 
 func (everyAccountPays) Account(context.Context, uint64, uint64) (expense_v1.PayingAccount, bool, error) {
-	return expense_v1.PayingAccount{Name: "Scope BCA", Active: true, Operational: true}, true, nil
+	return expense_v1.PayingAccount{Name: "Scope BCA", Active: true}, true, nil
 }
 
 // expense's half of settlement-and-expense-ask-the-shop-first, through NewExpenseShops over selling's REAL

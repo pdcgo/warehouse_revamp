@@ -37,7 +37,7 @@ flowchart LR
 | race (`-tags raceaudit`) | `opname_race_test.go` — eight creates → one count · eight counts of one row → blind + one recount · four finalizes + a cancel → one wins, posted once · a finalize racing eight takes → no deadlock, ledgers equal · an interleave proving the lock both ways. All safe — no audit file |
 | perf (`-tags perfaudit`) | `opname_perf_test.go` — every read ≤ 5 statements, ≤ 6 ms at the background volume; finalize 26/28 statements flat in products, 27 ms at 20 → [OpnameSessionFinalize.md](../../../audits/services/inventory_service/performances/OpnameSessionFinalize.md) (heavy by statement count only) |
 | stories | the 13 opname/layout/pick files, 122 stories green; the finalize story pins the problem/found/move badges and the move card |
-| e2e | `frontend/e2e/opname_sessions.spec.ts` — plan an `all` count (the move refused), staff count blind with reasons, a second person finalizes; racks corrected, lock lifted. Green |
+| e2e | `frontend/e2e/inventory/opname_warehouse_wants_to_run_a_count.spec.ts` — plan an `all` count (the move refused), staff count blind with reasons, a second person finalizes; racks corrected, lock lifted. Green |
 
 ## Choices made in the build, where the decisions are silent
 
@@ -115,7 +115,7 @@ flowchart LR
 | race (`-tags raceaudit`) | `found_request_race_test.go` — `TestRace_FoundRequestApprove_PostsOnce`, `_RacingAWithdraw`, `_RacingTakes`, `_RacingACountPlanAndFinalize` (both orders seen), `TestInterleave_FoundRequest_TheSettleWaitsForAnApproval` → [FoundRequest.md](../../../audits/services/inventory_service/concurrency/FoundRequest.md) |
 | perf (`-tags perfaudit`) | `found_request_perf_test.go` — Create 9 statements / 3 ms; List 6 statements flat at page 20 and 200, ≈ 4 ms; Approve (2 claims + a mint) 26 / 9 ms; Reject 4 / 1 ms → [performances/FoundRequest*.md](../../../audits/services/inventory_service/performances/) |
 | stories | `Pages/Inventory/FoundStock` (11), `Features/Inventory/AdjustStockDialog` (5), `Layouts/Desktop/Sidebar` (5 new: the count, asked again on navigation, none waiting, staff without a number, no selling team), `Pages/Inventory/Racks/RackDetail` (3 new: staff report, the picker offers only what was held here — it replaced *never-stocked refused*, [below](#the-warehouse-picks-only-what-it-has-held--built) — the Owner reports too) |
-| e2e | `frontend/e2e/found_requests.spec.ts` — an Admin reports from the Adjust dialog, nothing posts, the Admin cannot approve (screen and server), another Owner approves, the rack goes 10 → 12 and a batch is minted; staff report from the rack page through the picker (red until the picker was fixed, [below](#the-warehouse-picks-only-what-it-has-held--built)). Green |
+| e2e | `frontend/e2e/inventory/opname_warehouse_wants_to_report_found_outside_a_count.spec.ts` — an Admin reports from the Adjust dialog, nothing posts, the Admin cannot approve (screen and server), another Owner approves, the rack goes 10 → 12 and a batch is minted; staff report from the rack page through the picker (red until the picker was fixed, [below](#the-warehouse-picks-only-what-it-has-held--built)). Green |
 
 ### Choices made in the build, where the decisions are silent
 

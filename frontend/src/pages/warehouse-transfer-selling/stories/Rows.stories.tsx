@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
 import { transferRaisedByForStory } from "../../../../.storybook/warehouseTransferStub";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { SELLING_META, loaded, openedByRoot } from "./kit";
 
 // TRANSFER SELLING — what a DESKTOP row shows, what it opens, and its menu (#208: its ⋯ only; no button). The page's stories are grouped by the part of
@@ -150,5 +150,17 @@ export const OpenedByRootFromOutside: Story = {
     await expect(within(created).getByTestId("root-team-badge")).toHaveTextContent("by Root team");
     await expect(within(canvas.getByTestId("transfers-table")).getAllByTestId("root-team-badge")).toHaveLength(1);
     await expect(within(canvas.getByTestId("transfer-row-602")).queryByTestId("root-team-badge")).toBeNull();
+  },
+};
+
+/**
+ * EDIT COST'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): 601's ⋯ → Edit Cost, then Esc, three times
+ * over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const EditCostGivesTheFocusBack: Story = {
+  name: "Desktop — Edit Cost's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("transfer-row-601"), "transfer-menu-601", "transfer-action-edit-cost-601");
   },
 };

@@ -99,7 +99,8 @@ type FinancialAccountServiceClient interface {
 	FinancialAccountReconcile(context.Context, *connect.Request[v1.FinancialAccountReconcileRequest]) (*connect.Response[v1.FinancialAccountReconcileResponse], error)
 	// Which account a shop withdraws into — its `shop_accounts` row.
 	FinancialAccountShopSet(context.Context, *connect.Request[v1.FinancialAccountShopSetRequest]) (*connect.Response[v1.FinancialAccountShopSetResponse], error)
-	// Marks or unmarks an account as one that pays for operations — `operational_accounts`.
+	// Marks or unmarks an account in `operational_accounts`. Nothing asks the mark since any-active-account-pays — every
+	// active account of the team pays — and no screen calls this; it, the field and the table go in backlog #248.
 	FinancialAccountOperationalSet(context.Context, *connect.Request[v1.FinancialAccountOperationalSetRequest]) (*connect.Response[v1.FinancialAccountOperationalSetResponse], error)
 }
 
@@ -330,7 +331,8 @@ type FinancialAccountServiceHandler interface {
 	FinancialAccountReconcile(context.Context, *connect.Request[v1.FinancialAccountReconcileRequest]) (*connect.Response[v1.FinancialAccountReconcileResponse], error)
 	// Which account a shop withdraws into — its `shop_accounts` row.
 	FinancialAccountShopSet(context.Context, *connect.Request[v1.FinancialAccountShopSetRequest]) (*connect.Response[v1.FinancialAccountShopSetResponse], error)
-	// Marks or unmarks an account as one that pays for operations — `operational_accounts`.
+	// Marks or unmarks an account in `operational_accounts`. Nothing asks the mark since any-active-account-pays — every
+	// active account of the team pays — and no screen calls this; it, the field and the table go in backlog #248.
 	FinancialAccountOperationalSet(context.Context, *connect.Request[v1.FinancialAccountOperationalSetRequest]) (*connect.Response[v1.FinancialAccountOperationalSetResponse], error)
 }
 

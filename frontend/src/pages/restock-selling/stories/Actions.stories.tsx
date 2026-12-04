@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { openRowSheet, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
 import { SELLING_META, closeMenu, loaded, menuOf } from "./kit";
 
@@ -171,5 +171,17 @@ export const OnAPhoneTheDotsOpenASheet: Story = {
     await expect(within(sheet).getByTestId("restock-menu-501-title")).toHaveTextContent("Restock #501");
     await expect(within(sheet).getByTestId("restock-menu-501-rule")).toBeInTheDocument();
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+  },
+};
+
+/**
+ * THE NOTES DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): 501's ⋯ → Catatan, then Esc, three times over
+ * with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const NotesGivesTheFocusBack: Story = {
+  name: "Desktop — the notes dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("restock-row-501"), "restock-menu-501", "restock-action-notes-501");
   },
 };

@@ -245,9 +245,9 @@ sequenceDiagram
     E->>DB: INSERT with account 0 — no cash moved, nothing published
   else every kind a person types
     E->>FA: FinancialAccountByIds(team, the account) — BEFORE any transaction
-    alt absent, archived, or not marked operational
+    alt absent, archived, or unknown
       E-->>UI: FailedPrecondition, naming the account
-    else the team's active operational account
+    else one of the team's active accounts
       E->>DB: INSERT with the account, and add it to its Analytic report row — one transaction
       E->>B: ExpenseCreated — after the commit, event id expense-created and the expense id
       E-->>UI: the expense
@@ -258,10 +258,10 @@ sequenceDiagram
 | | |
 | --- | --- |
 | `finance_account_id` | `uint64.gt = 0` in the proto, re-checked in the handler (InvalidArgument) — a caller that skips the interceptor is not trusted |
-| a refused account | FailedPrecondition, naming it: *"BCA Gaji is not one of the team's active operational accounts — pick another, or ask an admin to mark it operational"*, *"… is archived — …"*, or *"account #N …"* for another team's or an unknown id (never confirms an id) |
+| a refused account | FailedPrecondition, naming it: *"Mandiri Lama is archived — it is not one of the team's active accounts"*, *"Lainnya Toko has no bank named yet — it is …"* for an `unknown` account, or *"account #N …"* for another team's or an unknown id (never confirms an id) |
 | the shop | ADS with shop 0 → InvalidArgument *"an ads expense names its shop"* · any other kind with a shop → *"only an ads expense names a shop"* |
 | the type (#99 P1, 2026-11-20) | `type` is required on every expense a person types (InvalidArgument without one); `expense_types.go`'s fixed table decides the group (stored as `kind` — a kind sent beside it must be the type's group), the direction, the capital flag and the shop rule, read per TYPE: only *Iklan marketplace* names a shop ([expense-types-sit-under-groups](../../business/financial_account/context_decision.md#expense-types-sit-under-groups)) |
-| the account by type | Prive and Setoran modal: any of the team's ACTIVE accounts (the account's capital); every other type, money in included: an active operational one ([the-expense-types-prototype-is-accepted](../../business/financial_account/context_decision.md#the-expense-types-prototype-is-accepted)) |
+| the account by type | one rule for every type since 2026-12-04 — any of the team's ACTIVE accounts, never `unknown`, Prive and Setoran modal and money in alike ([any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays), which amends [the-expense-types-prototype-is-accepted](../../business/financial_account/context_decision.md#the-expense-types-prototype-is-accepted)'s accounts row) |
 | the event | `ExpenseCreated.type` / `ExpenseAdjusted.type` (an adjustment copies its expense's) — the listener posts by it |
 | the shop is the team's | 2026-11-18, [settlement-and-expense-ask-the-shop-first](../../business/shop/context_decision.md#settlement-and-expense-ask-the-shop-first): a non-zero `shop_id` is asked of the shop BEFORE the account and before any transaction — `Shops`, an interface expense owns, answered by the composition root's [expense_shops.go](../../../backend/cmd/app_development/expense_shops.go) with `ShopAccessCheck` over the shop client, under the caller's token. Another team's or an unknown shop → **NotFound** *"shop #N is not one of this team's shops"* (the same words for both), nothing stored — no row, no Analytic figure, no event. A CLOSED shop is taken (an expense is money still running on it). An expense naming no shop asks nothing; who may spend is unchanged |
 | `STOCK_LOSS` | through the API: InvalidArgument *"stock loss is recorded by inventory, not typed"* (a CEL rule on `kind`, enforced by the validation interceptor). Inventory's `expensePoster` calls the handler directly, with no account and no interceptor — stored with account 0 whatever was sent, the account service never asked, nothing published |

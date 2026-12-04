@@ -1019,7 +1019,7 @@ warehouse — reads as a duplicate and is **dropped**. Asked where it is answere
 
 > In chat *(owner, 2026-11-05)* — *"A"*, then *"Sorry B"*, to: must a transfer's shipping be paid from an operational account? **B — no: any active account of the team.**
 
-**The verdict.** A warehouse transfer's `finance_account_id` must be one of the paying selling team's **active** accounts — operational or not. Unlike a restock or an expense ([operational-accounts-pay-for-operations](../financial_account/context_decision.md#operational-accounts-pay-for-operations)), the operational mark is not asked. It completes [a-transfer-names-its-paying-account](#a-transfer-names-its-paying-account), which named the account but not which accounts qualify.
+**The verdict.** A warehouse transfer's `finance_account_id` must be one of the paying selling team's **active** accounts — operational or not. Unlike a restock or an expense ([operational-accounts-pay-for-operations](../financial_account/context_decision.md#superseded-operational-accounts-pay-for-operations)), the operational mark is not asked. It completes [a-transfer-names-its-paying-account](#a-transfer-names-its-paying-account), which named the account but not which accounts qualify.
 
 | | |
 | --- | --- |
@@ -1029,6 +1029,8 @@ warehouse — reads as a duplicate and is **dropped**. Asked where it is answere
 | the pickers | the transfer form and Edit Cost list every active account of the team |
 
 ✅ **Built 2026-11-05** — `WarehouseTransferCreate` / `WarehouseTransferUpdate` through the inventory `PayingAccounts` seam (`accountAnswer.checkActive`, `inventory_v1/paying_accounts.go`); tests `TestWarehouseTransferCreate_RefusesAnAccountThatIsNotActive`, `TestWarehouseTransferUpdate_RefusesAChangedAccountThatIsNotActive`.
+
+🔄 *(2026-12-04)* [any-active-account-pays](../financial_account/context_decision.md#any-active-account-pays) drops the operational mark everywhere — a restock and a Biaya now take any active account too, so this is no longer the exception.
 
 ---
 

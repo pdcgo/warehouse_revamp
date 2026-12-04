@@ -29,7 +29,8 @@ import { ExpensesPage } from "../index";
 //   | RecordADeposit        | a Setoran modal saved: its row with Capital and In, Capital and the month total lower  |
 //   | OnlyMarketplaceAdsNamesAShop | Konten · endorse sits under Iklan and names no shop; Iklan marketplace offers one, |
 //   |                       | optional (since 2026-11-30) — never listed as missing                                 |
-//   | AnOrdinaryCostIsPaidFrom | Listrik: *Paid from*, operational accounts only (no BCA Gaji), no direction mark      |
+//   | AnOrdinaryCostIsPaidFrom | Listrik: *Paid from*, every active account (BCA Gaji too), no capital line; to Prive  |
+//   |                       | and the pick stays — one list for every type (any-active-account-pays)                |
 
 const Routed = routedPage([{ path: "/expenses", element: <ExpensesPage /> }], "/expenses");
 
@@ -189,7 +190,7 @@ export const PriveIsCapital: Story = {
     await expect(screen.getByTestId("expense-capital-line")).toHaveTextContent("the same record as Withdraw Capital");
     await expect(accountLabel()).toHaveTextContent("Taken from");
 
-    // Every active account of the team, not only the operational ones — as Setor / Tarik Modal on the account page.
+    // Every active account of the team — as Setor / Tarik Modal on the account page, and as every other type.
     await userEvent.click(screen.getByTestId("expense-paid-from"));
     const gaji = await screen.findByTestId("expense-paid-from-option-1302");
     await waitFor(() => expect(gaji).toBeVisible());
@@ -247,7 +248,9 @@ export const OnlyMarketplaceAdsNamesAShop: Story = {
   },
 };
 
-// AN ORDINARY COST — *Paid from*, among the operational accounts only (BCA Gaji is not one), no capital line.
+// AN ORDINARY COST — *Paid from*, among EVERY active account (any-active-account-pays): BCA Gaji, which nobody marked, is
+// offered beside BCA Operasional and picked; no capital line. Moving to Prive keeps the pick — every type picks from the
+// same list now, so nothing is dropped.
 export const AnOrdinaryCostIsPaidFrom: Story = {
   name: "An ordinary cost · paid from",
   play: async ({ canvasElement }) => {
@@ -259,8 +262,14 @@ export const AnOrdinaryCostIsPaidFrom: Story = {
     await expect(accountLabel()).toHaveTextContent("Paid from");
 
     await userEvent.click(screen.getByTestId("expense-paid-from"));
-    const bca = await screen.findByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`);
-    await waitFor(() => expect(bca).toBeVisible());
-    await expect(screen.queryByTestId("expense-paid-from-option-1302")).toBeNull();
+    const gaji = await screen.findByTestId("expense-paid-from-option-1302");
+    await waitFor(() => expect(gaji).toBeVisible());
+    await expect(screen.getByTestId(`expense-paid-from-option-${BCA_OPERASIONAL}`)).toBeVisible();
+    await userEvent.click(gaji);
+    await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji"));
+
+    await pickType("prive");
+    await expect(accountLabel()).toHaveTextContent("Taken from");
+    await expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("BCA Gaji");
   },
 };

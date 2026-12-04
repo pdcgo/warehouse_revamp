@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
-import { openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { storedRestockForStory } from "../../../features/restock/storyRestock";
 import { RestockRequestStatus } from "../../../gen/warehouse/inventory/v1/restock_request_pb";
@@ -219,5 +219,17 @@ export const PhoneButtonAndSheet: Story = {
     await pickRowMenuItem(sheet, "restock-action-accept-501");
     await expect(await canvas.findByTestId("at-restock-accept")).toBeInTheDocument();
     await expect(canvas.queryByTestId("at-restock-detail")).toBeNull();
+  },
+};
+
+/**
+ * SET ARRIVED'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): 501's ⋯ → Set Arrived, then Esc, three
+ * times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const SetArrivedGivesTheFocusBack: Story = {
+  name: "Desktop — Set Arrived's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("restock-row-501"), "restock-row-menu-501", "restock-action-sign-501-menu");
   },
 };

@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "PDC Developer Extension",
+  "short_name": "PDC Dev",
+  "description": "Developer tools for warehouse_revamp — push a test draft order into a local or dev server.",
+  "version": "0.1.0",
+  "action": {
+    "default_title": "PDC Developer Extension",
+    "default_popup": "index.html"
+  },
+  "permissions": ["storage"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"]
+}

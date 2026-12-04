@@ -128,11 +128,6 @@ export function FinancialAccountDetailPage() {
             </Heading>
             <ProviderBadge provider={account.provider} />
             {archived && <Badge colorPalette="gray">{t("financialAccounts.archived")}</Badge>}
-            {account.operational && (
-              <Badge colorPalette="brand" variant="outline">
-                {t("financialAccounts.operational")}
-              </Badge>
-            )}
           </HStack>
           <Text fontSize="sm" color="fg.muted" data-testid="account-identity">
             {[t(TYPE_KEY[account.type]!), account.accountNumber, account.holderName].filter(Boolean).join(" · ")}

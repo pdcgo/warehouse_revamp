@@ -24,7 +24,7 @@ go run ./tools/san user reset-password --username ani
 | **the fixtures** | [`seed`](#seed) · [`db`](#db) · [`region`](#region) | dev data, the test database, reference data |
 | **operations** | [`user reset-password`](#user-reset-password) · [`user root add` / `remove`](#user-root-add--remove) · [`product recompose-codes`](#product-recompose-codes) · [`expense import-capital`](#expense-import-capital) · [`shop grant-current-cs`](#shop-grant-current-cs) | acts on real data, through the real services |
 | **the workspace** | [`remote`](#remote) · [`remote mcp`](#remote-mcp) · [`remote refresh-token`](#remote-refresh-token) | serve this checkout to a coding agent |
-| **the local stack** | [`dev setup`](#dev-setup) · [`dev run`](#dev-run) | make a checkout runnable, then run the containers, the API and the UI in one terminal |
+| **the local stack** | [`dev setup`](#dev-setup) · [`dev run`](#dev-run) · [`extension build`](#extension-build) | make a checkout runnable, then run the containers, the API and the UI in one terminal; build the Chrome extensions |
 | **the tests** | [`test measure`](#test-measure) · [`test affected`](#test-affected) · [`test smoke`](#test-smoke) · [`test full`](#test-full) · [`test accept-run`](#test-accept-run) · [`test report` · `test slice`](#test-report--test-slice) | measured testing: measure the change against the last green full run, run what it reaches, run the full suites only when due |
 | **the deployment** | [`deploy`](#deploy) · [`pipeline run`](#pipeline-run) | ship one service to Cloud Run — built by Cloud Build, never migrated · run a pipeline file, e.g. the local stable build |
 
@@ -88,6 +88,7 @@ Outside a checkout it says so, rather than quietly looking in the wrong place.
 | [`region`](#region) | Build region_service's reference data and the seed migration generated from it; load a test database's fixture in its place |
 | [`dev setup`](#dev-setup) | Make a checkout runnable: submodules, containers, every migration, the dev logins, the warehouse fees, categories, regions, `npm install`. Safe to re-run |
 | [`dev run`](#dev-run) | Start the containers, the API and the UI in one terminal — Ctrl-C stops all of it |
+| [`extension build`](#extension-build) | Build the repo's Chrome extensions — `dev_extension` (the PDC Developer Extension, `typescripts/dev_extension` → its `dist/`) and `san_warehouse_extension` (San Warehouse Extension, `frontend/`'s second build → `build/extension/san_warehouse_extension/`); no name builds both. `npm install` first when needed (in `frontend/` only when `node_modules` is missing), pack each as `build/extension/<name>.zip`, and print both |
 | [`test measure`](#test-measure) | Fingerprint the source files against the last green full run (`e2e_report/last_green.json`): the areas changed, their risk, whether the full run is **due** or **overdue**, and the one-line ask |
 | [`test affected`](#test-affected) | The e2e specs that call a changed RPC, open a changed page or use a changed component, and the smoke set. `--run` runs them |
 | [`test smoke`](#test-smoke) | Run the smoke set — five key flows from `frontend/e2e/smoke.txt`, under 5 minutes. `--dry-run` checks every entry still names one test. With `development.yaml` `type: ssh` it runs wholly on another PC ([`test` on another PC](#test-on-another-pc)) |
@@ -115,7 +116,7 @@ Outside a checkout it says so, rather than quietly looking in the wrong place.
 | [`remote exec`](#remote-exec) | The client: run one command on a `remote` server and stream its output |
 | [`remote get` · `remote put`](#remote-get--remote-put) | The client: move a file to or from the server, byte for byte |
 | [`deploy`](#deploy) | Build one service with Cloud Build and deploy it to Cloud Run — today `shipment_service`. Never migrates |
-| [`pipeline run`](#pipeline-run) | Run one pipeline file (san_ops_pipeline): its jobs one at a time, a log per job in `.san_ops_pipeline_cache/`, exit 1 when a job fails. `pipeline/stable.yaml` builds and starts the [stable exe](#the-stable-build--pipelinestableyaml) — `bin/stable/app_development.exe` with the screens inside, from a commit, on its own port, database and events project; never migrates |
+| [`pipeline run`](#pipeline-run) | Run one pipeline file (san_ops_pipeline): its jobs one at a time, a log per job in `.san_ops_pipeline_cache/`, exit 1 when a job fails. `pipeline/stable.yaml` builds and starts the [stable exe](#the-stable-build--pipelinestableyaml) — `build/staging/bin/app_development.exe` with the screens inside, from a commit, on its own port, database and events project; never migrates |
 
 *(Every new one is added to this table — see [Adding a command](#adding-a-command).)*
 
@@ -1669,7 +1670,7 @@ type and role). **50 screens in all** (`--dry-run` lists them):
 | role | screens |
 | --- | --- |
 | seller (the selling team's owner) | `home` · `products` · `product-detail` · `orders` · `order-detail` (save: a note, OrderNoteCreate) · `order-drafts` · `restock-selling` · `restock-selling-detail` · `suppliers` · `supplier-detail` · `shops` · `financial-accounts` · `financial-account-detail` · `expenses` · `settlement` · `settlement-report` · `settlement-imports` · `analytic` (opened on a report — orders created, by shop, 7 days: the bare `/analytic` asks nothing until a metric is picked) · `users` · `user-detail` · `transfers-selling` · `custom-shipments-selling` |
-| the warehouse crew (staff) | `warehouse-orders` (the order queue) · `warehouse-order` (one order's pick page; save: the order's next step, OrderStatusChange) |
+| the warehouse crew (staff) | `warehouse-orders` (the order queue) · `warehouse-order` (one order's pick page, `pages/warehouse-order-pick`; no save — the seeded order is placed, which the pick page lists left out; its next step is the list row's) |
 | the warehouse owner | `restock-warehouse` · `restock-warehouse-detail` · `restock-accept` · `racks` · `batches` · `batch-detail` · `warehouse-products` (`/products`, its warehouse branch) · `warehouse-product` · `opname-sessions` · `opname-session-detail` · `found-stock` · `returns` · `statement` · `liability-list` |
 | root | `teams` · `inventory` (`?warehouse=` the audit's) |
 
@@ -3879,6 +3880,71 @@ the probe. Run it locally with `go run ./backend/cmd/shipment_service` (`:8090`,
 
 ---
 
+## `extension build`
+
+Build the repo's **Chrome extensions**, each into its folder and its one zip under `build/extension/`:
+
+| name | the extension | its project | the folder to load unpacked | its zip |
+| --- | --- | --- | --- | --- |
+| `dev_extension` | **PDC Developer Extension** — developer tools ([its README](../../typescripts/dev_extension/README.md); [the-developer-extension-pushes-test-drafts](../technical/development/workflow_decision.md#the-developer-extension-pushes-test-drafts)) | `typescripts/dev_extension` | `typescripts/dev_extension/dist` | `build/extension/dev_extension.zip` |
+| `san_warehouse_extension` | **San Warehouse Extension** — helps Customer Service; a second build of the web app's project ([the-san-warehouse-extension-is-a-second-build-of-the-frontend](../technical/frontend/san_warehouse_extension_decision.md#the-san-warehouse-extension-is-a-second-build-of-the-frontend)) | `frontend/` (`vite.extension.config.ts`) | `build/extension/san_warehouse_extension` | `build/extension/san_warehouse_extension.zip` |
+
+```sh
+go run ./tools/san extension build                           # both, dev_extension first — stops at the first that fails
+go run ./tools/san extension build dev_extension             # the PDC Developer Extension only
+go run ./tools/san extension build san_warehouse_extension   # San Warehouse Extension only (about a minute: the typecheck is the frontend's whole)
+go run ./tools/san extension build --install [name]          # npm install even when the packages look up to date
+go run ./tools/san extension build san_warehouse_extension --api http://localhost:8095   # against another server (here staging)
+go run ./tools/san extension build san_warehouse_extension --api https://api.example --web https://app.example
+```
+
+```
+── San Warehouse Extension (san_warehouse_extension)
+→ node node_modules/typescript/bin/tsc --noEmit
+API: http://localhost:8080 (the dev API) · Open the draft: http://localhost:5174 (the dev web app)
+→ node node_modules/vite/bin/vite.js build --config vite.extension.config.ts
+…
+✓ built:  D:\pdcgo\warehouse_revamp\build\extension\san_warehouse_extension
+✓ packed: D:\pdcgo\warehouse_revamp\build\extension\san_warehouse_extension.zip
+  first time: chrome://extensions → Developer mode → Load unpacked → the san_warehouse_extension folder
+  after that: press the extension's reload button on chrome://extensions
+  another PC: unzip the zip into a folder and Load unpacked that folder (Chrome loads a folder, not a zip)
+```
+
+`dev_extension` prints the same under `── PDC Developer Extension (dev_extension)`, with `→ npm run build` and its
+`dist` folder.
+
+| Step | |
+| --- | --- |
+| the name | none builds both — `dev_extension`, then `san_warehouse_extension` — and stops at the first that fails; one name builds that one alone; any other name (or two) is refused, naming the two. Each build starts with a `── <title> (<name>)` line |
+| `npm install` — dev_extension | only when `node_modules` is missing, or `package.json` / `package-lock.json` is newer than the last install (npm's `node_modules/.package-lock.json`) — or with `--install` |
+| `npm run build` — dev_extension | `tsc --noEmit && vite build` into `typescripts/dev_extension/dist`. The extension imports the web app's generated API code (`frontend/src/gen`), so a changed `.proto` needs `cd proto && buf generate` first |
+| `npm install` — san_warehouse_extension | in `frontend/` **only when `frontend/node_modules` is missing** — or with `--install`. Never because a package file is newer than the last install: `frontend/node_modules` is shared by the dev server, every builder's checks and the tester's runs, and an install rewriting it under them breaks those runs. A stale tree is brought up to date on purpose — [`dev setup`](#dev-setup) or `--install` |
+| typecheck — san_warehouse_extension | `node node_modules/typescript/bin/tsc --noEmit` in `frontend/` — the frontend's own `npm run typecheck`, since the extension's code is `frontend/src/extension/`. A TypeScript error anywhere in `frontend/src` stops the build before vite runs |
+| vite — san_warehouse_extension | `node node_modules/vite/bin/vite.js build --config vite.extension.config.ts` in `frontend/` (through node: a terminal tool refuses `npx vite build -c …` as a watch-like process) into `build/extension/san_warehouse_extension/`; the web app's `vite.config.ts` and `frontend/dist` are untouched |
+| `--api` / `--web` — san_warehouse_extension | which server the built extension talks to. **None: the dev API** `http://localhost:8080`, and *Open the draft* opens the dev web app `http://localhost:5174` (owner: the default stays the dev API; `--api` picks another). `--api <address>` builds it against that API, and the draft link follows it unless `--web <address>` names the web app (a server that serves both, as the staging exe on `:8095` does, needs only `--api`). They ride into the vite build as `VITE_API_URL` / `VITE_WEB_URL` (the step line shows them), and a NON-local API's origin joins the manifest's `host_permissions` so the panel reaches it without CORS. The line `API: … · Open the draft: …` says which servers a build has. Refused with `dev_extension` alone (it sets its API in its own popup); with no name they reach San Warehouse Extension only |
+| pack | the folder's contents into the extension's zip at the repo root — `manifest.json` at the zip's top, so the unzipped folder loads as it is. **One copy** per extension, replaced on every build (written beside it and renamed over it, so a failed pack keeps the last good zip); `build/` is gitignored. Chrome loads a FOLDER: the zip is for another PC — unzip, then *Load unpacked* |
+
+A **machine** command ([Two shapes](#two-shapes-and-which-rules-apply)): it never asks which database, and `--dsn`
+means nothing to it.
+
+### Errors you should expect
+
+A build's error starts with its name (`dev_extension: …`, `san_warehouse_extension: …`).
+
+| Message | Meaning |
+| --- | --- |
+| `unknown extension "…" — the names are dev_extension and san_warehouse_extension` | a name the command does not know; `extension build takes one name at most` — two names given (none builds both) |
+| `typescripts/dev_extension has no package.json` | the checkout is incomplete, or `san` is run from another repo |
+| `frontend has no vite.extension.config.ts` | the checkout predates San Warehouse Extension, or is incomplete |
+| `npm install: … — is Node installed?` | `npm` is not on PATH, or the registry was unreachable |
+| `npm run build: … — the typecheck or the bundle failed` | dev_extension: a TypeScript error or a missing import; the output above names the file and line |
+| `typecheck: … — a TypeScript error in frontend/src` | san_warehouse_extension: the frontend's typecheck failed — in the extension's own code or in any web-app file (they share `src/`); the output above names the file and line |
+| `vite build: … — the bundle failed` | san_warehouse_extension: vite could not bundle a page; its output is above |
+| `--api and --web build San Warehouse Extension only` | `--api` / `--web` given with `dev_extension` alone — that one sets its API in its own popup |
+| `--api "…": want an http(s) address with a host` | the address has no `http://` / `https://` or no host (`localhost:8095` → `http://localhost:8095`); the same for `--web` |
+| `packing build/extension/<name>.zip: … has no manifest.json` | the build wrote no `manifest.json` (dev_extension's comes from its `public/manifest.json`, San Warehouse Extension's from `frontend/extension/public/manifest.json`); the last zip is kept |
+
 ## `pipeline run`
 
 Run **one pipeline file** — our own CI/CD, [san_ops_pipeline](../../backend/pkgs/san_ops_pipeline/)
@@ -3929,7 +3995,7 @@ sequenceDiagram
 
 ### The stable build — `pipeline/stable.yaml`
 
-One `app_development.exe` in `bin/stable/` with the frontend's production build **inside it**, serving the API, `/mcp`,
+One `app_development.exe` in `build/staging/bin/` with the frontend's production build **inside it**, serving the API, `/mcp`,
 the documents and the screens on its **own port** beside the dev server
 ([a-stable-build-is-app-development-exe-in-bin](../technical/development/workflow_decision.md#a-stable-build-is-app-development-exe-in-bin)).
 It is built from a **commit** exported out of git — `HEAD` by default, never the working tree's edits — and rebuilt
@@ -3942,12 +4008,12 @@ STABLE_COMMIT=<sha> go run ./tools/san pipeline run ./pipeline/stable.yaml    # 
 
 | job | what it does |
 | --- | --- |
-| `export` | resolves the settings below into `bin/stable/run_settings.sh`; refuses a commit without `backend/cmd/app_development/stable/` (one that predates the stable build); empties `bin/stable/.build/` — any `node_modules` junction first — and `git archive`s the commit into `bin/stable/.build/<sha>/`, then fills every `.gitmodules` folder from its own repo at the gitlink that commit records (the archive leaves them empty) |
+| `export` | resolves the settings below into `build/staging/bin/run_settings.sh`; refuses a commit without `backend/cmd/app_development/stable/` (one that predates the stable build); empties `build/staging/bin/.build/` — any `node_modules` junction first — and `git archive`s the commit into `build/staging/bin/.build/<sha>/`, then fills every `.gitmodules` folder from its own repo at the gitlink that commit records (the archive leaves them empty) |
 | `preflight` | read-only, through `docker exec … psql` on the compose Postgres: the database must exist and hold every migration file the **commit** carries (each service's `<service>_version`). Otherwise it stops — before anything is swapped — and prints the commands below |
 | `frontend` | `node_modules` = a junction to the live `frontend/node_modules` when the commit's `package-lock.json` is the live one, else `npm ci`; `npm run build` with `VITE_API_URL=same-origin` (the screens call the server that loaded them); the junction is taken away; `dist/` is copied into the export's `backend/cmd/app_development/stable/web/` |
-| `build` | from the export's root: `go build -tags stable -trimpath -ldflags "-X …/stable.Commit=<sha>" -o bin/stable/app_development.new.exe ./backend/cmd/app_development`, and the commit's own `san.exe` |
+| `build` | from the export's root: `go build -tags stable -trimpath -ldflags "-X …/stable.Commit=<sha>" -o build/staging/bin/app_development.new.exe ./backend/cmd/app_development`, and the commit's own `san.exe` |
 | `events` | `san pubsub ensure --project warehouse-stable --emulator --push-base-url http://host.docker.internal:8095` — its own topics and push subscriptions; idempotent, not a migration |
-| `swap` | writes `bin/stable/config.yaml`, the exe's settings ([`pipeline/stable/write_config.sh`](../../pipeline/stable/write_config.sh), below), then [`pipeline/stable/swap.ps1`](../../pipeline/stable/swap.ps1): refuses when another program holds the port; stops the running stable exe — **only** the process whose image is `bin\stable\app_development.exe`, by `app.pid` and then by that path; moves it (and its `COMMIT`) into `bin/stable/prev/`; puts the new one in place; writes `start.cmd`, which **sets nothing**, and removes a `stable.env` an older run left; starts it **detached** through `start.cmd` |
+| `swap` | writes `build/staging/bin/config.yaml`, the exe's settings ([`pipeline/stable/write_config.sh`](../../pipeline/stable/write_config.sh), below), then [`pipeline/stable/swap.ps1`](../../pipeline/stable/swap.ps1): refuses when another program holds the port; stops the running stable exe — **only** the process whose image is `build\staging\bin\app_development.exe`, by `app.pid` and then by that path; moves it (and its `COMMIT`) into `build/staging/bin/prev/`; puts the new one in place; writes `start.cmd`, which **sets nothing**, and removes a `stable.env` an older run left; starts it **detached** through `start.cmd` |
 | `health` | waits for `GET /healthz` to answer `{"commit":"<sha>"}` and prints the URL — or the end of `app.log` |
 
 **Settings** — each can be set by the caller:
@@ -3959,7 +4025,7 @@ STABLE_COMMIT=<sha> go run ./tools/san pipeline run ./pipeline/stable.yaml    # 
 | `STABLE_DATABASE` | `warehouse_stable` | on the docker-compose Postgres (`POSTGRES_HOST`/`PORT`/`USER`/`PASSWORD`, san's defaults); `postgres` and `warehouse_test*` are refused |
 | `STABLE_PUBSUB_PROJECT` | `warehouse-stable` | its own emulator project, pushing to its own port: no dev event reaches it, none of its reaches the dev server |
 
-**Its settings are `bin/stable/config.yaml`, not environment variables**
+**Its settings are `build/staging/bin/config.yaml`, not environment variables**
 ([🔄 2026-11-30](../technical/development/workflow_decision.md#a-stable-build-is-app-development-exe-in-bin)). The swap
 step writes it on every run ([`pipeline/stable/write_config.sh`](../../pipeline/stable/write_config.sh) — each value a
 single-quoted YAML scalar, so a password holding `#`, `:`, `'` or `\` reads back as given). The stable exe
@@ -3974,7 +4040,7 @@ tags of [`Config`](../../backend/cmd/app_development/config.go):
 | `allowed_origins` | `[http://localhost:8095]` | a list |
 | `internal_base_url` · `public_url` · `app_url` | `http://localhost:8095` | |
 | `document_base_url` | `http://localhost:8095/local-storage` | |
-| `document_storage_dir` | `…\bin\stable\data\documents` | a full Windows path |
+| `document_storage_dir` | `…\build\staging\bin\data\documents` | a full Windows path |
 | `pubsub_project` | `warehouse-stable` | |
 | `pubsub_emulator_host` | `localhost:8085` | the pipeline's `PUBSUB_EMULATOR_HOST`, else the emulator's port. Handed to the Pub/Sub client as its connection, so a shell's `PUBSUB_EMULATOR_HOST` changes nothing |
 | `redis_addr` | empty | the in-process cache, so no keyspace is shared with dev |
@@ -4000,17 +4066,17 @@ Its first data is the dev fixtures, seeded once — never a copy of the dev data
 migration's dev password; `seed root --password <yours> --dsn …` sets another. After a commit that adds a migration, the
 preflight stops with `go run ./tools/san migrate up-all --dsn …` to run first.
 
-**What it leaves in `bin/stable/`** (gitignored): `app_development.exe` running detached (it outlives the pipeline run
+**What it leaves in `build/staging/bin/`** (gitignored): `app_development.exe` running detached (it outlives the pipeline run
 — a step's own processes are stopped when the step ends, so the launcher is started through WMI, outside them),
 `COMMIT`, `app.pid`, `app.log` (appended, a `---- <time> start commit <sha>` line per start), `config.yaml` +
 `start.cmd`, `data/documents/`, `prev/` (the exe it replaced, with its `COMMIT`) and `.build/<sha>/` (the export).
 
-- **Stop it:** `taskkill /PID <the number in bin\stable\app.pid> /F`.
-- **Roll back:** stop it, `move /Y bin\stable\prev\app_development.exe bin\stable\app_development.exe`, then
-  `bin\stable\start.cmd` (it runs in that window). The exe in `prev\` reads the same `config.yaml`; one built before
+- **Stop it:** `taskkill /PID <the number in build\staging\bin\app.pid> /F`.
+- **Roll back:** stop it, `move /Y build\staging\bin\prev\app_development.exe build\staging\bin\app_development.exe`, then
+  `build\staging\bin\start.cmd` (it runs in that window). The exe in `prev\` reads the same `config.yaml`; one built before
   2026-11-30 reads it too, as the `./config.yaml` of the folder `start.cmd` moves into — but lets that window's
   environment override it, as it always did.
-- **Start it by hand:** `bin\stable\start.cmd`. It sets no variable, and `setlocal` keeps its `cd` inside it, so the
+- **Start it by hand:** `build\staging\bin\start.cmd`. It sets no variable, and `setlocal` keeps its `cd` inside it, so the
   window is left as it was: a `san dev run` there afterwards is the dev server on `:8080` and the dev database. (Before
   2026-11-30 its `set` lines stayed in the window, and the next `san dev run` came up on `:8095` against
   `warehouse_stable`.)

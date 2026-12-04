@@ -13,6 +13,8 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_grpc"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
+	app_service "github.com/pdcgo/warehouse_revamp/backend/services/app_service"
+	app_v1 "github.com/pdcgo/warehouse_revamp/backend/services/app_service/app_v1"
 	category_service "github.com/pdcgo/warehouse_revamp/backend/services/category_service"
 	category_v1 "github.com/pdcgo/warehouse_revamp/backend/services/category_service/category_v1"
 	document_service "github.com/pdcgo/warehouse_revamp/backend/services/document_service"
@@ -74,6 +76,7 @@ func NewServeMux(
 	accountService *financial_account_v1.Service,
 	supplierService *supplier_v1.Service,
 	warehouseService *warehouse_v1.Service,
+	appService *app_v1.Service,
 	agentService *user_v1.AgentService,
 	agentStore *agent_credentials.Store,
 	agents *AgentEndpoints,
@@ -140,6 +143,7 @@ func NewServeMux(
 		financial_account_service.NewRegister(mux, accountService, opts),
 		supplier_service.NewRegister(mux, supplierService, opts),
 		warehouse_service.NewRegister(mux, warehouseService, opts),
+		app_service.NewRegister(mux, appService, opts),
 	)
 
 	// The AI agents' doors (our-server-hosts-the-mcp): the OAuth that connects one, and /mcp. Plain HTTP — an agent

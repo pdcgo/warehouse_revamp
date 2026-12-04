@@ -443,6 +443,8 @@ flowchart LR
 | *Restock Cancel* carries | the account · the amount · **money returned**, yes or no |
 | the Cancel RPC | asks *did the money come back?* |
 
+🔄 *(2026-12-04)* **Amended by [any-active-account-pays](../financial_account/context_decision.md#any-active-account-pays)**: the paying account is one of the team's **active** accounts — the operational mark is dropped.
+
 ## lost-is-set-only-before-the-box-arrives
 
 > Owner, in chat *(2026-10-09)*: *"q5b,c,e follow your recomendation"*. It answers [restock_clarify Q5b](./restock_clarify.md#question)
@@ -1679,6 +1681,10 @@ flowchart LR
 **The verdict.** With no operational account the restock form's account box **helps the owner and admin to Financial Accounts**, and says which of the two is missing: *no account yet — create one and mark it operational*, or *no account marked operational — mark one*. **CS gets no link**: the box says to ask the owner or admin. ⛔ Not built — backlog #144.
 
 ✅ Built 2026-11-27 (#144) — with nothing for *Dibayar dari* to pick, the box says *Belum ada akun operasional* and under it: the owner and admin (`canMoveAccountMoney`) *Belum ada akun — buat satu dan tandai sebagai operasional.* or *Belum ada akun yang ditandai operasional — tandai satu.* with *Buka Akun Keuangan* ↗ (a new tab); CS *Minta owner atau admin Anda menyiapkan akun operasional.*, no link. Which of the two is missing is a second read of every account, asked only for the owner and admin and only while nothing can be picked; back on the form both read again. `pages/restock-form/components/AccountHelp.tsx`, `components/pickers/FinancialAccountSelect.tsx` (`emptyText`, `rereadOnReturn`); stories *Account · …* in `pages/restock-form/stories/Helpers.stories.tsx`.
+
+🔄 *(2026-12-04)* **Amended by [any-active-account-pays](../financial_account/context_decision.md#any-active-account-pays)**: with the mark dropped only one case is left — *no account yet, create one* (owner and admin), CS told to ask them; the *no account marked operational — mark one* case goes.
+
+✅ **Built 2026-12-04 (#247)** — the 🔄 above: one case left. With nothing for *Dibayar dari* to pick, the box says *Belum ada akun* and under it the owner and admin *Belum ada akun — buat satu.* with *Buka Akun Keuangan* ↗, CS *Minta owner atau admin Anda menyiapkan akun.*, no link; *Belum ada akun yang ditandai operasional — tandai satu.* and its second read are gone — the picker's own read of every active account is the whole answer (`data-case="unmarked"` removed). `pages/restock-form/components/AccountHelp.tsx`; stories *Account · …* in `pages/restock-form/stories/Helpers.stories.tsx` (*none marked → every account offered* replaces the two *mark one*).
 
 ---
 

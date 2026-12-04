@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { FoundRequestsPage } from "../index";
@@ -163,5 +163,17 @@ export const PhoneButtonAndSheet: Story = {
     await expect(dialog).toHaveTextContent("Reject Found Stock #301");
     await expect(screen.queryByTestId("found-detail")).toBeNull();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+  },
+};
+
+/**
+ * REJECT'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): 301's ⋯ → Reject, then Esc, three times over
+ * with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const RejectGivesTheFocusBack: Story = {
+  name: "Desktop — Reject's confirm gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("found-request-301"), "found-request-row-menu-301", "found-request-reject-301");
   },
 };

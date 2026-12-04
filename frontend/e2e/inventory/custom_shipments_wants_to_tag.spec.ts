@@ -789,16 +789,16 @@ test.describe("custom shipment tags", () => {
       await expect(backdrop(page)).toHaveCount(0);
       await expect(row.getByTestId("custom-shipment-status-requested")).toBeVisible();
 
-      // Ubah Tag: a dialog (role dialog, modal, titled Tag · #<id>, over a backdrop) — centred across the screen, near its
-      // top, of the confirm's very width and top: placed by the screen, never hung under the row's Tag cell (which keeps
-      // its anchor box).
+      // Ubah Tag: a dialog (role dialog, modal, titled Tag · #<id>, over a backdrop) — centred across the screen AND up and
+      // down since hfrada's a-dialog-opens-in-the-middle (#238b — the title's "near the top" predates it), of the confirm's
+      // very width and middle: placed by the screen, never hung under the row's Tag cell (which keeps its anchor box).
       const popover = await openRowTags(page, id);
       const viewport = page.viewportSize()!;
       const at = await settledBox(popover);
       expect(Math.abs(at.x + at.width / 2 - viewport.width / 2), `dialog ${JSON.stringify(at)} centred across ${viewport.width}`).toBeLessThanOrEqual(2);
       expect(Math.abs(at.width - confirmBox.width), `dialog ${JSON.stringify(at)} vs confirm ${JSON.stringify(confirmBox)}`).toBeLessThanOrEqual(2);
-      expect(Math.abs(at.y - confirmBox.y), `dialog ${JSON.stringify(at)} vs confirm ${JSON.stringify(confirmBox)}`).toBeLessThanOrEqual(2);
-      expect(at.y, `dialog ${JSON.stringify(at)} near the top of ${viewport.height}`).toBeLessThan(viewport.height / 4);
+      expect(Math.abs(at.y + at.height / 2 - (confirmBox.y + confirmBox.height / 2)), `dialog ${JSON.stringify(at)} vs confirm ${JSON.stringify(confirmBox)}`).toBeLessThanOrEqual(2);
+      expect(Math.abs(at.y + at.height / 2 - viewport.height / 2), `dialog ${JSON.stringify(at)} in the middle of ${viewport.height}`).toBeLessThanOrEqual(4);
       await expect(row.getByTestId(`custom-shipment-list-tag-anchor-${id}`)).toBeAttached();
       await expect(popover.getByTestId(`custom-shipment-list-tag-close-${id}`)).toBeVisible();
       await expect(popover.getByTestId(`custom-shipment-list-tag-done-${id}`)).toHaveText(/^(Done|Selesai)$/);

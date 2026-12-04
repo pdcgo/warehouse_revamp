@@ -9,7 +9,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
 import { At, SHOP_DETAIL_META, asMelatiOwner, loaded } from "./kit";
 
-// SHOP DETAIL — Aktivitas Toko (the-shop-page-has-the-order-pages-section-nav): under Akun Penarikan, a row per page that
+// SHOP DETAIL — Aktivitas Toko (the-shop-page-has-the-order-pages-section-nav): under Akun Toko, a row per page that
 // already narrows to one shop — Pesanan, Entri Toko, Impor Laporan — each opening it with `?shop=<id>`; a row only where
 // the person's MENU offers that page (nav.ts), no card and no nav item when it offers none; a closed shop keeps it. The
 // page's stories are grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen);

@@ -11,7 +11,7 @@ import type { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketpl
 import { AccountLinks } from "../../../features/financialAccount/AccountLinks";
 import { FormDialog } from "../../../features/financialAccount/FormDialog";
 import { useAccountOfShop, useShopSet } from "../../../features/financialAccount/queries";
-import { accountName } from "../../../features/financialAccount/vocab";
+import { ShopAccountLine } from "../../../features/financialAccount/ShopAccountLine";
 
 // The shops that WITHDRAW INTO this account — their `shop_accounts` rows
 // (a-shop-names-the-account-it-withdraws-into).
@@ -87,7 +87,7 @@ export function ShopLinks({
           {/* TWO, THEN +N — the accounts list's rule by its own component (the-linked-column-shows-three-then-more), at two:
               three names do not fit a fifth of a row on one line, and a second line would stretch the cards beside it. */}
           <Box mt="1.5">
-            <AccountLinks account={account} shopOf={shopOf} withOperational={false} shown={2} />
+            <AccountLinks account={account} shopOf={shopOf} shown={2} />
           </Box>
           <Text fontSize="xs" color="fg.muted" mt="1" data-testid="account-shops-count">
             {t("financialAccounts.shops.count", { count: account.shopIds.length })}
@@ -157,14 +157,9 @@ function ShopSetDialog({
         <ShopSelect teamId={teamId} value={shopId} onChange={setShopId} placeholder={t("financialAccounts.shops.shopPlaceholder")} />
       </Field.Root>
 
+      {/* The line both doors to the link share (ShopAccountLine) — first link, a move off the old account, or already. */}
       {shopId > 0n && current.isSuccess && (
-        <Text fontSize="sm" color={already ? "fg.muted" : current.data ? "fg.warning" : "fg.muted"} data-testid="shop-set-current">
-          {already
-            ? t("financialAccounts.shops.already", { shop: shopName(shopId) })
-            : current.data
-              ? t("financialAccounts.shops.moves", { shop: shopName(shopId), from: accountName(current.data, nameOf), to: account.name })
-              : t("financialAccounts.shops.first", { shop: shopName(shopId) })}
-        </Text>
+        <ShopAccountLine shop={shopName(shopId)} current={current.data} to={account} nameOf={nameOf} testId="shop-set-current" />
       )}
     </FormDialog>
   );

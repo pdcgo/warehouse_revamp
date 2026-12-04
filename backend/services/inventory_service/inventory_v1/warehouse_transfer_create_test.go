@@ -148,8 +148,8 @@ func TestWarehouseTransferCreate_RefusesTheShapeRules(t *testing.T) {
 }
 
 // The account paying the shipping must be one of Melati's ACTIVE accounts (a-transfer-names-its-paying-account,
-// a-transfers-shipping-is-paid-from-any-active-account): an archived one, and another team's, which reads as one that
-// never existed, are FailedPrecondition naming it —
+// a-transfers-shipping-is-paid-from-any-active-account, any-active-account-pays): an archived one, an `unknown` one, and
+// another team's, which reads as one that never existed, are FailedPrecondition naming it —
 // and nothing is written: no transfer, no out-leg, nothing published. A transfer with no cost names no account and
 // asks nothing.
 func TestWarehouseTransferCreate_RefusesAnAccountThatIsNotActive(t *testing.T) {
@@ -171,6 +171,7 @@ func TestWarehouseTransferCreate_RefusesAnAccountThatIsNotActive(t *testing.T) {
 		names   string
 	}{
 		{accountArchived, "Mandiri Lama"},
+		{accountUnknown, "Lainnya Melati has no bank named yet"},
 		{accountOtherTeams, "account #44"},
 	}
 
@@ -200,13 +201,13 @@ func TestWarehouseTransferCreate_RefusesAnAccountThatIsNotActive(t *testing.T) {
 
 	err = create(18000, accountOperational)
 	if err != nil {
-		t.Fatalf("an active operational account must be accepted: %v", err)
+		t.Fatalf("an active account must be accepted: %v", err)
 	}
 
-	// Not marked operational, but active and Melati's own: a transfer may be paid from it.
+	// Never marked, but active and Melati's own: a transfer may be paid from it.
 	err = create(18000, accountPlain)
 	if err != nil {
-		t.Fatalf("an active account not marked operational must be accepted: %v", err)
+		t.Fatalf("an active, unmarked account must be accepted: %v", err)
 	}
 
 	// No cost: the account is dropped before anything is asked, so even a stale id passes.

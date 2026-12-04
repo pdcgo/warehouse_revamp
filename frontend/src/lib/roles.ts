@@ -251,7 +251,7 @@ export function canImportSettlement(role: Role | undefined): boolean {
 }
 
 // canMoveAccountMoney mirrors the policy on every financial-account WRITE — create, edit, archive,
-// transfer, capital, reconcile, the shop and operational links: admin and up, team or warehouse
+// transfer, capital, reconcile, the shop link: admin and up, team or warehouse
 // (seeing-is-team-wide-moving-is-admin-and-up). Seeing the accounts and their balances is every member.
 //
 // ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access

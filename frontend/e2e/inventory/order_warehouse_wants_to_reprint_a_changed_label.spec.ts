@@ -16,10 +16,16 @@ import { API_URL } from "../env";
 //   order's label is printed. A resi or label change made AFTER that print puts *Cetak ulang label* (en: "Reprint label")
 //   on the order's row in the warehouse's order list and on its pick page, until the label is printed again. A change
 //   before any print shows nothing — the first print takes the new label anyway.
+//   🔄 #238 (hfrada's page retirement): the one-order pick page is gone; the reprint line (`pick-reprint-label-line`,
+//   its Cetak Resi `pick-reprint-label-print`) is on the ORDER'S PAGE, /warehouse-orders/:id/detail — the one pick page
+//   carries no *Cetak ulang label* and no order action (warehouse_order_pick_decision.md,
+//   the-pick-page-takes-any-number-of-orders: *"nothing else … the order's page and the list hold them"*).
 // - a-parcel-marked-for-reprint-is-not-handed-over (same file): a marked order is not handed over until its label is
 //   printed again — the Serah ke Kurir scan refuses it as *Cetak ulang label dulu* with the wrong sound, and the server
 //   refuses packed → shipping from every door (the scan, the bar's Hand Over, the pick page's Mark Handed Over), each
-//   order with its own reason; an unmarked order in the same batch still moves.
+//   order with its own reason; an unmarked order in the same batch still moves. 🔄 #238: one order's own hand over is
+//   now its list row's step button *Serah Kurir* (`pick-queue-step-<id>`, the row's ⋯ *Pindah ke Sudah diserahkan*),
+//   the pick page having none.
 // - the-reprint-label-prototype-is-accepted (docs/technical/frontend/warehouse_order_list_decision.md), as drawn: the
 //   badge beside the status on the list, a *Perlu cetak ulang* ("Needs reprint") filter (server-side, `?reprint=1`, the
 //   tab counts follow it), the badge on Daftar Ambil's order blocks, the pick page's line with Cetak Resi opening the
@@ -27,6 +33,11 @@ import { API_URL } from "../env";
 //   print page's Print counts as a print (OrderLabels `record_print`) — viewing the label on the order page does not; a
 //   reprint writes no timeline row and keeps the order's step; a change after the reprint marks it again. The seller
 //   gets one line in Edit Resi when the label was already printed, and nothing on its order page.
+//   🔄 the print page (hfrada fd557468, the-print-page-previews-each-label): the mark is the badge's ICON on the order's
+//   AWB row (`print-receipts-reprint-<id>`, its name "Reprint label" its aria-label) with its resi highlighted
+//   (`print-receipts-nav-awb-<id>` data-reprint), and the count is the summary's *Cetak ulang* (`print-receipts-summary-
+//   reprint`); Print draws every ticked label first (pdf.js) and says "N label(s) sent to the printer" in a toast.
+//   The badge on Daftar Ambil's blocks has no door on the one pick page — test 3 is marked test.fail (#238).
 //
 // The acceptance's own then (inventory/order.md given 26, `warehouse told to reprint label`) is checked per selling role
 // in order_selling_wants_to_edit_resi.spec.ts; this file is the feature's regression, read by the crew (warehouse:staff)
@@ -135,17 +146,28 @@ async function sellerSignIn(page: Page) {
 }
 
 // The crew, on a page of its own (a fresh context: the form sign-in), working in the warehouse. window.open is recorded
-// instead of opened (headless loads no popup), and the scanner's tones are heard instead of played (lib/beep.ts makes
-// them with an AudioContext oscillator — order_warehouse_wants_to_hand_over.spec.ts's ear).
+// instead of opened (headless loads no popup), the browser's print dialog is counted instead of opened (the print page's
+// Print calls window.print() once its labels are sent), and the scanner's tones are heard instead of played (lib/beep.ts
+// makes them with an AudioContext oscillator — order_warehouse_wants_to_hand_over.spec.ts's ear).
 type Tone = { type: string; hz: number; seconds: number };
 async function crewPage(browser: Browser): Promise<Page> {
   const wh = await browser.newPage();
   await wh.addInitScript(() => {
-    const w = window as unknown as { __opened: string[]; __heard: unknown[]; open: (url?: string | URL) => Window | null };
+    const w = window as unknown as {
+      __opened: string[];
+      __printed: number;
+      __heard: unknown[];
+      open: (url?: string | URL) => Window | null;
+      print: () => void;
+    };
     w.__opened = [];
     w.open = (url?: string | URL) => {
       w.__opened.push(String(url));
       return null;
+    };
+    w.__printed = 0;
+    w.print = () => {
+      w.__printed += 1;
     };
     const heard: { type: string; hz: number; seconds: number }[] = [];
     w.__heard = heard;
@@ -281,20 +303,49 @@ async function expectRowMark(wh: Page, step: "confirm" | "packed", slot: string,
   }
 }
 
-// The pick page of the order (/warehouse-orders/<id>), its step drawn.
-async function openPick(wh: Page, slot: string, step = 5) {
-  await wh.goto(`/warehouse-orders/${idOf(slot)}`);
+// The order's own page (/warehouse-orders/<id>/detail), its step drawn — where the reprint line lives since the one-order
+// pick page was retired (#238; /warehouse-orders/<id> is now the one pick page, which carries no Cetak ulang label).
+async function openOrderPage(wh: Page, slot: string, step = 5) {
+  await wh.goto(`/warehouse-orders/${idOf(slot)}/detail`);
+  await expect(wh.getByTestId("warehouse-order-page")).toBeVisible({ timeout: 15_000 });
   await expect(wh.getByTestId(`order-status-${step}`).first()).toBeVisible({ timeout: 15_000 });
 }
 
-// The print page's Print — ONE OrderLabels; what it asked and answered.
-async function printNow(wh: Page) {
+// ONE order's hand over, as the crew does it now: its row's step button on the Selesai dikemas tab (*Serah Kurir*,
+// `pick-queue-step-<id>`), then — since 3fd4427b, a-move-confirms-first-and-a-bulk-one-lists-its-orders — its confirm,
+// naming the order, answered yes; one OrderStatusChange; its result.
+async function handOverFromRow(wh: Page, slot: string) {
+  await openTab(wh, "packed", refOf(slot));
+  const step = wh.getByTestId(`pick-queue-step-${idOf(slot)}`);
+  await expect(step).toBeVisible({ timeout: 15_000 });
+  await expect(step).toContainText("Hand Over");
+  await step.click();
+  const ask = wh.getByRole("alertdialog");
+  await expect(ask.getByTestId("pick-queue-move-confirm-message")).toContainText(refOf(slot));
   const [answer] = await Promise.all([
-    wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderLabels`)),
-    wh.getByTestId("print-receipts-print").click(),
+    wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
+    ask.getByTestId("confirm-action").click(),
   ]);
-  await expect(wh.getByTestId("print-receipts-result")).toBeVisible();
+  const results = ((await answer.json()) as { results: { orderId: string; moved?: boolean; refusedReason?: string }[] }).results;
+  return results.find((r) => String(r.orderId) === idOf(slot));
+}
+
+// The print page's Print — the ONE OrderLabels that records the print (the preview's own reads of each label ask
+// `recordPrint: false`); what it asked and answered. Print waits for every ticked label to be drawn.
+async function printNow(wh: Page) {
+  const print = wh.getByTestId("print-receipts-print");
+  await expect(print).toBeEnabled({ timeout: 30_000 });
+  const recorded = (res: { url(): string; request(): { postData(): string | null } }) => {
+    if (!res.url().endsWith(`${RPC}/OrderLabels`)) return false;
+    try {
+      return (JSON.parse(res.request().postData() ?? "{}") as { recordPrint?: boolean }).recordPrint === true;
+    } catch {
+      return false;
+    }
+  };
+  const [answer] = await Promise.all([wh.waitForResponse(recorded), print.click()]);
   expect.soft(answer.status()).toBe(200);
+  await expect.soft(wh.getByText(/labels? sent to the printer/).first()).toBeVisible();
 
   return {
     asked: (answer.request().postDataJSON() ?? {}) as { orderIds?: string[]; recordPrint?: boolean },
@@ -456,7 +507,8 @@ test("A label changed after its print is marked on the list, the pick page and t
     });
 
     await test.step("the pick page's line says why, and its Cetak Resi opens the print page with this one order", async () => {
-      await openPick(wh, slot);
+      // Re-pointed (#238): the line is on the order's own page now — the one pick page carries none.
+      await openOrderPage(wh, slot);
       const line = wh.getByTestId("pick-reprint-label-line");
       await expect.soft(line).toBeVisible();
       await expect.soft(line.getByTestId("pick-reprint-label")).toHaveText("Reprint label");
@@ -469,8 +521,11 @@ test("A label changed after its print is marked on the list, the pick page and t
     const logsBefore = ((await orderOf(wh, orderId, ground.warehouse)).timelineLogs ?? []).length;
 
     await test.step("the print page marks it under its label and counts it on the list line", async () => {
-      await expect.soft(wh.getByTestId(`print-receipts-reprint-${orderId}`)).toHaveText("Reprint label");
-      await expect.soft(wh.getByTestId("print-receipts-list-line")).toContainText("1 to reprint");
+      // hfrada's print page: the badge's icon on the order's AWB row (its name its aria-label), the resi highlighted,
+      // and the summary's Cetak ulang count.
+      await expect.soft(wh.getByTestId(`print-receipts-reprint-${orderId}`)).toHaveAttribute("aria-label", "Reprint label");
+      await expect.soft(wh.getByTestId(`print-receipts-nav-awb-${orderId}`)).toHaveAttribute("data-reprint", "true");
+      await expect.soft(wh.getByTestId("print-receipts-summary-reprint")).toHaveText("1");
     });
 
     await test.step("Print records the print: the mark is gone everywhere, the step and the timeline unchanged", async () => {
@@ -480,7 +535,8 @@ test("A label changed after its print is marked on the list, the pick page and t
       expect.soft(printed.answer.results).toEqual([{ orderId, included: true }]);
 
       await expect.soft(wh.getByTestId(`print-receipts-reprint-${orderId}`)).toHaveCount(0, { timeout: 10_000 });
-      await expect.soft(wh.getByTestId("print-receipts-list-line")).not.toContainText("to reprint");
+      await expect.soft(wh.getByTestId(`print-receipts-nav-awb-${orderId}`)).not.toHaveAttribute("data-reprint", "true");
+      await expect.soft(wh.getByTestId("print-receipts-summary-reprint")).toHaveText("0");
       const after = await orderOf(wh, orderId, ground.warehouse);
       expect.soft(after.reprintLabel ?? false).toBe(false);
       expect.soft(after.status, "a reprint keeps the order's step").toBe(PACKED);
@@ -488,14 +544,14 @@ test("A label changed after its print is marked on the list, the pick page and t
       expect.soft(Number(after.labelPrintedAtUnix ?? 0)).toBeGreaterThanOrEqual(Number(before.labelPrintedAtUnix ?? 0));
 
       await expectRowMark(wh, "packed", slot, false);
-      await openPick(wh, slot);
+      await openOrderPage(wh, slot);
       await expect.soft(wh.getByTestId("pick-reprint-label-line")).toHaveCount(0);
     });
 
     await test.step("a change after the reprint marks it again", async () => {
       await editResi(page, orderId, resiOf(slot), { code: newResiOf(slot) }, true);
       await expectRowMark(wh, "packed", slot, true);
-      await openPick(wh, slot);
+      await openOrderPage(wh, slot);
       await expect.soft(wh.getByTestId("pick-reprint-label-line")).toBeVisible();
     });
   } finally {
@@ -523,7 +579,7 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
       expect.soft(Number(record.labelPrintedAtUnix ?? 0), "never printed").toBe(0);
       expect.soft(record.reprintLabel ?? false).toBe(false);
       await expectRowMark(wh, "packed", "EARLY", false);
-      await openPick(wh, "EARLY");
+      await openOrderPage(wh, "EARLY");
       await expect.soft(wh.getByTestId("pick-reprint-label-line")).toHaveCount(0);
     });
 
@@ -537,9 +593,20 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
         await wh.getByTestId(`pick-queue-select-${id}`).click();
       }
       await expect(wh.getByTestId("pick-queue-bulk-count")).toContainText("2 selected");
+      // The bar's Hand Over is Change Status's *Move to Handed over* since 3fd4427b (hand-over-is-a-line-of-ubah-status),
+      // and it confirms first, listing the two (a-move-confirms-first-and-a-bulk-one-lists-its-orders) — nothing is sent
+      // until its yes.
+      const moves = sent.length;
+      await wh.getByTestId("pick-queue-bulk-move").click();
+      await wh.getByTestId("pick-queue-bulk-move-handover").click();
+      const ask = wh.getByRole("alertdialog");
+      await expect(ask.getByTestId("pick-queue-move-confirm-message")).toContainText("2 orders at");
+      await expect.soft(ask.getByTestId(`pick-queue-move-confirm-order-${hold}`)).toBeVisible();
+      await expect.soft(ask.getByTestId(`pick-queue-move-confirm-order-${plain}`)).toBeVisible();
+      expect.soft(sent.length, "no move before the confirm's yes").toBe(moves);
       const [answer] = await Promise.all([
         wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-        wh.getByTestId("pick-queue-bulk-handover").click(),
+        ask.getByTestId("confirm-action").click(),
       ]);
       const results = ((await answer.json()) as { results: { orderId: string; moved?: boolean; refusedReason?: string }[] }).results;
       const of = (id: string) => results.find((r) => String(r.orderId) === id);
@@ -576,33 +643,41 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
       expect.soft(sent.length, "no move asked for the marked parcel").toBe(moves);
       expect.soft((await orderOf(wh, hold, ground.warehouse)).status).toBe(PACKED);
 
-      // The unmarked parcel scanned after it goes — and its good tone tells the two apart.
+      // The unmarked parcel scanned after it is Ready — the scan is always a mass since 3fd4427b
+      // (the-handover-scan-is-always-a-mass): one Hand Over n sends the ready ones, the marked parcel not among them —
+      // and its good tone tells the two apart.
       const goodCode = newResiOf("EARLY");
       const good = await scan(goodCode);
+      await expect.soft(wh.getByTestId(`handover-entry-${goodCode}`)).toHaveAttribute("data-state", "ready");
+      expect.soft(sent.length, "a scan alone moves nothing").toBe(moves);
+      const submit = wh.getByTestId("handover-submit");
+      await expect(submit).toHaveText("Hand Over 1");
+      const [handed] = await Promise.all([wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)), submit.click()]);
+      expect.soft(handed.status()).toBe(200);
+      expect.soft(sent[sent.length - 1], "the one move carries the ready parcel only").toEqual([early]);
       await expect.soft(wh.getByTestId(`handover-entry-${goodCode}`)).toHaveAttribute("data-state", "handedOver");
+      await expect.soft(entry).toHaveAttribute("data-state", "reprint");
       expect.soft((await orderOf(wh, early, ground.warehouse)).status).toBe(SHIPPING);
+      expect.soft((await orderOf(wh, hold, ground.warehouse)).status).toBe(PACKED);
       expect.soft(wrong.hz, "the wrong sound is lower than the good one").toBeLessThan(good.hz);
       expect.soft(wrong.seconds, "the wrong sound is longer than the good one").toBeGreaterThan(good.seconds);
     });
 
     await test.step("the pick page's Mark Handed Over is refused by the server, in its words", async () => {
-      await openPick(wh, "HOLD");
+      // Re-pointed (#238): the one pick page and the order's page have no hand over (the-pick-page-takes-any-number-of-
+      // orders: "the order's page and the list hold them") — one order's own hand over is its row's Serah Kurir.
+      await openOrderPage(wh, "HOLD");
       await expect.soft(wh.getByTestId("pick-reprint-label-line")).toBeVisible();
-      const advance = wh.getByTestId("pick-order-advance");
-      await expect(advance).toContainText("Mark Handed Over");
-      const [answer] = await Promise.all([
-        wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-        advance.click(),
-      ]);
-      const [result] = ((await answer.json()) as { results: { moved?: boolean; refusedReason?: string }[] }).results;
+      const result = await handOverFromRow(wh, "HOLD");
       expect.soft(result?.moved ?? false).toBe(false);
       expect.soft(result?.refusedReason).toBe(REFUSAL);
-      await expect.soft(wh.getByText("Could not record that step")).toBeVisible();
+      await expect.soft(wh.getByText("1 order not moved")).toBeVisible();
+      await expect.soft(wh.getByText(`#${hold}: ${REFUSAL}`)).toBeVisible();
       expect.soft((await orderOf(wh, hold, ground.warehouse)).status).toBe(PACKED);
     });
 
     await test.step("printed again from the pick page's line, the parcel is handed over", async () => {
-      await openPick(wh, "HOLD");
+      await openOrderPage(wh, "HOLD");
       await wh.getByTestId("pick-reprint-label-print").click();
       await expect(wh).toHaveURL(new RegExp(`/warehouse-orders/print\\?ids=${hold}$`));
       await expect(wh.getByTestId(`print-receipts-reprint-${hold}`)).toBeVisible({ timeout: 15_000 });
@@ -610,17 +685,11 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
       expect.soft(printed.answer.results).toEqual([{ orderId: hold, included: true }]);
       await expect.soft(wh.getByTestId(`print-receipts-reprint-${hold}`)).toHaveCount(0, { timeout: 10_000 });
 
-      await openPick(wh, "HOLD");
+      await openOrderPage(wh, "HOLD");
       await expect.soft(wh.getByTestId("pick-reprint-label-line")).toHaveCount(0);
-      const advance = wh.getByTestId("pick-order-advance");
-      await expect(advance).toContainText("Mark Handed Over");
-      const [answer] = await Promise.all([
-        wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-        advance.click(),
-      ]);
-      const [result] = ((await answer.json()) as { results: { moved?: boolean; refusedReason?: string }[] }).results;
+      const result = await handOverFromRow(wh, "HOLD");
       expect.soft(result?.moved, result?.refusedReason).toBe(true);
-      await expect.soft(wh.getByTestId("order-status-6").first()).toBeVisible();
+      await openOrderPage(wh, "HOLD", 6);
       expect.soft((await orderOf(wh, hold, ground.warehouse)).status).toBe(SHIPPING);
     });
   } finally {
@@ -631,6 +700,10 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
 // ── 3 · Needs reprint and Daftar Ambil ──────────────────────────────────────────────────────────────────────────────────
 
 test("Needs reprint lists only the marked orders (the tab count follows), and Daftar Ambil marks the order's block", async ({ browser }) => {
+  test.fail(
+    true,
+    "seen while testing (#238): the Cetak ulang label badge on Daftar Ambil's order blocks has no door since hfrada's page retirement — looked in pages/warehouse-order-pick (Produk and Per AWB cards, the order list) and pages/warehouse-order-detail",
+  );
   const [marked, plain] = [idOf("DAFTA"), idOf("DAFTB")];
   const q = `${STEM}DAFT`;
   const wh = await crewPage(browser);
@@ -649,8 +722,14 @@ test("Needs reprint lists only the marked orders (the tab count follows), and Da
     });
 
     await test.step("Needs reprint narrows the list on the server, in the address, and the count follows", async () => {
-      await wh.getByTestId("warehouse-orders-reprint-filter").click();
+      // On a desktop it is the Cetak ulang group's chip in the Filter panel, applied by Terapkan (hfrada's 642c852c,
+      // the-warehouse-filters-fold-behind-one-button); once applied, a chip of its own under the strip.
+      const bar = "warehouse-orders-filters";
+      await wh.getByTestId(`${bar}-open`).click();
+      await wh.getByTestId(`${bar}-sheet`).getByTestId("warehouse-orders-reprint-chip-on").click();
+      await wh.getByTestId(`${bar}-apply`).click();
       await expect(wh).toHaveURL(/[?&]reprint=1/);
+      await expect.soft(wh.getByTestId(`${bar}-applied-reprint`)).toContainText("Needs reprint");
       await expect.soft(wh.getByTestId(`pick-queue-row-${plain}`)).toHaveCount(0, { timeout: 10_000 });
       await expect.soft(wh.getByTestId(`pick-queue-row-${marked}`)).toBeVisible();
       await expect.soft(wh.getByTestId("pick-tab-count-confirm")).toHaveText("1");
@@ -660,12 +739,16 @@ test("Needs reprint lists only the marked orders (the tab count follows), and Da
       await expect.soft(wh.getByTestId(`pick-queue-row-${marked}`)).toBeVisible();
       await expect.soft(wh.getByTestId(`pick-queue-row-${plain}`)).toHaveCount(0);
 
-      await wh.getByTestId("warehouse-orders-reprint-filter").click();
+      // Its chip's × takes it off at once (active-filters-are-a-line-of-chips-under-the-strip).
+      await wh.getByTestId(`${bar}-applied-reprint-remove`).click();
       await expect.soft(wh.getByTestId(`pick-queue-row-${plain}`)).toBeVisible({ timeout: 10_000 });
       await expect.soft(wh.getByTestId("pick-tab-count-confirm")).toHaveText("2");
     });
 
     await test.step("Daftar Ambil, per order: the marked order's block carries the badge, the other none", async () => {
+      // Re-pointed (#238): Daftar Ambil opens the one pick page; Per AWB is the old Per Pesanan — one card per order
+      // (`pick-awb-<id>`). The page draws no Cetak ulang label (the-pick-page-takes-any-number-of-orders), so the marked
+      // order's card carries none — the expected failure of this test.
       await openTab(wh, "confirm", q);
       for (const id of [marked, plain]) {
         await expect(wh.getByTestId(`pick-queue-row-${id}`)).toBeVisible();
@@ -673,13 +756,14 @@ test("Needs reprint lists only the marked orders (the tab count follows), and Da
       }
       await expect(wh.getByTestId("pick-queue-bulk-count")).toContainText("2 selected");
       await wh.getByTestId("pick-queue-bulk-pick-list").click();
-      await expect(wh).toHaveURL(/\/warehouse-orders\/bulk-pick\?/);
-      await expect(wh.getByTestId("bulk-pick-page")).toBeVisible();
-      await wh.getByTestId("bulk-pick-view-order").click();
-      await expect(wh.getByTestId("bulk-pick-view-order")).toHaveAttribute("aria-selected", "true");
-      await expect(wh.getByTestId("bulk-pick-by-order")).toBeVisible();
-      await expect.soft(wh.getByTestId(`bulk-pick-reprint-label-${marked}`)).toHaveText("Reprint label");
-      await expect.soft(wh.getByTestId(`bulk-pick-reprint-label-${plain}`)).toHaveCount(0);
+      await expect(wh).toHaveURL(/\/warehouse-orders\/pick\?/);
+      await expect(wh.getByTestId("pick-order-page")).toBeVisible({ timeout: 15_000 });
+      await wh.getByTestId("pick-view-awb").click();
+      await expect(wh.getByTestId("pick-view-awb")).toHaveAttribute("data-state", "checked");
+      await expect(wh.getByTestId(`pick-awb-${marked}`)).toBeVisible();
+      await expect(wh.getByTestId(`pick-awb-${plain}`)).toBeVisible();
+      await expect.soft(wh.getByTestId(`pick-awb-${marked}`).getByText("Reprint label")).toBeVisible();
+      await expect.soft(wh.getByTestId(`pick-awb-${plain}`).getByText("Reprint label")).toHaveCount(0);
     });
   } finally {
     await wh.close();

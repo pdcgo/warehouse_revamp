@@ -636,6 +636,7 @@ export function SellerOrderDetailPage() {
                 orderId={order.id}
                 stage={stage?.id}
                 warehouseId={order.warehouseId}
+                orderRef={order.orderExternalRefId}
                 compact={mobile}
               />
             </Flex>

@@ -70,8 +70,8 @@ func (s *Service) WarehouseTransferCreate(
 		account = 0
 	}
 
-	// The account that pays the shipping must be one of the paying team's ACTIVE accounts — any of them, operational or
-	// not (a-transfers-shipping-is-paid-from-any-active-account) — asked of financial_account_service before anything is
+	// The account that pays the shipping must be one of the paying team's ACTIVE accounts — any of them, never an
+	// `unknown` one (a-transfers-shipping-is-paid-from-any-active-account, any-active-account-pays) — asked of financial_account_service before anything is
 	// written, and before the transaction, so no lock waits on the round-trip. An account archived between this answer
 	// and the commit is the same state as "transfer first, then archive", which is kept.
 	err = s.askPayingAccount(ctx, teamID, account).checkActive()

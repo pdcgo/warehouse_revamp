@@ -1,0 +1,30 @@
+import { createContext, useContext, useMemo } from "react";
+import type { ReactNode } from "react";
+import { createClient } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
+
+import { ShopeeOrderService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
+
+// THE ONE SEAM BETWEEN THE EXTENSION'S PAGES AND ITS SERVICE WORKER — the Connect transport the side panel calls the
+// worker's services through. The live entry provides `createServiceWorkerTransport()` (entries/sidepanel/main.tsx — the
+// only page code importing @wargasipil/connectrpc-service-worker); a story or a test provides `createRouterTransport`
+// over the SAME routes (services/shopeeOrder.ts — the package README's *Testing your services*), so no story needs
+// Chrome. The warehouse API (sign-in, lists, OrderDraftPush) does not come through here: it stays the app's own HTTP
+// transport.
+
+const ServiceWorkerTransportContext = createContext<Transport | null>(null);
+
+export function ServiceWorkerTransportProvider({ transport, children }: { transport: Transport; children: ReactNode }) {
+  return <ServiceWorkerTransportContext.Provider value={transport}>{children}</ServiceWorkerTransportContext.Provider>;
+}
+
+/** The ShopeeOrderService client over the provided transport. */
+export function useShopeeOrderClient() {
+  const transport = useContext(ServiceWorkerTransportContext);
+
+  if (transport === null) {
+    throw new Error("useShopeeOrderClient: no ServiceWorkerTransportProvider above (the side panel's entry mounts it)");
+  }
+
+  return useMemo(() => createClient(ShopeeOrderService, transport), [transport]);
+}

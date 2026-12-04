@@ -32,17 +32,20 @@ import { API_URL } from "../env";
 //   order back; the move is the warehouse's, with a note in order_timeline_logs.
 // - the warehouse's list makes the move (the pick page says "a move back to pending is the list's"): a row's menu ›
 //   back to Perlu konfirmasi opens a dialog that asks for the reason, and the reason travels with the move.
+// - the steps' words (#239, the-steps-read-dikemas-then-selesai-dikemas): processed reads Dikemas (Packing), packed
+//   Selesai dikemas (Packed). hfrada's pages (#238): the order's own page `/warehouse-orders/<id>/detail` reads it; a
+//   step move — Confirm too — is the list row's (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
 //
 // The selling team's thens are read by its owner (selling:owner) on a second page.
 //
-// The WHEN — warehouse:owner opens Orders on Dikonfirmasi (the processed step), narrowed by the order's Order ID, opens
+// The WHEN — warehouse:owner opens Orders on Dikemas (the processed step), narrowed by the order's Order ID, opens
 // the row's menu › back to Perlu konfirmasi, types the reason and confirms: ONE OrderStatusChange to pending carrying
 // that note.
 //
 // How each then is read:
 // - `status changed from processed to pending` — the move's answer says moved, pending; the order's own record reads
-//   ORDER_STATUS_PENDING; on Orders it has left Dikonfirmasi and stands on Perlu konfirmasi again; its pick page offers
-//   Confirm Order once more.
+//   ORDER_STATUS_PENDING; on Orders it has left Dikemas and stands on Perlu konfirmasi again, its row offering Confirm
+//   once more; its own page reads it pending.
 // - `note shown in order timeline` — the warehouse's order detail › Timeline: a second pending step, "Handed back to
 //   pending", by the owner's person, from the Warehouse, with the reason under it; the record has ONE pending row
 //   carrying that note, from the warehouse, the owner's person as its actor.
@@ -209,7 +212,7 @@ async function handBack(page: Page, step: string, slot: string, reason: string):
   return answer;
 }
 
-// then: status changed from <step> to pending — the answer, the record, the tabs, the pick page.
+// then: status changed from <step> to pending — the answer, the record, the tabs, the row's step, the order's page.
 async function expectBackToPending(page: Page, answer: Response, step: string, slot: string, reason: string) {
   const orderId = ground.orders[slot]!;
   expect.soft(answer.status()).toBe(200);
@@ -231,11 +234,13 @@ async function expectBackToPending(page: Page, answer: Response, step: string, s
   await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toHaveCount(0);
   await openStep(page, "toConfirm", slot);
   await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
+  // Pending again — Confirm is its first job once more: the row's one step (since #238 the step moves are the list's;
+  // the old pick page's Confirm Order went with it).
+  await expect.soft(page.getByTestId(`pick-queue-step-${orderId}`)).toHaveText("Confirm");
 
-  // The pick page: pending again — Confirm Order is its first job once more.
-  await page.goto(`/warehouse-orders/${orderId}`);
+  // The order's own page reads it pending.
+  await page.goto(`/warehouse-orders/${orderId}/detail`);
   await expect.soft(page.getByTestId("order-status-1")).toBeVisible({ timeout: 15_000 });
-  await expect.soft(page.getByTestId("pick-order-advance")).toContainText("Confirm Order");
 }
 
 // then: note shown in order timeline — the warehouse's detail › Timeline, and the record.
@@ -392,7 +397,7 @@ test.describe(`warehouse:owner wants to hand an order back to pending (${PROCESS
     // GIVEN — processed: the warehouse confirmed it, and the goods are on no rack.
     expect((await orderOf(page, orderId, ground.warehouse)).status).toBe("ORDER_STATUS_PROCESSED");
 
-    // WHEN — Dikonfirmasi › the row's menu › back to Perlu konfirmasi, with the reason.
+    // WHEN — Dikemas (processed) › the row's menu › back to Perlu konfirmasi, with the reason.
     const answer = await handBack(page, "confirm", slot, reason);
 
     await test.step("then: status changed from processed to pending", async () => {

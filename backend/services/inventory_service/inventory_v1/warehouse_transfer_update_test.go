@@ -87,8 +87,8 @@ func TestWarehouseTransferUpdate_RefusesNoAccountAnotherSideAndAnAcceptedTransfe
 	wantCode(t, err, connect.CodeFailedPrecondition, "edited once accepted")
 }
 
-// On edit a CHANGED account must be one of Melati's active accounts (a-transfers-shipping-is-paid-from-any-active-account),
-// operational or not; an unchanged one is the transfer keeping what it already holds — so archiving an account never
+// On edit a CHANGED account must be one of Melati's active accounts, never an `unknown` one
+// (a-transfers-shipping-is-paid-from-any-active-account, any-active-account-pays); an unchanged one is the transfer keeping what it already holds — so archiving an account never
 // freezes the cost of the transfers that already named it (a-transfer-names-its-paying-account).
 func TestWarehouseTransferUpdate_RefusesAChangedAccountThatIsNotActive(t *testing.T) {
 	f := wtStocked(t)
@@ -99,12 +99,12 @@ func TestWarehouseTransferUpdate_RefusesAChangedAccountThatIsNotActive(t *testin
 
 	_, err := updateTransfer(f, otMelati, tr.GetId(), 18000, accountOperational, "packed")
 	if err != nil {
-		t.Fatalf("naming an active operational account: %v", err)
+		t.Fatalf("naming an active account: %v", err)
 	}
 
 	f.sent.events = nil
 
-	for _, account := range []uint64{accountArchived, accountOtherTeams} {
+	for _, account := range []uint64{accountArchived, accountUnknown, accountOtherTeams} {
 		_, err = updateTransfer(f, otMelati, tr.GetId(), 18000, account, "moved")
 		wantCode(t, err, connect.CodeFailedPrecondition, "moving the shipping to account "+itoa(account))
 	}
@@ -123,7 +123,7 @@ func TestWarehouseTransferUpdate_RefusesAChangedAccountThatIsNotActive(t *testin
 
 	// The account it already holds is archived since: an edit that keeps it still goes through, and so does dropping
 	// the cost, which names no account at all.
-	accounts[accountOperational] = inventory_v1.PayingAccount{Name: "BCA Operasional", Operational: true}
+	accounts[accountOperational] = inventory_v1.PayingAccount{Name: "BCA Operasional"}
 
 	_, err = updateTransfer(f, otMelati, tr.GetId(), 20000, accountOperational, "repriced")
 	if err != nil {
@@ -135,9 +135,9 @@ func TestWarehouseTransferUpdate_RefusesAChangedAccountThatIsNotActive(t *testin
 		t.Fatalf("dropping the cost must pass: %v", err)
 	}
 
-	// Moving it to an active account not marked operational passes: a transfer may be paid from any active one.
+	// Moving it to an active account nobody marked passes: a transfer may be paid from any active one.
 	_, err = updateTransfer(f, otMelati, tr.GetId(), 18000, accountPlain, "plain")
 	if err != nil {
-		t.Fatalf("an active account not marked operational must be accepted: %v", err)
+		t.Fatalf("an active, unmarked account must be accepted: %v", err)
 	}
 }

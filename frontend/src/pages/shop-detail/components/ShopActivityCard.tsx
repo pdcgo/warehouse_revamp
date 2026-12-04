@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 
 import { shopSectionCard, shopSectionIcon, type ShopActivityRow } from "../sections";
 
-// AKTIVITAS TOKO — shortcuts to the pages that already narrow to one shop, under Akun Penarikan (owner: *"A"*,
+// AKTIVITAS TOKO — shortcuts to the pages that already narrow to one shop, under Akun Toko (owner: *"A"*,
 // the-shop-page-has-the-order-pages-section-nav):
 //
 //   ┌ ⚡ Aktivitas Toko ───────────────────────────────────┐
@@ -47,7 +47,7 @@ export function ShopActivityCard({ shopId, rows }: { shopId: bigint; rows: ShopA
                     {t(row.hintKey)}
                   </Text>
                 </Stack>
-                {/* As Akun Penarikan's open button: outline, its arrow after the word. Three say "Buka", so each is
+                {/* As Akun Toko's open button: outline, its arrow after the word. Three say "Buka", so each is
                     named for its page to a screen reader. */}
                 <Button
                   size="xs"

@@ -1,6 +1,6 @@
 // A PICKER WITH NOTHING TO OFFER READS ITS LIST AGAIN WHEN THE PERSON COMES BACK (a-helper-link-opens-a-new-tab).
 //
-// Such a picker shows a helper that opens the page where the missing thing is made — a supplier, an operational account,
+// Such a picker shows a helper that opens the page where the missing thing is made — a supplier, an account,
 // a rack — in a NEW TAB, so the form beside it keeps every line and count typed so far. Back on the form's tab, the
 // picker must see what was just made there, without a reload.
 //

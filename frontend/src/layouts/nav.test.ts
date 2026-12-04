@@ -168,3 +168,44 @@ describe("the root team's Produk", () => {
     expect(routesOf(teamType, role).filter((to) => to === "/products")).toHaveLength(1);
   });
 });
+
+// APLIKASI IS THE LAST LINE (root-publishes-apps-and-the-teams-download-them, apps-prototype-is-accepted): a section of
+// its own with no heading, after Tim — the sidebar draws its small gap, the phone's More sheet draws `menuFor`'s order —
+// for the root, selling and warehouse teams; never the admin team. Lit on `/apps`, as every line is on its screen.
+describe("the Aplikasi menu line", () => {
+  it.each([
+    ["the root team's Root", TeamType.ROOT, Role.ROOT],
+    ["the root team's Administrator", TeamType.ROOT, Role.ADMINISTRATOR],
+    ["a selling team's owner", TeamType.SELLING, Role.SELLING_OWNER],
+    ["a selling team's CS", TeamType.SELLING, Role.SELLING_CS],
+    ["a warehouse's admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN],
+    ["a warehouse's staff", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF],
+  ])("is the last section, headless, for %s", (_who, teamType, role) => {
+    const sections = menuSectionsFor(teamType, role);
+    const last = sections.at(-1)!;
+
+    expect(last.label).toBeUndefined();
+    expect(last.id).toBe("apps");
+    expect(last.entries.map((entry) => ("to" in entry ? entry.to : entry.label))).toEqual(["/apps"]);
+    // After the last headed section — Tim where the role has one (a CS or a warehouse's staff has none).
+    expect(sections.at(-2)?.label).toMatch(/^nav\.section/);
+    expect(sections.filter((section) => section.id === "apps")).toHaveLength(1);
+    // The phone's More sheet: the last line before Profile, which the sheet leaves out.
+    expect(menuFor(teamType, role).map((entry) => ("to" in entry ? entry.to : entry.label)).slice(-2)).toEqual(["/apps", "/profile"]);
+    expect(activeRoute(menuFor(teamType, role), "/apps")).toBe("/apps");
+  });
+
+  it.each([
+    ["the admin team's owner", Role.ADMIN_OWNER],
+    ["the admin team's administrator", Role.ADMIN_ADMINISTRATOR],
+  ])("is not offered to %s", (_who, role) => {
+    expect(flattenMenu(menuFor(TeamType.ADMIN, role)).map((item) => item.to)).not.toContain("/apps");
+    expect(menuSectionsFor(TeamType.ADMIN, role).some((section) => section.id === "apps")).toBe(false);
+  });
+
+  it("leaves every bottom bar as it is — Aplikasi is in the More sheet", () => {
+    expect(bottomBarFor(TeamType.ROOT, Role.ROOT).map((item) => item.to)).toEqual(["/", "/teams", "/inventory"]);
+    expect(bottomBarFor(TeamType.SELLING, Role.SELLING_OWNER).map((item) => item.to)).not.toContain("/apps");
+    expect(bottomBarFor(TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF).map((item) => item.to)).not.toContain("/apps");
+  });
+});

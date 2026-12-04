@@ -1565,9 +1565,13 @@ sequenceDiagram
   F->>F: nothing left - straight on, else the warning names each with a link and its date
 ```
 
-`OrderDraftService.OrderDraftByExternalRefs(team_id use_scope, filter {shop_id > 0, refs 1..50 unique})` →
+`OrderDraftService.OrderDraftByExternalRefs(team_id use_scope, filter {shop_id optional, refs 1..50 unique})` →
 `items: map<ref, list{ draft_ref: map<draft_id, {draft_id, shop_id, author_user_id, created_at_unix}> }>`, a ref no
 draft carries absent. Same roles as `OrderCreate` (ROOT, ADMINISTRATOR, SELLING_OWNER/ADMIN/CS); `NO_SIDE_EFFECTS`.
+🔄 *(2026-12-04)* `shop_id` is **optional**: 0 = the team's drafts in **every** shop (a shopless push too) — the San
+Warehouse Extension's side panel asks that way, beside `OrderByExternalRefs`, to mark each Shopee order it shows
+([the-panel-marks-what-is-already-in-our-system](../../technical/frontend/san_warehouse_extension_decision.md#the-panel-marks-what-is-already-in-our-system));
+a shop given narrows exactly as before, and the order form always sends its shop.
 
 | | |
 | --- | --- |
@@ -1575,6 +1579,7 @@ draft carries absent. Same roles as `OrderCreate` (ROOT, ADMINISTRATOR, SELLING_
 | the ref | a draft's `external_id`, with `source <> 'manual'`: a draft saved from the form carries a minted form id, not a marketplace ref |
 | the draft being finalized | answered like any other; the form drops it (`otherDrafts`) |
 | index | `order_drafts_team_shop_external_idx` `(team_id, shop_id, external_id)` (selling `00037`, 2026-11-05) — the lookup's own key, one seek per ref. 1 query: ≈0.5 ms at 50 000 drafts in one team for 1 ref and for 50 (was ≈6 ms / ≈15 ms on the unique `(team_id, source, external_id)`, which could not seek without `source`). [Audit](../../../audits/services/selling_service/performances/OrderDraftByExternalRefs.md) |
+| index, no shop | `order_drafts_team_external_idx` `(team_id, external_id)` (selling `00060`, 2026-12-04) — the side panel's ask (40 refs, no shop): ≈0.5–1.2 ms, an Index Scan; without it a Seq Scan of every draft, ≈22–27 ms at 60 000 drafts. The form's asks and every writer of `order_drafts` timed within noise beside it ([audit](../../../audits/services/selling_service/performances/OrderDraftByExternalRefs.md)) |
 | the warning's links | the read answers `author_user_id`; the dialog links only the caller's OWN drafts to `/orders/new?draft=id` — a colleague's is named *"A colleague's draft #id"* with no link, since a draft opens only for its author |
 
 ## The labels a warehouse prints — `OrderLabels`

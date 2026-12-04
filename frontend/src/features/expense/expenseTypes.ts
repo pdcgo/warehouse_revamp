@@ -123,6 +123,3 @@ export function accountHelpKey(id: ExpenseType): string {
 
   return "expenses.paidFromHelp";
 }
-
-/** Prive / Setoran pick among ALL the team's active accounts; every other type among the operational ones. */
-export const operationalOnlyFor = (id: ExpenseType): boolean => !typeDef(id)?.capital;

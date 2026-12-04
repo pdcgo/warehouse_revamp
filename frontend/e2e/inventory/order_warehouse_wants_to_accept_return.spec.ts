@@ -40,8 +40,10 @@ import { readyAt } from "../shared/restock_helpers";
 //
 // Run as warehouse:owner, signed in as itself. A then the selling team reads is read by selling:owner of seller A.
 //
-// The WHEN: the return warehouse's crew opens the order (/warehouse-orders/<id>), Accept Return, counts the parcel on the
-// accept page (missing, broken, the sound units' rack), Accept Return, confirmed.
+// The WHEN: the return warehouse's crew opens the order's page (/warehouse-orders/<id>/detail — since #238 the pick page
+// at /warehouse-orders/<id> carries no order act, the-pick-page-takes-any-number-of-orders), Accept Return
+// (`warehouse-order-accept-return`), counts the parcel on the accept page (missing, broken, the sound units' rack), Accept
+// Return, confirmed — and the accept goes back to the order's page.
 //
 // How each then is read:
 // - `status changed from return to return completed` — the record says ORDER_STATUS_RETURN_COMPLETED; the order stands
@@ -179,8 +181,8 @@ type Count = { missing?: number; broken?: number; rack: string; charge?: number;
 
 // THE CREW OPENS THE ACCEPT — the order's page, Accept Return — and the accept page is on the order's line.
 async function openAccept(page: Page, orderId: string) {
-  await page.goto(`/warehouse-orders/${orderId}`);
-  const accept = page.getByTestId("pick-order-accept-return");
+  await page.goto(`/warehouse-orders/${orderId}/detail`);
+  const accept = page.getByTestId("warehouse-order-accept-return");
   await expect(accept).toBeVisible({ timeout: 15_000 });
   await accept.click();
   await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/accept-return$`));
@@ -217,7 +219,7 @@ async function accepted(page: Page, orderId: string, c: Count) {
   await openAccept(page, orderId);
   const answer = await countAndAccept(page, orderId, c);
   expect(answer.status(), await answer.text()).toBe(200);
-  await expect.soft(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}$`));
+  await expect.soft(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
 
   return answer;
 }

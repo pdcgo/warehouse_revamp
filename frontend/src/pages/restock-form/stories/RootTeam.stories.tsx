@@ -27,7 +27,7 @@ type Story = StoryObj<typeof meta>;
 
 const MELATI = 12n; // SL-01 — the team the stories pick
 const GULA = 73n; // Toko Kenanga's (SL-02) own product
-const BCA_OPS = 1301n; // Toko Melati's operational account
+const BCA_OPS = 1301n; // Toko Melati's BCA Operasional
 
 const routes = [
   {

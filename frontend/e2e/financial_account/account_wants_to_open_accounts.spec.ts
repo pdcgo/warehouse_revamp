@@ -38,9 +38,13 @@ import { API_URL } from "../env";
 //           with its Rp 300.000 and ⚠ *No account set yet* (the-unknown-row-warns-and-sets-from-the-menu); opened
 //           from that row, its page says *A withdrawal from Shop 1 arrived before anyone named its bank*
 //   10 (Account 1 operational · Shop 1 withdraws into it) — Account 1 marked operational
-//      (FinancialAccountOperationalSet), Shop 1 pointed at it (FinancialAccountShopSet)
+//      (FinancialAccountOperationalSet — the API keeps it until #248), Shop 1 pointed at it (FinancialAccountShopSet)
 //      then: operational and Shop 1 under linked to — Account 1's cell under the *Linked to* heading holds the
 //            *Operational* badge, then Shop 1's (AccountLinks, the-linked-column-shows-three-then-more), and nothing else
+//      ⚠ A CONFLICT since #247: docs/business/financial_account/context_decision.md#any-active-account-pays (owner,
+//      2026-12-04) dropped the operational mark, and the Operational badge with it. The then is its own test, a
+//      `test.fail(true, "conflict: any-active-account-pays — …")` dying in its `then:` step on the missing badge; what
+//      IS drawn — Shop 1 alone under Linked to — is the `regression: … (#247)` describe after it (same seat, read-only).
 //   12 (Account 1 below zero · Account 2 below zero · Account 3 above zero) — 50.000 and 70.000 moved out of
 //      Account 1 and Account 2 into Account 3
 //      then: bank total says 2 below zero — the Bank accounts card's line *2 accounts · 2 below zero*, in red
@@ -334,28 +338,56 @@ test.describe(`selling:owner wants to know where the money is (${C5})`, () => {
   });
 });
 
+// The cell of Account 1's row (seed 10) under the Linked to heading — found by the heading's place in the table's head.
+async function linkedToCell(page: Page) {
+  const id = ground[10].account["Account 1"];
+  const row = page.getByTestId(`account-row-${id}`);
+  await expect(row).toContainText("Account 1");
+  const heads = await page
+    .getByTestId("financial-accounts-table")
+    .locator("thead th")
+    .evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").trim()));
+  const col = heads.indexOf("Linked to");
+  expect(col, `the Linked to heading among: ${heads.join(" | ")}`).toBeGreaterThanOrEqual(0);
+
+  return row.locator(":scope > td").nth(col);
+}
+
+// CONFLICT — given 10's then, as written, against the owner's later decision (any-active-account-pays, #247).
 test.describe(`selling:owner wants to know where the money is (${C10})`, () => {
   test(`selling:owner open menu Accounts ▸ Accounts (${C10})`, async ({ page }) => {
     await openMenuAccounts(page, 10);
+    const id = ground[10].account["Account 1"];
+    const shop = ground[10].shop["Shop 1"];
+    const cell = await linkedToCell(page);
+    test.fail(
+      true,
+      "conflict: any-active-account-pays (owner, 2026-12-04, #247) — the operational mark is dropped, and the Operational badge with it: Account 1's Linked to cell holds Shop 1 alone; account.md given 10's then is the owner's / hfrada's to reword",
+    );
 
     await test.step("then: operational and Shop 1 under linked to", async () => {
-      const id = ground[10].account["Account 1"];
-      const shop = ground[10].shop["Shop 1"];
-      const row = page.getByTestId(`account-row-${id}`);
-      await expect(row).toContainText("Account 1");
-
-      // The cell under the Linked to heading — found by the heading's place in the table's head.
-      const heads = await page
-        .getByTestId("financial-accounts-table")
-        .locator("thead th")
-        .evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").trim()));
-      const col = heads.indexOf("Linked to");
-      expect(col, `the Linked to heading among: ${heads.join(" | ")}`).toBeGreaterThanOrEqual(0);
-      const cell = row.locator(":scope > td").nth(col);
       await expect(cell.getByTestId(`account-operational-${id}`)).toHaveText("Operational");
       await expect(cell.getByTestId(`account-shop-${id}-${shop}`)).toHaveText("Shop 1");
       // Operational first, then the shop — and nothing else linked.
       await expect.soft(cell.locator('[data-testid^="account-"]')).toHaveText(["Operational", "Shop 1"]);
+    });
+  });
+});
+
+// What #247 built on given 10's seat (any-active-account-pays): Account 1, still marked in the API (until #248), draws
+// no Operational badge — its Linked to cell holds Shop 1 and nothing else. No given's case in the titles.
+test.describe("regression: the Linked to column holds the shops alone (#247)", () => {
+  test("regression: selling:owner opens Accounts ▸ Accounts — Account 1's Linked to cell (#247)", async ({ page }) => {
+    await openMenuAccounts(page, 10);
+    const id = ground[10].account["Account 1"];
+    const shop = ground[10].shop["Shop 1"];
+
+    await test.step("regression: Shop 1 under Linked to, no Operational badge (#247)", async () => {
+      const cell = await linkedToCell(page);
+      await expect(cell.getByTestId(`account-shop-${id}-${shop}`)).toHaveText("Shop 1");
+      await expect(cell.locator('[data-testid^="account-"]')).toHaveText(["Shop 1"]);
+      await expect(page.getByTestId(`account-operational-${id}`)).toHaveCount(0);
+      await expect(cell).not.toContainText("Operational");
     });
   });
 });

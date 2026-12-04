@@ -957,7 +957,7 @@ on a phone — the Filter sheet: Semua jenis toko · Terjual (pills) · Siap (pi
 
 | | |
 | --- | --- |
-| the trigger | one **Filter** button after the store type, counting the figure filters on — the accounts list's panel ([operational-and-archived-share-one-filter-panel](financial_accounts_decision.md#operational-and-archived-share-one-filter-panel)) |
+| the trigger | one **Filter** button after the store type, counting the figure filters on — the accounts list's panel ([operational-and-archived-share-one-filter-panel](financial_accounts_decision.md#superseded-operational-and-archived-share-one-filter-panel)) |
 | the panel | a popover holding **Terjual** and **Siap**, each a row of range pills (`FilterChips`), *Semua* first; a pick applies at once and the panel stays open for the other row; each row is one line |
 | on a phone | the two rows stand in the Filter sheet as they are — no panel inside a panel |
 | not built | both **`dropped`** (⚠3, ⚠4): a pick is held and thrown away, since the list cannot narrow by a sum that does not exist. It counts toward *Hapus Filter*, which takes both back |

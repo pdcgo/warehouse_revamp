@@ -33,7 +33,7 @@ function routes() {
     { path: "/inventories/batches/:batchId", element: <BatchDetailPage /> },
     marker("/inventories/batches", "at-batch-list"),
     marker("/inventories/restock/:requestId", "at-restock-detail"),
-    { path: "/warehouse-orders/:orderId", element: <AtWarehouseOrder /> },
+    { path: "/warehouse-orders/:orderId/detail", element: <AtWarehouseOrder /> },
   ];
 }
 

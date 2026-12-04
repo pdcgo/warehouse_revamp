@@ -307,6 +307,8 @@ test("R's owner: both returns addressed here wait under Awaiting acceptance — 
 test("R's owner: Accept opens the accept page with the list's address; accepted, the return moves to Accepted and its row opens the order", async ({
   page,
 }) => {
+  // Parked as an app bug from the #238 merge until #252 (pages/returns/index.tsx now links the order's own page
+  // /warehouse-orders/:id/detail — /warehouse-orders/:id is the pick page).
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
   await asTeam(page, state.r);
   await openList(page);
@@ -340,10 +342,11 @@ test("R's owner: Accept opens the accept page with the list's address; accepted,
   await expect(page.getByTestId(`return-list-accepted-${state.a}`)).toBeVisible();
   await expect(page.getByTestId(`return-list-accept-${state.a}`)).toHaveCount(0);
 
-  // An accepted row opens the order's page (the-retur-list-prototype-is-accepted, A).
+  // An accepted row opens the order's page (the-retur-list-prototype-is-accepted, A) — since hfrada's #238 the
+  // warehouse's order page is /warehouse-orders/:id/detail (/warehouse-orders/:id is the pick page).
   await row(page, state.a).click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.a}$`));
-  await expect(page.getByRole("heading", { name: `Order #${state.a}` })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.a}/detail$`));
+  await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 });
 
 test("S's crew: the return it shipped back to R reads Returns to R with no Accept; its row opens the accept page's refusal", async ({
@@ -385,6 +388,7 @@ test("R's staff: a writer — Accept on the return waiting here, and Receive a R
 test("Monitor: the admin team reads R's returns with no Accept and no Receive a Return; a waiting row opens the order's page", async ({
   page,
 }) => {
+  // Parked as an app bug from the #238 merge until #252: a monitor's waiting row opens the order's own page too.
   await signIn(page, MONITOR, PASSWORD);
   await asTeam(page, state.r);
   await openList(page, "&state=all");
@@ -396,8 +400,8 @@ test("Monitor: the admin team reads R's returns with no Accept and no Receive a 
 
   // Every row opens the order's page for a monitor — the accept page is a write.
   await row(page, state.b).click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.b}$`));
-  await expect(page.getByRole("heading", { name: `Order #${state.b}` })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.b}/detail$`));
+  await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 });
 
 test("A selling team has no Retur list: the page says it is a warehouse's", async ({ page }) => {
@@ -483,7 +487,7 @@ test("Phone: one block per return — Accept on the waiting one, the accepted on
 
   await expect(page.getByTestId("return-list-receive")).toBeVisible();
 
-  // The accepted block opens the order's page.
+  // The accepted block opens the order's page — /warehouse-orders/:id/detail since #252 (/warehouse-orders/:id is the pick page).
   await blockA.getByTestId(`return-list-order-${state.a}`).click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.a}$`));
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.a}/detail$`));
 });

@@ -213,29 +213,36 @@ export function Sidebar() {
   };
 
   // A section: its small heading, then its entries. The lead section — Home — has no heading; collapsed, a heading
-  // is a thin line, which still says where one section ends and the next begins.
-  const renderSection = (section: MenuSection) => (
-    <Stack key={section.label ?? "lead"} gap="1" data-testid={`nav-section-${section.label ?? "lead"}`}>
-      {section.label &&
-        (collapsed ? (
-          <Box h="1px" bg="border" mx="2" my="2" aria-hidden />
-        ) : (
-          <Text
-            px="3"
-            pt="3"
-            pb="0.5"
-            fontSize="xs"
-            fontWeight="bold"
-            color="fg.subtle"
-            textTransform="uppercase"
-            letterSpacing="wider"
-          >
-            {t(section.label)}
-          </Text>
-        ))}
-      {section.entries.map((entry) => (isMenuGroup(entry) ? renderGroup(entry) : navItem(entry)))}
-    </Stack>
-  );
+  // is a thin line, which still says where one section ends and the next begins. A HEADLESS section that does not lead
+  // (Aplikasi, the last line) gets a small gap above it instead, open or collapsed (apps-prototype-is-accepted) — the
+  // lead keeps none.
+  const renderSection = (section: MenuSection, index: number) => {
+    const id = section.label ?? section.id ?? "lead";
+    const gapAbove = !section.label && index > 0;
+
+    return (
+      <Stack key={id} gap="1" pt={gapAbove ? "3" : undefined} data-testid={`nav-section-${id}`} data-gap-above={gapAbove ? "" : undefined}>
+        {section.label &&
+          (collapsed ? (
+            <Box h="1px" bg="border" mx="2" my="2" aria-hidden />
+          ) : (
+            <Text
+              px="3"
+              pt="3"
+              pb="0.5"
+              fontSize="xs"
+              fontWeight="bold"
+              color="fg.subtle"
+              textTransform="uppercase"
+              letterSpacing="wider"
+            >
+              {t(section.label)}
+            </Text>
+          ))}
+        {section.entries.map((entry) => (isMenuGroup(entry) ? renderGroup(entry) : navItem(entry)))}
+      </Stack>
+    );
+  };
 
   // Collapsed, a group is its icon and a dot — a CLICK opens its children beside it, by name. Its icon is tinted
   // while you are inside it, as the open sidebar tints its header.

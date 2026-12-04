@@ -45,7 +45,7 @@ func (f *raceAccountSlow) Account(context.Context, uint64, uint64) (inventory_v1
 
 	time.Sleep(f.latency)
 
-	return inventory_v1.PayingAccount{Name: "BCA Operasional", Active: true, Operational: true}, true, nil
+	return inventory_v1.PayingAccount{Name: "BCA Operasional", Active: true}, true, nil
 }
 
 // While financial_account_service is being asked, the create has not opened its transaction: no backend idle in

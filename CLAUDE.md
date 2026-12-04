@@ -575,6 +575,7 @@ proto/       the API contract — ONE place, one buf module, one generate
 backend/     Go server (Connect RPC) — services/<service_name>/ (HARD RULE 2)
 tools/san/   the operations CLI — a tool of the repo, not of the server (HARD RULE 3b)
 frontend/    React + TypeScript (Vite), Connect RPC client
+typescripts/ other TypeScript projects, each with its own package.json — dev_extension/: the PDC Developer Extension (Chrome, developer tools; its README); packages/connectrpc-service-worker/: the owner's @wargasipil/connectrpc-service-worker (a git submodule — his own repo, never edited here), read by San Warehouse Extension from its source
 docs/business/    what the business needs — owner-written (HARD RULE 7)
 docs/technical/   how it gets built — owner-written (HARD RULE 7)
 docs/development_state/  how far each context has got — agent-written (HARD RULE 7)
@@ -656,6 +657,7 @@ it once a real domain service replaces it.
 | Component workbench (`:6006`) | `cd frontend && npm run storybook` |
 | Run every story's `play()` as a test | `cd frontend && npm run test:stories` |
 | Build the static Storybook | `cd frontend && npm run build-storybook` |
+| Build the Chrome extensions | `go run ./tools/san extension build [dev_extension\|san_warehouse_extension]` — no name builds both, dev_extension first. `dev_extension`: `npm install` when its packages are missing or stale, then typecheck + build into `typescripts/dev_extension/dist` ([its README](typescripts/dev_extension/README.md)); `san_warehouse_extension`: the frontend's typecheck + `vite.extension.config.ts` into `build/extension/san_warehouse_extension/` (`npm install` in `frontend/` only when `node_modules` is missing, or `--install`), built against the dev API unless `--api <address>` (and `--web <address>`) names another server. Each packed as `build/extension/<name>.zip`; load the folder unpacked in Chrome ([docs/tools/san.md](docs/tools/san.md#extension-build)) |
 | Check every mermaid diagram parses | `cd frontend && npm run lint:mermaid` |
 
 Both must run for the UI to reach the API. The server allows CORS from
@@ -809,6 +811,8 @@ everything else → JSON), so they cannot disagree about what a cached value loo
 ```
 frontend/
   .storybook/         the workbench: main/preview config, the stub transport, the fixtures
+  extension/          San Warehouse Extension's HTML pages (popup.html, sidepanel.html) + public/ (manifest.json, icons)
+  vite.extension.config.ts  its build → build/extension/san_warehouse_extension/ (load unpacked)
   src/
     layouts/          the shell — TWO of them, and exactly one mounts (see below)
       Layout.tsx      the picker: a breakpoint chooses desktop or mobile
@@ -824,7 +828,73 @@ frontend/
     components/<group>/ the design system (see below) — shared app-wide, grouped
                       by KIND, each with its <Component>.stories.tsx beside it
     api/ lib/ i18n/ gen/ theme.ts router.tsx
+    extension/        San Warehouse Extension's code — entries/ (popup, sidepanel, background: main.ts the CS build's
+                      service worker, dev.ts the dev copy's = main.ts + San Remote; content/: the DEV copy's
+                      page-client scripts), pages/<screen>/,
+                      shopee/, i18n/ (its own `swx` namespace), platform.ts (every chrome.* call), chrome.d.ts,
+                      servers.ts (its API / web-app addresses — the panel's Settings), services/ (the Connect services
+                      its service worker serves — served.ts the ONE list, routes.ts their routes — and the pages' one
+                      transport seam to them), sanRemote/ (the DEV copy's link to San Remote's hub), serviceClients/
+                      (the DEV copy's page clients, `window.shopeeOrderServiceClient`: the clients, the bridge, their
+                      message protocol)
 ```
+
+**The extension is a second build of this project, and the web app never imports it**
+([the-san-warehouse-extension-is-a-second-build-of-the-frontend](docs/technical/frontend/san_warehouse_extension_decision.md#the-san-warehouse-extension-is-a-second-build-of-the-frontend)).
+`src/extension/` reuses `components/`, `features/`, the login and `gen/` as they are; its screens mount main.tsx's
+providers themselves (`entries/mount.tsx`, a MemoryRouter) and keep their team in the extension's localStorage
+(`team.tsx` → TeamProvider's `teamId`). Its server addresses too: the panel's Settings (header ⚙) saves an API and a
+web-app address there (`servers.ts` — empty = the build's, the web app follows the API, as `san extension build
+--api/--web`), and `src/api/apiBase.ts` lets the saved API win ONLY when the extension's build defines `VITE_SWX`
+(`vite.extension.config.ts`) — the web app, Storybook and vitest keep the build's address; its key lives in apiBase.ts
+so the web app never imports `src/extension/`. Its text is the `swx` namespace in `src/extension/i18n/{en,id}.json`, read as
+`t("swx:<key>")` — the app's `keys.test.ts` does not see those keys; `src/extension/i18n/keys.test.ts` checks them.
+Its parts talk through the owner's `@wargasipil/connectrpc-service-worker`
+([its-parts-talk-through-connectrpc-service-worker](docs/technical/frontend/san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)):
+the service worker serves Connect services (`services/`, contracts in `proto/san_warehouse_extension/` — never mounted on
+the app server), the side panel calls them through `services/serviceWorkerTransport.tsx` (stories and tests pass
+`createRouterTransport` over the same routes) — `ShopeeOrderService.OrderInfo` for an active Seller Centre order page,
+`ExtractOrderList` for the order LIST page (`pages/sidepanel/queries.ts` `usePanelPage`, a query keyed by the tab's
+address; the list's rows open their order through OrderInfo,
+[the-panel-lists-the-shopee-order-list](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-lists-the-shopee-order-list)).
+OrderInfo always reads in a background tab it opens and closes; ExtractOrderList reads in a tab already showing that
+address when there is one (`platform.ts` `BackgroundTabs.find` — every fake `BackgroundTabs` in tests and stories
+carries it), else the same way; `ShopUsername` (the signed-in shop's Shopee username, id and name — no screen shows
+it) reads in ANY open Seller Centre page (`find`'s site form, `https://seller.shopee.co.id/*`), else in a background
+tab of Seller Centre's home — both through ONE helper, `services/shopeeOrder.ts` `readWhereShownElseNewTab`. ⚠ Seller Centre's `get_order_list_card_list` takes at most 5 ids a call (6+ →
+code 120410353): `services/shopeeOrder.ts` `orderListPage.cardBatch`. The package comes from the submodule's SOURCE — an alias + `resolve.dedupe:
+["@connectrpc/connect", "@bufbuild/protobuf"]` in `vite.extension.config.ts` and `vitest.unit.config.ts`, and tsconfig
+`paths` (which also pin the package's own Connect/protobuf imports to `frontend/node_modules`'s ESM types); only
+`src/extension/` imports it (the background and side-panel entries, the dev copy's `sanRemote/hubLink.ts` and its page-client bridge, and unit tests), so the web app's bundle never carries it. ⚠ `platform.ts` imports nothing: the service
+worker loads it, and `api/apiBase.ts` reads `window` when it loads.
+Build: `go run ./tools/san extension build san_warehouse_extension` — the frontend's typecheck, then `node node_modules/vite/bin/vite.js build --config vite.extension.config.ts`, packed as `build/extension/san_warehouse_extension.zip`; that folder is the **staging** copy. **`npm run dev` also rebuilds the DEV copy** on every save (`extensionDevWatch` in `vite.config.ts`, a `--mode development --watch` child) into `frontend/dist-extension/`, named *San Warehouse Extension (dev)* — only on a plain `npm run dev` / `san dev run` (`src/extension/devWatch.ts`: e2e dev servers set `VITE_API_URL` and skip it, Storybook and vitest skip it, `SWX_WATCH=0` turns it off); the web app's dev server ignores that folder.
+**The dev copy also carries San Remote** ([the-dev-copy-carries-san-remote](docs/technical/frontend/san_warehouse_extension_decision.md#the-dev-copy-carries-san-remote)):
+`--mode development` builds `entries/background/dev.ts` — main.ts as it is (the ONE `serveServiceWorker`) plus
+`sanRemote/hubLink.ts`, San Remote's attach loop around our routes, so the hub's tab / `exec` commands run in that
+browser and `ShopeeOrderService` is a hub worker service — and its manifest adds `userScripts`, `alarms` and
+`<all_urls>`; the CS build stays main.ts alone, its manifest the public file (`buildManifest.ts` `isDevCopy` /
+`backgroundEntry` / `devManifest`). San Remote's modules come from the submodule's SOURCE (`@san_remote/extension` →
+`backend/pkgs/san_remote/extension/src`, the same alias + `dedupe` + tsconfig `paths` recipe, `react/jsx-runtime` pinned too);
+never import its `background/index.ts` (it starts its own `serveServiceWorker`) and never edit the submodule. To drive
+it: `san_remote serve --extension-id <the dev copy's id> --extension-id kmlmiiljeiakjbilabmpdiegmoagkmkg` (the hub
+address is San Remote's own setting, default `http://127.0.0.1:7476`; a builder's smoke runs its own `serve --listen
+127.0.0.1:<port>` and sets `server` in the copy's chrome.storage.local), **Allow User Scripts** on the copy's card for
+`exec`; `san_remote browsers` then lists it with its worker services. A config change reaches the dev copy only after
+`npm run dev` restarts.
+**The dev copy also puts a page client per served service in Seller Centre and localhost pages** ([the-dev-copy-puts-serviceclient-in-the-page](docs/technical/frontend/san_warehouse_extension_decision.md#the-dev-copy-puts-serviceclient-in-the-page)),
+for debugging from that page's DevTools console: `window.<service name in lowerCamel>Client`, derived from the
+descriptor — `await shopeeOrderServiceClient.OrderInfo()` on an order page, `await shopeeOrderServiceClient.ExtractOrderList()`
+on the order list page, `await shopeeOrderServiceClient.ShopUsername()` on any of them (no argument = this page's URL
+for an RPC whose request has a `url`, else `{}`; each RPC by its proto name,
+each call one `console.groupCollapsed`); there is no `window.serviceclient`. Two content scripts only the dev manifest
+lists (`buildManifest.ts` `DEV_CONTENT_SCRIPTS`, on `seller.shopee.co.id`, `localhost`, `127.0.0.1`):
+`entries/content/serviceClientsMain.ts` in the page's MAIN world defines the globals, `serviceClientsBridge.ts` in the
+isolated world forwards ONLY served RPCs from the page's own window to the worker (`createServiceWorkerTransport()` +
+`createClient`, `fromJson`/`toJson`). A new service goes into `services/served.ts` `SERVED_SERVICES` — the ONE list the
+worker serves (`servedRoutes()`) and the page clients read, so it gets its own `<name>Client` by itself; two served
+services must never map to one global name (a unit test). Each content script is its own IIFE build
+(`contentScriptsPlugin` in `vite.extension.config.ts`, development mode only — Chrome cannot load a content script's
+`import`s), so the CS build's files and manifest stay as they are.
 
 **A phone gets a DIFFERENT SHELL, not the desktop one squeezed.** `Layout` reads one media query
 (`useIsMobile`, Chakra's `md`) and mounts `DesktopLayout` — a persistent 258px sidebar beside the page,

@@ -53,7 +53,7 @@ export interface ExpenseFixture {
   accountLogId?: bigint;
 }
 
-/** Melati's operational accounts (financialAccountFixtures.ts) — what Paid from offers. */
+/** Two of Melati's active accounts (financialAccountFixtures.ts) — Paid from offers every active one. */
 export const BCA_OPERASIONAL = 1301n;
 export const SHOPEEPAY_MELATI = 1303n;
 

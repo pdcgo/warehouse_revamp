@@ -1023,8 +1023,8 @@ export function RestockSellingPage() {
 // (useRestockSellingStat, enabled by the same switch). The first read draws the strip's shape, never a strip of zeros
 // that reads as "nothing bought"; a later re-read keeps the figures up under RefreshOverlay.
 //
-// RINCIAN NAMES THE ACCOUNTS BY ID (useFinancialAccountsByIds) — an archived or no-longer-operational account still paid
-// its restocks, so the operational picker's list would leave its row nameless.
+// RINCIAN NAMES THE ACCOUNTS BY ID (useFinancialAccountsByIds) — an archived account still paid its restocks, so the
+// picker's list (active accounts only) would leave its row nameless.
 function Statistics({
   teamId,
   tab,

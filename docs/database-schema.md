@@ -598,7 +598,7 @@ erDiagram
         bigint      author_user_id "personal — only the author lists it; opaque, no FK"
         boolean     is_override    "the author pushed it as Root or the Administrator, not a member - follows the push (00033)"
         text        source         "which app pushed it"
-        text        external_id    "the marketplace's own id — UNIQUE with team_id and source; indexed (team_id, shop_id, external_id) for the duplicate-ref lookup (00037)"
+        text        external_id    "the marketplace's own id — UNIQUE with team_id and source; indexed (team_id, shop_id, external_id) for the duplicate-ref lookup (00037) and (team_id, external_id) for the side panel's marks (00060)"
         jsonb       touched_fields "field names a human has edited; the push writes only what is absent here"
         bigint      shop_id        "0 until known — no FK, can go stale"
         bigint      warehouse_id   "0 until known — no FK, can go stale"
@@ -1082,6 +1082,12 @@ erDiagram
     carries no `source`, so the unique key above could not seek on `external_id` and the read walked the team's whole
     backlog. Not unique — two apps may push one ref into one shop
     ([audit](../audits/services/selling_service/performances/OrderDraftByExternalRefs.md)).
+  - **`order_drafts_team_external_idx` (`team_id, external_id`, `00060`)** is the same read asked WITHOUT a shop — the
+    San Warehouse Extension's side panel marking each Shopee order it shows
+    ([the-panel-marks-what-is-already-in-our-system](technical/frontend/san_warehouse_extension_decision.md#the-panel-marks-what-is-already-in-our-system)):
+    the 00037 key puts `shop_id` between the team and the ref, so with no shop the read walked every draft. Not unique;
+    00037's index stays for the form's per-shop ask
+    ([audit](../audits/services/selling_service/performances/OrderDraftByExternalRefs.md)).
 - **`team_return_configurations`** (00016) — where a selling team's returned parcels are received
   ([the-return-warehouse-lives-in-team-return-configurations](business/order/context_decision.md#the-return-warehouse-lives-in-team-return-configurations)).
   One row per team; **no row = not set**, the state order create will refuse once its check is on
@@ -1197,7 +1203,7 @@ erDiagram
     documents {
         text        id            PK "uuid"
         bigint      team_id       "owning team, opaque cross-service id, no FK"
-        text        resource_type "general | profile_picture | product_image | order_receipt | payment_proof | settlement_statement | order_export | table_export | order_labels (CHECK)"
+        text        resource_type "general | profile_picture | product_image | order_receipt | payment_proof | settlement_statement | order_export | table_export | order_labels | app_file | app_icon (CHECK)"
         text        object_key    "storage path, incoming then assets on confirm"
         text        mime_type
         bigint      size_bytes
@@ -1239,7 +1245,16 @@ erDiagram
   And `order_labels` (`00011`) — several orders' shipping labels merged into ONE PDF for the warehouse that prints them
   ([a-warehouse-prints-the-labels-of-orders-it-ships](technical/frontend/warehouse_order_list_decision.md#a-warehouse-prints-the-labels-of-orders-it-ships)):
   written ACTIVE by the order service's `OrderLabels` under the WAREHOUSE's team (never uploaded — `RequestUpload`
-  refuses the type), its object straight under `assets/`; private, since every label on it names a buyer. A partial index on `created_by_id` WHERE `resource_type = 'profile_picture'` (`00007`) serves
+  refuses the type), its object straight under `assets/`; private, since every label on it names a buyer. And `app_file`
+  (`00013`) — one version's file of an app the root team publishes, e.g. the San Warehouse Extension's .zip
+  ([root-publishes-apps-and-the-teams-download-them](business/apps/context_decision.md#root-publishes-apps-and-the-teams-download-them)):
+  private, filed under the ROOT TEAM, uploaded only by Root, up to 50 MiB (every other type 15 MiB), read by the teams the
+  app is shown to through the app service's in-process door (`AppFileURL`), never a share, and kept until Root deletes it. And
+  `app_icon` (`00014`) — an app's icon
+  ([apps-get-a-detail-page-an-icon-and-a-markdown-guide](business/apps/context_decision.md#apps-get-a-detail-page-an-icon-and-a-markdown-guide)):
+  PUBLIC like a profile picture (its `public_url` set at confirm and copied onto the app), filed under the ROOT TEAM,
+  uploaded only by Root, a PNG, JPEG or WebP up to 1 MiB, never swept — deleted when Root replaces or removes it or
+  deletes the app. A partial index on `created_by_id` WHERE `resource_type = 'profile_picture'` (`00007`) serves
   `ProfilePictureErase` ([erase-deletes-the-photo-file](business/user/context_decision.md#erase-deletes-the-photo-file)),
   which deletes every photo one person uploaded — removing their share rows first, deliberately, since `RESTRICT`
   would otherwise refuse it. The three GENERATED types (`order_labels`, `table_export`, `order_export`) are swept
@@ -2630,6 +2645,7 @@ erDiagram
     categories ||--o{ products : "category_id, opaque via RPC"
     teams ||--o{ suppliers : "team_id, opaque via RPC"
     suppliers ||--o{ restock_items : "supplier_id, opaque via RPC"
+    documents ||--o| app_versions : "document_id, opaque via the in-process app-file door"
 ```
 
 `user_team_roles.team_id`, `products.team_id`, `documents.team_id`,
@@ -3822,3 +3838,77 @@ erDiagram
   - **All five steps are built** ([the-flat-rate-is-dropped-last](business/teams/warehouse/context_decision.md#the-flat-rate-is-dropped-last)):
     an order freezes this table's fee and the ledger posts what the order froze; step 5 dropped
     `liability_terms.handling_fee` (liability `00011`). This table is the only fee rate there is.
+
+## app_service
+
+`backend/services/app_service/db_migrations/`
+
+```mermaid
+erDiagram
+    apps ||--o{ app_versions : "its versions - ON DELETE CASCADE"
+    apps |o--o| app_versions : "latest_version_id - its newest, ON DELETE SET NULL"
+
+    apps {
+        bigserial   id                PK
+        text        name              "trimmed, 1 to 80 - UNIQUE lower(name)"
+        text        description       "what it does, up to 300 (00002 - was 1000)"
+        boolean     show_root         "shown to the root team type"
+        boolean     show_selling      "shown to selling teams"
+        boolean     show_warehouse    "shown to warehouses - CHECK at least one tick"
+        bigint      latest_version_id "FK app_versions - the newest, NULL = none yet"
+        timestamptz latest_version_at "the newest version's created_at"
+        integer     version_count     "its versions, kept under the app row lock"
+        text        icon_document_id  "document_service's public app_icon - UNIQUE when set, opaque, no FK, NULL = none"
+        text        icon_url          "the icon's public URL, copied when set - empty = none, CHECK paired with the id"
+        text        usage             "Cara pakai, Markdown, up to 5000 - read only by AppGet"
+        bigint      created_by_id     "Root - user_service, opaque, no FK"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    app_versions {
+        bigserial   id            PK
+        bigint      app_id        FK "ON DELETE CASCADE"
+        text        version       "trimmed, 1 to 40 - UNIQUE (app_id, lower(version))"
+        text        note          "what changed, up to 1000"
+        text        document_id   "document_service's app_file - UNIQUE, opaque, no FK"
+        text        filename      "copied from the file"
+        bigint      size_bytes    "copied from the file"
+        text        mime_type     "copied from the file"
+        bigint      created_by_id "the uploader - user_service, opaque, no FK"
+        timestamptz created_at    "the upload time - the history's order"
+    }
+```
+
+- **`apps`** (`00001`) — an app Root publishes
+  ([root-publishes-apps-and-the-teams-download-them](business/apps/context_decision.md#root-publishes-apps-and-the-teams-download-them)):
+  its name (required, trimmed, unique whatever the case — `apps_name_key` on `lower(name)`), description and the team
+  types it is shown to as **three booleans**, `CHECK (show_root OR show_selling OR show_warehouse)`. The proto maps them
+  to `repeated TeamType show_to`.
+  - **The newest version is kept on the row** — `latest_version_id` / `latest_version_at` and `version_count`, recomputed
+    from `app_versions` in every version write's transaction while it holds the app row (`FOR UPDATE`). The list reads
+    a row and its newest version in ONE query, and a team never sees an app whose `latest_version_id` is NULL — only
+    Root in the root team does.
+  - **Three partial indexes, one per team type's view** — `apps_root_list`, `apps_selling_list`, `apps_warehouse_list`
+    on `(latest_version_at DESC, id DESC) WHERE show_<type> AND latest_version_id IS NOT NULL`. Measured at 300 apps ×
+    20 versions: a team's page reads its index (0.05 ms) instead of a scan of every version and a sort (0.69 ms); the
+    version write's cost of them stays in the noise (`app_perf_test.go`).
+  - **The icon and Cara pakai** (`00002`,
+    [apps-get-a-detail-page-an-icon-and-a-markdown-guide](business/apps/context_decision.md#apps-get-a-detail-page-an-icon-and-a-markdown-guide)):
+    `icon_document_id` names document_service's PUBLIC `app_icon` (opaque, no FK) and `icon_url` keeps its public URL,
+    copied when Root sets it (as a profile keeps `avatar_url`), so the list reads the icon off its own row — no join, no
+    call per row. `apps_icon_pair` holds both or neither; `apps_icon_document_key` (UNIQUE, partial on `icon_document_id
+    IS NOT NULL`) is one icon, one app, so replacing or deleting one app's icon never takes another's. `usage` — the
+    Cara pakai guide, Markdown, `apps_usage_len` ≤ 5000 — is read only by `AppGet`; the list's query names every column
+    but it. `apps_description_len` is ≤ 300 (was ≤ 1000; not in production, no data step).
+- **`app_versions`** (`00001`) — one uploaded version, **never edited** (a fix is a new upload). Its file is
+  document_service's private `app_file` of the root team, named by `document_id` (opaque — no FK across services);
+  filename, size and type are copied from it at create.
+  - `UNIQUE (app_id, lower(version))` — one version text per app, whatever the case.
+  - `UNIQUE (document_id)` — one file, one version: deleting a version can never take another version's file.
+  - `app_versions_history (app_id, created_at DESC, id DESC)` — the history, newest first, and the newest a version
+    write recomputes.
+- **Hard delete**, as documents are: a deleted version or app is gone, its file deleted from storage FIRST
+  ([app_service rpc.md](services/app_service/rpc.md)). `apps_latest_fk` is `ON DELETE SET NULL` so deleting the newest
+  version (or the app, whose versions go by CASCADE) never trips the FK; the handler then recomputes the newest from what
+  is left. No events, no `is_override` — the writes are unscoped and Root's alone.

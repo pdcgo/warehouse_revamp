@@ -8,7 +8,8 @@ import { financialAccountClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, loaded, openMenu, rp } from "./kit";
 
-// ACCOUNTS — the row's buttons and ⋯ — transfer, archive, operational, and who may move money. The page's stories are grouped by the part of the screen they are about
+// ACCOUNTS — the row's buttons and ⋯ — transfer, archive, and who may move money (no operational mark:
+// ./Operational.stories.tsx pins that it is gone). The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -181,28 +182,6 @@ export const TransferAndReconcileSitOnTheRow: Story = {
     await expect(screen.getByTestId(`account-capital-${BCA_OPS.id}`)).toBeVisible();
     await expect(screen.queryByTestId(`account-transfer-${BCA_OPS.id}`)).toBeNull();
     await expect(screen.queryByTestId(`account-reconcile-${BCA_OPS.id}`)).toBeNull();
-  },
-};
-
-// operational-accounts-pay-for-operations: marking an account adds it to a restock's Paid from — and it asks
-// first (owner, `operational-asks-before-it-changes`), saying what the mark does.
-export const MarkAnAccountOperational: Story = {
-  name: "Mark operational",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-
-    await expect(canvas.queryByTestId(`account-operational-${BCA_GAJI.id}`)).toBeNull();
-    await openMenu(canvas, BCA_GAJI.id);
-    await userEvent.click(screen.getByTestId(`account-mark-operational-${BCA_GAJI.id}`));
-
-    // Nothing changes until it is confirmed.
-    const confirm = await screen.findByTestId("confirm-action");
-    await waitFor(() => expect(confirm).toBeVisible());
-    await expect(canvas.queryByTestId(`account-operational-${BCA_GAJI.id}`)).toBeNull();
-    await expect(screen.getByText(/can then be picked to pay restocks and expenses/)).toBeVisible();
-    await userEvent.click(confirm);
-
-    await canvas.findByTestId(`account-operational-${BCA_GAJI.id}`);
   },
 };
 

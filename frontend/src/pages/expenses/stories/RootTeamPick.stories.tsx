@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { routedPage } from "../../../../.storybook/pageStory";
 import { CURRENT_MONTH, type ExpenseFixture } from "../../../../.storybook/expenseFixtures";
 import { addExpensesForStory, expenseByForStory, expenseScenario } from "../../../../.storybook/expenseStub";
-import { noOperationalAccountForStory } from "../../../../.storybook/financialAccountStub";
+import { noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { ExpenseKind, ExpenseType } from "../../../gen/warehouse/expense/v1/expense_pb";
 import {
@@ -38,7 +38,7 @@ import {
 //   |                             | Melati's shops; an ads cost saved is sent as team 12                                |
 //   | AWarehousePicked            | Gudang Pusat's month; Record offers no Iklan; a cost saved is sent as team 11       |
 //   | RootsWriteIsBadged          | a row Root recorded in the picked team carries *by Root team*                       |
-//   | TheAccountsLinkKeepsThePick | the dialog's *no operational account* link opens the PICKED team's accounts         |
+//   | TheAccountsLinkKeepsThePick | the dialog's *no account yet* link opens the PICKED team's accounts                 |
 //   | TheAdministrator            | the System Administrator records in a warehouse — sent as team 11                   |
 //   | Phone                       | the strip over the picked team's Biaya, the picker full width                      |
 
@@ -188,12 +188,12 @@ export const RootsWriteIsBadged: Story = {
   },
 };
 
-/** With no operational account, the dialog's link opens the PICKED team's accounts — the pick kept. */
+/** With no account yet, the dialog's link opens the PICKED team's accounts — the pick kept. */
 export const TheAccountsLinkKeepsThePick: Story = {
   name: "The accounts link keeps the pick",
   render: () => <AtMelatisBiaya />,
   beforeEach: () => {
-    noOperationalAccountForStory(MELATI);
+    noAccountForStory(MELATI);
   },
   play: async ({ canvasElement }) => {
     await rowOf(canvasElement, 501n);

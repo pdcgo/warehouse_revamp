@@ -19,7 +19,7 @@ import { ExpensesPage } from "../index";
 
 // THE ROOT TEAM'S BIAYA (the-root-team-manages-its-own-and-every-teams-money — its own money, backlog #176): head
 // office records its own costs on the same screen a warehouse has, opened by Root — a member of the root team only —
-// standing in it, paid from the root team's own operational account. Its types are a warehouse's: Gaji, Operasional and
+// standing in it, paid from the root team's own account. Its types are a warehouse's: Gaji, Operasional and
 // Lainnya with the five of five-types-for-a-warehouses-costs — no Iklan group (so never a shop field) and no Prive /
 // Setoran modal (its Setor / Tarik Modal stays on its account page); the month card and the filter draw neither. The
 // Administrator, the root team's other role, records and corrects there too.
@@ -134,7 +134,7 @@ export const Month: Story = {
 
 // RECORD — a warehouse's types: Gaji, Operasional and Lainnya, no Iklan heading or type, no Prive and no Setoran modal
 // (a selling team's alone; the server refuses them). Sewa tempat is saved on the root team from BCA Kantor Pusat — its
-// one operational account, picked for it — with no shop, and lands on the list.
+// one account, picked for it — with no shop, and lands on the list.
 export const RecordOffersNoIklan: Story = {
   name: "Root team · record without Iklan or capital",
   play: async ({ canvasElement }) => {

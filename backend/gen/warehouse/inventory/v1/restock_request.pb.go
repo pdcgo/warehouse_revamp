@@ -1364,7 +1364,8 @@ type RestockRequest struct {
 	// The store's invoice or order number; one per restock (a-restock-has-one-invoice). Renamed in place from
 	// `order_ref`.
 	InvoiceRefId string `protobuf:"bytes,15,opt,name=invoice_ref_id,json=invoiceRefId,proto3" json:"invoice_ref_id,omitempty"`
-	// The operational account that paid (a-restock-names-its-paying-account).
+	// The account that paid — one of the team's active accounts (a-restock-names-its-paying-account,
+	// any-active-account-pays).
 	FinanceAccountId uint64 `protobuf:"varint,27,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	// History only — see RestockPaymentType.
 	PaymentType RestockPaymentType `protobuf:"varint,17,opt,name=payment_type,json=paymentType,proto3,enum=warehouse.inventory.v1.RestockPaymentType" json:"payment_type,omitempty"`

@@ -55,7 +55,7 @@ import { ReturnAcceptButton, ReturnBlock, ReturnStateCell } from "./components/R
 //   waiting  → the accept page (the-return-accept-page-is-accepted), carrying the list's address so its Back and its
 //              Accept come back to the same narrowed list; a return addressed elsewhere opens it too, and the page says
 //              where it goes
-//   accepted → the order's page (`/warehouse-orders/:id`), where the accept's note names what was broken or missing
+//   accepted → the order's page (`/warehouse-orders/:id/detail`), where the accept's note names what was broken or missing
 //   a monitor (no writes) → the order's page always: the accept page is a write, turned away at its door
 
 type StateTab = "waiting" | "accepted" | "all";
@@ -152,7 +152,7 @@ export function ReturnsPage() {
       openAccept(order.id);
       return;
     }
-    navigate(`/warehouse-orders/${order.id}`, { state: fromHere(location) });
+    navigate(`/warehouse-orders/${order.id}/detail`, { state: fromHere(location) });
   }
 
   /** Where a return of this order goes, when it is not here — the team's return warehouse, read now. */

@@ -29,8 +29,8 @@
 //                                                           case and spaces aside — AlreadyExists with
 //                                                           RestockReferenceInUse, naming the holder (00048's indexes).
 //   a-restock-names-its-paying-account                      Create, and an ongoing Update that CHANGES the account,
-//                                                           refuse one that is not the team's active operational
-//                                                           account (payingAccountRefusal, the server's words).
+//                                                           refuse one that is not one of the team's active
+//                                                           accounts (activeAccountRefusal, the server's words).
 //   the-received-count-prototype-is-accepted                Koreksi Jumlah Terima: the receiving warehouse's Owner or
 //                                                           Admin (or Root, stamped) corrects an accepted restock —
 //                                                           receivedCountScenario.ts plays the server's rules; the
@@ -65,7 +65,7 @@ import {
   RestockRequestStatus as S,
 } from "../src/gen/warehouse/inventory/v1/restock_request_pb";
 import { unitHpp } from "../src/features/restock/counting";
-import { payingAccountRefusal } from "./financialAccountStub";
+import { activeAccountRefusal } from "./financialAccountStub";
 import { racks } from "./fixtures";
 import {
   type ChangeFixture,
@@ -367,10 +367,11 @@ const notFound = () => new ConnectError("restock request not found", Code.NotFou
 const precondition = (msg: string) => new ConnectError(msg, Code.FailedPrecondition);
 const invalid = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
 
-// a-restock-names-its-paying-account: the account must be one of the team's active operational ones — the server's
-// FailedPrecondition sentence, from the financial account stub's live table (so a story may unmark one mid-flight).
+// a-restock-names-its-paying-account, any-active-account-pays: the account must be one of the team's active ones — the
+// server's FailedPrecondition sentence, from the financial account stub's live table (so a story may archive one
+// mid-flight).
 function refuseAccount(teamId: bigint, accountId: bigint) {
-  const refused = payingAccountRefusal(teamId, accountId);
+  const refused = activeAccountRefusal(teamId, accountId);
   if (refused) throw precondition(refused);
 }
 

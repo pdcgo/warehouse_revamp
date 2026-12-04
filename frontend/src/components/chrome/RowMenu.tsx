@@ -1,5 +1,5 @@
-import { createContext, useContext, useState } from "react";
-import type { ElementType, MouseEvent, ReactElement, ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState } from "react";
+import type { ElementType, MouseEvent, ReactElement, ReactNode, RefObject } from "react";
 import { Button, CloseButton, Drawer, Icon, IconButton, Menu, Portal, Separator, Stack, chakra } from "@chakra-ui/react";
 import { MoreHorizontal } from "lucide-react";
 
@@ -59,6 +59,36 @@ const stop = (e: MouseEvent) => e.stopPropagation();
 const RowMenuDotsContext = createContext(false);
 
 /**
+ * A CLOSING MENU NEVER TAKES THE FOCUS BACK (#240) — so a dialog an item opens gives the focus back to the menu's ⋯.
+ *
+ * A dialog (ConfirmDialog, RowTagsPopup, any Chakra `Dialog`) returns the focus, once it closes, to whatever held it as
+ * its focus trap started — a frame after it opened. Picked from a menu, that should be the ⋯: the menu hands the focus
+ * there as it closes (zag's `focusTrigger`, a microtask). But the menu also queues a refocus of ITSELF each time the
+ * pointer moves over an item (zag's `focusMenu`, a frame later); a pick in the same frame as the last move lets that run
+ * AFTER the hand-over, so the focus went back into the closing menu, the dialog recorded the menu, and on close — the
+ * menu long gone — the focus fell to the page (`<body>`; the custom-shipment *Ubah Ongkir* probe: ~15 opens of 18).
+ * So the moment the menu closes (a pick, Esc, a click outside), its content is made `inert`: the queued refocus then
+ * finds nothing to focus, the ⋯ keeps the focus, and every dialog's own return takes it back there — no dialog needs a
+ * `finalFocusEl` for it. Reopened before its exit animation ends (the same element), the content is live again. (The
+ * phone's sheet, `RowMenuButton`, is another race — its trap hands the focus back to the ⋯ only after an item's dialog
+ * may have started — and is not closed here.)
+ *
+ * Spread `onOpenChange` on the `Menu.Root` and put `contentRef` on its `Menu.Content` — RowMenu does; a page's own ⋯ menu
+ * whose items open a dialog does the same.
+ */
+export function useClosingMenuLetsGoOfTheFocus(): {
+  contentRef: RefObject<HTMLDivElement>;
+  onOpenChange: (details: { open: boolean }) => void;
+} {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const onOpenChange = useCallback(({ open }: { open: boolean }) => {
+    contentRef.current?.toggleAttribute("inert", !open);
+  }, []);
+
+  return { contentRef, onOpenChange };
+}
+
+/**
  * THE DESKTOP: holds ONE row's menu. The row itself is untouched — its own click opens the record and a right-click on it
  * is the browser's own; the menu opens from the ⋯ the caller puts in the row's last cell (`RowMenuDots`), as a dropdown
  * under it. With no item there is no menu and no ⋯. The menu is portalled and mounted beside the row, not inside it, so
@@ -79,6 +109,7 @@ export function RowMenu({
   /** The row — drawn as it is; its last cell holds a `RowMenuDots`. */
   children: ReactElement;
 }) {
+  const letGo = useClosingMenuLetsGoOfTheFocus();
   const { plain, risky } = rowMenuParts(items);
   if (plain.length + risky.length === 0) return children;
   const all = [...plain, ...risky];
@@ -105,11 +136,13 @@ export function RowMenu({
       positioning={{ placement: "bottom-end" }}
       // Acted through the menu's own select: a disabled item's DOM click still fires, its select never does.
       onSelect={(e) => all.find((item) => item.id === e.value)?.onSelect()}
+      // Closing, it lets go of the focus — a dialog an item opens gives it back to the ⋯ (#240).
+      onOpenChange={letGo.onOpenChange}
     >
       <RowMenuDotsContext.Provider value>{children}</RowMenuDotsContext.Provider>
       <Portal>
         <Menu.Positioner>
-          <Menu.Content minW="44" data-testid={testId}>
+          <Menu.Content ref={letGo.contentRef} minW="44" data-testid={testId}>
             <Menu.ItemGroup>
               <Menu.ItemGroupLabel fontSize="xs" color="fg.muted" data-testid={`${testId}-title`}>
                 {title}

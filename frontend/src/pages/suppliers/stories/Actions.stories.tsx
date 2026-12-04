@@ -7,7 +7,7 @@ import { supplierClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { SuppliersPage } from "../index";
 import { SUPPLIERS_META, SINAR, SUMBER, loaded } from "./kit";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 
 // SUPPLIERS — New Supplier with no code (the-supplier-has-no-code), a row's Edit, and its Delete
 // (a-deleted-supplier-is-kept-for-its-figures) — and who is offered them (#159). The page's stories are grouped by the part of the screen they are
@@ -296,5 +296,17 @@ export const PhoneSheet: Story = {
     const address = await screen.findByTestId("supplier-address");
     await waitFor(() => expect(address).toHaveValue(SUMBER.address));
     await expect(canvas.queryByTestId("at-supplier-detail")).toBeNull();
+  },
+};
+
+/**
+ * EDIT'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): Sumber's ⋯ → Edit, then Esc, three times over
+ * with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const EditGivesTheFocusBack: Story = {
+  name: "Desktop — Edit's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId(`supplier-row-${SUMBER.id}`), `supplier-row-menu-${SUMBER.id}`, `edit-supplier-${SUMBER.id}`);
   },
 };

@@ -17,8 +17,8 @@ import (
 // (the-courier-is-paid-by-the-team-or-by-the-warehouse: *its cost editable until the handover*). A courier the warehouse
 // pays is refused — the warehouse types that cost at the handover. Another team's parcel reads NotFound.
 //
-// A CHANGED account must be one of the team's ACTIVE accounts, operational or not, as a transfer's shipping
-// (a-transfers-shipping-is-paid-from-any-active-account) — asked BEFORE the transaction, judged under the parcel's lock
+// A CHANGED account must be one of the team's ACTIVE accounts, never `unknown`, as every Paid from
+// (any-active-account-pays) — asked BEFORE the transaction, judged under the parcel's lock
 // once it is known to have changed; an unchanged one is not asked again (an account archived since must not freeze the
 // cost). An edit that moved money bumps the cost revision, writes a trail row whose from equals its to ("Rp 15.000 →
 // Rp 20.000" — the team's own words, never sent to the warehouse) and, after commit, CustomShipmentCostUpdated carrying

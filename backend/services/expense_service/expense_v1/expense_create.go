@@ -19,18 +19,19 @@ import (
 // and the one thing this field exists for is to answer "whose number is this".
 //
 // PAID FROM (an-expense-must-name-the-account-that-paid): every kind a person types names the account that paid it,
-// one of the team's ACTIVE OPERATIONAL accounts — asked of financial_account_service through the composition root,
-// before the insert, never under a transaction. Anything else is FailedPrecondition, naming it. After the commit the
-// expense is published (ExpenseCreated), and that account is posted — `ads_expense` for ADS, `expense` for the rest.
+// one of the team's ACTIVE accounts, never an `unknown` one (any-active-account-pays) — asked of
+// financial_account_service through the composition root, before the insert, never under a transaction. Anything else
+// is FailedPrecondition, naming it. After the commit the expense is published (ExpenseCreated), and that account is
+// posted — `ads_expense` for ADS, `expense` for the rest.
 //
 // STOCK_LOSS is outside the rule: inventory records it by an internal call (no validation interceptor), it moves no
 // cash, so it is stored with no account — whatever was sent — and never published.
 //
 // THE TYPE (expense-types-sit-under-groups): every expense a person types names one — InvalidArgument without — and its
-// group IS the row's kind (a kind sent beside it must be that group). Prive and Setoran modal may be paid from or into
-// ANY of the team's ACTIVE accounts, as Setor / Tarik Modal on the account page; every other type names an active
-// OPERATIONAL account — money in goes INTO one (the-expense-types-prototype-is-accepted). The amount stays positive: the
-// type says the direction, and the account's listener posts by it (ads_expense · capital · money_in · expense).
+// group IS the row's kind (a kind sent beside it must be that group). Every type — Prive and Setoran modal included —
+// is paid from, or money in goes INTO, any of the team's ACTIVE accounts (any-active-account-pays). The amount stays
+// positive: the type says the direction, and the account's listener posts by it (ads_expense · capital · money_in ·
+// expense).
 // Only inventory's STOCK_LOSS comes with no type.
 //
 // THE SHOP IS FOR THE MARKETPLACE'S ADS ONLY, AND OPTIONAL THERE (an-expense-names-a-shop-only-for-ads, its 🔄 of
@@ -101,8 +102,8 @@ func (s *Service) ExpenseCreate(
 			return nil, costErr(errNoAccount)
 		}
 
-		// Capital on ANY active account; everything else on an operational one.
-		err = s.checkPayingAccount(ctx, req.Msg.GetTeamId(), account, info.capital)
+		// Any ACTIVE account of the team, for every type (any-active-account-pays).
+		err = s.checkPayingAccount(ctx, req.Msg.GetTeamId(), account)
 		if err != nil {
 			return nil, costErr(err)
 		}

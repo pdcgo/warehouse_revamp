@@ -255,13 +255,15 @@ The order's way out: the warehouse confirms, picks, packs and hands it over, cus
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
 <tr><td>96</td><td><code>e2e</code></td><td><code>selling:owner</code><br>wants to mark an order shipped<ul><li>status: shipping</li><li>1 order</li></ul></td><td>mark shipped order</td><td>status changed from shipping to shipped</td><td>✅ ok</td></tr>
-<tr><td>97</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to mark an order shipped<ul><li>status: shipping</li><li>1 order</li></ul></td><td>mark shipped order</td><td>parcel tracking shown on order</td><td>✅ ok</td></tr>
+<tr><td rowspan="2" valign="top">97</td><td rowspan="2" valign="top"><code>frontend</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to mark an order shipped<ul><li>status: shipping</li><li>1 order</li></ul></td><td rowspan="2" valign="top">mark shipped order</td><td>parcel tracking shown on order</td><td>✅ ok</td></tr>
+<tr><td>needs confirm in frontend</td><td>⬜ untested</td></tr>
 <tr><td rowspan="4" valign="top">98</td><td rowspan="4" valign="top"><code>unittest</code></td><td rowspan="4" valign="top"><code>selling:all</code><br>wants to mark an order shipped<ul><li>status: shipping</li><li>1 order</li></ul></td><td rowspan="4" valign="top">call API <code>OrderService/OrderStatusChange</code></td><td>shipped recorded in order timeline</td><td>✅ ok</td></tr>
 <tr><td>warehouse sees order shipped</td><td>✅ ok</td></tr>
 <tr><td>shipped recorded in analytic metric</td><td>✅ ok</td></tr>
 <tr><td>order can be completed</td><td>✅ ok</td></tr>
-<tr><td rowspan="2" valign="top">99</td><td rowspan="2" valign="top"><code>e2e</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to complete an order<ul><li>status: shipped</li><li>1 order</li></ul></td><td rowspan="2" valign="top">complete order</td><td>status changed from shipped to completed</td><td>✅ ok</td></tr>
+<tr><td rowspan="3" valign="top">99</td><td rowspan="3" valign="top"><code>e2e</code></td><td rowspan="3" valign="top"><code>selling:owner</code><br>wants to complete an order<ul><li>status: shipped</li><li>1 order</li></ul></td><td rowspan="3" valign="top">complete order</td><td>status changed from shipped to completed</td><td>✅ ok</td></tr>
 <tr><td>complete recorded in order timeline</td><td>✅ ok</td></tr>
+<tr><td>needs confirm in frontend</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">100</td><td rowspan="2" valign="top"><code>unittest</code></td><td rowspan="2" valign="top"><code>selling:all</code><br>wants to complete an order<ul><li>status: shipped</li><li>1 order</li></ul></td><td rowspan="2" valign="top">call API <code>OrderService/OrderStatusChange</code></td><td>warehouse sees order completed</td><td>✅ ok</td></tr>
 <tr><td>complete recorded in analytic metric</td><td>✅ ok</td></tr>
 </table>
@@ -322,12 +324,14 @@ After the handover something goes wrong: customer service marks a problem and re
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="2" valign="top">124</td><td rowspan="2" valign="top"><code>e2e</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to mark an order as problem<ul><li>status: shipped</li><li>1 order</li></ul></td><td rowspan="2" valign="top">mark problem order</td><td>status changed from shipped to problem</td><td>✅ ok</td></tr>
+<tr><td rowspan="3" valign="top">124</td><td rowspan="3" valign="top"><code>e2e</code></td><td rowspan="3" valign="top"><code>selling:owner</code><br>wants to mark an order as problem<ul><li>status: shipped</li><li>1 order</li></ul></td><td rowspan="3" valign="top">mark problem order</td><td>status changed from shipped to problem</td><td>✅ ok</td></tr>
 <tr><td>problem recorded in order timeline</td><td>✅ ok</td></tr>
+<tr><td>needs confirm in frontend</td><td>✅ ok</td></tr>
 <tr><td rowspan="3" valign="top">125</td><td rowspan="3" valign="top"><code>unittest</code></td><td rowspan="3" valign="top"><code>selling:all</code><br>wants to mark an order as problem<ul><li>status: shipped</li><li>1 order</li></ul></td><td rowspan="3" valign="top">call API <code>OrderService/OrderStatusChange</code></td><td>warehouse sees order problem</td><td>✅ ok</td></tr>
 <tr><td>problem recorded in analytic metric</td><td>✅ ok</td></tr>
 <tr><td>dispute can be resolved</td><td>✅ ok</td></tr>
-<tr><td>126</td><td><code>e2e</code></td><td><code>selling:owner</code><br>wants to resolve a dispute<ul><li>status: problem</li><li>1 order</li></ul></td><td>resolve dispute order</td><td>status changed from problem to completed</td><td>✅ ok</td></tr>
+<tr><td rowspan="2" valign="top">126</td><td rowspan="2" valign="top"><code>e2e</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to resolve a dispute<ul><li>status: problem</li><li>1 order</li></ul></td><td rowspan="2" valign="top">resolve dispute order</td><td>status changed from problem to completed</td><td>✅ ok</td></tr>
+<tr><td>needs confirm in frontend</td><td>✅ ok</td></tr>
 <tr><td rowspan="3" valign="top">127</td><td rowspan="3" valign="top"><code>unittest</code></td><td rowspan="3" valign="top"><code>selling:all</code><br>wants to resolve a dispute<ul><li>status: problem</li><li>1 order</li></ul></td><td rowspan="3" valign="top">call API <code>OrderService/OrderStatusChange</code></td><td>resolve recorded in order timeline</td><td>✅ ok</td></tr>
 <tr><td>warehouse sees order completed</td><td>✅ ok</td></tr>
 <tr><td>resolve recorded in analytic metric</td><td>✅ ok</td></tr>

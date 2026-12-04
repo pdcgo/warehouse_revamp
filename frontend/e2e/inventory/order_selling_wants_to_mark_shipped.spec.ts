@@ -189,7 +189,8 @@ async function openOrdersTab(page: Page, status: "shipping" | "shipped", ref: st
   await expect(page.getByTestId("orders-table").or(page.getByTestId("orders-empty")).first()).toBeVisible({ timeout: 15_000 });
 }
 
-// THE WHEN — Orders › Shipping, the order's row menu, Mark as Shipped. Returns the OrderStatusChange the menu sent.
+// THE WHEN — Orders › Shipping, the order's row menu, Mark as Shipped, and the confirm's yes (#260: a plain move asks
+// first — the confirm itself is given 97's frontend story). Returns the OrderStatusChange the yes sent.
 async function markShipped(page: Page, orderId: string, ref: string) {
   await openOrdersTab(page, "shipping", ref);
   await expect(page.getByTestId(`order-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
@@ -197,9 +198,12 @@ async function markShipped(page: Page, orderId: string, ref: string) {
   const item = page.getByTestId(`order-ship-${orderId}`);
   await expect(item).toBeVisible();
   await expect.soft(item).toContainText("Mark as Shipped");
+  await item.click();
+  const confirm = page.getByRole("alertdialog", { name: "Mark as Shipped" });
+  await expect(confirm).toBeVisible();
   const [answer] = await Promise.all([
     page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-    item.click(),
+    confirm.getByTestId("confirm-action").click(),
   ]);
   expect(answer.status(), await answer.text()).toBe(200);
   const body = (await answer.json()) as { results: MoveResult[] };
@@ -428,9 +432,12 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
       const complete = page.getByTestId("order-action-complete");
       await expect(complete).toBeVisible();
       await expect.soft(complete).toContainText("Complete Order");
+      await complete.click();
+      const confirm = page.getByRole("alertdialog", { name: "Complete Order" });
+      await expect(confirm).toBeVisible();
       const [answer] = await Promise.all([
         page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-        complete.click(),
+        confirm.getByTestId("confirm-action").click(),
       ]);
       expect.soft(answer.status()).toBe(200);
       await expect.soft(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "completed");
@@ -456,9 +463,13 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
     const step = row.getByTestId(`order-step-${orderId}`);
     await expect(step).toBeVisible();
     await expect.soft(step).toHaveText("Ship");
+    await step.click();
+    // #260: the step asks first (main tone), then the yes moves it.
+    const confirm = page.getByRole("alertdialog", { name: "Mark as Shipped" });
+    await expect(confirm).toBeVisible();
     const [answer] = await Promise.all([
       page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-      step.click(),
+      confirm.getByTestId("confirm-action").click(),
     ]);
     expect(answer.status(), await answer.text()).toBe(200);
     const body = (await answer.json()) as { results: MoveResult[] };

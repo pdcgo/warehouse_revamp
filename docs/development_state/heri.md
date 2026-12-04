@@ -7,6 +7,19 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-04 · Aplikasi (Apps) menu
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **Aplikasi — the apps menu (#241 · #242), tested** | A new last menu line, **Aplikasi**: Root adds an app (first the San Warehouse Extension), ticks who sees it (Root, Selling, Warehouse) and uploads its versions (a zip up to 50 MB, with a progress bar); every member of a ticked team sees it with **Unduh** and **Riwayat**, and Root can delete an old version. Built and checked; Tested; it waits for your commit go. |
+| **Closing a dialog opened from a row ⋯ menu puts the focus back on that ⋯ (#240), on every list — tested** | After you pick an action from a row’s ⋯ menu and close its dialog, the keyboard focus is back on that row’s ⋯ instead of lost at the top of the page — on the computer layout of every list. The phone layout follows later (#245). Waiting for the tester. |
+| **Any active account pays (#247) · a shop's withdrawal account set from the shop side (#249)** | A restock, a Biaya or a payment can be paid from any active account of the team — nobody has to mark an account *operational* first, and the mark, its badge and its filter are gone. From the Shops list (*Atur Akun Penarikan*) or the shop page (*Hubungkan Akun* / *Ganti Akun*) an owner or admin picks the account a shop withdraws into. Tested. |
+| **The shop's account is called Akun Toko (#254)** | The shop page's card, its nav line, the Shops menu item and the dialog now say **Akun Toko** instead of *Akun Penarikan*. Tested. |
+| **Retur, batch and found links open the order's page again (#252)** | Since hfrada's new pick page took the order's old address, three links (a Retur row, a return batch's order line, a found item's order) opened the pick page instead of the order. They open the order's own page again; Tested. |
+| **Aplikasi detail — each app's page, icon and Cara pakai guide (#250 · #251)** | Clicking an app opens its own page: icon, description, the newest version with Unduh, a **Cara pakai** guide written with headings, lists, tables and links, and the version history. Root adds an icon (a letter tile when none) and writes the guide with a preview. Built and checked; Tested; it waits for your commit go. |
+| **Moving an order to Dikirim, Selesai, Bermasalah or closing a dispute asks first (#260 · #262) — tested** | Jadikan Dikirim, Selesaikan Order, Tandai Bermasalah and Selesaikan Sengketa — from the Pesanan row, its ⋯ menu, the phone sheet or the order page — now open a confirm naming the order and its status from → to; nothing moves until you press yes. |
+| **San Warehouse Extension reads Shopee orders for CS (#243 · #253 · #256 · #257 · #259 · #261 · #263 · #264) — tested** | In the extension's side panel a CS sees the Shopee order open in Seller Centre (buyer, address, items, total, courier, the resi and its newest tracking line), the whole Seller Centre order list, and on each order whether it is already in our system (its status) or still a Draft; Kirim pushes it as a draft. Developer tools come with it (the dev copy talks to San Remote, a page client per service, the shop's Shopee username). |
+
 ## 2026-12-02 · shop fix · settlement list
 
 | What shipped | What it means for a person |
@@ -18,6 +31,7 @@ Users & Role System, Documents, region, shipping, expense.
 | **No table row lights up under the pointer; the rose band only on Analytic (#215, #225)** | Tables are calm again: no row changes colour when the mouse passes over it (a clickable row still shows the hand), and only the Analytic page keeps its banded rows. Tested. |
 | **A shop fix that comes before the order’s account exists is kept (#222)** | When the shop of an order is fixed before its settlement account is opened, the account now opens under the fixed shop instead of the old one, so the money lands on the right shop. Tested. |
 | **Tested today: one tag chip on Order Gudang, Ubah Tag as a popup and from the order lists’ row menu, restock notes 5 a page, the settlement list’s order ref and shop, recount shortfalls in Lost stock (#231 #230 #233 #236 #232 #226 #218 #228)** | The tester’s full run passed on all of them: tags are changed from the row ⋯ on Pesanan and Order Gudang, a restock’s notes page 5 at a time, the settlement list names each order and shop, and a recount that finds less stock records it as lost. Tested. |
+| **Apps (Aplikasi) — the backend, waiting on the tester** | Root will publish apps (first the San Warehouse Extension) for Root, Selling or Warehouse teams and upload versions of up to 50 MB; members of a ticked team list and download them, every version stays in the history until Root deletes it. The screens are drawn (prototype, awaiting your accept) — nothing is on the menu yet. |
 
 ## 2026-12-01 · root team orders and money, warehouse expenses, settings — tested
 

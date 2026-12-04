@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { EXPENSE_TEAM } from "../../../../.storybook/expenseFixtures";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { ExpensesPage } from "../index";
 
@@ -75,5 +75,17 @@ export const OnAPhoneTheDotsOpenASheet: Story = {
     await expect(within(sheet).getByTestId("expense-menu-503-title")).toHaveTextContent(/Operational · \d/);
     // The adjustment's block carries no ⋯.
     await expect(canvas.queryByTestId("expense-actions-504")).toBeNull();
+  },
+};
+
+/**
+ * SESUAIKAN'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): 503's ⋯ → Sesuaikan, then Esc, three times
+ * over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const AdjustGivesTheFocusBack: Story = {
+  name: "Desktop — Sesuaikan's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("expense-row-503"), "expense-menu-503", "expense-adjust-503");
   },
 };

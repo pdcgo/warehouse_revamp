@@ -16,17 +16,20 @@ import (
 
 const teamA uint64 = 2
 
-// The accounts the fake financial_account_service knows, by what each one answers (an-expense-must-name-the-account-that-paid).
+// The accounts the fake financial_account_service knows, by what each one answers (an-expense-must-name-the-account-that-paid,
+// any-active-account-pays).
 const (
-	// Team A's active operational account — what every helper pays from. Answered for any team, so a race test's
-	// fresh team can pay from it too.
+	// Team A's active account — what every helper pays from. Answered for any team, so a race test's fresh team can pay
+	// from it too.
 	payingAccount uint64 = 7
-	// Archived — its operational mark went with it.
+	// Archived.
 	archivedAccount uint64 = 8
-	// Active, but not marked operational.
+	// Active and never marked for anything — it pays like any other active account.
 	plainAccount uint64 = 9
 	// Another team's — the fake answers it as absent for team A, as ByIds does.
 	otherTeamsAccount uint64 = 10
+	// The owner's `unknown` account (*Lainnya*), active — no bank named yet, so it never pays.
+	unknownAccount uint64 = 13
 )
 
 // The shop an ADS expense names in the helpers (an-expense-names-a-shop-only-for-ads).
@@ -69,17 +72,19 @@ type fakeAccounts struct{}
 func (fakeAccounts) Account(_ context.Context, teamID, accountID uint64) (expense_v1.PayingAccount, bool, error) {
 	switch accountID {
 	case payingAccount:
-		return expense_v1.PayingAccount{Name: "BCA Operasional", Active: true, Operational: true}, true, nil
+		return expense_v1.PayingAccount{Name: "BCA Operasional", Active: true}, true, nil
 	case archivedAccount:
-		return expense_v1.PayingAccount{Name: "Mandiri Lama", Active: false, Operational: false}, true, nil
+		return expense_v1.PayingAccount{Name: "Mandiri Lama", Active: false}, true, nil
 	case plainAccount:
-		return expense_v1.PayingAccount{Name: "Tabungan Pemilik", Active: true, Operational: false}, true, nil
+		return expense_v1.PayingAccount{Name: "Tabungan Pemilik", Active: true}, true, nil
+	case unknownAccount:
+		return expense_v1.PayingAccount{Name: "Lainnya Toko Melati", Active: true, Unknown: true}, true, nil
 	case otherTeamsAccount:
 		if teamID == teamA {
 			return expense_v1.PayingAccount{}, false, nil
 		}
 
-		return expense_v1.PayingAccount{Name: "Their BCA", Active: true, Operational: true}, true, nil
+		return expense_v1.PayingAccount{Name: "Their BCA", Active: true}, true, nil
 	}
 
 	return expense_v1.PayingAccount{}, false, nil

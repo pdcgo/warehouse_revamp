@@ -26,10 +26,10 @@
 //                                                first. The ROOT team (1, not in `teams`) the same, in the rule's own
 //                                                words (the-root-team-manages-its-own-and-every-teams-money): Iklan and
 //                                                the capital pair are a selling team's alone.
-//   an-expense-must-name-the-account-that-paid  the account is the team's ACTIVE OPERATIONAL one, asked of the
-//                                                financial account stub (payingAccountRefusal) — Prive / Setoran modal
-//                                                any ACTIVE one (activeAccountRefusal) — else FailedPrecondition,
-//                                                naming it. STOCK_LOSS names none.
+//   an-expense-must-name-the-account-that-paid  the account is any of the team's ACTIVE ones, for every type
+//                                                (any-active-account-pays), asked of the financial account stub
+//                                                (activeAccountRefusal) — else FailedPrecondition, naming it.
+//                                                STOCK_LOSS names none.
 //   a-correction-follows-the-expenses-account   an adjustment copies its expense's account; an old expense has none.
 //
 // ExpenseDaily stays in stubTransport.ts, on its own day series — the daily statement's figures are reviewed artefacts.
@@ -49,7 +49,7 @@ import { typeDef } from "../src/features/expense/expenseTypes";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { type ExpenseFixture, FIRST_NEW_EXPENSE_ID, expenseFixtures } from "./expenseFixtures";
-import { activeAccountRefusal, onCapitalRecordedForStory, payingAccountRefusal } from "./financialAccountStub";
+import { activeAccountRefusal, onCapitalRecordedForStory } from "./financialAccountStub";
 import { teams } from "./fixtures";
 import { sessionScenario } from "./sessionScenario";
 import { SELF_ID } from "./userStub";
@@ -292,8 +292,7 @@ export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
     if ([...req.note].length > 500) throw invalid("note: value length must be at most 500 characters");
     if (req.financeAccountId === 0n) throw invalid("finance_account_id: value must be greater than 0");
     // The service's own rules (expense_create.go): the type and its group, what a warehouse may record, the
-    // marketplace-ads-only shop (optional there), then the account that paid — any active one for capital, an
-    // operational one otherwise.
+    // marketplace-ads-only shop (optional there), then the account that paid — any active one, for every type.
     const def = typeDef(req.type);
     if (!def) throw invalid("an expense needs its type — pick one under its group");
     if (req.kind !== ExpenseKind.UNSPECIFIED && req.kind !== def.group) throw invalid("the kind is not the type's group");
@@ -313,9 +312,7 @@ export const expenseService: Partial<ServiceImpl<typeof ExpenseService>> = {
       }
     }
     if (!def.namesShop && req.shopId !== 0n) throw invalid("only a marketplace ads expense names a shop");
-    const refused = def.capital
-      ? activeAccountRefusal(req.teamId, req.financeAccountId)
-      : payingAccountRefusal(req.teamId, req.financeAccountId);
+    const refused = activeAccountRefusal(req.teamId, req.financeAccountId);
     if (refused !== null) throw new ConnectError(refused, Code.FailedPrecondition);
 
     expenseScenario.lastCreate = {

@@ -79,6 +79,20 @@ enum DocumentResourceType {
   // browser — under the warehouse's team, and read back through an expiring signed link. Private like the labels it
   // holds: each names a buyer and an address.
   DOCUMENT_RESOURCE_TYPE_ORDER_LABELS = 9;
+
+  // PRIVATE: Root's app files — one version of an app the root team publishes, e.g. the San Warehouse Extension's .zip
+  // (root-publishes-apps-and-the-teams-download-them). Uploaded ONLY by Root, in the root team (RequestUpload refuses
+  // anyone else, the root team's Administrator included), up to 50 MiB — the one type past the 15 MiB ceiling. Read by
+  // the teams it is shown to through the app service's in-process door (AppFileURL), never a share; kept until Root
+  // deletes the version — the generated-file sweep never takes one.
+  DOCUMENT_RESOURCE_TYPE_APP_FILE = 10;
+
+  // PUBLIC: an app's icon (apps-get-a-detail-page-an-icon-and-a-markdown-guide) — a square PNG, JPEG or WebP up to
+  // 1 MiB, served at a stable public URL like a PROFILE_PICTURE (anyone holding the link opens it). Uploaded ONLY by Root,
+  // in the root team — the same gate as APP_FILE (the root team's Administrator included in the refusal); RequestUpload
+  // refuses any other content type, ConfirmUpload any other bytes. The app service names it in AppCreate / AppUpdate and
+  // copies its public URL onto the app; a replaced or removed icon, and a deleted app's, is deleted from storage.
+  DOCUMENT_RESOURCE_TYPE_APP_ICON = 11;
 }
 
 message Document {
@@ -96,7 +110,9 @@ message Document {
 }
 
 message RequestUploadRequest {
-  // Uploading is a team-scoped write — any member of the team may upload to it.
+  // Uploading is a team-scoped write — any member of the team may upload to it. ⚠ Except an APP_FILE or an APP_ICON:
+  // only Root, in the root team — the handler narrows, since this policy cannot say it (the root team's Administrator
+  // passes every policy).
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
       ROLE_ROOT,
@@ -122,6 +138,8 @@ message RequestUploadRequest {
     min_len: 1
     max_len: 128
   }];
+  // Checked against the type's own cap before a byte is sent: 15 MiB, an APP_FILE 50 MiB, an APP_ICON 1 MiB.
+  // ConfirmUpload checks the bytes that landed again.
   int64 size_bytes = 4 [(buf.validate.field).int64.gt = 0];
   string filename = 5 [(buf.validate.field).string = {
     min_len: 1

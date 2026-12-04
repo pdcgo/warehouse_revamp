@@ -117,14 +117,21 @@ export function OrderConfirmList({ orders, testId }: { orders: ConfirmableOrder[
 /**
  * A SENTENCE WITH EACH STATUS IT NAMES AS ITS BADGE (owner: *"status <> di text atas pakai badge"*) — the catalogue writes
  * `[[from]]` and `[[to]]` where they stand.
+ *
+ * `badge` draws one: the warehouse's names by default; the selling team's confirm passes its own badge, so the sentence
+ * says what its tabs say (jadikan-dikirim-and-selesaikan-order-confirm-first).
  */
-export function withStatusBadges(sentence: string, statuses: { from: OrderStatus; to: OrderStatus }): ReactNode[] {
+export function withStatusBadges(
+  sentence: string,
+  statuses: { from: OrderStatus; to: OrderStatus },
+  badge: (status: OrderStatus, part: "from" | "to") => ReactNode = (status) => <WarehouseStatusBadge status={status} />,
+): ReactNode[] {
   return sentence.split(/\[\[(from|to)\]\]/).map((part, i) =>
     i % 2 === 0 ? (
       part
     ) : (
       <Box as="span" key={i} display="inline-flex" verticalAlign="middle" data-status-badge={part}>
-        <WarehouseStatusBadge status={part === "from" ? statuses.from : statuses.to} />
+        {badge(part === "from" ? statuses.from : statuses.to, part as "from" | "to")}
       </Box>
     ),
   );

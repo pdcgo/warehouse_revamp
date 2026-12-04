@@ -83,7 +83,13 @@ export function OrderRowMenu({
   const { t } = useTranslation();
   const [fixingShop, setFixingShop] = useState(false);
   const [tagging, setTagging] = useState(false);
-  const { actions, press, dialog } = useOrderActions({ teamId, orderId: order.id, stage, warehouseId });
+  const { actions, press, dialog } = useOrderActions({
+    teamId,
+    orderId: order.id,
+    stage,
+    warehouseId,
+    orderRef: order.orderExternalRefId,
+  });
   const id = order.id;
   const rowRef = order.orderExternalRefId || `#${id}`;
   const title = t("orders.rowMenu.title", { ref: rowRef });

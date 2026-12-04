@@ -1,16 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { account, expectedBalance } from "../../../../.storybook/financialAccountFixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
-import { ACCOUNTS_META, BCA_OPS, loaded, openMenu, rp } from "./kit";
+import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, loaded, openMenu, rp } from "./kit";
 
-// ACCOUNTS — Mark / Unmark Operational ASKS FIRST (owner, `operational-asks-before-it-changes`): the row's ⋯ opens a
-// confirm saying what the mark does, and nothing changes until it is confirmed. For the owner of a selling team and for
-// a warehouse's Admin, who keeps the accounts (the-warehouse-admin-equals-the-owner-except-money) — acceptance
-// financial_account/account.md 29, 30, 32 (27, the selling side's mark, is ./Actions.stories.tsx › Mark operational).
+// ACCOUNTS — NO OPERATIONAL MARK (owner, `any-active-account-pays`): any active account of the team pays a restock, a
+// Biaya or a payment, so nothing marks one. The row's ⋯ has no *Tandai / Hapus Tanda Operasional*, there is no confirm
+// for it, and no row wears an Operasional badge — not even an account the fixtures still carry as marked (BCA
+// Operasional, Kas Gudang). For the owner of a selling team and for a warehouse's Admin, who keeps the accounts
+// (the-warehouse-admin-equals-the-owner-except-money). Replaces account.md 29, 30, 32's mark / unmark stories.
 
 const meta = {
   title: "Pages/FinancialAccount/Accounts/Operational",
@@ -33,48 +34,19 @@ async function loadedWarehouse(canvasElement: HTMLElement) {
   return canvas;
 }
 
-/** The confirm is open, saying `message` — and the account's mark is still what it was. */
-async function asksFirst(canvas: ReturnType<typeof within>, id: bigint, message: RegExp, markedBefore: boolean) {
-  const confirm = await screen.findByTestId("confirm-action");
-  await waitFor(() => expect(confirm).toBeVisible());
-  await expect(screen.getByText(message)).toBeVisible();
-
-  // Nothing changes until it is confirmed.
-  if (markedBefore) {
-    await expect(canvas.getByTestId(`account-operational-${id}`)).toBeInTheDocument();
-  } else {
-    await expect(canvas.queryByTestId(`account-operational-${id}`)).toBeNull();
-  }
-
-  await userEvent.click(confirm);
-
-  if (markedBefore) {
-    await waitFor(() => expect(canvas.queryByTestId(`account-operational-${id}`)).toBeNull());
-  } else {
-    await canvas.findByTestId(`account-operational-${id}`);
-  }
+/** The row's ⋯ is open — Ubah is there, and neither half of the mark is; the row wears no Operasional badge. */
+async function noMarkIn(canvas: ReturnType<typeof within>, id: bigint) {
+  await openMenu(canvas, id);
+  await waitFor(() => expect(screen.getByTestId(`account-edit-${id}`)).toBeVisible());
+  await expect(screen.queryByTestId(`account-mark-operational-${id}`)).toBeNull();
+  await expect(screen.queryByTestId(`account-unmark-operational-${id}`)).toBeNull();
+  await expect(screen.queryAllByText(/Operational/)).toHaveLength(0);
+  await expect(canvas.queryByTestId(`account-operational-${id}`)).toBeNull();
 }
 
-/** account.md 29 — `warehouse:admin` wants to choose which accounts pay (Account 1 not operational) → mark operational → asks first. */
-export const AWarehouseAdminsMarkAsksFirst: Story = {
-  name: "account 29 · warehouse admin's mark asks first",
-  beforeEach: () => {
-    asTeam(11n)();
-    asRole(Role.WAREHOUSE_ADMIN)();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loadedWarehouse(canvasElement);
-
-    await openMenu(canvas, BCA_GUDANG.id);
-    await userEvent.click(screen.getByTestId(`account-mark-operational-${BCA_GUDANG.id}`));
-
-    await asksFirst(canvas, BCA_GUDANG.id, /can then be picked to pay restocks and expenses/, false);
-  },
-};
-
-/** account.md 30 — `selling:owner` wants to choose which accounts pay (Account 1 operational) → unmark operational → asks first. */
-export const AnOwnersUnmarkAsksFirst: Story = {
-  name: "account 30 · owner's unmark asks first",
+/** `selling:owner` — BCA Operasional (once marked) and BCA Gaji (never marked) offer no mark, and neither is badged. */
+export const AnOwnerHasNoMark: Story = {
+  name: "No mark · owner",
   beforeEach: () => {
     asTeam(12n)();
     asRole(Role.SELLING_OWNER)();
@@ -82,16 +54,14 @@ export const AnOwnersUnmarkAsksFirst: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await openMenu(canvas, BCA_OPS.id);
-    await userEvent.click(screen.getByTestId(`account-unmark-operational-${BCA_OPS.id}`));
-
-    await asksFirst(canvas, BCA_OPS.id, /will no longer be offered to pay restocks and expenses/, true);
+    await noMarkIn(canvas, BCA_OPS.id);
+    await expect(canvas.queryByTestId(`account-operational-${BCA_GAJI.id}`)).toBeNull();
   },
 };
 
-/** account.md 32 — `warehouse:admin` wants to choose which accounts pay (Account 1 operational) → unmark operational → asks first. */
-export const AWarehouseAdminsUnmarkAsksFirst: Story = {
-  name: "account 32 · warehouse admin's unmark asks first",
+/** `warehouse:admin` — Kas Gudang (once marked) and BCA Gudang (never marked) alike: no mark, no badge. */
+export const AWarehouseAdminHasNoMark: Story = {
+  name: "No mark · warehouse admin",
   beforeEach: () => {
     asTeam(11n)();
     asRole(Role.WAREHOUSE_ADMIN)();
@@ -99,9 +69,7 @@ export const AWarehouseAdminsUnmarkAsksFirst: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loadedWarehouse(canvasElement);
 
-    await openMenu(canvas, KAS_GUDANG.id);
-    await userEvent.click(screen.getByTestId(`account-unmark-operational-${KAS_GUDANG.id}`));
-
-    await asksFirst(canvas, KAS_GUDANG.id, /will no longer be offered to pay restocks and expenses/, true);
+    await noMarkIn(canvas, KAS_GUDANG.id);
+    await expect(canvas.queryByTestId(`account-operational-${BCA_GUDANG.id}`)).toBeNull();
   },
 };

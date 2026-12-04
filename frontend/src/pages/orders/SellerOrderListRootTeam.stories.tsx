@@ -45,6 +45,10 @@ export const RootTeamMovesARowAsItsTeam: Story = {
     const ship = await canvas.findByTestId("order-step-106", {}, { timeout: 4000 });
     await expect(ship).toHaveTextContent("Ship");
     await userEvent.click(ship);
+    // It asks first (jadikan-dikirim-and-selesaikan-order-confirm-first); the move goes on the yes.
+    await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
+    await expect(statusChangeScenario.calls).toHaveLength(0);
+    await userEvent.click(screen.getByTestId("confirm-action"));
 
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual({ teamId: 12n, orderIds: [106n], to: OrderStatus.SHIPPED });

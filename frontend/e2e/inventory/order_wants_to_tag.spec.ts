@@ -395,9 +395,11 @@ test.describe("order tags", () => {
     const first = await tagCalled(page, ground.warehouse, onDetail);
     expect(first.type).toBe(CUSTOM);
 
-    // The pick page shows it too, and tags from there.
-    await page.goto(`/warehouse-orders/${id}`);
-    const pickBox = page.getByTestId("pick-order-tags").getByTestId("order-tags-box");
+    // The order's own page shows it too, and tags from there — /warehouse-orders/<id>/detail, its Tag section (since
+    // hfrada's pages, #238, the pick page has no Tag box: the-pick-page-drops-the-tag-box-the-tags-decision-put-there;
+    // the box is on the order's page, which every order's number opens).
+    await page.goto(`/warehouse-orders/${id}/detail`);
+    const pickBox = page.getByTestId("warehouse-order-tags-panel").getByTestId("order-tags-box");
     await expect(pickBox.getByTestId(`order-tag-${first.id}`)).toHaveText(onDetail);
     await typeTag(page, onPick);
     await page.getByTestId("order-tag-add-create-custom").click();
@@ -560,12 +562,28 @@ test.describe("order tags", () => {
     await page.goto("/warehouse-orders?step=all");
     await expect(page.getByTestId(`pick-queue-row-${ground.o.f3}`)).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => Number(await page.getByTestId("pick-tab-count-all").innerText())).toBeGreaterThan(2);
-    await expect(page.getByTestId("warehouse-orders-tag-filter").getByTestId("order-tag-filter-select")).toBeVisible();
 
-    // The filter by the address: FA or FB — f1 pending (To Confirm), f2 confirmed.
-    await page.goto(`/warehouse-orders?step=all&tag=${fa},${fb}`);
-    await expect(page.getByTestId(`order-tag-filter-pick-${fa}`)).toBeVisible();
-    await expect(page.getByTestId(`order-tag-filter-pick-${fb}`)).toBeVisible();
+    // On a desktop the Tag filter is a group of chips in the Filter panel (hfrada's 642c852c,
+    // the-warehouse-filters-fold-behind-one-button): FA and FB picked there are a draft — the list and the address stay —
+    // until Terapkan applies them; then each is a chip under the strip (active-filters-are-a-line-of-chips-under-the-strip).
+    const bar = "warehouse-orders-filters";
+    await page.getByTestId(`${bar}-open`).click();
+    const panel = page.getByTestId(`${bar}-sheet`);
+    await expect(panel.getByTestId("warehouse-orders-tag-filter")).toBeVisible();
+    await panel.getByTestId(`warehouse-orders-tag-chip-${fa}`).click();
+    await panel.getByTestId(`warehouse-orders-tag-chip-${fb}`).click();
+    await expect(panel.getByTestId(`warehouse-orders-tag-chip-${fa}`)).toHaveAttribute("aria-pressed", "true");
+    await expect(panel.getByTestId(`warehouse-orders-tag-chip-${fb}`)).toHaveAttribute("aria-pressed", "true");
+    expect(tagParam(page), "nothing applied before Terapkan").toBeNull();
+    await panel.getByTestId(`${bar}-apply`).click();
+    await expect(panel).toBeHidden();
+
+    // FA or FB — f1 pending (To Confirm), f2 confirmed; kept in the address, which alone brings it back.
+    await expect.poll(() => tagParam(page)).toBe(`${fa},${fb}`);
+    await page.reload();
+    await expect(page.getByTestId(`${bar}-applied-tag-${fa}`)).toContainText(FA_NAME);
+    await expect(page.getByTestId(`${bar}-applied-tag-${fb}`)).toContainText(FB_NAME);
+    await expect(page.getByTestId(`${bar}-count`)).toHaveText("1");
     const rows = page.locator('[data-testid^="pick-queue-row-"]');
     await expect(rows).toHaveCount(2, { timeout: 15_000 });
     await expect(page.getByTestId(`pick-queue-row-${f1}`)).toBeVisible();
@@ -579,7 +597,9 @@ test.describe("order tags", () => {
     await expect(page.getByTestId("pick-tab-count-confirm")).toHaveText("1");
     await expect(page.getByTestId("pick-tab-count-packed")).toHaveText("0");
 
-    // Ekspor, nothing ticked — every row the filters show, the Tags column right after Status.
+    // Ekspor, nothing ticked — every row the filters show, the Tags column right after Status. A writer's desktop header
+    // holds four actions, so Ekspor is behind its ⋯ (export-is-a-header-action, a-desktop-header-shows-three-actions).
+    await page.getByTestId("warehouse-orders-actions").click();
     const [download, request] = await Promise.all([
       page.waitForEvent("download", { timeout: 60_000 }),
       page.waitForRequest((r) => r.url().endsWith("/OrderExport")),
@@ -982,9 +1002,10 @@ test.describe("order tags", () => {
       await expect(page).toHaveURL(onOrderGudang);
       expect(ids(await tagsOn(page, ground.warehouse, id))).toEqual([made.id]);
 
-      // The order's pick page (the row's own click) shows the new tag, the old one gone.
-      await page.goto(`/warehouse-orders/${id}`);
-      const pickBox = page.getByTestId("pick-order-tags").getByTestId("order-tags-box");
+      // The order's own page (the row's own click since #238 — /warehouse-orders/<id>/detail, its Tag section; the pick
+      // page has no Tag box any more) shows the new tag, the old one gone.
+      await page.goto(`/warehouse-orders/${id}/detail`);
+      const pickBox = page.getByTestId("warehouse-order-tags-panel").getByTestId("order-tags-box");
       await expect(pickBox.getByTestId(`order-tag-${made.id}`)).toHaveText(newName);
       await expect(pickBox.getByTestId(`order-tag-${oldId}`)).toHaveCount(0);
     });

@@ -1,0 +1,348 @@
+syntax = "proto3";
+
+package warehouse.app.v1;
+
+import "buf/validate/validate.proto";
+import "warehouse/common/v1/list.proto";
+import "warehouse/common/v1/page.proto";
+import "warehouse/role_base/v1/role.proto";
+import "warehouse/team/v1/team.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/app/v1;appv1";
+
+// AppService — THE APPS ROOT PUBLISHES (root-publishes-apps-and-the-teams-download-them). Root publishes apps, each
+// shown to team types (Root · Selling · Warehouse, any mix, at least one), and uploads their versions as files; every
+// member of a team type an app is shown to lists and downloads them. Every version stays in the history until Root
+// deletes it. First use: the San Warehouse Extension's zip.
+//
+// THE FILE is document_service's: Root uploads it as a private APP_FILE of the root team (RequestUpload → PUT →
+// ConfirmUpload), then names its document_id in AppVersionCreate. This service never signs an upload, and reaches the
+// file only through document_service's in-process app-file door (AppFile / AppFileURL / AppFileDelete), once it has
+// checked the caller's team type is ticked on the app.
+//
+// THE ICON (apps-get-a-detail-page-an-icon-and-a-markdown-guide) is document_service's too: a PUBLIC APP_ICON of the
+// root team (PNG / JPEG / WebP, ≤ 1 MiB, uploaded only by Root), named in AppCreate / AppUpdate. Its public URL is copied
+// onto the app when it is set, so a list never asks document_service per row. A replaced or removed icon's file is
+// deleted AFTER the app row commits (a failed delete is logged, never fails the write); AppDelete deletes it with the
+// versions' files.
+//
+// WHO SEES WHAT — by the SCOPED TEAM'S TYPE, never by the role, so Root acting inside a selling team sees what that team
+// sees:
+//   - Root in the root team: every app, an app with no version included.
+//   - Anyone else (the root team's Administrator included): the apps ticked for the scoped team's type that have at
+//     least one version. An app or version the caller may not see answers NOT_FOUND, never PERMISSION_DENIED.
+//   - The admin team: refused — in its own team by the policy, monitoring a selling or warehouse team by the handler.
+//
+// WHO MANAGES — the root team's ROOT alone (the decision's *who manages* row). The writes are unscoped `roles:
+// [ROLE_ROOT]`; the interceptor's root-team bypass also lets the root team's Administrator through every policy, so each
+// write handler refuses anyone but ROLE_ROOT with PERMISSION_DENIED.
+service AppService {
+  rpc AppList(AppListRequest) returns (AppListResponse) {
+    // A READ — no row, no event, no file (an-agent-only-reads-for-now, the-admin-team-monitors-read-only — the handler
+    // refuses a monitor).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AppGet(AppGetRequest) returns (AppGetResponse) {
+    // A READ — as AppList.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AppCreate(AppCreateRequest) returns (AppCreateResponse);
+  rpc AppUpdate(AppUpdateRequest) returns (AppUpdateResponse);
+  rpc AppDelete(AppDeleteRequest) returns (AppDeleteResponse);
+  rpc AppVersionList(AppVersionListRequest) returns (AppVersionListResponse) {
+    // A READ — as AppList.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AppVersionCreate(AppVersionCreateRequest) returns (AppVersionCreateResponse);
+  rpc AppVersionDelete(AppVersionDeleteRequest) returns (AppVersionDeleteResponse);
+  rpc AppVersionDownloadUrl(AppVersionDownloadUrlRequest) returns (AppVersionDownloadUrlResponse) {
+    // A READ — it signs a short-lived link to a stored file and writes nothing.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// AppVersion is one uploaded version of an app — never edited; a fix is a new upload.
+message AppVersion {
+  uint64 id = 1;
+  uint64 app_id = 2;
+  // e.g. `1.2.0` — unique within the app whatever the case.
+  string version = 3;
+  // What changed; "" = none.
+  string note = 4;
+  // The file's own name as uploaded (it downloads as `<app name>-<version>.<ext>`).
+  string filename = 5;
+  int64 size_bytes = 6;
+  uint64 uploaded_by_user_id = 7;
+  // "" when the user is unknown.
+  string uploaded_by_name = 8;
+  int64 uploaded_at_unix = 9;
+}
+
+message App {
+  uint64 id = 1;
+  string name = 2;
+  // What it does — short (≤ 300), one line in the list and whole on the detail page; "" = none.
+  string description = 3;
+  // The team types it is shown to — TEAM_TYPE_ROOT, TEAM_TYPE_SELLING, TEAM_TYPE_WAREHOUSE, in that order; at least one.
+  repeated warehouse.team.v1.TeamType show_to = 4;
+  // The NEWEST version (the first row of its history). Unset = none yet — only Root in the root team ever sees such an
+  // app.
+  AppVersion latest_version = 5;
+  uint32 version_count = 6;
+  int64 created_at_unix = 7;
+  // The icon's stable public URL (an <img src>); "" = none — the screen draws the app's first letter on a coloured tile.
+  string icon_url = 8;
+  // Cara pakai — how to use it, in Markdown (≤ 5000), stored as typed; "" = none (no guide block). FILLED ONLY BY AppGet:
+  // AppList — and the writes' answers — always leave it "", so a page of apps never carries the guides.
+  string usage = 9;
+}
+
+// ---- reads: scoped, the 8 team roles; the handler filters by the scoped team's type and refuses a monitor ----
+
+// AppList pages the apps the scoped team sees, newest version first — an app with no version (Root's view only) first
+// of all — then the newest created.
+message AppListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The name contains it, any case; "" = every app.
+  string q = 2 [(buf.validate.field).string.max_len = 80];
+  warehouse.common.v1.CommonPagination page = 3 [(buf.validate.field).required = true];
+}
+
+message AppListResponse {
+  repeated App items = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// AppGet reads ONE app for its detail page — the list's row (icon, newest version, count) plus its Cara pakai (`usage`).
+// Seen by exactly whoever sees it in AppList — the same roles and the same rule by the scoped team's type (an app with no
+// version Root-in-the-root-team's alone); a monitor is refused as AppList refuses it. NOT_FOUND when the app is not shown
+// to the caller — never PERMISSION_DENIED, so a hidden app's existence does not leak.
+message AppGetRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 app_id = 2 [(buf.validate.field).uint64.gt = 0];
+}
+
+message AppGetResponse {
+  App app = 1;
+}
+
+// AppVersionList pages an app's history, newest first. NOT_FOUND when the app is not shown to the caller.
+message AppVersionListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 app_id = 2 [(buf.validate.field).uint64.gt = 0];
+  warehouse.common.v1.CommonPagination page = 3 [(buf.validate.field).required = true];
+}
+
+message AppVersionListResponse {
+  repeated AppVersion items = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// AppVersionDownloadUrl hands back a short-lived signed link to the version's file, which downloads as
+// `<app name>-<version>.<ext>`. NOT_FOUND when the version's app is not shown to the caller.
+message AppVersionDownloadUrlRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 version_id = 2 [(buf.validate.field).uint64.gt = 0];
+}
+
+message AppVersionDownloadUrlResponse {
+  string url = 1;
+  int64 expires_at_unix = 2;
+}
+
+// ---- writes: unscoped Root (the interceptor's bypass also admits the root team's Administrator — the handler refuses
+// it) ----
+
+// AppCreate publishes an app with no version yet. ALREADY_EXISTS when the name is taken, whatever the case, or when the
+// icon is already another app's. INVALID_ARGUMENT when icon_document_id is not a confirmed APP_ICON — nothing is written.
+message AppCreateRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_ROOT]
+  };
+
+  // Trimmed server-side; INVALID_ARGUMENT when nothing is left.
+  string name = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 80
+  }];
+  // What it does — short.
+  string description = 2 [(buf.validate.field).string.max_len = 300];
+  // ROOT (1), WAREHOUSE (3), SELLING (4) — at least one, each once.
+  repeated warehouse.team.v1.TeamType show_to = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        in: [1, 3, 4]
+      }
+    }
+  }];
+  // Cara pakai, in Markdown — stored as typed ("" when only blanks); "" = none.
+  string usage = 4 [(buf.validate.field).string.max_len = 5000];
+  // A CONFIRMED app icon of the root team (DocumentService.RequestUpload with DOCUMENT_RESOURCE_TYPE_APP_ICON); unset = no
+  // icon.
+  optional string icon_document_id = 5 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 64
+  }];
+}
+
+message AppCreateResponse {
+  App app = 1;
+}
+
+// AppUpdate replaces the app's name, description, ticks and Cara pakai WHOLE — the same rules as AppCreate. NOT_FOUND for
+// an unknown app; ALREADY_EXISTS when another app holds the name or the icon. A tick taken off holds from the next read.
+//
+// THE ICON, three ways: neither icon_document_id nor remove_icon = KEEP it; icon_document_id = REPLACE it (a confirmed
+// APP_ICON, else INVALID_ARGUMENT and nothing written; the app's own icon again = keep); remove_icon = TAKE IT OFF. Both
+// at once → INVALID_ARGUMENT. A replaced or removed icon's file is deleted after the row commits.
+message AppUpdateRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_ROOT]
+  };
+
+  uint64 app_id = 1 [(buf.validate.field).uint64.gt = 0];
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 80
+  }];
+  string description = 3 [(buf.validate.field).string.max_len = 300];
+  repeated warehouse.team.v1.TeamType show_to = 4 [(buf.validate.field).repeated = {
+    min_items: 1
+    unique: true
+    items: {
+      enum: {
+        defined_only: true
+        in: [1, 3, 4]
+      }
+    }
+  }];
+  string usage = 5 [(buf.validate.field).string.max_len = 5000];
+  // Unset = keep the icon; set = replace it with this confirmed APP_ICON of the root team.
+  optional string icon_document_id = 6 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 64
+  }];
+  // true = take the icon off (its file deleted). Never with icon_document_id.
+  bool remove_icon = 7;
+}
+
+message AppUpdateResponse {
+  App app = 1;
+}
+
+// AppDelete deletes the app, every version, every version's file and its icon's file. NOT_FOUND for an unknown app.
+message AppDeleteRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_ROOT]
+  };
+
+  uint64 app_id = 1 [(buf.validate.field).uint64.gt = 0];
+}
+
+message AppDeleteResponse {}
+
+// AppVersionCreate records a version of an app from a file Root has uploaded and confirmed. INVALID_ARGUMENT when the
+// document is not a confirmed app file of the root team; NOT_FOUND for an unknown app; ALREADY_EXISTS when the app
+// already has the version text (whatever the case) or another version holds the file. A refused create deletes its
+// uploaded file unless a version holds it, so a refusal leaves no orphan in storage.
+message AppVersionCreateRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_ROOT]
+  };
+
+  uint64 app_id = 1 [(buf.validate.field).uint64.gt = 0];
+  // Trimmed server-side; INVALID_ARGUMENT when nothing is left.
+  string version = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 40
+  }];
+  string note = 3 [(buf.validate.field).string.max_len = 1000];
+  // A CONFIRMED app_file of the root team (DocumentService.RequestUpload with DOCUMENT_RESOURCE_TYPE_APP_FILE).
+  string document_id = 4 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 64
+  }];
+}
+
+message AppVersionCreateResponse {
+  AppVersion version = 1;
+}
+
+// AppVersionDelete deletes a version — the newest included, the one before it becomes the newest — and its file.
+// NOT_FOUND for an unknown version.
+message AppVersionDeleteRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [ROLE_ROOT]
+  };
+
+  uint64 version_id = 1 [(buf.validate.field).uint64.gt = 0];
+}
+
+message AppVersionDeleteResponse {}

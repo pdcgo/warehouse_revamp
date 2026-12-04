@@ -538,8 +538,9 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     await as(page, STAFF, PASSWORD, ground.wh);
 
     await test.step("regression: the unit onto W's rack, the charge typed, the note left empty — no error, ready, Accept enabled", async () => {
-      await page.goto(`/warehouse-orders/${orderId}`);
-      const open = page.getByTestId("pick-order-accept-return");
+      // The order's own page (since #238 /warehouse-orders/<id>/detail — the pick page carries no order act) opens it.
+      await page.goto(`/warehouse-orders/${orderId}/detail`);
+      const open = page.getByTestId("warehouse-order-accept-return");
       await expect(open).toBeVisible({ timeout: 15_000 });
       await open.click();
       await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/accept-return$`));
@@ -563,7 +564,8 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       const sent = sentOf(res);
       expect(Number(sent.courierCharge)).toBe(RETURN_CHARGE);
       expect(sent.courierChargeNote ?? "").toBe("");
-      await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}$`));
+      // …and goes back to the order's page it was opened from.
+      await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
 
       type Log = { status?: string; note?: string };
       const order = (await api(page, `${ORDERS}/OrderDetail`, { teamId: ground.wh, orderId })).order as { status: string; timelineLogs?: Log[] };

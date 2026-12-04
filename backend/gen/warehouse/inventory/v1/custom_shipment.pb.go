@@ -1274,8 +1274,8 @@ type CustomShipmentCreateRequest struct {
 	// The courier — required (the form's courier picker).
 	ShipmentChannelId uint64              `protobuf:"varint,7,opt,name=shipment_channel_id,json=shipmentChannelId,proto3" json:"shipment_channel_id,omitempty"`
 	Payer             CustomShipmentPayer `protobuf:"varint,8,opt,name=payer,proto3,enum=warehouse.inventory.v1.CustomShipmentPayer" json:"payer,omitempty"`
-	// TEAM payer: required — one of the team's ACTIVE accounts, operational or not, as a transfer's shipping
-	// (a-transfers-shipping-is-paid-from-any-active-account). WAREHOUSE payer: 0.
+	// TEAM payer: required — one of the team's ACTIVE accounts, never an `unknown` one, as every Paid from
+	// (any-active-account-pays). WAREHOUSE payer: 0.
 	FinanceAccountId uint64 `protobuf:"varint,9,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	// TEAM payer: optional now, editable until the handover. WAREHOUSE payer: 0 — the warehouse types it at the handover.
 	ShippingCost float64 `protobuf:"fixed64,10,opt,name=shipping_cost,json=shippingCost,proto3" json:"shipping_cost,omitempty"`

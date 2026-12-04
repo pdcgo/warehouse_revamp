@@ -297,7 +297,7 @@ stateDiagram-v2
 | `DeleteUser` | a hard delete for Root and the root team's Admin. The row and every membership go | removed: the RPC, its handler and test, and the Users screen's Delete row action and its dialog |
 | the records that hold a user id | 22 columns in 8 services, which show *"User #57"* after a delete | always resolve to a name |
 
-✅ **Built 2026-10-06** (verified in code 2026-11-05) — `DeleteUser` is gone from `proto/warehouse/user/v1/user.proto` with its handler and test; the Users screen offers no Delete (`e2e/users.spec.ts`).
+✅ **Built 2026-10-06** (verified in code 2026-11-05) — `DeleteUser` is gone from `proto/warehouse/user/v1/user.proto` with its handler and test; the Users screen offers no Delete (`e2e/app/user_root_team_wants_to_manage_users.spec.ts`).
 
 
 ## the-username-is-editable

@@ -231,7 +231,7 @@ const (
 	// broker: Prive (out) and Setoran modal (in) typed on Biaya write this same row
 	// (prive-and-deposit-on-pengeluaran-are-the-accounts-capital), the log naming the expense (`expense_id`).
 	FinancialAccountChangeType_FINANCIAL_ACCOUNT_CHANGE_TYPE_CAPITAL FinancialAccountChangeType = 9
-	// Broker — money IN typed on Biaya (Piutang luar diterima, Uang masuk lain), INTO the operational account it entered
+	// Broker — money IN typed on Biaya (Piutang luar diterima, Uang masuk lain), INTO the account it entered
 	// (money-in-on-biaya-is-its-own-change-type): never a plus-sign `expense`, so the expense rows stay spending only.
 	FinancialAccountChangeType_FINANCIAL_ACCOUNT_CHANGE_TYPE_MONEY_IN FinancialAccountChangeType = 10
 )
@@ -655,8 +655,8 @@ type FinancialAccount struct {
 	// *Atas nama* — whose name the bank prints (an-account-has-a-name-and-a-holder).
 	HolderName  string `protobuf:"bytes,8,opt,name=holder_name,json=holderName,proto3" json:"holder_name,omitempty"`
 	Description string `protobuf:"bytes,9,opt,name=description,proto3" json:"description,omitempty"`
-	// Marked in `operational_accounts` — a restock's *Paid from* picks among these
-	// (operational-accounts-pay-for-operations).
+	// Marked in `operational_accounts` — read by nothing since any-active-account-pays: every *Paid from* offers all the
+	// team's active accounts. Removed with the table in backlog #248.
 	Operational bool `protobuf:"varint,10,opt,name=operational,proto3" json:"operational,omitempty"`
 	// The shops whose `shop_accounts` row names this account — they withdraw into it. A shop names one
 	// account (a-shop-has-one-account); an account takes many shops.
@@ -872,7 +872,7 @@ type FinancialAccountListFilter struct {
 	// Default false = active only — what every picker asks. The accounts page sets it, because an
 	// archived account is restored from there.
 	IncludeArchived bool `protobuf:"varint,2,opt,name=include_archived,json=includeArchived,proto3" json:"include_archived,omitempty"`
-	// Only accounts marked operational — the restock form's *Paid from*.
+	// Only accounts marked operational — asked by no screen since any-active-account-pays; removed in backlog #248.
 	OperationalOnly bool `protobuf:"varint,3,opt,name=operational_only,json=operationalOnly,proto3" json:"operational_only,omitempty"`
 	// Empty = every type.
 	Types []FinancialAccountType `protobuf:"varint,4,rep,packed,name=types,proto3,enum=warehouse.financial_account.v1.FinancialAccountType" json:"types,omitempty"`

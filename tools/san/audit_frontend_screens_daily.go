@@ -125,15 +125,11 @@ var auditDailyScreens = []auditScreenDef{
 			"(`pick-queue-table`) — the page has no root test id.",
 	},
 	{
-		Name: "warehouse-order", Page: "pick-order", Route: "/warehouse-orders/{warehouse_order}", Role: "wh_staff",
-		Ready: `[data-testid="pick-list-table"]`, Rows: "#126", Phase: "P4",
-		Save: &auditInteraction{
-			Name:  "OrderStatusChange (the order's next step)",
-			Steps: []auditStep{stepClick("pick-order-advance")},
-			RPC:   "OrderService/OrderStatusChange",
-		},
-		Note: "One seeded order's pick page; usable waits on its pick list (`pick-list-table`) — the page has no root " +
-			"test id.",
+		Name: "warehouse-order", Page: "warehouse-order-pick", Route: "/warehouse-orders/{warehouse_order}",
+		Role: "wh_staff", Ready: `[data-testid="pick-order-page"]`, Rows: "#126", Phase: "P4",
+		Note: "One seeded order's pick page (the-pick-page-takes-any-number-of-orders: one order at its own address, what " +
+			"Scan Label opens); usable waits on its root (`pick-order-page`). No write measured: the seeded order is " +
+			"placed, which the pick page lists left out (no box, Mark Packed off) — its next step is the list row's.",
 	},
 	{
 		Name: "restock-warehouse", Page: "restock-warehouse", Route: "/inventories/restock", Role: "wh_owner",

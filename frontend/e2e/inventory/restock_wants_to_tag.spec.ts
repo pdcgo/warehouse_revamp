@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { SUFFIX, api, login } from "../shared/restock_helpers";
@@ -748,5 +748,331 @@ test.describe("restock tags", () => {
     expect(Math.abs(stepBox!.y + stepBox!.height / 2 - (dotsBox!.y + dotsBox!.height / 2)), "step and ⋯ on one line").toBeLessThan(4);
     expect(dotsBox!.x, "the ⋯ after the step").toBeGreaterThan(stepBox!.x + stepBox!.width - 1);
     await wira.close();
+  });
+
+  // #234 (ubah-tag-is-in-every-tagged-lists-row-menu, docs/technical/frontend/context_decision.md, owner "A" 2026-12-02):
+  // both restock lists' row ⋯ offer *Ubah Tag* — the selling list after Ubah / Ubah Baris, before Catatan and the moves;
+  // Restok Masuk FIRST, before its door moves (the row's one step button unchanged, still its only button) — in every
+  // status (a cancelled or lost restock too), to whoever may tag the restock: every role on either side but a monitor.
+  // It opens the restock pages' own Tag box, compact (no hint line, no Kelola tag), in the shared row-tag popup titled
+  // *Tag · #<id>* (×, Selesai; Esc closes it; the focus goes back to the row's ⋯; nothing in it opens the restock). A
+  // put-on or take-off changes the row's chips while it is open, the restock's page shows it, and a Tag-filtered list
+  // drops a row that no longer carries the picked tag — its popup with it. The describe's own ground: five restocks of S
+  // to W (one accepted, one cancelled) and Mona, the owner of an admin team M — a MONITOR of S and W.
+  test.describe("Ubah Tag from the restock lists' row menu (#234)", () => {
+    const MONITOR = `e2etgmon${SUFFIX}`;
+    const onList = /\/inventories\/restock(\?[^/]*)?$/;
+    let monRead = "";
+
+    // The menu's items, in order, by test id.
+    const menuItems = (menu: Locator) =>
+      menu.getByRole("menuitem").evaluateAll((els) => els.map((el) => el.getAttribute("data-testid") ?? ""));
+
+    test.beforeAll(async ({ browser }) => {
+      test.setTimeout(120_000);
+      const page = await browser.newPage();
+      await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+
+      const admin = String(
+        (
+          await api(page, "team.v1.TeamService/TeamCreate", {
+            name: `E2E Tag Admin ${SUFFIX}`,
+            teamCode: `TGA${SUFFIX}`,
+            type: "TEAM_TYPE_ADMIN",
+            ownerUserId: ROOT_USER_ID,
+          })
+        ).team.id,
+      );
+      await api(page, "user.v1.UserService/CreateUser", {
+        teamId: admin,
+        username: MONITOR,
+        password: PASSWORD,
+        name: `Mona Tag ${SUFFIX}`,
+        role: "ROLE_ADMIN_OWNER",
+      });
+
+      for (const key of ["rowsel", "rowwh", "rowmon", "rowfilt", "rowcx"]) {
+        const res = await api(page, `${SERVICE}/RestockRequestCreate`, {
+          teamId: ground.seller,
+          warehouseId: ground.warehouse,
+          financeAccountId: ground.account,
+          receipt: resiOf(key),
+          items: [{ productId: ground.product.id, productCode: ground.product.code, name: `E2E ${ground.product.code}`, count: 10, total: 100_000 }],
+        });
+        ground.r[key] = { id: String(res.request.id), itemId: String(res.request.items[0].id) };
+      }
+      // The monitor's restock is accepted (Restok Masuk keeps its Cetak for a monitor) and carries a tag to read.
+      await api(page, `${SERVICE}/RestockRequestAccept`, {
+        teamId: ground.warehouse,
+        requestId: ground.r.rowmon!.id,
+        lines: [{ itemId: ground.r.rowmon!.itemId, receivedCount: 10, placements: [{ placementId: ground.rack, quantity: 10 }] }],
+      });
+      monRead = String((await api(page, `${SERVICE}/RestockTagCreate`, { teamId: ground.seller, name: `E2E TG Dibaca ${SUFFIX}` })).tag.id);
+      await api(page, `${SERVICE}/RestockRequestTagAdd`, { teamId: ground.seller, requestId: ground.r.rowmon!.id, tagId: monRead });
+      await api(page, `${SERVICE}/RestockRequestCancel`, { teamId: ground.seller, requestId: ground.r.rowcx!.id, moneyReturned: false });
+      await page.close();
+    });
+
+    test("the selling list, its admin: ⋯ → Ubah Tag (after Ubah, before Catatan and the moves) opens 'Tag · #<id>'; a tag taken off and one made show in the row at once and on the restock's page; Selesai, Esc and × close it and the restock never opens", async ({
+      page,
+    }) => {
+      const id = ground.r.rowsel!.id;
+      const oldName = `E2E TG Baris Lama ${SUFFIX}`;
+      const newName = `E2E TG Baris Baru ${SUFFIX}`;
+
+      // The restock carries one tag; the list is read in Indonesian (set after the sign-in).
+      await as(page, SELA, PASSWORD, ground.seller);
+      const oldId = String((await api(page, `${SERVICE}/RestockTagCreate`, { teamId: ground.seller, name: oldName })).tag.id);
+      await api(page, `${SERVICE}/RestockRequestTagAdd`, { teamId: ground.seller, requestId: id, tagId: oldId });
+      await page.evaluate(() => window.localStorage.setItem("warehouse.lang", "id"));
+      const row = await sellerRow(page, "rowsel");
+      await expect(page.locator("html")).toHaveAttribute("lang", "id");
+      const cell = row.getByTestId(`restock-tags-cell-${id}`);
+      await expect(cell.getByTestId(`restock-tags-${id}-${oldId}`)).toHaveText(oldName);
+
+      // The row's ⋯ (an ongoing restock): Ubah, then Ubah Tag, then Catatan — the moves after.
+      const dots = row.getByTestId(`restock-actions-${id}`);
+      await dots.click();
+      const menu = page.getByTestId(`restock-menu-${id}`);
+      const item = menu.getByTestId(`restock-action-tags-${id}`);
+      await expect(item).toHaveText("Ubah Tag");
+      const items = await menuItems(menu);
+      const at = (slug: string) => items.indexOf(`restock-action-${slug}-${id}`);
+      expect(at("edit"), JSON.stringify(items)).toBeGreaterThanOrEqual(0);
+      expect(at("tags"), JSON.stringify(items)).toBe(at("edit") + 1);
+      expect(at("notes"), JSON.stringify(items)).toBe(at("tags") + 1);
+      for (const move of ["mark-lost", "cancel"]) expect(at(move), `${move}: ${JSON.stringify(items)}`).toBeGreaterThan(at("notes"));
+
+      // The dialog: titled with the restock's number, the restock pages' Tag box without its hint or Kelola tag.
+      await item.click();
+      const popup = page.getByTestId(`restock-list-tag-popup-${id}`);
+      await expect(popup).toBeVisible();
+      await expect(popup.getByText(`Tag · #${id}`, { exact: true })).toBeVisible();
+      await expect(popup.getByTestId("restock-tags-box")).toBeVisible();
+      await expect(popup.getByTestId("restock-tags-hint")).toHaveCount(0);
+      await expect(page.getByTestId("restock-tag-manage")).toHaveCount(0);
+      await expect(page).toHaveURL(onList);
+
+      // × takes the old tag off; a new name typed is made and put on — the row's chip follows while the dialog is open.
+      await popup.getByTestId(`restock-tag-${oldId}-remove`).click();
+      await expect(popup.getByTestId(`restock-tag-${oldId}`)).toHaveCount(0);
+      await expect(cell.getByTestId(`restock-tags-${id}-${oldId}`)).toHaveCount(0);
+      await typeTag(page, newName);
+      await page.getByTestId("restock-tag-add-create-custom").click();
+      await expect(popup.getByTestId("restock-tags")).toContainText(newName);
+      const made = await tagCalled(page, ground.seller, newName);
+      expect(made.type).toBe(CUSTOM);
+      await expect(popup.getByTestId(`restock-tag-${made.id}`)).toHaveText(newName);
+      await expect(cell.getByTestId(`restock-tags-${id}-${made.id}`)).toHaveText(newName);
+
+      // Selesai closes it, the focus back on the row's ⋯; the row keeps the new chip after the list's re-read.
+      const done = popup.getByTestId(`restock-list-tag-done-${id}`);
+      await expect(done).toHaveText("Selesai");
+      await done.click();
+      await expect(popup).toHaveCount(0);
+      await expect(dots).toBeFocused();
+      await expect(cell.getByTestId(`restock-tags-${id}-${made.id}`)).toHaveText(newName);
+      await expect(cell.getByTestId(`restock-tags-${id}-${oldId}`)).toHaveCount(0);
+
+      // Esc and × close it too, the focus back on the ⋯ each time.
+      for (const how of ["Esc", "×"]) {
+        await dots.click();
+        await menu.getByTestId(`restock-action-tags-${id}`).click();
+        await expect(popup).toBeVisible();
+        if (how === "Esc") await page.keyboard.press("Escape");
+        else await popup.getByTestId(`restock-list-tag-close-${id}`).click();
+        await expect(popup, `closed by ${how}`).toHaveCount(0);
+        await expect(dots, `the focus after ${how}`).toBeFocused();
+      }
+
+      // Nothing of it opened the restock.
+      await expect(page).toHaveURL(onList);
+      await expect(page.getByTestId("restock-detail-page")).toHaveCount(0);
+      expect(ids(await tagsOn(page, ground.seller, id))).toEqual([made.id]);
+
+      // The restock's page shows the new tag, the old one gone.
+      const box = await openDetail(page, id);
+      await expect(box.getByTestId(`restock-tag-${made.id}`)).toHaveText(newName);
+      await expect(box.getByTestId(`restock-tag-${oldId}`)).toHaveCount(0);
+    });
+
+    test("Restok Masuk, the warehouse's staff: ⋯ → Edit Tags leads the menu, before Set Arrived and Accept, and the step stays the row's one button; a tag taken off and one made show in the row at once and on the restock's page", async ({
+      page,
+    }) => {
+      const id = ground.r.rowwh!.id;
+      const oldName = `E2E TG Gudang Lama ${SUFFIX}`;
+      const newName = `E2E TG Gudang Baru ${SUFFIX}`;
+
+      await as(page, WIRA, PASSWORD, ground.warehouse);
+      const oldId = String((await api(page, `${SERVICE}/RestockTagCreate`, { teamId: ground.warehouse, name: oldName })).tag.id);
+      await api(page, `${SERVICE}/RestockRequestTagAdd`, { teamId: ground.warehouse, requestId: id, tagId: oldId });
+      const row = await inboundRow(page, "rowwh");
+      const cell = row.getByTestId(`restock-tags-cell-${id}`);
+      await expect(cell.getByTestId(`restock-tags-${id}-${oldId}`)).toHaveText(oldName);
+
+      // On the way: the row's one button is Set Arrived — Edit Tags is never on the row.
+      const step = row.locator(`[data-testid^="restock-action-"][data-testid$="-${id}"]`);
+      await expect(step).toHaveCount(1);
+      await expect(step).toHaveAttribute("data-testid", `restock-action-sign-${id}`);
+      await expect(step).toHaveText("Set Arrived");
+
+      // The ⋯: Edit Tags first, then the door's moves — Set Arrived's own item and Accept.
+      const dots = row.getByTestId(`restock-actions-${id}`);
+      await dots.click();
+      const menu = page.getByTestId(`restock-row-menu-${id}`);
+      const item = menu.getByTestId(`restock-action-tags-${id}`);
+      await expect(item).toHaveText("Edit Tags");
+      expect(await menuItems(menu)).toEqual([`restock-action-tags-${id}`, `restock-action-sign-${id}-menu`, `restock-action-accept-${id}`]);
+
+      await item.click();
+      const popup = page.getByTestId(`restock-list-tag-popup-${id}`);
+      await expect(popup).toBeVisible();
+      await expect(popup.getByText(`Tags · #${id}`, { exact: true })).toBeVisible();
+      await expect(popup.getByTestId("restock-tags-hint")).toHaveCount(0);
+      await expect(page).toHaveURL(onList);
+
+      // × takes the old tag off; a new name is made and put on — the row's chip follows while the dialog is open.
+      await popup.getByTestId(`restock-tag-${oldId}-remove`).click();
+      await expect(popup.getByTestId(`restock-tag-${oldId}`)).toHaveCount(0);
+      await expect(cell.getByTestId(`restock-tags-${id}-${oldId}`)).toHaveCount(0);
+      await typeTag(page, newName);
+      await page.getByTestId("restock-tag-add-create-custom").click();
+      await expect(popup.getByTestId("restock-tags")).toContainText(newName);
+      const made = await tagCalled(page, ground.warehouse, newName);
+      await expect(cell.getByTestId(`restock-tags-${id}-${made.id}`)).toHaveText(newName);
+
+      // Done closes it, the focus back on the ⋯; the row keeps the chip after the re-read; the restock never opened.
+      await popup.getByTestId(`restock-list-tag-done-${id}`).click();
+      await expect(popup).toHaveCount(0);
+      await expect(dots).toBeFocused();
+      await expect(cell.getByTestId(`restock-tags-${id}-${made.id}`)).toHaveText(newName);
+      await expect(cell.getByTestId(`restock-tags-${id}-${oldId}`)).toHaveCount(0);
+      await expect(row.getByTestId(`restock-action-sign-${id}`)).toHaveText("Set Arrived");
+      await expect(page).toHaveURL(onList);
+      await expect(page.getByTestId("restock-detail-page")).toHaveCount(0);
+      expect(ids(await tagsOn(page, ground.warehouse, id))).toEqual([made.id]);
+
+      // The warehouse's restock page shows the new tag, the old one gone.
+      const box = await openDetail(page, id);
+      await expect(box.getByTestId(`restock-tag-${made.id}`)).toHaveText(newName);
+      await expect(box.getByTestId(`restock-tag-${oldId}`)).toHaveCount(0);
+    });
+
+    test("a monitor (the admin team) reads a row's tags but is offered no Ubah Tag — not in the selling list's ⋯, not in Restok Masuk's", async ({
+      page,
+    }) => {
+      const id = ground.r.rowmon!.id;
+
+      // The selling list, monitoring S: the row reads its tag; the ⋯ opens with Catatan (a read) — and no Ubah Tag.
+      await as(page, MONITOR, PASSWORD, ground.seller);
+      const row = await sellerRow(page, "rowmon");
+      await expect(row.getByTestId(`restock-tags-${id}-${monRead}`)).toHaveText(`E2E TG Dibaca ${SUFFIX}`);
+      await row.getByTestId(`restock-actions-${id}`).click();
+      const menu = page.getByTestId(`restock-menu-${id}`);
+      await expect(menu.getByTestId(`restock-action-notes-${id}`)).toBeVisible();
+      await expect(menu.getByTestId(`restock-action-tags-${id}`)).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(page.locator('[data-testid^="restock-action-tags-"]')).toHaveCount(0);
+
+      // Restok Masuk, monitoring W: the accepted row's ⋯ opens with Cetak (printing changes nothing) — and no Edit Tags.
+      await page.evaluate((team) => window.sessionStorage.setItem("warehouse_revamp.team", team), ground.warehouse);
+      const inbound = await inboundRow(page, "rowmon");
+      await expect(inbound.getByTestId(`restock-tags-${id}-${monRead}`)).toHaveText(`E2E TG Dibaca ${SUFFIX}`);
+      await inbound.getByTestId(`restock-actions-${id}`).click();
+      const whMenu = page.getByTestId(`restock-row-menu-${id}`);
+      await expect(whMenu.getByTestId(`restock-action-labels-${id}-menu`)).toBeVisible();
+      await expect(whMenu.getByTestId(`restock-action-tags-${id}`)).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId(`restock-list-tag-popup-${id}`)).toHaveCount(0);
+    });
+
+    test("a Tag-filtered list (?tag=): the filtered tag taken off in the row's popup drops the row, and the popup goes with it", async ({
+      page,
+    }) => {
+      const id = ground.r.rowfilt!.id;
+      const name = `E2E TG Saring Baris ${SUFFIX}`;
+
+      await as(page, SELA, PASSWORD, ground.seller);
+      const tagId = String((await api(page, `${SERVICE}/RestockTagCreate`, { teamId: ground.seller, name })).tag.id);
+      await api(page, `${SERVICE}/RestockRequestTagAdd`, { teamId: ground.seller, requestId: id, tagId });
+
+      // The list filtered by that tag: the one restock.
+      await page.goto(`/inventories/restock?tag=${tagId}`);
+      const row = page.getByTestId(`restock-row-${id}`);
+      await expect(row).toBeVisible();
+      await expect(page.locator('[data-testid^="restock-row-"]')).toHaveCount(1);
+
+      await row.getByTestId(`restock-actions-${id}`).click();
+      await page.getByTestId(`restock-menu-${id}`).getByTestId(`restock-action-tags-${id}`).click();
+      const popup = page.getByTestId(`restock-list-tag-popup-${id}`);
+      await expect(popup.getByTestId(`restock-tag-${tagId}`)).toHaveText(name);
+
+      // × on the filtered tag: the row no longer carries it and leaves at the re-read — the popup with it.
+      await popup.getByTestId(`restock-tag-${tagId}-remove`).click();
+      await expect(row).toHaveCount(0);
+      await expect(popup).toHaveCount(0);
+      await expect.poll(() => tagParam(page)).toBe(tagId);
+      expect(await tagsOn(page, ground.seller, id)).toEqual([]);
+    });
+
+    test("every status: a cancelled restock's ⋯ still carries Ubah Tag (a lost one's too) — the seller puts a tag on from it, and Restok Masuk's, its only item there, takes it off", async ({
+      page,
+    }) => {
+      const id = ground.r.rowcx!.id;
+      const name = `E2E TG Batal ${SUFFIX}`;
+
+      await as(page, SELA, PASSWORD, ground.seller);
+      expect((await api(page, `${SERVICE}/RestockRequestDetail`, { teamId: ground.seller, requestId: id })).request.status).toBe(
+        "RESTOCK_REQUEST_STATUS_CANCELLED",
+      );
+      const tagId = String((await api(page, `${SERVICE}/RestockTagCreate`, { teamId: ground.seller, name })).tag.id);
+
+      // A lost restock's ⋯ on the selling list carries it too.
+      const lost = ground.r.lost!.id;
+      const lostRow = await sellerRow(page, "lost");
+      await lostRow.getByTestId(`restock-actions-${lost}`).click();
+      await expect(page.getByTestId(`restock-menu-${lost}`).getByTestId(`restock-action-tags-${lost}`)).toHaveText("Edit Tags");
+      await page.keyboard.press("Escape");
+
+      // The cancelled one's: nothing left to change but its tags — Edit Tags, then Notes.
+      const row = await sellerRow(page, "rowcx");
+      await row.getByTestId(`restock-actions-${id}`).click();
+      const menu = page.getByTestId(`restock-menu-${id}`);
+      const item = menu.getByTestId(`restock-action-tags-${id}`);
+      await expect(item).toHaveText("Edit Tags");
+      expect(await menuItems(menu)).toEqual([`restock-action-tags-${id}`, `restock-action-notes-${id}`]);
+      await item.click();
+      const popup = page.getByTestId(`restock-list-tag-popup-${id}`);
+      await expect(popup.getByText(`Tags · #${id}`, { exact: true })).toBeVisible();
+
+      // An existing tag picked goes on — in the row at once, and on the restock.
+      await typeTag(page, name);
+      await page.getByTestId(`restock-tag-add-option-${tagId}`).click();
+      await expect(popup.getByTestId(`restock-tag-${tagId}`)).toHaveText(name);
+      await expect(row.getByTestId(`restock-tags-${id}-${tagId}`)).toHaveText(name);
+      await popup.getByTestId(`restock-list-tag-done-${id}`).click();
+      await expect(popup).toHaveCount(0);
+      expect(ids(await tagsOn(page, ground.seller, id))).toEqual([tagId]);
+
+      // The warehouse's side: no step on a cancelled row, Edit Tags its ⋯'s only item — and it takes the tag off.
+      const wira = await pageAs(page.context().browser()!, WIRA, PASSWORD, ground.warehouse);
+      const inbound = await inboundRow(wira, "rowcx");
+      await expect(inbound.getByTestId(`restock-tags-${id}-${tagId}`)).toHaveText(name);
+      await expect(inbound.locator(`[data-testid^="restock-action-"][data-testid$="-${id}"]`)).toHaveCount(0);
+      await inbound.getByTestId(`restock-actions-${id}`).click();
+      const whMenu = wira.getByTestId(`restock-row-menu-${id}`);
+      await expect(whMenu.getByTestId(`restock-action-tags-${id}`)).toHaveText("Edit Tags");
+      expect(await menuItems(whMenu)).toEqual([`restock-action-tags-${id}`]);
+      await whMenu.getByTestId(`restock-action-tags-${id}`).click();
+      const whPopup = wira.getByTestId(`restock-list-tag-popup-${id}`);
+      await whPopup.getByTestId(`restock-tag-${tagId}-remove`).click();
+      await expect(whPopup.getByTestId(`restock-tag-${tagId}`)).toHaveCount(0);
+      await expect(inbound.getByTestId(`restock-tags-${id}-${tagId}`)).toHaveCount(0);
+      await whPopup.getByTestId(`restock-list-tag-close-${id}`).click();
+      await expect(whPopup).toHaveCount(0);
+      await wira.close();
+      expect(await tagsOn(page, ground.seller, id)).toEqual([]);
+    });
   });
 });

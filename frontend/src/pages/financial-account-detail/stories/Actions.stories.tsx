@@ -300,3 +300,18 @@ export const ASetorModalShowsOnBiaya: Story = {
     await expect(canvas.queryByTestId(`expense-origin-${expenseFixtures[0]!.id}`)).toBeNull();
   },
 };
+
+// NO OPERATIONAL MARK (any-active-account-pays): BCA Operasional, which the fixtures still carry as marked, wears no
+// Operasional badge beside its name, and its ⋯ offers Edit but neither Mark nor Unmark Operational.
+export const NoOperationalMark: Story = {
+  name: "No operational mark",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, expectedBalance["1301"]!);
+
+    await expect(canvas.getByTestId("account-name-heading").parentElement!).not.toHaveTextContent("Operational");
+    await userEvent.click(canvas.getByTestId(`account-actions-${BCA_OPS.id}`));
+    await waitFor(() => expect(screen.getByTestId(`account-edit-${BCA_OPS.id}`)).toBeVisible());
+    await expect(screen.queryByTestId(`account-unmark-operational-${BCA_OPS.id}`)).toBeNull();
+    await expect(screen.queryByTestId(`account-mark-operational-${BCA_OPS.id}`)).toBeNull();
+  },
+};

@@ -10,6 +10,7 @@ opposite lifecycle to [workflow_clarify.md](./workflow_clarify.md), which holds 
 | [a-stable-build-is-app-development-exe-in-bin](#a-stable-build-is-app-development-exe-in-bin) | a stable whole-app build runs locally: one `app_development.exe` in `./bin` with the frontend inside, made by a pipeline (frontend build → into app_development → exe → bin), rebuilt only on the owner's command |
 | [the-regions-are-seeded-by-a-migration](#the-regions-are-seeded-by-a-migration) | Indonesia's regions are seeded by a generated goose migration of region_service, so every migrated database has them; a new edition is a new migration (owner B, against my recommendation) |
 | [e2e-runs-locally-or-on-another-pc](#e2e-runs-locally-or-on-another-pc) | an e2e run happens on this machine or wholly on another PC over SSH, chosen in the gitignored `development.yaml` (`type: local` / `ssh`, `headless`) |
+| [the-developer-extension-pushes-test-drafts](#the-developer-extension-pushes-test-drafts) | `typescripts/dev_extension` is a new project — **PDC Developer Extension**, a Chrome extension built with Chakra UI; its first tool pushes a fake but realistic draft order through `OrderDraftPush` |
 
 ---
 
@@ -110,6 +111,8 @@ first, as for [`san deploy`](#san-deploy-ships-one-service-to-cloud-run).
 
 ---
 
+🔄 *(2026-12-01)* **The stable build lives in `build/staging/bin/`, not `bin/stable/`.** Owner, in revamp_dev's desktop chat, right after `san extension build` started packing into `build/extension/`: *"can staging inside build too, its before in ./bin, so ./build/staging/bin"*. So `pipeline/stable.yaml` writes everything it left in `bin/stable/` — the exe, `prev/`, `config.yaml`, `start.cmd`, `app.log`, `app.pid`, `COMMIT`, `data/documents/`, `run_settings.sh`, `.build/<sha>/` — into `build/staging/bin/`; `build/` is gitignored (and `/bin/` stays ignored for an old copy). The existing `bin/stable/` was moved there as it was (the stable exe was not running), so its documents and `prev/` exe stay. ⚠ my spec — only the folder moves: the names stay *stable* (`pipeline/stable.yaml`, `warehouse_stable`, `warehouse-stable`, port 8095) and this entry keeps its name; the decision text above keeps the old path as it was decided.
+
 ## the-regions-are-seeded-by-a-migration
 
 > Owner (Heri), in `default`'s desktop chat (2026-11-27): *"B"*, **against my recommendation** — after *"is region service has automatically seeded ?"* (no: only `san region load-seed`, run by `san dev setup` step 9 and the test template; no migration inserts a row, and the stable database `warehouse_stable` read **0** regions and **0** `warehouse_infos` rows) and *"can it part of migration ?"* — to: A (recommended): `san migrate` loads the region seed itself right after region_service's migrations (`up` and `up-all`), the same code as `load-seed` reading the checkout's CSV, the test databases skipping it to keep their five-row fixture; B: a real migration — a generated `00003_seed_regions.sql` holding all 91,599 rows (~6–8 MB); every new edition another large migration, every test database carrying the 91k rows, clashing with the five-row e2e fixture; C: keep it a separate step, the stable build's preflight catching an empty `regions` and printing the command.
@@ -199,3 +202,32 @@ first, as for [`san deploy`](#san-deploy-ships-one-service-to-cloud-run).
 ✅ Built 2026-11-30 (#168, `san` only — from the Bot Chat, uncommitted): **a run sent to the e2e PC is capped by its plan**, never a fixed figure — the job's `timeout` there is the plan made here as the dry run makes it (`tools/san/test_remote_cap.go`): an `affected --run`'s batch caps one after another on the runner's one seat, a `full` run's go test and Storybook caps plus its slowest worker's batch caps, an `accept-run`'s re-run caps — each + the template, the HTML report's merge, a cold first run (20 min) and a margin (a tenth, at least 10 min); smoke keeps its 30 min 20 s, the least of every kind. Until then `affected` and `accept-run` had 3 h — a 194-spec affected set (about 4 h there) was killed at exit 124 every time — and `full` 24 h, a guess. The dry runs print it (2026-11-30: the inventory migration's 208-spec `affected --run` 13 h 9 min; the full on 6 workers 3 h 49 min). And the plan there now reads exactly this checkout's spec times: every `run.json` holding a spec's newest time travels with `full` and `affected --run` (before, the newest 8, with `full` only) — the reason 3 of the 37 batches of the 6-worker full run `20261129-090520` were cut at their own caps with no failure: 138 of 196 specs had been estimated from test counts, those three batches at 572 / 455 / 318 s where the recorded times said 914 / 823 / 611 s. Not built: a batch's cap beside many workers (8 there ran a batch up to 3.95× its estimate, past the 3×) — open. Docs: [how long a run there may take](../../tools/san.md#how-long-a-run-there-may-take).
 
 🔄 *(2026-11-30, backlog #170)* The template's cost in every cap is **45 s**, measured (30.0–36.9 s in a fresh copy folder, the Go code recompiled there; was 20 s): smoke's cap on the e2e PC is **30 min 45 s**, the 208-spec `affected --run` example 13 h 9 min, a 6-worker full run 3 h 49 min ([san.md](../../tools/san.md)).
+
+## the-developer-extension-pushes-test-drafts
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-01): *"can we have new project typescripts inside that, name it "PDC Developer Extension", its use chakra ui, first functionality is test create draft order"*, then *"folder name is dev_extension"* — and, asked what *test create draft order* should do (A, recommended: a popup form — team, shop, warehouse, how many lines — that fills realistic fake data, pushes it through `OrderDraftPush` and links to the new draft; B: read the marketplace order page open in the browser and push that; C: A now, B as the next tool): *"A"*.
+
+**The verdict.** `typescripts/dev_extension` is a new project in this repo: **PDC Developer Extension**, a Chrome extension built with Chakra UI. Its first tool pushes a **test draft order** — fake but realistic — through the same `OrderDraftPush` the third-party app uses ([drafts-exist-only-for-the-third-party-app](../../business/order/context_decision.md#drafts-exist-only-for-the-third-party-app)), so a developer makes drafts without that app.
+
+| | |
+| --- | --- |
+| ⚠ my spec — the stack | Manifest V3, a popup; Vite + React 18 + TypeScript + Chakra UI v3 on `frontend/`'s versions, in its own `package.json` |
+| ⚠ my spec — the generated code | it imports `frontend/src/gen` — no second buf output, `proto/buf.gen.yaml` unchanged |
+| ⚠ my spec — signing in | the web app's own login (`AuthService.Login`, renewed by `CheckAccess`) in the popup; the token in the extension's storage; the API address a setting (`http://localhost:8080` by default) |
+| ⚠ my spec — what it sends | `source = "pdc-dev-extension"`; `external_id = DEV-<yymmdd>-<6 characters>`; *Push again* re-sends the same id, so the update path (`created = false`) is testable too |
+| ⚠ my spec — its checks | typecheck, build, unit tests of the fake-data builder; no e2e — a developer tool, outside the tester's lane |
+
+These defaults were stated with the question; the owner's *"A"* left them standing.
+
+⛔ Not built — backlog #197.
+
+✅ *(2026-12-01)* **Built** — backlog #197, `typescripts/dev_extension` ([its README](../../../typescripts/dev_extension/README.md)). The tool reads the draft back after the push (`OrderDraftDetail`) and shows the lines the server stored and whether the address matched one region (the order form's pre-fill); the address is a random real place read down region_service's four levels. Teams offered: the person's selling teams, plus every selling team for Root or the Administrator in the root team (an override push); shops: the team's open shops the person may write on (`writable`). Smoke-run as `seller` against a throwaway API on the dev database: create (3 lines, region matched), *Push again* → updated, minimal → created; the four test drafts deleted after.
+
+🔄 *(2026-12-01)* **`san` builds it.** Owner, in the same chat: *"can we get in san, san extension build ?"*. So `go run ./tools/san extension build` ([tools/san/extension.go](../../../tools/san/extension.go), [docs/tools/san.md](../../tools/san.md#extension-build)) runs `npm install` in `typescripts/dev_extension` when its packages are missing or older than `package.json` / `package-lock.json` (`--install` forces it), then `npm run build`, and prints the `dist` folder to load unpacked. ⚠ my spec — a command of its own under a new `extension` group, not a pipeline file: the owner named the command; a machine command (no database).
+
+🔄 *(2026-12-01)* **It also packs a zip.** Owner: *"when build extension with san, can it place to root project/build/extension/dev_extension.zip"*. So `san extension build` packs `dist`'s contents into `build/extension/dev_extension.zip` at the repo root after the build — `manifest.json` at the zip's top, **one copy** replaced on every build (written beside it, renamed over it; a failed pack keeps the last good zip). ⚠ my spec — `dist/` stays (Chrome's *Load unpacked* takes a folder, never a zip: the zip is for another PC, unzipped then loaded); `/build/` added to `.gitignore`.
+
+🔄 *(2026-12-02)* **`san extension build` now names the extension.** San Warehouse Extension (the CS extension built from
+`frontend/` — [the-san-warehouse-extension-is-a-second-build-of-the-frontend](../frontend/san_warehouse_extension_decision.md#the-san-warehouse-extension-is-a-second-build-of-the-frontend))
+is built by the same command: `san extension build dev_extension` builds this one alone, with its steps unchanged; no
+name builds both.

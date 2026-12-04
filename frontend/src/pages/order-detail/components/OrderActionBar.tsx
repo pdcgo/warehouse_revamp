@@ -71,12 +71,15 @@ export function OrderActionBar({
   orderId,
   stage,
   warehouseId,
+  orderRef,
   compact = false,
 }: {
   teamId: bigint | undefined;
   orderId: bigint;
   stage: OrderStageId | undefined;
   warehouseId: bigint;
+  /** The marketplace's Order ID, which a move's confirm names the order by. */
+  orderRef?: string;
   /** A phone: icons, and past two every action in `⋯`. */
   compact?: boolean;
 }) {
@@ -87,6 +90,7 @@ export function OrderActionBar({
     orderId,
     stage,
     warehouseId,
+    orderRef,
   });
 
   // An end state offers nothing, and nothing is drawn — not an empty bar, not a disabled button.

@@ -235,8 +235,8 @@ message ExpenseRecord {
   // On an EXPENSE, what it counts for after every adjustment of it: its amount plus theirs. 0 on an adjustment.
   double net_amount = 12;
 
-  // WHICH ACCOUNT PAID — a financial_account_service id, one of the team's operational accounts
-  // (an-expense-must-name-the-account-that-paid). 0 on an expense made before *Paid from* existed: nothing posts back
+  // WHICH ACCOUNT PAID — a financial_account_service id, one of the team's active accounts
+  // (an-expense-must-name-the-account-that-paid, any-active-account-pays). 0 on an expense made before *Paid from* existed: nothing posts back
   // for the past. On an ADJUSTMENT, the expense's account, copied and never typed — a correction posts where the
   // original did (a-correction-follows-the-expenses-account), so an old expense's corrections name none either.
   // The account's NAME is the screen's own read (FinancialAccountByIds), as on a restock.
@@ -315,10 +315,9 @@ message ExpenseCreateRequest {
   string note = 6 [(buf.validate.field).string.max_len = 500];
 
   // REQUIRED — every expense a person types names the account that paid it, or that the money came into
-  // (an-expense-must-name-the-account-that-paid): one of the team's ACTIVE OPERATIONAL accounts for every type but Prive
-  // and Setoran modal, which take ANY of the team's ACTIVE accounts, as Setor / Tarik Modal on the account page does
-  // (the-expense-types-prototype-is-accepted). Another team's account, an archived one, or (where it must be) one not
-  // marked operational is FailedPrecondition, naming it. The expense is published after its commit and
+  // (an-expense-must-name-the-account-that-paid): any of the team's ACTIVE accounts, for every type
+  // (any-active-account-pays). Another team's account, an archived one or an `unknown` one is FailedPrecondition,
+  // naming it. The expense is published after its commit and
   // financial_account_service posts it on this account — `ads_expense` for the Iklan group, `capital` for Prive (out) and
   // Setoran modal (in), `money_in` INTO it for the other money-in types (money-in-on-biaya-is-its-own-change-type),
   // `expense` for the rest.

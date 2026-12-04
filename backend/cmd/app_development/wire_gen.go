@@ -7,6 +7,7 @@
 package main
 
 import (
+	"github.com/pdcgo/warehouse_revamp/backend/services/app_service/app_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/category_service/category_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/document_service/document_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/expense_service/expense_v1"
@@ -123,11 +124,14 @@ func InitializeApp() (*App, error) {
 	supplier_v1ExportStore := NewSupplierExportStore(config, mainInternalHTTPClient, documentServiceClient, product_v1Service)
 	supplier_v1ProductCatalog := NewSupplierProductCatalog(product_v1Service)
 	supplier_v1Service := supplier_v1.NewService(db, sellingTeams, supplier_v1ReplayBroker, goodsReader, supplier_v1ExportStore, supplier_v1ProductCatalog)
+	appFiles := NewAppFileLinker(document_v1Service)
+	mainTeamKinds := NewTeamKinds(db)
+	app_v1UserNames := NewAppUserNames(service)
+	app_v1Service := app_v1.NewService(db, appFiles, mainTeamKinds, app_v1UserNames)
 	store := NewAgentStore(db)
 	agentService := user_v1.NewAgentService(db, store, roleResolver)
 	agentEndpoints := NewAgentEndpoints(config, store, mainInternalHTTPClient)
-	access_interceptorsTeamKinds := NewTeamKinds(db)
-	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, supplier_v1Service, warehouse_v1Service, agentService, store, agentEndpoints, access_interceptorsTeamKinds, docstoreConfig, roleResolver, signer)
+	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, supplier_v1Service, warehouse_v1Service, app_v1Service, agentService, store, agentEndpoints, mainTeamKinds, docstoreConfig, roleResolver, signer)
 	if err != nil {
 		return nil, err
 	}

@@ -12,7 +12,8 @@ import { asRoot, signInAs, today } from "../shared/metric_ground";
 // Decisions: docs/technical/frontend/context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click
 // (its ✅ Built (#216) paragraph) and docs/technical/frontend/financial_accounts_decision.md#transfer-and-reconcile-sit-on-the-row
 // (🔄 2026-12-01: the frequent pair stays on the row, never twice):
-//   desktop  active    [Transfer] [Match Balance] ⋯  Add / Withdraw Capital · Edit · Mark Operational ─ Archive
+//   desktop  active    [Transfer] [Match Balance] ⋯  Add / Withdraw Capital · Edit ─ Archive
+//   (no Mark / Unmark Operational since #247 — any-active-account-pays: nothing marks an account to pay)
 //            archived  [Restore]  — no ⋯
 //   Archive last, red, after a rule; greyed with "only at zero" beside it while the balance is not zero, live at zero
 //   (an-account-is-archived-only-at-zero). The ⋯'s menu (`account-row-menu-<id>`) is titled with the account's name.
@@ -94,7 +95,7 @@ const idsIn = (scope: Locator, selector: string) =>
   scope.locator(selector).evaluateAll((els) => els.map((el) => el.getAttribute("data-testid") ?? ""));
 
 test.describe("regression: the Akun list's row — Transfer and Match Balance on the row, the rest in its ⋯ (#216)", () => {
-  test("selling:owner — an account with money: the ⋯ holds Capital, Edit, Mark Operational, then Archive greyed with its hint", async ({ page }) => {
+  test("selling:owner — an account with money: the ⋯ holds Capital, Edit, then Archive greyed with its hint", async ({ page }) => {
     const id = ground.full;
     await openAccounts(page);
     const row = page.getByTestId(`account-row-${id}`);
@@ -113,10 +114,9 @@ test.describe("regression: the Akun list's row — Transfer and Match Balance on
       expect(await idsIn(menu, '[role="menuitem"]')).toEqual([
         `account-capital-${id}`,
         `account-edit-${id}`,
-        `account-mark-operational-${id}`,
         `account-archive-${id}`,
       ]);
-      await expect(menu.getByRole("menuitem")).toHaveText([/^Add \/ Withdraw Capital$/, /^Edit$/, /^Mark Operational$/, /^Archive/]);
+      await expect(menu.getByRole("menuitem")).toHaveText([/^Add \/ Withdraw Capital$/, /^Edit$/, /^Archive/]);
       // Archive alone after the rule: the rule is the item's previous sibling, outside the plain items' group.
       await expect(page.getByTestId(`account-row-menu-${id}-rule`)).toBeAttached();
       const before = await page.getByTestId(`account-archive-${id}`).evaluate((el) => el.previousElementSibling?.getAttribute("data-testid"));
@@ -205,7 +205,6 @@ test.describe("regression: the Akun list's row — Transfer and Match Balance on
         `account-reconcile-${id}`,
         `account-capital-${id}`,
         `account-edit-${id}`,
-        `account-mark-operational-${id}`,
         `account-archive-${id}`,
       ]);
       await expect(page.getByTestId(`account-archive-${id}`)).toBeDisabled();

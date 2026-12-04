@@ -28,7 +28,7 @@ import { ExpensesPage } from "../index";
 //   |                          | no row draws a shop line                                                                 |
 //   | RecordOffersNoIklan      | the picker: Gaji, Operasional, Lainnya — no Iklan heading or type, no Prive / Setoran;   |
 //   |                          | #175's five under Gaji / Operasional in the picker's order; Listrik · air saved from Kas |
-//   |                          | Gudang (picked for it, the one operational account) with shop 0                          |
+//   |                          | Gudang (BCA Gudang, never marked, offered beside it) with shop 0                         |
 //   | CardHasNoIklanOrModal    | the month card: Gaji, Operasional, Lainnya and Stok hilang — no Iklan group and no Modal |
 //   |                          | at Rp 0 (a group and a figure it can never use); Biaya · Uang masuk · Total bulan ini     |
 //   | FilterHasNoIklanOrCapital | the filter: Gaji, Operasional, Lainnya (with #175's five) and Stok hilang — no Iklan     |
@@ -141,8 +141,8 @@ export const Month: Story = {
 };
 
 // RECORD — Gaji, Operasional and Lainnya: no Iklan heading and none of its types, no Prive and no Setoran modal (the
-// server refuses them for a warehouse). Listrik is saved from Kas Gudang — the warehouse's one operational account,
-// picked for it — with no shop, and lands on the list.
+// server refuses them for a warehouse). Listrik is saved from Kas Gudang — picked among both the warehouse's active
+// accounts (any-active-account-pays: BCA Gudang, never marked, is offered too) — with no shop, and lands on the list.
 export const RecordOffersNoIklan: Story = {
   name: "Warehouse · record without Iklan or capital",
   play: async ({ canvasElement }) => {
@@ -175,6 +175,11 @@ export const RecordOffersNoIklan: Story = {
     await expect(screen.queryByTestId("expense-shop-field")).toBeNull();
 
     await userEvent.type(screen.getByTestId("expense-amount"), "320000", { delay: 20 });
+    await userEvent.click(screen.getByTestId("expense-paid-from"));
+    const kas = await screen.findByTestId(`expense-paid-from-option-${KAS_GUDANG}`);
+    await waitFor(() => expect(kas).toBeVisible());
+    await expect(screen.getByTestId("expense-paid-from-option-1307")).toBeVisible();
+    await userEvent.click(kas);
     await waitFor(() => expect(screen.getByTestId("expense-paid-from")).toHaveTextContent("Kas"));
     await waitFor(() => expect(screen.getByTestId("submit-cost")).toBeEnabled());
     await userEvent.click(screen.getByTestId("submit-cost"));

@@ -53,9 +53,9 @@ counts it in, and *the accept is what receives the stock*. The design is
 
 | RPC | Who | From → to | What it does |
 | --- | --- | --- | --- |
-| `RestockRequestCreate` | selling team | → ongoing | the restock and its lines in one transaction, and the first trail row; each product once (refused as InvalidArgument, and by a unique index); each product the team's own, asked of product_service before the transaction (another team's or an unknown one is InvalidArgument); each line's supplier and store asked of supplier_service before the transaction (a store names its supplier and belongs to it); the paying account must be one of the team's ACTIVE OPERATIONAL accounts, asked of financial_account before the transaction (FailedPrecondition naming it — see [the paying account](#the-paying-account--one-of-the-teams-active-operational-accounts)); a resi or an Order ID another restock of the team holds, not cancelled, is AlreadyExists naming the holder — see [a reference in use](#a-reference-in-use--the-resi-and-the-order-id-held-by-one-restock-built-2026-11-16). Announces *Restock Created* after commit |
+| `RestockRequestCreate` | selling team | → ongoing | the restock and its lines in one transaction, and the first trail row; each product once (refused as InvalidArgument, and by a unique index); each product the team's own, asked of product_service before the transaction (another team's or an unknown one is InvalidArgument); each line's supplier and store asked of supplier_service before the transaction (a store names its supplier and belongs to it); the paying account must be one of the team's ACTIVE accounts, never `unknown` (any-active-account-pays), asked of financial_account before the transaction (FailedPrecondition naming it — see [the paying account](#the-paying-account--one-of-the-teams-active-accounts)); a resi or an Order ID another restock of the team holds, not cancelled, is AlreadyExists naming the holder — see [a reference in use](#a-reference-in-use--the-resi-and-the-order-id-held-by-one-restock-built-2026-11-16). Announces *Restock Created* after commit |
 | `RestockRequestList` / `Detail` | either side | — | rows where `team_id = team` **OR** `warehouse_id = team`; a third team reads **NotFound**. Every filter server-side; a lens narrows the two-sided scope, never replaces it. The list's scope and filters are ONE helper, `restockListScope` — see [the list's predicate](#restockrequestlist--one-predicate-the-courier-and-each-date-its-own-column-built-2026-11-16) |
-| `RestockRequestUpdate` | selling team | ongoing / arrived | a full replace; every product the team's own, asked before the lock, as create. **Ongoing:** every field, the paying account required — a CHANGED account must be active and operational (asked before the lock, judged under it); an unchanged one is kept even if archived or un-marked since; a resi or an Order ID another restock of the team holds is AlreadyExists, as create (the restock itself is never its own duplicate). **Arrived:** the lines only — count, total, note; new lines may name their supplier and store, a stored line keeps its own, none removed; any other field that differs is refused. Every edit is a trail row, status unchanged, with what it changed under it — each field before and after, see [what an edit changed](#what-an-edit-changed--the-trail-rows-changes-built-2026-11-16). An edit that moves money announces *Restock Updated* |
+| `RestockRequestUpdate` | selling team | ongoing / arrived | a full replace; every product the team's own, asked before the lock, as create. **Ongoing:** every field, the paying account required — a CHANGED account must be one of the team's active accounts, never `unknown` (asked before the lock, judged under it); an unchanged one is kept even if archived since; a resi or an Order ID another restock of the team holds is AlreadyExists, as create (the restock itself is never its own duplicate). **Arrived:** the lines only — count, total, note; new lines may name their supplier and store, a stored line keeps its own, none removed; any other field that differs is refused. Every edit is a trail row, status unchanged, with what it changed under it — each field before and after, see [what an edit changed](#what-an-edit-changed--the-trail-rows-changes-built-2026-11-16). An edit that moves money announces *Restock Updated* |
 | `RestockRequestNoteAdd` / `RestockRequestNoteList` | either side | any status, unchanged | a restock's notes — a timeline, added to and never edited (`restock_notes`) — [below](#a-restocks-notes--a-timeline-added-to-and-never-edited-backlog-209-p1--built-2026-12-01-additive). `RestockRequestNoteSet` and `RestockRequestWarehouseNoteSet` are DELETED (backlog #218): their names stay reserved as empty tombstone messages |
 | `RestockRequestArrive` | warehouse | ongoing / lost → arrived | Set Arrived: who and when, a trail row (*set arrived*); moves no stock. Locked FOR UPDATE, scoped to `warehouse_id` — the selling team and another warehouse read NotFound. A late lost box keeps its lost-by. Opens the arrived window of Update. Takes the courier's charge, its note and its slip, optional, under Accept's rules, and keeps them on the restock — no money moves; Terima's figure replaces it (built 2026-11-18, see [the charge noted at Tiba](#restockrequestarrive--the-couriers-charge-noted-at-tiba-built-2026-11-18)) |
 | `RestockRequestAccept` | warehouse | ongoing / arrived → accepted | counts the box in — below |
@@ -739,9 +739,9 @@ it, A processes and ships it, B signs for it and counts it in. The design is
 
 | RPC | Who | From → to | What it does |
 | --- | --- | --- | --- |
-| `WarehouseTransferCreate` | selling team | → created | the transfer, its lines and its `transfer_out` at A in one transaction — below. With a cost, the paying account must be one of the team's ACTIVE accounts — operational or not (a-transfers-shipping-is-paid-from-any-active-account) — asked before anything is written (FailedPrecondition naming it, *"… is not one of the team's active accounts"*; [the paying account](#the-paying-account--one-of-the-teams-active-operational-accounts) shows the seam) |
+| `WarehouseTransferCreate` | selling team | → created | the transfer, its lines and its `transfer_out` at A in one transaction — below. With a cost, the paying account must be one of the team's ACTIVE accounts, never `unknown` (a-transfers-shipping-is-paid-from-any-active-account, any-active-account-pays) — asked before anything is written (FailedPrecondition naming it, *"… is not one of the team's active accounts"*; [the paying account](#the-paying-account--one-of-the-teams-active-accounts) shows the seam) |
 | `WarehouseTransferList` / `Detail` | any side | — | rows where the team owns it, or is A, or is B; a fourth team reads **NotFound**. `direction` splits a warehouse's outgoing from its incoming |
-| `WarehouseTransferUpdate` | selling team | until accepted | the shipping cost, its account and the note — never the lines. A CHANGED account must be one of the team's active accounts, operational or not (asked before the lock, judged under it); an unchanged one is kept even if archived since. Not a status change: no trail row. An edit that moved money bumps `cost_revision` and publishes *Warehouse Transfer Updated* with both sides |
+| `WarehouseTransferUpdate` | selling team | until accepted | the shipping cost, its account and the note — never the lines. A CHANGED account must be one of the team's active accounts, never `unknown` (asked before the lock, judged under it); an unchanged one is kept even if archived since. Not a status change: no trail row. An edit that moved money bumps `cost_revision` and publishes *Warehouse Transfer Updated* with both sides |
 | `WarehouseTransferCancel` | selling team | created → cancelled | rolls the `transfer_out` back (`RollbackTake`) under the transfer's lock; publishes *Warehouse Transfer Cancelled* — the cost back to its account |
 | `WarehouseTransferMarkLost` | selling team | shipped → lost | the loss is the team's |
 | `WarehouseTransferProcess` | A | created → process | from here on there is no cancel |
@@ -934,7 +934,7 @@ P1 Create and Detail, P2 the two lists, P3 the four moves, P6 the goods-missing 
   parcel** — every line naming the same supplier, a line naming none its own group (InvalidArgument). The line's code,
   name and broken note are copied.
 - **The courier** ([the-courier-is-paid-by-the-team-or-by-the-warehouse](../../business/custom_shipments/context_decision.md#the-courier-is-paid-by-the-team-or-by-the-warehouse)):
-  TEAM names one of its ACTIVE accounts — operational or not, as a transfer's shipping — and an optional cost; WAREHOUSE
+  TEAM names one of its ACTIVE accounts — never `unknown`, as every Paid from — and an optional cost; WAREHOUSE
   names neither (the warehouse types it at the handover, P3). The account is asked of financial_account_service before
   the transaction (FailedPrecondition naming it).
 - **The key** `idempotency_key` is unique per team (`custom_shipments_idempotency_key`): a used key is refused as
@@ -1742,7 +1742,7 @@ with two owners, 0 with none; all 13 equal product_service's owner.
 
 ---
 
-## The paying account — one of the team's active operational accounts
+## The paying account — one of the team's active accounts
 
 Built 2026-11-05 — [a-restock-names-its-paying-account](../../business/inventory/restock_decision.md#a-restock-names-its-paying-account),
 on the seam expense's *Paid from* uses. inventory_service owns an interface, `PayingAccounts`
@@ -1760,9 +1760,9 @@ sequenceDiagram
   UI->>I: RestockRequestCreate or Update(team, finance_account_id, lines)
   I->>FA: FinancialAccountByIds(team, the account) - BEFORE any transaction or lock
   alt Create, or an ongoing Update that CHANGES the account
-    alt absent, archived, or not marked operational
+    alt absent, archived, or unknown
       I-->>UI: FailedPrecondition, naming the account
-    else the team's active operational account
+    else one of the team's active accounts
       I->>DB: write the restock
     end
   else an Update keeping the account it holds
@@ -1772,9 +1772,9 @@ sequenceDiagram
 
 | | |
 | --- | --- |
-| refused | FailedPrecondition: *"BCA Tabungan is not one of the team's active operational accounts — pick another, or ask an admin to mark it operational"*, *"… is archived — …"*, or *"account #N …"* for another team's or an unknown id (never confirms an id) — the same words as expense's |
+| refused | FailedPrecondition: *"Mandiri Lama is archived — it is not one of the team's active accounts"*, *"Lainnya Melati has no bank named yet — it is …"* for an `unknown` account (`PayingAccount.Unknown`, the account's type), or *"account #N …"* for another team's or an unknown id (never confirms an id) — the same words as expense's. Since 2026-12-04 ([any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays), #247) the operational mark is not asked: one check, `checkActive`, for a restock, a transfer's shipping, a courier and a resolution's refund |
 | 0 | asks nothing: Create's contract refuses 0 (`uint64.gt = 0`), an ongoing Update refuses it in the handler, and an arrived restock raised before paying accounts keeps its 0 |
-| no seam wired | `NewService(…, nil)` counts every account as active and operational — unit tests only; the composition root always wires the real one |
+| no seam wired | `NewService(…, nil)` counts every account as one of the team's active ones — unit tests only; the composition root always wires the real one |
 | concurrency | the call happens before the transaction (Create) and before `FOR UPDATE` (Update); proved by `restock_request_account_race_test.go` ([audit](../../../audits/services/inventory_service/concurrency/RestockRequestUpdate.md#the-paying-account-2026-11-05)) |
 | cost | three indexed reads outside the transaction, ≈0.5 ms ([Create](../../../audits/services/inventory_service/performances/RestockRequestCreate.md), [Update](../../../audits/services/inventory_service/performances/RestockRequestUpdate.md)) |
 
@@ -1789,7 +1789,7 @@ is team-scoped and answers both. Differences:
 | 0 | a transfer with no cost names no account (the handler drops it), so nothing is asked |
 | create | asked after the product check and BEFORE the receiver's product link, so a refused create writes nothing |
 | update | judged under the transfer's `FOR UPDATE` only when the account CHANGES (a cost going from 0 to above 0 always does); dropping the cost to 0 is never refused |
-| mapping | `errAccountNotOperational` (paying_accounts.go) → FailedPrecondition in `transferErr`, as in `restockErr` |
+| mapping | `errAccountNotActive` (paying_accounts.go) → FailedPrecondition in `transferErr`, as in `restockErr` |
 | concurrency | `warehouse_transfer_account_race_test.go` ([audit](../../../audits/services/inventory_service/concurrency/WarehouseTransferUpdate.md)) |
 | cost | the same three reads ([Create](../../../audits/services/inventory_service/performances/WarehouseTransferCreate.md#the-paying-account-2026-11-05), [Update](../../../audits/services/inventory_service/performances/WarehouseTransferUpdate.md)) |
 
@@ -2761,7 +2761,7 @@ as a draft with its reason, and finalize into the stock-problem register. The de
 > ✅ **Built 2026-11-02** — `inventory_v1/opname_*.go`, one file per RPC with its test; the settlement and its post are
 > `inventory_mutations/post_count.go`; the lock is `inventory_ledgers/count_lock.go`. Races in `opname_race_test.go`
 > (`-tags raceaudit`), the audit in `opname_perf_test.go` (`-tags perfaudit`), the flow end to end in
-> `frontend/e2e/opname_sessions.spec.ts`.
+> `frontend/e2e/inventory/opname_warehouse_wants_to_run_a_count.spec.ts`.
 
 | RPC | Who | What it does |
 | --- | --- | --- |
@@ -3680,6 +3680,15 @@ split the single-adjust path draws, and for the same reason.
 *lost* inside the transaction — keyed on the owner's adjustment transaction, none for the warehouse's own goods — and
 one stock-loss expense follows the commit, under the recount's note. A surplus or an exact count moves no money. The
 same loss now costs the same whichever screen records it.
+
+**And it writes the count's register rows** (backlog #226): the shortfall writes one `lost` `warehouse_stock_problems`
+row per batch it took — that batch's price, `problem_stock_count` = `claimable_stock_count` = the units taken, the
+counted rack, the recount's note, the recount's own `adjustment` transaction — through the same builder a count's
+finalize uses (`inventory_mutations.takenProblems`,
+[a-shortage-writes-a-row-per-batch](../../business/inventory/opname_decision.md#a-shortage-writes-a-row-per-batch)), and
+folds them into Lost stock in the transaction (`foldLost`). A later found claims them back as it claims a count's; the
+debt and the expense are posted once, as above — nothing reads the rows to post money again. An exact count or a
+surplus writes none.
 
 ## RestockRequestAccept — announces the accept
 

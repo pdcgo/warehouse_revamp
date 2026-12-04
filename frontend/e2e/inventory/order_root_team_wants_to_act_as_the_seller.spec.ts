@@ -345,7 +345,14 @@ test.describe("from the root team, Root and the Administrator manage a selling t
     // Kirim (the seller's move out of shipping) — sent as K, the order moves, the step badged by Root team.
     const ship = page.getByTestId("order-action-ship");
     await expect(ship).toBeVisible();
-    const [moved] = await Promise.all([page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)), ship.click()]);
+    await ship.click();
+    // #260: Kirim asks first (main tone); the yes sends the move.
+    const shipConfirm = page.getByRole("alertdialog", { name: "Mark as Shipped" });
+    await expect(shipConfirm).toBeVisible();
+    const [moved] = await Promise.all([
+      page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
+      shipConfirm.getByTestId("confirm-action").click(),
+    ]);
     expect(moved.status(), await moved.text()).toBe(200);
     expect(sentAs(moved)).toBe(ground.k);
     const result = ((await moved.json()) as { results: { moved?: boolean; refusedReason?: string }[] }).results[0];

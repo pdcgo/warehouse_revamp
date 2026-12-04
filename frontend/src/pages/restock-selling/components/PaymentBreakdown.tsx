@@ -22,8 +22,8 @@ export interface PaymentRow extends PaymentShare {
 // by ShopeePay" and which account besides (my recommendation, owner: *"sistem baru belum tau akan dibuat seperti apa"*).
 //
 // THE ROWS ARE THE SERVER'S (RestockSellingStat's `by_account`): each restock's CURRENT paying account, named by id — an
-// archived or no-longer-operational account still paid its restocks, so the names come from the by-ids lookup, never the
-// operational picker. A restock raised before naming an account was required is a row of its own, so the rows add up to
+// archived account still paid its restocks, so the names come from the by-ids lookup, never the picker (active accounts
+// only). A restock raised before naming an account was required is a row of its own, so the rows add up to
 // the card (*not asked — the build's default*).
 export function PaymentBreakdown({
   open,

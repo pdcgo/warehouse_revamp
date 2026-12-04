@@ -4,7 +4,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { orderDrafts, teams } from "../../../../.storybook/fixtures";
-import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { OrderDraftsPage } from "../index";
 
 // THE DRAFTS LIST'S ROW MENU ON A PHONE (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click)
@@ -47,5 +47,17 @@ export const OnAPhoneTheDotsOpenASheet: Story = {
     // A tap on the ⋯ or in the sheet never opens the draft.
     await expect(canvas.queryByTestId("at-order-form")).toBeNull();
     await waitFor(() => expect(screen.getByTestId(`draft-delete-${READY.id}`)).toBeVisible(), { timeout: 5000 });
+  },
+};
+
+/**
+ * DELETE'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): the ready draft's ⋯ → Delete, then Esc, three
+ * times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const DeleteGivesTheFocusBack: Story = {
+  name: "Desktop — Delete's confirm gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const row = await within(canvasElement).findByTestId(`draft-row-${READY.id}`, {}, { timeout: 4000 });
+    await dialogGivesTheFocusBack(row, `draft-menu-${READY.id}`, `draft-delete-${READY.id}`);
   },
 };

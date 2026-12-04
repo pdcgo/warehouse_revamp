@@ -61,3 +61,51 @@ export async function pickRowMenuItem(menu: HTMLElement, testId: string): Promis
 /** The test ids of an open menu / sheet, top to bottom — its title, its items and the rule before a risky one. */
 export const rowMenuOrder = (menu: HTMLElement) =>
   [...menu.querySelectorAll("[data-testid]")].map((el) => el.getAttribute("data-testid")).filter((id) => id !== null);
+
+/** The dialog open now — a ConfirmDialog is an `alertdialog`, the rest (RowTagsPopup, a form) a `dialog`; null once none is. */
+export const openDialog = (): HTMLElement | null => screen.queryAllByRole("alertdialog")[0] ?? screen.queryAllByRole("dialog")[0] ?? null;
+
+/** How a round-trip story closes the dialog (Esc unless said) and how many rounds it runs (3 unless said). */
+export interface RoundTrips {
+  times?: number;
+  close?: (dialog: HTMLElement) => Promise<void>;
+}
+
+/**
+ * A DIALOG A ROW-MENU ITEM OPENS GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240). `times` over (3 by default),
+ * the pointer left where the item was: open the DESKTOP row's menu from its ⋯, pick `itemTestId`, wait until the dialog
+ * holds the focus, close it (Esc, unless `close` says how) and read the focus on the row's ⋯ once the dialog has gone —
+ * never on the page (`<body>`). One round proves little: the race RowMenu closes (`useClosingMenuLetsGoOfTheFocus` —
+ * the closing menu's queued refocus) lost about one open in three, sometimes far more.
+ */
+export async function dialogGivesTheFocusBack(
+  row: HTMLElement,
+  menuTestId: string,
+  itemTestId: string,
+  { times = 3, close }: RoundTrips = {},
+): Promise<void> {
+  const dots = rowDots(row);
+  for (let round = 1; round <= times; round++) {
+    await pickRowMenuItem((await openRowMenu(row, menuTestId)).menu, itemTestId);
+    const dialog = await waitFor(
+      () => {
+        const open = openDialog();
+        expect(open, `round ${round}: ${itemTestId} opened no dialog`).not.toBeNull();
+        return open as HTMLElement;
+      },
+      { timeout: 3000 },
+    );
+    await waitFor(() => expect(dialog).toBeVisible(), { timeout: 5000 });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+    if (close) await close(dialog);
+    else await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(openDialog()).toBeNull(), { timeout: 3000 });
+    await waitFor(
+      () => {
+        const at = document.activeElement;
+        expect(at, `round ${round}: focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(dots);
+      },
+      { timeout: 3000 },
+    );
+  }
+}

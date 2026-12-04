@@ -19,6 +19,7 @@ import {
   House,
   Landmark,
   Layers,
+  LayoutGrid,
   Package,
   PackageOpen,
   PackageSearch,
@@ -282,6 +283,8 @@ const USERS: MenuItem = { to: "/users", label: "nav.users", icon: Users };
 const SETTINGS: MenuItem = { to: "/settings", label: "nav.settings", icon: Settings };
 // The person's own page. On a desktop it is offered from the user card, not the menu (`the-sidebar-is-in-sections`).
 export const PROFILE: MenuItem = { to: "/profile", label: "nav.profile", icon: CircleUser };
+// APLIKASI — the apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them).
+const APPS: MenuItem = { to: "/apps", label: "nav.apps", icon: LayoutGrid };
 
 // A selling team's Products is a sub-menu (#106): "My Product" (the team's own catalogue) and
 // "Discover Product" (products across ALL teams, to order from). A warehouse team keeps the flat
@@ -386,6 +389,11 @@ function inventoriesFor(teamType: TeamType | undefined, role: Role | undefined):
 export interface MenuSection {
   /** The heading's i18n key — none for the lead section, Home, which every team opens on. */
   label?: string;
+  /**
+   * A headless section's name (`lead` when none is given) — its test id and React key. A headless section that is not
+   * the lead one is drawn with a small gap above it instead of a heading (apps-prototype-is-accepted).
+   */
+  id?: string;
   entries: MenuEntry[];
 }
 
@@ -502,11 +510,20 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     lead.push(ANALYTIC);
   }
 
+  // APLIKASI IS THE LAST LINE, in a section of its own with NO heading (root-publishes-apps-and-the-teams-download-them;
+  // apps-prototype-is-accepted: a small gap above it, so it no longer reads as part of Tim). Root, selling and warehouse
+  // teams — never the admin team. Which apps a team finds on it is the server's answer (AppList), not the menu's.
+  const apps: MenuEntry[] = [];
+  if (teamType === TeamType.ROOT || teamType === TeamType.SELLING || teamType === TeamType.WAREHOUSE) {
+    apps.push(APPS);
+  }
+
   const sections: MenuSection[] = [
     { entries: lead },
     { label: "nav.sectionOperations", entries: operations },
     { label: "nav.sectionFinance", entries: finance },
     { label: "nav.sectionTeam", entries: team },
+    { id: "apps", entries: apps },
   ];
 
   return sections.filter((section) => section.entries.length > 0);

@@ -6,7 +6,7 @@ the acceptances split it by what a person does. Rules: [guide.md](../guide.md).
 
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
-| [account](account.md) | 36 | | | 27 |
+| [account](account.md) | 42 | | | 39 |
 | [capital](capital.md) | 27 | | | 1 |
 | [expense](expense.md) | 78 | | | 1 |
 | [reconcile](reconcile.md) | 16 | | | |

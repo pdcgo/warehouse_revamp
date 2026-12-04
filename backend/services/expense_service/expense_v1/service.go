@@ -108,9 +108,8 @@ var (
 	// (the-root-team-manages-its-own-and-every-teams-money): Iklan and the capital pair are a selling team's alone.
 	errOnlySellingRecordsAds         = errors.New("only a selling team records an ads expense — this team sells nothing and has no shops")
 	errOnlySellingRecordsCapitalHere = errors.New("only a selling team records Prive and Setoran modal on Biaya — this team's Setor / Tarik Modal stays on its account page")
-	// The account is not one the team may pay an expense from — wrapped with its name (accountRefusal).
-	errNotOperational = errors.New("not one of the team's active operational accounts")
-	// Prive / Setoran modal take any ACTIVE account of the team — wrapped with its name.
+	// The account is not one the team may pay an expense from — archived, `unknown` or another team's; any ACTIVE
+	// account of the team pays (any-active-account-pays). Wrapped with its name (checkPayingAccount).
 	errNotActive = errors.New("not one of the team's active accounts")
 
 	// Every expense a person types names its type (expense-types-sit-under-groups) — the interceptor says it first
@@ -135,8 +134,7 @@ func costErr(err error) error {
 		// The same rule for the shop an expense names: another team's shop reads as one that never existed
 		// (settlement-and-expense-ask-the-shop-first).
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, errAdjustsAnAdjustment), errors.Is(err, errBelowZero), errors.Is(err, errNotOperational),
-		errors.Is(err, errNotActive):
+	case errors.Is(err, errAdjustsAnAdjustment), errors.Is(err, errBelowZero), errors.Is(err, errNotActive):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)

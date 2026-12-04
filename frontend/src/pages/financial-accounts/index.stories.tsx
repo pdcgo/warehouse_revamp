@@ -12,7 +12,7 @@ import { ACCOUNTS_META, BCA_OPS, SHOPEEPAY, loaded } from "./stories/kit";
 //   Header   the title and subtitle, the totals under them, and the Archive view the header's button opens
 //   Filters  the type tabs, the search, the shop and the options panel — the URL, and a phone's sheet
 //   Rows     what a row shows — below zero, the unknown account, provider, linked shops, last checked, the sort, the pager
-//   Actions  the row's buttons and ⋯ — transfer, archive, operational, and who may move money
+//   Actions  the row's buttons and ⋯ — transfer, archive, and who may move money
 //   Create   the New Account form — the opening balance, the type deciding the provider, a number refused
 
 const meta = {

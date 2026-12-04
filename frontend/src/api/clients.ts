@@ -39,6 +39,7 @@ import { FinancialAccountService } from "../gen/warehouse/financial_account/v1/f
 import { FinancialAccountAnalyticService } from "../gen/warehouse/financial_account/v1/financial_account_analytic_pb";
 import { InventoryAnalyticService } from "../gen/warehouse/inventory/v1/inventory_analytic_pb";
 import { ExpenseAnalyticService } from "../gen/warehouse/expense/v1/expense_analytic_pb";
+import { AppService } from "../gen/warehouse/app/v1/app_pb";
 import { transport } from "../transport";
 
 // One client per service, created once. The transport attaches the bearer token; the CURRENT
@@ -118,6 +119,9 @@ export const financialAccountAnalyticClient = createClient(FinancialAccountAnaly
 export const inventoryAnalyticClient = createClient(InventoryAnalyticService, transport);
 // Ads expense and Expenses on the Analytic composer — served by expense_service (expense_analytic.proto).
 export const expenseAnalyticClient = createClient(ExpenseAnalyticService, transport);
+// The apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them) — served by
+// backend/services/app_service. Its files go up through documentClient (an APP_FILE of the root team).
+export const appClient = createClient(AppService, transport);
 
 // rpcError turns a Connect error into something a human can read — the code never, the server's sentence when it was
 // written for a person, else a translated one (api/rpcError.ts).

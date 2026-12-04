@@ -4,7 +4,7 @@
 # spec that READS what an earlier spec wrote would find nothing there. Such specs are listed here, one group per line,
 # and travel as one unit: one worker, one batch, one database, in name order. Nothing else is needed for the other
 # kind of coupling — a spec that must sort AFTER another (it pollutes what the other counts: "named to sort after
-# inventory/orders.spec.ts and analytic/statement_wants_to_read_day_by_day.spec.ts"): inside a batch the specs still run in name order, and on another worker or
+# analytic/statement_wants_to_read_day_by_day.spec.ts"): inside a batch the specs still run in name order, and on another worker or
 # in another batch they never meet at all.
 #
 # Format: <spec> <spec> …   # why
@@ -13,8 +13,10 @@
 # id that another spec made (no hard-coded ids, no fixture created elsewhere), and the single-run batches already
 # reset the database every six specs at boundaries that moved as specs were added. The couplings found are all of
 # the sort-after kind, kept by name order:
-#   inventory/orders.spec.ts, analytic/statement_wants_to_read_day_by_day.spec.ts           read before the specs that place orders or post money (≈ 20 specs say
+#   analytic/statement_wants_to_read_day_by_day.spec.ts           read before the specs that place orders or post money (≈ 20 specs say
 #                                               "named to sort after" them) — since #50 they count only their own rows
+#                                               (inventory/orders.spec.ts was split by #163 into specs that each seed
+#                                               their own ground and count only their own warehouse — no order needed)
 #   settlement/settlement_selling_wants_to_import_a_statement.spec.ts                  imports e2e/fixtures/shopee_statement.xlsx first: its row keys are global,
 #     → app/shop_selling_wants_to_close.spec.ts                 so the second import of the same file reads "already there" (the closed
 #                                               shop's test asserts only the rows read, so it passes either way)

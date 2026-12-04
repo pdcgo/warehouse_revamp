@@ -5,7 +5,7 @@ import { rackRow } from "../../../../.storybook/rackStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { RACKS_META, typeInto } from "./kit";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 
 // RACKS — a row — it opens the rack; its Edit and Delete, in the row's menu (a-rows-crucial-actions-sit-at-its-right-the-
 // rest-open-on-right-click, #208): the row's ⋯ — a dropdown on a desktop, a sheet on a phone — Ubah, a rule, Hapus in red.
@@ -151,5 +151,17 @@ export const PhoneSheet: Story = {
     await new Promise((r) => setTimeout(r, 300));
     await expect(canvas.queryByTestId("at-rack-detail")).toBeNull();
     await expect(rackRow(11n, "B-02-1")).toBeDefined();
+  },
+};
+
+/**
+ * EDIT'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): B-02-1's ⋯ → Edit, then Esc, three times over
+ * with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const EditGivesTheFocusBack: Story = {
+  name: "Desktop — Edit's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const row = await within(canvasElement).findByTestId("rack-row-B-02-1", {}, { timeout: 4000 });
+    await dialogGivesTheFocusBack(row, "rack-row-menu-B-02-1", "edit-rack-B-02-1");
   },
 };

@@ -4,7 +4,7 @@ import { Text } from "@chakra-ui/react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { asAdminTeam, asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { WarehouseStockList, description } from "./WarehouseStockList";
@@ -163,5 +163,17 @@ export const AMonitorIsOfferedNoActions: Story = {
     await userEvent.pointer({ keys: "[MouseRight]", target: cell });
     await new Promise((r) => setTimeout(r, 300));
     await expect(screen.queryByTestId("stock-row-menu-SKU-GULA-1K")).toBeNull();
+  },
+};
+
+/**
+ * ADJUST'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): Gula's ⋯ → Adjust, then Esc, three times over
+ * with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const AdjustGivesTheFocusBack: Story = {
+  name: "Desktop — Adjust's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("stock-row-SKU-GULA-1K"), "stock-row-menu-SKU-GULA-1K", "adjust-SKU-GULA-1K");
   },
 };

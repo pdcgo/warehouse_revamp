@@ -7,7 +7,8 @@ import { FinancialAccountType } from "../../../gen/warehouse/financial_account/v
 import { FinancialAccountsPage } from "../index";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, UNKNOWN, loaded, rowIds } from "./kit";
 
-// ACCOUNTS — the type tabs, the search, the shop and the options panel — the URL, and a phone's sheet. The page's stories are grouped by the part of the screen they are about
+// ACCOUNTS — the type tabs, the search and the shop — the URL, and a phone's sheet. No options panel: it held Operational
+// only, and any active account pays (any-active-account-pays). The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -18,8 +19,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Mobile: the shop, Operational only and the sort open from the Filter button, full width — the sort a select
-// there, because a phone has no column headings to press.
+// Mobile: the shop and the sort open from the Filter button, full width — the sort a select there, because a phone has
+// no column headings to press. No Operational only.
 export const MobileFiltersAreASheet: Story = {
   name: "Phone · filter sheet",
   globals: { viewport: { value: "mobile2" } },
@@ -30,7 +31,7 @@ export const MobileFiltersAreASheet: Story = {
     const sheet = await screen.findByTestId("account-filters-sheet");
     await waitFor(() => expect(sheet).toBeVisible());
     await expect(within(sheet).getByTestId("account-shop-filter")).toBeVisible();
-    await expect(within(sheet).getByTestId("account-operational-only")).toBeVisible();
+    await expect(within(sheet).queryByTestId("account-operational-only")).toBeNull();
     await expect(within(sheet).getByTestId("account-sort-select")).toBeVisible();
 
     await userEvent.click(within(sheet).getByTestId("account-filters-done"));
@@ -69,8 +70,9 @@ export const TheTypeTabNarrowsAndLeads: Story = {
 };
 
 /**
- * EVERY FILTER THE CONTRACT HAS (owner, `the-accounts-list-has-every-filter-the-contract-has`) — the search,
- * the type, the shop, operational only, and archived; Clear resets them all.
+ * EVERY FILTER THE CONTRACT HAS (owner, `the-accounts-list-has-every-filter-the-contract-has`) — the search, the type
+ * and the shop (archived is a view of its own); Clear resets them. The Filter panel is gone with *Operational only*, its
+ * one checkbox (any-active-account-pays), so nothing narrows the list to marked accounts.
  */
 export const EveryFilterTheContractHas: Story = {
   name: "Every filter",
@@ -80,18 +82,16 @@ export const EveryFilterTheContractHas: Story = {
     await expect(canvas.getByTestId("account-search")).toBeVisible();
     await expect(canvas.getByTestId("account-type-tabs")).toBeVisible();
     await expect(canvas.getByTestId("account-shop-filter")).toBeVisible();
+    await expect(canvas.queryByTestId("account-options-trigger")).toBeNull();
+    await expect(canvas.queryByText("Operational only")).toBeNull();
+    // Every active account is listed, the never-marked BCA Gaji beside BCA Operasional.
+    await expect(rowIds(canvas)).toEqual(expect.arrayContaining([BCA_GAJI.id.toString(), BCA_OPS.id.toString()]));
 
-    // Operational only and archived live in ONE panel behind its own trigger
-    // (operational-and-archived-share-one-filter-panel).
-    await userEvent.click(canvas.getByTestId("account-options-trigger"));
-    const operational = await screen.findByText("Operational only");
-    await waitFor(() => expect(operational).toBeVisible());
-    await userEvent.click(operational);
+    // A typed search narrows; Clear brings every row back (a debounced search takes the whole term — paste).
+    await userEvent.click(canvas.getByTestId("account-search"));
+    await userEvent.paste("ShopeePay");
     await waitFor(() => expect(canvas.queryByTestId(`account-row-${BCA_GAJI.id}`)).toBeNull());
-    await expect(canvas.getByTestId("account-options-count")).toHaveTextContent("1");
-    for (const id of rowIds(canvas)) {
-      await expect(canvas.getByTestId(`account-operational-${id}`)).toBeVisible();
-    }
+    await expect(canvas.getByTestId(`account-row-${SHOPEEPAY.id}`)).toBeVisible();
 
     await userEvent.click(canvas.getByTestId("account-filters-clear"));
     await waitFor(() => expect(canvas.getByTestId(`account-row-${BCA_GAJI.id}`)).toBeVisible());

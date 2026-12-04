@@ -21,7 +21,7 @@ queue, never filed elsewhere; an archived account still takes the row.
 `FinancialAccountList`, `archived` on the Overview's filter, and `FinancialAccountCreate` opening type Lainnya
 (`checkIdentity(…, allowOther)` — true for Create, false for Identify). No migration: the `(team_id, status)` index
 serves both reads. `features/financialAccount/pending.ts` is deleted; the report's Export mark is the domain's
-only one left. Proven in `e2e/financial_accounts.spec.ts` — 12 steps, two of them new.
+only one left. Proven in `e2e/financial_account/account_selling_wants_to_manage_accounts.spec.ts` — 12 steps, two of them new.
 
 **2026-11-06 — expenses also fold into Analytic, in their own transaction** ([expense-figures-are-read-from-its-own-records](../../business/analytic/rpc_provide_decision.md#expense-figures-are-read-from-its-own-records)):
 `ExpenseCreate` / `ExpenseAdjust` write `expense_metric_daily_reports` (expense 00006) beside the row — a correction on the
@@ -74,11 +74,11 @@ expense record (settled in chat: not on the Expenses screen). It is the restock 
 | [a-shop-has-one-account](../../business/financial_account/context_decision.md#a-shop-has-one-account) *(line 19)* | `shop_accounts (shop_id)` unique — one account per shop, many shops per account · a new shop's second concurrent withdrawal rolls back and retries onto the first one's row (⚠ my spec) |
 | [the-team-record-holds-no-bank](../../business/financial_account/context_decision.md#the-team-record-holds-no-bank) *(Q9, two parts)* | ✅ **built** — `team_service` `00008_drop_team_bank` drops the three columns · `TeamInfo` / `TeamInfoUpdateRequest` reserve 3–5 · the team detail and row menu read *Contact* · stored numbers are gone, not copied · where a team is paid is still Q9 |
 | [an-unknown-account-is-filled-in-or-moved-in](../../business/financial_account/context_decision.md#an-unknown-account-is-filled-in-or-moved-in) *(Q12)* | `FinancialAccountIdentify`, admin and up, on an `unknown` account only — not registered: fill in provider, number, holder, name, rows kept · registered: transfer the balance in, re-point the shop, archive the unknown at zero, one transaction |
-| [a-restock-must-name-the-account-that-paid](../../business/financial_account/context_decision.md#a-restock-must-name-the-account-that-paid) *(Q2, required against my recommendation)* | *Paid from* is **required** at create — an operational account, replacing `payment_type` on new restocks · goods plus shipping from the lines · an edit posts the difference · a cancel asks whether the money came back · the courier's cost line names the warehouse's account (⚠ my reading) · old restocks post nothing · a new inventory event · ⚠ a team with no operational account cannot raise a restock — accounts are set up before the field ships |
+| [a-restock-must-name-the-account-that-paid](../../business/financial_account/context_decision.md#a-restock-must-name-the-account-that-paid) *(Q2, required against my recommendation)* | *Paid from* is **required** at create — any active account of the team ([any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays)), replacing `payment_type` on new restocks · goods plus shipping from the lines · an edit posts the difference · a cancel asks whether the money came back · the courier's cost line names the warehouse's account (⚠ my reading) · old restocks post nothing · a new inventory event · ⚠ a team with no account cannot raise a restock — accounts are set up before the field ships |
 | [an-expense-must-name-the-account-that-paid](../../business/financial_account/context_decision.md#an-expense-must-name-the-account-that-paid) *(Q3, required against my recommendation)* | *Paid from* is **required** on every expense a person types — `ADS`, `PAYROLL`, `OPERATIONAL`, `OTHER` · `STOCK_LOSS` outside it (⚠ my reading) · ~~a void reverses~~ an adjustment by its sign, once the expense event exists ([an-expense-void-is-now-a-negative-adjustment](../../business/financial_account/context_clarify.md#an-expense-void-is-now-a-negative-adjustment)) · a new expense event · an ads charge from the seller balance: [settlement-ads-and-accounts-are-independent](../../business/financial_account/context_decision.md#settlement-ads-and-accounts-are-independent) |
 | [settlement-ads-and-accounts-are-independent](../../business/financial_account/context_decision.md#settlement-ads-and-accounts-are-independent) *(Q13)* | settlement's ads rows never reach an account and nothing syncs · an ad is in an account only as an `ADS` expense naming the account that paid · *Paid from* required with no exception |
 | [ads-expense-joins-the-types](../../business/financial_account/context_decision.md#ads-expense-joins-the-types) *(line 93)* | `ads_expense` is a type beside `expense` · ⚠ my reading: the expense listener posts it when the kind is `ADS`, `expense` for every other kind |
-| [operational-accounts-pay-for-operations](../../business/financial_account/context_decision.md#operational-accounts-pay-for-operations) *(Q2, which account)* | the owner's `operational_accounts` — the restock's *Paid from* picks among them |
+| [operational-accounts-pay-for-operations](../../business/financial_account/context_decision.md#superseded-operational-accounts-pay-for-operations) *(Q2, which account)* | the owner's `operational_accounts` — the restock's *Paid from* picks among them · ⛔ decided 2026-12-04 — the mark is dropped, any active account pays ([any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays)) · ✅ P1 built 2026-12-04 (#247): nothing asks the mark — every server check and *Paid from* takes the team's active accounts, never `unknown`; the screens lost the mark · P2 (#248) removes the RPC, the field and the table |
 | [seeing-is-team-wide-moving-is-admin-and-up](../../business/financial_account/context_decision.md#seeing-is-team-wide-moving-is-admin-and-up) *(Q8)* | `FinancialAccountList`, `FinancialAccountOverview` and `FinancialAccountLogList` open to every member of the team · Create, Update, Archive, Restore, Transfer, Capital, Reconcile, ShopSet to admin and up — `SELLING_ADMIN`/`SELLING_OWNER`, `WAREHOUSE_ADMIN`/`WAREHOUSE_OWNER`, `ADMINISTRATOR`/`ROOT` (⚠ my reading of *admin up*) · 🔄 *(2026-10-06)* **Transfer and Capital lose `WAREHOUSE_ADMIN`** ([the-warehouse-admin-equals-the-owner-except-money](../../business/user/context_decision.md#the-warehouse-admin-equals-the-owner-except-money)); the screens hide them by `canTransferMoney` · balances stay on their own RPC so narrowing *for now* later is one policy line |
 
 ## What exists — built 2026-10-01
@@ -95,7 +95,7 @@ expense record (settled in chat: not on the Expenses screen). It is the restock 
 | the transfer-shipping listener *(2026-11-04)* | push routes `/event/financial-account-warehouse-transfer-{created,updated,cancelled}/push` — [transfer_shipping_listener.go](../../../backend/services/financial_account_service/financial_account_v1/transfer_shipping_listener.go): the restock listener's `postPaymentLegs` posting `expense` — the cost out, the difference by cost revision, the move (one group), the refund on cancel; a cost of 0 claims only · 11 unit tests, 3 race/interleave tests, perf probe 7 / 12 statements, ~2 / ~4 ms (FAST) · [rpc.md](../../services/financial_account_service/rpc.md#the-transfer-shipping-listener) |
 | ShopSet's one outside question | [financial_account_deps.go](../../../backend/cmd/app_development/financial_account_deps.go) — `ShopAccessCheck` under the caller's token, before the transaction: another team's shop is refused |
 | the screens | `/financial-accounts`, `/financial-accounts/:id`, `/financial-accounts/report` — routed, **Accounts** in the menu for every member of a selling or warehouse team · the prototype's pages on the real client · the report is five cards and one table of periods ([the-report-is-five-cards-and-one-table](../../technical/frontend/financial_accounts_decision.md#the-report-is-five-cards-and-one-table)) — its **Ekspor** is a marked placeholder, no contract builds a file |
-| tests | 50 unit tests · 48 stories · [e2e/financial_accounts.spec.ts](../../../frontend/e2e/financial_accounts.spec.ts) — 10 steps against the real server, the withdrawal pushed to the listener's route |
+| tests | 50 unit tests · 48 stories · [e2e/financial_account/account_selling_wants_to_manage_accounts.spec.ts](../../../frontend/e2e/financial_accounts.spec.ts) — 10 steps against the real server, the withdrawal pushed to the listener's route |
 | audits | [audits/services/financial_account_service/](../../../audits/services/financial_account_service/) — 9 performance reports, the lock-order matrix |
 | the dev database | migrated 2026-10-01: financial_account_service 00001 |
 
@@ -104,7 +104,7 @@ go test ./backend/services/financial_account_service/...
 go test -tags raceaudit -run 'TestRace_|TestInterleave_' ./backend/services/financial_account_service/financial_account_v1/
 go test -tags perfaudit -run TestPerf_ -v ./backend/services/financial_account_service/financial_account_v1/
 cd frontend && npx vitest run --project=storybook src/pages/financial-account* src/components/pickers/FinancialAccountSelect.stories.tsx
-cd frontend && npx playwright test e2e/financial_accounts.spec.ts   # Docker up; the Pub/Sub emulator up and ensured
+cd frontend && npx playwright test e2e/financial_account/account_selling_wants_to_manage_accounts.spec.ts   # Docker up; the Pub/Sub emulator up and ensured
 ```
 
 ## How one withdrawal lands
@@ -138,12 +138,22 @@ flowchart LR
 
 ✅ *Paid from* on a restock (2026-11-04) and on an expense (2026-11-04) are built — see *What exists*.
 
+✅ **2026-12-04 — any active account pays (#247, P1 of [any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays)).**
+One rule in both seams: inventory's `checkActive` (restock create / update, a transfer's shipping, a courier, a
+resolution's refund) and expense's `checkPayingAccount` (every type, capital included) take any ACTIVE account of the
+team and refuse an archived one, an `unknown` one (`PayingAccount.Unknown`, from the account's type — the transfer path
+used to take it) and another team's; nothing reads `operational`. The pickers offer every active account
+(`FinancialAccountSelect` has no `operationalOnly`); the accounts list and the account page lost *Tandai / Hapus Tanda
+Operasional*, its confirm, the Operasional badge and the Filter panel (it held *Hanya operasional* only); the restock
+form's account box keeps only *no account yet*. Still there until #248: `FinancialAccountOperationalSet`, the
+`operational` field, `operational_only` and `operational_accounts` (the tester's fixtures still set the mark).
+
 ✅ **2026-11-05 — both payers ask the same seam.** A restock's account is now checked server-side like an expense's: one
 of the team's ACTIVE OPERATIONAL accounts, asked in-process through `FinancialAccountByIds` — `restock_accounts.go`
 beside `expense_accounts.go` in the composition root, sharing their lookup `teamAccount`
 ([inventory restock.md](../inventory/restock.md)). `ExpenseCreate` through the API refuses `STOCK_LOSS` (InvalidArgument
 *"stock loss is recorded by inventory, not typed"*, a CEL rule on `kind`); inventory's in-process write-off still lands.
-The first warehouse-transfer e2e (`e2e/transfers.spec.ts`) asserts the transfer's shipping cost leaves the operational
+The first warehouse-transfer e2e (`e2e/inventory/transfer_wants_to_move_stock.spec.ts`) asserts the transfer's shipping cost leaves the operational
 account that paid it (polled: the real publish → emulator push → `transfer_shipping_listener`) and the courier's charge
 lands on the team balance as owed to B.
 

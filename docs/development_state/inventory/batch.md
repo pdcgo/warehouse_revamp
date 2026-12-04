@@ -87,7 +87,7 @@ The owner: *"inisiasi dan kasih keterangan batch itu apa"*. Both batch screens f
   `a-detail-leads-with-its-subject-card` to `a-section-cards-pager-steps-aside-when-it-fits`. Applied on the batch page
   only; every other screen takes them the day it is next worked on. `LastCountBadge` and `InfoFact` still live under
   `pages/batch-detail/components/` — they move to `features/` the day a second page uses them.
-- ⚠ The acceptance spec `e2e/batch_warehouse_wants_to_see_a_batch.spec.ts` (given 9) looks for *"Put Away at Accept"* (now
+- ⚠ The acceptance spec `e2e/inventory/batch_warehouse_wants_to_see_a_batch.spec.ts` (given 9) looks for *"Put Away at Accept"* (now
   *Placement*) and an exact rack code in Penempatan's first cell (now code + name) — reported to the owner, not edited: the
   acceptance loop owns it.
 - When Koreksi's *Ditemukan* is sent from a batch's page, the units do not necessarily go back into THAT batch — the

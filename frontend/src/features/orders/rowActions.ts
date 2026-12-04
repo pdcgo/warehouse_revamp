@@ -39,6 +39,11 @@ import type { OrderStageId } from "./stages";
 //   - `completed` has no Edit Withdrawal: nobody types a withdrawal figure onto an order — settlement's
 //     payout row is the record (no-withdrawal-is-typed-on-an-order).
 //
+// EVERY PLAIN MOVE ASKS FIRST (owner: *"change status dikirim and complete in order need popup confirmation"*, then
+// *"yes"* to Tandai Bermasalah and Selesaikan Sengketa too — jadikan-dikirim-and-selesaikan-order-confirm-first):
+// Jadikan Dikirim, Selesaikan Order, Tandai Bermasalah and Selesaikan Sengketa open a confirm in the main tone, naming
+// the order and its statuses from → to — `confirms`. The destructive acts keep their own red confirm.
+//
 // Every move goes through OrderStatusChange (one-status-change-for-every-plain-move), whose table says
 // which END may make it — and the server refuses the other. So an action here carries its END too, and
 // the menu offers it only to the end that may press it: a refusal is a question the reader should never
@@ -65,6 +70,11 @@ export interface RowAction {
   icon: LucideIcon;
   /** Terminal or hard to walk back — goes through a ConfirmDialog, never a bare click. */
   destructive?: boolean;
+  /**
+   * A forward move that still asks first — a ConfirmDialog in the main tone naming the order and from → to
+   * (jadikan-dikirim-and-selesaikan-order-confirm-first). Not red, and it keeps its place among the forward actions.
+   */
+  confirms?: boolean;
   /** The status this action moves the order INTO, through OrderStatusChange. Absent: not a plain move. */
   to?: OrderStatus;
   /** Which end may press it. */
@@ -76,7 +86,7 @@ const CANCEL: RowAction = { id: "cancel", icon: Ban, destructive: true, side: "s
 // marketplace issues the number on the seller's label (the-seller-edits-the-resi-until-handover).
 const EDIT_RECEIPT: RowAction = { id: "editReceipt", icon: Pencil, side: "selling" };
 // "Jadikan Dikirim" — customer service sees the parcel moving on the platform.
-const SHIP: RowAction = { id: "ship", icon: Truck, to: OrderStatus.SHIPPED, side: "selling" };
+const SHIP: RowAction = { id: "ship", icon: Truck, to: OrderStatus.SHIPPED, side: "selling", confirms: true };
 const RETURN_GOODS: RowAction = {
   id: "returnGoods",
   icon: Undo2,
@@ -84,7 +94,13 @@ const RETURN_GOODS: RowAction = {
   to: OrderStatus.RETURN,
   side: "either",
 };
-const COMPLETE: RowAction = { id: "complete", icon: CircleCheck, to: OrderStatus.COMPLETED, side: "selling" };
+const COMPLETE: RowAction = {
+  id: "complete",
+  icon: CircleCheck,
+  to: OrderStatus.COMPLETED,
+  side: "selling",
+  confirms: true,
+};
 const MARK_LOST: RowAction = {
   id: "markLost",
   icon: PackageX,
@@ -93,12 +109,14 @@ const MARK_LOST: RowAction = {
   side: "selling",
 };
 // "Tandai Bermasalah" — customer service sees a problem on the platform (customer-service-sets-shipped-and-problem-by-hand).
-// Not destructive: `problem` is a waystation that still completes, returns or is lost — it ends nothing.
+// Not destructive: `problem` is a waystation that still completes, returns or is lost — it ends nothing. It still
+// asks first, in the main tone, like every plain move.
 const MARK_PROBLEM: RowAction = {
   id: "markProblem",
   icon: CircleAlert,
   to: OrderStatus.PROBLEM,
   side: "selling",
+  confirms: true,
 };
 // "Selesaikan Sengketa" — the dispute closed, so the order completes.
 const RESOLVE_DISPUTE: RowAction = {
@@ -106,6 +124,7 @@ const RESOLVE_DISPUTE: RowAction = {
   icon: Gavel,
   to: OrderStatus.COMPLETED,
   side: "selling",
+  confirms: true,
 };
 
 /**

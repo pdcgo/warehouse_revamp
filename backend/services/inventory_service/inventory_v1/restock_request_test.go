@@ -1981,25 +1981,29 @@ func (f fakeAccounts) Account(_ context.Context, _ uint64, accountID uint64) (in
 	return account, found, nil
 }
 
+// The fake's accounts. accountOperational is the one the fixtures pay from (named for the mark it once carried — the
+// mark is not asked any more, any-active-account-pays); accountPlain is active and was never marked.
 const (
 	accountOperational uint64 = 41
 	accountPlain       uint64 = 42
 	accountArchived    uint64 = 43
 	accountOtherTeams  uint64 = 44
+	accountUnknown     uint64 = 45
 )
 
 func restockAccounts() fakeAccounts {
 	return fakeAccounts{
-		accountOperational: {Name: "BCA Operasional", Active: true, Operational: true},
+		accountOperational: {Name: "BCA Operasional", Active: true},
 		accountPlain:       {Name: "BCA Tabungan", Active: true},
-		accountArchived:    {Name: "Mandiri Lama", Operational: true},
+		accountArchived:    {Name: "Mandiri Lama"},
+		accountUnknown:     {Name: "Lainnya Melati", Active: true, Unknown: true},
 	}
 }
 
-// a-restock-names-its-paying-account: the account that paid is one of the restock team's ACTIVE OPERATIONAL accounts.
-// Anything else is FailedPrecondition naming it — an archived one, one not marked operational, and another team's,
-// which reads exactly as one that never existed — and nothing is written.
-func TestRestockRequestCreate_RefusesAnAccountThatIsNotOperational(t *testing.T) {
+// a-restock-names-its-paying-account, any-active-account-pays: the account that paid is any of the restock team's
+// ACTIVE accounts — one nobody marked is raised. Anything else is FailedPrecondition naming it — an archived one, an
+// `unknown` one, and another team's, which reads exactly as one that never existed — and nothing is written.
+func TestRestockRequestCreate_TakesAnyActiveAccount(t *testing.T) {
 	db := san_testdb.DB(t)
 	ctx := ctxUser(1)
 	svc := inventory_v1.NewService(db, nil, nil, nil, nil, nil, nil, restockAccounts(), nil, nil)
@@ -2021,8 +2025,8 @@ func TestRestockRequestCreate_RefusesAnAccountThatIsNotOperational(t *testing.T)
 		account uint64
 		names   string
 	}{
-		{accountPlain, "BCA Tabungan"},
-		{accountArchived, "Mandiri Lama"},
+		{accountArchived, "Mandiri Lama is archived"},
+		{accountUnknown, "Lainnya Melati has no bank named yet"},
 		{accountOtherTeams, "account #44"},
 	}
 
@@ -2032,8 +2036,9 @@ func TestRestockRequestCreate_RefusesAnAccountThatIsNotOperational(t *testing.T)
 			t.Fatalf("account %d: code = %v, want FailedPrecondition (%v)", c.account, connect.CodeOf(err), err)
 		}
 
-		if !strings.Contains(err.Error(), c.names) || !strings.Contains(err.Error(), "active operational") {
-			t.Fatalf("account %d: the refusal must name it: %v", c.account, err)
+		if !strings.Contains(err.Error(), c.names) || !strings.Contains(err.Error(), "not one of the team's active accounts") ||
+			strings.Contains(err.Error(), "operational") {
+			t.Fatalf("account %d: the refusal must name it, never the dropped mark: %v", c.account, err)
 		}
 	}
 
@@ -2048,16 +2053,22 @@ func TestRestockRequestCreate_RefusesAnAccountThatIsNotOperational(t *testing.T)
 		t.Fatalf("a refused restock wrote %d rows", stored)
 	}
 
+	// any-active-account-pays: an active account nobody marked pays a restock.
+	err = create(accountPlain)
+	if err != nil {
+		t.Fatalf("an active, unmarked account must be accepted: %v", err)
+	}
+
 	err = create(accountOperational)
 	if err != nil {
-		t.Fatalf("an active operational account must be accepted: %v", err)
+		t.Fatalf("an active account must be accepted: %v", err)
 	}
 }
 
-// On edit the account is judged like a line's supplier: a CHANGED account must be active and operational, an
-// unchanged one is the restock keeping what it already holds — so un-marking or archiving an account never locks the
-// restocks that already named it.
-func TestRestockRequestUpdate_RefusesAChangedAccountThatIsNotOperational(t *testing.T) {
+// On edit the account is judged like a line's supplier: a CHANGED account must be one of the team's active ones —
+// never archived, `unknown` or another team's — while an unchanged one is the restock keeping what it already holds,
+// so archiving an account never locks the restocks that already named it.
+func TestRestockRequestUpdate_TakesAnyChangedActiveAccount(t *testing.T) {
 	db := san_testdb.DB(t)
 	ctx := ctxUser(1)
 	accounts := restockAccounts()
@@ -2088,7 +2099,7 @@ func TestRestockRequestUpdate_RefusesAChangedAccountThatIsNotOperational(t *test
 		return editErr
 	}
 
-	for _, account := range []uint64{accountPlain, accountArchived, accountOtherTeams} {
+	for _, account := range []uint64{accountArchived, accountUnknown, accountOtherTeams} {
 		err = edit(account, 2)
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("moving the payment to account %d: code = %v, want FailedPrecondition (%v)",
@@ -2108,10 +2119,25 @@ func TestRestockRequestUpdate_RefusesAChangedAccountThatIsNotOperational(t *test
 	}
 
 	// The account it already holds is archived since: an edit that keeps it still goes through.
-	accounts[accountOperational] = inventory_v1.PayingAccount{Name: "BCA Operasional", Operational: true}
+	accounts[accountOperational] = inventory_v1.PayingAccount{Name: "BCA Operasional"}
 
 	err = edit(accountOperational, 3)
 	if err != nil {
 		t.Fatalf("an edit keeping the account the restock already holds must pass: %v", err)
+	}
+
+	// any-active-account-pays: moving the payment to an active account nobody marked passes.
+	err = edit(accountPlain, 4)
+	if err != nil {
+		t.Fatalf("moving the payment to an active, unmarked account must pass: %v", err)
+	}
+
+	err = db.Where("id = ?", reqID).First(&row).Error
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if row.FinanceAccountID != accountPlain {
+		t.Fatalf("the edit left account %d, want %d", row.FinanceAccountID, accountPlain)
 	}
 }

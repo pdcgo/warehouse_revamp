@@ -5,9 +5,11 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 
 // ORDER GUDANG'S ROW: ONE STEP BUTTON + THE ⋯ (#208 — docs/technical/frontend/context_decision.md
 // #a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, its ✅ Built table): a To Confirm row carries
-// `pick-queue-step-<id>` *Confirm*; pressing it moves the order to Confirmed (one OrderStatusChange) and never opens the
-// order; the row's ⋯ `pick-queue-actions-<id>` opens its items with the risky *Back to …* last, after a rule; a
-// right-click on the row opens nothing of ours (owner "B").
+// `pick-queue-step-<id>` *Confirm*; pressing it asks first (3fd4427b, a-move-confirms-first-and-a-bulk-one-lists-its-orders
+// — the alertdialog *Move to Packing*), and its yes moves the order to Packing (Dikemas — #239,
+// the-steps-read-dikemas-then-selesai-dikemas; the title's "Confirmed" is the step's old name) with one
+// OrderStatusChange and never opens the order; the row's ⋯ `pick-queue-actions-<id>` opens its items with the risky
+// *Back to …* last, after a rule; a right-click on the row opens nothing of ours (owner "B").
 //
 // One role (warehouse:owner), one pending order on its warehouse — seeded as order_warehouse_wants_to_confirm.spec.ts
 // does (root: a seller + a warehouse, the seller's product restocked onto the warehouse's rack, a shop, the order).
@@ -142,37 +144,55 @@ test("warehouse:owner: a To Confirm row's Confirm moves the order to Confirmed w
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(page).toHaveURL(onTheList);
 
-  // The row's one step: Confirm — pressed, one OrderStatusChange, and the page stays on the list.
+  // The row's one step: Confirm — pressed, it asks first (hfrada's 3fd4427b, warehouse_order_list_decision.md
+  // a-move-confirms-first-and-a-bulk-one-lists-its-orders: every move on the list confirms, *Move to Packing*, nothing
+  // sent before the yes); yes — one OrderStatusChange, and the page stays on the list.
   const step = page.getByTestId(`pick-queue-step-${id}`);
   await expect(step).toHaveText("Confirm");
-  const answer = page.waitForResponse((res) => res.url().includes("OrderService/OrderStatusChange"));
+  let sent = 0;
+  page.on("request", (req) => {
+    if (req.url().includes("OrderService/OrderStatusChange")) sent += 1;
+  });
   await step.click();
+  const ask = page.getByRole("alertdialog", { name: "Move to Packing" });
+  await expect(ask).toBeVisible();
+  await expect(ask.getByTestId("pick-queue-move-confirm-message")).toContainText(`NXREF${SUFFIX}`);
+  await expect(page).toHaveURL(onTheList);
+  expect(sent, "nothing is sent before the confirm's yes").toBe(0);
+  const answer = page.waitForResponse((res) => res.url().includes("OrderService/OrderStatusChange"));
+  await ask.getByTestId("confirm-action").click();
   expect((await answer).ok()).toBe(true);
+  await expect(ask).toBeHidden();
+  expect(sent).toBe(1);
   await expect(row).toHaveCount(0);
   await expect(page).toHaveURL(onTheList);
   await expect(page.getByTestId("pick-list-table")).toHaveCount(0);
   expect(await statusOf(page, id)).toBe("ORDER_STATUS_PROCESSED");
 
-  // On Confirmed: the row says so; with no label file it has no step button; its ⋯ lists the label item, then Edit Tags
-  // (#233, ubah-tag-is-in-every-tagged-lists-row-menu: after Cetak Resi, on every step, for whoever may tag — the owner of
-  // the warehouse that ships it), then — after a rule — Back to To confirm, red, last.
+  // On Packing (Dikemas, #239): the row says so; with no label file it has no step button; its ⋯ lists the label item,
+  // then Edit Tags (#233, ubah-tag-is-in-every-tagged-lists-row-menu: after Cetak Resi, on every step, for whoever may
+  // tag — the owner of the warehouse that ships it), then Pick Order (Ambil Pesanan — the pick page with this order,
+  // #238 ambil-pesanan-opens-the-pick-page: every menu ends its plain items with it), then — after a rule — Back to To
+  // confirm, red, last.
   await page.getByTestId("pick-tab-confirm").click();
   await expect(page.getByTestId("pick-tab-confirm")).toHaveAttribute("aria-selected", "true");
   await expect(row).toBeVisible();
-  await expect(row.getByTestId("order-status-2")).toHaveText("Confirmed");
+  await expect(row.getByTestId("order-status-2")).toHaveText("Packing");
   await expect(page.getByTestId(`pick-queue-step-${id}`)).toHaveCount(0);
 
   await page.getByTestId(`pick-queue-actions-${id}`).click();
   const menu = page.getByTestId(`pick-queue-row-menu-${id}`);
   await expect(menu).toBeVisible();
   await expect(menu.getByTestId(`pick-queue-row-menu-${id}-title`)).toHaveText(`Order #${id}`);
-  await expect(menu.getByRole("menuitem")).toHaveCount(3);
+  await expect(menu.getByRole("menuitem")).toHaveCount(4);
   expect(await menu.getByRole("menuitem").evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")))).toEqual([
     `pick-queue-print-${id}`,
     `pick-queue-tags-${id}`,
+    `pick-queue-open-${id}`,
     `pick-queue-move-${id}-toConfirm`,
   ]);
   await expect(page.getByTestId(`pick-queue-tags-${id}`)).toHaveText("Edit Tags");
+  await expect(page.getByTestId(`pick-queue-open-${id}`)).toHaveText("Pick Order");
   await expect(menu.getByTestId(`pick-queue-row-menu-${id}-rule`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-move-${id}-toConfirm`)).toHaveText("Back to To confirm");
   await page.keyboard.press("Escape");

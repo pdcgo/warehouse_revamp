@@ -137,12 +137,12 @@ func (s *Service) RestockRequestUpdate(
 			}
 		}
 
-		// The paying account is judged like a supplier: only a CHANGED one must be one of the team's active
-		// operational accounts (a-restock-names-its-paying-account). The form re-sends the account it prefilled, so an
-		// unchanged one PRESERVES what the restock already holds — re-checking it would lock the lines of a restock
-		// whose account was archived or un-marked since. An arrived restock cannot change it at all (editArrived).
+		// The paying account is judged like a supplier: only a CHANGED one must be one of the team's active accounts
+		// (a-restock-names-its-paying-account, any-active-account-pays). The form re-sends the account it prefilled,
+		// so an unchanged one PRESERVES what the restock already holds — re-checking it would lock the lines of a
+		// restock whose account was archived since. An arrived restock cannot change it at all (editArrived).
 		if rr.Status == restockStatusOngoing && msg.GetFinanceAccountId() != rr.FinanceAccountID {
-			accountErr := account.check()
+			accountErr := account.checkActive()
 			if accountErr != nil {
 				return accountErr
 			}

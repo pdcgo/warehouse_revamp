@@ -37,7 +37,6 @@ import { todayWibDateInput } from "../../../lib/datetime";
 import {
   accountHelpKey,
   accountLabelKey,
-  operationalOnlyFor,
   recordableTypes,
   typeDef,
 } from "../../../features/expense/expenseTypes";
@@ -62,15 +61,15 @@ interface RecordCostDialogProps {
 // It only ever RECORDS: an expense is never edited after it is saved (an-expense-is-never-edited). A mistake is
 // corrected by AdjustExpenseDialog, which writes a row of its own.
 //
-// PAID FROM is REQUIRED (an-expense-must-name-the-account-that-paid): one of the team's operational accounts, picked
-// with the restock form's own picker. A team with none cannot send the form — as a restock cannot — and is told where
-// an admin marks one.
+// PAID FROM is REQUIRED (an-expense-must-name-the-account-that-paid): any of the team's active accounts
+// (any-active-account-pays), picked with the restock form's own picker. A team with none cannot send the form — as a
+// restock cannot — and is told where an admin creates one.
 //
 // THE TYPE (expense-types-sit-under-groups, the-expense-types-prototype-is-accepted): the picker lists the types under
 // their group; the type's group is sent as the kind. Under it the direction — a badge and a line (the amount stays
 // positive), and for Prive / Setoran modal the line that it is the account's capital row. The account field reads
-// *Dibayar dari*, *Diambil dari* (Prive) or *Masuk ke* (money in); Prive and Setoran modal pick among ANY of the team's
-// active accounts, every other type among the operational ones.
+// *Dibayar dari*, *Diambil dari* (Prive) or *Masuk ke* (money in); every type picks among the same list — the team's
+// active accounts.
 //
 // THE SHOP IS FOR THE MARKETPLACE'S ADS ONLY, AND OPTIONAL THERE (an-expense-names-a-shop-only-for-ads, its 🔄 of
 // 2026-11-30): the field shows only on Iklan marketplace and says it is optional — left empty, the ads ran for no single
@@ -81,12 +80,12 @@ interface RecordCostDialogProps {
 // are offered Gaji, Operasional and Lainnya without Prive / Setoran modal — Iklan and the capital pair are a selling
 // team's alone, and the server refuses them — so neither reaches the shop field.
 //
-// AN ACCOUNT THAT MAY NO LONGER PAY — unmarked or archived since the picker loaded — is refused by the server
-// (FailedPrecondition, naming it). Its words are said in the dialog, the pick is dropped and the picker re-reads the
-// team's operational accounts, so the next pick is among the ones that may pay now.
+// AN ACCOUNT THAT MAY NO LONGER PAY — archived since the picker loaded — is refused by the server (FailedPrecondition,
+// naming it). Its words are said in the dialog, the pick is dropped and the picker re-reads the team's active accounts,
+// so the next pick is among the ones that may pay now.
 export function RecordExpenseDialog({ teamId, compact = false, teamType = TeamType.SELLING }: RecordCostDialogProps) {
   const { t } = useTranslation();
-  // The root team's pick rides the link to the accounts (#177): the picked team's, where its operational account is set.
+  // The root team's pick rides the link to the accounts (#177): the picked team's, where its account is created.
   const scoped = useScopedPath();
 
   const [open, setOpen] = useState(false);
@@ -119,22 +118,19 @@ export function RecordExpenseDialog({ teamId, compact = false, teamType = TeamTy
     setTypeId(ExpenseType.UNSPECIFIED);
   }
 
-  // The picker's own read (the same cache entry), asked here only to say WHY nothing can be picked.
-  const accounts = useFinancialAccountOptions({ teamId, operationalOnly: true });
-  // Capital takes any active account, so only a type that needs an operational one is blocked by having none.
-  const noOperational =
-    operationalOnlyFor(typeId) && accounts.isSuccess && accounts.data.filter((a) => !isUnknown(a)).length === 0;
+  // The picker's own read (the same cache entry), asked here only to say WHY nothing can be picked: no account the
+  // picker offers — none at all, or only `unknown` ones — blocks every type alike.
+  const accounts = useFinancialAccountOptions({ teamId });
+  const noAccount = accounts.isSuccess && accounts.data.filter((a) => !isUnknown(a)).length === 0;
 
   // The shop is the marketplace's ads' — the one type that names it (Konten · endorse sits under Iklan and names none).
   const isAds = typeDef(typeId)?.namesShop === true;
 
   // A type names its group (the kind), and only the Iklan marketplace type keeps a shop — leaving it clears the shop, so
-  // a hidden pick is never sent. Moving between capital and the rest drops the account, since capital picks among every
-  // account and the rest among the operational ones.
+  // a hidden pick is never sent. The account stays: every type picks from the same list (any-active-account-pays).
   function pickType(next: ExpenseType) {
     const def = typeDef(next);
     if (!def) return;
-    if (def.capital !== typeDef(typeId)?.capital) setFinanceAccountId(0n);
     setTypeId(next);
     setKind(def.group);
     if (!def.namesShop) setShopId(0n);
@@ -295,21 +291,20 @@ export function RecordExpenseDialog({ teamId, compact = false, teamType = TeamTy
                     <Box w="full">
                       <FinancialAccountSelect
                         teamId={teamId}
-                        operationalOnly={operationalOnlyFor(typeId)}
-                        // One operational account is the answer; asking would be ceremony — as on a restock.
+                        // One account is the answer; asking would be ceremony — as on a restock.
                         autoPickSingle
                         value={financeAccountId}
                         onChange={setFinanceAccountId}
-                        disabled={busy || noOperational}
+                        disabled={busy || noAccount}
                         testId="expense-paid-from"
                       />
                     </Box>
-                    {noOperational ? (
-                      <Alert.Root status="warning" size="sm" mt="1" data-testid="expense-no-operational">
+                    {noAccount ? (
+                      <Alert.Root status="warning" size="sm" mt="1" data-testid="expense-no-account">
                         <Alert.Indicator />
                         <Alert.Content>
                           <Alert.Description>
-                            {t("expenses.noOperational")}{" "}
+                            {t("expenses.noAccountYet")}{" "}
                             <Link asChild fontWeight="medium" data-testid="expense-open-accounts">
                               <RouterLink to={scoped("/financial-accounts")}>{t("expenses.openAccounts")}</RouterLink>
                             </Link>

@@ -58,7 +58,7 @@ function blinkRuleMatches(el: HTMLElement): boolean {
   });
 }
 
-/** The nav on the left: Detail Toko · Akun Penarikan · Akses · Aktivitas, short labels, the first lit on arrival; each
+/** The nav on the left: Detail Toko · Akun Toko · Akses · Aktivitas, short labels, the first lit on arrival; each
  * card keeps its full title and shows its nav item's icon. The panels stay beside it, the access card on the right. */
 export const NavLitOnTheFirstCard: Story = {
   name: "Nav lit on arrival",
@@ -92,7 +92,7 @@ export const NavLitOnTheFirstCard: Story = {
   },
 };
 
-/** The panels keep their shape beside the nav: Detail Toko, Akun Penarikan and Aktivitas Toko down the left, no gap
+/** The panels keep their shape beside the nav: Detail Toko, Akun Toko and Aktivitas Toko down the left, no gap
  * opened between them by the taller access card, which stands on the right level with Detail Toko. */
 export const PanelsKeepTheirShape: Story = {
   name: "Panels beside the nav",

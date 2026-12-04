@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Page, Request } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
@@ -33,14 +33,19 @@ import { API_URL } from "../env";
 //   server's table (orderMoves, order_transition.go) gives `shipped → problem` to the selling team only: the warehouse is
 //   refused ("only the selling team moves shipped to problem").
 // - the status diagram (same file): `problem` is a holding state — it still completes, returns or is lost.
-// - the order's action table (features/orders/rowActions.ts, #11): `shipped` offers Mark as Problem (not destructive: no
-//   confirm); `problem` offers Resolve Dispute, Return Goods, Mark as Lost.
+// - the order's action table (features/orders/rowActions.ts, #11): `shipped` offers Mark as Problem; `problem` offers
+//   Resolve Dispute, Return Goods, Mark as Lost. Since #262 (docs/technical/frontend/order_list_decision.md
+//   #jadikan-dikirim-and-selesaikan-order-confirm-first, its 🔄) Mark as Problem and Resolve Dispute ask first, in the
+//   main tone (not a destructive confirm).
 //
 // The WHEN — customer service works down Orders › Shipped: the order's row (the list narrowed by its Order ID), its row
-// menu, Mark as Problem. (The order page's own Mark as Problem button is pressed by orders.spec.ts's "Moves: a shipped
-// order is marked a problem, then returned (#11)".)
+// menu, Mark as Problem, and the confirm: Batal once, then the item again and the yes. (The order page's own Mark as
+// Problem button is pressed by orders.spec.ts's "Moves: a shipped order is marked a problem, then returned (#11)".)
 //
 // How each then is read:
+// - `needs confirm in frontend` — Mark as Problem opens a confirm titled Mark as Problem: its sentence names the order's
+//   Order ID and the move Shipped → Problem (order-move-confirm-from / -to); Batal closes it with NO OrderStatusChange
+//   sent and the order still shipped; only the yes sends the move.
 // - `status changed from shipped to problem` — the order's own record says ORDER_STATUS_PROBLEM; on Orders it has left
 //   the Shipped tab and stands on the Problem tab with the Problem badge (order-status-9).
 // - `problem recorded in order timeline` — the order's page › Timeline: ONE "A delivery problem" row
@@ -173,24 +178,59 @@ async function openOrdersTab(page: Page, status: "shipped" | "problem", ref: str
   await expect(page.getByTestId("orders-table").or(page.getByTestId("orders-empty")).first()).toBeVisible({ timeout: 15_000 });
 }
 
-// THE WHEN — Orders › Shipped, the order's row menu, Mark as Problem (no confirm: problem ends nothing). Returns the
-// OrderStatusChange the menu sent.
+// THE WHEN — Orders › Shipped, the order's row menu, Mark as Problem, then the confirm (#262): Batal once (nothing may
+// be sent), the item again, the yes. Returns the OrderStatusChange the yes sent and what the confirm showed before it.
 async function markProblem(page: Page, orderId: string, ref: string) {
   await openOrdersTab(page, "shipped", ref);
   await expect(page.getByTestId(`order-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId(`order-actions-${orderId}`).click();
+  let early = 0;
+  const countMoves = (req: Request) => {
+    if (req.url().endsWith(`${RPC}/OrderStatusChange`)) early++;
+  };
+  page.on("request", countMoves);
+  const confirm = page.getByRole("alertdialog", { name: "Mark as Problem" });
   const item = page.getByTestId(`order-markProblem-${orderId}`);
-  await expect(item).toBeVisible();
-  await expect.soft(item).toContainText("Mark as Problem");
+  const press = async () => {
+    await page.getByTestId(`order-actions-${orderId}`).click();
+    await expect(item).toBeVisible();
+    await expect.soft(item).toContainText("Mark as Problem");
+    await item.click();
+    await expect(confirm).toBeVisible();
+  };
+  const read = async (id: string) =>
+    ((await confirm.getByTestId(id).textContent({ timeout: 5_000 }).catch(() => null)) ?? "").trim();
+
+  // First press — the confirm, answered Batal.
+  await press();
+  const asked = {
+    message: await read("order-move-confirm-message"),
+    from: await read("order-move-confirm-from"),
+    to: await read("order-move-confirm-to"),
+    statusAfterBatal: "",
+    sentBeforeYes: 0,
+  };
+  await confirm.getByTestId("confirm-dismiss").click();
+  await expect(confirm).toBeHidden();
+  await page.waitForTimeout(500);
+  asked.statusAfterBatal = (await orderOf(page, orderId)).status ?? "";
+
+  // Second press — the yes.
+  await press();
+  page.off("request", countMoves);
+  asked.sentBeforeYes = early;
   const [answer] = await Promise.all([
     page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-    item.click(),
+    confirm.getByTestId("confirm-action").click(),
   ]);
   expect(answer.status(), await answer.text()).toBe(200);
   const body = (await answer.json()) as { results: MoveResult[] };
   expect(body.results[0]?.moved, `problem #${orderId}: ${body.results[0]?.refusedReason}`).toBe(true);
+  await expect.soft(confirm).toBeHidden();
 
-  return JSON.parse(answer.request().postData() ?? "{}") as { orderIds?: string[]; to?: string };
+  return {
+    sent: JSON.parse(answer.request().postData() ?? "{}") as { orderIds?: string[]; to?: string },
+    asked,
+  };
 }
 
 // ── the ground ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -323,8 +363,8 @@ test.describe("selling:owner wants to mark an order as problem (status: shipped 
     // GIVEN — shipped: on its way, on the platform.
     expect((await orderOf(page, orderId)).status).toBe("ORDER_STATUS_SHIPPED");
 
-    // WHEN — Orders › Shipped, the row's menu, Mark as Problem.
-    const sent = await markProblem(page, orderId, ref);
+    // WHEN — Orders › Shipped, the row's menu, Mark as Problem; the confirm (Batal once, then the yes).
+    const { sent, asked } = await markProblem(page, orderId, ref);
     expect.soft(sent.orderIds?.map(String)).toEqual([orderId]);
     expect.soft(sent.to).toBe("ORDER_STATUS_PROBLEM");
 
@@ -351,6 +391,14 @@ test.describe("selling:owner wants to mark an order as problem (status: shipped 
       expect.soft(rows.length, "problem rows on the record's timeline").toBe(1);
       expect.soft(rows[0]?.from).toBe("ORDER_TIMELINE_FROM_SELLING");
       expect.soft(String(rows[0]?.actorId ?? "")).toBe(ground.users[OWNER.key]);
+    });
+
+    await test.step("then: needs confirm in frontend", async () => {
+      expect.soft(asked.message, "the confirm names the order").toContain(ref);
+      expect.soft(asked.from, "the move's from badge").toBe("Shipped");
+      expect.soft(asked.to, "the move's to badge").toBe("Problem");
+      expect.soft(asked.statusAfterBatal, "Batal moved nothing").toBe("ORDER_STATUS_SHIPPED");
+      expect.soft(asked.sentBeforeYes, "OrderStatusChange calls before the yes").toBe(0);
     });
 
     const wh = await crewPage(browser);
@@ -391,15 +439,18 @@ test.describe("selling:owner wants to mark an order as problem (status: shipped 
       await expect.soft(item).toContainText("Resolve Dispute");
       await page.keyboard.press("Escape");
 
-      // … and the order page's button resolves it: the order completes.
+      // … and the order page's button resolves it — after its confirm's yes (#262): the order completes.
       await page.goto(`/orders/${orderId}`);
       await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "problem", { timeout: 15_000 });
       const resolve = page.getByTestId("order-action-resolveDispute");
       await expect(resolve).toBeVisible();
       await expect.soft(resolve).toContainText("Resolve Dispute");
+      await resolve.click();
+      const confirm = page.getByRole("alertdialog", { name: "Resolve Dispute" });
+      await expect(confirm).toBeVisible();
       const [answer] = await Promise.all([
         page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-        resolve.click(),
+        confirm.getByTestId("confirm-action").click(),
       ]);
       expect.soft(answer.status()).toBe(200);
       await expect.soft(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "completed");

@@ -247,10 +247,10 @@ func TestExpenseCreate_OnlyTheMarketplacesAdsNameAShop(t *testing.T) {
 	}
 }
 
-// THE PAYING ACCOUNT FOLLOWS THE TYPE (the-expense-types-prototype-is-accepted, an-expense-must-name-the-account-that-paid):
-// Prive and Setoran modal on ANY active account of the team; every other type — money in included — on an ACTIVE
-// OPERATIONAL one. Another team's or an archived account is refused for all.
-func TestExpenseCreate_ThePayingAccountFollowsTheType(t *testing.T) {
+// ONE RULE FOR EVERY TYPE (any-active-account-pays, which amends the-expense-types-prototype-is-accepted's accounts
+// row): Prive, Setoran modal and every other type — money in included — on ANY active account of the team, one nobody
+// marked too. Another team's, an archived and an `unknown` account are refused for all.
+func TestExpenseCreate_EveryTypeTakesAnyActiveAccount(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
 
@@ -262,7 +262,7 @@ func TestExpenseCreate_ThePayingAccountFollowsTheType(t *testing.T) {
 		return err
 	}
 
-	for _, typ := range []T{tPrive, tDeposit} {
+	for _, typ := range []T{tPrive, tDeposit, tElectricity, tSalary, tReceivable, tOtherIn, tDebtPaid, tOtherOut} {
 		for _, account := range []uint64{payingAccount, plainAccount} {
 			err := try(typ, account)
 			if err != nil {
@@ -270,24 +270,10 @@ func TestExpenseCreate_ThePayingAccountFollowsTheType(t *testing.T) {
 			}
 		}
 
-		for _, account := range []uint64{archivedAccount, otherTeamsAccount} {
+		for _, account := range []uint64{archivedAccount, unknownAccount, otherTeamsAccount} {
 			err := try(typ, account)
 			if codeOf(err) != connect.CodeFailedPrecondition {
 				t.Fatalf("%v on account %d: %v, want FailedPrecondition", typ, account, err)
-			}
-		}
-	}
-
-	for _, typ := range []T{tElectricity, tSalary, tReceivable, tOtherIn, tDebtPaid, tOtherOut} {
-		err := try(typ, payingAccount)
-		if err != nil {
-			t.Fatalf("%v on the operational account: %v", typ, err)
-		}
-
-		for _, account := range []uint64{plainAccount, archivedAccount, otherTeamsAccount} {
-			err = try(typ, account)
-			if codeOf(err) != connect.CodeFailedPrecondition {
-				t.Fatalf("%v on account %d: %v, want FailedPrecondition — an operational account only", typ, account, err)
 			}
 		}
 	}

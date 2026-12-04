@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asAdminTeam, orderLabelScenario } from "../../../../.storybook/sessionScenario";
-import { openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { PickQueuePage } from "../index";
@@ -288,5 +288,19 @@ export const TheDotsOpenTheSameMenu: Story = {
     await pickRowMenuItem(menu, "pick-queue-find-105");
     await waitFor(() => expect(screen.getByTestId("find-parcel-dialog")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
+  },
+};
+
+/**
+ * BACK'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): 105's ⋯ → Back to To Confirm, then Esc, three
+ * times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page. (Find
+ * Parcel's dialog is not the pin: its scan field's `autoFocus` takes the focus before the dialog records where it came
+ * from, so it returns the focus to the page however it was opened — reported apart.)
+ */
+export const BackGivesTheFocusBack: Story = {
+  name: "Desktop — Back's confirm gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "pick-queue-row-105");
+    await dialogGivesTheFocusBack(canvas.getByTestId("pick-queue-row-105"), "pick-queue-row-menu-105", "pick-queue-move-105-toConfirm");
   },
 };

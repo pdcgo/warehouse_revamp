@@ -107,12 +107,12 @@ func (emRoles) Resolve(_ context.Context, user, team uint64) (access_interceptor
 
 func (emRoles) Invalidate(context.Context, uint64) error { return nil }
 
-// emAccounts is financial_account_service's answer: each seed team's Account 1, active and operational.
+// emAccounts is financial_account_service's answer: each seed team's Account 1, active.
 type emAccounts struct{}
 
 func (emAccounts) Account(_ context.Context, team, id uint64) (expense_v1.PayingAccount, bool, error) {
 	if (team == emSelling1 || team == emWarehouse1) && id == emAccount1(team) {
-		return expense_v1.PayingAccount{Name: "Account 1", Active: true, Operational: true}, true, nil
+		return expense_v1.PayingAccount{Name: "Account 1", Active: true}, true, nil
 	}
 
 	return expense_v1.PayingAccount{}, false, nil

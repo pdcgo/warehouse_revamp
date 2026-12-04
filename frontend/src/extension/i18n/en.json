@@ -1,0 +1,128 @@
+{
+  "name": "San Warehouse Extension",
+  "popup": {
+    "loading": "Checking who is signed in…",
+    "signedIn": "Signed in",
+    "team": "Team",
+    "noTeam": "No team yet",
+    "api": "API address",
+    "signedOut": "Not signed in — sign in in the panel.",
+    "open": "Open",
+    "openHelp": "Opens the side panel in this window."
+  },
+  "panel": {
+    "loading": "Checking who is signed in…",
+    "settings": "Settings",
+    "notOrder": {
+      "title": "Open a Shopee order",
+      "description": "Open an order's page in Shopee Seller Centre in this window — it shows here, ready to send as a draft."
+    },
+    "unread": {
+      "title": "This Shopee order cannot be read yet",
+      "description": "This is a Shopee order page, but reading it is not built yet — it comes with the page reader."
+    },
+    "order": {
+      "title": "Shopee Order",
+      "number": "Order number",
+      "buyer": "Buyer",
+      "username": "Username",
+      "customer": "Recipient",
+      "phone": "Phone",
+      "address": "Address",
+      "ordered": "Ordered",
+      "shipBy": "Ship by",
+      "total": "Platform total",
+      "courier": "Courier on Shopee",
+      "resi": "Resi",
+      "channel": "Our courier",
+      "notMatched": "Not matched",
+      "pickChannel": "Pick a courier",
+      "missing": "Not on the page",
+      "streetMissing": "Street not on the page",
+      "products": "Products on the Page",
+      "noProducts": "The page showed no product line.",
+      "draftMayMiss": "What the page did not show stays empty in the draft — whoever finishes it fills it in."
+    },
+    "send": {
+      "title": "Send To",
+      "team": "Team",
+      "pickTeam": "Pick a selling team",
+      "noTeam": "You are in no selling team that may send drafts.",
+      "shop": "Shop",
+      "pickShop": "Select a Shopee shop",
+      "warehouse": "Warehouse",
+      "pickWarehouse": "Select a warehouse",
+      "button": "Send as Draft",
+      "needsTeam": "Pick a team first.",
+      "created": "Draft created",
+      "createdBody": "Shopee order {{number}} is now a draft in {{team}}.",
+      "updated": "Draft updated",
+      "updatedBody": "Shopee order {{number}} was already a draft — it was updated.",
+      "openDraft": "Open the Draft",
+      "again": "Send Again",
+      "failed": "The draft was not sent"
+    },
+    "list": {
+      "tab": {
+        "all": "All",
+        "unpaid": "Unpaid",
+        "toship": "To Ship",
+        "shipping": "Shipping",
+        "completed": "Completed"
+      },
+      "count": "{{n}} in this tab",
+      "countOf": "{{shown}} of {{total}}",
+      "more": "+{{n}} more",
+      "noNumber": "No order number",
+      "noItem": "No item shown",
+      "loading": "Reading Shopee's order list…",
+      "empty": {
+        "title": "No orders in this tab",
+        "description": "Seller Centre lists no order on this tab."
+      },
+      "notSignedIn": {
+        "title": "Not signed in to Shopee Seller Centre",
+        "description": "Sign in to Seller Centre in this browser, then open the order list again."
+      },
+      "failed": {
+        "title": "The order list could not be read",
+        "description": "Seller Centre did not give the list. Try again in a moment.",
+        "retry": "Try Again"
+      },
+      "back": "Back to the List",
+      "orderLoading": "Reading the order…"
+    },
+    "mark": {
+      "draft": "Draft",
+      "openOrder": "Open this order in the web app",
+      "openDraft": "Open this draft in the web app",
+      "several": "{{n}} orders carry this number — the newest is shown"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "back": "Back",
+    "server": {
+      "title": "Server",
+      "api": "API address",
+      "apiHelp": "The server the extension signs in to and sends drafts to. Empty: this build's address.",
+      "web": "Web app address",
+      "webHelp": "Where Open the Draft opens the web app. Empty: the API address when one is set, else this build's.",
+      "webSameAsApi": "Same as the API address",
+      "invalid": "Enter an http(s) address with a host, e.g. http://localhost:8095",
+      "signsOut": "Saving a new API address signs you out — a sign-in belongs to one server.",
+      "inUse": "In use",
+      "inUseApi": "API",
+      "inUseWeb": "Web app",
+      "save": "Save",
+      "useBuild": "Use the Build's Address",
+      "saved": "Saved — Open the Draft now opens this web app.",
+      "refused": "Chrome did not allow access to {{host}} — nothing was saved."
+    },
+    "account": {
+      "title": "Account",
+      "signedIn": "Signed in",
+      "signOut": "Sign Out"
+    }
+  }
+}

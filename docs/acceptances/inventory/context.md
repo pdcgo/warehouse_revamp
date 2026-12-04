@@ -11,7 +11,7 @@ The first big feature. The focus is **restock**. Inventory needs products, but p
 | [transaction](transaction.md) | 11 | | | |
 | [opname](opname.md) | 79 | | | 1 |
 | [warehouse_transfer](warehouse_transfer.md) | 57 | | | |
-| [order](order.md) | 248 | | 1 | 4 |
+| [order](order.md) | 251 | | 1 | 5 |
 | [adjustment](adjustment.md) | 20 | | | |
 | [return](return.md) — the same givens as [order](order.md#return) | 41 | | 1 | |
 

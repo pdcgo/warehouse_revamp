@@ -4,6 +4,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { toaster } from "../../../components/feedback/Toaster";
 import type { OrderStageId } from "../../../features/orders/stages";
 import { OrderRowMenu } from "./OrderRowActions";
 
@@ -14,10 +15,15 @@ import { OrderRowMenu } from "./OrderRowActions";
 //
 //   | story                                   | the rule it pins                                                           |
 //   | --------------------------------------- | -------------------------------------------------------------------------- |
-//   | HandedOverShipsFromItsButton            | Sudah diserahkan → *Kirim* (tooltip *Jadikan Dikirim*), moves at once; the  |
-//   |                                         | row does not open; the menu holds Jadikan Dikirim too, Retur Barang last    |
-//   | AShippedOrderCanBeMarkedAProblem        | Dikirim → *Selesai*; menu: Complete · Mark as Problem · ─ · Return · Lost   |
-//   | AProblemOrderReturnsOrIsLost            | Bermasalah → NO button; Resolve Dispute · ─ · Return Goods · Mark as Lost  |
+//   | HandedOverShipsFromItsButton            | Sudah diserahkan → *Kirim* (tooltip *Jadikan Dikirim*), asks first in the   |
+//   |                                         | main tone, moves on yes; the row does not open; the menu holds Jadikan      |
+//   |                                         | Dikirim too, Retur Barang last                                              |
+//   | CompleteAsksFirstAndBatalSendsNothing   | Dikirim → *Selesai* asks first, [Dikirim] → [Selesai]; Batal moves nothing, |
+//   |                                         | the menu's Selesaikan Order asks the same, yes moves it                     |
+//   | AShippedOrderCanBeMarkedAProblem        | Dikirim → *Selesai*; menu: Complete · Mark as Problem · ─ · Return · Lost;  |
+//   |                                         | Mark as Problem asks first, [Dikirim] → [Bermasalah]                       |
+//   | AProblemOrderReturnsOrIsLost            | Bermasalah → NO button; Resolve Dispute · ─ · Return Goods · Mark as Lost; |
+//   |                                         | Resolve Dispute asks first, [Bermasalah] → [Selesai]                       |
 //   | MarkAsLostFromAProblemConfirms          | Lost is destructive: confirm first, then the move                          |
 //   | ReturnGoodsFromAProblemConfirms         | Return is destructive: confirm first, then the move                        |
 //   | TheWarehouseEndIsOfferedOnlyTheReturn   | the warehouse reading a problem order may force the return, nothing else   |
@@ -119,16 +125,72 @@ export const HandedOverShipsFromItsButton: Story = {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByTestId(MENU)).toBeNull(), { timeout: 5000 });
 
-    // The button moves at once (not destructive) and never opens the order; nor did the ⋯.
+    // The button asks first (jadikan-dikirim-and-selesaikan-order-confirm-first): the act's own words, the order, and its
+    // statuses from → to as the seller's badges — in the main tone, not red. It moves on yes and never opens the order;
+    // nor did the ⋯.
     await userEvent.click(canvas.getByTestId("order-step-106"));
-    await expect(screen.queryByTestId("confirm-action")).toBeNull();
+    const ask = await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
+    await expect(screen.getByRole("alertdialog")).toHaveTextContent("Mark as Shipped");
+    await expect(within(ask).getByTestId("order-move-confirm-message")).toHaveTextContent(
+      "Order TK-106 at Handed over will be changed to Shipped.",
+    );
+    await expect(within(ask).getByTestId("order-move-confirm-from")).toHaveTextContent("Handed over");
+    await expect(within(ask).getByTestId("order-move-confirm-to")).toHaveTextContent("Shipped");
+    const yes = screen.getByTestId("confirm-action");
+    await expect(yes).toHaveTextContent("Mark as Shipped");
+    // The main tone: the yes is the brand's solid, never the error red a destructive confirm uses.
+    const solid = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
+    await expect(solid(yes, "--chakra-colors-color-palette-solid")).toBe(
+      solid(document.documentElement, "--chakra-colors-brand-solid"),
+    );
+    await expect(solid(yes, "--chakra-colors-color-palette-solid")).not.toBe(
+      solid(document.documentElement, "--chakra-colors-error-solid"),
+    );
+    await expect(screen.queryByText("Order moved to Shipped")).toBeNull();
+
+    await userEvent.click(yes);
     await expect((await screen.findAllByText("Order moved to Shipped")).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryByTestId("order-move-confirm")).toBeNull(), { timeout: 5000 });
+    await expect(args.onOpen).not.toHaveBeenCalled();
+  },
+};
+
+// A story that asserts a toast is NOT there yet starts with none: the toaster outlives the story before it.
+const noToasts = () => {
+  toaster.remove();
+};
+
+export const CompleteAsksFirstAndBatalSendsNothing: Story = {
+  name: "Dikirim: Selesai asks first, Batal moves nothing",
+  beforeEach: noToasts,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+
+    // The row's button: the confirm names [Dikirim] → [Selesai]; Batal closes it and sends nothing.
+    await userEvent.click(canvas.getByTestId("order-step-106"));
+    const ask = await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
+    await expect(within(ask).getByTestId("order-move-confirm-message")).toHaveTextContent(
+      "Order TK-106 at Shipped will be changed to Completed.",
+    );
+    await expect(screen.getByTestId("confirm-action")).toHaveTextContent("Complete Order");
+    await userEvent.click(screen.getByTestId("confirm-dismiss"));
+    await waitFor(() => expect(screen.queryByTestId("order-move-confirm")).toBeNull(), { timeout: 5000 });
+    await expect(screen.queryByText("Order moved to Completed")).toBeNull();
+
+    // The menu's Selesaikan Order asks the same; yes moves it.
+    const menu = await openMenu(canvasElement);
+    await pickRowMenuItem(menu, "order-complete-106");
+    await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
+    await expect(screen.queryByText("Order moved to Completed")).toBeNull();
+    await userEvent.click(screen.getByTestId("confirm-action"));
+    await expect((await screen.findAllByText("Order moved to Completed")).length).toBeGreaterThan(0);
     await expect(args.onOpen).not.toHaveBeenCalled();
   },
 };
 
 export const AShippedOrderCanBeMarkedAProblem: Story = {
   name: "Dikirim: the Selesai button, the rest in the menu",
+  beforeEach: noToasts,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId("order-step-106")).toHaveTextContent("Complete");
 
@@ -146,9 +208,15 @@ export const AShippedOrderCanBeMarkedAProblem: Story = {
     // Every menu item carries its icon.
     await expect(problem.querySelector("svg")).not.toBeNull();
 
-    // A waystation, not an end: it moves at once, no confirm.
+    // A waystation, not an end — still a move, so it asks first in the main tone; it moves on yes.
     await pickRowMenuItem(menu, "order-markProblem-106");
-    await expect(screen.queryByTestId("confirm-action")).toBeNull();
+    const ask = await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
+    await expect(within(ask).getByTestId("order-move-confirm-message")).toHaveTextContent(
+      "Order TK-106 at Shipped will be changed to Problem.",
+    );
+    await expect(screen.getByTestId("confirm-action")).toHaveTextContent("Mark as Problem");
+    await expect(screen.queryByText("Order moved to Problem")).toBeNull();
+    await userEvent.click(screen.getByTestId("confirm-action"));
     await expect((await screen.findAllByText("Order moved to Problem")).length).toBeGreaterThan(0);
   },
 };
@@ -156,6 +224,7 @@ export const AShippedOrderCanBeMarkedAProblem: Story = {
 export const AProblemOrderReturnsOrIsLost: Story = {
   name: "Bermasalah: no button, three ways out in the menu",
   args: { stage: "problem" },
+  beforeEach: noToasts,
   play: async ({ canvasElement }) => {
     // A dispute ends three ways, none the usual one — no button (owner "A").
     await expect(within(canvasElement).queryByTestId("order-step-106")).toBeNull();
@@ -171,6 +240,17 @@ export const AProblemOrderReturnsOrIsLost: Story = {
     for (const id of ["order-resolveDispute-106", "order-returnGoods-106", "order-markLost-106"]) {
       await expect(within(menu).getByTestId(id).querySelector("svg")).not.toBeNull();
     }
+
+    // Resolve Dispute asks first in the main tone — [Bermasalah] → [Selesai]; it moves on yes.
+    await pickRowMenuItem(menu, "order-resolveDispute-106");
+    const ask = await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
+    await expect(within(ask).getByTestId("order-move-confirm-message")).toHaveTextContent(
+      "Order TK-106 at Problem will be changed to Completed.",
+    );
+    await expect(screen.getByTestId("confirm-action")).toHaveTextContent("Resolve Dispute");
+    await expect(screen.queryByText("Order moved to Completed")).toBeNull();
+    await userEvent.click(screen.getByTestId("confirm-action"));
+    await expect((await screen.findAllByText("Order moved to Completed")).length).toBeGreaterThan(0);
   },
 };
 

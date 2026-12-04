@@ -70,11 +70,11 @@ function parseShopId(raw: string | undefined): bigint {
 //   Melati Official                                                     [✎ Ubah] [🔒 Tutup Toko]   ← one row; icons on a phone
 //   ┌ nav ──────────┐ ┌ Detail Toko ─────────────────┐ ┌ Pengguna dengan Akses ──────────────────────┐  ← two panels from `lg`
 //   │▌Detail Toko   │ │ Kode         MEL-SHP ⧉       │ │ [Ketik username anggota      ] [Tambah]     │
-//   │ Akun Penarikan│ │ Marketplace  [Shopee]        │ │ Ani Rahayu  @ani  [CS utama]           ⊖    │
+//   │ Akun Toko     │ │ Marketplace  [Shopee]        │ │ Ani Rahayu  @ani  [CS utama]           ⊖    │
 //   │ Akses         │ │                              │ │ Budi Santoso @budi              ☆      ⊖    │
 //   │ Aktivitas     │ │ Deskripsi    —               │ └─────────────────────────────────────────────┘
 //   └───────────────┘ └──────────────────────────────┘
-//                     ┌ Akun Penarikan ──────────────┐   ← under the details; none → a link to the accounts
+//                     ┌ Akun Toko ───────────────────┐   ← under the details; none → a link to the accounts
 //                     │ [BCA] BCA Operasional [Buka ›]│
 //                     └──────────────────────────────┘
 //                     ┌ Aktivitas Toko ──────────────┐   ← shortcuts to the pages that narrow to this shop
@@ -96,7 +96,7 @@ function parseShopId(raw: string | undefined): bigint {
 //   │ Closed on 3 Nov 2026. It takes no new orders or drafts. Its placed orders run to their │
 //   │ end, its statements still import, and who has access can still change. …              │
 //   └────────────────────────────────────────────────────────────────────────────────────────┘
-//   Shop Details · Withdrawal Account (no new link) │ Users with Access — still editable
+//   Shop Details · Shop Account (no new link)       │ Users with Access — still editable
 //
 // No Edit on a closed shop (a-closed-shop-locks-all-but-its-grants); its access panel keeps working, so its last
 // statements can still be imported. No new withdrawal account is linked to it (a-closed-shop-takes-no-new-account-link).
@@ -353,7 +353,7 @@ export function ShopDetailPage() {
 
             THE LEFT PANEL is the shop's details, under them where its withdrawals land (owner: *"di bawah detail ada akun
             penarikan, jika tidak ada kasih link ke rekeningnya"*), and under that Aktivitas Toko; the right is who works on
-            it. ⚠ ONE TREE, IN THE NAV'S ORDER — Detail Toko, Akun Penarikan, Akses, Aktivitas — so stacked (a phone) the
+            it. ⚠ ONE TREE, IN THE NAV'S ORDER — Detail Toko, Akun Toko, Akses, Aktivitas — so stacked (a phone) the
             cards run as the chips do, and from `lg` the grid PLACES them: the left three down column 1, the access card in
             column 2 spanning their rows. The last left row is `1fr`, so an access card taller than the left panel adds
             its height there (under Aktivitas Toko, which stays its own height) rather than gaps between the left cards.
@@ -448,7 +448,7 @@ export function ShopDetailPage() {
             />
           </Box>
 
-          {/* AKTIVITAS TOKO — under Akun Penarikan, shortcuts to the pages that narrow to this shop; a closed shop keeps
+          {/* AKTIVITAS TOKO — under Akun Toko, shortcuts to the pages that narrow to this shop; a closed shop keeps
               it (its orders and statements still exist). None of its pages on this person's menu → no card. */}
           {hasActivity && (
             <Box gridColumn={{ lg: "1" }} gridRow={{ lg: "3" }} minW="0">

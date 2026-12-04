@@ -2187,7 +2187,7 @@ type RestockCreated struct {
 	// The selling team that raised it.
 	TeamId      uint64 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	WarehouseId uint64 `protobuf:"varint,3,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
-	// The operational account that paid.
+	// The account that paid — one of the team's active accounts.
 	FinanceAccountId uint64 `protobuf:"varint,4,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	// Goods plus shipping — never the courier's charge, which the warehouse paid
 	// (the-couriers-charge-stays-out-of-total). `double`, as inventory stores it (money-is-double-in-the-api-too).
@@ -3740,7 +3740,7 @@ type ExpenseCreated struct {
 	ExpenseId uint64                 `protobuf:"varint,1,opt,name=expense_id,json=expenseId,proto3" json:"expense_id,omitempty"`
 	TeamId    uint64                 `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
 	Kind      v13.ExpenseKind        `protobuf:"varint,3,opt,name=kind,proto3,enum=warehouse.expense.v1.ExpenseKind" json:"kind,omitempty"`
-	// The account that paid — one of the team's operational accounts when the expense was recorded.
+	// The account that paid — one of the team's active accounts when the expense was recorded.
 	FinanceAccountId uint64 `protobuf:"varint,4,opt,name=finance_account_id,json=financeAccountId,proto3" json:"finance_account_id,omitempty"`
 	// Exact rupiah (the-backend-never-rounds-money), always positive: the money that went out.
 	Amount float64 `protobuf:"fixed64,5,opt,name=amount,proto3" json:"amount,omitempty"`

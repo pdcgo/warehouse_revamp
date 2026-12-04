@@ -1359,6 +1359,8 @@ Keuangan                                      Keuangan
 | what waits | a count on a child rides its group while the group is shut |
 | a new screen | before adding a menu line, say which group it joins; a new top-level line needs a reason |
 
+🔄 2026-12-02 — a new top-level line: **Aplikasi**, the last line of the menu in a section of its own. Its reason is the owner's own instruction (*"menu app at the end of menu"*) — [root-publishes-apps-and-the-teams-download-them](../../business/apps/context_decision.md#root-publishes-apps-and-the-teams-download-them) (backlog #242).
+
 ## the-more-sheet-is-a-menu-and-a-profile
 
 > Owner, in chat (2026-10-15): *"tema, bahasa, dan keluar taruh di profile, jadi profile tidak masuk ke menu, menu ada
@@ -1697,6 +1699,8 @@ flowchart LR
 | ✅ built *(2026-10-29)* | `APP_TIME_ZONE` on every formatter and `formatUnixDateTimeShort` / `formatRfc3339DateTimeShort` in [lib/datetime.ts](../../../frontend/src/lib/datetime.ts). Short in the table cells of the order rows, the draft list, stock counts, restocks, both transfer lists, the stock movement ledger and the pick queue. Detail pages, timelines and hover titles keep the full form. Pinned by story `TheRowIsRealFieldsOnly` (order drafts). Legacy pages untouched |
 
 ✅ Built 2026-11-07 — *a date filter's day* (the ⚠ row above, backlog #37): every range filter now cuts Jakarta days — `lib/jakartaDay.ts` `jakartaWindowOf` / `resolveRange` at WIB midnights, and the range calendar marks Jakarta's today. A `yyyy-mm-dd` ↔ unix bound in `lib/datetime.ts` (`dateInputToUnix`, `unixToDateInput`) reads the Jakarta day too, so a DatePicker's label no longer reads a day early in WITA / WIT. Test `src/lib/jakartaDay.test.ts` ([development_state/architecture](../../development_state/architecture/context.md)).
+
+✅ Built 2026-12-02 — the warehouse product page's *Last counted* stat (backlog #226): it printed the newest recount movement's raw RFC3339 `createdAt` (UTC — a count at 00:01 WIB read the day before); it is a detail page's stat, so it now reads the full form in WIB through `formatRfc3339DateTime` (`pages/warehouse-product/index.tsx`). Story `adjustment.md 2 — last counted shows today` (`warehouse-product/stories/LastCounted.stories.tsx`).
 
 ## a-picker-dialog-keeps-its-height
 
@@ -2947,84 +2951,6 @@ What it replaces: 16px of air over every detail page's heading.
 
 What it replaces: on a phone, a popover and a combobox list under a section card's filters.
 
-## a-product-line-shows-its-picture
-
-> Owner, in chat (2026-12-01), on the warehouse's pick page and order page at once: *"kenapa gambar produk tidak ada di sini
-> dan di detail, harusnya ada"*.
-
-**Why it was missing.** An order's lines — `OrderDetail`'s items, `OrderPickLines`' lines — carry a product's id, code
-and name, never its picture. The seller's order page looked the covers up beside the order; the warehouse's pages did not.
-
-| | |
-| --- | --- |
-| the rule | wherever a screen lists products of an order or a pick, each line shows its product's picture as `ProductListItem` draws it — the thumbnail, else the full image; the package placeholder when there is none |
-| the read | ONE `ProductByIds` for the page's products (`useProductsByIds`), as the reader's team — never one per line; a product it does not answer for keeps the placeholder |
-| a click | the picture opens big ([a-small-picture-opens-its-preview](#a-small-picture-opens-its-preview)) |
-| where | the warehouse's pick page (its product cards) and order page (Barang), 2026-12-01; the seller's order page and Accept Return already did; every new screen listing an order's or a pick's products |
-| pinned by | `Pages/Warehouse Order/Pick/Products` *Picture*, `Pages/Warehouse Order/Detail/Items` *Picture* (106's Beras) |
-
-What it replaces: the warehouse's order lines as text alone.
-
-## a-table-with-no-pager-ends-bare
-
-> Owner, in chat: on a batch's tables (2026-11-28), *"tabel yang tidak ada paginasi, border line paling bawah tidak perlu
-> ada"* ([the-batch-page-hides-a-pager-that-fits](batches_decision.md#the-batch-page-hides-a-pager-that-fits)); again on
-> the warehouse order's Barang (2026-12-01): *"barang paling bawah tidak perlu border bottom"*.
-
-```
-with a pager under it                       with none
-│ B-02-1               2   (29 Okt) │       │ Topi Rajut        1   Rak tidak tercatat │
-├───────────────────────────────────┤       └──────────────────────────────────────────┘  ← the card's own edge, no rule
-   ‹ [1] [2] ›
-```
-
-| | |
-| --- | --- |
-| the rule | a table with NO PAGER UNDER IT has no line under its last row. The line closes the rows off from the pager; with nothing under them it is a stray rule over the card's own edge |
-| how | `ENDS_BARE` (`components/chrome/GrowingPager.tsx`) on the `Table.Root`'s `css`; `MovementTable` takes it as `endsBare` |
-| which | every table that shows all its rows — a detail page's section table, an order's Barang — and a section's list whose pager stepped aside ([a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits)) |
-| ✗ not | a table with a pager under it — the line stays, between the rows and the pager |
-| applied to | a batch's Penempatan and Riwayat (2026-11-28); the warehouse order's Barang (2026-12-01, story *Last line ends bare*). Every other screen takes it the day it is next reworked |
-
-**What it widens:** [a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits)
-said it for a section's list whose pager stepped aside; said again for a table that never had one, it is every
-table's.
-
-## a-rack-is-a-pill-with-the-rack-icon
-
-> Owner, in chat (2026-12-01): on the pick page, *"untuk rack buat pill per rack dengan icon rack di depannya"*
-> ([a-product-is-fulfilled-by-scan-or-by-hand](warehouse_order_pick_decision.md#a-product-is-fulfilled-by-scan-or-by-hand));
-> again on the warehouse order's Barang, *"rak buat pill icon rak seperti dipick"*.
-
-```
-(▦ A-01-1 Aisle A bawah ×1)  (▦ A-01-2 Aisle A tengah ×1)  (▦ Belum Dirakkan ×1)  (⚠ Rak tidak tercatat)
-   the racks menu's icon · the code, bold · its name · ×units      ⤷ warning pills
-```
-
-| | |
-| --- | --- |
-| the pill | the racks menu's icon (`Grid3x3`), the code bold, the NAME beside it when it has one, ×units — rounded at both ends, side by side, wrapping |
-| the unplaced pile | a pill by its name, in the warning tone — a place, not an absence |
-| no recorded rack | a pill in words (*Rak tidak tercatat*), the warning tone and ⚠ — never a blank |
-| how | `RackStack` (`features/picking/`) — pills only, since the order's page stopped stacking its racks |
-| where | a rack listed beside a line it is taken for: the pick page's cards and AWB rows, the warehouse order's Barang. Every other screen naming a rack keeps [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) until the owner says |
-| pinned by | `Pages/Warehouse Order/Pick/Products` *A rack is a pill*, `Pages/Warehouse Order/Detail/Items` *A rack is a pill* |
-
-**What it builds on:** [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) — its one-line
-form, *the code bold, the name beside it*, drawn as a pill with the icon. Not a contradiction: that rule allowed the line.
-
-🔄 *(2026-12-01)* **On a phone, the code alone** — owner: *"di rack tidak pakai nama saat di mobile baik di rack dan detail"*.
-The name is left off the pill there (it stays the pill's title), on the pick page and the order's Barang alike — `RackStack`
-reads the phone breakpoint itself. On a phone this drops the name [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under)
-would show; the later word holds for the pills. Pinned by both pages' *Mobile* stories.
-
-🔄 *(2026-12-01)* **The two warning pills' words** — owner, asked what they meant: *"Belum Dirakkan = Diproses, Rak tidak
-tercatat = Tidak ada"*. The unplaced pile reads **Diproses** (EN *Processing*), a line no take recorded a rack for reads
-**Tidak ada** (EN *None*) — `picking.table.unplaced` / `noRecordedShelf`, which the custom shipment's pick card shares.
-The drawings above and in [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) show the old words.
-
----
-
 ## a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click
 
 > Owner, in chat (2026-12-01), on the actions of a data table — the order list, the restock list, every list with
@@ -3157,9 +3083,13 @@ The drawings above and in [a-table-with-no-pager-ends-bare](#a-table-with-no-pag
 
 ❓ **Open, asked 2026-12-01** — the band against [a-deadline-is-loud-or-it-is-nothing](order_list_decision.md#a-deadline-is-loud-or-it-is-nothing) (*the row tint is the only whole-row colour on this table*): on Pesanan and Order Gudang the rose-50 band and an overdue row's red-100 tint look nearly the same in light, and both read as dark reds in dark.
 
+✅ *Answered 2026-12-02* — the ❓ above (the band against the overdue tint): owner *"A"*, as recommended — the bands stay rose on every table; an overdue row keeps its tint and gains a strong red left line: [an-overdue-row-also-carries-a-red-left-line](order_list_decision.md#superseded-an-overdue-row-also-carries-a-red-left-line). Backlog #224.
+
 🔄 *(2026-12-02)* **Bands on the Analytic page only, for now.** The owner: *"sorry, the dont use banded row in operational data, like order, restock and other, for now use just in page analytic"* — reverses *"banded all"*. The rose band stays only on the tables of the Analytic page (`/analytic`, `pages/analytic`); every other table — the operational lists (Pesanan, Order Gudang, Restok, Produk …) and, ⚠ my reading of *"just in page analytic"*, the other report tables too (the supplier figures, the account and settlement reports) — goes back to plain rows. The band becomes an opt-in on the table (one switch in `theme.ts`'s Table recipe, set by the Analytic page only), never a copy per page. ⚠ my readings — unchanged: every heading bold and the sorted heading rose stay on **every** table (only the band was taken back); no row lights up under the pointer on any table ([a-table-row-lights-up](#a-table-row-lights-up), reversed — the owner's *"no hover"* stands); totals stay in `Table.Footer`. ⛔ Not built — backlog #225.
 
 ✅ Built 2026-12-02 (#225) — the rose band is on the Analytic page only. It is one opt-in switch in `theme.ts`'s `table` recipe: Chakra's own `striped` variant, restyled to #213's exact rule (every second `Table.Body` row on `table.band`, the held-cell `--chakra-colors-bg` re-point and the `:where()` weakness kept) with Chakra's grey odd-row stripe nulled out. Only `pages/analytic` `ReportTable` sets it (`<Table.Root striped>`); every other table — the operational lists, the supplier figures, the account and settlement reports — has plain rows. Unchanged on every table: bold headings, the rose sorted heading, no row hover, totals in `Table.Footer`. Pinned by *Components/Chrome/Table look* (a default table plain, a `striped` one banded, its held cell too) and *Pages/Analytic/Banded table* (light and dark); the account report's Breakdown and Movers pins now check that no body row nor the total is banded. 5 mutants killed. No test id changed.
+
+⛔ *(2026-12-02, later)* **The red left line on an overdue row is withdrawn** — owner *"A"*: with the bands on the Analytic page only, Pesanan and Order Gudang have plain rows again and the overdue tint stands out alone. Never built: [superseded-an-overdue-row-also-carries-a-red-left-line](order_list_decision.md#superseded-an-overdue-row-also-carries-a-red-left-line).
 
 ---
 
@@ -3184,6 +3114,84 @@ muted tint and bold — never a box round the item. The other three edges stay c
 ([a-nav-jump-blinks-where-it-lands](#a-nav-jump-blinks-where-it-lands)).
 
 ✅ Built (2026-12-01, #221) — [SectionNav.tsx](../../../frontend/src/components/chrome/SectionNav.tsx) colours `borderStartColor` only (`borderColor` stays transparent); the story `Components/Chrome/SectionNav` › `TheLitItemIsALeftLineOnly` pins the three other edges clear.
+
+---
+
+## a-product-line-shows-its-picture
+
+> Owner, in chat (2026-12-01), on the warehouse's pick page and order page at once: *"kenapa gambar produk tidak ada di sini
+> dan di detail, harusnya ada"*.
+
+**Why it was missing.** An order's lines — `OrderDetail`'s items, `OrderPickLines`' lines — carry a product's id, code
+and name, never its picture. The seller's order page looked the covers up beside the order; the warehouse's pages did not.
+
+| | |
+| --- | --- |
+| the rule | wherever a screen lists products of an order or a pick, each line shows its product's picture as `ProductListItem` draws it — the thumbnail, else the full image; the package placeholder when there is none |
+| the read | ONE `ProductByIds` for the page's products (`useProductsByIds`), as the reader's team — never one per line; a product it does not answer for keeps the placeholder |
+| a click | the picture opens big ([a-small-picture-opens-its-preview](#a-small-picture-opens-its-preview)) |
+| where | the warehouse's pick page (its product cards) and order page (Barang), 2026-12-01; the seller's order page and Accept Return already did; every new screen listing an order's or a pick's products |
+| pinned by | `Pages/Warehouse Order/Pick/Products` *Picture*, `Pages/Warehouse Order/Detail/Items` *Picture* (106's Beras) |
+
+What it replaces: the warehouse's order lines as text alone.
+
+## a-table-with-no-pager-ends-bare
+
+> Owner, in chat: on a batch's tables (2026-11-28), *"tabel yang tidak ada paginasi, border line paling bawah tidak perlu
+> ada"* ([the-batch-page-hides-a-pager-that-fits](batches_decision.md#the-batch-page-hides-a-pager-that-fits)); again on
+> the warehouse order's Barang (2026-12-01): *"barang paling bawah tidak perlu border bottom"*.
+
+```
+with a pager under it                       with none
+│ B-02-1               2   (29 Okt) │       │ Topi Rajut        1   Rak tidak tercatat │
+├───────────────────────────────────┤       └──────────────────────────────────────────┘  ← the card's own edge, no rule
+   ‹ [1] [2] ›
+```
+
+| | |
+| --- | --- |
+| the rule | a table with NO PAGER UNDER IT has no line under its last row. The line closes the rows off from the pager; with nothing under them it is a stray rule over the card's own edge |
+| how | `ENDS_BARE` (`components/chrome/GrowingPager.tsx`) on the `Table.Root`'s `css`; `MovementTable` takes it as `endsBare` |
+| which | every table that shows all its rows — a detail page's section table, an order's Barang — and a section's list whose pager stepped aside ([a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits)) |
+| ✗ not | a table with a pager under it — the line stays, between the rows and the pager |
+| applied to | a batch's Penempatan and Riwayat (2026-11-28); the warehouse order's Barang (2026-12-01, story *Last line ends bare*). Every other screen takes it the day it is next reworked |
+
+**What it widens:** [a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits)
+said it for a section's list whose pager stepped aside; said again for a table that never had one, it is every
+table's.
+
+## a-rack-is-a-pill-with-the-rack-icon
+
+> Owner, in chat (2026-12-01): on the pick page, *"untuk rack buat pill per rack dengan icon rack di depannya"*
+> ([a-product-is-fulfilled-by-scan-or-by-hand](warehouse_order_pick_decision.md#a-product-is-fulfilled-by-scan-or-by-hand));
+> again on the warehouse order's Barang, *"rak buat pill icon rak seperti dipick"*.
+
+```
+(▦ A-01-1 Aisle A bawah ×1)  (▦ A-01-2 Aisle A tengah ×1)  (▦ Belum Dirakkan ×1)  (⚠ Rak tidak tercatat)
+   the racks menu's icon · the code, bold · its name · ×units      ⤷ warning pills
+```
+
+| | |
+| --- | --- |
+| the pill | the racks menu's icon (`Grid3x3`), the code bold, the NAME beside it when it has one, ×units — rounded at both ends, side by side, wrapping |
+| the unplaced pile | a pill by its name, in the warning tone — a place, not an absence |
+| no recorded rack | a pill in words (*Rak tidak tercatat*), the warning tone and ⚠ — never a blank |
+| how | `RackStack` (`features/picking/`) — pills only, since the order's page stopped stacking its racks |
+| where | a rack listed beside a line it is taken for: the pick page's cards and AWB rows, the warehouse order's Barang. Every other screen naming a rack keeps [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) until the owner says |
+| pinned by | `Pages/Warehouse Order/Pick/Products` *A rack is a pill*, `Pages/Warehouse Order/Detail/Items` *A rack is a pill* |
+
+**What it builds on:** [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under) — its one-line
+form, *the code bold, the name beside it*, drawn as a pill with the icon. Not a contradiction: that rule allowed the line.
+
+🔄 *(2026-12-01)* **On a phone, the code alone** — owner: *"di rack tidak pakai nama saat di mobile baik di rack dan detail"*.
+The name is left off the pill there (it stays the pill's title), on the pick page and the order's Barang alike — `RackStack`
+reads the phone breakpoint itself. On a phone this drops the name [a-rack-is-its-code-with-its-name-under](#a-rack-is-its-code-with-its-name-under)
+would show; the later word holds for the pills. Pinned by both pages' *Mobile* stories.
+
+🔄 *(2026-12-01)* **The two warning pills' words** — owner, asked what they meant: *"Belum Dirakkan = Diproses, Rak tidak
+tercatat = Tidak ada"*. The unplaced pile reads **Diproses** (EN *Processing*), a line no take recorded a rack for reads
+**Tidak ada** (EN *None*) — `picking.table.unplaced` / `noRecordedShelf`, which the custom shipment's pick card shares.
+The drawings above and in [a-table-with-no-pager-ends-bare](#a-table-with-no-pager-ends-bare) show the old words.
 
 ---
 
@@ -3212,6 +3220,10 @@ muted tint and bold — never a box round the item. The other three edges stay c
 
 ✅ **Built 2026-12-02 (#234, P2 — the restock lists).** **The selling team's restock list** (`pages/restock-selling`) and **the warehouse's** (Restok Masuk, `pages/restock-warehouse`) offer *Ubah Tag* in the row's ⋯ — desktop and phone, in every status (a cancelled or lost restock too) — to whoever may tag the restock: the restock pages' own gate, now one function (`mayTagRestock` / `useMayTagRestock` in `features/restock/tagQueries.ts`: every role on either side but a monitor; the detail pages' Tag box reads the same one through `useRestockTags`). Where: the selling list after *Ubah* / *Ubah Baris*, before *Catatan* and the moves; the warehouse's list first, before its door moves (*Tandai Tiba*, *Terima*, *Cetak*) — the row's one step button is unchanged and stays its only button. It opens `RestockTagsBox` `compact` (no hint line, no *Kelola tag* — rename and delete stay on the restock's page) in the shared shell through `features/restock/RestockRowTags.tsx`, titled *Tag · #<id>* (the menu's *Restok #<id>*); both lists mount it once at the page (`{id, open}`) and name the row's ⋯ for the focus to go back to. A put-on or take-off sets the restock's tags into every cached page of either list and the restock's own read (both detail pages), then the restock domain re-reads as before — a tag-filtered list drops the row, its popup with it. No table cell changed. Test ids — **added:** `restock-action-tags-<id>` (both lists' menus), `restock-list-tag-popup-<id>`, `restock-list-tag-close-<id>`, `restock-list-tag-done-<id>`; **removed:** none. Stories *Pages/Inventory/Restock/RestockSelling/TagEdit* (9), *Pages/Inventory/Restock/RestockWarehouse/TagEdit* (6); the two lists' *Actions* stories' menu lists name the new item. Also steadied: the custom-shipment story *Desktop — a dialog as Ubah Ongkir's…* — after the item's select the closing row menu could take the focus back into itself as Ubah Ongkir's dialog opened, so the dialog returned it to the vanished menu (`<body>`); the parcel's row-menu acts now give a focus left on the page back to the parcel's ⋯ (`features/customShipment/SellingCustomShipmentActions.tsx`, story *Pages/Inventory/CustomShipment/List/RowMenu* › *Desktop — Ubah Ongkir gives the focus back to the ⋯, again and again*).
 
+✅ *Settled in chat (2026-12-02)* — **the warehouse's stock list (`/inventory`) has no *Ubah Tag*.** Owner: *"A"*, as recommended — asked whether Root and the Administrator should tag a product from `/inventory` (acting from the root team as the product's owning team, as the order lists let them act for a seller): A no — they tag from *Produk* by picking the team; B yes. So the stock list's ⋯ stays *Sesuaikan* · *Pindahkan* for every role, as #235 built it.
+
+---
+
 ## a-default-story-fills-the-canvas
 
 > Owner, in chat (2026-12-02), on the print page: *"kenapa story print label warehouse order defaultnya 1440"*, then
@@ -3233,6 +3245,8 @@ before — Default pinned at Desktop 1440              now — no viewport of it
 | a pin is for a story ABOUT a width | *Mobile* at a phone's ([every-page-has-a-mobile-story](#every-page-has-a-mobile-story)); a check that needs more room than 1200 (the order page's *Side column*, at 1600); a fit beside the open sidebar at 1440 |
 | applied | the print page (2026-12-02) — the one `Pages/*` Default that was pinned, at 1440, for no recorded reason. Its behaviour stories, rewritten the same day for the preview ([the-print-page-previews-each-label](warehouse_order_list_decision.md#the-print-page-previews-each-label)), carry no pin either |
 | pinned by | `Pages/Warehouse Order/Print Labels` *Default* — no viewport, its play() unchanged |
+
+---
 
 ## the-courier-label-is-resi
 
@@ -3256,6 +3270,8 @@ the courier's printed label            a product's sticker (Cetak Label)
 | changed (id.json) | the print page (`printReceipts.*`); the print toasts (`orders.label.*`); *Cetak ulang resi* and its hints (`orders.reprintLabel.*`); the seller's Edit Resi (`orders.editReceipt.*`); the warehouse list's *Pindai Resi*, its handover and find-a-parcel hints (`warehouseOrders.*`); the return's receive (`picking.receive.*`); the order form's resi file checks (`orderForm.resi.scan.*`); the restock form and sign-off's resi hints; the transfer's ship message |
 | what it leaves | the records that quote the old words — *Cetak ulang label* in [the-reprint-label-prototype-is-accepted](warehouse_order_list_decision.md#the-reprint-label-prototype-is-accepted), *Pindai Label* in [scan-label-opens-the-pick-page](warehouse_order_list_decision.md#scan-label-opens-the-pick-page) — each carries a 🔄; a screen added later says *resi* from the start |
 
+---
+
 ## a-dialog-opens-in-the-middle
 
 > Owner, in chat (2026-12-02), on the print page's Konfirmasi Pesanan: *"sama orientasi modalnya di tengah, untuk semua,
@@ -3277,6 +3293,8 @@ before — Chakra's default, near the top          now — the middle
 | where | ONE line in `theme.ts` — the dialog recipe's `defaultVariants: { placement: "center" }` — so it reaches every dialog at once. It could be a default, so it is: the owner's fallback (this page alone) was not needed |
 | not it | a `Drawer` — a phone's bottom sheet — is its own recipe and keeps its edge; a dialog that names `placement` itself keeps it (every one that did named `center`) |
 | pinned by | `Components/Feedback/ConfirmDialog` *Opens in the Middle* — its middle within a few px of the screen's |
+
+---
 
 ## an-icons-words-are-chakras-tooltip
 

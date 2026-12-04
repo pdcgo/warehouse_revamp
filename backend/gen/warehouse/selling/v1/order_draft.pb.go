@@ -1688,6 +1688,9 @@ func (x *OrderDraftPushResponse) GetCreated() bool {
 type OrderDraftByExternalRefsFilter struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The shop the order is being created in — another shop's draft on the same ref is not this order's double.
+	// OPTIONAL: 0 = every shop of the team — the extension's side panel marks each Shopee order it shows as drafted
+	// wherever the team holds it (the-panel-marks-what-is-already-in-our-system). The order form always sends its shop,
+	// and a shop given narrows exactly as before.
 	ShopId uint64 `protobuf:"varint,1,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
 	// The marketplace refs as the form holds them. A form asks for one; the cap keeps the read bounded.
 	Refs          []string `protobuf:"bytes,2,rep,name=refs,proto3" json:"refs,omitempty"`
@@ -1799,7 +1802,7 @@ func (x *OrderDraftByExternalRefsRequest) GetDataRequest() []OrderDraftByExterna
 	return nil
 }
 
-// One of the team's drafts carrying the ref, in the asked shop.
+// One of the team's drafts carrying the ref, in the asked shop (any shop when none is asked).
 type OrderDraftRefItem struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	DraftId uint64                 `protobuf:"varint,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
@@ -2026,8 +2029,9 @@ func (x *OrderDraftByExternalRefsResponseList) GetItems() []*OrderDraftByExterna
 
 type OrderDraftByExternalRefsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Keyed by ref. A ref no draft of the team in that shop carries is ABSENT. A `manual` draft (saved from the order
-	// form) is never answered: its external id is a minted form id, not a marketplace ref.
+	// Keyed by ref. A ref no draft of the team in that shop (in any shop, when none is asked) carries is ABSENT. A
+	// `manual` draft (saved from the order form) is never answered: its external id is a minted form id, not a
+	// marketplace ref.
 	Items         map[string]*OrderDraftByExternalRefsResponseList `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2214,9 +2218,9 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\x10\vR\rshipping_codeR\rshipping_cost\"j\n" +
 	"\x16OrderDraftPushResponse\x126\n" +
 	"\x05draft\x18\x01 \x01(\v2 .warehouse.selling.v1.OrderDraftR\x05draft\x12\x18\n" +
-	"\acreated\x18\x02 \x01(\bR\acreated\"m\n" +
-	"\x1eOrderDraftByExternalRefsFilter\x12 \n" +
-	"\ashop_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12)\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\"d\n" +
+	"\x1eOrderDraftByExternalRefsFilter\x12\x17\n" +
+	"\ashop_id\x18\x01 \x01(\x04R\x06shopId\x12)\n" +
 	"\x04refs\x18\x02 \x03(\tB\x15\xbaH\x12\x92\x01\x0f\b\x01\x102\x18\x01\"\ar\x05\x10\x01\x18\x80\x01R\x04refs\"\x85\x02\n" +
 	"\x1fOrderDraftByExternalRefsRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12T\n" +

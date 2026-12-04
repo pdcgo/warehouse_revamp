@@ -5,7 +5,7 @@ import { transferWire } from "../../../../.storybook/warehouseTransferStub";
 import { userNamedForStory } from "../../../../.storybook/userStub";
 import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
-import { openRowMenu, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowMenu, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { WAREHOUSE_META, loaded, openedByRoot } from "./kit";
 
 // TRANSFER WAREHOUSE — what a DESKTOP row shows and the acts it runs: ONE button, this side's next step, then a ⋯ opening
@@ -186,5 +186,17 @@ export const AMonitorHasNoActs: Story = {
     await expect(canvasElement.querySelectorAll("[data-testid^='transfer-action-']")).toHaveLength(0);
     await expect(canvasElement.querySelectorAll("[data-testid^='transfer-actions-']")).toHaveLength(0);
     await expect(canvas.getByTestId("transfer-row-601")).not.toHaveAttribute("tabindex");
+  },
+};
+
+/**
+ * PROCESS'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): outgoing 601's ⋯ → Process, then Esc, three
+ * times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const ProcessGivesTheFocusBack: Story = {
+  name: "Outgoing — Process's confirm gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("transfer-row-601"), "transfer-row-menu-601", "transfer-action-process-601-menu");
   },
 };

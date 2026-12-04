@@ -18,7 +18,7 @@
 | stories | the `PhonePrototype*` stories ARE the `Mobile*` stories now (no decorator): PairList `Mobile`, `MobileFiltersFromASheet`; PairDetail `Mobile` (also keeps the old Mobile's creditor checks: balance, Request Payment only), `MobileFiltersFromASheet`, `MobilePaymentsAreBlocks`, `MobileTheDebtorPays`, `MobileLimitChangesAreBlocks`. The old "live phone unchanged" `Mobile` assertions (no `data-layout`, ledger a `TABLE`) are gone |
 | team filter (#33 leftover) | [chakra-first-whenever-it-has-the-component](../../technical/frontend/context_decision.md#chakra-first-whenever-it-has-the-component): the desktop team-type filter was a `NativeSelect`; it is `ChoiceFilter` (Chakra's composable `Select`, inline) — *All teams* as its placeholder, Warehouse / Selling as options, a pick's × back to all ([every-filter-clears-from-its-own-x](../../technical/frontend/context_decision.md#every-filter-clears-from-its-own-x)); URL `kind` unchanged. `ChoiceFilter` moved from `pages/products/components/` to `components/pickers/` (a second page uses it) with `description` and its own story `Components/Pickers/ChoiceFilter` (3 plays). Stories: PairList `TheTeamTypeFilterNarrowsAndClearsFromItsX`; `FiltersLiveInTheUrl` reads the trigger's text. The phone sheet keeps its `RadioPills` |
 | e2e | no phone check: the suite has no phone-viewport pattern (one project, `Desktop Chrome`; the only `setViewportSize` widens a desktop) |
-| checks | `npm run typecheck` ✅; `test:unit` 54/54; stories full run 2057 passed + 10 failed to LOAD ("Failed to fetch dynamically imported module" / browser connection closed on 6 files + order-create) → those 7 files alone 160/160; `e2e/liability.spec.ts` 5/5 (temporary config on :5195 — :5175 held by another project's dev server; deleted after) |
+| checks | `npm run typecheck` ✅; `test:unit` 54/54; stories full run 2057 passed + 10 failed to LOAD ("Failed to fetch dynamically imported module" / browser connection closed on 6 files + order-create) → those 7 files alone 160/160; `e2e/balance/liability_wants_to_see_what_is_owed.spec.ts` 5/5 (temporary config on :5195 — :5175 held by another project's dev server; deleted after) |
 
 ✅ **2026-11-07 (follow-up to the accept): the All tab, Make Payment is the debtor's, the shared parts; a phone
 PROTOTYPE** — uncommitted.
@@ -77,7 +77,7 @@ detail's date range filters only the loaded 50 rows; the daily statement still s
 cuts split by the SIGN of a movement, so a payment received and a reversal land under *Payable* and *Balance after*
 skips rows — add an *All* tab with the full running ledger?
 
-Checks 2026-11-07: `npm run typecheck` ✅; stories on the touched dirs ✅; `e2e/liability.spec.ts` ✅ 5/5 (before and
+Checks 2026-11-07: `npm run typecheck` ✅; stories on the touched dirs ✅; `e2e/balance/liability_wants_to_see_what_is_owed.spec.ts` ✅ 5/5 (before and
 after the edits) — the RED note of 2026-10-14 below is stale.
 
 ✅ **2026-11-04: a transfer's courier charge posts** — uncommitted. `LIABILITY_SOURCE_TYPE_TRANSFER_FEE = 10`
@@ -123,7 +123,7 @@ deleted; the Storybook stub refuses a missing account as the contract does. Flow
 [rpc.md](../../services/liability_service/rpc.md#where-the-money-left-and-where-it-landed--the-accounts).
 `NewService(db, events, accounts)` — nil events is `EmptySender`, nil accounts refuses every named account.
 ✅ *(2026-11-07: green, 5/5 — the seed was rewritten to `RestockRequestCreate`/`Accept` + the pushed *Restock Accepted*.)*
-⚠ **`e2e/liability.spec.ts` is RED on this branch, not from this change**: its seed step creates the COD debt
+⚠ **`e2e/balance/liability_wants_to_see_what_is_owed.spec.ts` is RED on this branch, not from this change**: its seed step creates the COD debt
 through `RestockRequestFulfill` with `quantity` and cost lines, and the restock rework (`723ab03`) replaced that
 with `Arrive`/`Accept`, `count`, and a required `finance_account_id`. The payment test is updated for the account
 fields but cannot run until the seed creates a debt the new way — that is the restock design's call. The full

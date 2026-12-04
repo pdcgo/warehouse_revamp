@@ -170,7 +170,7 @@ it. Frontend only — no RPC, proto or migration changed. Nothing here is in a `
 | reads | `useDiscoverProduct` (`ProductByIds` + `CategoryList`) · `useTeamsByIds` (`TeamByIds`, referenceQuery) · `useAvailabilityByWarehouse` (`StockAvailability`, **one call per warehouse**) · `useProductActivity` on the caller's OWN product only (real cost and on-its-way) |
 | shared | `features/products/`: `ProductTitleRow`, `FigureRows`, `StockHighlight`, `DiscoverBadges`, `division.ts`, `discoverSample.ts`; `lib/useStickyTitle.ts`. `RecordField` (`Field`, `Stat`) was DELETED with its story — the discover detail was its last reader |
 | stories | `Pages/Products/DiscoverProducts` · `Pages/Products/DiscoverProductDetail` (19 — `TheOwnersPageShape`, `TheCrossPriceIsTheCards`, `TheCardsBadgesAreOnTheTitle`, `TheReadyFigureIsTheShelvesSummed`, … and `Mobile`) |
-| e2e | `e2e/products.spec.ts` "Discover" test clicks through to the detail and finds its Per Gudang section (`dd-section-warehouse`) |
+| e2e | `e2e/product/product_selling_wants_to_manage.spec.ts` "Discover" test clicks through to the detail and finds its Per Gudang section (`dd-section-warehouse`) |
 | stub | `stockAvailability` now answers per warehouse — only `WAREHOUSE_ID` (11) holds the fixture stock |
 
 ## Why ProductByIds, not ProductDetail

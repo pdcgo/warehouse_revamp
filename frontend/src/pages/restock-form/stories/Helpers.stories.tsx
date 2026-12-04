@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { withTheAppsFocusRule } from "../../../../.storybook/appFocusRule";
-import { noAccountForStory, noOperationalAccountForStory } from "../../../../.storybook/financialAccountStub";
+import { noAccountForStory } from "../../../../.storybook/financialAccountStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { noSuppliersForStory } from "../../../../.storybook/supplierStub";
 import { financialAccountClient, supplierClient } from "../../../api/clients";
@@ -16,8 +16,9 @@ import { BERAS, type Canvas, FORM_META, loaded, pickProducts } from "./kit";
 // RESTOCK FORM — the helpers that point to what is missing (docs/business/inventory/restock_decision.md):
 //   the-supplier-popup-points-to-create-supplier-when-none-exists  the popup links to Create Supplier — only when no
 //                                                                  team has a supplier (selling:all, CS included)
-//   the-account-box-points-to-the-accounts-page                    no operational account: the owner and admin get a
-//                                                                  link to Financial Accounts, CS whom to ask
+//   the-account-box-points-to-the-accounts-page                    no account yet: the owner and admin get a link to
+//                                                                  Financial Accounts, CS whom to ask — the only case
+//                                                                  left, any active account paying (any-active-account-pays)
 //   a-helper-link-opens-a-new-tab                                  each in a NEW TAB; back on this tab, the picker reads
 //                                                                  its list again, every typed line kept
 // Acceptance: docs/acceptances/inventory/restock.md givens 15–19.
@@ -35,7 +36,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const ALL = "restock-all-supplier-picker";
-const BCA_OPS = 1301n; // Toko Melati's — operational in the fixtures
+const BCA_OPS = 1301n; // Toko Melati's — once marked operational in the fixtures, which nothing asks now
+const BCA_GAJI = 1302n; // Toko Melati's — never marked
+const SHOPEEPAY = 1303n; // Toko Melati's — once marked too
 
 /** Back on the form's tab: the browser fires `visibilitychange` at the document — TanStack's window-focus event. */
 const comeBack = () => document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
@@ -45,7 +48,7 @@ const aBeat = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 // What the form asked, recorded from a story's beforeEach (each spy passes the call through to the stub).
 let supplierReads = 0;
-/** One entry per FinancialAccountList — `true` for the operational-only feed, `false` for every account. */
+/** One entry per FinancialAccountList — `true` had it asked for marked accounts only (nothing should, any more). */
 let accountReads: boolean[] = [];
 
 function recordReads() {
@@ -261,8 +264,8 @@ export const NoneOfItsOwnMySupplierRereadsOnReturn: Story = {
 
 // ── The account box (given 17, 18, 19) ──────────────────────────────────────────────────────────────
 
-// NO ACCOUNT AT ALL, AS THE OWNER (given 17) — the box says it short, and under it: create one and mark it operational,
-// with Financial Accounts in a new tab.
+// NO ACCOUNT AT ALL, AS THE OWNER (given 17) — the box says it short, and under it: create one, with Financial Accounts
+// in a new tab. Nothing about marking it.
 export const OwnerWithNoAccountIsToldToCreateOne: Story = {
   name: "Account · none, as owner → create one",
   beforeEach: () => noAccountForStory(12n),
@@ -271,64 +274,67 @@ export const OwnerWithNoAccountIsToldToCreateOne: Story = {
 
     const help = await canvas.findByTestId("restock-finance-account-missing", {}, { timeout: 4000 });
     await expect(help).toHaveAttribute("data-case", "none");
-    await expect(canvas.getByTestId("restock-finance-account-missing-text")).toHaveTextContent(
-      "No account yet — create one and mark it operational.",
-    );
-    await expect(canvas.getByTestId("restock-finance-account")).toHaveTextContent("No operational account");
+    await expect(canvas.getByTestId("restock-finance-account-missing-text")).toHaveTextContent("No account yet — create one.");
+    await expect(help).not.toHaveTextContent(/operational/i);
+    await expect(canvas.getByTestId("restock-finance-account")).toHaveTextContent("No account yet");
     const link = canvas.getByTestId("restock-finance-account-open");
     await expectANewTabLink(link, "/financial-accounts");
     await expect(link).toHaveAccessibleName("Open Financial Accounts, opens in a new tab");
   },
 };
 
-// ACCOUNTS, NONE MARKED, AS THE ADMIN (given 18) — mark one, with the same link.
-export const AdminWithNoneMarkedIsToldToMarkOne: Story = {
-  name: "Account · none marked, as admin → mark one",
+// NO ACCOUNT AT ALL, AS THE ADMIN (given 18's role) — the same as the owner: create one, with the same link.
+export const AdminWithNoAccountIsToldToCreateOne: Story = {
+  name: "Account · none, as admin → create one",
   beforeEach: () => {
     asRole(Role.SELLING_ADMIN)();
-    noOperationalAccountForStory(12n);
+    noAccountForStory(12n);
   },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "restock-create-page");
 
     const help = await canvas.findByTestId("restock-finance-account-missing", {}, { timeout: 4000 });
-    await expect(help).toHaveAttribute("data-case", "unmarked");
-    await expect(canvas.getByTestId("restock-finance-account-missing-text")).toHaveTextContent(
-      "No account marked operational — mark one.",
-    );
+    await expect(help).toHaveAttribute("data-case", "none");
+    await expect(canvas.getByTestId("restock-finance-account-missing-text")).toHaveTextContent("No account yet — create one.");
     await expectANewTabLink(canvas.getByTestId("restock-finance-account-open"), "/financial-accounts");
   },
 };
 
 /**
- * restock.md 34 — `selling:owner` wants to restock (Product 1, Warehouse 1), Account 1 … Account 4, none operational →
- * the account box says mark one operational — with the link to Financial Accounts, as the admin's (given 18).
+ * restock.md 34's setup — `selling:owner` wants to restock (Product 1, Warehouse 1), Account 1 … Account 4, none
+ * operational — now JUST WORKS (any-active-account-pays; the given's *mark one* then awaits its rewrite): the two the
+ * fixtures marked are unmarked first, and still the box shows no helper and the picker offers every active account —
+ * BCA Gaji, never marked, picked.
  */
-export const OwnerWithNoneMarkedIsToldToMarkOne: Story = {
-  name: "Account · none marked, as owner → mark one",
-  beforeEach: () => {
+export const NoneMarkedStillPicks: Story = {
+  name: "Account · none marked → every account offered",
+  beforeEach: async () => {
     asRole(Role.SELLING_OWNER)();
-    noOperationalAccountForStory(12n);
+    await financialAccountClient.financialAccountOperationalSet({ teamId: 12n, accountId: BCA_OPS, operational: false });
+    await financialAccountClient.financialAccountOperationalSet({ teamId: 12n, accountId: SHOPEEPAY, operational: false });
   },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "restock-create-page");
 
-    const help = await canvas.findByTestId("restock-finance-account-missing", {}, { timeout: 4000 });
-    await expect(help).toHaveAttribute("data-case", "unmarked");
-    await expect(canvas.getByTestId("restock-finance-account-missing-text")).toHaveTextContent(
-      "No account marked operational — mark one.",
-    );
-    await expectANewTabLink(canvas.getByTestId("restock-finance-account-open"), "/financial-accounts");
+    await userEvent.click(canvas.getByTestId("restock-finance-account"));
+    const gaji = await canvas.findByTestId(`restock-finance-account-option-${BCA_GAJI}`, {}, { timeout: 4000 });
+    await waitFor(() => expect(gaji).toBeVisible());
+    await expect(canvas.getByTestId(`restock-finance-account-option-${BCA_OPS}`)).toBeVisible();
+    await expect(canvas.getByTestId(`restock-finance-account-option-${SHOPEEPAY}`)).toBeVisible();
+    await userEvent.click(gaji);
+
+    await waitFor(() => expect(canvas.getByTestId("restock-finance-account")).toHaveTextContent("BCA Gaji"));
+    await expect(canvas.queryByTestId("restock-finance-account-missing")).toBeNull();
   },
 };
 
-// CS (given 19) — told to ask the owner or admin, and NO link: making and marking an account is admin and up. Nor is the
-// second read (every account) ever asked for CS — which of the two is missing is not CS's to fix.
+// CS (given 19) — told to ask the owner or admin, and NO link: making an account is admin and up. Only the picker's own
+// read goes out, and it asks for no marked accounts.
 export const CsIsToldToAskWithNoLink: Story = {
-  name: "Account · none marked, as CS → ask, no link",
+  name: "Account · none, as CS → ask, no link",
   beforeEach: () => {
     asRole(Role.SELLING_CS)();
-    noOperationalAccountForStory(12n);
+    noAccountForStory(12n);
     return recordReads();
   },
   play: async ({ canvasElement }) => {
@@ -337,11 +343,11 @@ export const CsIsToldToAskWithNoLink: Story = {
     const help = await canvas.findByTestId("restock-finance-account-missing", {}, { timeout: 4000 });
     await expect(help).toHaveAttribute("data-case", "ask");
     await expect(canvas.getByTestId("restock-finance-account-missing-text")).toHaveTextContent(
-      "Ask your owner or admin to set up an operational account.",
+      "Ask your owner or admin to set up an account.",
     );
     await expect(canvas.queryByTestId("restock-finance-account-open")).toBeNull();
     await aBeat();
-    await expect(accountReads).toEqual([true]);
+    await expect(accountReads).toEqual([false]);
   },
 };
 
@@ -352,7 +358,7 @@ export const AnAccountToPickShowsNoHelper: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "restock-create-page");
 
-    // Two operational accounts in the fixtures: the list is open to pick from.
+    // Four active accounts in the fixtures: the list is open to pick from.
     await userEvent.click(canvas.getByTestId("restock-finance-account"));
     const option = await canvas.findByTestId(`restock-finance-account-option-${BCA_OPS}`, {}, { timeout: 4000 });
     await waitFor(() => expect(option).toBeVisible());
@@ -361,40 +367,14 @@ export const AnAccountToPickShowsNoHelper: Story = {
     comeBack();
     await aBeat();
     await expect(canvas.queryByTestId("restock-finance-account-missing")).toBeNull();
-    await expect(accountReads).toEqual([true]);
+    await expect(accountReads).toEqual([false]);
   },
 };
 
-// BACK FROM ACCOUNTS, ONE MARKED THERE (given 18) — the admin marks BCA Operasional in the other tab; coming back, the
-// picker reads its accounts again and, the one operational account, picks it. The helper goes; the line is as typed.
-export const BackFromAccountsTheMarkedOneIsPicked: Story = {
-  name: "Account · back from the new tab → the marked one picked",
-  beforeEach: () => {
-    asRole(Role.SELLING_ADMIN)();
-    noOperationalAccountForStory(12n);
-    return recordReads();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement, "restock-create-page");
-    await typeALine(canvas);
-    await canvas.findByTestId("restock-finance-account-open", {}, { timeout: 4000 });
-
-    // …in the other tab: Tandai Operasional.
-    await financialAccountClient.financialAccountOperationalSet({ teamId: 12n, accountId: BCA_OPS, operational: true });
-    comeBack();
-
-    await waitFor(() => expect(canvas.getByTestId("restock-finance-account")).toHaveTextContent("BCA Operasional"), {
-      timeout: 4000,
-    });
-    await expect(canvas.queryByTestId("restock-finance-account-missing")).toBeNull();
-    await expectTheLineKept(canvas);
-  },
-};
-
-// BACK FROM ACCOUNTS, MADE BUT NOT MARKED, THEN MARKED (given 17) — the owner makes an account in the other tab and comes
-// back before marking it: the box now says *mark one*. Marked and back again, it is picked; the line is as typed.
+// BACK FROM ACCOUNTS, ONE MADE THERE (given 17) — the owner makes an account in the other tab, marking nothing; coming
+// back, the picker reads its accounts again and, the one account, picks it. The helper goes; the line is as typed.
 export const BackFromAccountsANewOneIsPicked: Story = {
-  name: "Account · back twice → create, then mark, then picked",
+  name: "Account · back from the new tab → the made one picked",
   beforeEach: () => {
     noAccountForStory(12n);
     return recordReads();
@@ -405,8 +385,8 @@ export const BackFromAccountsANewOneIsPicked: Story = {
     const help = await canvas.findByTestId("restock-finance-account-missing", {}, { timeout: 4000 });
     await waitFor(() => expect(help).toHaveAttribute("data-case", "none"));
 
-    // …in the other tab: Tambah Akun, not marked yet.
-    const made = await financialAccountClient.financialAccountCreate({
+    // …in the other tab: Tambah Akun — and nothing else.
+    await financialAccountClient.financialAccountCreate({
       teamId: 12n,
       type: FinancialAccountType.BANK_ACCOUNT,
       provider: FinancialAccountProvider.BCA,
@@ -418,18 +398,12 @@ export const BackFromAccountsANewOneIsPicked: Story = {
       openingOn: "2026-01-02",
     });
     comeBack();
-    await waitFor(
-      () => expect(canvas.getByTestId("restock-finance-account-missing")).toHaveAttribute("data-case", "unmarked"),
-      { timeout: 4000 },
-    );
-
-    // …and then marked.
-    await financialAccountClient.financialAccountOperationalSet({ teamId: 12n, accountId: made.account!.id, operational: true });
-    comeBack();
     await waitFor(() => expect(canvas.getByTestId("restock-finance-account")).toHaveTextContent("BCA Belanja Baru"), {
       timeout: 4000,
     });
     await expect(canvas.queryByTestId("restock-finance-account-missing")).toBeNull();
     await expectTheLineKept(canvas);
+    // The picker's read, and one more on the way back — never a filtered second feed.
+    await expect(accountReads).toEqual([false, false]);
   },
 };

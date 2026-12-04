@@ -16,6 +16,8 @@ import { openShops } from "../shared/pickers";
 // - given 10 (unittest, still ⬜ untested — so its e2e test stays, at one role) — ads · no shop → `cannot record
 //   expense`: a CONFLICT test (test.fail) — its then is the rule the owner reversed (see it below).
 // - `regression:` an Iklan marketplace with no shop is recorded (#173) — the owner's and the admin's seat.
+// - `regression:` any active account pays a Biaya (#247) — the owner on a seat of its own (prefix VH1): the dialog
+//   offers every active account, none marked, never an archived or the `unknown` one; the server refuses those two.
 // Removed — each proven by a cheaper test (EU = backend/services/expense_service/expense_v1/expense_acceptance_test.go,
 // AD = backend/cmd/app_development/expense_acceptance_test.go, EX = frontend/src/pages/expenses/stories/Rows.stories.tsx):
 // - selling:admin's given-1 test — doc 3 → EU TestExpenseAcceptance_3_PayrollInTheExpenseMetric, doc 4 → AD
@@ -35,8 +37,9 @@ import { openShops } from "../shared/pickers";
 // selling:owner user ("Rec <tag> Owner V<suffix>").
 //
 // Business rules (docs/business/financial_account/context_decision.md):
-// - an-expense-must-name-the-account-that-paid — every expense names an OPERATIONAL account of the team, which goes down
-//   by the amount.
+// - an-expense-must-name-the-account-that-paid — every expense names an ACTIVE account of the team, which goes down by
+//   the amount; since any-active-account-pays (owner, 2026-12-04, #247) any active one, none marked operational (the
+//   givens' "Account 1 operational" seat is still marked by its fixture, which the API keeps until #248).
 // - an-expense-names-a-shop-only-for-ads (read per type) — Iklan marketplace names the team's shop; since its 🔄 of
 //   2026-11-30 (owner: *"shop in selling expense should optional"*, #173) the shop is optional there — given 10's
 //   *cannot record expense* is the old rule (its conflict test), the built one is the `regression:` describe after it.
@@ -525,4 +528,212 @@ test.describe("regression: selling owner · admin record an Iklan Marketplace wi
       });
     });
   }
+});
+
+// ── regression: any active account pays a Biaya (#247) ─────────────────────────────────────────────────────────────
+//
+// any-active-account-pays (owner, 2026-12-04, reverses superseded-operational-accounts-pay-for-operations): Biaya's
+// Paid from offers EVERY active account of the team — nobody marks one — and never an archived one or the team's
+// `unknown` one (made by a shop's withdrawal before its bank was named; FinancialAccountSelect leaves it out), and Save
+// pays from an account nobody marked. The server refuses an archived account and an unknown one (FailedPrecondition,
+// errNotActive: "… is archived — it is not one of the team's active accounts" / "… has no bank named yet — …").
+// Its own seat, prefix VH1 beside the spec's SUFFIX: a selling team, its owner, BCA Harian (Rp 10.000.000) and BCA Gaji
+// (Rp 0) — active, never marked —, BCA Lama (opened at Rp 0, archived), and a shop whose withdrawal, pushed before any
+// account names it, makes the team's unknown account. No acceptance row covers it (expense.md given 11 is the old
+// rule's): no title carries a given's case.
+
+const H1 = "H1";
+
+// Settlement's withdrawal row, as the broker pushes it to financial_account's listener route
+// (account_wants_to_archive_account.spec.ts's withdrawal).
+function withdrawal(eventId: string, teamId: string, shopId: string, change: number) {
+  const event = {
+    eventId,
+    occurredAt: new Date().toISOString(),
+    aggregateId: `settlement-log:${eventId}`,
+    settlementLogPosted: {
+      teamId,
+      shopId,
+      settlementType: "SETTLEMENT_TYPE_WITHDRAWAL",
+      sourceType: "SOURCE_TYPE_IMPORTER",
+      change: String(change),
+      postedOn: today(),
+      occurredOn: today(),
+    },
+  };
+
+  return {
+    message: {
+      data: Buffer.from(JSON.stringify(event)).toString("base64"),
+      attributes: { event_type: "warehouse.events.v1.SettlementLogPosted" },
+      messageId: `${eventId}-${Date.now()}`,
+    },
+    subscription: "projects/warehouse-dev/subscriptions/financial-account-withdrawal",
+  };
+}
+
+test.describe("regression: any active account pays a Biaya (#247)", () => {
+  // The seat (BCA Harian its `account`), and beside it BCA Gaji, the archived BCA Lama and the unknown account.
+  const g = { seat: undefined as Seat | undefined, other: "", otherName: "", archived: "", archivedName: "", unknown: "" };
+  const seat = (): Seat => {
+    if (!g.seat) throw new Error("no ground for the #247 regression");
+
+    return g.seat;
+  };
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    const page = await browser.newPage();
+    await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
+    const prefix = `${MARK}${H1}`;
+
+    const team = String(
+      (
+        await rpc<{ team: { id: string } }>(page, "team.v1.TeamService/TeamCreate", {
+          type: "TEAM_TYPE_SELLING",
+          name: `E2E Rec ${H1} ${MARK}${SUFFIX}`,
+          // At most 10 characters: "VH1", the 6-digit SUFFIX.
+          teamCode: `${prefix}${SUFFIX}`,
+          ownerUserId: ROOT_USER_ID,
+        })
+      ).team.id,
+    );
+    const username = `e2e${prefix}own${SUFFIX}`.toLowerCase();
+    const name = `Rec ${H1} Owner ${MARK}${SUFFIX}`;
+    await rpc(page, "user.v1.UserService/CreateUser", { teamId: team, username, password: PASSWORD, name, role: OWNER.role });
+
+    // Bank BCA accounts, never marked operational; their numbers "VH1", the SUFFIX, the account's digit.
+    const open = async (accountName: string, digit: number, openingBalance: number) =>
+      String(
+        (
+          await rpc<{ account: { id: string } }>(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
+            teamId: team,
+            type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
+            provider: "FINANCIAL_ACCOUNT_PROVIDER_BCA",
+            name: accountName,
+            holderName: "E2E",
+            accountNumber: `${prefix}${SUFFIX}${digit}`,
+            openingBalance,
+            openingOn: OPENING_ON,
+          })
+        ).account.id,
+      );
+    const accountName = `E2E Rec ${H1} BCA Harian ${MARK}${SUFFIX}`;
+    const account = await open(accountName, 1, OPENING);
+    g.otherName = `E2E Rec ${H1} BCA Gaji ${MARK}${SUFFIX}`;
+    g.other = await open(g.otherName, 2, 0);
+    g.archivedName = `E2E Rec ${H1} BCA Lama ${MARK}${SUFFIX}`;
+    g.archived = await open(g.archivedName, 3, 0);
+    await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountArchive", {
+      teamId: team,
+      accountId: g.archived,
+    });
+
+    // The team's unknown account: its shop's withdrawal, pushed before any account names the shop
+    // (a-shop-with-no-account-gets-an-unknown-one).
+    const shopName = `E2E Rec ${H1} Shop ${MARK}${SUFFIX}`;
+    const shop = String(
+      (
+        await rpc<{ shop: { id: string } }>(page, "selling.v1.ShopService/ShopCreate", {
+          teamId: team,
+          name: shopName,
+          shopCode: `${prefix}S${SUFFIX}`,
+          marketplace: "MARKETPLACE_SHOPEE",
+        })
+      ).shop.id,
+    );
+    const pushed = await page.request.post(`${API_URL}/event/financial-account-withdrawal/push`, {
+      data: withdrawal(`e2e-rec-${prefix}-${SUFFIX}`, team, shop, -300_000),
+    });
+    expect(pushed.status(), "withdrawal push for the seat's shop").toBe(200);
+    await expect
+      .poll(
+        async () => {
+          const list = await rpc<{ ids?: string[] }>(page, "financial_account.v1.FinancialAccountService/FinancialAccountList", {
+            teamId: team,
+            filter: { types: ["FINANCIAL_ACCOUNT_TYPE_UNKNOWN"] },
+            dataRequest: ["FINANCIAL_ACCOUNT_LIST_DATA_TYPE_ACCOUNT"],
+            page: { page: 1, limit: 10 },
+          });
+          g.unknown = String(list.ids?.[0] ?? "");
+
+          return g.unknown;
+        },
+        { timeout: 30_000 },
+      )
+      .not.toBe("");
+
+    g.seat = { tag: H1, team, account, accountName, shop, shopName, username, name };
+    await page.close();
+  });
+
+  test("regression: selling owner records a Biaya paid from an account nobody marked (#247)", async ({ page }) => {
+    const s = seat();
+    const amount = 275_000;
+    const note = `E2E any active account ${s.tag} ${SUFFIX}`;
+    await openExpenses(page, s);
+    // Gaji › Gaji pokok, Rp 275.000, a note — Paid from left to pick.
+    const dialog = await fillForm(page, s, { type: "basicSalary", amount, note });
+
+    await test.step("regression: Paid from offers every active account of the team, none of them marked (#247)", async () => {
+      await expect(page.getByTestId("expense-no-account")).toHaveCount(0);
+      const paidFrom = page.getByTestId("expense-paid-from");
+      await expect(paidFrom).toBeEnabled();
+      await paidFrom.click();
+      await expect(page.getByTestId(`expense-paid-from-option-${s.account}`)).toContainText(s.accountName);
+      await expect(page.getByTestId(`expense-paid-from-option-${g.other}`)).toContainText(g.otherName);
+    });
+
+    await test.step("regression: neither the archived account nor the team's unknown one is offered (#247)", async () => {
+      await expect(page.getByTestId(`expense-paid-from-option-${g.archived}`)).toHaveCount(0);
+      await expect(page.getByTestId(`expense-paid-from-option-${g.unknown}`)).toHaveCount(0);
+      await expect(page.locator('[data-testid^="expense-paid-from-option-"]')).toHaveCount(2);
+    });
+
+    await test.step("regression: Save pays it from an account nobody marked — 200, the row listed (#247)", async () => {
+      await page.getByTestId(`expense-paid-from-option-${s.account}`).click();
+      await expect(page.getByTestId(`expense-paid-from-option-${s.account}`)).toBeHidden();
+      await expect(page.getByTestId("expense-paid-from")).toContainText(s.accountName);
+      await expect(page.getByTestId("submit-cost")).toBeEnabled();
+      const [answer] = await Promise.all([
+        page.waitForResponse((res) => res.url().endsWith(`/warehouse.${CREATE}`)),
+        page.getByTestId("submit-cost").click(),
+      ]);
+      expect(answer.status(), `ExpenseCreate ${await answer.text()}`).toBe(200);
+      const sent = answer.request().postDataJSON() as { financeAccountId?: string };
+      expect(String(sent.financeAccountId), "the account the dialog sent").toBe(s.account);
+      const body = (await answer.json()) as { expense: { id: string } };
+      await expect(dialog).toBeHidden();
+      await expect(page.getByTestId(`expense-row-${body.expense.id}`)).toContainText(note);
+      await expect(page.getByTestId(`expenses-total-kind-${KIND.payroll}`)).toHaveText(rp(amount));
+      await expect(page.getByTestId("expenses-total")).toHaveText(rp(amount));
+    });
+
+    const base = {
+      teamId: s.team,
+      kind: "EXPENSE_KIND_PAYROLL",
+      type: "EXPENSE_TYPE_BASIC_SALARY",
+      amount: 125_000,
+      occurredAt: today(),
+      note: `${note} api`,
+    };
+
+    await test.step("regression: ExpenseCreate from an archived account is failed_precondition (#247)", async () => {
+      const refused = await send(page, CREATE, { ...base, financeAccountId: g.archived });
+      expect(refused.status, JSON.stringify(refused.json)).toBe(400);
+      expect(refused.json.code).toBe("failed_precondition");
+      expect(String(refused.json.message)).toContain(
+        `${g.archivedName} is archived — it is not one of the team's active accounts`,
+      );
+    });
+
+    await test.step("regression: ExpenseCreate from the team's unknown account is failed_precondition (#247)", async () => {
+      const refused = await send(page, CREATE, { ...base, financeAccountId: g.unknown });
+      expect(refused.status, JSON.stringify(refused.json)).toBe(400);
+      expect(refused.json.code).toBe("failed_precondition");
+      expect(String(refused.json.message)).toContain("has no bank named yet — it is not one of the team's active accounts");
+      // Neither refusal stored a row: the dialog's expense is the team's only one.
+      expect(await storedRows(page, s.team)).toBe(1);
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Page, Request } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
@@ -34,14 +34,19 @@ import { API_URL } from "../env";
 //   move is ONE order_timeline_logs row, `from = selling`. The server's table (orderMoves, order_transition.go) gives
 //   `problem → completed` to the selling team only: the warehouse is refused ("only the selling team moves problem to
 //   completed").
-// - the order's action table (features/orders/rowActions.ts, #11): `problem` offers Resolve Dispute (to completed, not
-//   destructive: no confirm), Return Goods, Mark as Lost.
+// - the order's action table (features/orders/rowActions.ts, #11): `problem` offers Resolve Dispute (to completed), Return
+//   Goods, Mark as Lost. Since #262 (docs/technical/frontend/order_list_decision.md
+//   #jadikan-dikirim-and-selesaikan-order-confirm-first, its 🔄) Resolve Dispute asks first, in the main tone (not a
+//   destructive confirm).
 //
 // The WHEN — customer service works down Orders › Problem: the order's row (the list narrowed by its Order ID), its row
-// menu, Resolve Dispute. (The order page's own Resolve Dispute button is pressed by order_selling_wants_to_mark_problem's
-// `dispute can be resolved`.)
+// menu, Resolve Dispute, and the confirm: Batal once, then the item again and the yes. (The order page's own Resolve
+// Dispute button is pressed by order_selling_wants_to_mark_problem's `dispute can be resolved`.)
 //
 // How each then is read:
+// - `needs confirm in frontend` — Resolve Dispute opens a confirm titled Resolve Dispute: its sentence names the order's
+//   Order ID and the move Problem → Completed (order-move-confirm-from / -to); Batal closes it with NO OrderStatusChange
+//   sent and the order still a problem; only the yes sends the move.
 // - `status changed from problem to completed` — the order's own record says ORDER_STATUS_COMPLETED; on Orders it has
 //   left the Problem tab and stands on the Completed tab with the Completed badge (order-status-8).
 // - `resolve recorded in order timeline` — the order's page › Timeline: ONE "Order completed" row
@@ -171,24 +176,59 @@ async function openOrdersTab(page: Page, status: "problem" | "completed", ref: s
   await expect(page.getByTestId("orders-table").or(page.getByTestId("orders-empty")).first()).toBeVisible({ timeout: 15_000 });
 }
 
-// THE WHEN — Orders › Problem, the order's row menu, Resolve Dispute (no confirm: the order completes, and a completed
-// order can still be returned). Returns the OrderStatusChange the menu sent.
+// THE WHEN — Orders › Problem, the order's row menu, Resolve Dispute, then the confirm (#262): Batal once (nothing may be
+// sent), the item again, the yes. Returns the OrderStatusChange the yes sent and what the confirm showed before it.
 async function resolveDispute(page: Page, orderId: string, ref: string) {
   await openOrdersTab(page, "problem", ref);
   await expect(page.getByTestId(`order-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId(`order-actions-${orderId}`).click();
+  let early = 0;
+  const countMoves = (req: Request) => {
+    if (req.url().endsWith(`${RPC}/OrderStatusChange`)) early++;
+  };
+  page.on("request", countMoves);
+  const confirm = page.getByRole("alertdialog", { name: "Resolve Dispute" });
   const item = page.getByTestId(`order-resolveDispute-${orderId}`);
-  await expect(item).toBeVisible();
-  await expect.soft(item).toContainText("Resolve Dispute");
+  const press = async () => {
+    await page.getByTestId(`order-actions-${orderId}`).click();
+    await expect(item).toBeVisible();
+    await expect.soft(item).toContainText("Resolve Dispute");
+    await item.click();
+    await expect(confirm).toBeVisible();
+  };
+  const read = async (id: string) =>
+    ((await confirm.getByTestId(id).textContent({ timeout: 5_000 }).catch(() => null)) ?? "").trim();
+
+  // First press — the confirm, answered Batal.
+  await press();
+  const asked = {
+    message: await read("order-move-confirm-message"),
+    from: await read("order-move-confirm-from"),
+    to: await read("order-move-confirm-to"),
+    statusAfterBatal: "",
+    sentBeforeYes: 0,
+  };
+  await confirm.getByTestId("confirm-dismiss").click();
+  await expect(confirm).toBeHidden();
+  await page.waitForTimeout(500);
+  asked.statusAfterBatal = (await orderOf(page, orderId)).status ?? "";
+
+  // Second press — the yes.
+  await press();
+  page.off("request", countMoves);
+  asked.sentBeforeYes = early;
   const [answer] = await Promise.all([
     page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-    item.click(),
+    confirm.getByTestId("confirm-action").click(),
   ]);
   expect(answer.status(), await answer.text()).toBe(200);
   const body = (await answer.json()) as { results: MoveResult[] };
   expect(body.results[0]?.moved, `resolve #${orderId}: ${body.results[0]?.refusedReason}`).toBe(true);
+  await expect.soft(confirm).toBeHidden();
 
-  return JSON.parse(answer.request().postData() ?? "{}") as { orderIds?: string[]; to?: string };
+  return {
+    sent: JSON.parse(answer.request().postData() ?? "{}") as { orderIds?: string[]; to?: string },
+    asked,
+  };
 }
 
 // ── the ground ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -323,8 +363,8 @@ test.describe("selling:owner wants to resolve a dispute (status: problem · 1 or
     // GIVEN — problem: something went wrong on the platform, and the dispute is open.
     expect((await orderOf(page, orderId)).status).toBe("ORDER_STATUS_PROBLEM");
 
-    // WHEN — Orders › Problem, the row's menu, Resolve Dispute.
-    const sent = await resolveDispute(page, orderId, ref);
+    // WHEN — Orders › Problem, the row's menu, Resolve Dispute; the confirm (Batal once, then the yes).
+    const { sent, asked } = await resolveDispute(page, orderId, ref);
     expect.soft(sent.orderIds?.map(String)).toEqual([orderId]);
     expect.soft(sent.to).toBe("ORDER_STATUS_COMPLETED");
 
@@ -336,6 +376,14 @@ test.describe("selling:owner wants to resolve a dispute (status: problem · 1 or
       const row = page.getByTestId(`order-row-${orderId}`);
       await expect.soft(row).toBeVisible();
       await expect.soft(row.getByTestId("order-status-8")).toBeVisible();
+    });
+
+    await test.step("then: needs confirm in frontend", async () => {
+      expect.soft(asked.message, "the confirm names the order").toContain(ref);
+      expect.soft(asked.from, "the move's from badge").toBe("Problem");
+      expect.soft(asked.to, "the move's to badge").toBe("Completed");
+      expect.soft(asked.statusAfterBatal, "Batal moved nothing").toBe("ORDER_STATUS_PROBLEM");
+      expect.soft(asked.sentBeforeYes, "OrderStatusChange calls before the yes").toBe(0);
     });
 
     await test.step("then: resolve recorded in order timeline", async () => {

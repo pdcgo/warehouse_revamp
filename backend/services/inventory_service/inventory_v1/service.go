@@ -39,8 +39,8 @@ type Service struct {
 	// (the-restocks-warehouse-opens-its-label-photo). See restock_photo_linker.go in the composition root. Nil answers
 	// RestockReceiptPhoto Unimplemented.
 	photos ReceiptPhotoLinker
-	// Whether the account a restock names is one of the team's ACTIVE OPERATIONAL accounts — asked of
-	// financial_account_service in-process (a-restock-names-its-paying-account). See paying_accounts.go here and
+	// Whether the account a restock names is one of the team's ACTIVE accounts, never `unknown` — asked of
+	// financial_account_service in-process (a-restock-names-its-paying-account, any-active-account-pays). See paying_accounts.go here and
 	// restock_accounts.go in the composition root.
 	accounts PayingAccounts
 	// What inventory asks selling_service about orders, in-process: which order each `return` transaction put back on the
@@ -138,7 +138,7 @@ func NewService(
 		products = factsUnchecked{}
 	}
 
-	// A nil account seam counts every account as active and operational — a test raising its own restock has no
+	// A nil account seam counts every account as one of the team's active ones — a test raising its own restock has no
 	// financial_account_service; the composition root always wires the real one.
 	if accounts == nil {
 		accounts = accountsUnchecked{}

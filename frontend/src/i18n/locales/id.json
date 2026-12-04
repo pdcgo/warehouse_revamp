@@ -50,7 +50,8 @@
     "bundles": "Bundel",
     "ordersList": "Daftar",
     "orderDraftsShort": "Draf",
-    "foundStock": "Stok Ditemukan"
+    "foundStock": "Stok Ditemukan",
+    "apps": "Aplikasi"
   },
   "menu": {
     "theme": "Tema",
@@ -1362,6 +1363,9 @@
       "awb": "AWB",
       "orderId": "Order ID",
       "courier": "Kurir"
+    },
+    "moveConfirm": {
+      "one": "Order {{ref}} yang statusnya [[from]] akan diubah menjadi [[to]]."
     }
   },
   "orderDetail": {
@@ -1811,11 +1815,10 @@
       "addedLine": "Ditambahkan",
       "paymentAndParcel": "Pembayaran dan Paket",
       "financeAccount": "Dibayar dari",
-      "financeAccountHelp": "Rekening operasional tim yang membayar restok ini.",
-      "noOperationalAccount": "Belum ada akun operasional",
-      "accountNoneYet": "Belum ada akun — buat satu dan tandai sebagai operasional.",
-      "accountNoneOperational": "Belum ada akun yang ditandai operasional — tandai satu.",
-      "accountAskOwner": "Minta owner atau admin Anda menyiapkan akun operasional.",
+      "financeAccountHelp": "Rekening tim yang membayar restok ini.",
+      "noAccount": "Belum ada akun",
+      "accountNoneYet": "Belum ada akun — buat satu.",
+      "accountAskOwner": "Minta owner atau admin Anda menyiapkan akun.",
       "openAccounts": "Buka Akun Keuangan",
       "invoiceRef": "Order ID",
       "invoiceRefHelp": "Order ID dari toko tempat membeli — satu per restok.",
@@ -2278,7 +2281,7 @@
       "nav": {
         "label": "Bagian toko",
         "details": "Detail Toko",
-        "withdrawal": "Akun Penarikan",
+        "withdrawal": "Akun Toko",
         "access": "Akses",
         "activity": "Aktivitas"
       },
@@ -2336,13 +2339,19 @@
       }
     },
     "withdrawal": {
-      "title": "Akun Penarikan",
+      "title": "Akun Toko",
       "description": "Rekening tempat dana marketplace toko ini ditarik.",
-      "none": "Belum ada akun penarikan",
+      "none": "Belum ada akun toko",
       "noneHint": "Hubungkan toko ini ke rekening di Akun Keuangan — penarikan dananya dicatat ke sana.",
       "openAccount": "Buka Akun",
       "openAccounts": "Buka Akun Keuangan",
-      "closedNone": "Toko yang ditutup tidak bisa dihubungkan ke akun baru — buka lagi untuk menghubungkannya."
+      "closedNone": "Toko yang ditutup tidak bisa dihubungkan ke akun baru — buka lagi untuk menghubungkannya.",
+      "set": "Atur Akun Toko",
+      "link": "Hubungkan Akun",
+      "change": "Ganti Akun",
+      "dialogTitle": "Akun Toko {{shop}}",
+      "account": "Akun",
+      "noActiveAccount": "Tim ini belum punya akun aktif — buat satu di Akun Keuangan, lalu pilih di sini."
     },
     "status": {
       "label": "Status",
@@ -2366,7 +2375,7 @@
         "orders": "Pesanan baru, dan draf yang dikirim aplikasi luar",
         "picker": "Toko hilang dari pilihan toko di form pesanan",
         "drafts": "Draf yang menunggu tetap ada, tapi tidak bisa jadi pesanan sampai toko dibuka lagi",
-        "account": "Tidak bisa dihubungkan ke akun penarikan baru",
+        "account": "Tidak bisa dihubungkan ke akun toko baru",
         "edit": "Nama, kode dan deskripsinya dikunci"
       },
       "keepsTitle": "Yang tetap berjalan",
@@ -3552,9 +3561,6 @@
       "complete": "Semua barang sudah pas",
       "setPicked": "Tandai Sudah Diambil",
       "setPacked": "Tandai Selesai Dikemas"
-    },
-    "pending": {
-      "barcode": {}
     }
   },
   "batches": {
@@ -3899,8 +3905,8 @@
       "confirm": "Batalkan"
     },
     "paidFrom": "Dibayar dari",
-    "paidFromHelp": "Rekening operasional tim yang membayar biaya ini.",
-    "noOperational": "Tim ini belum punya rekening operasional, jadi biaya belum bisa dicatat. Admin menandainya di halaman akun.",
+    "paidFromHelp": "Rekening tim yang membayar biaya ini.",
+    "noAccountYet": "Tim ini belum punya rekening, jadi biaya belum bisa dicatat. Admin membuatnya di halaman akun.",
     "openAccounts": "Buka Akun Keuangan",
     "shopAdsHelp": "Toko tempat iklan ini berjalan — kosongkan bila iklan tidak untuk satu toko.",
     "shopOptional": "Toko (opsional)",
@@ -3957,7 +3963,7 @@
       "depositLine": "Dicatat sebagai modal (setoran) di riwayat rekening — sama dengan Setor Modal di halaman akun. Satu catatan, tampil di kedua halaman; tidak pernah dihitung sebagai pendapatan di laba.",
       "receivedInto": "Masuk ke",
       "takenFrom": "Diambil dari",
-      "receivedIntoHelp": "Rekening operasional tim yang menerima uang ini.",
+      "receivedIntoHelp": "Rekening tim yang menerima uang ini.",
       "capitalAccountHelp": "Rekening tim mana pun — seperti Setor / Tarik Modal di halaman akun.",
       "fromAccountPage": "Dicatat di halaman akun",
       "spending": "Biaya",
@@ -4610,7 +4616,6 @@
     "searchPlaceholder": "Cari nama, atas nama, atau nomor",
     "allTypes": "Semua",
     "archived": "Diarsipkan",
-    "operational": "Operasional",
     "neverChecked": "Belum pernah dicek",
     "accountNotSet": "Rekening belum ditentukan",
     "noStatement": "Tidak ada mutasi untuk dicek",
@@ -4676,7 +4681,6 @@
     "select": {
       "placeholder": "Pilih akun",
       "empty": "Tidak ada akun untuk dipilih",
-      "noOperational": "Belum ada akun operasional — minta admin menandainya",
       "unavailable": "Akun tidak tersedia"
     },
     "form": {
@@ -4751,8 +4755,6 @@
       "reconcile": "Cocokkan Saldo",
       "capital": "Setor / Tarik Modal",
       "edit": "Ubah",
-      "markOperational": "Tandai Operasional",
-      "unmarkOperational": "Hapus Tanda Operasional",
       "identify": "Tentukan Rekening",
       "archive": "Arsipkan",
       "archiveOnlyAtZero": "hanya saat nol",
@@ -4774,8 +4776,6 @@
       "movedIn": "Dipindahkan ke {{name}}",
       "restored": "{{name}} dipulihkan",
       "archived": "{{name}} diarsipkan",
-      "markedOperational": "{{name}} kini membayar operasional",
-      "unmarkedOperational": "{{name}} tidak lagi membayar operasional",
       "shopSet": "{{shop}} kini menarik ke {{name}}"
     },
     "shops": {
@@ -4813,7 +4813,6 @@
       "emptyHint": "Mutasi muncul di sini saat uang masuk atau keluar dari akun ini."
     },
     "allShops": "Semua toko",
-    "operationalOnly": "Hanya operasional",
     "sort": {
       "label": "Urutkan",
       "default": "Bawaan — aktif dulu, lalu nama",
@@ -4827,20 +4826,13 @@
       }
     },
     "links": {
-      "showAll": "Lihat semua yang terhubung ke akun ini",
-      "operationalHelp": "Ditandai operasional — restock dan biaya boleh dibayar dari akun ini."
+      "showAll": "Lihat semua yang terhubung ke akun ini"
     },
     "archivedView": {
       "open": "Arsip",
       "title": "Arsip Akun",
       "subtitle": "Akun yang ditutup saat saldonya nol. Pulihkan untuk memakainya lagi.",
       "back": "Akun Aktif"
-    },
-    "operationalDialog": {
-      "markTitle": "Tandai {{name}} sebagai Operasional",
-      "markMessage": "{{name}} akan bisa dipilih untuk membayar restock dan biaya.",
-      "unmarkTitle": "Hapus Tanda Operasional {{name}}",
-      "unmarkMessage": "{{name}} tidak lagi bisa dipilih untuk membayar restock dan biaya."
     },
     "emptyHint": "Tambahkan rekening bank, e-wallet, dan kas tim ini.",
     "rootTeam": {
@@ -6216,8 +6208,7 @@
       "attached": "Resi",
       "missing": "Tanpa resi",
       "attachedPages_one": "Resi · {{count}} halaman",
-      "attachedPages_other": "Resi · {{count}} halaman",
-      "reason": {}
+      "attachedPages_other": "Resi · {{count}} halaman"
     },
     "move": {
       "title": "Konfirmasi Pesanan",
@@ -6840,6 +6831,146 @@
       "waiting": "Menunggu",
       "partial": "Sebagian",
       "picked": "Diambil"
+    }
+  },
+  "markdown": {
+    "write": "Tulis",
+    "preview": "Pratinjau",
+    "previewEmpty": "Belum ada yang bisa dipratinjau — tulis dulu.",
+    "hint": "# judul · **tebal** · 1. langkah · [tautan](https://…)",
+    "taskDone": "Selesai",
+    "taskOpen": "Belum selesai"
+  },
+  "apps": {
+    "title": "Aplikasi",
+    "subtitleRoot": "Terbitkan aplikasi untuk tim — centang siapa yang melihatnya, lalu unggah versinya.",
+    "subtitleTeam": "Aplikasi dari tim Root untuk tim Anda, siap diunduh.",
+    "add": "Tambah Aplikasi",
+    "table": {
+      "app": "Aplikasi",
+      "showTo": "Tampil untuk",
+      "latest": "Versi terbaru",
+      "uploadedBy": "Diunggah oleh",
+      "actions": "Aksi"
+    },
+    "noVersion": "Belum ada versi",
+    "download": "Unduh",
+    "downloadFull": "Unduh versi terbaru",
+    "downloadFailed": "Filenya tidak bisa diunduh",
+    "history": {
+      "latest": "Terbaru",
+      "noNote": "Tanpa catatan",
+      "emptyTitle": "Belum ada versi",
+      "download": "Unduh",
+      "delete": "Hapus",
+      "deleteTitle": "Hapus Versi {{version}}",
+      "deleteMessage": "Versi {{version}} dari {{name}} dihapus, beserta filenya. Tidak ada yang bisa mengunduhnya lagi.",
+      "deleteLatest": "Ini versi terbaru — {{previous}} menjadi versi terbaru.",
+      "deleteOnly": "Ini satu-satunya versi — aplikasi tidak punya versi lagi, dan tim tidak melihatnya lagi.",
+      "deleted": "Versi {{version}} dihapus"
+    },
+    "menu": {
+      "upload": "Unggah Versi",
+      "edit": "Ubah",
+      "delete": "Hapus",
+      "label": "Aksi aplikasi"
+    },
+    "empty": {
+      "rootTitle": "Belum ada aplikasi",
+      "rootDescription": "Tambahkan aplikasi, centang tim yang melihatnya, lalu unggah versi pertamanya.",
+      "teamTitle": "Belum ada aplikasi untuk tim ini",
+      "teamDescription": "Aplikasi yang dibagikan tim Root untuk tim {{type}} akan tampil di sini untuk diunduh."
+    },
+    "form": {
+      "addTitle": "Tambah Aplikasi",
+      "editTitle": "Ubah Aplikasi",
+      "name": "Nama",
+      "namePlaceholder": "Contoh: San Warehouse Extension",
+      "description": "Deskripsi",
+      "showTo": "Tampilkan untuk",
+      "showToHelp": "Jenis tim yang melihat dan mengunduhnya — minimal satu.",
+      "create": "Tambah Aplikasi",
+      "save": "Simpan",
+      "readyCreate": "Siap ditambahkan",
+      "readySave": "Siap disimpan",
+      "missingName": "nama",
+      "missingShowTo": "tampilkan untuk",
+      "nameTaken": "Nama “{{name}}” sudah dipakai aplikasi lain.",
+      "created": "{{name}} ditambahkan",
+      "saved": "{{name}} disimpan",
+      "loadingUsage": "Memuat Cara pakai…",
+      "loadFailed": "Cara pakai tidak terbaca — {{reason}}. Tutup lalu buka lagi."
+    },
+    "upload": {
+      "title": "Unggah Versi",
+      "latest": "Versi terbaru {{version}}",
+      "none": "Belum ada versi",
+      "version": "Versi",
+      "versionPlaceholder": "Contoh: 1.3.0",
+      "note": "Catatan",
+      "notePlaceholder": "Contoh: Memperbaiki cetak label untuk nama produk yang panjang.",
+      "noteHelp": "Apa yang berubah di versi ini.",
+      "file": "File",
+      "pick": "Pilih File",
+      "replace": "Ganti File",
+      "fileHelp": "Satu file jenis apa pun, maks. 50 MB — .zip untuk ekstensi.",
+      "tooBig": "{{name}} berukuran {{size}} — batasnya 50 MB. Pilih file yang lebih kecil.",
+      "removeFile": "Lepas file",
+      "submit": "Unggah",
+      "uploading": "Mengunggah… {{percent}}%",
+      "ready": "Siap diunggah",
+      "missingVersion": "versi",
+      "missingFile": "file",
+      "versionTaken": "Versi {{version}} sudah ada di aplikasi ini.",
+      "fileRefused": "File yang diunggah tidak diterima — pilih lagi filenya lalu unggah sekali lagi.",
+      "uploaded": "{{name}} {{version}} diunggah",
+      "savedAs": "Diunduh sebagai {{file}}"
+    },
+    "detail": {
+      "open": "Detail",
+      "openFull": "Buka halaman aplikasi",
+      "back": "Kembali ke Aplikasi",
+      "backShort": "Aplikasi",
+      "latestTitle": "Versi Terbaru",
+      "noVersionHint": "Unggah versi pertamanya — tim baru melihat aplikasi ini setelah ada versi.",
+      "historyTitle": "Riwayat Versi",
+      "showTo": "Tampil untuk",
+      "actions": "Aksi aplikasi",
+      "notFoundTitle": "Aplikasi tidak ditemukan",
+      "notFoundDescription": "Aplikasi ini sudah dihapus, atau tidak dibagikan ke tim ini."
+    },
+    "icon": {
+      "label": "Ikon",
+      "help": "Gambar PNG, JPG, atau WebP persegi, maksimal 1 MB. Tanpa ikon, huruf pertama nama aplikasi tampil di kotak berwarna.",
+      "none": "Belum ada ikon — huruf pertamanya yang tampil",
+      "current": "Ikon aplikasi ini",
+      "pick": "Pilih",
+      "replace": "Ganti",
+      "remove": "Hapus",
+      "alt": "Ikon {{name}}",
+      "view": "Lihat ikon {{name}}",
+      "wrongType": "{{name}} bukan gambar PNG, JPG, atau WebP — pilih yang lain.",
+      "tooBig": "{{name}} berukuran {{size}} — ikon maksimal {{limit}}. Pilih gambar yang lebih kecil.",
+      "refused": "Ikon tidak diterima: {{reason}} — pilih gambar lain."
+    },
+    "usage": {
+      "label": "Cara pakai",
+      "title": "Cara Pakai",
+      "help": "Langkah yang diikuti tim, dalam teks berformat — tampil di halaman aplikasi.",
+      "placeholder": "Contoh:\n## Cara pasang\n1. Ekstrak file-nya\n2. Buka chrome://extensions lalu nyalakan **Mode pengembang**",
+      "descriptionHelp": "Satu kalimat pendek tentang gunanya — langkah-langkahnya di Cara pakai.",
+      "descriptionPlaceholder": "Contoh: Membaca pesanan marketplace langsung ke San Warehouse.",
+      "addTitle": "Belum ada panduan",
+      "addDescription": "Tulis langkah yang diikuti tim — mereka membacanya di sini sebelum dan sesudah mengunduh.",
+      "add": "Tulis Panduan"
+    },
+    "deleteApp": {
+      "title": "Hapus Aplikasi",
+      "message": "{{name}} dihapus beserta setiap versi dan filenya: {{versions}}.",
+      "messageNone": "{{name}} belum punya versi — hanya aplikasinya yang dihapus.",
+      "andMore": "dan {{count}} lainnya",
+      "confirm": "Hapus Aplikasi",
+      "deleted": "{{name}} dihapus"
     }
   }
 }

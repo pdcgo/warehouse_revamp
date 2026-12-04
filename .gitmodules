@@ -7,3 +7,9 @@
 [submodule "backend/pkgs/san_ops_pipeline"]
 	path = backend/pkgs/san_ops_pipeline
 	url = https://github.com/pdcgo/san_ops_pipeline.git
+[submodule "typescripts/packages/connectrpc-service-worker"]
+	path = typescripts/packages/connectrpc-service-worker
+	url = https://github.com/wargasipil/connectrpc-service-worker.git
+[submodule "backend/pkgs/san_remote"]
+	path = backend/pkgs/san_remote
+	url = https://github.com/wargasipil/san_remote.git

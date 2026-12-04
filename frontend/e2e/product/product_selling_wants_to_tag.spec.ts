@@ -27,7 +27,8 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 //
 // The ground, all the spec's own (root seeds through the API): a selling team S (owner, admin, CS), a warehouse W (staff)
 // holding four of S's products on its rack, and a selling team T (owner) whose code changes in beforeAll — two of its
-// products on W's rack, a third on no shelf. Every tag name carries SUFFIX: the products' tag list is app-wide.
+// products on W's rack, a third on no shelf. Every tag name carries SUFFIX: the products' tag list is app-wide. #235's
+// rows add an admin team A (its owner monitors S) and S's archived product.
 
 const PASSWORD = "e2e-product-tags-1";
 const OWNER = `e2eptown${SUFFIX}`;
@@ -35,6 +36,8 @@ const ADMIN = `e2eptadm${SUFFIX}`;
 const CS = `e2eptcs${SUFFIX}`;
 const STAFF = `e2eptstf${SUFFIX}`;
 const T_OWNER = `e2epttow${SUFFIX}`;
+// #235: an admin team's owner, monitoring S (read only).
+const MONITOR = `e2eptmon${SUFFIX}`;
 
 const RPC = "product.v1.ProductService";
 const SYSTEM = "PRODUCT_TAG_TYPE_SYSTEM";
@@ -47,10 +50,14 @@ const S_CODE = `UGS${SUFFIX}`;
 const W_CODE = `UGW${SUFFIX}`;
 const T_OLD = `UGT${SUFFIX}`;
 const T_NEW = `UGN${SUFFIX}`;
+const A_CODE = `UGA${SUFFIX}`;
 
-// S's products: one per writer test, the CS's, root's, and the list's four (W holds the list's four).
-const S_KEYS = ["own", "adm", "cs", "sys", "l3", "la", "lb", "ln"] as const;
+// S's products: one per writer test, the CS's, root's, the list's four (W holds the list's four), and #235's two live
+// rows (tagged from the row's ⋯; the tag-filtered list's).
+const S_KEYS = ["own", "adm", "cs", "sys", "l3", "la", "lb", "ln", "rt", "rf"] as const;
 const S_HELD = ["l3", "la", "lb", "ln"] as const;
+// #235's archived row — archived by root in beforeAll: off the catalogue, on the archive.
+const S_ARCHIVED = ["ra"] as const;
 // T's: t1 and t2 on W's rack, t3 on no shelf.
 const T_KEYS = ["t1", "t2", "t3"] as const;
 
@@ -79,6 +86,7 @@ const ground = {
   seller: "",
   warehouse: "",
   recode: "",
+  admin: "",
   p: {} as Record<string, Product>,
   tag: {} as Record<keyof typeof NAMES, string>,
   app: "",
@@ -215,6 +223,7 @@ test.describe("product tags", () => {
     ground.seller = await team(`E2E ProdTag Seller ${SUFFIX}`, S_CODE, "TEAM_TYPE_SELLING");
     ground.warehouse = await team(`E2E ProdTag WH ${SUFFIX}`, W_CODE, "TEAM_TYPE_WAREHOUSE");
     ground.recode = await team(`E2E ProdTag Recode ${SUFFIX}`, T_OLD, "TEAM_TYPE_SELLING");
+    ground.admin = await team(`E2E ProdTag Admin ${SUFFIX}`, A_CODE, "TEAM_TYPE_ADMIN");
 
     for (const [teamId, username, name, role] of [
       [ground.seller, OWNER, `Owner ProdTag ${SUFFIX}`, "ROLE_SELLING_OWNER"],
@@ -222,6 +231,7 @@ test.describe("product tags", () => {
       [ground.seller, CS, `CS ProdTag ${SUFFIX}`, "ROLE_SELLING_CS"],
       [ground.warehouse, STAFF, `Staff ProdTag ${SUFFIX}`, "ROLE_WAREHOUSE_STAFF"],
       [ground.recode, T_OWNER, `Recode Owner ProdTag ${SUFFIX}`, "ROLE_SELLING_OWNER"],
+      [ground.admin, MONITOR, `Monitor ProdTag ${SUFFIX}`, "ROLE_ADMIN_OWNER"],
     ] as const) {
       await api(page, "user.v1.UserService/CreateUser", { teamId, username, password: PASSWORD, name, role });
     }
@@ -241,8 +251,9 @@ test.describe("product tags", () => {
       });
       ground.p[key] = { id: String(made.product.id), productCode: made.product.productCode as string };
     };
-    for (const key of S_KEYS) await product(ground.seller, key);
+    for (const key of [...S_KEYS, ...S_ARCHIVED]) await product(ground.seller, key);
     for (const key of T_KEYS) await product(ground.recode, key);
+    for (const key of S_ARCHIVED) await api(page, `${RPC}/ProductArchive`, { teamId: ground.seller, productId: ground.p[key]!.id });
 
     // A team's products onto W's rack: one restock, accepted whole onto the rack — W then holds them on a shelf.
     const hold = async (teamId: string, keys: readonly string[], tag: string) => {
@@ -813,6 +824,287 @@ test.describe("product tags", () => {
         "already_exists",
       );
       await root.close();
+    });
+  });
+
+  // #235 (docs/technical/frontend/context_decision.md#ubah-tag-is-in-every-tagged-lists-row-menu, owner "A",
+  // 2026-12-02): the selling team's product list — its catalogue and its archive — offers *Ubah Tag* in the row's ⋯ with
+  // the menu's other edits: a live product after Ubah Kunci, before Arsipkan; an archived one after Keluarkan dari Arsip,
+  // before Hapus — desktop and phone, to whoever may tag the product (its writers in the owning team: the selling Owner
+  // and Admin, Root, the Administrator; never the team's CS, never a monitor). It opens the product page's Tag box,
+  // compact (no hint, no Kelola tag produk), in the shared row-tag popup titled *Tag · <code>* (×, Selesai; Esc closes it;
+  // the focus goes back to the ⋯; a click in it never opens the product). A put-on or a take-off changes the row's chips
+  // in place, then the list re-reads — a tag-filtered list drops the row, its popup with it. The warehouse's stock list
+  // (a warehouse's /inventory and Products, root's Inventory) offers none — its ⋯ stays Sesuaikan · Pindahkan (settled in
+  // chat, 2026-12-02).
+  test.describe("Ubah Tag from the product lists' row menu (#235)", () => {
+    const onProducts = /\/products(\?[^/]*)?$/;
+    const onArchive = /\/products\/archived(\?[^/]*)?$/;
+
+    // The menu's items — a desktop menu's menuitems, a phone sheet's buttons — in order, by test id.
+    const menuItems = (menu: Locator) =>
+      menu
+        .locator('[role="menuitem"], button[data-testid]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid") ?? ""));
+
+    // A row whose reader may not tag: its ⋯ (where it draws one) opens without Ubah Tag, and nothing on the page offers it.
+    async function noEditTags(page: Page, code: string) {
+      const dots = page.getByTestId(`product-row-${code}`).getByTestId(`product-actions-${code}`);
+      if ((await dots.count()) > 0) {
+        await dots.click();
+        const menu = page.getByTestId(`product-row-menu-${code}`);
+        await expect(menu).toBeVisible();
+        const items = await menuItems(menu);
+        expect(items.length, JSON.stringify(items)).toBeGreaterThan(0);
+        expect(items, JSON.stringify(items)).not.toContain(`edit-tags-${code}`);
+        await page.keyboard.press("Escape");
+        await expect(menu).toBeHidden();
+      }
+      await expect(page.locator('[data-testid^="edit-tags-"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid^="product-list-tag-popup-"]')).toHaveCount(0);
+    }
+
+    test("the selling owner: ⋯ → Ubah Tag on a live product opens 'Tag · <code>'; a tag taken off and one made show in the row at once and on the product page; Selesai, Esc and × close it and the product never opens", async ({
+      page,
+    }) => {
+      const p = ground.p.rt!;
+      const code = p.productCode;
+      const oldName = tagName("Baris Lama");
+      const newName = tagName("Baris Baru");
+
+      // The product carries one tag; the list is read in Indonesian (set after the sign-in).
+      await as(page, OWNER, PASSWORD, ground.seller);
+      const oldId = String((await api(page, `${RPC}/ProductTagCreate`, { teamId: ground.seller, name: oldName })).tag.id);
+      await api(page, `${RPC}/ProductTagAdd`, { teamId: ground.seller, productId: p.id, tagId: oldId });
+      await page.evaluate(() => window.localStorage.setItem("warehouse.lang", "id"));
+      await page.goto(`/products?q=${encodeURIComponent(code)}`);
+      await expect(page.locator("html")).toHaveAttribute("lang", "id");
+      const row = page.getByTestId(`product-row-${code}`);
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      const cell = row.getByTestId(`product-tags-cell-${code}`);
+      await expect(cell.getByTestId(`product-row-tags-${code}-${oldId}`)).toHaveText(oldName);
+
+      // The row's ⋯: Ubah · Ubah Kunci · Ubah Tag, then Arsipkan.
+      const dots = row.getByTestId(`product-actions-${code}`);
+      await dots.click();
+      const menu = page.getByTestId(`product-row-menu-${code}`);
+      const item = menu.getByTestId(`edit-tags-${code}`);
+      await expect(item).toHaveText("Ubah Tag");
+      expect(await menuItems(menu)).toEqual([`edit-${code}`, `edit-lock-${code}`, `edit-tags-${code}`, `archive-${code}`]);
+
+      // The dialog: titled with the row's code, the product page's Tag box without its hint or Kelola tag produk.
+      await item.click();
+      const popup = page.getByTestId(`product-list-tag-popup-${code}`);
+      await expect(popup).toBeVisible();
+      await expect(popup.getByText(`Tag · ${code}`, { exact: true })).toBeVisible();
+      await expect(popup.getByTestId("product-tags-box")).toBeVisible();
+      await expect(popup.getByTestId("product-tags-hint")).toHaveCount(0);
+      await expect(page.getByTestId("product-tag-manage")).toHaveCount(0);
+      await expect(page).toHaveURL(onProducts);
+
+      // × takes the old tag off; a new name typed is made and put on — the row's chip follows while the dialog is open.
+      await popup.getByTestId(`product-tag-${oldId}-remove`).click();
+      await expect(popup.getByTestId(`product-tag-${oldId}`)).toHaveCount(0);
+      await expect(cell.getByTestId(`product-row-tags-${code}-${oldId}`)).toHaveCount(0);
+      await typeTag(popup, newName);
+      await page.getByTestId("product-tag-add-create-custom").click();
+      await expect(popup.getByTestId("product-tags")).toContainText(newName);
+      const made = await tagCalled(page, ground.seller, newName);
+      expect(made.type).toBe(CUSTOM);
+      await expect(popup.getByTestId(`product-tag-${made.id}`)).toHaveText(newName);
+      await expect(cell.getByTestId(`product-row-tags-${code}-${made.id}`)).toHaveText(newName);
+
+      // Selesai closes it, the focus back on the row's ⋯; the row keeps the new chip after the list's re-read.
+      const done = popup.getByTestId(`product-list-tag-done-${code}`);
+      await expect(done).toHaveText("Selesai");
+      await done.click();
+      await expect(popup).toHaveCount(0);
+      await expect(dots).toBeFocused();
+      await expect(cell.getByTestId(`product-row-tags-${code}-${made.id}`)).toHaveText(newName);
+      await expect(cell.getByTestId(`product-row-tags-${code}-${oldId}`)).toHaveCount(0);
+
+      // Esc and × close it too, the focus back on the ⋯ each time.
+      for (const how of ["Esc", "×"]) {
+        await dots.click();
+        await menu.getByTestId(`edit-tags-${code}`).click();
+        await expect(popup).toBeVisible();
+        if (how === "Esc") await page.keyboard.press("Escape");
+        else await popup.getByTestId(`product-list-tag-close-${code}`).click();
+        await expect(popup, `closed by ${how}`).toHaveCount(0);
+        await expect(dots, `the focus after ${how}`).toBeFocused();
+      }
+
+      // Nothing of it opened the product.
+      await expect(page).toHaveURL(onProducts);
+      await expect(page.getByTestId("product-detail-page")).toHaveCount(0);
+      expect(ids(await tagsOn(page, ground.seller, p.id))).toEqual([made.id]);
+
+      // The product's page shows the new tag, the old one gone.
+      const card = await tagCard(page, p.id);
+      await expect(card.getByTestId(`product-tag-${made.id}`)).toHaveText(newName);
+      await expect(card.getByTestId(`product-tag-${oldId}`)).toHaveCount(0);
+    });
+
+    test("an archived product's ⋯ carries Edit Tags after Restore, before Delete — on a desktop and on a phone; a tag put on shows in the row and on its page, and comes off from the phone's sheet", async ({
+      page,
+    }) => {
+      const p = ground.p.ra!;
+      const code = p.productCode;
+      const name = tagName("Arsip Baris");
+
+      await as(page, OWNER, PASSWORD, ground.seller);
+      const tagId = String((await api(page, `${RPC}/ProductTagCreate`, { teamId: ground.seller, name })).tag.id);
+      expect(Boolean((await api(page, `${RPC}/ProductDetail`, { teamId: ground.seller, productId: p.id })).product.archived)).toBe(true);
+
+      // The archive's row: its ⋯ — Restore, Edit Tags, then Delete.
+      await page.goto(`/products/archived?q=${encodeURIComponent(code)}`);
+      await expect(page.getByTestId("products-archive-page")).toBeVisible();
+      const row = page.getByTestId(`product-row-${code}`);
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      const dots = row.getByTestId(`product-actions-${code}`);
+      await dots.click();
+      const menu = page.getByTestId(`product-row-menu-${code}`);
+      await expect(menu.getByTestId(`edit-tags-${code}`)).toHaveText("Edit Tags");
+      expect(await menuItems(menu)).toEqual([`restore-${code}`, `edit-tags-${code}`, `delete-${code}`]);
+
+      // An existing tag picked from the add box goes on — in the row at once, and on the product.
+      await menu.getByTestId(`edit-tags-${code}`).click();
+      const popup = page.getByTestId(`product-list-tag-popup-${code}`);
+      await expect(popup.getByText(`Tags · ${code}`, { exact: true })).toBeVisible();
+      await typeTag(popup, `Arsip Baris ${SUFFIX}`);
+      await page.getByTestId(`product-tag-add-option-${tagId}`).click();
+      await expect(popup.getByTestId(`product-tag-${tagId}`)).toHaveText(name);
+      await expect(row.getByTestId(`product-row-tags-${code}-${tagId}`)).toHaveText(name);
+      await popup.getByTestId(`product-list-tag-done-${code}`).click();
+      await expect(popup).toHaveCount(0);
+      await expect(dots).toBeFocused();
+      await expect(page).toHaveURL(onArchive);
+      expect(ids(await tagsOn(page, ground.seller, p.id))).toEqual([tagId]);
+
+      // Its own page — still archived — shows the tag.
+      const card = await tagCard(page, p.id);
+      await expect(page.getByTestId("product-detail-archived").first()).toBeVisible();
+      await expect(card.getByTestId(`product-tag-${tagId}`)).toHaveText(name);
+
+      // On a 390 px phone: the block's ⋯ opens the same items as a sheet; Edit Tags there opens the box as a bottom sheet,
+      // whose × takes the tag off — the block's chip goes at once.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/products/archived?q=${encodeURIComponent(code)}`);
+      const block = page.getByTestId("products-table").locator(`:scope > [data-testid="product-row-${code}"]`);
+      await expect(block).toBeVisible({ timeout: 15_000 });
+      await expect(block.getByTestId(`product-row-tags-${code}-${tagId}`)).toHaveText(name);
+      await block.getByTestId(`product-actions-${code}`).click();
+      const sheet = page.getByTestId(`product-row-menu-${code}`);
+      await expect(sheet.getByTestId(`edit-tags-${code}`)).toBeVisible();
+      expect(await menuItems(sheet)).toEqual([`restore-${code}`, `edit-tags-${code}`, `delete-${code}`]);
+      await sheet.getByTestId(`edit-tags-${code}`).click();
+      await expect(popup).toBeVisible();
+      await expect(popup.getByText(`Tags · ${code}`, { exact: true })).toBeVisible();
+      await popup.getByTestId(`product-tag-${tagId}-remove`).click();
+      await expect(popup.getByTestId(`product-tag-${tagId}`)).toHaveCount(0);
+      await expect(block.getByTestId(`product-row-tags-${code}-${tagId}`)).toHaveCount(0);
+      await popup.getByTestId(`product-list-tag-done-${code}`).click();
+      await expect(popup).toHaveCount(0);
+      await expect(page).toHaveURL(onArchive);
+      expect(await tagsOn(page, ground.seller, p.id)).toEqual([]);
+    });
+
+    test("a selling CS and a monitor are offered no Ubah Tag — not on a catalogue row's ⋯, not on an archived row's", async ({ page }) => {
+      const live = ground.p.cs!.productCode;
+      const archived = ground.p.ra!.productCode;
+
+      // Each on a tab of its own: the CS, then an admin team's owner monitoring S.
+      for (const [who, user] of [
+        ["the CS", CS],
+        ["a monitor", MONITOR],
+      ] as const) {
+        await test.step(`regression: ${who} — the row reads its tag, and its ⋯ (where drawn) has no Edit Tags`, async () => {
+          const on = user === CS ? page : await pageAs(page.context().browser()!, user, PASSWORD, ground.seller);
+          if (user === CS) await as(on, user, PASSWORD, ground.seller);
+          await on.goto(`/products?q=${encodeURIComponent(live)}`);
+          const row = on.getByTestId(`product-row-${live}`);
+          await expect(row).toBeVisible({ timeout: 15_000 });
+          await expect(row.getByTestId(`product-row-tags-${live}-${ground.tag.read}`)).toHaveText(NAMES.read);
+          await noEditTags(on, live);
+
+          await on.goto(`/products/archived?q=${encodeURIComponent(archived)}`);
+          await expect(on.getByTestId("products-archive-page")).toBeVisible();
+          await expect(on.getByTestId(`product-row-${archived}`)).toBeVisible({ timeout: 15_000 });
+          await noEditTags(on, archived);
+          if (on !== page) await on.close();
+        });
+      }
+    });
+
+    test("the warehouse's stock list offers no Ubah Tag to anyone — its ⋯ stays Sesuaikan · Pindahkan on a warehouse's /inventory and Products, and on root's Inventory", async ({
+      page,
+    }) => {
+      const code = ground.p.l3!.productCode;
+      const { a } = ground.tag;
+
+      // The row reads its tag; its ⋯ holds exactly Adjust and Move (named `words`), and nothing offers Edit Tags.
+      async function stockMenu(on: Page, url: string, words: [string, string]) {
+        await on.goto(url);
+        const row = on.getByTestId(`stock-row-${code}`);
+        await expect(row).toBeVisible({ timeout: 15_000 });
+        await expect(row.getByTestId(`stock-tags-${code}-${a}`)).toHaveText(NAMES.a);
+        await row.getByTestId(`row-actions-${code}`).click();
+        const menu = on.getByTestId(`stock-row-menu-${code}`);
+        await expect(menu).toBeVisible();
+        expect(await menuItems(menu)).toEqual([`adjust-${code}`, `move-${code}`]);
+        await expect(menu.getByTestId(`adjust-${code}`)).toHaveText(words[0]);
+        await expect(menu.getByTestId(`move-${code}`)).toHaveText(words[1]);
+        await expect(on.locator('[data-testid^="edit-tags-"]')).toHaveCount(0);
+        await on.keyboard.press("Escape");
+        await expect(menu).toBeHidden();
+        await expect(on.locator('[data-testid^="product-list-tag-popup-"]')).toHaveCount(0);
+      }
+
+      // The holding warehouse's staff, in Indonesian: /inventory (its own building), then its Products.
+      await as(page, STAFF, PASSWORD, ground.warehouse);
+      await page.evaluate(() => window.localStorage.setItem("warehouse.lang", "id"));
+      await stockMenu(page, "/inventory", ["Sesuaikan", "Pindahkan"]);
+      await expect(page.getByTestId("inventory-page")).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("lang", "id");
+      await stockMenu(page, "/products", ["Sesuaikan", "Pindahkan"]);
+      await expect(page.getByTestId("warehouse-products-page")).toBeVisible();
+
+      // Root, from the root team's Inventory (the building picked in the address).
+      const root = await pageAs(page.context().browser()!, ROOT_USERNAME, ROOT_PASSWORD, "1");
+      await stockMenu(root, `/inventory?warehouse=${ground.warehouse}`, ["Adjust", "Move"]);
+      await expect(root.getByTestId("inventory-page")).toBeVisible();
+      await root.close();
+    });
+
+    test("a Tag-filtered product list (?tag=): the filtered tag taken off in the row's popup drops the row, and the popup goes with it", async ({
+      page,
+    }) => {
+      const p = ground.p.rf!;
+      const code = p.productCode;
+      const name = tagName("Saring Baris");
+
+      await as(page, OWNER, PASSWORD, ground.seller);
+      const tagId = String((await api(page, `${RPC}/ProductTagCreate`, { teamId: ground.seller, name })).tag.id);
+      await api(page, `${RPC}/ProductTagAdd`, { teamId: ground.seller, productId: p.id, tagId });
+
+      // The list filtered by that tag: the one product.
+      await page.goto(`/products?tag=${tagId}`);
+      const row = page.getByTestId(`product-row-${code}`);
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await expect(sellerRows(page)).toHaveCount(1);
+
+      await row.getByTestId(`product-actions-${code}`).click();
+      await page.getByTestId(`product-row-menu-${code}`).getByTestId(`edit-tags-${code}`).click();
+      const popup = page.getByTestId(`product-list-tag-popup-${code}`);
+      await expect(popup.getByTestId(`product-tag-${tagId}`)).toHaveText(name);
+
+      // × on the filtered tag: the row no longer carries it and leaves at the re-read — the popup with it.
+      await popup.getByTestId(`product-tag-${tagId}-remove`).click();
+      await expect(row).toHaveCount(0);
+      await expect(popup).toHaveCount(0);
+      await expect(sellerRows(page)).toHaveCount(0);
+      await expect.poll(() => tagParam(page)).toEqual([tagId]);
+      expect(await tagsOn(page, ground.seller, p.id)).toEqual([]);
     });
   });
 });

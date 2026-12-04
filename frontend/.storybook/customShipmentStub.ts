@@ -13,7 +13,7 @@
 //                                                    0); a WAREHOUSE payer's cost is its own. A cost edit's trail row
 //                                                    reaches it with its description empty.
 //   the-courier-is-paid-by-the-team-or-by-the-warehouse  *Kami bayar* names one of the team's ACTIVE accounts (any,
-//                                                    operational or not — activeAccountRefusal); *Gudang bayar* names
+//                                                    never `unknown` — activeAccountRefusal); *Gudang bayar* names
 //                                                    neither and types its cost at the handover (required, 0 allowed),
 //                                                    refused when the team pays.
 //   a-custom-shipment-is-cancelled-only-while-requested  Cancel from requested only; a sample's units go back on the

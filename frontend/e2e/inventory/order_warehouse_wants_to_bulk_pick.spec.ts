@@ -12,7 +12,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // Checks doc 61 (e2e) as warehouse:owner only — an e2e given runs as its ONE role (e2e-tests-one-role); who else may act
 // is proven by the Go acceptance tests. Its test also reads doc 62's then (order stays processed).
 // Removed: warehouse:admin / warehouse:staff of doc 61; doc 63 `(… grouped by order)` (frontend ✅) — proven by
-// frontend/src/pages/bulk-pick/stories/ByOrder.stories.tsx › EachOrderHasItsProductsAndRacks.
+// frontend/src/pages/warehouse-order-pick/stories/Products.stories.tsx › ByAwb (the retired bulk pick page's
+// ByOrder story went with it, #238).
 // Seed words: Selling 1 = the E2E "Obp Seller" team · Warehouse 1 = the E2E "Obp Warehouse" team · Shop 1 = the E2E
 // "Obp Shop" · the case names no product or rack (P / Q and racks A, B, C are this file's own).
 //
@@ -21,8 +22,13 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   and takes the goods ("All Goods Taken From Placement"), then checks each parcel on its order's page and sets Packed.
 // - docs/technical/frontend/warehouse_order_list_decision.md — the-bulk-pick-list-prototype-is-accepted: Daftar Ambil
 //   (Pick List) on the Dikonfirmasi tab's bulk bar opens the ticked orders' pick list; Per Produk (first) gives each
-//   product's total and each rack's quantity, Per Pesanan each order's products with the racks ITS take used; no status
-//   moves — the orders stay Dikonfirmasi, each parcel is still scanned on its own pick page.
+//   product's total and each rack's quantity, Per Pesanan each order's products with the racks ITS take used — 🔄 folded
+//   into ONE pick page (docs/technical/frontend/warehouse_order_pick_decision.md, the-pick-page-takes-any-number-of-orders,
+//   #238): /warehouse-orders/pick?ids=… (`pick-order-page`), its view switch Produk (`pick-view-product`, first) | Per
+//   AWB (`pick-view-awb`); a product card `pick-line-<p>` (data-total, its count `pick-scan-line-<p>` *0 / N*, *for N
+//   orders*, a pill per rack `pick-shelf-<p>-<rack>`). The page moves an order only by its box and Mark N Orders Packed
+//   (checked-orders-are-marked-picked) — opening and reading it moves nothing; the old page's *the orders stay
+//   Confirmed* note went with it.
 // - docs/business/inventory/context_decision.md — an-order-takes-from-the-lowest-shelf-first: an order's take lowers the
 //   shelf holding the FEWEST of the product first, so which racks each order's take drew from is known from the ground.
 //
@@ -36,15 +42,16 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // take's units, not the 2 the shelf holds). The orders' refs share a stem, so the list's search narrows to them.
 //
 // The WHEN — the owner opens the bulk pick list: Orders › Dikonfirmasi, the three orders ticked (narrowed by their ref),
-// the bulk bar's Pick List (Daftar Ambil); (… grouped by product) reads the view it opens on, Per Produk.
+// the bulk bar's Pick List (Daftar Ambil) — the one pick page; (… grouped by product) reads the view it opens on, Produk.
 //
 // How each then is read:
-// - `each product shown with total quantity and its racks` — Per Produk is the open view and lists exactly the two
-//   products; each row's total is the sum over the ticked orders (P 4, Q 1) and its racks are exactly the racks the
-//   takes drew from, each with the units to take there (P: A ×1, B ×3; Q: C ×1), nothing left unrecorded; P is for
-//   3 orders, Q for 1.
-// - `order stays processed` — no status change is sent while the page is used, every order's own record still says
-//   ORDER_STATUS_PROCESSED, and on Orders each still stands on the Dikonfirmasi tab.
+// - `each product shown with total quantity and its racks` — Produk is the open view and lists exactly the two
+//   products; each card's total is the sum over the ticked orders (P 4, Q 1 — the summary's Total 5) and its racks are
+//   exactly the racks the takes drew from, each with the units to take there (P: A ×1, B ×3; Q: C ×1), nothing left
+//   unrecorded (Tanpa rak 0); P is for 3 orders, Q for 1.
+// - `order stays processed` — no status change is sent while the page is used, nothing is ticked and Mark Packed is
+//   off, every order's own record still says ORDER_STATUS_PROCESSED, and on Orders each still stands on the Dikonfirmasi
+//   tab.
 test.describe("warehouse:owner wants to pick goods for many orders", () => {
   test.describe.configure({ timeout: 180_000 });
 
@@ -112,7 +119,7 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
     await expect(page.getByTestId("pick-queue-table")).toBeVisible();
   }
 
-  // THE WHEN — the three orders ticked on Dikonfirmasi, the bulk bar's Pick List (Daftar Ambil).
+  // THE WHEN — the three orders ticked on Dikonfirmasi, the bulk bar's Pick List (Daftar Ambil): the one pick page.
   async function openBulkPick(page: Page) {
     const ids = ground.orders;
     await openConfirmedTab(page);
@@ -120,8 +127,8 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
     for (const id of ids) await page.getByTestId(`pick-queue-select-${id}`).click();
     await expect(page.getByTestId("pick-queue-bulk-count")).toContainText(`${ids.length} selected`);
     await page.getByTestId("pick-queue-bulk-pick-list").click();
-    await expect(page).toHaveURL(/\/warehouse-orders\/bulk-pick\?/);
-    await expect(page.getByTestId("bulk-pick-page")).toBeVisible();
+    await expect(page).toHaveURL(/\/warehouse-orders\/pick\?/);
+    await expect(page.getByTestId("pick-order-page")).toBeVisible({ timeout: 15_000 });
     // The page's one address names exactly the ticked orders.
     const asked = (new URL(page.url()).searchParams.get("ids") ?? "").split(",").filter(Boolean);
     expect([...asked].sort()).toEqual([...ids].sort());
@@ -129,14 +136,15 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
 
   type Rack = { id: string; code: string; quantity: number };
 
-  // A RackLine's racks: exactly these, each with its own quantity, and nothing said unrecorded (the prefix also takes
-  // the line's `-unrecorded` mark, so an exact count proves there is none).
-  async function expectRacks(page: Page, testId: string, racks: Rack[], what: string) {
-    const line = page.getByTestId(testId);
-    await expect.soft(line.locator(`[data-testid^='${testId}-']`), `${what}: its racks, no more`).toHaveCount(racks.length);
-    await expect.soft(page.getByTestId(`${testId}-unrecorded`), `${what}: nothing unrecorded`).toHaveCount(0);
+  // A product card's racks (RackStack): exactly these pills, each with its own quantity, and no *no recorded rack* pill
+  // (`pick-line-noshelf-<p>`) — the pills share the prefix `pick-shelf-<p>-`, so an exact count proves there is no other.
+  async function expectRacks(page: Page, productId: string, racks: Rack[], what: string) {
+    const card = page.getByTestId(`pick-line-${productId}`);
+    const prefix = `pick-shelf-${productId}`;
+    await expect.soft(card.locator(`[data-testid^='${prefix}-']`), `${what}: its racks, no more`).toHaveCount(racks.length);
+    await expect.soft(page.getByTestId(`pick-line-noshelf-${productId}`), `${what}: nothing unrecorded`).toHaveCount(0);
     for (const rack of racks) {
-      const cell = page.getByTestId(`${testId}-${rack.id}`);
+      const cell = page.getByTestId(`${prefix}-${rack.id}`);
       await expect.soft(cell, `${what}: rack ${rack.code}`).toHaveAttribute("data-rack-code", rack.code);
       await expect.soft(cell, `${what}: rack ${rack.code}'s quantity`).toHaveAttribute("data-quantity", String(rack.quantity));
       await expect.soft(cell, `${what}: rack ${rack.code} as read`).toContainText(rack.code);
@@ -299,40 +307,54 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
     for (const id of ids) expect(await statusOf(page, ground.warehouse, id)).toBe("ORDER_STATUS_PROCESSED");
     const sent = countMoves(page);
 
-    // WHEN — Orders › Dikonfirmasi, the three orders ticked, Pick List: it opens on Per Produk.
+    // WHEN — Orders › Dikonfirmasi, the three orders ticked, Pick List: the pick page opens on Produk.
     await openBulkPick(page);
 
     await test.step("then: each product shown with total quantity and its racks", async () => {
-      await expect.soft(page.getByTestId("bulk-pick-view-product")).toHaveAttribute("aria-selected", "true");
-      const list = page.getByTestId("bulk-pick-by-product");
+      await expect.soft(page.getByTestId("pick-view-product")).toHaveAttribute("data-state", "checked");
+      const list = page.getByTestId("pick-list-table");
       await expect(list).toBeVisible();
-      await expect.soft(list.locator("[data-total]"), "one row per product, no more").toHaveCount(2);
+      await expect.soft(list, "the Produk view").toHaveAttribute("data-layout", "products");
+      await expect.soft(list.locator("[data-total]"), "one card per product, no more").toHaveCount(2);
+      await expect.soft(page.getByTestId("pick-summary-total"), "every unit to take: 4 + 1").toHaveText("5");
+      await expect.soft(page.getByTestId("pick-summary-unplaced"), "no unit without a rack").toHaveText("0");
 
-      const rowP = page.getByTestId(`bulk-pick-product-${p}`);
+      const rowP = page.getByTestId(`pick-line-${p}`);
       await expect.soft(rowP).toContainText(`E2E ${SKU_P}`);
       await expect.soft(rowP, "P's total: 2 + 1 + 1").toHaveAttribute("data-total", "4");
-      await expect.soft(page.getByTestId(`bulk-pick-product-total-${p}`)).toHaveText("4");
+      await expect.soft(page.getByTestId(`pick-scan-line-${p}`), "P's count: none taken of 4").toHaveText("0 / 4");
       await expectRacks(
         page,
-        `bulk-pick-product-rack-${p}`,
+        p,
         [
           { id: ground.racks.a, code: RACK_A, quantity: ON_A },
           { id: ground.racks.b, code: RACK_B, quantity: ON_B },
         ],
         "P",
       );
-      await expect.soft(page.getByTestId(`bulk-pick-product-orders-${p}`)).toContainText("3 orders");
+      await expect.soft(rowP).toContainText("for 3 orders");
 
-      const rowQ = page.getByTestId(`bulk-pick-product-${q}`);
+      const rowQ = page.getByTestId(`pick-line-${q}`);
       await expect.soft(rowQ).toContainText(`E2E ${SKU_Q}`);
       await expect.soft(rowQ, "Q's total: one order's 1").toHaveAttribute("data-total", "1");
-      await expect.soft(page.getByTestId(`bulk-pick-product-total-${q}`)).toHaveText("1");
-      await expectRacks(page, `bulk-pick-product-rack-${q}`, [{ id: ground.racks.c, code: RACK_C, quantity: 1 }], "Q");
-      await expect.soft(page.getByTestId(`bulk-pick-product-orders-${q}`)).toContainText("1 order");
+      await expect.soft(page.getByTestId(`pick-scan-line-${q}`), "Q's count: none taken of 1").toHaveText("0 / 1");
+      await expectRacks(page, q, [{ id: ground.racks.c, code: RACK_C, quantity: 1 }], "Q");
+      await expect.soft(rowQ).toContainText("for 1 order");
     });
 
     await test.step("then: order stays processed", async () => {
-      await expect.soft(page.getByTestId("bulk-pick-stays-note")).toBeVisible();
+      // The retired bulk pick page said so in a note (`bulk-pick-stays-note`); the one pick page has none — it moves an
+      // order only by its box and Mark N Orders Packed (checked-orders-are-marked-picked). Opened and read: no box is
+      // ticked, the button is off.
+      test.info().annotations.push({
+        type: "seen while testing (#238)",
+        description: "the pick page has no 'the orders stay Confirmed' note (bulkPick.staysNote unused) — the page moves ticked orders now",
+      });
+      for (const id of ids) {
+        await expect.soft(page.getByTestId(`pick-order-row-${id}`), `#${id} on the page's orders`).toBeVisible();
+        await expect.soft(page.getByTestId(`pick-order-check-${id}`), `#${id} not ticked`).toHaveAttribute("data-state", "unchecked");
+      }
+      await expect.soft(page.getByTestId("pick-order-set-packed"), "nothing ticked, nothing to mark").toBeDisabled();
       expect.soft(sent.n, "no status change sent").toBe(0);
       for (const id of ids) expect.soft(await statusOf(page, ground.warehouse, id), `#${id}`).toBe("ORDER_STATUS_PROCESSED");
       await openConfirmedTab(page);

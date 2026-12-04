@@ -32,7 +32,7 @@ const Routed = routedPage(
     { path: "/inventories/batches", element: <BatchesPage /> },
     { path: "/inventories/batches/:batchId", element: <LocationProbe /> },
     { path: "/inventories/restock/:requestId", element: <Text data-testid="at-restock-detail">at-restock-detail</Text> },
-    { path: "/warehouse-orders/:orderId", element: <AtWarehouseOrder /> },
+    { path: "/warehouse-orders/:orderId/detail", element: <AtWarehouseOrder /> },
   ],
   "/inventories/batches",
 );
@@ -279,7 +279,7 @@ export const OpensItsSource: Story = {
 };
 
 // A RETURN'S BATCH OPENS ITS ORDER (a-returns-batch-opens-its-order) — *Return · order #106* opens that order's
-// warehouse page, /warehouse-orders/106 (where the return was accepted), not the batch, carrying the list it was opened
+// warehouse page, /warehouse-orders/106/detail (where the return was accepted), not the batch, carrying the list it was opened
 // from — filter and all — so Back returns to it.
 export const OpensAReturnsOrder: Story = {
   name: "Opens a return's order",

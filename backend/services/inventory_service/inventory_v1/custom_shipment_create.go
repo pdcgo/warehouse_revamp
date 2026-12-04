@@ -28,8 +28,8 @@ import (
 //     restock queue and the second sees the first. One parcel goes to one supplier (the-custom-shipments-prototype-is-
 //     accepted).
 //
-// The courier: TEAM (*Kami bayar*) names one of the team's ACTIVE accounts, operational or not, and an optional cost —
-// as a transfer's shipping (a-transfers-shipping-is-paid-from-any-active-account); WAREHOUSE (*Gudang bayar*) names
+// The courier: TEAM (*Kami bayar*) names one of the team's ACTIVE accounts, never `unknown`, and an optional cost —
+// as every Paid from (any-active-account-pays); WAREHOUSE (*Gudang bayar*) names
 // neither — the warehouse types the cost at the handover (the-courier-is-paid-by-the-team-or-by-the-warehouse). The
 // idempotency key is unique per team: a used key is refused as AlreadyExists, never answered with that parcel. After
 // commit, CustomShipmentCreated is published.

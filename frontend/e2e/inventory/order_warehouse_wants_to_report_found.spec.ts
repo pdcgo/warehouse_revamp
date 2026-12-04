@@ -14,7 +14,8 @@ import { API_URL } from "../env";
 // The given `warehouse:owner wants to put a found parcel back in stock (status: lost · parcel back at warehouse Warehouse 1
 // · Product 1 · Rack 1)` / report found = doc 133 (e2e), run as warehouse:owner only — an e2e given runs as its ONE role
 // (e2e-tests-one-role); who else may act is proven by the Go acceptance tests. The Owner reports from the order's page
-// (/orders/<id>, Report Found). Each THEN is its own step, checked softly (`order stays lost` is doc 134's then):
+// (/warehouse-orders/<id>/detail, Report Found — since #238 the warehouse's own order page; the old pick page that held
+// the door is retired). Each THEN is its own step, checked softly (`order stays lost` is doc 134's then):
 // - `found names the lost order` — the Found Stock list links the order (`found-request-order-<id>`, opening it), the
 //   request carries the order's id, and the order's own notes name the request (*… — found request #N. The order stays
 //   lost.*).
@@ -109,10 +110,12 @@ async function foundRequests(page: Page, status: string): Promise<Record<string,
   return Object.values(map ?? {});
 }
 
-// The order's status, as the warehouse reads it on its pick page (OrderStatusBadge: `order-status-<enum>`).
-async function openPickPage(page: Page, orderId: string) {
-  await page.goto(`/warehouse-orders/${orderId}`);
-  await expect(page.getByTestId("pick-list-table")).toBeVisible();
+// The order's status, as the warehouse reads it on the order's own page (/warehouse-orders/<id>/detail; its status
+// badge is OrderStatusBadge's `order-status-<enum>`). Since #238 the pick page at /warehouse-orders/<id> is a walk of
+// products — no notes, no order acts (the-pick-page-takes-any-number-of-orders): the notes and Report Found are here.
+async function openOrderPage(page: Page, orderId: string) {
+  await page.goto(`/warehouse-orders/${orderId}/detail`);
+  await expect(page.getByTestId("warehouse-order-page")).toBeVisible({ timeout: 15_000 });
 }
 
 const LOST = "order-status-10";
@@ -246,10 +249,11 @@ test.describe("warehouse:owner wants to put a found parcel back in stock (status
     await signIn(page, userOf(OWNER.key), PASSWORD);
     await useTeam(page, state.warehouse);
 
-    // THE DOOR: the order's page offers Report Found on a lost order shipped from here.
-    await page.goto(`/orders/${order}`);
-    await expect(page.getByTestId("order-detail-title")).toContainText(order);
-    await page.getByTestId("order-report-found").click();
+    // THE DOOR: the order's own page offers Report Found on a lost order shipped from here (since #238 the warehouse's
+    // order page, /warehouse-orders/<id>/detail — what a list row opens; the pick page offers no order act).
+    await openOrderPage(page, order);
+    await expect(page.getByTestId("warehouse-order-page")).toContainText(order);
+    await page.getByTestId("warehouse-order-report-found").click();
 
     // Prefilled with the order: its one product, the 2 it took; the rack is picked.
     const dialog = page.getByTestId("report-found-order-dialog");
@@ -283,11 +287,16 @@ test.describe("warehouse:owner wants to put a found parcel back in stock (status
       const link = page.getByTestId(`found-request-order-${request.id}`);
       await expect.soft(link).toContainText(`#${order}`);
       await link.click();
-      await expect.soft(page).toHaveURL(new RegExp(`/warehouse-orders/${order}$`));
+      // #252: the found's order link opens the order's own page (/warehouse-orders/<id>/detail), not the pick page.
+      await expect.soft(page).toHaveURL(new RegExp(`/warehouse-orders/${order}/detail$`));
+      await expect.soft(page.getByTestId("warehouse-order-page")).toBeVisible({ timeout: 15_000 });
 
-      // …and the order's notes name the request.
-      await openPickPage(page, order);
-      const note = page.getByTestId("pick-order-note-text").filter({ hasText: `found request #${request.id}` });
+      // …and the order's notes name the request (Catatan on the order's page).
+      await openOrderPage(page, order);
+      const note = page
+        .getByTestId("warehouse-order-notes-panel")
+        .getByTestId("order-note-text")
+        .filter({ hasText: `found request #${request.id}` });
       await expect.soft(note).toContainText(`2 × `);
       await expect.soft(note).toContainText(PRODUCT);
       await expect.soft(note).toContainText(`on rack ${state.rackBCode}`);
@@ -295,9 +304,15 @@ test.describe("warehouse:owner wants to put a found parcel back in stock (status
     });
 
     await test.step("then: order stays lost", async () => {
-      await openPickPage(page, order);
-      await expect.soft(page.getByTestId(LOST)).toBeVisible();
-      await expect.soft(page.getByTestId("pick-order-advance")).toHaveCount(0);
+      await openOrderPage(page, order);
+      await expect.soft(page.getByTestId("warehouse-order-page").getByTestId(LOST).first()).toBeVisible();
+      // Nothing moves it on: no pick, no return — a lost order is at its end (lost-is-final).
+      await expect.soft(page.getByTestId("warehouse-order-open-pick")).toHaveCount(0);
+      await expect.soft(page.getByTestId("warehouse-order-force-return")).toHaveCount(0);
+      await expect.soft(page.getByTestId("warehouse-order-accept-return")).toHaveCount(0);
+      expect
+        .soft((await ok(page, "selling.v1.OrderService/OrderDetail", { teamId: state.warehouse, orderId: order })).order.status)
+        .toBe("ORDER_STATUS_LOST");
       await page.goto(`/orders/${order}`);
       await expect.soft(page.getByTestId("order-detail-page").getByTestId(LOST)).toBeVisible();
     });
@@ -310,9 +325,9 @@ test("Report Found is offered on a lost order only — a live order's found is r
   await signIn(page, userOf("owner"), PASSWORD);
   await useTeam(page, state.warehouse);
 
-  await openPickPage(page, state.orders.live);
-  await expect(page.getByTestId(SHIPPED)).toBeVisible();
-  await expect(page.getByTestId("pick-order-report-found")).toHaveCount(0);
+  await openOrderPage(page, state.orders.live);
+  await expect(page.getByTestId("warehouse-order-page").getByTestId(SHIPPED).first()).toBeVisible();
+  await expect(page.getByTestId("warehouse-order-report-found")).toHaveCount(0);
   await page.goto(`/orders/${state.orders.live}`);
   await expect(page.getByTestId("order-detail-page").getByTestId(SHIPPED)).toBeVisible();
   await expect(page.getByTestId("order-report-found")).toHaveCount(0);
@@ -377,6 +392,6 @@ test("Approved, the units come back on the picked rack at the order's cost — a
   await expect(page.getByTestId("rack-detail-stock").getByTestId(`rack-stock-onhand-${state.product}`)).toHaveText("2");
 
   // The order is still lost.
-  await openPickPage(page, state.orders.owner);
-  await expect(page.getByTestId(LOST)).toBeVisible();
+  await openOrderPage(page, state.orders.owner);
+  await expect(page.getByTestId("warehouse-order-page").getByTestId(LOST).first()).toBeVisible();
 });

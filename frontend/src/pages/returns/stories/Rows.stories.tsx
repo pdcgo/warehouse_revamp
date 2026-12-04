@@ -103,7 +103,7 @@ export const AnAcceptedRowOpensTheOrder: Story = {
     await expect(canvas.queryAllByTestId(/^return-list-accept-\d+$/)).toHaveLength(0);
 
     await userEvent.click(canvas.getByTestId("return-list-row-103"));
-    await waitFor(() => expect(canvas.getByTestId("at-order")).toHaveTextContent(/^\/warehouse-orders\/103$/));
+    await waitFor(() => expect(canvas.getByTestId("at-order")).toHaveTextContent(/^\/warehouse-orders\/103\/detail$/));
     await expect(canvas.getByTestId("at-order-from")).toHaveTextContent("state=accepted");
   },
 };
@@ -122,7 +122,7 @@ export const SemuaOpensEachByItsState: Story = {
     await expect(canvas.queryByTestId("return-list-accepted-105")).toBeNull();
 
     await userEvent.click(canvas.getByTestId("return-list-row-104"));
-    await waitFor(() => expect(canvas.getByTestId("at-order")).toHaveTextContent(/^\/warehouse-orders\/104$/));
+    await waitFor(() => expect(canvas.getByTestId("at-order")).toHaveTextContent(/^\/warehouse-orders\/104\/detail$/));
   },
 };
 
@@ -144,7 +144,7 @@ export const AMonitorReadsOnly: Story = {
     await expect(canvas.queryAllByTestId(/^return-list-accept-\d+$/)).toHaveLength(0);
 
     await userEvent.click(canvas.getByTestId("return-list-row-101"));
-    await waitFor(() => expect(canvas.getByTestId("at-order")).toHaveTextContent(/^\/warehouse-orders\/101$/));
+    await waitFor(() => expect(canvas.getByTestId("at-order")).toHaveTextContent(/^\/warehouse-orders\/101\/detail$/));
     await expect(canvas.queryByTestId("at-return-accept")).toBeNull();
   },
 };

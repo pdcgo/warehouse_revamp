@@ -65,6 +65,10 @@ export const RootTeamMovesAsTheOrdersTeam: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("order-action-ship")).toBeVisible(), { timeout: 5000 });
     await userEvent.click(canvas.getByTestId("order-action-ship"));
+    // Jadikan Dikirim asks first (jadikan-dikirim-and-selesaikan-order-confirm-first): nothing is sent before the yes.
+    await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
+    await expect(statusChangeScenario.calls).toHaveLength(0);
+    await userEvent.click(screen.getByTestId("confirm-action"));
 
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual({ teamId: SELLER.id, orderIds: [106n], to: OrderStatus.SHIPPED });
@@ -102,6 +106,13 @@ export const SellingTeamMovesAsItself: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("order-action-ship")).toBeVisible(), { timeout: 5000 });
     await userEvent.click(canvas.getByTestId("order-action-ship"));
+    // The order page's button asks the same confirm as the list's row: from → to as the seller's badges.
+    const ask = await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
+    await expect(within(ask).getByTestId("order-move-confirm-message")).toHaveTextContent(
+      /at Handed over will be changed to Shipped\./,
+    );
+    await expect(statusChangeScenario.calls).toHaveLength(0);
+    await userEvent.click(screen.getByTestId("confirm-action"));
 
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));
     await expect(statusChangeScenario.calls[0]).toEqual({ teamId: SELLER.id, orderIds: [106n], to: OrderStatus.SHIPPED });

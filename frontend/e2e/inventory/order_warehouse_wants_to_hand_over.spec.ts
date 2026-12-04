@@ -30,7 +30,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // "E2E Ohv Seller <SUFFIX>" (its selling:cs reads the seller's side) · Shop 1 = "E2E Ohv Shop <SUFFIX>" · Product 1 =
 // the "E2E ZHK<SUFFIX>" product · Supplier 1 = "E2E Ohv Supplier <SUFFIX>" · Account 1 = "E2E Ohv BCA <SUFFIX>".
 //
-// #183 (2026-12-01): the order status `picked` is now `packed` — Packed / Dikemas on screen, ORDER_STATUS_PACKED, the
+// #183 (2026-12-01): the order status `picked` is now `packed` — Packed / Selesai dikemas on screen since #239
+// (the-steps-read-dikemas-then-selesai-dikemas; processed reads Packing / Dikemas), ORDER_STATUS_PACKED, the
 // warehouse step and tab `packed` (docs/business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too).
 // The acceptance rows still read *picked*: the titles quoting them keep the word, the checks inside them read packed.
 //
@@ -43,10 +44,23 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // - docs/business/inventory/order_decision.md — a-label-scan-reads-the-ref-or-the-receipt (the handover scan finds the
 //   order by its tracking number or its ref), two-orders-on-one-label-are-shown-not-chosen (no match: the wrong sound).
 // - The handover dialog (pages/pick-queue/components/HandoverScanDialog.tsx, scanning-is-the-crews-hands): bulk handover
-//   (the acceptance's name; the dialog's switch is `handover-mass`, labelled "Mass pickup") OFF hands every good scan over
-//   at once, ON collects the scans into a list handed over together by one button; a parcel at another step is marked an
-//   error with the wrong sound and is not in the list's hand over; the bulk button is off while the list holds nothing
-//   that can be handed over. The list's bulk Hand Over moves the ticked picked orders and skips the others with a warning.
+//   (the acceptance's name; the dialog's switch was `handover-mass`, labelled "Mass pickup") OFF handed every good scan
+//   over at once, ON collected the scans into a list handed over together by one button; a parcel at another step is
+//   marked an error with the wrong sound and is not in the list's hand over; the bulk button is off while the list holds
+//   nothing that can be handed over. The list's bulk Hand Over moves the ticked picked orders and skips the others with a
+//   warning.
+// - hfrada's 3fd4427b (docs/technical/frontend/warehouse_order_list_decision.md):
+//   · the-handover-scan-is-always-a-mass — the switch is GONE: every good scan is Ready in the list and the one button
+//     `handover-submit` (*Hand Over n*, always drawn, off while none is ready) hands them over together, with no confirm
+//     of its own. So the givens still titled *bulk handover off* run the only mode there is — the scan, then the button
+//     — and their thens are read after it; *bulk handover on* needs no switch pressed.
+//   · hand-over-is-a-line-of-ubah-status — the bar has no Hand Over button: the handover is Change Status (642c852c's
+//     name for Change Step) › *Move to Handed over* (`pick-queue-bulk-move-handover`, its number the orders it takes);
+//   · a-move-confirms-first-and-a-bulk-one-lists-its-orders — every move on the list asks first: the alertdialog titled
+//     and answered *Move to Handed over*, a bulk one LISTING the orders it takes (`pick-queue-move-confirm-order-<id>`)
+//     and saying what it leaves out BEFORE it runs (`pick-queue-move-confirm-skipped`, *n other ticked order is left out —
+//     it is not at Packed*) — that line replaced the old *n not packed yet — skipped* toast. A row's step button (*Hand
+//     Over*) asks the same.
 // - docs/technical/frontend/warehouse_order_list_decision.md — the-print-page-and-the-courier-count-prototype-is-accepted
 //   (Per kurir, #83): in Serah ke Kurir the parcels are counted per courier over the scans that are ready or handed over,
 //   most first, with the total; wrong-step / not-found scans are not counted; on screen only.
@@ -58,11 +72,15 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // catalogue's, read by code).
 //
 // The WHEN — the owner hands the order over:
-//   (… receipt scan …)          Orders › Scan Handover, the label's tracking number scanned (bulk handover as the given
-//                               says; off is the dialog's default).
-//   (… selected from list …)    Orders, the orders ticked on the list (narrowed by their ref), the bulk bar's Hand Over.
-//   The order's own page (/warehouse-orders/<id>, its next step Mark Handed Over) is no longer a given of its own — the
-//   file stopped splitting givens by entry point (acceptances d7ca84e2) — and stays here as a regression test, last.
+//   (… receipt scan …)          Orders › Scan to Hand Over, the label's tracking number scanned, then the dialog's one
+//                               Hand Over n (always a mass since 3fd4427b — the given's bulk handover on/off is no
+//                               longer a switch).
+//   (… selected from list …)    Orders, the orders ticked on the list (narrowed by their ref), the bulk bar's Change
+//                               Status › Move to Handed over, and yes to the confirm that lists what it takes.
+//   The order's own page is no longer a given of its own — the file stopped splitting givens by entry point
+//   (acceptances d7ca84e2) — and stays here as a regression test, last. Since hfrada's pages (#238) that page is
+//   `/warehouse-orders/<id>/detail`, a page to READ with no step move: it reads the order Packed, and its next step,
+//   the handover, is the list row's one button (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
 //
 // How each then is read:
 // - `status changed from picked to shipping` — the scan's line reads Handed over (or the page's status does), the order's
@@ -77,13 +95,15 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   has been sent — every order still picked.
 // - `status of every order changed from picked to shipping` — every order ORDER_STATUS_SHIPPING, its line Handed over.
 // - `scan marked error with wrong sound` / `scan marked not found with wrong sound` — the scan's line is marked (Not packed
-//   yet — Confirmed / Not found) and the tone it made is the WRONG one: the browser's oscillator is recorded (headless has no
+//   yet — Packing / Not found; #239 the-steps-read-dikemas-then-selesai-dikemas: processed reads Packing) and the tone it
+//   made is the WRONG one: the browser's oscillator is recorded (headless has no
 //   speaker) and the tone is lower and longer than the good one. The good one is heard on the same dialog right after, by
 //   scanning the same label again — a duplicate is answered with the good sound (lib/beep.ts: "a duplicate is not a
 //   mistake"); the then is asserted before it.
-// - `picked orders changed from picked to shipping` / `processed orders skipped with warning` — one Hand Over for the
-//   ticked rows: the picked ones become shipping, the processed one is left out of the move, stays processed, and the
-//   screen warns it was skipped.
+// - `picked orders changed from picked to shipping` / `processed orders skipped with warning` — one move for the ticked
+//   rows: the picked ones become shipping, the processed one is left out of the move and stays processed; the screen
+//   warns it is skipped — in the confirm, before the move runs (3fd4427b: the confirm lists only the picked ones and says
+//   *1 other ticked order is left out*; the menu line counts 2).
 // - `cannot hand over` — bulk handover on, only error scans: Hand Over is off; pressed anyway, nothing is sent and the
 //   orders stay processed.
 // - `parcel count per courier shown` — the dialog's Per kurir strip names each courier of the scans once with its count
@@ -208,18 +228,16 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     return sent;
   }
 
-  // Orders › Scan Handover: the dialog, bulk handover as asked (off is its default).
-  async function openHandover(page: Page, mass: boolean) {
+  // Orders › Scan to Hand Over: the dialog — always a mass (3fd4427b, the-handover-scan-is-always-a-mass): no switch to
+  // set, its one Hand Over button drawn from the start, off while nothing is ready.
+  async function openHandover(page: Page) {
     await page.goto("/warehouse-orders");
     await page.getByTestId("warehouse-orders-handover").click();
     await expect(page.getByTestId("handover-dialog")).toBeVisible();
     await expect(page.getByTestId("handover-scan")).toBeVisible();
-    if (mass) {
-      await page.getByTestId("handover-mass").click();
-      await expect(page.getByTestId("handover-submit")).toBeVisible();
-    } else {
-      await expect(page.getByTestId("handover-submit")).toHaveCount(0);
-    }
+    await expect.soft(page.getByTestId("handover-mass"), "no Mass pickup switch any more").toHaveCount(0);
+    await expect(page.getByTestId("handover-submit")).toBeVisible();
+    await expect.soft(page.getByTestId("handover-submit")).toBeDisabled();
   }
 
   // One scan into the dialog, and the ONE tone it made (made once the scan has been answered).
@@ -296,8 +314,12 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     await expect.soft(page.getByTestId("order-timeline-shipping-by")).toContainText(user);
   }
 
-  // Orders on the list (the tab, narrowed by their ref stem), ticked, and the bulk bar's Hand Over pressed.
-  async function handOverFromList(page: Page, step: string, stem: string, ids: string[]) {
+  // Orders on the list (the tab, narrowed by their ref stem), ticked, and the bulk bar's Change Status › Move to Handed
+  // over (hand-over-is-a-line-of-ubah-status — no Hand Over button on the bar since 3fd4427b), then yes to the confirm
+  // (a-move-confirms-first-and-a-bulk-one-lists-its-orders). What the menu line counted and what the confirm said — the
+  // orders it lists, the line on what it leaves out — are read before the yes and returned with the move's answer.
+  type Ask = { lineCount: string | null; listed: string[]; skipped: string | null; sentBeforeYes: number };
+  async function handOverFromList(page: Page, step: string, stem: string, ids: string[], sent: { n: number }) {
     await page.goto(`/warehouse-orders?step=${step}&q=${stem}`);
     await expect(page.getByTestId("pick-queue-table")).toBeVisible();
     for (const id of ids) await expect(page.getByTestId(`pick-queue-row-${id}`)).toBeVisible();
@@ -305,11 +327,34 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
       await page.getByTestId(`pick-queue-select-${id}`).click();
     }
     await expect(page.getByTestId("pick-queue-bulk-count")).toContainText(`${ids.length} selected`);
+    await expect.soft(page.getByTestId("pick-queue-bulk-handover"), "no Hand Over button on the bar").toHaveCount(0);
+    await page.getByTestId("pick-queue-bulk-move").click();
+    const line = page.getByTestId("pick-queue-bulk-move-handover");
+    await expect(line).toBeVisible();
+    const lineCount = page.getByTestId("pick-queue-bulk-move-handover-count");
+    const counted = (await lineCount.count()) > 0 ? (await lineCount.innerText()).trim() : null;
+    await line.click();
+
+    const dialog = page.getByRole("alertdialog", { name: "Move to Handed over" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId("pick-queue-move-confirm")).toBeVisible();
+    const listed = (
+      await dialog
+        .locator("[data-testid^='pick-queue-move-confirm-order-']")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid") ?? ""))
+    ).map((testId) => testId.replace("pick-queue-move-confirm-order-", ""));
+    const skippedLine = dialog.getByTestId("pick-queue-move-confirm-skipped");
+    const skipped = (await skippedLine.count()) > 0 ? (await skippedLine.innerText()).replace(/\s+/g, " ").trim() : null;
+    const ask: Ask = { lineCount: counted, listed, skipped, sentBeforeYes: sent.n };
+
+    const yes = dialog.getByTestId("confirm-action");
+    await expect.soft(yes).toHaveText("Move to Handed over");
     const [answer] = await Promise.all([
       page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
-      page.getByTestId("pick-queue-bulk-handover").click(),
+      yes.click(),
     ]);
-    return answer;
+    await expect(dialog).toBeHidden();
+    return { answer, ask };
   }
 
   test.beforeAll(async ({ browser }) => {
@@ -466,10 +511,23 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     const orderId = ground.orders[OWNER.key]!.one;
     const code = receiptOf(OWNER.key, "one");
     expect(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PACKED");
+    const sent = watchMoves(page);
 
-    // WHEN — Orders › Scan Handover (bulk handover off), the parcel's tracking number scanned.
-    await openHandover(page, false);
+    // WHEN — Orders › Scan to Hand Over, the parcel's tracking number scanned: Ready, nothing sent yet — the dialog is
+    // always a mass (3fd4427b, the-handover-scan-is-always-a-mass: the given's *bulk handover off* is no switch any more,
+    // no scan hands over by itself) — then its one Hand Over 1.
+    await openHandover(page);
     await scan(page, code);
+    await expect(entry(page, code)).toHaveAttribute("data-state", "ready");
+    expect.soft(sent.n, "a scan alone hands nothing over").toBe(0);
+    const submit = page.getByTestId("handover-submit");
+    await expect.soft(submit).toContainText("Hand Over 1");
+    const [answer] = await Promise.all([
+      page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
+      submit.click(),
+    ]);
+    expect.soft(answer.status()).toBe(200);
+    expect.soft(sent.ids, "one move, of this order").toEqual([[orderId]]);
 
     await test.step("then: status changed from picked to shipping", async () => {
       await expect.soft(entry(page, code)).toHaveAttribute("data-state", "handedOver");
@@ -496,9 +554,13 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
       const ship = seller.getByTestId("order-action-ship");
       await expect(ship).toBeVisible();
       await expect.soft(ship).toContainText("Mark as Shipped");
+      await ship.click();
+      // #260: the move asks first (main tone); the yes sends it.
+      const confirm = seller.getByRole("alertdialog", { name: "Mark as Shipped" });
+      await expect(confirm).toBeVisible();
       const [answer] = await Promise.all([
         seller.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
-        ship.click(),
+        confirm.getByTestId("confirm-action").click(),
       ]);
       expect.soft(answer.status()).toBe(200);
       await expect.soft(seller.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "shipped");
@@ -515,8 +577,9 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     const codes = kinds.map((k) => receiptOf(OWNER.key, k));
     const sent = watchMoves(page);
 
-    // WHEN — Orders › Scan Handover, bulk handover on, each parcel's tracking number scanned, then Hand Over.
-    await openHandover(page, true);
+    // WHEN — Orders › Scan to Hand Over (always a mass since 3fd4427b — no switch to turn on), each parcel's tracking
+    // number scanned, then Hand Over.
+    await openHandover(page);
     for (const code of codes) await scan(page, code);
 
     await test.step("then: scanned orders collected in list", async () => {
@@ -578,13 +641,13 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     const code = receiptOf(OWNER.key, "processed");
     const sent = watchMoves(page);
 
-    // WHEN — Orders › Scan Handover, a processed (not yet picked) parcel's tracking number scanned.
-    await openHandover(page, false);
+    // WHEN — Orders › Scan to Hand Over, a processed (not yet picked) parcel's tracking number scanned.
+    await openHandover(page);
     const tone = await scan(page, code);
 
     await test.step("then: scan marked error with wrong sound", async () => {
       await expect.soft(entry(page, code)).toHaveAttribute("data-state", "wrongStep");
-      await expect.soft(entry(page, code)).toContainText("Not packed yet — Confirmed");
+      await expect.soft(entry(page, code)).toContainText("Not packed yet — Packing");
       expect.soft(sent.n, "nothing handed over").toBe(0);
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
       await expectWrongSound(page, code, tone);
@@ -597,16 +660,25 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     const processed = ground.orders[OWNER.key]!.mixP;
     const sent = watchMoves(page);
 
-    // WHEN — Orders › All, the two picked orders and the processed one ticked, the bulk bar's Hand Over.
-    const answer = await handOverFromList(page, "all", mixStem(OWNER.key), [...picked, processed]);
+    // WHEN — Orders › All, the two picked orders and the processed one ticked, the bulk bar's Change Status › Move to
+    // Handed over, yes to its confirm.
+    const { answer, ask } = await handOverFromList(page, "all", mixStem(OWNER.key), [...picked, processed], sent);
 
     await test.step("then: picked orders changed from picked to shipping", async () => {
       expect.soft(answer.status()).toBe(200);
+      expect.soft(ask.sentBeforeYes, "nothing moved before the confirm's yes").toBe(0);
+      expect.soft([...ask.listed].sort(), "the confirm lists the picked orders it moves").toEqual([...picked].sort());
       for (const id of picked) expect.soft(await statusOf(page, ground.warehouse, id)).toBe("ORDER_STATUS_SHIPPING");
     });
 
     await test.step("then: processed orders skipped with warning", async () => {
-      await expect.soft(page.getByText("1 not packed yet — skipped")).toBeVisible();
+      // The warning comes BEFORE the move now (3fd4427b, hand-over-is-a-line-of-ubah-status): the menu line counts the 2 it
+      // takes, and the confirm says the processed one is left out.
+      expect.soft(ask.lineCount, "Move to Handed over counts the orders it takes").toBe("2");
+      expect.soft(ask.listed, "the processed order is not in the confirm's list").not.toContain(processed);
+      expect.soft(ask.skipped ?? "", "the confirm warns the processed order is skipped").toMatch(
+        /1 other ticked order is left out — it is not at\s*Packed/,
+      );
       expect.soft(sent.ids, "one move, of the picked orders only").toEqual([expect.arrayContaining(picked)]);
       expect.soft(sent.ids[0] ?? [], "the processed order is not in the move").not.toContain(processed);
       expect.soft(await statusOf(page, ground.warehouse, processed)).toBe("ORDER_STATUS_PROCESSED");
@@ -619,8 +691,8 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     const code = unknownLabel(OWNER.key);
     const sent = watchMoves(page);
 
-    // WHEN — Orders › Scan Handover, a label no order of this warehouse carries scanned.
-    await openHandover(page, false);
+    // WHEN — Orders › Scan to Hand Over, a label no order of this warehouse carries scanned.
+    await openHandover(page);
     const tone = await scan(page, code);
 
     await test.step("then: scan marked not found with wrong sound", async () => {
@@ -639,8 +711,8 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     const codes = kinds.map((k) => receiptOf(OWNER.key, k));
     const sent = watchMoves(page);
 
-    // WHEN — Orders › Scan Handover, bulk handover on, only processed parcels scanned.
-    await openHandover(page, true);
+    // WHEN — Orders › Scan to Hand Over (always a mass since 3fd4427b), only processed parcels scanned.
+    await openHandover(page);
     for (const code of codes) await scan(page, code);
     for (const code of codes) await expect(entry(page, code)).toHaveAttribute("data-state", "wrongStep");
 
@@ -681,20 +753,37 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
     await signIn(page, username(OWNER.key), ground.warehouse);
     const orderId = ground.orders[OWNER.key]!.page;
 
-    // WHEN — the order's own page, its next step Mark Handed Over.
-    await page.goto(`/warehouse-orders/${orderId}`);
+    // WHEN — the order opened from the list's Packed tab: its own page (#238, /warehouse-orders/<id>/detail) reads it
+    // Packed; back on the list (the page's ←, to the list as it was), the row's one step — Hand Over — pressed, and yes
+    // to its confirm (3fd4427b: a row's step asks first, *Move to Handed over*, naming the order).
+    await page.goto(`/warehouse-orders?step=packed&q=${refOf(OWNER.key, "page")}`);
+    const row = page.getByTestId(`pick-queue-row-${orderId}`);
+    await expect(row).toBeVisible();
+    await row.locator("td").nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
     await expect(page.getByTestId("order-status-5")).toBeVisible();
-    const advance = page.getByTestId("pick-order-advance");
-    await expect(advance).toContainText("Mark Handed Over");
+    await page.getByTestId("warehouse-order-back").click();
+    await expect(page).toHaveURL(/\/warehouse-orders\?.*step=packed/);
+    const advance = page.getByTestId(`pick-queue-step-${orderId}`);
+    await expect(advance).toHaveText("Hand Over");
+    const sent = watchMoves(page);
+    await advance.click();
+    const dialog = page.getByRole("alertdialog", { name: "Move to Handed over" });
+    await expect(dialog).toBeVisible();
+    await expect.soft(dialog.getByTestId("pick-queue-move-confirm-message")).toContainText(refOf(OWNER.key, "page"));
+    expect.soft(sent.n, "nothing is sent before the confirm's yes").toBe(0);
     const [answer] = await Promise.all([
       page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
-      advance.click(),
+      dialog.getByTestId("confirm-action").click(),
     ]);
+    await expect(dialog).toBeHidden();
 
     await test.step("then: status changed from picked to shipping", async () => {
       expect.soft(answer.status()).toBe(200);
-      await expect.soft(page.getByTestId("order-status-6")).toBeVisible();
+      await expect.soft(row).toHaveCount(0);
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_SHIPPING");
+      await page.goto(`/warehouse-orders/${orderId}/detail`);
+      await expect.soft(page.getByTestId("order-status-6")).toBeVisible();
       await expectOnHandoverTab(page, orderId, refOf(OWNER.key, "page"));
     });
   });

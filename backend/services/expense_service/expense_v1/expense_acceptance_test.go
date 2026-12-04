@@ -42,8 +42,8 @@ import (
 // side a team sits on, whose shop it is) answer from the seed, as this package's other tests fake them.
 
 // THE SEED: Selling 1 (owner, admin, CS; Shop 1, Shop 2) and Warehouse 1 (owner, admin, staff), both holding Account 1
-// (bank BCA), Account 2 (bank BNI), Account 3 (wallet ShopeePay) and Account 4 (cash), at Rp 0 and active; a case marks
-// the one it names operational. Ids far from every other test's.
+// (bank BCA), Account 2 (bank BNI), Account 3 (wallet ShopeePay) and Account 4 (cash), at Rp 0 and active — any of them
+// pays (any-active-account-pays); a given's *Account n operational* is a dead word now. Ids far from every other test's.
 const (
 	eaSelling1   uint64 = 9_401
 	eaWarehouse1 uint64 = 9_402
@@ -97,16 +97,13 @@ func (eaRoles) Resolve(_ context.Context, user, team uint64) (access_interceptor
 
 func (eaRoles) Invalidate(context.Context, uint64) error { return nil }
 
-// eaAccounts is financial_account_service's answer over the seed's accounts: each team's four, active, operational only
-// where the case marks it.
-type eaAccounts struct {
-	operational map[uint64]bool
-}
+// eaAccounts is financial_account_service's answer over the seed's accounts: each team's four, active, none `unknown`.
+type eaAccounts struct{}
 
 func (a *eaAccounts) Account(_ context.Context, team, id uint64) (expense_v1.PayingAccount, bool, error) {
 	for n, name := range eaAccountNames {
 		if eaAccountID(team, n+1) == id {
-			return expense_v1.PayingAccount{Name: name, Active: true, Operational: a.operational[id]}, true, nil
+			return expense_v1.PayingAccount{Name: name, Active: true}, true, nil
 		}
 	}
 
@@ -150,7 +147,7 @@ func eaSeed(t *testing.T, role role_basev1.Role) *eaWorld {
 	t.Helper()
 
 	db := san_testdb.DB(t)
-	accounts := &eaAccounts{operational: map[uint64]bool{}}
+	accounts := &eaAccounts{}
 	svc := expense_v1.NewService(db, nil, accounts, eaSides{}, eaShops{})
 
 	signer := san_auth.NewSigner("expense-acceptance-test", time.Hour)
@@ -306,10 +303,9 @@ func eaLastOctober31() string {
 
 // ── fixture steps and the WHEN's reads ─────────────────────────────────────────────────────────────────────────────
 
-// operational marks seed account n of the role's team operational (operational-accounts-pay-for-operations).
-func (w *eaWorld) operational(n int) {
-	w.accounts.operational[eaAccountID(w.team, n)] = true
-}
+// operational is a given's *Account n operational* — a dead word since any-active-account-pays: nothing marks an
+// account, and every active one pays. Kept so each case still reads as its given until the parent rewrites them.
+func (w *eaWorld) operational(int) {}
 
 func (w *eaWorld) createRequest(typ expensev1.ExpenseType, amount float64, on string, shop uint64, note string) *expensev1.ExpenseCreateRequest {
 	return &expensev1.ExpenseCreateRequest{
@@ -489,19 +485,21 @@ func TestExpenseAcceptance_8_AdsInTheAdsMetricByShop(t *testing.T) {
 }
 
 // 11 — selling:owner selling:admin want to record a cost (team with no operational account), call ExpenseCreate →
-// cannot record expense. The request names Account 1, active but not operational: refused, naming why, nothing stored.
-func TestExpenseAcceptance_11_NoOperationalAccountRefused(t *testing.T) {
+// REVERSED by any-active-account-pays (the given's *cannot record expense* awaits its rewrite): the request names
+// Account 1, active and marked by nobody, and the expense is recorded — one row, naming that account.
+func TestExpenseAcceptance_11_AnActiveUnmarkedAccountPays(t *testing.T) {
 	eaEachRole(t, &expensev1.ExpenseCreateRequest{}, eaOwnerAdmin, func(t *testing.T, w *eaWorld) {
 		today := eaDay(0)
 
 		_, err := eaCall(w, w.expenses.ExpenseCreate,
-			w.createRequest(expensev1.ExpenseType_EXPENSE_TYPE_ELECTRICITY, eaMillion, today, 0, "no operational account"))
-		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "operational") {
-			t.Fatalf("cannot record expense: got %v — want FailedPrecondition naming the operational account", err)
+			w.createRequest(expensev1.ExpenseType_EXPENSE_TYPE_ELECTRICITY, eaMillion, today, 0, "no account marked"))
+		if err != nil {
+			t.Fatalf("an active, unmarked account: got %v — want the expense recorded", err)
 		}
 
-		if n := len(eaRows(w.list(t, today, today, 0))); n != 0 {
-			t.Errorf("cannot record expense: %d rows stored", n)
+		rows := eaRows(w.list(t, today, today, 0))
+		if len(rows) != 1 || rows[0].GetFinanceAccountId() != eaAccountID(w.team, 1) {
+			t.Errorf("an active, unmarked account: rows %v — want one naming Account 1", rows)
 		}
 	})
 }

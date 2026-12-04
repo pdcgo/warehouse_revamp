@@ -185,15 +185,15 @@ Every action, under the day it was discussed. The counts are the statuses today 
 ## 2026-11-21
 
 - `selling:all` · `warehouse:all` wants to know where the money is · [open menu `Accounts ▸ Accounts`](financial_account/account.md#account-list) (30 thens: ✅ 30)
-- `selling:owner` wants to add an account · [open menu `Accounts ▸ Accounts` · action: `New Account`](financial_account/account.md#create-account) (0 thens: )
-- `selling:owner` wants to fix an account's details · [open menu `Accounts ▸ Accounts` · action: `Edit`](financial_account/account.md#account-actions) (0 thens: )
-- `selling:owner` wants to close an account · [open menu `Accounts ▸ Accounts` · action: `Archive`](financial_account/account.md#account-actions) (0 thens: )
-- `selling:owner` wants to use a closed account again · [open menu `Accounts ▸ Accounts` · action: `Restore`](financial_account/account.md#account-actions) (0 thens: )
-- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Mark Operational`](financial_account/account.md#account-actions) (0 thens: )
-- `selling:owner` wants to name where a withdrawal landed · [open menu `Accounts ▸ Accounts` · action: `Set Account`](financial_account/account.md#account-actions) (0 thens: )
-- `selling:owner` wants a shop's withdrawals to land in an account · [open menu `Accounts ▸ Accounts` · action: `Point a Shop`](financial_account/account.md#account-actions) (0 thens: )
+- `selling:owner` wants to add an account · [open menu `Accounts ▸ Accounts` · action: `New Account`](financial_account/account.md#create-account) (3 thens: ✅ 3)
+- `selling:owner` wants to fix an account's details · [open menu `Accounts ▸ Accounts` · action: `Edit`](financial_account/account.md#account-actions) (1 then: ✅ 1)
+- `selling:owner` wants to close an account · [open menu `Accounts ▸ Accounts` · action: `Archive`](financial_account/account.md#account-actions) (2 thens: ✅ 2)
+- `selling:owner` wants to use a closed account again · [open menu `Accounts ▸ Accounts` · action: `Restore`](financial_account/account.md#account-actions) (1 then: ✅ 1)
+- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Mark Operational`](financial_account/account.md#account-actions) (2 thens: ✅ 2)
+- `selling:owner` wants to name where a withdrawal landed · [open menu `Accounts ▸ Accounts` · action: `Set Account`](financial_account/account.md#account-actions) (4 thens: ✅ 4)
+- `selling:owner` wants a shop's withdrawals to land in an account · [open menu `Accounts ▸ Accounts` · action: `Point a Shop`](financial_account/account.md#account-actions) (3 thens: ✅ 3)
 - `selling:cs` wants to add an account · [open menu `Accounts ▸ Accounts`](financial_account/account.md#create-account) (30 thens: ✅ 30)
-- `selling:owner` wants to read an account's rows · [open menu `Accounts ▸ Accounts` · action: open `Account 1`](financial_account/account.md#account-detail) (0 thens: )
+- `selling:owner` wants to read an account's rows · [open menu `Accounts ▸ Accounts` · action: open `Account 1`](financial_account/account.md#account-detail) (4 thens: ✅ 4)
 - `selling:owner` · `selling:admin` · `warehouse:owner` wants to move money between accounts · [transfer](financial_account/transfer.md) (7 thens: ✅ 7)
 - `selling:owner` · `selling:admin` · `warehouse:owner` wants to move money between accounts · [call API `FinancialAccountService/FinancialAccountTransfer`](financial_account/transfer.md) (6 thens: ✅ 6)
 - `selling:owner` · `selling:admin` · `warehouse:owner` wants to move money between accounts · [call API `FinancialAccountService/FinancialAccountList`](financial_account/transfer.md) (1 then: ✅ 1)
@@ -232,7 +232,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-24
 
-- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Unmark Operational`](financial_account/account.md#account-actions) (0 thens: )
+- `selling:owner` wants to choose which accounts pay · [open menu `Accounts ▸ Accounts` · action: `Unmark Operational`](financial_account/account.md#account-actions) (2 thens: ✅ 2)
 - `selling:all` wants to move stock to another warehouse · [create transfer](inventory/warehouse_transfer.md#create) (3 thens: ✅ 3)
 - `selling:all` wants to move stock to another warehouse · [call API `WarehouseTransferService/WarehouseTransferCreate`](inventory/warehouse_transfer.md#create) (9 thens: ✅ 9)
 - `selling:all` wants to record the shipping cost · [edit transfer cost](inventory/warehouse_transfer.md#create) (2 thens: ✅ 2)
@@ -367,3 +367,14 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:owner` wants to sell products as a package · [add products to bundle](product/bundle.md#ready-stock) (4 thens: 🚧 4)
 - `selling:owner` wants to fix a bundle · [add products to bundle](product/bundle.md#ready-stock) (4 thens: 🚧 4)
 - `selling:owner` wants to restock · [add products to restock](inventory/restock.md#ready-stock) (1 then: 🚧 1)
+
+## 2026-12-04
+
+- `selling:owner` wants a shop's withdrawals to land in an account · [open menu `Shops` · action: `Set Shop Account`](financial_account/account.md#shop-account-from-the-shop-side) (11 thens: ✅ 3, ⬜ 8)
+- `selling:owner` wants a shop's withdrawals to land in an account · [open menu `Shops`, `Shop 1` · action: `Change Account`](financial_account/account.md#shop-account-from-the-shop-side) (3 thens: ✅ 3)
+- `selling:owner` wants a shop's withdrawals to land in an account · [open menu `Shops`](financial_account/account.md#shop-account-from-the-shop-side) (2 thens: ⬜ 2)
+- `selling:cs` wants to know where a shop's withdrawals land · [open menu `Shops`](financial_account/account.md#shop-account-from-the-shop-side) (2 thens: ⬜ 2)
+- `selling:owner` wants to mark an order shipped · [mark shipped order](inventory/order.md#process-delivery) (3 thens: ✅ 2, ⬜ 1)
+- `selling:owner` wants to complete an order · [complete order](inventory/order.md#process-delivery) (3 thens: ✅ 3)
+- `selling:owner` wants to mark an order as problem · [mark problem order](inventory/order.md#problem-and-lost) (3 thens: ✅ 3)
+- `selling:owner` wants to resolve a dispute · [resolve dispute order](inventory/order.md#problem-and-lost) (2 thens: ✅ 2)

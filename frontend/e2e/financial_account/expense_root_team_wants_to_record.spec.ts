@@ -27,11 +27,11 @@ import { asRoot, root, signInAs, today } from "../shared/metric_ground";
 // is scoped to this spec's own account / expense ids, or is a figure read before AND after this spec's own write in
 // the same test (a worker runs one spec at a time). The amounts are small and odd so nobody else's sum meets them.
 //
-// GROUND (beforeAll, as root, through the API from the test runner): ONE team-1 bank account of this spec's own,
-// operational (the Administrator's and the server test's Paid from); the Administrator — a person with
-// ROLE_ADMINISTRATOR in team 1; and an ADMIN team with its owner. The account Root records against in the first test
-// is opened on the screen by the test itself. The UI under test is English: *Accounts* (nav.accountsList), *Account
-// Report*, *Expenses*.
+// GROUND (beforeAll, as root, through the API from the test runner): ONE team-1 bank account of this spec's own, never
+// marked operational — any active account pays (any-active-account-pays, #247) — (the Administrator's and the server
+// test's Paid from); the Administrator — a person with ROLE_ADMINISTRATOR in team 1; and an ADMIN team with its owner.
+// The account Root records against in the first test is opened on the screen by the test itself and paid from as it
+// is, with no mark. The UI under test is English: *Accounts* (nav.accountsList), *Account Report*, *Expenses*.
 
 const PASSWORD = "e2e-kpusat-pass-1";
 const ROOT_TEAM = "1";
@@ -109,7 +109,7 @@ async function listedRow(id: string): Promise<{ createdBy?: string; isOverride?:
 test.beforeAll(async () => {
   test.setTimeout(120_000);
 
-  // The root team's own bank account, operational — what the Administrator and the server test pay from.
+  // The root team's own bank account, active and never marked — what the Administrator and the server test pay from.
   const account = await asRoot<{ account: { id: string } }>("financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
     teamId: ROOT_TEAM,
     type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
@@ -121,11 +121,6 @@ test.beforeAll(async () => {
     openingOn: today(),
   });
   ground.account = String(account.account.id);
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ROOT_TEAM,
-    accountId: ground.account,
-    operational: true,
-  });
 
   // The Administrator — the root team's other role.
   await asRoot("user.v1.UserService/CreateUser", {
@@ -211,7 +206,7 @@ async function record(page: Page, typeKey: string, amount: number, note: string,
   await expect(page.getByTestId("expense-shop-field")).toHaveCount(0);
   await page.getByTestId("expense-amount").fill(String(amount));
   await page.getByTestId("expense-note").fill(note);
-  // Team 1 may hold other specs' operational accounts: this one is picked by its id.
+  // Team 1 holds other specs' accounts: this one is picked by its id.
   await expect(page.getByTestId("expense-paid-from")).toBeEnabled();
   await page.getByTestId("expense-paid-from").click();
   await page.getByTestId(`expense-paid-from-option-${accountId}`).click();
@@ -278,18 +273,7 @@ test.describe("regression: the root team holds its own accounts and records its 
       await expect(row).toContainText(SCREEN_ACCOUNT);
       await expect(page.getByTestId(`account-balance-${id}`)).toHaveText(rp(SCREEN_OPENING));
 
-      // Marked operational from its row, so Biaya may pay from it (operational-accounts-pay-for-operations).
-      await page.getByTestId(`account-actions-${id}`).click();
-      await page.getByTestId(`account-mark-operational-${id}`).click();
-      const confirm = page.getByRole("alertdialog");
-      await expect(confirm).toBeVisible();
-      const [marked] = await Promise.all([
-        page.waitForResponse((res) => res.url().endsWith("FinancialAccountService/FinancialAccountOperationalSet")),
-        confirm.getByTestId("confirm-action").click(),
-      ]);
-      expect(marked.status(), `FinancialAccountOperationalSet ${await marked.text()}`).toBe(200);
-      await expect(page.getByTestId(`account-operational-${id}`)).toBeVisible();
-
+      // No mark: any active account pays (any-active-account-pays, #247) — Biaya pays from it as it is.
       return id;
     });
 

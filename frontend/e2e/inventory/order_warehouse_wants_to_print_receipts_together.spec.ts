@@ -17,10 +17,16 @@ import { API_URL } from "../env";
 //
 // The staff print the way the crew does, from the LIVE warehouse list (/warehouse-orders): tick the three rows and press
 // the bulk bar's Cetak Resi, which OPENS THE PRINT PAGE (/warehouse-orders/print) with them, in the list's order
-// (the-print-page-and-the-courier-count-prototype-is-accepted — it no longer prints at once); the page names the order
-// with no label before printing, and its Print sends one OrderLabels with the ticked ids, in that order. The answer that
-// minted the link is what is asserted; the page's window.open of the PDF is recorded instead of opened (headless
-// Chromium's popup never loads), so the one file it opens is counted.
+// (the-print-page-and-the-courier-count-prototype-is-accepted — it no longer prints at once). Since hfrada's page (#238b,
+// the-print-page-previews-each-label / the-labels-print-through-the-browser) the page draws each label from its own
+// one-order read and Print is the BROWSER's print of the drawn labels: the order with no label is named before printing
+// (Tidak valid, unticked — a-label-is-invalid-by-three-simple-checks) and never sent; Print sends ONE OrderLabels with
+// `record_print` for the two drawn labels, in the list's order — the server still merges them into ONE PDF behind one
+// link, which is what is asserted here, though the page no longer opens it; the toast names the order left out
+// (the-print-is-answered-in-toasts). Konfirmasi Pesanan asks first (the-confirm-is-asked-before-printing) — answered
+// Print Only: this file is about the labels, not the move. The browser's print is counted and window.open recorded
+// (headless opens neither). The server's own report of the order with no label — NO_LABEL — is read by asking
+// OrderLabels for all three at once as the same staff.
 //
 // A SELLING TEAM AND TWO WAREHOUSES OF ITS OWN, named to sort after orders.spec.ts and statement_wants_to_read_day_by_day.spec.ts (they assert an
 // empty start on the one shared database); the restock is paid from this team's own account, so root's team — whose
@@ -216,6 +222,8 @@ test("setup: a seller, its warehouse with stock, two uploaded labels, three orde
       platformTotal: 15000,
       platformCreatedAtUnix: Math.floor(Date.now() / 1000),
       orderExternalRefId: `LBL${key}${SUFFIX}`,
+      // A resi of letters and digits — an empty one is Tidak valid on the print page (a-label-is-invalid-by-three-simple-checks).
+      receiptCode: `LBR${key}${SUFFIX}`,
       items: [{ productId: product.id, productCode: product.productCode, name: "Kaos Label", quantity: 1 }],
       ...(label ? { receipt: { ...label, mimeType: "application/pdf" } } : {}),
     });
@@ -226,6 +234,24 @@ test("setup: a seller, its warehouse with stock, two uploaded labels, three orde
 test("Print: the warehouse's staff prints the three together — one PDF of 3 pages, the order with no label reported", async ({
   page,
 }) => {
+  // The browser's print counted and window.open recorded — headless opens neither.
+  await page.addInitScript(() => {
+    const w = window as unknown as {
+      __opened: string[];
+      __printed: number;
+      open: (url?: string | URL) => Window | null;
+      print: () => void;
+    };
+    w.__opened = [];
+    w.__printed = 0;
+    w.open = (url?: string | URL) => {
+      w.__opened.push(String(url));
+      return null;
+    };
+    w.print = () => {
+      w.__printed += 1;
+    };
+  });
   await login(page, STAFF, STAFF_PASSWORD);
 
   // The staff's one team is the warehouse; the list's All tab holds the three orders, newest first.
@@ -241,23 +267,25 @@ test("Print: the warehouse's staff prints the three together — one PDF of 3 pa
   await page.getByTestId("pick-queue-bulk-print").click();
   await expect(page).toHaveURL(new RegExp(`/warehouse-orders/print\\?ids=${ticked.join("(,|%2C)")}$`));
   for (const id of ticked) await expect(page.getByTestId(`print-receipts-step-${id}`)).toBeVisible();
-  // The order with no label is named before printing.
-  await expect(page.getByTestId(`print-receipts-label-${state.withoutLabel}`)).toHaveAttribute("data-label", "missing");
+  // The order with no label is named before printing — its AWB row and its paper's place — and opens unticked.
+  await expect(page.getByTestId(`print-receipts-label-${state.withoutLabel}`)).toHaveAttribute("data-label", "noLabel");
+  await expect(page.getByTestId(`print-receipts-missing-${state.withoutLabel}`)).toContainText("No label — ask the seller to attach it.");
+  await expect(page.getByTestId(`print-receipts-check-${state.withoutLabel}`).locator('input[type="checkbox"]')).not.toBeChecked();
   await expect(page.getByTestId(`print-receipts-label-${state.withShopee}`)).toHaveAttribute("data-label", "attached");
   await expect(page.getByTestId(`print-receipts-label-${state.withLazada}`)).toHaveAttribute("data-label", "attached");
 
-  // The PDF's window.open, recorded instead of opened.
-  await page.evaluate(() => {
-    const w = window as unknown as { __opened: string[]; open: (url?: string | URL) => Window | null };
-    w.__opened = [];
-    w.open = (url?: string | URL) => {
-      w.__opened.push(String(url));
-      return null;
-    };
-  });
-
-  const answered = page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderLabels"));
-  await page.getByTestId("print-receipts-print").click();
+  // Print, once the two labels are drawn (off while one is still being drawn). The two are To confirm, so Konfirmasi
+  // Pesanan asks first — Print Only.
+  const printButton = page.getByTestId("print-receipts-print");
+  await expect(printButton).toHaveText("Print 2 Labels");
+  await expect(printButton).toBeEnabled({ timeout: 30_000 });
+  const answered = page.waitForResponse(
+    (res) =>
+      res.url().endsWith("/warehouse.selling.v1.OrderService/OrderLabels") &&
+      Boolean((JSON.parse(res.request().postData() ?? "{}") as { recordPrint?: boolean }).recordPrint),
+  );
+  await printButton.click();
+  await page.getByRole("alertdialog").getByTestId("print-receipts-print-only").click();
   const response = await answered;
   expect(response.status()).toBe(200);
 
@@ -265,6 +293,7 @@ test("Print: the warehouse's staff prints the three together — one PDF of 3 pa
     teamId: string;
     orderIds: string[];
     unboxingWarning?: boolean;
+    recordPrint?: boolean;
   };
   const labels = (await response.json()) as {
     url: string;
@@ -272,23 +301,30 @@ test("Print: the warehouse's staff prints the three together — one PDF of 3 pa
     results: { orderId: string; included?: boolean; reason?: string }[];
   };
 
-  // ONE call for the three, as the warehouse, in the list's order (no unboxing warning: never switched on here).
-  expect({ teamId: asked.teamId, orderIds: asked.orderIds }).toEqual({ teamId: state.warehouse, orderIds: ticked });
+  // ONE recording call for the two drawn labels, as the warehouse, in the list's order — the order with no label is
+  // never sent (no unboxing warning asked: the page draws its own box, never switched on here).
+  const drawn = [state.withShopee, state.withLazada];
+  expect({ teamId: asked.teamId, orderIds: asked.orderIds, recordPrint: asked.recordPrint }).toEqual({
+    teamId: state.warehouse,
+    orderIds: drawn,
+    recordPrint: true,
+  });
   expect(asked.unboxingWarning ?? false).toBe(false);
 
-  // A result per order, in the asked order: two in, the one with no label said so — and the screen says it too.
-  expect(labels.results).toEqual([
-    { orderId: state.withShopee, included: true },
-    { orderId: state.withoutLabel, reason: "ORDER_LABEL_REASON_NO_LABEL" },
-    { orderId: state.withLazada, included: true },
-  ]);
-  await expect(page.getByTestId("print-receipts-result-title")).toHaveText("2 of 3 labels in the PDF");
-  await expect(page.getByTestId(`print-receipts-result-left-out-${state.withoutLabel}`)).toHaveText(
-    `Order #${state.withoutLabel} has no label attached yet — ask the seller to attach it`,
-  );
+  // A result per order, in the asked order: both in — and the screen names the one left out, in the toast.
+  expect(labels.results).toEqual(drawn.map((orderId) => ({ orderId, included: true })));
+  const said = page.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: "sent to the printer" });
+  await expect(said).toContainText("2 labels sent to the printer");
+  await expect(said).toContainText(`Not printed: #${state.withoutLabel} no label`);
 
-  // ONE PDF opened — the answer's link.
-  expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual([labels.url]);
+  // ONE browser print of the labels' 3 pages — Shopee's 1 and Lazada's 2, in the list's order; no PDF opened.
+  expect(await page.evaluate(() => (window as unknown as { __printed: number }).__printed)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual([]);
+  const papers = await page
+    .getByTestId("print-receipts-print-root")
+    .locator("[data-paper]")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")));
+  expect(papers).toEqual([`${state.withShopee}-1`, `${state.withLazada}-1`, `${state.withLazada}-2`].map((p) => `print-receipts-print-paper-${p}`));
 
   // ONE link, expiring, to the merged file — its own name, not either label's.
   expect(labels.url).toMatch(/labels-\d{4}-\d{2}-\d{2}-\d{6}\.pdf/);
@@ -315,6 +351,23 @@ test("Print: the warehouse's staff prints the three together — one PDF of 3 pa
     documentId: detail.order.receipt.documentId,
   });
   expect(asOwner.status).toBe(404);
+
+  // The server's own report of the order with no label: asked for all three at once (the same staff), a result per order
+  // in the asked order — NO_LABEL for it — and one merged PDF of the other two's 3 pages.
+  const all = await ok<{ url?: string; results: { orderId: string; included?: boolean; reason?: string }[] }>(
+    page,
+    "selling.v1.OrderService/OrderLabels",
+    { teamId: state.warehouse, orderIds: ticked },
+  );
+  expect(all.results).toEqual([
+    { orderId: state.withShopee, included: true },
+    { orderId: state.withoutLabel, reason: "ORDER_LABEL_REASON_NO_LABEL" },
+    { orderId: state.withLazada, included: true },
+  ]);
+  expect(all.url ?? "").toMatch(/labels-\d{4}-\d{2}-\d{2}-\d{6}\.pdf/);
+  const allFile = await page.request.get(all.url!);
+  expect(allFile.status()).toBe(200);
+  expect(pagesOf(await allFile.body())).toBe(LAZADA.pages + SHOPEE.pages);
 });
 
 test("Print: another warehouse asking for the same orders gets none of them", async ({ page }) => {

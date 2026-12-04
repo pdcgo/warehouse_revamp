@@ -13,11 +13,13 @@ import {
   Table,
   Text,
 } from "@chakra-ui/react";
-import { Lock, LockOpen, Pencil, SearchX, Store, UserCog } from "lucide-react";
+import { Lock, LockOpen, Pencil, SearchX, Store, UserCog, Wallet } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import type { Shop } from "../../gen/warehouse/selling/v1/selling_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { canSetShopAccount } from "../../features/financialAccount/shopAccount";
+import { ShopAccountDialog } from "../../features/financialAccount/ShopAccountDialog";
 import { idsOnceRead, useNamedPeople, useScreenPeople } from "../../features/users/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { useDebounced } from "../../lib/useDebounced";
@@ -136,6 +138,8 @@ export function ShopsPage() {
   const [choosingPrimary, setChoosingPrimary] = useState<Shop | null>(null);
   // The shop whose Close is being confirmed — the dialog is mounted once, beside the list, never inside a row.
   const [closing, setClosing] = useState<Shop | null>(null);
+  // The shop whose withdrawal account is being set — the dialog is mounted once, beside the list.
+  const [settingAccount, setSettingAccount] = useState<Shop | null>(null);
 
   // Typed, then settled — a word is one request, not one per key.
   const term = useDebounced(q.trim());
@@ -229,7 +233,8 @@ export function ShopsPage() {
   //   ┌ Toko Melati Grosir ┐      ┌ Toko Melati Lama   ┐
   //   │ ✎ Ubah             │      │ 👤 Ganti CS Utama   │   a closed shop
   //   │ 👤 Ganti CS Utama   │      │ 🔓 Buka Lagi        │
-  //   │ ────────────────── │      └────────────────────┘
+  //   │ 👛 Atur Akun Toko      │   └────────────────────┘   (the owner and admin — canSetShopAccount)
+  //   │ ────────────────── │
   //   │ 🔒 Tutup            │
   //   └────────────────────┘
   function menuItems(shop: Shop): RowMenuItem[] {
@@ -252,9 +257,24 @@ export function ShopsPage() {
       ];
     }
 
+    // THE WITHDRAWAL ACCOUNT, SET FROM THE SHOP'S SIDE (the-withdrawal-account-is-set-from-the-shop-side): for whoever
+    // may already press the account page's *Arahkan* (canSetShopAccount), never on a closed shop — it takes no new link.
+    const withdrawal: RowMenuItem[] = canSetShopAccount({ writable, role: current?.role }, closed)
+      ? [
+          {
+            id: "withdrawal",
+            label: t("shops.withdrawal.set"),
+            icon: Wallet,
+            testId: `shop-withdrawal-set-${shop.shopCode}`,
+            onSelect: () => setSettingAccount(shop),
+          },
+        ]
+      : [];
+
     return [
       { id: "edit", label: t("shops.editAction"), icon: Pencil, testId: `edit-${shop.shopCode}`, onSelect: () => setEditing(shop) },
       primary,
+      ...withdrawal,
       { id: "close", label: t("shops.close.action"), icon: Lock, testId: `close-${shop.shopCode}`, danger: true, onSelect: () => setClosing(shop) },
     ];
   }
@@ -598,6 +618,16 @@ export function ShopsPage() {
           key={choosingPrimary.id.toString()}
           shop={choosingPrimary}
           onClose={() => setChoosingPrimary(null)}
+        />
+      )}
+
+      {/* One withdrawal-account dialog, driven by the row's menu — the same one the shop page's card opens. */}
+      {settingAccount && teamId !== undefined && (
+        <ShopAccountDialog
+          key={settingAccount.id.toString()}
+          teamId={teamId}
+          shop={settingAccount}
+          onClose={() => setSettingAccount(null)}
         />
       )}
     </Stack>

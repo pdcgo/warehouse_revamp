@@ -1,16 +1,19 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
 import { rpcError } from "../../api/clients";
-import { orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
+import { OrderStatusBadge, orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { EditReceiptDialog } from "./EditReceiptDialog";
+import { withStatusBadges } from "./OrderConfirmList";
 import { useCancelOrder, useOrderStatusChange } from "./queries";
 import type { RowAction } from "./rowActions";
 import { rowActionsFor } from "./rowActions";
 import type { OrderStageId } from "./stages";
+import { orderStage } from "./stages";
 import { useCanWrite } from "../team/TeamContext";
 
 // WHAT AN ORDER OFFERS, AND WHAT PRESSING ONE DOES — the runner, shared by every place that draws the
@@ -27,12 +30,20 @@ import { useCanWrite } from "../team/TeamContext";
 //
 // ⚠ AN ILLEGAL ACTION IS ABSENT, NEVER GREYED — `actions` holds only what this order can take now, and
 // only the ones the reader's end of the order may make.
+//
+// TWO CONFIRMS, ONE DIALOG. A destructive act asks in red with its own sentence (`orders.rowActionConfirm.<id>`); a move
+// that `confirms` (every plain move — jadikan-dikirim-and-selesaikan-order-confirm-first) asks in the main tone, the sentence naming the order and its statuses from → to as the seller's badges:
+//
+//   Jadikan Dikirim
+//   Order TK-106 yang statusnya [Sudah diserahkan] akan diubah menjadi [Dikirim].
+//                                                   [Batal] [Jadikan Dikirim]
 
 export function useOrderActions({
   teamId,
   orderId,
   stage,
   warehouseId,
+  orderRef,
 }: {
   /**
    * The team the actions are SENT AS — the reader's own; from the root team, the order's selling team (`actingTeamFor`,
@@ -45,11 +56,16 @@ export function useOrderActions({
   stage: OrderStageId | undefined;
   /** The warehouse fulfilling it. Equal to `teamId` when a crew is reading its own queue. */
   warehouseId: bigint;
+  /** The marketplace's Order ID — what a move's confirm names the order by; `#id` without one. */
+  orderRef?: string;
 }): { actions: RowAction[]; press: (action: RowAction) => void; dialog: ReactNode } {
   const { t } = useTranslation();
   const cancelMutation = useCancelOrder();
   const moveMutation = useOrderStatusChange();
   const [confirming, setConfirming] = useState<RowAction | null>(null);
+  // What it asked last — kept while the dialog fades, so its words and its tone never change as it closes.
+  const [asked, setAsked] = useState<RowAction | null>(null);
+  if (confirming && confirming !== asked) setAsked(confirming);
   const [editingReceipt, setEditingReceipt] = useState(false);
 
   // While the admin team monitors the team, an order offers nothing (the-admin-team-monitors-read-only) — absent,
@@ -99,7 +115,7 @@ export function useOrderActions({
       return;
     }
 
-    if (action.destructive) {
+    if (action.destructive || action.confirms) {
       setConfirming(action);
       return;
     }
@@ -107,24 +123,37 @@ export function useOrderActions({
     void run(action);
   }
 
+  // A move's confirm names where the order stands now — the status its stage is.
+  const from = stage ? orderStage(stage)?.statuses[0] : undefined;
+  const move = asked?.confirms && asked.to !== undefined && from !== undefined ? { from, to: asked.to } : undefined;
+
   const dialog = (
     <>
       <ConfirmDialog
         open={confirming !== null}
         onOpenChange={(open) => !open && setConfirming(null)}
-        title={confirming ? t(`orders.rowAction.${confirming.id}`) : ""}
+        title={asked ? t(`orders.rowAction.${asked.id}`) : ""}
         message={
-          confirming
-            ? t(`orders.rowActionConfirm.${confirming.id}`, { id: orderId.toString() })
-            : ""
+          asked && !move ? t(`orders.rowActionConfirm.${asked.id}`, { id: orderId.toString() }) : undefined
         }
-        confirmLabel={confirming ? t(`orders.rowAction.${confirming.id}`) : ""}
+        confirmLabel={asked ? t(`orders.rowAction.${asked.id}`) : ""}
+        destructive={!move}
         onConfirm={async () => {
           if (confirming) {
             await run(confirming);
           }
         }}
-      />
+      >
+        {move && (
+          <Stack gap="field" data-testid="order-move-confirm">
+            <Text lineHeight="tall" data-testid="order-move-confirm-message">
+              {withStatusBadges(t("orders.moveConfirm.one", { ref: orderRef || `#${orderId}` }), move, (status, part) => (
+                <OrderStatusBadge status={status} testId={`order-move-confirm-${part}`} />
+              ))}
+            </Text>
+          </Stack>
+        )}
+      </ConfirmDialog>
 
       {/* Mounted only while open: it reads the order, and the list draws one runner per row. */}
       {teamId !== undefined && editingReceipt && (

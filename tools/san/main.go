@@ -98,6 +98,9 @@ func main() {
 			// The local stack.
 			devCommand(),
 
+			// The PDC Developer Extension (typescripts/dev_extension) — a machine command: no database.
+			extensionCommand(),
+
 			// Measured testing — the full suites wait for a measured yes. Machine commands: no database.
 			testCommand(),
 

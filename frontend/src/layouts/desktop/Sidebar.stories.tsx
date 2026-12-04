@@ -302,6 +302,8 @@ export const TheMenuIsInSections: Story = {
       "nav-section-nav.sectionOperations",
       "nav-section-nav.sectionFinance",
       "nav-section-nav.sectionTeam",
+      // Aplikasi — the last line, a headless section of its own (apps-prototype-is-accepted).
+      "nav-section-apps",
     ]);
 
     const lead = within(canvas.getByTestId("nav-section-lead"));

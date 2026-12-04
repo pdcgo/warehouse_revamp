@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { SHOPS_META, loaded, shopMenu } from "./kit";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 
 // SHOPS — New Shop, Edit and Close (a shop is closed, never deleted — the rest of Close is ../CloseShop.stories.tsx).
 // The page's stories are grouped by the part of the screen they are about
@@ -84,7 +84,7 @@ const isRed = (el: HTMLElement) => {
 
 /**
  * THE ROW'S ⋯ (`shop-actions-<code>`) on Melati Grosir opens *Shop Melati Grosir* under itself: Edit, Change Primary CS,
- * a rule, Close last in red — no Edit / Close button on a row any more; a right-click opens nothing of ours; nothing
+ * Set Shop Account (the-withdrawal-account-is-set-from-the-shop-side), a rule, Close last in red — no Edit / Close button on a row any more; a right-click opens nothing of ours; nothing
  * opens the shop.
  */
 export const TheRowsDotsOpenTheMenu: Story = {
@@ -102,6 +102,7 @@ export const TheRowsDotsOpenTheMenu: Story = {
       "shop-row-menu-MEL-LAZ-title",
       "edit-MEL-LAZ",
       "shop-primary-change-MEL-LAZ",
+      "shop-withdrawal-set-MEL-LAZ",
       "shop-row-menu-MEL-LAZ-rule",
       "close-MEL-LAZ",
     ]);
@@ -129,11 +130,24 @@ export const PhoneSheet: Story = {
       "shop-row-menu-MEL-LAZ-title",
       "edit-MEL-LAZ",
       "shop-primary-change-MEL-LAZ",
+      "shop-withdrawal-set-MEL-LAZ",
       "shop-row-menu-MEL-LAZ-rule",
       "close-MEL-LAZ",
     ]);
     await pickRowMenuItem(sheet, "close-MEL-LAZ");
     await waitFor(() => expect(screen.getByRole("alertdialog")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("at-shop-detail")).toBeNull();
+  },
+};
+
+/**
+ * CLOSE'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): MEL-LAZ's ⋯ → Close Shop, then Esc, three times
+ * over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const CloseGivesTheFocusBack: Story = {
+  name: "Desktop — Close's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("shop-row-MEL-LAZ"), "shop-row-menu-MEL-LAZ", "close-MEL-LAZ");
   },
 };

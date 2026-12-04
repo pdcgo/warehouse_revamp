@@ -33,7 +33,9 @@ each old heading there now points here.
 | [the-statistics-are-shut-and-read-when-opened](#the-statistics-are-shut-and-read-when-opened) | the statistics open shut on every visit, are read only once opened and then follow the filters; open or shut is page state, never kept. Its button's own row under the tabs is REPLACED by [a-statistics-button-ends-the-tab-row](context_decision.md#a-statistics-button-ends-the-tab-row) |
 | [the-import-is-platform-then-shop-and-file-then-log](#the-import-is-platform-then-shop-and-file-then-log) | the Import dialog is three steps: the marketplace, then the shop and the file together, then the import's log |
 | [an-orders-shop-is-fixed-from-the-list-row](#an-orders-shop-is-fixed-from-the-list-row) | the Pesanan row's Toko cell opens Ubah Toko in a popover (pick, confirm naming both), the row updated in place; same rules as the order page, whose dialog stays; none on the root team's list |
+| [superseded-an-overdue-row-also-carries-a-red-left-line](#superseded-an-overdue-row-also-carries-a-red-left-line) | ⛔ WITHDRAWN 2026-12-02 (bands on Analytic only; the tint is enough) — ~~an overdue row keeps its red tint and gains a strong red line on its left edge, so it is never read as a rose band~~ |
 | [the-order-tags-prototype-is-accepted](#the-order-tags-prototype-is-accepted) | order tags are accepted as drawn: chips + an any-of Tag filter on both order lists, a Tag box on both order pages and the pick page, admins' Kelola tag pesanan — 🔄 the pick page has no Tag box since 2026-12-01 ([the-pick-page-drops-the-tag-box-the-tags-decision-put-there](warehouse_order_pick_decision.md#the-pick-page-drops-the-tag-box-the-tags-decision-put-there)); 🔄 the warehouse's order page draws Catatan before Tag since 2026-12-01 ([notes-sit-above-tags](warehouse_order_detail_decision.md#notes-sit-above-tags)) |
+| [jadikan-dikirim-and-selesaikan-order-confirm-first](#jadikan-dikirim-and-selesaikan-order-confirm-first) | Jadikan Dikirim and Selesaikan Order ask first — one centred confirm in the main tone naming the order and from → to as badges, on the Pesanan row, its ⋯ and the order page |
 
 ## status-colours-are-carried-over-verbatim
 
@@ -345,6 +347,10 @@ the order, written when the order is imported.
 ⚠ **The two boundaries are a GUESS and should be the owner's** — 6 hours as "not for the next shift",
 24 as "today's problem". They are named in one place (`deadlineMock`) so there is a single line to
 change.
+
+🔄 *(2026-12-02)* *The row tint is the only whole-row colour on this table* no longer holds — every table is banded rose ([a-statistic-table-is-banded-and-its-headings-bold](context_decision.md#a-statistic-table-is-banded-and-its-headings-bold)). The overdue row stays unmissable by a strong red line on its left edge as well as its tint: [an-overdue-row-also-carries-a-red-left-line](#superseded-an-overdue-row-also-carries-a-red-left-line).
+
+🔄 *(2026-12-02, later)* *The row tint is the only whole-row colour on this table* holds again: the bands are on the Analytic page only ([a-statistic-table-is-banded-and-its-headings-bold](context_decision.md#a-statistic-table-is-banded-and-its-headings-bold), 🔄 + ✅ Built #225), and the red left line was withdrawn before it was built ([superseded-an-overdue-row-also-carries-a-red-left-line](#superseded-an-overdue-row-also-carries-a-red-left-line), owner *"A"*). An overdue row is its red tint, as built.
 
 ## the-preview-became-the-order-list
 
@@ -887,3 +893,71 @@ stateDiagram-v2
 🔄 *(2026-12-01)* **The ✎ in every status.** The owner's *"C"* on [an-orders-shop-is-fixed-and-counted-on-the-day](../../business/order/context_decision.md#an-orders-shop-is-fixed-and-counted-on-the-day): the shop is fixed in every status, cancelled included — so the row's ✎ (and the row menu's *Ubah Toko* that replaces it, #208) and the order page's button are offered on every order of the selling team while the person may write; still never for a monitor, nor on the warehouse's list. The *who sees the ✎* row's status list above is replaced. ⛔ Not built — backlog #211.
 
 ✅ **Built 2026-12-01 — every status** (backlog #211): `mayFixOrderShop` (`features/orders/shopFix.ts`) asks no status — `SHOP_FIXABLE` is gone — so the Pesanan row's *Ubah Toko* (the row's ⋯ menu item since #208) and the order page's button are offered on every order of the selling team while the person may write: pending, packed and cancelled rows included; still never for a monitor, nor on the root team's Tim column; Storybook's stub refuses no status either. Stories: the order page's `ShopFix` — a pending and a cancelled order fix (*Seller fixes a pending order's shop*, *… a cancelled order's shop*; *No fix before handover* gone) and *Monitor, no fix* on a pending order; the list's `SellerOrderListShopFix` — *Every row offers Ubah Toko in the menu* (a pending, a packed and the cancelled row's menus too) and *Writes: a cancelled row fixes from the row*. The gate mutation-checked both ways (a re-added status check red in both files; the writer check red on the monitor).
+
+---
+
+## superseded-an-overdue-row-also-carries-a-red-left-line
+
+> ⛔ **WITHDRAWN** *(2026-12-02, before it was built or committed)*: owner *"A"* — to *"drop the line: those lists have no bands now, so the red tint already stands out on its own; B: keep it anyway, as extra emphasis"*. The bands left the operational lists ([a-statistic-table-is-banded-and-its-headings-bold](context_decision.md#a-statistic-table-is-banded-and-its-headings-bold), 🔄 Analytic page only), so an overdue row is marked by its red tint alone, as before ([a-deadline-is-loud-or-it-is-nothing](#a-deadline-is-loud-or-it-is-nothing)). Its builder was stopped before any edit; nothing to revert.
+
+> Owner, in chat (2026-12-02): *"A"* — to *"on Pesanan and Order Gudang an overdue order's red row tint and the rose
+> band look nearly the same; A: the overdue row keeps its tint and gains a strong red line on its left edge, the rose
+> bands stay on every table; B: grey bands on these two lists; C: leave it"*. As recommended. Evidence:
+> `accepts/213/08_after_pick_queue_overdue_vs_band_1440_light.png`.
+
+```
+┃░ #1042  Ani      Lewat 3 jam  ░░░░░   ← overdue: the red tint AND a strong red line on the left edge
+   #1043  Budi     4 jam lagi         
+ ░ #1044  Citra    2 hari lagi  ░░░░░   ← a rose band: no line — just every second row
+```
+
+**The verdict.** An overdue order keeps its whole-row tint ([a-deadline-is-loud-or-it-is-nothing](#a-deadline-is-loud-or-it-is-nothing))
+and **also** carries a strong red line down its left edge, so it can never be read as one of the rose bands
+([a-statistic-table-is-banded-and-its-headings-bold](context_decision.md#a-statistic-table-is-banded-and-its-headings-bold)).
+The bands stay rose on every table, these two lists included.
+
+| | |
+| --- | --- |
+| where | the overdue row on **Pesanan** (`pages/orders/SellerOrders.tsx`) and **Order Gudang** (`pages/pick-queue/index.tsx`) — every row that gets the overdue tint today |
+| the line | ⚠ my reading: 3px in `error.solid` on the row's first cell, drawn as an inset shadow (`inset 3px 0 0`) so no column moves; the role, never a hue — a palette change reaches it |
+| the tint | unchanged — `error.subtle`, painted over the band |
+| ⚠ my reading — the phone | an overdue block keeps its red border and tint and gets the same 3px left line, so desktop and phone say it the same way |
+| ⚠ my reading — the rest | urgent / today / later are badges only, as before — no line, no tint |
+| why not grey bands | one look for every table (*"banded all"*); the line marks the alarm instead of taking colour away from the bands |
+
+⛔ Not built — backlog #224, after #215 (it edits the same two list files) writes DONE.
+
+⏸ *(2026-12-02)* **Paused before any edit.** The owner took the bands off the operational lists ([a-statistic-table-is-banded-and-its-headings-bold](context_decision.md#a-statistic-table-is-banded-and-its-headings-bold), 🔄 bands on the Analytic page only) — Pesanan and Order Gudang have no band again, so the overdue tint is once more the only whole-row colour there and the line's reason is gone. Its builder was stopped while still gated (no file edited; its drafted stories in `scratch/s224/drafts`). ❓ Asked 2026-12-02: drop the line, or keep it anyway.
+
+---
+
+## jadikan-dikirim-and-selesaikan-order-confirm-first
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-04): *"change status dikirim and complete in order need popup confirmation, add to acceptance test"* — his own instruction.
+
+**The verdict.** On the selling team's side of an order, **Jadikan Dikirim** (`shipping → shipped`) and **Selesaikan Order** (`shipped → completed`) ask before they run — one centred confirm, the same shape as the warehouse list's moves ([a-move-confirms-first-and-a-bulk-one-lists-its-orders](warehouse_order_list_decision.md#a-move-confirms-first-and-a-bulk-one-lists-its-orders)).
+
+```
+╭──────────────────────────────────────────────────────────────────╮
+│ Jadikan Dikirim                                                ✕ │
+│ Order SP-2409-8841 yang statusnya [Sudah diserahkan] akan diubah │
+│ menjadi [Dikirim].                                               │
+│                                     [Batal] [Jadikan Dikirim]    │
+╰──────────────────────────────────────────────────────────────────╯
+```
+
+| | |
+| --- | --- |
+| what asks | Jadikan Dikirim and Selesaikan Order wherever they are pressed — the Pesanan row's step button, its ⋯ menu and the phone's sheet, the order page's action bar. One runner draws all three (`features/orders/useOrderActions.tsx`), so one rule covers them |
+| ⚠ my spec — the confirm | the shared `ConfirmDialog`, main tone (a move is not destructive — the yes is the brand colour, not red): its title and its yes are the act's own words, *Jadikan Dikirim* / *Selesaikan Order*; the sentence names the order (its Order ID, else `#id`) and the statuses as the seller's own badges, from → to |
+| ⚠ my spec — what does NOT ask | *Tandai Bermasalah* and *Selesaikan Sengketa* — not named, so they stay one click (the owner may add them). The destructive acts (*Batalkan Order*, *Retur Barang*, *Jadikan Lost*) keep their own red confirm, unchanged |
+| after yes | as before: one `OrderStatusChange`; moved → the toast *Pesanan dipindah ke …*, refused → the server's reason in a toast. *Batal*, ✕ or Esc sends nothing |
+| test ids | `order-move-confirm` (the body), `order-move-confirm-message`, the badges `order-move-confirm-from` / `-to`; the buttons are `ConfirmDialog`'s `confirm-action` / `confirm-dismiss` |
+| acceptance | [inventory/order.md](../../acceptances/inventory/order.md#process-delivery) — given 97 (`frontend`, *mark shipped order*) and given 99 (`e2e`, *complete order*) each gain the then *needs confirm in frontend*, ⬜ untested. ⚠ my reading: the complete then rides the `e2e` given — a `frontend` given of its own would be id 100 and renumber 100–137, which 27 Go test names (`TestInventoryOrderAcceptance_<id>_…`) carry |
+| keeps | every then of givens 96–100: on yes the move lands as before (96, 99), the row's button still acts and never opens the order |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): a row's step button *acts* ([a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click)) — on Pesanan it still acts, after a yes. CLAUDE.md's *"Destructive actions always confirm"* is unchanged.
+
+✅ **Built 2026-12-04 — backlog #260** (uncommitted): `features/orders/rowActions.ts` marks Jadikan Dikirim and Selesaikan Order `confirms`; `features/orders/useOrderActions.tsx` asks them in the main tone with the sentence `orders.moveConfirm.one` and the seller's badges (`withStatusBadges` in `OrderConfirmList.tsx` now takes a badge); the row and the order page pass the Order ID (`orderRef`). Stories: *OrderRowActions* (*Sudah diserahkan: the Kirim button…* now asks first; new *Dikirim: Selesai asks first, Batal moves nothing*), the order page's *Root team* moves and the list's *Root team: a row's move goes as its team* click the yes.
+
+🔄 *(2026-12-04, owner: *"yes"* — to *"Should Tandai Bermasalah and Selesaikan Sengketa ask for confirmation too?"*)* **Tandai Bermasalah and Selesaikan Sengketa ask first too** — the same main-tone confirm, its sentence *Order … yang statusnya [Dikirim] akan diubah menjadi [Bermasalah]* / *[Bermasalah] → [Selesai]*. So on the selling side every plain move asks before it runs; the row above *⚠ my spec — what does NOT ask* now holds only the destructive acts, which keep their red confirm. Acceptance: given 124 (`e2e`, *mark problem order*) and given 126 (`e2e`, *resolve dispute order*) each gain *needs confirm in frontend*, ⬜ untested. ✅ **Built 2026-12-04 — backlog #262** (uncommitted): `confirms` on Tandai Bermasalah and Selesaikan Sengketa in `features/orders/rowActions.ts`; the *OrderRowActions* stories *Dikirim: the Selesai button…* and *Bermasalah: no button…* now press yes.

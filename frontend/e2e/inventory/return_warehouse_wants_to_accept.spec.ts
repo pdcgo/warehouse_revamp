@@ -237,7 +237,9 @@ test("Accept: 1 broken with a note, 1 missing, the 2 sound back on the return wa
 
   await page.getByTestId("return-accept-submit").click();
   await page.getByTestId("confirm-action").click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}$`));
+  // Opened by its address, the accept goes back to the order's page — since #238 /warehouse-orders/<id>/detail
+  // (warehouse_order_detail_decision.md: Accept Return's way back lands on the order's page).
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}/detail$`));
 
   // THE SOUND UNITS ARE ON THE RACK — 2 of the 4; the broken one thrown away, the missing one never here.
   await page.goto(`/inventories/racks/${state.returnRack}`);
@@ -278,6 +280,8 @@ test("Note: the order's warehouse note names the missing and the broken unit, wi
 test("Batch: the batch the return minted reads Return · order #<id> on the Batch list and its page, and opens the order's warehouse page", async ({
   page,
 }) => {
+  // Parked as an app bug from the #238 merge until #252 (features/inventory/BatchSource.tsx now links the order's own page
+  // /warehouse-orders/:id/detail — /warehouse-orders/:id is the pick page).
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.returnWarehouse);
 
@@ -302,9 +306,8 @@ test("Batch: the batch the return minted reads Return · order #<id> on the Batc
   await expect(source).toHaveText(`Return · order #${state.order}`);
   await expect(source).toHaveAttribute("data-order-id", state.order);
   await source.click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}$`));
-  await expect(page.getByRole("heading", { name: `Order #${state.order}` })).toBeVisible();
-  await expect(page.getByTestId("pick-order-error")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}/detail$`));
+  await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 
   // The browser's Back returns to the list it was opened from (the page's own Back button is not this slice's).
   await page.goBack();
@@ -317,6 +320,6 @@ test("Batch: the batch the return minted reads Return · order #<id> on the Batc
   await expect(from).toHaveText(`Return · order #${state.order}`);
   await expect(from).toHaveAttribute("data-order-id", state.order);
   await from.click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}$`));
-  await expect(page.getByRole("heading", { name: `Order #${state.order}` })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.order}/detail$`));
+  await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 });

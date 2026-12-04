@@ -399,8 +399,8 @@ message CustomShipmentCreateRequest {
     defined_only: true
     not_in: [0]
   }];
-  // TEAM payer: required — one of the team's ACTIVE accounts, operational or not, as a transfer's shipping
-  // (a-transfers-shipping-is-paid-from-any-active-account). WAREHOUSE payer: 0.
+  // TEAM payer: required — one of the team's ACTIVE accounts, never an `unknown` one, as every Paid from
+  // (any-active-account-pays). WAREHOUSE payer: 0.
   uint64 finance_account_id = 9;
   // TEAM payer: optional now, editable until the handover. WAREHOUSE payer: 0 — the warehouse types it at the handover.
   double shipping_cost = 10 [(buf.validate.field).double = {

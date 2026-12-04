@@ -47,8 +47,8 @@ type ExpenseRecord struct {
 	// where the mistake is (an-adjustment-counts-on-the-day-it-fixes). Never another adjustment.
 	AdjustsExpenseID uint64
 
-	// The account that paid — a financial_account_service id, one of the team's active operational accounts when the
-	// expense was recorded (an-expense-must-name-the-account-that-paid). On an adjustment, its expense's, copied
+	// The account that paid — a financial_account_service id, one of the team's active accounts when the expense was
+	// recorded (an-expense-must-name-the-account-that-paid, any-active-account-pays). On an adjustment, its expense's, copied
 	// (a-correction-follows-the-expenses-account). 0 = made before *Paid from*, or a STOCK_LOSS: nothing posts for it.
 	FinanceAccountID uint64
 

@@ -67,6 +67,8 @@ the warehouse) and one `PostStockLoss` under the recount's note after commit. No
 screen is unchanged. Tests: `TestStockAdjust_ARecountShortfallIsOwed`, `…SurplusOwesNothing`,
 `…OfTheWarehousesOwnGoodsOwesNobody`, and the write-off in `TestStockAdjust_WritesOffLossValue`.
 
+✅ **Built 2026-12-02 — the register rows** (backlog #226). The recount's shortfall now also writes the count's `lost` `warehouse_stock_problems` rows — one per batch it took, at that batch's price, claimable for its units ([a-shortage-writes-a-row-per-batch](./opname_decision.md#a-shortage-writes-a-row-per-batch)), on the counted rack and the recount's own transaction — through the builder the count's finalize uses (`inventory_mutations.takenProblems`), and folds them into Lost stock, so the metric counts a recount's loss and a later found claims it back. The debt and the expense are unchanged (posted once). Tests: `TestAdjustmentAcceptance_3_ARecountShortIsInTheLostMetric`, `TestStockAdjust_ARecountShortWritesALostRowPerBatch`, `…AtOrAboveTheShelfWritesNoRow`, `…AFoundClaimsARecountsLoss`, `TestRace_LostFold_RecountsAndLostAdjustsOnOneProduct`.
+
 ## the-finished-count-comes-next-not-a-refined-port
 
 > Owner, in chat (2026-10-31): *"why not direct to finished design ?"*, then *"yes"* to *"withdraw Q1, Q3 and Q4, and make

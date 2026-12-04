@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Page, Request } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
@@ -39,10 +39,15 @@ import { API_URL } from "../env";
 //   Order; `completed` offers only Return Goods.
 //
 // The WHEN — customer service works down Orders › Shipped: the order's row (the list narrowed by its Order ID), its row
-// menu, Complete Order. (The order page's own Complete Order button is pressed by order_selling_wants_to_mark_shipped's
-// `order can be completed`.)
+// menu, Complete Order, and the confirm's yes. (The order page's own Complete Order button is pressed by
+// order_selling_wants_to_mark_shipped's `order can be completed`.) Since #260
+// (docs/technical/frontend/order_list_decision.md#jadikan-dikirim-and-selesaikan-order-confirm-first) the move asks
+// first: the WHEN presses the item once and answers Batal, then presses it again and answers the yes.
 //
 // How each then is read:
+// - `needs confirm in frontend` — Complete Order opens a confirm titled Complete Order: its sentence names the order's
+//   Order ID and the move Shipped → Completed (order-move-confirm-from / -to); Batal closes it with NO OrderStatusChange
+//   sent and the order still shipped; only the yes sends the move. (Its main tone is the frontend story's — given 97.)
 // - `status changed from shipped to completed` — the order's own record says ORDER_STATUS_COMPLETED; on Orders it has left
 //   the Shipped tab and stands on the Completed tab with the Completed badge (order-status-8).
 // - `complete recorded in order timeline` — the order's page › Timeline: ONE "Order completed" row
@@ -172,23 +177,59 @@ async function openOrdersTab(page: Page, status: "shipped" | "completed", ref: s
   await expect(page.getByTestId("orders-table").or(page.getByTestId("orders-empty")).first()).toBeVisible({ timeout: 15_000 });
 }
 
-// THE WHEN — Orders › Shipped, the order's row menu, Complete Order. Returns the OrderStatusChange the menu sent.
+// THE WHEN — Orders › Shipped, the order's row menu, Complete Order, then the confirm (#260): Batal once (nothing may be
+// sent), the item again, the yes. Returns the OrderStatusChange the yes sent and what the confirm showed before it.
 async function completeOrder(page: Page, orderId: string, ref: string) {
   await openOrdersTab(page, "shipped", ref);
   await expect(page.getByTestId(`order-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId(`order-actions-${orderId}`).click();
+  let early = 0;
+  const countMoves = (req: Request) => {
+    if (req.url().endsWith(`${RPC}/OrderStatusChange`)) early++;
+  };
+  page.on("request", countMoves);
+  const confirm = page.getByRole("alertdialog", { name: "Complete Order" });
   const item = page.getByTestId(`order-complete-${orderId}`);
-  await expect(item).toBeVisible();
-  await expect.soft(item).toContainText("Complete Order");
+  const press = async () => {
+    await page.getByTestId(`order-actions-${orderId}`).click();
+    await expect(item).toBeVisible();
+    await expect.soft(item).toContainText("Complete Order");
+    await item.click();
+    await expect(confirm).toBeVisible();
+  };
+  const read = async (id: string) =>
+    ((await confirm.getByTestId(id).textContent({ timeout: 5_000 }).catch(() => null)) ?? "").trim();
+
+  // First press — the confirm, answered Batal.
+  await press();
+  const asked = {
+    message: await read("order-move-confirm-message"),
+    from: await read("order-move-confirm-from"),
+    to: await read("order-move-confirm-to"),
+    statusAfterBatal: "",
+    sentBeforeYes: 0,
+  };
+  await confirm.getByTestId("confirm-dismiss").click();
+  await expect(confirm).toBeHidden();
+  await page.waitForTimeout(500);
+  asked.statusAfterBatal = (await orderOf(page, orderId)).status ?? "";
+
+  // Second press — the yes.
+  await press();
+  page.off("request", countMoves);
+  asked.sentBeforeYes = early;
   const [answer] = await Promise.all([
     page.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
-    item.click(),
+    confirm.getByTestId("confirm-action").click(),
   ]);
   expect(answer.status(), await answer.text()).toBe(200);
   const body = (await answer.json()) as { results: MoveResult[] };
   expect(body.results[0]?.moved, `complete #${orderId}: ${body.results[0]?.refusedReason}`).toBe(true);
+  await expect.soft(confirm).toBeHidden();
 
-  return JSON.parse(answer.request().postData() ?? "{}") as { orderIds?: string[]; to?: string };
+  return {
+    sent: JSON.parse(answer.request().postData() ?? "{}") as { orderIds?: string[]; to?: string },
+    asked,
+  };
 }
 
 // ── the ground ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -321,8 +362,8 @@ test.describe("selling:owner wants to complete an order (status: shipped · 1 or
     // GIVEN — shipped: on its way, on the platform.
     expect((await orderOf(page, orderId)).status).toBe("ORDER_STATUS_SHIPPED");
 
-    // WHEN — Orders › Shipped, the row's menu, Complete Order.
-    const sent = await completeOrder(page, orderId, ref);
+    // WHEN — Orders › Shipped, the row's menu, Complete Order; the confirm (Batal once, then the yes).
+    const { sent, asked } = await completeOrder(page, orderId, ref);
     expect.soft(sent.orderIds?.map(String)).toEqual([orderId]);
     expect.soft(sent.to).toBe("ORDER_STATUS_COMPLETED");
 
@@ -349,6 +390,14 @@ test.describe("selling:owner wants to complete an order (status: shipped · 1 or
       expect.soft(rows.length, "completed rows on the record's timeline").toBe(1);
       expect.soft(rows[0]?.from).toBe("ORDER_TIMELINE_FROM_SELLING");
       expect.soft(String(rows[0]?.actorId ?? "")).toBe(ground.users[OWNER.key]);
+    });
+
+    await test.step("then: needs confirm in frontend", async () => {
+      expect.soft(asked.message, "the confirm names the order").toContain(ref);
+      expect.soft(asked.from, "the move's from badge").toBe("Shipped");
+      expect.soft(asked.to, "the move's to badge").toBe("Completed");
+      expect.soft(asked.statusAfterBatal, "Batal moved nothing").toBe("ORDER_STATUS_SHIPPED");
+      expect.soft(asked.sentBeforeYes, "OrderStatusChange calls before the yes").toBe(0);
     });
 
     const wh = await crewPage(browser);

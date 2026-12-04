@@ -20,10 +20,10 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // - 66 + 67 (status: processed · 1 product · 2 racks · all items scanned) —
 //   B › TestInventoryOrderAcceptance_66_ThePickPageNamesBothRacks +
 //   A › TestInventoryOrderAcceptance_67_ProcessedToPicked;
-// - 70 (status: processed · not every item scanned) — frontend/src/pages/pick-order/index.stories.tsx ›
-//   SetPackedIsTheScans;
+// - 70 (status: processed · not every item scanned) — frontend/src/pages/warehouse-order-pick/stories/Orders.stories.tsx ›
+//   ATickedOrderIsMarkedPicked (since #238 the one pick page; the old pick-order page is retired);
 // - 71 (status: processed · 1 product · restock sticker scanned) —
-//   frontend/src/pages/pick-order/stories/FormerCodes.stories.tsx › OldOrderNewSticker;
+//   frontend/src/pages/warehouse-order-pick/stories/Scan.stories.tsx › AFormerCodeStillFindsIt;
 // - 72 (status: processed · 1 receipt on 2 orders · receipt scan) — frontend/src/pages/pick-queue/index.stories.tsx ›
 //   ScanLabelListsSeveralAndOpensNone;
 // - 65's `pick recorded in analytic metric` (a test per role) — A › TestInventoryOrderAcceptance_65_SetPicked.
@@ -39,9 +39,10 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // - docs/business/order/context_decision.md — processed → picked is the WAREHOUSE's move, written to the order's timeline
 //   with who made it; picked → shipping (the handover) follows it.
 // - scan-label-opens-the-pick-page / a-label-scan-reads-the-ref-or-the-receipt — a scanned tracking number finds its one
-//   order; since #182 a WRITER scans it in the pick station (*Kemas Pesanan*, in *Pindai Label*'s place —
-//   docs/technical/frontend/warehouse_order_list_decision.md#the-pick-station-design-is-accepted, which amends
-//   scan-label-opens-the-pick-page: the order opens inside the station, its pick page from *Buka*);
+//   order; since #182 a WRITER scans it in the pick station (*Pindai untuk Kemas* since hfrada's 3fd4427b, in *Pindai
+//   Label*'s place — docs/technical/frontend/warehouse_order_list_decision.md#the-pick-station-design-is-accepted, which
+//   amends scan-label-opens-the-pick-page, and #the-pick-station-packs-a-table-of-orders: the label puts its order ON
+//   THE TABLE of the station, its pick page from *Buka* in the order's ⋯ there);
 //   the-pick-page-opens-first-by-the-label — the racks first, EVERY rack the take drew from with its
 //   own quantity (#135/#151); the-item-scans-live-on-the-page — a scan counts its line up to the ordered quantity, an item
 //   not on the order or one too many is refused with the wrong sound, Set Picked is on only once every line is exact;
@@ -59,38 +60,52 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // team's side.
 //
 // The WHEN — warehouse:owner validates the order's package:
-//   (… opened by receipt scan …) / (… receipt of cancelled order scanned) — Orders › Kemas Pesanan (the pick station, a
-//                                  writer's door since #182), the label's tracking number scanned.
+//   (… opened by receipt scan …) / (… receipt of cancelled order scanned) — Orders › Pindai untuk Kemas (the pick
+//                                  station, a writer's door since #182), the label's tracking number scanned.
 //   every other given            — the order's pick page opened directly (/warehouse-orders/<id>).
+//
+// The pick page since #238 is hfrada's ONE pick page for any number of orders (warehouse_order_pick_decision.md ›
+// the-pick-page-takes-any-number-of-orders; /warehouse-orders/<id> is it with one order): a card per product
+// (`pick-line-<product>`, its count `pick-scan-line-<product>`, a rack pill `pick-shelf-<product>-<rack>`), the scan
+// heard from the whole window with no field (a-product-is-fulfilled-by-scan-or-by-hand — this file types it as a
+// scanner does: a burst of keys and Enter), and the order list beside them: an order's box (`pick-order-check-<id>`)
+// is tickable once every product of it is counted, and Mark Packed (`pick-order-set-packed`) moves the ticked ones
+// (checked-orders-are-marked-picked). A processed order draws no status badge there; one that is not is listed with its
+// badge and *not in Packing* (`pick-order-left-out-<id>`). The page holds no order step: the hand-over is the row's one
+// button on Orders (`pick-queue-step-<id>`).
 //
 // #183 renamed the status picked → packed (the-picked-status-is-renamed-packed-inside-too): the rows still say
 // "picked" (the owner's words, never edited here), each then reads the status as packed / Packed / ORDER_STATUS_PACKED.
 //
 // How each then is read:
-// - `pick page opens from receipt scan` — the scan opens the order inside the station, and its *Buka* answers with the
-//   order's own pick page (its URL, its line).
+// - `pick page opens from receipt scan` — the scan puts the order on the station's table (`pick-station-order-<id>`),
+//   and *Buka* in its ⋯ there answers with the order's own pick page (its URL, its line).
 // - `pick page shows 1 rack for 1 product` — the pick list's line for the product names exactly the rack the take drew
 //   from, with its quantity (×n).
 // - `every scanned item correct` — each scan is taken (the scanner's good sound, no problem said), the line reads n / n
 //   and the page says all items are scanned.
-// - `status changed from processed to picked` — after Mark Packed the page reads Packed, the order's own record says
-//   ORDER_STATUS_PACKED, and on Orders it has left Confirmed and stands on Packed.
+// - `status changed from processed to picked` — the order's box ticked, Mark Packed pressed: the page lists the order
+//   as Packed, the order's own record says ORDER_STATUS_PACKED, and on Orders it has left Confirmed and stands on Packed.
 // - `pick recorded in order timeline` — the warehouse's order detail › Timeline: ONE Packed step, by the owner's user.
 // - `selling team sees order picked` — the seller (selling:owner) opens the order: its stepper stands on packed and its
 //   timeline shows the Packed step.
-// - `order can be handed over` — the page's next step is Mark Handed Over, and pressing it moves the order to shipping.
+// - `order can be handed over` — the order's next step is Hand Over (since #238 its row's one button on Orders › Packed;
+//   the pick page holds no order step), and pressing it — and the confirm every move on the list asks first since
+//   3fd4427b (a-move-confirms-first-and-a-bulk-one-lists-its-orders) — moves the order to shipping.
 // - `scan refused with wrong sound` — the scanner's WRONG sound (the browser's oscillator, recorded: lower and longer
 //   than the good one — lib/beep.ts, "two tones that cannot be mistaken"), the page says why, the line does not count it.
-// - `cannot set picked` — Mark Packed stays off; pressed anyway, no status change is sent and the order stays processed.
+// - `cannot set picked` — the order's box and Mark Packed stay off; pressed anyway, no status change is sent and the
+//   order stays processed.
 //   Read for (item not on order scanned) as the crew's slip it is: one unit of the order's product scanned and the other
 //   product scanned in place of the second — the wrong item does not make up the order.
 // - `item count stays at ordered quantity` — after one scan too many the line still reads 2 / 2.
-// - `no pick page opened` — a beat later the page is still Orders with the station open, no order inside it, no pick
-//   page and no item scan anywhere, and the orders are where they were.
+// - `no pick page opened` — a beat later the page is still Orders with the station open, no order on its table, no
+//   pick page and no item scan anywhere, and the orders are where they were.
 // - `scan marked with wrong sound` — the cancelled order's label: the scan's answer is marked as an error (the order is
 //   cancelled, or no order is found — both say nothing opens), no order is offered to open, and the tone is the wrong
 //   one, told apart from the good tone the same station made for the parcel scanned just before it (a live, confirmed
-//   order's label, which opened that order inside the station; *Lewati* freed the label field).
+//   order's label, which put that order on the station's table; *Lepas dari Meja* — Lewati until 3fd4427b — took it
+//   off again, unmoved).
 // - `set picked refused` — the owner's page counted every unit while the order was processed; another person of the
 //   warehouse (its admin) moves it to packed first; the owner's Mark Packed is answered "not moved, already packed",
 //   the order stays packed, and its timeline still has ONE Packed step — the other person's.
@@ -198,12 +213,20 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
   async function heard(page: Page): Promise<Tone[]> {
     return page.evaluate(() => (window as unknown as { __heard?: Tone[] }).__heard ?? []);
   }
-  // One scan into a scan field (the pick page's item scan, or Scan Label's), and the ONE tone it made.
-  async function scanAndHear(page: Page, code: string, field = "pick-scan-input"): Promise<Tone> {
+  // One scan, and the ONE tone it made: into a scan field (Kemas Pesanan's label field), or — no field given — on the
+  // pick page, as a handheld scanner types it: a burst of keys and Enter, heard from the whole window
+  // (a-product-is-fulfilled-by-scan-or-by-hand). Nothing is left focused first: keys typed into a field are that field's.
+  async function scanAndHear(page: Page, code: string, field?: string): Promise<Tone> {
     const before = (await heard(page)).length;
-    const input = page.getByTestId(field);
-    await input.fill(code);
-    await input.press("Enter");
+    if (field) {
+      const input = page.getByTestId(field);
+      await input.fill(code);
+      await input.press("Enter");
+    } else {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.type(code);
+      await page.keyboard.press("Enter");
+    }
     await expect.poll(async () => (await heard(page)).length).toBe(before + 1);
     return (await heard(page))[before]!;
   }
@@ -405,37 +428,64 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible();
   }
 
-  // The order's pick page, opened directly, its item scan waiting.
+  // The order's pick page, opened directly, its scan waiting.
   async function openPickPage(page: Page, orderId: string) {
     await page.goto(`/warehouse-orders/${orderId}`);
-    await expect(page.getByTestId("order-status-2")).toBeVisible();
-    await expect(page.getByTestId("pick-scan-input")).toBeVisible();
+    await expectToPick(page, orderId);
+    await expect(page.getByTestId("pick-scan-hint")).toBeVisible();
   }
 
-  // Orders › Kemas Pesanan — the pick station (#182: a writer's door, in Scan Label's place), open and waiting for a
-  // label. A monitoring team keeps Scan Label; every role here writes.
+  // The order on the pick page's order list as one to pick — still processed: its box drawn, no *not in Packing* line
+  // (an order not processed is listed with its status badge instead, and no box).
+  async function expectToPick(page: Page, orderId: string) {
+    await expect(page.getByTestId(`pick-order-row-${orderId}`)).toBeVisible();
+    await expect.soft(page.getByTestId(`pick-order-check-${orderId}`)).toBeVisible();
+    await expect.soft(page.getByTestId(`pick-order-left-out-${orderId}`)).toHaveCount(0);
+  }
+
+  // Orders › Pindai untuk Kemas — the pick station (#182: a writer's door, in Scan Label's place), open and waiting for a
+  // label. A monitoring team keeps Scan Label; every role here writes. The station hands the focus to its field 0, 250
+  // and 600 ms after it opens (PickStation.tsx) — a row ⋯ opened inside that window loses the focus to the field and
+  // closes under the click, so the opening is let settle first.
   async function openStation(page: Page) {
     await expect(page.getByTestId("warehouse-orders-scan-label")).toHaveCount(0);
     await page.getByTestId("warehouse-orders-pick-station").click();
     await expect(page.getByTestId("pick-station")).toBeVisible();
     await expect(page.getByTestId("pick-station-label")).toBeVisible();
+    await page.waitForTimeout(700);
   }
 
-  // A label scanned in the station — the order it is opens INSIDE the station (`pick-station-order`).
+  // A label scanned in the station — the order it is goes ON THE TABLE (`pick-station-order-<id>`,
+  // the-pick-station-packs-a-table-of-orders).
   async function scanInStation(page: Page, code: string) {
     const label = page.getByTestId("pick-station-label");
     await label.fill(code);
     await label.press("Enter");
   }
 
-  // The order opened inside the station, then its Buka: the order's own pick page.
-  async function openFromStation(page: Page, orderId: string) {
-    await expect(page.getByTestId("pick-station-order")).toHaveAttribute("data-order-id", orderId);
-    await page.getByTestId("pick-station-order-open").click();
+  // An order's group on the station's table.
+  const onTable = (page: Page, orderId: string) => page.getByTestId(`pick-station-order-${orderId}`);
+
+  // A line of an order's ⋯ on the station's table — Buka (`pick-station-order-open`), Lepas dari Meja
+  // (`pick-station-take-off`).
+  async function tableAction(page: Page, orderId: string, item: string) {
+    await page.getByTestId(`pick-station-actions-${orderId}`).click();
+    await expect(page.getByTestId(`pick-station-menu-${orderId}`)).toBeVisible();
+    await page.getByTestId(`${item}-${orderId}`).click();
   }
 
-  // Mark Packed (pick-order-set-packed since #183), and the server's answer to it.
-  async function setPicked(page: Page) {
+  // The order on the station's table, then Buka in its ⋯: the order's own pick page.
+  async function openFromStation(page: Page, orderId: string) {
+    await expect(onTable(page, orderId)).toHaveAttribute("data-order-id", orderId);
+    await tableAction(page, orderId, "pick-station-order-open");
+  }
+
+  // Mark Packed (pick-order-set-packed since #183), and the server's answer to it. On the one pick page (#238) the order's
+  // box is ticked first — tickable once every product of it is counted (checked-orders-are-marked-picked).
+  async function setPicked(page: Page, orderId: string) {
+    const box = page.getByTestId(`pick-order-check-${orderId}`);
+    await box.click();
+    await expect(box).toHaveAttribute("data-state", "checked");
     const button = page.getByTestId("pick-order-set-packed");
     await expect(button).toBeEnabled();
     const [answer] = await Promise.all([
@@ -445,27 +495,30 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     return answer;
   }
 
-  // Mark Packed is off; pressed anyway, nothing is sent and the order stays processed.
+  // The order's box and Mark Packed are off; pressed anyway, nothing is sent and the order stays processed.
   async function expectCannotSetPicked(page: Page, orderId: string, sent: { n: number }) {
     const button = page.getByTestId("pick-order-set-packed");
     await expect.soft(button).toBeDisabled();
+    await expect.soft(page.getByTestId(`pick-order-check-${orderId}`).locator("input")).toBeDisabled();
     await expect.soft(page.getByTestId("pick-scan-complete")).toHaveCount(0);
     const before = sent.n;
     await button.click({ force: true });
     await page.waitForTimeout(500);
     expect.soft(sent.n, "no status change sent").toBe(before);
-    await expect.soft(page.getByTestId("order-status-2")).toBeVisible();
+    await expectToPick(page, orderId);
     expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
   }
 
-  // No pick page opened: a beat later the page is still Orders, the station still open with no order inside it, no
+  // No pick page opened: a beat later the page is still Orders, the station still open with no order on its table, no
   // item scan anywhere.
   async function expectNoPickPage(page: Page) {
     await page.waitForTimeout(800);
     await expect.soft(page).toHaveURL(/\/warehouse-orders$/);
     await expect.soft(page.getByTestId("pick-station")).toBeVisible();
-    await expect.soft(page.getByTestId("pick-station-order")).toHaveCount(0);
-    await expect.soft(page.getByTestId("pick-scan-input")).toHaveCount(0);
+    await expect.soft(page.getByTestId(/^pick-station-order-\d+$/)).toHaveCount(0);
+    await expect.soft(page.getByTestId("pick-station-table")).toHaveCount(0);
+    await expect.soft(page.locator("[data-testid^='pick-station-line-']")).toHaveCount(0);
+    await expect.soft(page.getByTestId("pick-order-page")).toHaveCount(0);
     await expect.soft(page.getByTestId("pick-list-table")).toHaveCount(0);
   }
 
@@ -479,18 +532,18 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     const orderId = ground.orders.scan;
     expect(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
 
-    // WHEN — Orders › Kemas Pesanan, the parcel's tracking number scanned.
+    // WHEN — Orders › Pindai untuk Kemas, the parcel's tracking number scanned.
     await page.goto("/warehouse-orders");
     await openStation(page);
     await scanInStation(page, RECEIPT);
 
     await test.step("then: pick page opens from receipt scan", async () => {
-      // The order opens inside the station; its Buka is the order's own pick page.
+      // The order goes on the station's table; Buka in its ⋯ is the order's own pick page.
       await openFromStation(page, orderId);
       await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}$`));
       await expect.soft(page.getByTestId("pick-list-table")).toContainText(SKU_ONE);
-      await expect.soft(page.getByTestId("order-status-2")).toBeVisible();
-      await expect(page.getByTestId("pick-scan-input")).toBeVisible();
+      await expectToPick(page, orderId);
+      await expect(page.getByTestId("pick-scan-hint")).toBeVisible();
     });
 
     await test.step("then: pick page shows 1 rack for 1 product", async () => {
@@ -501,10 +554,13 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     });
 
     await test.step("then: every scanned item correct", async () => {
-      const line = scanLine(page);
-      await expect(line).toHaveCount(1);
-      await expect.soft(line).toHaveAttribute("data-code", SKU_ONE);
-      await expect.soft(line).toHaveAttribute("data-quantity", String(QTY));
+      // The product's card (its code, the units the order wants) and its count.
+      const card = page.getByTestId(`pick-line-${ground.one}`);
+      await expect.soft(card).toContainText(SKU_ONE);
+      await expect.soft(card).toHaveAttribute("data-total", String(QTY));
+      await expect(scanLine(page)).toHaveCount(1);
+      const line = page.getByTestId(`pick-scan-line-${ground.one}`);
+      await expect.soft(line).toContainText(`0 / ${QTY}`);
       const tones: Tone[] = [];
       for (let n = 0; n < QTY; n += 1) {
         tones.push(await scanAndHear(page, SKU_ONE));
@@ -518,9 +574,10 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     });
 
     await test.step("then: status changed from processed to picked", async () => {
-      const answer = await setPicked(page);
+      const answer = await setPicked(page, orderId);
       expect.soft(answer.status()).toBe(200);
-      await expect.soft(page.getByTestId("order-status-5")).toBeVisible();
+      // The page lists it as Packed now — no longer one to pick.
+      await expect.soft(page.getByTestId(`pick-order-row-${orderId}`).getByTestId("order-status-5")).toBeVisible();
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PACKED");
       await expectOnPickedTab(page, orderId);
     });
@@ -547,17 +604,34 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     });
 
     await test.step("then: order can be handed over", async () => {
-      await page.goto(`/warehouse-orders/${orderId}`);
-      await expect(page.getByTestId("order-status-5")).toBeVisible();
-      const advance = page.getByTestId("pick-order-advance");
-      await expect(advance).toContainText("Mark Handed Over");
+      // The pick page holds no order step since #238 (warehouse_order_pick_decision.md ›
+      // the-pick-page-takes-any-number-of-orders: *no … order actions (confirm, hand over, …) — the order's page and the
+      // list hold them*): the order's next step is its row's one button on Orders › Packed.
+      await page.goto("/warehouse-orders");
+      await expect(page.getByTestId("pick-queue-table")).toBeVisible();
+      await page.getByTestId("pick-tab-packed").click();
+      await expect(page.getByTestId("pick-tab-packed")).toHaveAttribute("aria-selected", "true");
+      const row = page.getByTestId(`pick-queue-row-${orderId}`);
+      await expect(row).toBeVisible();
+      await expect.soft(row.getByTestId("order-status-5")).toBeVisible();
+      const advance = page.getByTestId(`pick-queue-step-${orderId}`);
+      await expect(advance).toContainText("Hand Over");
+      // The move asks first (a-move-confirms-first-and-a-bulk-one-lists-its-orders) — the order named, Packed → Handed
+      // over as badges — and runs on its yes.
+      await advance.click();
+      const confirm = page.getByRole("alertdialog", { name: "Move to Handed over" });
+      await expect(confirm).toBeVisible();
+      await expect.soft(confirm.getByTestId("pick-queue-move-confirm-message")).toContainText(`ZOP${SUFFIX}SCAN`);
       const [answer] = await Promise.all([
         page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
-        advance.click(),
+        confirm.getByTestId("confirm-action").click(),
       ]);
       expect.soft(answer.status()).toBe(200);
-      await expect.soft(page.getByTestId("order-status-6")).toBeVisible();
+      await expect.soft(row).toHaveCount(0);
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_SHIPPING");
+      await page.getByTestId("pick-tab-handover").click();
+      await expect(page.getByTestId("pick-tab-handover")).toHaveAttribute("aria-selected", "true");
+      await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`).getByTestId("order-status-6")).toBeVisible();
     });
   });
 
@@ -619,16 +693,17 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     const before = ground.orders.before;
     expect(await statusOf(page, ground.warehouse, cancelled)).toBe("ORDER_STATUS_CANCEL");
 
-    // The parcel before it: a live, confirmed order's label, scanned — the good tone, and the order opens inside the
-    // station; Lewati frees the label field (nothing moves).
+    // The parcel before it: a live, confirmed order's label, scanned — the good tone, and the order goes on the
+    // station's table; Lepas dari Meja (Lewati until 3fd4427b) takes it off again — nothing moves.
     await page.goto("/warehouse-orders");
     await openStation(page);
     const good = await scanAndHear(page, BEFORE_RECEIPT, "pick-station-label");
-    await expect(page.getByTestId("pick-station-order")).toHaveAttribute("data-order-id", before);
-    await page.getByTestId("pick-station-skip").click();
+    await expect(onTable(page, before)).toHaveAttribute("data-order-id", before);
+    await tableAction(page, before, "pick-station-take-off");
+    await expect(onTable(page, before)).toHaveCount(0);
     await expect(page.getByTestId("pick-station-label")).toBeVisible();
 
-    // WHEN — Kemas Pesanan, the cancelled order's label scanned.
+    // WHEN — Pindai untuk Kemas, the cancelled order's label scanned.
     const tone = await scanAndHear(page, CANCELLED_RECEIPT, "pick-station-label");
 
     await test.step("then: scan marked with wrong sound", async () => {
@@ -638,12 +713,14 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
       await expect.soft(result).toContainText(CANCELLED_RECEIPT);
       await expect.soft(page.locator("[data-testid^='pick-station-match-open-']")).toHaveCount(0);
       await expect.soft(page.getByTestId("pick-station-elsewhere-open")).toHaveCount(0);
+      // Not put on the table either.
+      await expect.soft(onTable(page, cancelled)).toHaveCount(0);
     });
 
     await test.step("then: no pick page opened", async () => {
       await expectNoPickPage(page);
       expect.soft(await statusOf(page, ground.warehouse, cancelled)).toBe("ORDER_STATUS_CANCEL");
-      expect.soft(await statusOf(page, ground.warehouse, before), "Lewati moved nothing").toBe("ORDER_STATUS_PROCESSED");
+      expect.soft(await statusOf(page, ground.warehouse, before), "Lepas dari Meja moved nothing").toBe("ORDER_STATUS_PROCESSED");
     });
   });
 
@@ -667,8 +744,8 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     expect((first.results as { moved?: boolean }[])[0]?.moved, "the other person's Mark Packed moved it").toBe(true);
     expect(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PACKED");
 
-    // WHEN — Mark Packed, on the owner's page.
-    const answer = await setPicked(page);
+    // WHEN — Mark Packed, on the owner's page (the order's box ticked, then the button).
+    const answer = await setPicked(page, orderId);
 
     await test.step("then: set picked refused", async () => {
       expect.soft(answer.status()).toBe(200);

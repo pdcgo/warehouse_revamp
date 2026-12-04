@@ -83,9 +83,10 @@ const routes = [
       </>
     ),
   },
-  // The accept page (the-return-accept-page-is-accepted) and the order's page have their own stories.
+  // The accept page (the-return-accept-page-is-accepted) and the order's page have their own stories. The order's page is
+  // `/detail`: the bare `/warehouse-orders/:orderId` is the pick page (the-pick-page-takes-any-number-of-orders).
   { path: "/warehouse-orders/:orderId/accept-return", element: <Arrived testId="at-return-accept" /> },
-  { path: "/warehouse-orders/:orderId", element: <Arrived testId="at-order" /> },
+  { path: "/warehouse-orders/:orderId/detail", element: <Arrived testId="at-order" /> },
   marker("/warehouse-orders", "at-warehouse-orders"),
 ];
 

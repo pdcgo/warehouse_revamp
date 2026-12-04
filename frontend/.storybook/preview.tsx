@@ -47,6 +47,7 @@ import { resetRackStub } from "./rackStub";
 import { resetBatchStub } from "./batchStub";
 import { resetReturnConfigurationStub, resetReturnMapStub } from "./returnConfigurationStub";
 import { resetWarehouseFeeStub } from "./warehouseFeeStub";
+import { resetAppStub } from "./appStub";
 import { resetAgentStub } from "./agentStub";
 import { SYSTEM_FONT_STACK, system } from "../src/theme";
 import i18n from "../src/i18n/config";
@@ -457,6 +458,7 @@ const preview: Preview = {
     resetReturnMapStub();
     // …and the warehouses' fees, which the settings card saves.
     resetWarehouseFeeStub();
+    resetAppStub();
     // …and the AI agents' connections and each team's switch, which a connect, a revoke or the switch writes.
     resetAgentStub();
     // …and the team codes a team code edit saved (#150), with the former codes it kept.

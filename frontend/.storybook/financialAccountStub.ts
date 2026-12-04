@@ -132,28 +132,23 @@ export function unlinkShopForStory(shopId: bigint) {
 }
 
 /**
- * A STORY'S SETUP: a team with NO operational account — nothing a Paid from may pick (the expense and restock forms
- * cannot be sent). `resetFinancialAccounts` (preview's beforeEach) marks them back.
+ * A STORY'S SETUP: move a shop's withdrawals into another account — as FinancialAccountShopSet does, a shop names one
+ * (a-shop-has-one-account). For a list that needs one account with more links than the fixtures give it.
+ * `resetFinancialAccounts` (preview's beforeEach) puts the links back.
  */
-export function noOperationalAccountForStory(teamId: bigint) {
-  for (const a of accounts) if (a.teamId === teamId) a.operational = false;
+export function linkShopForStory(shopId: bigint, accountId: bigint) {
+  unlinkShopForStory(shopId);
+  for (const a of accounts) if (a.id === accountId) a.shopIds.push(shopId);
 }
 
 /**
- * A STORY'S SETUP: a team with NO active account at all — nothing to pick and nothing to mark (the restock form's
- * account box then says *create one and mark it operational*, the-account-box-points-to-the-accounts-page). Its accounts
- * are archived, which takes them out of every picker. `resetFinancialAccounts` (preview's beforeEach) brings them back.
+ * A STORY'S SETUP: a team with NO active account at all — nothing a Paid from may pick (the expense and restock forms
+ * cannot be sent; the restock form's account box then says *create one*, the-account-box-points-to-the-accounts-page).
+ * Its accounts are archived, which takes them out of every picker. `resetFinancialAccounts` (preview's beforeEach)
+ * brings them back.
  */
 export function noAccountForStory(teamId: bigint) {
   for (const a of accounts) if (a.teamId === teamId) a.status = FinancialAccountStatus.ARCHIVED;
-}
-
-/**
- * A STORY'S SETUP: one account unmarked as operational — as an admin would, between a form loading its Paid from and
- * the person pressing Save. `resetFinancialAccounts` (preview's beforeEach) marks it back.
- */
-export function unmarkOperationalForStory(accountId: bigint) {
-  for (const a of accounts) if (a.id === accountId) a.operational = false;
 }
 
 /**
@@ -237,29 +232,16 @@ export function onCapitalRecordedForStory(listener: (act: CapitalRecordedForStor
 }
 
 /**
- * Whether an account may pay a warehouse transfer's shipping — the team's own and ACTIVE, operational or not
- * (a-transfers-shipping-is-paid-from-any-active-account; inventory_v1 `checkActive`). `null` when it may; else the
- * server's FailedPrecondition sentence. Another team's account reads as one that never existed.
+ * Whether an account may pay — a restock, a Biaya, a transfer's shipping, a courier: the team's own, ACTIVE and never
+ * `unknown` (any-active-account-pays; inventory_v1 `checkActive`, expense_v1 `checkPayingAccount`). `null` when it may;
+ * else the server's FailedPrecondition sentence, naming it. Another team's account reads as one that never existed.
  */
 export function activeAccountRefusal(teamId: bigint, accountId: bigint): string | null {
   const a = accounts.find((x) => x.id === accountId && x.teamId === teamId);
   const why = "not one of the team's active accounts";
   if (!a) return `account #${accountId} is ${why}`;
   if (a.status === FinancialAccountStatus.ARCHIVED) return `${a.name} is archived — it is ${why}`;
-  return null;
-}
-
-/**
- * Whether an account may pay a team's expense — what expense_service asks financial_account in-process
- * (expense_v1/paying_accounts.go): the team's own, active, marked operational. `null` when it may; else the server's
- * FailedPrecondition sentence, naming it. Another team's account reads as one that never existed.
- */
-export function payingAccountRefusal(teamId: bigint, accountId: bigint): string | null {
-  const a = accounts.find((x) => x.id === accountId && x.teamId === teamId);
-  const why = "not one of the team's active operational accounts";
-  if (!a) return `account #${accountId} is ${why}`;
-  if (a.status === FinancialAccountStatus.ARCHIVED) return `${a.name} is archived — it is ${why}`;
-  if (!a.operational) return `${a.name} is ${why} — pick another, or ask an admin to mark it operational`;
+  if (a.type === FinancialAccountType.UNKNOWN) return `${a.name} has no bank named yet — it is ${why}`;
   return null;
 }
 

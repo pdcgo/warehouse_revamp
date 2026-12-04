@@ -3,10 +3,10 @@
 // the-shop-page-has-the-order-pages-section-nav). The key is also the card's DOM id (`shop-section-<key>`), which the nav
 // scrolls to; the icon is the card's title's and the nav item's, so "same picture = same place" holds.
 //
-//   Detail Toko · Akun Penarikan · Akses · Aktivitas
+//   Detail Toko · Akun Toko · Akses · Aktivitas
 //
-// ⚠ THE PAGE'S ORDER IS THIS ORDER. Stacked (below `lg`, a phone) the cards run Detail Toko, Akun Penarikan, Pengguna
-// dengan Akses, Aktivitas Toko — the chips' order; from `lg` the grid places Aktivitas Toko under Akun Penarikan in the
+// ⚠ THE PAGE'S ORDER IS THIS ORDER. Stacked (below `lg`, a phone) the cards run Detail Toko, Akun Toko, Pengguna
+// dengan Akses, Aktivitas Toko — the chips' order; from `lg` the grid places Aktivitas Toko under Akun Toko in the
 // left panel and the access card beside them (a-shops-page-is-two-panels-detail-and-access).
 import type { LucideIcon } from "lucide-react";
 import { Activity, Store, Users, Wallet } from "lucide-react";

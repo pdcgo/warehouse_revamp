@@ -43,6 +43,10 @@ import { readyAt } from "../shared/restock_helpers";
 //   team's CONFIGURED return warehouse — that warehouse reads the order once it is in `return`, and only it accepts.
 // - the-warehouse-list-has-a-returns-tab: a warehouse's Returns tab lists the returns addressed to it.
 // - the return metric: metrics/orders/return_created counts each order on its move to `return`.
+// - a-desktop-header-shows-three-actions / the-two-scans-stay-on-the-desktop-header (hfrada's 642c852c,
+//   docs/technical/frontend/warehouse_order_list_decision.md): a writer's desktop header keeps its two scans, and
+//   Export and Receive a Return fold behind the header's ⋯ (`warehouse-orders-actions`) — a line keeping its button's id
+//   (`pick-queue-receive`). So the crew opens the ⋯ first, then Receive a Return.
 //
 // Each given runs in its own browser session, on an order of its own. A then seen by the other team is read by one role
 // there: the return warehouse's crew (warehouse:staff), the selling team's owner (selling:owner).
@@ -66,7 +70,8 @@ import { readyAt } from "../shared/restock_helpers";
 //   started" step from the Warehouse, and the order on Orders › Return.
 // - `return recorded in analytic metric` — Analytic › Return created, last 7 days, by shop, seller A's shop (its only
 //   returned order): 1. The figure lands on a fold, so it is re-read until it does.
-// - `return can be accepted` — the return warehouse's crew: the order's page offers Accept Return, the accept page opens
+// - `return can be accepted` — the return warehouse's crew: the order's page (/warehouse-orders/<id>/detail) offers
+//   Accept Return, the accept page opens
 //   on the order's line, the unit goes onto the warehouse's rack, Accept is confirmed, and the order reads
 //   ORDER_STATUS_RETURN_COMPLETED. (What the accept itself records — stock, history, metric — is accept return's spec.)
 // - `stock unchanged until the return is accepted` — a forced return has no stock effect, the units move at the accept
@@ -185,6 +190,15 @@ async function useTeam(page: Page, teamId: string) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), teamId);
 }
 
+// Orders › Receive a Return — behind the header's ⋯ on a writer's desktop (642c852c, a-desktop-header-shows-three-actions:
+// the two scans stay, Export and Receive a Return fold), its line keeping the button's id; the dialog opens.
+async function openReceiveReturn(page: Page) {
+  await page.goto("/warehouse-orders");
+  await page.getByTestId("warehouse-orders-actions").click();
+  await page.getByTestId("pick-queue-receive").click();
+  await expect(page.getByTestId("receive-return-dialog")).toBeVisible();
+}
+
 // A person on a page of their own (a fresh context: the form sign-in), working in `teamId`.
 async function pageAs(browser: Browser, username: string, teamId: string): Promise<Page> {
   const p = await browser.newPage();
@@ -237,10 +251,11 @@ async function returnGoods(page: Page, orderId: string, ref: string, tab: string
 }
 
 // `return can be accepted` — the return warehouse's crew on `p` (working in `warehouse`, whose rack is `rack`): the
-// order's page offers Accept Return, the accept page takes the one unit onto the rack, and the order is accepted.
+// order's page (/warehouse-orders/<id>/detail — since #238 the pick page carries no order act) offers Accept Return, the
+// accept page takes the one unit onto the rack, and the order is accepted — the accept going back to the order's page.
 async function acceptReturn(p: Page, orderId: string, warehouse: string, rack: string) {
-  await p.goto(`/warehouse-orders/${orderId}`);
-  const accept = p.getByTestId("pick-order-accept-return");
+  await p.goto(`/warehouse-orders/${orderId}/detail`);
+  const accept = p.getByTestId("warehouse-order-accept-return");
   await expect(accept).toBeVisible({ timeout: 15_000 });
   await accept.click();
   await expect(p).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/accept-return$`));
@@ -259,7 +274,7 @@ async function acceptReturn(p: Page, orderId: string, warehouse: string, rack: s
     p.getByTestId("confirm-action").click(),
   ]);
   expect(answer.status(), await answer.text()).toBe(200);
-  await expect.soft(p).toHaveURL(new RegExp(`/warehouse-orders/${orderId}$`));
+  await expect.soft(p).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
   expect.soft((await orderOf(p, orderId, warehouse)).status, "the order once accepted").toBe("ORDER_STATUS_RETURN_COMPLETED");
 }
 
@@ -528,9 +543,8 @@ test.describe("warehouse:owner wants to return an order (status: shipped · 1 or
     // …and the stock the accept moves, as it stands before anything happens.
     const before = await stockOfB(page, seller);
 
-    // WHEN — Orders › Receive a Return, the label's resi, Force Return, confirmed.
-    await page.goto("/warehouse-orders");
-    await page.getByTestId("pick-queue-receive").click();
+    // WHEN — Orders › Receive a Return (the header's ⋯), the label's resi, Force Return, confirmed.
+    await openReceiveReturn(page);
     const dialog = page.getByTestId("receive-return-dialog");
     await expect(dialog).toBeVisible();
     await page.getByTestId("receive-return-input").fill(resiOf(slot));
@@ -630,9 +644,7 @@ test.describe("regression: Receive a Return on a packed order", () => {
     const orderId = ground.orders.g5pick!;
     const wh = await pageAs(browser, userOf("whstf"), ground.ship);
     try {
-      await wh.goto("/warehouse-orders");
-      await wh.getByTestId("pick-queue-receive").click();
-      await expect(wh.getByTestId("receive-return-dialog")).toBeVisible();
+      await openReceiveReturn(wh);
       await wh.getByTestId("receive-return-input").fill(resiOf("g5pick"));
       await wh.getByTestId("receive-return-input").press("Enter");
       const found = wh.getByTestId(`receive-return-row-${orderId}`);

@@ -137,8 +137,8 @@ func TestExpenseCreate_StoresTheAccountThatPaid(t *testing.T) {
 	}
 }
 
-// The account must be one of the TEAM'S ACTIVE OPERATIONAL accounts — another team's, an archived one, one not marked
-// operational and one that never existed are FailedPrecondition, naming it so the person knows which pick to change.
+// The account must be one of the TEAM'S ACTIVE accounts (any-active-account-pays) — another team's, an archived one, an
+// `unknown` one and one that never existed are FailedPrecondition, naming it so the person knows which pick to change.
 // Nothing is stored.
 func TestExpenseCreate_RefusesAnAccountThatMayNotPay(t *testing.T) {
 	db := san_testdb.DB(t)
@@ -152,8 +152,8 @@ func TestExpenseCreate_RefusesAnAccountThatMayNotPay(t *testing.T) {
 	}{
 		{"another team's", otherTeamsAccount, "account #10"},
 		{"archived", archivedAccount, "Mandiri Lama is archived"},
-		{"not operational", plainAccount, "Tabungan Pemilik is not one of the team's active operational accounts"},
-		{"unknown", 999, "account #999"},
+		{"unknown (Lainnya)", unknownAccount, "Lainnya Toko Melati has no bank named yet — it is not one of the team's active accounts"},
+		{"never existed", 999, "account #999 is not one of the team's active accounts"},
 	}
 
 	for _, tc := range cases {
@@ -175,6 +175,36 @@ func TestExpenseCreate_RefusesAnAccountThatMayNotPay(t *testing.T) {
 
 	if n != 0 || len(sent.events) != 0 {
 		t.Fatalf("%d rows stored and %d events sent after refusals, want none", n, len(sent.events))
+	}
+}
+
+// any-active-account-pays: an active account nobody marked pays every type a person records — an ordinary cost, an ads
+// charge, money in and capital alike — and the stored row names it. The mark is not asked.
+func TestExpenseCreate_AnyActiveAccountPays(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	for _, tc := range []struct {
+		typ  expensev1.ExpenseType
+		shop uint64
+	}{
+		{expensev1.ExpenseType_EXPENSE_TYPE_ELECTRICITY, 0},
+		{expensev1.ExpenseType_EXPENSE_TYPE_BASIC_SALARY, 0},
+		{expensev1.ExpenseType_EXPENSE_TYPE_ADS_MARKETPLACE, adsShop},
+		{expensev1.ExpenseType_EXPENSE_TYPE_OTHER_OUT, 0},
+		{expensev1.ExpenseType_EXPENSE_TYPE_PRIVE, 0},
+	} {
+		res, err := svc.ExpenseCreate(context.Background(), connect.NewRequest(&expensev1.ExpenseCreateRequest{
+			TeamId: teamA, Type: tc.typ, Amount: 1000, OccurredAt: "2026-07-05", ShopId: tc.shop,
+			FinanceAccountId: plainAccount,
+		}))
+		if err != nil {
+			t.Fatalf("%v from an active, unmarked account: %v — want it recorded", tc.typ, err)
+		}
+
+		if got := res.Msg.GetExpense().GetFinanceAccountId(); got != plainAccount {
+			t.Fatalf("%v stored account %d, want %d", tc.typ, got, plainAccount)
+		}
 	}
 }
 

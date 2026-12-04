@@ -50,7 +50,8 @@
     "bundles": "Bundles",
     "ordersList": "List",
     "orderDraftsShort": "Drafts",
-    "foundStock": "Found Stock"
+    "foundStock": "Found Stock",
+    "apps": "Apps"
   },
   "menu": {
     "theme": "Theme",
@@ -1374,6 +1375,9 @@
       "awb": "AWB",
       "orderId": "Order ID",
       "courier": "Courier"
+    },
+    "moveConfirm": {
+      "one": "Order {{ref}} at [[from]] will be changed to [[to]]."
     }
   },
   "orderDetail": {
@@ -1827,11 +1831,10 @@
       "addedLine": "Added",
       "paymentAndParcel": "Payment and Parcel",
       "financeAccount": "Paid from",
-      "financeAccountHelp": "The team's operational account that paid for this restock.",
-      "noOperationalAccount": "No operational account",
-      "accountNoneYet": "No account yet — create one and mark it operational.",
-      "accountNoneOperational": "No account marked operational — mark one.",
-      "accountAskOwner": "Ask your owner or admin to set up an operational account.",
+      "financeAccountHelp": "The team's account that paid for this restock.",
+      "noAccount": "No account yet",
+      "accountNoneYet": "No account yet — create one.",
+      "accountAskOwner": "Ask your owner or admin to set up an account.",
       "openAccounts": "Open Financial Accounts",
       "invoiceRef": "Order ID",
       "invoiceRefHelp": "The order ID at the store it was bought from — one per restock.",
@@ -2294,7 +2297,7 @@
       "nav": {
         "label": "Shop sections",
         "details": "Details",
-        "withdrawal": "Withdrawal",
+        "withdrawal": "Shop Account",
         "access": "Access",
         "activity": "Activity"
       },
@@ -2352,13 +2355,19 @@
       }
     },
     "withdrawal": {
-      "title": "Withdrawal Account",
+      "title": "Shop Account",
       "description": "Where this shop's marketplace withdrawals land.",
-      "none": "No withdrawal account",
+      "none": "No shop account",
       "noneHint": "Link this shop to an account in Financial Accounts — its withdrawals are recorded there.",
       "openAccount": "Open Account",
       "openAccounts": "Open Financial Accounts",
-      "closedNone": "A closed shop takes no new account link — reopen it to link one."
+      "closedNone": "A closed shop takes no new account link — reopen it to link one.",
+      "set": "Set Shop Account",
+      "link": "Link Account",
+      "change": "Change Account",
+      "dialogTitle": "Shop Account for {{shop}}",
+      "account": "Account",
+      "noActiveAccount": "This team has no active account yet — open one in Financial Accounts, then choose it here."
     },
     "status": {
       "label": "Status",
@@ -2382,7 +2391,7 @@
         "orders": "New orders, and drafts pushed in by an outside app",
         "picker": "It leaves the order form's shop list",
         "drafts": "Its waiting drafts stay listed, but cannot become orders until it is reopened",
-        "account": "No new withdrawal account can be linked to it",
+        "account": "No new shop account can be linked to it",
         "edit": "Its name, code and description are locked"
       },
       "keepsTitle": "It keeps working",
@@ -3578,9 +3587,6 @@
       "complete": "Every item is exact",
       "setPicked": "Set Picked",
       "setPacked": "Mark Packed"
-    },
-    "pending": {
-      "barcode": {}
     }
   },
   "batches": {
@@ -3927,8 +3933,8 @@
       "confirm": "Cancel Expense"
     },
     "paidFrom": "Paid from",
-    "paidFromHelp": "The team's operational account that paid for this expense.",
-    "noOperational": "This team has no operational account, so an expense cannot be recorded yet. An admin marks one on the accounts page.",
+    "paidFromHelp": "The team's account that paid for this expense.",
+    "noAccountYet": "This team has no account yet, so an expense cannot be recorded. An admin creates one on the accounts page.",
     "openAccounts": "Open Accounts",
     "shopAdsHelp": "The shop these ads ran for — leave it empty when they ran for no single shop.",
     "shopOptional": "Shop (optional)",
@@ -3985,7 +3991,7 @@
       "depositLine": "Recorded as capital (deposit) in the account's history — the same record as Add Capital on the account page. One record, shown on both pages; never income in the profit.",
       "receivedInto": "Received into",
       "takenFrom": "Taken from",
-      "receivedIntoHelp": "The team's operational account the money came into.",
+      "receivedIntoHelp": "The team's account the money came into.",
       "capitalAccountHelp": "Any of the team's accounts — as Add / Withdraw Capital on the account page.",
       "fromAccountPage": "Recorded on the account page",
       "spending": "Spending",
@@ -4646,7 +4652,6 @@
     "searchPlaceholder": "Search a name, holder or number",
     "allTypes": "All",
     "archived": "Archived",
-    "operational": "Operational",
     "neverChecked": "Never checked",
     "accountNotSet": "No account set yet",
     "noStatement": "No statement to check",
@@ -4712,7 +4717,6 @@
     "select": {
       "placeholder": "Choose an account",
       "empty": "No account to choose",
-      "noOperational": "No operational account — ask an admin to mark one",
       "unavailable": "Accounts unavailable"
     },
     "form": {
@@ -4787,8 +4791,6 @@
       "reconcile": "Match Balance",
       "capital": "Add / Withdraw Capital",
       "edit": "Edit",
-      "markOperational": "Mark Operational",
-      "unmarkOperational": "Unmark Operational",
       "identify": "Set Account",
       "archive": "Archive",
       "archiveOnlyAtZero": "only at zero",
@@ -4810,8 +4812,6 @@
       "movedIn": "Moved into {{name}}",
       "restored": "{{name}} restored",
       "archived": "{{name}} archived",
-      "markedOperational": "{{name}} pays for operations now",
-      "unmarkedOperational": "{{name}} no longer pays for operations",
       "shopSet": "{{shop}} withdraws into {{name}} now"
     },
     "shops": {
@@ -4849,7 +4849,6 @@
       "emptyHint": "Movements appear here as money comes into or goes out of this account."
     },
     "allShops": "All shops",
-    "operationalOnly": "Operational only",
     "sort": {
       "label": "Sort",
       "default": "Default — active first, then name",
@@ -4863,20 +4862,13 @@
       }
     },
     "links": {
-      "showAll": "Show everything this account is linked to",
-      "operationalHelp": "Marked operational — a restock or an expense may be paid from it."
+      "showAll": "Show everything this account is linked to"
     },
     "archivedView": {
       "open": "Archive",
       "title": "Archived Accounts",
       "subtitle": "Accounts closed at zero. Restore one to use it again.",
       "back": "Active Accounts"
-    },
-    "operationalDialog": {
-      "markTitle": "Mark {{name}} as Operational",
-      "markMessage": "{{name}} can then be picked to pay restocks and expenses.",
-      "unmarkTitle": "Unmark {{name}} as Operational",
-      "unmarkMessage": "{{name}} will no longer be offered to pay restocks and expenses."
     },
     "emptyHint": "Add this team's bank, e-wallet and cash accounts.",
     "rootTeam": {
@@ -6258,8 +6250,7 @@
       "attached": "Label",
       "missing": "No label",
       "attachedPages_one": "Label · {{count}} page",
-      "attachedPages_other": "Label · {{count}} pages",
-      "reason": {}
+      "attachedPages_other": "Label · {{count}} pages"
     },
     "move": {
       "title": "Confirm Orders",
@@ -6882,6 +6873,146 @@
       "waiting": "Waiting",
       "partial": "Partial",
       "picked": "Picked"
+    }
+  },
+  "markdown": {
+    "write": "Write",
+    "preview": "Preview",
+    "previewEmpty": "Nothing to preview yet — write something first.",
+    "hint": "# heading · **bold** · 1. step · [link](https://…)",
+    "taskDone": "Done",
+    "taskOpen": "Not done"
+  },
+  "apps": {
+    "title": "Apps",
+    "subtitleRoot": "Publish apps for the teams — tick who sees each one, then upload its versions.",
+    "subtitleTeam": "Apps the Root team shares with your team, ready to download.",
+    "add": "Add App",
+    "table": {
+      "app": "App",
+      "showTo": "Shown to",
+      "latest": "Latest version",
+      "uploadedBy": "Uploaded by",
+      "actions": "Actions"
+    },
+    "noVersion": "No version yet",
+    "download": "Download",
+    "downloadFull": "Download the latest version",
+    "downloadFailed": "The file cannot be downloaded",
+    "history": {
+      "latest": "Latest",
+      "noNote": "No note",
+      "emptyTitle": "No version yet",
+      "download": "Download",
+      "delete": "Delete",
+      "deleteTitle": "Delete Version {{version}}",
+      "deleteMessage": "Version {{version}} of {{name}} is deleted, and its file with it. Nobody can download it again.",
+      "deleteLatest": "It is the latest version — {{previous}} becomes the latest.",
+      "deleteOnly": "It is the only version — the app has no version left, and the teams no longer see it.",
+      "deleted": "Version {{version}} deleted"
+    },
+    "menu": {
+      "upload": "Upload Version",
+      "edit": "Edit",
+      "delete": "Delete",
+      "label": "App actions"
+    },
+    "empty": {
+      "rootTitle": "No app yet",
+      "rootDescription": "Add an app, tick the teams it shows to, then upload its first version.",
+      "teamTitle": "No app is shared with this team yet",
+      "teamDescription": "When the Root team shares an app with {{type}} teams, it shows here to download."
+    },
+    "form": {
+      "addTitle": "Add App",
+      "editTitle": "Edit App",
+      "name": "Name",
+      "namePlaceholder": "Example: San Warehouse Extension",
+      "description": "Description",
+      "showTo": "Show to",
+      "showToHelp": "The team types that see it and download it — at least one.",
+      "create": "Add App",
+      "save": "Save",
+      "readyCreate": "Ready to add",
+      "readySave": "Ready to save",
+      "missingName": "name",
+      "missingShowTo": "show to",
+      "nameTaken": "Another app is already named “{{name}}”.",
+      "created": "{{name}} added",
+      "saved": "{{name}} saved",
+      "loadingUsage": "Reading the guide…",
+      "loadFailed": "The guide could not be read — {{reason}}. Close it and open it again."
+    },
+    "upload": {
+      "title": "Upload Version",
+      "latest": "Latest version {{version}}",
+      "none": "No version yet",
+      "version": "Version",
+      "versionPlaceholder": "Example: 1.3.0",
+      "note": "Note",
+      "notePlaceholder": "Example: Fixes the label print for long product names.",
+      "noteHelp": "What changed in this version.",
+      "file": "File",
+      "pick": "Choose File",
+      "replace": "Change File",
+      "fileHelp": "One file of any type, up to 50 MB — a .zip for an extension.",
+      "tooBig": "{{name}} is {{size}} — the limit is 50 MB. Pick a smaller file.",
+      "removeFile": "Remove the file",
+      "submit": "Upload",
+      "uploading": "Uploading… {{percent}}%",
+      "ready": "Ready to upload",
+      "missingVersion": "version",
+      "missingFile": "file",
+      "versionTaken": "Version {{version}} already exists for this app.",
+      "fileRefused": "The uploaded file was not accepted — pick it again and upload once more.",
+      "uploaded": "{{name}} {{version}} uploaded",
+      "savedAs": "Downloads as {{file}}"
+    },
+    "detail": {
+      "open": "Detail",
+      "openFull": "Open the app's page",
+      "back": "Back to Apps",
+      "backShort": "Apps",
+      "latestTitle": "Latest Version",
+      "noVersionHint": "Upload its first version — the teams see the app once it has one.",
+      "historyTitle": "Version History",
+      "showTo": "Shown to",
+      "actions": "App actions",
+      "notFoundTitle": "App not found",
+      "notFoundDescription": "It was deleted, or it is not shared with this team."
+    },
+    "icon": {
+      "label": "Icon",
+      "help": "A square PNG, JPG or WebP picture, up to 1 MB. With none, the app's first letter shows on a coloured tile.",
+      "none": "No icon — the first letter shows",
+      "current": "The app's icon",
+      "pick": "Choose",
+      "replace": "Change",
+      "remove": "Remove",
+      "alt": "Icon of {{name}}",
+      "view": "View the icon of {{name}}",
+      "wrongType": "{{name}} is not a PNG, JPG or WebP picture — pick another.",
+      "tooBig": "{{name}} is {{size}} — an icon is at most {{limit}}. Pick a smaller picture.",
+      "refused": "The icon was not accepted: {{reason}} — pick another picture."
+    },
+    "usage": {
+      "label": "How to use",
+      "title": "How to Use",
+      "help": "The steps the teams follow, in formatted text — shown on the app's page.",
+      "placeholder": "Example:\n## Install\n1. Unzip the file\n2. Open chrome://extensions and turn on **Developer mode**",
+      "descriptionHelp": "A short line on what it does — the steps go in How to use.",
+      "descriptionPlaceholder": "Example: Reads marketplace orders straight into San Warehouse.",
+      "addTitle": "No guide yet",
+      "addDescription": "Write the steps the teams follow — they read them here before and after they download.",
+      "add": "Write a Guide"
+    },
+    "deleteApp": {
+      "title": "Delete App",
+      "message": "{{name}} is deleted with every version and its file: {{versions}}.",
+      "messageNone": "{{name}} has no version — only the app is deleted.",
+      "andMore": "and {{count}} more",
+      "confirm": "Delete App",
+      "deleted": "{{name}} deleted"
     }
   }
 }

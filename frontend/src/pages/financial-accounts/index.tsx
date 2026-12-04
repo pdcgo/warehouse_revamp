@@ -36,7 +36,6 @@ import { useIsMobile } from "../../layouts/shell";
 import { formatUnixRelative } from "../../lib/datetime";
 import { canMoveAccountMoney, canTransferMoney } from "../../lib/roles";
 import {
-  boolCodec,
   enumCodec,
   idCodec,
   nullableCodec,
@@ -46,7 +45,6 @@ import {
   useUrlState,
 } from "../../lib/urlState";
 import { AccountBlock } from "./components/AccountBlock";
-import { AccountOptionsFilter } from "./components/AccountOptionsFilter";
 import { type AccountSortKey, AccountSortSelect } from "./components/AccountSortSelect";
 import { AccountTypeTabs } from "./components/AccountTypeTabs";
 import { TypeTotals } from "./components/TypeTotals";
@@ -106,7 +104,6 @@ export function FinancialAccountsPage() {
   const [q, setQ] = useUrlState("q", "", textCodec);
   const [type, setType] = useUrlState<FinancialAccountType | undefined>("type", undefined, TYPE_CODEC);
   const [shopId, setShopId] = useUrlState("shop", 0n, idCodec);
-  const [operationalOnly, setOperationalOnly] = useUrlState("operational", false, boolCodec);
   const [sort, setSort] = useUrlState<SortState<AccountSortKey> | null>("sort", null, SORT_CODEC);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -114,7 +111,7 @@ export function FinancialAccountsPage() {
 
   const teamId = current?.teamId;
   // The archive view is the same question asked of the archived ALONE — the server lists, counts and pages them
-  // (the-archive-is-its-own-view). The operational filter has no say there: an archived account is never operational.
+  // (the-archive-is-its-own-view).
   const list = useFinancialAccounts({
     teamId,
     q,
@@ -122,7 +119,6 @@ export function FinancialAccountsPage() {
     archivedOnly: archivedView,
     types: type === undefined ? [] : [type],
     shopId,
-    operationalOnly: archivedView ? false : operationalOnly,
     sort,
     page,
     pageSize,
@@ -160,7 +156,7 @@ export function FinancialAccountsPage() {
     apply();
   };
   // The type is a TAB, not a filter (`the-accounts-type-is-a-tab-row`) — Clear leaves it where it is.
-  const filtering = [q.trim() !== "", shopId > 0n, !archivedView && operationalOnly].filter(Boolean).length;
+  const filtering = [q.trim() !== "", shopId > 0n].filter(Boolean).length;
   const sortBy = (next: SortState<AccountSortKey> | null) => refilter(() => setSort(next));
   // Into the archive and back: the same screen, a new question — page 1, every type.
   //
@@ -260,7 +256,6 @@ export function FinancialAccountsPage() {
           refilter(() => {
             setQ("");
             setShopId(0n);
-            setOperationalOnly(false);
           })
         }
       >
@@ -287,16 +282,8 @@ export function FinancialAccountsPage() {
           </FilterField>
         )}
 
-        {/* The Filter panel — Operational only, the active list's (`operational-and-archived-share-one-filter-panel`). */}
-        {!archivedView && (
-          <FilterField w="auto">
-            <AccountOptionsFilter
-              operationalOnly={operationalOnly}
-              onOperationalOnlyChange={(next) => refilter(() => setOperationalOnly(next))}
-            />
-          </FilterField>
-        )}
-
+        {/* No Filter panel: it held Operational only, and any active account pays now (any-active-account-pays) — the
+            archived switch had already left it for a view of its own (the-archive-is-its-own-view). */}
         {isMobile && (
           <FilterField testId="account-sort-field">
             <AccountSortSelect value={sort} onChange={sortBy} />
@@ -505,7 +492,7 @@ export function FinancialAccountsPage() {
         page={page}
         onPageChange={setPage}
         hasNext={archivedView ? page * pageSize < totalItems : list.isPlaceholderData ? undefined : page * pageSize < totalItems}
-        resetKey={[archivedView, q, shopId, operationalOnly, type, sort?.by, sort?.dir, pageSize].join("|")}
+        resetKey={[archivedView, q, shopId, type, sort?.by, sort?.dir, pageSize].join("|")}
         pageSize={pageSize}
         pageSizeOptions={PAGE_SIZE_OPTIONS}
         onPageSizeChange={(n) => {

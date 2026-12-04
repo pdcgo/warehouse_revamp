@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { Box, Flex, Stack, Table, Text } from "@chakra-ui/react";
 import { Ban, Copy, Tag, Wallet } from "lucide-react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import type { RowMenuItem } from "./RowMenu";
 import { RowMenu, RowMenuButton, RowMenuDots, description } from "./RowMenu";
-import { rightClickOpensNothing } from "./rowMenuStory";
+import { ConfirmDialog } from "../feedback/ConfirmDialog";
+import { dialogGivesTheFocusBack, rightClickOpensNothing } from "./rowMenuStory";
 
 // A ROW'S NOT-CRUCIAL ACTIONS — a ⋯ at a desktop row's right end opening a dropdown under it, and a ⋯ + a bottom sheet on a
 // phone's block (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click; owner, 2026-12-01: *"three dot in
@@ -323,3 +325,37 @@ export const PhoneAGreyedItemSaysWhy: Story = {
     await expect(screen.getByTestId("row-menu-804")).toBeInTheDocument();
   },
 };
+
+/**
+ * The demo table with *Ubah Ongkir* opening a ConfirmDialog mounted BESIDE the rows, as a list mounts an item's dialog
+ * (#240).
+ */
+function DialogDemo() {
+  const [open, setOpen] = useState(false);
+  const onPick = (testId: string) => {
+    if (testId === "cost-802") setOpen(true);
+  };
+  const noop = () => undefined;
+
+  return (
+    <>
+      <DemoTable onOpen={noop} onPick={onPick} />
+      <ConfirmDialog open={open} onOpenChange={setOpen} destructive={false} title="Ubah Ongkir · #802" onConfirm={async () => undefined} />
+    </>
+  );
+}
+
+/**
+ * A DIALOG AN ITEM OPENS GIVES THE FOCUS BACK TO THE ⋯ — every time (#240). 802's ⋯ → *Ubah Ongkir* (a ConfirmDialog
+ * mounted beside the rows), then Esc, three times over with the pointer left where the item was: each time the focus is
+ * back on 802's ⋯, never on the page. (The closing menu's queued refocus could take the focus back into the menu as
+ * the dialog opened; the dialog then returned it to the menu, gone by then. RowMenu's closing menu now lets go of it.)
+ */
+export const ADialogGivesTheFocusBack: Story = {
+  name: "A dialog an item opens — the focus back on the ⋯, again and again",
+  render: () => <DialogDemo />,
+  play: async ({ canvasElement }) => {
+    await dialogGivesTheFocusBack(within(canvasElement).getByTestId("row-802"), "row-menu-802", "cost-802");
+  },
+};
+

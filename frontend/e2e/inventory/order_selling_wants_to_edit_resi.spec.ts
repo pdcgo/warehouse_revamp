@@ -33,8 +33,11 @@ import { API_URL } from "../env";
 //   order by its marketplace ref OR its tracking number — for the crew (a writer) in Orders › Kemas Pesanan, the pick
 //   station that took Scan Label's place in #182 (the-pick-station-design-is-accepted, amending
 //   scan-label-opens-the-pick-page: an order not Dikonfirmasi is shown with its status and *Buka*, its pick page).
-// - a-warehouse-prints-the-labels-of-orders-it-ships (docs/technical/frontend/warehouse_order_list_decision.md): the
-//   print page's Print makes ONE OrderLabels and opens the merged PDF of the orders' label files.
+// - a-warehouse-prints-the-labels-of-orders-it-ships (docs/technical/frontend/warehouse_order_list_decision.md), as the
+//   print page does it since #238b (the-print-page-previews-each-label, the-labels-print-through-the-browser): the page
+//   reads the order's label with ONE OrderLabels of that order, recording nothing, and draws it (pdf.js); Print is the
+//   browser's print of the drawn label, after ONE OrderLabels with `record_print`. An order already past To confirm is
+//   printed without Konfirmasi Pesanan (the-confirm-is-asked-before-printing).
 //
 // A then the WAREHOUSE sees is read by one warehouse role (warehouse:staff, the crew) on a second page of the same test.
 //
@@ -54,9 +57,9 @@ import { API_URL } from "../env";
 // - `receipt scan finds order by new resi` — Orders › Kemas Pesanan (the crew's door since #182): the OLD number finds
 //   nothing any more ("none"), the NEW one finds the order — pending, so the station shows it with its status and Buka —
 //   and Buka opens the order's own page (/warehouse-orders/<id>).
-// - `warehouse prints new label` — the crew's print page for the order, Print: ONE OrderLabels, the order included, ONE
-//   PDF opened — and that PDF is the NEW label: its page count is the new file's (a 1-page Shopee label), not the old
-//   one's (a 2-page Lazada label).
+// - `warehouse prints new label` — the crew's print page for the order: its preview draws ONE paper (the new 1-page
+//   Shopee label, not the old 2-page Lazada one); Print: ONE recording OrderLabels, the order included, ONE browser print
+//   of one paper and no PDF opened — and the file that print recorded is the NEW label: its page count is the new file's.
 //
 // GROUND (beforeAll, as root, through the API): a selling team of its own (root owns it) with its selling:owner, a
 // Shopee shop (root its primary CS), a warehouse it returns to with a warehouse:staff user, 20 units of one product
@@ -166,16 +169,25 @@ async function signInAs(page: Page, key: Key) {
   await useTeam(page, ground.team);
 }
 
-// The crew, on a page of its own (a fresh context: the form sign-in), working in the warehouse — the print page's
-// window.open recorded instead of opened (headless loads no popup).
+// The crew, on a page of its own (a fresh context: the form sign-in), working in the warehouse — the browser's print
+// counted and window.open recorded instead of run (headless opens neither).
 async function crewPage(browser: Browser): Promise<Page> {
   const wh = await browser.newPage();
   await wh.addInitScript(() => {
-    const w = window as unknown as { __opened: string[]; open: (url?: string | URL) => Window | null };
+    const w = window as unknown as {
+      __opened: string[];
+      __printed: number;
+      open: (url?: string | URL) => Window | null;
+      print: () => void;
+    };
     w.__opened = [];
+    w.__printed = 0;
     w.open = (url?: string | URL) => {
       w.__opened.push(String(url));
       return null;
+    };
+    w.print = () => {
+      w.__printed += 1;
     };
   });
   await signIn(wh, WH_USER, PASSWORD);
@@ -520,33 +532,46 @@ test.describe("selling:owner wants to fix an order's resi (status: processed · 
     const wh = await crewPage(browser);
     try {
       await test.step("then: warehouse prints new label", async () => {
-        const asked: string[] = [];
+        const asked: { orderIds?: string[]; recordPrint?: boolean }[] = [];
         wh.on("request", (req) => {
-          if (req.url().endsWith(`${RPC}/OrderLabels`)) asked.push(req.postData() ?? "");
+          if (req.url().endsWith(`${RPC}/OrderLabels`)) asked.push(JSON.parse(req.postData() ?? "{}"));
         });
         await wh.goto(`/warehouse-orders/print?ids=${orderId}`);
         await expect(wh.getByTestId(`print-receipts-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
+        // The preview draws the label it reads — ONE paper: the new 1-page Shopee file, not the 2-page Lazada one.
+        await expect.soft(wh.getByTestId(`print-receipts-paper-${orderId}-1`)).toBeVisible({ timeout: 30_000 });
+        await expect.soft(wh.getByTestId(`print-receipts-paper-${orderId}-${OLD_LABEL.pages}`)).toHaveCount(0);
 
+        // Processed already — Print asks nothing and prints at once.
+        const print = wh.getByTestId("print-receipts-print");
+        await expect(print).toHaveText("Print 1 Label");
+        await expect(print).toBeEnabled({ timeout: 30_000 });
         const [answer] = await Promise.all([
-          wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderLabels`)),
-          wh.getByTestId("print-receipts-print").click(),
+          wh.waitForResponse(
+            (res) =>
+              res.url().endsWith(`${RPC}/OrderLabels`) &&
+              Boolean((JSON.parse(res.request().postData() ?? "{}") as { recordPrint?: boolean }).recordPrint),
+          ),
+          print.click(),
         ]);
-        await expect(wh.getByTestId("print-receipts-result")).toBeVisible();
+        await expect.soft(wh.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: "1 label sent to the printer" })).toBeVisible();
         expect.soft(answer.status()).toBe(200);
         const labels = (await answer.json()) as { url?: string; results: { orderId: string; included?: boolean }[] };
-        expect.soft(asked, "OrderLabels calls").toHaveLength(1);
+        expect.soft(asked.filter((a) => a.recordPrint), "recording OrderLabels calls").toHaveLength(1);
+        expect.soft(asked.filter((a) => !a.recordPrint && (a.orderIds ?? []).join() !== orderId), "previews of anything else").toEqual([]);
         expect.soft(labels.results).toEqual([{ orderId, included: true }]);
-        await expect.soft(wh.getByTestId("print-receipts-result-title")).toHaveText("1 of 1 labels in the PDF");
-        const opened = await wh.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
-        expect.soft(opened, "PDFs opened").toEqual([labels.url]);
+        await expect.soft(wh.getByTestId(`print-receipts-step-${orderId}`)).toHaveAttribute("data-status", "2");
+        expect.soft(await wh.evaluate(() => (window as unknown as { __printed: number }).__printed), "browser prints").toBe(1);
+        expect.soft(await wh.evaluate(() => (window as unknown as { __opened: string[] }).__opened), "PDFs opened").toEqual([]);
+        await expect.soft(wh.getByTestId("print-receipts-print-root").locator("[data-paper]"), "papers printed").toHaveCount(NEW_LABEL.pages);
 
-        // The PDF is the NEW label: the 1-page Shopee file, not the 2-page Lazada one it replaced.
-        expect(labels.url, "the PDF's link").toBeTruthy();
+        // The file the print recorded is the NEW label: the 1-page Shopee file, not the 2-page Lazada one it replaced.
+        expect(labels.url, "the label's link").toBeTruthy();
         const file = await wh.request.get(labels.url!);
-        expect.soft(file.status(), "the PDF's link").toBe(200);
+        expect.soft(file.status(), "the label's link").toBe(200);
         const pdf = await file.body();
         expect.soft(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-        expect.soft(pagesOf(pdf), "pages in the printed PDF — the new label's").toBe(NEW_LABEL.pages);
+        expect.soft(pagesOf(pdf), "pages in the printed label — the new label's").toBe(NEW_LABEL.pages);
         expect.soft(pagesOf(pdf), "…not the old label's").not.toBe(OLD_LABEL.pages);
       });
     } finally {

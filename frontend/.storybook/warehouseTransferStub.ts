@@ -13,7 +13,7 @@
 //   a-transfer-has-seven-statuses                           Process from created, Ship from process, Arrive from
 //                                                           shipped or lost, Accept from shipped or arrived.
 //   a-transfer-names-its-paying-account                     a cost above 0 needs an account, one of the paying
-//                                                           team's active accounts, operational or not (activeAccountRefusal,
+//                                                           team's active accounts, never `unknown` (activeAccountRefusal,
 //                                                           the server's words); an edit judges only a CHANGED one.
 //   the-shipping-expense-reaches-the-account-by-event       the cost is editable until accepted.
 //   the-on-site-charge-is-paid-by-b-at-accept               a charge above 0, its note optional (the-couriers-charge-note-is-optional).
@@ -170,9 +170,10 @@ function requireAccount(cost: number, accountId: bigint) {
   if (cost > 0 && accountId === 0n) throw invalid("finance_account_id: required when shipment_cost is above 0");
 }
 
-// The shipping's account must be one of the paying team's ACTIVE ones, operational or not
-// (a-transfers-shipping-is-paid-from-any-active-account) — the server's FailedPrecondition sentence, from the financial account stub's live table (so a story may unmark one
-// mid-flight). 0 (no cost) asks nothing.
+// The shipping's account must be one of the paying team's ACTIVE ones, never `unknown`
+// (a-transfers-shipping-is-paid-from-any-active-account, any-active-account-pays) — the server's FailedPrecondition
+// sentence, from the financial account stub's live table (so a story may archive one mid-flight). 0 (no cost) asks
+// nothing.
 function refuseAccount(teamId: bigint, accountId: bigint) {
   if (accountId === 0n) return;
   const refused = activeAccountRefusal(teamId, accountId);

@@ -27,7 +27,8 @@ import { pickTeam } from "../shared/pickers";
 // - a running stock count holds its racks: a TAKE refused reads *… held on rack <code> by count #N, started by …*.
 //
 // GROUND (beforeAll, as root, through the API from the test runner): a selling team S with a person per role and an
-// operational account paying the restocks; warehouses A and B (an owner person in each) and C (given 4's A, its rack
+// active account paying the restocks (any active one pays — nothing is marked since #247); warehouses A and B (an owner
+// person in each) and C (given 4's A, its rack
 // under a running count). Every product is S's and of its own per (given, role), except givens 3 and 4, which change
 // nothing and so share one each:
 //   1   per role a product with TWO batches on A's rack — 2 at Rp 10.000 (the older), then 3 at Rp 12.000 — so a
@@ -208,13 +209,9 @@ test.beforeAll(async () => {
   ground.rackC = String((await asRoot("inventory.v1.RackService/RackCreate", { teamId: ground.whC, code: RACK_C, name: RACK_C })).rack.id);
   ground.category = String((await asRoot("category.v1.CategoryService/CategoryCreate", { name: `E2E Transfer Create ${SUFFIX}` })).category.id);
 
-  // The account that pays the restocks — operational (a restock is paid only from one), never one a then reads.
+  // The account that pays the restocks — any ACTIVE one of the team (any-active-account-pays, #247: nothing marks it),
+  // never one a then reads.
   ground.restockAccount = await account(`E2E transfer restocks ${SUFFIX}`, `E2E-XTC-R-${SUFFIX}`, 10_000_000);
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.seller,
-    accountId: ground.restockAccount,
-    operational: true,
-  });
 
   for (const r of SELLING) {
     ground.g1[r.key] = await product(`1${r.key.toUpperCase()}`);
@@ -482,4 +479,126 @@ test.describe(`${GIVEN} (${C4})`, () => {
       });
     });
   }
+});
+
+// ── regression · any active account pays the shipping, never the team's unknown one (#247) ─────────────────────────
+//
+// any-active-account-pays (owner, 2026-12-04) made the transfer's rule (a-transfers-shipping-is-paid-from-any-active-
+// account) everyone's, and closed its hole: a transfer's shipping used to be TAKEN from the sending team's `unknown`
+// account — the listener's, made by a withdrawal from a shop that names no account (a-shop-with-no-account-gets-an-
+// unknown-one), offered by no Paid from. Now WarehouseTransferCreate refuses it, FailedPrecondition naming it
+// (inventory_v1/paying_accounts.go checkActive: "<name> has no bank named yet — it is not one of the team's active
+// accounts"), and an active account nobody marked still pays. Sent with selling:owner's own token — the form never offers
+// the unknown one. No acceptance row: the titles name no given case, so the marker cannot match.
+//
+// Ground (its beforeAll, as root): a product of S's with 5 on A's rack, a BCA nobody marked, and S's unknown account —
+// its shop (code XTSH…) withdraws Rp 50.000 with no account named.
+
+const RG = { stock: { count: 5, total: 50_000 }, opening: 1_000_000, cost: 10_000 };
+const ACTIVE_ONLY = "it is not one of the team's active accounts";
+
+// Settlement's withdrawal row, as the broker pushes it to financial_account's listener route
+// (account_wants_to_set_account.spec.ts's).
+async function pushWithdrawal(eventId: string, teamId: string, shopId: string, change: number) {
+  const event = {
+    eventId,
+    occurredAt: new Date().toISOString(),
+    aggregateId: `settlement-log:${eventId}`,
+    settlementLogPosted: {
+      teamId,
+      shopId,
+      settlementType: "SETTLEMENT_TYPE_WITHDRAWAL",
+      sourceType: "SOURCE_TYPE_IMPORTER",
+      change: String(change),
+      postedOn: today(),
+      occurredOn: today(),
+    },
+  };
+  const res = await fetch(`${API_URL}/event/financial-account-withdrawal/push`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: {
+        // ASCII only (ids, digits, dates) — btoa is enough.
+        data: btoa(JSON.stringify(event)),
+        attributes: { event_type: "warehouse.events.v1.SettlementLogPosted" },
+        messageId: `${eventId}-${Date.now()}`,
+      },
+      subscription: "projects/warehouse-dev/subscriptions/financial-account-withdrawal",
+    }),
+  });
+  expect(res.status, `withdrawal push ${eventId}`).toBe(200);
+}
+
+test.describe("regression: a transfer's shipping is paid from any active account, never the sending team's unknown one (#247)", () => {
+  const rg = { product: { id: "", code: "", name: "" } as Product, account: "", shop: "", unknown: "" };
+
+  test.beforeAll(async () => {
+    test.setTimeout(120_000);
+    rg.product = await product("RG");
+    await restock(ground.whA, ground.rackA, [{ p: rg.product, ...RG.stock }]);
+    rg.account = await account(`E2E BCA transfer rg ${SUFFIX}`, `E2E-XTC-RG-${SUFFIX}`, RG.opening);
+
+    rg.shop = String(
+      (
+        await asRoot("selling.v1.ShopService/ShopCreate", {
+          teamId: ground.seller,
+          name: `E2E Transfer Create Shop ${SUFFIX}`,
+          shopCode: `XTSH${SUFFIX}`,
+          marketplace: "MARKETPLACE_TIKTOK",
+        })
+      ).shop.id,
+    );
+    await pushWithdrawal(`e2e-xtc-rg-${SUFFIX}`, ground.seller, rg.shop, -50_000);
+    await expect
+      .poll(
+        async () => {
+          const list = await asRoot<{ ids?: string[] }>("financial_account.v1.FinancialAccountService/FinancialAccountList", {
+            teamId: ground.seller,
+            filter: { types: ["FINANCIAL_ACCOUNT_TYPE_UNKNOWN"] },
+            dataRequest: ["FINANCIAL_ACCOUNT_LIST_DATA_TYPE_ACCOUNT"],
+            page: { page: 1, limit: 10 },
+          });
+          rg.unknown = String(list.ids?.[0] ?? "");
+
+          return rg.unknown;
+        },
+        { message: "the withdrawal's unknown account", timeout: 30_000 },
+      )
+      .not.toBe("");
+  });
+
+  test("regression: selling:owner WarehouseTransferCreate — shipping from the unknown account refused, from an active account nobody marked accepted (#247)", async ({
+    page,
+  }) => {
+    const owner = SELLING[0];
+    const token = await login(username(owner), PASSWORD);
+    const create = (financeAccountId: string) =>
+      send(token, "inventory.v1.WarehouseTransferService/WarehouseTransferCreate", {
+        teamId: ground.seller,
+        fromWarehouseId: ground.whA,
+        toWarehouseId: ground.whB,
+        lines: [{ productId: rg.product.id, count: "1" }],
+        shipmentCost: RG.cost,
+        financeAccountId,
+      });
+    await signInAs(page, username(owner), PASSWORD, ground.seller);
+
+    await test.step("regression: shipping paid from the sending team's unknown account is refused, failed_precondition — accepted before #247", async () => {
+      const res = await create(rg.unknown);
+      expect(res.status, JSON.stringify(res.json)).not.toBe(200);
+      expect(res.json.code).toBe("failed_precondition");
+      expect(String(res.json.message)).toContain(`Unknown — shop #${rg.shop} has no bank named yet — ${ACTIVE_ONLY}`);
+      // Nothing written: all 5 still ready at A.
+      await expect(await readyCell(page, ground.whA, rg.product.code)).toHaveText(new RegExp(`^${RG.stock.count} pcs`));
+    });
+
+    await test.step("regression: shipping paid from an active account nobody marked is accepted (#247)", async () => {
+      const res = await create(rg.account);
+      expect(res.status, JSON.stringify(res.json)).toBe(200);
+      expect(Number(res.json.transfer.shipmentCost)).toBe(RG.cost);
+      expect(String(res.json.transfer.financeAccountId)).toBe(rg.account);
+      await expect(await readyCell(page, ground.whA, rg.product.code)).toHaveText(new RegExp(`^${RG.stock.count - 1} pcs`));
+    });
+  });
 });

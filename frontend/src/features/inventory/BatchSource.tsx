@@ -13,9 +13,10 @@ export const description =
 // juga"*, a-batch-opens-where-it-came-from) — the Batch list's row and block, and a batch's page.
 //
 //   Restok #503            a link to /inventories/restock/503, carrying where it was opened, so Back returns here
-//   Retur · order #106     a link to /warehouse-orders/106 — the order whose return minted the batch, on the warehouse's
-//                          page of it, where the return was accepted (a-returns-batch-opens-its-order); the batch read
-//                          names the order (StockBatch.return_order_id, one read of the order side per page)
+//   Retur · order #106     a link to /warehouse-orders/106/detail — the order whose return minted the batch, on the
+//                          warehouse's page of it, where the return was accepted (a-returns-batch-opens-its-order; the
+//                          bare /warehouse-orders/106 is the pick page since the-pick-page-takes-any-number-of-orders);
+//                          the batch read names the order (StockBatch.return_order_id, one read of the order side per page)
 //   Retur                  a return no order names yet (its stock went in, the order's move has not landed): plain text
 //
 // No resi: it is the restock's, one click away on its page, and on a batch's row it was a third fact in a two-line cell.
@@ -38,7 +39,7 @@ export function BatchSource({ batch, testId }: { batch: StockBatch; testId?: str
 
     return (
       <SourceLink
-        to={`/warehouse-orders/${orderId}`}
+        to={`/warehouse-orders/${orderId}/detail`}
         label={t("batches.fromReturnOrder", { id: orderId })}
         testId={testId}
         orderId={orderId}

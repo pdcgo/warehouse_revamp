@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { UsersPage } from "../index";
 
@@ -130,5 +130,18 @@ export const PhoneSheet: Story = {
     await pickRowMenuItem(sheet, "change-role-budi");
     await waitFor(() => expect(screen.getByTestId("change-role-dialog")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("at-user-detail")).toBeNull();
+  },
+};
+
+/**
+ * REMOVE'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): the owner on Budi's ⋯ → Remove from Team,
+ * then Esc, three times over with the pointer left where the item was; the focus is back on the ⋯ each time.
+ */
+export const RemoveGivesTheFocusBack: Story = {
+  name: "Desktop — Remove's confirm gives the focus back to the ⋯",
+  beforeEach: asRole(Role.WAREHOUSE_OWNER),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("user-row-budi"), "user-row-menu-budi", "remove-budi");
   },
 };

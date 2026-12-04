@@ -1,0 +1,209 @@
+syntax = "proto3";
+
+// san_warehouse_extension.shopee.v1 is a contract the San Warehouse Extension's SERVICE WORKER serves — not a
+// warehouse domain contract, which is why it sits under san_warehouse_extension/ rather than warehouse/. Nothing here is
+// ever mounted on the application server: the extension's pages (the side panel today, later the popup and a content
+// script) call it over chrome.runtime ports through the owner's @wargasipil/connectrpc-service-worker
+// (its-parts-talk-through-connectrpc-service-worker, docs/technical/frontend/san_warehouse_extension_decision.md). Its
+// Go stubs are generated with every other proto and used by nothing.
+package san_warehouse_extension.shopee.v1;
+
+import "buf/validate/validate.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/san_warehouse_extension/shopee/v1;shopeev1";
+
+// ShopeeOrderService answers what the extension knows about Shopee Seller Centre orders — one order (OrderInfo), or the
+// orders Seller Centre's order list shows (ExtractOrderList) — and the shop signed in to Seller Centre (ShopUsername).
+service ShopeeOrderService {
+  // OrderInfo takes the address of a Seller Centre order page —
+  // `https://seller.shopee.co.id/portal/sale/order/<digits>` — and answers with that order. An address that is not
+  // such a page is refused with `invalid_argument`.
+  //
+  // It opens the page in a background tab of the browser it runs in, reads Seller Centre's own `get_one_order` there
+  // — then `get_package`, the parcel's tracking — and closes the tab. A value Shopee masks with `*` is left unset.
+  // Shopee refusing the order (a code other than 0) → `not_found`; not signed in to Seller Centre →
+  // `failed_precondition`; no answer within 30 s → `deadline_exceeded`. A `get_package` that fails never fails the
+  // call: the order is answered with no `tracking` (the order matters more than its resi).
+  rpc OrderInfo(OrderInfoRequest) returns (OrderInfoResponse);
+
+  // ExtractOrderList takes the address of Seller Centre's order LIST page —
+  // `https://seller.shopee.co.id/portal/sale/order`, any `?type=` — and answers the orders that list shows
+  // (the-panel-lists-the-shopee-order-list, docs/technical/frontend/san_warehouse_extension_decision.md): the tab its
+  // `?type=` names, the first page Shopee serves, in Shopee's order, with Shopee's count for the tab. An address that is
+  // not the list page (an order page included) is refused with `invalid_argument`.
+  //
+  // It reads in a tab ALREADY showing that address (the same address, its hash aside; the active tab first) and opens
+  // no tab; with none, in a background tab it opens and closes as OrderInfo does. The read is Seller Centre's own:
+  // `search_order_list_index` (the tab's ids and count), then `get_order_list_card_list` (a card per id). Not signed in
+  // to Seller Centre → `failed_precondition`; Seller Centre refusing the list (a code other than 0) → `unavailable` with
+  // its message; no answer within 30 s → `deadline_exceeded`.
+  //
+  // HARD RULE 9 — not paged, and capped: `orders` is never more than Shopee's own first page (40), never "everything";
+  // `total` says how many the tab holds. Paging past the first page is a later step (the decision's *what is given up*).
+  rpc ExtractOrderList(ExtractOrderListRequest) returns (ExtractOrderListResponse);
+
+  // ShopUsername answers the Shopee username of the shop signed in to Seller Centre in this browser, with the shop's id
+  // and name (*ShopeeOrderService.ShopUsername*, docs/technical/frontend/san_warehouse_extension_decision.md; owner: "in
+  // ShopeeOrderService add rpc ShopUsername, its get shopee username").
+  //
+  // It reads in a Seller Centre tab already open — any `https://seller.shopee.co.id/*` page, the active one first — and
+  // opens no tab; with none, in a background tab of `https://seller.shopee.co.id/` it opens and closes as OrderInfo
+  // does. The read is Seller Centre's own account reads, the ones San Remote's `status` uses: `shop_info` (the sign-in
+  // check; the shop's id and name), then `user_info` (the username). Not signed in to Seller Centre — no session,
+  // `user_info` answering a code other than 0 (with Shopee's message), or no username → `failed_precondition`; no
+  // answer within 30 s → `deadline_exceeded`.
+  rpc ShopUsername(ShopUsernameRequest) returns (ShopUsernameResponse);
+}
+
+message OrderInfoRequest {
+  // The order page's address, as the browser shows it — a query string or a path after the digits is allowed.
+  string url = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message OrderInfoResponse {
+  ShopeeOrder order = 1;
+}
+
+// One Shopee order, as far as the extension could read it — the side panel's `ShopeeOrderRead`
+// (frontend/src/extension/shopee/types.ts). Every field but the id, the order number and the lines is `optional`: a
+// draft may miss things (drafts-exist-only-for-the-third-party-app), so a field Shopee did not show stays UNSET, and the
+// panel says so without blocking the send. The number types are OrderDraftPush's for the same values
+// (warehouse/selling/v1/order_draft.proto).
+message ShopeeOrder {
+  // The order page's id — the URL's digits, exact (a string: never parsed as a number).
+  string order_id = 1;
+
+  // Shopee's order number ("No. Pesanan") — the draft's `external_id`. "" = not read yet: the panel shows the order only
+  // once this is set.
+  string order_sn = 2;
+
+  // The buyer's Shopee username.
+  optional string buyer_username = 3;
+
+  // The recipient's name and phone.
+  optional string customer_name = 4;
+  optional string customer_phone = 5;
+
+  // Where it ships, as names (an-address-is-plain-names). Unset = the page showed no address.
+  ShopeeOrderAddress address = 6;
+
+  // The order's lines as Shopee shows them. Empty = the page showed no readable line.
+  repeated ShopeeOrderLine lines = 7;
+
+  // What the buyer paid on Shopee, rupiah — a double (the-backend-never-rounds-money), as OrderDraftPush's.
+  optional double platform_total = 8;
+
+  // When the order was placed, unix seconds.
+  optional int64 ordered_at = 9;
+
+  // Shopee's ship-by deadline, unix seconds.
+  optional int64 ship_by = 10;
+
+  // The courier as Shopee names it ("J&T Express", "SPX Standard") — the extension maps it onto our shipment channel
+  // (the-app-converts-the-courier-to-a-channel-id).
+  optional string courier = 11;
+
+  // The parcel's tracking — one entry per package Shopee lists for the order, in Shopee's order (a split order has
+  // several), read from Seller Centre's own `get_package` (*OrderInfo carries the parcel's tracking*,
+  // docs/technical/frontend/san_warehouse_extension_decision.md). Empty before the order ships (no resi yet), and
+  // when `get_package` did not answer.
+  repeated ShopeeOrderTracking tracking = 12;
+}
+
+// The address as names, the way an order stores it — every part may be missing.
+message ShopeeOrderAddress {
+  // Street, house number, RT/RW — the part no region dataset supplies.
+  optional string line = 1;
+  optional string desa = 2;
+  optional string kecamatan = 3;
+  optional string kabupaten = 4;
+  optional string provinsi = 5;
+  optional string kode_pos = 6;
+}
+
+// One line of the order as Shopee shows it.
+message ShopeeOrderLine {
+  // The listing's title, verbatim.
+  optional string name = 1;
+  // Shopee's variation text ("Hitam, L").
+  optional string variation = 2;
+  optional uint32 quantity = 3;
+  // Rupiah, as shown.
+  optional double unit_price = 4;
+}
+
+// One package's tracking, as the order page's "Informasi Jasa Kirim" shows it: the resi, then the newest tracking line.
+message ShopeeOrderTracking {
+  // The courier's resi as the page shows it — `get_package`'s `third_party_tn`, else Shopee's own `consignment_no`;
+  // trimmed. A package with neither is not listed.
+  string number = 1;
+
+  // The newest tracking line — the package's `tracking_info` entry with the latest `ctime`: its description, trimmed.
+  // Unset when that description is blank, or Shopee listed no line.
+  optional string latest = 2;
+
+  // When that line was logged, unix seconds.
+  optional int64 latest_at = 3;
+}
+
+message ExtractOrderListRequest {
+  // The list page's address, as the browser shows it — its `?type=` picks the tab (none, or one Seller Centre's list
+  // does not have: all).
+  string url = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message ExtractOrderListResponse {
+  // The tab the address names, Seller Centre's own word for it: "all", "unpaid", "toship", "shipping" or "completed".
+  string tab = 1;
+
+  // Shopee's count of the tab's orders — more than `orders` holds when the tab runs past its first page.
+  uint32 total = 2;
+
+  // The tab's first page as Shopee serves it (at most 40), in Shopee's order.
+  repeated ShopeeOrderSummary orders = 3;
+}
+
+// One order as Seller Centre's order LIST shows it — its card, a little less than OrderInfo's `ShopeeOrder`: none of the
+// buyer's own details (recipient, phone, address — what Shopee masks with `*`), no dates. Every field but the id, the
+// order number and the lines is `optional`: what Shopee did not show stays UNSET; a `*` in the text it did show (a
+// title's "Kaos *Promo*") is text, as in OrderInfo.
+message ShopeeOrderSummary {
+  // The order page's id — the digits of the card's order page address (`/portal/sale/order/<digits>`), exact: OrderInfo
+  // takes that page's URL.
+  string order_id = 1;
+
+  // Shopee's order number ("No. Pesanan").
+  string order_sn = 2;
+
+  // The buyer's Shopee username.
+  optional string buyer_username = 3;
+
+  // Shopee's own words for the order's status, as the card shows them ("Belum Bayar", "Perlu Dikirim").
+  optional string status = 4;
+
+  // What the buyer pays, rupiah — the card's number is in 1/100 000 rupiah, divided here. A double
+  // (the-backend-never-rounds-money).
+  optional double total = 5;
+
+  // The courier as the card names it.
+  optional string courier = 6;
+
+  // The card's items, each its name and quantity (no variation, no price on a card). A bundle's items are lines of
+  // their own.
+  repeated ShopeeOrderLine lines = 7;
+}
+
+// ShopUsername asks nothing: the shop is the one this browser is signed in to Seller Centre as.
+message ShopUsernameRequest {}
+
+message ShopUsernameResponse {
+  // The shop's Shopee username — what Seller Centre's `user_info` calls `user_name` (lowercase, as Shopee keeps it),
+  // trimmed. Always set: a read that finds none fails with `failed_precondition`.
+  string username = 1;
+
+  // The shop's id — `shop_info`'s `shop_id`. Unset when Shopee did not give a whole number above 0.
+  optional int64 shop_id = 2;
+
+  // The shop's name — `shop_info`'s `name`, trimmed. Unset when blank.
+  optional string shop_name = 3;
+}

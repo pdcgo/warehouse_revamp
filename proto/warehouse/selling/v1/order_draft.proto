@@ -49,6 +49,8 @@ service OrderDraftService {
   // the-duplicate-ref-warning-is-accepted): the TEAM's drafts in one shop carrying any of these marketplace refs —
   // shaped like OrderService.OrderByExternalRefs. ⚠ Team-wide, not the caller's own: a colleague's scrape of the
   // same ref is exactly the double the warning exists to name. The drafts list keeps its own-drafts rule.
+  // No shop (0) = the team's drafts in every shop — the extension's side panel marks
+  // (the-panel-marks-what-is-already-in-our-system).
   rpc OrderDraftByExternalRefs(OrderDraftByExternalRefsRequest) returns (OrderDraftByExternalRefsResponse) {
     // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
     // the-admin-team-monitors-read-only).
@@ -517,7 +519,10 @@ message OrderDraftPushResponse {
 
 message OrderDraftByExternalRefsFilter {
   // The shop the order is being created in — another shop's draft on the same ref is not this order's double.
-  uint64 shop_id = 1 [(buf.validate.field).uint64.gt = 0];
+  // OPTIONAL: 0 = every shop of the team — the extension's side panel marks each Shopee order it shows as drafted
+  // wherever the team holds it (the-panel-marks-what-is-already-in-our-system). The order form always sends its shop,
+  // and a shop given narrows exactly as before.
+  uint64 shop_id = 1;
   // The marketplace refs as the form holds them. A form asks for one; the cap keeps the read bounded.
   repeated string refs = 2 [(buf.validate.field).repeated = {
     min_items: 1
@@ -557,7 +562,7 @@ message OrderDraftByExternalRefsRequest {
   repeated OrderDraftByExternalRefsDataType data_request = 3;
 }
 
-// One of the team's drafts carrying the ref, in the asked shop.
+// One of the team's drafts carrying the ref, in the asked shop (any shop when none is asked).
 message OrderDraftRefItem {
   uint64 draft_id = 1;
   uint64 shop_id = 2;
@@ -582,7 +587,8 @@ message OrderDraftByExternalRefsResponseList {
 }
 
 message OrderDraftByExternalRefsResponse {
-  // Keyed by ref. A ref no draft of the team in that shop carries is ABSENT. A `manual` draft (saved from the order
-  // form) is never answered: its external id is a minted form id, not a marketplace ref.
+  // Keyed by ref. A ref no draft of the team in that shop (in any shop, when none is asked) carries is ABSENT. A
+  // `manual` draft (saved from the order form) is never answered: its external id is a minted form id, not a
+  // marketplace ref.
   map<string, OrderDraftByExternalRefsResponseList> items = 1;
 }

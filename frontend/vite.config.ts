@@ -1,8 +1,59 @@
-import { defineConfig } from "vite";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
+import { shouldWatchExtension } from "./src/extension/devWatch";
+
+// NPM RUN DEV ALSO KEEPS SAN WAREHOUSE EXTENSION'S DEV COPY REBUILT (owner, 2026-12-02 —
+// docs/technical/frontend/san_warehouse_extension_decision.md): a `vite build --watch` of vite.extension.config.ts in
+// development mode, as a child process beside this dev server, into frontend/dist-extension/ — never the STAGING
+// build/extension/san_warehouse_extension/ (`san extension build`). Only on the owner's plain `npm run dev`
+// (src/extension/devWatch.ts says when): every e2e dev server sets VITE_API_URL and skips it, and Storybook and vitest,
+// which load this file too, skip it. SWX_WATCH=0 turns it off.
+function extensionDevWatch(): Plugin {
+  return {
+    name: "san-warehouse-extension-dev-watch",
+    apply: "serve",
+    configureServer(server) {
+      if (!shouldWatchExtension(process.env)) return;
+
+      const vite = fileURLToPath(new URL("./node_modules/vite/bin/vite.js", import.meta.url));
+      // scripts/exit-with-parent.mjs ends the watcher when this dev server is gone, however it went.
+      const watchdog = new URL("./scripts/exit-with-parent.mjs", import.meta.url).href;
+      const args = ["--import", watchdog, vite, "build", "--config", "vite.extension.config.ts", "--mode", "development", "--watch"];
+      const child = spawn(process.execPath, args, {
+        cwd: fileURLToPath(new URL(".", import.meta.url)),
+        env: { ...process.env, SWX_PARENT_PID: String(process.pid) },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+
+      const log = server.config.logger;
+      log.info("[extension] watching: the dev copy rebuilds into frontend/dist-extension/ (SWX_WATCH=0 turns it off)");
+      // Only the lines a person needs: each rebuild's "built in", and anything that went wrong.
+      const relay = (chunk: Buffer) => {
+        for (const line of chunk.toString().split(/\r?\n/)) {
+          // Rollup's "Error when using sourcemap for reporting an error" is a warning about a dependency's directive,
+          // printed on every build with source maps on — noise, not a failure.
+          if (/sourcemap for reporting an error/i.test(line)) continue;
+          if (/built in|error|warning/i.test(line)) log.info(`[extension] ${line.trim()}`);
+        }
+      };
+      child.stdout?.on("data", relay);
+      child.stderr?.on("data", relay);
+
+      const stop = () => {
+        if (child.exitCode === null) child.kill();
+      };
+      server.httpServer?.once("close", stop);
+      process.once("exit", stop);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), extensionDevWatch()],
   // The dependency cache — node_modules/.vite unless VITE_CACHE_DIR names another: each parallel e2e worker
   // (playwright.config.ts, `san test full --workers N`) gives its dev server its own, so they never rewrite one cache.
   cacheDir: process.env.VITE_CACHE_DIR || "node_modules/.vite",
@@ -17,6 +68,9 @@ export default defineConfig({
     // port (another project on this machine dev-serves on 5173).
     port: 5174,
     strictPort: true,
+    // The extension's dev copy (extensionDevWatch above) is rebuilt INSIDE this project: unwatched, or every rebuild
+    // would reload the web app's open tab (seen: "page reload dist-extension/sidepanel.html").
+    watch: { ignored: ["**/dist-extension/**"] },
   },
   build: {
     rollupOptions: {

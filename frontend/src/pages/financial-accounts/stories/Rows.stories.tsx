@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { account } from "../../../../.storybook/financialAccountFixtures";
+import { linkShopForStory } from "../../../../.storybook/financialAccountStub";
 import { FinancialAccountType } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, UNKNOWN, loaded, openMenu, rowIds } from "./kit";
 
@@ -43,7 +44,7 @@ export const BelowZeroIsWarnedNeverRefused: Story = {
 // a-shop-with-no-account-gets-an-unknown-one, read as LAINNYA (owner, `the-unknown-account-reads-lainnya`): shown
 // by its shop's name — no "Unknown —", no badge — its provider badge and card saying *Other*, and a warning
 // where the holder would be. On the row, Transfer out; in the menu, Set account and Archive
-// (`the-unknown-row-warns-and-sets-from-the-menu`) — no reconcile, never operational.
+// (`the-unknown-row-warns-and-sets-from-the-menu`) — no reconcile, and (as on every row) no operational mark.
 export const AnUnknownAccountIsWarned: Story = {
   name: "Unknown account",
   play: async ({ canvasElement }) => {
@@ -134,18 +135,21 @@ export const LastCheckedIsAlwaysSaid: Story = {
 };
 
 /**
- * TERHUBUNG KE — THREE, THEN "+N" (owner, `the-linked-column-shows-three-then-more`). BCA Operasional is
- * operational and three shops withdraw into it: three badges, a +1, and the dialog lists all four.
+ * TERHUBUNG KE — THREE, THEN "+N" (owner, `the-linked-column-shows-three-then-more`). Four shops withdraw into BCA
+ * Operasional here (Melati TikTok moved onto it): three badges, a +1, and the dialog lists all four. No Operasional badge
+ * among them — any active account pays (any-active-account-pays), though the fixture still carries the old mark.
  */
 export const TheLinkedColumnShowsThreeThenMore: Story = {
   name: "Linked, three then +N",
+  beforeEach: () => linkShopForStory(25n, BCA_OPS.id),
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
     await expect(canvas.getByRole("columnheader", { name: "Linked to" })).toBeVisible();
-    await expect(canvas.getByTestId(`account-operational-${BCA_OPS.id}`)).toBeVisible();
-    await expect(canvas.getByTestId(`account-shop-${BCA_OPS.id}-22`)).toBeVisible();
-    await expect(canvas.queryByTestId(`account-shop-${BCA_OPS.id}-23`)).toBeNull();
+    await expect(canvas.queryByTestId(`account-operational-${BCA_OPS.id}`)).toBeNull();
+    await expect(canvas.getByTestId(`account-shop-${BCA_OPS.id}-21`)).toBeVisible();
+    await expect(canvas.getByTestId(`account-shop-${BCA_OPS.id}-23`)).toBeVisible();
+    await expect(canvas.queryByTestId(`account-shop-${BCA_OPS.id}-25`)).toBeNull();
 
     const more = canvas.getByTestId(`account-links-more-${BCA_OPS.id}`);
     await expect(more).toHaveTextContent("+1");
@@ -153,8 +157,8 @@ export const TheLinkedColumnShowsThreeThenMore: Story = {
 
     const dialog = await screen.findByTestId(`account-links-dialog-${BCA_OPS.id}`);
     await waitFor(() => expect(dialog).toBeVisible());
-    await expect(within(dialog).getByTestId("account-links-shop-23")).toHaveTextContent("Melati Grosir");
-    await expect(dialog).toHaveTextContent("Operational");
+    await expect(within(dialog).getByTestId("account-links-shop-25")).toHaveTextContent("Melati TikTok");
+    await expect(dialog).not.toHaveTextContent("Operational");
     // The row did not open the account's page underneath.
     await expect(canvas.queryByTestId("at-account-detail")).toBeNull();
   },

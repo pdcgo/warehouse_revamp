@@ -441,7 +441,8 @@ message RestockRequest {
   // The store's invoice or order number; one per restock (a-restock-has-one-invoice). Renamed in place from
   // `order_ref`.
   string invoice_ref_id = 15;
-  // The operational account that paid (a-restock-names-its-paying-account).
+  // The account that paid — one of the team's active accounts (a-restock-names-its-paying-account,
+  // any-active-account-pays).
   uint64 finance_account_id = 27;
   // History only — see RestockPaymentType.
   RestockPaymentType payment_type = 17;

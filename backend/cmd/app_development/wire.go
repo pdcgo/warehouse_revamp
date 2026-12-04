@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/google/wire"
 
+	app_v1 "github.com/pdcgo/warehouse_revamp/backend/services/app_service/app_v1"
 	category_v1 "github.com/pdcgo/warehouse_revamp/backend/services/category_service/category_v1"
 	document_v1 "github.com/pdcgo/warehouse_revamp/backend/services/document_service/document_v1"
 	expense_v1 "github.com/pdcgo/warehouse_revamp/backend/services/expense_service/expense_v1"
@@ -20,6 +21,7 @@ import (
 	shipment_v1 "github.com/pdcgo/warehouse_revamp/backend/services/shipment_service/shipment_v1"
 	supplier_v1 "github.com/pdcgo/warehouse_revamp/backend/services/supplier_service/supplier_v1"
 	team_v1 "github.com/pdcgo/warehouse_revamp/backend/services/team_service/team_v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
 	user_v1 "github.com/pdcgo/warehouse_revamp/backend/services/user_service/user_v1"
 	warehouse_v1 "github.com/pdcgo/warehouse_revamp/backend/services/warehouse_service/warehouse_v1"
 )
@@ -49,8 +51,9 @@ func InitializeApp() (*App, error) {
 		NewAgentStore,
 		user_v1.NewAgentService,
 		NewAgentEndpoints,
-		// Which teams the admin team monitors — see team_kinds.go.
+		// Which teams the admin team monitors — and which apps a team sees: ONE read of a team's type, see team_kinds.go.
 		NewTeamKinds,
+		wire.Bind(new(access_interceptors.TeamKinds), new(*teamKinds)),
 		team_v1.NewService,
 		// team_service's ProductCodeRecomposer → product_service's set-based recompose, in the team code change's tx (#149).
 		NewProductCodeRecomposer,
@@ -179,6 +182,13 @@ func InitializeApp() (*App, error) {
 		NewSellingTeamTypes,
 		// Its figures' replay seeks the fold's own subscription — see replay_broker.go.
 		NewSupplierReplayBroker,
+		// The apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them). Their files
+		// are document_service's APP_FILEs (app_file_linker.go); the scoped team's type is teamKinds' read; the
+		// uploaders' names the user read — see app_deps.go.
+		app_v1.NewService,
+		NewAppFileLinker,
+		wire.Bind(new(app_v1.TeamTypes), new(*teamKinds)),
+		NewAppUserNames,
 
 		NewServeMux,
 		NewServer,

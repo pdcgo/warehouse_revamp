@@ -16,6 +16,10 @@ const draftSourceManual = "manual"
 // OrderDraftByExternalRefs is the duplicate-ref warning's draft half (the-duplicate-warning-reads-drafts-too, settled
 // in the-duplicate-ref-warning-is-accepted): the TEAM's drafts in one shop whose marketplace ref is one of those asked.
 //
+// NO SHOP (0) = EVERY SHOP OF THE TEAM (the-panel-marks-what-is-already-in-our-system): the extension's side panel marks
+// each Shopee order it shows as drafted wherever the team holds it. A shop given narrows exactly as before, which is
+// what the order form's duplicate warning always sends.
+//
 // ⚠ TEAM-WIDE, NOT THE CALLER'S OWN. The drafts list and detail narrow to the author (a draft is personal working
 // state), but a colleague's scrape of the same ref is exactly the double this warning exists to name — the owner chose
 // a read shaped like OrderByExternalRefs, and the drafts list keeps its own-drafts rule.
@@ -31,15 +35,24 @@ func (s *Service) OrderDraftByExternalRefs(
 
 	filter := req.Msg.GetFilter()
 
-	// order_drafts_team_shop_external_idx — (team_id, shop_id, external_id), the lookup's own key (selling 00037): one
-	// index seek per ref, whatever the team's backlog of drafts (perf probe in the _perf_test).
-	err := s.db.
+	// One index seek per ref, whatever the team's backlog of drafts (perf probe in the _perf_test): with a shop,
+	// order_drafts_team_shop_external_idx (team_id, shop_id, external_id — selling 00037) serves it; without one,
+	// order_drafts_team_external_idx (team_id, external_id — selling 00060), which the side panel's ask needs (without
+	// it the no-shop read walked every draft). The planner may take either for a shop's ask; both seek.
+	query := s.db.
 		WithContext(ctx).
 		Select("id", "shop_id", "author_user_id", "external_id", "created_at").
 		Where("team_id = ?", req.Msg.GetTeamId()).
 		Where("source <> ?", draftSourceManual).
-		Where("external_id IN ?", filter.GetRefs()).
-		Where("shop_id = ?", filter.GetShopId()).
+		Where("external_id IN ?", filter.GetRefs())
+
+	// No shop asked: the team's drafts in every shop — the side panel's marks.
+	if filter.GetShopId() > 0 {
+		query = query.
+			Where("shop_id = ?", filter.GetShopId())
+	}
+
+	err := query.
 		Find(&drafts).
 		Error
 	if err != nil {

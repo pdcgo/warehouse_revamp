@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { bundleFixture } from "../../../../.storybook/bundleFixtures";
 import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { BundlesPage } from "../index";
 
@@ -119,5 +119,17 @@ export const PhoneSheet: Story = {
     await new Promise((r) => setTimeout(r, 300));
     await expect(canvas.queryByTestId("at-bundle")).toBeNull();
     await expect(canvas.getByTestId(`bundle-row-${DAPUR.id}`)).toBeInTheDocument();
+  },
+};
+
+/**
+ * DELETE'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): Paket Dapur's ⋯ → Delete, then Esc, three
+ * times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const DeleteGivesTheFocusBack: Story = {
+  name: "Desktop — Delete's confirm gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId(`bundle-row-${DAPUR.id}`), `bundle-row-menu-${DAPUR.id}`, `delete-bundle-${DAPUR.id}`);
   },
 };

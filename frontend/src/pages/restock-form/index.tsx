@@ -315,7 +315,7 @@ function RestockForm({
   // ── The draft ────────────────────────────────────────────────────────────────────────────────
   const [warehouseId, setWarehouseId] = useState<bigint>(() => (isEdit ? 0n : preset.warehouseId));
   const [lines, setLines] = useState<LineDraft[]>([]);
-  // REQUIRED (a-restock-names-its-paying-account) — the operational account that paid.
+  // REQUIRED (a-restock-names-its-paying-account) — the account that paid, any active one (any-active-account-pays).
   const [financeAccountId, setFinanceAccountId] = useState<bigint>(0n);
   // The store's invoice or order number, one per restock (a-restock-has-one-invoice).
   const [invoiceRef, setInvoiceRef] = useState("");
@@ -809,9 +809,8 @@ function RestockForm({
             <Box w="full">
               <FinancialAccountSelect
                 teamId={teamId}
-                operationalOnly
-                // One operational account is the answer; asking would be ceremony. Only on create — an
-                // edit shows what the restock was raised with.
+                // One account is the answer; asking would be ceremony. Only on create — an edit shows what the
+                // restock was raised with.
                 autoPickSingle={!isEdit}
                 value={financeAccountId}
                 onChange={setFinanceAccountId}
@@ -819,7 +818,7 @@ function RestockForm({
                 // NOTHING TO PICK is said short in the box, and under it who can fix that — the owner and admin a link
                 // to Financial Accounts in a new tab, CS whom to ask (the-account-box-points-to-the-accounts-page); back
                 // on this tab, the accounts are read again (a-helper-link-opens-a-new-tab).
-                emptyText={t("restock.form.noOperationalAccount")}
+                emptyText={t("restock.form.noAccount")}
                 rereadOnReturn
                 testId="restock-finance-account"
               />

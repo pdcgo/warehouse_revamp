@@ -11,6 +11,8 @@ backend/*.exe
 # frontend
 frontend/node_modules/
 frontend/dist/
+# San Warehouse Extension's DEV copy (npm run dev rebuilds it); the staging copy is under /build/
+frontend/dist-extension/
 frontend/test-results/
 # the e2e setup's saved sign-ins (a token per role, per worker — frontend/e2e/session.ts)
 frontend/e2e/.auth/

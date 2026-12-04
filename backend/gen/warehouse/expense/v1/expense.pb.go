@@ -473,8 +473,8 @@ type ExpenseRecord struct {
 	AdjustsExpenseId uint64 `protobuf:"varint,11,opt,name=adjusts_expense_id,json=adjustsExpenseId,proto3" json:"adjusts_expense_id,omitempty"`
 	// On an EXPENSE, what it counts for after every adjustment of it: its amount plus theirs. 0 on an adjustment.
 	NetAmount float64 `protobuf:"fixed64,12,opt,name=net_amount,json=netAmount,proto3" json:"net_amount,omitempty"`
-	// WHICH ACCOUNT PAID — a financial_account_service id, one of the team's operational accounts
-	// (an-expense-must-name-the-account-that-paid). 0 on an expense made before *Paid from* existed: nothing posts back
+	// WHICH ACCOUNT PAID — a financial_account_service id, one of the team's active accounts
+	// (an-expense-must-name-the-account-that-paid, any-active-account-pays). 0 on an expense made before *Paid from* existed: nothing posts back
 	// for the past. On an ADJUSTMENT, the expense's account, copied and never typed — a correction posts where the
 	// original did (a-correction-follows-the-expenses-account), so an old expense's corrections name none either.
 	// The account's NAME is the screen's own read (FinancialAccountByIds), as on a restock.
@@ -651,10 +651,9 @@ type ExpenseCreateRequest struct {
 	ShopId uint64 `protobuf:"varint,5,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
 	Note   string `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
 	// REQUIRED — every expense a person types names the account that paid it, or that the money came into
-	// (an-expense-must-name-the-account-that-paid): one of the team's ACTIVE OPERATIONAL accounts for every type but Prive
-	// and Setoran modal, which take ANY of the team's ACTIVE accounts, as Setor / Tarik Modal on the account page does
-	// (the-expense-types-prototype-is-accepted). Another team's account, an archived one, or (where it must be) one not
-	// marked operational is FailedPrecondition, naming it. The expense is published after its commit and
+	// (an-expense-must-name-the-account-that-paid): any of the team's ACTIVE accounts, for every type
+	// (any-active-account-pays). Another team's account, an archived one or an `unknown` one is FailedPrecondition,
+	// naming it. The expense is published after its commit and
 	// financial_account_service posts it on this account — `ads_expense` for the Iklan group, `capital` for Prive (out) and
 	// Setoran modal (in), `money_in` INTO it for the other money-in types (money-in-on-biaya-is-its-own-change-type),
 	// `expense` for the rest.

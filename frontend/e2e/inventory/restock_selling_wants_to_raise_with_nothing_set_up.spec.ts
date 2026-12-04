@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Browser, Locator, Page, Request } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
+import { API_URL } from "../env";
 import { SUFFIX, login, api, tick } from "../shared/restock_helpers";
 import { pickTeam } from "../shared/pickers";
 
@@ -36,6 +37,18 @@ import { pickTeam } from "../shared/pickers";
 // front; when headless Chromium sends no visibilitychange for that (the form's page never went hidden), it fires the
 // event the browser would fire — at document, bubbling — and records which of the two it needed in the test's
 // annotations.
+//
+// #247 — ANY ACTIVE ACCOUNT PAYS (docs/business/financial_account/context_decision.md#any-active-account-pays, owner
+// 2026-12-04): the operational mark is dropped. Paid from offers every ACTIVE account of the team and the server takes
+// any of them — an archived one, the team's `unknown` one and another team's are refused (FailedPrecondition "… is
+// archived — it is not one of the team's active accounts", "… has no bank named yet — it is …"). The account box keeps
+// only its no-account-at-all half: *No account yet — create one.* with the link for the owner and admin, *Ask your owner
+// or admin…* with none for CS; its *none marked operational* half is gone (restock_decision.md#the-account-box-points-
+// to-the-accounts-page 🔄). So no ground marks an account any more. restock.md given 33 (`Account 1` … `Account 4`,
+// none operational) is a CONFLICT: each of its thens is its own selling:owner test.fail, dying in its then: step. What is
+// built is checked under `regression: … (#247)` titles the marker cannot match: four accounts nobody marked all offered,
+// no box, a restock raised from one; RestockRequestCreate over an active unmarked, an archived and the team's `unknown`
+// account; CS with no account at all told to ask (given 35's "no operational account" now misleads).
 const H_PASSWORD = "e2e-rs144-pass-1";
 type HelpRole = { given: string; role: string; key: string; letter: string };
 const H_OWNER: HelpRole = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "own", letter: "O" };
@@ -46,8 +59,11 @@ const H_CS: HelpRole = { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs"
 const C15 = "1 product · 1 warehouse · operational account · no supplier in any team";
 const C16 = "1 product · 1 warehouse · operational account · other teams have suppliers · none of its own";
 const C17 = "1 product · 1 warehouse · no account";
-const C18 = "1 product · 1 warehouse · accounts · none operational";
-const C19 = "1 product · 1 warehouse · no operational account";
+// restock.md given 33's case as the marker strips it (acceptance_mark.py case_of: `<code>Account 4</code>,` → "Account 4 ,").
+const C33 = "Product 1 · Warehouse 1 · Account 1 … Account 4 , none operational";
+// The conflict's reason (the brief's test.fail wording).
+const CONFLICT_247 =
+  "conflict: any-active-account-pays — the operational mark is dropped (owner, 2026-12-04, #247): every active account is offered on the form and the account box shows only when the team has no account at all, so there is no mark to make and no link to follow; restock.md given 33's thens are the owner's / hfrada's to reword";
 
 const SUPPLIER_LIST = "**/warehouse.supplier.v1.SupplierService/SupplierList";
 const ACCOUNTS = "financial_account.v1.FinancialAccountService";
@@ -56,16 +72,26 @@ const MINE_SCOPE = "SUPPLIER_LIST_SCOPE_OWN";
 const OTHERS_SCOPE = "SUPPLIER_LIST_SCOPE_OTHER_TEAMS";
 
 type HelpAccount = { id: string; name: string };
-type HelpTeam = { team: string; name: string; user: string; product: string; productId: string; accounts: HelpAccount[] };
-type HelpGround = { whCode: string; teams: Record<string, HelpTeam> };
+type HelpTeam = {
+  team: string;
+  name: string;
+  user: string;
+  product: string;
+  productId: string;
+  productCode: string;
+  accounts: HelpAccount[];
+};
+type HelpGround = { whCode: string; whId: string; teams: Record<string, HelpTeam> };
 
-// A team code is at most 10 characters: "VH", the given's letter (15 A … 19 E), the role's letter (W the warehouse, V
-// another team), the 6-digit SUFFIX — no other SUFFIX importer's codes start "VH".
+// A team code is at most 10 characters: "VH", the given's letter (15 A … 19 E; D given 33's conflict, F and G the #247
+// regressions), the role's letter (W the warehouse, V another team, S G's shop), the 6-digit SUFFIX — no other SUFFIX
+// importer's codes start "VH".
 const helpCode = (g: string, letter: string) => `VH${g}${letter}${SUFFIX}`;
 const helpToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
-// An account of `teamId`, opened today, with the caller's token — root's in a ground, the role's in the helper's tab.
-async function helpAccount(page: Page, teamId: string, name: string, accountNumber: string): Promise<string> {
+// An account of `teamId`, opened today (Rp 1.000.000 unless `opening` says otherwise), with the caller's token — root's
+// in a ground, the role's in the helper's tab.
+async function helpAccount(page: Page, teamId: string, name: string, accountNumber: string, opening = 1_000_000): Promise<string> {
   const made = await api(page, `${ACCOUNTS}/FinancialAccountCreate`, {
     teamId,
     type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
@@ -73,7 +99,7 @@ async function helpAccount(page: Page, teamId: string, name: string, accountNumb
     name,
     holderName: "E2E",
     accountNumber,
-    openingBalance: 1_000_000,
+    openingBalance: opening,
     openingOn: helpToday(),
   });
 
@@ -81,20 +107,15 @@ async function helpAccount(page: Page, teamId: string, name: string, accountNumb
 }
 
 // The given's ground (root, once per given): its warehouse and, per role, a selling team with the role's person, one
-// product and `accounts.count` accounts — marked operational when `accounts.operational`.
-async function helpGround(
-  browser: Browser,
-  g: string,
-  roles: HelpRole[],
-  accounts: { count: number; operational: boolean },
-): Promise<HelpGround> {
+// product and `accounts` active accounts — none of them marked (any-active-account-pays: nothing marks one any more).
+async function helpGround(browser: Browser, g: string, roles: HelpRole[], accounts: number): Promise<HelpGround> {
   const page = await browser.newPage();
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
   const team = async (name: string, teamCode: string, type: string) =>
     String((await api(page, "team.v1.TeamService/TeamCreate", { name, teamCode, type, ownerUserId: ROOT_USER_ID })).team.id);
   const whCode = helpCode(g, "W");
-  await team(`E2E RS144 Warehouse ${g} ${SUFFIX}`, whCode, "TEAM_TYPE_WAREHOUSE");
+  const whId = await team(`E2E RS144 Warehouse ${g} ${SUFFIX}`, whCode, "TEAM_TYPE_WAREHOUSE");
   const category = await api(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E RS144 Cat ${g} ${SUFFIX}` });
 
   const teams: Record<string, HelpTeam> = {};
@@ -113,26 +134,81 @@ async function helpGround(
     });
 
     const owned: HelpAccount[] = [];
-    for (let n = 1; n <= accounts.count; n++) {
+    for (let n = 1; n <= accounts; n++) {
       const accountName = `E2E RS144 ${g}${r.letter}${n} ${SUFFIX}`;
       const id = await helpAccount(page, teamId, accountName, `E2E-RS144-${g}${r.letter}${n}-${SUFFIX}`);
-      if (accounts.operational) {
-        await api(page, `${ACCOUNTS}/FinancialAccountOperationalSet`, { teamId, accountId: id, operational: true });
-      }
       owned.push({ id, name: accountName });
     }
 
-    teams[r.key] = { team: teamId, name, user, product, productId: String(made.product.id), accounts: owned };
+    teams[r.key] = {
+      team: teamId,
+      name,
+      user,
+      product,
+      productId: String(made.product.id),
+      productCode: String(made.product.productCode),
+      accounts: owned,
+    };
   }
 
   await page.close();
-  return { whCode, teams };
+  return { whCode, whId, teams };
 }
 
 // The role signs in (the form — remember me, so a new tab of the context is signed in too) and works in its own team.
 async function helpSignIn(page: Page, t: HelpTeam) {
   await login(page, t.user, H_PASSWORD);
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), t.team);
+}
+
+// A call that may be refused, with the signed-in tab's own token — its HTTP status and JSON, never a throw.
+async function helpSend(page: Page, method: string, body: unknown): Promise<{ status: number; json: Record<string, any> }> {
+  return page.evaluate(
+    async ([m, b, apiUrl]) => {
+      const token =
+        window.sessionStorage.getItem("warehouse_revamp.token") ?? window.localStorage.getItem("warehouse_revamp.token");
+      const res = await fetch(`${apiUrl}/warehouse.${m as string}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(b),
+      });
+
+      return { status: res.status, json: (await res.json().catch(() => ({}))) as Record<string, any> };
+    },
+    [method, body, API_URL] as const,
+  );
+}
+
+// Settlement's withdrawal row for a shop that names no account, as the broker pushes it to financial_account's listener
+// route (account_wants_to_set_account.spec.ts's): the listener makes the team's `unknown` account and posts it there
+// (a-shop-with-no-account-gets-an-unknown-one).
+async function helpWithdrawal(page: Page, eventId: string, teamId: string, shopId: string, change: number) {
+  const event = {
+    eventId,
+    occurredAt: new Date().toISOString(),
+    aggregateId: `settlement-log:${eventId}`,
+    settlementLogPosted: {
+      teamId,
+      shopId,
+      settlementType: "SETTLEMENT_TYPE_WITHDRAWAL",
+      sourceType: "SOURCE_TYPE_IMPORTER",
+      change: String(change),
+      postedOn: helpToday(),
+      occurredOn: helpToday(),
+    },
+  };
+  const res = await page.request.post(`${API_URL}/event/financial-account-withdrawal/push`, {
+    data: {
+      message: {
+        // ASCII only (ids, digits, dates) — btoa is enough.
+        data: btoa(JSON.stringify(event)),
+        attributes: { event_type: "warehouse.events.v1.SettlementLogPosted" },
+        messageId: `${eventId}-${Date.now()}`,
+      },
+      subscription: "projects/warehouse-dev/subscriptions/financial-account-withdrawal",
+    },
+  });
+  expect(res.status(), `withdrawal push ${eventId}`).toBe(200);
 }
 
 // The form, from the list's own door, with the given's one product (3 pcs for Rp 30.000) and its warehouse.
@@ -264,21 +340,29 @@ async function openAccountsTab(page: Page, t: HelpTeam): Promise<Page> {
   return tab;
 }
 
-// On the accounts page (the helper's tab), as the role: the row menu's Mark Operational, confirmed.
-async function markOnThePage(tab: Page, a: HelpAccount) {
+// CONFLICT ONLY (given 33): the accounts page's Mark Operational on the row's menu, as the role, confirmed — LOOKED FOR
+// with a soft expect and followed only if found: #247 removed it (`account-mark-operational-<id>`, any-active-account-
+// pays), so today the menu is closed again untouched.
+async function markIfOffered(tab: Page, a: HelpAccount) {
   await expect(tab.getByTestId("financial-accounts-table")).toBeVisible();
   await tab.getByTestId(`account-actions-${a.id}`).click();
-  await tab.getByTestId(`account-mark-operational-${a.id}`).click();
+  const item = tab.getByTestId(`account-mark-operational-${a.id}`);
+  await expect.soft(item, "the row menu's Mark Operational (removed by #247)").toBeVisible({ timeout: 3_000 });
+  if ((await item.count()) === 0) {
+    await tab.keyboard.press("Escape");
+    return;
+  }
+
+  await item.click();
   const confirm = tab.getByRole("alertdialog", { name: `Mark ${a.name} as Operational` });
   await expect(confirm).toBeVisible();
   const answered = tab.waitForResponse((res) => res.url().endsWith(`${ACCOUNTS}/FinancialAccountOperationalSet`));
   await confirm.getByTestId("confirm-action").click();
   expect((await answered).status()).toBe(200);
-  await expect(tab.getByTestId(`account-operational-${a.id}`)).toBeVisible();
 }
 
-// Back on the form: the account now operational is offered — the only one, so pre-picked (the form's autoPickSingle) —
-// `notOffered` are not, and the box's helper is gone.
+// Back on the form: `a` is offered — the only one, so pre-picked (the form's autoPickSingle) — `notOffered` are not, and
+// the box's helper is gone.
 async function accountOnReturn(page: Page, a: HelpAccount, notOffered: HelpAccount[]) {
   const select = page.getByTestId("restock-finance-account");
   await expect(select).toContainText(a.name);
@@ -302,7 +386,7 @@ test.describe(`selling:all wants to restock (${C15})`, () => {
   let ground: HelpGround;
 
   test.beforeAll(async ({ browser }) => {
-    ground = await helpGround(browser, "A", ROLES, { count: 1, operational: true });
+    ground = await helpGround(browser, "A", ROLES, 1);
   });
 
   for (const r of ROLES) {
@@ -331,7 +415,7 @@ test.describe(`selling:all wants to restock (${C15})`, () => {
       });
 
       await helpForm(page, t, ground.whCode);
-      // Its one operational account, pre-picked.
+      // Its one account (any active one pays — nothing marked), pre-picked.
       await expect(page.getByTestId("restock-finance-account")).toContainText(t.accounts[0]!.name);
 
       await test.step("then: supplier popup links to Create Supplier", async () => {
@@ -461,7 +545,7 @@ test.describe(`selling:all wants to restock (${C16})`, () => {
   const other = { team: "", name: `E2E RS144 Other Team ${SUFFIX}`, supplier: "", supplierName: `E2E RS144 Other Supplier ${SUFFIX}` };
 
   test.beforeAll(async ({ browser }) => {
-    ground = await helpGround(browser, "B", ROLES, { count: 1, operational: true });
+    ground = await helpGround(browser, "B", ROLES, 1);
 
     const page = await browser.newPage();
     await login(page, ROOT_USERNAME, ROOT_PASSWORD);
@@ -559,15 +643,17 @@ test.describe(`selling:all wants to restock (${C16})`, () => {
   }
 });
 
-// Given 17 — no account at all: the box says to create one and mark it, links to Financial Accounts in a new tab; the
-// account made there (the role's own token) and marked on the page's row menu is offered on the way back, the line kept.
+// Given 17 (restock.md 31 · e2e; 32 · frontend) — no account at all: the box says to create one and links to Financial
+// Accounts in a new tab; the account made there (the role's own token) is offered on the way back as it is — nothing to
+// mark since #247 — the line kept. Row 32's then still reads *create one and mark it operational*; the box now stops at
+// *create one*, so its check is a `regression:` step (a frontend row — not the tester's to mark).
 test.describe(`selling owner · admin wants to restock (${C17})`, () => {
   test.describe.configure({ timeout: 120_000 });
   const ROLES = [H_OWNER, H_ADMIN];
   let ground: HelpGround;
 
   test.beforeAll(async ({ browser }) => {
-    ground = await helpGround(browser, "C", ROLES, { count: 0, operational: false });
+    ground = await helpGround(browser, "C", ROLES, 0);
   });
 
   for (const r of ROLES) {
@@ -577,12 +663,10 @@ test.describe(`selling owner · admin wants to restock (${C17})`, () => {
       await helpForm(page, t, ground.whCode);
       let tab: Page | undefined;
 
-      await test.step("then: account box says create one and mark it operational", async () => {
-        await expect(page.getByTestId("restock-finance-account")).toContainText("No operational account");
+      await test.step("regression: account box says create one — no mark asked (#247)", async () => {
+        await expect(page.getByTestId("restock-finance-account")).toContainText("No account yet");
         await expect(page.getByTestId("restock-finance-account-missing")).toHaveAttribute("data-case", "none");
-        await expect(page.getByTestId("restock-finance-account-missing-text")).toHaveText(
-          "No account yet — create one and mark it operational.",
-        );
+        await expect(page.getByTestId("restock-finance-account-missing-text")).toHaveText("No account yet — create one.");
       });
 
       await test.step("then: link opens Financial Accounts", async () => {
@@ -593,8 +677,9 @@ test.describe(`selling owner · admin wants to restock (${C17})`, () => {
         const before = await helpTyped(page);
         const made: HelpAccount = { id: "", name: `E2E RS144 C${r.letter} New ${SUFFIX}` };
         made.id = await helpAccount(tab!, t.team, made.name, `E2E-RS144-C${r.letter}N-${SUFFIX}`);
+        // On the accounts page as it was made — nothing marks it (any-active-account-pays).
         await tab!.reload();
-        await markOnThePage(tab!, made);
+        await expect(tab!.getByTestId(`account-row-${made.id}`)).toBeVisible();
 
         await backOnTheForm(page, tab!, `${ACCOUNTS}/FinancialAccountList`);
         await accountOnReturn(page, made, []);
@@ -605,76 +690,154 @@ test.describe(`selling owner · admin wants to restock (${C17})`, () => {
   }
 });
 
-// Given 18 — two accounts, neither operational: the box says to mark one, links to Financial Accounts in a new tab; the
-// one marked there is offered on the way back (the other is not), the line kept.
-test.describe(`selling owner · admin wants to restock (${C18})`, () => {
+// Given 33 (restock.md · e2e · selling:owner) — `Account 1` … `Account 4`, none operational. A CONFLICT with
+// any-active-account-pays (#247): nothing is marked any more, every active account is offered, and the account box —
+// with its link — shows only when the team has no account at all. Each then is its own selling:owner test: its ground
+// (four accounts, nobody marked) and its when (create restock: the form, the line typed, the warehouse picked) proven
+// first, then test.fail, then the then as written — it dies in its then: step. Given 34 (its frontend twin, *account box
+// says mark one operational*) is dropped: no such box exists with accounts to pick. What is built is the next describe.
+test.describe(`selling:owner wants to restock (${C33})`, () => {
   test.describe.configure({ timeout: 120_000 });
-  const ROLES = [H_OWNER, H_ADMIN];
   let ground: HelpGround;
 
   test.beforeAll(async ({ browser }) => {
-    ground = await helpGround(browser, "D", ROLES, { count: 2, operational: false });
+    ground = await helpGround(browser, "D", [H_OWNER], 4);
+  });
+
+  // The when, as the owner: the form with the given's line typed and the warehouse picked.
+  async function whenCreateRestock(page: Page): Promise<HelpTeam> {
+    const t = ground.teams[H_OWNER.key]!;
+    expect(t.accounts, "the given's four accounts").toHaveLength(4);
+    await helpSignIn(page, t);
+    await helpForm(page, t, ground.whCode);
+    await expect(page.getByTestId("restock-line-0")).toContainText(t.product);
+
+    return t;
+  }
+
+  test(`${H_OWNER.given} create restock (${C33}) · conflict: link opens Financial Accounts`, async ({ page }) => {
+    const t = await whenCreateRestock(page);
+    test.fail(true, CONFLICT_247);
+
+    await test.step("then: link opens Financial Accounts", async () => {
+      await openAccountsTab(page, t);
+    });
+  });
+
+  test(`${H_OWNER.given} create restock (${C33}) · conflict: account marked operational can be picked`, async ({ page }) => {
+    const t = await whenCreateRestock(page);
+    const [marked, ...unmarked] = t.accounts;
+    test.fail(true, CONFLICT_247);
+
+    await test.step("then: back on the form, account marked operational can be picked, lines kept", async () => {
+      const before = await helpTyped(page);
+      // The road the then took, looked for SOFTLY and followed only where found: the box's link to Financial Accounts,
+      // Mark Operational on Account 1's row menu there, back on the form.
+      const link = page.getByTestId("restock-finance-account-open");
+      await expect.soft(link, "the account box's link (since #247 only with no account at all)").toBeVisible({ timeout: 3_000 });
+      if ((await link.count()) > 0) {
+        const tab = await followHelper(page, link, /\/financial-accounts$/);
+        await markIfOffered(tab, marked!);
+        await backOnTheForm(page, tab, `${ACCOUNTS}/FinancialAccountList`);
+      }
+
+      // The then as written: the account marked operational — the one, so pre-picked — can be picked, the three left
+      // unmarked are not offered, the line as typed.
+      await accountOnReturn(page, marked!, unmarked);
+      expect(await helpTyped(page)).toEqual(before);
+      await expect(page.getByTestId("restock-line-0")).toContainText(t.product);
+    });
+  });
+});
+
+// What #247 built in given 33's place — no given case in the titles, so the marker cannot match: four accounts nobody
+// marked are all offered on the form and no account box shows — for the owner and for CS alike (CS used to be told to
+// ask) — and a restock raised from one of them is accepted, naming it.
+test.describe("regression: four accounts nobody marked — all offered, no account box, a restock raised from one (#247)", () => {
+  test.describe.configure({ timeout: 120_000 });
+  const ROLES = [H_OWNER, H_CS];
+  let ground: HelpGround;
+
+  test.beforeAll(async ({ browser }) => {
+    ground = await helpGround(browser, "F", ROLES, 4);
   });
 
   for (const r of ROLES) {
-    test(`${r.given} create restock (${C18})`, async ({ page }) => {
+    test(`regression: ${r.given} raises a restock from one of four accounts nobody marked (#247)`, async ({ page }) => {
       const t = ground.teams[r.key]!;
-      const [marked, unmarked] = [t.accounts[0]!, t.accounts[1]!];
+      const paying = t.accounts[2]!;
       await helpSignIn(page, t);
       await helpForm(page, t, ground.whCode);
-      let tab: Page | undefined;
+      const select = page.getByTestId("restock-finance-account");
 
-      await test.step("then: account box says mark one operational", async () => {
-        await expect(page.getByTestId("restock-finance-account")).toContainText("No operational account");
-        await expect(page.getByTestId("restock-finance-account-missing")).toHaveAttribute("data-case", "unmarked");
-        await expect(page.getByTestId("restock-finance-account-missing-text")).toHaveText(
-          "No account marked operational — mark one.",
-        );
+      await test.step("regression: with 4 accounts nobody marked, the form offers all four and no account box shows (#247)", async () => {
+        await select.click();
+        for (const a of t.accounts) {
+          await expect(page.getByTestId(`restock-finance-account-option-${a.id}`)).toContainText(a.name);
+        }
+        await expect(page.locator('[data-testid^="restock-finance-account-option-"]')).toHaveCount(4);
+        await page.keyboard.press("Escape");
+        // Nothing said missing, nothing to follow — and four is a choice, so none pre-picked.
+        await expect(page.getByTestId("restock-finance-account-missing")).toHaveCount(0);
+        await expect(page.getByTestId("restock-finance-account-open")).toHaveCount(0);
+        await expect(select).not.toContainText("No account yet");
+        for (const a of t.accounts) await expect(select).not.toContainText(a.name);
       });
 
-      await test.step("then: link opens Financial Accounts", async () => {
-        tab = await openAccountsTab(page, t);
-      });
+      await test.step("regression: a restock raised from one of them is accepted (#247)", async () => {
+        await select.click();
+        await page.getByTestId(`restock-finance-account-option-${paying.id}`).click();
+        await expect(select).toContainText(paying.name);
+        await page.getByTestId("restock-courier").getByRole("combobox").click();
+        await page.getByTestId("shipment-channel-option-jne").click();
+        await page.getByTestId("restock-receipt").fill(`E2E-RS144-F${r.letter}-${SUFFIX}`);
 
-      await test.step("then: back on the form, account marked operational can be picked, lines kept", async () => {
-        const before = await helpTyped(page);
-        await markOnThePage(tab!, marked);
+        await expect(page.getByTestId("restock-form-ready")).toBeVisible();
+        const created = page.waitForResponse((res) => res.url().endsWith("RestockRequestService/RestockRequestCreate"));
+        await page.getByTestId("submit-restock").click();
+        const res = await created;
+        expect(res.status(), await res.text()).toBe(200);
+        expect(String((res.request().postDataJSON() as { financeAccountId?: string }).financeAccountId)).toBe(paying.id);
+        const restockId = String((await res.json()).request.id);
+        await expect(page).toHaveURL(/\/inventories\/restock$/);
 
-        await backOnTheForm(page, tab!, `${ACCOUNTS}/FinancialAccountList`);
-        await accountOnReturn(page, marked, [unmarked]);
-        expect(await helpTyped(page)).toEqual(before);
-        await expect(page.getByTestId("restock-line-0")).toContainText(t.product);
+        // Read back as the role: the restock names the account that paid.
+        const detail = (
+          await api(page, "inventory.v1.RestockRequestService/RestockRequestDetail", { teamId: t.team, requestId: restockId })
+        ).request as { financeAccountId?: string };
+        expect(String(detail.financeAccountId)).toBe(paying.id);
       });
     });
   }
 });
 
-// Given 19 — CS, no operational account (one, unmarked): the box asks CS to turn to the owner or admin, and links nowhere
-// (making and marking an account is admin and up).
-test.describe(`selling:cs wants to restock (${C19})`, () => {
+// Given 35 (restock.md · frontend · selling:cs) reads *no operational account*. Since #247 an unmarked account pays, so CS
+// is told to ask only when the team has NO account at all: the given's words mislead now, and its two checks are kept
+// under `regression:` titles the marker cannot match, on a team with no account (making an account is admin and up).
+test.describe("regression: CS of a team with no account at all is told to ask the owner or admin, with no link (#247)", () => {
   test.describe.configure({ timeout: 120_000 });
   const ROLES = [H_CS];
   let ground: HelpGround;
 
   test.beforeAll(async ({ browser }) => {
-    ground = await helpGround(browser, "E", ROLES, { count: 1, operational: false });
+    ground = await helpGround(browser, "E", ROLES, 0);
   });
 
   for (const r of ROLES) {
-    test(`${r.given} create restock (${C19})`, async ({ page }) => {
+    test(`regression: ${r.given} opens the restock form with no account at all (#247)`, async ({ page }) => {
       const t = ground.teams[r.key]!;
       await helpSignIn(page, t);
       await helpForm(page, t, ground.whCode);
 
-      await test.step("then: account box says ask owner or admin", async () => {
-        await expect(page.getByTestId("restock-finance-account")).toContainText("No operational account");
+      await test.step("regression: account box says ask owner or admin (#247)", async () => {
+        await expect(page.getByTestId("restock-finance-account")).toContainText("No account yet");
         await expect(page.getByTestId("restock-finance-account-missing")).toHaveAttribute("data-case", "ask");
         await expect(page.getByTestId("restock-finance-account-missing-text")).toHaveText(
-          "Ask your owner or admin to set up an operational account.",
+          "Ask your owner or admin to set up an account.",
         );
       });
 
-      await test.step("then: no link to Financial Accounts", async () => {
+      await test.step("regression: no link to Financial Accounts (#247)", async () => {
         const box = page.getByTestId("restock-finance-account-missing");
         await expect(box).toBeVisible();
         await expect(page.getByTestId("restock-finance-account-open")).toHaveCount(0);
@@ -682,4 +845,98 @@ test.describe(`selling:cs wants to restock (${C19})`, () => {
       });
     });
   }
+});
+
+// RestockRequestCreate's own rule (inventory_v1/paying_accounts.go checkActive — any-active-account-pays): any ACTIVE
+// account of the team pays, one nobody marked included; an ARCHIVED one and the team's `unknown` one — the listener's,
+// made by a withdrawal from a shop that names no account (a-shop-with-no-account-gets-an-unknown-one) — are refused,
+// FailedPrecondition naming the account. Sent with the owner's own token: the form never offers either.
+test.describe("regression: RestockRequestCreate takes any active account, refuses an archived one and the team's unknown one (#247)", () => {
+  test.describe.configure({ timeout: 120_000 });
+  let ground: HelpGround;
+  const money = { archived: "", archivedName: `E2E RS144 GO Archived ${SUFFIX}`, shop: "", unknown: "" };
+
+  test.beforeAll(async ({ browser }) => {
+    ground = await helpGround(browser, "G", [H_OWNER], 1);
+    const t = ground.teams[H_OWNER.key]!;
+    const page = await browser.newPage();
+    await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+
+    // An archived account: opened at Rp 0 (an account is archived only at zero), then archived.
+    money.archived = await helpAccount(page, t.team, money.archivedName, `E2E-RS144-GOX-${SUFFIX}`, 0);
+    await api(page, `${ACCOUNTS}/FinancialAccountArchive`, { teamId: t.team, accountId: money.archived });
+
+    // The team's unknown account: its shop, naming no account, withdraws Rp 50.000 — the listener makes it.
+    money.shop = String(
+      (
+        await api(page, "selling.v1.ShopService/ShopCreate", {
+          teamId: t.team,
+          name: `E2E RS144 Shop G ${SUFFIX}`,
+          shopCode: helpCode("G", "S"),
+          marketplace: "MARKETPLACE_TIKTOK",
+        })
+      ).shop.id,
+    );
+    await helpWithdrawal(page, `e2e-rs144-g-${SUFFIX}`, t.team, money.shop, -50_000);
+    await expect
+      .poll(
+        async () => {
+          const list = (await api(page, `${ACCOUNTS}/FinancialAccountList`, {
+            teamId: t.team,
+            filter: { types: ["FINANCIAL_ACCOUNT_TYPE_UNKNOWN"] },
+            dataRequest: ["FINANCIAL_ACCOUNT_LIST_DATA_TYPE_ACCOUNT"],
+            page: { page: 1, limit: 10 },
+          })) as { ids?: string[] };
+          money.unknown = String(list.ids?.[0] ?? "");
+
+          return money.unknown;
+        },
+        { message: "the withdrawal's unknown account", timeout: 30_000 },
+      )
+      .not.toBe("");
+
+    await page.close();
+  });
+
+  test("regression: RestockRequestCreate as selling:owner — an active account nobody marked pays, an archived one and the unknown one are refused (#247)", async ({
+    page,
+  }) => {
+    const t = ground.teams[H_OWNER.key]!;
+    await helpSignIn(page, t);
+    const create = (financeAccountId: string) =>
+      helpSend(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
+        teamId: t.team,
+        warehouseId: ground.whId,
+        financeAccountId,
+        items: [{ productId: t.productId, productCode: t.productCode, name: `E2E ${t.product}`, count: 3, total: 30_000 }],
+      });
+    const ACTIVE_ONLY = "it is not one of the team's active accounts";
+
+    await test.step("regression: an active account nobody marked pays — 200 (#247)", async () => {
+      const paying = t.accounts[0]!;
+      const res = await create(paying.id);
+      expect(res.status, JSON.stringify(res.json)).toBe(200);
+      const detail = (
+        await api(page, "inventory.v1.RestockRequestService/RestockRequestDetail", {
+          teamId: t.team,
+          requestId: String(res.json.request.id),
+        })
+      ).request as { financeAccountId?: string };
+      expect(String(detail.financeAccountId)).toBe(paying.id);
+    });
+
+    await test.step("regression: an archived account is refused — failed_precondition (#247)", async () => {
+      const res = await create(money.archived);
+      expect(res.status, JSON.stringify(res.json)).not.toBe(200);
+      expect(res.json.code).toBe("failed_precondition");
+      expect(String(res.json.message)).toContain(`${money.archivedName} is archived — ${ACTIVE_ONLY}`);
+    });
+
+    await test.step("regression: the team's unknown account is refused — failed_precondition (#247)", async () => {
+      const res = await create(money.unknown);
+      expect(res.status, JSON.stringify(res.json)).not.toBe(200);
+      expect(res.json.code).toBe("failed_precondition");
+      expect(String(res.json.message)).toContain(`Unknown — shop #${money.shop} has no bank named yet — ${ACTIVE_ONLY}`);
+    });
+  });
 });

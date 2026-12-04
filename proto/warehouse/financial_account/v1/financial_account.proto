@@ -72,7 +72,8 @@ service FinancialAccountService {
 
   // Which account a shop withdraws into — its `shop_accounts` row.
   rpc FinancialAccountShopSet(FinancialAccountShopSetRequest) returns (FinancialAccountShopSetResponse);
-  // Marks or unmarks an account as one that pays for operations — `operational_accounts`.
+  // Marks or unmarks an account in `operational_accounts`. Nothing asks the mark since any-active-account-pays — every
+  // active account of the team pays — and no screen calls this; it, the field and the table go in backlog #248.
   rpc FinancialAccountOperationalSet(FinancialAccountOperationalSetRequest) returns (FinancialAccountOperationalSetResponse);
 }
 
@@ -144,7 +145,7 @@ enum FinancialAccountChangeType {
   // broker: Prive (out) and Setoran modal (in) typed on Biaya write this same row
   // (prive-and-deposit-on-pengeluaran-are-the-accounts-capital), the log naming the expense (`expense_id`).
   FINANCIAL_ACCOUNT_CHANGE_TYPE_CAPITAL = 9;
-  // Broker — money IN typed on Biaya (Piutang luar diterima, Uang masuk lain), INTO the operational account it entered
+  // Broker — money IN typed on Biaya (Piutang luar diterima, Uang masuk lain), INTO the account it entered
   // (money-in-on-biaya-is-its-own-change-type): never a plus-sign `expense`, so the expense rows stay spending only.
   FINANCIAL_ACCOUNT_CHANGE_TYPE_MONEY_IN = 10;
 }
@@ -166,8 +167,8 @@ message FinancialAccount {
   // *Atas nama* — whose name the bank prints (an-account-has-a-name-and-a-holder).
   string holder_name = 8;
   string description = 9;
-  // Marked in `operational_accounts` — a restock's *Paid from* picks among these
-  // (operational-accounts-pay-for-operations).
+  // Marked in `operational_accounts` — read by nothing since any-active-account-pays: every *Paid from* offers all the
+  // team's active accounts. Removed with the table in backlog #248.
   bool operational = 10;
   // The shops whose `shop_accounts` row names this account — they withdraw into it. A shop names one
   // account (a-shop-has-one-account); an account takes many shops.
@@ -209,7 +210,7 @@ message FinancialAccountListFilter {
   // Default false = active only — what every picker asks. The accounts page sets it, because an
   // archived account is restored from there.
   bool include_archived = 2;
-  // Only accounts marked operational — the restock form's *Paid from*.
+  // Only accounts marked operational — asked by no screen since any-active-account-pays; removed in backlog #248.
   bool operational_only = 3;
   // Empty = every type.
   repeated FinancialAccountType types = 4 [(buf.validate.field).repeated.max_items = 4];

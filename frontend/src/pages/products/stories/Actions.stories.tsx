@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
-import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
 // PRODUCTS — what opens a page: a live row opens the product, Edit its form, New Product an empty one — and none of the
@@ -136,5 +136,18 @@ export const PhoneSheet: Story = {
     const dialog = await screen.findByTestId("lock-SL-03-ANG-002-panel");
     await waitFor(() => expect(within(dialog).getByTestId("lock-SL-03-ANG-002-field-mode-open")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("at-product-detail")).toBeNull();
+  },
+};
+
+/**
+ * ARCHIVE'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): SL-03-ANG-002's ⋯ → Archive, then Esc,
+ * three times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ * (Change Lock opens a popover anchored to the Kunci cell on a desktop, not a dialog.)
+ */
+export const ArchiveGivesTheFocusBack: Story = {
+  name: "Desktop — Archive's confirm gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("product-row-SL-03-ANG-002"), "product-row-menu-SL-03-ANG-002", "archive-SL-03-ANG-002");
   },
 };

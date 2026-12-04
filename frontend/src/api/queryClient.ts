@@ -181,6 +181,9 @@ export const key = {
   // A document's DOWNLOAD LINK — signed and short-lived, so cached only within the link's life
   // (features/documents/queries.ts `useDocumentLink`), never past it.
   documents: (teamId: bigint | undefined, params?: Params) => scope("documents", teamId, params),
+  // The apps Root publishes and their versions (features/apps/queries.ts) — the list and each app's history under ONE
+  // prefix, keyed by the SCOPED team (the server answers by that team's type): every app write refreshes both.
+  apps: (teamId: bigint | undefined, params?: Params) => scope("apps", teamId, params),
 
   // No team: global reference data (see `global` above).
   regions: (params?: Params) => global("regions", params),

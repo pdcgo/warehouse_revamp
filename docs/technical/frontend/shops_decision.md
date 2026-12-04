@@ -18,6 +18,8 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | [open-and-closed-shops-are-tabs](#open-and-closed-shops-are-tabs) | the list's status filter (*Toko buka · Toko ditutup · Semua toko*) becomes tabs above the table — **Buka** (default) · **Ditutup** · **Semua**, each with its count |
 | [the-primary-cs-reads-the-same-everywhere](#the-primary-cs-reads-the-same-everywhere) | one badge word **Utama**, one *Belum ada CS utama* opening every none, the plain name in the list and the avatar row in the pickers, one shared make-primary write — both ways to change it stay |
 | [the-shop-page-has-the-order-pages-section-nav](#the-shop-page-has-the-order-pages-section-nav) | the shop's page gets the order page's left section nav (chips on a phone) BESIDE its two panels — Detail Toko · Akun Penarikan · Akses · Aktivitas — and an *Aktivitas Toko* card of shortcuts to the shop's orders, statement rows and imports |
+| [the-withdrawal-account-is-set-from-the-shop-side](#the-withdrawal-account-is-set-from-the-shop-side) | a shop's withdrawal account is set from the Shops list's row menu and the shop page's Akun Penarikan card — one centred dialog over FinancialAccountShopSet |
+| [a-shops-account-is-called-akun-toko](#a-shops-account-is-called-akun-toko) | the account a shop's withdrawals land in is named **Akun Toko** (Shop Account) on every screen — words only |
 
 ## the-shop-screens-follow-the-screen-rules
 
@@ -122,7 +124,7 @@ flowchart LR
 | CS utama | `PersonFilterSelect`, the people only — `cs=<id>` in the URL |
 | its people | the people who are a primary CS on one of this team's shops, A to Z — [a-who-filter-lists-the-people-on-its-rows](../../business/user/context_decision.md#a-who-filter-lists-the-people-on-its-rows): the list's own service answers (`useShopPrimaries` reads the team's shops, the shop picker's page of 100), never the team's member list. A user granted but nobody's primary is not offered |
 | Belum ada CS utama | its own `Checkbox`, in a **Filter panel** (`ShopOptionsFilter`) — `nocs=1` in the URL. The shops that cannot import, asked for apart from any person |
-| the panel | the accounts list's shape ([operational-and-archived-share-one-filter-panel](financial_accounts_decision.md#operational-and-archived-share-one-filter-panel)): *Filter* with its icon, counting the ticks that are on. While one is, the trigger is in the main tone and an **×** attached to it turns every tick off without opening it ([every-filter-clears-from-its-own-x](context_decision.md#every-filter-clears-from-its-own-x)); the ⚠ beside it. On a phone the tick stands in the Filter sheet as it is |
+| the panel | the accounts list's shape ([operational-and-archived-share-one-filter-panel](financial_accounts_decision.md#superseded-operational-and-archived-share-one-filter-panel)): *Filter* with its icon, counting the ticks that are on. While one is, the trigger is in the main tone and an **×** attached to it turns every tick off without opening it ([every-filter-clears-from-its-own-x](context_decision.md#every-filter-clears-from-its-own-x)); the ⚠ beside it. On a phone the tick stands in the Filter sheet as it is |
 | the two together | they cannot both hold (a shop with no primary has no Ani), so **ticking it lifts the person, and picking a person lifts the tick** |
 | ⚠ not sent | all three are `dropped` (`pages/shops/pending.ts`): the pick is kept, every shop is still listed. A paged list cannot be narrowed on screen without missing the other pages' shops. The summary strip at the top names them |
 | what the contract needs | `ShopListFilter` — a `marketplace`, a `primary_user_id`, and a way to ask for the shops with none. The API is frozen, so it is not asked here |
@@ -247,6 +249,12 @@ flowchart LR
 
 - Stories: `TheWithdrawalAccountIsUnderTheDetails`, `NoWithdrawalAccountLinksToTheAccounts` (the stub's
   `unlinkShopForStory` — every fixture shop is linked, and the contract has no unlink).
+
+🔄 *(2026-12-04)* **Amended by [the-withdrawal-account-is-set-from-the-shop-side](#the-withdrawal-account-is-set-from-the-shop-side)**: the card now sets the link itself — *Hubungkan Akun* replaces *Buka Akun Keuangan ›* when none, *Ganti Akun* sits beside *Buka Akun ›* when linked.
+
+✅ **Built 2026-12-04** — the amendment above (backlog #249): *Hubungkan Akun* replaces *Buka Akun Keuangan ›* and *Ganti Akun* sits beside *Buka Akun ›* for the owner and admin on an open shop; everyone else's card is unchanged. Stories `NoWithdrawalAccountLinksOneHere`, `TheOwnerChangesTheAccount` and the CS / closed-shop / phone ones beside them.
+
+🔄 *(2026-12-04)* **Renamed by [a-shops-account-is-called-akun-toko](#a-shops-account-is-called-akun-toko)**: the card, the nav line, the menu item and the dialog say *Akun Toko*, not *Akun Penarikan*.
 
 ## make-primary-confirms-first
 
@@ -401,3 +409,73 @@ Melati Official                                                  [✎ Ubah] [�
 ⛔ Not built. Today `pages/shop-detail/index.tsx` is the header, the closed banner and the two-panel grid (`shop-detail-panels`), no nav, no Aktivitas card.
 
 ✅ Built 2026-12-01 (#214) — `pages/shop-detail`: the shared `SectionNav` in a `13rem` sticky column left of the two panels (`section-nav`, `section-nav-<key>`: `details` · `withdrawal` · `access` · `activity`), lit by `useScrollSpy` (while the panels stand side by side from `lg`, scrolling lights the left panel's cards; the access card lights on a click), a click scrolling its card under the top and blinking it; each card's title carries its nav item's lucide icon (Store, Wallet, Users, Activity) — `pages/shop-detail/sections.ts` is the one list both read. A phone: `SectionNav compact` chips under the title row in a strip that sticks to the top (`shop-detail-nav-strip`, `section-nav-strip`), its height published as `--detail-header-h` so a jump clears it. The cards are one tree in the nav's order — stacked they run Detail Toko, Akun Penarikan, Pengguna dengan Akses, Aktivitas Toko (as the accepted phone mock), and from `lg` the grid places Aktivitas Toko under Akun Penarikan with the access card spanning beside them. *Aktivitas Toko* (`ShopActivityCard`, `shop-activity-card`, rows `shop-activity-row-<key>`, buttons `shop-activity-orders` / `shop-activity-entries` / `shop-activity-imports`) opens `/orders`, `/settlement/shop-entries`, `/settlement/imports` with `?shop=<id>` — a row only where `menuFor` (nav.ts) offers that page: an owner or admin sees three, a CS Pesanan and Impor Laporan; none → no card and no *Aktivitas* nav item; a closed shop keeps it. No new read. Stories: `Pages/Shops/ShopDetail/Nav` (lit on arrival, panels beside the nav, click scrolls and lights + the blink, scroll lights the card, phone chips stick) and `…/Activity` (three rows, each button's `?shop=21`, CS without Entri Toko, a role with no settlement pages sees Pesanan alone, none offered → no card and no nav item, a closed shop keeps it).
+
+---
+
+## the-withdrawal-account-is-set-from-the-shop-side
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-04): *"and implement account link to shop"* — right after being
+> told a shop is linked to its withdrawal account only from the ACCOUNT's page (*Toko terhubung ▸ Arahkan*), the Shops
+> screens setting nothing. A clear instruction: the open details below are ⚠ my spec, built and shown for his accept.
+
+**The verdict.** A shop's withdrawal account is **set from the shop's side too** — the same link the account page's
+*Arahkan* writes ([a-shop-names-the-account-it-withdraws-into](../../business/financial_account/context_decision.md#a-shop-names-the-account-it-withdraws-into),
+one account per shop), now reachable where a person looks at the shop.
+
+```mermaid
+flowchart LR
+  L["Shops list — the row's menu"] --> D["Akun Penarikan dialog — pick one active account"]
+  P["the shop's page — Akun Penarikan card"] --> D
+  D -->|"FinancialAccountShopSet"| S["shop_accounts — the shop now withdraws there"]
+```
+
+### The spec
+
+| | |
+| --- | --- |
+| ⚠ my spec — where | the Shops list's row menu gains *Atur Akun Penarikan* (an edit is a row-menu item), and the shop page's **Akun Penarikan** card ([the-withdrawal-account-sits-under-the-details](#the-withdrawal-account-sits-under-the-details)) gains the same action — *Hubungkan Akun* where it says *Belum ada akun penarikan*, *Ganti Akun* beside *Buka Akun ›* when linked |
+| ⚠ my spec — the dialog | ONE centred dialog for both, *Akun Penarikan {toko}*: a picker of the team's active accounts (never archived, never `unknown`), under it the line the account page's dialog already writes — first link, *moves from {akun lama}*, or *already withdraws here* — then *Simpan*; the toast *{toko} kini menarik ke {akun}* |
+| ⚠ my spec — a team with no account | the dialog says so and links the owner or admin to *Akun Keuangan* (a new tab, as the restock form's helper) |
+| who | whoever may already press *Arahkan* — the team's owner and admin (and Root acting in the team) — the same RPC and its checks |
+| a closed shop | no action — it takes no new link ([a-closed-shop-takes-no-new-account-link](../../business/shop/context_decision.md#a-closed-shop-takes-no-new-account-link)) |
+| the server | no change — `FinancialAccountShopSet` already checks the shop is the team's |
+| not changed | the account page's *Toko terhubung ▸ Arahkan* stays |
+
+⛔ Not built — backlog #249.
+
+✅ **Built 2026-12-04** (backlog #249, frontend only) — one dialog `features/financialAccount/ShopAccountDialog.tsx` (*Akun Penarikan {toko}*, `FinancialAccountSelect` — active, never `unknown` — then the account page's own first / moves / already line, lifted from `ShopLinks` into `ShopAccountLine.tsx`; Simpan through `useShopSet`, toast `financialAccounts.toast.shopSet`; no active account → the note and *Buka Akun Keuangan ↗* in a new tab). Who: `canSetShopAccount` (`features/financialAccount/shopAccount.ts` — `canWrite` + `canMoveAccountMoney`, never a closed shop), unit-tested per role. The Shops list's row menu *Atur Akun Penarikan* (`shop-withdrawal-set-<code>`, the phone sheet too) and the card's *Hubungkan Akun* / *Ganti Akun* (`shop-withdrawal-link` / `shop-withdrawal-change`); a person who may not set it keeps *Buka Akun Keuangan ›* / *Buka Akun ›*. Stories: `Features/FinancialAccount/ShopAccountDialog`, `Pages/Shops/Shops/Withdrawal Account`, the shop page's Details.
+
+✅ **Accepted by the owner (2026-12-04)** — in revamp_dev's desktop chat, shown the pictures `accepts/249/` (the row menu, the dialog's moves / no-account / already lines, the card unlinked and linked, desktop and phone) with A accept as shown (recommended) · B also hide *Buka Akun Keuangan ›* from a CS in the none state · C change something: *"A"*. Every ⚠ my-spec row above stands as built, and a person who may not set the link (a CS) keeps *Buka Akun Keuangan ›* in the none state.
+
+🔄 *(2026-12-04)* **Renamed by [a-shops-account-is-called-akun-toko](#a-shops-account-is-called-akun-toko)**: the card, the nav line, the menu item and the dialog say *Akun Toko*, not *Akun Penarikan*.
+
+---
+
+## a-shops-account-is-called-akun-toko
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-04), right after accepting the shop-side pictures: *"sorry, not
+> akun penarikan, just akun toko"*. A clear instruction — it renames his own word of 2026-10-16
+> ([the-withdrawal-account-sits-under-the-details](#the-withdrawal-account-sits-under-the-details): *"di bawah detail
+> ada akun penarikan"*).
+
+**The verdict.** Where the screens NAME the account a shop's withdrawals land in, it is **Akun Toko** (en *Shop
+Account*), never *Akun Penarikan*.
+
+| key | was | now (id · en) |
+| --- | --- | --- |
+| `shops.detail.nav.withdrawal` | Akun Penarikan · Withdrawal | Akun Toko · Shop Account |
+| `shops.withdrawal.title` | Akun Penarikan · Withdrawal Account | Akun Toko · Shop Account |
+| `shops.withdrawal.none` | Belum ada akun penarikan · No withdrawal account | Belum ada akun toko · No shop account |
+| `shops.withdrawal.set` | Atur Akun Penarikan · Set Withdrawal Account | Atur Akun Toko · Set Shop Account |
+| `shops.withdrawal.dialogTitle` | Akun Penarikan {{shop}} · Withdrawal Account for {{shop}} | Akun Toko {{shop}} · Shop Account for {{shop}} |
+| `shops.close.stops.account` | …ke akun penarikan baru · …new withdrawal account… | …ke akun toko baru · …new shop account… |
+
+| | |
+| --- | --- |
+| depth | ⚠ my spec — words only: the i18n keys, code names (`WithdrawalAccountCard`, `shops.withdrawal.*`), the section id `withdrawal` and the test ids `shop-withdrawal-*` keep their names; nothing stored carries the word |
+| not renamed | *penarikan* as the EVENT — a withdrawal row, *penarikannya mulai masuk ke sini*, the account page's *Toko terhubung* — only the account's name changes |
+| acceptance rows | none say *Akun Penarikan* (grep 2026-12-04) |
+
+⛔ Not built — backlog #254.
+
+✅ **Built 2026-12-04** (backlog #254, words only) — the six id / en values above; the stories that read them (`pages/shop-detail/stories/Details.stories.tsx`, `pages/shops/stories/WithdrawalAccount.stories.tsx`, `features/financialAccount/ShopAccountDialog.stories.tsx`) and the code comments that name the card follow; the owner's own 2026-10-16 quote in comments stays as he wrote it. Keys, component names, the section id `withdrawal`, test ids and story titles unchanged. No e2e spec reads the old words (the section-nav spec reads test ids only).

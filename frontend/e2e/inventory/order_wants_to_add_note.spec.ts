@@ -29,8 +29,8 @@ import { API_URL } from "../env";
 //   order's timeline with NO status — the text, the side it came from (`selling` when the writing team is the order's
 //   team, `warehouse` when it is the order's warehouse), who wrote it and when. Either end adds one from the order's
 //   detail (Catatan › Add Note); a note is never edited and never deleted; any other team reads NotFound. The detail's
-//   Catatan lists the note rows, newest first, each with its side, its writer and its time; the pick page lists every
-//   note, read-only.
+//   Catatan lists the note rows, newest first, each with its side, its writer and its time; the warehouse's own order
+//   page (/warehouse-orders/<id>/detail) lists them too — the pick page no longer does (#238).
 // - the-two-note-limits-stay-different: a note added later is 1 to 500 characters, trimmed — the box counts to 500 and
 //   stops there.
 // - docs/business/order/context.md §Table That Must Have — order_timeline_logs carries note, from and actor_id.
@@ -45,9 +45,9 @@ import { API_URL } from "../env";
 // - `note shown as from selling team` — the note's row is marked as the seller's (data-from, and its meta line names
 //   it: "Seller"), names the owner's own person as its writer, and the record's row has that `from` and that person's id
 //   as its actor.
-// - `warehouse sees note` — the crew, in the warehouse, opens the same order: its detail's Catatan has the note, marked
-//   as from the seller, and the pick page (/warehouse-orders/<id>, where the order is packed) shows it above the pick
-//   list; the order read as the warehouse carries it.
+// - `warehouse sees note` — the crew, in the warehouse, opens the same order: its detail's Catatan has it, marked
+//   as from the seller, and so does its own order page's Catatan (/warehouse-orders/<id>/detail, what the warehouse
+//   list's row opens — the pick page lists no notes since #238); the order read as the warehouse carries it.
 //
 // Regression beside them (no then): the box is held while empty or blank and stops at 500 characters; the server refuses
 // a blank note, one past 500, and a team that is neither end (NotFound) — and writes nothing.
@@ -346,9 +346,12 @@ test.describe("selling:owner wants to leave a note on an order (status: pending 
       await expect.soft(row).toHaveAttribute("data-from", "selling");
       await expect.soft(row.getByTestId("order-note-meta")).toContainText("Seller");
 
-      // The pick page, where the order is packed: the note above the pick list.
-      await wh.goto(`/warehouse-orders/${orderId}`);
-      await expect.soft(wh.getByTestId("pick-order-note-text").filter({ hasText: note })).toHaveCount(1, { timeout: 15_000 });
+      // The warehouse's own order page (/warehouse-orders/<id>/detail — what its list's row opens): Catatan has it. Since
+      // #238 the pick page at /warehouse-orders/<id> lists no notes (the-pick-page-takes-any-number-of-orders).
+      await wh.goto(`/warehouse-orders/${orderId}/detail`);
+      const ownPage = wh.getByTestId("warehouse-order-notes-panel");
+      await expect.soft(ownPage.getByTestId("order-note-text").filter({ hasText: note })).toHaveCount(1, { timeout: 15_000 });
+      await expect.soft(noteRow(ownPage, note)).toHaveAttribute("data-from", "selling");
 
       // …and the order read as the warehouse carries it.
       const asWarehouse = await orderOf(wh, orderId, ground.warehouse);

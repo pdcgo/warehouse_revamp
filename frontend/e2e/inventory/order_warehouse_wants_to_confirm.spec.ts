@@ -23,9 +23,20 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // - docs/business/order/context_decision.md — pending → processed is the WAREHOUSE's move ("the warehouse confirms, the
 //   label printed"); one OrderStatusChange carries a whole list (one-status-change-for-every-plain-move), each order with
 //   its own result; every move is written to the order's timeline with who made it.
-// - the warehouse's tabs are its steps (the-warehouse-tabs-are-the-processed-steps): To Confirm is pending, Dikonfirmasi
-//   (Confirmed) is processed; Mark Packed is the pick page's item scan (the-item-scans-live-on-the-page) — #183 renamed
-//   the status picked → packed (the-picked-status-is-renamed-packed-inside-too), so the order reads Packed after it.
+// - the warehouse's tabs are its steps (the-warehouse-tabs-are-the-processed-steps): To Confirm is pending, Dikemas
+//   (Packing, #239 the-steps-read-dikemas-then-selesai-dikemas) is processed; Mark Packed is the pick page's count
+//   (the-item-scans-live-on-the-page) — #183 renamed the status picked → packed
+//   (the-picked-status-is-renamed-packed-inside-too), so the order reads Packed (Selesai dikemas) after it.
+// - hfrada's pages (#238): a list row opens the order's own page `/warehouse-orders/<id>/detail` (a page to READ — no
+//   step move on it); the pick page `/warehouse-orders/<id>` hears a scanner without a field and marks the ticked,
+//   fulfilled orders packed (the-pick-page-takes-any-number-of-orders, a-product-is-fulfilled-by-scan-or-by-hand,
+//   checked-orders-are-marked-picked); a step move lives on the list — the row's one step button
+//   (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+// - hfrada's 3fd4427b (docs/technical/frontend/warehouse_order_list_decision.md
+//   a-move-confirms-first-and-a-bulk-one-lists-its-orders): EVERY move on the warehouse list asks first — the shared
+//   ConfirmDialog (an alertdialog) titled and answered with the act's words, *Move to Packing*; one order is named in
+//   its sentence, a bulk move LISTS its orders (OrderConfirmList, `pick-queue-move-confirm-order-<id>`); nothing is sent
+//   until its yes. 642c852c renamed the bar's Change Step → Change Status (its test ids kept).
 //
 // The ground (beforeAll, root): one warehouse (10% fee) with a rack; one seller (its return warehouse = that warehouse)
 // with a shop and a product restocked onto the rack; THREE orders placed by root on that shop, 2 units each, left
@@ -33,22 +44,25 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // team's side.
 //
 // The WHEN:
-//   (status: pending · 1 order)     — the owner opens the order from the To Confirm tab of Orders and presses Confirm
-//                                    Order on its page (the business flow: open the web, set Processed).
+//   (status: pending · 1 order)     — the owner opens the order from the To Confirm tab of Orders (its own page), then,
+//                                    on the list, presses the row's Confirm (the business flow: open the web, set
+//                                    Processed — since #238 the order's page carries no step move, the row does) and
+//                                    says yes to its confirm (3fd4427b), which names the order.
 //   (status: pending · multi orders) — the owner ticks its two orders on To Confirm and moves them with the bulk bar's
-//                                    Change Step › Confirmed — ONE OrderStatusChange for both. (#182: Change Step adds
-//                                    *Paksa Dikemas* only when every ticked order is Dikonfirmasi — never for these
-//                                    pending ones.)
+//                                    Change Status › Move to Packing, yes to the confirm that lists both — ONE
+//                                    OrderStatusChange for both. (Change Status offers *Paksa Selesai Dikemas* only for
+//                                    ticked Dikemas orders — never for these pending ones.)
 //
 // How each then is read:
-// - `status changed from pending to processed` — the order's page now reads Processed (the status badge) and the order's
-//   own record says ORDER_STATUS_PROCESSED; on Orders it has left To Confirm and stands on the Confirmed tab.
+// - `status changed from pending to processed` — the row leaves To Confirm, the order's page now reads Processed (the
+//   status badge) and the order's own record says ORDER_STATUS_PROCESSED; on Orders it stands on the Packing tab.
 // - `confirm recorded in order timeline` — the warehouse's order detail › Timeline: a Processed step, by the owner's user.
 // - `selling team sees order processed` — the seller (selling:owner) opens the order: its stepper stands on processed and
 //   its timeline shows the Processed step.
-// - `package can be validated` — before the confirm the pick page offered no item scan; after it, the scan is there,
-//   every line scans exact, Mark Packed presses and the order is packed (the file's when "validate package order", which
-//   was "pick order" when this check was first written as `order can be picked`).
+// - `package can be validated` — before the confirm the pick page left the order out (no count, no scan); after it, the
+//   scan is heard, every product counts exact, the order's box ticks, Mark 1 Order Packed presses and the order is packed
+//   (the file's when "validate package order", which was "pick order" when this check was first written as `order can be
+//   picked`).
 // - multi orders: the same three, for EACH of the two orders; the bulk move's one answer moved both.
 test.describe("warehouse:owner wants to confirm an order", () => {
   test.describe.configure({ timeout: 180_000 });
@@ -92,6 +106,42 @@ test.describe("warehouse:owner wants to confirm an order", () => {
   async function signIn(page: Page, user: string, team: string) {
     await login(page, user, PASSWORD);
     await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), team);
+  }
+
+  // A HANDHELD SCANNER on the pick page — no field since #238 (useScannerEvents, a-product-is-fulfilled-by-scan-or-by-hand):
+  // the code as a burst of keys and Enter, heard by the whole window from whatever is focused. Sent in one go from the
+  // page, so a busy runner's gap between two keystrokes (over 100 ms starts the code again) can never split the burst.
+  async function scanItem(page: Page, code: string) {
+    await page.evaluate((c) => {
+      const target = document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
+      for (const key of [...c, "Enter"]) target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    }, code);
+  }
+
+  // The status changes this page has sent so far — so a confirm can be shown to have sent nothing before its yes.
+  function watchMoves(page: Page) {
+    const sent = { n: 0 };
+    page.on("request", (req) => {
+      if (req.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")) sent.n += 1;
+    });
+    return sent;
+  }
+
+  // A MOVE ON THE LIST CONFIRMS FIRST (3fd4427b, a-move-confirms-first-and-a-bulk-one-lists-its-orders): the
+  // alertdialog titled with the act, its yes the act's own words; nothing sent before the yes, the yes sends ONE
+  // OrderStatusChange (its answer returned) and the dialog closes.
+  async function yesToTheMove(page: Page, act: string, sent: { n: number }): Promise<Response> {
+    const dialog = page.getByRole("alertdialog", { name: act });
+    await expect(dialog).toBeVisible();
+    expect.soft(sent.n, "nothing is sent before the confirm's yes").toBe(0);
+    const yes = dialog.getByTestId("confirm-action");
+    await expect.soft(yes).toHaveText(act);
+    const [answer] = await Promise.all([
+      page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
+      yes.click(),
+    ]);
+    await expect(dialog).toBeHidden();
+    return answer;
   }
 
   test.beforeAll(async ({ browser }) => {
@@ -219,7 +269,7 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     await page.close();
   });
 
-  // On Orders: the order has left To Confirm and stands on the Confirmed tab.
+  // On Orders: the order has left To Confirm and stands on the Packing tab (Dikemas, #239).
   async function expectOnConfirmedTab(page: Page, orderIds: string[]) {
     await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
@@ -253,26 +303,39 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     const orderId = ground.orders[0]!;
     expect(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PENDING");
 
-    // WHEN — the order opened from To Confirm, and Confirm Order pressed on its page.
+    // WHEN — the order opened from To Confirm: its own page (#238, a row opens /warehouse-orders/<id>/detail) reads it
+    // pending, with its goods.
     await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
     await page.getByTestId(`pick-queue-row-${orderId}`).locator("td").nth(1).click();
-    await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}$`));
-    await expect(page.getByTestId("pick-list-table")).toContainText(SKU);
+    await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
+    await expect(page.getByTestId("warehouse-order-items")).toContainText(SKU);
     await expect(page.getByTestId("order-status-1")).toBeVisible();
-    // Pending: nothing to scan yet — the scan is a processed order's.
-    const scanBefore = await page.getByTestId("pick-scan-input").count();
-    const advance = page.getByTestId("pick-order-advance");
-    await expect(advance).toContainText("Confirm Order");
-    const [answer] = await Promise.all([
-      page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
-      advance.click(),
-    ]);
+    // Pending: nothing to pick yet — the pick page lists it left out, with no count and no scan (a Packing order's).
+    await page.goto(`/warehouse-orders/${orderId}`);
+    await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toBeVisible();
+    const scanBefore =
+      (await page.getByTestId("pick-scan-hint").count()) + (await page.locator("[data-testid^='pick-scan-line-']").count());
+    // Back on the list, the row's one step — Confirm — pressed (the order's page carries no step move since #238; the
+    // row's step button is the list's, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click), then yes
+    // to its confirm (3fd4427b) — the sentence names the order, from To confirm to Packing.
+    await page.goto("/warehouse-orders");
+    await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
+    const advance = page.getByTestId(`pick-queue-step-${orderId}`);
+    await expect(advance).toHaveText("Confirm");
+    const sent = watchMoves(page);
+    await advance.click();
+    await expect
+      .soft(page.getByRole("alertdialog").getByTestId("pick-queue-move-confirm-message"))
+      .toContainText(new RegExp(`Order OCF${SUFFIX}${OWNER.key.toUpperCase()}1 at\\s*To confirm\\s*will be changed to\\s*Packing`));
+    const answer = await yesToTheMove(page, "Move to Packing", sent);
 
     await test.step("then: status changed from pending to processed", async () => {
       expect.soft(answer.status()).toBe(200);
-      await expect.soft(page.getByTestId("order-status-2")).toBeVisible();
+      await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toHaveCount(0);
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
+      await page.goto(`/warehouse-orders/${orderId}/detail`);
+      await expect.soft(page.getByTestId("order-status-2")).toBeVisible();
       await expectOnConfirmedTab(page, [orderId]);
     });
 
@@ -288,23 +351,29 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     });
 
     await test.step("then: package can be validated", async () => {
-      expect.soft(scanBefore).toBe(0);
+      expect.soft(scanBefore, "a pending order is on no walk — no count, no scan").toBe(0);
       await page.goto(`/warehouse-orders/${orderId}`);
-      const scan = page.getByTestId("pick-scan-input");
-      await expect(scan).toBeVisible();
-      const lines = page.locator("[data-testid^='pick-scan-line-']");
-      await expect(lines).toHaveCount(1);
-      const line = lines.first();
-      await expect.soft(line).toHaveAttribute("data-code", SKU);
-      await expect.soft(line).toHaveAttribute("data-quantity", String(QTY));
-      for (let n = 0; n < QTY; n += 1) {
-        await scan.fill(SKU);
-        await scan.press("Enter");
-      }
-      await expect(line).toHaveAttribute("data-exact", "true");
-      await page.getByTestId("pick-order-set-packed").click();
-      await expect.soft(page.getByTestId("pick-order-advance")).toContainText("Mark Handed Over");
-      await expect.soft(page.getByTestId("order-status-5")).toBeVisible();
+      await expect(page.getByTestId("pick-scan-hint")).toBeVisible();
+      const cards = page.locator("[data-testid^='pick-line-'][data-total]");
+      await expect(cards).toHaveCount(1);
+      const card = page.getByTestId(`pick-line-${ground.product}`);
+      await expect.soft(card).toContainText(SKU);
+      await expect.soft(card).toHaveAttribute("data-total", String(QTY));
+      for (let n = 0; n < QTY; n += 1) await scanItem(page, SKU);
+      await expect(page.getByTestId(`pick-scan-line-${ground.product}`)).toHaveAttribute("data-exact", "true");
+      // Every product counted: the order's box turns on — ticked, then Mark 1 Order Packed under the list.
+      const box = page.getByTestId(`pick-order-check-${orderId}`);
+      await expect(box.locator("input")).toBeEnabled();
+      await box.click();
+      const setPacked = page.getByTestId("pick-order-set-packed");
+      await expect(setPacked).toBeEnabled();
+      const [moved] = await Promise.all([
+        page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
+        setPacked.click(),
+      ]);
+      expect.soft(moved.status()).toBe(200);
+      // Packed: the order leaves the walk — listed under its new step — and the server says so.
+      await expect.soft(page.getByTestId(`pick-order-row-${orderId}`).getByTestId("order-status-5")).toBeVisible();
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PACKED");
     });
   });
@@ -315,7 +384,8 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     expect(orderIds).toHaveLength(2);
     for (const id of orderIds) expect(await statusOf(page, ground.warehouse, id)).toBe("ORDER_STATUS_PENDING");
 
-    // WHEN — both ticked on To Confirm and moved with the bulk bar's Change Step › Confirmed.
+    // WHEN — both ticked on To Confirm and moved with the bulk bar's Change Status › Move to Packing (Dikemas, #239),
+    // then yes to the confirm, which LISTS both orders (3fd4427b) and leaves none out.
     await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
     for (const id of orderIds) {
@@ -324,13 +394,18 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     }
     await expect(page.getByTestId("pick-queue-bulk-count")).toContainText("2");
     await page.getByTestId("pick-queue-bulk-move").click();
-    // Change Step over two pending orders: Confirmed — and no Paksa Dikemas (#182 offers it for Dikonfirmasi orders).
+    // Change Status over two pending orders: Move to Packing — and no Force Packed (offered for Packing orders only).
     await expect(page.getByTestId("pick-queue-bulk-move-confirm")).toBeVisible();
     await expect.soft(page.getByTestId("pick-queue-bulk-force")).toHaveCount(0);
-    const [answer] = await Promise.all([
-      page.waitForResponse((res) => res.url().endsWith("/warehouse.selling.v1.OrderService/OrderStatusChange")),
-      page.getByTestId("pick-queue-bulk-move-confirm").click(),
-    ]);
+    const sent = watchMoves(page);
+    await page.getByTestId("pick-queue-bulk-move-confirm").click();
+    const dialog = page.getByRole("alertdialog", { name: "Move to Packing" });
+    await expect(dialog).toBeVisible();
+    await expect.soft(dialog.getByTestId("pick-queue-move-confirm-message")).toContainText(/2 orders at\s*To confirm\s*will be changed to\s*Packing/);
+    for (const id of orderIds) await expect.soft(dialog.getByTestId(`pick-queue-move-confirm-order-${id}`)).toBeVisible();
+    await expect.soft(dialog.locator("[data-testid^='pick-queue-move-confirm-order-']")).toHaveCount(orderIds.length);
+    await expect.soft(dialog.getByTestId("pick-queue-move-confirm-skipped")).toHaveCount(0);
+    const answer = await yesToTheMove(page, "Move to Packing", sent);
 
     await test.step("then: status of every order changed from pending to processed", async () => {
       expect.soft(answer.status()).toBe(200);

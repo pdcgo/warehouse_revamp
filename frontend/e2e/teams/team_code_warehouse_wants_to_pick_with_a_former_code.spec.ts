@@ -20,8 +20,10 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 //     never the live one); ids the caller may not see are left out (a warehouse sees what it has held).
 //   The pick scan — trimmed, any case, the WHOLE code — against the line's code, the product's live code and every former
 //     code: an order placed BEFORE the change takes the NEW sticker, one placed AFTER takes an OLD sticker; part of a code
-//     is the wrong scan (*Not on this order*, the wrong sound). Each scan line carries `data-scan-codes` (the codes it
-//     takes, lower-cased — not a test id).
+//     is the wrong scan (*Not on this order*, the wrong sound). The custom-shipment pick's scan line carries
+//     `data-scan-codes` (the codes it takes, lower-cased — not a test id); the order pick page (since #238 hfrada's one
+//     pick page: a scanner heard with no field, a card per product) carries none — its codes are read from the page's own
+//     ProductCodesByIds answer.
 //   The seller's Products list search and the warehouse's search — a former code typed EXACTLY (any case) finds the
 //     product; part of a former code finds nothing; the name and the live code match as before (any part).
 //
@@ -127,12 +129,21 @@ async function installEar(page: Page) {
 async function heard(page: Page): Promise<Tone[]> {
   return page.evaluate(() => (window as unknown as { __heard?: Tone[] }).__heard ?? []);
 }
-// One scan into the pick page's item scan (typed as the scanner types it, then Enter), and the ONE tone it made.
-async function scanAndHear(page: Page, code: string): Promise<Tone> {
+// One scan, and the ONE tone it made. Into a scan field (the custom-shipment pick page's item scan, `field` given), or —
+// on the order pick page (since #238 hfrada's one pick page, warehouse_order_pick_decision.md ›
+// a-product-is-fulfilled-by-scan-or-by-hand) — as a handheld scanner types it with no field: a burst of keys and Enter,
+// heard from the whole window. Nothing is left focused first: keys typed into a field are that field's.
+async function scanAndHear(page: Page, code: string, field?: string): Promise<Tone> {
   const before = (await heard(page)).length;
-  const input = page.getByTestId("pick-scan-input");
-  await input.fill(code);
-  await input.press("Enter");
+  if (field) {
+    const input = page.getByTestId(field);
+    await input.fill(code);
+    await input.press("Enter");
+  } else {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.type(code);
+    await page.keyboard.press("Enter");
+  }
   await expect.poll(async () => (await heard(page)).length).toBe(before + 1);
   return (await heard(page))[before]!;
 }
@@ -140,10 +151,10 @@ async function scanAndHear(page: Page, code: string): Promise<Tone> {
 const scanLine = (page: Page) => page.locator("[data-testid^='pick-scan-line-']");
 
 // Scan every unit of a one-line pick with the given codes: each a good tone, no problem said, the line counting up.
-async function scanCounts(page: Page, line: Locator, codes: string[]): Promise<Tone[]> {
+async function scanCounts(page: Page, line: Locator, codes: string[], field?: string): Promise<Tone[]> {
   const tones: Tone[] = [];
   for (const [n, code] of codes.entries()) {
-    tones.push(await scanAndHear(page, code));
+    tones.push(await scanAndHear(page, code, field));
     await expect(page.getByTestId("pick-scan-problem")).toHaveCount(0);
     await expect(line).toContainText(`${n + 1} / ${QTY}`);
   }
@@ -154,13 +165,35 @@ async function scanCounts(page: Page, line: Locator, codes: string[]): Promise<T
 }
 
 // The pick page's last button, and the server's answer (the order's move, or the parcel's): an ORDER's is Mark Packed
-// (`pick-order-set-packed`, #183 — the order status picked became packed), a custom shipment's keeps Set Picked
+// (`pick-order-set-packed`, #183 — the order status picked became packed), pressed on the one pick page (#238) once the
+// order's box is ticked (`box` — checked-orders-are-marked-picked); a custom shipment's keeps Set Picked
 // (`pick-order-set-picked`, its own status).
-async function setPicked(page: Page, rpc: string, testId = "pick-order-set-packed") {
+async function setPicked(page: Page, rpc: string, testId = "pick-order-set-packed", box?: string) {
+  if (box) {
+    await page.getByTestId(box).click();
+    await expect(page.getByTestId(box)).toHaveAttribute("data-state", "checked");
+  }
   const button = page.getByTestId(testId);
   await expect(button).toBeEnabled();
   const [answer] = await Promise.all([page.waitForResponse((res) => res.url().endsWith(rpc)), button.click()]);
   expect(answer.status()).toBe(200);
+}
+
+// An order's pick page (/warehouse-orders/<id>, the one pick page since #238), opened as the crew opens it: the order
+// listed as one to pick (still processed — its box drawn, no *not in Packing* line), its scan waiting. Answers the
+// page's own ProductCodesByIds read — the codes its scan takes for each product (the line's code is the card's; the
+// old page's `data-scan-codes` has no counterpart on the new one).
+type PageCodes = { items?: Record<string, { productCode?: string; formerCodes?: string[] }> };
+async function openOrderPick(page: Page, orderId: string): Promise<PageCodes> {
+  const codes = page.waitForResponse((res) => res.url().endsWith("/warehouse.product.v1.ProductService/ProductCodesByIds"));
+  await page.goto(`/warehouse-orders/${orderId}`);
+  await expect(page.getByTestId(`pick-order-row-${orderId}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-order-check-${orderId}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toHaveCount(0);
+  await expect(page.getByTestId("pick-scan-hint")).toBeVisible();
+  const answer = await codes;
+  expect(answer.status()).toBe(200);
+  return (await answer.json()) as PageCodes;
 }
 
 const orderStatus = async (page: Page, orderId: string) =>
@@ -379,15 +412,13 @@ test.describe("a product's former codes still find it", () => {
   }) => {
     await installEar(page);
     await as(page, W_STAFF, PASSWORD, ground.warehouse);
-    await page.goto(`/warehouse-orders/${ground.o1}`);
-    await expect(page.getByTestId("order-status-2")).toBeVisible();
-    const line = scanLine(page);
+    const codes = await openOrderPick(page, ground.o1);
+    const line = page.getByTestId(`pick-scan-line-${ground.p}`);
 
     await test.step("regression: the line keeps the code it was written with, and takes the product's live code too", async () => {
-      await expect(line).toHaveCount(1);
-      await expect(line).toHaveAttribute("data-code", OLD_P);
-      await expect(line).toHaveAttribute("data-scan-codes", holds(NEW_P.toLowerCase()));
-      await expect(line).toHaveAttribute("data-scan-codes", holds(OLD_P.toLowerCase()));
+      await expect(scanLine(page)).toHaveCount(1);
+      await expect(page.getByTestId(`pick-line-${ground.p}`)).toContainText(OLD_P);
+      expect(codes.items?.[ground.p]).toEqual({ productCode: NEW_P, formerCodes: [OLD_P] });
       await expect(line).toContainText(`0 / ${QTY}`);
     });
 
@@ -396,8 +427,8 @@ test.describe("a product's former codes still find it", () => {
     });
 
     await test.step("regression: Mark Packed moves the order to packed", async () => {
-      await setPicked(page, "/warehouse.selling.v1.OrderService/OrderStatusChange");
-      await expect(page.getByTestId("order-status-5")).toBeVisible();
+      await setPicked(page, "/warehouse.selling.v1.OrderService/OrderStatusChange", "pick-order-set-packed", `pick-order-check-${ground.o1}`);
+      await expect(page.getByTestId(`pick-order-row-${ground.o1}`).getByTestId("order-status-5")).toBeVisible();
       expect(await orderStatus(page, ground.o1)).toBe("ORDER_STATUS_PACKED");
     });
   });
@@ -407,14 +438,13 @@ test.describe("a product's former codes still find it", () => {
   }) => {
     await installEar(page);
     await as(page, W_STAFF, PASSWORD, ground.warehouse);
-    await page.goto(`/warehouse-orders/${ground.o2}`);
-    await expect(page.getByTestId("order-status-2")).toBeVisible();
-    const line = scanLine(page);
+    const codes = await openOrderPick(page, ground.o2);
+    const line = page.getByTestId(`pick-scan-line-${ground.p}`);
 
     await test.step("regression: the line carries the live code, and takes the product's former code too", async () => {
-      await expect(line).toHaveCount(1);
-      await expect(line).toHaveAttribute("data-code", NEW_P);
-      await expect(line).toHaveAttribute("data-scan-codes", holds(OLD_P.toLowerCase()));
+      await expect(scanLine(page)).toHaveCount(1);
+      await expect(page.getByTestId(`pick-line-${ground.p}`)).toContainText(NEW_P);
+      expect(codes.items?.[ground.p]).toEqual({ productCode: NEW_P, formerCodes: [OLD_P] });
       await expect(line).toContainText(`0 / ${QTY}`);
     });
 
@@ -436,8 +466,8 @@ test.describe("a product's former codes still find it", () => {
     });
 
     await test.step("regression: Mark Packed moves the order to packed", async () => {
-      await setPicked(page, "/warehouse.selling.v1.OrderService/OrderStatusChange");
-      await expect(page.getByTestId("order-status-5")).toBeVisible();
+      await setPicked(page, "/warehouse.selling.v1.OrderService/OrderStatusChange", "pick-order-set-packed", `pick-order-check-${ground.o2}`);
+      await expect(page.getByTestId(`pick-order-row-${ground.o2}`).getByTestId("order-status-5")).toBeVisible();
       expect(await orderStatus(page, ground.o2)).toBe("ORDER_STATUS_PACKED");
     });
   });
@@ -455,7 +485,7 @@ test.describe("a product's former codes still find it", () => {
       await expect(line).toHaveCount(1);
       await expect(line).toHaveAttribute("data-code", lineCode);
       await expect(line).toHaveAttribute("data-scan-codes", holds(takes.toLowerCase()));
-      await scanCounts(page, line, scans);
+      await scanCounts(page, line, scans, "pick-scan-input");
       await setPicked(page, "/warehouse.inventory.v1.CustomShipmentService/CustomShipmentPicked", "pick-order-set-picked");
       await expect(page.getByTestId("custom-shipment-detail-status").getByTestId("custom-shipment-status-picked")).toBeVisible();
       await expect(page.getByTestId("pick-scan-input")).toHaveCount(0);

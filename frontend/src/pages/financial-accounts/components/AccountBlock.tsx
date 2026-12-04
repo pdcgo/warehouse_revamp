@@ -98,7 +98,7 @@ export function AccountBlock({
 
       {/* An unknown account is never checked against a bank — the table's "—" says so in a column, but alone on a
           line of its own it reads as something missing, so the line keeps only its links, and goes when it has none. */}
-      {(!unknown || account.operational || account.shopIds.length > 0) && (
+      {(!unknown || account.shopIds.length > 0) && (
         <HStack gap="2" wrap="wrap" fontSize="xs">
           {!unknown && (
             <Text fontSize="xs" color={reconciledAt ? "fg.muted" : "fg.subtle"} data-testid={`account-checked-${id}`}>

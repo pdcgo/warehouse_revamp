@@ -1,0 +1,128 @@
+{
+  "name": "San Warehouse Extension",
+  "popup": {
+    "loading": "Memeriksa siapa yang masuk…",
+    "signedIn": "Masuk sebagai",
+    "team": "Tim",
+    "noTeam": "Belum ada tim",
+    "api": "Alamat API",
+    "signedOut": "Belum masuk — masuk di panel.",
+    "open": "Buka",
+    "openHelp": "Membuka panel samping di jendela ini."
+  },
+  "panel": {
+    "loading": "Memeriksa siapa yang masuk…",
+    "settings": "Pengaturan",
+    "notOrder": {
+      "title": "Buka pesanan Shopee",
+      "description": "Buka halaman pesanan di Shopee Seller Centre di jendela ini — pesanannya tampil di sini, siap dikirim sebagai draf."
+    },
+    "unread": {
+      "title": "Pesanan Shopee ini belum bisa dibaca",
+      "description": "Ini halaman pesanan Shopee, tetapi pembacaannya belum dibuat — datang bersama pembaca halaman."
+    },
+    "order": {
+      "title": "Pesanan Shopee",
+      "number": "Nomor pesanan",
+      "buyer": "Pembeli",
+      "username": "Username",
+      "customer": "Penerima",
+      "phone": "Telepon",
+      "address": "Alamat",
+      "ordered": "Dipesan",
+      "shipBy": "Kirim sebelum",
+      "total": "Total platform",
+      "courier": "Kurir di Shopee",
+      "resi": "Resi",
+      "channel": "Kurir kita",
+      "notMatched": "Belum cocok",
+      "pickChannel": "Pilih kurir",
+      "missing": "Tidak ada di halaman",
+      "streetMissing": "Jalan tidak ada di halaman",
+      "products": "Produk di Halaman",
+      "noProducts": "Halaman tidak menampilkan baris produk.",
+      "draftMayMiss": "Yang tidak tampil di halaman tetap kosong di draf — diisi oleh yang menyelesaikannya."
+    },
+    "send": {
+      "title": "Kirim ke",
+      "team": "Tim",
+      "pickTeam": "Pilih tim selling",
+      "noTeam": "Anda tidak berada di tim selling yang boleh mengirim draf.",
+      "shop": "Toko",
+      "pickShop": "Pilih toko Shopee",
+      "warehouse": "Gudang",
+      "pickWarehouse": "Pilih gudang",
+      "button": "Kirim sebagai Draf",
+      "needsTeam": "Pilih tim dulu.",
+      "created": "Draf dibuat",
+      "createdBody": "Pesanan Shopee {{number}} kini menjadi draf di {{team}}.",
+      "updated": "Draf diperbarui",
+      "updatedBody": "Pesanan Shopee {{number}} sudah menjadi draf — draf itu diperbarui.",
+      "openDraft": "Buka Draf",
+      "again": "Kirim Lagi",
+      "failed": "Draf tidak terkirim"
+    },
+    "list": {
+      "tab": {
+        "all": "Semua",
+        "unpaid": "Belum Bayar",
+        "toship": "Perlu Dikirim",
+        "shipping": "Dikirim",
+        "completed": "Selesai"
+      },
+      "count": "{{n}} di tab ini",
+      "countOf": "{{shown}} dari {{total}}",
+      "more": "+{{n}} lainnya",
+      "noNumber": "Tanpa nomor pesanan",
+      "noItem": "Tidak ada barang",
+      "loading": "Membaca daftar pesanan Shopee…",
+      "empty": {
+        "title": "Tidak ada pesanan di tab ini",
+        "description": "Seller Centre tidak menampilkan pesanan di tab ini."
+      },
+      "notSignedIn": {
+        "title": "Belum masuk ke Shopee Seller Centre",
+        "description": "Masuk ke Seller Centre di browser ini, lalu buka lagi daftar pesanan."
+      },
+      "failed": {
+        "title": "Daftar pesanan tidak bisa dibaca",
+        "description": "Seller Centre tidak memberikan daftarnya. Coba lagi sebentar lagi.",
+        "retry": "Coba Lagi"
+      },
+      "back": "Kembali ke daftar",
+      "orderLoading": "Membaca pesanan…"
+    },
+    "mark": {
+      "draft": "Draf",
+      "openOrder": "Buka pesanan ini di aplikasi web",
+      "openDraft": "Buka draf ini di aplikasi web",
+      "several": "{{n}} pesanan memakai nomor ini — yang terbaru ditampilkan"
+    }
+  },
+  "settings": {
+    "title": "Pengaturan",
+    "back": "Kembali",
+    "server": {
+      "title": "Server",
+      "api": "Alamat API",
+      "apiHelp": "Server tempat ekstensi masuk dan mengirim draf. Kosong: alamat bawaan build ini.",
+      "web": "Alamat aplikasi web",
+      "webHelp": "Tempat Buka Draf membuka aplikasi web. Kosong: alamat API bila diisi, selain itu bawaan build ini.",
+      "webSameAsApi": "Sama dengan alamat API",
+      "invalid": "Isi alamat http(s) dengan host, mis. http://localhost:8095",
+      "signsOut": "Menyimpan alamat API baru membuat Anda keluar — sesi masuk hanya berlaku di satu server.",
+      "inUse": "Dipakai sekarang",
+      "inUseApi": "API",
+      "inUseWeb": "Aplikasi web",
+      "save": "Simpan",
+      "useBuild": "Pakai Alamat Bawaan Build",
+      "saved": "Tersimpan — Buka Draf kini membuka aplikasi web ini.",
+      "refused": "Chrome tidak mengizinkan akses ke {{host}} — tidak ada yang disimpan."
+    },
+    "account": {
+      "title": "Akun",
+      "signedIn": "Masuk sebagai",
+      "signOut": "Keluar"
+    }
+  }
+}

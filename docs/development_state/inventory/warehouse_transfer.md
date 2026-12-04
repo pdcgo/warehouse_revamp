@@ -48,7 +48,7 @@ perf `cmd/app_development/transfer_accounts_perf_test.go` (Create +3 reads; [Upd
 `TransferForm › A Refused Paying Account Is Said` and `SellingTransferActions › A Refused Paying Account Is Said` archive
 the picked account mid-flight.
 
-✅ **2026-11-05: the first e2e** — `frontend/e2e/transfers.spec.ts` (6 serial tests, sorts after `orders.spec` and
+✅ **2026-11-05: the first e2e** — `frontend/e2e/inventory/transfer_wants_to_move_stock.spec.ts` (6 serial tests, sorts after `orders.spec` and
 `statement.spec`), uncommitted. Root's team 1 opens a transfer A → B on the form (`/inventories/transfer/new`) with a
 Rp 20.000 shipping cost paid from an operational account; A processes and ships it from the detail page's actions; B
 counts it in on the accept page (rack + a Rp 15.000 courier's charge with its note). Asserts: A's rack 10 → 6 at ship and

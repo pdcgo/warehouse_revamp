@@ -6,9 +6,11 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // docs/technical/frontend/context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click — its
 // ✅ Built 2026-12-01 table): a desktop row carries at most ONE step button, every act sits in the ⋯ at its right end.
 //
-//   on the way → [Set Arrived]   the ⋯: Set Arrived · Accept
-//   Tiba       → [Accept]        the ⋯: Accept · Print
+//   on the way → [Set Arrived]   the ⋯: Edit Tags · Set Arrived · Accept
+//   Tiba       → [Accept]        the ⋯: Edit Tags · Accept · Print
 //
+// Edit Tags leads the ⋯ since #234 (context_decision.md#ubah-tag-is-in-every-tagged-lists-row-menu: first, before the
+// door's moves, for every role but a monitor) — never the row's button; restock_wants_to_tag's #234 describe tests it.
 // The step moves the restock on the list — the restock never opens; a right-click opens no menu of ours. One role, the
 // owner: every warehouse role's Set Arrived is restock_warehouse_wants_to_receive's.
 test.describe("warehouse:owner moves a restock from its Restok Masuk row", () => {
@@ -98,10 +100,12 @@ test.describe("warehouse:owner moves a restock from its Restok Masuk row", () =>
       const menu = page.getByTestId(`restock-row-menu-${id}`);
       await expect(menu).toBeVisible();
       await expect(menu.getByTestId(`restock-row-menu-${id}-title`)).toHaveText(`Restock #${id}`);
+      // Edit Tags first (#234), then the door's moves: Set Arrived's own item, then Accept.
       const items = menu.locator('[data-testid^="restock-action-"]');
-      await expect(items).toHaveCount(2);
-      await expect(items.nth(0)).toHaveAttribute("data-testid", `restock-action-sign-${id}-menu`);
-      await expect(items.nth(1)).toHaveAttribute("data-testid", `restock-action-accept-${id}`);
+      await expect(items).toHaveCount(3);
+      await expect(items.nth(0)).toHaveAttribute("data-testid", `restock-action-tags-${id}`);
+      await expect(items.nth(1)).toHaveAttribute("data-testid", `restock-action-sign-${id}-menu`);
+      await expect(items.nth(2)).toHaveAttribute("data-testid", `restock-action-accept-${id}`);
       await page.keyboard.press("Escape");
       await expect(menu).toBeHidden();
     });

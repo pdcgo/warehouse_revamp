@@ -261,6 +261,10 @@ const SettingsPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import("./pages/profile").then((m) => ({ default: m.ProfilePage })),
 );
+// Aplikasi — the apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them).
+const AppsPage = lazy(() => import("./pages/apps").then((m) => ({ default: m.AppsPage })));
+// An app's page (apps-get-a-detail-page-an-icon-and-a-markdown-guide) — its guide, newest version and history.
+const AppPage = lazy(() => import("./pages/apps/detail").then((m) => ({ default: m.AppPage })));
 // Where an AI agent's OAuth login lands (our-server-hosts-the-mcp). Code-split like every page: almost nobody opens it,
 // and never twice a day.
 const ConnectAgentPage = lazy(() =>
@@ -633,6 +637,8 @@ export const router = createBrowserRouter([
       { path: "users/:userId", element: <UserDetailPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "profile", element: <ProfilePage /> },
+      { path: "apps", element: <AppsPage /> },
+      { path: "apps/:appId", element: <AppPage /> },
     ],
   },
 ]);

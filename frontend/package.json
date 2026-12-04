@@ -16,11 +16,11 @@
     "lint:mermaid": "node scripts/lint-mermaid.mjs"
   },
   "dependencies": {
-    "@bufbuild/protobuf": "^2.12.1",
+    "@bufbuild/protobuf": "^2.17.0",
     "@chakra-ui/charts": "^3.36.0",
     "@chakra-ui/react": "^3.0.0",
-    "@connectrpc/connect": "^2.0.0",
-    "@connectrpc/connect-web": "^2.0.0",
+    "@connectrpc/connect": "^2.3.0",
+    "@connectrpc/connect-web": "^2.3.0",
     "@emotion/react": "^11.13.0",
     "@tanstack/react-query": "^5.101.4",
     "i18next": "^26.3.6",
@@ -30,11 +30,13 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-i18next": "^17.0.10",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "^7.0.0",
-    "recharts": "^3.10.1"
+    "recharts": "^3.10.1",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
-    "@bufbuild/protoc-gen-es": "^2.12.1",
+    "@bufbuild/protoc-gen-es": "^2.17.0",
     "@playwright/test": "^1.56.0",
     "@storybook/addon-docs": "^10.5.8",
     "@storybook/addon-vitest": "^10.5.8",

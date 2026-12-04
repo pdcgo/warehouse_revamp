@@ -85,8 +85,9 @@ export const ACostNeedsAnAccount: Story = {
   },
 };
 
-// Moving the shipping to another account is judged like a restock's: it must be one of the team's ACTIVE OPERATIONAL
-// accounts (a-transfer-names-its-paying-account). ShopeePay Melati is picked, then an admin unmarks it before Save: the
+// Moving the shipping to another account is judged like a restock's: it must be one of the team's ACTIVE accounts
+// (a-transfer-names-its-paying-account, any-active-account-pays). ShopeePay Melati is picked, then an admin archives it
+// before Save: the
 // server refuses, naming it, and the transfer keeps no cost and no account.
 export const ARefusedPayingAccountIsSaid: Story = {
   play: async ({ canvasElement }) => {

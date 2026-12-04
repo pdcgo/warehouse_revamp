@@ -181,6 +181,8 @@ import { trackingLinkProblem } from "../src/features/shipment/trackingLink";
 import { orderAnswerInterceptor, refuseOrderCreateIfScripted } from "./orderAnswerStub";
 import { warehouseFeeService } from "./warehouseFeeStub";
 import { warehouseInfoService } from "./warehouseInfoStub";
+import { AppService } from "../src/gen/warehouse/app/v1/app_pb";
+import { appService, recordAppFile, recordAppIcon } from "./appStub";
 import { agentService } from "./agentStub";
 import { supplierGoods } from "./supplierGoodsStub";
 import { AgentService } from "../src/gen/warehouse/user/v1/agent_pb";
@@ -863,7 +865,11 @@ let uploadSeq = 0;
 
 // The resource types a real Document carries a PUBLIC url for (document.proto). A receipt or a proof is
 // private: it has no public url and is opened through GetDownloadUrl instead.
-const PUBLIC_DOCUMENTS = new Set([DocumentResourceType.PROFILE_PICTURE, DocumentResourceType.PRODUCT_IMAGE]);
+const PUBLIC_DOCUMENTS = new Set([
+  DocumentResourceType.PROFILE_PICTURE,
+  DocumentResourceType.PRODUCT_IMAGE,
+  DocumentResourceType.APP_ICON,
+]);
 
 export function stubUploads() {
   for (const url of [...uploadedDocs.values(), ...[...pendingUploads.values()].map((p) => p.objectUrl)]) {
@@ -873,6 +879,8 @@ export function stubUploads() {
   uploadedDocs.clear();
   uploadSeq = 0;
   resetUploadScenario();
+  // useDocumentUpload's PUT goes through XHR (for its progress) — the same made-up origin, played below.
+  stubXhrUploads();
 
   // Wrapped ONCE and kept: re-wrapping per story would nest a wrapper around a wrapper each time.
   const w = window as unknown as { __storybookRealFetch?: typeof fetch };
@@ -898,6 +906,52 @@ export function stubUploads() {
     pending.objectUrl = URL.createObjectURL(init?.body instanceof Blob ? init.body : new Blob([]));
     return new Response(null, { status: 200 });
   }) as typeof fetch;
+}
+
+// THE SAME PUT THROUGH XHR (features/documents/useDocumentUpload.ts sends it so — `fetch` reports no upload progress).
+// Wrapped ONCE, like fetch: a PUT to the made-up origin reports 40% at once, waits while a story holds the uploads
+// (uploadScenario.gate — the uploading state a picture keeps), then 100% and a 200; every other XHR goes through as is.
+function stubXhrUploads() {
+  const proto = XMLHttpRequest.prototype as XMLHttpRequest & { __storybookStubbed?: boolean };
+  if (proto.__storybookStubbed) return;
+  proto.__storybookStubbed = true;
+
+  const realOpen = proto.open as (this: XMLHttpRequest, ...args: unknown[]) => void;
+  const realSend = proto.send;
+  const urls = new WeakMap<XMLHttpRequest, string>();
+
+  proto.open = function (this: XMLHttpRequest, ...args: unknown[]) {
+    urls.set(this, String(args[1]));
+    realOpen.apply(this, args);
+  } as typeof proto.open;
+
+  proto.send = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
+    const url = urls.get(this) ?? "";
+    if (!url.startsWith(STUB_UPLOAD_ORIGIN + "/")) return realSend.call(this, body);
+
+    const xhr = this;
+    const total = body instanceof Blob ? body.size : 0;
+    const progress = (loaded: number) =>
+      xhr.upload.dispatchEvent(new ProgressEvent("progress", { lengthComputable: total > 0, loaded, total }));
+    const finish = (status: number) => {
+      Object.defineProperty(xhr, "status", { configurable: true, value: status });
+      Object.defineProperty(xhr, "readyState", { configurable: true, value: 4 });
+      xhr.dispatchEvent(new ProgressEvent("load"));
+      xhr.dispatchEvent(new ProgressEvent("loadend"));
+    };
+
+    void (async () => {
+      await Promise.resolve();
+      const pending = pendingUploads.get(url.slice(STUB_UPLOAD_ORIGIN.length + 1));
+      if (!pending) return finish(404);
+
+      progress(total * 0.4);
+      if (uploadScenario.gate) await uploadScenario.gate;
+      pending.objectUrl = URL.createObjectURL(body instanceof Blob ? body : new Blob([]));
+      progress(total);
+      finish(200);
+    })();
+  };
 }
 
 // ByIds answers a map of id → the same slice list, so an anti-join can look one id up directly.
@@ -1310,6 +1364,8 @@ export const transport = createRouterTransport(({ service }) => {
   service(TeamReturnConfigurationService, returnConfigurationService);
   service(WarehouseFeeService, warehouseFeeService);
   service(WarehouseInfoService, warehouseInfoService);
+  // The apps Root publishes and the teams download — appStub.ts answers as app_service does, writeable.
+  service(AppService, appService);
   // The AI agents — agentStub.ts plays the decided connect rules (docs/business/mcp/context_decision.md), writeable.
   service(AgentService, agentService);
 
@@ -2549,6 +2605,19 @@ export const transport = createRouterTransport(({ service }) => {
       if (uploadScenario.refusal) {
         throw new ConnectError(uploadScenario.refusal, Code.Unavailable);
       }
+      // An app's file (document_service's APP_FILE): the root team's alone, up to 50 MiB — as the server refuses it.
+      if (req.resourceType === DocumentResourceType.APP_FILE) {
+        if (req.teamId !== 1n) throw new ConnectError("an app file is uploaded by the root team only", Code.PermissionDenied);
+        if (req.sizeBytes > 50n * 1024n * 1024n) throw new ConnectError("the file is larger than 50 MiB", Code.InvalidArgument);
+      }
+      // An app's icon (APP_ICON): the root team's alone, a PNG / JPEG / WebP of at most 1 MiB — as the server refuses it.
+      if (req.resourceType === DocumentResourceType.APP_ICON) {
+        if (req.teamId !== 1n) throw new ConnectError("an app icon is uploaded by the root team only", Code.PermissionDenied);
+        if (!["image/png", "image/jpeg", "image/webp"].includes(req.contentType)) {
+          throw new ConnectError("an app icon is a PNG, JPEG or WebP picture", Code.InvalidArgument);
+        }
+        if (req.sizeBytes > 1024n * 1024n) throw new ConnectError("the icon is larger than 1 MiB", Code.InvalidArgument);
+      }
       const token = `upload-${++uploadSeq}`;
       pendingUploads.set(token, {
         teamId: req.teamId,
@@ -2576,6 +2645,14 @@ export const transport = createRouterTransport(({ service }) => {
       const id = `stub-${req.uploadToken}`;
       uploadedDocs.set(id, pending.objectUrl);
       const publicUrl = PUBLIC_DOCUMENTS.has(pending.resourceType) ? pending.objectUrl : "";
+      // An app's file is what AppVersionCreate may name next (appStub.ts).
+      if (pending.resourceType === DocumentResourceType.APP_FILE) {
+        recordAppFile({ documentId: id, teamId: pending.teamId, filename: pending.filename, sizeBytes: pending.sizeBytes });
+      }
+      // An app's icon is what AppCreate / AppUpdate may name next — its public URL the picture's own bytes.
+      if (pending.resourceType === DocumentResourceType.APP_ICON) {
+        recordAppIcon({ documentId: id, teamId: pending.teamId, publicUrl });
+      }
 
       return {
         document: {

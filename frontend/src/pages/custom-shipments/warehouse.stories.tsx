@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { PHONE, WAREHOUSE_META, moneySent, warehouseAt } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
+import { dialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 
 // THE WAREHOUSE'S QUEUE of custom shipments: every parcel Gudang Pusat (11) ships, whichever team asked
 // (the-selling-team-asks-the-warehouse-ships — the warehouse picks, packs and hands over), live through the stub
@@ -107,5 +108,17 @@ export const TheWarehouseIsSentNoSellerMoney: Story = {
       financeAccountId: 0n,
       shippingCost: 12000,
     });
+  },
+};
+
+/**
+ * UBAH TAG'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): the queue's 801 ⋯ → Ubah Tag, then Esc, three
+ * times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const TagsGivesTheFocusBack: Story = {
+  name: "Desktop — Ubah Tag's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("custom-shipment-row-801"), "custom-shipment-row-menu-801", "custom-shipment-action-edit-tags-801");
   },
 };

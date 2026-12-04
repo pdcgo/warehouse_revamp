@@ -247,8 +247,8 @@ func TestCustomShipmentCreate_RefusesTheShapeRules(t *testing.T) {
 	}
 }
 
-// The courier's account is one of the team's ACTIVE accounts — any of them, operational or not, as a transfer's
-// shipping; an archived or another team's account is refused before anything is written.
+// The courier's account is one of the team's ACTIVE accounts — any of them, as every Paid from
+// (any-active-account-pays); an archived, an `unknown` or another team's account is refused before anything is written.
 func TestCustomShipmentCreate_TheTeamPaysFromAnActiveAccount(t *testing.T) {
 	f := csStocked(t)
 	f.svc = newCustomShipmentServiceWithAccounts(f)
@@ -257,7 +257,7 @@ func TestCustomShipmentCreate_TheTeamPaysFromAnActiveAccount(t *testing.T) {
 	r.FinanceAccountId = accountPlain
 	f.mustCreate(t, r)
 
-	for _, account := range []uint64{accountArchived, accountOtherTeams} {
+	for _, account := range []uint64{accountArchived, accountUnknown, accountOtherTeams} {
 		r := csSample("refused-"+itoa(account), csProduct(wtKaosHitam, 1))
 		r.FinanceAccountId = account
 

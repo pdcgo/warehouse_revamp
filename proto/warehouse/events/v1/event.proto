@@ -634,7 +634,7 @@ message RestockCreated {
   // The selling team that raised it.
   uint64 team_id = 2;
   uint64 warehouse_id = 3;
-  // The operational account that paid.
+  // The account that paid — one of the team's active accounts.
   uint64 finance_account_id = 4;
   // Goods plus shipping — never the courier's charge, which the warehouse paid
   // (the-couriers-charge-stays-out-of-total). `double`, as inventory stores it (money-is-double-in-the-api-too).
@@ -953,7 +953,7 @@ message ExpenseCreated {
   uint64 expense_id = 1;
   uint64 team_id = 2;
   warehouse.expense.v1.ExpenseKind kind = 3;
-  // The account that paid — one of the team's operational accounts when the expense was recorded.
+  // The account that paid — one of the team's active accounts when the expense was recorded.
   uint64 finance_account_id = 4;
   // Exact rupiah (the-backend-never-rounds-money), always positive: the money that went out.
   double amount = 5;

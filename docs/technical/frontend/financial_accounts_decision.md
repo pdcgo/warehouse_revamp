@@ -21,14 +21,14 @@ the prototype these screens grew from was accepted
 | [the-unknown-account-reads-lainnya](#the-unknown-account-reads-lainnya) | an unknown account is **Lainnya** (EN *Other*) and shown by its shop's name — no *Unknown —*, no badge |
 | [the-linked-column-shows-three-then-more](#the-linked-column-shows-three-then-more) | **Terhubung ke** (was *Dipakai untuk*): three badges at most, then **+N** opening them all in a dialog |
 | [transfer-and-reconcile-sit-on-the-row](#transfer-and-reconcile-sit-on-the-row) | **Transfer** and **Rekonsiliasi** are buttons on the row; the rest stay in `⋯`, never twice |
-| [operational-and-archived-share-one-filter-panel](#operational-and-archived-share-one-filter-panel) | *Hanya operasional* and *Tampilkan yang diarsipkan* sit in one panel behind a **Filter** trigger |
+| [superseded-operational-and-archived-share-one-filter-panel](#superseded-operational-and-archived-share-one-filter-panel) | ⛔ reversed — see [any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays) · *Hanya operasional* and *Tampilkan yang diarsipkan* sit in one panel behind a **Filter** trigger |
 | [the-unknown-row-warns-and-sets-from-the-menu](#the-unknown-row-warns-and-sets-from-the-menu) | a Lainnya row says *⚠ Rekening belum ditentukan* under its name; **Tentukan Rekening** (was *Akun yang Mana Ini?*) is in `⋯` |
 | [the-archive-is-its-own-view](#the-archive-is-its-own-view) | **Arsip** beside *Akun Baru* turns the screen into the archived list — no totals, search + shop + type tabs; archived-only is marked unimplemented |
 | [the-accounts-pager-grows-with-the-pages-opened](#the-accounts-pager-grows-with-the-pages-opened) | the accounts list's pager needs no total: every page opened keeps its number until the screen is left (`GrowingPager`) |
 | [reconcile-reads-cocokkan-saldo](#reconcile-reads-cocokkan-saldo) | the action is **Cocokkan Saldo**; *rekonsiliasi* is its dialog's description |
 | [capital-reads-setor-tarik-modal](#capital-reads-setor-tarik-modal) | the action is **Setor / Tarik Modal**, its choice *Setor modal* · *Tarik modal* |
 | [a-dialog-choice-is-a-radio-pill](#a-dialog-choice-is-a-radio-pill) | a dialog's either/or is radio pills (`RadioPills`), not a segmented switch |
-| [operational-asks-before-it-changes](#operational-asks-before-it-changes) | marking or unmarking operational confirms first, saying what it changes |
+| [superseded-operational-asks-before-it-changes](#superseded-operational-asks-before-it-changes) | ⛔ reversed — see [any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays) · marking or unmarking operational confirms first, saying what it changes |
 | [an-account-note-is-a-textarea](#an-account-note-is-a-textarea) | every note in the account dialogs is a three-row textarea, and every field carries a placeholder |
 | [lainnya-is-offered-with-a-warning](#lainnya-is-offered-with-a-warning) | provider **Lainnya** is in the picker, marked unimplemented, with a warning once picked |
 | [the-wallet-reads-dompet-digital](#the-wallet-reads-dompet-digital) | the wallet type reads **Dompet digital** everywhere, not *Dompet* |
@@ -337,7 +337,9 @@ Terhubung ke
 
 🔄 *(2026-12-01, owner "A")* The row's buttons stay under the every-screen row-action rule — [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): an account has no status steps, so the frequent pair picked here stays on the row. Only the ⋯ goes on a desktop: what it held opens by right-clicking the row (a phone keeps its ⋯, as a bottom sheet). ✅ built by #216.
 
-## operational-and-archived-share-one-filter-panel
+## superseded-operational-and-archived-share-one-filter-panel
+
+> ⛔ **SUPERSEDED** by [any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays) — for the operational half only — the panel and its archived switch stand; *Hanya operasional* goes (owner, 2026-12-04).
 
 > The same message — *"filter operasional dan tampilkan arsip jadikan dalam 1 panel dengan 1 filter trigger sendiri"*.
 
@@ -401,7 +403,7 @@ stateDiagram-v2
 | the view | the same screen at `?view=archived` — title **Arsip Akun**, a subtitle saying they were closed at zero, **Akun Aktif** to go back |
 | on it | the search, the shop and the type tabs (their counts of the archived) · the table, each row offering **Pulihkan** only |
 | not on it | the totals — every archived account holds zero — and the Filter panel |
-| the panel | *Tampilkan yang diarsipkan* left it; it holds *Hanya operasional* alone ([operational-and-archived-share-one-filter-panel](#operational-and-archived-share-one-filter-panel)) |
+| the panel | *Tampilkan yang diarsipkan* left it; it holds *Hanya operasional* alone ([operational-and-archived-share-one-filter-panel](#superseded-operational-and-archived-share-one-filter-panel)) |
 | ⚠ unimplemented | the contract's `include_archived` only ADDS the archived to the active. The view asks for the first 200 with them included, keeps the archived on screen, and counts and pages there — a `derived` pending mark beside the title and the strip at the top say so (`pages/financial-accounts/pending.ts`). The backend is not changed |
 | "tab status" | read as the existing type tabs — the archive has one status, so a status tab would hold one option |
 
@@ -497,7 +499,9 @@ Jenis    ( ◉ Rekening bank )  ( ○ Dompet )  ( ○ Kas )
 | where | Setor / Tarik Modal's direction · New Account's and Tentukan Rekening's type · Tentukan Rekening's *isi data* / *pindahkan* |
 | was | Chakra's `SegmentGroup` — a segmented switch, which reads as a view toggle, not a field to answer |
 
-## operational-asks-before-it-changes
+## superseded-operational-asks-before-it-changes
+
+> ⛔ **SUPERSEDED** by [any-active-account-pays](../../business/financial_account/context_decision.md#any-active-account-pays) — the mark and its confirm go (owner, 2026-12-04).
 
 The same message — *"set operasional kasih confirm dulu"*.
 

@@ -423,7 +423,9 @@ test("regression #183: the warehouse's export of its Packed tab names the status
   await page.getByTestId("warehouse-orders-search").fill(TERM);
   for (const id of ground.packed) await expect(page.getByTestId(`pick-queue-row-${id}`)).toBeVisible({ timeout: 15_000 });
 
-  // The bar's Export, nothing ticked: every row the filters show.
+  // The header's Export, nothing ticked: every row the filters show. A writer's header holds four actions, so on a desktop
+  // Export is behind its ⋯ (hfrada's 642c852c — export-is-a-header-action, a-desktop-header-shows-three-actions).
+  await page.getByTestId("warehouse-orders-actions").click();
   const [download, request] = await Promise.all([
     page.waitForEvent("download", { timeout: 60_000 }),
     page.waitForRequest((req) => req.url().endsWith("/OrderExport")),

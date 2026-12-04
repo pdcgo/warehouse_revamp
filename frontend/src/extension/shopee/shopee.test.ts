@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+
+import { matchChannel } from "./courier";
+import { draftPushOf, lineTitle } from "./draftPush";
+import { isShopeeOrderUrl, panelPageFor, shopeeOrderIdFromUrl } from "./types";
+
+// Made-up values only — this repo is public.
+const channels = [
+  { id: 91n, code: "jne", name: "JNE" },
+  { id: 92n, code: "jnt", name: "J&T" },
+  { id: 93n, code: "sicepat", name: "SiCepat" },
+];
+
+describe("matchChannel", () => {
+  it("maps Shopee's courier text onto our channel by name or code", () => {
+    expect(matchChannel("J&T Express", channels)).toBe(92n);
+    expect(matchChannel("JNE Reguler", channels)).toBe(91n);
+    expect(matchChannel("SiCepat REG", channels)).toBe(93n);
+  });
+
+  it("answers 0n — not matched — for a courier we have no channel for, or no text", () => {
+    expect(matchChannel("SPX Standard", channels)).toBe(0n);
+    expect(matchChannel(undefined, channels)).toBe(0n);
+    expect(matchChannel("  ", channels)).toBe(0n);
+  });
+
+  it("takes the longest match when two channels are found", () => {
+    expect(matchChannel("JNE Trucking", [...channels, { id: 95n, code: "jnetrucking", name: "JNE Trucking" }])).toBe(95n);
+  });
+});
+
+describe("draftPushOf", () => {
+  const target = { teamId: 12n, shopId: 21n, warehouseId: 11n, shipmentChannelId: 92n };
+
+  it("carries the source, the order number and what the page showed", () => {
+    const push = draftPushOf(
+      {
+        orderSn: " 261202SWX0001 ",
+        buyerUsername: "pembeli.contoh",
+        customerName: "Budi Contoh",
+        customerPhone: "0812-0000-0000",
+        address: { line: "Jl. Contoh No. 1", kecamatan: "Kebayoran Baru", provinsi: "DKI Jakarta" },
+        lines: [{ name: "Kaos Polos", variation: "Hitam, L", quantity: 2, unitPrice: 45000 }],
+        platformTotal: 98000,
+        orderedAt: 1796000000,
+        shipBy: 1796200000,
+        courier: "J&T Express",
+      },
+      target,
+    );
+
+    expect(push.source).toBe("san-warehouse-extension");
+    expect(push.externalId).toBe("261202SWX0001");
+    expect(push.teamId).toBe(12n);
+    expect(push.shopId).toBe(21n);
+    expect(push.warehouseId).toBe(11n);
+    expect(push.shipmentChannelId).toBe(92n);
+    expect(push.items).toEqual([{ externalSku: "", externalName: "Kaos Polos — Hitam, L", quantity: 2, unitPrice: 45000 }]);
+    expect(push.address?.kecamatanName).toBe("Kebayoran Baru");
+    expect(push.platformCreatedAtUnix).toBe(1796000000n);
+    expect(push.platformShipmentDeadlineUnix).toBe(1796200000n);
+  });
+
+  it("sends what the page did not show as not seen — never blocking", () => {
+    const push = draftPushOf({ orderSn: "261202SWX0002", lines: [{}] }, { ...target, shipmentChannelId: 0n });
+
+    expect(push.customerPhone).toBe("");
+    expect(push.address).toBeUndefined();
+    expect(push.platformTotal).toBe(0);
+    expect(push.platformCreatedAtUnix).toBe(0n);
+    expect(push.items).toEqual([{ externalSku: "", externalName: "", quantity: 0, unitPrice: 0 }]);
+    expect(push.shipmentChannelId).toBe(0n);
+  });
+
+  it("writes a line's variation after its title", () => {
+    expect(lineTitle({ name: "Tas", variation: "Cokelat" })).toBe("Tas — Cokelat");
+    expect(lineTitle({ name: "Tas" })).toBe("Tas");
+    expect(lineTitle({ variation: "Cokelat" })).toBe("Cokelat");
+  });
+});
+
+describe("the Shopee order page", () => {
+  it("is recognised by its Seller Centre address", () => {
+    expect(isShopeeOrderUrl("https://seller.shopee.co.id/portal/sale/order/123456789")).toBe(true);
+    expect(isShopeeOrderUrl("https://seller.shopee.co.id/portal/sale/order")).toBe(false);
+    expect(isShopeeOrderUrl("https://shopee.co.id/product/1/2")).toBe(false);
+    expect(isShopeeOrderUrl(undefined)).toBe(false);
+    expect(panelPageFor("https://example.test/")).toEqual({ kind: "other" });
+  });
+
+  it("gives its id — the URL's digits, exact — also with a query string, a further path or a hash", () => {
+    expect(shopeeOrderIdFromUrl("https://seller.shopee.co.id/portal/sale/order/123456789")).toBe("123456789");
+    expect(shopeeOrderIdFromUrl("https://seller.shopee.co.id/portal/sale/order/123456789?type=all&tab=1")).toBe("123456789");
+    expect(shopeeOrderIdFromUrl("https://seller.shopee.co.id/portal/sale/order/123456789/detail")).toBe("123456789");
+    expect(shopeeOrderIdFromUrl("https://seller.shopee.co.id/portal/sale/order/123456789#top")).toBe("123456789");
+    // Never parsed as a number: a leading zero and a 20-digit id come back as they are.
+    expect(shopeeOrderIdFromUrl("https://seller.shopee.co.id/portal/sale/order/00012345678901234567")).toBe("00012345678901234567");
+  });
+
+  it("gives no id for any other address", () => {
+    expect(shopeeOrderIdFromUrl("https://seller.shopee.co.id/portal/product/123456789")).toBeUndefined();
+    expect(shopeeOrderIdFromUrl("https://seller.shopee.co.id/portal/sale/order/")).toBeUndefined();
+    expect(shopeeOrderIdFromUrl("https://seller.shopee.co.id/portal/sale/order/12345abc")).toBeUndefined();
+    expect(shopeeOrderIdFromUrl("http://seller.shopee.co.id/portal/sale/order/123456789")).toBeUndefined();
+    expect(shopeeOrderIdFromUrl("https://seller.shopee.co.id.evil.test/portal/sale/order/123456789")).toBeUndefined();
+    expect(shopeeOrderIdFromUrl("https://shopee.co.id/portal/sale/order/123456789")).toBeUndefined();
+    expect(shopeeOrderIdFromUrl("")).toBeUndefined();
+    expect(shopeeOrderIdFromUrl(undefined)).toBeUndefined();
+    expect(isShopeeOrderUrl("https://seller.shopee.co.id/portal/sale/order/12345abc")).toBe(false);
+  });
+});

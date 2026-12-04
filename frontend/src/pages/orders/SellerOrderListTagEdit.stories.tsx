@@ -6,7 +6,7 @@ import { DESKTOP, NEXT_TAG_ID, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } fro
 import { asAdminTeam, asPlatformOnly } from "../../../.storybook/sessionScenario";
 import { callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { orderClient } from "../../api/clients";
-import { openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OrderDetailPage } from "../order-detail";
 import { OrdersPage } from "./index";
@@ -415,5 +415,17 @@ export const PhoneSheet: Story = {
     await userEvent.click(within(sheet).getByTestId("order-list-tag-done-102"));
     await waitFor(() => expect(screen.queryByTestId("order-list-tag-popup-102")).toBeNull());
     await expect(canvas.queryByTestId("order-detail-back")).toBeNull();
+  },
+};
+
+/**
+ * A ROW-MENU CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ TOO — every time (#240): pending 101's ⋯ → Cancel (its confirm),
+ * then Esc, three times over with the pointer left where the item was; the focus is back on the ⋯ each time.
+ */
+export const CancelsConfirmGivesTheFocusBack: Story = {
+  name: "Desktop — Cancel's confirm gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("order-row-101"), "order-menu-101", "order-cancel-101");
   },
 };

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { account } from "../../../../.storybook/financialAccountFixtures";
-import { openRowMenu, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowMenu, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
 import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, UNKNOWN, loaded } from "./kit";
 
 // ACCOUNTS — the row's actions on the shared row menu (#216): the every-screen rule
@@ -40,7 +40,8 @@ async function expectTheHintAfterItsLabel(item: HTMLElement, hint: HTMLElement, 
 
 /**
  * AN ACTIVE ROW — [Transfer] [Match Balance] then its ⋯; the ⋯ holds the rest, in order, under the account's name:
- * Capital, Edit, Mark Operational, a rule, Archive — greyed, red, *only at zero* after it while BCA Gaji holds 600.000.
+ * Capital, Edit, a rule, Archive — greyed, red, *only at zero* after it while BCA Gaji holds 600.000. No Mark / Unmark
+ * Operational (any-active-account-pays).
  * Neither Transfer nor Match Balance is in the ⋯. Archive picked while greyed does nothing; nothing opened the account.
  */
 export const AnActiveRowKeepsItsPairAndTheDotsHoldTheRest: Story = {
@@ -66,7 +67,6 @@ export const AnActiveRowKeepsItsPairAndTheDotsHoldTheRest: Story = {
       `account-row-menu-${id}-title`,
       `account-capital-${id}`,
       `account-edit-${id}`,
-      `account-mark-operational-${id}`,
       `account-row-menu-${id}-rule`,
       `account-archive-${id}`,
       `account-archive-${id}-hint`,
@@ -91,8 +91,9 @@ export const AnActiveRowKeepsItsPairAndTheDotsHoldTheRest: Story = {
 };
 
 /**
- * AN OPERATIONAL ROW reads *Unmark Operational* in its ⋯ — and a picked item opens its dialog beside the row: Edit opens
- * the account's form; a click inside it, and closing it, never open the account.
+ * A ROW THE FIXTURES STILL CARRY AS MARKED reads no *Unmark Operational* in its ⋯ — the same items as any other row —
+ * and a picked item opens its dialog beside the row: Edit opens the account's form; a click inside it, and closing it,
+ * never open the account.
  */
 export const AnItemOpensItsDialogNotTheAccount: Story = {
   name: "An item — its dialog, never the account",
@@ -106,7 +107,6 @@ export const AnItemOpensItsDialogNotTheAccount: Story = {
       `account-row-menu-${id}-title`,
       `account-capital-${id}`,
       `account-edit-${id}`,
-      `account-unmark-operational-${id}`,
       `account-row-menu-${id}-rule`,
       `account-archive-${id}`,
       `account-archive-${id}-hint`,
@@ -218,7 +218,6 @@ export const OnAPhoneTheSheetHoldsEveryAction: Story = {
       `account-reconcile-${id}`,
       `account-capital-${id}`,
       `account-edit-${id}`,
-      `account-mark-operational-${id}`,
       `account-row-menu-${id}-rule`,
       `account-archive-${id}`,
       `account-archive-${id}-hint`,
@@ -258,5 +257,18 @@ export const OnAPhoneALainnyaSheet: Story = {
     ]);
     await expect(within(sheet).getByTestId(`account-transfer-${id}`)).toHaveTextContent("Transfer Out");
     await expect(canvas.queryByTestId("at-account-detail")).toBeNull();
+  },
+};
+
+/**
+ * EDIT'S DIALOG GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): BCA Operasional's ⋯ → Edit, then Esc, three times
+ * over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page.
+ */
+export const EditGivesTheFocusBack: Story = {
+  name: "Desktop — Edit's dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const id = BCA_OPS.id;
+    await dialogGivesTheFocusBack(canvas.getByTestId(`account-row-${id}`), `account-row-menu-${id}`, `account-edit-${id}`);
   },
 };

@@ -14,10 +14,10 @@ import (
 
 var errUnknownOperational = connect.NewError(connect.CodeInvalidArgument, errors.New("an unknown account cannot pay for operations"))
 
-// FinancialAccountOperationalSet marks or unmarks an account as one that pays for operations —
-// `operational_accounts` (operational-accounts-pay-for-operations); a restock's Paid from picks among the
-// marked ones. Marking is refused on an archived account and on an unknown one; unmarking never is. Both are
-// idempotent — marking a marked account changes nothing.
+// FinancialAccountOperationalSet marks or unmarks an account in `operational_accounts`. Nothing asks the mark since
+// any-active-account-pays — every active account of the team pays, and no screen calls this; it stays only so the
+// tester's fixtures keep running, and goes in backlog #248. Marking is refused on an archived account and on an unknown
+// one; unmarking never is. Both are idempotent — marking a marked account changes nothing.
 func (s *Service) FinancialAccountOperationalSet(
 	ctx context.Context,
 	req *connect.Request[financial_accountv1.FinancialAccountOperationalSetRequest],

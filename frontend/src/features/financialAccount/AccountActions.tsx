@@ -6,8 +6,6 @@ import {
   ArchiveRestore,
   ArrowLeftRight,
   Archive,
-  BadgeCheck,
-  BadgeMinus,
   HandCoins,
   MoreHorizontal,
   Pencil,
@@ -27,10 +25,10 @@ import { CapitalDialog } from "./CapitalDialog";
 import { IdentifyDialog } from "./IdentifyDialog";
 import { ReconcileDialog } from "./ReconcileDialog";
 import { TransferDialog } from "./TransferDialog";
-import { useArchiveAccount, useOperationalSet, useRestoreAccount } from "./queries";
+import { useArchiveAccount, useRestoreAccount } from "./queries";
 import { isUnknown } from "./vocab";
 
-type DialogName = "edit" | "transfer" | "capital" | "reconcile" | "identify" | "archive" | "operational";
+type DialogName = "edit" | "transfer" | "capital" | "reconcile" | "identify" | "archive";
 
 // What can be DONE to one account, and the dialogs that do it — shared by the accounts list (a row, a phone block) and
 // the account's page. The account's page draws `AccountActions`; the list draws the same acts through the shared row
@@ -39,7 +37,7 @@ type DialogName = "edit" | "transfer" | "capital" | "reconcile" | "identify" | "
 // WITH `buttons` THE TWO MOST USED ARE ON THE ROW (owner, `transfer-and-reconcile-sit-on-the-row`) and the menu
 // holds only the rest — never both, so a menu item is never a second copy of the button beside it:
 //
-//   active     [Transfer] [Rekonsiliasi]           ⋯ Capital · Edit · Mark / Unmark operational · Archive
+//   active     [Transfer] [Rekonsiliasi]           ⋯ Capital · Edit · Archive
 //   unknown    [Transfer out]                       ⋯ Set account · Archive  (`the-unknown-row-warns-and-sets-from-the-menu`)
 //   archived   [Restore]                            — no menu, nothing else to do
 //
@@ -49,9 +47,10 @@ type DialogName = "edit" | "transfer" | "capital" | "reconcile" | "identify" | "
 // What each state offers:
 //
 //   archived   Restore — nothing moves in an archived account by hand
-//   unknown    Which account is this? · Transfer out · Archive — no reconcile (no statement to read),
-//              never operational (a-shop-with-no-account-gets-an-unknown-one, my spec)
-//   active     Transfer · Reconcile · Capital · Edit · Mark / Unmark operational · Archive
+//   unknown    Which account is this? · Transfer out · Archive — no reconcile (no statement to read)
+//   active     Transfer · Reconcile · Capital · Edit · Archive
+//
+// No mark / unmark operational: any active account pays (any-active-account-pays), so nothing marks one.
 //
 // Transfer and Capital need `canTransfer` as well: the warehouse Admin keeps the accounts and reconciles them, and
 // leaves moving money to the Owner (the-warehouse-admin-equals-the-owner-except-money).
@@ -133,9 +132,6 @@ export function AccountActions({
                     {!buttons && item("reconcile", Scale, t("financialAccounts.actions.reconcile"), () => setDialog("reconcile"))}
                     {canTransfer && item("capital", HandCoins, t("financialAccounts.actions.capital"), () => setDialog("capital"))}
                     {item("edit", Pencil, t("financialAccounts.actions.edit"), () => setDialog("edit"))}
-                    {account.operational
-                      ? item("unmark-operational", BadgeMinus, t("financialAccounts.actions.unmarkOperational"), () => setDialog("operational"))
-                      : item("mark-operational", BadgeCheck, t("financialAccounts.actions.markOperational"), () => setDialog("operational"))}
                     {archiveItem}
                   </>
                 )}
@@ -167,7 +163,6 @@ function useAccountActs({
 
   const archive = useArchiveAccount();
   const restore = useRestoreAccount();
-  const operational = useOperationalSet();
 
   const archived = account.status === FinancialAccountStatus.ARCHIVED;
   const unknown = isUnknown(account);
@@ -192,24 +187,6 @@ function useAccountActs({
     );
   }
 
-  // IT ASKS FIRST (owner, `operational-asks-before-it-changes`) — marking changes what a restock's and an
-  // expense's Paid from offers, for everybody on the team; the dialog says which way it goes.
-  async function doOperational() {
-    const next = !account.operational;
-    try {
-      await operational.mutateAsync({ teamId, accountId: account.id, operational: next });
-      toaster.create({
-        type: "success",
-        title: t(next ? "financialAccounts.toast.markedOperational" : "financialAccounts.toast.unmarkedOperational", {
-          name: account.name,
-        }),
-      });
-    } catch (err) {
-      // Toasted, not rethrown — ConfirmDialog awaits this with no catch of its own.
-      fail(err);
-    }
-  }
-
   async function doArchive() {
     try {
       await archive.mutateAsync({ teamId, accountId: account.id });
@@ -228,21 +205,6 @@ function useAccountActs({
       {dialog === "reconcile" && <ReconcileDialog teamId={teamId} account={account} balance={balance} open onOpenChange={close} />}
       {dialog === "identify" && (
         <IdentifyDialog teamId={teamId} account={account} balance={balance} shopNames={shopNames} open onOpenChange={close} />
-      )}
-      {dialog === "operational" && (
-        <ConfirmDialog
-          open
-          onOpenChange={close}
-          title={t(account.operational ? "financialAccounts.operationalDialog.unmarkTitle" : "financialAccounts.operationalDialog.markTitle", {
-            name: account.name,
-          })}
-          message={t(
-            account.operational ? "financialAccounts.operationalDialog.unmarkMessage" : "financialAccounts.operationalDialog.markMessage",
-            { name: account.name },
-          )}
-          confirmLabel={t(account.operational ? "financialAccounts.actions.unmarkOperational" : "financialAccounts.actions.markOperational")}
-          onConfirm={doOperational}
-        />
       )}
       {dialog === "archive" && (
         <ConfirmDialog
@@ -307,7 +269,7 @@ function RowButtons({ acts, canTransfer }: { acts: AccountActs; canTransfer: boo
 // which has no status steps: the frequent pair stays on the row (`transfer-and-reconcile-sit-on-the-row`), never also
 // in the menu, and the row's ⋯ (`RowMenuDots`, a dropdown under it) holds the rest:
 //
-//   active     [Transfer] [Cocokkan Saldo] ⋯   Setor / Tarik Modal · Ubah · Tandai / Hapus Tanda Operasional ─ Arsipkan
+//   active     [Transfer] [Cocokkan Saldo] ⋯   Setor / Tarik Modal · Ubah ─ Arsipkan
 //   Lainnya    [Transfer Keluar]           ⋯   Tentukan Rekening ─ Arsipkan
 //   archived   [Pulihkan]                      no ⋯ — nothing else to do
 //
@@ -316,7 +278,7 @@ function RowButtons({ acts, canTransfer }: { acts: AccountActs; canTransfer: boo
 // it did before (a-phone-reads-an-account-as-a-block). A right-click on the row opens nothing of ours.
 
 /** The list's menu items in order — with `buttons`, what the row's buttons hold is left out (never twice). */
-function accountRowItems(acts: AccountActs, account: FinancialAccount, canTransfer: boolean, buttons: boolean): RowMenuItem[] {
+function accountRowItems(acts: AccountActs, canTransfer: boolean, buttons: boolean): RowMenuItem[] {
   const { t, id, archived, unknown, atZero, setDialog, doRestore } = acts;
   const of = (value: string, icon: ElementType, label: string, onSelect: () => void, extra: Partial<RowMenuItem> = {}): RowMenuItem => ({
     id: value,
@@ -345,9 +307,6 @@ function accountRowItems(acts: AccountActs, account: FinancialAccount, canTransf
         !buttons && of("reconcile", Scale, t("financialAccounts.actions.reconcile"), () => setDialog("reconcile")),
         canTransfer && of("capital", HandCoins, t("financialAccounts.actions.capital"), () => setDialog("capital")),
         of("edit", Pencil, t("financialAccounts.actions.edit"), () => setDialog("edit")),
-        account.operational
-          ? of("unmark-operational", BadgeMinus, t("financialAccounts.actions.unmarkOperational"), () => setDialog("operational"))
-          : of("mark-operational", BadgeCheck, t("financialAccounts.actions.markOperational"), () => setDialog("operational")),
         archive,
       ];
 
@@ -383,7 +342,7 @@ export function AccountRowMenu({
   children: (actions: ReactNode) => ReactElement;
 }) {
   const acts = useAccountActs({ teamId, account, balance, shopNames });
-  const items = accountRowItems(acts, account, canTransfer, true);
+  const items = accountRowItems(acts, canTransfer, true);
 
   return (
     <>
@@ -404,7 +363,7 @@ export function AccountRowMenu({
 /** A PHONE BLOCK's ⋯ (`account-actions-<id>`, as before): every action, as a bottom sheet (`account-row-menu-<id>`). */
 export function AccountRowDots({ teamId, account, balance, shopNames = [], canTransfer }: RowProps) {
   const acts = useAccountActs({ teamId, account, balance, shopNames });
-  const items = accountRowItems(acts, account, canTransfer, false);
+  const items = accountRowItems(acts, canTransfer, false);
 
   return (
     <>
