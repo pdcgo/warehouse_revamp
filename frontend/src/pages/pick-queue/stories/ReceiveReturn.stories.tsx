@@ -40,6 +40,52 @@ async function openReceive(canvasElement: HTMLElement) {
 }
 
 /**
+ * BEFORE THE FIRST SCAN IT IS NOT EMPTY (owner: *"terima return kasih sedikit keterangan atau ornamen saat belum ada
+ * ordernya biar tidak terlalu sepi"*, receive-a-return-says-what-a-scan-finds) — the pulsing scan icon and its words, then
+ * what a scan can find, each with what follows; both give way to the results once something is searched.
+ */
+export const BeforeTheFirstScan: Story = {
+  name: "Before the first scan",
+  beforeEach: withOrdersInReturn(RETURNED.id),
+  play: async ({ canvasElement }) => {
+    const input = await openReceive(canvasElement);
+
+    const hint = screen.getByTestId("receive-return-scan-hint");
+    await expect(hint).toHaveAttribute("data-size", "stage");
+    await expect(hint).toHaveTextContent("Scan the label of a parcel that came back");
+    await expect(screen.getByTestId("receive-return-scan-hint-pulse")).toBeInTheDocument();
+    await expect(screen.getByTestId("receive-return-finds-return")).toHaveTextContent("In return — Accept Return");
+    await expect(screen.getByTestId("receive-return-finds-force")).toHaveTextContent("Force Return first, then Accept Return");
+    await expect(screen.getByTestId("receive-return-finds-never")).toHaveTextContent("Never left, cancelled or lost");
+    // Under the field, not over it — the field stays the first thing.
+    await expect(hint.getBoundingClientRect().top).toBeGreaterThan(input.getBoundingClientRect().bottom);
+
+    await scan(input, RETURNED.receiptCode);
+    await screen.findByTestId("receive-return-row-110");
+    await expect(screen.queryByTestId("receive-return-start")).toBeNull();
+  },
+};
+
+/**
+ * THE SCANNER IS HEARD WITHOUT THE FIELD — a burst and Enter with nothing focused searches, as in the other two scan
+ * dialogs (receive-a-return-says-what-a-scan-finds): the pulsing icon says so.
+ */
+export const AScanNeedsNoField: Story = {
+  name: "A scan needs no field",
+  beforeEach: withOrdersInReturn(RETURNED.id),
+  play: async ({ canvasElement }) => {
+    const input = await openReceive(canvasElement);
+    input.blur();
+    await expect(input).not.toHaveFocus();
+
+    await userEvent.keyboard(`${RETURNED.receiptCode}{Enter}`);
+    await screen.findByTestId("receive-return-row-110");
+    await expect(screen.getByTestId("receive-return-results")).toHaveTextContent(RETURNED.receiptCode);
+    await expect(input).toHaveValue("");
+  },
+};
+
+/**
  * ALREADY IN RETURN — customer service claimed it first. The scanned tracking number finds it, with its shop and customer,
  * and — Kenanga returning to this warehouse — its one step is Accept Return, which opens the accept page.
  */

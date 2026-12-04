@@ -56,9 +56,10 @@ export const AMonitorSeesNoWrites: Story = {
     await expect(canvas.queryByTestId("pick-queue-bulk-handover")).toBeNull();
     await expect(canvas.getByTestId("pick-queue-bulk-export")).toBeEnabled();
 
-    // A to-confirm row: no Konfirmasi button, and its menu has no Move to Confirmed — only what reads.
+    // A to-confirm row: its button, if any, is Cetak Resi — a read — and its menu has no Move to Confirmed, only what reads.
     const order = NEW_HERE[0]!;
-    await expect(canvas.queryByTestId(`pick-queue-step-${order.id}`)).toBeNull();
+    const step = canvas.queryByTestId(`pick-queue-step-${order.id}`);
+    if (step) await expect(step.querySelector("svg.lucide-printer")).not.toBeNull();
     await openMenuOf(canvasElement, order.id);
     await waitFor(() => expect(screen.getByTestId(`pick-queue-print-${order.id}`)).toBeVisible());
     await expect(screen.queryByTestId(`pick-queue-move-${order.id}-confirm`)).toBeNull();

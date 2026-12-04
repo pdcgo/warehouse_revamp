@@ -68,8 +68,9 @@ export const TheCardInstructsUntilATick: Story = {
     // The list under the card does not move when the first row is ticked.
     await expect(Math.round(card.getBoundingClientRect().height)).toBe(heightBefore);
 
+    // A tick does not narrow it — Export takes every row the filters hold (export-takes-every-row-the-filter-holds).
     exportLine = await exportInTheMenu(canvasElement);
-    await expect(exportLine).toHaveTextContent("Export 1");
+    await expect(exportLine).toHaveTextContent(/^Export All$/);
     await closeTheMenu();
 
     await userEvent.click(canvas.getByTestId("pick-queue-bulk-clear"));
@@ -231,10 +232,11 @@ export const ABulkMoveBackListsItsOrders: Story = {
 };
 
 /**
- * EXPORT TAKES THE SELECTION WHEN THERE IS ONE (the-bulk-actions-are-always-on-screen) — from the header's actions now
- * (export-is-a-header-action), in the warehouse's columns, only the ticked order.
+ * EXPORT TAKES EVERY ROW THE FILTER HOLDS, A TICK OR NOT (owner: *"export itu semuanya sesuai filter"*,
+ * export-takes-every-row-the-filter-holds) — from the header's actions (export-is-a-header-action), in the warehouse's
+ * columns: no order ids sent, the tab's whole list written.
  */
-export const ExportTakesTheTickedRows: Story = {
+export const ExportTakesEveryRowTheFilterHolds: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const order = NEW_HERE[0]!;
@@ -247,7 +249,8 @@ export const ExportTakesTheTickedRows: Story = {
 
     const asked = orderExportScenario.last!;
     await expect(asked.view).toBe(OrderExportView.WAREHOUSE);
-    await expect(asked.orderIds).toEqual([order.id]);
+    await expect(asked.orderIds).toEqual([]);
+    await expect(asked.rows).toBe(NEW_HERE.length);
   },
 };
 

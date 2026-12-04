@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { ArrowRight, ClipboardList, PackageSearch, Printer, Tag } from "lucide-react";
+import { ClipboardList, PackageSearch, Printer, Tag } from "lucide-react";
 
 
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
@@ -10,16 +10,19 @@ import type { WarehouseStep } from "../steps";
 import { STEP_MOVES, isBack, moveIcon, stepLabelKey, stepOfStatus } from "../steps";
 
 // ONE ORDER'S ACTIONS ON THE LIST (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208):
-// at most ONE button at the row's right end — the crew's next step for the order's step, a short label with the full
-// name in its tooltip — and every action in the row's ⋯ menu (a phone block's ⋯ sheet), the button's too:
+// at most ONE button at the row's right end — the MAIN action of the order's step (owner: *"di dekstop 1 action yang
+// muncul di sebelah ellipsis adalah action utama untuk statusnya"*, the-rows-button-is-its-steps-main-action), a short
+// label with the full name in its tooltip — and every action in the row's ⋯ menu (a phone block's ⋯ sheet):
 //
 //   step              the button      the menu
-//   Perlu konfirmasi  Konfirmasi      Pindah ke Dikonfirmasi · Cetak Resi
-//   Dikonfirmasi      Cetak Resi      Cetak Resi · ── · Kembalikan ke Perlu konfirmasi (red)
+//   Perlu konfirmasi  Cetak Resi      Pindah ke Dikemas · Cetak Resi · …
 //                     (none without a label file — the menu's Tidak Ada File Resi is greyed)
-//   Dikemas           Serah Kurir     Pindah ke Sudah diserahkan · Cari Paket · Cetak Resi · ── · Kembalikan ke …
+//   Dikemas           Ambil           Cetak Resi · … · Ambil Pesanan · ── · Kembalikan ke Perlu konfirmasi (red)
+//   Selesai dikemas   Serahkan        Pindah ke Sudah diserahkan · Cari Paket · Cetak Resi · … · ── · Kembalikan ke …
 //   Sudah diserahkan  —               Cari Paket · Cetak Resi
 //   Retur             —               Cetak Resi
+//
+// Printing is a read, so a monitor keeps Cetak Resi; Ambil and Serahkan are the crew's (`canMove`).
 //
 // Every menu ends its non-risky items with Ambil Pesanan (ambil-pesanan-opens-the-pick-page: the one pick page with
 // this order) — the row's click opens the order's own page (the-warehouse-order-has-its-own-page,
@@ -45,11 +48,11 @@ export interface OrderRowActs {
   onOpen?: () => void;
 }
 
-/** The button's act for the order's step — the crew's next one; printing needs the label file. */
-function stepOf(order: Order, acts: OrderRowActs): "confirm" | "print" | "handover" | undefined {
+/** The button's act — the order's step's main action (the-rows-button-is-its-steps-main-action); printing needs the file. */
+function stepOf(order: Order, acts: OrderRowActs): "print" | "pick" | "handover" | undefined {
   const from = stepOfStatus(order.status);
-  if (from === "toConfirm" && acts.canMove) return "confirm";
-  if (from === "confirm" && Boolean(order.receipt?.documentId)) return "print";
+  if (from === "toConfirm" && Boolean(order.receipt?.documentId)) return "print";
+  if (from === "confirm" && acts.canMove && acts.onOpen) return "pick";
   if (from === "packed" && acts.canMove) return "handover";
 
   return undefined;
@@ -103,13 +106,13 @@ export function orderRowActs(
   const kind = stepOf(order, acts);
   const testId = `pick-queue-step-${id}`;
   const step =
-    kind === "confirm" ? (
+    kind === "pick" ? (
       <RowStepButton
-        icon={ArrowRight}
-        label={t("warehouseOrders.row.confirmShort")}
-        fullLabel={moveLabel("confirm")}
+        icon={ClipboardList}
+        label={t("warehouseOrders.row.pickShort")}
+        fullLabel={t("warehouseOrders.row.open")}
         testId={testId}
-        onClick={() => acts.onMove("confirm")}
+        onClick={() => acts.onOpen?.()}
       />
     ) : kind === "print" ? (
       <RowStepButton

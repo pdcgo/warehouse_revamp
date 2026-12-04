@@ -214,7 +214,11 @@ export function HandoverScanDialog({
                     placeholder={t("warehouseOrders.scan.manualPlaceholder")}
                   />
                 </Field.Root>
-                <ScanHint size="stage" text={t("warehouseOrders.handover.scanHint")} testId="handover-scan-hint" />
+                {/* Only while nothing is scanned — once the list has a row, the list is the screen (owner: *"hilangkan kalau
+                    udah ada listnya, muncul hanya jika belum ada input"*, the-scan-icon-shows-only-before-a-list). */}
+                {entries.length === 0 && (
+                  <ScanHint size="stage" text={t("warehouseOrders.handover.scanHint")} testId="handover-scan-hint" />
+                )}
 
                 <CourierCounts parcels={parcels} />
 

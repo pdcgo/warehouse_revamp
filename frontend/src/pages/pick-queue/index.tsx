@@ -18,7 +18,7 @@ import {
   Text,
   useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowRight, ClipboardList, Download, PackageOpen, PackageSearch, Printer, ScanBarcode, ScanLine, SearchX, SquareCheck, X, Zap } from "lucide-react";
+import { ArrowRight, ClipboardList, Download, PackageOpen, PackageSearch, Printer, ScanBarcode, ScanLine, ScanSearch, SearchX, SquareCheck, X, Zap } from "lucide-react";
 import { Menu, Portal } from "@chakra-ui/react";
 
 import { rpcError } from "../../api/clients";
@@ -28,6 +28,7 @@ import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { HeaderActions } from "../../components/chrome/HeaderActions";
+import { PileSearchDialog } from "./components/PileSearchDialog";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { type AppliedFilter, FilterBar, FilterField, FilterMore, FilterSearch } from "../../components/chrome/FilterBar";
@@ -45,7 +46,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ALL_DATES, DateRangePicker, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
 import { CopyText } from "../../components/chrome/CopyText";
 import { OrderCourierBadge } from "../../features/orders/OrderCourierBadge";
-import { MarketplaceBadge } from "../../components/badges/MarketplaceBadge";
+
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { pickPath } from "../../features/picking/bulkPick";
 import { fromHere } from "../../lib/cameFrom";
@@ -59,6 +60,7 @@ import {
   AwbCell,
   DateAgoCell,
   DeadlineCell,
+  Nothing,
   PersonTeamCell,
   ShopRefCell,
 } from "../../features/orders/OrderRowCells";
@@ -66,7 +68,7 @@ import { deadlineUrgency, hoursFromNow, orderDeadline, orderPlatformDate } from 
 import { useTypists } from "../../features/orders/typists";
 import { ActorName, RootTeamBadge } from "../../components/entity/ActorName";
 import { NO_SHOPS, useShopsByIds, type ShopNames } from "../../features/shops/queries";
-import { useIsMobile } from "../../layouts/shell";
+import { useIsMobile, useIsWide } from "../../layouts/shell";
 import { formatUnixDateTimeShort, formatUnixRelative } from "../../lib/datetime";
 import { useDebounced } from "../../lib/useDebounced";
 import { boolCodec, dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
@@ -147,6 +149,8 @@ export function PickQueuePage() {
   const location = useLocation();
   const { t } = useTranslation();
   const mobile = useIsMobile();
+  // A row's step button only from 1440 wide (a-rows-button-shows-only-from-1440) — below, its ⋯ alone.
+  const wide = useIsWide();
 
   // THE STEP TAB AND THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — a refresh, or Back from an
   // order, opens the same narrowed list. The selection, the page and the dialogs do not.
@@ -179,6 +183,8 @@ export function PickQueuePage() {
   // SCAN LABEL (scan-label-opens-the-pick-page) and RECEIVE A RETURN (a-return-is-received-by-search-then-forced).
   const [scanLabelOpen, setScanLabelOpen] = useState(false);
   const [receiving, setReceiving] = useState(false);
+  // CARI DI TUMPUKAN (find-in-the-pile-is-a-list-of-resi) — a list of resi found by scanning the pile; nothing asked.
+  const [pileOpen, setPileOpen] = useState(false);
   // Orders on their way back to the queue — the one move that asks for a reason first.
   const [goingBack, setGoingBack] = useState<Order[] | null>(null);
   // A FORWARD MOVE WAITING ON ITS CONFIRM (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
@@ -341,9 +347,10 @@ export function PickQueuePage() {
   const pickable = tickedStatuses.filter((status) => status === OrderStatus.PROCESSED).length;
 
   const exporter = useOrderExport();
-  // EXPORT — IN THE HEADER'S ACTIONS (owner: *"export masuk action di atas"*, export-is-a-header-action): the ticked rows
-  // when there are any, else every row the filters show (the-bulk-actions-are-always-on-screen); never off. It reads, so a
-  // monitor has it too. Its test id is the one it had on the bar — the tester's specs reach for it by that name.
+  // EXPORT — IN THE HEADER'S ACTIONS (owner: *"export masuk action di atas"*, export-is-a-header-action): EVERY row the
+  // filters and the tab hold, the ticks never narrowing it (owner: *"export itu semuanya sesuai filter"*,
+  // export-takes-every-row-the-filter-holds); never off. It reads, so a monitor has it too. Its test id is the one it had
+  // on the bar — the tester's specs reach for it by that name.
   const exportLabel = exporter.progress
     ? t("orders.export.running", { done: exporter.progress.done, total: exporter.progress.total })
     : undefined;
@@ -354,13 +361,9 @@ export function PickQueuePage() {
       filters,
       status,
       view: OrderExportView.WAREHOUSE,
-      orderIds: selectedOrders.map((order) => order.id),
       statuses,
     });
-  const exportWords =
-    selectedOrders.length > 0
-      ? t("warehouseOrders.bulk.exportSelected", { count: selectedOrders.length })
-      : t("warehouseOrders.bulk.exportAll");
+  const exportWords = t("warehouseOrders.bulk.exportAll");
   const allOnPageSelected = orders.length > 0 && orders.every((order) => selected.has(String(order.id)));
 
   function toggle(id: bigint) {
@@ -470,13 +473,13 @@ export function PickQueuePage() {
     );
   }
 
-  // A phone's block: the step button, then the ⋯ opening the same menu as a bottom sheet.
+  // A phone's block: the ⋯ opening the row's menu as a bottom sheet — no step button, a phone being under 1440
+  // (a-rows-button-shows-only-from-1440).
   function blockActions(order: Order): ReactNode {
     const acts = rowActs(order);
 
     return (
       <Flex align="center" gap="1">
-        {acts.step}
         <RowMenuButton
           title={acts.title}
           items={acts.items}
@@ -582,6 +585,14 @@ export function PickQueuePage() {
               primary: true,
               testId: "pick-queue-receive",
               onClick: () => setReceiving(true),
+            },
+            // CARI DI TUMPUKAN (find-in-the-pile-is-a-list-of-resi) — behind ⋯ on a desktop, after Terima Retur.
+            mayWrite && {
+              id: "pile",
+              label: t("warehouseOrders.pile.title"),
+              icon: ScanSearch,
+              testId: "warehouse-orders-pile",
+              onClick: () => setPileOpen(true),
             },
           ]}
         />
@@ -817,6 +828,11 @@ export function PickQueuePage() {
                               <Checkbox.Control />
                             </Checkbox.Root>
                           </Table.ColumnHeader>
+                          {/* The order's own number, right of its box (owner: *"#id ada di kanan checkbox"*,
+                              the-order-id-is-right-of-the-box). */}
+                          <Table.ColumnHeader ps="0" w="1">
+                            {t("warehouseOrders.col.id")}
+                          </Table.ColumnHeader>
                           <Table.ColumnHeader>
                             <Flex align="center" gap="1">
                               {t("warehouseOrders.col.createdBy")}
@@ -834,7 +850,7 @@ export function PickQueuePage() {
                           </Table.ColumnHeader>
                           <Table.ColumnHeader textAlign="end">
                             <Flex align="center" gap="1" justify="flex-end">
-                              {t("orders.qty")}
+                              {t("warehouseOrders.col.items")}
                             </Flex>
                           </Table.ColumnHeader>
                           <Table.ColumnHeader>{t("picking.table.status")}</Table.ColumnHeader>
@@ -853,6 +869,7 @@ export function PickQueuePage() {
                         {orders.map((order) => {
                           const facts = rowFacts(order, shopNames);
                           const acts = rowActs(order);
+                          const tags = tagsOfOrder(order);
 
                           return (
                             <RowMenu key={String(order.id)} title={acts.title} items={acts.items} testId={`pick-queue-row-menu-${order.id}`}>
@@ -865,6 +882,9 @@ export function PickQueuePage() {
                             >
                               <Table.Cell onClick={(e) => e.stopPropagation()}>
                                 <SelectBox id={order.id} checked={selected.has(String(order.id))} onToggle={() => toggle(order.id)} />
+                              </Table.Cell>
+                              <Table.Cell ps="0" whiteSpace="nowrap" fontVariantNumeric="tabular-nums" data-testid={`pick-queue-id-${order.id}`}>
+                                #{String(order.id)}
                               </Table.Cell>
                               <Table.Cell>
                                 <PersonTeamCell
@@ -890,8 +910,14 @@ export function PickQueuePage() {
                                   }
                                 />
                               </Table.Cell>
+                              {/* No tag says so, as every empty cell of the table (owner: *"tag terlalu kosong kalau tidak
+                                  ada"*, no-tag-is-a-dash). */}
                               <Table.Cell px="1" data-testid={`order-tags-cell-${order.id}`}>
-                                <RestockTagChips tags={tagsOfOrder(order)} narrow testId={`order-tags-${order.id}`} />
+                                {tags.length === 0 ? (
+                                  <Nothing testId={`order-tags-${order.id}-none`} />
+                                ) : (
+                                  <RestockTagChips tags={tags} narrow testId={`order-tags-${order.id}`} />
+                                )}
                               </Table.Cell>
                               <Table.Cell>
                                 <DateAgoCell unix={order.createdAtUnix} testId={`pick-queue-created-${order.id}`} />
@@ -903,12 +929,13 @@ export function PickQueuePage() {
                                   under={facts.deadline !== undefined ? <DeadlineCell unix={facts.deadline} /> : undefined}
                                 />
                               </Table.Cell>
-                              {/* The row's one step, then the ⋯ opening every action (a right-click opens nothing of ours);
-                                  both stop their own click. On ONE line (#231): the cell never wraps, so at 1440 beside the
-                                  sidebar, in Indonesian, the ⋯ never drops under the button (the table scrolls in its box). */}
+                              {/* The row's one step — from 1440 wide only (a-rows-button-shows-only-from-1440) — then the ⋯
+                                  opening every action (a right-click opens nothing of ours); both stop their own click. On
+                                  ONE line (#231): the cell never wraps, so at 1440 beside the sidebar, in Indonesian, the ⋯
+                                  never drops under the button (the table scrolls in its box). */}
                               <Table.Cell textAlign="end" whiteSpace="nowrap">
                                 <Flex align="center" justify="flex-end" gap="1" wrap="nowrap">
-                                  {acts.step}
+                                  {wide && acts.step}
                                   <RowMenuDots label={t("warehouseOrders.row.actions")} testId={`pick-queue-actions-${order.id}`} />
                                 </Flex>
                               </Table.Cell>
@@ -997,6 +1024,7 @@ export function PickQueuePage() {
         <HandoverScanDialog open={handoverOpen} warehouseId={warehouseId} onClose={() => setHandoverOpen(false)} />
       )}
       {mayWrite && <ReceiveReturnDialog open={receiving} onOpenChange={setReceiving} warehouseId={current.teamId} />}
+      {mayWrite && <PileSearchDialog open={pileOpen} onClose={() => setPileOpen(false)} />}
       <FindParcelDialog order={findOrder} onClose={() => setFindOrder(null)} />
       {/* UBAH TAG (#233): the order pages' Tag box in the shared row-tag shell — a dialog as the menu's other edits open, a
           bottom sheet on a phone. Mounted beside the rows, so it names the row's ⋯ for the focus to go back to. */}
@@ -1098,6 +1126,9 @@ function OrderBlock({
           <Box onClick={(e) => e.stopPropagation()}>
             <SelectBox id={order.id} checked={selected} onToggle={onToggle} />
           </Box>
+          <Text fontSize="sm" fontVariantNumeric="tabular-nums" data-testid={`pick-queue-id-${order.id}`}>
+            #{String(order.id)}
+          </Text>
           {status}
           {facts.deadline !== undefined && (
             <DeadlineCell unix={facts.deadline} />
@@ -1105,7 +1136,7 @@ function OrderBlock({
           <Spacer />
           <Flex align="center" gap="1">
             <Text fontSize="xs" color="fg.muted">
-              {t("orders.qty")} {facts.quantity}
+              {t("warehouseOrders.col.items")} {facts.quantity}
             </Text>
           </Flex>
           <Box onClick={(e) => e.stopPropagation()}>{actions}</Box>
@@ -1114,7 +1145,11 @@ function OrderBlock({
         {/* The order's tags — a line of chips under the status, wrapping across the block (as a restock's). */}
         {tags.length > 0 && <RestockTagChips tags={tags} max={3} wrap testId={`order-tags-${order.id}`} />}
         <Flex align="center" gap="1.5" minW="0" wrap="wrap">
-          {facts.shop && <MarketplaceBadge marketplace={facts.shop.marketplace} size="sm" />}
+          {facts.shop && (
+            <Box as="span" display="inline-flex" flexShrink={0} title={marketplaceLabel(facts.shop.marketplace)}>
+              <BrandLogo marketplace={facts.shop.marketplace} />
+            </Box>
+          )}
           <Text fontSize="sm" lineClamp={1}>
             {facts.shop?.name ?? "—"}
           </Text>

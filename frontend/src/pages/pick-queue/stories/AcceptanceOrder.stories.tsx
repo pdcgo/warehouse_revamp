@@ -9,7 +9,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { OrderSchema, OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { FindParcelDialog } from "../components/FindParcelDialog";
 import { PickQueuePage } from "../index";
-import { AtAll, AtList, FULL, FULL_REF, lineOf, openStation, resiOf, rowOf, scan, scanOntoTable, setUp, tr } from "./pickStationKit";
+import { AtAll, AtList, FULL, FULL_REF, openStation, resiOf, rowOf, scan, scanIntoList, scanOnThePage, setUp, tr } from "./pickStationKit";
 
 // THE WAREHOUSE LIST'S `frontend` ACCEPTANCE GIVENS — docs/acceptances/inventory/order.md, the scan rows: the item scan
 // (68, 69) and a cancelled order's label (73) at Pindai untuk Kemas — the writer's door since #182 (a monitor keeps Scan
@@ -85,28 +85,38 @@ type Story = StoryObj<typeof meta>;
 
 // ── Pindai untuk Kemas: the package validated (order.md 68, 69, 73) ────────────────────────────────────────────────────
 
-/** 101 as the station reads it — Dikonfirmasi (setUp), three lines. */
+/** 101 as the station reads it — Dikemas (setUp), three lines. */
 const DETAIL = orderDetailFor(FULL)!;
+
+/**
+ * Pindai untuk Kemas → 101 in the list → Ambil Pesanan: the pick page, where its goods are scanned
+ * (the-pick-scan-lists-orders-for-the-pick-page — the station gathers, the pick page validates).
+ */
+async function pickPageFor101(canvasElement: HTMLElement) {
+  const label = await openStation(canvasElement);
+  await scanIntoList(label, FULL_REF, FULL);
+  await userEvent.click(screen.getByTestId("pick-station-pick"));
+  await within(canvasElement).findByTestId("pick-order-page", {}, { timeout: 5000 });
+  await waitFor(() => expect(within(canvasElement).getByTestId("pick-scan-line-301")).toBeInTheDocument(), { timeout: 5000 });
+  await waitFor(() => expect(screen.queryByTestId("pick-station")).toBeNull());
+}
 
 /**
  * order 68 — `warehouse:owner` wants to validate an order's package · status processed · an item not on the order
  * scanned → validate package order → scan refused with the wrong sound · cannot set picked (no product of it counted,
- * and nothing moves). On the table a code is a product of an order there or a label
- * (the-pick-station-packs-a-table-of-orders), so the refusal says both.
+ * and nothing moves). Scanned on the pick page the station's list opened.
  */
 export const Order68AnItemNotOnTheOrderIsRefused: Story = {
   name: "68 · an item not on the order: refused, wrong sound",
   play: async ({ canvasElement }) => {
-    const label = await openStation(canvasElement);
-    await scanOntoTable(label, FULL_REF, FULL);
+    await pickPageFor101(canvasElement);
+    const canvas = within(canvasElement);
 
-    const tone = await toneOf(() => scan(label, "NOT-ON-101"));
+    const tone = await toneOf(() => scanOnThePage("NOT-ON-101"));
     await expect(tone).toBe("wrong");
-    await expect(screen.getByTestId("pick-station-result")).toHaveTextContent(
-      tr("warehouseOrders.pickStation.unknown", { code: "NOT-ON-101" }),
-    );
+    await waitFor(() => expect(canvas.getByTestId("pick-scan-problem")).toHaveTextContent(tr("picking.scan.unknown", { code: "NOT-ON-101" })));
 
-    await expect(screen.getByTestId(`pick-station-progress-${FULL}`)).toHaveTextContent("0 / 4");
+    await expect(canvasElement.querySelector('[data-testid^="pick-scan-line-"][data-exact="true"]')).toBeNull();
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
@@ -119,19 +129,19 @@ export const Order69OneMoreThanOrderedIsRefused: Story = {
   name: "69 · more than ordered: refused, wrong sound, count stays",
   play: async ({ canvasElement }) => {
     const line = DETAIL.items.find((item) => item.productCode === "TOP-01")!;
-    const label = await openStation(canvasElement);
-    await scanOntoTable(label, FULL_REF, FULL);
+    await pickPageFor101(canvasElement);
+    const count = () => within(canvasElement).getByTestId(`pick-scan-line-${line.productId}`);
 
     for (let n = 0; n < line.quantity; n += 1) {
-      await expect(await toneOf(() => scan(label, line.productCode))).toBe("fulfilled");
+      await expect(await toneOf(() => scanOnThePage(line.productCode))).toBe("fulfilled");
     }
-    await waitFor(() => expect(lineOf(FULL, line.productId)).toHaveAttribute("data-exact", "true"));
+    await waitFor(() => expect(count()).toHaveAttribute("data-exact", "true"));
 
-    const tone = await toneOf(() => scan(label, line.productCode));
+    const tone = await toneOf(() => scanOnThePage(line.productCode));
     await expect(tone).toBe("wrong");
-    await expect(screen.getByTestId("pick-scan-problem")).toHaveTextContent(tr("picking.scan.over", { name: line.name }));
-    await expect(lineOf(FULL, line.productId)).toHaveTextContent(`${line.quantity} / ${line.quantity}`);
-    await expect(lineOf(FULL, line.productId)).toHaveAttribute("data-exact", "true");
+    await waitFor(() => expect(within(canvasElement).getByTestId("pick-scan-problem")).toHaveTextContent(tr("picking.scan.over", { name: line.name })));
+    await expect(count()).toHaveTextContent(`${line.quantity} / ${line.quantity}`);
+    await expect(count()).toHaveAttribute("data-exact", "true");
   },
 };
 
@@ -148,9 +158,9 @@ export const Order73ACancelledOrdersLabelOpensNothing: Story = {
     const tone = await toneOf(() => scan(label, "SPX-GONE-73"));
     await expect(tone).toBe("wrong");
 
-    // Settled: no order on the station's table, and no pick page behind it.
+    // Settled: no order in the station's list, and no pick page behind it.
     await new Promise((r) => setTimeout(r, 300));
-    await expect(screen.queryByTestId("pick-station-table")).toBeNull();
+    await expect(screen.queryByTestId("pick-station-list")).toBeNull();
     await expect(within(canvasElement).queryByTestId("at-pick-order")).toBeNull();
 
     const result = screen.getByTestId("pick-station-result");

@@ -55,6 +55,8 @@ export const TheScannerIsHeardWithoutTheField: Story = {
     await expect(manual).toHaveValue("");
     await expect(within(dialog).getByTestId("handover-submit")).toHaveTextContent("Hand Over 1");
     await expect(statusChangeScenario.calls).toHaveLength(0);
+    // The list is the screen now — the big scan icon is gone (the-scan-icon-shows-only-before-a-list).
+    await expect(within(dialog).queryByTestId("handover-scan-hint")).toBeNull();
   },
 };
 

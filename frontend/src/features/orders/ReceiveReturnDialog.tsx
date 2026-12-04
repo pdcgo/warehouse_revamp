@@ -23,6 +23,8 @@ import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatusBadge, orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
+import { ScanHint } from "../picking/ScanHint";
+import { useScannerEvents } from "../picking/useScannerEvents";
 import { NO_ORDER_FILTERS, useOrders } from "./queries";
 import { useOpenReturnAccept } from "./returnAccept";
 import { canForceReturn, useForceReturn } from "./useForceReturn";
@@ -54,6 +56,11 @@ const RESULT_LIMIT = 10;
 // ⚠ THE INPUT IS A SCANNER'S (features/picking/ScanInput's precedent): a handheld scanner types the code and presses
 // Enter. Enter searches and EMPTIES the field for the next parcel — what was searched stays readable as "Results for …" —
 // and focus stays in the field.
+//
+// ⚠ BEFORE THE FIRST SCAN IT IS NOT EMPTY (owner: *"terima return kasih sedikit keterangan atau ornamen saat belum ada
+// ordernya biar tidak terlalu sepi"*, receive-a-return-says-what-a-scan-finds): the scan dialogs' pulsing icon
+// (`ScanHint` stage) and, under it, what a scan can find — in return, shipped, never left — each with what follows. Both
+// go once something was searched. The scanner is heard without the field too, as in the other two scan dialogs.
 //
 // ⚠ ACCEPT OPENS THE ACCEPT PAGE (the-return-accept-page-is-accepted) — per line missing, broken and racks need its room;
 // a force that succeeded opens it too. Its Back comes back to the list that opened it. ONLY THE RETURN WAREHOUSE ACCEPTS A RETURN
@@ -103,8 +110,8 @@ export function ReceiveReturnDialog({
   const searching = term !== "" && query.isFetching;
   const error = query.isError ? rpcError(query.error) : "";
 
-  function search() {
-    const next = value.trim();
+  function search(code = value) {
+    const next = code.trim();
     if (next === "") return;
 
     setTerm(next);
@@ -112,6 +119,9 @@ export function ReceiveReturnDialog({
     setValue("");
     inputRef.current?.focus();
   }
+
+  // A scan with the field not focused is heard all the same — a scan in the field is the field's (isEditable).
+  useScannerEvents((code) => search(code), open);
 
   return (
     <>
@@ -157,7 +167,7 @@ export function ReceiveReturnDialog({
                       title={t("picking.receive.search")}
                       loading={searching}
                       data-testid="receive-return-search"
-                      onClick={search}
+                      onClick={() => search()}
                     >
                       <Icon as={Search} boxSize="4" />
                     </IconButton>
@@ -168,6 +178,8 @@ export function ReceiveReturnDialog({
                       {error}
                     </Text>
                   )}
+
+                  {term === "" && <BeforeTheFirstScan />}
 
                   {term !== "" && !error && (
                     <RefreshOverlay busy={searching && found.length > 0}>
@@ -343,6 +355,59 @@ function GoesElsewhere({
           : t("picking.returnAccept.elsewhere.short", { warehouse })}
       </Text>
     </Flex>
+  );
+}
+
+/** What a scan can find, in the order the crew meets them — each status's tone, its icon, and what follows. */
+const WHAT_A_SCAN_FINDS = [
+  { id: "return", icon: PackageCheck, palette: "success" },
+  { id: "force", icon: Undo2, palette: "warning" },
+  { id: "never", icon: CircleSlash, palette: "gray" },
+] as const;
+
+// BEFORE THE FIRST SCAN (receive-a-return-says-what-a-scan-finds) — the scanner listening, then what a scan can find:
+//
+//                                   (((  ▣  )))
+//              Scan resi paket yang kembali — pesanannya dicari di gudang ini, …
+//   ───────────────────────────────────────────────────────────────────────────
+//   Yang bisa ditemukan
+//   (✓) Status Retur — Terima Retur: hitung barangnya, lalu taruh di rak
+//   (↶) Sudah dikirim, selesai atau bermasalah — Paksa Retur dulu, lalu Terima Retur
+//   (⊘) Belum keluar gudang, batal atau lost — tidak bisa diterima, alasannya ditampilkan
+function BeforeTheFirstScan() {
+  const { t } = useTranslation();
+
+  return (
+    <Stack gap="4" data-testid="receive-return-start">
+      <ScanHint size="stage" text={t("picking.receive.scanHint")} testId="receive-return-scan-hint" />
+      <Stack gap="2.5" borderTopWidth="1px" borderColor="border.muted" pt="4" data-testid="receive-return-legend">
+        <Text fontSize="xs" fontWeight="bold" color="fg.muted">
+          {t("picking.receive.finds.title")}
+        </Text>
+        {WHAT_A_SCAN_FINDS.map(({ id, icon, palette }) => (
+          <Flex key={id} gap="3" align="center" data-testid={`receive-return-finds-${id}`}>
+            <Flex
+              colorPalette={palette}
+              boxSize="7"
+              borderRadius="full"
+              bg="colorPalette.subtle"
+              color="colorPalette.fg"
+              align="center"
+              justify="center"
+              flexShrink={0}
+            >
+              <Icon as={icon} boxSize="4" />
+            </Flex>
+            <Text fontSize="sm">
+              <Text as="span" fontWeight="bold">
+                {t(`picking.receive.finds.${id}.when`)}
+              </Text>{" "}
+              — {t(`picking.receive.finds.${id}.then`)}
+            </Text>
+          </Flex>
+        ))}
+      </Stack>
+    </Stack>
   );
 }
 

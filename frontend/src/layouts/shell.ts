@@ -25,19 +25,34 @@ const MOBILE_QUERY = "(max-width: 47.9375em)";
  * window; it does not happen on a phone.
  */
 export function useIsMobile(): boolean {
-  // Read synchronously on the first render, so the app never paints the wrong shell for a frame.
-  const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
+  return useMatches(MOBILE_QUERY);
+}
+
+// A screen 1440px wide or more — 90em (owner, on the warehouse order list: *"di layar bawah 1440 actionnya cuma ellipsis
+// yang 1 per status itu tidak ada karena memakan tempat"*, a-rows-button-shows-only-from-1440). Not a Chakra breakpoint
+// (`xl` is 1280, `2xl` 1536), so it is named here, once.
+const WIDE_QUERY = "(min-width: 90em)";
+
+/** True on a screen at least 1440px wide — where a list row has room for its one step button beside its ⋯. */
+export function useIsWide(): boolean {
+  return useMatches(WIDE_QUERY);
+}
+
+/** Whether a media query matches, kept current as the window changes. */
+function useMatches(media: string): boolean {
+  // Read synchronously on the first render, so the app never paints the wrong side for a frame.
+  const [matches, setMatches] = useState(() => window.matchMedia(media).matches);
 
   useEffect(() => {
-    const query = window.matchMedia(MOBILE_QUERY);
-    const onChange = (event: MediaQueryListEvent) => setMobile(event.matches);
+    const query = window.matchMedia(media);
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
 
     // Re-read on mount too: the viewport can have changed between the initial state and the effect.
-    setMobile(query.matches);
+    setMatches(query.matches);
     query.addEventListener("change", onChange);
 
     return () => query.removeEventListener("change", onChange);
-  }, []);
+  }, [media]);
 
-  return mobile;
+  return matches;
 }

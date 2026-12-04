@@ -8,6 +8,7 @@ import type { ConfirmableOrder } from "./OrderConfirmList";
 // THE ORDERS A CONFIRM IS ABOUT — shared by the print page's Konfirmasi Pesanan and the warehouse list's move confirms
 // (a-move-confirms-first-and-a-bulk-one-lists-its-orders):
 //   | ARowPerOrder        | the AWB and the Order ID copyable, the courier's badge; an order with neither shows #id and — |
+//   | TheColumnsLineUp    | every Order ID starts on one line, whatever its courier's badge (owner: *"tidak lurus order idnya"*) |
 //   | AShortListStaysTall | one order still leaves the list a few rows high (owner: *"sedikit lebih tinggi kalau itemnya dikit"*) |
 //   | StatusesAreBadges   | `[[from]]` and `[[to]]` in a sentence become the statuses' badges                              |
 const meta = {
@@ -38,6 +39,28 @@ export const ARowPerOrder: Story = {
     await expect(canvas.queryByTestId("story-confirm-awb-103")).toBeNull();
     await expect(canvas.queryByTestId("story-confirm-ref-103")).toBeNull();
     await expect(canvas.getByTestId("story-confirm-courier-103")).toBeEmptyDOMElement();
+  },
+};
+
+/** EVERY ORDER ID STARTS ON ONE LINE — and every courier's badge — however wide each row's badge is. */
+export const TheColumnsLineUp: Story = {
+  args: {
+    orders: [
+      { id: 201n, resi: "JT1234567890", orderRef: "PRINT3", channelId: 92n },
+      { id: 202n, resi: "JP0962959299", orderRef: "PRINT2", channelId: 91n },
+      { id: 203n, resi: "AJ0954283990", orderRef: "PICK02", channelId: 93n },
+    ],
+    testId: "story-confirm",
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(within(canvas.getByTestId("story-confirm-courier-202")).getByText("JNE")).toBeVisible());
+    const left = (id: string) => Math.round(canvas.getByTestId(id).getBoundingClientRect().left);
+    const widths = ["201", "202", "203"].map((id) => canvas.getByTestId(`story-confirm-courier-${id}`).firstElementChild!.getBoundingClientRect().width);
+    // The badges differ — the case that pushed a row's Order ID aside.
+    await expect(new Set(widths.map(Math.round)).size).toBeGreaterThan(1);
+    await expect(new Set(["201", "202", "203"].map((id) => left(`story-confirm-ref-${id}`))).size).toBe(1);
+    await expect(new Set(["201", "202", "203"].map((id) => left(`story-confirm-courier-${id}`))).size).toBe(1);
   },
 };
 

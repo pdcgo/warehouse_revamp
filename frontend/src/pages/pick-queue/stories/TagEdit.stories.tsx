@@ -116,7 +116,7 @@ export const AddFromTheRow: Story = {
   name: "Desktop — ⋯ → Edit Tags → add, the chip shows in place",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "102");
-    await expect(canvas.getByTestId("order-tags-cell-102")).toBeEmptyDOMElement();
+    await expect(canvas.getByTestId("order-tags-102-none")).toHaveTextContent(/^—$/);
 
     const { menu } = await openRowMenu(canvas.getByTestId("pick-queue-row-102"), "pick-queue-row-menu-102");
     await expect(rowMenuOrder(menu)).toEqual([
