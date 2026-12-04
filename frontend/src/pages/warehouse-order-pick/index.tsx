@@ -33,6 +33,7 @@ import {
   groupByProduct,
 } from "../../features/picking/bulkPick";
 import { useBulkPick } from "../../features/picking/queries";
+import { ScanHint } from "../../features/picking/ScanHint";
 import { useScannerEvents } from "../../features/picking/useScannerEvents";
 import { useOrderStatusChange } from "../../features/orders/queries";
 import { OrderTitleRow } from "../../features/orders/OrderTitleRow";
@@ -50,10 +51,9 @@ import { PickDetails } from "./components/PickDetails";
 import { PickOrderList, type PickOrderEntry } from "./components/PickOrderList";
 import { PickAwbCard } from "./components/PickAwbCard";
 import { PickProductCard } from "./components/PickProductCard";
-import { PickScanHint } from "./components/PickScanHint";
 import { type PickView, PickViewSwitch } from "./components/PickViewSwitch";
 import { PickStateBadge, pickStateOf } from "./components/pickParts";
-import { type PickPair, usePickCounts } from "./usePickCounts";
+import { type PickPair, usePickCounts } from "../../features/picking/usePickCounts";
 
 const VIEW_CODEC = oneOfCodec<PickView>(["product", "awb"]);
 
@@ -468,7 +468,7 @@ function PickPage({ ids }: { ids: bigint[] }) {
         </Stack>
         <PickViewSwitch value={view} onChange={setView} />
       </Flex>
-      {scanning && <PickScanHint />}
+      {scanning && <ScanHint text={t("warehousePick.products.scan")} testId="pick-scan-hint" />}
       {productCards}
     </Stack>
   );

@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { orders } from "../../../../.storybook/fixtures";
 import { keepStatusMoves, withOrderStatus } from "../../../../.storybook/sessionScenario";
+import { openRowSheet, pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import i18n from "../../../i18n/config";
 import { PickQueuePage } from "../index";
@@ -19,8 +20,9 @@ import { pickSessionKey, writePickSession, type StationPick } from "../pickSessi
 // its timeline, with the forced mark.
 //
 // TO SCAN BY HAND in Storybook (type it into the field, then Enter — that is what the gun does): an order's resi
-// (101 → its fixture resi, below), its marketplace ref (SP-2409-8841) or its id; an item by its product code (KPH-M,
-// KPP-L, TOP-01).
+// (101 → its fixture resi, below), its marketplace ref (SP-2409-8841) or its id puts it on the table; a product by its
+// code (KPH-M, KPP-L, TOP-01) goes into the same field (the-pick-station-packs-a-table-of-orders). 101 wants KPH-M ×2,
+// KPP-L ×1 and TOP-01 ×1 (products 301, 302, 303); 103 (SP-2409-8852) and 104 want KPH-M ×1 each.
 
 export const WAREHOUSE = 11n;
 /** The full order, read Dikonfirmasi for these stories. */
@@ -103,16 +105,28 @@ export async function scan(input: HTMLElement, code: string) {
   await userEvent.type(input, `${code}{Enter}`, { delay: 10 });
 }
 
-/** Scans a label in the station and waits for its order inside; the item field, focused. */
-export async function scanOrderIn(label: HTMLElement, code: string, id: bigint) {
+/** An order's product lines on the station's table — `pick-station-line-<order>-<product>`. */
+export const linesOf = (orderId: bigint) => screen.queryAllByTestId(new RegExp(`^pick-station-line-${orderId}-\\d+$`));
+
+/** One product's line of an order on the table. */
+export const lineOf = (orderId: bigint, productId: bigint) => screen.getByTestId(`pick-station-line-${orderId}-${productId}`);
+
+/**
+ * Scans a label in the station and waits for its order ON THE TABLE, its products drawn
+ * (the-pick-station-packs-a-table-of-orders). Products are scanned into the same field.
+ */
+export async function scanOntoTable(label: HTMLElement, code: string, id: bigint) {
   await scan(label, code);
-  await waitFor(() => expect(screen.getByTestId("pick-station-order")).toHaveAttribute("data-order-id", id.toString()), {
+  await waitFor(() => expect(screen.getByTestId(`pick-station-order-${id}`)).toHaveAttribute("data-order-id", id.toString()), {
     timeout: 5000,
   });
-  const items = await screen.findByTestId("pick-scan-input", {}, { timeout: 5000 });
-  await waitFor(() => expect(items).toHaveFocus());
+  await waitFor(() => expect(linesOf(id).length).toBeGreaterThan(0), { timeout: 5000 });
+}
 
-  return items;
+/** Opens an order's ⋯ on the table (a dropdown on a desktop, a sheet on a phone) and picks one of its items. */
+export async function orderAction(orderId: bigint, itemTestId: string) {
+  const menu = await openRowSheet(screen.getByTestId(`pick-station-actions-${orderId}`), `pick-station-menu-${orderId}`);
+  await pickRowMenuItem(menu, itemTestId);
 }
 
 /** 101's items, each as often as ordered — every line exact. */

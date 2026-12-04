@@ -9,6 +9,7 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { PickQueuePage } from "../index";
 import { AtAll, WAREHOUSE, rowOf, setUp, tr } from "./pickStationKit";
+import { confirmMove } from "./moveConfirmStory";
 
 // A ROW'S STATUS POPUP (backlog #182 — a-row-status-popup-offers-picked-two-ways, the-pick-station-prototype-is-accepted).
 // A writer's Status badge, on a desktop row and on a phone block, opens a popup of the moves the order may make today —
@@ -24,7 +25,7 @@ import { AtAll, WAREHOUSE, rowOf, setUp, tr } from "./pickStationKit";
 //   | AForwardMoveUpdatesItsRow      | one OrderStatusChange; the list re-reads, the row's badge reads the new step  |
 //   | AMoveBackAsksItsNote           | the warning and a required reason inside the popup                             |
 //   | AMoveBackSendsItsNote          | the reason travels with the move                                               |
-//   | PickWithScanOpensTheStation    | the station opens with this order inside, the item field focused               |
+//   | PickWithScanOpensTheStation    | the station opens with this order on its table, the field focused              |
 //   | ForcePackedFromThePopup        | one confirm (order and who), then the move sent `forced`                       |
 //   | NoMoveLeftIsAPlainBadge        | a handed-over order has no move here — its badge opens nothing                 |
 //   | AMonitorsBadgeIsPlain          | a monitoring team's badge opens nothing                                        |
@@ -99,6 +100,9 @@ export const AForwardMoveUpdatesItsRow: Story = {
     const canvas = within(canvasElement);
     const popup = await openPopup(canvasElement, PENDING);
     await userEvent.click(within(popup).getByTestId(`pick-queue-status-move-${PENDING}-confirm`));
+    // The popup closes and the move asks first (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
+    await expect(statusChangeScenario.calls).toHaveLength(0);
+    await confirmMove();
 
     await waitFor(() => expect(statusChangeScenario.calls).toEqual([{ teamId: WAREHOUSE, orderIds: [PENDING], to: OrderStatus.PROCESSED }]));
     await waitFor(() => expect(canvas.getByTestId(`pick-queue-status-${PENDING}`)).toHaveAttribute("data-status", String(OrderStatus.PROCESSED)), {
@@ -153,19 +157,20 @@ export const AMoveBackSendsItsNote: Story = {
   },
 };
 
-/** KEMAS DENGAN SCAN opens the pick station with THIS order already inside — its label locked, the item field focused. */
+/** KEMAS DENGAN SCAN opens the pick station with THIS order already on the table — its products ready to scan. */
 export const PickWithScanOpensTheStation: Story = {
   name: "Kemas dengan scan opens the station",
   play: async ({ canvasElement }) => {
     const popup = await openPopup(canvasElement, CONFIRMED);
     await userEvent.click(within(popup).getByTestId(`pick-queue-status-scan-${CONFIRMED}`));
 
-    await waitFor(() => expect(screen.getByTestId("pick-station-order")).toHaveAttribute("data-order-id", CONFIRMED.toString()), {
+    await waitFor(() => expect(screen.getByTestId(`pick-station-order-${CONFIRMED}`)).toHaveAttribute("data-order-id", CONFIRMED.toString()), {
       timeout: 5000,
     });
-    await expect(screen.getByTestId("pick-station-label-locked")).toHaveValue(CONFIRMED_REF);
-    const items = await screen.findByTestId("pick-scan-input", {}, { timeout: 5000 });
-    await waitFor(() => expect(items).toHaveFocus());
+    await expect(screen.getByTestId(`pick-station-order-ref-${CONFIRMED}`)).toHaveTextContent(CONFIRMED_REF);
+    await waitFor(() => expect(screen.getByTestId(`pick-station-line-${CONFIRMED}-301`)).toHaveTextContent("0 / 1"), { timeout: 5000 });
+    const field = await screen.findByTestId("pick-station-label", {}, { timeout: 5000 });
+    await waitFor(() => expect(field).toHaveFocus());
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };

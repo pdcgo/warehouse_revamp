@@ -11,6 +11,7 @@ import { PHONE_VIEWPORTS, fitsTheScreen } from "../../../features/warehouseTrans
 import { PrintReceiptsPage } from "../../print-receipts/index";
 import { PickQueuePage } from "../index";
 import { openRowMenu, openRowSheet } from "../../../components/chrome/rowMenuStory";
+import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
 
 // CETAK ULANG LABEL on the WAREHOUSE'S ORDER LIST (a-changed-label-asks-the-warehouse-to-reprint, accepted as drawn in
 // the-reprint-label-prototype-is-accepted) — live: the badge is the server's `Order.reprint_label`, read by the real list
@@ -27,7 +28,7 @@ import { openRowMenu, openRowSheet } from "../../../components/chrome/rowMenuSto
 //   | OpensFiltered                  | ?reprint=1 opens the list filtered, the box ticked                              |
 //   | PrintLabelClearsTheBadge       | the row's ⋯ Print Label → the print page marks it → Print records it → gone     |
 //   | HandoverRefusesAMarkedParcel   | the scan keeps a marked parcel back (Reprint the label first), hands one over   |
-//   | TheBarsHandoverRefusesIt       | the bar's Serahkan ke Kurir: the server refuses the marked one in its own words       |
+//   | TheBarsHandoverRefusesIt       | the bar's Pindah ke Sudah diserahkan: the server refuses the marked one in its words  |
 
 const WAREHOUSE = 11n; // Gudang Pusat
 const MARKED = [REPRINT.confirmed, REPRINT.packed].map(String).sort();
@@ -263,7 +264,7 @@ export const PrintLabelClearsTheBadge: Story = {
 
 // THE HANDOVER SCAN KEEPS A MARKED PARCEL BACK (a-parcel-marked-for-reprint-is-not-handed-over): 105 is Dikemas but
 // its label changed after the print — *Reprint the label first*, the wrong sound, no move asked; 111, packed and
-// unmarked, is handed over at once.
+// unmarked, is ready and handed over by the dialog's one button, 105 not with it (the-handover-scan-is-always-a-mass).
 export const HandoverRefusesAMarkedParcel: Story = {
   name: "Handover scan refuses a marked parcel",
   play: async ({ canvasElement }) => {
@@ -281,15 +282,18 @@ export const HandoverRefusesAMarkedParcel: Story = {
     await expect(statusChangeScenario.calls).toHaveLength(0);
 
     await userEvent.type(dialog.getByTestId("handover-scan"), `${resiOf(111n)}{Enter}`, { delay: 10 });
+    await waitFor(() => expect(dialog.getByTestId(`handover-entry-${resiOf(111n)}`)).toHaveAttribute("data-state", "ready"));
+    await expect(dialog.getByTestId("handover-submit")).toHaveTextContent("Hand Over 1");
+    await userEvent.click(dialog.getByTestId("handover-submit"));
     await waitFor(() => expect(dialog.getByTestId(`handover-entry-${resiOf(111n)}`)).toHaveAttribute("data-state", "handedOver"));
     await expect(statusChangeScenario.calls.at(-1)).toEqual({ teamId: WAREHOUSE, orderIds: [111n], to: OrderStatus.SHIPPING });
   },
 };
 
-// THE BAR'S SERAH KURIR — another door to the same move: 105 and 111 ticked on Dikemas, one move for both; the
+// THE BAR'S HANDOVER — Ubah Status's Pindah ke Sudah diserahkan, another door to the same move: 105 and 111 ticked on Dikemas, one move for both; the
 // server refuses 105 in its own words and moves 111, and the toast names why 105 stayed.
 export const TheBarsHandoverRefusesIt: Story = {
-  name: "The bar's Serahkan ke Kurir refuses a marked parcel",
+  name: "The bar's handover refuses a marked parcel",
   render: () => <AtPacked />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -298,10 +302,18 @@ export const TheBarsHandoverRefusesIt: Story = {
 
     await userEvent.click(canvas.getByTestId(`pick-queue-select-${REPRINT.packed}`));
     await userEvent.click(canvas.getByTestId("pick-queue-select-111"));
-    // Serahkan ke Kurir is out on the card, no ⋯ — and takes both, so it carries no number
-    // (a-bulk-action-counts-the-orders-it-takes).
-    await expect(canvas.queryByTestId("pick-queue-bulk-handover-count")).toBeNull();
-    await userEvent.click(canvas.getByTestId("pick-queue-bulk-handover"));
+    // The handover is a line of Ubah Status (hand-over-is-a-line-of-ubah-status) — and takes both, so it carries no
+    // number (a-bulk-action-counts-the-orders-it-takes).
+    await userEvent.click(canvas.getByTestId("pick-queue-bulk-move"));
+    const line = await screen.findByTestId("pick-queue-bulk-move-handover");
+    await waitFor(() => expect(line).toBeVisible());
+    await expect(screen.queryByTestId("pick-queue-bulk-move-handover-count")).toBeNull();
+    await userEvent.click(line);
+    // Its confirm lists both (a-move-confirms-first-and-a-bulk-one-lists-its-orders), then one move for both.
+    const dialog = await moveConfirmDialog();
+    await expect(within(dialog).getByTestId(`pick-queue-move-confirm-order-${REPRINT.packed}`)).toBeInTheDocument();
+    await expect(within(dialog).getByTestId("pick-queue-move-confirm-order-111")).toBeInTheDocument();
+    await confirmMove();
 
     // One move for both, in the list's order (newest first).
     await waitFor(() => expect(statusChangeScenario.calls).toHaveLength(1));

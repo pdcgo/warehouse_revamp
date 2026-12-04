@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Field, Flex, Icon, Popover, Portal, Stack, Text, Textarea, chakra } from "@chakra-ui/react";
-import { ArrowRight, ChevronDown, ScanBarcode, Undo2, Zap } from "lucide-react";
+import { ChevronDown, ScanBarcode, Zap } from "lucide-react";
 
 import { toaster } from "../../../components/feedback/Toaster";
 import { useAuth } from "../../../features/auth/AuthContext";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import type { WarehouseStep } from "../steps";
-import { STEP_MOVES, isBack, stepLabelKey, stepOfStatus } from "../steps";
+import { STEP_MOVES, isBack, moveIcon, stepLabelKey, stepOfStatus } from "../steps";
 import { useStepMove } from "../useStepMove";
 import { ForceConfirm } from "./ForceConfirm";
+import { MoveConfirm } from "./MoveConfirm";
+import type { MoveAsk } from "./MoveConfirm";
 import { refOf } from "./PickStation";
 import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
 
@@ -66,6 +68,8 @@ function StatusPopup({
   const [back, setBack] = useState(false);
   const [reason, setReason] = useState("");
   const [forcing, setForcing] = useState(false);
+  // A move forward waits on its confirm, as from the ⋯ (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
+  const [asking, setAsking] = useState<MoveAsk | null>(null);
 
   const step = stepOfStatus(order.status);
   const confirmed = order.status === OrderStatus.PROCESSED;
@@ -235,9 +239,16 @@ function StatusPopup({
                             justifyContent="flex-start"
                             loading={busy && !goesBack}
                             data-testid={`pick-queue-status-move-${order.id}-${to}`}
-                            onClick={() => (goesBack ? setBack(true) : void moveTo(to))}
+                            onClick={() => {
+                              if (goesBack) {
+                                setBack(true);
+                                return;
+                              }
+                              close();
+                              setAsking({ list: [order], to, skipped: 0 });
+                            }}
                           >
-                            <Icon as={goesBack ? Undo2 : ArrowRight} boxSize="4" />
+                            <Icon as={moveIcon(to, goesBack)} boxSize="4" />
                             {t("warehouseOrders.pickStation.statusPopup.moveTo", { step: t(stepLabelKey(to)) })}
                           </Button>
                         );
@@ -251,6 +262,13 @@ function StatusPopup({
         </Portal>
       </Popover.Root>
 
+      <MoveConfirm
+        ask={asking}
+        onClose={() => setAsking(null)}
+        onConfirm={async () => {
+          if (asking) await move([order], asking.to);
+        }}
+      />
       <ForceConfirm
         open={forcing}
         orderRef={ref}

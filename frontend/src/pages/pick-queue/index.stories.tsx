@@ -59,7 +59,7 @@ export const Mobile: Story = {
     // The runner's canvas decides the shell: on a desktop-width canvas Kemas Pesanan is a labelled button, not an icon.
     const scan = canvas.getByTestId("warehouse-orders-pick-station");
     if (!scan.hasAttribute("aria-label")) {
-      await expect(scan).toHaveTextContent("Pack Orders");
+      await expect(scan).toHaveTextContent("Scan to Pack");
       return;
     }
     const menu = canvas.getByTestId("warehouse-orders-actions");
@@ -72,13 +72,13 @@ export const Mobile: Story = {
     await expect(Math.abs(centre(title) - centre(menu))).toBeLessThan(8);
 
     // Kemas Pesanan is an icon on the title's row, named for a screen reader — not a line of the menu.
-    await expect(scan).toHaveAttribute("aria-label", "Pack Orders");
+    await expect(scan).toHaveAttribute("aria-label", "Scan to Pack");
     await expect(Math.abs(centre(title) - centre(scan))).toBeLessThan(8);
 
     await userEvent.click(menu);
     for (const [id, name] of [
       ["pick-queue-bulk-export", "Export All"],
-      ["warehouse-orders-handover", "Scan Handover"],
+      ["warehouse-orders-handover", "Scan to Hand Over"],
       ["pick-queue-receive", "Receive a Return"],
     ] as const) {
       const item = await screen.findByTestId(id);

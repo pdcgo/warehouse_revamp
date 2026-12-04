@@ -1,24 +1,16 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
-import { Box, Stack, Text } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 
-import { CopyText } from "../../../components/chrome/CopyText";
 import { ConfirmDialog } from "../../../components/feedback/ConfirmDialog";
-import { OrderCourierBadge } from "../../../features/orders/OrderCourierBadge";
-import { WarehouseStatusBadge } from "../../../features/picking/WarehouseStatusBadge";
+import { OrderConfirmList, withStatusBadges } from "../../../features/orders/OrderConfirmList";
+import type { ConfirmableOrder } from "../../../features/orders/OrderConfirmList";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 
-/** One order a print would confirm — its id, its resi, the marketplace's Order ID and its courier. */
-export interface ConfirmableOrder {
-  id: bigint;
-  resi: string;
-  orderRef: string;
-  channelId: bigint;
-}
+export type { ConfirmableOrder };
 
-// The list's columns — the resi, the Order ID, the courier.
-const COLUMNS = "minmax(0, 1.2fr) minmax(0, 1fr) auto";
+// Konfirmasi Pesanan changes To confirm into Dikemas — the two statuses its sentence names.
+const STATUSES = { from: OrderStatus.PENDING, to: OrderStatus.PROCESSED };
 
 // KONFIRMASI PESANAN — ASKED BEFORE ANYTHING PRINTS (the-confirm-is-asked-before-printing; owner: *"Pindahkan ke
 // Dikonfirmasi muncul sebelum melakukan print, jangan bebarengan, print baru dijalankan saat dikonfirmasi"*):
@@ -65,102 +57,16 @@ export function ConfirmOrdersDialog({
     >
       <Stack gap="field" data-testid="print-receipts-confirm-dialog">
         <Text lineHeight="tall" data-testid="print-receipts-confirm-message">
-          {withBadges(t("printReceipts.move.message", { count: shown.length }))}
+          {withStatusBadges(t("printReceipts.move.message", { count: shown.length }), STATUSES)}
         </Text>
-        {/* THE ORDERS, A LIST — room above and below it (owner: *"kasih gap atas bawah"*); at least a few rows high, so
-            one or two orders do not leave the dialog squat; past a screenful it scrolls. */}
-        <Box
-          my="2"
-          borderWidth="1px"
-          borderRadius="l2"
-          minH="10rem"
-          maxH="min(40dvh, 20rem)"
-          layerStyle="scrollList"
-          pe="0"
-          data-testid="print-receipts-confirm-orders"
-        >
-          <Box
-            display="grid"
-            gridTemplateColumns={COLUMNS}
-            gap="3"
-            px="3"
-            py="1.5"
-            borderBottomWidth="1px"
-            bg="bg.muted"
-            fontSize="xs"
-            fontWeight="bold"
-            color="fg.muted"
-            position="sticky"
-            top="0"
-          >
-            <Text>{t("printReceipts.move.awb")}</Text>
-            <Text>{t("printReceipts.preview.orderId")}</Text>
-            <Text>{t("printReceipts.move.courier")}</Text>
-          </Box>
-          {shown.map((order) => (
-            <Box
-              key={order.id.toString()}
-              display="grid"
-              gridTemplateColumns={COLUMNS}
-              alignItems="center"
-              gap="3"
-              px="3"
-              py="2"
-              borderBottomWidth="1px"
-              _last={{ borderBottomWidth: "0" }}
-              data-testid={`print-receipts-confirm-order-${order.id}`}
-            >
-              <Box minW="0">
-                {order.resi ? (
-                  <CopyText
-                    value={order.resi}
-                    display={
-                      <Box as="span" fontWeight="bold">
-                        {order.resi}
-                      </Box>
-                    }
-                    mono
-                    fontSize="sm"
-                    testId={`print-receipts-confirm-awb-${order.id}`}
-                  />
-                ) : (
-                  <Text fontSize="sm" color="fg.muted">
-                    #{order.id.toString()}
-                  </Text>
-                )}
-              </Box>
-              <Box minW="0">
-                {order.orderRef ? (
-                  <CopyText value={order.orderRef} fontSize="sm" testId={`print-receipts-confirm-ref-${order.id}`} />
-                ) : (
-                  <Text fontSize="sm" color="fg.muted">
-                    —
-                  </Text>
-                )}
-              </Box>
-              <Box data-testid={`print-receipts-confirm-courier-${order.id}`}>
-                {order.channelId > 0n ? <OrderCourierBadge channelId={order.channelId} /> : null}
-              </Box>
-            </Box>
-          ))}
-        </Box>
+        {/* THE ORDERS, A LIST — room above and below it (owner: *"kasih gap atas bawah"*); the shared list
+            (features/orders/OrderConfirmList), its test ids `print-receipts-confirm-…` as before. */}
+        <OrderConfirmList orders={shown} testId="print-receipts-confirm" />
         <Text fontSize="xs" color="fg.muted" lineHeight="tall" data-testid="print-receipts-confirm-only">
-          {withBadges(t("printReceipts.move.onlyThis"))}
+          {withStatusBadges(t("printReceipts.move.onlyThis"), STATUSES)}
         </Text>
       </Stack>
     </ConfirmDialog>
   );
 }
 
-/** A sentence with each status it names as its badge — the catalogue writes `[[from]]` and `[[to]]` where they stand. */
-function withBadges(sentence: string): ReactNode[] {
-  return sentence.split(/\[\[(from|to)\]\]/).map((part, i) =>
-    i % 2 === 0 ? (
-      part
-    ) : (
-      <Box as="span" key={i} display="inline-flex" verticalAlign="middle" data-status-badge={part}>
-        <WarehouseStatusBadge status={part === "from" ? OrderStatus.PENDING : OrderStatus.PROCESSED} />
-      </Box>
-    ),
-  );
-}

@@ -27,13 +27,14 @@ export const TwoScansStayTheRestFold: Story = {
     await rowOf(canvasElement, NEW_HERE[0]!.id);
     const header = canvas.getByTestId("warehouse-orders-header");
 
-    // A writer's first scan is Kemas Pesanan, in Scan Label's place (the-pick-station-design-is-accepted).
+    // A writer's first scan is Pindai untuk Kemas, in Scan Label's place (the-pick-station-design-is-accepted;
+    // both-scans-listen-with-a-pulse-under-the-manual-field named the two).
     const scan = canvas.getByTestId("warehouse-orders-pick-station");
     // The runner's canvas decides the shell: a phone draws icons (the Mobile story) — this is the desktop's rule.
     if (scan.hasAttribute("aria-label")) return;
 
-    await expect(scan).toHaveTextContent("Pack Orders");
-    await expect(canvas.getByTestId("warehouse-orders-handover")).toHaveTextContent("Scan Handover");
+    await expect(scan).toHaveTextContent("Scan to Pack");
+    await expect(canvas.getByTestId("warehouse-orders-handover")).toHaveTextContent("Scan to Hand Over");
     await expect(canvas.queryByTestId("pick-queue-bulk-export")).toBeNull();
     await expect(canvas.queryByTestId("pick-queue-receive")).toBeNull();
 

@@ -9,10 +9,10 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { OrderSchema, OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { FindParcelDialog } from "../components/FindParcelDialog";
 import { PickQueuePage } from "../index";
-import { AtAll, AtList, FULL, FULL_REF, openStation, resiOf, rowOf, scan, scanOrderIn, setUp, tr } from "./pickStationKit";
+import { AtAll, AtList, FULL, FULL_REF, lineOf, openStation, resiOf, rowOf, scan, scanOntoTable, setUp, tr } from "./pickStationKit";
 
 // THE WAREHOUSE LIST'S `frontend` ACCEPTANCE GIVENS — docs/acceptances/inventory/order.md, the scan rows: the item scan
-// (68, 69) and a cancelled order's label (73) at Kemas Pesanan — the writer's door since #182 (a monitor keeps Scan
+// (68, 69) and a cancelled order's label (73) at Pindai untuk Kemas — the writer's door since #182 (a monitor keeps Scan
 // Label) —, the handover scan (81, 86, 88) and Find This Parcel (91–95). Every given is `warehouse:owner`
 // (asRole(WAREHOUSE_OWNER)) in Gudang Pusat (11), the pick station kit's world (./pickStationKit.tsx).
 //
@@ -83,27 +83,30 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// ── Kemas Pesanan: the package validated (order.md 68, 69, 73) ─────────────────────────────────────────────────────────
+// ── Pindai untuk Kemas: the package validated (order.md 68, 69, 73) ────────────────────────────────────────────────────
 
 /** 101 as the station reads it — Dikonfirmasi (setUp), three lines. */
 const DETAIL = orderDetailFor(FULL)!;
 
 /**
  * order 68 — `warehouse:owner` wants to validate an order's package · status processed · an item not on the order
- * scanned → validate package order → scan refused with the wrong sound · cannot set picked (Tandai Dikemas stays off,
- * and nothing moves).
+ * scanned → validate package order → scan refused with the wrong sound · cannot set picked (no product of it counted,
+ * and nothing moves). On the table a code is a product of an order there or a label
+ * (the-pick-station-packs-a-table-of-orders), so the refusal says both.
  */
 export const Order68AnItemNotOnTheOrderIsRefused: Story = {
   name: "68 · an item not on the order: refused, wrong sound",
   play: async ({ canvasElement }) => {
     const label = await openStation(canvasElement);
-    const items = await scanOrderIn(label, FULL_REF, FULL);
+    await scanOntoTable(label, FULL_REF, FULL);
 
-    const tone = await toneOf(() => scan(items, "NOT-ON-101"));
+    const tone = await toneOf(() => scan(label, "NOT-ON-101"));
     await expect(tone).toBe("wrong");
-    await expect(screen.getByTestId("pick-scan-problem")).toHaveTextContent(tr("picking.scan.unknown", { code: "NOT-ON-101" }));
+    await expect(screen.getByTestId("pick-station-result")).toHaveTextContent(
+      tr("warehouseOrders.pickStation.unknown", { code: "NOT-ON-101" }),
+    );
 
-    await expect(screen.getByTestId("pick-station-set")).toBeDisabled();
+    await expect(screen.getByTestId(`pick-station-progress-${FULL}`)).toHaveTextContent("0 / 4");
     await expect(statusChangeScenario.calls).toHaveLength(0);
   },
 };
@@ -117,18 +120,18 @@ export const Order69OneMoreThanOrderedIsRefused: Story = {
   play: async ({ canvasElement }) => {
     const line = DETAIL.items.find((item) => item.productCode === "TOP-01")!;
     const label = await openStation(canvasElement);
-    const items = await scanOrderIn(label, FULL_REF, FULL);
+    await scanOntoTable(label, FULL_REF, FULL);
 
     for (let n = 0; n < line.quantity; n += 1) {
-      await expect(await toneOf(() => scan(items, line.productCode))).toBe("fulfilled");
+      await expect(await toneOf(() => scan(label, line.productCode))).toBe("fulfilled");
     }
-    await waitFor(() => expect(screen.getByTestId(`pick-scan-line-${line.id}`)).toHaveAttribute("data-exact", "true"));
+    await waitFor(() => expect(lineOf(FULL, line.productId)).toHaveAttribute("data-exact", "true"));
 
-    const tone = await toneOf(() => scan(items, line.productCode));
+    const tone = await toneOf(() => scan(label, line.productCode));
     await expect(tone).toBe("wrong");
     await expect(screen.getByTestId("pick-scan-problem")).toHaveTextContent(tr("picking.scan.over", { name: line.name }));
-    await expect(screen.getByTestId(`pick-scan-line-${line.id}`)).toHaveTextContent(`${line.quantity} / ${line.quantity}`);
-    await expect(screen.getByTestId(`pick-scan-line-${line.id}`)).toHaveAttribute("data-exact", "true");
+    await expect(lineOf(FULL, line.productId)).toHaveTextContent(`${line.quantity} / ${line.quantity}`);
+    await expect(lineOf(FULL, line.productId)).toHaveAttribute("data-exact", "true");
   },
 };
 
@@ -145,9 +148,9 @@ export const Order73ACancelledOrdersLabelOpensNothing: Story = {
     const tone = await toneOf(() => scan(label, "SPX-GONE-73"));
     await expect(tone).toBe("wrong");
 
-    // Settled: no order inside the station, and no pick page behind it.
+    // Settled: no order on the station's table, and no pick page behind it.
     await new Promise((r) => setTimeout(r, 300));
-    await expect(screen.queryByTestId("pick-station-order")).toBeNull();
+    await expect(screen.queryByTestId("pick-station-table")).toBeNull();
     await expect(within(canvasElement).queryByTestId("at-pick-order")).toBeNull();
 
     const result = screen.getByTestId("pick-station-result");
@@ -177,14 +180,12 @@ async function headerAction(canvasElement: HTMLElement, testId: string) {
   await userEvent.click(item);
 }
 
-/** Opens Scan Handover, mass pickup on or off; the dialog. */
-async function openHandover(canvasElement: HTMLElement, mass: boolean) {
+/** Opens Pindai untuk Diserahkan — always a mass (the-handover-scan-is-always-a-mass); the dialog. */
+async function openHandover(canvasElement: HTMLElement) {
   await rowOf(canvasElement, 102n);
   await headerAction(canvasElement, "warehouse-orders-handover");
-  const dialog = within(await screen.findByTestId("handover-dialog"));
-  if (mass) await userEvent.click(dialog.getByText(tr("warehouseOrders.handover.mass")));
 
-  return dialog;
+  return within(await screen.findByTestId("handover-dialog"));
 }
 
 const PROCESSED_HERE = 103n; // Dikonfirmasi in the fixtures — still being picked
@@ -196,7 +197,7 @@ const PROCESSED_HERE = 103n; // Dikonfirmasi in the fixtures — still being pic
 export const Order81AProcessedParcelIsAnError: Story = {
   name: "81 · a processed parcel: error, wrong sound",
   play: async ({ canvasElement }) => {
-    const dialog = await openHandover(canvasElement, false);
+    const dialog = await openHandover(canvasElement);
     const code = resiOf(PROCESSED_HERE);
 
     const tone = await toneOf(() => scan(dialog.getByTestId("handover-scan"), code));
@@ -216,7 +217,7 @@ export const Order81AProcessedParcelIsAnError: Story = {
 export const Order86AnUnknownReceiptIsNotFound: Story = {
   name: "86 · an unknown receipt: not found, wrong sound",
   play: async ({ canvasElement }) => {
-    const dialog = await openHandover(canvasElement, false);
+    const dialog = await openHandover(canvasElement);
 
     const tone = await toneOf(() => scan(dialog.getByTestId("handover-scan"), "NO-SUCH-RESI-86"));
     await expect(tone).toBe("wrong");
@@ -230,12 +231,13 @@ export const Order86AnUnknownReceiptIsNotFound: Story = {
 
 /**
  * order 88 — `warehouse:owner` wants to hand an order to the courier · status processed · bulk handover on · only error
- * scans (the processed parcel, and a label no order carries) → hand over order → cannot hand over.
+ * scans (the processed parcel, and a label no order carries) → hand over order → cannot hand over. Bulk is always on
+ * now (the-handover-scan-is-always-a-mass).
  */
 export const Order88OnlyErrorScansCannotBeHandedOver: Story = {
-  name: "88 · mass pickup, only errors: cannot hand over",
+  name: "88 · only errors: cannot hand over",
   play: async ({ canvasElement }) => {
-    const dialog = await openHandover(canvasElement, true);
+    const dialog = await openHandover(canvasElement);
     const submit = await dialog.findByTestId("handover-submit");
 
     await scan(dialog.getByTestId("handover-scan"), resiOf(PROCESSED_HERE));

@@ -5,12 +5,16 @@ const SCAN_GAP_MS = 100;
 /** The shortest code taken as a scan. */
 const SCAN_MIN_LENGTH = 2;
 
+/** Inputs nobody types into — a switch, a checkbox, a button. One of them focused still hears the scanner. */
+const UNTYPED_INPUTS = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
+
 /** Whether the key landed in a field somebody types into — a scan is never read out of one. */
 function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   const tag = target.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  if (tag === "INPUT") return !UNTYPED_INPUTS.has((target as HTMLInputElement).type);
+  return tag === "TEXTAREA" || tag === "SELECT";
 }
 
 // A HANDHELD SCANNER, HEARD WITHOUT A FIELD (owner: *"untuk scan tidak perlu input, dia check lewat event scan otomatis"*,
@@ -22,7 +26,8 @@ function isEditable(target: EventTarget | null): boolean {
 //                typing does not build into a scan
 //   Enter        hands the gathered code over (SCAN_MIN_LENGTH or more) and swallows the Enter — so the button the
 //                crew last pressed is not pressed again by the scanner's Enter
-//   a field      a key typed into an input, a textarea or a select is that field's, never a scan
+//   a field      a key typed into an input, a textarea or a select is that field's, never a scan — but a switch or a
+//                checkbox (Ambil massal) is an input nobody types into, so the scanner is still heard past one
 //   modifiers    Ctrl / Alt / Meta combinations are shortcuts, not codes
 export function useScannerEvents(onScan: (code: string) => void, enabled: boolean) {
   const handler = useRef(onScan);

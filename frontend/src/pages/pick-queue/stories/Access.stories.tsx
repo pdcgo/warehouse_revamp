@@ -48,7 +48,7 @@ export const AMonitorSeesNoWrites: Story = {
 
     // A tick brings the card's actions (the-bulk-bar-instructs-until-a-tick) — only the two that read, and only those that
     // take a ticked order (a-bulk-action-counts-the-orders-it-takes): a Perlu konfirmasi order gets Cetak Resi alone, no
-    // Ambil Pesanan (it is not Dikemas), and never Ubah Status or Serahkan ke Kurir.
+    // Ambil Pesanan (it is not Dikemas), and never Ubah Status — the handover among its lines — nor a handover button.
     await tick(canvasElement, NEW_HERE[0]!.id);
     await expect(canvas.getByTestId("pick-queue-bulk-print")).toBeInTheDocument();
     await expect(canvas.queryByTestId("pick-queue-bulk-pick-list")).toBeNull();

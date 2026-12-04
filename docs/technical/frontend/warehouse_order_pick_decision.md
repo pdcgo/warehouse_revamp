@@ -17,7 +17,7 @@ opens it is [warehouse_order_list_decision.md](warehouse_order_list_decision.md)
 | [a-product-is-fulfilled-by-scan-or-by-hand](#a-product-is-fulfilled-by-scan-or-by-hand) | the count is per order × product: a scanner heard without a field, or a card's − + Penuhi; every count stands over its state — Menunggu, Sebagian, Diambil — and a rack is a pill; a card per product, or one per order under its AWB with its products as rows |
 | [checked-orders-are-marked-picked](#checked-orders-are-marked-picked) | an order's box is tickable once every product of it is fulfilled; the button under the order list marks the ticked ones Sudah diambil in one call |
 | [the-scan-matches-the-sku](#the-scan-matches-the-sku) | a scan is matched against the SKU — what a sticker's QR carries — so the scan carries no ⚠ *Barcode* mark, here or on the custom shipment's pick |
-| [the-scan-hint-pulses-under-the-products-line](#the-scan-hint-pulses-under-the-products-line) | the scan's hint leaves the progress for a box of its own under the products' line, its icon on a round ground whose ring pulses |
+| [the-scan-hint-pulses-under-the-products-line](#the-scan-hint-pulses-under-the-products-line) | the scan's hint leaves the progress for a box of its own under the products' line, its icon on a round ground whose ring pulses — 🔄 2026-12-03: the component is `features/picking/ScanHint` now, shared with the list's two scans ([both-scans-listen-with-a-pulse-under-the-manual-field](warehouse_order_list_decision.md#both-scans-listen-with-a-pulse-under-the-manual-field)) |
 
 ## the-pick-page-takes-any-number-of-orders
 

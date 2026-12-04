@@ -7,6 +7,7 @@ import { openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../.
 import { toaster } from "../../../components/feedback/Toaster";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { PickQueuePage } from "../index";
+import { confirmMove, moveConfirmDialog } from "./moveConfirmStory";
 
 // THE WAREHOUSE'S ORDER LIST — A ROW'S ACTIONS (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
 // At most ONE button at the row's right end — the crew's next step, a short label, the full name in its tooltip — then
@@ -97,6 +98,9 @@ export const TheButtonIsTheSteps: Story = {
     await expect(canvas.getByTestId("pick-queue-step-101")).toHaveTextContent(/^Confirm$/);
     await expect(canvas.getByTestId("pick-queue-step-103")).toHaveTextContent(/^Print Label$/);
     await expect(canvas.getByTestId("pick-queue-step-105")).toHaveTextContent(/^Hand Over$/);
+    // The handover carries the courier's truck wherever it is offered (hand-over-is-a-line-of-ubah-status).
+    await expect(canvas.getByTestId("pick-queue-step-105").querySelector("svg.lucide-truck")).not.toBeNull();
+    await expect(canvas.getByTestId("pick-queue-step-101").querySelector("svg.lucide-arrow-right")).not.toBeNull();
     await expect(canvas.queryByTestId("pick-queue-step-104")).toBeNull();
     await expect(canvas.queryByTestId("pick-queue-step-106")).toBeNull();
     // The button sits in the row's last cell.
@@ -178,12 +182,18 @@ export const NoLabelFileNoButton: Story = {
   },
 };
 
-/** THE BUTTON ACTS AND NEVER OPENS THE ORDER — 101's *Confirm* moves it (Moved to Packing); the row stays on the list. */
+/**
+ * THE BUTTON ACTS AND NEVER OPENS THE ORDER — 101's *Confirm* moves it (Moved to Packing) once its confirm, naming the
+ * order, says yes (a-move-confirms-first-and-a-bulk-one-lists-its-orders); the row stays on the list.
+ */
 export const TheButtonMovesTheOrder: Story = {
   name: "Desktop — Confirm moves it, the order stays closed",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     await userEvent.click(canvas.getByTestId("pick-queue-step-101"));
+    const dialog = await moveConfirmDialog();
+    await expect(within(dialog).getByTestId("pick-queue-move-confirm-message")).toHaveTextContent("SP-2409-8841");
+    await confirmMove();
     await waitFor(() => expect(screen.getByText(/Moved to Packing/)).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("at-pick-order")).toBeNull();
   },

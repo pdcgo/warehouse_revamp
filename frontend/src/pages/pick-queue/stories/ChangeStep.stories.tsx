@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LIST_META, NEW_HERE, openMenuOf, PROCESSED_HERE, rowOf, tick } from "./kit";
+import { confirmMove } from "./moveConfirmStory";
 
 // THE WAREHOUSE'S ORDER LIST — the moves a row's menu and the bar's Change Step offer — never picked — and the way
 // back, which asks a reason.
@@ -93,6 +94,8 @@ export const AForwardStepRunsForReal: Story = {
     const item = await screen.findByTestId(`pick-queue-move-${order.id}-confirm`);
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
+    // Not yet — the move asks first (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
+    await confirmMove();
 
     await expect(await screen.findByText(/Moved to Packing/)).toBeInTheDocument();
   },

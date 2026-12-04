@@ -1369,6 +1369,11 @@
       "pickPlaceholder": "Pick a selling team",
       "createHelp": "The order is placed for this team — with its shops, warehouses, stock and credit — and marked “by Root team”.",
       "importSubtitle": "Pick the selling team whose orders this file updates"
+    },
+    "confirmList": {
+      "awb": "AWB",
+      "orderId": "Order ID",
+      "courier": "Courier"
     }
   },
   "orderDetail": {
@@ -4326,22 +4331,27 @@
       }
     },
     "header": {
-      "scanHandover": "Scan Handover",
+      "scanHandover": "Scan to Hand Over",
       "scanLabel": "Scan Label"
     },
     "bulk": {
       "selected": "{{count}} selected",
       "changeStep": "Change Status",
       "print": "Print Labels",
-      "handover": "Hand Over to Courier",
       "clear": "Clear Selection",
-      "skipped": "{{count}} not packed yet — skipped",
       "title": "Select orders for bulk actions",
       "hint": "Tick the orders to process together.",
       "ofTotal_one": "of {{count}} order",
       "ofTotal_other": "of {{count}} orders",
       "exportSelected": "Export {{count}}",
       "exportAll": "Export All"
+    },
+    "moveConfirm": {
+      "one": "Order {{ref}} at [[from]] will be changed to [[to]].",
+      "many_one": "{{count}} order at [[from]] will be changed to [[to]].",
+      "many_other": "{{count}} orders at [[from]] will be changed to [[to]].",
+      "skipped_one": "{{count}} other ticked order is left out — it is not at [[from]].",
+      "skipped_other": "{{count}} other ticked orders are left out — they are not at [[from]]."
     },
     "row": {
       "actions": "Order actions",
@@ -4366,20 +4376,19 @@
       "confirm": "Return Order"
     },
     "scan": {
-      "placeholder": "Scan, or type and press Enter"
+      "placeholder": "Scan, or type and press Enter",
+      "manual": "Manual input",
+      "manualPlaceholder": "Type the label's number and press Enter"
     },
     "handover": {
-      "title": "Hand Over to Courier",
-      "mass": "Mass pickup",
-      "massOn": "Scans collect into the list; hand them over together.",
-      "massOff": "Each good scan is handed over at once.",
+      "title": "Scan to Hand Over",
+      "scanHint": "Scan a label — its parcel is found by itself, nothing to click first.",
       "ready": "Ready",
       "wrongStep": "Not packed yet — {{step}}",
       "notFound": "Not found",
       "handedOver": "Handed over",
       "failed": "Failed",
       "submit": "Hand Over {{count}}",
-      "empty": "Scan a parcel's label to begin.",
       "done_one": "{{count}} parcel handed over",
       "done_other": "{{count}} parcels handed over",
       "several": "Several orders — none handed over",
@@ -4412,19 +4421,23 @@
     },
     "emptyReturns": "No returns to this warehouse.",
     "pickStation": {
-      "door": "Pack Orders",
-      "title": "Pack Orders",
+      "door": "Scan to Pack",
+      "title": "Scan to Pack",
       "count_one": "{{count}} packed this session",
       "count_other": "{{count}} packed this session",
-      "labelField": "Scan the order's label",
       "labelHelp": "Only this warehouse's Packing orders are packed here. Any other order is shown with its status.",
+      "scanHint": "Scan a label to put its order on the table, then scan the goods — an order whose every item matches is Packed by itself.",
+      "manualPlaceholder": "Type a label's number or an item's code and press Enter",
+      "unknown": "{{code}} is neither a label of this warehouse's orders nor an item an order on the table wants.",
+      "placed": "{{name}} → into {{ref}}",
+      "table_one": "On the table ({{count}})",
+      "table_other": "On the table ({{count}})",
+      "takeOff": "Take off the Table",
       "recent": "Just packed",
       "recentEmpty": "Nothing packed yet this session.",
       "forcedMark": "forced, no scan",
       "done": "{{ref}} packed — every item matches ({{units}} of {{units}}). Scan the next label.",
       "doneForced": "{{ref}} packed — forced, no scan. Scan the next label.",
-      "autoNote": "Every line exact moves the order to Packed by itself, and the next label is ready.",
-      "skip": "Skip",
       "force": "Force Packed",
       "forceTitle": "Force Packed without a scan?",
       "forceBody": "{{ref}} becomes Packed without its items scanned. The order's history records forced, no scan by {{who}}.",
@@ -4438,7 +4451,7 @@
         "now": "Now",
         "moveTo": "Move to {{step}}",
         "scan": "Pack with scan",
-        "scanHint": "Opens Pack Orders with this order in it",
+        "scanHint": "Opens Scan to Pack with this order in it",
         "forceHint": "Packed without scanning its items",
         "forcedToast": "{{ref}} packed — forced, no scan."
       },

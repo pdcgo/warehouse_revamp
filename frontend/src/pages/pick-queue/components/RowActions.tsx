@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { ArrowRight, ClipboardList, PackageSearch, Printer, Tag, Undo2 } from "lucide-react";
+import { ArrowRight, ClipboardList, PackageSearch, Printer, Tag } from "lucide-react";
 
 
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import type { RowMenuItem } from "../../../components/chrome/RowMenu";
 import { RowStepButton } from "../../../components/chrome/RowStepButton";
 import type { WarehouseStep } from "../steps";
-import { STEP_MOVES, isBack, stepLabelKey, stepOfStatus } from "../steps";
+import { STEP_MOVES, isBack, moveIcon, stepLabelKey, stepOfStatus } from "../steps";
 
 // ONE ORDER'S ACTIONS ON THE LIST (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click, backlog #208):
 // at most ONE button at the row's right end — the crew's next step for the order's step, a short label with the full
@@ -73,7 +73,7 @@ export function orderRowActs(
     ...moves.map((to) => ({
       id: `move-${to}`,
       label: moveLabel(to),
-      icon: back(to) ? Undo2 : ArrowRight,
+      icon: moveIcon(to, back(to)),
       testId: `pick-queue-move-${id}-${to}`,
       danger: back(to),
       onSelect: () => acts.onMove(to),
@@ -121,7 +121,7 @@ export function orderRowActs(
       />
     ) : kind === "handover" ? (
       <RowStepButton
-        icon={ArrowRight}
+        icon={moveIcon("handover", false)}
         label={t("warehouseOrders.row.handoverShort")}
         fullLabel={moveLabel("handover")}
         testId={testId}

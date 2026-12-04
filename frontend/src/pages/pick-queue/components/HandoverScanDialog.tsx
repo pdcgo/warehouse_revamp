@@ -1,23 +1,29 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, CloseButton, Dialog, Flex, Portal, Stack, Switch, Text } from "@chakra-ui/react";
+import { Badge, Button, CloseButton, Dialog, Field, Flex, Portal, Stack, Text } from "@chakra-ui/react";
 
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { toaster } from "../../../components/feedback/Toaster";
 import { lookupLabel } from "../../../features/picking/labelLookup";
+import { ScanHint } from "../../../features/picking/ScanHint";
 import { ScanInput } from "../../../features/picking/ScanInput";
+import { useScannerEvents } from "../../../features/picking/useScannerEvents";
 import { beep } from "../../../lib/beep";
 import { stepLabelKey, stepOfStatus } from "../steps";
 import { useStepMove } from "../useStepMove";
 import { CourierCounts } from "./CourierCounts";
 
-// HANDING PARCELS TO THE COURIER, ONE SCAN AT A TIME (owner — `scanning-is-the-crews-hands`).
+// HANDING PARCELS TO THE COURIER, ONE SCAN AT A TIME (owner — `scanning-is-the-crews-hands`) — PINDAI UNTUK DISERAHKAN
+// (*Pindai Serah Kurir* until both-scans-listen-with-a-pulse-under-the-manual-field): the manual field on top, under it the
+// scanner listening — a big pulsing icon and its words under it; heard without the field, whatever is focused
+// (useScannerEvents).
 //
-// Only a Dikemas (packed) order may be handed over; the end state is Sudah diserahkan (shipping).
+// Only a Selesai dikemas (packed) order may be handed over; the end state is Sudah diserahkan (shipping).
 //
-//   Ambil massal OFF  every good scan is handed over at once
-//   Ambil massal ON   scans collect into the list; one button hands them over together
+// ALWAYS A MASS (owner: *"diserahkan juga langsung bulk tanpa opsi"*, the-handover-scan-is-always-a-mass): scans collect
+// into the list, and one button hands them over together. There is no *Ambil massal* switch and no scan that hands over
+// by itself any more.
 //
 // Rules the owner gave, each a line below:
 //   • a parcel at another step is marked as an ERROR, with the wrong sound
@@ -68,7 +74,6 @@ export function HandoverScanDialog({
 }) {
   const { t } = useTranslation();
   const { move } = useStepMove(warehouseId);
-  const [mass, setMass] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [submitting, setSubmitting] = useState(false);
   // The codes whose lookup is still on its way — a gun firing twice at one label must not hand it over twice.
@@ -86,6 +91,9 @@ export function HandoverScanDialog({
     asking.current.clear();
     onClose();
   }
+
+  // THE SCANNER IS HEARD WITHOUT THE FIELD while the dialog is open (both-scans-listen-with-a-pulse-under-the-manual-field).
+  useScannerEvents((code) => void scan(code), open);
 
   async function scan(code: string) {
     // The same label twice is not a second parcel.
@@ -152,16 +160,8 @@ export function HandoverScanDialog({
       return;
     }
 
-    if (mass) {
-      beep("fulfilled");
-      setEntries((prev) => [{ code, order, state: "ready" }, ...prev]);
-      return;
-    }
-
-    const [result] = await move([order], "handover", { quiet: true });
-    const moved = result?.moved ?? false;
-    beep(moved ? "fulfilled" : "wrong");
-    setEntries((prev) => [{ code, order, state: moved ? "handedOver" : "failed" }, ...prev]);
+    beep("fulfilled");
+    setEntries((prev) => [{ code, order, state: "ready" }, ...prev]);
   }
 
   async function handOverAll() {
@@ -204,26 +204,21 @@ export function HandoverScanDialog({
 
             <Dialog.Body>
               <Stack gap="field">
-                <Flex align="center" gap="3" wrap="wrap">
-                  <Switch.Root checked={mass} onCheckedChange={(e) => setMass(e.checked)} data-testid="handover-mass">
-                    <Switch.HiddenInput />
-                    <Switch.Control />
-                    <Switch.Label>{t("warehouseOrders.handover.mass")}</Switch.Label>
-                  </Switch.Root>
-                  <Text fontSize="xs" color="fg.muted">
-                    {mass ? t("warehouseOrders.handover.massOn") : t("warehouseOrders.handover.massOff")}
-                  </Text>
-                </Flex>
-
-                <ScanInput onScan={(code) => void scan(code)} testId="handover-scan" label={t("warehouseOrders.handover.title")} />
+                {/* INPUT MANUAL, ON TOP (owner: *"input manual masih ada di atas"*) — then the scanner listening. */}
+                <Field.Root>
+                  <Field.Label>{t("warehouseOrders.scan.manual")}</Field.Label>
+                  <ScanInput
+                    onScan={(code) => void scan(code)}
+                    testId="handover-scan"
+                    label={t("warehouseOrders.scan.manual")}
+                    placeholder={t("warehouseOrders.scan.manualPlaceholder")}
+                  />
+                </Field.Root>
+                <ScanHint size="stage" text={t("warehouseOrders.handover.scanHint")} testId="handover-scan-hint" />
 
                 <CourierCounts parcels={parcels} />
 
-                {entries.length === 0 ? (
-                  <Text fontSize="sm" color="fg.muted">
-                    {t("warehouseOrders.handover.empty")}
-                  </Text>
-                ) : (
+                {entries.length > 0 && (
                   <Stack gap="1" data-testid="handover-entries">
                     {entries.map((entry) => (
                       <Stack
@@ -274,19 +269,17 @@ export function HandoverScanDialog({
               </Stack>
             </Dialog.Body>
 
-            {mass && (
-              <Dialog.Footer>
-                <Button
-                  colorPalette="brand"
-                  loading={submitting}
-                  disabled={ready.length === 0}
-                  data-testid="handover-submit"
-                  onClick={() => void handOverAll()}
-                >
-                  {t("warehouseOrders.handover.submit", { count: ready.length })}
-                </Button>
-              </Dialog.Footer>
-            )}
+            <Dialog.Footer>
+              <Button
+                colorPalette="brand"
+                loading={submitting}
+                disabled={ready.length === 0}
+                data-testid="handover-submit"
+                onClick={() => void handOverAll()}
+              >
+                {t("warehouseOrders.handover.submit", { count: ready.length })}
+              </Button>
+            </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>

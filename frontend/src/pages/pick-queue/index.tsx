@@ -18,7 +18,7 @@ import {
   Text,
   useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowRight, ClipboardList, Download, PackageOpen, PackageSearch, Printer, ScanBarcode, ScanLine, SearchX, SquareCheck, Truck, Undo2, X, Zap } from "lucide-react";
+import { ArrowRight, ClipboardList, Download, PackageOpen, PackageSearch, Printer, ScanBarcode, ScanLine, SearchX, SquareCheck, X, Zap } from "lucide-react";
 import { Menu, Portal } from "@chakra-ui/react";
 
 import { rpcError } from "../../api/clients";
@@ -71,7 +71,7 @@ import { formatUnixDateTimeShort, formatUnixRelative } from "../../lib/datetime"
 import { useDebounced } from "../../lib/useDebounced";
 import { boolCodec, dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import type { WarehouseStep } from "./steps";
-import { allowsMove, bulkMoves, hasMove, isBack, stepLabelKey, stepOfStatus } from "./steps";
+import { allowsMove, bulkMoves, hasMove, isBack, moveIcon, stepLabelKey, stepOfStatus } from "./steps";
 import type { BulkMove } from "./steps";
 import type { WarehouseTab } from "./tabs";
 import { WAREHOUSE_TABS } from "./tabs";
@@ -79,6 +79,8 @@ import { useStepMove } from "./useStepMove";
 import { orderRowActs } from "./components/RowActions";
 import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
 import { StepBackDialog } from "./components/StepBackDialog";
+import { MoveConfirm } from "./components/MoveConfirm";
+import type { MoveAsk } from "./components/MoveConfirm";
 import { HandoverScanDialog } from "./components/HandoverScanDialog";
 import { FindParcelDialog } from "./components/FindParcelDialog";
 import { ReceiveReturnDialog } from "../../features/orders/ReceiveReturnDialog";
@@ -179,13 +181,16 @@ export function PickQueuePage() {
   const [receiving, setReceiving] = useState(false);
   // Orders on their way back to the queue — the one move that asks for a reason first.
   const [goingBack, setGoingBack] = useState<Order[] | null>(null);
+  // A FORWARD MOVE WAITING ON ITS CONFIRM (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
+  const [asking, setAsking] = useState<MoveAsk | null>(null);
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const warehouseId = isWarehouse ? current?.teamId : undefined;
   // The warehouse's Owner, Admin and Staff move orders and receive returns; a monitoring team reads only
   // (the-admin-team-monitors-read-only). Printing and exporting are reads, so they stay.
   const mayWrite = canWrite(current);
-  // KEMAS PESANAN (the-pick-station-design-is-accepted, its 🔄 point 3): a writer's first header action opens the pick
+  // PINDAI UNTUK KEMAS (the-pick-station-design-is-accepted, its 🔄 point 3; named so by
+  // both-scans-listen-with-a-pulse-under-the-manual-field): a writer's first header action opens the pick
   // station, in Scan Label's place — the phone's pinned icon too (scan-label-stays-an-icon-on-a-phone). A monitoring team
   // keeps Scan Label: it opens an order's pick page to read. `stationOpen` carries the order a row's *Kemas dengan scan*
   // put inside it, with a new token each opening so the station starts fresh.
@@ -334,7 +339,6 @@ export function PickQueuePage() {
   const tickedMoves = bulkMoves(tickedStatuses);
   const movable = tickedStatuses.filter(hasMove).length;
   const pickable = tickedStatuses.filter((status) => status === OrderStatus.PROCESSED).length;
-  const handable = tickedStatuses.filter((status) => status === OrderStatus.PACKED).length;
 
   const exporter = useOrderExport();
   // EXPORT — IN THE HEADER'S ACTIONS (owner: *"export masuk action di atas"*, export-is-a-header-action): the ticked rows
@@ -372,8 +376,10 @@ export function PickQueuePage() {
     setSelected(allOnPageSelected ? new Set() : new Set(orders.map((order) => String(order.id))));
   }
 
-  // A move from a row or the bulk bar. Going BACK asks for a reason first; anything else runs.
-  function requestMove(list: Order[], to: WarehouseStep) {
+  // A move from a row or the bulk bar — NOTHING RUNS UNTIL IT IS CONFIRMED (owner: *"action yang call api butuh confirm
+  // dialog dulu, yang bulk kasih list ordernya"*, a-move-confirms-first-and-a-bulk-one-lists-its-orders). Going BACK asks
+  // for a reason (StepBackDialog); a move forward asks MoveConfirm. `skipped`: the ticked orders it leaves out.
+  function requestMove(list: Order[], to: WarehouseStep, skipped = 0) {
     const back = list.some((order) => {
       const from = stepOfStatus(order.status);
       return from !== undefined && isBack(from, to);
@@ -384,7 +390,7 @@ export function PickQueuePage() {
       return;
     }
 
-    void applyMove(list, to);
+    setAsking({ list, to, skipped });
   }
 
   // ONE CALL for the whole list, each order with its own result — the toast says what did not move.
@@ -430,12 +436,10 @@ export function PickQueuePage() {
     navigate(pickPath(processed.map((order) => order.id)), { state: fromHere(location) });
   }
 
-  function handOverSelected() {
-    const packed = selectedOrders.filter((order) => order.status === OrderStatus.PACKED);
-    const skipped = selectedOrders.length - packed.length;
-
-    if (skipped > 0) toaster.create({ type: "warning", title: t("warehouseOrders.bulk.skipped", { count: skipped }) });
-    if (packed.length > 0) void applyMove(packed, "handover");
+  // MOVECONFIRM'S YES — the move, one call for the list. What it left out the confirm said before it ran.
+  async function confirmMove() {
+    if (!asking) return;
+    await applyMove(asking.list, asking.to);
   }
 
   // A ROW OPENS THE ORDER'S PAGE (owner: *"dari order klik langsung buka detail saja"*,
@@ -761,14 +765,15 @@ export function PickQueuePage() {
               moves={tickedMoves}
               movable={movable}
               pickable={pickable}
-              handable={handable}
               // A move runs on the ticked orders that allow it — its number on the menu said how many.
-              onMove={(to) => requestMove(selectedOrders.filter((order) => allowsMove(order.status, to)), to)}
+              onMove={(to) => {
+                const takes = selectedOrders.filter((order) => allowsMove(order.status, to));
+                requestMove(takes, to, selectedOrders.length - takes.length);
+              }}
               // Paksa Selesai Dikemas takes the Dikemas ones, as Ambil Pesanan does — counted the same way.
               onForce={() => setForcingMany(selectedOrders.filter((order) => order.status === OrderStatus.PROCESSED))}
               onPickList={openPickList}
               onPrint={printSelected}
-              onHandover={handOverSelected}
               onClear={() => setSelected(new Set())}
             />
 
@@ -978,6 +983,7 @@ export function PickQueuePage() {
       <ForceConfirm
         open={forcingMany !== null}
         count={forcingMany?.length ?? 0}
+        orders={forcingMany ?? undefined}
         who={identity?.username ?? "—"}
         onClose={() => setForcingMany(null)}
         onConfirm={async () => {
@@ -1005,9 +1011,11 @@ export function PickQueuePage() {
           returnFocus={() => document.querySelector<HTMLElement>(`[data-testid="pick-queue-actions-${taggedOrder.id}"]`)}
         />
       )}
+      <MoveConfirm ask={asking} onClose={() => setAsking(null)} onConfirm={confirmMove} />
       <StepBackDialog
         open={goingBack !== null}
         count={goingBack?.length ?? 0}
+        orders={goingBack ?? undefined}
         onClose={() => setGoingBack(null)}
         onConfirm={(reason) => {
           // The reason travels with the move and is kept on each order's history.
@@ -1157,7 +1165,7 @@ function SelectBox({ id, checked, onToggle }: { id: bigint; checked: boolean; on
  *
  *   nothing ticked                                   3 ticked — 1 Perlu konfirmasi, 2 Dikemas
  *   ╭──────────────────────────────────────────╮     ╭──────────────────────────────────────────────╮
- *   │ ☑ Pilih order untuk aksi massal 0 dipilih│     │ (3 dipilih) dari 9 order      Batalkan Pilihan│
+ *   │ ☑ Pilih order untuk aksi massal          │     │ (3 dipilih) dari 9 order    ✕ Batalkan Pilihan│
  *   ├──────────────────────────────────────────┤     ├──────────────────────────────────────────────┤
  *   │ Centang order yang ingin diproses …      │     │ [→ Ubah Status] [Ambil Pesanan 2] [Cetak Resi]│
  *   ╰──────────────────────────────────────────╯     ╰──────────────────────────────────────────────╯
@@ -1166,8 +1174,9 @@ function SelectBox({ id, checked, onToggle }: { id: bigint; checked: boolean; on
  * OF THE TICKED ORDERS, each with its number when it does not take them all (owner: *"keluarkan juga action yang relevan
  * dengan statusnya, di button yang tidak bisa mengubah semua line kasih jumlahnya"*,
  * a-bulk-action-counts-the-orders-it-takes): Ubah Status the one solid (a move per line of its menu, each counted the same
- * way), Ambil Pesanan (the Dikemas), Cetak Resi (all of them — the print page says which label is not valid) and
- * Serahkan ke Kurir (the Selesai dikemas). No ⋯ (owner: *"ellipsisnya tidak perlu"*). On a wide screen each state is ONE
+ * way), Ambil Pesanan (the Dikemas) and Cetak Resi (all of them — the print page says which label is not valid). Handing
+ * over is a line of Ubah Status, *Pindah ke Sudah diserahkan* with the courier's truck — never a second button for the same
+ * move (hand-over-is-a-line-of-ubah-status). No ⋯ (owner: *"ellipsisnya tidak perlu"*). On a wide screen each state is ONE
  * line (owner: *"mungkin kalau layar lebar bisa jadi 1 line"*). Both states are the same height, so the list under the
  * card never moves when the first row is ticked. A monitoring team gets the two that only read: Ambil Pesanan and Cetak
  * Resi.
@@ -1184,12 +1193,10 @@ function BulkBar({
   moves,
   movable,
   pickable,
-  handable,
   onMove,
   onForce,
   onPickList,
   onPrint,
-  onHandover,
   onClear,
 }: {
   count: number;
@@ -1203,8 +1210,6 @@ function BulkBar({
   movable: number;
   /** How many ticked orders are Dikemas — what Ambil Pesanan and Paksa Selesai Dikemas take. */
   pickable: number;
-  /** How many ticked orders are Selesai dikemas — what Serahkan ke Kurir takes. */
-  handable: number;
   onMove: (to: WarehouseStep) => void;
   /** Paksa Selesai Dikemas — the ticked Dikemas orders, moved `forced` after one confirm. */
   onForce: () => void;
@@ -1212,7 +1217,6 @@ function BulkBar({
   onPickList: () => void;
   /** Cetak Resi — opens the print page with the ticked orders. */
   onPrint: () => void;
-  onHandover: () => void;
   onClear: () => void;
 }) {
   const { t } = useTranslation();
@@ -1238,17 +1242,14 @@ function BulkBar({
     </Flex>
   );
 
-  // AT THE END — how many are picked (none), or the way to let them go.
+  // AT THE END — the way to let the ticks go; nothing while none is ticked (owner: *"0 dipilih tidak perlu"*,
+  // the-empty-bulk-bar-counts-nothing).
   const end = ticked ? (
     <Button variant="ghost" colorPalette="error" flexShrink="0" data-testid="pick-queue-bulk-clear" onClick={onClear}>
       <Icon as={X} boxSize="4" />
       {t("warehouseOrders.bulk.clear")}
     </Button>
-  ) : (
-    <Text textStyle="xs" color="fg.muted" flexShrink="0" whiteSpace="nowrap">
-      {t("warehouseOrders.bulk.selected", { count: 0 })}
-    </Text>
-  );
+  ) : null;
 
   // WHAT TO DO — the instruction, or the actions that take one of the ticked orders.
   const body = ticked ? (
@@ -1274,7 +1275,7 @@ function BulkBar({
                 )}
                 {moves.map(({ to, count: takes }) => (
                   <Menu.Item key={to} value={to} data-testid={`pick-queue-bulk-move-${to}`} onClick={() => onMove(to)}>
-                    <Icon as={to === "toConfirm" ? Undo2 : ArrowRight} boxSize="4" />
+                    <Icon as={moveIcon(to, to === "toConfirm")} boxSize="4" />
                     {t(to === "toConfirm" ? "warehouseOrders.row.backTo" : "warehouseOrders.row.moveTo", {
                       step: t(stepLabelKey(to)),
                     })}
@@ -1304,14 +1305,6 @@ function BulkBar({
         {t("warehouseOrders.bulk.print")}
       </Button>
 
-      {/* SERAHKAN KE KURIR — the Selesai dikemas only, a writer's only; out on the card, no ⋯. */}
-      {mayWrite && handable > 0 && (
-        <Button variant="outline" data-testid="pick-queue-bulk-handover" onClick={onHandover}>
-          <Icon as={Truck} boxSize="4" />
-          {t("warehouseOrders.bulk.handover")}
-          <TakesCount n={handable} of={count} testId="pick-queue-bulk-handover-count" />
-        </Button>
-      )}
     </Flex>
   ) : (
     <Text textStyle="xs" color="fg.muted" data-testid="pick-queue-bulk-hint">

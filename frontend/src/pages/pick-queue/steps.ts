@@ -1,3 +1,6 @@
+import type { LucideIcon } from "lucide-react";
+import { ArrowRight, Truck, Undo2 } from "lucide-react";
+
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 
 // THE WAREHOUSE'S STEPS AND WHERE EACH MAY GO — the warehouse's side of the status diagram
@@ -93,4 +96,15 @@ export function bulkMoves(statuses: OrderStatus[]): BulkMove[] {
   return targets
     .map((to) => ({ to, count: statuses.filter((status) => allowsMove(status, to)).length }))
     .filter((item) => item.count > 0);
+}
+
+/**
+ * A MOVE'S ICON, wherever the move is offered — the bulk Ubah Status, a row's ⋯, its step button, its status popup: going
+ * back ↶, the handover the courier's truck (owner: *"searahkan ke kurir itu sama dengan pindah ke sudah diserahkan? kalau
+ * iya yang pindah ke Sudah diserahkan tapi iconnya ganti"*, hand-over-is-a-line-of-ubah-status), any other move forward →.
+ */
+export function moveIcon(to: WarehouseStep, back: boolean): LucideIcon {
+  if (back) return Undo2;
+
+  return to === "handover" ? Truck : ArrowRight;
 }

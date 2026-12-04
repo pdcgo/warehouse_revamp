@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { inventoryClient, orderClient } from "../../api/clients";
 import { key } from "../../api/queryClient";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
@@ -18,9 +18,18 @@ import { type ScanCodes, readScanCodes } from "./scanCodes";
 // would be worse than a slower one. That was true of the old effect and is why both stay in one
 // query function rather than becoming two queries that can render half-arrived.
 export function usePickOrder(args: { warehouseId: bigint | undefined; orderId: bigint }) {
+  return useQuery(pickOrderQuery(args));
+}
+
+/**
+ * The pick read's options — `usePickOrder`'s, and one per order where a screen holds several at once (Pindai untuk Kemas's
+ * table, the-pick-station-packs-a-table-of-orders, through `useQueries`): each order cached on its own, so a label
+ * scanned onto the table reads that order and no other.
+ */
+export function pickOrderQuery(args: { warehouseId: bigint | undefined; orderId: bigint }) {
   const { warehouseId, orderId } = args;
 
-  return useQuery({
+  return queryOptions({
     queryKey: key.orders(warehouseId, { picking: true, orderId: orderId.toString() }),
     enabled: warehouseId !== undefined && orderId > 0n,
     queryFn: async () => {

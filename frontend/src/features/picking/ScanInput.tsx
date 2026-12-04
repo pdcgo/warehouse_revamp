@@ -12,22 +12,26 @@ export function ScanInput({
   onScan,
   testId,
   label,
+  placeholder,
 }: {
   onScan: (code: string) => void;
   testId: string;
   /** What the field takes, said aloud — the placeholder's words when absent. */
   label?: string;
+  /** The words in the empty field — *Scan, atau ketik lalu tekan Enter* when absent; a manual field under a scanner
+   *  that is heard without it says it is for typing. */
+  placeholder?: string;
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
-  const placeholder = t("warehouseOrders.scan.placeholder");
+  const shown = placeholder ?? t("warehouseOrders.scan.placeholder");
 
   return (
     <Input
       autoFocus
       value={value}
-      placeholder={placeholder}
-      aria-label={label ?? placeholder}
+      placeholder={shown}
+      aria-label={label ?? shown}
       fontFamily="mono"
       data-testid={testId}
       onChange={(e) => setValue(e.target.value)}

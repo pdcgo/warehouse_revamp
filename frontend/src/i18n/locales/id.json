@@ -1357,6 +1357,11 @@
       "pickPlaceholder": "Pilih tim penjual",
       "createHelp": "Pesanan dibuat untuk tim ini — dengan toko, gudang, stok, dan kreditnya — dan ditandai “oleh tim Root”.",
       "importSubtitle": "Pilih tim penjual yang pesanannya diperbarui file ini"
+    },
+    "confirmList": {
+      "awb": "AWB",
+      "orderId": "Order ID",
+      "courier": "Kurir"
     }
   },
   "orderDetail": {
@@ -4297,21 +4302,24 @@
       }
     },
     "header": {
-      "scanHandover": "Pindai Serah Kurir",
+      "scanHandover": "Pindai untuk Diserahkan",
       "scanLabel": "Pindai Resi"
     },
     "bulk": {
       "selected": "{{count}} dipilih",
       "changeStep": "Ubah Status",
       "print": "Cetak Resi",
-      "handover": "Serahkan ke Kurir",
       "clear": "Batalkan Pilihan",
-      "skipped": "{{count}} belum selesai dikemas — dilewati",
       "title": "Pilih order untuk aksi massal",
       "hint": "Centang order yang ingin diproses secara bersamaan.",
       "ofTotal_other": "dari {{count}} order",
       "exportSelected": "Ekspor {{count}}",
       "exportAll": "Ekspor Semua"
+    },
+    "moveConfirm": {
+      "one": "Order {{ref}} yang statusnya [[from]] akan diubah menjadi [[to]].",
+      "many_other": "{{count}} order yang statusnya [[from]] akan diubah menjadi [[to]].",
+      "skipped_other": "{{count}} order lain yang dicentang tidak ikut — statusnya bukan [[from]]."
     },
     "row": {
       "actions": "Aksi order",
@@ -4336,20 +4344,19 @@
       "confirm": "Kembalikan Order"
     },
     "scan": {
-      "placeholder": "Scan, atau ketik lalu tekan Enter"
+      "placeholder": "Scan, atau ketik lalu tekan Enter",
+      "manual": "Input manual",
+      "manualPlaceholder": "Ketik nomor resi lalu tekan Enter"
     },
     "handover": {
-      "title": "Serah ke Kurir",
-      "mass": "Ambil massal",
-      "massOn": "Hasil scan dikumpulkan di daftar, lalu diserahkan sekaligus.",
-      "massOff": "Setiap scan yang valid langsung diserahkan.",
+      "title": "Pindai untuk Diserahkan",
+      "scanHint": "Scan resi — paketnya terdeteksi otomatis, tanpa perlu klik apa pun.",
       "ready": "Siap",
       "wrongStep": "Belum selesai dikemas — {{step}}",
       "notFound": "Tidak ditemukan",
       "handedOver": "Sudah diserahkan",
       "failed": "Gagal",
       "submit": "Serahkan {{count}} Paket",
-      "empty": "Scan resi paket untuk mulai.",
       "done_one": "{{count}} paket diserahkan",
       "done_other": "{{count}} paket diserahkan",
       "several": "Beberapa order — tidak ada yang diserahkan",
@@ -4381,18 +4388,21 @@
     },
     "emptyReturns": "Tidak ada retur ke gudang ini.",
     "pickStation": {
-      "door": "Kemas Pesanan",
-      "title": "Kemas Pesanan",
+      "door": "Pindai untuk Kemas",
+      "title": "Pindai untuk Kemas",
       "count": "{{count}} selesai dikemas sesi ini",
-      "labelField": "Pindai label pesanan",
       "labelHelp": "Hanya pesanan Dikemas gudang ini yang bisa ditandai Selesai dikemas. Pesanan lain ditampilkan dengan statusnya.",
+      "scanHint": "Scan resi untuk menaruh pesanannya di meja, lalu scan barangnya — pesanan yang barangnya cocok semua otomatis Selesai dikemas.",
+      "manualPlaceholder": "Ketik nomor resi atau kode barang lalu tekan Enter",
+      "unknown": "{{code}} bukan resi pesanan gudang ini dan bukan barang pesanan di meja.",
+      "placed": "{{name}} → masukkan ke {{ref}}",
+      "table_other": "Pesanan di meja ({{count}})",
+      "takeOff": "Lepas dari Meja",
       "recent": "Baru saja selesai dikemas",
       "recentEmpty": "Belum ada pesanan yang selesai dikemas di sesi ini.",
       "forcedMark": "dipaksa, tanpa scan",
       "done": "{{ref}} selesai dikemas — semua barang cocok ({{units}} dari {{units}}). Pindai label berikutnya.",
       "doneForced": "{{ref}} selesai dikemas — dipaksa, tanpa scan. Pindai label berikutnya.",
-      "autoNote": "Begitu semua baris cocok, pesanan otomatis Selesai dikemas dan label berikutnya siap dipindai.",
-      "skip": "Lewati",
       "force": "Paksa Selesai Dikemas",
       "forceTitle": "Paksa Selesai Dikemas tanpa scan?",
       "forceBody": "{{ref}} jadi Selesai dikemas tanpa barangnya dipindai. Riwayat pesanan mencatat dipaksa, tanpa scan oleh {{who}}.",
@@ -4406,7 +4416,7 @@
         "now": "Sekarang",
         "moveTo": "Pindah ke {{step}}",
         "scan": "Kemas dengan scan",
-        "scanHint": "Membuka Kemas Pesanan dengan pesanan ini",
+        "scanHint": "Membuka Pindai untuk Kemas dengan pesanan ini",
         "forceHint": "Selesai dikemas tanpa memindai barangnya",
         "forcedToast": "{{ref}} selesai dikemas — dipaksa, tanpa scan."
       },

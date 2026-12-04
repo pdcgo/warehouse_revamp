@@ -1,0 +1,131 @@
+import type { ReactNode } from "react";
+import { Box, Text } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
+
+import { CopyText } from "../../components/chrome/CopyText";
+import { WarehouseStatusBadge } from "../picking/WarehouseStatusBadge";
+import type { Order, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import { OrderCourierBadge } from "./OrderCourierBadge";
+
+/** One order a confirm lists — its id, its resi, the marketplace's Order ID and its courier. */
+export interface ConfirmableOrder {
+  id: bigint;
+  resi: string;
+  orderRef: string;
+  channelId: bigint;
+}
+
+/** What a confirm lists of an order. */
+export function confirmableOf(order: Order): ConfirmableOrder {
+  return { id: order.id, resi: order.receiptCode, orderRef: order.orderExternalRefId, channelId: order.shipmentChannelId };
+}
+
+// The list's columns — the resi, the Order ID, the courier.
+const COLUMNS = "minmax(0, 1.2fr) minmax(0, 1fr) auto";
+
+/**
+ * THE ORDERS A CONFIRM IS ABOUT, AS A LIST (owner, on the print page's *Konfirmasi Pesanan*: *"buat pill awbnya jadi list
+ * saja, ada awb dan order id bisa copyable, dan kurir"*, *"sedikit lebih tinggi kalau itemnya dikit"*; and on the
+ * warehouse list: *"yang bulk kasih list ordernya"*, a-move-confirms-first-and-a-bulk-one-lists-its-orders). The resi and
+ * the Order ID copyable, the courier's badge; at least a few rows high, so one or two orders do not leave the dialog
+ * squat; past a screenful it scrolls under a header that stays.
+ *
+ * Test ids from `testId`: `<testId>-orders`, and per order `<testId>-order-<id>`, `-awb-<id>`, `-ref-<id>`, `-courier-<id>`.
+ */
+export function OrderConfirmList({ orders, testId }: { orders: ConfirmableOrder[]; testId: string }) {
+  const { t } = useTranslation();
+
+  return (
+    <Box
+      my="2"
+      borderWidth="1px"
+      borderRadius="l2"
+      minH="10rem"
+      maxH="min(40dvh, 20rem)"
+      layerStyle="scrollList"
+      pe="0"
+      data-testid={`${testId}-orders`}
+    >
+      <Box
+        display="grid"
+        gridTemplateColumns={COLUMNS}
+        gap="3"
+        px="3"
+        py="1.5"
+        borderBottomWidth="1px"
+        bg="bg.muted"
+        fontSize="xs"
+        fontWeight="bold"
+        color="fg.muted"
+        position="sticky"
+        top="0"
+      >
+        <Text>{t("orders.confirmList.awb")}</Text>
+        <Text>{t("orders.confirmList.orderId")}</Text>
+        <Text>{t("orders.confirmList.courier")}</Text>
+      </Box>
+      {orders.map((order) => (
+        <Box
+          key={order.id.toString()}
+          display="grid"
+          gridTemplateColumns={COLUMNS}
+          alignItems="center"
+          gap="3"
+          px="3"
+          py="2"
+          borderBottomWidth="1px"
+          _last={{ borderBottomWidth: "0" }}
+          data-testid={`${testId}-order-${order.id}`}
+        >
+          <Box minW="0">
+            {order.resi ? (
+              <CopyText
+                value={order.resi}
+                display={
+                  <Box as="span" fontWeight="bold">
+                    {order.resi}
+                  </Box>
+                }
+                mono
+                fontSize="sm"
+                testId={`${testId}-awb-${order.id}`}
+              />
+            ) : (
+              <Text fontSize="sm" color="fg.muted">
+                #{order.id.toString()}
+              </Text>
+            )}
+          </Box>
+          <Box minW="0">
+            {order.orderRef ? (
+              <CopyText value={order.orderRef} fontSize="sm" testId={`${testId}-ref-${order.id}`} />
+            ) : (
+              <Text fontSize="sm" color="fg.muted">
+                —
+              </Text>
+            )}
+          </Box>
+          <Box data-testid={`${testId}-courier-${order.id}`}>
+            {order.channelId > 0n ? <OrderCourierBadge channelId={order.channelId} /> : null}
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+/**
+ * A SENTENCE WITH EACH STATUS IT NAMES AS ITS BADGE (owner: *"status <> di text atas pakai badge"*) — the catalogue writes
+ * `[[from]]` and `[[to]]` where they stand.
+ */
+export function withStatusBadges(sentence: string, statuses: { from: OrderStatus; to: OrderStatus }): ReactNode[] {
+  return sentence.split(/\[\[(from|to)\]\]/).map((part, i) =>
+    i % 2 === 0 ? (
+      part
+    ) : (
+      <Box as="span" key={i} display="inline-flex" verticalAlign="middle" data-status-badge={part}>
+        <WarehouseStatusBadge status={part === "from" ? statuses.from : statuses.to} />
+      </Box>
+    ),
+  );
+}

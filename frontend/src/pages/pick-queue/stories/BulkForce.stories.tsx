@@ -52,6 +52,10 @@ export const ForcesTheTickedOrders: Story = {
     await waitFor(() => expect(confirm).toBeVisible());
     const dialog = confirm.closest('[role="alertdialog"]') as HTMLElement;
     await expect(dialog).toHaveTextContent(tr("warehouseOrders.pickStation.forceBodyMany", { count: 2, who: "ani" }));
+    // The two it forces, listed (a-move-confirms-first-and-a-bulk-one-lists-its-orders).
+    for (const id of [CONFIRMED_A, CONFIRMED_B]) {
+      await expect(within(dialog).getByTestId(`pick-queue-force-order-${id}`)).toBeInTheDocument();
+    }
     await expect(statusChangeScenario.calls).toHaveLength(0);
 
     await userEvent.click(confirm);

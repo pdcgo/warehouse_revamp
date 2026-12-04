@@ -1,11 +1,8 @@
-import { useEffect, useRef } from "react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, Card, Flex, Icon, Stack, Table, Text, chakra } from "@chakra-ui/react";
+import { Badge, Button, Card, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import { PackageCheck, ScanLine } from "lucide-react";
 
 import type { OrderItem } from "../../gen/warehouse/selling/v1/order_pb";
-import { useIsMobile } from "../../layouts/shell";
 import { ScanInput } from "./ScanInput";
 import type { ScanCodes } from "./scanCodes";
 import { useItemScan } from "./useItemScan";
@@ -27,20 +24,14 @@ import { useItemScan } from "./useItemScan";
 // its products with their racks and counts them in the same rows (the-pick-page-takes-any-number-of-orders), on the
 // same hook — so the two scan by one rule.
 //
-// THE PICK STATION'S ONE TABLE (the-pick-station-prototype-is-accepted, point 1 *one table*): given `racks`, the lines are
-// drawn as ONE table — *Produk · Jml · Rak · Dipindai* — with the item field under it (a phone stacks each line, its racks
-// under its name), and `ownButton={false}` leaves the one write's button to the caller (the station's footer). Both pick
-// pages pass neither and keep their own look. `onComplete` is called once every line is exact — the station moves the
-// order by itself then.
+// The pick station drew its one order through here until it took a table of orders
+// (the-pick-station-packs-a-table-of-orders) — it counts with usePickCounts now, as the order's pick page does.
 export function ItemScan({
   items,
   codes,
   setting,
   step = "picked",
   onSetPicked,
-  racks,
-  ownButton = true,
-  onComplete,
 }: {
   /** The lines — the detail read carries them. */
   items: OrderItem[];
@@ -55,145 +46,9 @@ export function ItemScan({
    */
   step?: "picked" | "packed";
   onSetPicked: () => void;
-  /** The pick station's racks cell for a line — given, the lines are ONE table *Produk · Jml · Rak · Dipindai*. */
-  racks?: (item: OrderItem) => ReactNode;
-  /** false: no button here — the caller draws the one write (the station's footer *Tandai Dikemas*). */
-  ownButton?: boolean;
-  /** Every line exact — called once when the count gets there (the station's move by itself). */
-  onComplete?: () => void;
 }) {
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
   const { have, complete, accepted, problem, scan } = useItemScan(items, codes);
-
-  // EVERY LINE EXACT → the caller hears it once (a count never goes down, so `complete` turns true one time).
-  const completeNow = useRef(onComplete);
-  useEffect(() => {
-    completeNow.current = onComplete;
-  });
-  useEffect(() => {
-    if (complete) completeNow.current?.();
-  }, [complete]);
-
-  const setButton = ownButton && (
-    <Button
-      ms="auto"
-      colorPalette="brand"
-      disabled={!complete}
-      loading={setting}
-      data-testid={step === "packed" ? "pick-order-set-packed" : "pick-order-set-picked"}
-      onClick={onSetPicked}
-    >
-      <Icon as={PackageCheck} boxSize="4" />
-      {step === "packed" ? t("picking.scan.setPacked") : t("picking.scan.setPicked")}
-    </Button>
-  );
-
-  const problemLine = problem && (
-    <Text color="error.fg" fontSize="sm" fontWeight="bold" data-testid="pick-scan-problem">
-      {problem}
-    </Text>
-  );
-
-  // THE STATION'S ONE TABLE — each line once: what, how many, where to walk, how many scanned. The same testids and data
-  // attributes as the list below, so a scan reads the same on both.
-  if (racks) {
-    const scanned = (count: number, item: OrderItem, exact: boolean) => (
-      <Badge colorPalette={exact ? "success" : "gray"} variant="subtle" size="lg">
-        {count} / {item.quantity}
-      </Badge>
-    );
-    const lineData = (item: OrderItem, exact: boolean) => ({
-      "data-testid": `pick-scan-line-${item.id}`,
-      "data-code": item.productCode,
-      "data-scan-codes": accepted.get(String(item.id))?.join(" "),
-      "data-quantity": item.quantity,
-      "data-exact": exact ? "true" : undefined,
-    });
-
-    return (
-      <Stack gap="card" data-testid="pick-scan">
-        {isMobile ? (
-          <Stack gap="1" data-testid="pick-scan-lines">
-            {items.map((item) => {
-              const count = have(item);
-              const exact = count === item.quantity;
-
-              return (
-                <Flex
-                  key={String(item.id)}
-                  align="flex-start"
-                  gap="2"
-                  px="2"
-                  py="2"
-                  borderRadius="l2"
-                  bg={exact ? "success.subtle" : undefined}
-                  {...lineData(item, exact)}
-                >
-                  <Stack gap="1" flex="1" minW="0">
-                    <Text fontSize="sm">
-                      {item.name}{" "}
-                      <chakra.span fontSize="xs" color="fg.muted" fontFamily="mono">
-                        {item.productCode} · ×{item.quantity}
-                      </chakra.span>
-                    </Text>
-                    {racks(item)}
-                  </Stack>
-                  {scanned(count, item, exact)}
-                </Flex>
-              );
-            })}
-          </Stack>
-        ) : (
-          <Table.Root size="sm" data-testid="pick-scan-lines">
-            <Table.Header>
-              <Table.Row>
-                <Table.ColumnHeader>{t("picking.table.product")}</Table.ColumnHeader>
-                <Table.ColumnHeader textAlign="end">{t("picking.table.qty")}</Table.ColumnHeader>
-                <Table.ColumnHeader>{t("picking.table.shelf")}</Table.ColumnHeader>
-                <Table.ColumnHeader textAlign="end">{t("picking.table.scanned")}</Table.ColumnHeader>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {items.map((item) => {
-                const count = have(item);
-                const exact = count === item.quantity;
-
-                return (
-                  <Table.Row key={String(item.id)} bg={exact ? "success.subtle" : undefined} {...lineData(item, exact)}>
-                    <Table.Cell>
-                      <Text fontSize="sm">{item.name}</Text>
-                      <Text fontSize="xs" color="fg.muted" fontFamily="mono">
-                        {item.productCode}
-                      </Text>
-                    </Table.Cell>
-                    <Table.Cell textAlign="end">{item.quantity}</Table.Cell>
-                    <Table.Cell>{racks(item)}</Table.Cell>
-                    <Table.Cell textAlign="end">{scanned(count, item, exact)}</Table.Cell>
-                  </Table.Row>
-                );
-              })}
-            </Table.Body>
-          </Table.Root>
-        )}
-
-        <Stack gap="2">
-          <Text fontSize="sm" fontWeight="bold" color="fg.label">
-            {t("picking.scan.title")}
-          </Text>
-          <ScanInput onScan={scan} testId="pick-scan-input" label={t("picking.scan.title")} />
-          {problemLine}
-          {complete && (
-            <Text color="success.fg" fontWeight="bold" data-testid="pick-scan-complete">
-              {t("picking.scan.complete")}
-            </Text>
-          )}
-        </Stack>
-
-        {setButton && <Box>{setButton}</Box>}
-      </Stack>
-    );
-  }
 
   return (
     <Card.Root data-testid="pick-scan">
