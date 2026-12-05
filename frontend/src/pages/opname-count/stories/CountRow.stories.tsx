@@ -14,8 +14,8 @@ import { OpnameCountPage } from "../index";
 // seed's `Product 1` on `Rack 1`. Counted 4 it is 2 short, the shape of the given's 5 in system, counted 3.
 
 const RackA1 = routedPage(
-  [{ path: "/inventories/opname/sessions/:sessionId/count", element: <OpnameCountPage /> }],
-  "/inventories/opname/sessions/15/count?rack=41",
+  [{ path: "/adjustment/opname/sessions/:sessionId/count", element: <OpnameCountPage /> }],
+  "/adjustment/opname/sessions/15/count?rack=41",
 );
 
 const meta = {

@@ -67,7 +67,7 @@ export const ASellingTeamCannotPrint: Story = {
 };
 
 // ONE ADDRESS (owner: *"pakai 1 alamat saja"*, the-labels-have-one-address) — the old `/inventories/restock/503/labels`
-// lands on `/inventories/restock/labels?ids=503`, 503's labels.
+// lands on `/inbound/restock/labels?ids=503`, 503's labels.
 export const TheOldAddressRedirects: Story = {
   name: "Old address redirects",
   render: () => <AtTheOldAddress />,

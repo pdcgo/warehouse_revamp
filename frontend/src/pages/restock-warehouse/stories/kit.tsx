@@ -18,11 +18,11 @@ import { RestockWarehousePage } from "../index";
 
 export const Routed = routedPage(
   [
-    { path: "/inventories/restock", element: <RestockWarehousePage /> },
-    marker("/inventories/restock/:requestId", "at-restock-detail"),
-    marker("/inventories/restock/:requestId/accept", "at-restock-accept"),
+    { path: "/inbound/restock", element: <RestockWarehousePage /> },
+    marker("/inbound/restock/:requestId", "at-restock-detail"),
+    marker("/inbound/restock/:requestId/accept", "at-restock-accept"),
   ],
-  "/inventories/restock",
+  "/inbound/restock",
 );
 
 /** Everything in a file's meta but its title. */

@@ -20,7 +20,7 @@ import { OrdersPage } from "./index";
 const Routed = routedPage(
   [
     {
-      path: "/orders",
+      path: "/outbound/orders",
       element: (
         <>
           <OrdersPage />
@@ -28,9 +28,9 @@ const Routed = routedPage(
         </>
       ),
     },
-    marker("/orders/:orderId", "at-order-detail"),
+    marker("/outbound/orders/:orderId", "at-order-detail"),
   ],
-  "/orders",
+  "/outbound/orders",
 );
 
 const meta = {

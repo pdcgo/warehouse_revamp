@@ -18,9 +18,9 @@ import { FULL, ORDER_DETAIL_META, Routed, SELLER } from "./kit";
 //
 // The scene: Root, a member of the root team only, on Toko Melati's order #106 (handed over, from Gudang Pusat).
 
-const AtOrder = Routed("/orders/106");
+const AtOrder = Routed("/outbound/orders/106");
 // Order 101 — Toko Melati's, SETTLED: the stub bridges it to the settlement design's worked example (the buyer paid 120.000).
-const AtSettledOrder = Routed(`/orders/${FULL.id}`);
+const AtSettledOrder = Routed(`/outbound/orders/${FULL.id}`);
 
 const meta = {
   title: "Pages/Order/OrderDetailPage/RootTeam",

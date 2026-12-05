@@ -87,9 +87,9 @@ function parseId(raw: string | undefined): bigint {
   }
 }
 
-// THE WAREHOUSE'S ORDER PAGE — one order as the building reads it, at `/warehouse-orders/:orderId/detail` (owner, on the
+// THE WAREHOUSE'S ORDER PAGE — one order as the building reads it, at `/outbound/warehouse-orders/:orderId/detail` (owner, on the
 // warehouse's order screens: *"buat halaman detail ordernya"*, the-warehouse-order-has-its-own-page) — what a row of the
-// warehouse list opens. The pick page (`/warehouse-orders/pick?ids=…`, the-pick-page-takes-any-number-of-orders) is the
+// warehouse list opens. The pick page (`/outbound/warehouse-orders/pick?ids=…`, the-pick-page-takes-any-number-of-orders) is the
 // crew's WORK page — the products to walk to, the item scan, Set Picked; this is the page somebody opens to READ the
 // order: what goes in the parcel and from which racks, what was written about it, where it is going, and what has
 // happened to it and who did it.
@@ -110,7 +110,7 @@ function parseId(raw: string | undefined): bigint {
 // ⚠ NO MONEY. The building ships many sellers' orders; another team's harga beli and margin are none of its business
 // (the-two-ends-are-two-screens), so this page carries no price, no total and no settlement.
 //
-// ⚠ The old warehouse detail at `/orders/:orderId` (tabs: Info, Timeline, Settlement) is left as it was — nothing on the
+// ⚠ The old warehouse detail at `/outbound/orders/:orderId` (tabs: Info, Timeline, Settlement) is left as it was — nothing on the
 // warehouse's screens links to it any more, but tests still read it. Retiring it is the owner's call.
 export function WarehouseOrderDetailPage() {
   const { current } = useTeam();
@@ -122,7 +122,7 @@ export function WarehouseOrderDetailPage() {
   const orderId = parseId(raw);
   // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED (a-form-returns-where-it-was-opened) — the list with its tab and filters,
   // or the pick page; by a link, the list.
-  const backTo = cameFrom(location) ?? "/warehouse-orders";
+  const backTo = cameFrom(location) ?? "/outbound/warehouse-orders";
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const warehouseId = isWarehouse ? current?.teamId : undefined;

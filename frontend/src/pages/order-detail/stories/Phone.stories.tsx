@@ -43,7 +43,7 @@ const PHONE = { viewport: { value: "phone390" } };
 /** No card on the phone's Info tab is narrower than this at 390 (the screen less the shell's 12px gutters is 366). */
 const CARD_FLOOR_390 = 340;
 
-const At101 = Routed("/orders/101");
+const At101 = Routed("/outbound/orders/101");
 
 const meta = {
   title: "Pages/Order/OrderDetailPage/Phone",
@@ -320,7 +320,7 @@ export const WarehouseHeaderIsOneRowOnAPhone: Story = {
   },
 };
 
-const At106 = Routed("/orders/106");
+const At106 = Routed("/outbound/orders/106");
 
 /**
  * THE RETURN ON A PHONE: 106 read as completed — Force Return is its icon on the row and confirms; once the order reads

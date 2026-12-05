@@ -37,7 +37,7 @@ export function SupplierHeaderActions({
     try {
       await deleteSupplier.mutateAsync({ teamId, supplierId: supplier.id });
       toaster.create({ type: "success", title: t("suppliers.deleted", { name: supplier.name }) });
-      navigate("/inventories/suppliers");
+      navigate("/suppliers");
     } catch (err) {
       toaster.create({ type: "error", title: t("suppliers.deleteFailed"), description: rpcError(err) });
     }

@@ -38,7 +38,7 @@ export const Mobile: Story = {
     await expect(window.innerWidth).toBe(390);
     await expect(canvas.getByTestId("transfers-table")).toHaveAttribute("data-layout", "phone");
     await expect(canvasElement.querySelector("table")).toBeNull();
-    await expect(canvas.getByRole("heading", { name: "Transfers" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Outgoing Transfer" })).toBeVisible();
     await tabsDoNotOverlap(canvasElement);
 
     await waitFor(() => expect(within(block).getByTestId("transfer-owner-601")).toHaveTextContent("Toko Melati"));

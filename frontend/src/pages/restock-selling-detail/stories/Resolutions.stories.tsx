@@ -27,9 +27,9 @@ import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuS
 // per reopen (the owner's 🔄 A). The stub transport plays the server (.storybook/restockResolutionScenario.ts, seeded by
 // the kit with the accepted prototype's rows).
 
-const At503 = sellingAt("/inventories/restock/503");
-const At504 = sellingAt("/inventories/restock/504");
-const At501 = sellingAt("/inventories/restock/501");
+const At503 = sellingAt("/inbound/restock/503");
+const At504 = sellingAt("/inbound/restock/504");
+const At501 = sellingAt("/inbound/restock/501");
 
 const meta = {
   title: "Pages/Inventory/Restock/RestockSellingDetail/Resolutions",

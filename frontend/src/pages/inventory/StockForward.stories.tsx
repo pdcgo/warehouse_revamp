@@ -24,7 +24,7 @@ function Arrived({ testId }: { testId: string }) {
 const Routed = routedPage(
   [
     { path: "/inventories/stock", element: <StockForward /> },
-    { path: "/products", element: <Arrived testId="at-products" /> },
+    { path: "/inventories/products", element: <Arrived testId="at-products" /> },
     { path: "/inventory", element: <Arrived testId="at-inventory" /> },
   ],
   "/inventories/stock?q=beras",

@@ -64,8 +64,8 @@ export const ChipsOnTheInboundRows: Story = {
  * *Barang Promo* picked too reads ANY of them — 506 joins. The picks are in the address.
  */
 const AllDates = routedPage(
-  [{ path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe hidden /></> }],
-  "/inventories/restock?range=all",
+  [{ path: "/inbound/restock", element: <><RestockWarehousePage /><LocationProbe hidden /></> }],
+  "/inbound/restock?range=all",
 );
 
 export const TheProblemListAtTheWarehouse: Story = {

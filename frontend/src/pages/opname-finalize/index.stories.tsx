@@ -17,12 +17,12 @@ import { OpnameFinalizePage } from "./index";
 // The warehouse owes 62.000 + 60.000 + 32.000 = Rp 154.000.
 
 const routes = [
-  { path: "/inventories/opname/sessions/:sessionId/finalize", element: <OpnameFinalizePage /> },
-  marker("/inventories/opname/sessions/:sessionId", "at-session-detail"),
+  { path: "/adjustment/opname/sessions/:sessionId/finalize", element: <OpnameFinalizePage /> },
+  marker("/adjustment/opname/sessions/:sessionId", "at-session-detail"),
 ];
 
-const Routed = routedPage(routes, "/inventories/opname/sessions/21/finalize");
-const RoutedMidCount = routedPage(routes, "/inventories/opname/sessions/15/finalize");
+const Routed = routedPage(routes, "/adjustment/opname/sessions/21/finalize");
+const RoutedMidCount = routedPage(routes, "/adjustment/opname/sessions/15/finalize");
 
 const meta = {
   title: "Pages/Inventory/Opname/Finalize",

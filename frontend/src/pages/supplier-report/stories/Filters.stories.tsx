@@ -58,8 +58,8 @@ export const PickingATeamNarrowsTheRanking: Story = {
 // THE FILTERS AND THE ORDER LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the search and the
 // order are read from it; a range picked is written back, beside them.
 const AtFilteredUrl = routedPage(
-  [{ path: "/inventories/suppliers/report", element: <><SupplierReportPage /><LocationProbe /></> }],
-  "/inventories/suppliers/report?q=makmur&rank=brokenRate",
+  [{ path: "/suppliers/report", element: <><SupplierReportPage /><LocationProbe /></> }],
+  "/suppliers/report?q=makmur&rank=brokenRate",
 );
 
 export const FiltersLiveInTheUrl: Story = {

@@ -16,11 +16,11 @@ import { DiscoverSuppliersPage } from "../index";
 
 const Routed = routedPage(
   [
-    { path: "/inventories/suppliers/discover", element: <DiscoverSuppliersPage /> },
-    marker("/inventories/suppliers/discover/:supplierId", "at-discover-detail"),
-    marker("/inventories/suppliers/:supplierId", "at-manage-detail"),
+    { path: "/suppliers/discover", element: <DiscoverSuppliersPage /> },
+    marker("/suppliers/discover/:supplierId", "at-discover-detail"),
+    marker("/suppliers/:supplierId", "at-manage-detail"),
   ],
-  "/inventories/suppliers/discover",
+  "/suppliers/discover",
 );
 
 export const SUMBER = supplierFixture("PT Sumber Makmur"); // team 12's — the viewer's own team

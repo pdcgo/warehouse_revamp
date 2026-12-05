@@ -320,7 +320,7 @@ export function RestockSellingPage() {
       setDateField(RestockDateField.CREATED);
     });
 
-  const newRestock = () => navigate("/inventories/restock/new");
+  const newRestock = () => navigate("/inbound/restock/new");
   // EXPORT (owner: *"restok ada … export"*, the-restock-list-exports-and-filters-by-courier) — the list as a file, as the
   // order list's (one-export-is-the-list-as-a-file): exactly what the rows on screen were asked with — the tab, every
   // filter, the settled search — every page of it, streamed with its progress on the button, then downloaded.
@@ -339,7 +339,7 @@ export function RestockSellingPage() {
       tagIds: tagPick,
       settled,
     });
-  const open = (request: RestockRequest) => navigate(`/inventories/restock/${request.id}`);
+  const open = (request: RestockRequest) => navigate(`/inbound/restock/${request.id}`);
 
   // Who did it. 0 is "not recorded" — every restock raised before the actor columns existed, and the
   // honest answer there is nothing rather than a name we would have to invent.

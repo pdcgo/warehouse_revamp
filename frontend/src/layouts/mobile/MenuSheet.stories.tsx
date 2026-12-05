@@ -37,7 +37,7 @@ const at = (path: string, open = true) => {
 };
 
 const AtHome = at("/");
-const AtRestock = at("/inventories/restock");
+const AtRestock = at("/inbound/restock");
 
 const meta = {
   title: "Layouts/Mobile/MenuSheet",
@@ -74,9 +74,9 @@ export const SellingTeam: Story = {
 // navigation — the opposite of the trade the accordion was making.
 export const EveryGroupIsOpenAtOnce: Story = {
   play: async () => {
-    // Both of a warehouse's Inventories children are reachable with no click anywhere…
-    await waitFor(() => expect(screen.getByRole("link", { name: "Racks" })).toBeVisible());
-    await expect(screen.getByRole("link", { name: "Batches" })).toBeVisible();
+    // The children of both of a warehouse's groups — what comes in, what goes out — are reachable with no click anywhere…
+    await waitFor(() => expect(screen.getByRole("link", { name: "Returns" })).toBeVisible());
+    await expect(screen.getByRole("link", { name: "Outgoing Transfer" })).toBeVisible();
     // …and so is a top-level item that is not in any group, on the same screen.
     await expect(screen.getByRole("link", { name: "Home" })).toBeVisible();
     // Profile is not a line of the menu any more — Edit Profile in the profile view is its door
@@ -163,8 +163,8 @@ export const TheSheetIsAMenuAndAProfile: Story = {
   },
 };
 
-// THE SEARCH FINDS A SCREEN BY ITS NAME OR ITS GROUP'S — a child is only "Racks" or "Batches", so a result says where it
-// lives, and the group's name finds all of it; nothing matching says so.
+// THE SEARCH FINDS A SCREEN BY ITS NAME OR ITS GROUP'S — a result says where it lives (a top-level line its section, a
+// child its group), and the group's name finds all of it; nothing matching says so.
 export const TheSearchFindsAScreenByItsGroup: Story = {
   play: async () => {
     const search = await screen.findByTestId("menu-sheet-search");
@@ -176,7 +176,7 @@ export const TheSearchFindsAScreenByItsGroup: Story = {
     await expect(within(results).getAllByRole("link")).toHaveLength(1);
 
     await userEvent.clear(search);
-    await userEvent.type(search, "inventories", { delay: 30 });
+    await userEvent.type(search, "inbound", { delay: 30 });
     await waitFor(() => expect(within(screen.getByTestId("menu-sheet-results")).getAllByRole("link").length).toBeGreaterThan(2));
 
     await userEvent.clear(search);

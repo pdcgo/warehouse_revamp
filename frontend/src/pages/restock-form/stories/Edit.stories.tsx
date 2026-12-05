@@ -200,7 +200,7 @@ function StoryReread() {
 const EditOngoingWithReread = routedPage(
   [
     {
-      path: "/inventories/restock/:requestId/edit",
+      path: "/inbound/restock/:requestId/edit",
       element: (
         <>
           <RestockFormPage key="edit" />
@@ -208,10 +208,10 @@ const EditOngoingWithReread = routedPage(
         </>
       ),
     },
-    marker("/inventories/restock/:requestId", "at-restock-detail"),
-    marker("/inventories/restock", "at-restock-list"),
+    marker("/inbound/restock/:requestId", "at-restock-detail"),
+    marker("/inbound/restock", "at-restock-list"),
   ],
-  `/inventories/restock/${ONGOING.id}/edit`,
+  `/inbound/restock/${ONGOING.id}/edit`,
 );
 
 let detailAnswers = 0;

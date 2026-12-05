@@ -12,8 +12,8 @@ import { OrdersPage } from "./index";
 // THE ORDER LIST AS THE SELLING TEAM SEES IT — Toko Melati, standing in front of the orders it took.
 //
 // OrderList is read from BOTH ENDS (#151): `team_id` means "the team you hold a role in", and the server matches it
-// against the order's selling team OR its warehouse. A warehouse's orders are its own screen at `/warehouse-orders`
-// (Pages/Warehouse Order/List); a warehouse team that opens `/orders` is sent there (the-old-warehouse-list-is-retired,
+// against the order's selling team OR its warehouse. A warehouse's orders are its own screen at `/outbound/warehouse-orders`
+// (Pages/Warehouse Order/List); a warehouse team that opens `/outbound/orders` is sent there (the-old-warehouse-list-is-retired,
 // the story `AWarehouseOnOrdersLandsOnItsList` below).
 //
 // The team is chosen by planting the current-team key before the providers mount (`asTeam`), which
@@ -23,13 +23,13 @@ const TEAM = teams[1]!; // Toko Melati (12)
 
 const Routed = routedPage(
   [
-    { path: "/orders", element: <OrdersPage /> },
-    marker("/orders/new", "at-order-create"),
-    marker("/orders/:orderId", "at-order-detail"),
-    marker("/order-drafts", "at-order-drafts"),
-    marker("/warehouse-orders", "at-warehouse-orders"),
+    { path: "/outbound/orders", element: <OrdersPage /> },
+    marker("/outbound/orders/new", "at-order-create"),
+    marker("/outbound/orders/:orderId", "at-order-detail"),
+    marker("/outbound/order-drafts", "at-order-drafts"),
+    marker("/outbound/warehouse-orders", "at-warehouse-orders"),
   ],
-  "/orders",
+  "/outbound/orders",
 );
 
 /**
@@ -98,8 +98,8 @@ export const Mobile: Story = {
 // order it took and nothing else — another team's orders are not "not shown yet", they are not this
 // team's business at all.
 /**
- * A WAREHOUSE ON `/orders` LANDS ON ITS OWN LIST (the-old-warehouse-list-is-retired) — the old warehouse list is gone; an
- * old bookmark or a pasted link opens `/warehouse-orders` instead of a screen nobody maintains.
+ * A WAREHOUSE ON `/outbound/orders` LANDS ON ITS OWN LIST (the-old-warehouse-list-is-retired) — the old warehouse list is gone; an
+ * old bookmark or a pasted link opens `/outbound/warehouse-orders` instead of a screen nobody maintains.
  */
 export const AWarehouseOnOrdersLandsOnItsList: Story = {
   beforeEach: asTeam(teams[0]!.id),
@@ -397,8 +397,8 @@ export const TheDateWindowHidesTheOldOrder: Story = {
 // the URL and given its date column — and narrows by the FIRST time each order entered that status: a pending order
 // cancelled before it was ever processed goes, a packed one that was processed last week stays, dated on the day it was processed.
 const AtOrdersWithUrl = routedPage(
-  [{ path: "/orders", element: <><OrdersPage /><LocationProbe /></> }],
-  "/orders",
+  [{ path: "/outbound/orders", element: <><OrdersPage /><LocationProbe /></> }],
+  "/outbound/orders",
 );
 
 export const AStatusDateNarrowsByItsFirstEntry: Story = {
@@ -519,8 +519,8 @@ export const CopyingAReferenceDoesNotOpenTheOrder: Story = {
 // THE FILTERS AND THE STAGE TAB LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the tab and the
 // search are its own; a tab click is written back with the search kept. `?status=` is also how the Drafts tab returns.
 const AtFilteredUrl = routedPage(
-  [{ path: "/orders", element: <><OrdersPage /><LocationProbe /></> }],
-  "/orders?status=shipped&q=Ani",
+  [{ path: "/outbound/orders", element: <><OrdersPage /><LocationProbe /></> }],
+  "/outbound/orders?status=shipped&q=Ani",
 );
 
 export const FiltersLiveInTheUrl: Story = {

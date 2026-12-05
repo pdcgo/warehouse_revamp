@@ -43,7 +43,7 @@ const PLACES_NOW = {
 const routes = [
   { path: "/inventories/batches", element: <BatchesPage /> },
   { path: "/inventories/batches/:batchId", element: <LocationProbe /> },
-  { path: "/inventories/restock/:requestId", element: <Text data-testid="at-restock-detail">at-restock-detail</Text> },
+  { path: "/inbound/restock/:requestId", element: <Text data-testid="at-restock-detail">at-restock-detail</Text> },
 ];
 // Built ONCE, at module scope (pageStory.tsx): the whole list, and the list opened on Kedaluwarsa ≤ 30 hari (`expiry=1`).
 const All = routedPage(routes, "/inventories/batches");

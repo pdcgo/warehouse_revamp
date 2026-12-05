@@ -134,7 +134,7 @@ describe("groupByOrder", () => {
 
 describe("the address", () => {
   it("round-trips the ids, dropping junk and repeats, at most fifty", () => {
-    expect(pickPath([103n, 104n])).toBe("/warehouse-orders/pick?ids=103,104");
+    expect(pickPath([103n, 104n])).toBe("/outbound/warehouse-orders/pick?ids=103,104");
     expect(bulkPickIdsOf("?ids=103,x,104,103,0&view=order")).toEqual([103n, 104n]);
 
     const many = Array.from({ length: 60 }, (_, i) => BigInt(i + 1));

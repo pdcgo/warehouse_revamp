@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { useTeam } from "../../features/team/TeamContext";
 import { useWarehouseTransfer } from "../../features/warehouseTransfer/queries";
-import { parseTransferId, problemUnits } from "../../features/warehouseTransfer/summary";
+import { TRANSFER_PATH, parseTransferId, problemUnits } from "../../features/warehouseTransfer/summary";
 import { SellingTransferActions } from "../../features/warehouseTransfer/SellingTransferActions";
 import { TransferTimeline } from "../../features/warehouseTransfer/TransferTimeline";
 import { ParcelCard, RouteCard, TransferLinesCard } from "../../features/warehouseTransfer/TransferDetailCards";
@@ -30,7 +30,7 @@ export function WarehouseTransferSellingDetailPage() {
   const loading = query.isPending && id !== 0n;
   const error = id === 0n ? t("warehouseTransfer.detail.invalidId") : query.isError ? rpcError(query.error) : "";
 
-  const back = () => navigate("/inventories/transfer");
+  const back = () => navigate(TRANSFER_PATH.incoming);
 
   if (!current) {
     return <Text color="fg.muted">{t("warehouseTransfer.selectTeam")}</Text>;

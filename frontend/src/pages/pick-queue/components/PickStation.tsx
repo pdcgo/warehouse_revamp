@@ -151,7 +151,7 @@ function StationBody({
   // BUKA — the order's page (another step, or one of several on a label); the station closes.
   function open(orderId: bigint) {
     onClose();
-    navigate(`/warehouse-orders/${orderId}`);
+    navigate(`/outbound/warehouse-orders/${orderId}`);
   }
 
   // AMBIL PESANAN — the pick page with the listed orders, in the order they were scanned; Back returns to the list.

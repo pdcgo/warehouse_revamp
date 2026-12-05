@@ -13,8 +13,8 @@ import { OpnameFinalizePage } from "../index";
 // Count #21 at Gudang Cabang (14), every row counted by Budi and Eko — here each at its book (opnameAllMatch).
 
 const Routed = routedPage(
-  [{ path: "/inventories/opname/sessions/:sessionId/finalize", element: <OpnameFinalizePage /> }],
-  "/inventories/opname/sessions/21/finalize",
+  [{ path: "/adjustment/opname/sessions/:sessionId/finalize", element: <OpnameFinalizePage /> }],
+  "/adjustment/opname/sessions/21/finalize",
 );
 
 const meta = {

@@ -10,10 +10,10 @@ import { DESKTOP, PHONE, SELLING_META, WAREHOUSE_META, resolutionCalls, sellingA
 // (CustomShipmentMarkLost); the warehouse is answered no seller price (a-warehouse-sees-no-seller-money), signs for it with
 // the door charge (CustomShipmentArrive) and counts it in (CustomShipmentReceive).
 
-const Seller901 = sellingAt("/inventories/custom-shipments/in/901");
-const Warehouse901 = warehouseAt("/inventories/custom-shipments/in/901");
-const Warehouse902 = warehouseAt("/inventories/custom-shipments/in/902");
-const AnOutboundId = sellingAt("/inventories/custom-shipments/in/801");
+const Seller901 = sellingAt("/outbound/custom-shipments/in/901");
+const Warehouse901 = warehouseAt("/outbound/custom-shipments/in/901");
+const Warehouse902 = warehouseAt("/outbound/custom-shipments/in/902");
+const AnOutboundId = sellingAt("/outbound/custom-shipments/in/801");
 
 const meta = {
   title: "Pages/Inventory/CustomShipment/Inbound",

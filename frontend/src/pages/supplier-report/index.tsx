@@ -168,8 +168,8 @@ export function SupplierReportPage() {
 
     navigate(
       row.supplier.teamId === current.teamId
-        ? `/inventories/suppliers/${row.supplier.id}`
-        : `/inventories/suppliers/discover/${row.supplier.id}`,
+        ? `/suppliers/${row.supplier.id}`
+        : `/suppliers/discover/${row.supplier.id}`,
     );
   };
 

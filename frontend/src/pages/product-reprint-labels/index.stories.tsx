@@ -23,7 +23,7 @@ import { ProductReprintLabelsPage, REPRINT_LABELS_PATH } from "./index";
 
 const routes = [
   { path: REPRINT_LABELS_PATH, element: <ProductReprintLabelsPage /> },
-  { path: "/products", element: <ProductsPage /> },
+  { path: "/inventories/products", element: <ProductsPage /> },
 ];
 const AtReprint = routedPage(routes, REPRINT_LABELS_PATH);
 

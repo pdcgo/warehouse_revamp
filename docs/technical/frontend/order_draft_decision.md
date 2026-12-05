@@ -9,7 +9,7 @@ each old heading there now points here.
 | decision | what it settles |
 | --- | --- |
 | [the-draft-list-is-the-drafts-tab](#the-draft-list-is-the-drafts-tab) | `/order-drafts` wears the seller list's shell and row grammar, with only the columns a draft can fill — ⚠ its heading and its tab strip are replaced by [the-drafts-are-a-list-of-their-own](#the-drafts-are-a-list-of-their-own) |
-| [the-drafts-are-a-list-of-their-own](#the-drafts-are-a-list-of-their-own) | the drafts leave the order lists' tab strips and are a list of their own — its own title, Pesanan ▸ Daftar · Draf in the menu, its own stories; the row keeps the order list's grammar |
+| [the-drafts-are-a-list-of-their-own](#the-drafts-are-a-list-of-their-own) | the drafts leave the order lists' tab strips and are a list of their own — its own title, Pesanan ▸ Daftar · Draf in the menu, its own stories; the row keeps the order list's grammar — 🔄 in the menu **Barang Keluar ▸ Pesanan · Draf Pesanan** since [the-selling-menu-has-barang-masuk-and-barang-keluar](context_decision.md#the-selling-menu-has-barang-masuk-and-barang-keluar) |
 | [the-draft-summary-is-three-cards](#the-draft-summary-is-three-cards) | total and oldest are real; ready counts this page only, says so, and carries a ⚠ |
 | [the-draft-cards-are-the-order-list-cards](#the-draft-cards-are-the-order-list-cards) | one `SummaryCard` and one grid for both tabs, so a card is the same shape and size on each |
 | [the-draft-keeps-its-own-page](#the-draft-keeps-its-own-page) | `/order-drafts/:id` stays the separate draft page — opening the draft in the order form was tried and reverted — **reversed**, ⚠ replaced by [the-draft-opens-in-the-order-form](#the-draft-opens-in-the-order-form) |
@@ -21,7 +21,7 @@ each old heading there now points here.
 | [the-draft-price-is-platform-total](#the-draft-price-is-platform-total) | the draft's price is the pushed `platform_total`; a typed-over price goes onto the order at create, never back to the draft |
 | [a-draft-stores-no-mapping](#a-draft-stores-no-mapping) | a draft's rows are a reference; the create form maps each to a product, a bundle or a split, in one sitting, straight into `order_items` |
 | [the-draft-row-names-the-person-and-the-app](#the-draft-row-names-the-person-and-the-app) | the *Dibuat* cell's second line is `oleh <name> via <app>`, one line, truncated with the whole on hover |
-| [the-draft-opens-in-the-order-form](#the-draft-opens-in-the-order-form) | a draft opens IN the order form — `/orders/new?draft=ID`, seeded from the draft; its scraped lines a text list above the products; Create places the order and deletes the draft |
+| [the-draft-opens-in-the-order-form](#the-draft-opens-in-the-order-form) | a draft opens IN the order form — `/orders/new?draft=ID`, seeded from the draft; its scraped lines a text list above the products; Create places the order and deletes the draft — 🔄 at `/outbound/orders/new?draft=ID` since [an-order-and-a-warehouses-product-follow-their-group-too](context_decision.md#an-order-and-a-warehouses-product-follow-their-group-too) |
 | [the-drafts-list-counts-no-mapping](#the-drafts-list-counts-no-mapping) | the drafts list drops the unmapped count and gap; Ready means the other gaps are filled | owner, as recommended | — |
 
 ## the-draft-list-is-the-drafts-tab

@@ -423,7 +423,7 @@ function FileDetail({ teamId, file }: { teamId: bigint; file: UploadedFile }) {
                         {orderOf(line) > 0n && (
                           <HStack gap="2" wrap="wrap" fontSize="xs">
                             <Link asChild colorPalette="primary" fontFamily="mono">
-                              <RouterLink to={`/orders/${line.orderId}`} data-testid={`line-order-${line.id}`}>
+                              <RouterLink to={`/outbound/orders/${line.orderId}`} data-testid={`line-order-${line.id}`}>
                                 #{line.orderId.toString()}
                               </RouterLink>
                             </Link>
@@ -434,7 +434,7 @@ function FileDetail({ teamId, file }: { teamId: bigint; file: UploadedFile }) {
                             {line.foundOrderIds.map((orderId) => (
                               <Link key={orderId.toString()} asChild colorPalette="primary" fontFamily="mono">
                                 <RouterLink
-                                  to={`/orders/${orderId}`}
+                                  to={`/outbound/orders/${orderId}`}
                                   data-testid={`line-found-order-${line.id}-${orderId}`}
                                 >
                                   #{orderId.toString()}

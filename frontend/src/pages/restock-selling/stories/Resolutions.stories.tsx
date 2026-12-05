@@ -17,10 +17,10 @@ import { DESKTOP, PHONE, SELLING_LIST_META, sellingAt } from "../../../features/
 // The seed: 503 (kurang 1 · rusak 2, two resolutions, open), 504 (Hilang, two resolutions, open), 507 (kurang 3, a refund,
 // SETTLED — its Barang kurang came off).
 
-const ProblemList = sellingAt("/inventories/restock?tag=1,2");
-const Everything = sellingAt("/inventories/restock");
-const LostTab = sellingAt("/inventories/restock?status=lost");
-const From504 = sellingAt("/inventories/restock/504");
+const ProblemList = sellingAt("/inbound/restock?tag=1,2");
+const Everything = sellingAt("/inbound/restock");
+const LostTab = sellingAt("/inbound/restock?status=lost");
+const From504 = sellingAt("/inbound/restock/504");
 
 const meta = {
   title: "Pages/Inventory/Restock/RestockSelling/Resolutions",

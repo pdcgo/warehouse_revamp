@@ -187,7 +187,7 @@ export const AnotherWarehousesOrderIsNotFound: Story = {
   },
 };
 
-// A SELLING TEAM IS TURNED AWAY — this is the building's page; the seller's own is /orders/:id.
+// A SELLING TEAM IS TURNED AWAY — this is the building's page; the seller's own is /outbound/orders/:id.
 export const ASellingTeamIsTurnedAway: Story = {
   name: "A selling team",
   beforeEach: asTeam(12n),

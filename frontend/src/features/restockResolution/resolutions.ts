@@ -270,10 +270,10 @@ export const valueOf = (parcel: Pick<InboundParcel, "lines">): number =>
 
 // WHERE THE SCREENS LIVE — the reshipping form under the restock, the inbound parcel beside the outbound ones in Kirim
 // Paket (the accepted prototype's places; router.tsx).
-export const reshippingFormPath = (restockId: bigint) => `/inventories/restock/${restockId}/reshipping`;
-export const inboundParcelPath = (id: bigint) => `/inventories/custom-shipments/in/${id}`;
+export const reshippingFormPath = (restockId: bigint) => `/inbound/restock/${restockId}/reshipping`;
+export const inboundParcelPath = (id: bigint) => `/outbound/custom-shipments/in/${id}`;
 /** The outbound reship form a `return` opens — the live Paket Baru, its restock picked. */
-export const RETURN_FORM_PATH = "/inventories/custom-shipments/new";
+export const RETURN_FORM_PATH = "/outbound/custom-shipments/new";
 
 /** What the restock page hands the Paket Baru form when a `return` opens it (location state — the id as text, as state
  * must survive being serialised). */

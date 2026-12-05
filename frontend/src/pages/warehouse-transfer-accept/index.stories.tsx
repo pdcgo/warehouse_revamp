@@ -20,10 +20,10 @@ import { WarehouseTransferAcceptPage } from "./index";
 function routedAt(id: bigint) {
   return routedPage(
     [
-      { path: "/inventories/transfer/:transferId/accept", element: <WarehouseTransferAcceptPage /> },
-      marker("/inventories/transfer/:transferId", "at-transfer-detail"),
+      { path: "/inbound/transfer/:transferId/accept", element: <WarehouseTransferAcceptPage /> },
+      marker("/inbound/transfer/:transferId", "at-transfer-detail"),
     ],
-    `/inventories/transfer/${id}/accept`,
+    `/inbound/transfer/${id}/accept`,
   );
 }
 

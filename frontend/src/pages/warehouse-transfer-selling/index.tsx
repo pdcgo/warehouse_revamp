@@ -13,7 +13,7 @@ import { useTeamsByIds } from "../../features/teams/queries";
 import { useShipmentChannelsByIds } from "../../features/shipment/queries";
 import { useWarehouseTransfers } from "../../features/warehouseTransfer/queries";
 import { TRANSFER_STATUS_TABS, transferTab } from "../../features/warehouseTransfer/statusTabs";
-import { problemUnits } from "../../features/warehouseTransfer/summary";
+import { TRANSFER_PATH, problemUnits } from "../../features/warehouseTransfer/summary";
 import { TransferItemsCell } from "../../features/warehouseTransfer/TransferItemsCell";
 import { SellingTransferRowMenu, SellingTransferRowMenuDots } from "../../features/warehouseTransfer/SellingTransferActions";
 import { useIsMobile } from "../../layouts/shell";
@@ -146,7 +146,7 @@ export function WarehouseTransferSellingPage() {
             <Button
               colorPalette="brand"
               data-testid="open-create-transfer-empty"
-              onClick={() => navigate("/inventories/transfer/new")}
+              onClick={() => navigate(`${TRANSFER_PATH.incoming}/new`)}
             >
               <Icon as={Plus} boxSize="4" />
               {t("warehouseTransfer.newTransfer")}
@@ -186,7 +186,7 @@ export function WarehouseTransferSellingPage() {
                   icon: Plus,
                   primary: true,
                   testId: "open-create-transfer",
-                  onClick: () => navigate("/inventories/transfer/new"),
+                  onClick: () => navigate(`${TRANSFER_PATH.incoming}/new`),
                 },
               ]}
             />
@@ -199,7 +199,7 @@ export function WarehouseTransferSellingPage() {
             size="xs"
             colorPalette="brand"
             data-testid="open-create-transfer"
-            onClick={() => navigate("/inventories/transfer/new")}
+            onClick={() => navigate(`${TRANSFER_PATH.incoming}/new`)}
           >
             {t("warehouseTransfer.newTransfer")}
           </Button>
@@ -280,7 +280,7 @@ export function WarehouseTransferSellingPage() {
                       warehouseName={warehouseName}
                       createdBy={actorLabel(transfer.createdByUserId)}
                       courier={couriers.data?.get(transfer.shipmentId.toString())}
-                      onOpen={() => navigate(`/inventories/transfer/${transfer.id}`)}
+                      onOpen={() => navigate(`${TRANSFER_PATH.incoming}/${transfer.id}`)}
                     />
                   ))}
                 </Stack>
@@ -307,7 +307,7 @@ export function WarehouseTransferSellingPage() {
                             <Table.Row
                               data-testid={`transfer-row-${transfer.id}`}
                               cursor="pointer"
-                              onClick={() => navigate(`/inventories/transfer/${transfer.id}`)}
+                              onClick={() => navigate(`${TRANSFER_PATH.incoming}/${transfer.id}`)}
                             >
                               <Table.Cell>
                                 <Stack gap="0">

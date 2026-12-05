@@ -23,7 +23,7 @@ import { OrdersPage } from "./index";
 const Routed = routedPage(
   [
     {
-      path: "/orders",
+      path: "/outbound/orders",
       element: (
         <>
           <OrdersPage />
@@ -31,9 +31,9 @@ const Routed = routedPage(
         </>
       ),
     },
-    marker("/orders/:orderId", "at-order-detail"),
+    marker("/outbound/orders/:orderId", "at-order-detail"),
   ],
-  "/orders",
+  "/outbound/orders",
 );
 
 const meta = {
@@ -242,7 +242,7 @@ export const TheFilterOffersTheOrdersOwnList: Story = {
 const AtBonusStiker = routedPage(
   [
     {
-      path: "/orders",
+      path: "/outbound/orders",
       element: (
         <>
           <OrdersPage />
@@ -251,7 +251,7 @@ const AtBonusStiker = routedPage(
       ),
     },
   ],
-  `/orders?tag=${TAG.bonusStiker}`,
+  `/outbound/orders?tag=${TAG.bonusStiker}`,
 );
 
 export const OpensFilteredFromTheAddress: Story = {
@@ -274,7 +274,7 @@ export const OpensFilteredFromTheAddress: Story = {
  * with the same pick (`OrderStatFilter.tag_ids`), and Ekspor writes exactly those two rows — one predicate on the server
  * (`scopedOrders`), so the file, the cards and the table agree.
  */
-const AtVip = routedPage([{ path: "/orders", element: <OrdersPage /> }], `/orders?tag=${TAG.vip}`);
+const AtVip = routedPage([{ path: "/outbound/orders", element: <OrdersPage /> }], `/outbound/orders?tag=${TAG.vip}`);
 
 export const TheStatisticsAndEksporFollowTheTags: Story = {
   name: "Filter — the statistics and Ekspor follow it",
@@ -319,7 +319,7 @@ export const OnAPhone: Story = {
  * BESIDE A STATUS DATE — with the date filter on a status (`?date=shipping`) the list gains its *Tgl {status}* column
  * (the-order-list-filters-by-seven-dates); the Tags column keeps its place after Shop, and the widest view still reads.
  */
-const AtStatusDate = routedPage([{ path: "/orders", element: <OrdersPage /> }], "/orders?date=shipping");
+const AtStatusDate = routedPage([{ path: "/outbound/orders", element: <OrdersPage /> }], "/outbound/orders?date=shipping");
 
 export const TheColumnBesideAStatusDate: Story = {
   name: "Beside a status date column",

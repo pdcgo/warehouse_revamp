@@ -30,7 +30,7 @@ export const POST: Record<FoundRequestPostType, { key: string; color: string }> 
 };
 
 /** Where a found naming a lost order opens it: the warehouse's page of the order. */
-export const orderPathOf = (r: FoundRequest) => `/warehouse-orders/${r.orderId.toString()}/detail`;
+export const orderPathOf = (r: FoundRequest) => `/outbound/warehouse-orders/${r.orderId.toString()}/detail`;
 
 /** A rejection by the person who reported it is their withdrawal (the-reporter-may-withdraw-their-found). */
 export function isWithdrawn(r: FoundRequest): boolean {

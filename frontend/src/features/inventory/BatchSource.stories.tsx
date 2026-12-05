@@ -46,8 +46,8 @@ const InARow = routedPage(
         </Box>
       ),
     },
-    { path: "/inventories/restock/:requestId", element: <Text data-testid="at-restock">at-restock</Text> },
-    { path: "/warehouse-orders/:orderId/detail", element: <AtWarehouseOrder /> },
+    { path: "/inbound/restock/:requestId", element: <Text data-testid="at-restock">at-restock</Text> },
+    { path: "/outbound/warehouse-orders/:orderId/detail", element: <AtWarehouseOrder /> },
   ],
   "/",
 );
@@ -77,7 +77,7 @@ export const OpensTheRestock: Story = {
 };
 
 // A RETURN'S BATCH OPENS ITS ORDER (a-returns-batch-opens-its-order): *Return · order #106*, a link to that order's
-// WAREHOUSE page — /warehouse-orders/106/detail, where the return was accepted — carrying where it was opened, so Back returns;
+// WAREHOUSE page — /outbound/warehouse-orders/106/detail, where the return was accepted — carrying where it was opened, so Back returns;
 // the click never reaches the row, and nothing is marked unbuilt any more.
 export const OpensTheReturnsOrder: Story = {
   name: "Opens the return's order",

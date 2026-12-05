@@ -32,7 +32,7 @@ export const AReturn: Story = {
   },
 };
 
-// A RETURN'S BATCH OPENS ITS ORDER — *Return · order #106* opens /warehouse-orders/106/detail, the order's warehouse page where
+// A RETURN'S BATCH OPENS ITS ORDER — *Return · order #106* opens /outbound/warehouse-orders/106/detail, the order's warehouse page where
 // the return was accepted, carrying this batch's page so Back returns here.
 export const OpensItsReturnsOrder: Story = {
   name: "Opens its return's order",

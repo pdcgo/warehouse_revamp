@@ -6,7 +6,7 @@ import { userNamedForStory } from "../../../../.storybook/userStub";
 import { WarehouseTransferStatus } from "../../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { asAdminTeam } from "../../../../.storybook/sessionScenario";
 import { dialogGivesTheFocusBack, openRowMenu, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
-import { WAREHOUSE_META, loaded, openedByRoot } from "./kit";
+import { AtIncoming, WAREHOUSE_META, loaded, openedByRoot } from "./kit";
 
 // TRANSFER WAREHOUSE — what a DESKTOP row shows and the acts it runs: ONE button, this side's next step, then a ⋯ opening
 // every act (a right-click opens the same menu), the button's own as `<its id>-menu` (a-rows-crucial-actions-sit-at-its-
@@ -49,12 +49,13 @@ export const Outgoing: Story = {
   },
 };
 
+// KIRIMAN TRANSFER — the incoming line (a-warehouses-incoming-transfers-are-their-own-line): 608 only.
 export const Incoming: Story = {
   name: "Incoming",
+  render: () => <AtIncoming />,
   play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
+    const canvas = await loaded(canvasElement, "transfer-row-608");
 
-    await userEvent.click(canvas.getByTestId("transfer-direction-incoming"));
     await waitFor(() => expect(canvas.queryByTestId("transfer-row-601")).toBeNull());
     await expect(canvas.getByTestId("transfer-row-608")).toBeInTheDocument();
     // A shipped box's step is signing for it (the same as Restok Masuk's); Accept is one right-click away.
@@ -74,15 +75,28 @@ export const Incoming: Story = {
 // Accepting is counting, line by line — a page, not a dialog.
 export const AcceptOpensTheCount: Story = {
   name: "Accept opens the count",
+  render: () => <AtIncoming />,
   play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
+    const canvas = await loaded(canvasElement, "transfer-row-608");
 
-    await userEvent.click(canvas.getByTestId("transfer-direction-incoming"));
     // Accept is in the row's menu, behind its ⋯.
     const { menu } = await openRowMenu(await canvas.findByTestId("transfer-row-608"), "transfer-row-menu-608");
     await pickRowMenuItem(menu, "transfer-action-accept-608");
     await canvas.findByTestId("at-transfer-accept");
     await expect(canvas.queryByTestId("at-transfer-detail")).toBeNull();
+  },
+};
+
+// A ROW OPENS ITS TRANSFER UNDER ITS SIDE'S PATH (a-route-follows-its-menu-group) — one coming here under /inbound, so the
+// menu keeps Transfer Masuk lit on its page; one leaving under /outbound.
+export const ARowOpensUnderItsSidesPath: Story = {
+  name: "A row opens under its side's path",
+  render: () => <AtIncoming />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "transfer-row-608");
+
+    await userEvent.click(canvas.getByTestId("transfer-row-608"));
+    await canvas.findByTestId("at-transfer-detail-inbound");
   },
 };
 

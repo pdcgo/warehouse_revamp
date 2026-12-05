@@ -19,27 +19,27 @@ import { WarehouseOrderDetailPage } from "../index";
 
 function routes() {
   return [
-    { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
-    marker("/warehouse-orders", "at-warehouse-orders"),
-    markerWithSearch("/warehouse-orders/pick", "at-pick-page"),
-    marker("/warehouse-orders/:orderId/accept-return", "at-return-accept"),
-    { path: "/warehouse-orders/print", element: <LocationProbe /> },
+    { path: "/outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
+    marker("/outbound/warehouse-orders", "at-warehouse-orders"),
+    markerWithSearch("/outbound/warehouse-orders/pick", "at-pick-page"),
+    marker("/outbound/warehouse-orders/:orderId/accept-return", "at-return-accept"),
+    { path: "/outbound/warehouse-orders/print", element: <LocationProbe /> },
   ];
 }
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-export const At101 = routedPage(routes(), "/warehouse-orders/101/detail");
-export const At102 = routedPage(routes(), "/warehouse-orders/102/detail");
-export const At103 = routedPage(routes(), "/warehouse-orders/103/detail");
-export const At106 = routedPage(routes(), "/warehouse-orders/106/detail");
-export const AtElsewhere = routedPage(routes(), "/warehouse-orders/107/detail");
+export const At101 = routedPage(routes(), "/outbound/warehouse-orders/101/detail");
+export const At102 = routedPage(routes(), "/outbound/warehouse-orders/102/detail");
+export const At103 = routedPage(routes(), "/outbound/warehouse-orders/103/detail");
+export const At106 = routedPage(routes(), "/outbound/warehouse-orders/106/detail");
+export const AtElsewhere = routedPage(routes(), "/outbound/warehouse-orders/107/detail");
 /** Opened from the list on its Dikonfirmasi tab — its Back goes there, filters and all. */
 export const FromTheList = routedPage(
   [
-    { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
-    { path: "/warehouse-orders", element: <LocationProbe /> },
+    { path: "/outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
+    { path: "/outbound/warehouse-orders", element: <LocationProbe /> },
   ],
-  { pathname: "/warehouse-orders/101/detail", state: { from: "/warehouse-orders?step=confirm&q=melati" } },
+  { pathname: "/outbound/warehouse-orders/101/detail", state: { from: "/outbound/warehouse-orders?step=confirm&q=melati" } },
 );
 
 /** Everything in a file's meta but its title. */

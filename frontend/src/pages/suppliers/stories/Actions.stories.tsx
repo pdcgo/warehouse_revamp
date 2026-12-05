@@ -229,8 +229,8 @@ export const Acceptance10_DeleteAsksFirst: Story = {
 
 /** The list routed, with the supplier's page a marker — so a story sees whether anything opened it. */
 const Routed = routedPage(
-  [{ path: "/inventories/suppliers", element: <SuppliersPage /> }, marker("/inventories/suppliers/:supplierId", "at-supplier-detail")],
-  "/inventories/suppliers",
+  [{ path: "/suppliers", element: <SuppliersPage /> }, marker("/suppliers/:supplierId", "at-supplier-detail")],
+  "/suppliers",
 );
 
 /** The colour reads as red — the error tone's foreground, whatever the exact shade. */

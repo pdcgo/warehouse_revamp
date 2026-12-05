@@ -22,8 +22,10 @@ import { useIsMobile } from "../../layouts/shell";
 import { formatUnixDate } from "../../lib/datetime";
 import { useElementWidth } from "../../lib/useElementWidth";
 
-/** Where the warehouse's Products list opens the reprint (router.tsx). */
-export const REPRINT_LABELS_PATH = "/products/reprint-labels";
+/** Where the warehouse's Products list opens the reprint (router.tsx) — under the list's own path, Inventaris's. */
+export const REPRINT_LABELS_PATH = "/inventories/products/reprint-labels";
+/** The warehouse's Products, where the reprint goes back to (an-order-and-a-warehouses-product-follow-their-group-too). */
+const WAREHOUSE_PRODUCTS_PATH = "/inventories/products";
 
 // CETAK ULANG KODE — the warehouse's reprint of the products whose code changed (backlog #151, live since
 // the-team-code-and-product-tags-prototype-is-accepted, row *the reprint*). Opened from the warehouse's Products list
@@ -119,7 +121,7 @@ export function ProductReprintLabelsPage() {
       className="no-print"
       aria-label={t("products.reprint.back")}
       title={t("products.reprint.back")}
-      onClick={() => navigate("/products")}
+      onClick={() => navigate(WAREHOUSE_PRODUCTS_PATH)}
       data-testid="reprint-back"
     >
       <Icon as={ArrowLeft} boxSize="4" />
@@ -295,7 +297,7 @@ export function ProductReprintLabelsPage() {
 
       {!query.isPending && products.length === 0 && (
         <Flex className="no-print">
-          <Button variant="outline" onClick={() => navigate("/products")} data-testid="reprint-done-back">
+          <Button variant="outline" onClick={() => navigate(WAREHOUSE_PRODUCTS_PATH)} data-testid="reprint-done-back">
             <Icon as={Tags} boxSize="4" />
             {t("products.reprint.back")}
           </Button>

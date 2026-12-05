@@ -8,7 +8,7 @@ import { rpcError } from "../../api/clients";
 import { WarehouseTransferStatus as S } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useAcceptWarehouseTransfer, useWarehouseTransfer } from "../../features/warehouseTransfer/queries";
-import { directionFor, parseTransferId } from "../../features/warehouseTransfer/summary";
+import { TRANSFER_PATH, directionFor, parseTransferId } from "../../features/warehouseTransfer/summary";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
@@ -43,7 +43,7 @@ export function WarehouseTransferAcceptPage() {
     if (transfer && lines.length === 0) setLines(transfer.items.map(emptyCount));
   }, [transfer, lines.length]);
 
-  const toDetail = () => navigate(`/inventories/transfer/${id}`);
+  const toDetail = () => navigate(`${TRANSFER_PATH.incoming}/${id}`);
 
   if (!current || teamId === undefined) {
     return <Text color="fg.muted">{t("warehouseTransfer.selectTeam")}</Text>;

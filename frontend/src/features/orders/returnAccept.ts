@@ -4,10 +4,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 // a page — racks per line need the room Accept Delivery and a transfer's accept have — beside the order's pick page.
 // Three screens open it: the pick page, the warehouse order detail and Receive a Return's found order.
 
-export const RETURN_ACCEPT_PATH = "/warehouse-orders/:orderId/accept-return";
+export const RETURN_ACCEPT_PATH = "/outbound/warehouse-orders/:orderId/accept-return";
 
 export function returnAcceptPath(orderId: bigint): string {
-  return `/warehouse-orders/${orderId}/accept-return`;
+  return `/outbound/warehouse-orders/${orderId}/accept-return`;
 }
 
 /** What the page goes back to — the screen that opened it, carried in the navigation's state. */

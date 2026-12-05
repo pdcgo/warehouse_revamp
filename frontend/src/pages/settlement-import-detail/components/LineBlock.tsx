@@ -71,7 +71,7 @@ export function LineBlock({ line, result, orderId }: { line: UploadedFileLine; r
         </Text>
         {orderId > 0n && (
           <Link asChild colorPalette="primary" fontFamily="mono">
-            <RouterLink to={`/orders/${orderId}`} data-testid={`line-order-${id}`}>
+            <RouterLink to={`/outbound/orders/${orderId}`} data-testid={`line-order-${id}`}>
               #{orderId.toString()}
             </RouterLink>
           </Link>
@@ -80,7 +80,7 @@ export function LineBlock({ line, result, orderId }: { line: UploadedFileLine; r
           <Flex columnGap="2" wrap="wrap" data-testid={`line-found-orders-${id}`}>
             {line.foundOrderIds.map((found) => (
               <Link key={found.toString()} asChild colorPalette="primary" fontFamily="mono">
-                <RouterLink to={`/orders/${found}`} data-testid={`line-found-order-${id}-${found}`}>
+                <RouterLink to={`/outbound/orders/${found}`} data-testid={`line-found-order-${id}-${found}`}>
                   #{found.toString()}
                 </RouterLink>
               </Link>

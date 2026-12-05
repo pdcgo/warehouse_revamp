@@ -77,7 +77,7 @@ export interface ShopActivityRow {
 
 // THE THREE PAGES THAT NARROW TO ONE SHOP FROM THEIR URL — each reads `?shop=` on open (`useUrlState("shop")`).
 const ACTIVITY: ShopActivityRow[] = [
-  { key: "orders", to: "/orders", nameKey: "shops.activity.orders.name", hintKey: "shops.activity.orders.hint" },
+  { key: "orders", to: "/outbound/orders", nameKey: "shops.activity.orders.name", hintKey: "shops.activity.orders.hint" },
   {
     key: "entries",
     to: "/settlement/shop-entries",

@@ -22,9 +22,9 @@ import { OrderCreatePage } from "../index";
 function routesFor() {
   return [
     { path: "/order-create", element: <OrderCreatePage /> },
-    { path: "/orders", element: <Text data-testid="at-orders">Orders</Text> },
-    { path: "/orders/:orderId", element: <Text data-testid="at-order-detail">Order detail</Text> },
-    { path: "/order-drafts", element: <Text data-testid="at-drafts">Drafts</Text> },
+    { path: "/outbound/orders", element: <Text data-testid="at-orders">Orders</Text> },
+    { path: "/outbound/orders/:orderId", element: <Text data-testid="at-order-detail">Order detail</Text> },
+    { path: "/outbound/order-drafts", element: <Text data-testid="at-drafts">Drafts</Text> },
   ];
 }
 

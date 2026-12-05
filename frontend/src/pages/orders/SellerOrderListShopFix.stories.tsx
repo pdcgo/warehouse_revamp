@@ -36,7 +36,7 @@ const CANCELLED_ROW = 107n;
 
 const routes = [
   {
-    path: "/orders",
+    path: "/outbound/orders",
     element: (
       <>
         <OrdersPage />
@@ -44,10 +44,10 @@ const routes = [
       </>
     ),
   },
-  marker("/orders/:orderId", "at-order-detail"),
+  marker("/outbound/orders/:orderId", "at-order-detail"),
 ];
 
-const Routed = routedPage(routes, "/orders");
+const Routed = routedPage(routes, "/outbound/orders");
 
 const meta = {
   title: "Pages/Order/SellerOrderListPage/ShopFix",

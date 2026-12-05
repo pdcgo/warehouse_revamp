@@ -129,7 +129,7 @@ export function WarehouseOrderDetailPage() {
           variant="ghost"
           alignSelf="flex-start"
           data-testid="order-detail-back"
-          onClick={() => navigate("/orders")}
+          onClick={() => navigate("/outbound/orders")}
         >
           <Icon as={ArrowLeft} boxSize="4" />
           {t("orders.backToOrders")}
@@ -166,7 +166,7 @@ export function WarehouseOrderDetailPage() {
             aria-label={t("orders.backToOrders")}
             title={t("orders.backToOrders")}
             data-testid="order-detail-back"
-            onClick={() => navigate("/orders")}
+            onClick={() => navigate("/outbound/orders")}
           >
             <Icon as={ArrowLeft} boxSize="4" />
           </IconButton>
@@ -233,7 +233,7 @@ export function WarehouseOrderDetailPage() {
             variant="ghost"
             alignSelf="flex-start"
             data-testid="order-detail-back"
-            onClick={() => navigate("/orders")}
+            onClick={() => navigate("/outbound/orders")}
           >
             <Icon as={ArrowLeft} boxSize="4" />
             {t("orders.backToOrders")}

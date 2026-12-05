@@ -110,10 +110,10 @@ const RETURNED_ROW = orders.find((o) => o.id === 110n)!;
 
 const AtReturnsProbe = routedPage(
   [
-    { path: "/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> },
-    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
+    { path: "/outbound/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> },
+    marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
-  "/warehouse-orders",
+  "/outbound/warehouse-orders",
 );
 
 /**
@@ -215,7 +215,7 @@ function HoldTheCommit({ children }: { children: ReactNode }) {
 const HeldList = routedPage(
   [
     {
-      path: "/warehouse-orders",
+      path: "/outbound/warehouse-orders",
       element: (
         <Suspense fallback={null}>
           <HoldTheCommit>
@@ -225,9 +225,9 @@ const HeldList = routedPage(
         </Suspense>
       ),
     },
-    { path: "/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+    { path: "/outbound/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
   ],
-  "/warehouse-orders",
+  "/outbound/warehouse-orders",
 );
 
 /**

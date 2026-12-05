@@ -32,8 +32,8 @@ import { OrderCreatePage } from "../index";
 
 const routes = [
   { path: "/order-create", element: <OrderCreatePage /> },
-  { path: "/orders", element: <Text data-testid="at-orders">Orders</Text> },
-  { path: "/orders/:orderId", element: <OrderDetailMarker /> },
+  { path: "/outbound/orders", element: <Text data-testid="at-orders">Orders</Text> },
+  { path: "/outbound/orders/:orderId", element: <OrderDetailMarker /> },
 ];
 
 function OrderDetailMarker() {
@@ -252,7 +252,7 @@ export const ALostConnectionShowsNoAnswer: Story = {
     await expect(within(panel).getByTestId("order-create-try-again")).toHaveTextContent("Try Again");
     const link = within(panel).getByTestId("order-create-check-orders");
     await expect(link).toHaveTextContent("Check the Orders List");
-    await expect(link).toHaveAttribute("href", "/orders");
+    await expect(link).toHaveAttribute("href", "/outbound/orders");
     await expect(link).toHaveAttribute("target", "_blank");
 
     await expectLocked(canvasElement);

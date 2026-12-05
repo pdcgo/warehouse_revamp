@@ -40,7 +40,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 // DiscoverSuppliersPage searches suppliers ACROSS EVERY TEAM — "who sells this, anywhere in the company?"
 // (manage-and-discover-are-two-pages). It is independent of the Suppliers page, which lists the suppliers THIS
 // team keeps and manages: nothing here is editable, each row names the team that keeps the supplier, and a row
-// opens the DISCOVER detail (/inventories/suppliers/discover/:id) — never the manage detail, which carries the
+// opens the DISCOVER detail (/suppliers/discover/:id) — never the manage detail, which carries the
 // owning team's actions. Another team sees a supplier in full (another-team-sees-everything-of-a-supplier).
 //
 // Real rows — supplier_service's SupplierList across every team (features/suppliers/discover.ts). The search runs
@@ -126,7 +126,7 @@ export function DiscoverSuppliersPage() {
   const totalItems = query.data?.totalItems ?? 0;
   const error = query.isError ? rpcError(query.error) : "";
 
-  const open = (s: DiscoverSupplier) => navigate(`/inventories/suppliers/discover/${s.id}`);
+  const open = (s: DiscoverSupplier) => navigate(`/suppliers/discover/${s.id}`);
   const team = (s: DiscoverSupplier) => (
     <TeamItem team={{ teamId: s.teamId, teamName: s.teamName, teamType: TeamType.SELLING }} />
   );

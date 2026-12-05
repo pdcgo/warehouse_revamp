@@ -17,10 +17,10 @@ const READY = orderDrafts.find((d) => d.id === 202n)!;
 
 const Routed = routedPage(
   [
-    { path: "/order-drafts", element: <OrderDraftsPage /> },
-    { path: "/orders/new", element: <Text data-testid="at-order-form">order form</Text> },
+    { path: "/outbound/order-drafts", element: <OrderDraftsPage /> },
+    { path: "/outbound/orders/new", element: <Text data-testid="at-order-form">order form</Text> },
   ],
-  "/order-drafts",
+  "/outbound/order-drafts",
 );
 
 const meta = {

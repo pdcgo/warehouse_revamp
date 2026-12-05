@@ -85,8 +85,8 @@ async function badgeOnlyOn(scope: HTMLElement, row: HTMLElement, name: RegExp | 
 
 // Order 101's confirm (timeline row 3) was Budi's; here Fajar confirmed it from outside Gudang Pusat.
 const AtOrder101 = routedPage(
-  [{ path: "/orders/:orderId", element: <OrderDetailPage /> }, marker("/orders", "at-order-list")],
-  "/orders/101",
+  [{ path: "/outbound/orders/:orderId", element: <OrderDetailPage /> }, marker("/outbound/orders", "at-order-list")],
+  "/outbound/orders/101",
 );
 function orderScene() {
   asTeam(12n)();
@@ -215,10 +215,10 @@ async function termsLog(canvasElement: HTMLElement) {
 // Restock 502's trail: raised by its seller, signed for on arrival (row 2) by Fajar from outside the warehouse, edited.
 const AtRestock502 = routedPage(
   [
-    { path: "/inventories/restock/:requestId", element: <RestockSellingDetailPage /> },
-    marker("/inventories/restock", "at-restock-list"),
+    { path: "/inbound/restock/:requestId", element: <RestockSellingDetailPage /> },
+    marker("/inbound/restock", "at-restock-list"),
   ],
-  "/inventories/restock/502",
+  "/inbound/restock/502",
 );
 function restockScene() {
   asTeam(12n)();

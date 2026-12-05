@@ -235,7 +235,7 @@ function SupplierName({
     <Stack gap="0" minW="0">
       {supplier && !supplier.deleted ? (
         <Link asChild fontWeight="bold" colorPalette="brand">
-          <RouterLink to={`/inventories/suppliers/discover/${supplierId}`} data-testid={`supplier-open-${supplierId}`}>
+          <RouterLink to={`/suppliers/discover/${supplierId}`} data-testid={`supplier-open-${supplierId}`}>
             {name}
           </RouterLink>
         </Link>

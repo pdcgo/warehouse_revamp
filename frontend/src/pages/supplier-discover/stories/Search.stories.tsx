@@ -63,8 +63,8 @@ export const SearchDoesNotReachTheTeamName: Story = {
 // THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the search and the store type are
 // read from it; a change is written back, beside the keys already there.
 const AtFilteredUrl = routedPage(
-  [{ path: "/inventories/suppliers/discover", element: <><DiscoverSuppliersPage /><LocationProbe /></> }],
-  `/inventories/suppliers/discover?q=linenhouse&type=${Marketplace.TIKTOK}`,
+  [{ path: "/suppliers/discover", element: <><DiscoverSuppliersPage /><LocationProbe /></> }],
+  `/suppliers/discover?q=linenhouse&type=${Marketplace.TIKTOK}`,
 );
 
 export const FiltersLiveInTheUrl: Story = {

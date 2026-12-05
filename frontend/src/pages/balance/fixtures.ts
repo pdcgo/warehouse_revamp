@@ -25,7 +25,7 @@ const LINES: LineSpec[] = [
   { id: "inventory", section: "assets", source: "inventory", drillTo: "/inventory" },
   // Stock that has left the supplier and not yet been received — an asset the business owns and
   // cannot touch.
-  { id: "goodsInTransit", section: "assets", source: "inventory", drillTo: "/inventories/restock" },
+  { id: "goodsInTransit", section: "assets", source: "inventory", drillTo: "/inbound/restock" },
   { id: "receivable", section: "assets", source: "liability", drillTo: "/liability" },
   { id: "deposits", section: "assets", source: "none" },
 

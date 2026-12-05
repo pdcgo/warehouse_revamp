@@ -34,20 +34,20 @@ export const REF = WITH_REF.orderExternalRefId ?? "";
 
 const Routed = routedPage(
   [
-    { path: "/warehouse-orders", element: <PickQueuePage /> },
+    { path: "/outbound/warehouse-orders", element: <PickQueuePage /> },
     // Cetak Resi and a row's Print Label open the print page (Pages/Warehouse Order/Print Labels) — mounted for real,
     // so a story shows the way in lands.
-    { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
+    { path: "/outbound/warehouse-orders/print", element: <PrintReceiptsPage /> },
     // A row opens the order's page; the bar's Ambil Pesanan and a row's the one pick page; Scan Label the pick of
     // the order it found, at its own address (the-pick-page-takes-any-number-of-orders).
-    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
-    markerWithSearch("/warehouse-orders/pick", "at-pick-page"),
-    marker("/warehouse-orders/:orderId", "at-pick-order"),
+    marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
+    markerWithSearch("/outbound/warehouse-orders/pick", "at-pick-page"),
+    marker("/outbound/warehouse-orders/:orderId", "at-pick-order"),
     // Receive a Return's Accept opens the accept page (the-return-accept-page-is-accepted) — its own stories are
     // Pages/Warehouse/OrderReturnAccept.
-    marker("/warehouse-orders/:orderId/accept-return", "at-return-accept"),
+    marker("/outbound/warehouse-orders/:orderId/accept-return", "at-return-accept"),
   ],
-  "/warehouse-orders",
+  "/outbound/warehouse-orders",
 );
 
 /**
@@ -58,14 +58,14 @@ const Routed = routedPage(
  */
 const LiveRouted = routedPage(
   [
-    { path: "/warehouse-orders", element: <PickQueuePage /> },
-    { path: "/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
-    { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
-    { path: "/warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
-    { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
-    { path: "/warehouse-orders/:orderId/accept-return", element: <OrderReturnAcceptPage /> },
+    { path: "/outbound/warehouse-orders", element: <PickQueuePage /> },
+    { path: "/outbound/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+    { path: "/outbound/warehouse-orders/print", element: <PrintReceiptsPage /> },
+    { path: "/outbound/warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
+    { path: "/outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
+    { path: "/outbound/warehouse-orders/:orderId/accept-return", element: <OrderReturnAcceptPage /> },
   ],
-  "/warehouse-orders",
+  "/outbound/warehouse-orders",
 );
 
 /** A live story's own part — spread on the story, over LIST_META (the-list-story-is-live). */

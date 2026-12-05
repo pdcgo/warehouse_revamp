@@ -88,7 +88,7 @@ export const SettlementLedger: Story = {
 };
 
 // 107 is CANCELLED and has no settlement account in the stub — the "never settled" case.
-const AtCancelledOrder = Routed(`/orders/${CANCELLED.id}`);
+const AtCancelledOrder = Routed(`/outbound/orders/${CANCELLED.id}`);
 
 /**
  * ⚠ NEVER SETTLED IS NOT SETTLED TO ZERO.

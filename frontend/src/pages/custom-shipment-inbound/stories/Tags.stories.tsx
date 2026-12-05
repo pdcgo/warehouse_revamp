@@ -9,8 +9,8 @@ import { DESKTOP, SELLING_META, WAREHOUSE_META, sellingAt, warehouseAt } from ".
 // (the-order-tags-prototype-is-accepted) in a Tag card after the parcel — the page has no Catatan. The seed's 901 carries
 // *Retur Supplier*. The stub plays the ten tag RPCs (.storybook/customShipmentTagScenario.ts).
 
-const Seller901 = sellingAt("/inventories/custom-shipments/in/901");
-const Warehouse901 = warehouseAt("/inventories/custom-shipments/in/901");
+const Seller901 = sellingAt("/outbound/custom-shipments/in/901");
+const Warehouse901 = warehouseAt("/outbound/custom-shipments/in/901");
 
 const meta = {
   title: "Pages/Inventory/CustomShipment/Inbound/Tags",

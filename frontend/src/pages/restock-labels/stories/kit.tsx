@@ -35,32 +35,32 @@ function routes(probe = false) {
   );
 
   return [
-    { path: "/inventories/restock/labels", element: page },
+    { path: "/inbound/restock/labels", element: page },
     {
       path: "/inventories/restock/:requestId/labels",
       loader: ({ params }: LoaderFunctionArgs) => redirect(labelsPath([params.requestId ?? ""])),
     },
-    marker("/inventories/restock/:requestId", "at-restock-detail"),
-    marker("/inventories/restock", "at-restock-list"),
+    marker("/inbound/restock/:requestId", "at-restock-detail"),
+    marker("/inbound/restock", "at-restock-list"),
   ];
 }
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-export const At503 = routedPage(routes(), "/inventories/restock/labels?ids=503");
-export const At501 = routedPage(routes(), "/inventories/restock/labels?ids=501");
-export const At502 = routedPage(routes(), "/inventories/restock/labels?ids=502");
-export const At503Probed = routedPage(routes(true), "/inventories/restock/labels?ids=503");
-export const At503And502 = routedPage(routes(true), "/inventories/restock/labels?ids=503,502");
+export const At503 = routedPage(routes(), "/inbound/restock/labels?ids=503");
+export const At501 = routedPage(routes(), "/inbound/restock/labels?ids=501");
+export const At502 = routedPage(routes(), "/inbound/restock/labels?ids=502");
+export const At503Probed = routedPage(routes(true), "/inbound/restock/labels?ids=503");
+export const At503And502 = routedPage(routes(true), "/inbound/restock/labels?ids=503,502");
 export const AtTheOldAddress = routedPage(routes(true), "/inventories/restock/503/labels");
 /** 52 restocks in the address — the seven fixtures, then 45 numbers no restock has. */
 export const AtFiftyTwo = routedPage(
   routes(true),
-  `/inventories/restock/labels?ids=${[503, 502, 501, 504, 505, 506, 507, ...Array.from({ length: 45 }, (_, i) => 900 + i)].join(",")}`,
+  `/inbound/restock/labels?ids=${[503, 502, 501, 504, 505, 506, 507, ...Array.from({ length: 45 }, (_, i) => 900 + i)].join(",")}`,
 );
 export const FromTheList = routedPage(routes(), {
-  pathname: "/inventories/restock/labels",
+  pathname: "/inbound/restock/labels",
   search: "?ids=503",
-  state: { from: "/inventories/restock?status=accepted" },
+  state: { from: "/inbound/restock?status=accepted" },
 });
 
 /** Everything in a file's meta but its title. */

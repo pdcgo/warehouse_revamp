@@ -18,7 +18,7 @@ const GUDANG_PUSAT = 11n;
 
 const Routed = (id: number) =>
   routedPage(
-    [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/products", "at-products")],
+    [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/inventories/products", "at-products")],
     `/inventories/products/${id}`,
   );
 const AtMinyak = Routed(700);

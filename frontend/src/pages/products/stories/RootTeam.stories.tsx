@@ -26,8 +26,8 @@ import {
 
 const routes = [
   rootProductsRoutes(),
-  markerWithSearch("/orders/new", "at-order-form"),
-  markerWithSearch("/inventories/restock/new", "at-restock-form"),
+  markerWithSearch("/outbound/orders/new", "at-order-form"),
+  markerWithSearch("/inbound/restock/new", "at-restock-form"),
 ];
 const AtProducts = routedPage(routes, "/products");
 const AtMelati = routedPage(routes, "/products?team=12");

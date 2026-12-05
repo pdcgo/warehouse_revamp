@@ -5,7 +5,7 @@ import { WarehouseOrderDetailPage } from "./WarehouseOrderDetail";
 
 // ONE ROUTE, TWO SCREENS — the same split the order list already made (owner, 2026-09-29).
 //
-// `/orders/:orderId` is read from both ends (#151), like the list it is reached from. The seller's
+// `/outbound/orders/:orderId` is read from both ends (#151), like the list it is reached from. The seller's
 // detail was rebuilt and approved — one page of sections around the money: harga beli, the perincian,
 // the margin against what the platform paid. The warehouse keeps the detail it had, for the reason the
 // owner gave for its LIST (`the-two-ends-are-two-screens`): the context is different, and a building

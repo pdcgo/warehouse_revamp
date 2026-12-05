@@ -32,8 +32,8 @@ function routes() {
   return [
     { path: "/inventories/batches/:batchId", element: <BatchDetailPage /> },
     marker("/inventories/batches", "at-batch-list"),
-    marker("/inventories/restock/:requestId", "at-restock-detail"),
-    { path: "/warehouse-orders/:orderId/detail", element: <AtWarehouseOrder /> },
+    marker("/inbound/restock/:requestId", "at-restock-detail"),
+    { path: "/outbound/warehouse-orders/:orderId/detail", element: <AtWarehouseOrder /> },
   ];
 }
 

@@ -4,7 +4,7 @@ import { expect, within } from "storybook/test";
 import { orderLabelScenario, statusChangeScenario } from "../../../.storybook/sessionScenario";
 import { FOUR, PRINT_META, drawn, groupOf, listed, page } from "./stories/kit";
 
-// PRINT RECEIPTS — CETAK RESI, `/warehouse-orders/print` — a PREVIEW OF EVERY LABEL as it will print
+// PRINT RECEIPTS — CETAK RESI, `/outbound/warehouse-orders/print` — a PREVIEW OF EVERY LABEL as it will print
 // (the-print-page-previews-each-label): the summary across the top, and under it three columns where there is room —
 // the AWB list, the labels centred, the settings with Print at their foot (the-print-page-is-nav-preview-settings).
 // Default and Mobile sit FIRST; the rules are grouped by the part of the screen they are about, one file each in ./stories
