@@ -5,17 +5,19 @@ import { API_URL } from "../env";
 import { SUFFIX, api, login } from "../shared/restock_helpers";
 
 // selling:owner wants to use a closed account again — the e2e test of docs/acceptances/financial_account/account.md,
-// section *set up*: test id 26, when *restore account*. It runs as ONE role, the given's (the owner's decision
-// *e2e-tests-one-role*): the team's selling owner, signed in, in a team of its own (archived --> active: restore,
-// an-account-is-archived-only-at-zero).
+// section *account actions*: test id 30, when *open menu Accounts ▸ Accounts* (the side menu's Accounts group, then
+// its Accounts item — never the address typed in), action *Restore*. It runs as ONE role, the given's (the owner's
+// decision *e2e-tests-one-role*): the team's selling owner, signed in, in a team of its own (archived --> active:
+// restore, an-account-is-archived-only-at-zero).
 //
-//   26 (Account 1 archived · Account 1 Rp 0) — Account 1 opened at Rp 100.000, emptied by a transfer to BCA Utama and
-//      archived. The Archived view (`?view=archived`) lists it, badged; its row's Restore (no confirm — archiving it
-//      again undoes it).
+//   30 (Account 1 archived, Rp 0) — Account 1 opened at Rp 100.000, emptied by a transfer to BCA Utama and archived.
+//      The list opened from the side menu, then the page's own Archived control (`open-archived-accounts`, which sets
+//      `?view=archived` on the same route) lists it, badged; its row's Restore (no confirm — archiving it again
+//      undoes it).
 //      then: back in the list and the pickers —
 //            · the list: the Archived view drops it at once; the active list, read afresh, holds it with no
-//              Archived badge, at Rp 0; the Archived view asked again (its FinancialAccountList answer, archivedOnly)
-//              no longer lists it
+//              Archived badge, at Rp 0; the Archived view opened again from its control (its FinancialAccountList
+//              answer, archivedOnly) no longer lists it
 //            · the pickers: every FinancialAccountSelect reads ONE feed (useFinancialAccountOptions →
 //              FinancialAccountList); asked with the owner's own token it lacked Account 1 before the restore and
 //              offers it after. On screen: the Transfer dialog's To from BCA Utama and the unknown account's
@@ -23,15 +25,14 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 //      A `regression:` step: the same account came back — its page, its number and both its rows (an archived
 //      account keeps its number — restored, never registered again).
 //
-// Not pinned: the operational mark. The server's own comment says it does not come back by itself, and no
-// acceptance row or business decision says either way — the account is seeded never-operational, so the Paid from
-// feed (operational only) is not read here.
+// No operational mark to pin: any active account pays (any-active-account-pays), so the restored account is back in
+// the one feed every picker reads, the Paid from one included.
 //
 // Account 1 = this test's "BCA Lama" (bank BCA; "BCA Utama", bank BCA, is the team's other account, its transfer's other side) · User 1 = the team's selling owner.
 //
-// Removed: the selling:admin, warehouse:owner and warehouse:admin tests of 26 and the teams seeded for them — who may
-// restore is proven by FA TestAccountAcceptance_26_Restore (backend/services/financial_account_service/
-// financial_account_v1/account_acceptance_test.go, every owner and admin).
+// Removed: the selling:admin, warehouse:owner and warehouse:admin tests of 30 and the teams seeded for them — who may
+// restore is the doc's unittest 31, proven by FA TestAccountAcceptance_26_Restore (backend/services/
+// financial_account_service/financial_account_v1/account_acceptance_test.go, every owner and admin).
 //
 // The ground (root, once): a selling team of its own, its owner, and in it BCA Lama (Rp 100.000 → transferred to BCA
 // Utama, then archived), BCA Utama, and an unknown account made by a withdrawal pushed for a shop that names no account.
@@ -50,6 +51,9 @@ const ORPHAN_SHOP = String(7_000_000 + Number(SUFFIX.slice(-5)) * 10 + 1);
 
 const OLD = "BCA Lama";
 const MAIN = "BCA Utama";
+
+// The case's text, verbatim from account.md with the tags removed — the marking script finds the test by it.
+const C30 = "Account 1 archived, Rp 0";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
@@ -92,7 +96,6 @@ function withdrawal(eventId: string, teamId: string, shopId: string, change: num
 async function pickerFeed(page: Page, teamId: string): Promise<string[]> {
   const res = (await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountList", {
     teamId,
-    filter: { operationalOnly: false },
     dataRequest: ["FINANCIAL_ACCOUNT_LIST_DATA_TYPE_ACCOUNT"],
     page: { page: 1, limit: 200 },
   })) as { ids?: string[] };
@@ -199,8 +202,39 @@ async function signIn(page: Page) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), ground.team);
 }
 
-async function gotoAccounts(page: Page, view = "") {
-  await page.goto(`/financial-accounts${view}`);
+// The WHEN's way in, as a person does it — open menu Accounts ▸ Accounts: the sidebar's Accounts group, then its
+// Accounts item (the group's children stay mounted while it is shut, hidden — open it first).
+async function openMenuAccounts(page: Page) {
+  await page.goto("/");
+  await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
+
+  const group = page.getByTestId("nav-group-toggle-nav.financialAccounts");
+  await expect(group).toContainText("Accounts");
+  const item = page.getByTestId("nav-group-nav.financialAccounts").locator('a[href="/financial-accounts"]');
+  await expect(item).toHaveCount(1);
+  if (!(await item.isVisible())) await group.click();
+  await expect(item).toHaveText("Accounts");
+  await item.click();
+
+  await expect(page).toHaveURL(/\/financial-accounts$/);
+  await expect(page.getByTestId("financial-accounts-page")).toBeVisible();
+}
+
+// The page's own control for the Archived view (`open-archived-accounts` — it sets `?view=archived` on the same
+// route), and the list's archived-only answer that view asks for.
+async function openArchivedView(page: Page): Promise<Response> {
+  const answered = listAnswer(page, '"archivedOnly":true');
+  await page.getByTestId("open-archived-accounts").click();
+  const answer = await answered;
+  await expect(page).toHaveURL(/[?&]view=archived(&|$)/);
+  await expect(page.getByTestId("financial-accounts-heading")).toHaveText("Archived Accounts");
+
+  return answer;
+}
+
+// The active list read afresh AFTER the act — to see it back and reach the pickers on it; not the when.
+async function gotoAccounts(page: Page) {
+  await page.goto("/financial-accounts");
   await expect(page.getByTestId("financial-accounts-page")).toBeVisible();
   await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
 }
@@ -213,31 +247,30 @@ async function pickerShows(page: Page, testId: string, shown: string[]) {
   }
 }
 
-test.describe("selling:owner wants to use a closed account again (Account 1 archived · Account 1 Rp 0)", () => {
-  test("selling:owner restore account (Account 1 archived · Account 1 Rp 0)", async ({ page }) => {
+test.describe(`selling:owner wants to use a closed account again (${C30})`, () => {
+  test(`selling:owner open menu Accounts ▸ Accounts (${C30})`, async ({ page }) => {
     const a = ground.account;
     const teamId = ground.team;
     await signIn(page);
 
-    // The given: BCA Lama is archived — the picker feed lacks it, the active list does not show it…
+    // The given: BCA Lama is archived — the picker feed lacks it…
     expect(await pickerFeed(page, teamId)).not.toContain(a.old);
-    await gotoAccounts(page);
+
+    // The WHEN: open menu Accounts ▸ Accounts — the active list does not show it…
+    await openMenuAccounts(page);
     await expect(page.getByTestId("financial-accounts-table")).toBeVisible();
     await expect(page.getByTestId(`account-row-${a.main}`)).toBeVisible();
     await expect(page.getByTestId(`account-row-${a.old}`)).toHaveCount(0);
 
-    // …and the Archived view lists it, badged, at Rp 0.
-    const archivedList = listAnswer(page, '"archivedOnly":true');
-    await page.getByTestId("open-archived-accounts").click();
-    await archivedList;
-    await expect(page.getByTestId("financial-accounts-heading")).toHaveText("Archived Accounts");
+    // …and, from the page's own Archived control, the Archived view lists it, badged, at Rp 0.
+    await openArchivedView(page);
     const row = page.getByTestId(`account-row-${a.old}`);
     await expect(row).toBeVisible();
     await expect(row).toContainText(OLD);
     await expect.soft(page.getByTestId(`account-archived-${a.old}`)).toBeVisible();
     await expect.soft(page.getByTestId(`account-balance-${a.old}`)).toHaveText("Rp 0");
 
-    // The WHEN: the row's Restore — no confirm.
+    // The WHEN's action: the row's Restore — no confirm.
     const answered = page.waitForResponse((res: Response) =>
       res.url().endsWith("FinancialAccountService/FinancialAccountRestore"),
     );
@@ -258,12 +291,10 @@ test.describe("selling:owner wants to use a closed account again (Account 1 arch
       await expect(page.getByTestId(`account-balance-${a.old}`)).toHaveText("Rp 0");
       await expect(page.getByTestId(`account-restore-button-${a.old}`)).toHaveCount(0);
 
-      // The Archived view, asked again: the server no longer lists it there.
-      const again = listAnswer(page, '"archivedOnly":true');
-      await gotoAccounts(page, "?view=archived");
-      const archivedIds = (((await (await again).json()) as { ids?: string[] }).ids ?? []).map(String);
+      // The Archived view, opened again from its control: the server no longer lists it there.
+      const again = await openArchivedView(page);
+      const archivedIds = (((await again.json()) as { ids?: string[] }).ids ?? []).map(String);
       expect(archivedIds).not.toContain(a.old);
-      await expect(page.getByTestId("financial-accounts-heading")).toHaveText("Archived Accounts");
       await expect(page.getByTestId(`account-row-${a.old}`)).toHaveCount(0);
 
       // Every picker's feed, with the owner's token, offers it again.

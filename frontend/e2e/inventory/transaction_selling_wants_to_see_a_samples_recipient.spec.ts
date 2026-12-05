@@ -128,12 +128,6 @@ test.beforeAll(async ({ browser }) => {
       })
     ).account.id,
   );
-  // A restock is paid from an OPERATIONAL account (a-restock-names-its-paying-account).
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.owner,
-    accountId: account,
-    operational: true,
-  });
 
   const rack = async (code: string) =>
     String((await ok(page, "inventory.v1.RackService/RackCreate", { teamId: ground.warehouse, code })).rack.id);

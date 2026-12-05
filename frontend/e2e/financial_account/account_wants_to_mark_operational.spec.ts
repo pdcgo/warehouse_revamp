@@ -31,8 +31,8 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 // `then:` step — where it dies. The rows are the owner's / hfrada's to reword.
 //
 // What IS built is the `regression: … (#247)` describe at the end (no given case in its titles): the row ⋯ holds no
-// Mark / Unmark Operational, no Operational badge on the row or the account page — even for an account the API still
-// marks —, and an account nobody marked is offered as Paid from on the restock form and in the Biaya dialog.
+// Mark / Unmark Operational, no Operational badge on the row or the account page, and an account nobody marked is
+// offered as Paid from on the restock form and in the Biaya dialog.
 //
 // Removed, proven cheaper: selling:admin's and the warehouse roles' mark and unmark through the RPC (doc 33 / 35,
 // unittest) → FA TestAccountAcceptance_28_MarkOperational / TestAccountAcceptance_31_UnmarkOperational — the RPC stays
@@ -46,9 +46,9 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 // Account 1 = given 32's "BCA Belanja" · given 34's "BCA Harian" (bank BCA, opened at Rp 0).
 //
 // The ground (root, once): the owner's team with BCA Belanja and BCA Tabungan (Rp 0, never marked); a second team (the
-// owner added to it) with BCA Harian and BCA Kas (Rp 0, both marked through FinancialAccountOperationalSet — given 34's
-// "operational", kept by the API until #248); for the #174 regression a warehouse team, its owner, and BCA Belanja
-// (Rp 0, never marked).
+// owner added to it) with BCA Harian and BCA Kas (Rp 0, both active — given 34's "operational" read as active: nothing
+// marks an account since #247, and no fixture calls FinancialAccountOperationalSet, so #248 can remove it); for the
+// #174 regression a warehouse team, its owner, and BCA Belanja (Rp 0, never marked).
 
 const PASSWORD = "e2e-acct-oper-pass-1";
 type Side = "selling" | "warehouse";
@@ -108,13 +108,11 @@ const ground = {
 
 const OPERATIONAL_SET = "FinancialAccountService/FinancialAccountOperationalSet";
 
-// The team's accounts as FinancialAccountList answers the signed-in user's own token — `operationalOnly` the mark the
-// API keeps until #248 (the givens' "operational", read as their ground); without it, the active accounts every
+// The team's accounts as FinancialAccountList answers the signed-in user's own token — the active accounts every
 // Paid from picker reads since #247 (useFinancialAccountOptions sends no filter).
-async function feed(page: Page, teamId: string, operationalOnly = false): Promise<string[]> {
+async function feed(page: Page, teamId: string): Promise<string[]> {
   const res = (await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountList", {
     teamId,
-    ...(operationalOnly ? { filter: { operationalOnly: true } } : {}),
     dataRequest: ["FINANCIAL_ACCOUNT_LIST_DATA_TYPE_ACCOUNT"],
     page: { page: 1, limit: 200 },
   })) as { ids?: string[] };
@@ -193,8 +191,8 @@ test.beforeAll(async ({ browser }) => {
   const other = await open(ground.team, OTHER, number(2, OWNER));
   ground.account = { paying, other };
 
-  // Given 34 (the unmark), in a team of its own with the same owner in it: BCA Harian, active and operational —
-  // beside BCA Kas, operational too. The mark is the API's until #248 (the given's ground, nothing more).
+  // Given 34 (the unmark), in a team of its own with the same owner in it: BCA Harian, active — beside BCA Kas, active
+  // too. Nothing marks them: since #247 an active account is what pays.
   ground.team22 = await makeTeam(OWNER, teamName22(OWNER), teamCode22(OWNER));
   await api(page, "user.v1.UserService/TeamUserUpdate", {
     teamId: ground.team22,
@@ -202,9 +200,6 @@ test.beforeAll(async ({ browser }) => {
   });
   const harian = await open(ground.team22, HARIAN, number(4, OWNER));
   const kas = await open(ground.team22, KAS, number(5, OWNER));
-  for (const accountId of [harian, kas]) {
-    await api(page, `financial_account.v1.${OPERATIONAL_SET}`, { teamId: ground.team22, accountId, operational: true });
-  }
   ground.account22 = { harian, kas };
 
   // The #174 regression's: a warehouse team, its owner, and one account nobody marks (any-active-account-pays).
@@ -300,9 +295,6 @@ test.describe(`selling:owner wants to choose which accounts pay (${C32})`, () =>
     const a = ground.account;
     await signIn(page, OWNER, ground.team);
     expect(await feed(page, ground.team)).toEqual(expect.arrayContaining([a.paying, a.other]));
-    const operational = await feed(page, ground.team, true);
-    expect(operational).not.toContain(a.paying);
-    expect(operational).not.toContain(a.other);
     const sets = watchSets(page);
     await openMenuAccounts(page, teamName(OWNER));
     await openRowMenu(page, a.paying, PAYING);
@@ -327,7 +319,6 @@ test.describe(`selling:owner wants to choose which accounts pay (${C32})`, () =>
       await confirm.getByTestId("confirm-dismiss").click();
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       expect(sets).toHaveLength(0);
-      expect(await feed(page, ground.team, true)).not.toContain(a.paying);
     });
   });
 
@@ -364,12 +355,12 @@ test.describe(`selling:owner wants to choose which accounts pay (${C32})`, () =>
 // ── given 34 · Unmark Operational — CONFLICT (any-active-account-pays) ──────────────────────────────────────────────
 
 test.describe(`selling:owner wants to choose which accounts pay (${C34})`, () => {
-  // Signed in, the given proven (BCA Harian and BCA Kas operational, both offered by the two pickers), the list opened
+  // Signed in, the given proven (BCA Harian and BCA Kas active, both offered by the two pickers), the list opened
   // from the menu and BCA Harian's ⋯ open.
   async function upToTheMenu(page: Page) {
     const a = ground.account22;
     await signIn(page, OWNER, ground.team22);
-    expect(await feed(page, ground.team22, true)).toEqual(expect.arrayContaining([a.harian, a.kas]));
+    expect(await feed(page, ground.team22)).toEqual(expect.arrayContaining([a.harian, a.kas]));
     await openRestockForm(page);
     await page.getByTestId("restock-finance-account").click();
     await expect(page.getByTestId(`restock-finance-account-option-${a.harian}`)).toBeVisible();
@@ -400,11 +391,11 @@ test.describe(`selling:owner wants to choose which accounts pay (${C34})`, () =>
       // Nothing is sent while it asks.
       expect(sets).toHaveLength(0);
 
-      // Its Cancel changes nothing: BCA Harian stays operational.
+      // Its Cancel changes nothing: BCA Harian is still offered.
       await confirm.getByTestId("confirm-dismiss").click();
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       expect(sets).toHaveLength(0);
-      expect(await feed(page, ground.team22, true)).toContain(a.harian);
+      expect(await feed(page, ground.team22)).toContain(a.harian);
     });
   });
 
@@ -442,8 +433,8 @@ test.describe(`selling:owner wants to choose which accounts pay (${C34})`, () =>
 // ── regression: what #247 built — no mark to set, any active account pays ──────────────────────────────────────────
 //
 // any-active-account-pays (owner, 2026-12-04): the row ⋯ holds Capital · Edit ─ Archive and nothing about Operational;
-// no Operational badge on the row (the Linked to cell) or on the account's page — even for BCA Harian, which the API
-// still marks (given 34's ground, until #248); and BCA Belanja and BCA Tabungan, which nobody ever marked, are both
+// no Operational badge on the row (the Linked to cell) or on the account's page, in either team; and BCA Belanja and
+// BCA Tabungan, which nobody ever marked, are both
 // offered as Paid from on the restock form and in the Biaya dialog. No acceptance row covers it: no title carries a
 // given's case.
 test.describe("regression: any active account pays — no operational mark to set (#247)", () => {
@@ -466,10 +457,9 @@ test.describe("regression: any active account pays — no operational mark to se
       await expect(page.getByTestId(`account-row-${a.paying}`)).not.toContainText("Operational");
     });
 
-    await test.step("regression: an account the API still marks — no Unmark Operational in its ⋯, no badge on its row (#247)", async () => {
+    await test.step("regression: given 34's team — no Unmark Operational in BCA Harian's ⋯, no badge on its rows (#247)", async () => {
       await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), ground.team22);
-      // The ground: the API keeps BCA Harian's mark until #248.
-      expect(await feed(page, ground.team22, true)).toContain(b.harian);
+      expect(await feed(page, ground.team22)).toContain(b.harian);
       await gotoAccounts(page, teamName22(OWNER));
       await openRowMenu(page, b.harian, HARIAN);
       const menu = page.getByTestId(`account-row-menu-${b.harian}`);
@@ -498,10 +488,8 @@ test.describe("regression: any active account pays — no operational mark to se
   }) => {
     const a = ground.account;
     await signIn(page, OWNER, ground.team);
-    // The ground: neither account was ever marked.
-    const operational = await feed(page, ground.team, true);
-    expect(operational).not.toContain(a.paying);
-    expect(operational).not.toContain(a.other);
+    // The ground: both accounts active, neither ever marked (nothing marks an account since #247).
+    expect(await feed(page, ground.team)).toEqual(expect.arrayContaining([a.paying, a.other]));
 
     await test.step("regression: the restock form's Paid from offers both, with nothing said missing (#247)", async () => {
       await openRestockForm(page);

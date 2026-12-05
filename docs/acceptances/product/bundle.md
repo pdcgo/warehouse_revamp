@@ -42,7 +42,7 @@ stock are the case's.
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="2" valign="top">13</td><td rowspan="2" valign="top"><code>frontend</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to create an order<ul><li><code>Bundle 1</code>: <code>Product 1</code> × 1, <code>Product 2</code> × 2</li><li>3 bundles ordered</li></ul></td><td rowspan="2" valign="top">add bundle to order</td><td>the order gets 3 of <code>Product 1</code> and 6 of <code>Product 2</code></td><td><a href="#three-bundles-ordered-put-one-bundles-goods-on-the-order">❌ error</a></td></tr>
+<tr><td rowspan="2" valign="top">13</td><td rowspan="2" valign="top"><code>frontend</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to create an order<ul><li><code>Bundle 1</code>: <code>Product 1</code> × 1, <code>Product 2</code> × 2</li><li>3 bundles ordered</li></ul></td><td rowspan="2" valign="top">add bundle to order</td><td>the order gets 3 of <code>Product 1</code> and 6 of <code>Product 2</code></td><td>✅ ok</td></tr>
 <tr><td>the order keeps the products, not the bundle</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">14</td><td rowspan="2" valign="top"><code>frontend</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to create an order<ul><li><code>Bundle 1</code> with <code>Product 3</code> of <code>Selling 2</code></li><li><code>Product 3</code> locked by its owner now</li><li>1 bundle ordered</li></ul></td><td rowspan="2" valign="top">add bundle to order</td><td><code>Product 3</code>'s slot shown unavailable</td><td>✅ ok</td></tr>
 <tr><td>the slot can be filled with another product, up to its quantity × the bundles ordered</td><td>⬜ untested</td></tr>
@@ -61,16 +61,3 @@ every warehouse's stock together, as an order would find it on the shelf — ano
 <tr><td>16</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to sell products as a package<ul><li><code>Product 2</code> in stock at no warehouse</li></ul></td><td>add products to bundle</td><td><code>Product 2</code> ready shown as none, not unknown</td><td>🚧 unimplemented</td></tr>
 <tr><td>17</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to fix a bundle<ul><li><code>Bundle 1</code></li><li><code>Product 1</code> in stock at <code>Warehouse 1</code> and <code>Warehouse 2</code></li></ul></td><td>add products to bundle</td><td><code>Product 1</code> ready shown as <code>Warehouse 1</code> and <code>Warehouse 2</code> together</td><td>🚧 unimplemented</td></tr>
 </table>
-
-## Errors
-
-### three-bundles-ordered-put-one-bundles-goods-on-the-order
-
-| | |
-| --- | --- |
-| then | `selling:all` wants to create an order (`Bundle 1`: `Product 1` × 1, `Product 2` × 2 · 3 bundles ordered) · add bundle to order · the order gets 3 of `Product 1` and 6 of `Product 2` |
-| expected | with the bundle's Qty at 3 the order is saved with `Product 1` × 3 and `Product 2` × 6 — a line is the units of ONE bundle, and the order holds the bundles ordered ([a-bundle-line-carries-its-quantity](../../business/product/product_bundle_decision.md#a-bundle-line-carries-its-quantity): *Paket Hemat x 3 on an order*, Kopi 6, Teh 3) |
-| actual | the Qty moves only the slots' ceilings — they read 1 / 3 and 2 / 6 — while each slot keeps one bundle's units; Create is not held, and the order is saved as `Product 1` × 1, `Product 2` × 2. It reaches 3 and 6 only when each slot's quantity is typed by hand |
-| cause | the `bundleQuantity` action sets only the bundle's quantity ([formState.ts](../../../frontend/src/pages/order-create/formState.ts#L440)); the slots were filled at the rule for one bundle when it was added (`bundleFor`, [bundles.ts](../../../frontend/src/features/orders/form/bundles.ts#L101)) and are never rescaled, and `canSave` does not look at a short slot ([index.tsx](../../../frontend/src/pages/order-create/index.tsx#L449)) |
-| seen | the e2e run for owner (2026-11-29, [20261129-165056-acceptance-add-bundle-to-order.md](../../../e2e_report/tester/20261129-165056-acceptance-add-bundle-to-order.md)) |
-| check | `selling:owner add bundle to order (Bundle 1 : Product 1 × 1, Product 2 × 2 · 3 bundles ordered) — the bundles ordered alone` in [bundle_selling_wants_to_add_to_order.spec.ts](../../../frontend/e2e/product/bundle_selling_wants_to_add_to_order.spec.ts), marked `test.fail` until this is fixed |

@@ -287,7 +287,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `warehouse:all` wants to know what happened to a product's stock · [filter stock history](inventory/transaction.md) (1 then: ✅ 1)
 - `warehouse:all` wants to know what happened to a product's stock · [open placement history](inventory/transaction.md) (3 thens: ✅ 3)
 - `warehouse:all` wants to know what happened to a product's stock · [filter placement history](inventory/transaction.md) (1 then: ✅ 1)
-- `selling:owner` · `selling:admin` wants to sell a new product · [create product](product/catalogue.md#create) (6 thens: ✅ 5, ❌ 1)
+- `selling:owner` · `selling:admin` wants to sell a new product · [create product](product/catalogue.md#create) (6 thens: ✅ 6)
 - `selling:owner` · `selling:admin` wants to sell a new product · [call API `ProductService/ProductCreate`](product/catalogue.md#create) (7 thens: ✅ 7)
 - `selling:owner` · `selling:admin` wants to fix a product's details · [edit product](product/catalogue.md#edit) (6 thens: ✅ 6)
 - `selling:owner` · `selling:admin` wants to fix a product's details · [call API `ProductService/ProductUpdate`](product/catalogue.md#edit) (9 thens: ✅ 9)
@@ -319,7 +319,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 - `selling:cs` wants to fix a bundle · [edit bundle](product/bundle.md#set-up) (3 thens: ✅ 3)
 - `selling:owner` · `selling:admin` wants to remove a bundle · [delete bundle](product/bundle.md#set-up) (1 then: ✅ 1)
 - `selling:owner` · `selling:admin` wants to remove a bundle · [call API `BundleService/BundleDelete`](product/bundle.md#set-up) (1 then: ✅ 1)
-- `selling:all` wants to create an order · [add bundle to order](product/bundle.md#order) (4 thens: ✅ 2, ❌ 1, ⬜ 1)
+- `selling:all` wants to create an order · [add bundle to order](product/bundle.md#order) (4 thens: ✅ 3, ⬜ 1)
 
 ## 2026-11-27
 

@@ -40,10 +40,16 @@ const queue = new Map<string, string | null>();
 let flushing = false;
 // The URL the next flush builds on: the one just written, which can be AHEAD of the router's while the router commits
 // it — so a second flush in that window does not drop the first one's keys. Only for the same page: a write after
-// moving to another page starts from that page's URL.
-let latest: { pathname: string; search: string } | null = null;
+// moving to another page starts from that page's URL. `base` is the key of the location the write was made on: while
+// the router still renders that location, `latest` is the page's real address (addressNow).
+let latest: { pathname: string; search: string; base?: string } | null = null;
 
-function enqueue(navigate: NavigateFunction, at: { pathname: string; search: string }, key: string, raw: string | null) {
+function enqueue(
+  navigate: NavigateFunction,
+  at: { pathname: string; search: string; key?: string },
+  key: string,
+  raw: string | null,
+) {
   queue.set(key, raw);
   if (flushing) return;
   flushing = true;
@@ -56,7 +62,7 @@ function enqueue(navigate: NavigateFunction, at: { pathname: string; search: str
     }
     queue.clear();
     const search = params.toString() ? `?${params.toString()}` : "";
-    latest = { pathname: at.pathname, search };
+    latest = { pathname: at.pathname, search, base: at.key };
     navigate({ search }, { replace: true, preventScrollReset: true });
   });
 }
@@ -79,6 +85,9 @@ export function useUrlState<T>(key: string, fallback: T, codec: UrlCodec<T>): [T
   valueRef.current = value;
   // What this filter last put in the URL (or found there) — a URL that disagrees changed from outside.
   const expected = useRef<string | null>(rawOf(location.search));
+  // The location this render drew — what a write is made on (the `base` addressNow matches).
+  const drawnKey = useRef(location.key);
+  drawnKey.current = location.key;
 
   const { pathname, search } = location;
   useEffect(() => {
@@ -102,13 +111,28 @@ export function useUrlState<T>(key: string, fallback: T, codec: UrlCodec<T>): [T
       const encoded = codec.encode(v);
       const raw = encoded === codec.encode(fallback) ? null : encoded;
       expected.current = raw;
-      enqueue(navigate, { pathname, search }, key, raw);
+      enqueue(navigate, { pathname, search, key: drawnKey.current }, key, raw);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [navigate, pathname, search, key],
   );
 
   return [value, set];
+}
+
+/**
+ * THE PAGE'S ADDRESS AS IT LAST WROTE IT — `location` itself, or, while the router has not yet committed the page's own
+ * write, that write. react-router commits a navigation inside a React transition: the history has the new query at once,
+ * but `useLocation` keeps the address before it until the transition renders — under load, after the person's next
+ * clicks (#265: Dikemas clicked, then a row's Pick Order, and the pick page's way back was Perlu konfirmasi). Only a write
+ * made on THIS location counts: once the router commits, the location is new and is itself the answer.
+ */
+export function addressNow(location: { pathname: string; search: string; key?: string }): { pathname: string; search: string } {
+  if (latest && location.key !== undefined && latest.base === location.key && latest.pathname === location.pathname) {
+    return latest;
+  }
+
+  return location;
 }
 
 // ── codecs ─────────────────────────────────────────────────────────────────────────────────────────

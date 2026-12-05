@@ -13,7 +13,8 @@ import (
 // HOW LONG A RUN SENT TO THE OTHER PC MAY TAKE THERE (backlog #168, docs/tools/san.md#how-long-a-run-there-may-take).
 // The job there runs the runner under `timeout <cap>` (test_remote_job.go): a guard against a run that never ends,
 // never a limit on a run still inside its own caps. So the cap FOLLOWS THE PLAN of the run that is sent, made here as
-// the dry run makes it — the batches' own caps (each three times its estimate, at least its fixed cap, #75) added up
+// the dry run makes it — the batches' own caps (each max(3, N) times its estimate beside N workers, at least its fixed
+// cap, #75, #269) added up
 // the way the run spends them: one after another on its one seat (affected, accept-run), or the slowest worker's share
 // when a full run spreads them over N workers — plus a full run's go test and Storybook caps, the template, the
 // HTML report's merge, the runner's cold first-run cost and a margin; never below smoke's. Until #168 affected and

@@ -1,7 +1,9 @@
+import { useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Box, Button, CloseButton, Drawer, Flex, Popover, Portal, Stack, Text, chakra } from "@chakra-ui/react";
 
+import { rowDotsOf } from "../../../components/chrome/RowTagsPopup";
 import { ChangeShopButtons, ChangeShopFields, useChangeShopEditor } from "../../../features/orders/ChangeShopEditor";
 import type { ChangeShopEditor } from "../../../features/orders/ChangeShopEditor";
 
@@ -140,16 +142,20 @@ function ShopFixPopover({
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
 }) {
+  // The Toko cell's content — its row's ⋯ takes the focus back once the popover closes (the popover has no trigger, #246).
+  const anchor = useRef<HTMLDivElement>(null);
+
   return (
     <Popover.Root
       open={open}
       onOpenChange={(e) => onOpenChange(e.open)}
       positioning={{ placement: "bottom-start", getAnchorRect: cellRect }}
+      finalFocusEl={() => rowDotsOf(anchor.current)}
       lazyMount
       unmountOnExit
     >
       <Popover.Anchor asChild>
-        <Box minW="0" data-testid={`order-shop-fix-anchor-${order.id}`}>
+        <Box ref={anchor} minW="0" data-testid={`order-shop-fix-anchor-${order.id}`}>
           {children}
         </Box>
       </Popover.Anchor>

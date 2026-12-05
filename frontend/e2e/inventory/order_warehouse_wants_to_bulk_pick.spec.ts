@@ -216,11 +216,6 @@ test.describe("warehouse:owner wants to pick goods for many orders", () => {
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.seller,
-      accountId: account,
-      operational: true,
-    });
 
     const lines = [
       {

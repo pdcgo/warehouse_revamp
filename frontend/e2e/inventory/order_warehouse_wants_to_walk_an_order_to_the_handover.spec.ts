@@ -38,6 +38,8 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
 
   await switchToWarehouse(page, g);
 
+  // The list at 1440 wide: a row's step button shows only from there (a-rows-button-shows-only-from-1440).
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/warehouse-orders");
 
   // The screen opens on To Confirm — orders this building has not accepted yet (the-warehouse-tabs-are-the-processed-steps).
@@ -57,26 +59,29 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
   await page.getByTestId("warehouse-order-back").click();
   await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
 
-  // Forward, one move at a time — and the button always reads as the single next thing that happens.
-  // THREE moves: this building accepting the job, Mark Packed — the item scan's, never a plain button
-  // (the-item-scans-live-on-the-page) — and the handover. The first and the last are the row's one step button
-  // (Confirm on Perlu konfirmasi, Hand Over on Selesai dikemas); the scan's is the pick page's. Each of the row's two asks
-  // first (3fd4427b) — its yes is the move.
-  const step = page.getByTestId(`pick-queue-step-${placedId}`);
-  await expect(step).toHaveText("Confirm");
-  await step.click();
+  // Forward, one move at a time. THREE moves: this building accepting the job, Mark Packed — the item scan's, never a
+  // plain button (the-item-scans-live-on-the-page) — and the handover. A row's one button is its step's MAIN action
+  // (the-rows-button-is-its-steps-main-action): on Perlu konfirmasi Print Label — none here, the order has no label file,
+  // so the move to Packing is its ⋯'s *Move to Packing*; on Dikemas Pick (the pick page with it); on Selesai dikemas Hand
+  // Over. Each move asks first (3fd4427b) — its yes is the move.
+  await expect(row).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-actions-${placedId}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-step-${placedId}`)).toHaveCount(0);
+  await page.getByTestId(`pick-queue-actions-${placedId}`).click();
+  await expect(page.getByTestId(`pick-queue-move-${placedId}-confirm`)).toHaveText("Move to Packing");
+  await page.getByTestId(`pick-queue-move-${placedId}-confirm`).click();
   await yesToTheMove(page, "Move to Packing");
   await expect(row).toHaveCount(0);
 
-  // Dikemas — no step button (Mark Packed is the scan's); the row's ⋯ Pick Order opens the pick page with this order.
-  // The tab is in the address before the row's menu is opened: the pick page's way back is the list as it was opened
+  // Dikemas — the row's button is Pick (Mark Packed is the scan's): it opens the pick page with this order.
+  // The tab is in the address before the button is pressed: the pick page's way back is the list as it was opened
   // (a-form-returns-where-it-was-opened), read off the address at that moment.
   await page.getByTestId("pick-tab-confirm").click();
   await expect(page).toHaveURL(/[?&]step=confirm/);
   await expect(row).toBeVisible();
-  await expect(page.getByTestId(`pick-queue-step-${placedId}`)).toHaveCount(0);
-  await page.getByTestId(`pick-queue-actions-${placedId}`).click();
-  await page.getByTestId(`pick-queue-open-${placedId}`).click();
+  const step = page.getByTestId(`pick-queue-step-${placedId}`);
+  await expect(step).toHaveText("Pick");
+  await step.click();
   await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${placedId}$`));
 
   // The pick page's card names the same rack to walk to.
@@ -87,7 +92,7 @@ test("Fulfilment: the warehouse takes an order from pending through to the hando
 
   await pickByScan(page, g, placedId);
 
-  // Back to the list as it was opened (Dikemas), then Selesai dikemas: the row's step is the handover.
+  // Back to the list as it was opened (Dikemas), then Selesai dikemas: the row's button is Hand Over (*Serahkan*).
   await page.getByTestId("pick-order-back").click();
   await expect(page.getByTestId("pick-tab-confirm")).toHaveAttribute("aria-selected", "true");
   await page.getByTestId("pick-tab-packed").click();

@@ -129,7 +129,22 @@ var auditDailyScreens = []auditScreenDef{
 		Role: "wh_staff", Ready: `[data-testid="pick-order-page"]`, Rows: "#126", Phase: "P4",
 		Note: "One seeded order's pick page (the-pick-page-takes-any-number-of-orders: one order at its own address, what " +
 			"Scan Label opens); usable waits on its root (`pick-order-page`). No write measured: the seeded order is " +
-			"placed, which the pick page lists left out (no box, Mark Packed off) — its next step is the list row's.",
+			"placed, which the pick page lists left out (no box, Mark Packed off) — its next step is the list row's. " +
+			"The order's own page measures the crew's write: warehouse-order-detail.",
+	},
+	{
+		Name: "warehouse-order-detail", Page: "warehouse-order-detail",
+		Route: "/warehouse-orders/{warehouse_order}/detail", Role: "wh_staff", Ready: `[data-testid="warehouse-order-page"]`,
+		Rows: "#126", Phase: "P4",
+		Note: "The same seeded order's own page, as the crew reads it (the-warehouse-order-has-its-own-page: its lines " +
+			"and racks, notes, timeline, shipping — no money); usable waits on its root (`warehouse-order-page`). Its " +
+			"save is a note the warehouse writes as itself (#255, a-note-is-a-timeline-row) — the pick page has no write " +
+			"for a placed order.",
+		Save: &auditInteraction{
+			Name:  "OrderNoteCreate (a note on the order, as the warehouse)",
+			Steps: []auditStep{stepFill("notes-input", "audit catatan gudang"), stepClick("notes-add")},
+			RPC:   "OrderService/OrderNoteCreate",
+		},
 	},
 	{
 		Name: "restock-warehouse", Page: "restock-warehouse", Route: "/inventories/restock", Role: "wh_owner",

@@ -36,7 +36,7 @@ import { API_URL } from "../env";
 // THE PAGE by the owner.
 //
 // GROUND (beforeAll, as root, through the API) — one SELLING TEAM, root its owner, the selling:owner user its member,
-// Account 1 opened at Rp 10.000.000 five days ago and marked operational, and, paid from it, typed by root THREE DAYS
+// Account 1 opened at Rp 10.000.000 five days ago (active — any-active-account-pays), and, paid from it, typed by root THREE DAYS
 // AGO (Jakarta) — so "the expense's day" and "the day the cancel is made" (today) are two different days:
 //   - the given's expense: Operasional › Listrik, Rp 500.000, then reduced by Rp 100.000 (root's ExpenseAdjust, made
 //     today) — "already reduced to Rp 400.000";
@@ -167,11 +167,6 @@ async function makeSeat(page: Page): Promise<Seat> {
       openingOn: OPENING_ON,
     })
   ).account.id;
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: team,
-    accountId: account,
-    operational: true,
-  });
 
   const expense = (
     await rpc<{ expense: { id: string } }>(page, "expense.v1.ExpenseService/ExpenseCreate", {

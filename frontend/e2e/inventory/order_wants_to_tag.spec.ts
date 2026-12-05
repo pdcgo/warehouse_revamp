@@ -241,11 +241,6 @@ test.describe("order tags", () => {
           })
         ).account.id,
       );
-      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-        teamId,
-        accountId: account,
-        operational: true,
-      });
       const restock = await api(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
         teamId,
         warehouseId: ground.warehouse,
@@ -803,14 +798,17 @@ test.describe("order tags", () => {
 
   // #231 (the same decision, 🔄 2026-12-02 "Order Gudang too"; the-order-tags-prototype-is-accepted): Order Gudang's Tag
   // column is narrow as Pesanan's — a row's FIRST chip and a +N on one line, the +N's hover naming the rest — and the
-  // row's step button and its ⋯ never wrap: on one line at 1440 beside the sidebar, in Indonesian.
+  // row's step button and its ⋯ never wrap: on one line at 1440 beside the sidebar, in Indonesian. The row's button is
+  // its step's main action (hfrada 688b32d2, the-rows-button-is-its-steps-main-action): a Perlu konfirmasi order with no
+  // label file has none, so the order is first moved to Dikemas, whose button is *Ambil* (the pick page with it).
   test("Order Gudang at 1440: a row with three tags shows one chip and +2 whose hover names the other two, and its step and ⋯ on one line", async ({
     browser,
   }) => {
     const names = ["A", "B", "C"].map((k) => `E2E Ord Gudang Tiga ${k} ${SUFFIX}`);
     const id = ground.o.gudang!;
 
-    // The shipping warehouse's staff tags the pending order three times (the warehouse tags in every status).
+    // The shipping warehouse's staff tags the pending order three times (the warehouse tags in every status), then
+    // moves it to Dikemas (processed) — a row with a step button.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await as(page, STAFF, PASSWORD, ground.warehouse);
     for (const name of names) {
@@ -818,11 +816,13 @@ test.describe("order tags", () => {
       await api(page, `${RPC}/OrderTagAdd`, { teamId: ground.warehouse, orderId: id, tagId });
     }
     expect((await tagsOn(page, ground.warehouse, id)).map((t) => t.name).sort()).toEqual(names);
+    const moved = await api(page, `${RPC}/OrderStatusChange`, { teamId: ground.warehouse, orderIds: [id], to: "ORDER_STATUS_PROCESSED" });
+    expect((moved.results as { moved?: boolean }[])[0]?.moved, JSON.stringify(moved)).toBe(true);
 
-    // WHEN — Order Gudang, in Indonesian (set after the sign-in, whose form the helper reads in English), its To Confirm
+    // WHEN — Order Gudang, in Indonesian (set after the sign-in, whose form the helper reads in English), its Dikemas
     // step searched for that order.
     await page.evaluate(() => window.localStorage.setItem("warehouse.lang", "id"));
-    await page.goto(`/warehouse-orders?step=toConfirm&q=${encodeURIComponent(refOf("gudang"))}`);
+    await page.goto(`/warehouse-orders?step=confirm&q=${encodeURIComponent(refOf("gudang"))}`);
     const row = page.getByTestId(`pick-queue-row-${id}`);
     await expect(row).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("html")).toHaveAttribute("lang", "id");
@@ -840,9 +840,10 @@ test.describe("order tags", () => {
     expect(Math.abs(chipBox!.y + chipBox!.height / 2 - (moreBox!.y + moreBox!.height / 2)), "chip and +2 on one line").toBeLessThan(4);
     expect(moreBox!.x, "the +2 after the chip").toBeGreaterThan(chipBox!.x);
 
-    // The row's step button (Konfirmasi — a pending order, a writer) and its ⋯ on ONE line, the ⋯ after it.
+    // The row's step button (Ambil — a Dikemas order's main action, a writer) and its ⋯ on ONE line, the ⋯ after it.
     const step = row.getByTestId(`pick-queue-step-${id}`);
     await expect(step).toBeVisible();
+    await expect(step).toHaveText("Ambil");
     const dots = row.getByTestId(`pick-queue-actions-${id}`);
     await expect(dots).toBeVisible();
     const [stepBox, dotsBox] = [await step.boundingBox(), await dots.boundingBox()];

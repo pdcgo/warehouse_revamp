@@ -4,25 +4,28 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { SUFFIX, api, login } from "../shared/restock_helpers";
 
-// selling:owner wants a shop's withdrawals to land in an account — the e2e given 38 of
-// docs/acceptances/financial_account/account.md, section *set up*, as selling:owner (the decision
+// selling:owner wants a shop's withdrawals to land in an account — the e2e given 41 of
+// docs/acceptances/financial_account/account.md, section *account actions*, as selling:owner (the decision
 // e2e-tests-one-role), in a selling team of the owner's own (the withdrawals and the balance are the team's).
 //
-//   38 (Shop 1 withdraws into Account 1 · Shop 1 pointed at Account 2)
+//   41 (Shop 1 withdraws into Account 1 · Shop 1 pointed at Account 2) — when *open menu Accounts ▸ Accounts*,
+//      action *Point a Shop*
 //      BCA and BCA TikTok, bank BCA accounts opened at Rp 0; Melati pointed at BCA by the contract and its first
-//      withdrawal (Rp 100.000) landed there. When *point a shop here*: on BCA TikTok's page, Linked shops → Point a
-//      Shop → Melati → Save.
-//      then: says Shop 1 moves from Account 1 to Account 2 (doc 37, frontend — kept as a step) — the dialog, once
-//            Melati is picked: "Melati withdraws into BCA now — it moves to BCA TikTok." (a-shop-has-one-account)
-//      then: Shop 1 gone from Account 1's linked shops — BCA's page says no shop withdraws into it, its row on the list
-//            names no shop (BCA TikTok's names Melati); BCA keeps the earlier withdrawal's row (`regression:`)
+//      withdrawal (Rp 100.000) landed there. The WHEN: the side menu's Accounts group, then its Accounts item (never
+//      the address typed in), BCA TikTok's row on the list to its page, then Linked shops → Point a Shop → Melati →
+//      Save.
+//      then: says Shop 1 moves from Account 1 to Account 2 — the dialog, once Melati is picked: "Melati withdraws
+//            into BCA now — it moves to BCA TikTok." (a-shop-has-one-account)
+//      then: Shop 1 gone from Account 1 's linked shops — BCA's page says no shop withdraws into it, its row on the
+//            list names no shop (BCA TikTok's names Melati); BCA keeps the earlier withdrawal's row (`regression:`)
 //
-// Removed, proven cheaper (FA = backend/services/financial_account_service/financial_account_v1/
+// The section's other ids of this want (FA = backend/services/financial_account_service/financial_account_v1/
 // account_acceptance_test.go, AD = backend/cmd/app_development/financial_account_acceptance_test.go):
-// selling:admin's test of 38 → FA TestAccountAcceptance_38_RepointAShop (owner and admin); both tests of pointing a
-// shop that names no account yet, doc 36 (integration) → AD TestAccountAcceptance_36_APointedShopWithdrawsThere
-// (+ FA TestAccountAcceptance_36_PointAShop); the repoint's next withdrawal landing in BCA TikTok, doc 39
-// (integration) → AD TestAccountAcceptance_39_ARepointedShopWithdrawsThere.
+//   - 40 (Shop 1 names no account yet · pointed at Account 1), unittest → FA TestAccountAcceptance_36_PointAShop
+//     (+ AD TestAccountAcceptance_36_APointedShopWithdrawsThere)
+//   - 42 (the repoint, selling:owner and selling:admin), unittest → FA TestAccountAcceptance_38_RepointAShop
+//   - 41's middle then (the withdrawals land in Account 2 from now on) — checked cheaper (integration, AD
+//     TestAccountAcceptance_39_ARepointedShopWithdrawsThere)
 //
 // Shop 1 = this test's shop "E2E Melati Pindah sown <SUFFIX>" · Account 1 = "BCA" (bank BCA) · Account 2 = "BCA
 // TikTok" (a bank BCA here, where the doc's seed has bank BNI — the provider plays no part in the given).
@@ -32,6 +35,9 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 const PASSWORD = "e2e-acct-point-pass-1";
 // The given's one role (e2e-tests-one-role).
 const OWNER = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "sown" };
+
+// The case's text, verbatim from account.md with the tags removed — the marking script finds the test by it.
+const C41 = "Shop 1 withdraws into Account 1 · Shop 1 pointed at Account 2";
 
 // The given's two accounts: Account 1 and Account 2.
 const FROM = "BCA";
@@ -178,6 +184,35 @@ async function gotoAccount(page: Page, which: "from" | "to") {
   await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
 }
 
+// The WHEN's way in, open menu Accounts ▸ Accounts: the sidebar's Accounts group, then its Accounts item (the group's
+// children stay mounted while it is shut, hidden — open it first). Never the address typed in.
+async function openMenuAccounts(page: Page) {
+  await page.goto("/");
+  await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
+
+  const group = page.getByTestId("nav-group-toggle-nav.financialAccounts");
+  await expect(group).toContainText("Accounts");
+  const item = page.getByTestId("nav-group-nav.financialAccounts").locator('a[href="/financial-accounts"]');
+  await expect(item).toHaveCount(1);
+  if (!(await item.isVisible())) await group.click();
+  await expect(item).toHaveText("Accounts");
+  await item.click();
+
+  await expect(page).toHaveURL(/\/financial-accounts$/);
+  await expect(page.getByTestId("financial-accounts-page")).toBeVisible();
+}
+
+// From the list, an account's page as a person opens it: the account's name in the first cell of its row.
+async function openFromRow(page: Page, which: "from" | "to") {
+  const name = which === "from" ? FROM : TO;
+  const row = page.getByTestId(`account-row-${ground[which]}`);
+  await expect(row).toContainText(name);
+  await row.locator("td").first().getByText(name, { exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/financial-accounts/${ground[which]}$`));
+  await expect(page.getByTestId("financial-account-page")).toBeVisible();
+  await expect(page.getByTestId("account-name-heading")).toHaveText(name);
+}
+
 // An account page's balance, re-read until it reads `amount` (a withdrawal lands by event).
 async function balanceReads(page: Page, amount: number) {
   await expect(async () => {
@@ -188,8 +223,8 @@ async function balanceReads(page: Page, amount: number) {
 
 const logRows = (page: Page) => page.getByTestId("account-log-table").locator('[data-testid^="account-log-row-"]');
 
-test.describe("selling:owner wants a shop's withdrawals to land in an account (Shop 1 withdraws into Account 1 · Shop 1 pointed at Account 2)", () => {
-  test("selling:owner point a shop here (Shop 1 withdraws into Account 1 · Shop 1 pointed at Account 2)", async ({ page }) => {
+test.describe(`selling:owner wants a shop's withdrawals to land in an account (${C41})`, () => {
+  test(`selling:owner open menu Accounts ▸ Accounts (${C41})`, async ({ page }) => {
     const g = ground;
     const melati = MELATI;
     await signIn(page);
@@ -201,17 +236,20 @@ test.describe("selling:owner wants a shop's withdrawals to land in an account (S
       accountId: g.from,
     });
     await pushWithdrawal(page, `e2e-acct-move-${OWNER.key}-1-${SUFFIX}`, g.team, g.shop, -100_000);
-    // On screen: BCA holds it, Melati on BCA's Linked shops; BCA TikTok at Rp 0, no shop withdrawing into it.
+    // On screen: BCA holds it, Melati on BCA's Linked shops.
     await gotoAccount(page, "from");
     await balanceReads(page, 100_000);
     await expect(page.getByTestId("account-shops")).toContainText(melati);
     await expect(page.getByTestId(`account-shop-${g.from}-${g.shop}`)).toBeVisible();
     expect(await accountOfShop(page, g.team, g.shop)).toEqual([g.from]);
-    await gotoAccount(page, "to");
+
+    // The WHEN, open menu Accounts ▸ Accounts: the side menu to the list, BCA TikTok's row to its page (at Rp 0, no
+    // shop withdrawing into it), then the action Point a Shop: Linked shops → Point a Shop → Melati → Save.
+    await openMenuAccounts(page);
+    await openFromRow(page, "to");
     await expect(page.getByTestId("account-detail-balance")).toHaveText(rp(0));
     await expect(page.getByTestId("account-shops-none")).toBeVisible();
 
-    // The WHEN: on BCA TikTok's page, Linked shops → Point a Shop → Melati → Save.
     await page.getByTestId("open-shop-set").click();
     const dialog = page.getByTestId("shop-set");
     await expect(dialog).toBeVisible();
@@ -234,7 +272,8 @@ test.describe("selling:owner wants a shop's withdrawals to land in an account (S
     await expect(dialog).toBeHidden();
     await expect.soft(page.getByText(`${melati} withdraws into ${TO} now`)).toBeVisible();
 
-    await test.step("then: Shop 1 gone from Account 1 's linked shops", async () => {
+    // A template literal, so the source holds the then's words with no escape (acceptance_coverage reads the source).
+    await test.step(`then: Shop 1 gone from Account 1 's linked shops`, async () => {
       // BCA's page: no shop withdraws into it any more.
       await gotoAccount(page, "from");
       await expect(page.getByTestId("account-shops-none")).toBeVisible();

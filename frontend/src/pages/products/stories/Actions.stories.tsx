@@ -151,3 +151,16 @@ export const ArchiveGivesTheFocusBack: Story = {
     await dialogGivesTheFocusBack(canvas.getByTestId("product-row-SL-03-ANG-002"), "product-row-menu-SL-03-ANG-002", "archive-SL-03-ANG-002");
   },
 };
+
+/**
+ * CHANGE LOCK'S POPOVER GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#246): SL-03-ANG-002's ⋯ → Change Lock, then
+ * Esc, three times over; the focus is back on the ⋯ each time, never on the page. (The popover, anchored to the Kunci cell,
+ * has no trigger of its own, so on close it gave the focus to nothing and it fell to `<body>`; it now names the row's ⋯.)
+ */
+export const ChangeLockGivesTheFocusBack: Story = {
+  name: "Desktop — Change Lock gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("product-row-SL-03-ANG-002"), "product-row-menu-SL-03-ANG-002", "edit-lock-SL-03-ANG-002");
+  },
+};

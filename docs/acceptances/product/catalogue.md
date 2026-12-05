@@ -35,7 +35,7 @@ that finds and orders them, `Warehouse 1` holds the stock. A product's stock and
 <tr><td>6</td><td><code>unittest</code></td><td><code>selling:owner</code> <code>selling:admin</code><br>wants to sell a new product<ul><li>lock: open</li><li>cross markup 12.5%</li></ul></td><td>call API <code>ProductService/ProductCreate</code></td><td>other teams find it in Discover Product with the 12.5% markup, and can order it</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">7</td><td rowspan="2" valign="top"><code>unittest</code></td><td rowspan="2" valign="top"><code>selling:owner</code> <code>selling:admin</code><br>wants to sell a new product<ul><li>lock: always locked</li></ul></td><td rowspan="2" valign="top">call API <code>ProductService/ProductCreate</code></td><td>other teams see it on Discover Product marked Locked</td><td>✅ ok</td></tr>
 <tr><td>other teams cannot choose it when making an order</td><td>✅ ok</td></tr>
-<tr><td>8</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to sell a new product<ul><li>lock: under minimum stock 10</li><li>stock 0, as every new product</li></ul></td><td>create product</td><td>marked Locked</td><td><a href="#a-new-product-under-its-minimum-is-not-marked-locked-at-home">❌ error</a></td></tr>
+<tr><td>8</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to sell a new product<ul><li>lock: under minimum stock 10</li><li>stock 0, as every new product</li></ul></td><td>create product</td><td>marked Locked</td><td>✅ ok</td></tr>
 <tr><td rowspan="2" valign="top">9</td><td rowspan="2" valign="top"><code>unittest</code></td><td rowspan="2" valign="top"><code>selling:owner</code> <code>selling:admin</code><br>wants to sell a new product<ul><li>lock: under minimum stock 10</li><li>stock 0, as every new product</li></ul></td><td rowspan="2" valign="top">call API <code>ProductService/ProductCreate</code></td><td>other teams cannot order it</td><td>✅ ok</td></tr>
 <tr><td>other teams can order it later, once its stock in all warehouses reaches 10</td><td>✅ ok</td></tr>
 </table>
@@ -76,16 +76,3 @@ used is deleted, and its code is free again.
 <tr><td>27</td><td><code>unittest</code></td><td><code>selling:owner</code> <code>selling:admin</code><br>wants to remove a product made by mistake<ul><li><code>Product 1</code> never used</li></ul></td><td>call API <code>ProductService/ProductDelete</code></td><td>its code can be used again</td><td>✅ ok</td></tr>
 <tr><td>28</td><td><code>frontend</code></td><td><code>selling:owner</code><br>wants to remove a product made by mistake<ul><li><code>Product 1</code> already in a restock, an order or stock</li></ul></td><td>delete product</td><td>cannot delete, says to archive it instead</td><td>✅ ok</td></tr>
 </table>
-
-## Errors
-
-### a-new-product-under-its-minimum-is-not-marked-locked-at-home
-
-| | |
-| --- | --- |
-| then | `selling:owner` · `selling:admin` wants to sell a new product (lock: under minimum stock 10 · stock 0, as every new product) · create product · marked Locked |
-| expected | the team's own product list row and the product's page show the **Locked** badge beside *Min 10 pcs* — the product is locked: other teams' orders are refused and their Discover Product says *Locked · Min 10 pcs* ([exactly-the-reserve-stays-open](../../business/product/context_decision.md#exactly-the-reserve-stays-open) names that badge on the product list and the product's page) |
-| actual | both own screens show *Min 10 pcs* with no Locked badge while the stock is 0; the badge appears only once a first unit lands (at 6 of 10 it shows). Other teams' Discover Product does mark it Locked |
-| cause | `lockedByMinimumNow` answers *unknown* when it gets no total ([ProductLock.tsx](../../../frontend/src/features/products/ProductLock.tsx#L71)), and the own screens take the total from OwnerStockByIds, which has no row for a product that never had a batch — so stock 0 reads as unknown, not 0 |
-| seen | the e2e run for owner and admin (2026-11-29, [20261129-130046-acceptance-create-product.md](../../../e2e_report/tester/20261129-130046-acceptance-create-product.md)) |
-| check | `selling:owner create product (lock: under minimum stock 10 · stock 0, as every new product) — its own product list and page at stock 0` in [product_selling_wants_to_create_with_a_lock.spec.ts](../../../frontend/e2e/product_selling_wants_to_create_with_a_lock.spec.ts), marked `test.fail` until this is fixed |

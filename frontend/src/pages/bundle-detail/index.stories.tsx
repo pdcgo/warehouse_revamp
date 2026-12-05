@@ -9,6 +9,7 @@ import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { BundlesPage } from "../bundles";
 import { BundleDetailPage } from "./index";
+import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 
 // ⚠ PROTOTYPE for design_accept — a-bundle-has-a-detail-page-that-counts-what-stock-can-make
 // (docs/technical/frontend/bundles_decision.md).
@@ -237,5 +238,15 @@ export const FillsTheCanvasAt1920: Story = {
     const roomWidth = room.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
     await expect(roomWidth).toBeGreaterThan(1500);
     await expect(Math.abs(page.getBoundingClientRect().width - roomWidth)).toBeLessThan(2);
+  },
+};
+
+/** ON A PHONE THE HEADER'S ⋯ › DELETE GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the ⋯ menu lets go as it closes. */
+export const PhoneDeleteGivesTheFocusBack: Story = {
+  name: "Phone — the header's ⋯ › Delete gives the focus back to it",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await opened(canvasElement);
+    await menuDialogGivesTheFocusBack(canvas.getByTestId("bundle-detail-more"), "bundle-detail-delete");
   },
 };

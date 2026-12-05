@@ -9,7 +9,8 @@ import { openShops, pickTeam } from "../shared/pickers";
 // to order, so these checks sit in a file of the WHEN's own beside bundle_selling_wants_to_create / _edit / _delete.
 //
 // Realigned 2026-12-02 to ONE sample role (guide.md e2e-tests-one-role). Givens 13 and 14 are typed `frontend` now,
-// but each still has a then that is not ok — 13's *the order gets 3 of Product 1 and 6 of Product 2* is ❌ error, 14's
+// but each still has a then that is not ok — 13's *the order gets 3 of Product 1 and 6 of Product 2* was ❌ error
+// (fixed by #268), 14's
 // *the slot can be filled with another product, up to its quantity × the bundles ordered* is ⬜ untested — so their e2e
 // tests stay, as the givens' one role selling:owner ONLY. The selling:admin and selling:cs tests were removed; the
 // cheaper tests that check the thens now:
@@ -43,8 +44,10 @@ import { openShops, pickTeam } from "../shared/pickers";
 // its Qty set to the bundles ordered → Create.
 // How each then is read:
 // - *the order gets 3 of Product 1 and 6 of Product 2* — with the bundle's Qty at 3 and NOTHING else touched, the order
-//   saved lists A × 3 and B × 6. ⚠ ❌ today: the Qty moves only the slots' ceilings (1 / 3, 2 / 6) — every slot keeps
-//   ONE bundle's units, Create is not held, and the order is saved as A × 1, B × 2. Its own owner test, test.fail.
+//   saved lists A × 3 and B × 6. Its own owner test. Until #268 it was ❌ (test.fail): the Qty moved only the slots'
+//   ceilings (1 / 3, 2 / 6), every slot kept ONE bundle's units, Create was not held, and the order was saved as A × 1,
+//   B × 2. #268 (a-bundle-line-carries-its-quantity): the Qty scales every FULL slot to quantity × its per-bundle units,
+//   and Create waits (`order-create-blocked-slots`) while any slot is short or over — read here after the scaling.
 // - *the order keeps the products, not the bundle* — the order (its slots brought to 3 and 6 by hand, so it holds the
 //   three bundles' goods) shows exactly two product lines, A × 3 and B × 6, and Paket Hemat nowhere on its page; the
 //   OrderCreate sent product items only, with nothing naming the bundle.
@@ -129,7 +132,6 @@ test.beforeAll(async () => {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId: ground.v, accountId: account, operational: true });
   const supplier = String((await asRoot("supplier.v1.SupplierService/SupplierCreate", { teamId: ground.v, name: `E2E BundleOrder Sup ${SUFFIX}` })).supplier.id);
 
   const product = async (key: string, teamId: string) => {
@@ -303,10 +305,15 @@ test.describe(`${GIVEN} (${C13})`, () => {
     await test.step("regression: 3 bundles ordered make the slots' ceilings 3 and 6, filled to them on the slots", async () => {
       await expect(page.getByTestId(`slot-fill-${key}-${a.id}`)).toHaveText(/ \/ 3$/);
       await expect(page.getByTestId(`slot-fill-${key}-${b.id}`)).toHaveText(/ \/ 6$/);
+      // #268: a slot left short holds Create, with a line under it — gone once the slot is full again.
+      await page.getByTestId(`slot-qty-${a.id}`).fill("2");
+      await expect(page.getByTestId(`slot-fill-${key}-${a.id}`)).toHaveText("2 / 3");
+      await expect(page.getByTestId("order-create-blocked-slots")).toBeVisible();
       await page.getByTestId(`slot-qty-${a.id}`).fill("3");
       await page.getByTestId(`slot-qty-${b.id}`).fill("6");
       await expect(page.getByTestId(`slot-fill-${key}-${a.id}`)).toHaveText("3 / 3");
       await expect(page.getByTestId(`slot-fill-${key}-${b.id}`)).toHaveText("6 / 6");
+      await expect(page.getByTestId("order-create-blocked-slots")).toHaveCount(0);
     });
 
     const { sent, orderId } = await create(page, `BDO${SUFFIX}10${OWNER.key}`);
@@ -324,21 +331,18 @@ test.describe(`${GIVEN} (${C13})`, () => {
     });
   });
 
-  // ❌ — the bundle's Qty alone does not put 3 bundles' goods on the order (bundle.md's Errors entry).
+  // Was ❌ until #268 — the bundle's Qty alone did not put 3 bundles' goods on the order (bundle.md's Errors entry).
   test(`${OWNER.given} ${WHEN} (${C13}) — the bundles ordered alone`, async ({ page }) => {
-    test.fail(
-      true,
-      "❌ error — the Qty moves only the slots' ceilings: every slot keeps ONE bundle's units, Create is not held, and 3 bundles are saved as A × 1, B × 2 (e2e_report/tester/20261129-165056-acceptance-add-bundle-to-order.md)",
-    );
     const a = product("A");
     const b = product("B");
 
     await signInAs(page, user(OWNER), PASSWORD, ground.v);
     const key = await addBundle(page, OWNER, "10", `1 × ${a.name}, 2 × ${b.name}`);
     await setBundles(page, key, 3);
-    // The Qty took: the ceilings read 3 and 6.
-    await expect(page.getByTestId(`slot-fill-${key}-${a.id}`)).toHaveText(/ \/ 3$/);
-    await expect(page.getByTestId(`slot-fill-${key}-${b.id}`)).toHaveText(/ \/ 6$/);
+    // The Qty took: the full slots scaled with it, 3 / 3 and 6 / 6, and nothing holds Create.
+    await expect(page.getByTestId(`slot-fill-${key}-${a.id}`)).toHaveText("3 / 3");
+    await expect(page.getByTestId(`slot-fill-${key}-${b.id}`)).toHaveText("6 / 6");
+    await expect(page.getByTestId("order-create-blocked-slots")).toHaveCount(0);
 
     const { sent, orderId } = await create(page, `BDO${SUFFIX}10F`);
 

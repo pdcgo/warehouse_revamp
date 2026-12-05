@@ -1072,7 +1072,11 @@ More UI rules:
   lists; the rest are #208). A tagged list's *Ubah Tag* opens [`RowTagsPopup`](frontend/src/components/chrome/RowTagsPopup.tsx)
   with the domain's own Tag box `compact` — never a second tagging component (#233,
   ubah-tag-is-in-every-tagged-lists-row-menu); mounted inside the row it stops its own clicks and gives the focus back
-  to the row's ⋯, mounted beside the rows it is given `returnFocus`.
+  to the row's ⋯, mounted beside the rows it is given `returnFocus`. A closing `RowMenu` lets go of the focus
+  (`useClosingMenuLetsGoOfTheFocus`, #240): any dialog an item opens returns it to the row's ⋯ by itself — never a
+  per-list `setTimeout` + `.focus()` fallback; a page's own ⋯ `Menu` whose items open a dialog spreads the same hook.
+  Pin it with `dialogGivesTheFocusBack` (rowMenuStory.ts): 3 round trips, one is not enough. The phone sheet
+  (`RowMenuButton`) does the same since #245.
   ⚠ **A disabled `Menu.Item` still fires its `onClick`** — Zag only skips *selecting* it, the DOM click goes through
   (owner: *"hapus disabled masih bisa ku klik"*). Act through the menu's `onSelect`, or give a disabled item no
   handler (`onClick={disabled ? undefined : …}`), and pin it with a story that clicks the disabled item.
@@ -1332,7 +1336,7 @@ owner, and a then's status is set by revamp_tester from its green test results �
 winning ([the-tester-sets-a-thens-status-from-its-green-results](docs/development_lifecycle_decision.md#the-tester-sets-a-thens-status-from-its-green-results)). A code change, a refactor, or an edit to a business or
 technical doc never rewrites a row. When the code disagrees with a then, report it in chat and leave the row alone.
 **An acceptance has no test file of its own:** the agent's check for a then goes in the regression spec of the WHEN's
-feature (create restock → `frontend/e2e/restock.spec.ts`).
+feature (create restock → `frontend/e2e/inventory/restock.spec.ts`).
 
 ## Git workflow
 

@@ -8,6 +8,12 @@ export interface UploadedDocument {
   id: string;
   filename: string;
   sizeBytes: bigint;
+  /** The type the file was stored as — a receipt keeps it to tell a PDF from a photo. */
+  mimeType: string;
+  /** Empty for a private document (a receipt, a proof) — those are read through GetDownloadUrl. */
+  publicUrl: string;
+  /** The compact copy of a public picture, when the server made one — empty otherwise. */
+  thumbnailUrl: string;
 }
 
 /** What the PUT to storage needs — RequestUpload's answer, and the file. */
@@ -51,14 +57,17 @@ export function putFile(args: PutFileArgs): Promise<void> {
   });
 }
 
-// ONE FILE INTO DOCUMENT STORAGE — THREE CALLS (the trio of useProofUpload.ts, without its share):
+// ONE FILE INTO DOCUMENT STORAGE — THREE CALLS, and the ONE place they are written (#244: every document upload in the
+// app goes through here — a receipt or a restock photo, a product image, a profile or team picture, an app's file and
+// icon, and a payment's proof, which adds its share after it in useProofUpload.ts):
 //
 //   RequestUpload → PUT the bytes (XHR, with progress) → ConfirmUpload
 //
 // The browser uploads straight to storage; document_service signs the PUT and, on the confirm, checks the bytes landed
 // and turns the row active. What the file is FOR is the caller's next write, naming the returned document id (an app
-// version: AppVersionCreate, docs/services/app_service/rpc.md). A refusal from any of the three REJECTS — the caller says
-// it where the person is (a dialog), so this hook keeps no error of its own.
+// version: AppVersionCreate, docs/services/app_service/rpc.md) or its picture's URL (TeamUpdate, UpdateProfile). A
+// refusal from any of the three REJECTS — the caller says it where the person is (a dialog, a toast), so this hook keeps
+// no error of its own.
 export function useDocumentUpload(args: { teamId: bigint; resourceType: DocumentResourceType }) {
   const { teamId, resourceType } = args;
   const [progress, setProgress] = useState<number | null>(null);
@@ -88,7 +97,14 @@ export function useDocumentUpload(args: { teamId: bigint; resourceType: Document
           throw new Error("the upload confirmed but returned no document");
         }
 
-        return { id: document.id, filename: document.filename || file.name, sizeBytes: document.sizeBytes };
+        return {
+          id: document.id,
+          filename: document.filename || file.name,
+          sizeBytes: document.sizeBytes,
+          mimeType: document.mimeType,
+          publicUrl: document.publicUrl,
+          thumbnailUrl: document.thumbnailUrl,
+        };
       } finally {
         setProgress(null);
       }

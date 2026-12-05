@@ -165,7 +165,7 @@ func testAffectedCommand() *cli.Command {
 		Flags: []cli.Flag{
 			sinceFlag(),
 			&cli.StringFlag{Name: "files", Usage: "trace these repo-relative files (comma-separated) instead of the measured change"},
-			&cli.BoolFlag{Name: "run", Usage: "run the affected specs and the smoke set here, in batches (orders alone, the restock family together)"},
+			&cli.BoolFlag{Name: "run", Usage: "run the affected specs and the smoke set here, in batches (the restock family together)"},
 			&cli.BoolFlag{Name: "dry-run", Usage: "with --run: print the Playwright batches, run nothing"},
 			isolatedFlag(),
 			&cli.StringFlag{Name: "commit", Usage: "with --run and development.yaml e2e_test.type ssh: the commit the " +
@@ -431,7 +431,8 @@ func testFullCommand() *cli.Command {
 			&cli.IntFlag{Name: "workers", Value: defaultWorkers, Usage: "e2e workers, each with its own database (a " +
 				"clone of a template), API and UI ports and events project — default: development.yaml's worker_test " +
 				"of the place it runs (the other PC's ssh.worker_test, this machine's local.worker_test), else 1, which " +
-				"runs the name-ordered batches on warehouse_test_w1, :8181/:5181, so the live tree's tests go on beside it"},
+				"runs the name-ordered batches on warehouse_test_w1, :8181/:5181, so the live tree's tests go on beside it; " +
+				"a batch is capped at max(3, N) × its estimate beside N workers"},
 			&cli.StringFlag{Name: "commit", Usage: "with development.yaml e2e_test.type ssh: the commit the other PC " +
 				"tests (default HEAD — it never sees uncommitted files)"},
 			&cli.BoolFlag{Name: "shared-db", Hidden: true, Usage: "the old single-database e2e on warehouse_test, " +

@@ -51,7 +51,6 @@ test("Batch list: the team filter narrows the rows, the count and the cards to t
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId: seller, accountId: account, operational: true });
 
     const items = [];
     for (const l of lines) {

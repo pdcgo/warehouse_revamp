@@ -111,11 +111,6 @@ test.describe("selling:all wants to follow up restock problems", () => {
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.team,
-      accountId: account,
-      operational: true,
-    });
 
     // GIVEN — the restocks, raised for the team, and all but O counted in by its warehouse.
     for (const key of ["P", "M", "B", "N", "O"]) {

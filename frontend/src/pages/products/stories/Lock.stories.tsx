@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { pickTeam } from "../../../../.storybook/pageStory";
 import { ownerStockSample, patchProduct } from "../../../../.storybook/productStub";
+import { noOwnerStockRowFor } from "../../../features/products/ownerStockStory";
 import { PRODUCTS_META, loaded, pickProductAct } from "./kit";
 
 // PRODUCTS — the lock in the row (one-lock-three-ways): read there and edited from its popover, a minimum above the
@@ -88,6 +89,27 @@ export const TheLensHidesTheBadge: Story = {
     await pickTeam(canvas.getByTestId("product-warehouse-filter"), "WH-02");
     await waitFor(() => expect(canvas.queryByTestId("lock-SL-03-ANG-002-now")).toBeNull());
     await expect(canvas.getByTestId("lock-SL-03-ANG-002")).toHaveTextContent("Min 50 pcs");
+  },
+};
+
+/** ACCEPTANCE catalogue 8 — `selling:owner` wants to sell a new product (lock: under minimum stock 10 · stock 0, as every
+ * new product) · create product · **marked Locked**. A product never stocked has NO stock row — OwnerStockByIds leaves it
+ * out — and the list's read named every product on the page, so its silence is 0, under the minimum: Locked (#267).
+ * Tepung (SL-03-ANG-003) at a minimum of 10, its row taken out of the read; its stock cells keep their own rule — no row
+ * reads unknown (—), not 0. The list draws no row before that read answers, so its unknown is the lens (above). */
+export const ANeverStockedProductUnderItsMinimumIsLocked: Story = {
+  name: "Never stocked, under its minimum, on the list",
+  beforeEach: () => {
+    patchProduct(702n, { reservedStock: 10 });
+    return noOwnerStockRowFor(702n);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await waitFor(() => expect(canvas.getByTestId("lock-SL-03-ANG-003")).toHaveTextContent("Min 10 pcs"));
+    await waitFor(() => expect(canvas.getByTestId("lock-SL-03-ANG-003-now")).toHaveTextContent("Locked"));
+    await expect(within(canvas.getByTestId("product-row-SL-03-ANG-003")).getAllByTestId("stock-unknown").length).toBeGreaterThan(0);
+    // A product with a row keeps reading it: Minyak's 79 stay over its minimum of 4.
+    await expect(canvas.queryByTestId("lock-SL-03-ANG-001-now")).toBeNull();
   },
 };
 

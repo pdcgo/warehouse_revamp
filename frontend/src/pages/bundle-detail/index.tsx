@@ -21,6 +21,7 @@ import { toaster } from "../../components/feedback/Toaster";
 import { BundleStockCard } from "./components/BundleStockCard";
 import { bundleMakes } from "./makes";
 import { ActorName } from "../../components/entity/ActorName";
+import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 
 function parseId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -85,6 +86,9 @@ export function BundleDetailPage() {
     </IconButton>
   );
 
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+
   if (!current || !isSelling) {
     return (
       <Stack gap="section">
@@ -142,7 +146,7 @@ export function BundleDetailPage() {
   // EDIT AND DELETE — labelled buttons beside the name on a desktop; on a phone the header is one row, so both fold into
   // `⋯` (`the-phone-header-is-one-row`).
   const actions = !mayChange ? null : isMobile ? (
-    <Menu.Root>
+    <Menu.Root onOpenChange={letGo.onOpenChange}>
       <Menu.Trigger asChild>
         <IconButton size="xs" variant="ghost" aria-label={t("bundles.form.more")} data-testid="bundle-detail-more">
           <Icon as={MoreHorizontal} boxSize="4" />
@@ -150,7 +154,7 @@ export function BundleDetailPage() {
       </Menu.Trigger>
       <Portal>
         <Menu.Positioner>
-          <Menu.Content>
+          <Menu.Content ref={letGo.contentRef}>
             <Menu.Item value="edit" data-testid="bundle-detail-edit" onClick={edit}>
               <Icon as={Pencil} boxSize="4" />
               {t("bundles.edit")}

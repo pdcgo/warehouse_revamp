@@ -41,10 +41,6 @@ const (
 	capHeadroom = 3
 )
 
-// aloneSpecs run in a batch of their own: orders.spec.ts counts every order root can see (an earlier
-// spec's order breaks it). Matched on a spec's file name (specName), so it holds in whichever folder the file sits.
-var aloneSpecs = map[string]bool{"orders.spec.ts": true}
-
 // restockFamily is the old restock.spec.ts (62 tests, ~12 min, a third of the suite), split by its describe blocks
 // into restock.spec.ts and restock_*.spec.ts (backlog #51) so parallel workers can share it out. On ONE worker (the
 // default, --workers 1) and in the --shared-db batches the family still runs as ONE batch of its own — exactly what
@@ -59,14 +55,15 @@ func restockFamily(spec string) bool {
 }
 
 // planBatches splits the spec files, in run order (specLess — name order on the flat tree), into batches of size, the
-// alone specs on their own and the restock family together on its own.
+// restock family together on its own. No spec runs alone since orders.spec.ts — which counted every order root can
+// see — was split into specs that each seed their own ground (#265).
 func planBatches(specs []string, size int) [][]string {
-	return planBatchesWith(specs, size, aloneSpecs, restockFamily)
+	return planBatchesWith(specs, size, restockFamily)
 }
 
-// planBatchesWith is planBatches with its own set of specs that run alone (by file name), and its own family (nil:
-// none) whose members run together in one batch of their own, placed where its first member sorts.
-func planBatchesWith(specs []string, size int, alone map[string]bool, family func(string) bool) [][]string {
+// planBatchesWith is planBatches with its own family (nil: none) whose members run together in one batch of their own,
+// placed where its first member sorts.
+func planBatchesWith(specs []string, size int, family func(string) bool) [][]string {
 	sorted := append([]string(nil), specs...)
 	sortSpecs(sorted)
 
@@ -89,17 +86,6 @@ func planBatchesWith(specs []string, size int, alone map[string]bool, family fun
 			}
 
 			batches[famAt] = append(batches[famAt], s)
-
-			continue
-		}
-
-		if alone[specName(s)] {
-			if len(cur) > 0 {
-				batches = append(batches, cur)
-			}
-
-			batches = append(batches, []string{s})
-			cur = nil
 
 			continue
 		}

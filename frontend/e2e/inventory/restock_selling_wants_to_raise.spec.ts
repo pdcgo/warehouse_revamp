@@ -136,11 +136,6 @@ test.describe("selling:all wants to restock", () => {
           openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
         });
         const accountId = String(account.account.id);
-        await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-          teamId: ground.team,
-          accountId,
-          operational: true,
-        });
         ground.accounts[at(key, c.key)] = accountId;
       }
     }
@@ -183,8 +178,17 @@ test.describe("selling:all wants to restock", () => {
 
     await pickTeam(page, page.getByTestId("restock-warehouse"), WH_CODE);
 
-    await page.getByTestId("restock-finance-account").click();
-    await page.getByTestId(`restock-finance-account-option-${account}`).click();
+    // Paid from — retried until the box names the picked account: under load the option's click was taken once and the
+    // box stayed at *Choose an account* (full run 20261205-065037 on the PC, w3, selling:admin; 9 of 9 passed alone).
+    const paidFrom = page.getByTestId("restock-finance-account");
+    const option = page.getByTestId(`restock-finance-account-option-${account}`);
+    const accountName = `E2E Acc ${key} ${c.key} ${SUFFIX}`;
+    await expect(async () => {
+      if ((await paidFrom.textContent())?.includes(accountName)) return;
+      if (!(await option.isVisible())) await paidFrom.click({ timeout: 2_000 });
+      await option.click({ timeout: 2_000 });
+      await expect(paidFrom).toContainText(accountName, { timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
 
     await page.getByTestId("restock-all-supplier-picker-trigger").click();
     await page.getByTestId("restock-all-supplier-picker-search").fill(SUPPLIER_NAME);

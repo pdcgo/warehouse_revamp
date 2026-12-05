@@ -122,11 +122,6 @@ async function teamFor(page: Page) {
       openingOn: today(),
     })
   ).account.id;
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: team,
-    accountId: account,
-    operational: true,
-  });
 
   return { team, account };
 }

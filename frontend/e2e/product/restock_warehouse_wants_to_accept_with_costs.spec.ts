@@ -113,11 +113,6 @@ test.beforeAll(async () => {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.team,
-    accountId: ground.account,
-    operational: true,
-  });
   ground.supplier = String(
     (await asRoot("supplier.v1.SupplierService/SupplierCreate", { teamId: ground.team, name: `E2E UnitCost Sup ${SUFFIX}` })).supplier.id,
   );

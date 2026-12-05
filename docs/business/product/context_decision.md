@@ -371,6 +371,8 @@ flowchart LR
 ([product-discover-detail/index.tsx](../../../frontend/src/pages/product-discover-detail/index.tsx), pending `canTake`) —
 a floor reading of what is a line. It was already marked an unsettled rule and is not changed by this.
 
+✅ **Built 2026-12-05** (#267, `a-new-product-under-its-minimum-is-not-marked-locked-at-home`): a product never stocked has no OwnerStockByIds row — the read leaves out a product the team holds none of — so the badge read its total as unknown, and a new product under its minimum showed no **Locked** on its own list and page at stock 0. Both screens now read a missing row as 0 when the read answered for that product (`totalReadyOfAnswer` beside `lockedByMinimumNow`, [ProductLock.tsx](../../../frontend/src/features/products/ProductLock.tsx)); a read still out or failed stays unknown, and a warehouse lens still hides the badge. The stock columns keep their own rule (no row reads —). No backend change. Pinned by the stories *Never stocked, under its minimum, on the list* (Pages/Products/Products/Lock), *Never stocked, under its minimum, on its page* and *Stock read still out* (Pages/Products/ProductDetail/Info).
+
 ## superseded-a-delete-waits-until-nothing-needs-the-product
 
 > ⚠ **Superseded the same day** by [a-used-product-is-archived-never-deleted](#a-used-product-is-archived-never-deleted) —

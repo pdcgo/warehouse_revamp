@@ -127,7 +127,7 @@ test("Restock create: tick two products in the picker and save (#165)", async ({
   await pickTeam(page, page.getByTestId("restock-warehouse"), whCode);
 
   // The account that paid (a-restock-must-name-the-account-that-paid) — picked by its id, since other tests open
-  // operational accounts on the same team and the form only pre-fills when there is exactly one.
+  // accounts on the same team and the form only pre-fills when there is exactly one.
   await page.getByTestId("restock-finance-account").click();
   await page.getByTestId(`restock-finance-account-option-${accountId}`).click();
 

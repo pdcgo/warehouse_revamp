@@ -336,12 +336,6 @@ test.beforeAll(async () => {
       })
     ).account.id,
   );
-  // A restock is paid from an OPERATIONAL account (a-restock-names-its-paying-account).
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.seller,
-    accountId: ground.account,
-    operational: true,
-  });
   ground.category = String((await asRoot("category.v1.CategoryService/CategoryCreate", { name: `E2E Lost ${SUFFIX}` })).category.id);
 
   // A warehouse per role.

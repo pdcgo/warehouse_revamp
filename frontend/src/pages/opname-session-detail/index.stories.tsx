@@ -7,6 +7,7 @@ import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { opnameClient, rackClient } from "../../api/clients";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OpnameSessionDetailPage } from "./index";
+import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 
 // The stock count (accepted 2026-11-02) — the admin's watch page (opname.md §How Staff Work On Session).
 //
@@ -164,5 +165,15 @@ export const TheRacksAreAskedWithTheCount: Story = {
     await userEvent.click(within(filter).getByTestId("rack-select"));
     await waitFor(() => expect(within(filter).getByTestId("rack-select-option-41")).toBeVisible(), { timeout: 5000 });
     await expect(callsOf(rackClient.rackList)).toHaveLength(1);
+  },
+};
+
+/** ON A PHONE THE HEADER'S ⋯ › CANCEL GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the ⋯ menu lets go as it closes. */
+export const PhoneCancelGivesTheFocusBack: Story = {
+  name: "Phone — the header's ⋯ › Cancel gives the focus back to it",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await menuDialogGivesTheFocusBack(canvas.getByTestId("opname-detail-menu"), "opname-detail-menu-cancel");
   },
 };

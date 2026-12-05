@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Alert, Box, Button, CloseButton, Dialog, Field, Flex, Icon, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
@@ -74,11 +75,14 @@ export function PickStation({
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  // The label field takes the focus from the dialog — so the dialog first records where it was opened from (#246).
+  const labelRef = useRef<HTMLInputElement>(null);
 
   return (
     <Dialog.Root
       open={opened !== null}
       onOpenChange={(e) => !e.open && onClose()}
+      initialFocusEl={() => labelRef.current}
       size={isMobile ? "full" : "lg"}
       placement={isMobile ? undefined : "center"}
       scrollBehavior="inside"
@@ -96,7 +100,9 @@ export function PickStation({
               <CloseButton size="sm" />
             </Dialog.CloseTrigger>
 
-            {opened && <StationBody key={opened.token} warehouseId={warehouseId} preload={opened.order} onClose={onClose} />}
+            {opened && (
+              <StationBody key={opened.token} warehouseId={warehouseId} preload={opened.order} onClose={onClose} labelRef={labelRef} />
+            )}
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>
@@ -104,7 +110,18 @@ export function PickStation({
   );
 }
 
-function StationBody({ warehouseId, preload, onClose }: { warehouseId: bigint; preload: Order | null; onClose: () => void }) {
+function StationBody({
+  warehouseId,
+  preload,
+  onClose,
+  labelRef,
+}: {
+  warehouseId: bigint;
+  preload: Order | null;
+  onClose: () => void;
+  /** The label field — the dialog gives it the focus (`initialFocusEl`). */
+  labelRef: RefObject<HTMLInputElement>;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -191,6 +208,7 @@ function StationBody({ warehouseId, preload, onClose }: { warehouseId: bigint; p
               testId="pick-station-label"
               label={t("warehouseOrders.scan.manual")}
               placeholder={t("warehouseOrders.scan.manualPlaceholder")}
+              inputRef={labelRef}
             />
             <Field.HelperText>{t("warehouseOrders.pickStation.labelHelp")}</Field.HelperText>
           </Field.Root>

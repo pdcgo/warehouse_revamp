@@ -55,7 +55,6 @@ test("Warehouse picker: opened with nothing typed it lists what the warehouse ha
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId: seller, accountId: account, operational: true });
 
   // GIVEN — the warehouse has held Apel and Jeruk: a restock of one each, counted in whole onto the rack.
   const raised = (

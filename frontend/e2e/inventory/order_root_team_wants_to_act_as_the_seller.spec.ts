@@ -230,7 +230,6 @@ test.describe("from the root team, Root and the Administrator manage a selling t
           })
         ).account.id,
       );
-      await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId, accountId: account, operational: true });
       const restock = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
         teamId,
         warehouseId: ground.warehouse,

@@ -38,7 +38,7 @@ import {
   useUnarchiveProduct,
   useSetProductLock,
 } from "../../features/products/queries";
-import { ProductLockControl } from "../../features/products/ProductLock";
+import { ProductLockControl, totalReadyOfAnswer } from "../../features/products/ProductLock";
 import { pathToRoot } from "../../features/categories/categoryTree";
 import { STALE_STOCK_DAYS, daysAgo } from "../../features/products/stockAge";
 import type { OwnerStockRow } from "../../features/products/adapt";
@@ -684,7 +684,8 @@ export function ProductDetailPage() {
         <Box data-testid="product-detail-lock">
           <ProductLockControl
             product={product}
-            totalReady={totalStock?.readyQty}
+            // The total read named this product: no row for it is 0 — never stocked — and still reading is unknown (#267).
+            totalReady={totalReadyOfAnswer(totalsQuery.data !== undefined, totalStock)}
             editable={!archived && canWrite(current)}
             onSave={(fields) => saveLock(product, fields)}
             testId="product-detail-lock-control"

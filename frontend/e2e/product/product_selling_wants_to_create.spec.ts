@@ -140,11 +140,6 @@ test.beforeAll(async () => {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.cross,
-    accountId: account,
-    operational: true,
-  });
   const p = await product(ground.cross, "PINJAM-1", `E2E NewProd Borrowed own ${SUFFIX}`, { crossMarkupBps: 1000 });
   ground.borrowed = p;
   const raised = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {

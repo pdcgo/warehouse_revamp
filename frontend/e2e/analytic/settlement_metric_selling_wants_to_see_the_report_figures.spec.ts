@@ -127,11 +127,6 @@ async function seed() {
         openingOn: today(),
       })
     ).account.id;
-    await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: g.team,
-      accountId: account,
-      operational: true,
-    });
     const rack = String((await asRoot("inventory.v1.RackService/RackCreate", { teamId: ground.warehouse, code: `sm${tag.toLowerCase()}-${DIGITS}` })).rack.id);
     const count = shops + 1;
     const name = `Sabun Penyelesaian ${tag} ${SUFFIX}`;

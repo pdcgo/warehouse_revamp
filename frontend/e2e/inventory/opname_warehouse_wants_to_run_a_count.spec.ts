@@ -132,12 +132,6 @@ test("Count: the warehouse plans a count of every rack, and the shelves are lock
     openingBalance: 0,
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
   });
-  // The restock is paid from an OPERATIONAL account (a-restock-names-its-paying-account) — the server refuses any other.
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: "1",
-    accountId: account.account.id,
-    operational: true,
-  });
 
   // Kaos A at Rp 10.000 a unit, Kaos B at Rp 20.000 — what the shortage is priced at.
   const restock = await rpc<{ request: { id: string; items: { id: string }[] } }>(

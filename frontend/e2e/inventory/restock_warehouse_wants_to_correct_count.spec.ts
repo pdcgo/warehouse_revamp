@@ -153,11 +153,6 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.team,
-      accountId: account,
-      operational: true,
-    });
 
     // GIVEN — per role and case: the restock, raised and accepted (all 10, or 7 with 3 missing) onto the one rack.
     for (const r of ROLES) {

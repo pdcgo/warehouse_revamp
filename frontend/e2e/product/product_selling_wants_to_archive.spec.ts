@@ -121,11 +121,6 @@ test.beforeAll(async () => {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId,
-    accountId: ground.account,
-    operational: true,
-  });
 
   const product = async (part: string, name: string): Promise<Made> => {
     const p = (await asRoot("product.v1.ProductService/ProductCreate", { teamId, productCodePart: part, name, categoryId: ground.cat }))

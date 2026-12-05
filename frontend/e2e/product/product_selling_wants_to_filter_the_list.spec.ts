@@ -153,11 +153,6 @@ test("Setup: a selling team of its own holds five products in every way of the l
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account,
-    operational: true,
-  });
 
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId: state.seller,

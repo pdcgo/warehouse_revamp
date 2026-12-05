@@ -116,11 +116,6 @@ test("Exact: a warehouse holding one unit at Rp 12.666,99, a 2,5% fee, and a sho
     openingBalance: UNIT_COST,
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
   });
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account.account.id,
-    operational: true,
-  });
 
   const restock = await rpc<{ request: { id: string; items: { id: string; count: string }[] } }>(
     page,

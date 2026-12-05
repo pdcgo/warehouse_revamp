@@ -169,11 +169,6 @@ test.describe("selling:owner wants to create an order (debt limit)", () => {
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.team,
-      accountId: account,
-      operational: true,
-    });
 
     // Per given, one own product at its own warehouse: STOCK units, restocked from the seller's supplier at Rp 10.000 a
     // unit and accepted onto the warehouse's rack.

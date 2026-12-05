@@ -21,6 +21,8 @@ interface NoteAndSubmitCardProps {
   onNoteChange: (value: string) => void;
   /** How many of the order's cross-team products still have no return mapping. */
   unmappedReturns: number;
+  /** How many bundle slots are not filled to exactly their rule × the bundles ordered — Create waits for them (#268). */
+  unfilledSlots?: number;
   compact?: boolean;
   /** Create is a SUBMIT — the form around it owns the handler (see the page). */
   canSave: boolean;
@@ -39,6 +41,7 @@ export function NoteAndSubmitCard({
   note,
   onNoteChange,
   unmappedReturns,
+  unfilledSlots = 0,
   compact,
   canSave,
   saving,
@@ -97,6 +100,17 @@ export function NoteAndSubmitCard({
                 <Icon as={TriangleAlert} boxSize="4" color="warning.fg" />
                 <Text fontSize="xs" color="warning.fg" data-testid="order-create-blocked-mapping">
                   {t("orderForm.totals.blockedByMapping", { count: unmappedReturns })}
+                </Text>
+              </Flex>
+            )}
+
+            {/* ⚠ THE BUNDLE SLOTS NOT FILLED TO THEIR QUANTITY, NAMED HERE — the bundles card can be a screen away, and
+                Create waits for each slot to hold exactly its rule × the bundles ordered (#268). */}
+            {unfilledSlots > 0 && (
+              <Flex align="center" gap="2">
+                <Icon as={TriangleAlert} boxSize="4" color="warning.fg" />
+                <Text fontSize="xs" color="warning.fg" data-testid="order-create-blocked-slots">
+                  {t("orderForm.bundles.blockedBySlots", { count: unfilledSlots })}
                 </Text>
               </Flex>
             )}

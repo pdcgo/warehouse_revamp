@@ -129,11 +129,6 @@ test("Setup: two warehouses, two sellers, five restocks — three accepted into 
         openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
       })
     ).account.id as string;
-    await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: seller,
-      accountId: account,
-      operational: true,
-    });
 
     return { seller, product, account, tag };
   };

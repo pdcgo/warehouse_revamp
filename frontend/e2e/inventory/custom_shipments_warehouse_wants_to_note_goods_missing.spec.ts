@@ -292,7 +292,6 @@ test.describe("custom shipments — goods missing (Barang Tidak Ketemu)", () => 
         })
       ).account.id,
     );
-    await api(root, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId: g.seller, accountId: g.account, operational: true });
 
     const channels = await api(root, "shipment.v1.ShipmentChannelService/ShipmentChannelList", {
       dataRequest: ["SHIPMENT_CHANNEL_LIST_DATA_TYPE_CHANNEL"],

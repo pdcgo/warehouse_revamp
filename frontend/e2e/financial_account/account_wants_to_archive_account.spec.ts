@@ -5,34 +5,33 @@ import { API_URL } from "../env";
 import { SUFFIX, api, login } from "../shared/restock_helpers";
 
 // selling:owner wants to close an account — the e2e test of docs/acceptances/financial_account/account.md, section
-// *set up*: test id 24, when *archive account*. It runs as ONE role, the given's (the owner's decision
+// *account actions*: test id 26, when *open menu Accounts ▸ Accounts* (the side menu's Accounts group, then its
+// Accounts item — never the address typed in), action *Archive*. It runs as ONE role, the given's (the owner's decision
 // *e2e-tests-one-role*): the team's selling owner, signed in, in a team of its own (an-account-is-archived-only-at-zero:
 // an account is archived only when its balance is zero — the money is moved out, or found missing, first).
 //
-//   24 (Account 1 Rp 0) — Account 1 opened at Rp 100.000 and emptied by a transfer to BCA Utama, so it has a history to
-//      keep. The row's Account actions → Archive, the confirm, Archive.
+//   26 (Account 1 Rp 0) — Account 1 opened at Rp 100.000 and emptied by a transfer to BCA Utama, so it has a history to
+//      keep. The list opened from the side menu, the row's Account actions (⋯) → Archive, the confirm, Archive.
 //      then: gone from the list and every account picker, its history kept —
 //            · the list: no row after a reload; the Archived view lists it, badged
 //            · the pickers: every FinancialAccountSelect reads ONE feed (useFinancialAccountOptions →
-//              FinancialAccountList, all accounts or operational only — a restock's and an expense's Paid from).
-//              Account 1 was marked operational, so BOTH feeds offered it before the archive, asked with the owner's
-//              own token; after it neither does. On screen: the Transfer dialog's To and the unknown account's
+//              FinancialAccountList — a restock's and an expense's Paid from too, any active account paying since
+//              any-active-account-pays). The feed offered Account 1 before the archive, asked with the owner's
+//              own token; after it, it does not. On screen: the Transfer dialog's To and the unknown account's
 //              "Which account is this?" → Move into picker offer the team's other accounts and not Account 1
 //            · its history: the account's own page still opens, Archived, Rp 0, both rows — the opening balance
 //              and the transfer to BCA Utama
 //
 // Account 1 = this test's "BCA Tutup" (bank BCA; "BCA Utama" and "BCA Simpanan", bank BCA, are the team's other accounts the pickers keep offering) · User 1 = the team's selling owner.
 //
-// Removed — each proven by a cheaper test (FA = backend/services/financial_account_service/financial_account_v1/
+// Not here — each proven by a cheaper test (FA = backend/services/financial_account_service/financial_account_v1/
 // account_acceptance_test.go, FL = frontend/src/pages/financial-accounts/stories/):
-//   · 24 as selling:admin, warehouse:owner, warehouse:admin — FA TestAccountAcceptance_24_ArchiveAtZero (every
-//     owner/admin)
-//   · 25 (Account 1 Rp 100.000 — archive in the ⋯ menu disabled, "only at zero" beside it), every role — FL
-//     Actions.stories.tsx "Archive at zero"; its `regression:` step (the server refuses an archive above zero, and the
-//     account stays active) — FA TestAccountAcceptance_25_ArchiveRefusedAboveZero
+//   · 28 (Account 1 Rp 100.000 — archive in the ⋯ menu disabled, "only at zero" beside it) — checked cheaper (frontend, FL Actions.stories.tsx "Archive at zero"; the server's refusal above zero: FA TestAccountAcceptance_25_ArchiveRefusedAboveZero)
+//   · 26 as selling:admin, warehouse:owner, warehouse:admin — the doc's unittest 27, FA
+//     TestAccountAcceptance_24_ArchiveAtZero (every owner/admin)
 //
 // The ground (root, once): a selling team of its own, its owner, and in it BCA Tutup (Rp 100.000 → transferred to BCA
-// Utama, both marked operational), BCA Simpanan (Rp 100.000), and an unknown account made by a withdrawal pushed for a
+// Utama), BCA Simpanan (Rp 100.000), and an unknown account made by a withdrawal pushed for a
 // shop that names no account.
 
 const PASSWORD = "e2e-acct-archive-pass-1";
@@ -50,6 +49,9 @@ const ORPHAN_SHOP = String(9_000_000 + Number(SUFFIX.slice(-5)) * 10 + 1);
 const CLOSING = "BCA Tutup";
 const MAIN = "BCA Utama";
 const SAVINGS = "BCA Simpanan";
+
+// The case's text, verbatim from account.md with the tags removed — the marking script finds the test by it.
+const C26 = "Account 1 Rp 0";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
@@ -89,10 +91,9 @@ function withdrawal(eventId: string, teamId: string, shopId: string, change: num
 
 // The accounts a FinancialAccountSelect is offered — the one feed every picker reads (useFinancialAccountOptions),
 // asked with the signed-in user's own token.
-async function pickerFeed(page: Page, teamId: string, operationalOnly: boolean): Promise<string[]> {
+async function pickerFeed(page: Page, teamId: string): Promise<string[]> {
   const res = (await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountList", {
     teamId,
-    filter: { operationalOnly },
     dataRequest: ["FINANCIAL_ACCOUNT_LIST_DATA_TYPE_ACCOUNT"],
     page: { page: 1, limit: 200 },
   })) as { ids?: string[] };
@@ -138,8 +139,8 @@ test.beforeAll(async ({ browser }) => {
     role: "ROLE_SELLING_OWNER",
   });
 
-  // The given — Account 1 at Rp 0: BCA Tutup, Rp 100.000 moved out to BCA Utama — at zero, with a history. Both marked
-  // operational, so the Paid from feed offers BCA Tutup before the archive and still has BCA Utama after it.
+  // The given — Account 1 at Rp 0: BCA Tutup, Rp 100.000 moved out to BCA Utama — at zero, with a history. Both active,
+  // so the Paid from feed offers BCA Tutup before the archive and still has BCA Utama after it.
   const closing = await open(teamId, CLOSING, number(1), 100_000);
   const main = await open(teamId, MAIN, number(2), 0);
   await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountTransfer", {
@@ -150,14 +151,6 @@ test.beforeAll(async ({ browser }) => {
     occurredOn: today(),
     note: `E2E closing ${SUFFIX}`,
   });
-  for (const accountId of [closing, main]) {
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId,
-      accountId,
-      operational: true,
-    });
-  }
-
   // BCA Simpanan, a further account the pickers keep offering (the Transfer dialog's To from BCA Utama).
   const savings = await open(teamId, SAVINGS, number(3), 100_000);
 
@@ -190,13 +183,28 @@ test.beforeAll(async ({ browser }) => {
 });
 
 // The owner signs in, works in the team (the active team is per tab, in sessionStorage — TeamContext), and opens the
-// Akun list.
-async function openAccounts(page: Page) {
+// Akun list as a person does — the WHEN, open menu Accounts ▸ Accounts: the sidebar's Accounts group, then its
+// Accounts item (the group's children stay mounted while it is shut, hidden — open it first).
+async function openMenuAccounts(page: Page) {
   await login(page, USERNAME, PASSWORD);
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), ground.team);
-  await gotoAccounts(page);
+  await page.goto("/");
+  await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
+
+  const group = page.getByTestId("nav-group-toggle-nav.financialAccounts");
+  await expect(group).toContainText("Accounts");
+  const item = page.getByTestId("nav-group-nav.financialAccounts").locator('a[href="/financial-accounts"]');
+  await expect(item).toHaveCount(1);
+  if (!(await item.isVisible())) await group.click();
+  await expect(item).toHaveText("Accounts");
+  await item.click();
+
+  await expect(page).toHaveURL(/\/financial-accounts$/);
+  await expect(page.getByTestId("financial-accounts-page")).toBeVisible();
+  await expect(page.getByTestId("financial-accounts-table")).toBeVisible();
 }
 
+// The active list read afresh AFTER the act — to reach the pickers on it; not the when.
 async function gotoAccounts(page: Page) {
   await page.goto("/financial-accounts");
   await expect(page.getByTestId("financial-accounts-page")).toBeVisible();
@@ -214,15 +222,14 @@ async function pickerOffers(page: Page, testId: string, shown: string[], gone: s
   await expect(page.getByTestId(`${testId}-option-${gone}`)).toHaveCount(0);
 }
 
-test.describe("selling:owner wants to close an account (Account 1 Rp 0)", () => {
-  test("selling:owner archive account (Account 1 Rp 0)", async ({ page }) => {
+test.describe(`selling:owner wants to close an account (${C26})`, () => {
+  test(`selling:owner open menu Accounts ▸ Accounts (${C26})`, async ({ page }) => {
     const a = ground.account;
     const teamId = ground.team;
-    await openAccounts(page);
+    await openMenuAccounts(page);
 
-    // Before: both picker feeds offer BCA Tutup to the owner — so its absence afterwards means something.
-    expect(await pickerFeed(page, teamId, false)).toContain(a.closing);
-    expect(await pickerFeed(page, teamId, true)).toContain(a.closing);
+    // Before: the picker feed offers BCA Tutup to the owner — so its absence afterwards means something.
+    expect(await pickerFeed(page, teamId)).toContain(a.closing);
 
     // The given on screen: BCA Tutup active, at Rp 0.
     const row = page.getByTestId(`account-row-${a.closing}`);
@@ -230,7 +237,7 @@ test.describe("selling:owner wants to close an account (Account 1 Rp 0)", () => 
     await expect(page.getByTestId(`account-balance-${a.closing}`)).toHaveText("Rp 0");
     await expect(page.getByTestId(`account-archived-${a.closing}`)).toHaveCount(0);
 
-    // The WHEN: Account actions → Archive, then the confirm.
+    // The WHEN's action: the row's Account actions (⋯) → Archive, then the confirm.
     await page.getByTestId(`account-actions-${a.closing}`).click();
     const item = page.getByTestId(`account-archive-${a.closing}`);
     await expect(item).toBeVisible();
@@ -256,13 +263,10 @@ test.describe("selling:owner wants to close an account (Account 1 Rp 0)", () => 
       await expect(page.getByTestId(`account-row-${a.closing}`)).toBeVisible();
       await expect.soft(page.getByTestId(`account-archived-${a.closing}`)).toBeVisible();
 
-      // Every picker's feed, with the owner's token: neither the whole list nor the Paid from one offers it.
-      const all = await pickerFeed(page, teamId, false);
+      // Every picker's feed (the Paid from one too), with the owner's token: it no longer offers it.
+      const all = await pickerFeed(page, teamId);
       expect(all).not.toContain(a.closing);
       expect(all).toEqual(expect.arrayContaining([a.main, a.savings]));
-      const paidFrom = await pickerFeed(page, teamId, true);
-      expect(paidFrom).not.toContain(a.closing);
-      expect(paidFrom).toContain(a.main);
 
       // On screen — the Transfer dialog's To, from BCA Utama.
       await gotoAccounts(page);

@@ -86,9 +86,9 @@ export async function standIn(page: Page, teamId: string) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), teamId);
 }
 
-// An operational account to pay from — every restock names the account that paid
-// (a-restock-must-name-the-account-that-paid), and the form offers operational ones only. Team 1's, unless `teamId`
-// names the selling team the restock is raised in (sellerOfRoot).
+// An account to pay from — every restock names the account that paid (a-restock-must-name-the-account-that-paid),
+// and any active account pays (any-active-account-pays). Team 1's, unless `teamId` names the selling team the
+// restock is raised in (sellerOfRoot).
 export async function payingAccount(page: Page, tag: string, teamId = "1"): Promise<string> {
   const created = await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
     teamId,
@@ -101,12 +101,6 @@ export async function payingAccount(page: Page, tag: string, teamId = "1"): Prom
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
   });
   const accountId = String(created.account.id);
-
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId,
-    accountId,
-    operational: true,
-  });
 
   return accountId;
 }

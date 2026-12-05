@@ -96,7 +96,7 @@ test("Return warehouse: a seller with a shop, a unit on a warehouse's shelf and 
   });
   state.productCode = product.product.productCode;
 
-  // The restock is paid from an operational account (a-restock-names-its-paying-account), at Rp 0 — it stays at 0.
+  // The restock is paid from an active account (a-restock-names-its-paying-account), at Rp 0 — it stays at 0.
   const account = await rpc<{ account: { id: string } }>(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
     teamId: state.seller,
     type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
@@ -106,11 +106,6 @@ test("Return warehouse: a seller with a shop, a unit on a warehouse's shelf and 
     accountNumber: `E2E-RW-${SUFFIX}`,
     openingBalance: 0,
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
-  });
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account.account.id,
-    operational: true,
   });
 
   const restock = await rpc<{ request: { id: string; items: { id: string; count: string }[] } }>(

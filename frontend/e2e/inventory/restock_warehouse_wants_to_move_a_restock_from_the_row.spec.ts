@@ -46,11 +46,6 @@ test.describe("warehouse:owner moves a restock from its Restok Masuk row", () =>
       openingBalance: 10_000_000,
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     });
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: seller,
-      accountId: account.account.id,
-      operational: true,
-    });
 
     const category = await api(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Rmr Cat ${SUFFIX}` });
     const sku = `RMRP${SUFFIX}`;

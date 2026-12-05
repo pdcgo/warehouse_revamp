@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Button, CloseButton, Dialog, HStack, Icon, Popover, Portal, Stack, Text } from "@chakra-ui/react";
 import { Lock, LockOpen, TrendingDown } from "lucide-react";
 
+import { rowDotsOf } from "../../components/chrome/RowTagsPopup";
 import { QuantityInput } from "../../components/inputs/QuantityInput";
 import { RadioPills } from "../../components/inputs/RadioPills";
 import { useIsMobile } from "../../layouts/shell";
@@ -71,6 +72,18 @@ export function lockFieldsOf(mode: LockMode, minimum: number): { crossLocked: bo
 export function lockedByMinimumNow(p: LockFields, totalReady: bigint | undefined): boolean | undefined {
   if (lockModeOf(p) !== "min" || totalReady === undefined) return undefined;
   return totalReady < BigInt(p.reservedStock);
+}
+
+/**
+ * The total a minimum is judged on, from an OwnerStockByIds read that NAMED this product: its row's ready — or 0 when the
+ * read answered with no row for it, since the read leaves out a product the team holds none of. A product never stocked
+ * (every new one) is at 0, not unknown, so a minimum above 0 locks it from the start
+ * (`a-new-product-under-its-minimum-is-not-marked-locked-at-home`, #267). `undefined` while the read has not answered —
+ * still loading, or failed: unknown, never a 0 the read did not say.
+ */
+export function totalReadyOfAnswer(answered: boolean, row: { readyQty: bigint } | undefined): bigint | undefined {
+  if (!answered) return undefined;
+  return row?.readyQty ?? 0n;
 }
 
 /** The setting in a few words — "Terbuka", "Min 20 pcs", "Selalu dikunci". */
@@ -200,6 +213,8 @@ export function ProductLockControl({
   const [mode, setMode] = useState<LockMode>(lockModeOf(product));
   const [minimum, setMinimum] = useState(product.reservedStock > 0 ? String(product.reservedStock) : "");
   const [saving, setSaving] = useState(false);
+  // The plain setting a row's menu opened the editor from — its row's ⋯ takes the focus back once the popover closes.
+  const plainRef = useRef<HTMLDivElement>(null);
   const open = editing ? editing.open : openHere;
   const setOpen = (next: boolean) => (editing ? editing.onOpenChange(next) : setOpenHere(next));
 
@@ -271,7 +286,7 @@ export function ProductLockControl({
   );
   // Opened by the caller: the setting as plain text, where the trigger stood.
   const plain = (
-    <HStack gap="1.5" data-testid={testId}>
+    <HStack ref={plainRef} gap="1.5" data-testid={testId}>
       {reading}
     </HStack>
   );
@@ -325,7 +340,13 @@ export function ProductLockControl({
 
   return (
     <HStack gap="1.5">
-      <Popover.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} positioning={{ placement: "bottom-end" }}>
+      {/* Opened from the row's menu, the popover has no trigger to give the focus back to: it names the row's ⋯ (#246). */}
+      <Popover.Root
+        open={open}
+        onOpenChange={(e) => onOpenChange(e.open)}
+        positioning={{ placement: "bottom-end" }}
+        finalFocusEl={editing ? () => rowDotsOf(plainRef.current) : undefined}
+      >
         {editing ? <Popover.Anchor asChild>{plain}</Popover.Anchor> : <Popover.Trigger asChild>{trigger}</Popover.Trigger>}
         <Portal>
           {/* Portalled, yet inside the row for React — a click in the editor never reaches the row's own click. */}

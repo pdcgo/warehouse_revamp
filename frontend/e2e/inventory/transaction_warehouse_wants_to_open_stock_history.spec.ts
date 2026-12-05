@@ -370,11 +370,6 @@ async function seed() {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.seller,
-    accountId: ground.account,
-    operational: true,
-  });
 
   const token = {
     own: await login(username("own"), PASSWORD),

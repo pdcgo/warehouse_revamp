@@ -119,12 +119,6 @@ test("Setup: a selling team of its own, its shop, its paying account and its peo
       openingOn: day(5),
     })
   ).account.id;
-  // An expense is paid from an operational account (an-expense-must-name-the-account-that-paid).
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.team,
-    accountId: state.account,
-    operational: true,
-  });
 
   const dewi = await rpc<{ user: { id: string } }>(page, "user.v1.UserService/CreateUser", {
     teamId: state.team,

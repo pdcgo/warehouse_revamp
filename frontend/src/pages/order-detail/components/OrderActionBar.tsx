@@ -6,6 +6,7 @@ import { useOrderActions } from "../../../features/orders/useOrderActions";
 import type { RowAction } from "../../../features/orders/rowActions";
 import type { OrderStageId } from "../../../features/orders/stages";
 import { CompactActions } from "../../../components/chrome/CompactActions";
+import { useClosingMenuLetsGoOfTheFocus } from "../../../components/chrome/RowMenu";
 
 // THE ORDER'S ACTIONS AS BUTTONS — and `⋯` only when there are too many (owner: *"action lebih baik
 // langsung muncul, tapi baru kasih opsi ... kalau kebanyakan"*).
@@ -94,6 +95,9 @@ export function OrderActionBar({
   });
 
   // An end state offers nothing, and nothing is drawn — not an empty bar, not a disabled button.
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+
   if (actions.length === 0) {
     return dialog;
   }
@@ -143,7 +147,7 @@ export function OrderActionBar({
         ))}
 
         {overflow.length > 0 && (
-          <Menu.Root>
+          <Menu.Root onOpenChange={letGo.onOpenChange}>
             <Menu.Trigger asChild>
               <IconButton
                 variant="outline"
@@ -156,7 +160,7 @@ export function OrderActionBar({
 
             <Portal>
               <Menu.Positioner>
-                <Menu.Content>
+                <Menu.Content ref={letGo.contentRef}>
                   {overflow.map((action) => (
                     <Menu.Item
                       key={action.id}

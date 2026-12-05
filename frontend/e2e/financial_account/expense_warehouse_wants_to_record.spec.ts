@@ -21,7 +21,7 @@ import { asRoot, login, signInAs, today } from "../shared/metric_ground";
 //   filter no longer offers the Iklan group, Prive or Setoran modal (`recordableTypes`).
 //
 // GROUND (beforeAll, as root, through the API from the test runner): ONE WAREHOUSE TEAM of this spec's own — its owner,
-// admin and staff — with one BCA opened today at Rp 10.000.000, marked operational (the account it pays from; the
+// admin and staff — with one BCA opened today at Rp 10.000.000, active (the account it pays from; the
 // dialog picks it by itself). The tests run in this file's order (one worker, not fully parallel): the owner's figures
 // are still read before its record, so the checks hold in any order.
 //
@@ -128,11 +128,6 @@ test.beforeAll(async () => {
     openingOn: today(),
   });
   ground.account = String(account.account.id);
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.team,
-    accountId: ground.account,
-    operational: true,
-  });
 });
 
 // ── the screen ───────────────────────────────────────────────────────────────────────────────────────────────────────

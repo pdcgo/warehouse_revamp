@@ -33,7 +33,7 @@ import { openShops } from "../shared/pickers";
 //   TestExpenseAcceptance_13_DiscrepancyLeavesTheAccount … _33_ContributionsLeaveTheAccount.
 //
 // Seed words → this spec's data: Account 1 = the seat's "E2E Rec BCA <tag> V<suffix>" (bank BCA, opened at
-// Rp 10.000.000, marked operational) · Shop 1 = the seat's "E2E Rec Shop <tag> V<suffix>" · User 1 = the seat's
+// Rp 10.000.000, active) · Shop 1 = the seat's "E2E Rec Shop <tag> V<suffix>" · User 1 = the seat's
 // selling:owner user ("Rec <tag> Owner V<suffix>").
 //
 // Business rules (docs/business/financial_account/context_decision.md):
@@ -52,7 +52,7 @@ import { openShops } from "../shared/pickers";
 // GROUND (beforeAll, as root, through the API): one SELLING TEAM per seat — root its owner, the role user its member —
 // so the month card and the metric read exactly this test's amount: given 1 (the owner), given 10 (the owner, with a
 // shop), the #173 regression (seat 90: the owner and the admin, a shop each). Each team has one BCA account opened at
-// Rp 10.000.000 on the first day of last month, marked operational.
+// Rp 10.000.000 on the first day of last month (any active account pays).
 //
 // How the thens are read:
 // - `payroll and month total increase by the amount` — the month card, Rp 0 before the WHEN: the Payroll group's total
@@ -189,11 +189,6 @@ async function makeSeat(page: Page, given: number, r: Role): Promise<Seat> {
       openingOn: OPENING_ON,
     })
   ).account.id;
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: team,
-    accountId: account,
-    operational: true,
-  });
 
   let shop = "";
   let shopName = "";

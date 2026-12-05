@@ -330,11 +330,6 @@ async function seed(browser: Browser) {
         openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
       })
     ).account.id;
-    await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId,
-      accountId: id,
-      operational: true,
-    });
 
     return id;
   };

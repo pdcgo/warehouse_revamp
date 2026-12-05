@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
-import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import { RowMenu, RowMenuButton, RowMenuDots, useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
@@ -104,12 +104,15 @@ export function AccountActions({
     danger: true,
   });
 
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+
   return (
     <HStack gap="1" justify="end" onClick={(e) => e.stopPropagation()}>
       {buttons && <RowButtons acts={acts} canTransfer={canTransfer} />}
 
       {!(buttons && archived) && (
-        <Menu.Root>
+        <Menu.Root onOpenChange={letGo.onOpenChange}>
           <Menu.Trigger asChild>
             <IconButton size="xs" variant="ghost" aria-label={t("financialAccounts.actions.label")} data-testid={`account-actions-${id}`}>
               <Icon as={MoreHorizontal} boxSize="4" />
@@ -117,7 +120,7 @@ export function AccountActions({
           </Menu.Trigger>
           <Portal>
             <Menu.Positioner>
-              <Menu.Content minW="16rem">
+              <Menu.Content ref={letGo.contentRef} minW="16rem">
                 {archived ? (
                   item("restore", ArchiveRestore, t("financialAccounts.actions.restore"), doRestore)
                 ) : unknown ? (

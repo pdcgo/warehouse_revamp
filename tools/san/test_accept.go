@@ -174,7 +174,7 @@ func (p *acceptPlan) planE2E() error {
 		switch {
 		case b.RerunOf != "":
 			return refused("the in-run re-run %s is red — a second load failure is red", b.name())
-		case len(b.LoadFailed) > 0 && e.rerunCovers(b):
+		case (len(b.LoadFailed) > 0 || b.NoTests != "") && e.rerunCovers(b):
 			continue // judged by its fresh batches, each checked here too
 		case b.CapHit:
 			return refused("the e2e batch %s hit its cap — a timeout, not a load failure", b.name())
@@ -185,14 +185,24 @@ func (p *acceptPlan) planE2E() error {
 			return refused("the e2e batch %s exited %d and its JSON report cannot be read (%v) — red", b.name(), b.Exit, err)
 		}
 
+		c := *b
+
 		load, ok := classifyPlaywrightLoad(b.Specs, rep)
-		if !ok {
-			return refused("the e2e batch %s exited %d with no failed test and no load error naming only its specs — red",
-				b.name(), b.Exit)
+		if ok {
+			c.LoadFailed = load
+			p.E2E = append(p.E2E, &c)
+
+			continue
 		}
 
-		c := *b
-		c.LoadFailed = load
+		// #269: a batch that stopped before any test on an error naming no spec of it is re-run once, whole.
+		why, stopped := stoppedBeforeTests(b, rep)
+		if !stopped {
+			return refused("the e2e batch %s exited %d with no failed test, no load error naming only its specs and "+
+				"tests that ran — red", b.name(), b.Exit)
+		}
+
+		c.NoTests = why
 		p.E2E = append(p.E2E, &c)
 	}
 
@@ -308,6 +318,11 @@ func (p *acceptPlan) print(out io.Writer, where string) {
 	for _, b := range p.E2E {
 		for _, f := range b.LoadFailed {
 			fmt.Fprintf(out, "    load   %s (%s) — %s\n", f.File, b.name(), f.Why)
+		}
+
+		if b.NoTests != "" {
+			fmt.Fprintf(out, "    no-tests %s stopped before any test — %s: its %d specs re-run together, once\n", b.name(),
+				b.NoTests, len(b.Specs))
 		}
 	}
 

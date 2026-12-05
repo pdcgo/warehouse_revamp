@@ -263,11 +263,6 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.seller,
-      accountId: ground.account,
-      operational: true,
-    });
 
     const channels = await api(page, "shipment.v1.ShipmentChannelService/ShipmentChannelList", {
       dataRequest: ["SHIPMENT_CHANNEL_LIST_DATA_TYPE_CHANNEL"],

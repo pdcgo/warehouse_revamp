@@ -123,11 +123,6 @@ test.beforeAll(async ({ browser }) => {
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.seller,
-    accountId: account,
-    operational: true,
-  });
 
   // 10 units of S's own product at the warehouse, raised from its supplier and accepted onto the rack.
   for (const w of WAREHOUSES) {

@@ -118,11 +118,6 @@ test("Setup: one restock accepted, one arrived, one ongoing — and one sent to 
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id as string;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: seller,
-    accountId: account,
-    operational: true,
-  });
 
   const line = (pr: { id: string; productCode: string }, name: string, count: number) => ({
     productId: pr.id,

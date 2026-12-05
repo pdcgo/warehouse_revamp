@@ -203,6 +203,8 @@ This also settles the open point *"does a re-run of a red batch with no file cha
 
 ✅ **Built 2026-11-14** — in `san test full` and a new `san test accept-run` ([docs/tools/san.md](tools/san.md#a-file-that-fails-to-load-is-re-run-once)): a failed Storybook or e2e run is sorted per FILE by exact signatures (a story file that failed to import / to fetch a dynamic import / to reach its iframe; a story whose only error is the dynamic import; a Playwright batch stopped before any test by a load error naming its own spec) — anything else is a check failure; each load-failed file is re-run once, by itself, in the same run (a story file with vitest in the frozen copy; a spec alone, then its batch's other specs, in fresh batches on the same worker), and the run record lists every re-run, why and its result. `san test accept-run <stamp>` does the same for an ended run — now, in the live tree — and moves `last_green.json` to THAT run's fingerprint when all are green; it refuses while any check failure remains. Applied to `20261114-100420` on 2026-11-14 11:10: the 10 load-failed files and the Search story (its 15 s timeout is a CHECK failure by the rule — the log does not tie it to the re-bundle — so it was named with `--rerun` and the owner's *today* row as its recorded reason) all passed alone, 34 tests; `last_green.json` is now that run's fingerprint `8dcc80678c5c`.
 
+✅ **Built 2026-12-05 (backlog #269 — the e2e side widened; from revamp_dev, uncommitted):** an e2e batch that exited non-zero having run NO test — its JSON report counts none, no cap hit, on an error naming no spec of it (the e2e PC's `e2e/global-setup.ts: file must export a single function.`, a global setup that threw, a web server that never started) — is re-run **once, whole**, as one fresh batch on the same worker: no check ran, so none is re-run, and stopping before any test again is red. As for a load failure, only when no batch failed a test or hit its cap; the run's summary names it (its batch row, the *Re-run once* table with kind `no-tests`, the one-line verdict), and `san test accept-run` plans such a batch of an ended run the same way. Its cause on the e2e PC — every worker reading the one Playwright transform cache another worker was rewriting — is fixed beside it: each worker its own cache (`PWTEST_CACHE_DIR`). Docs: [a batch that stopped before any test](tools/san.md#a-batch-that-stopped-before-any-test-is-re-run-once).
+
 ---
 
 ## a-dependency-bump-is-one-area
@@ -545,6 +547,8 @@ A later change to a shared helper still makes the full run due — [the-full-e2e
 *(Not asked — the build's defaults:)* each of the 29 tests goes to the folder and name of its own WHEN (the label to `inventory/`, the settlement report to `settlement/`, the analytic counts to `analytic/` …); a test no longer needed as a step for the next is kept as a test, none dropped — only its `setup:` steps become each spec's own ground; the ~10 specs named to sort after `orders.spec.ts` are re-checked, and where the sort no longer matters it is no longer needed; it rides the same full run as #162.
 
 ⛔ Not built — backlog #162, #163.
+
+✅ Built 2026-12-04 (#265, the `orders.spec.ts` row's last clause only — the split itself is the tester's, #163): `aloneSpecs` is gone from `tools/san` — `planBatches`, a worker's batches and the smoke batches put no spec alone any more, the restock family still runs together; the plan's printed lines, the `--run` flag's usage and [docs/tools/san.md](tools/san.md) say so.
 
 ---
 

@@ -7,6 +7,15 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-05 · Hendra's pick-scan list · focus · open bugs
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **Hendra's new warehouse order list is merged and tested (#266)** | Pindai untuk Kemas now builds a list of scanned orders for the pick page, each row shows one button for its next step on a wide screen, and Cari di Tumpukan finds parcels in a pile by their resi. Tested; one missing text it brought (a refused move read as a code) is fixed and waits for the next commit. |
+| **The pick page's Back keeps the order list's tab (#265) — tested** | Opening Pick Order from the Dikemas tab and pressing Back returns to Dikemas with its filters again, even when the computer is busy (before, it sometimes jumped back to the first tab). |
+| **After closing a dialog the keyboard is back where you were (#245 · #246) — tested** | Closing a dialog or popup opened from a ⋯ menu, the phone's row sheet, a scan dialog (Find Parcel, Handover, Scan label, the station, Cari di Tumpukan) or Change Lock / Ubah Toko puts the focus back on the button you came from — keyboard and scanner users no longer land at the top of the page. |
+| **Tested overnight: a new product under its minimum shows Locked at stock 0, bundles ordered alone work, one upload hook, faster test runs (#267 #268 #269 #270 #244 #271 #255 #220)** | The tester’s full run at 08:04 passed everything (1268 browser tests, 4342 stories, the Go tests). A new product under its minimum stock now shows Locked from day one, ordering a bundle on its own puts the right goods on the order, and every upload screen uses the same upload code. Committed and pushed today. |
+
 ## 2026-12-04 · Aplikasi (Apps) menu
 
 | What shipped | What it means for a person |

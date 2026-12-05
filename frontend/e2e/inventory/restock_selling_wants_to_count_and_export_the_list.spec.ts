@@ -330,7 +330,7 @@ test("Setup: a selling team, its warehouses, two paying accounts, three products
     ).channel.id,
   );
 
-  // Two OPERATIONAL paying accounts: a bank and an e-wallet.
+  // Two paying accounts: a bank and an e-wallet.
   const account = async (type: string, provider: string, name: string, number: string) => {
     const id = String(
       (
@@ -346,11 +346,6 @@ test("Setup: a selling team, its warehouses, two paying accounts, three products
         })
       ).account.id,
     );
-    await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: state.team,
-      accountId: id,
-      operational: true,
-    });
 
     return id;
   };

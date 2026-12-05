@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { type MockInstance, expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { bundleFixture } from "../../../../.storybook/bundleFixtures";
-import { users } from "../../../../.storybook/fixtures";
+import { shops, users } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { withProductState } from "../../../../.storybook/productScenario";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { orderClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
-import { ORDER_CREATE_META } from "./kit";
+import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, passTheChecks, pickCourier, pickOrderDate } from "./kit";
 
 // ORDER CREATE — the bundle card: its dialog, items OR bundles, a bundle's products as real lines.
 // The page's stories are grouped by the part of the screen they are about
@@ -107,6 +108,77 @@ export const ABorrowedProductMappedBeforeArrivesLocked: Story = {
     await expect(canvas.queryByTestId("return-map-needs-73")).toBeNull();
     // Its own Beras is not borrowed, so it has no row at all.
     await expect(canvas.queryByTestId("return-map-74")).toBeNull();
+  },
+};
+
+// 3 BUNDLES ORDERED PUT 3 BUNDLES' GOODS ON THE ORDER (a-bundle-line-carries-its-quantity, #268 — acceptance bundle 13):
+// the bundle's quantity fills every slot to its rule × the bundles ordered, and Create waits while any slot holds less
+// (an incomplete bundle) or more (past the slot's limit) — the line under it says how many. Paket Hemat is Beras × 1 and
+// Gula Pasir × 2 (Kenanga's, mapped to Beras before), so 3 bundles are Beras 3 and Gula 6 — Gula has 12 on the shelf.
+let orderCreate: MockInstance<typeof orderClient.orderCreate> | undefined;
+export const ThreeBundlesPutThreeBundlesGoodsOnTheOrder: Story = {
+  name: "Three bundles, three bundles' goods",
+  beforeEach: () => {
+    asTeam(12n)();
+    asRole(Role.SELLING_CS)();
+    orderCreate = spyOn(orderClient, "orderCreate");
+    return () => orderCreate?.mockRestore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const key = `${HEMAT.id}-1`;
+
+    await userEvent.type(await canvas.findByTestId("order-create-customer-name"), "Bu Ani", { delay: 40 });
+    await userEvent.click(canvas.getByTestId("shop-select"));
+    const shop = await canvas.findByTestId(`shop-select-option-${shops[0]!.id}`);
+    await waitFor(() => expect(shop).toBeVisible());
+    await userEvent.click(shop);
+    await pickCourier(canvasElement);
+    await userEvent.click(canvas.getByTestId("order-contents-bundles"));
+    await addBundles(canvas, [HEMAT.id.toString()]);
+    await pickOrderDate(canvasElement);
+    await fillSellPrice(canvasElement, "300000");
+    await fillOrderRef(canvasElement, "260101BNDL0003");
+    const create = canvas.getByTestId("order-create-save");
+    await waitFor(() => expect(create).toBeEnabled(), { timeout: 5000 });
+
+    // 3 bundles: every slot goes with them — Beras 3 / 3, Gula 6 / 6, not one bundle's 1 and 2.
+    const qty = canvas.getByTestId(`bundle-qty-${key}`);
+    await userEvent.clear(qty);
+    await userEvent.type(qty, "3", { delay: 40 });
+    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${key}-74`)).toHaveTextContent("3 / 3"));
+    await expect(canvas.getByTestId(`slot-fill-${key}-73`)).toHaveTextContent("6 / 6");
+    await expect(canvas.getByTestId("slot-qty-73")).toHaveValue("6");
+    await waitFor(() => expect(create).toBeEnabled());
+    await expect(canvas.queryByTestId("order-create-blocked-slots")).toBeNull();
+
+    // A slot short of its quantity holds Create, and the line under it says so…
+    const gula = canvas.getByTestId("slot-qty-73");
+    await userEvent.clear(gula);
+    await userEvent.type(gula, "5", { delay: 40 });
+    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${key}-73`)).toHaveTextContent("5 / 6"));
+    await expect(create).toBeDisabled();
+    await expect(canvas.getByTestId("order-create-blocked-slots")).toHaveTextContent("1 bundle slot does not hold exactly");
+    // …and so does one over it (⚠ my reading: the slot's limit, a-bundle-line-carries-its-quantity).
+    await userEvent.clear(gula);
+    await userEvent.type(gula, "7", { delay: 40 });
+    await waitFor(() => expect(canvas.getByTestId(`slot-fill-${key}-73`)).toHaveTextContent("7 / 6"));
+    await expect(create).toBeDisabled();
+
+    await userEvent.clear(gula);
+    await userEvent.type(gula, "6", { delay: 40 });
+    await waitFor(() => expect(create).toBeEnabled());
+    await expect(canvas.queryByTestId("order-create-blocked-slots")).toBeNull();
+
+    await userEvent.click(create);
+    await passTheChecks();
+    await waitFor(() => expect(screen.getByTestId("at-order-detail")).toBeInTheDocument(), { timeout: 5000 });
+    // The order got 3 bundles' goods — products only, nothing naming the bundle.
+    const items = orderCreate!.mock.calls.at(-1)![0].items ?? [];
+    await expect(items.map((it) => [String(it.productId), Number(it.quantity)])).toEqual([
+      ["74", 3],
+      ["73", 6],
+    ]);
   },
 };
 

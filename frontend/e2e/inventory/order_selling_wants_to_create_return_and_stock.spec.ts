@@ -205,11 +205,6 @@ test.describe("selling:owner wants to create an order (return map, return wareho
           })
         ).account.id,
       );
-      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-        teamId,
-        accountId: id,
-        operational: true,
-      });
       return id;
     };
     // Only the cross team restocks — the seller's own products here need no stock.

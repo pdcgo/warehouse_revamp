@@ -121,11 +121,6 @@ test.beforeAll(async ({ browser }) => {
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.seller,
-    accountId: account,
-    operational: true,
-  });
 
   const warehouse = async (code: string, label: string) =>
     String(

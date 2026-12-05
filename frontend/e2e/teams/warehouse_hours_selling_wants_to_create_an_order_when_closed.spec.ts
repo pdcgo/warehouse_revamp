@@ -131,11 +131,6 @@ test.beforeAll(async ({ browser }) => {
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.team,
-    accountId: account,
-    operational: true,
-  });
 
   for (const c of Object.keys(WH) as Case[]) {
     const id = await team(WH[c].name, WH[c].code, "TEAM_TYPE_WAREHOUSE");

@@ -140,7 +140,6 @@ async function account(page: Page, teamId: string, tag: string) {
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId, accountId: id, operational: true });
 
   return id;
 }

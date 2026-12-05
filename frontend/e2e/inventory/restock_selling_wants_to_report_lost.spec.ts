@@ -137,11 +137,6 @@ test.describe("selling:all wants to report a lost restock", () => {
         openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
       });
       const accountId = String(created.account.id);
-      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-        teamId: ground.team,
-        accountId,
-        operational: true,
-      });
       ground.accounts[k] = accountId;
 
       // GIVEN — an ongoing restock of 10 × Rp 10.000, by JNE, paid from its own account.

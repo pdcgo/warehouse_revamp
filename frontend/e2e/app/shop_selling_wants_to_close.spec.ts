@@ -130,7 +130,7 @@ test("setup: a selling team of its own, two Shopee shops, Root granted the one t
   expect(granted.status).toBe(200);
 
   // STOCK FOR TWO ORDERS, in a warehouse of its own: a rack, a product, a restock accepted onto the rack (paid from an
-  // OPERATIONAL account of this team — a-restock-names-its-paying-account), and the warehouse's rate
+  // active account of this team — any-active-account-pays, no operational mark), and the warehouse's rate
   // (a-warehouse-with-no-rate-takes-no-orders).
   const wh = (
     await ok(page, "team.v1.TeamService/TeamCreate", {
@@ -163,11 +163,6 @@ test("setup: a selling team of its own, two Shopee shops, Root granted the one t
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId,
-    accountId: account,
-    operational: true,
-  });
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId,
     warehouseId: wh,

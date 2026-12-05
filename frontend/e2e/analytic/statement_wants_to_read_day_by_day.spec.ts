@@ -119,7 +119,7 @@ async function rpc<T = Record<string, unknown>>(page: Page, method: string, body
   ) as Promise<T>;
 }
 
-// Every expense names the account that paid it — one of the team's OPERATIONAL accounts
+// Every expense names the account that paid it — any active account of the team (any-active-account-pays)
 // (an-expense-must-name-the-account-that-paid). Made once per run, opening at 0 — the costs take it below zero, which
 // is warned, never refused (below-zero-is-warned-never-refused).
 let payingAccountId: string | undefined;
@@ -136,12 +136,6 @@ async function payingAccount(page: Page): Promise<string> {
     accountNumber: `E2E-STM-${SUFFIX}`,
     openingBalance: 0,
     openingOn: today(),
-  });
-  // A Paid from may name only an account marked operational (operational-accounts-pay-for-operations).
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: "1",
-    accountId: created.account.id,
-    operational: true,
   });
 
   payingAccountId = created.account.id;
@@ -391,11 +385,6 @@ test("Statement: Bulanan and Tahunan are the server's months and years — each 
       openingOn: jakartaDay(),
     })
   ).account.id;
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: team,
-    accountId: account,
-    operational: true,
-  });
 
   const now = jakartaDay();
   const firstOfMonth = `${now.slice(0, 8)}01`;
@@ -554,11 +543,6 @@ test("Statement: a hand-picked three years of Tahunan is three rows from one cal
       openingOn: from,
     })
   ).account.id;
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: team,
-    accountId: account,
-    operational: true,
-  });
 
   const costs: [string, number][] = [
     [`${year - 2}-03-10`, 410_000],

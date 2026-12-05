@@ -9,8 +9,9 @@ import { tick } from "../shared/restock_helpers";
 // selling:owner wants to sell a new product — docs/acceptances/product/catalogue.md, *create*, givens 6–9: the
 // product's cross markup and its LOCK, set at create (givens 1–5 are product_selling_wants_to_create.spec.ts).
 // Realigned 2026-12-02 to ONE sample role (docs/acceptances/guide.md e2e-tests-one-role). No given here is typed `e2e`;
-// given 8 (`frontend`) still runs in the browser, as selling:owner only, because its then "marked Locked" is ❌ (an
-// app error, below) — one test.describe, its case in parentheses VERBATIM, one `test.step("then: …")` per then.
+// given 8 (`frontend`) still runs in the browser, as selling:owner only, because its then "marked Locked" was ❌ (an
+// app error, fixed by #267 — below) — one test.describe, its case in parentheses VERBATIM, one `test.step("then: …")`
+// per then.
 // Given 9 (`unittest`: backend/cmd/app_development/catalogue_acceptance_test.go
 // TestCatalogueAcceptance_9_UnderItsMinimumUntilEveryWarehouseReachesIt) shares given 8's case, so its then-steps stay
 // inside the same test. Removed from this spec (and every selling:admin test), checked now by the cheaper tests:
@@ -47,9 +48,10 @@ import { tick } from "../shared/restock_helpers";
 //     (regression), the other team's form marks the line short and holds Create; the order sent anyway is refused
 //     (NOT_ALLOWED), no order. 4 more in warehouse 2 (6 + 4 = 10, exactly the minimum): Discover's badge is back to
 //     Min 10 pcs (no Locked), the owner's list drops its Locked badge, and the other team's form places the order
-//     (OrderCreate 200, the order page). ❌ At stock 0 the owner's OWN list and product page draw no Locked badge — a
-//     test.fail of its own (OwnerStockByIds has no row for a product with no batch); the main test reads Discover's
-//     Locked as a `regression:` step, so the then stays ❌ (e2e_report/tester/20261129-130046-acceptance-create-product.md).
+//     (OrderCreate 200, the order page). *marked Locked* is read on all three screens at stock 0: Discover in the main
+//     test, the owner's OWN list and product page in a test of their own (a fresh product, never stocked). Those two
+//     were ❌ until #267 (OwnerStockByIds has no row for a product with no batch, which the lock rule read as unknown;
+//     now a missing row counts 0 once the read answered — e2e_report/tester/20261129-130046-acceptance-create-product.md).
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-nk-lockprod-pass-1";
@@ -124,11 +126,6 @@ test.beforeAll(async () => {
         })
       ).account.id,
     );
-    await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: teams[r.key],
-      accountId: accounts[r.key],
-      operational: true,
-    });
   }
 
   const w1 = await team(`E2E LockProd Gudang 1 ${SUFFIX}`, W1_CODE, "TEAM_TYPE_WAREHOUSE");
@@ -374,9 +371,8 @@ test.describe(`selling:owner wants to sell a new product (${C8})`, () => {
     await mapForReturns(product.id);
 
     const other = await asOther(browser);
-    // A `regression:` step, not the then: "marked Locked" also means the owner's OWN list and page, which draw no
-    // Locked badge at stock 0 — the then is ❌ (the test.fail below), so this test may not claim it.
-    await test.step("regression: marked Locked on other teams' Discover Product at stock 0", async () => {
+    // The then on other teams' screen; the owner's OWN list and page at stock 0 are the next test's.
+    await test.step("then: marked Locked", async () => {
       // Stock 0, as every new product: where other teams find it — Discover — its card says Locked · Min 10 pcs.
       await discover(other, OWNER);
       await expect(other.getByTestId(`discover-card-${product.code}`)).toBeVisible();
@@ -437,19 +433,12 @@ test.describe(`selling:owner wants to sell a new product (${C8})`, () => {
     await other.close();
   });
 
-  // ❌ The given's "marked Locked" on the owner's OWN screens at stock 0. The badge is drawn from OwnerStockByIds' row
-  // (lockedByMinimumNow), and that read OMITS a product with no batch at all — "no row" reads as unknown, not 0 — so a
-  // new product under its minimum shows "Min 10 pcs" with no Locked badge on My Product and on its own page, while
-  // Discover (DiscoverStockByIds answers every id, total 0) says Locked and the take refuses it (the test above).
-  // With 6 on a shelf the list does badge it (the test above's `regression:` step).
+  // The given's "marked Locked" on the owner's OWN screens at stock 0 (exactly-the-reserve-stays-open names the Locked
+  // badge on the product list and the product's page). The badge is drawn from OwnerStockByIds' row
+  // (lockedByMinimumNow), and that read OMITS a product with no batch at all; until #267 "no row" read as unknown, so
+  // a new product under its minimum showed "Min 10 pcs" with no Locked badge here (❌, test.fail) while Discover said
+  // Locked. #267: once the read has answered, a missing row counts 0 for the lock rule (totalReadyOfAnswer).
   test(`${OWNER.given} create product (${C8}) — its own product list and page at stock 0`, async ({ page }) => {
-    test.fail(
-      true,
-      "❌ app bug — a new product under its minimum (stock 0) is not marked Locked on the owner's own product list or " +
-        "product page: OwnerStockByIds has no row for a product with no batch, so lockedByMinimumNow gets no total " +
-        "(exactly-the-reserve-stays-open names the Terkunci badge on the product list and the product's page) — " +
-        "e2e_report/tester/20261129-130046-acceptance-create-product.md",
-    );
     await signInAs(page, user(OWNER), PASSWORD, ground.teams[OWNER.key]);
     const { product } = await createOnForm(page, OWNER, {
       part: `Z6${SUFFIX}`,
@@ -461,7 +450,7 @@ test.describe(`selling:owner wants to sell a new product (${C8})`, () => {
       // My Product: the row's lock cell drawn and its stock read answered — then the badge.
       const cell = await ownListLock(page, product.code);
       await expect(cell).toContainText("Min 10 pcs");
-      await expect.soft(page.getByTestId(`lock-${product.code}-now`)).toHaveText("Locked", { timeout: 2_000 });
+      await expect(page.getByTestId(`lock-${product.code}-now`)).toHaveText("Locked");
 
       // The product's own page, the same.
       const stock = page.waitForResponse((res) => res.url().includes("InventoryService/OwnerStockByIds"));
@@ -469,7 +458,7 @@ test.describe(`selling:owner wants to sell a new product (${C8})`, () => {
       await expect(page.getByTestId("product-detail-page")).toBeVisible();
       await stock;
       await expect(page.getByTestId("product-detail-lock-control")).toContainText("Min 10 pcs");
-      await expect.soft(page.getByTestId("product-detail-lock-control-now")).toHaveText("Locked", { timeout: 2_000 });
+      await expect(page.getByTestId("product-detail-lock-control-now")).toHaveText("Locked");
     });
   });
 });

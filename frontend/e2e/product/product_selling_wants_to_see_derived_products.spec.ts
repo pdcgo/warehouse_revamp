@@ -107,11 +107,6 @@ async function receive(teamId: string, tag: string, p: Made, count: number) {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId,
-    accountId: account,
-    operational: true,
-  });
 
   const created = await asRoot<{ request: { id: string; items: { id: string }[] } }>(
     "inventory.v1.RestockRequestService/RestockRequestCreate",

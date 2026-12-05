@@ -11,7 +11,7 @@ import type { PickedProduct } from "../../components/products/ProductSelect";
 import type { OrderDraft } from "../../gen/warehouse/selling/v1/order_draft_pb";
 import { unixToDateTimeInput } from "../../lib/datetime";
 import type { BundleDraft, PickedBundle } from "../../features/orders/form/bundles";
-import { bundleFor, fillFor } from "../../features/orders/form/bundles";
+import { bundleAt, bundleFor, fillFor } from "../../features/orders/form/bundles";
 import type { CheckFinding, ReceiptScan } from "../../features/orders/form/checks";
 import { applyScan } from "../../features/orders/form/checks";
 import type { DuplicateFinding } from "../../features/orders/form/duplicateRef";
@@ -438,9 +438,10 @@ export function orderFormReducer(state: OrderForm, action: OrderFormAction): Ord
       };
 
     case "bundleQuantity":
+      // The slots go with the quantity (a-bundle-line-carries-its-quantity, #268) — `bundleAt` says which.
       return {
         ...state,
-        bundles: state.bundles.map((b) => (b.key === action.key ? { ...b, quantity: action.quantity } : b)),
+        bundles: state.bundles.map((b) => (b.key === action.key ? bundleAt(b, action.quantity) : b)),
       };
 
     case "removeBundle":

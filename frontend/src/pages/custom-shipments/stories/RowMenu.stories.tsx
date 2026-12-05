@@ -297,3 +297,22 @@ export const InboundEditResiGivesTheFocusBack: Story = {
     await dialogGivesTheFocusBack(canvas.getByTestId("custom-shipment-row-in-901"), "custom-shipment-row-menu-901", "inbound-action-edit-resi-901");
   },
 };
+
+/**
+ * ON A PHONE, UBAH ONGKIR GIVES THE FOCUS BACK TO THE BLOCK'S ⋯ — every time (#245): 802's ⋯ → its sheet → *Edit Cost*,
+ * then Esc, three times over; the focus is back on the block's ⋯ once the dialog has gone, never on the page. (The
+ * dialog recorded the sheet's item — the sheet's trap handed the focus back to the ⋯ only later — so on close the focus
+ * fell to `<body>`; `RowMenuButton` now hands it to the ⋯ as the sheet closes, and the parcel's own fallback is gone.)
+ */
+export const PhoneEditCostGivesTheFocusBack: Story = {
+  name: "Phone — Ubah Ongkir gives the focus back to the block's ⋯",
+  globals: PHONE,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const block = canvas.getByTestId("custom-shipment-row-802");
+    await dialogGivesTheFocusBack(block, "custom-shipment-row-menu-802", "custom-shipment-action-edit-cost-802", {
+      sheetDots: within(block).getByTestId("custom-shipment-actions-802"),
+    });
+    await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
+  },
+};

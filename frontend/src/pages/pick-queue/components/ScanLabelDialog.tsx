@@ -48,6 +48,7 @@ export function ScanLabelDialog({
   const [answer, setAnswer] = useState<Answer | null>(null);
   // The newest scan wins: an answer to an earlier one that lands late is dropped.
   const latest = useRef(0);
+  const scanRef = useRef<HTMLInputElement>(null);
 
   const several = answer?.state === "several" ? answer.live : [];
   const shops = useShopsByIds({ shopIds: several.map((order) => order.shopId) }).data;
@@ -92,7 +93,14 @@ export function ScanLabelDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => !e.open && close()} size={isMobile ? "full" : "lg"} placement="center">
+    // The scan field takes the focus from the dialog — so the dialog first records where it was opened from (#246).
+    <Dialog.Root
+      open={open}
+      onOpenChange={(e) => !e.open && close()}
+      size={isMobile ? "full" : "lg"}
+      placement="center"
+      initialFocusEl={() => scanRef.current}
+    >
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
@@ -110,7 +118,12 @@ export function ScanLabelDialog({
                   {t("warehouseOrders.scanLabel.help")}
                 </Text>
 
-                <ScanInput onScan={(code) => void scan(code)} testId="scan-label-input" label={t("warehouseOrders.scanLabel.title")} />
+                <ScanInput
+                  onScan={(code) => void scan(code)}
+                  testId="scan-label-input"
+                  label={t("warehouseOrders.scanLabel.title")}
+                  inputRef={scanRef}
+                />
 
                 {answer && (
                   <Box data-testid="scan-label-result" data-state={answer.state}>

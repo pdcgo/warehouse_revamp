@@ -55,6 +55,27 @@ export function rowMenuParts(items: MaybeItem[]): { plain: RowMenuItem[]; risky:
 
 const stop = (e: MouseEvent) => e.stopPropagation();
 
+/**
+ * THE CLOSING SHEET HANDS THE FOCUS TO ITS ⋯ AT ONCE (#245) — so a dialog an item opens gives it back there.
+ *
+ * A dialog records, as it opens, what holds the focus a frame later (its focus trap starts in a `requestAnimationFrame`)
+ * and returns the focus there once it closes. Picked from the sheet, that was the sheet's ITEM: the sheet's own trap gives
+ * the focus back to the ⋯ only in a 0 ms timer after it lets go, and the dialog's frame came first (always under load),
+ * so the dialog kept the item — unmounted with the sheet by the time the dialog closed, and the focus fell to the page
+ * (`<body>`). Waiting for the sheet to hand it back is no cure: a loaded run holds frames and timers back (5 of 8 red).
+ * So the moment an item is picked the ⋯ takes the focus itself, in the microtasks right after the pick — before any frame
+ * — as soon as the closing sheet's trap and its `inert` over the page have let go (the sheet's machine does that in a
+ * microtask too, so a try it bounces is retried in the next one). A focus something else took meanwhile (a dialog's own
+ * field) is left where it is, as is a ⋯ that has gone (the item left the page).
+ */
+function handTheFocusToTheDots(dots: HTMLElement | null, sheet: HTMLElement | null, tries = 10) {
+  if (!dots?.isConnected) return;
+  const at = document.activeElement;
+  if (at !== null && at !== document.body && !sheet?.contains(at)) return;
+  dots.focus({ preventScroll: true });
+  if (document.activeElement !== dots && tries > 0) queueMicrotask(() => handTheFocusToTheDots(dots, sheet, tries - 1));
+}
+
 /** Set by a RowMenu that has items: its ⋯ may draw. */
 const RowMenuDotsContext = createContext(false);
 
@@ -70,8 +91,7 @@ const RowMenuDotsContext = createContext(false);
  * So the moment the menu closes (a pick, Esc, a click outside), its content is made `inert`: the queued refocus then
  * finds nothing to focus, the ⋯ keeps the focus, and every dialog's own return takes it back there — no dialog needs a
  * `finalFocusEl` for it. Reopened before its exit animation ends (the same element), the content is live again. (The
- * phone's sheet, `RowMenuButton`, is another race — its trap hands the focus back to the ⋯ only after an item's dialog
- * may have started — and is not closed here.)
+ * phone's sheet, `RowMenuButton`, is another race, closed there: `handTheFocusToTheDots`, #245.)
  *
  * Spread `onOpenChange` on the `Menu.Root` and put `contentRef` on its `Menu.Content` — RowMenu does; a page's own ⋯ menu
  * whose items open a dialog does the same.
@@ -86,6 +106,14 @@ export function useClosingMenuLetsGoOfTheFocus(): {
   }, []);
 
   return { contentRef, onOpenChange };
+}
+
+/**
+ * `useClosingMenuLetsGoOfTheFocus` for a ⋯ menu drawn in a LOOP — a row's own menu inside a `.map` — where no hook can be
+ * called per row: draws `children` with the hook's two props, one set per menu.
+ */
+export function ClosingMenuLetsGoOfTheFocus({ children }: { children: (letGo: ReturnType<typeof useClosingMenuLetsGoOfTheFocus>) => ReactElement }) {
+  return children(useClosingMenuLetsGoOfTheFocus());
 }
 
 /**
@@ -208,12 +236,16 @@ export function RowMenuButton({
   menuTestId: string;
 }) {
   const [open, setOpen] = useState(false);
+  const dots = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const { plain, risky } = rowMenuParts(items);
   if (plain.length + risky.length === 0) return null;
 
   function pick(item: RowMenuItem) {
     if (item.disabled) return;
     setOpen(false);
+    // The ⋯ takes the focus before the item's dialog records where it came from (#245) — the item itself acts now.
+    queueMicrotask(() => handTheFocusToTheDots(dots.current, sheet.current));
     item.onSelect();
   }
 
@@ -238,14 +270,14 @@ export function RowMenuButton({
 
   return (
     <chakra.span display="inline-flex" flexShrink={0} onClick={stop}>
-      <IconButton size="xs" variant="ghost" aria-label={label} title={label} data-testid={testId} onClick={() => setOpen(true)}>
+      <IconButton ref={dots} size="xs" variant="ghost" aria-label={label} title={label} data-testid={testId} onClick={() => setOpen(true)}>
         <Icon as={MoreHorizontal} boxSize="4" />
       </IconButton>
       <Drawer.Root open={open} onOpenChange={(e) => setOpen(e.open)} placement="bottom" lazyMount unmountOnExit>
         <Portal>
           <Drawer.Backdrop />
           <Drawer.Positioner>
-            <Drawer.Content roundedTop="l3" data-testid={menuTestId}>
+            <Drawer.Content ref={sheet} roundedTop="l3" data-testid={menuTestId}>
               <Drawer.Header>
                 <Drawer.Title data-testid={`${menuTestId}-title`}>{title}</Drawer.Title>
               </Drawer.Header>

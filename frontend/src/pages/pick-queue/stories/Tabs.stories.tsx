@@ -1,11 +1,15 @@
+import { Suspense, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { LocationProbe, marker, routedPage } from "../../../../.storybook/pageStory";
 import { orders, teams } from "../../../../.storybook/fixtures";
 import { returnAcceptScenario, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
+import { pickRowMenuItem } from "../../../components/chrome/rowMenuStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { WarehouseOrderPickPage } from "../../warehouse-order-pick";
 import { PickQueuePage } from "../index";
-import { LIST_META, NEW_HERE, PACKED_HERE, PROCESSED_HERE, noRowOf, rowOf } from "./kit";
+import { LIST_META, NEW_HERE, PACKED_HERE, PROCESSED_HERE, noRowOf, openMenuOf, rowOf } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — the tabs: the warehouse's steps, counted, and Retur — the returns coming back to this
 // warehouse and only those.
@@ -178,5 +182,85 @@ export const AnotherWarehousesLiveOrderIsNotListed: Story = {
     await userEvent.click(await canvas.findByTestId("pick-tab-all", {}, { timeout: 4000 }));
     await rowOf(canvasElement, NEW_HERE[0]!.id);
     await noRowOf(canvasElement, 109n);
+  },
+};
+
+// ── The way back keeps the tab while the router is still behind (#265) ─────────────────────────────────────────────
+// react-router commits every navigation inside a React transition (RouterProvider's `startTransition`): the history has
+// a written query at once, `useLocation` only once that transition renders. Under the full run's load it rendered after
+// the next clicks — Dikemas clicked, the row's ⋯ › Pick Order, and the pick page's way back was Perlu konfirmasi
+// (a-form-returns-where-it-was-opened). HOLDING THE COMMIT plays that machine every time: while `held.on`, the router's
+// render of a Dikemas address suspends — a transition that suspends keeps the screen it had — so the tab's own state is
+// drawn and the rows answer, while the page's `location` is still the address before the tab.
+const held = { on: false, release: () => {}, wait: Promise.resolve() };
+
+function holdTheRouter() {
+  held.on = true;
+  held.wait = new Promise<void>((resolve) => {
+    held.release = () => {
+      held.on = false;
+      resolve();
+    };
+  });
+}
+
+function HoldTheCommit({ children }: { children: ReactNode }) {
+  const { search } = useLocation();
+  if (held.on && search.includes("step=confirm")) throw held.wait;
+
+  return <>{children}</>;
+}
+
+// Built once, at module scope (pageStory.tsx). The pick page is the real one: its Back is what the story presses.
+const HeldList = routedPage(
+  [
+    {
+      path: "/warehouse-orders",
+      element: (
+        <Suspense fallback={null}>
+          <HoldTheCommit>
+            <PickQueuePage />
+            <LocationProbe hidden />
+          </HoldTheCommit>
+        </Suspense>
+      ),
+    },
+    { path: "/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+  ],
+  "/warehouse-orders",
+);
+
+/**
+ * DIKEMAS, THEN PICK ORDER AT ONCE — the pick page's Back is Dikemas (a-form-returns-where-it-was-opened): the row's
+ * Pick Order carries the list's address as the list last wrote it, not the router's address still committing.
+ */
+export const TheWayBackKeepsTheTabBeforeTheRouterCatchesUp: Story = {
+  name: "Dikemas, then Pick Order at once — Back is Dikemas",
+  render: () => <HeldList />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("pick-tab-confirm", {}, { timeout: 4000 });
+    await rowOf(canvasElement, NEW_HERE[0]!.id);
+
+    holdTheRouter();
+    try {
+      await userEvent.click(canvas.getByTestId("pick-tab-confirm"));
+      await rowOf(canvasElement, PROCESSED_HERE.id);
+      // The machine as the full run had it: Dikemas drawn, the router's address still the one before the tab.
+      await expect(canvas.getByTestId("pick-tab-confirm")).toHaveAttribute("aria-selected", "true");
+      await expect(canvas.getByTestId("location-search").textContent).toBe("");
+
+      const menu = await openMenuOf(canvasElement, PROCESSED_HERE.id);
+      await pickRowMenuItem(menu, `pick-queue-open-${PROCESSED_HERE.id}`);
+      await canvas.findByTestId("pick-order-back", {}, { timeout: 5000 });
+    } finally {
+      held.release();
+    }
+
+    await userEvent.click(canvas.getByTestId("pick-order-back"));
+    await waitFor(() => expect(canvas.getByTestId("pick-tab-confirm")).toHaveAttribute("aria-selected", "true"), {
+      timeout: 5000,
+    });
+    await expect(canvas.getByTestId("location-search")).toHaveTextContent("?step=confirm");
   },
 };

@@ -78,12 +78,7 @@ test.beforeAll(async () => {
   ground.k1 = await account(ground.k, ACCOUNT.k1, 1, 300_000);
   ground.k2 = await account(ground.k, ACCOUNT.k2, 2, 0);
   ground.w1 = await account(ground.w, ACCOUNT.w1, 3, 500_000);
-  // Biaya pays from an operational account only (operational-accounts-pay-for-operations).
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.w,
-    accountId: ground.w1,
-    operational: true,
-  });
+  // Biaya pays from any active account of the team (any-active-account-pays) — nothing to mark.
 });
 
 /** Root, signed in, working in the ROOT team (team 1). */

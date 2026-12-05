@@ -6,6 +6,7 @@ import { teamCodeScenario } from "../../../../.storybook/teamCodeStub";
 import { teamClient } from "../../../api/clients";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { TeamsPage } from "../index";
+import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 
 // TEAMS → EDIT TEAM — THE CODE FIELD (backlog #150, LIVE; the-team-code-and-product-tags-prototype-is-accepted, *Teams →
 // Edit Team (root)*). Root's administrator changes a SELLING team's code here (the acceptance rows' given 2): the code
@@ -152,5 +153,14 @@ export const OnAPhone: Story = {
 
     const input = screen.getByTestId("edit-team-code");
     await expect(input.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/** A ROW'S ⋯ › CONTACT INFO GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the row's ⋯ menu lets go as it closes. */
+export const InfoGivesTheFocusBack: Story = {
+  name: "Contact info — its dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const dots = await within(canvasElement).findByTestId("row-actions-team-SL-03", {}, { timeout: 5000 });
+    await menuDialogGivesTheFocusBack(dots, "info-team-SL-03");
   },
 };

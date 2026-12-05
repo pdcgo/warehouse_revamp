@@ -281,12 +281,6 @@ test.beforeAll(async ({ browser }) => {
         })
       ).account.id,
     );
-    // A restock is paid from an OPERATIONAL account (a-restock-names-its-paying-account).
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.seller,
-      accountId: ground.account,
-      operational: true,
-    });
     ground.category = String(
       (await api(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Hitung ${SUFFIX}` })).category.id,
     );

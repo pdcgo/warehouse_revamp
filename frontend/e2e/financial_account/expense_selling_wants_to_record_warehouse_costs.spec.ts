@@ -171,11 +171,6 @@ test.beforeAll(async () => {
       openingOn: today(),
     })
   ).account.id;
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.team,
-    accountId: ground.account,
-    operational: true,
-  });
 });
 
 // The owner, signed in with its own token, on its team's Biaya — nothing recorded yet.

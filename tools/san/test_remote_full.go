@@ -78,7 +78,8 @@ func fullRemoteArgs(opts fullOptions, out io.Writer) ([]string, error) {
 
 // seedTimes is the recorded spec times a run there plans its batches with: every run.json of this checkout that holds
 // the NEWEST recorded time of some spec — the runs recordedTimes takes each spec's time from (an e2e timed on at most
-// maxTimedWorkers workers, newest first) — as runs/<stamp>/run.json, so the plan there reads the very times a plan
+// maxTimedWorkers workers, or on more through a measured slowdown — runSlowdown, #271 —, newest first) — as
+// runs/<stamp>/run.json, so the plan there reads the very times a plan
 // here reads (the batches, their caps, and the cap of the whole run, test_remote_cap.go). The run's report folder
 // there starts empty — without them its batches are planned by test counts alone. Until #168 it sent the newest 8
 // such runs: one-spec partial re-runs crowded out the whole run that timed the rest, 138 of 196 specs fell back to
@@ -119,12 +120,28 @@ func seedTimes(root string) (*bytes.Buffer, []string, error) {
 		var rec RunRecord
 
 		err = json.Unmarshal(raw, &rec)
-		if err != nil || rec.E2E == nil || len(rec.E2E.Specs) == 0 || len(rec.Workers) > maxTimedWorkers {
+		if err != nil || rec.E2E == nil || len(rec.E2E.Specs) == 0 {
 			continue
+		}
+
+		_, ok := runSlowdown(filepath.Join(runs, e.Name()), &rec)
+		if !ok {
+			continue // a worker count no slowdown is measured for: recordedTimes skips it too
 		}
 
 		if !timesNewSpec(&rec, timed) {
 			continue // every spec it timed, a newer run timed too: the plan there never reads it
+		}
+
+		// A run before #271 on more workers said it ran headed only in its remote.json, which stays here: the copy
+		// sent says it itself, so the plan there divides by the same slowdown.
+		if !rec.Headed && len(rec.Workers) > maxTimedWorkers && runHeaded(filepath.Join(runs, e.Name()), &rec) {
+			rec.Headed = true
+
+			raw, err = json.MarshalIndent(&rec, "", "  ")
+			if err != nil {
+				return nil, nil, err
+			}
 		}
 
 		err = tw.WriteHeader(&tar.Header{Name: "runs/" + e.Name() + "/run.json", Mode: 0o644, Size: int64(len(raw)),

@@ -30,8 +30,12 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // - hfrada's pages (#238): a list row opens the order's own page `/warehouse-orders/<id>/detail` (a page to READ — no
 //   step move on it); the pick page `/warehouse-orders/<id>` hears a scanner without a field and marks the ticked,
 //   fulfilled orders packed (the-pick-page-takes-any-number-of-orders, a-product-is-fulfilled-by-scan-or-by-hand,
-//   checked-orders-are-marked-picked); a step move lives on the list — the row's one step button
+//   checked-orders-are-marked-picked); a step move lives on the list — the row's ⋯
 //   (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+// - hfrada's 688b32d2 (warehouse_order_list_decision.md the-rows-button-is-its-steps-main-action,
+//   a-rows-button-shows-only-from-1440): a row's one button is its step's MAIN action — on To confirm *Print Label*, the
+//   print page — and shows only from 1440 wide; *Confirm* is no row button any more: the move pending → processed is the
+//   row's ⋯ › *Move to Packing* (`pick-queue-move-<id>-confirm`) or the bar's Change Status.
 // - hfrada's 3fd4427b (docs/technical/frontend/warehouse_order_list_decision.md
 //   a-move-confirms-first-and-a-bulk-one-lists-its-orders): EVERY move on the warehouse list asks first — the shared
 //   ConfirmDialog (an alertdialog) titled and answered with the act's words, *Move to Packing*; one order is named in
@@ -45,9 +49,10 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //
 // The WHEN:
 //   (status: pending · 1 order)     — the owner opens the order from the To Confirm tab of Orders (its own page), then,
-//                                    on the list, presses the row's Confirm (the business flow: open the web, set
-//                                    Processed — since #238 the order's page carries no step move, the row does) and
-//                                    says yes to its confirm (3fd4427b), which names the order.
+//                                    on the list, confirms it from the row: its ⋯ › Move to Packing (the business flow:
+//                                    open the web, set Processed — since #238 the order's page carries no step move, the
+//                                    list does; since 688b32d2 Confirm is no row button, the ⋯ holds the move) and says
+//                                    yes to its confirm (3fd4427b), which names the order.
 //   (status: pending · multi orders) — the owner ticks its two orders on To Confirm and moves them with the bulk bar's
 //                                    Change Status › Move to Packing, yes to the confirm that lists both — ONE
 //                                    OrderStatusChange for both. (Change Status offers *Paksa Selesai Dikemas* only for
@@ -214,11 +219,6 @@ test.describe("warehouse:owner wants to confirm an order", () => {
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.seller,
-      accountId: account,
-      operational: true,
-    });
     const raised = await api(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
       teamId: ground.seller,
       warehouseId: ground.warehouse,
@@ -316,13 +316,16 @@ test.describe("warehouse:owner wants to confirm an order", () => {
     await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toBeVisible();
     const scanBefore =
       (await page.getByTestId("pick-scan-hint").count()) + (await page.locator("[data-testid^='pick-scan-line-']").count());
-    // Back on the list, the row's one step — Confirm — pressed (the order's page carries no step move since #238; the
-    // row's step button is the list's, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click), then yes
+    // Back on the list, the row's ⋯ › Move to Packing — the order's page carries no step move since #238, and Confirm is
+    // no row button since 688b32d2 (the row's one button is its step's main action, shown only from 1440 wide —
+    // the-rows-button-is-its-steps-main-action, a-rows-button-shows-only-from-1440; the move stays in the ⋯) — then yes
     // to its confirm (3fd4427b) — the sentence names the order, from To confirm to Packing.
     await page.goto("/warehouse-orders");
     await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
-    const advance = page.getByTestId(`pick-queue-step-${orderId}`);
-    await expect(advance).toHaveText("Confirm");
+    await expect(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible();
+    await page.getByTestId(`pick-queue-actions-${orderId}`).click();
+    const advance = page.getByTestId(`pick-queue-move-${orderId}-confirm`);
+    await expect(advance).toHaveText("Move to Packing");
     const sent = watchMoves(page);
     await advance.click();
     await expect

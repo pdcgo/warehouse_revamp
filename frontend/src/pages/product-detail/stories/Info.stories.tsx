@@ -1,8 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
+import { type HeldRpc, holdRpc } from "../../../../.storybook/holdRpc";
+import { patchProduct } from "../../../../.storybook/productStub";
+import { inventoryClient } from "../../../api/clients";
 import { stockStatus } from "../../../features/products/StockHighlight";
 import type { OwnerStockRow } from "../../../features/products/adapt";
+import { noOwnerStockRowFor } from "../../../features/products/ownerStockStory";
 import { AtArchivedPack, AtTepung, PRODUCT_DETAIL_META, loaded, sectionOf } from "./kit";
 
 // PRODUCT DETAIL — the Info section: the stock headline and its chip, the record itself, and Other teams' markup and
@@ -100,6 +104,48 @@ export const OtherTeamsHoldTheMarkupAndTheLock: Story = {
     await expect(cross.getByTestId("product-detail-markup")).toHaveTextContent("12.5%");
     await expect(cross.getByTestId("product-detail-lock")).toHaveTextContent("Min 4 pcs");
     await expect(canvas.queryByTestId("product-detail-lock-control-now")).toBeNull();
+  },
+};
+
+/** ACCEPTANCE catalogue 8 on the product's own page — Tepung never stocked, at a minimum of 10: the total read has no
+ * row for it (OwnerStockByIds leaves out a product the team holds none of), so it is at 0, under the minimum: Locked
+ * (#267). The stock headline keeps its own rule — no row is not a figure. */
+export const ANeverStockedProductUnderItsMinimumIsLockedHere: Story = {
+  name: "Never stocked, under its minimum, on its page",
+  render: () => <AtTepung />,
+  beforeEach: () => {
+    patchProduct(702n, { reservedStock: 10 });
+    return noOwnerStockRowFor(702n);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const cross = await sectionOf(canvas, "cross");
+
+    await expect(cross.getByTestId("product-detail-lock")).toHaveTextContent("Min 10 pcs");
+    await waitFor(() => expect(canvas.getByTestId("product-detail-lock-control-now")).toHaveTextContent("Locked"));
+  },
+};
+
+/** …and while that read is still out the total is NOT known: no badge — never a 0 the read did not say. Once it answers
+ * (Tepung's 0 ready), the minimum of 10 locks it. */
+let stockHeld: HeldRpc | undefined;
+export const AStockReadStillOutLocksNothing: Story = {
+  name: "Stock read still out",
+  render: () => <AtTepung />,
+  beforeEach: () => {
+    patchProduct(702n, { reservedStock: 10 });
+    stockHeld = holdRpc(inventoryClient, "ownerStockByIds");
+    return () => stockHeld?.restore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const cross = await sectionOf(canvas, "cross");
+
+    await expect(cross.getByTestId("product-detail-lock")).toHaveTextContent("Min 10 pcs");
+    await expect(canvas.queryByTestId("product-detail-lock-control-now")).toBeNull();
+
+    stockHeld!.release();
+    await waitFor(() => expect(canvas.getByTestId("product-detail-lock-control-now")).toHaveTextContent("Locked"));
   },
 };
 

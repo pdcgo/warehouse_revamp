@@ -273,11 +273,6 @@ test.describe("a product's former codes still find it", () => {
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.seller,
-      accountId: account,
-      operational: true,
-    });
     const restock = await api(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
       teamId: ground.seller,
       warehouseId: ground.warehouse,

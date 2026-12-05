@@ -3,7 +3,14 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
 import { asAdminTeam, orderLabelScenario } from "../../../../.storybook/sessionScenario";
-import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickRow, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import {
+  dialogGivesTheFocusBack,
+  escapeFromItsField,
+  openRowSheet,
+  pickRowMenuItem,
+  rightClickRow,
+  rowMenuOrder,
+} from "../../../components/chrome/rowMenuStory";
 import { toaster } from "../../../components/feedback/Toaster";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { PickQueuePage } from "../index";
@@ -351,13 +358,42 @@ export const TheDotsOpenTheSameMenu: Story = {
 /**
  * BACK'S CONFIRM GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240): 105's ⋯ → Back to To Confirm, then Esc, three
  * times over with the pointer left where the item was; the focus is back on the ⋯ each time, never on the page. (Find
- * Parcel's dialog is not the pin: its scan field's `autoFocus` takes the focus before the dialog records where it came
- * from, so it returns the focus to the page however it was opened — reported apart.)
+ * Parcel's dialog: the stories below, #246.)
  */
 export const BackGivesTheFocusBack: Story = {
   name: "Desktop — Back's confirm gives the focus back to the ⋯",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "pick-queue-row-105");
     await dialogGivesTheFocusBack(canvas.getByTestId("pick-queue-row-105"), "pick-queue-row-menu-105", "pick-queue-move-105-toConfirm");
+  },
+};
+
+/**
+ * FIND PARCEL GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#246): 105's ⋯ → Find Parcel, its scan field holding the
+ * focus while it is open, then Esc, three times over; the focus is back on the ⋯ each time, never on the page. (The
+ * field's own `autoFocus` took the focus before the dialog recorded where it was opened from, so the dialog gave it back
+ * to the field — gone by then — and it fell to `<body>`; the dialog now hands the field the focus, `initialFocusEl`.)
+ */
+export const FindParcelGivesTheFocusBack: Story = {
+  name: "Desktop — Find Parcel gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "pick-queue-row-105");
+    await dialogGivesTheFocusBack(canvas.getByTestId("pick-queue-row-105"), "pick-queue-row-menu-105", "pick-queue-find-105", {
+      close: escapeFromItsField("find-parcel-scan"),
+    });
+  },
+};
+
+/** ON A PHONE THE SAME (#245, #246): 105's ⋯ → its sheet → Find Parcel, the scan field focused, Esc — the focus back on the ⋯. */
+export const PhoneFindParcelGivesTheFocusBack: Story = {
+  name: "Phone — Find Parcel gives the focus back to the block's ⋯",
+  globals: PHONE,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, "pick-queue-block-105");
+    const block = canvas.getByTestId("pick-queue-block-105");
+    await dialogGivesTheFocusBack(block, "pick-queue-row-menu-105", "pick-queue-find-105", {
+      sheetDots: within(block).getByTestId("pick-queue-actions-105"),
+      close: escapeFromItsField("find-parcel-scan"),
+    });
   },
 };

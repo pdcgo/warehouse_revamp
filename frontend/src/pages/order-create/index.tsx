@@ -26,7 +26,7 @@ import { useProductsByIds } from "../../features/products/queries";
 import { usePresetProduct } from "../../features/products/presetProduct";
 import { cameFrom } from "../../lib/cameFrom";
 import { useTeams } from "../../features/teams/queries";
-import { bundleLines } from "../../features/orders/form/bundles";
+import { bundleLines, unfilledSlots } from "../../features/orders/form/bundles";
 import { useWarehouseFeeQuote } from "../../features/warehouse/queries";
 import { useTeamDetail } from "../../features/teams/queries";
 import type { CreditRow } from "../../features/orders/form/CreditLimitPanel";
@@ -518,6 +518,10 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
   // The same read ShopSelect's `keepClosed` makes, so it is one request.
   const closedShops = useShopOptions({ teamId: cardTeamId, status: "closed" });
   const closedShop = shopId > 0n ? closedShops.data?.find((shop) => shop.id === shopId) : undefined;
+  // ⚠ AND EVERY BUNDLE SLOT HOLDS EXACTLY ITS RULE × THE BUNDLES ORDERED (a-bundle-line-carries-its-quantity, #268): a
+  // short slot is an incomplete bundle the customer paid for whole, an over-filled one is past the slot's limit — Create
+  // waits for both, and the line under it says how many.
+  const slotsUnfilled = unfilledSlots(bundles);
 
   const canSave =
     closedShop === undefined &&
@@ -527,6 +531,7 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
     sellPrice > 0 &&
     marketplace.orderExternalRefId.trim() !== "" &&
     unmappedReturns === 0 &&
+    slotsUnfilled === 0 &&
     // No order without a courier (no-order-without-a-courier, the-courier-required-look-is-accepted) — held here, before
     // the server would refuse it.
     shipmentChannelId > 0n;
@@ -1057,6 +1062,7 @@ function OrderCreateForm({ teamId, teamPicker }: { teamId: bigint; teamPicker?: 
               note={note}
               onNoteChange={act.note}
               unmappedReturns={unmappedReturns}
+              unfilledSlots={slotsUnfilled}
               compact={compact}
               saving={saving || checkingRef}
               savingText={saving ? t("orderForm.lock.placing") : undefined}

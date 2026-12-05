@@ -61,6 +61,10 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //     and saying what it leaves out BEFORE it runs (`pick-queue-move-confirm-skipped`, *n other ticked order is left out —
 //     it is not at Packed*) — that line replaced the old *n not packed yet — skipped* toast. A row's step button (*Hand
 //     Over*) asks the same.
+// - hfrada's 688b32d2 (warehouse_order_list_decision.md the-rows-button-is-its-steps-main-action,
+//   a-rows-button-shows-only-from-1440): a row's one button is its step's MAIN action — on Packed *Hand Over* (*Serahkan*,
+//   was *Serah Kurir*), which asks, then moves the order to Handed over — and shows only when the window is at least 1440
+//   wide (Playwright opens at 1280, so the test pressing it sizes its page to 1440×900 first).
 // - docs/technical/frontend/warehouse_order_list_decision.md — the-print-page-and-the-courier-count-prototype-is-accepted
 //   (Per kurir, #83): in Serah ke Kurir the parcels are counted per courier over the scans that are ready or handed over,
 //   most first, with the total; wrong-step / not-found scans are not counted; on screen only.
@@ -80,7 +84,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   The order's own page is no longer a given of its own — the file stopped splitting givens by entry point
 //   (acceptances d7ca84e2) — and stays here as a regression test, last. Since hfrada's pages (#238) that page is
 //   `/warehouse-orders/<id>/detail`, a page to READ with no step move: it reads the order Packed, and its next step,
-//   the handover, is the list row's one button (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+//   the handover, is the list row's one button — the Packed step's main action, from 1440 wide (688b32d2).
 //
 // How each then is read:
 // - `status changed from picked to shipping` — the scan's line reads Handed over (or the page's status does), the order's
@@ -436,11 +440,6 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.seller,
-      accountId: account,
-      operational: true,
-    });
     const raised = await api(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
       teamId: ground.seller,
       warehouseId: ground.warehouse,
@@ -750,12 +749,15 @@ test.describe("warehouse:owner wants to hand an order to the courier", () => {
   // A regression of the order page's entry point — no longer an acceptance given (the file stopped splitting givens by
   // entry point), so its title carries no given's condition.
   test(`${OWNER.given} hand over order from its own page (regression)`, async ({ page }) => {
+    // The row's step button shows only from 1440 wide (a-rows-button-shows-only-from-1440) — the window sized first.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, username(OWNER.key), ground.warehouse);
     const orderId = ground.orders[OWNER.key]!.page;
 
     // WHEN — the order opened from the list's Packed tab: its own page (#238, /warehouse-orders/<id>/detail) reads it
-    // Packed; back on the list (the page's ←, to the list as it was), the row's one step — Hand Over — pressed, and yes
-    // to its confirm (3fd4427b: a row's step asks first, *Move to Handed over*, naming the order).
+    // Packed; back on the list (the page's ←, to the list as it was), the row's one step — Hand Over, the Packed step's
+    // main action (the-rows-button-is-its-steps-main-action) — pressed, and yes to its confirm (3fd4427b: a row's step
+    // asks first, *Move to Handed over*, naming the order).
     await page.goto(`/warehouse-orders?step=packed&q=${refOf(OWNER.key, "page")}`);
     const row = page.getByTestId(`pick-queue-row-${orderId}`);
     await expect(row).toBeVisible();

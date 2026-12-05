@@ -98,8 +98,8 @@ func sortSpecs(specs []string) {
 	sort.SliceStable(specs, func(i, j int) bool { return specLess(specs[i], specs[j]) })
 }
 
-// specName is a spec's file name, whatever folder it sits in — what the name rules match (aloneSpecs,
-// restockFamily), so they hold before and after the move.
+// specName is a spec's file name, whatever folder it sits in — what the name rules match (restockFamily), so they
+// hold before and after the move.
 func specName(spec string) string {
 	return path.Base(spec)
 }

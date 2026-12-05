@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -43,9 +42,9 @@ import (
 //
 // ONE worker is still a worker: warehouse_test_w1 cloned per batch, :8181/:5181, warehouse-e2e-w1, .e2e-lock.w1 — so a
 // full run shares nothing with the live tree's own runs (warehouse_test, :8081/:5175) and development goes on beside
-// it. Its batches are the single-database ones it always had (planBatches: name order, six a batch, orders.spec.ts
-// alone, the restock family together); only where each batch runs changed — and since #75 each batch's cap is three
-// times its estimate, at least its old fixed cap (estimatedCap).
+// it. Its batches are the single-database ones it always had (planBatches: name order, six a batch, the restock family
+// together); only where each batch runs changed — and since #75 each batch's cap is three
+// times its estimate, at least its old fixed cap (estimatedCap); beside N > 3 workers N times (#269, capHeadroomFor).
 
 // THE CAP IS PER PLACE (backlog #164, workflow_decision.md#e2e-runs-locally-or-on-another-pc, owner 2026-11-28: "B"):
 // development.yaml's worker_test, and --workers, are checked against the cap of the place the workers run (workerCap).
@@ -59,7 +58,10 @@ const (
 	// not a measured limit; the e2e PC's ports (workerPortSpan) and Postgres connections are what 10 there needs
 	// (docs/tools/san.md#workers-on-the-e2e-pc).
 	maxRemoteWorkers = 16
-	maxTimedWorkers  = 3 // a run on more workers than this shares the CPU too thinly for its spec times to plan with
+	// maxTimedWorkers is the most workers whose spec times plan as they are (÷ parallelSlowdown past one): a run on
+	// more shares the CPU too thinly for that, so its times plan only ÷ a slowdown measured at its count (#271,
+	// measuredSlowdowns) — and not at all on a count none is measured for.
+	maxTimedWorkers = 3
 
 	templateDB       = "warehouse_test_tpl"
 	workerAPIPortMin = 8181
@@ -84,9 +86,78 @@ const (
 	// 3-worker subset run of 2026-11-14 (orders.spec.ts ×1.02, the small specs ×1.3 — their first test also warms
 	// Vite's cold cache).
 	parallelSlowdown = 1.2
-	// workerBatchCapMin is a worker batch's least cap; a longer estimate gets three times its estimate.
+	// workerBatchCapMin is a worker batch's least cap; a longer estimate gets max(3, workers) times its estimate.
 	workerBatchCapMin = batchCap
 )
+
+// workerSlowdown is how much longer a spec takes beside Workers workers than alone on this machine's one worker —
+// with the browsers hidden (Headless) and shown on the screen (Headed: development.yaml's headless: false).
+type workerSlowdown struct {
+	Workers  int
+	Headless float64
+	Headed   float64
+}
+
+// measuredSlowdowns are the slowdowns MEASURED beside more than maxTimedWorkers workers — the one table
+// docs/tools/san.md's *time* row cites (#271). A run on one of these counts feeds the recorded spec times with each
+// spec's time divided by its figure (recordedTimes), so the tester's full runs on the e2e PC keep the plan's times
+// fresh. Measured for #168 on the e2e PC, the tester's runs of 2026-11-28/29 against this machine's one-worker times of
+// the same specs: 6 workers a spec ×1.8 headless (p90 ×2.1), ×2.3 headed. One worker there ran ×0.91 — not applied: a
+// run on up to maxTimedWorkers keeps its rule (specSlowdown), and a run.json does not say which PC timed it.
+//
+// A count not listed is SKIPPED, never interpolated: between 3 (this machine, headless) and 6 (the e2e PC) a line would
+// join two places and two screens; past 6 nothing is measured (8 workers' ×3.95 is the worst batch against its
+// estimate, not a spec's slowdown); and a guessed figure would replace an older measured record of the same spec, as
+// the newest run wins. A new count is measured the #168 way before it is added here.
+var measuredSlowdowns = []workerSlowdown{
+	{Workers: 6, Headless: 1.8, Headed: 2.3},
+}
+
+// specSlowdown is what a run's spec times are divided by before they plan: 1 on one worker, parallelSlowdown on up to
+// maxTimedWorkers, else the measured figure for its count and screen (measuredSlowdowns) — false when none is measured,
+// and the run is skipped.
+func specSlowdown(workers int, headed bool) (float64, bool) {
+	switch {
+	case workers <= 1:
+		return 1, true
+	case workers <= maxTimedWorkers:
+		return parallelSlowdown, true
+	}
+
+	for _, m := range measuredSlowdowns {
+		if m.Workers != workers {
+			continue
+		}
+
+		if headed {
+			return m.Headed, true
+		}
+
+		return m.Headless, true
+	}
+
+	return 0, false
+}
+
+// runSlowdown is specSlowdown for a recorded run in dir: its worker count, and whether its browsers were shown —
+// past maxTimedWorkers only, where the two differ (runHeaded).
+func runSlowdown(dir string, rec *RunRecord) (float64, bool) {
+	n := len(rec.Workers)
+
+	return specSlowdown(n, n > maxTimedWorkers && runHeaded(dir, rec))
+}
+
+// runHeaded says whether a recorded run showed its browsers: its run.json (since #271), else the remote.json it came
+// back from the e2e PC with (a run before #271 recorded it only there).
+func runHeaded(dir string, rec *RunRecord) bool {
+	if rec.Headed {
+		return true
+	}
+
+	rr, err := remoteRunOf(dir)
+
+	return err == nil && rr != nil && rr.Headed
+}
 
 // specUnit is what is placed on a worker: one spec, or the coupled specs that must share one database, name-ordered.
 type specUnit struct {
@@ -149,7 +220,25 @@ func (w *e2eWorker) env() []string {
 		// on loopback, except in the remote runner (SAN_E2E_BIND_HOST, backlog #154).
 		"E2E_API_ADDR=" + workerBindHost() + ":" + strconv.Itoa(w.APIPort),
 		"E2E_PUSH_BASE_URL=http://host.docker.internal:" + strconv.Itoa(w.APIPort),
+		playwrightCacheEnv + "=" + playwrightCacheDir(w.Name),
 	}
+}
+
+// playwrightCacheEnv names the folder Playwright 1.61 keeps its transform cache in — the TypeScript it compiled, one
+// file per source file (node_modules/playwright/lib/common/index.js and lib/transform/esmLoader.js: `cacheDir =
+// process.env.PWTEST_CACHE_DIR || <os temp>/playwright-transform-cache-<uid>`).
+const playwrightCacheEnv = "PWTEST_CACHE_DIR"
+
+// playwrightCacheDir is a worker's OWN transform cache (backlog #269). With one cache for all, the workers that start
+// together on one copy compile e2e/global-setup.ts at the same moment, and Playwright writes an entry in place — it
+// removes the old one, then truncates and writes — while another worker reads it: a reader that lands between the
+// truncate and the write gets an EMPTY module, and the batch dies in 2–3 s with 0 tests (`e2e/global-setup.ts: file
+// must export a single function.`, w4 of the e2e PC's runs 20261204-220023 and -231012). Reproduced with a widened
+// write: 17 of 154 runs sharing one cache died so, none with a cache each. The folder is a worker's alone — one batch
+// at a time on it, its run lock (.e2e-lock.w1) says so; entries are keyed by the file's absolute path, so another
+// checkout's w1 never reads them.
+func playwrightCacheDir(worker string) string {
+	return filepath.Join(os.TempDir(), "san-playwright-cache", worker)
 }
 
 // workerBindHost is the address a worker's API binds: loopback, or SAN_E2E_BIND_HOST — 0.0.0.0 in the remote runner,
@@ -189,9 +278,12 @@ type recordedTime struct {
 	Secs   float64
 	Tests  int
 	Source string
+	Run    string // the run's id (its stamp, so newer sorts later); "" for an old summary.txt
 }
 
-// recordedTimes reads the per-spec times of the recorded full runs, newest first (a spec keeps its newest).
+// recordedTimes reads the per-spec times of the recorded full runs, newest first (a spec keeps its newest) — whatever
+// its worker count, as long as a slowdown is known for it (runSlowdown): a newer run on 6 workers replaces an older
+// record on one, and the other way round.
 func recordedTimes(rep string) map[string]recordedTime {
 	out := map[string]recordedTime{}
 
@@ -203,17 +295,24 @@ func recordedTimes(rep string) map[string]recordedTime {
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() > entries[j].Name() })
 
 	for _, e := range entries {
-		rec, err := readRun(filepath.Join(rep, "runs", e.Name(), "run.json"))
-		if err != nil || rec.E2E == nil || len(rec.Workers) > maxTimedWorkers {
-			// More workers than the default share the CPU so thinly that their times say little about a spec
-			// (five workers ran the restock specs about twice as slow, 2026-11-14).
+		dir := filepath.Join(rep, "runs", e.Name())
+
+		rec, err := readRun(filepath.Join(dir, "run.json"))
+		if err != nil || rec.E2E == nil {
 			continue
 		}
 
-		// A parallel run's times carry its CPU sharing; the estimate adds it back for the run it plans.
-		slow := 1.0
-		if len(rec.Workers) > 1 {
-			slow = parallelSlowdown
+		// A parallel run's times carry its CPU sharing: divided out here, the estimate adds it back for the run it
+		// plans. Past maxTimedWorkers only by a slowdown measured at that count (five workers ran the restock specs
+		// about twice as slow, 2026-11-14; six on the e2e PC a spec ×1.8): a count none is measured for is skipped.
+		slow, ok := runSlowdown(dir, rec)
+		if !ok {
+			continue
+		}
+
+		src := "run " + rec.ID
+		if len(rec.Workers) > maxTimedWorkers {
+			src = fmt.Sprintf("run %s (%d workers, ÷%.1f)", rec.ID, len(rec.Workers), slow)
 		}
 
 		for name, s := range rec.E2E.Specs {
@@ -222,7 +321,7 @@ func recordedTimes(rep string) map[string]recordedTime {
 				continue
 			}
 
-			out[name] = recordedTime{Secs: s.Secs / slow, Tests: tests, Source: "run " + rec.ID}
+			out[name] = recordedTime{Secs: s.Secs / slow, Tests: tests, Source: src, Run: rec.ID}
 		}
 	}
 
@@ -345,9 +444,12 @@ func listedCounts(list string) map[string]int {
 	return out
 }
 
-// estimateSpecTimes says how long each spec takes: the newest recorded run, else an old summary.txt (--times), else
-// the per-test rate of the spec it was split from (restock_x.spec.ts ← restock.spec.ts), else its test count. A
-// recorded time is scaled by the tests the file holds NOW (counts) when they differ (a spec that grew or was split).
+// estimateSpecTimes says how long each spec takes: the newest recorded run (on up to maxTimedWorkers workers, or more
+// through a measured slowdown — recordedTimes), else an old summary.txt (--times), else the record of a path the spec
+// had — git's rename, else its file name in another folder (withMovedRecords, #220) —, else the per-test rate of the
+// spec its name says it was split from (restock_x.spec.ts ← restock.spec.ts), else the per-test rate of the spec(s)
+// deleted in the commit that added it (a split git did not pair, splitRecords, #271), else its test count. A recorded
+// time is scaled by the tests the file holds NOW (counts) when they differ (a spec that grew or was split).
 func estimateSpecTimes(root string, specs []string, timesFile string, counts map[string]int) (map[string]specTime, error) {
 	frontend := filepath.Join(root, "frontend")
 	rec := recordedTimes(reportDir(root))
@@ -368,50 +470,74 @@ func estimateSpecTimes(root string, specs []string, timesFile string, counts map
 		}
 	}
 
+	recorded := rec // as the runs keep them: the paths the deleted specs had (splitRecords)
+	rec = withMovedRecords(root, specs, rec)
+
 	out := map[string]specTime{}
+	tests := map[string]int{}
+
+	var unsplit []string // no record and no parent: read from the commit that added each (splitRecords)
 
 	for _, s := range specs {
-		tests, known := counts[s]
+		n, known := counts[s]
 		if !known {
-			tests = countTests(frontend, s)
+			n = countTests(frontend, s)
 		}
+
+		tests[s] = n
 
 		r, ok := rec[s]
+		if ok {
+			out[s] = scaledTime(r, n)
 
-		switch {
-		case ok && (r.Tests == tests || r.Tests == 0 || tests == 0):
-			out[s] = specTime{Secs: r.Secs, Source: r.Source}
-		case ok:
-			out[s] = specTime{Secs: r.Secs * float64(tests) / float64(r.Tests), Source: fmt.Sprintf("%s, scaled %d→%d tests", r.Source, r.Tests, tests)}
-		default:
-			if parent, pr, found := parentRate(s, counts, rec, sum); found && tests > 0 {
-				out[s] = specTime{Secs: pr * float64(tests), Source: fmt.Sprintf("%d tests at %s's rate", tests, parent)}
-
-				continue
-			}
-
-			n := tests
-			if n == 0 {
-				n = 1
-			}
-
-			out[s] = specTime{Secs: secsPerTest * float64(n), Source: fmt.Sprintf("%d tests × %.1fs", n, secsPerTest)}
+			continue
 		}
+
+		if parent, pr, found := parentRate(s, counts, rec, sum); found && n > 0 {
+			out[s] = specTime{Secs: pr * float64(n), Source: fmt.Sprintf("%d tests at %s's rate", n, parent)}
+
+			continue
+		}
+
+		unsplit = append(unsplit, s)
+	}
+
+	split := splitRecords(root, unsplit, recorded)
+
+	for _, s := range unsplit {
+		r, ok := split[s]
+		if ok {
+			out[s] = scaledTime(r, tests[s])
+
+			continue
+		}
+
+		n := tests[s]
+		if n == 0 {
+			n = 1
+		}
+
+		out[s] = specTime{Secs: secsPerTest * float64(n), Source: fmt.Sprintf("%d tests × %.1fs", n, secsPerTest)}
 	}
 
 	return out, nil
+}
+
+// scaledTime is a record's time for a spec holding tests tests now: scaled from the tests it had when it differs.
+func scaledTime(r recordedTime, tests int) specTime {
+	if r.Tests == tests || r.Tests == 0 || tests == 0 {
+		return specTime{Secs: r.Secs, Source: r.Source}
+	}
+
+	return specTime{Secs: r.Secs * float64(tests) / float64(r.Tests), Source: fmt.Sprintf("%s, scaled %d→%d tests",
+		r.Source, r.Tests, tests)}
 }
 
 // parentRate finds the spec a split file came from (restock_x.spec.ts ← restock.spec.ts, in the same folder) and its
 // seconds per test — from a record of the parent BEFORE the split (more tests than it holds now: the whole file's
 // rate), else any record.
 func parentRate(spec string, counts map[string]int, sources ...map[string]recordedTime) (string, float64, bool) {
-	dir, file := path.Split(spec)
-	base := strings.TrimSuffix(file, ".spec.ts")
-
-	for i := strings.LastIndex(base, "_"); i > 0; i = strings.LastIndex(base[:i], "_") {
-		parent := dir + base[:i] + ".spec.ts"
-
+	for _, parent := range splitParents(spec) {
 		var fallback *recordedTime
 
 		for _, src := range sources {
@@ -613,8 +739,8 @@ func assignWorkers(units []specUnit, n int) [][]specUnit {
 	return out
 }
 
-// workerBatches cuts one worker's units, in run order, into batches of up to size specs — a unit is never cut, and
-// orders.spec.ts (by file name) still runs alone. Each batch is one Playwright run on one fresh clone of the template.
+// workerBatches cuts one worker's units, in run order, into batches of up to size specs — a unit is never cut. Each
+// batch is one Playwright run on one fresh clone of the template.
 func workerBatches(units []specUnit, size int) ([][]string, []float64) {
 	var batches [][]string
 
@@ -634,18 +760,12 @@ func workerBatches(units []specUnit, size int) ([][]string, []float64) {
 	}
 
 	for _, u := range units {
-		alone := len(u.Specs) == 1 && aloneSpecs[specName(u.Specs[0])]
-
-		if alone || len(cur)+len(u.Specs) > size {
+		if len(cur)+len(u.Specs) > size {
 			flush()
 		}
 
 		cur = append(cur, u.Specs...)
 		curSecs += u.Secs
-
-		if alone {
-			flush()
-		}
 	}
 
 	flush()
@@ -851,10 +971,10 @@ func dropSpec(list []string, drop string) []string {
 	return out
 }
 
-// batchCap is a batch's time cap — three times its estimate (capHeadroom). On ONE worker at least today's
-// single-database fixed cap (estimatedCap: capFor's 590 s, the restock family's batch 1500 s), so the family's and
-// any other batch's cap grows with the specs measured in it (#75); beside other workers at least the batch cap (the
-// CPU is shared).
+// batchCap is a batch's time cap — capHeadroomFor(N) times its estimate: three, or N beside N > 3 workers. On ONE
+// worker at least today's single-database fixed cap (estimatedCap: capFor's 590 s, the restock family's batch 1500 s),
+// so the family's and any other batch's cap grows with the specs measured in it (#75); beside other workers at least
+// the batch cap (the CPU is shared).
 func (p *workerPlan) batchCap(w *e2eWorker, i int) time.Duration {
 	secs := w.batchSecs(i)
 
@@ -862,7 +982,18 @@ func (p *workerPlan) batchCap(w *e2eWorker, i int) time.Duration {
 		return estimatedCap(w.Batches[i], secs)
 	}
 
-	return time.Duration(math.Max(workerBatchCapMin.Seconds(), capHeadroom*secs)) * time.Second
+	headroom := float64(capHeadroomFor(len(p.Workers)))
+
+	return time.Duration(math.Max(workerBatchCapMin.Seconds(), headroom*secs)) * time.Second
+}
+
+// capHeadroomFor is how many times its estimate a batch may run beside n workers: max(3, n) — 3 (capHeadroom) up to
+// three workers, n beside more (owner, 2026-12-04: "B — N workers × its estimate",
+// workflow_decision.md#e2e-runs-locally-or-on-another-pc, backlog #269). The CPU is shared: on the e2e PC the worst
+// batch ran ×2.3–2.6 its estimate beside 6 workers and ×3.95 beside 8 (16 of 38 batches cut at 3×, 20261128-164739).
+// The floors stay (workerBatchCapMin; on one worker estimatedCap's 590 s / restock 1500 s).
+func capHeadroomFor(workers int) int {
+	return max(capHeadroom, workers)
 }
 
 // pickWorkerPorts gives worker i the API port 8181+k and the UI port 5181+k for the next k at which neither is held
@@ -912,14 +1043,14 @@ func (p *workerPlan) print(out io.Writer, specs []string) {
 	if len(p.Workers) == 1 {
 		fmt.Fprintf(out, "               ONE worker with its OWN database (a clone of %s), API and UI ports and events "+
 			"project — nothing the live tree's runs use (%s, :%d/:%d);\n               name order, batches of up to %d "+
-			"specs, orders.spec.ts alone, the restock family (restock*.spec.ts) together; each on a fresh clone, capped "+
+			"specs, the restock family (restock*.spec.ts) together; each on a fresh clone, capped "+
 			"at %d× its estimate, at least %s (restock %s)\n", templateDB, testDBName, e2eAPIPort, e2eUIPort, batchSize,
 			capHeadroom, batchCap, longSpecCap)
 	} else {
 		fmt.Fprintf(out, "               %d workers at once, each its OWN database (a clone of %s), API and UI ports and "+
 			"events project;\n               inside a worker: name order, batches of up to %d specs, each on a fresh clone, "+
-			"capped at %d× its estimate, at least %s\n", len(p.Workers), templateDB, batchSize, capHeadroom,
-			workerBatchCapMin)
+			"capped at %d× its estimate (max(3, workers)), at least %s\n", len(p.Workers), templateDB, batchSize,
+			capHeadroomFor(len(p.Workers)), workerBatchCapMin)
 	}
 	fmt.Fprintf(out, "       tpl  %s — migrated + seeded once (db reset-test, migrate up-all, region load-seed, seed root), "+
 		"about %s\n", templateDB, templateCost)
@@ -968,7 +1099,15 @@ func (p *workerPlan) print(out io.Writer, specs []string) {
 
 	for _, s := range specs {
 		src := p.Times[s].Source
-		if strings.HasPrefix(src, "run ") {
+		if strings.Contains(src, splitSourceNote) {
+			src = "a record of the spec deleted in the commit that added it"
+		} else if strings.Contains(src, " (git renamed it)") {
+			src = "a record of the path git renamed it from"
+		} else if strings.Contains(src, " (its file name)") {
+			src = "a record of its file name in another folder"
+		} else if strings.HasPrefix(src, "run ") && strings.Contains(src, " workers, ÷") {
+			src = fmt.Sprintf("a recorded full run on more than %d workers (÷ its measured slowdown)", maxTimedWorkers)
+		} else if strings.HasPrefix(src, "run ") {
 			src = "a recorded full run"
 		} else if strings.Contains(src, "'s rate") {
 			src = "the rate of the spec it was split from"

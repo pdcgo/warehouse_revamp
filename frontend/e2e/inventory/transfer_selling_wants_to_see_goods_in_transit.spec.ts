@@ -110,11 +110,6 @@ test("Setup: a selling team of its own, warehouses A and B, 10 units on A's rack
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account,
-    operational: true,
-  });
 
   // 10 at Rp 100.000 — Rp 10.000 a unit — all onto A's rack.
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {

@@ -123,7 +123,7 @@ test("Supplier exports: a seller restocks 5 units from one of its supplier's two
     description: "0812 pesan lewat WA",
   });
 
-  // Restocks name an OPERATIONAL paying account (a-restock-names-its-paying-account), opened at the restock's price.
+  // Restocks name an ACTIVE paying account (a-restock-names-its-paying-account, any-active-account-pays), opened at the restock's price.
   const account = await rpc<{ account: { id: string } }>(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
     teamId: state.seller,
     type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
@@ -133,11 +133,6 @@ test("Supplier exports: a seller restocks 5 units from one of its supplier's two
     accountNumber: `E2E-SX-${SUFFIX}`,
     openingBalance: 5 * UNIT_COST,
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
-  });
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account.account.id,
-    operational: true,
   });
 
   const restock = await rpc<{ request: { id: string; items: { id: string; count: string }[] } }>(

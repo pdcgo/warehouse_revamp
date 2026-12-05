@@ -90,14 +90,14 @@ test("Expenses: record, adjust, and cancel — the totals follow each step, ever
 
   const today = new Date().toISOString().slice(0, 10);
 
-  // Every expense names the account that paid it (an-expense-must-name-the-account-that-paid) — one operational
+  // Every expense names the account that paid it (an-expense-must-name-the-account-that-paid) — one active
   // account for the team, so the form has something to pick.
   //
-  // ⚠ Seeded BEFORE the screen opens. The form's Paid from reads the team's operational accounts when the page mounts
-  // and keeps that answer as reference data (api/queryClient.ts referenceQuery, 5 min), so an account marked operational
-  // after that read is offered only after a reload. Seeded after the goto, the read could land between
-  // FinancialAccountCreate and FinancialAccountOperationalSet (the 3-worker run of 2026-11-14: Create took 435 ms) —
-  // it answered "none", and the picker stayed disabled for the rest of the test.
+  // ⚠ Seeded BEFORE the screen opens. The form's Paid from reads the team's active accounts when the page mounts
+  // and keeps that answer as reference data (api/queryClient.ts referenceQuery, 5 min), so an account created after
+  // that read is offered only after a reload. Seeded after the goto, the read could land before FinancialAccountCreate
+  // (the 3-worker run of 2026-11-14: Create took 435 ms) — it answered "none", and the picker stayed disabled for the
+  // rest of the test.
   const account = await rpc<{ account: { id: string } }>(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
     teamId: team,
     type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
@@ -108,12 +108,7 @@ test("Expenses: record, adjust, and cancel — the totals follow each step, ever
     openingBalance: 0,
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
   });
-  // Paid from offers only accounts marked operational (operational-accounts-pay-for-operations).
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: team,
-    accountId: account.account.id,
-    operational: true,
-  });
+  // Paid from offers every active account (any-active-account-pays).
 
   await page.goto("/expenses");
 
@@ -192,11 +187,6 @@ test("Expenses: the account that paid goes down on record and comes back on canc
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
   });
   const accountId = account.account.id;
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: team,
-    accountId,
-    operational: true,
-  });
 
   // The account's own page, re-read until the listener's post has landed.
   const balanceIs = async (text: string | RegExp) => {

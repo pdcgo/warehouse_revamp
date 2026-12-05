@@ -6,7 +6,7 @@ import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/p
 import { DESKTOP, PHONE, TAG_VIEWPORTS } from "../../../.storybook/orderTagScenario";
 import { asAdminTeam, asPlatformOnly, withOrderStatus } from "../../../.storybook/sessionScenario";
 import { addShopForStory, setShopWriter } from "../../../.storybook/shopStub";
-import { openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
+import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
 import { toaster } from "../../components/feedback/Toaster";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
@@ -436,5 +436,18 @@ export const WritesARefusalStaysOnThePick: Story = {
     await expect(popover.getByTestId("change-shop-next")).toBeVisible();
     await expect(box).toBeInTheDocument();
     await expect(within(canvas.getByTestId("order-row-106")).getByTestId("shop-item-name")).toHaveTextContent("Melati Official");
+  },
+};
+
+/**
+ * UBAH TOKO'S POPOVER GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#246): 106's ⋯ → Ubah Toko, then Esc, three times
+ * over; the focus is back on the ⋯ each time, never on the page. (The popover, anchored to the Toko cell, has no trigger
+ * of its own, so on close it gave the focus to nothing; it now names the row's ⋯.)
+ */
+export const UbahTokoGivesTheFocusBack: Story = {
+  name: "Desktop — Ubah Toko gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("order-row-106"), "order-menu-106", "order-changeShop-106");
   },
 };

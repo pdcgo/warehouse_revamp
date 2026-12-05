@@ -191,11 +191,6 @@ test.describe("selling:all wants to edit a restock", () => {
         openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
       });
       const id = String(created.account.id);
-      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-        teamId: ground.team,
-        accountId: id,
-        operational: true,
-      });
       return id;
     };
 

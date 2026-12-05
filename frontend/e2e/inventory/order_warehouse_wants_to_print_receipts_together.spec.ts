@@ -145,7 +145,7 @@ test("setup: a seller, its warehouse with stock, two uploaded labels, three orde
   }
 
   // STOCK FOR THREE ORDERS in the warehouse: a rack, a product, a restock accepted onto the rack (paid from an
-  // OPERATIONAL account of the seller's own), and the warehouse's rate.
+  // active account of the seller's own), and the warehouse's rate.
   const rack = (await ok(page, "inventory.v1.RackService/RackCreate", { teamId: state.warehouse, code: `lbl-a-${SUFFIX}` }))
     .rack.id;
   const category = (await ok(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Label ${SUFFIX}` })).category
@@ -170,11 +170,6 @@ test("setup: a seller, its warehouse with stock, two uploaded labels, three orde
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account,
-    operational: true,
-  });
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId: state.seller,
     warehouseId: state.warehouse,

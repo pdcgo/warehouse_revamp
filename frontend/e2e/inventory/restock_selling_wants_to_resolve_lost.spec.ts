@@ -118,11 +118,6 @@ test.describe("resolve lost restock", () => {
         openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
       });
       const accountId = String(created.account.id);
-      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-        teamId: ground.team,
-        accountId,
-        operational: true,
-      });
       ground.accounts[k] = { id: accountId, name };
 
       // GIVEN — raised for 10 × Rp 10.000 from that account, then given up as lost by the selling team.
@@ -157,11 +152,24 @@ test.describe("resolve lost restock", () => {
     await expect(page.getByTestId("restock-detail-resolutions-section").getByTestId("resolution-section")).toBeVisible();
   }
 
-  // Catat Resolusi → one of its types.
+  // Catat Resolusi → one of its types. Retried until the type's dialog (Refund) or page (Kirim Ulang) shows: under load
+  // the item's click was swallowed once — the menu stayed open with both items drawn and no dialog came (full run
+  // 20261205-034211, w5, selling:owner; admin and cs passed in the same run).
   async function pick(page: Page, slug: "refund" | "reshipping") {
-    await page.getByTestId("resolution-record").click();
-    await expect(page.getByTestId("resolution-record-menu")).toBeVisible();
-    await page.getByTestId(`resolution-record-${slug}`).click();
+    const item = page.getByTestId(`resolution-record-${slug}`);
+    const landed = async () =>
+      slug === "refund"
+        ? page.getByTestId("resolution-refund-dialog").isVisible()
+        : /\/reshipping$/.test(new URL(page.url()).pathname);
+    await expect(async () => {
+      if (await landed()) return;
+      if (!(await item.isVisible())) {
+        await page.getByTestId("resolution-record").click({ timeout: 2_000 });
+        await expect(page.getByTestId("resolution-record-menu")).toBeVisible({ timeout: 2_000 });
+      }
+      await item.click({ timeout: 2_000 });
+      await expect.poll(landed, { timeout: 3_000 }).toBe(true);
+    }).toPass({ timeout: 30_000 });
   }
 
   const created = (page: Page) => page.waitForResponse((r) => r.url().endsWith(`/warehouse.${SERVICE}/RestockResolutionCreate`));

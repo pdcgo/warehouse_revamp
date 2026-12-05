@@ -53,6 +53,7 @@ import { useRacks } from "../../features/racks/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { formatUnixDateTime } from "../../lib/datetime";
 import { canManageOpname } from "../../lib/roles";
+import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 
 const ROW_TABS = [
   { value: "all", status: OpnameRowStatus.UNSPECIFIED, labelKey: "opnameSession.detail.tabs.all" },
@@ -102,6 +103,9 @@ export function OpnameSessionDetailPage() {
     apply();
     setPage(1);
   };
+
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
 
   if (!current || teamId === undefined) {
     return <Text color="fg.muted">{t("opnameSession.selectTeam")}</Text>;
@@ -201,7 +205,7 @@ export function OpnameSessionDetailPage() {
             <OpnamePlanBadge plan={session.plan} />
             {isMobile && active && writable && (
               <Box ms="auto">
-                <Menu.Root>
+                <Menu.Root onOpenChange={letGo.onOpenChange}>
                   <Menu.Trigger asChild>
                     <IconButton size="xs" variant="ghost" aria-label={t("opnameSession.detail.actions")} data-testid="opname-detail-menu">
                       <Icon as={MoreHorizontal} boxSize="4" />
@@ -209,7 +213,7 @@ export function OpnameSessionDetailPage() {
                   </Menu.Trigger>
                   <Portal>
                     <Menu.Positioner>
-                      <Menu.Content>
+                      <Menu.Content ref={letGo.contentRef}>
                         <Menu.Item value="count" onClick={() => navigate(`/inventories/opname/sessions/${sessionId}/count`)}>
                           <Icon as={ClipboardList} boxSize="4" />
                           {t("opnameSession.active.count")}
@@ -222,7 +226,7 @@ export function OpnameSessionDetailPage() {
                           <Icon as={Flag} boxSize="4" />
                           {t("opnameSession.detail.finalize")}
                         </Menu.Item>
-                        <Menu.Item value="cancel" color="fg.error" onClick={() => setCancelling(true)}>
+                        <Menu.Item value="cancel" color="fg.error" data-testid="opname-detail-menu-cancel" onClick={() => setCancelling(true)}>
                           <Icon as={XCircle} boxSize="4" />
                           {t("opnameSession.detail.cancel")}
                         </Menu.Item>

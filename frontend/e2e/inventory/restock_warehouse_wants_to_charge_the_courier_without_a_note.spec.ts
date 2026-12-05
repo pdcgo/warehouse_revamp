@@ -161,7 +161,6 @@ async function seed(browser: Browser) {
       })
     ).account.id,
   );
-  await api(root, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId: ground.seller, accountId: account, operational: true });
 
   // A restock of `count` × Rp 10.000 to `warehouse` — its id and its one line's id.
   const raise = async (key: string, warehouse: string, count: number) => {

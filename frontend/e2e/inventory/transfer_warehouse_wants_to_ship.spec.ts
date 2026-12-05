@@ -153,7 +153,7 @@ test.beforeAll(async () => {
   ground.rack = String((await asRoot("inventory.v1.RackService/RackCreate", { teamId: ground.whA, code: RACK, name: RACK })).rack.id);
   ground.category = String((await asRoot("category.v1.CategoryService/CategoryCreate", { name: `E2E Transfer Ship ${SUFFIX}` })).category.id);
 
-  // The account that pays the restock — operational (a restock is paid only from one).
+  // The account that pays the restock — any active account pays (any-active-account-pays).
   ground.restockAccount = String(
     (
       await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
@@ -168,11 +168,6 @@ test.beforeAll(async () => {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.seller,
-    accountId: ground.restockAccount,
-    operational: true,
-  });
 
   const products: Record<string, Product> = {};
   for (const r of WAREHOUSE) products[r.key] = await product(r.key.toUpperCase());

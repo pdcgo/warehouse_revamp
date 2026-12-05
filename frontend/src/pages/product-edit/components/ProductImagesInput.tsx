@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Button, FileUpload, Icon, IconButton, Image, SimpleGrid, Spinner, Stack, Text } from "@chakra-ui/react";
 import { ImagePlus, Plus, Star, X } from "lucide-react";
-import { documentClient, rpcError } from "../../../api/clients";
+import { rpcError } from "../../../api/clients";
 import { DocumentResourceType } from "../../../gen/warehouse/document/v1/document_pb";
+import { useDocumentUpload } from "../../../features/documents/useDocumentUpload";
 import { toaster } from "../../../components/feedback/Toaster";
 
 // One product image, as the product RPCs carry it: the full public URL plus its (best-effort)
@@ -117,30 +118,17 @@ export function ProductImagesInput({
     setPickerKey((k) => k + 1);
   }
 
+  // RequestUpload → PUT the bytes → ConfirmUpload — every document's one hook (#244).
+  const { upload: uploadDocument } = useDocumentUpload({ teamId, resourceType: DocumentResourceType.PRODUCT_IMAGE });
+
   async function uploadOne(file: File): Promise<ProductImageValue | null> {
     try {
-      // 1. Ask where to put the bytes (a product image is public, so it gets a stable URL + thumb).
-      const req = await documentClient.requestUpload({
-        teamId,
-        resourceType: DocumentResourceType.PRODUCT_IMAGE,
-        contentType: file.type,
-        sizeBytes: BigInt(file.size),
-        filename: file.name,
-      });
-
-      // 2. PUT the raw file straight to object storage, echoing the signed headers verbatim.
-      const res = await fetch(req.uploadUrl, { method: req.method, headers: req.headers, body: file });
-
-      if (!res.ok) {
-        throw new Error(`Upload failed (${res.status} ${res.statusText})`);
-      }
-
-      // 3. Confirm — promotes the pending upload into a real Document with its public URLs.
-      const conf = await documentClient.confirmUpload({ uploadToken: req.uploadToken });
+      // A product image is public, so it comes back with a stable URL + thumb.
+      const doc = await uploadDocument(file);
 
       return {
-        url: conf.document?.publicUrl || conf.document?.thumbnailUrl || "",
-        thumbnailUrl: conf.document?.thumbnailUrl || conf.document?.publicUrl || "",
+        url: doc.publicUrl || doc.thumbnailUrl,
+        thumbnailUrl: doc.thumbnailUrl || doc.publicUrl,
       };
     } catch (err) {
       toaster.create({ type: "error", title: t("products.toast.uploadFailed"), description: rpcError(err) });

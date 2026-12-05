@@ -37,7 +37,7 @@ import {
 // - the-report-is-five-cards-and-one-table — the cards and the periods table read the same window.
 //
 // Seed names → this spec's data (the data keeps its own names): Selling 1 = a team of its own, its owner only ·
-// Account 1 = "BCA 19S <SUFFIX>" (bank BCA, operational).
+// Account 1 = "BCA 19S <SUFFIX>" (bank BCA).
 //
 // GROUND (beforeAll, as root, through the API from the test runner): Account 1 opens 120 days ago with Rp 1.000.000
 // (before any window here). Capital in of Rp 300.000 two calendar months ago (the same date, two months back — outside

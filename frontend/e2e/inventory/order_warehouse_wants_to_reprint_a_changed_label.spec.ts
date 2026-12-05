@@ -24,8 +24,9 @@ import { API_URL } from "../env";
 //   printed again — the Serah ke Kurir scan refuses it as *Cetak ulang label dulu* with the wrong sound, and the server
 //   refuses packed → shipping from every door (the scan, the bar's Hand Over, the pick page's Mark Handed Over), each
 //   order with its own reason; an unmarked order in the same batch still moves. 🔄 #238: one order's own hand over is
-//   now its list row's step button *Serah Kurir* (`pick-queue-step-<id>`, the row's ⋯ *Pindah ke Sudah diserahkan*),
-//   the pick page having none.
+//   now on its list row, the pick page having none — 🔄 688b32d2: its ⋯ *Pindah ke Sudah diserahkan* / Move to Handed
+//   over (`pick-queue-move-<id>-handover`); the row's button *Serahkan* / Hand Over (was *Serah Kurir*,
+//   `pick-queue-step-<id>`) shows only from 1440 wide (a-rows-button-shows-only-from-1440).
 // - the-reprint-label-prototype-is-accepted (docs/technical/frontend/warehouse_order_list_decision.md), as drawn: the
 //   badge beside the status on the list, a *Perlu cetak ulang* ("Needs reprint") filter (server-side, `?reprint=1`, the
 //   tab counts follow it), the badge on Daftar Ambil's order blocks, the pick page's line with Cetak Resi opening the
@@ -77,7 +78,6 @@ const oldFileOf = (slot: string) => `label-old-${slot}.pdf`;
 const newFileOf = (slot: string, n = 1) => `label-new-${slot}-${n}.pdf`;
 
 const PACKED = "ORDER_STATUS_PACKED";
-const PROCESSED = "ORDER_STATUS_PROCESSED";
 const SHIPPING = "ORDER_STATUS_SHIPPING";
 const REFUSAL = "the label changed after it was printed — print the new label first";
 
@@ -311,16 +311,19 @@ async function openOrderPage(wh: Page, slot: string, step = 5) {
   await expect(wh.getByTestId(`order-status-${step}`).first()).toBeVisible({ timeout: 15_000 });
 }
 
-// ONE order's hand over, as the crew does it now: its row's step button on the Selesai dikemas tab (*Serah Kurir*,
-// `pick-queue-step-<id>`), then — since 3fd4427b, a-move-confirms-first-and-a-bulk-one-lists-its-orders — its confirm,
-// naming the order, answered yes; one OrderStatusChange; its result.
+// ONE order's hand over, as the crew does it now: its row's ⋯ on the Selesai dikemas tab › *Move to Handed over*
+// (`pick-queue-move-<id>-handover`) — at the default 1280 the row has its ⋯ alone (688b32d2,
+// a-rows-button-shows-only-from-1440; from 1440 its one button *Hand Over* does the same,
+// the-rows-button-is-its-steps-main-action) — then, since 3fd4427b (a-move-confirms-first-and-a-bulk-one-lists-its-orders),
+// its confirm, naming the order, answered yes; one OrderStatusChange; its result.
 async function handOverFromRow(wh: Page, slot: string) {
   await openTab(wh, "packed", refOf(slot));
-  const step = wh.getByTestId(`pick-queue-step-${idOf(slot)}`);
-  await expect(step).toBeVisible({ timeout: 15_000 });
-  await expect(step).toContainText("Hand Over");
+  await expect(wh.getByTestId(`pick-queue-row-${idOf(slot)}`)).toBeVisible({ timeout: 15_000 });
+  await wh.getByTestId(`pick-queue-actions-${idOf(slot)}`).click();
+  const step = wh.getByTestId(`pick-queue-move-${idOf(slot)}-handover`);
+  await expect(step).toHaveText("Move to Handed over");
   await step.click();
-  const ask = wh.getByRole("alertdialog");
+  const ask = wh.getByRole("alertdialog", { name: "Move to Handed over" });
   await expect(ask.getByTestId("pick-queue-move-confirm-message")).toContainText(refOf(slot));
   const [answer] = await Promise.all([
     wh.waitForResponse((res) => res.url().endsWith(`${RPC}/OrderStatusChange`)),
@@ -407,7 +410,6 @@ async function seed(browser: Browser) {
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId: ground.team, accountId: account, operational: true });
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId: ground.team,
     warehouseId: ground.warehouse,
@@ -665,7 +667,8 @@ test("A marked parcel is not handed over — the bar, the scan and the pick page
 
     await test.step("the pick page's Mark Handed Over is refused by the server, in its words", async () => {
       // Re-pointed (#238): the one pick page and the order's page have no hand over (the-pick-page-takes-any-number-of-
-      // orders: "the order's page and the list hold them") — one order's own hand over is its row's Serah Kurir.
+      // orders: "the order's page and the list hold them") — one order's own hand over is its row's (the ⋯'s Move to
+      // Handed over at 1280; Hand Over, was Serah Kurir, the row's button from 1440 — 688b32d2).
       await openOrderPage(wh, "HOLD");
       await expect.soft(wh.getByTestId("pick-reprint-label-line")).toBeVisible();
       const result = await handOverFromRow(wh, "HOLD");

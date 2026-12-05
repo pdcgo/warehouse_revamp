@@ -234,11 +234,6 @@ test.beforeAll(async ({ browser }) => {
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: seller,
-    accountId: account,
-    operational: true,
-  });
 
   ground.w = await team(`E2E Batch Cari Gudang W ${SUFFIX}`, `BFW${SUFFIX}`, "TEAM_TYPE_WAREHOUSE");
   ground.x = await team(`E2E Batch Cari Gudang X ${SUFFIX}`, `BFX${SUFFIX}`, "TEAM_TYPE_WAREHOUSE");
@@ -377,7 +372,6 @@ test.beforeAll(async ({ browser }) => {
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId, accountId: id, operational: true });
     return id;
   };
   for (const [s, label, code] of [

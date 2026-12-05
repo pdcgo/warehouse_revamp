@@ -344,8 +344,8 @@ func (p *fullPlan) print(out io.Writer, fp *Fingerprint, m *Measurement) {
 	}
 
 	if p.Batches != nil {
-		fmt.Fprintf(out, "  %d e2e        --shared-db: %d batches on %s, :%d/:%d, name-ordered, %d specs each; orders.spec.ts "+
-			"alone, the restock family (restock*.spec.ts) together; each capped at %d× its estimate, at least %s "+
+		fmt.Fprintf(out, "  %d e2e        --shared-db: %d batches on %s, :%d/:%d, name-ordered, %d specs each; the restock "+
+			"family (restock*.spec.ts) together; each capped at %d× its estimate, at least %s "+
 			"(restock %s)\n", step, len(p.Batches), testDBName, e2eAPIPort, e2eUIPort, batchSize, capHeadroom, batchCap,
 			longSpecCap)
 
@@ -708,6 +708,7 @@ func runFull(ctx context.Context, root string, opts fullOptions, out io.Writer) 
 	if plan.Workers != nil && ctx.Err() == nil {
 		rec.E2E = &E2EResult{Specs: map[string]*SpecResult{}}
 		rec.Workers = plan.Workers.Workers
+		rec.Headed = os.Getenv(headedEnv) == "1" // as runPlaywrightBatch passes --headed: the plan's slowdown (#271)
 		frontends := []string{copyFrontend, liveFrontend}
 
 		for _, w := range plan.Workers.Workers {

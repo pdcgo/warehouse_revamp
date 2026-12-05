@@ -470,8 +470,9 @@ func TestTheNameRulesMatchTheFileNameInAnyFolder(t *testing.T) {
 		b = append(b, strings.Join(batch, "+"))
 	}
 
-	// orders.spec.ts alone, the restock family together (placed at its first member) — by file name, across folders.
-	want := "app/auth.spec.ts+app/b.spec.ts inventory/orders.spec.ts inventory/p.spec.ts " +
+	// The restock family together (placed at its first member) — by file name, across folders; orders.spec.ts in its
+	// name-order batch like any spec (no spec runs alone since its split, #265).
+	want := "app/auth.spec.ts+app/b.spec.ts inventory/orders.spec.ts+inventory/p.spec.ts " +
 		"inventory/restock.spec.ts+inventory/restock_warehouse_wants_to_accept.spec.ts+settlement/restock_selling_wants_to_edit.spec.ts " +
 		"teams/x.spec.ts+teams/y.spec.ts"
 	if strings.Join(b, " ") != want {
@@ -486,8 +487,8 @@ func TestTheNameRulesMatchTheFileNameInAnyFolder(t *testing.T) {
 		{Specs: []string{"teams/x.spec.ts"}}}
 
 	wb, _ := workerBatches(units, 6)
-	if len(wb) != 3 || wb[1][0] != "inventory/orders.spec.ts" {
-		t.Errorf("a worker's batches %v: orders.spec.ts in a folder still runs alone", wb)
+	if len(wb) != 1 || strings.Join(wb[0], " ") != "app/a.spec.ts inventory/orders.spec.ts teams/x.spec.ts" {
+		t.Errorf("a worker's batches %v: orders.spec.ts runs alone no more (#265)", wb)
 	}
 }
 

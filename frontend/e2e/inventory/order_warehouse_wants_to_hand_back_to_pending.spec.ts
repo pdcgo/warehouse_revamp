@@ -34,7 +34,10 @@ import { API_URL } from "../env";
 //   back to Perlu konfirmasi opens a dialog that asks for the reason, and the reason travels with the move.
 // - the steps' words (#239, the-steps-read-dikemas-then-selesai-dikemas): processed reads Dikemas (Packing), packed
 //   Selesai dikemas (Packed). hfrada's pages (#238): the order's own page `/warehouse-orders/<id>/detail` reads it; a
-//   step move — Confirm too — is the list row's (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+//   step move — Confirm too — is the list's (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
+//   hfrada's 688b32d2 (the-rows-button-is-its-steps-main-action, a-rows-button-shows-only-from-1440): a row's one button
+//   is its step's MAIN action (Perlu konfirmasi: Print Label, only with a label file) and shows only from 1440 wide;
+//   Confirm is no row button any more — a pending row's move forward is its ⋯ › *Move to Packing*.
 //
 // The selling team's thens are read by its owner (selling:owner) on a second page.
 //
@@ -44,8 +47,8 @@ import { API_URL } from "../env";
 //
 // How each then is read:
 // - `status changed from processed to pending` — the move's answer says moved, pending; the order's own record reads
-//   ORDER_STATUS_PENDING; on Orders it has left Dikemas and stands on Perlu konfirmasi again, its row offering Confirm
-//   once more; its own page reads it pending.
+//   ORDER_STATUS_PENDING; on Orders it has left Dikemas and stands on Perlu konfirmasi again, its row's ⋯ offering Move
+//   to Packing (the confirm) once more and no move back; its own page reads it pending.
 // - `note shown in order timeline` — the warehouse's order detail › Timeline: a second pending step, "Handed back to
 //   pending", by the owner's person, from the Warehouse, with the reason under it; the record has ONE pending row
 //   carrying that note, from the warehouse, the owner's person as its actor.
@@ -233,10 +236,17 @@ async function expectBackToPending(page: Page, answer: Response, step: string, s
   await expect(page.getByTestId("pick-queue-table").or(page.getByTestId("pick-queue-empty")).first()).toBeVisible();
   await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toHaveCount(0);
   await openStep(page, "toConfirm", slot);
-  await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
-  // Pending again — Confirm is its first job once more: the row's one step (since #238 the step moves are the list's;
-  // the old pick page's Confirm Order went with it).
-  await expect.soft(page.getByTestId(`pick-queue-step-${orderId}`)).toHaveText("Confirm");
+  const row = page.getByTestId(`pick-queue-row-${orderId}`);
+  await expect.soft(row).toBeVisible({ timeout: 15_000 });
+  // Pending again — Confirm is its first job once more: the row's ⋯ offers Move to Packing, and no move back (a pending
+  // order is already back). Since 688b32d2 Confirm is no row button (the-rows-button-is-its-steps-main-action: a pending
+  // row's one button is Print Label, shown only from 1440 wide — a-rows-button-shows-only-from-1440); the move is the ⋯'s.
+  if ((await row.count()) > 0) {
+    await page.getByTestId(`pick-queue-actions-${orderId}`).click();
+    await expect.soft(page.getByTestId(`pick-queue-move-${orderId}-confirm`)).toHaveText("Move to Packing");
+    await expect.soft(page.getByTestId(`pick-queue-move-${orderId}-toConfirm`)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  }
 
   // The order's own page reads it pending.
   await page.goto(`/warehouse-orders/${orderId}/detail`);
@@ -338,11 +348,6 @@ async function seed(browser: Browser) {
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.team,
-    accountId: account,
-    operational: true,
-  });
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId: ground.team,
     warehouseId: ground.warehouse,

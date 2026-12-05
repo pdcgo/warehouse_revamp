@@ -155,11 +155,6 @@ async function seed() {
       openingOn: addDays(today(), -7),
     })
   ).account.id;
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.team,
-    accountId: account,
-    operational: true,
-  });
   const restock = await asRoot("inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId: ground.team,
     warehouseId: ground.warehouse,

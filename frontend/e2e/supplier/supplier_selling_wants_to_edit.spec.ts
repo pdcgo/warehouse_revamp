@@ -80,7 +80,7 @@ async function product(teamId: string, tag: string): Promise<Product> {
   return { id: String(made.id), code: made.productCode, name };
 }
 
-// The account that pays a team's restocks — operational (a restock is paid only from one); no then reads it.
+// The account that pays a team's restocks — any active account pays (any-active-account-pays); no then reads it.
 async function account(teamId: string, tag: string): Promise<string> {
   const id = String(
     (
@@ -96,7 +96,6 @@ async function account(teamId: string, tag: string): Promise<string> {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId, accountId: id, operational: true });
 
   return id;
 }

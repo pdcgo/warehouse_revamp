@@ -60,8 +60,22 @@ export default defineConfig({
   // PRE-BUNDLE THE CHARTS AT STARTUP. Only the analytic screen draws one, behind a lazy route, so the dev server first
   // met recharts mid-session, re-optimised its dependencies and served the page a stale chunk — the screen never
   // loaded until a restart (the e2e saw it). Named here, they are bundled before the first page is served.
+  //
+  // ⚠ THE DEP SCAN STARTS AT THE WEB APP'S index.html ONLY (#270). Left to its default, Vite crawls EVERY *.html under
+  // frontend/ — the extension's extension/sidepanel.html (whose entry imports @wargasipil/connectrpc-service-worker,
+  // which only vite.extension.config.ts resolves), its built dist-extension/*.html, graphify-out/graph.html. One
+  // unresolvable import and Vite throws the WHOLE scan away: only `include` below was pre-bundled, every other
+  // dependency was met page by page, and each meeting re-optimised and reloaded the open tab — "optimized dependencies
+  // changed. reloading" four times on one cold e2e server, once mid-spec with two Reacts loaded ("Cannot read
+  // properties of null (reading 'useContext')"). The web app never imports src/extension/, so its scan never needs to.
+  // Storybook prepends this list to its own story entries (@storybook/builder-vite); the vitest configs never read it.
+  //
+  // pdf.js too: the print page loads it only when it draws the first label (pages/print-receipts/labelFile.ts, a
+  // dynamic import inside a function), the moment the tester's spec met the reload. Its worker is NOT listed: it is
+  // imported as `?url`, a file Vite serves as it is, never a pre-bundled module.
   optimizeDeps: {
-    include: ["recharts", "@chakra-ui/charts"],
+    entries: ["index.html"],
+    include: ["recharts", "@chakra-ui/charts", "pdfjs-dist"],
   },
   server: {
     // strictPort: fail loudly on a collision rather than silently drifting to another

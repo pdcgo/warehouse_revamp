@@ -118,7 +118,7 @@ test("Transfer: two warehouses, stock at A, and an operational account to pay th
   });
   state.product = product.product.id;
 
-  // The account that pays the trip — OPERATIONAL (the form's Paid from offers only those). Opened at the shipping cost,
+  // The account that pays the trip — any active one (any-active-account-pays). Opened at the shipping cost,
   // so it ends at 0 and root's team total is where it started for every spec that reads it.
   const account = await rpc<{ account: { id: string } }>(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
     teamId: "1",
@@ -131,11 +131,6 @@ test("Transfer: two warehouses, stock at A, and an operational account to pay th
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
   });
   state.account = account.account.id;
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: "1",
-    accountId: state.account,
-    operational: true,
-  });
 
   // Stock at A: a restock of ten at Rp 0, counted in onto A's rack. Rp 0 and no freight, so it moves no money.
   const restock = await rpc<{ request: { id: string; items: { id: string; count: string }[] } }>(

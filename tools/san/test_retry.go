@@ -45,6 +45,13 @@ import (
 //
 // The batch's other specs never ran either; they run once more in a fresh batch of their own after the load-failed
 // specs have each run alone.
+//
+// A BATCH THAT STOPPED BEFORE ANY TEST (backlog #269) is the safety net beside it: a batch that exited non-zero
+// (no cap hit) while its JSON report counted no test at all, on an error that names no spec of it — its global setup
+// read empty from Playwright's transform cache (e2e/global-setup.ts: file must export a single function), a web server
+// that never started — re-runs ONCE, whole, as one fresh batch (BatchResult.NoTests, Rerun kind "no-tests"): no check
+// ran, so none is re-run; stopping before any test again is red. Like a load failure it re-runs only when no batch
+// failed a test or hit its cap, and the run record names it.
 
 const storyRerunCap = 10 * time.Minute
 
@@ -729,8 +736,34 @@ func classifyPlaywrightLoad(specs []string, rep *playwrightSummary) ([]FileFailu
 	return out, true
 }
 
+// stoppedBeforeTests says whether a batch exited non-zero having run no test — its JSON report counts none, and it hit
+// no cap — and the first line of the error it stopped on (#269). A batch whose spec failed to load is that too:
+// classifyPlaywrightLoad sorts it first, so this is the net for the errors that name no spec of the batch.
+func stoppedBeforeTests(b *BatchResult, rep *playwrightSummary) (string, bool) {
+	if b.Exit == 0 || b.CapHit || rep == nil {
+		return "", false
+	}
+
+	c := rep.Counts
+	if c.Passed+c.Failed+c.Flaky+c.Skipped+c.DidNotRun > 0 {
+		return "", false
+	}
+
+	for _, e := range rep.Errors {
+		first, _, _ := strings.Cut(ansiRe.ReplaceAllString(e.Message, ""), "\n")
+
+		first = strings.TrimSpace(first)
+		if first != "" {
+			return clip(first, 200), true
+		}
+	}
+
+	return fmt.Sprintf("exit %d, no error named", b.Exit), true
+}
+
 // e2eRerunGroups are the fresh batches a load-failed batch is re-run in: each load-failed spec alone, then the
-// batch's other specs (which never ran — Playwright stops the whole run on a load error) together, in name order.
+// batch's other specs (which never ran — Playwright stops the whole run on a load error) together, in name order. A
+// batch that stopped before any test on no spec's error (NoTests) has no load-failed spec: all its specs, together.
 func e2eRerunGroups(b *BatchResult) [][]string {
 	load := map[string]bool{}
 
@@ -827,7 +860,12 @@ func runE2ERerunGroups(ctx context.Context, b *BatchResult, seat e2eSeat, where 
 		*next++
 		rb := &BatchResult{N: *next, Worker: seat.Worker, Specs: specs, RerunOf: b.name(), Cap: b.Cap}
 
-		fmt.Fprintf(out, "→ e2e re-run %s (once, for %s) %s\n", rb.name(), b.name(), strings.Join(specs, " "))
+		if b.NoTests != "" {
+			fmt.Fprintf(out, "→ e2e re-run %s (once, for %s — it stopped before any test: %s) %s\n", rb.name(), b.name(),
+				b.NoTests, strings.Join(specs, " "))
+		} else {
+			fmt.Fprintf(out, "→ e2e re-run %s (once, for %s) %s\n", rb.name(), b.name(), strings.Join(specs, " "))
+		}
 
 		err := run(ctx, rb, seat)
 		batches = append(batches, rb)
@@ -838,6 +876,8 @@ func runE2ERerunGroups(ctx context.Context, b *BatchResult, seat e2eSeat, where 
 
 			if why, ok := whyOf[s]; ok {
 				r.Kind, r.Why = "load", why
+			} else if b.NoTests != "" {
+				r.Kind, r.Why = "no-tests", "the batch "+b.name()+" stopped before any test: "+b.NoTests
 			} else {
 				r.Kind, r.Why = "never-ran", "the batch "+b.name()+" stopped on "+stopper+"'s load error before any test"
 			}
@@ -884,14 +924,22 @@ func judgeE2ERerun(r *Rerun, rb *BatchResult, spec string, err error) {
 
 				return
 			}
+
+			why, stopped := stoppedBeforeTests(rb, rep)
+			if stopped {
+				r.Result = "✗ stopped before any test again (" + why + ") — red"
+
+				return
+			}
 		}
 
 		r.Result = fmt.Sprintf("✗ %s (exit %d)", c, rb.Exit)
 	}
 }
 
-// rerunE2ELoads finds the batches that failed only to LOAD, re-runs each once in fresh batches on the same seat, and
-// adds the fresh batches to e. Nothing is re-run when a batch failed a check (or hit its cap) — the run is red anyway.
+// rerunE2ELoads finds the batches that failed only to LOAD — or stopped before any test (#269) — re-runs each once in
+// fresh batches on the same seat, and adds the fresh batches to e. Nothing is re-run when a batch failed a check (or
+// hit its cap) — the run is red anyway.
 func rerunE2ELoads(ctx context.Context, e *E2EResult, seatOf func(worker string) e2eSeat, where string, run batchRunner,
 	out io.Writer) []*Rerun {
 	if e == nil {
@@ -915,11 +963,19 @@ func rerunE2ELoads(ctx context.Context, e *E2EResult, seatOf func(worker string)
 		}
 
 		load, ok := classifyPlaywrightLoad(b.Specs, rep)
-		if !ok {
+		if ok {
+			b.LoadFailed = load
+			loadFailed = append(loadFailed, b)
+
+			continue
+		}
+
+		why, stopped := stoppedBeforeTests(b, rep)
+		if !stopped {
 			return nil
 		}
 
-		b.LoadFailed = load
+		b.NoTests = why
 		loadFailed = append(loadFailed, b)
 	}
 

@@ -110,7 +110,7 @@ const KIND = {
 /** An account's name: the provider's word, the tag, the suffix — "BCA 1S 123456g". */
 export const accountName = (kind: keyof typeof KIND, tag: string) => `${KIND[kind].word} ${tag} ${SUFFIX}`;
 
-/** An account of the team's, opened on `openingOn` with `opening` — a bank one is set operational (a payment needs one). */
+/** An account of the team's, opened on `openingOn` with `opening` — any active account pays (any-active-account-pays). */
 export async function account(
   teamId: string,
   tag: string,
@@ -133,13 +133,9 @@ export async function account(
       })
     ).account.id,
   );
-  if (kind === "bca") await operational(teamId, id);
 
   return id;
 }
-
-export const operational = (teamId: string, accountId: string) =>
-  asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId, accountId, operational: true });
 
 export const transfer = (teamId: string, fromAccountId: string, toAccountId: string, amount: number, occurredOn: string) =>
   asRoot("financial_account.v1.FinancialAccountService/FinancialAccountTransfer", {

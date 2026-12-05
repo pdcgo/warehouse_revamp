@@ -126,7 +126,7 @@ test("setup: a seller returning to its own return warehouse, an order of 4 shipp
   });
 
   // STOCK FOR THE ORDER in the shipping warehouse: a rack, a product, a restock of 4 accepted onto it (paid from an
-  // OPERATIONAL account of the seller's own), and the warehouse's rate. The return warehouse has a rack of its own.
+  // active account of the seller's own), and the warehouse's rate. The return warehouse has a rack of its own.
   const shipRack = (await ok(page, "inventory.v1.RackService/RackCreate", { teamId: state.shipWarehouse, code: `ret-s-${SUFFIX}` }))
     .rack.id;
   state.returnRack = (
@@ -155,11 +155,6 @@ test("setup: a seller returning to its own return warehouse, an order of 4 shipp
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account,
-    operational: true,
-  });
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId: state.seller,
     warehouseId: state.shipWarehouse,

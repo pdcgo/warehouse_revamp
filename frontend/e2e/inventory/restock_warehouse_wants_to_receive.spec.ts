@@ -77,11 +77,6 @@ test.describe("warehouse:all wants to receive a restock", () => {
       openingBalance: 10_000_000,
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     });
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.team,
-      accountId: account.account.id,
-      operational: true,
-    });
 
     const category = await api(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E Arr Cat ${SUFFIX}` });
     const sku = `ARR${SUFFIX}`;

@@ -6,6 +6,7 @@ import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { PHONE_VIEWPORTS } from "../../../features/warehouseTransfer/storyPhone";
 import { PickQueuePage } from "../index";
 import { AtAll, WAREHOUSE, rowOf, setUp, tick, tr } from "./pickStationKit";
+import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 
 // PAKSA DIKEMAS IN UBAH LANGKAH (backlog #182 — a-warehouse-may-force-an-order-to-picked-without-scanning: "*Ubah
 // Langkah* for many ticked orders at once"; the-pick-station-prototype-is-accepted: "the station, the row popup and
@@ -100,5 +101,14 @@ export const AMixForcesTheDikemasOnly: Story = {
     await expect(statusChangeScenario.calls[0]).toEqual(
       expect.objectContaining({ teamId: WAREHOUSE, orderIds: [CONFIRMED_A], to: OrderStatus.PACKED, forced: true }),
     );
+  },
+};
+
+/** CHANGE STEP › FORCE'S CONFIRM GIVES THE FOCUS BACK TO *CHANGE STEP* — every time (#246): its menu lets go as it closes. */
+export const ForceGivesTheFocusBack: Story = {
+  name: "Force's confirm gives the focus back to Change Step",
+  play: async ({ canvasElement }) => {
+    await tick(canvasElement, CONFIRMED_A);
+    await menuDialogGivesTheFocusBack(within(canvasElement).getByTestId("pick-queue-bulk-move"), "pick-queue-bulk-force");
   },
 };

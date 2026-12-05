@@ -14,7 +14,9 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
-// The 53 specs of the 2026-11-13 full run, and the batches e2e_batches.sh made of them (its summary.txt).
+// The 53 specs of the 2026-11-13 full run, and the batches e2e_batches.sh made of them (its summary.txt) — but for
+// orders.spec.ts, which ran alone there and, split since into specs that seed their own ground, now rides its
+// name-order batch (#265).
 var specsOf20261113 = strings.Fields(`auth.spec.ts bundles.spec.ts expenses.spec.ts finance_metrics.spec.ts
 financial_accounts.spec.ts found_requests.spec.ts inventory.spec.ts language.spec.ts liability.spec.ts
 opname_sessions.spec.ts order_drafts.spec.ts orders.spec.ts products.spec.ts profile.spec.ts racks.spec.ts
@@ -30,8 +32,7 @@ transfers.spec.ts users.spec.ts warehouses.spec.ts writes_need_a_shop_grant.spec
 func TestPlanBatchesMatchesTheScript(t *testing.T) {
 	want := []string{
 		"auth.spec.ts bundles.spec.ts expenses.spec.ts finance_metrics.spec.ts financial_accounts.spec.ts found_requests.spec.ts",
-		"inventory.spec.ts language.spec.ts liability.spec.ts opname_sessions.spec.ts order_drafts.spec.ts",
-		"orders.spec.ts",
+		"inventory.spec.ts language.spec.ts liability.spec.ts opname_sessions.spec.ts order_drafts.spec.ts orders.spec.ts",
 		"products.spec.ts profile.spec.ts racks.spec.ts",
 		"restock.spec.ts",
 		"settlement_imports.spec.ts shipment_channels.spec.ts shops.spec.ts statement.spec.ts stock_count_cancel.spec.ts supplier_channels.spec.ts",
@@ -209,15 +210,15 @@ func TestSmokeBatches(t *testing.T) {
 		t.Fatalf("batches %+v", got)
 	}
 
-	// …and orders.spec.ts always runs alone (name order puts it between them).
+	// …and so does orders.spec.ts: no spec runs alone since it was split (#265).
 	got = smokeBatches(flows, nil)
-	if len(got) != 3 || strings.Join(got[1].Specs, " ") != "orders.spec.ts" || got[2].Grep == "" {
+	if len(got) != 1 || strings.Join(got[0].Specs, " ") != "auth.spec.ts orders.spec.ts restock.spec.ts" || got[0].Grep == "" {
 		t.Fatalf("batches %+v", got)
 	}
 
 	// The whole of restock.spec.ts runs alone, ungrepped; a whole spec beside a smoke entry is grepped whole.
 	got = smokeBatches(flows, map[string]bool{"restock.spec.ts": true, "users.spec.ts": true})
-	if len(got) != 4 {
+	if len(got) != 3 {
 		t.Fatalf("batches %+v", got)
 	}
 
@@ -230,6 +231,12 @@ func TestSmokeBatches(t *testing.T) {
 				t.Errorf("whole restock.spec.ts grepped: %s", b.Grep)
 			}
 		case "users.spec.ts", "auth.spec.ts":
+		case "auth.spec.ts orders.spec.ts":
+			re := regexp.MustCompile(b.Grep)
+			if !re.MatchString("chromium orders.spec.ts z") || !re.MatchString("chromium auth.spec.ts x") ||
+				re.MatchString("chromium orders.spec.ts other") {
+				t.Errorf("grep %s", b.Grep)
+			}
 		case "auth.spec.ts users.spec.ts":
 			re := regexp.MustCompile(b.Grep)
 			if !re.MatchString("chromium users.spec.ts any title") || !re.MatchString("chromium auth.spec.ts x") ||
@@ -464,7 +471,7 @@ func TestPlanFull(t *testing.T) {
 	}
 
 	if plan.Partial || strings.Join(plan.GoArgv, " ") != "go test -count=1 ./..." || plan.Batches != nil ||
-		plan.Workers == nil || len(plan.Workers.Workers) != 1 || len(plan.Workers.Workers[0].Batches) != 4 ||
+		plan.Workers == nil || len(plan.Workers.Workers) != 1 || len(plan.Workers.Workers[0].Batches) != 3 ||
 		plan.CopyDir != filepath.Join(filepath.Dir(root), ".san_frozen", filepath.Base(root)+"-20261113-180000") {
 		t.Fatalf("plan %+v", plan)
 	}
@@ -478,7 +485,7 @@ func TestPlanFull(t *testing.T) {
 
 	plan.print(&out, fp, nil)
 
-	for _, want := range []string{"b1  auth.spec.ts", "b2  orders.spec.ts", "b3  restock.spec.ts", "b4  users.spec.ts",
+	for _, want := range []string{"b1  auth.spec.ts", "orders.spec.ts", "b2  restock.spec.ts", "b3  users.spec.ts",
 		"last_green.json moves only when", "vitest.mjs run --project=storybook", "hard-linked"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the plan lacks %q:\n%s", want, out.String())

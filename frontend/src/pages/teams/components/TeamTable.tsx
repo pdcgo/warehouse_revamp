@@ -24,6 +24,7 @@ import { ConfirmDialog } from "../../../components/feedback/ConfirmDialog";
 import { RefreshOverlay } from "../../../components/feedback/RefreshOverlay";
 import { TeamItem } from "../../../components/entity/TeamItem";
 import { toaster } from "../../../components/feedback/Toaster";
+import { ClosingMenuLetsGoOfTheFocus } from "../../../components/chrome/RowMenu";
 import { isGlobalAdmin } from "../../../lib/roles";
 import { EditTeamDialog } from "../../../features/teams/EditTeamDialog";
 import { TeamInfoDialog } from "./TeamInfoDialog";
@@ -140,71 +141,76 @@ export function TeamTable({
                     <Table.Cell>{team.teamCode}</Table.Cell>
 
                     <Table.Cell textAlign="end">
-                      <Menu.Root>
-                        <Menu.Trigger asChild>
-                          <IconButton
-                            size="xs"
-                            variant="ghost"
-                            aria-label="Actions"
-                            data-testid={`row-actions-team-${team.teamCode}`}
-                          >
-                            <Icon as={MoreHorizontal} boxSize="4" />
-                          </IconButton>
-                        </Menu.Trigger>
-
-                        <Portal>
-                          <Menu.Positioner>
-                            <Menu.Content>
-                              <Menu.Item
-                                value="detail"
-                                data-testid={`detail-team-${team.teamCode}`}
-                                onClick={() => navigate(`/teams/${team.id}`)}
+                      {/* Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246). */}
+                      <ClosingMenuLetsGoOfTheFocus>
+                        {(letGo) => (
+                          <Menu.Root onOpenChange={letGo.onOpenChange}>
+                            <Menu.Trigger asChild>
+                              <IconButton
+                                size="xs"
+                                variant="ghost"
+                                aria-label="Actions"
+                                data-testid={`row-actions-team-${team.teamCode}`}
                               >
-                                <Icon as={Eye} boxSize="4" />
-                                {t("teams.detailsAction")}
-                              </Menu.Item>
+                                <Icon as={MoreHorizontal} boxSize="4" />
+                              </IconButton>
+                            </Menu.Trigger>
 
-                              <Menu.Item
-                                value="info"
-                                data-testid={`info-team-${team.teamCode}`}
-                                onClick={() => setDialog({ kind: "info", team })}
-                              >
-                                <Icon as={Phone} boxSize="4" />
-                                {t("teams.contactInfo")}
-                              </Menu.Item>
-
-                              {admin && (
-                                <>
+                            <Portal>
+                              <Menu.Positioner>
+                                <Menu.Content ref={letGo.contentRef}>
                                   <Menu.Item
-                                    value="edit"
-                                    data-testid={`edit-team-${team.teamCode}`}
-                                    onClick={() =>
-                                      editAsPage
-                                        ? navigate(`/teams/${team.id}/edit`)
-                                        : setDialog({ kind: "edit", team })
-                                    }
+                                    value="detail"
+                                    data-testid={`detail-team-${team.teamCode}`}
+                                    onClick={() => navigate(`/teams/${team.id}`)}
                                   >
-                                    <Icon as={Pencil} boxSize="4" />
-                                    {t("teams.edit")}
+                                    <Icon as={Eye} boxSize="4" />
+                                    {t("teams.detailsAction")}
                                   </Menu.Item>
 
-                                  {!isRoot && (
-                                    <Menu.Item
-                                      value="delete"
-                                      color="fg.error"
-                                      data-testid={`delete-team-${team.teamCode}`}
-                                      onClick={() => setDialog({ kind: "delete", team })}
-                                    >
-                                      <Icon as={Trash2} boxSize="4" />
-                                      {t("teams.delete")}
-                                    </Menu.Item>
+                                  <Menu.Item
+                                    value="info"
+                                    data-testid={`info-team-${team.teamCode}`}
+                                    onClick={() => setDialog({ kind: "info", team })}
+                                  >
+                                    <Icon as={Phone} boxSize="4" />
+                                    {t("teams.contactInfo")}
+                                  </Menu.Item>
+
+                                  {admin && (
+                                    <>
+                                      <Menu.Item
+                                        value="edit"
+                                        data-testid={`edit-team-${team.teamCode}`}
+                                        onClick={() =>
+                                          editAsPage
+                                            ? navigate(`/teams/${team.id}/edit`)
+                                            : setDialog({ kind: "edit", team })
+                                        }
+                                      >
+                                        <Icon as={Pencil} boxSize="4" />
+                                        {t("teams.edit")}
+                                      </Menu.Item>
+
+                                      {!isRoot && (
+                                        <Menu.Item
+                                          value="delete"
+                                          color="fg.error"
+                                          data-testid={`delete-team-${team.teamCode}`}
+                                          onClick={() => setDialog({ kind: "delete", team })}
+                                        >
+                                          <Icon as={Trash2} boxSize="4" />
+                                          {t("teams.delete")}
+                                        </Menu.Item>
+                                      )}
+                                    </>
                                   )}
-                                </>
-                              )}
-                            </Menu.Content>
-                          </Menu.Positioner>
-                        </Portal>
-                      </Menu.Root>
+                                </Menu.Content>
+                              </Menu.Positioner>
+                            </Portal>
+                          </Menu.Root>
+                        )}
+                      </ClosingMenuLetsGoOfTheFocus>
                     </Table.Cell>
                   </Table.Row>
                 );

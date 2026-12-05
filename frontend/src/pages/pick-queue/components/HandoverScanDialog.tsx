@@ -78,6 +78,7 @@ export function HandoverScanDialog({
   const [submitting, setSubmitting] = useState(false);
   // The codes whose lookup is still on its way — a gun firing twice at one label must not hand it over twice.
   const asking = useRef(new Set<string>());
+  const manualRef = useRef<HTMLInputElement>(null);
 
   const ready = entries.filter((entry) => entry.state === "ready");
   // PER KURIR (the-print-page-and-the-courier-count-prototype-is-accepted): the good parcels — ready, or handed over —
@@ -190,7 +191,8 @@ export function HandoverScanDialog({
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => !e.open && close()} size="lg">
+    // The manual field takes the focus from the dialog — so the dialog first records where it was opened from (#246).
+    <Dialog.Root open={open} onOpenChange={(e) => !e.open && close()} size="lg" initialFocusEl={() => manualRef.current}>
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
@@ -212,6 +214,7 @@ export function HandoverScanDialog({
                     testId="handover-scan"
                     label={t("warehouseOrders.scan.manual")}
                     placeholder={t("warehouseOrders.scan.manualPlaceholder")}
+                    inputRef={manualRef}
                   />
                 </Field.Root>
                 {/* Only while nothing is scanned — once the list has a row, the list is the screen (owner: *"hilangkan kalau

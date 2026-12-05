@@ -79,7 +79,7 @@ import type { WarehouseTab } from "./tabs";
 import { WAREHOUSE_TABS } from "./tabs";
 import { useStepMove } from "./useStepMove";
 import { orderRowActs } from "./components/RowActions";
-import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import { RowMenu, RowMenuButton, RowMenuDots, useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 import { StepBackDialog } from "./components/StepBackDialog";
 import { MoveConfirm } from "./components/MoveConfirm";
 import type { MoveAsk } from "./components/MoveConfirm";
@@ -1256,6 +1256,8 @@ function BulkBar({
 }) {
   const { t } = useTranslation();
   const wide = useBreakpointValue({ base: false, xl: true }) ?? false;
+  // Closing, the Change Step menu lets go of the focus — a confirm an item opens gives it back to the button (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
   const ticked = count > 0;
 
   // WHAT IS PICKED — the instruction's title, or the count of the list's total.
@@ -1290,7 +1292,7 @@ function BulkBar({
   const body = ticked ? (
     <Flex align="center" gap="2" wrap="wrap">
       {mayWrite && movable > 0 && (
-        <Menu.Root>
+        <Menu.Root onOpenChange={letGo.onOpenChange}>
           <Menu.Trigger asChild>
             <Button colorPalette="brand" data-testid="pick-queue-bulk-move">
               <Icon as={ArrowRight} boxSize="4" />
@@ -1300,7 +1302,7 @@ function BulkBar({
           </Menu.Trigger>
           <Portal>
             <Menu.Positioner>
-              <Menu.Content>
+              <Menu.Content ref={letGo.contentRef}>
                 {pickable > 0 && (
                   <Menu.Item value="force" data-testid="pick-queue-bulk-force" onClick={onForce}>
                     <Icon as={Zap} boxSize="4" />

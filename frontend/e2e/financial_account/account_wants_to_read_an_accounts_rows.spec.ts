@@ -4,37 +4,41 @@ import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { SUFFIX, api, login } from "../shared/restock_helpers";
 
-// selling:owner wants to read an account's rows — the e2e given 41 of docs/acceptances/financial_account/account.md,
-// section *account*, as selling:owner (the decision e2e-tests-one-role), signed in to a selling team of its own and
-// opening the account from its row on the Akun list (/financial-accounts → /financial-accounts/<id>).
+// selling:owner wants to read an account's rows — the e2e given 43 of docs/acceptances/financial_account/account.md,
+// section *account detail*, as selling:owner (the decision e2e-tests-one-role), signed in to a selling team of its
+// own. The WHEN, open menu Accounts ▸ Accounts · action: open Account 1 — the side menu's Accounts group, then its
+// Accounts item (never the address typed in), then Account 1's name on its row of the Akun list
+// (/financial-accounts → /financial-accounts/<id>).
 //
-//   41 (Account 1 opening Rp 500.000 · expense Rp 100.000 · withdrawal Rp 1.000.000) — when *open account*
-//      then: each row with its type, amount and balance after: Rp 500.000, Rp 400.000, Rp 1.400.000 — the statement
-//            (account-log-table) holds exactly those three rows, newest first (the-log-says-balance-after):
-//            Withdrawal +Rp 1.000.000 → Rp 1.400.000 · Expense −Rp 100.000 → Rp 400.000 · Opening balance
-//            +Rp 500.000 → Rp 500.000; the page's balance reads Rp 1.400.000
+//   43 (Account 1 opening Rp 500.000 · expense Rp 100.000 · withdrawal Rp 1.000.000)
+//      then: each row with its type, amount and balance after — the statement (account-log-table) holds exactly
+//            the three rows, newest first (the-log-says-balance-after): Withdrawal +Rp 1.000.000 → Rp 1.400.000 ·
+//            Expense −Rp 100.000 → Rp 400.000 · Opening balance +Rp 500.000 → Rp 500.000; the page's balance reads
+//            Rp 1.400.000
 //
-// Removed, proven cheaper (FA = backend/services/financial_account_service/financial_account_v1/
+// The section's other ids (FA = backend/services/financial_account_service/financial_account_v1/
 // account_acceptance_test.go, FD = frontend/src/pages/financial-account-detail/stories/):
-//   - the other roles' tests of 41 → FA TestAccountAcceptance_41_LogListRowsWithBalanceAfter
-//   - filter account rows (… type: expense), doc 42 (unittest; a filter has no e2e) → FA
-//     TestAccountAcceptance_42_LogListFilterExpense
-//   - transfer by hand · withdrawal from import settlement, doc 43 (frontend) → FD RowOrigin.stories.tsx ›
-//     "account 43 · transfer by hand, withdrawal automatic"
-//   - transfer created today · money moved yesterday, doc 44 (frontend) → FD RowOrigin.stories.tsx ›
-//     "account 44 · dated yesterday, recorded today"
+//   - 44 (the same rows, selling:all), unittest → FA TestAccountAcceptance_41_LogListRowsWithBalanceAfter
+//   - 45 (filter type: expense — a filter has no e2e), unittest → FA TestAccountAcceptance_42_LogListFilterExpense
+//   - 46 checked cheaper (frontend, FD RowOrigin.stories.tsx "account 43 · transfer by hand, withdrawal automatic")
+//   - 47 (the transfer row names its maker), unittest → FA TestAccountAcceptance_43_LogListTransferNamesItsMaker
+//   - 48 checked cheaper (frontend, FD RowOrigin.stories.tsx "account 44 · dated yesterday, recorded today")
+//   - 49 (moved yesterday, recorded today), unittest → FA TestAccountAcceptance_44_LogListMovedYesterdayRecordedToday
 //
 // Account 1 = this test's "E2E BCA Baris S <SUFFIX>" (bank BCA).
 //
 // The ground (root, once): a selling team, its owner, and Account 1's rows through their real doors, each landed
 // before the next is sent: the opening from FinancialAccountCreate, the expense from ExpenseCreate paid from the
-// account (made operational first — an-expense-must-name-the-account-that-paid), the withdrawal from settlement's
+// account (any active one pays — an-expense-must-name-the-account-that-paid), the withdrawal from settlement's
 // withdrawal row for a shop (Melati) that names the account (FinancialAccountShopSet), pushed to the listener's route
 // as Pub/Sub would deliver it.
 
 const PASSWORD = "e2e-acct-rows-pass-1";
 // The given's one role (e2e-tests-one-role).
 const OWNER = { given: "selling:owner", role: "ROLE_SELLING_OWNER", key: "sown" };
+
+// The case's text, verbatim from account.md with the tags removed — the marking script finds the test by it.
+const C43 = "Account 1 opening Rp 500.000 · expense Rp 100.000 · withdrawal Rp 1.000.000";
 
 const OPENING = 500_000;
 const EXPENSE = 100_000;
@@ -154,12 +158,7 @@ test.beforeAll(async ({ browser }) => {
   ground.bca = bca;
   await rowsLanded(page, teamId, bca, 1);
 
-  // The expense: Rp 100.000 out of BCA.
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId,
-    accountId: bca,
-    operational: true,
-  });
+  // The expense: Rp 100.000 out of BCA (any active account pays).
   await api(page, "expense.v1.ExpenseService/ExpenseCreate", {
     teamId,
     kind: "EXPENSE_KIND_PAYROLL",
@@ -201,6 +200,24 @@ test.beforeAll(async ({ browser }) => {
   await page.close();
 });
 
+// The WHEN's way in, open menu Accounts ▸ Accounts: the sidebar's Accounts group, then its Accounts item (the group's
+// children stay mounted while it is shut, hidden — open it first). Never the address typed in.
+async function openMenuAccounts(page: Page) {
+  await page.goto("/");
+  await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
+
+  const group = page.getByTestId("nav-group-toggle-nav.financialAccounts");
+  await expect(group).toContainText("Accounts");
+  const item = page.getByTestId("nav-group-nav.financialAccounts").locator('a[href="/financial-accounts"]');
+  await expect(item).toHaveCount(1);
+  if (!(await item.isVisible())) await group.click();
+  await expect(item).toHaveText("Accounts");
+  await item.click();
+
+  await expect(page).toHaveURL(/\/financial-accounts$/);
+  await expect(page.getByTestId("financial-accounts-page")).toBeVisible();
+}
+
 // The statement's rows, as the desktop table draws them: Date · Type · Description · Change · Balance.
 const logRows = (page: Page) => page.getByTestId("account-log-table").locator('[data-testid^="account-log-row-"]');
 
@@ -211,27 +228,29 @@ const EXPECTED: [string, string, string][] = [
   ["Opening balance", `+${rp(OPENING)}`, rp(OPENING)],
 ];
 
-test.describe("selling:owner wants to read an account's rows (Account 1 opening Rp 500.000 · expense Rp 100.000 · withdrawal Rp 1.000.000)", () => {
-  test("selling:owner open account (Account 1 opening Rp 500.000 · expense Rp 100.000 · withdrawal Rp 1.000.000)", async ({ page }) => {
+test.describe(`selling:owner wants to read an account's rows (${C43})`, () => {
+  test(`selling:owner open menu Accounts ▸ Accounts (${C43})`, async ({ page }) => {
     const bca = ground.bca;
 
     // The owner signs in and works in the team (the active team is per tab, in sessionStorage).
     await login(page, USERNAME, PASSWORD);
     await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), ground.team);
-    await page.goto("/financial-accounts");
-    await expect(page.getByTestId("financial-accounts-page")).toBeVisible();
-    await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
+
+    // The WHEN, open menu Accounts ▸ Accounts: the side menu to the Akun list.
+    await openMenuAccounts(page);
 
     // The given on the list: bank BCA at Rp 1.400.000.
-    await expect(page.getByTestId(`account-row-${bca}`)).toContainText(BCA_NAME);
+    const row = page.getByTestId(`account-row-${bca}`);
+    await expect(row).toContainText(BCA_NAME);
     await expect(page.getByTestId(`account-balance-${bca}`)).toHaveText(rp(OPENING - EXPENSE + WITHDRAWAL));
 
-    // The WHEN: open the account from its row.
-    await page.getByTestId(`account-row-${bca}`).click();
+    // The action, open Account 1: its name in the first cell of its row, to its page.
+    await row.locator("td").first().getByText(BCA_NAME, { exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/financial-accounts/${bca}$`));
+    await expect(page.getByTestId("financial-account-page")).toBeVisible();
     await expect(page.getByTestId("account-name-heading")).toHaveText(BCA_NAME);
 
-    await test.step("then: each row with its type, amount and balance after: Rp 500.000, Rp 400.000, Rp 1.400.000", async () => {
+    await test.step("then: each row with its type, amount and balance after: opening +Rp 500.000, balance after Rp 500.000 expense −Rp 100.000, balance after Rp 400.000 withdrawal +Rp 1.000.000, balance after Rp 1.400.000", async () => {
       await expect(page.getByTestId("account-detail-balance")).toHaveText(rp(OPENING - EXPENSE + WITHDRAWAL));
       await expect(logRows(page)).toHaveCount(EXPECTED.length);
       for (const [i, [type, change, balance]] of EXPECTED.entries()) {

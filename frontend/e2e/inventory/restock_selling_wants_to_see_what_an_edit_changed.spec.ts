@@ -82,11 +82,6 @@ async function trailGround(page: Page, tag: string) {
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     });
     const id = String(created.account.id);
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: seller,
-      accountId: id,
-      operational: true,
-    });
     return id;
   };
   const a1Name = `E2E Trail Kas ${tag} ${SUFFIX}`;

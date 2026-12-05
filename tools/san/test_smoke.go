@@ -178,8 +178,8 @@ func withEstimatedCaps(batches []level2Batch, whole map[string]bool, times map[s
 }
 
 // smokeBatches puts the smoke set (and any whole specs) into batches, each limited to its entries by
-// --grep. orders.spec.ts always runs alone (it counts every order root can see); the restock family
-// (restock.spec.ts and its split restock_*.spec.ts) together on its own only when its specs run whole — the
+// --grep. The restock family (restock.spec.ts and its split restock_*.spec.ts) runs together on its own only when its
+// specs run whole — the
 // smoke set's one restock test is short, and every extra batch costs a server start and a database reset.
 func smokeBatches(flows []smokeFlow, whole map[string]bool) []level2Batch {
 	greps := map[string][]string{}
@@ -205,10 +205,9 @@ func smokeBatches(flows []smokeFlow, whole map[string]bool) []level2Batch {
 
 	var out []level2Batch
 
-	alone := map[string]bool{"orders.spec.ts": true}
 	wholeRestock := func(s string) bool { return restockFamily(s) && whole[s] }
 
-	for _, batch := range planBatchesWith(specs, batchSize, alone, wholeRestock) {
+	for _, batch := range planBatchesWith(specs, batchSize, wholeRestock) {
 		b := level2Batch{Specs: batch}
 
 		var alts []string
@@ -543,6 +542,8 @@ func runSummary(r *RunRecord) string {
 				name += " (re-runs " + bt.RerunOf + ")"
 			} else if len(bt.LoadFailed) > 0 {
 				name += " (failed to load — re-run)"
+			} else if bt.NoTests != "" {
+				name += " (stopped before any test — re-run once, whole)"
 			}
 
 			fmt.Fprintf(&b, "| %s | %s | %ds | %s | %s |\n", name, exit, bt.Secs, bt.Counts, strings.Join(bt.Specs, " "))
@@ -579,7 +580,8 @@ func runSummary(r *RunRecord) string {
 	}
 
 	if len(r.Reruns) > 0 {
-		b.WriteString("\n## Re-run once — a file that failed to load (a-file-that-fails-to-load-is-re-run-once)\n\n")
+		b.WriteString("\n## Re-run once — a file that failed to load, or a batch that stopped before any test " +
+			"(a-file-that-fails-to-load-is-re-run-once)\n\n")
 		b.WriteString(rerunTable(r.Reruns, false))
 	}
 

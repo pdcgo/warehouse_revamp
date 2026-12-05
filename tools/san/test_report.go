@@ -61,7 +61,10 @@ type RunRecord struct {
 	SlicesSincePrev    []string     `json:"slices_since_previous,omitempty"`
 	CopyDir            string       `json:"copy_dir,omitempty"`
 	Workers            []*e2eWorker `json:"workers,omitempty"` // a parallel e2e's workers: database, ports, project
-	Stopped            string       `json:"stopped,omitempty"` // why the run stopped early
+	// Headed says the e2e showed its browsers on the screen (development.yaml headless: false, SAN_E2E_HEADED): beside
+	// many workers a spec runs slower so (measuredSlowdowns), and the plan divides its times by that figure (#271).
+	Headed  bool   `json:"headed,omitempty"`
+	Stopped string `json:"stopped,omitempty"` // why the run stopped early
 	// Reruns are the files re-run once inside this run because they failed to LOAD
 	// (a-file-that-fails-to-load-is-re-run-once): which, why, and how each went.
 	Reruns []*Rerun `json:"reruns,omitempty"`
@@ -121,6 +124,9 @@ type BatchResult struct {
 	RerunOf string `json:"rerun_of,omitempty"`
 	// LoadFailed are the specs that failed to LOAD, stopping the batch before any test; set when it was re-run.
 	LoadFailed []FileFailure `json:"load_failed,omitempty"`
+	// NoTests is the first error line of a batch that exited non-zero before any test on an error naming no spec of it
+	// (#269 — its global setup read empty from Playwright's transform cache); set when it was re-run whole, once.
+	NoTests string `json:"no_tests,omitempty"`
 
 	specs map[string]*SpecResult // this batch's per-spec totals, merged into E2EResult.Specs
 }
@@ -199,14 +205,15 @@ func (e *E2EResult) total() Counts {
 	return c
 }
 
-// green says whether every batch passed — a batch that failed only to LOAD counting by its fresh re-run batches.
+// green says whether every batch passed — a batch that failed only to LOAD, or stopped before any test, counting by its
+// fresh re-run batches.
 func (e *E2EResult) green() bool {
 	if e == nil || len(e.Batches) == 0 {
 		return false
 	}
 
 	for _, b := range e.Batches {
-		if b.RerunOf == "" && len(b.LoadFailed) > 0 {
+		if b.RerunOf == "" && (len(b.LoadFailed) > 0 || b.NoTests != "") {
 			if !e.rerunCovers(b) {
 				return false
 			}
@@ -477,15 +484,24 @@ func runLine(r *RunRecord) string {
 	}
 
 	if len(r.Reruns) > 0 {
-		green := 0
+		green, noTests := 0, 0
 
 		for _, x := range r.Reruns {
 			if x.Green {
 				green++
 			}
+
+			if x.Kind == "no-tests" {
+				noTests++
+			}
 		}
 
-		parts = append(parts, fmt.Sprintf("re-run after a load failure %d/%d green", green, len(r.Reruns)))
+		what := "re-run after a load failure"
+		if noTests > 0 {
+			what = "re-run once (a load failure, or a batch that stopped before any test)"
+		}
+
+		parts = append(parts, fmt.Sprintf("%s %d/%d green", what, green, len(r.Reruns)))
 	}
 
 	dir := "runs"

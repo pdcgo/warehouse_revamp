@@ -165,11 +165,6 @@ test("Setup: another selling team's product — three pictures, 5 in Gudang A, 3
       })
     ).account.id,
   );
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.owner,
-    accountId: account,
-    operational: true,
-  });
 
   // A restock of `count` for `total`, accepted onto a rack of the warehouse.
   const receive = async (warehouse: string, count: number, total: number) => {

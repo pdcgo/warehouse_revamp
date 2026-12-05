@@ -94,11 +94,7 @@ export async function sellingGround(page: Page, tag: string, stock: number): Pro
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: g.team,
-    accountId: account,
-    operational: true,
-  });
+  // No mark needed: an active account pays (any-active-account-pays, #247).
 
   g.productId = String(
     (

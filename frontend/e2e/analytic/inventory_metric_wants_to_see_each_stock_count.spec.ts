@@ -96,11 +96,6 @@ async function seed() {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.team,
-    accountId: ground.account,
-    operational: true,
-  });
 
   // GIVEN 1 — Product 1: 10 ordered at Rp 10.000 a unit; the door finds 9 in the box, 1 of them broken: 8 good on the rack.
   const name = `Sabun Stok 1 ${SUFFIX}`;

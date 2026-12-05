@@ -130,11 +130,6 @@ test("Setup: Dewi restocks 12 into A (10 good, 1 broken, 1 missing) and moves 4 
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account,
-    operational: true,
-  });
 
   // The restock: 12 ordered at Rp 120.000 — Rp 10.000 a unit, no freight. A's door: 11 in the box, 1 broken.
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {

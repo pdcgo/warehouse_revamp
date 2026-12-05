@@ -95,11 +95,6 @@ async function noteGround(browser: Browser, page: Page, tag: string) {
       })
     ).account.id,
   );
-  await api(root, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: seller,
-    accountId: account,
-    operational: true,
-  });
 
   // Sari signs in on the test's own page, in her selling team.
   await signIn(page, sariUsername, PASSWORD);

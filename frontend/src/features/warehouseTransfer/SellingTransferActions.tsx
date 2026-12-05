@@ -14,7 +14,7 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { toaster } from "../../components/feedback/Toaster";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
 import { FinancialAccountSelect } from "../../components/pickers/FinancialAccountSelect";
-import { RowMenu, RowMenuButton, RowMenuDots } from "../../components/chrome/RowMenu";
+import { RowMenu, RowMenuButton, RowMenuDots, useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
 
 // WHAT THE SELLING TEAM MAY DO TO ITS TRANSFER, BY STATUS — the one matrix both the selling list's row menu and the
@@ -90,6 +90,9 @@ function useSellingTransferActs(transfer: WarehouseTransfer, teamId: bigint) {
 export function SellingTransferActions({ transfer, teamId, variant }: SellingTransferActionsProps) {
   const { t } = useTranslation();
   const { actions, setDialog, dialogs } = useSellingTransferActs(transfer, teamId);
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+
   if (actions.length === 0) return null;
 
   const id = transfer.id.toString();
@@ -112,7 +115,7 @@ export function SellingTransferActions({ transfer, teamId, variant }: SellingTra
           ))}
         </HStack>
       ) : (
-        <Menu.Root>
+        <Menu.Root onOpenChange={letGo.onOpenChange}>
           <Menu.Trigger asChild>
             <IconButton
               size="xs"
@@ -125,7 +128,7 @@ export function SellingTransferActions({ transfer, teamId, variant }: SellingTra
           </Menu.Trigger>
           <Portal>
             <Menu.Positioner>
-              <Menu.Content>
+              <Menu.Content ref={letGo.contentRef}>
                 {actions.map((action) => (
                   <Menu.Item
                     key={action}

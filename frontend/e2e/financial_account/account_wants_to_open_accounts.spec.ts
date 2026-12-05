@@ -5,7 +5,7 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 import { API_URL } from "../env";
 
 // selling:owner wants to know where the money is — the e2e tests of docs/acceptances/financial_account/account.md,
-// section *accounts*: test ids 1, 3, 5, 10 and 12, each when *open menu Accounts ▸ Accounts* — the side menu's
+// section *account list*: test ids 1, 3, 5 and 10, each when *open menu Accounts ▸ Accounts* — the side menu's
 // Accounts group, then its Accounts item (never the address typed in). The section's other ids are `unittest`s on the
 // RPC, not here.
 //
@@ -26,42 +26,40 @@ import { API_URL } from "../env";
 //     then: bank, wallet and cash each with its own total — one card per type, asked of the server
 //           (FinancialAccountOverview TYPE_TOTAL), never summed from the rows: bank Rp 1.000.000 over 2 accounts
 //           (Account 2 stays at Rp 0), wallet Rp 200.000, cash Rp 50.000, and no Other card
-//   3 (Account 1 −Rp 50.000) — 50.000 taken out of it as capital (below zero is warned, never refused —
-//     below-zero-is-warned-never-refused)
-//     then: "below zero" on its row, saying to check it against the bank — the red figure and the line under it,
-//           ⚠ *Below zero · check it against the bank* (a-balance-below-zero-says-to-check-the-bank); Accounts 2–4,
-//           at Rp 0, have no such line
+//   3 (Account 1 −Rp 50.000 · Account 2 −Rp 70.000 · Account 3 above zero) — 50.000 and 70.000 moved out of
+//     Account 1 and Account 2 into Account 3 (below zero is warned, never refused — below-zero-is-warned-never-refused;
+//     the doc merged the old ids 3 and 12 into this one given, 2026-11-30)
+//     then: "below zero" on Account 1 's row, saying to check it against the bank — the red figure and the line under
+//           it, ⚠ *Below zero · check it against the bank* (a-balance-below-zero-says-to-check-the-bank); Account 3,
+//           above zero, and Account 4, at Rp 0, have no such line
+//     then: bank total says 2 below zero — the Bank accounts card's line *2 accounts · 2 below zero*, in red
+//           (the-accounts-page-has-no-banners), its total −Rp 120.000; the wallet's card, above zero, says none
 //   5 (Shop 1 names no account · Rp 300.000 withdrawn by Shop 1 · unknown account, created by system in withdrawal) —
 //     settlement's withdrawal row pushed to the listener's route as Pub/Sub would deliver it
 //     (a-shop-with-no-account-gets-an-unknown-one)
 //     then: it says the withdrawal came before its bank was named — on the row, the account shown by the shop's name
 //           with its Rp 300.000 and ⚠ *No account set yet* (the-unknown-row-warns-and-sets-from-the-menu); opened
 //           from that row, its page says *A withdrawal from Shop 1 arrived before anyone named its bank*
-//   10 (Account 1 operational · Shop 1 withdraws into it) — Account 1 marked operational
-//      (FinancialAccountOperationalSet — the API keeps it until #248), Shop 1 pointed at it (FinancialAccountShopSet)
+//   10 (Account 1 operational · Shop 1 withdraws into it) — Account 1 active (nothing marks an account since #247),
+//      Shop 1 pointed at it (FinancialAccountShopSet)
 //      then: operational and Shop 1 under linked to — Account 1's cell under the *Linked to* heading holds the
 //            *Operational* badge, then Shop 1's (AccountLinks, the-linked-column-shows-three-then-more), and nothing else
 //      ⚠ A CONFLICT since #247: docs/business/financial_account/context_decision.md#any-active-account-pays (owner,
 //      2026-12-04) dropped the operational mark, and the Operational badge with it. The then is its own test, a
 //      `test.fail(true, "conflict: any-active-account-pays — …")` dying in its `then:` step on the missing badge; what
 //      IS drawn — Shop 1 alone under Linked to — is the `regression: … (#247)` describe after it (same seat, read-only).
-//   12 (Account 1 below zero · Account 2 below zero · Account 3 above zero) — 50.000 and 70.000 moved out of
-//      Account 1 and Account 2 into Account 3
-//      then: bank total says 2 below zero — the Bank accounts card's line *2 accounts · 2 below zero*, in red
-//            (the-accounts-page-has-no-banners), its total −Rp 120.000; the wallet's card, above zero, says none
 
 const PASSWORD = "e2e-acct-open-pass-1";
 
 // The e2e tests of the section, by their id in account.md.
-const TESTS = [1, 3, 5, 10, 12] as const;
+const TESTS = [1, 3, 5, 10] as const;
 type Id = (typeof TESTS)[number];
 
 // The cases' texts, verbatim from account.md with the tags removed — the marking script finds the tests by them.
 const C1 = "Account 1 Rp 1.000.000 · Account 3 Rp 200.000 · Account 4 Rp 50.000";
-const C3 = "Account 1 −Rp 50.000";
+const C3 = "Account 1 −Rp 50.000 · Account 2 −Rp 70.000 · Account 3 above zero";
 const C5 = "Shop 1 names no account · Rp 300.000 withdrawn by Shop 1 · unknown account, created by system in withdrawal";
 const C10 = "Account 1 operational · Shop 1 withdraws into it";
-const C12 = "Account 1 below zero · Account 2 below zero · Account 3 above zero";
 
 // The seed (account.md, `## seed`).
 const TEAM = "Selling 1";
@@ -197,8 +195,6 @@ test.beforeAll(async ({ browser }) => {
   await capital(1, "Account 3", "IN", 200_000);
   await capital(1, "Account 4", "IN", 50_000);
 
-  // 3 — Account 1 at −Rp 50.000: 50.000 taken out of it as capital.
-  await capital(3, "Account 1", "OUT", 50_000);
 
   // 5 — Rp 300.000 withdrawn by Shop 1, which names no account.
   const pushed = await page.request.post(`${API_URL}/event/financial-account-withdrawal/push`, {
@@ -212,21 +208,17 @@ test.beforeAll(async ({ browser }) => {
     shopId: ground[10].shop["Shop 1"],
     accountId: ground[10].account["Account 1"],
   });
-  await accounts("FinancialAccountOperationalSet", {
-    teamId: ground[10].team,
-    accountId: ground[10].account["Account 1"],
-    operational: true,
-  });
 
-  // 12 — Account 1 and Account 2 below zero, Account 3 above it: 50.000 and 70.000 moved out of the two banks into it.
+  // 3 — Account 1 at −Rp 50.000 and Account 2 at −Rp 70.000, Account 3 above zero: 50.000 and 70.000 moved out of
+  // the two banks into it.
   for (const [from, amount] of [
     ["Account 1", 50_000],
     ["Account 2", 70_000],
   ] as const) {
     await accounts("FinancialAccountTransfer", {
-      teamId: ground[12].team,
-      fromAccountId: ground[12].account[from],
-      toAccountId: ground[12].account["Account 3"],
+      teamId: ground[3].team,
+      fromAccountId: ground[3].account[from],
+      toAccountId: ground[3].account["Account 3"],
       amount,
       occurredOn: today(),
       note: `E2E two below zero ${SUFFIX}`,
@@ -291,9 +283,10 @@ test.describe(`selling:owner wants to know where the money is (${C1})`, () => {
 test.describe(`selling:owner wants to know where the money is (${C3})`, () => {
   test(`selling:owner open menu Accounts ▸ Accounts (${C3})`, async ({ page }) => {
     await openMenuAccounts(page, 3);
+    const a = ground[3].account;
 
-    await test.step('then: "below zero" on its row, saying to check it against the bank', async () => {
-      const a = ground[3].account;
+    // A template literal, so the source holds the then's words with no escape (acceptance_coverage reads the source).
+    await test.step(`then: "below zero" on Account 1 's row, saying to check it against the bank`, async () => {
       const row = page.getByTestId(`account-row-${a["Account 1"]}`);
       await expect(row).toContainText("Account 1");
       const balance = row.getByTestId(`account-balance-${a["Account 1"]}`);
@@ -303,11 +296,30 @@ test.describe(`selling:owner wants to know where the money is (${C3})`, () => {
         "Below zero · check it against the bank",
       );
 
-      // The seed's other accounts beside it, at Rp 0: drawn, with no such line.
-      for (const name of ["Account 2", "Account 3", "Account 4"] as const) {
+      // Account 2, also below zero, says the same; Account 3 above zero and Account 4 at Rp 0 say nothing.
+      await expect.soft(page.getByTestId(`account-balance-${a["Account 2"]}-below-zero`)).toHaveText(
+        "Below zero · check it against the bank",
+      );
+      for (const name of ["Account 3", "Account 4"] as const) {
         await expect.soft(page.getByTestId(`account-row-${a[name]}`)).toContainText(name);
         await expect.soft(page.getByTestId(`account-balance-${a[name]}-below-zero`)).toHaveCount(0);
       }
+    });
+
+    await test.step("then: bank total says 2 below zero", async () => {
+      // The two the card counts: Account 1 and Account 2 below zero, Account 3 above it.
+      await expect(page.getByTestId(`account-balance-${a["Account 1"]}`)).toContainText(rp(-50_000));
+      await expect(page.getByTestId(`account-balance-${a["Account 2"]}`)).toContainText(rp(-70_000));
+      await expect(page.getByTestId(`account-balance-${a["Account 3"]}`)).toHaveText(rp(120_000));
+
+      const bank = page.getByTestId(`account-total-${TYPE.bank}`);
+      await expect(bank).toContainText("Bank accounts");
+      await expect(page.getByTestId(`account-total-${TYPE.bank}-below-zero`)).toContainText("2 below zero");
+      await expect.soft(bank).toContainText("2 accounts · 2 below zero");
+      await expect.soft(page.getByTestId(`account-total-${TYPE.bank}-value`)).toHaveText(rp(-120_000));
+      // The wallet's card, above zero, says none.
+      await expect.soft(page.getByTestId(`account-total-${TYPE.wallet}-value`)).toHaveText(rp(120_000));
+      await expect.soft(page.getByTestId(`account-total-${TYPE.wallet}-below-zero`)).toHaveCount(0);
     });
   });
 });
@@ -374,7 +386,7 @@ test.describe(`selling:owner wants to know where the money is (${C10})`, () => {
   });
 });
 
-// What #247 built on given 10's seat (any-active-account-pays): Account 1, still marked in the API (until #248), draws
+// What #247 built on given 10's seat (any-active-account-pays): Account 1, the shop's account, draws
 // no Operational badge — its Linked to cell holds Shop 1 and nothing else. No given's case in the titles.
 test.describe("regression: the Linked to column holds the shops alone (#247)", () => {
   test("regression: selling:owner opens Accounts ▸ Accounts — Account 1's Linked to cell (#247)", async ({ page }) => {
@@ -388,29 +400,6 @@ test.describe("regression: the Linked to column holds the shops alone (#247)", (
       await expect(cell.locator('[data-testid^="account-"]')).toHaveText(["Shop 1"]);
       await expect(page.getByTestId(`account-operational-${id}`)).toHaveCount(0);
       await expect(cell).not.toContainText("Operational");
-    });
-  });
-});
-
-test.describe(`selling:owner wants to know where the money is (${C12})`, () => {
-  test(`selling:owner open menu Accounts ▸ Accounts (${C12})`, async ({ page }) => {
-    await openMenuAccounts(page, 12);
-
-    await test.step("then: bank total says 2 below zero", async () => {
-      // The two the card counts: Account 1 and Account 2 below zero, Account 3 above it.
-      const a = ground[12].account;
-      await expect(page.getByTestId(`account-balance-${a["Account 1"]}`)).toContainText(rp(-50_000));
-      await expect(page.getByTestId(`account-balance-${a["Account 2"]}`)).toContainText(rp(-70_000));
-      await expect(page.getByTestId(`account-balance-${a["Account 3"]}`)).toHaveText(rp(120_000));
-
-      const bank = page.getByTestId(`account-total-${TYPE.bank}`);
-      await expect(bank).toContainText("Bank accounts");
-      await expect(page.getByTestId(`account-total-${TYPE.bank}-below-zero`)).toContainText("2 below zero");
-      await expect.soft(bank).toContainText("2 accounts · 2 below zero");
-      await expect.soft(page.getByTestId(`account-total-${TYPE.bank}-value`)).toHaveText(rp(-120_000));
-      // The wallet's card, above zero, says none.
-      await expect.soft(page.getByTestId(`account-total-${TYPE.wallet}-value`)).toHaveText(rp(120_000));
-      await expect.soft(page.getByTestId(`account-total-${TYPE.wallet}-below-zero`)).toHaveCount(0);
     });
   });
 });

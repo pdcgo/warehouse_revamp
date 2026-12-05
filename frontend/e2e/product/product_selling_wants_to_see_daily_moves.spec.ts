@@ -235,7 +235,7 @@ test("setup: a selling team of its own — 10 received at Gudang A, 4 at Gudang 
   state.product = String(product.id);
   state.code = String(product.productCode);
 
-  // A restock is paid from an OPERATIONAL account of the seller's own (a-restock-names-its-paying-account).
+  // A restock is paid from an active account of the seller's own (a-restock-names-its-paying-account, any-active-account-pays).
   const account = String(
     (
       await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
@@ -250,11 +250,6 @@ test("setup: a selling team of its own — 10 received at Gudang A, 4 at Gudang 
       })
     ).account.id,
   );
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account,
-    operational: true,
-  });
 
   // A restock of `count`, accepted onto a rack of the warehouse — that rack's id.
   const receive = async (warehouse: string, count: number) => {

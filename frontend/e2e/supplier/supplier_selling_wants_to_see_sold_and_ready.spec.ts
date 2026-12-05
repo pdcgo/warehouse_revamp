@@ -128,7 +128,7 @@ test("Supplier goods: a seller restocks 5 units from its supplier's store", asyn
   });
   state.store = store.channel.id;
 
-  // Restocks name an OPERATIONAL paying account (a-restock-names-its-paying-account), opened at the restock's price.
+  // Restocks name an ACTIVE paying account (a-restock-names-its-paying-account, any-active-account-pays), opened at the restock's price.
   const account = await rpc<{ account: { id: string } }>(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
     teamId: state.seller,
     type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
@@ -138,11 +138,6 @@ test("Supplier goods: a seller restocks 5 units from its supplier's store", asyn
     accountNumber: `E2E-SG-${SUFFIX}`,
     openingBalance: 5 * UNIT_COST,
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
-  });
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account.account.id,
-    operational: true,
   });
 
   // The line names the supplier AND its store, so the batch keeps both (a-batch-keeps-its-supplier).
@@ -424,11 +419,6 @@ test("Supplier goods: the warehouse chip narrows the Toko and Produk tabs — B'
     accountNumber: `E2E-SGB-${SUFFIX}`,
     openingBalance: 4 * UNIT_COST,
     openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
-  });
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account.account.id,
-    operational: true,
   });
 
   const restock = await rpc<{ request: { id: string; items: { id: string; count: string }[] } }>(

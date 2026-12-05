@@ -41,6 +41,7 @@ import {
   unitsOf,
 } from "./resolutions";
 import { useInboundParcelsById, useRecordResolution, useSettleRestock } from "./queries";
+import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 
 const MAX_NOTE = 200;
 
@@ -130,11 +131,14 @@ export function ResolutionSection({ request, teamId }: { request: RestockRequest
     }
   }
 
+  // Closing, the record menu lets go of the focus — a dialog an item opens gives it back to Record Resolution (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+
   return (
     <Stack gap="card" data-testid="resolution-section">
       {writable && (
         <Flex gap="2" wrap="wrap" justify={isMobile ? "stretch" : "flex-end"} data-testid="resolution-actions">
-          <Menu.Root>
+          <Menu.Root onOpenChange={letGo.onOpenChange}>
             <Menu.Trigger asChild>
               <Button size="xs" colorPalette="brand" flex={isMobile ? "1" : undefined} data-testid="resolution-record">
                 <Icon as={PackagePlus} boxSize="4" />
@@ -144,7 +148,7 @@ export function ResolutionSection({ request, teamId }: { request: RestockRequest
             </Menu.Trigger>
             <Portal>
               <Menu.Positioner>
-                <Menu.Content data-testid="resolution-record-menu">
+                <Menu.Content ref={letGo.contentRef} data-testid="resolution-record-menu">
                   {typesFor(lost).map((type) => {
                     const disabled = type === "RETURN" && !returnable;
                     return (

@@ -7,6 +7,7 @@ import { transferWire } from "../../../.storybook/warehouseTransferStub";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 import { WarehouseTransferWarehouseDetailPage } from "./index";
+import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 
 // ⚠ PROTOTYPE for implementation_analysis — the warehouse transfer decisions
 // (docs/business/inventory/warehouse_transfer_decision.md). One transfer as a WAREHOUSE reads it: Gudang Pusat (11) is
@@ -138,5 +139,15 @@ export const ReceiverAfterTheCount: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("transfer-line-6051-put-away")).toHaveTextContent("C-01-1 × 4"));
     await expect(canvas.getByTestId("transfer-detail-on-site")).toHaveTextContent("5.000");
+  },
+};
+
+/** ON A PHONE THE HEADER'S ⋯ › PROCESS GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the ⋯ menu lets go as it closes. */
+export const PhoneProcessGivesTheFocusBack: Story = {
+  name: "Phone — the header's ⋯ › Process gives the focus back to it",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const dots = await within(canvasElement).findByTestId("transfer-actions-601", {}, { timeout: 5000 });
+    await menuDialogGivesTheFocusBack(dots, "transfer-action-process-601");
   },
 };

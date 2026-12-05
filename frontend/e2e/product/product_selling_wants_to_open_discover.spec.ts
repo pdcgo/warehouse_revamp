@@ -124,7 +124,6 @@ test.beforeAll(async () => {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId: ground.x, accountId: account, operational: true });
   const supplier = String(
     (await asRoot("supplier.v1.SupplierService/SupplierCreate", { teamId: ground.x, name: `E2E DiscoverOpen Sup 01 ${SUFFIX}` })).supplier.id,
   );

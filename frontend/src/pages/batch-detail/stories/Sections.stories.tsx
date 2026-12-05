@@ -88,10 +88,32 @@ export const APagerThatFitsStepsAside: Story = {
   },
 };
 
-// A NAV CLICK JUMPS THERE AND LIGHTS IT (a-nav-jump-blinks-where-it-lands). Given the file's long wait: under a full run's
-// load the jump and the spy's next frame took past the default second, and the story read red.
+/**
+ * How far the page can still scroll past the place a jump puts Riwayat — its top at the header's height + 1rem
+ * (DetailSection's `scrollMarginTop`). Below zero, the page ends before Riwayat reaches the reading line.
+ */
+function roomPastRiwayat(canvasElement: HTMLElement): number {
+  const page = document.scrollingElement ?? document.documentElement;
+  const header = parseFloat(within(canvasElement).getByTestId("batch-detail-page").style.getPropertyValue("--detail-header-h"));
+  const riwayat = document.getElementById("batch-section-history")!.getBoundingClientRect().top + page.scrollTop;
+
+  return page.scrollHeight - page.clientHeight - (riwayat - header - 16);
+}
+
+// A NAV CLICK JUMPS THERE AND LIGHTS IT (a-nav-jump-blinks-where-it-lands).
+//
+// ⚠ ON A PAGE THAT CAN BRING RIWAYAT TO THE READING LINE. At the runner's 1200×900 the page ended 52 px short: the jump
+// stopped at the page's end, Riwayat stayed lit only for the spy's click lock (100 ms under reduced motion), and the
+// first scroll frame after it — late under a full run's load — lit Info, the last section, by the page-end rule
+// (useScrollSpy). 720 px tall, the jump lands Riwayat on the line and the spy's own reading agrees with the click.
 export const ANavClickLightsItsSection: Story = {
   name: "Nav click lights",
+  parameters: {
+    viewport: {
+      options: { desktop1200short: { name: "Desktop 1200×720", styles: { width: "1200px", height: "720px" }, type: "desktop" } },
+    },
+  },
+  globals: { viewport: { value: "desktop1200short" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
@@ -99,6 +121,8 @@ export const ANavClickLightsItsSection: Story = {
     // page; when the rows arrive the page grows, the scroll moves, and the spy rightly lights the section now under the line.
     await waitFor(() => expect(canvas.getByTestId("batch-detail-shelf-41")).toBeInTheDocument());
     await waitFor(() => expect(canvas.getAllByTestId(/^batch-detail-history-row-\d+$/)).toHaveLength(2));
+    // …and Riwayat measurable and reachable: the header measured (what the jump clears) and room to scroll it to the line.
+    await waitFor(() => expect(roomPastRiwayat(canvasElement)).toBeGreaterThan(0), { timeout: 4000 });
     await userEvent.click(canvas.getByTestId("section-nav-history"));
     await waitFor(
       () => expect(canvas.getByTestId("section-nav-history")).toHaveAttribute("aria-current", "location"),

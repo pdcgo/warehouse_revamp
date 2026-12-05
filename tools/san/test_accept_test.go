@@ -78,12 +78,14 @@ var searchRequest = acceptRequest{Stamp: acceptStamp, Named: []string{"frontend/
 	Reason: "the owner made this run the first green baseline (a-file-that-fails-to-load-is-re-run-once)"}
 
 func TestAcceptRunRefuses(t *testing.T) {
-	globalSetupFailed := func(rec *RunRecord, dir string) {
+	// #269: a batch that exited non-zero AFTER its tests ran (its global teardown threw) is red — only a batch that
+	// stopped before any test is re-run whole (TestAcceptRunReRunsABatchThatStoppedBeforeAnyTest).
+	teardownFailed := func(rec *RunRecord, dir string) {
 		rec.Stories = &PartResult{Passed: 2551, Log: "stories.log"}
 		rec.E2E.Batches = append(rec.E2E.Batches, &BatchResult{N: 2, Worker: "w1", Exit: 1,
 			Specs: []string{"a_ok.spec.ts", "b_broken.spec.ts"}, Log: filepath.Join(dir, "w1-b2.log")})
 
-		err := os.WriteFile(filepath.Join(dir, "w1-b2.json"), []byte(fixture(t, "pw_global_setup.json")), 0o644)
+		err := os.WriteFile(filepath.Join(dir, "w1-b2.json"), []byte(teardownFailedReport), 0o644)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -131,8 +133,8 @@ func TestAcceptRunRefuses(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, searchRequest, "29 never ran"},
-		{"an e2e batch red with no load error of its specs", globalSetupFailed, acceptRequest{Stamp: acceptStamp},
-			"no load error naming only its specs"},
+		{"an e2e batch red after its tests ran", teardownFailed, acceptRequest{Stamp: acceptStamp},
+			"no load error naming only its specs and tests that ran"},
 		{"no such run", nil, acceptRequest{Stamp: "20200101-000000"}, "no run 20200101-000000"},
 	}
 

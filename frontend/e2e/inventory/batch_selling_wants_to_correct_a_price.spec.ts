@@ -185,11 +185,6 @@ test.beforeAll(async ({ browser }) => {
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.seller,
-    accountId: account,
-    operational: true,
-  });
   await api(page, "selling.v1.TeamReturnConfigurationService/TeamReturnConfigurationSet", { teamId: ground.seller, warehouseId: ground.w });
   await api(page, "warehouse.v1.WarehouseFeeService/WarehouseFeeSet", { teamId: ground.w, feePercent: 1, minFee: 0 });
   const shop = String(

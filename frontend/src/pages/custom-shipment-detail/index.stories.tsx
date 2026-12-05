@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { customShipmentScenario, customShipmentWrites } from "../../../.storybook/customShipmentScenario";
 import { PHONE, SELLING_META, clearToasts, pickAccount, sellingAt, typeInto } from "../../features/customShipment/storyKit";
 import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
+import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 
 // ONE PARCEL AS ITS OWNER READS IT, Toko Melati (12), live through the stub transport (CustomShipmentDetail as the
 // owning team): the parcel, the goods with the sample's value, the team's acts in the header (CustomShipmentCostSet,
@@ -179,5 +180,19 @@ export const AnotherTeamsParcelIsNotFound: Story = {
   render: () => <At807 />,
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByTestId("custom-shipment-not-found")).toBeVisible(), { timeout: 4000 });
+  },
+};
+
+/**
+ * ON A PHONE THE HEADER'S ⋯ › UBAH ONGKIR GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the parcel page's own ⋯
+ * menu lets go of the focus as it closes (it had the list's fallback, `useFocusBackOnTheDots`, until #245 removed it).
+ */
+export const PhoneEditCostGivesTheFocusBack: Story = {
+  name: "Phone — the header's ⋯ › Ubah Ongkir gives the focus back to it",
+  globals: PHONE,
+  render: () => <At802 />,
+  play: async ({ canvasElement }) => {
+    const dots = await within(canvasElement).findByTestId("custom-shipment-actions-802", {}, { timeout: 5000 });
+    await menuDialogGivesTheFocusBack(dots, "custom-shipment-action-edit-cost-802");
   },
 };

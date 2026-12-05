@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Avatar, Button, FileUpload, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { Camera } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { documentClient, rpcError, userClient } from "../../../api/clients";
+import { rpcError, userClient } from "../../../api/clients";
 import { DocumentResourceType } from "../../../gen/warehouse/document/v1/document_pb";
+import { useDocumentUpload } from "../../../features/documents/useDocumentUpload";
 import { useTeam } from "../../../features/team/TeamContext";
 import { toaster } from "../../../components/feedback/Toaster";
 
@@ -27,6 +28,11 @@ export function ProfilePicture({ avatarUrl, name, onUpdated }: ProfilePicturePro
   const { t } = useTranslation();
   const { current } = useTeam();
   const [busy, setBusy] = useState(false);
+  // RequestUpload → PUT the bytes → ConfirmUpload — every document's one hook (#244), scoped to the current team.
+  const { upload: uploadDocument } = useDocumentUpload({
+    teamId: current?.teamId ?? 0n,
+    resourceType: DocumentResourceType.PROFILE_PICTURE,
+  });
 
   const noTeam = !current;
 
@@ -38,32 +44,12 @@ export function ProfilePicture({ avatarUrl, name, onUpdated }: ProfilePicturePro
     setBusy(true);
 
     try {
-      // 1. Ask the service where to put the bytes.
-      const req = await documentClient.requestUpload({
-        teamId: current.teamId,
-        resourceType: DocumentResourceType.PROFILE_PICTURE,
-        contentType: file.type,
-        sizeBytes: BigInt(file.size),
-        filename: file.name,
-      });
-
-      // 2. PUT the raw file straight to object storage, echoing the signed headers verbatim.
-      const res = await fetch(req.uploadUrl, {
-        method: req.method,
-        headers: req.headers,
-        body: file,
-      });
-
-      if (!res.ok) {
-        throw new Error(`Upload failed (${res.status} ${res.statusText})`);
-      }
-
-      // 3. Confirm — this is what promotes the pending upload into a real Document.
-      const conf = await documentClient.confirmUpload({ uploadToken: req.uploadToken });
+      // 1–3. Upload the file into document storage and confirm it.
+      const doc = await uploadDocument(file);
 
       // Prefer the compact thumbnail (that is the whole point of an avatar); fall back to the
       // full public URL if the server did not emit one.
-      const url = conf.document?.thumbnailUrl || conf.document?.publicUrl || "";
+      const url = doc.thumbnailUrl || doc.publicUrl;
 
       // 4. Point the profile at it.
       await userClient.updateProfile({ avatarUrl: url });

@@ -266,7 +266,7 @@ test.beforeAll(async () => {
   ground.supplierX = await supplier(`E2E Transfer Accept X ${SUFFIX}`);
   ground.supplierY = await supplier(`E2E Transfer Accept Y ${SUFFIX}`);
 
-  // The account that pays the restocks — operational (a restock is paid only from one).
+  // The account that pays the restocks — any active account pays (any-active-account-pays).
   ground.restockAccount = String(
     (
       await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
@@ -281,11 +281,6 @@ test.beforeAll(async () => {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.seller,
-    accountId: ground.restockAccount,
-    operational: true,
-  });
 
   const products: Record<string, Record<string, Product>> = {};
   for (const r of WAREHOUSE) {

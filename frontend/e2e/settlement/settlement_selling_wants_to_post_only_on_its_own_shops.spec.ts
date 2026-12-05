@@ -21,7 +21,7 @@ import { openShops } from "../shared/pickers";
 // override is in play and root's team, whose totals financial_accounts.spec checks, is never touched. Named to sort
 // after orders.spec.ts, statement_wants_to_read_day_by_day.spec.ts and settlement_selling_wants_to_rank_shops_in_the_report.spec.ts, as a spec posting money must.
 //
-//   team A   shop A1 (open) · shop A2 (closed in the setup) · one operational account · owner `e2easkaown<suffix>`
+//   team A   shop A1 (open) · shop A2 (closed in the setup) · one active account · owner `e2easkaown<suffix>`
 //   team B   shop B1 (open)                                                         · owner `e2easkbown<suffix>`
 
 const SUFFIX = Date.now().toString().slice(-6);
@@ -138,7 +138,7 @@ test("Setup: two selling teams, each with its shop and its own owner; team A's s
     role: "ROLE_SELLING_OWNER",
   });
 
-  // ⚠ Seeded BEFORE any expense screen opens: Paid from reads the operational accounts once, as reference data
+  // ⚠ Seeded BEFORE any expense screen opens: Paid from reads the active accounts once, as reference data
   // (expense_selling_wants_to_see_a_months_spending.spec.ts says why). One account, so the form picks it by itself.
   state.account = (
     await rpc<{ account: { id: string } }>(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
@@ -152,11 +152,6 @@ test("Setup: two selling teams, each with its shop and its own owner; team A's s
       openingOn: today(),
     })
   ).account.id;
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.teamA,
-    accountId: state.account,
-    operational: true,
-  });
 });
 
 test("Settlement: team A posting on team B's shop, or on a shop that never existed, is NotFound — nothing written", async ({

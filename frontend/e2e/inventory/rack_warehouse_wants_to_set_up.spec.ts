@@ -231,11 +231,6 @@ test.beforeAll(async ({ browser }) => {
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: seller,
-    accountId: account,
-    operational: true,
-  });
 
   // A warehouse of the given's own, a person of the role in it, and its racks by code → id.
   const warehouseFor = async (r: { given: string; role: string; key: Key }, prefix: string, label: string) => {

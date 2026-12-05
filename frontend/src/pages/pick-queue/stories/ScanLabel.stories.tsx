@@ -4,6 +4,7 @@ import { orders } from "../../../../.storybook/fixtures";
 import { asAdminTeam, labelScanScenario, withOrderStatus, withSharedLabel } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { buttonDialogGivesTheFocusBack, escapeFromItsField } from "../../../components/chrome/rowMenuStory";
 import { LIST_META, NEW_HERE, PROCESSED_HERE, REF, WAREHOUSE, headerAction, resiOf, rowOf, scan } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — Scan Label, the header's dialog that opens a parcel's pick page.
@@ -135,5 +136,21 @@ export const ScanLabelOnlyCancelledSaysSo: Story = {
     await waitFor(() => expect(result).toHaveAttribute("data-state", "cancelled"));
     await expect(result).toHaveTextContent("Only a cancelled order carries SPX-GONE-1 (#104)");
     await expect(within(canvasElement).queryByTestId("at-pick-order")).toBeNull();
+  },
+};
+
+/**
+ * SCAN LABEL GIVES THE FOCUS BACK TO ITS BUTTON — every time (#246): a monitor's header *Scan Label*, its field holding the
+ * focus while the dialog is open, then Esc, three times over; the focus is back on the button each time, never on the
+ * page. (The field's own `autoFocus` took the focus before the dialog recorded where it was opened from.)
+ */
+export const ScanLabelGivesTheFocusBack: Story = {
+  name: "Desktop — Scan Label gives the focus back to its button",
+  beforeEach: asMonitorHere,
+  globals: { viewport: { value: "desktop1440" } },
+  play: async ({ canvasElement }) => {
+    await rowOf(canvasElement, NEW_HERE[0]!.id);
+    const button = within(canvasElement).getByTestId("warehouse-orders-scan-label");
+    await buttonDialogGivesTheFocusBack(button, { close: escapeFromItsField("scan-label-input") });
   },
 };

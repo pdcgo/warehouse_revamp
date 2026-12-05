@@ -200,11 +200,6 @@ test.beforeAll(async ({ browser }) => {
       })
     ).account.id,
   );
-  await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: seller,
-    accountId: account,
-    operational: true,
-  });
   const raised = await api(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId: seller,
     warehouseId: ground.warehouse,

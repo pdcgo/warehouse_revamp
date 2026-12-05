@@ -439,34 +439,39 @@ export async function yesToTheMove(page: Page, act: string) {
   await expect(ask).toBeHidden();
 }
 
-// CONFIRM IS THE LIST ROW'S ONE STEP (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): on Perlu
-// konfirmasi the row's button reads Confirm, its confirm's yes — one OrderStatusChange — moves the order to Dikemas and
-// the row leaves the tab.
+// A ROW'S MOVE FROM ITS ⋯ (hfrada 688b32d2, warehouse_order_list_decision.md the-rows-button-is-its-steps-main-action +
+// a-rows-button-shows-only-from-1440): the row's one button is its step's MAIN action (Cetak Resi · Ambil · Serahkan)
+// and shows only from 1440 wide — Playwright opens at 1280, and Confirm is no row button any more. Every move stays in
+// the row's ⋯ (`pick-queue-actions-<id>` → `pick-queue-move-<id>-<to>`) at any width, so these walks go through it.
+async function moveFromTheRowMenu(page: Page, orderId: string, to: "confirm" | "handover", act: string) {
+  await page.getByTestId(`pick-queue-actions-${orderId}`).click();
+  const item = page.getByTestId(`pick-queue-move-${orderId}-${to}`);
+  await expect(item).toHaveText(act);
+  await item.click();
+  await yesToTheMove(page, act);
+}
+
+// CONFIRM FROM THE LIST: on Perlu konfirmasi the row's ⋯ › Move to Packing, its confirm's yes — one OrderStatusChange —
+// moves the order to Dikemas and the row leaves the tab.
 async function confirmFromTheRow(page: Page, orderId: string) {
   await page.goto("/warehouse-orders");
   await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`pick-queue-row-${orderId}`);
   await expect(row).toBeVisible();
 
-  const step = page.getByTestId(`pick-queue-step-${orderId}`);
-  await expect(step).toHaveText("Confirm");
-  await step.click();
-  await yesToTheMove(page, "Move to Packing");
+  await moveFromTheRowMenu(page, orderId, "confirm", "Move to Packing");
   await expect(row).toHaveCount(0);
 }
 
-// THE HANDOVER IS THE LIST ROW'S ONE STEP on Selesai dikemas — Hand Over, then its confirm's yes, moves it to Sudah
-// diserahkan, the end of the warehouse's work: there its row has no step left to offer.
+// THE HANDOVER FROM THE LIST on Selesai dikemas — the row's ⋯ › Move to Handed over, then its confirm's yes, moves it
+// to Sudah diserahkan, the end of the warehouse's work: there its row has no move forward left in its ⋯.
 async function handOverFromTheRow(page: Page, orderId: string) {
   await page.goto("/warehouse-orders?step=packed");
   await expect(page.getByTestId("pick-tab-packed")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`pick-queue-row-${orderId}`);
   await expect(row).toBeVisible();
 
-  const step = page.getByTestId(`pick-queue-step-${orderId}`);
-  await expect(step).toHaveText("Hand Over");
-  await step.click();
-  await yesToTheMove(page, "Move to Handed over");
+  await moveFromTheRowMenu(page, orderId, "handover", "Move to Handed over");
   await expect(row).toHaveCount(0);
 
   await page.getByTestId("pick-tab-handover").click();
@@ -476,8 +481,8 @@ async function handOverFromTheRow(page: Page, orderId: string) {
 }
 
 // The warehouse walks an order to the courier — its three moves where they live now (the-old-warehouse-list-is-retired):
-// Confirm on the row, Mark Packed on the order's pick page (/warehouse-orders/:id) after the item scan, Hand Over on the
-// row. The page must already work in the ground's warehouse (`switchToWarehouse`).
+// Move to Packing in the row's ⋯, Mark Packed on the order's pick page (/warehouse-orders/:id) after the item scan, Move
+// to Handed over in the row's ⋯. The page must already work in the ground's warehouse (`switchToWarehouse`).
 export async function walkToHandover(page: Page, g: OrderGround, orderId: string) {
   await confirmFromTheRow(page, orderId);
   await page.goto(`/warehouse-orders/${orderId}`);

@@ -165,11 +165,6 @@ test("Setup: Dewi restocks 12 Kaos Terima into Wati's warehouse A, accepted whol
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account,
-    operational: true,
-  });
 
   // 12 ordered at Rp 120.000 — Rp 10.000 a unit, no freight; A's door typed all 12 good, onto its rack.
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {

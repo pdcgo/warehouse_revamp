@@ -15,6 +15,18 @@ export async function rightClickOpensNothing(row: HTMLElement, menuTestId: strin
   await expect(screen.queryByTestId(menuTestId)).toBeNull();
 }
 
+/**
+ * THE OPEN MENU HEARS ESC AND A CLICK OUTSIDE — a moment after it shows. zag's dismissable layer arms itself a frame
+ * after the menu mounts (Esc), and its outside-pointerdown listener a second frame and a task later
+ * (`trackDismissableElement` → `trackInteractOutside`, each deferred a frame, then `setTimeout(0)`). A click outside
+ * before that is not heard and the menu stays open — under a full run's load the frames came late and the story's click
+ * won (#265). Waits those two frames and the task, in their order, so the press or click that follows is heard.
+ */
+export async function menuHearsOutside(): Promise<void> {
+  for (let i = 0; i < 2; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /** The desktop row's ⋯ — the last menu trigger in the row (RowMenuDots, in its last cell). */
 export function rowDots(row: HTMLElement): HTMLElement {
   const dots = [...row.querySelectorAll<HTMLElement>('[data-scope="menu"][data-part="trigger"]')].at(-1);
@@ -65,33 +77,104 @@ export const rowMenuOrder = (menu: HTMLElement) =>
 /** The dialog open now — a ConfirmDialog is an `alertdialog`, the rest (RowTagsPopup, a form) a `dialog`; null once none is. */
 export const openDialog = (): HTMLElement | null => screen.queryAllByRole("alertdialog")[0] ?? screen.queryAllByRole("dialog")[0] ?? null;
 
+/**
+ * A round trip's `close`: first the focus is in the dialog's field `testId` — the dialog handed it there (`initialFocusEl`)
+ * — then Esc.
+ */
+export const escapeFromItsField =
+  (testId: string) =>
+  async (dialog: HTMLElement): Promise<void> => {
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByTestId(testId)), { timeout: 3000 });
+    await userEvent.keyboard("{Escape}");
+  };
+
 /** How a round-trip story closes the dialog (Esc unless said) and how many rounds it runs (3 unless said). */
 export interface RoundTrips {
   times?: number;
   close?: (dialog: HTMLElement) => Promise<void>;
+  /**
+   * A PHONE block's ⋯ (RowMenuButton): each round opens the block's bottom sheet from it, not a desktop row's menu, and
+   * the focus must come back to it (#245).
+   */
+  sheetDots?: HTMLElement;
 }
 
 /**
  * A DIALOG A ROW-MENU ITEM OPENS GIVES THE FOCUS BACK TO THE ROW'S ⋯ — every time (#240). `times` over (3 by default),
- * the pointer left where the item was: open the DESKTOP row's menu from its ⋯, pick `itemTestId`, wait until the dialog
- * holds the focus, close it (Esc, unless `close` says how) and read the focus on the row's ⋯ once the dialog has gone —
- * never on the page (`<body>`). One round proves little: the race RowMenu closes (`useClosingMenuLetsGoOfTheFocus` —
- * the closing menu's queued refocus) lost about one open in three, sometimes far more.
+ * the pointer left where the item was: open the DESKTOP row's menu from its ⋯ — or, given `sheetDots`, a PHONE block's
+ * sheet from its ⋯ (#245) — pick `itemTestId`, wait until the dialog holds the focus, close it (Esc, unless `close` says
+ * how) and read the focus on the ⋯ once the dialog has gone — never on the page (`<body>`). One round proves little:
+ * the race RowMenu closes (`useClosingMenuLetsGoOfTheFocus` — the closing menu's queued refocus) lost about one open in
+ * three, sometimes far more; the sheet's (`RowMenuButton` — the item's dialog recording the sheet item) a first round.
  */
 export async function dialogGivesTheFocusBack(
   row: HTMLElement,
   menuTestId: string,
   itemTestId: string,
-  { times = 3, close }: RoundTrips = {},
+  { sheetDots, ...trips }: RoundTrips = {},
 ): Promise<void> {
-  const dots = rowDots(row);
+  if (sheetDots) {
+    await focusComesBack(
+      sheetDots,
+      async () => {
+        await pickRowMenuItem(await openRowSheet(sheetDots, menuTestId), itemTestId);
+        // The sheet is a dialog itself: the item's dialog is the one open once the sheet has gone.
+        await waitFor(() => expect(screen.queryByTestId(menuTestId)).toBeNull(), { timeout: 5000 });
+      },
+      itemTestId,
+      trips,
+    );
+    return;
+  }
+  const opens = async () => pickRowMenuItem((await openRowMenu(row, menuTestId)).menu, itemTestId);
+  await focusComesBack(rowDots(row), opens, itemTestId, trips);
+}
+
+/** Opens a ⋯ menu from its trigger (a page header's, a detail's — any `Menu.Trigger`) and waits until it holds the focus. */
+export async function openMenuFrom(trigger: HTMLElement): Promise<HTMLElement> {
+  await userEvent.click(trigger);
+  const menu = await waitFor(
+    () => {
+      const id = trigger.getAttribute("aria-controls");
+      const content = id ? document.getElementById(id) : null;
+      expect(content, `${trigger.getAttribute("data-testid") ?? "the ⋯"} opened no menu`).not.toBeNull();
+      return content as HTMLElement;
+    },
+    { timeout: 3000 },
+  );
+  await waitFor(() => expect(menu).toBeVisible(), { timeout: 5000 });
+  await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true), { timeout: 3000 });
+
+  return menu;
+}
+
+/**
+ * A DIALOG A ⋯ MENU'S ITEM OPENS GIVES THE FOCUS BACK TO THAT ⋯ — a page header's (`CompactActions`) or any other own ⋯
+ * `Menu` spreading `useClosingMenuLetsGoOfTheFocus` (#246): the same round trips as `dialogGivesTheFocusBack`, the menu
+ * opened from `trigger` itself.
+ */
+export async function menuDialogGivesTheFocusBack(trigger: HTMLElement, itemTestId: string, trips: RoundTrips = {}): Promise<void> {
+  await focusComesBack(trigger, async () => pickRowMenuItem(await openMenuFrom(trigger), itemTestId), itemTestId, trips);
+}
+
+/**
+ * A DIALOG A BUTTON OPENS GIVES THE FOCUS BACK TO THE BUTTON — a page header's action (Serah Terima, a scan door), every
+ * time (#246): the same round trips, the dialog opened by a click on `button`.
+ */
+export async function buttonDialogGivesTheFocusBack(button: HTMLElement, trips: RoundTrips = {}): Promise<void> {
+  const name = button.getAttribute("data-testid") ?? "the button";
+  await focusComesBack(button, () => userEvent.click(button), name, trips);
+}
+
+/** The round trips themselves — `opens` opens the dialog (through a menu, a sheet or a button), named `what` in a failure. */
+async function focusComesBack(dots: HTMLElement, opens: () => Promise<void>, what: string, { times = 3, close }: RoundTrips): Promise<void> {
   for (let round = 1; round <= times; round++) {
-    await pickRowMenuItem((await openRowMenu(row, menuTestId)).menu, itemTestId);
+    await opens();
     const dialog = await waitFor(
       () => {
-        const open = openDialog();
-        expect(open, `round ${round}: ${itemTestId} opened no dialog`).not.toBeNull();
-        return open as HTMLElement;
+        const shown = openDialog();
+        expect(shown, `round ${round}: ${what} opened no dialog`).not.toBeNull();
+        return shown as HTMLElement;
       },
       { timeout: 3000 },
     );

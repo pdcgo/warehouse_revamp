@@ -11,11 +11,17 @@ import { API_URL } from "../env";
 //     Step, not in a row's status popup (the-item-scans-live-on-the-page); Change Step offers only *Paksa Selesai Dikemas*
 //     (#182, a-warehouse-may-force-an-order-to-picked-without-scanning — the forced move, one confirm);
 //   · Kemas Pesanan (the pick station, a writer's door in Scan Label's place since #182; *Pindai untuk Kemas* / Scan to Pack
-//     since 3fd4427b) finds the order on the server by its tracking number and puts it on its table
-//     (the-pick-station-packs-a-table-of-orders); the order's ⋯ Buka opens the pick page — the racks for the walk, then the count (a
+//     since 3fd4427b) finds the order on the server by its tracking number and puts it INTO ITS LIST — since hfrada's
+//     688b32d2 a list for the pick page, nothing packed in the station (the-pick-scan-lists-orders-for-the-pick-page);
+//     *Pick Orders 1* opens the pick page with it — the racks for the walk, then the count (a
 //     scanner heard without a field since #238): a wrong item refused, too many refused, every line exact, the order's
 //     box ticked, Mark 1 Order Packed (the-pick-station-design-is-accepted, which amends scan-label-opens-the-pick-page;
 //     the-pick-page-opens-first-by-the-label; a-product-is-fulfilled-by-scan-or-by-hand, checked-orders-are-marked-picked);
+//   · a row's one button beside its ⋯ is its step's main action — Dikemas *Pick*, Selesai dikemas *Hand Over* — and is
+//     drawn only on a window at least 1440 wide; at Playwright's 1280 the row has its ⋯ alone
+//     (the-rows-button-is-its-steps-main-action, a-rows-button-shows-only-from-1440); the row's cells: the #id right of the
+//     box, *Items* for the units, the shop's logo and name (no marketplace name), no tag a dash (the-order-id-is-right-of-
+//     the-box, the-quantity-column-is-barang, a-shop-cell-is-its-logo-and-its-name, no-tag-is-a-dash);
 //   · the Retur tab lists a return, counted and in the URL (the-warehouse-list-has-a-returns-tab);
 //   · a monitoring team reads the list, the order's page and the pick page and is offered no write — it keeps Scan Label,
 //     its status badge stays plain (the-admin-team-monitors-read-only, the-pick-station-prototype-is-accepted).
@@ -141,7 +147,7 @@ test("setup: a seller, its warehouse with stock, the crew, a monitor, three orde
     })
   ).team.id;
 
-  // STOCK FOR THE ORDERS: a rack, a product, a restock accepted onto the rack (paid from an OPERATIONAL account of the
+  // STOCK FOR THE ORDERS: a rack, a product, a restock accepted onto the rack (paid from an active account of the
   // seller's own), and the warehouse's rate.
   const rack = (await ok(page, "inventory.v1.RackService/RackCreate", { teamId: state.warehouse, code: RACK })).rack.id;
   const category = (await ok(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E List ${SUFFIX}` })).category.id;
@@ -166,11 +172,6 @@ test("setup: a seller, its warehouse with stock, the crew, a monitor, three orde
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account,
-    operational: true,
-  });
   const restock = await ok(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId: state.seller,
     warehouseId: state.warehouse,
@@ -249,7 +250,33 @@ test("List: a plain Move to Packed is offered nowhere — not in a row's menu, n
   await page.goto("/warehouse-orders?step=confirm");
 
   const id = state.stillConfirmed;
-  await expect(page.getByTestId(`pick-queue-row-${id}`)).toBeVisible();
+  const row = page.getByTestId(`pick-queue-row-${id}`);
+  await expect(row).toBeVisible();
+
+  // The row's cells (hfrada's 688b32d2): the #id right of the box (the-order-id-is-right-of-the-box), the units under
+  // *Items* — not *Qty* (the-quantity-column-is-barang), the shop as its logo and its name, the marketplace named only on
+  // the logo's hover (a-shop-cell-is-its-logo-and-its-name), and no tag a dash (no-tag-is-a-dash).
+  const table = page.getByTestId("pick-queue-table");
+  await expect(row.locator("td").nth(1)).toHaveAttribute("data-testid", `pick-queue-id-${id}`);
+  await expect(page.getByTestId(`pick-queue-id-${id}`)).toHaveText(`#${id}`);
+  await expect(table.getByRole("columnheader", { name: "Items", exact: true })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Qty", exact: true })).toHaveCount(0);
+  await expect(page.getByTestId(`pick-queue-qty-${id}`)).toHaveText("1");
+  const shopCell = row.locator("td").filter({ has: page.getByTestId("order-shop-name") });
+  await expect(shopCell.getByTestId("order-shop-name")).toHaveText(`E2E List Shop ${SUFFIX}`);
+  await expect(shopCell).not.toContainText("Shopee");
+  await expect(shopCell.locator('[title="Shopee"]')).toHaveCount(1);
+  await expect(page.getByTestId(`order-tags-${id}-none`)).toHaveText("—");
+
+  // The row's one button is its step's main action (the-rows-button-is-its-steps-main-action) — on Dikemas *Pick*, the
+  // pick page, never a move to Packed (*Konfirmasi* is no row button any more) — drawn only from 1440 wide
+  // (a-rows-button-shows-only-from-1440): at Playwright's 1280 the row has its ⋯ alone; widened to 1440 the button shows.
+  await expect(page.getByTestId(`pick-queue-actions-${id}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-step-${id}`)).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByTestId(`pick-queue-step-${id}`)).toHaveText("Pick");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.getByTestId(`pick-queue-step-${id}`)).toHaveCount(0);
 
   // The row's menu: back to the queue — no packed. Ambil Pesanan (Pick Order) is in it since hfrada's pages (#238,
   // ambil-pesanan-opens-the-pick-page): the row's own click opens the order's page, this item the pick page.
@@ -293,32 +320,42 @@ test("List: a plain Move to Packed is offered nowhere — not in a row's menu, n
   await expect(page.getByTestId("pick-queue-bulk-force")).toContainText("Force Packed");
 });
 
-test("Pack Orders: the label opens the order in the station, Open its pick page — a wrong item refused, every line exact, Mark Packed", async ({
+test("Pack Orders: the label lists the order in the station, Pick Orders opens its pick page — a wrong item refused, every line exact, Mark Packed", async ({
   page,
 }) => {
   await login(page, STAFF, PASSWORD);
   await page.goto("/warehouse-orders");
 
   // A writer's door is Pack Orders (the pick station), in Scan Label's place — *Scan to Pack* since 3fd4427b
-  // (both-scans-listen-with-a-pulse-under-the-manual-field).
+  // (both-scans-listen-with-a-pulse-under-the-manual-field). Nothing listed yet: the scanner's icon, Pick Orders off
+  // (the-scan-icon-shows-only-before-a-list).
   await expect(page.getByTestId("warehouse-orders-scan-label")).toHaveCount(0);
   await expect(page.getByTestId("warehouse-orders-pick-station")).toHaveText("Scan to Pack");
   await page.getByTestId("warehouse-orders-pick-station").click();
   await expect(page.getByTestId("pick-station")).toBeVisible();
+  await expect(page.getByTestId("pick-station-scan-hint")).toBeVisible();
+  const pick = page.getByTestId("pick-station-pick");
+  await expect(pick).toBeDisabled();
 
-  // A label of no order here: the station says so and puts nothing on its table.
+  // A label of no order here: the station says so and lists nothing.
   await scan(page, "pick-station-label", `NO-SUCH-${SUFFIX}`);
   await expect(page.getByTestId("pick-station-result")).toHaveAttribute("data-state", "none");
-  await expect(page.getByTestId("pick-station-table")).toHaveCount(0);
+  await expect(page.getByTestId("pick-station-list")).toHaveCount(0);
+  await expect(pick).toBeDisabled();
   await expect(page).toHaveURL(/\/warehouse-orders$/);
 
-  // The parcel's tracking number, asked of the server: its one order goes onto the station's table (3fd4427b,
-  // the-pick-station-packs-a-table-of-orders), and its ⋯ Open is its pick page.
+  // The parcel's tracking number, asked of the server: its one Dikemas order goes into the station's list — its AWB, its
+  // Order ID — the icon gone, and Pick Orders 1 opens the pick page with it (hfrada's 688b32d2,
+  // the-pick-scan-lists-orders-for-the-pick-page: the goods are scanned there, not in the station).
   await scan(page, "pick-station-label", state.pickMeResi);
-  await expect(page.getByTestId(`pick-station-order-${state.pickMe}`)).toHaveAttribute("data-order-id", state.pickMe);
-  await page.getByTestId(`pick-station-actions-${state.pickMe}`).click();
-  await page.getByTestId(`pick-station-order-open-${state.pickMe}`).click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.pickMe}$`));
+  await expect(page.getByTestId(`pick-station-order-${state.pickMe}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-station-awb-${state.pickMe}`)).toContainText(state.pickMeResi);
+  await expect(page.getByTestId(`pick-station-ref-${state.pickMe}`)).toContainText(`WLREFpickMe${SUFFIX}`);
+  await expect(page.getByTestId("pick-station-scan-hint")).toHaveCount(0);
+  await expect(pick).toBeEnabled();
+  await expect(pick).toHaveText("Pick Orders 1");
+  await pick.click();
+  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${state.pickMe}(&|$)`));
 
   // THE RACKS FIRST — the walk reads the shelf the take drew from.
   await expect(page.getByTestId("pick-list-table")).toContainText(RACK);
@@ -351,13 +388,17 @@ test("Pack Orders: the label opens the order in the station, Open its pick page 
   await setPicked.click();
 
   // Packed: the order leaves the walk (listed under its new step, no count), and the server says so too; on the list
-  // its next step is the handover — the row's one button on Packed.
+  // its next step is the handover — the row's one button on Packed, *Hand Over* (the-rows-button-is-its-steps-main-action),
+  // drawn only from 1440 wide (a-rows-button-shows-only-from-1440): at 1280 the row has its ⋯ alone.
   await expect(page.getByTestId(`pick-order-row-${state.pickMe}`).getByTestId("order-status-5")).toBeVisible();
   await expect(page.getByTestId("pick-scan-hint")).toHaveCount(0);
   const detail = await ok(page, "selling.v1.OrderService/OrderDetail", { teamId: state.warehouse, orderId: state.pickMe });
   expect(detail.order.status).toBe("ORDER_STATUS_PACKED");
   await page.goto("/warehouse-orders?step=packed");
   await expect(page.getByTestId(`pick-queue-row-${state.pickMe}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-actions-${state.pickMe}`)).toBeVisible();
+  await expect(page.getByTestId(`pick-queue-step-${state.pickMe}`)).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByTestId(`pick-queue-step-${state.pickMe}`)).toHaveText("Hand Over");
 });
 
@@ -427,7 +468,8 @@ test("Monitor: the admin team reads the list and the pick page, and is offered n
   await expect(page.getByTestId(`pick-queue-tags-${state.stillConfirmed}`)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId(`pick-queue-row-menu-${state.stillConfirmed}`)).toHaveCount(0);
-  await page.getByTestId(`pick-queue-row-${state.stillConfirmed}`).locator("td").nth(1).click();
+  // The #id right of the box opens the order, as the row (the-order-id-is-right-of-the-box).
+  await page.getByTestId(`pick-queue-id-${state.stillConfirmed}`).click();
 
   // The order's page: its goods and racks, to read.
   await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.stillConfirmed}/detail$`));

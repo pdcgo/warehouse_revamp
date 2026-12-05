@@ -117,12 +117,8 @@ test("Setup: a selling team owned by Dewi, root not in it, with a paying account
       openingOn: day(3),
     })
   ).account.id;
-  // An expense is paid from an operational account (an-expense-must-name-the-account-that-paid).
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.team,
-    accountId: state.account,
-    operational: true,
-  });
+  // An expense names the account that paid (an-expense-must-name-the-account-that-paid) — any active one
+  // (any-active-account-pays).
 });
 
 // Each person signs in on a fresh page of their own — one test each.

@@ -104,7 +104,7 @@ async function team(): Promise<string> {
   return id;
 }
 
-/** The team's BCA bank — the name says the given; set operational. */
+/** The team's BCA bank — the name says the given; active, so it pays (any-active-account-pays). */
 async function account(teamId: string, opening: number, openingOn: string) {
   const id = String(
     (
@@ -120,7 +120,6 @@ async function account(teamId: string, opening: number, openingOn: string) {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId, accountId: id, operational: true });
 
   return id;
 }

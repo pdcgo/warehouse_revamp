@@ -209,11 +209,6 @@ test("Setup: a selling team and a warehouse owned by Dewi, root in neither, and 
   });
 
   state.sellerAccount = await openAccount(page, state.seller, `E2E Recorder BCA ${SUFFIX}`, `78${SUFFIX}01`);
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: state.sellerAccount,
-    operational: true,
-  });
   state.warehouseAccount = await openAccount(page, state.warehouse, `E2E Recorder WH BCA ${SUFFIX}`, `78${SUFFIX}02`);
 
   const created = await rpc(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {

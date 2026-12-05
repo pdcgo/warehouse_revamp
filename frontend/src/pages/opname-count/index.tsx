@@ -36,6 +36,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { useIsMobile } from "../../layouts/shell";
 import { AddFoundDialog } from "./components/AddFoundDialog";
 import { CountRowCard } from "./components/CountRowCard";
+import { useClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 
 // OpnameCountPage — COUNTING, AT THE SHELF, ON A PHONE (opname.md §How Staff Work On Session), laid out like Accept
 // Delivery (owner): a sticky header carrying where you are and how far it has got, then one three-column card per
@@ -70,6 +71,9 @@ export function OpnameCountPage() {
   const teams = useTeamsByIds({ ids: rows.map((r) => r.teamId) });
   // The cover pictures, in one batch — someone at a shelf recognises the picture before the SKU.
   const products = useProductsByIds({ teamId, productIds: rows.map((r) => r.productId) }).data;
+
+  // Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246).
+  const letGo = useClosingMenuLetsGoOfTheFocus();
 
   if (!current || teamId === undefined) {
     return <Text color="fg.muted">{t("opnameSession.selectTeam")}</Text>;
@@ -129,7 +133,7 @@ export function OpnameCountPage() {
 
           {here &&
             (mobile ? (
-              <Menu.Root>
+              <Menu.Root onOpenChange={letGo.onOpenChange}>
                 <Menu.Trigger asChild>
                   <IconButton size="xs" variant="ghost" aria-label={t("opnameSession.count.actions")} data-testid="opname-count-actions">
                     <Icon as={MoreHorizontal} boxSize="4" />
@@ -137,7 +141,7 @@ export function OpnameCountPage() {
                 </Menu.Trigger>
                 <Portal>
                   <Menu.Positioner>
-                    <Menu.Content>
+                    <Menu.Content ref={letGo.contentRef}>
                       <Menu.Item value="change-rack" onClick={() => pickRack(0n)} data-testid="opname-count-change-rack">
                         <Icon as={Repeat} boxSize="4" />
                         {t("opnameSession.count.changeRack")}

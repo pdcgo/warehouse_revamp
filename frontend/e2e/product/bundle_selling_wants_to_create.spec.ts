@@ -295,7 +295,6 @@ test.describe(`${GIVEN15} (${C15})`, () => {
           })
         ).account.id,
       );
-      await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId, accountId: account, operational: true });
       const supplier = String((await asRoot("supplier.v1.SupplierService/SupplierCreate", { teamId, name: `E2E BundleReady Sup ${n} ${SUFFIX}` })).supplier.id);
       return { account, supplier };
     };

@@ -223,7 +223,6 @@ test.beforeAll(async ({ browser }) => {
         })
       ).account.id,
     );
-    await api(root, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId: ground.seller, accountId: id, operational: true });
 
     return id;
   };

@@ -285,11 +285,6 @@ test("Setup: a warehouse with its Owner, and a selling team owing it a courier's
   });
 
   const account = await openAccount(page, seller, `E2E PayCancel owner BCA ${SUFFIX}`, `81${SUFFIX}1`);
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: seller,
-    accountId: account,
-    operational: true,
-  });
 
   const product = (
     await ok(page, "product.v1.ProductService/ProductCreate", {

@@ -149,11 +149,6 @@ test.describe("from the root team, Root and the Administrator raise a restock fo
         })
       ).account.id,
     );
-    await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.k,
-      accountId: ground.accountK,
-      operational: true,
-    });
   });
 
   test("the form asks the selling team first: a prompt and no form; K picked rides ?team= with K's products only, and L picked instead starts it again on L's", async ({

@@ -76,6 +76,11 @@ export interface BundleDraft {
   name: string;
   /** Kept as a string while editing — an empty input is not 0. */
   quantity: string;
+  /**
+   * How many bundles the slots were last filled for — the quantity, except while the box is empty or 0 mid-typing, when
+   * the slots wait at the last number (`bundleAt`).
+   */
+  slotsAt: number;
   slots: SlotDraft[];
 }
 
@@ -85,6 +90,7 @@ export function bundleFor(picked: PickedBundle, key: string): BundleDraft {
     bundleId: picked.id,
     name: picked.name,
     quantity: "1",
+    slotsAt: 1,
     slots: picked.slots.map((slot) => ({
       id: slot.productId.toString(),
       label: slot.name,
@@ -124,6 +130,40 @@ export function slotCap(slot: SlotDraft, bundleQuantity: string): number {
 /** How many units are actually in it, across every product filling it. */
 export function slotFilled(slot: SlotDraft): number {
   return slot.fills.reduce((sum, f) => sum + toQty(f.quantity), 0);
+}
+
+/**
+ * The bundle at a new quantity — its slots go with it (`a-bundle-line-carries-its-quantity`: *Paket Hemat x 3 on an
+ * order*, Kopi 6, Teh 3; #268). A slot holds its rule × the bundles ordered, so every slot that was FULL at the quantity
+ * it was filled for stays full: each product in it × new ÷ old — one product simply goes to its rule × the new quantity.
+ * ⚠ My reading where the decision is silent: a slot the person left short or over, or a split that would not come out in
+ * whole units, keeps what was typed; Create waits until it is full (`unfilledSlots`). An empty box or a 0 is a number
+ * still being typed: the slots wait at the last one.
+ */
+export function bundleAt(bundle: BundleDraft, quantity: string): BundleDraft {
+  const to = toQty(quantity);
+  if (to === 0 || to === bundle.slotsAt) return { ...bundle, quantity };
+
+  const from = bundle.slotsAt;
+
+  return { ...bundle, quantity, slotsAt: to, slots: bundle.slots.map((slot) => slotAt(slot, from, to)) };
+}
+
+function slotAt(slot: SlotDraft, from: number, to: number): SlotDraft {
+  if (slotFilled(slot) !== slot.ruleQty * from) return slot;
+
+  const scaled = slot.fills.map((f) => (toQty(f.quantity) * to) / from);
+  if (!scaled.every(Number.isInteger)) return slot;
+
+  return { ...slot, fills: slot.fills.map((f, i) => (toQty(f.quantity) === 0 ? f : { ...f, quantity: String(scaled[i]) })) };
+}
+
+/**
+ * How many slots are not exactly full — short of their rule × the bundles ordered (an incomplete bundle: the customer
+ * paid for a full one), or over it (more goods than the bundle says, past the slot's limit). Create waits for none (#268).
+ */
+export function unfilledSlots(bundles: BundleDraft[]): number {
+  return bundles.reduce((n, b) => n + b.slots.filter((s) => slotFilled(s) !== slotCap(s, b.quantity)).length, 0);
 }
 
 /**

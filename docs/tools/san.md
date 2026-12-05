@@ -600,7 +600,7 @@ so the tester can move the specs into feature folders (#162) and today's flat fo
 
 **Run order** is Playwright's walk of the folder: a folder's specs together, where its name sorts among the names beside
 it (`inventory/…` before `inventory.spec.ts`). Inside one folder names compare byte by byte — on the flat tree exactly
-the order `san` always batched in. **The name rules match the file name in any folder**: `orders.spec.ts` alone, the
+the order `san` always batched in. **The name rules match the file name in any folder**: the
 restock family (`restock.spec.ts`, `restock_*.spec.ts`) together, a split spec's parent beside it — so they hold through
 the move. **No key may end another** (`TestNoSpecNameEndsAnother`): Playwright reads a file argument as a
 case-insensitive regular expression searched in the path, so naming `orders.spec.ts` would also run
@@ -716,7 +716,7 @@ go run ./tools/san test affected --run --dry-run       # print the Playwright ba
 | --- | --- |
 | `--files` | Trace these repo-relative files (comma-separated) instead of the measured change |
 | `--since` | No green baseline yet: the files modified after a time (as for `measure`) |
-| `--run` | Run the affected specs (whole) and the smoke set in this working tree, batched like the full run (`orders.spec.ts` alone; the restock family — `restock.spec.ts`, `restock_*.spec.ts` — together on its own when whole), each batch capped like the full run's: three times the estimate of the specs it runs whole, at least its fixed cap ([the caps](#the-batches-and-their-caps)). Recorded in `e2e_report/level2/` |
+| `--run` | Run the affected specs (whole) and the smoke set in this working tree, batched like the full run (the restock family — `restock.spec.ts`, `restock_*.spec.ts` — together on its own when whole), each batch capped like the full run's: three times the estimate of the specs it runs whole, at least its fixed cap ([the caps](#the-batches-and-their-caps)). Recorded in `e2e_report/level2/` |
 | `--dry-run` | With `--run`: print the batches and run nothing |
 | `--isolated` | With `--run`: run them as worker w1 in place, not on `warehouse_test` — [below](#--isolated--a-level-2-run-on-a-worker-of-its-own) |
 
@@ -910,7 +910,7 @@ written to `.san/known_hosts`, a CHANGED key is refused):
 | the submodules | `git archive` of each gitlink the commit pins (`backend/pkgs/san_receipt_readers`, `san_pgpartition`) | one tar per pinned commit, kept |
 | san itself | THIS checkout's `tools/san` (its working tree), built for linux/amd64 and gzipped — the runner runs this san, the commit supplies only the code under test | kept by content hash |
 | the runner | this checkout's `docker-compose.yaml` + `docker/e2e-runner/Dockerfile` | per run (small) |
-| the spec times (`full`, `affected --run`) | every `run.json` of this checkout that holds the newest recorded time of some spec (an e2e timed on at most 3 workers), into the run's report folder there ([why](#how-long-a-run-there-may-take)) | per run; never come back |
+| the spec times (`full`, `affected --run`) | every `run.json` of this checkout that holds the newest recorded time of some spec (an e2e timed on at most 3 workers, or on a count with a measured slowdown — [a run on more workers feeds the times](#a-run-on-more-than-3-workers-feeds-the-times)), into the run's report folder there ([why](#how-long-a-run-there-may-take)) | per run; never come back |
 
 On the other PC, under `~/warehouse_revamp_e2e/`:
 
@@ -978,8 +978,8 @@ exit 124 every time and could never turn green; `full` had 24 h, a guess.
 
 A cold first run is the runner's `npm ci` and cold Go build — 20 min (the runner image's build is outside the cap);
 the margin is a tenth of the planned time, at least 10 min (the steps between batches, the copy, the fingerprint, a
-load re-run). Each batch's cap is already three times its estimate, so a run that stays inside its batches' caps never
-reaches the run's: the cap only stops a run that never ends. `--dry-run` prints it with its parts, and a real run prints
+load re-run). Each batch's cap is already max(3, N) times its estimate beside N workers, so a run that stays inside its
+batches' caps never reaches the run's: the cap only stops a run that never ends. `--dry-run` prints it with its parts, and a real run prints
 it as it starts there (`→ capped there at …`) — `affected --run --dry-run --files
 backend/services/inventory_service/db_migrations/00066_supplier_sold_totals.sql` on 2026-11-30, 208 specs:
 
@@ -990,10 +990,13 @@ backend/services/inventory_service/db_migrations/00066_supplier_sold_totals.sql`
 
 and `full --dry-run` on the owner's 6 workers there: `capped there at 3h49m20s = 30m0s go test's cap + 20m0s Storybook's
 cap + 45s the template + 2h9m33s w2's 7 batch caps (the most of 6 workers) + 10m0s the HTML report's merge + 20m0s a
-cold npm ci and Go build + 19m2s margin, a tenth, at least 10m`.
+cold npm ci and Go build + 19m2s margin, a tenth, at least 10m`. With each batch at 6× its estimate there since #269, the
+same dry run on 2026-12-05 reads `capped there at 4h10m13s = … + 2h28m32s w3's 8 batch caps (the most of 6 workers) + … +
+20m56s margin` (3h11m18s with the 3× caps, the same tree and times).
 
 **The plan there reads the very spec times a plan here reads.** `full` and `affected --run` send every `run.json` of
-this checkout that holds the newest recorded time of some spec (an e2e timed on at most 3 workers — the runs
+this checkout that holds the newest recorded time of some spec (an e2e timed on at most 3 workers, or since #271 on a
+count whose slowdown is measured — 6 — the runs
 [the estimate](#the-batches-and-their-caps) takes each spec's time from), so the batches there, their caps and the
 run's cap are the ones the dry run here prints. Until #168 only the newest 8 such runs travelled, and only with `full`:
 for the tester's 6-worker full run `20261129-090520` six of the eight were one-spec re-runs, the whole run that had
@@ -1039,7 +1042,7 @@ port, database and project below is the e2e PC's own):
 | events | emulator projects `warehouse-e2e-w1` … `-w10`, each pushing to its own API port | none known |
 | Postgres connections | one API per worker: one `database/sql` pool, no `SetMaxOpenConns` anywhere in `backend/` (unbounded; 2 kept idle) + a batch's short `db ensure-test` / `db reset-test` (one each) | the Compose `postgres` sets no `max_connections`, so Postgres's 100 — about 10 a worker at once. Not measured: the peak per worker is the in-flight queries of one browser's page and its event handlers. A hit fails the batch red (`too many clients already`), never green |
 | memory | about 1.5 GB a worker (measured on THIS machine, 2026-11-14) — about 15 GB, plus Postgres, the emulator and the Go build | the e2e PC's RAM is recorded nowhere in the repo |
-| time | the plan's `×1.2 for the shared CPU` is measured on 3 workers. Measured there (#168, the tester's runs of 2026-11-28/29, against this machine's one-worker times of the same specs): one worker ×0.91; 6 workers a spec ×1.8 headless (p90 ×2.1) and ×2.3 headed — a batch up to ×2.3 / ×2.6 its estimate; 8 workers a batch up to ×3.95 | each batch is capped at 3× its estimate (at least 590 s) — enough at 6 workers once the estimate is the recorded times ([why](#how-long-a-run-there-may-take)), not at 8 (16 of 38 batches cut, 2026-11-28); a run on more than 3 workers never seeds later plans' times |
+| time | the plan's `×1.2 for the shared CPU` is measured on 3 workers. Measured there (#168, the tester's runs of 2026-11-28/29, against this machine's one-worker times of the same specs): one worker ×0.91; 6 workers a spec ×1.8 headless (p90 ×2.1) and ×2.3 headed — a batch up to ×2.3 / ×2.6 its estimate; 8 workers a batch up to ×3.95 | each batch is capped at max(3, N)× its estimate (at least 590 s) — 6× at 6 workers, 8× at 8 since #269 (the owner's *"B — N workers × its estimate"*, 2026-12-04); at 3× (until #269) it was enough at 6 workers once the estimate is the recorded times ([why](#how-long-a-run-there-may-take)), not at 8 (16 of 38 batches cut, 2026-11-28); since #271 a run on 6 workers feeds later plans' times, each spec's time ÷ 1.8 headless / ÷ 2.3 headed — the figures live in ONE Go table, `measuredSlowdowns` in `tools/san/test_workers.go` ([a run on more than 3 workers feeds the times](#a-run-on-more-than-3-workers-feeds-the-times)); a run on 4, 5 or 7+ workers (nothing measured) still never does |
 
 **Worker numbers are per machine.** `w9` on the e2e PC (`warehouse_test_w9`, :8189/:5189, `warehouse-e2e-w9`) and the
 dev bot's repro `w9` on THIS machine live on different Postgres, ports and emulators, so they never meet (and this
@@ -1164,7 +1167,7 @@ sequenceDiagram
     end
     S->>S: the template warehouse_test_tpl — db reset-test, migrate up-all, region load-seed --replace, seed root
     par each worker (w1 alone by default, w1…w3 with --workers 3) — its own database, API and UI ports, events project
-        loop its batches, name-ordered, up to 6 specs (orders alone, on one worker the restock family together)
+        loop its batches, name-ordered, up to 6 specs (on one worker the restock family together)
             S->>S: stop that worker's own leftover servers on its two ports, check Docker and Postgres
             S->>W: the batch, in the copy — global-setup clones warehouse_test_wN from the template
             W-->>S: pass/fail and time per spec (JSON reporter), a failure's traces → runs/<stamp>/failures/wN-bM/
@@ -1230,8 +1233,8 @@ so a Vite running in the live tree (its smoke, a dev server) pinned the copy's l
 (seen on the first run beside a live smoke).
 
 **The batches** (one worker, the default — and `--shared-db`) are the old `e2e_batches.sh` ported: name-ordered (in
-folders: [run order](#the-e2e-layout-san-test-reads)), 6 specs each, `orders.spec.ts` alone and the **restock
-family** (both by file name, in any folder) — `restock.spec.ts` and every `restock_*.spec.ts` split
+folders: [run order](#the-e2e-layout-san-test-reads)), 6 specs each, and the **restock
+family** (by file name, in any folder) — `restock.spec.ts` and every `restock_*.spec.ts` split
 from it (backlog #51) or added since (the acceptance specs) — together in one batch of its own, as the one file was. On
 the worker each batch starts on a fresh clone of the template, so the sort-order rules hold inside the batch exactly as
 on the old single database. Before each batch it stops only its own leftover servers on its two ports, never another
@@ -1241,9 +1244,13 @@ program's.
 
 Each batch runs under a time cap — a cap hit kills the batch (Playwright's own per-test timeout has not fired: the batch
 is simply longer than its cap) and turns the run red with no failed check. **A batch's cap is three times its estimated
-spec time, never less than its fixed cap** — 590 s, or 1500 s for a restock-family batch — the estimate being the one
-the plan prints (the newest recorded run's per-spec times, else the rate of the spec a file was split from, else 6.5 s a
-test). That is the rule a parallel worker's batch has had since #51 (there at least 590 s); since backlog #75 it is every
+spec time — N times beside N > 3 workers, max(3, N) (#269) — never less than its fixed cap** — 590 s, or 1500 s for a
+restock-family batch — the estimate being the one
+the plan prints (the newest recorded run's per-spec times — a run on more than 3 workers ÷ its measured slowdown
+([#271](#a-run-on-more-than-3-workers-feeds-the-times)) —, else the record of a path the spec had — git's rename, else
+its file name in another folder ([#220](#a-moved-spec-keeps-its-recorded-time)) —, else the rate of the spec a file was
+split from, else the rate of the spec(s) deleted in the commit that added it
+([#271](#a-split-git-did-not-pair-reads-the-spec-it-deleted)), else 6.5 s a test). That is the rule a parallel worker's batch has had since #51 (there at least 590 s); since backlog #75 it is every
 batch's — on one worker, with `--shared-db`, and in [`affected --run`](#test-affected), where only the specs a batch runs
 WHOLE count (a smoke entry's few tests stay under the fixed cap). A run sent to the other PC is capped by the same
 estimates — the spec times travel with it — and its own cap there is these caps added up
@@ -1254,6 +1261,7 @@ estimates — the spec times travel with it — and its own cap there is these c
 | fixed caps went stale | the restock acceptance specs brought the family's batch to ~1680 s of spec time (tester, 2026-11-17: edit 646 s, accept 361, raise 245, cancel 157, lost 121, correct count 88, receive 62) — over its 1500 s before `restock.spec.ts` and `restock_references_in_use.spec.ts` were added; the order acceptance specs' ordinary batch was estimated at 663 s against 590 s; one spec alone (the edit spec) already took more than 590 s |
 | why not split the family | it would not have helped: a name-ordered six-spec restock batch is still ~1200 s and the edit spec alone ~650 s — both over 590 s — so the cap must follow the estimate either way. The family's grouping keeps only the one-worker batches as they were (nothing reads another member's data — each seeds its own ground, `frontend/e2e/coupled.txt`), so it stays |
 | why three times | the estimate can lag: a spec no full run has timed yet is estimated from its test count (the acceptance specs ran 3–6× longer than that). A batch that hangs is still stopped |
+| why N times beside N > 3 workers | the workers share the CPU: on the e2e PC the worst batch ran ×2.3–2.6 its estimate beside 6 workers and ×3.95 beside 8 — 3× cut 16 of 38 batches of `20261128-164739`, a CAP HIT with no failed check. The owner's pick, 2026-12-04 (*"B — N workers × its estimate"*, [e2e-runs-locally-or-on-another-pc](../technical/development/workflow_decision.md#e2e-runs-locally-or-on-another-pc)): max(3, N), so 1–3 workers keep 3× and the floors stay; `capHeadroomFor` in `tools/san/test_workers.go`. The run's own cap on the e2e PC adds these caps up as before ([how long a run there may take](#how-long-a-run-there-may-take)) |
 
 The dry run prints each batch's estimate and cap (`· about 1218s · cap 1h0m52s`), so a batch nearing its cap is visible
 before the run.
@@ -1279,7 +1287,7 @@ an unknown message, a failure no file can be named for, or a file with one load 
 | Storybook | a FAIL'd **story** (`FAIL \|…\| <file> > <story>`) whose error is ONLY `Failed to fetch dynamically imported module: <url>` — beside the empty `TypeError:` header, the "Click to debug" link and stack frames. The import failed; no check ran | `stories.log` |
 | Storybook | an **unhandled error** `Failed to run the test <file>.` caused by `Cannot connect to the iframe` | `stories.log` |
 | e2e | Playwright (1.61) stops the WHOLE run when a spec fails to load: the batch's JSON report loaded no suite and counted no test, and every one of its top-level `errors` names a spec of the batch — by `location.file` (an absolute path, read as the batch's spec key it ends with; a
-SyntaxError, a throw while the file is evaluated) or by `Cannot find module '…' imported from <spec>`. An error in the global setup (its location is `global-setup.ts`), a web server that never started, a missing import in a helper — red | `w<K>-b<N>.json` |
+SyntaxError, a throw while the file is evaluated) or by `Cannot find module '…' imported from <spec>`. An error in the global setup (its location is `global-setup.ts`), a web server that never started, a missing import in a helper — not a spec's load failure; since #269 the batch is re-run once whole when it ran no test ([a batch that stopped before any test](#a-batch-that-stopped-before-any-test-is-re-run-once)), else red | `w<K>-b<N>.json` |
 
 The vitest counts must agree too: more failed files (`Test Files N failed`) or errors (`Errors N`) than the log names is
 red — something went unread. And **every file it counted must have run**: `Test Files a failed | b passed | c skipped (T)`
@@ -1300,6 +1308,24 @@ The run record names every file re-run, why (the signature matched) and its resu
 after a load failure N/M green* note in the run's one-line verdict. A run that ended before this was built — or one
 whose load failures could not be re-run — is made the baseline with [`test accept-run`](#test-accept-run).
 
+#### A batch that stopped before any test is re-run once
+
+Backlog #269. In 2 of 3 multi-worker runs on the e2e PC one worker's first batch died in 2–3 s with 0 tests: `Error:
+e2e/global-setup.ts: file must export a single function.` (w4 of `runs/20261204-220023` and `-231012`), which no row of
+the table above sorts as a load failure — it names no spec — so the run was RED with no failed test. The cause, read in
+Playwright 1.61's source: the workers start together on ONE frozen copy, and Playwright keeps the TypeScript it
+compiles in one transform cache (`<os temp>/playwright-transform-cache-<uid>`, or `PWTEST_CACHE_DIR`), one file per
+source file, written in place — the old entry removed, then the file truncated and written. A worker that reads
+`global-setup.ts`'s entry between another's truncate and its write gets an EMPTY module, so no default export. Not
+reproduced at its natural speed here (some 900 Playwright starts on Windows and in a Linux container); reproduced in a
+Linux container whose own copy of Playwright waited 40 ms between the truncate and the write — a writer descheduled on a
+loaded CPU: 17 of 154 runs sharing one cache died with exactly that error, none of 154 with a cache each. Two fixes:
+
+| | |
+| --- | --- |
+| a cache per worker | every worker's Playwright gets `PWTEST_CACHE_DIR=<os temp>/san-playwright-cache/w<N>` (`e2eWorker.env`, `playwrightCacheDir`) — one batch at a time on it (its run lock); entries are keyed by the file's absolute path, so another checkout's `w1` never reads them. A test pins that the installed Playwright still reads that variable |
+| the safety net | an e2e batch that exited non-zero (no cap hit) while its JSON report counted no test at all — on an error that names no spec of it: its global setup read empty, threw, or a web server never started — re-runs **once, whole**, as one fresh batch on the same worker (`BatchResult.no_tests`, re-run kind `no-tests`). No check ran, so none is re-run; stopping before any test again is red. Like a load failure: only when no batch failed a test or hit its cap, and named in the run's *Re-run once* table, its batch row (*stopped before any test — re-run once, whole*) and its one-line verdict (*re-run once (a load failure, or a batch that stopped before any test) N/M green*). `accept-run` plans such a batch of an ended run the same way. A batch whose tests ran and then exited non-zero (a global teardown that threw) stays red |
+
 ### Parallel workers (`--workers N`)
 
 **The default is ONE worker** — the name-ordered batches above, one after another, ~33–35 min — the owner's call, so the
@@ -1316,7 +1342,7 @@ no worker can see, reset or be pushed another's data ([frontend/playwright.confi
 | API port | 8181 | 8182 | 8183 | `E2E_API_PORT` — the backend's `ADDR`, `INTERNAL_BASE_URL`, `DOCUMENT_BASE_URL`; specs call `API_URL` |
 | UI port | 5181 | 5182 | 5183 | `E2E_UI_PORT` — Vite, `ALLOWED_ORIGINS`, Playwright's `baseURL` |
 | events | `warehouse-e2e-w1` | `warehouse-e2e-w2` | `warehouse-e2e-w3` | `E2E_PUBSUB_PROJECT` — the emulator project; `pubsub ensure` points its push subscriptions at the worker's own API port |
-| the rest | | | | its run lock `frontend/.e2e-lock.wN`, output `test-results/wN/`, Vite cache `node_modules/.vite-e2e-wN`, saved sign-ins `e2e/.auth/wN/` |
+| the rest | | | | its run lock `frontend/.e2e-lock.wN`, output `test-results/wN/`, Vite cache `node_modules/.vite-e2e-wN`, saved sign-ins `e2e/.auth/wN/`, Playwright's transform cache `<temp>/san-playwright-cache/wN` (`PWTEST_CACHE_DIR`, [why](#a-batch-that-stopped-before-any-test-is-re-run-once)) |
 
 A port another program holds is **skipped** for the next free pair (8184/5184, …) and named in the plan — never
 killed; 8080/8081/5174/5175 are never used. The dev servers and the dev database are not touched.
@@ -1332,12 +1358,16 @@ path and its Go cache stays, so nothing compiles) — so the figure measured her
 20 s, from 15 s measured on 2026-11-14.
 
 **Sharing out** (N > 1). The specs are placed **longest first**, each on the worker with the least work so far (LPT), by the
-per-spec times the newest recorded full runs hold (`e2e_report/runs/*/run.json`), else an old `summary.txt`
-(`--times`, each batch's time shared by the tests its `b<N>.log` ran), else the per-test rate of the spec a file was
-split from (`restock_x.spec.ts` ← `restock.spec.ts`), else 6.5 s a test (Playwright `--list` counts them). Inside a
-worker the specs run in **name order**, in batches of up to 6 (orders alone), each batch on a fresh clone — so every
-"named to sort after `orders.spec.ts`" rule still holds where two such specs meet. Each batch is capped at three times
-its estimate, at least 590 s ([the caps](#the-batches-and-their-caps)).
+per-spec times the newest recorded full runs hold (`e2e_report/runs/*/run.json` — a run on more than 3 workers only ÷
+its measured slowdown, [below](#a-run-on-more-than-3-workers-feeds-the-times)), else an old `summary.txt`
+(`--times`, each batch's time shared by the tests its `b<N>.log` ran), else the record of a path the spec had — [a moved
+spec keeps its recorded time](#a-moved-spec-keeps-its-recorded-time) —, else the per-test rate of the spec a file was
+split from (`restock_x.spec.ts` ← `restock.spec.ts`), else the per-test rate of the spec(s) deleted in the commit that
+added it ([a split git did not pair](#a-split-git-did-not-pair-reads-the-spec-it-deleted)), else 6.5 s a test
+(Playwright `--list` counts them). Inside a
+worker the specs run in **name order**, in batches of up to 6, each batch on a fresh clone — so every
+"named to sort after `orders.spec.ts`" rule still holds where two such specs meet. Each batch is capped at max(3, N)
+times its estimate beside N workers — three up to three workers — at least 590 s ([the caps](#the-batches-and-their-caps)).
 
 **Coupled specs.** Specs that must share one database — one READS what an earlier one wrote — are listed in
 [frontend/e2e/coupled.txt](../../frontend/e2e/coupled.txt), one group per line, each spec by its path under `e2e/`,
@@ -1389,7 +1419,7 @@ full run — the plan
   2 stories    node node_modules\vitest\vitest.mjs run --project=storybook   (in the copy's frontend, vitest browser port :6116 — not the live tree's :6106; cap 20m0s)
   3 e2e        76 specs on ONE worker
                ONE worker with its OWN database (a clone of warehouse_test_tpl), API and UI ports and events project — nothing the live tree's runs use (warehouse_test, :8081/:5175);
-               name order, batches of up to 6 specs, orders.spec.ts alone, the restock family (restock*.spec.ts) together; each on a fresh clone, capped at 3× its estimate, at least 9m50s (restock 25m0s)
+               name order, batches of up to 6 specs, the restock family (restock*.spec.ts) together; each on a fresh clone, capped at 3× its estimate, at least 9m50s (restock 25m0s)
        tpl  warehouse_test_tpl — migrated + seeded once (db reset-test, migrate up-all, region load-seed, seed root), about 45s
        w1  db warehouse_test_w1 · API :8181 · UI :5181 · events warehouse-e2e-w1 · 76 specs in 14 batches · about 62 min
            b1  a_warehouse_picker_needs_no_two_letters.spec.ts (6s) auth.spec.ts (19s) bundles.spec.ts (18s) expenses.spec.ts (19s) finance_metrics.spec.ts (11s) financial_accounts.spec.ts (42s)  · about 116s · cap 9m50s
@@ -1412,6 +1442,95 @@ full run — the plan
 
 Before #75 the same plan capped b3 at 9m50s (its 663 s estimate already over it) and b6 at 25m0s (the tester measured
 the family at ~1740 s on w1).
+
+#### A moved spec keeps its recorded time
+
+A run records each spec's time under its path under `e2e/`, so a spec moved since — #162 put every spec in a feature
+folder, most renamed on the way — had no record of its own and was planned at 6.5 s a test, which mis-plans the
+batches and their caps (backlog #220). Before that, the estimate reads the record of a path the spec **had**
+(`tools/san/test_spec_moves.go`):
+
+| step | where the path comes from |
+| --- | --- |
+| 1. the path git renamed it from | `git diff -M --diff-filter=R HEAD` (a `git mv` not yet committed), then `git log -M --diff-filter=R` — both run in `frontend/e2e` with `--relative`, so a path is already a spec key; followed back step by step (a → b → c: c reads b's record, else a's) |
+| 2. the same file name in another folder | a move git did not pair (a plain copy, a file edited past git's rename threshold) — the newest run's record when several folders hold the name |
+
+A path some spec has **now** is never borrowed — its record is that spec's own. A split file's parent
+(`restock_x.spec.ts` ← `restock.spec.ts`) is looked up the same way, so a parent that moved still gives its rate. The
+record keeps its time and test count (scaled to the tests the file holds now) and its source names the path read
+(`run 20261204-… as orders.spec.ts (git renamed it)`); the plan's `times` line counts each step apart. No git, or a
+root that is not a checkout, gives no renames — the file name still applies.
+
+Measured 2026-12-05 (`san test full --dry-run`, 260 specs): in the tester's worktree (its records — partial runs on at
+most 3 workers) `11 from a recorded full run, 2 from the rate of the spec it was split from, 247 from its test count` →
+11 recorded, 134 git's rename, 38 its file name, 9 split rate, 68 test count (the `times` line, shortened), 175 estimates
+changed, the one-worker wall 168 → 156 min; in the dev checkout (records from 2026-11-16) `260 from its test count` → 52
+git's rename, 28 split rate, 180 test count.
+
+#### A run on more than 3 workers feeds the times
+
+The estimate used to read only runs on at most 3 workers: more share the CPU too thinly for a spec's time to plan with
+as it is, so the tester's 6-worker full runs on the e2e PC — every whole-suite run since 2026-11-28 but one on 5 and
+one on 8 workers — never refreshed a
+record, and 68 specs still planned at 6.5 s a test after #220 (backlog #271). Since then a run on more workers feeds
+the records too, each spec's time **divided by the slowdown measured at its worker count** — the one Go table
+`measuredSlowdowns` in `tools/san/test_workers.go` that the [*time* row](#workers-on-the-e2e-pc) cites:
+
+| workers | a spec's time ÷ | measured |
+| --- | --- | --- |
+| 1 | 1 (as it is) | the unit — this machine's one worker; the e2e PC's one worker ran ×0.91, not applied (a `run.json` does not say which PC timed it) |
+| 2–3 | 1.2 (`parallelSlowdown`, as before) | this machine, the 3-worker subset run of 2026-11-14 |
+| 6 | 1.8 headless, 2.3 headed | the e2e PC, #168 (the tester's runs of 2026-11-28/29 against this machine's one-worker times of the same specs) |
+| 4, 5, 7+ | — the run is **skipped** | nothing measured |
+
+**An unmeasured count is skipped, never interpolated**: between 3 (this machine, headless) and 6 (the e2e PC) a line
+would join two places and two screens; past 6 nothing is measured (8 workers' ×3.95 is the worst batch against its
+estimate, not a spec's slowdown); and a guessed figure would replace an older measured record of the same spec. Of the
+tester's 531 runs, three are on such a count (5, 5 and 8 workers), each older than the 6-worker runs that time the same
+specs. A new count is measured the #168 way and added to the table before a run on it feeds anything — until then
+`ssh.worker_test` moved off 6 brings back today's staleness.
+
+**Headed or headless** comes from the run's own `run.json` (`headed`, written since #271 by every full run whose
+browsers showed — `SAN_E2E_HEADED`), else, for a run before it, from the `remote.json` it came back from the e2e PC with
+(38 of the tester's 6-worker runs were headed, the last on 2026-11-30). A run sent there carries its spec times as
+before ([the plan there](#how-long-a-run-there-may-take)); a 6-worker run whose `headed` stood only in its `remote.json`
+travels with `headed` written into the copy sent, so the plan there divides by the same figure.
+
+**The newest run still wins**, whatever its worker count: a one-worker re-run of a spec newer than the 6-worker run
+replaces its scaled time, and the other way round. The source reads `run 20261205-005302 (6 workers, ÷1.8)`, and the
+plan's `times` line counts these apart (`from a recorded full run on more than 3 workers (÷ its measured slowdown)`).
+
+**Where the e2e PC's runs land:** the sender's own `e2e_report/runs/<stamp>/` (`run.json`, `summary.md`,
+`fingerprint.json`, `remote.json`) — for the tester, its worktree's `D:/pdcgo/warehouse_revamp_e2e/e2e_report/runs/`,
+the very folder a `san test` run there reads (`reportDir` of the checkout it runs in), so nothing is copied.
+
+#### A split git did not pair reads the spec it deleted
+
+The 13 files split from `orders.spec.ts` (#163) have no rename git pairs (each holds a few of its 31 tests) and no
+matching file name. A spec still without a time — no record of its own or of a path it had, and no parent its name
+points to — reads the spec(s) **deleted in the commit that added it** (`splitRecords`, `tools/san/test_spec_moves.go`):
+their record's per-test rate × the tests this spec holds. Several deleted in that commit give their pooled rate (all
+their seconds over all their tests); each deleted spec's record is read as a moved one's — its own path's, else a path
+git renamed it from before (`inventory/orders.spec.ts` ← `orders.spec.ts`), else its file name's; a deleted spec with
+no test count in its record (an old `summary.txt`) is not read. The commits come from `git log -M --diff-filter=ADR` in
+`frontend/e2e` (plus the working tree's own diff against HEAD, a split staged but not committed), walked newest first
+from the spec's path through its renames to the commit that added it.
+
+It comes **after** the parent the name points to (`restock_x.spec.ts` ← `restock.spec.ts`): a file's name is a direct
+claim, a commit's deletions are circumstantial — #162's move (`4d5708ee`) deleted 84 specs git did not pair while
+adding 92, and read first, their pooled rate (the suite's average, about 6 s a test) took the place of the restock
+family's own parent rate for 9 specs. Specs added in such a commit still read that average before falling to 6.5 s.
+
+Measured 2026-12-05 in the tester's worktree (`san test full --dry-run`, 260 specs, its HEAD `3be702f5`; `san.exe`
+built from the live tree, nothing written there):
+
+| | specs at 6.5 s a test | the `times` line | wall, 6 workers / 1 worker |
+| --- | --- | --- | --- |
+| before #271 | 68 | 11 recorded, 134 git's rename, 38 file name, 9 split rate, 68 test count | 32 / 156 min |
+| the split alone (no 6-worker runs read) | 13 | … 9 split rate, 55 the spec deleted in the commit that added it (14 from `orders.spec.ts`'s record, 41 from #162's pooled rate), 13 test count | 32 / 155 min |
+| #271 | **0** | 260 from a recorded full run on more than 3 workers (the newest, `20261205-005302`, timed all 260) | 32 / 154 min |
+
+232 of the 260 estimates changed; the cap of a run sent there went from 4h7m31s to 4h8m24s.
 
 ### Errors you should expect
 
@@ -1460,7 +1579,8 @@ go run ./tools/san test accept-run 20261114-100420 --rerun src/pages/product-dis
 **What it checks — it refuses, changing nothing, when any fails:** the run is a whole `full` run (not partial, not
 stopped, not already green, not already accepted, no earlier red acceptance — a file is re-run once, a second failure is
 red); `go test` green; the e2e has **0 failed tests**, and a red batch is one that failed only to load (the e2e
-signature [above](#a-file-that-fails-to-load-is-re-run-once), read from its JSON report); every Storybook failure in
+signature [above](#a-file-that-fails-to-load-is-re-run-once), read from its JSON report) or one that stopped before any
+test ([#269](#a-batch-that-stopped-before-any-test-is-re-run-once) — re-run whole, its specs together); every Storybook failure in
 `stories.log` is a load failure by the same classifier — or a file named with `--rerun` and `--reason`; none
 unattributed; no in-run re-run red.
 
@@ -1665,12 +1785,12 @@ over the app's own attributes (the date picker's `[data-today]` cell, the receip
 
 **P4 — the daily screens** (`tools/san/audit_frontend_screens_daily.go`, backlog #126): the main lists and the other
 screens a person works on every day, one role each — the one whose daily work it is (`layouts/nav.ts`'s menu per team
-type and role). **50 screens in all** (`--dry-run` lists them):
+type and role). **51 screens in all** (`--dry-run` lists them):
 
 | role | screens |
 | --- | --- |
 | seller (the selling team's owner) | `home` · `products` · `product-detail` · `orders` · `order-detail` (save: a note, OrderNoteCreate) · `order-drafts` · `restock-selling` · `restock-selling-detail` · `suppliers` · `supplier-detail` · `shops` · `financial-accounts` · `financial-account-detail` · `expenses` · `settlement` · `settlement-report` · `settlement-imports` · `analytic` (opened on a report — orders created, by shop, 7 days: the bare `/analytic` asks nothing until a metric is picked) · `users` · `user-detail` · `transfers-selling` · `custom-shipments-selling` |
-| the warehouse crew (staff) | `warehouse-orders` (the order queue) · `warehouse-order` (one order's pick page, `pages/warehouse-order-pick`; no save — the seeded order is placed, which the pick page lists left out; its next step is the list row's) |
+| the warehouse crew (staff) | `warehouse-orders` (the order queue) · `warehouse-order` (one order's pick page, `pages/warehouse-order-pick`; no save — the seeded order is placed, which the pick page lists left out; its next step is the list row's) · `warehouse-order-detail` (the same order's own page, `/warehouse-orders/{id}/detail`, `pages/warehouse-order-detail`, usable on its root `warehouse-order-page`; save: a note the warehouse writes as itself, OrderNoteCreate — #255) |
 | the warehouse owner | `restock-warehouse` · `restock-warehouse-detail` · `restock-accept` · `racks` · `batches` · `batch-detail` · `warehouse-products` (`/products`, its warehouse branch) · `warehouse-product` · `opname-sessions` · `opname-session-detail` · `found-stock` · `returns` · `statement` · `liability-list` |
 | root | `teams` · `inventory` (`?warehouse=` the audit's) |
 

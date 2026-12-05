@@ -364,7 +364,8 @@ func TestSeedTimesSendsOnlyRunsThatTimedFewWorkers(t *testing.T) {
 	}
 
 	if strings.Join(seeded, " ") != "20261120-100000" || b == nil {
-		t.Fatalf("only a run that timed an e2e on at most %d workers plans the workers there: %v", maxTimedWorkers, seeded)
+		t.Fatalf("only a run timed on at most %d workers, or on a count a slowdown is measured for (not 4), plans "+
+			"the workers there: %v", maxTimedWorkers, seeded)
 	}
 
 	tr := tar.NewReader(b)

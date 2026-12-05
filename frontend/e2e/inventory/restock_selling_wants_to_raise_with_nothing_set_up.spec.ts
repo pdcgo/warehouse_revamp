@@ -55,10 +55,11 @@ const H_OWNER: HelpRole = { given: "selling:owner", role: "ROLE_SELLING_OWNER", 
 const H_ADMIN: HelpRole = { given: "selling:admin", role: "ROLE_SELLING_ADMIN", key: "adm", letter: "A" };
 const H_CS: HelpRole = { given: "selling:cs", role: "ROLE_SELLING_CS", key: "cs", letter: "C" };
 
-// The givens' cases, verbatim from restock.md — the marking script finds the tests by them.
-const C15 = "1 product · 1 warehouse · operational account · no supplier in any team";
-const C16 = "1 product · 1 warehouse · operational account · other teams have suppliers · none of its own";
-const C17 = "1 product · 1 warehouse · no account";
+// The givens' cases (restock.md givens 28, 30, 31), as the marking script strips them (acceptance_mark.py case_of: the
+// given's list items joined by " · ", a `<code>` tag read as a space — `<code>Selling 2</code>'s` → "Selling 2 's").
+const C15 = "Product 1 · Warehouse 1 · Account 1 operational · no supplier in any team";
+const C16 = "Product 1 · Warehouse 1 · Account 1 operational · other teams have suppliers: Supplier 1 is Selling 2 's · none of its own";
+const C17 = "Product 1 · Warehouse 1 · no account";
 // restock.md given 33's case as the marker strips it (acceptance_mark.py case_of: `<code>Account 4</code>,` → "Account 4 ,").
 const C33 = "Product 1 · Warehouse 1 · Account 1 … Account 4 , none operational";
 // The conflict's reason (the brief's test.fail wording).

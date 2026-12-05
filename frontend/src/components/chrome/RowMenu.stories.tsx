@@ -7,7 +7,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { RowMenuItem } from "./RowMenu";
 import { RowMenu, RowMenuButton, RowMenuDots, description } from "./RowMenu";
 import { ConfirmDialog } from "../feedback/ConfirmDialog";
-import { dialogGivesTheFocusBack, rightClickOpensNothing } from "./rowMenuStory";
+import { dialogGivesTheFocusBack, menuHearsOutside, rightClickOpensNothing } from "./rowMenuStory";
 
 // A ROW'S NOT-CRUCIAL ACTIONS — a ⋯ at a desktop row's right end opening a dropdown under it, and a ⋯ + a bottom sheet on a
 // phone's block (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click; owner, 2026-12-01: *"three dot in
@@ -175,13 +175,16 @@ export const EscapeOrAClickOutsideCloses: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await openFromDots("802");
+    // Only once the menu listens — a press or click in the frames before is not heard (menuHearsOutside).
+    await menuHearsOutside();
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByTestId("row-menu-802")).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("row-menu-802")).toBeNull(), { timeout: 5000 });
     await waitFor(() => expect(document.activeElement).toBe(canvas.getByTestId("row-dots-802")));
 
     await openFromDots("801");
+    await menuHearsOutside();
     await userEvent.click(canvas.getByTestId("outside"));
-    await waitFor(() => expect(screen.queryByTestId("row-menu-801")).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("row-menu-801")).toBeNull(), { timeout: 5000 });
     await expect(args.onPick).not.toHaveBeenCalled();
     await expect(args.onOpen).not.toHaveBeenCalled();
   },
@@ -356,6 +359,38 @@ export const ADialogGivesTheFocusBack: Story = {
   render: () => <DialogDemo />,
   play: async ({ canvasElement }) => {
     await dialogGivesTheFocusBack(within(canvasElement).getByTestId("row-802"), "row-menu-802", "cost-802");
+  },
+};
+
+/** The demo blocks (a phone's) with *Ubah Ongkir* opening a ConfirmDialog mounted beside them (#245). */
+function PhoneDialogDemo() {
+  const [open, setOpen] = useState(false);
+  const onPick = (testId: string) => {
+    if (testId === "cost-802") setOpen(true);
+  };
+  const noop = () => undefined;
+
+  return (
+    <>
+      <DemoBlocks onOpen={noop} onPick={onPick} />
+      <ConfirmDialog open={open} onOpenChange={setOpen} destructive={false} title="Ubah Ongkir · #802" onConfirm={async () => undefined} />
+    </>
+  );
+}
+
+/**
+ * ON A PHONE TOO (#245) — 802's ⋯ → its sheet → *Ubah Ongkir* (a ConfirmDialog mounted beside the blocks), then Esc,
+ * three times over: each time the focus is back on 802's ⋯, never on the page. (The dialog recorded the sheet's item,
+ * still focused while the sheet's trap was yet to hand the focus back; the sheet now hands it to the ⋯ as it closes.)
+ */
+export const PhoneADialogGivesTheFocusBack: Story = {
+  name: "Phone — a dialog an item opens, the focus back on the ⋯",
+  render: () => <PhoneDialogDemo />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await dialogGivesTheFocusBack(canvas.getByTestId("block-802"), "row-menu-802", "cost-802", {
+      sheetDots: canvas.getByTestId("row-dots-802"),
+    });
   },
 };
 

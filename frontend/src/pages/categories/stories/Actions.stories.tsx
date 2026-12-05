@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { CATEGORIES_META, loaded, openAll, openDialog, pickParent, visibleNames } from "./kit";
+import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 
 // CATEGORIES — the row's ⋯ — Rename, Move, Delete. The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
@@ -105,5 +106,14 @@ export const DeleteConfirmsFirst: Story = {
     await userEvent.click(within(confirm).getByTestId("confirm-action"));
     await waitFor(() => expect(canvas.queryByTestId("category-row-53")).toBeNull());
     await expect(canvas.getByTestId("category-children-52")).toHaveTextContent("—");
+  },
+};
+
+/** A ROW'S ⋯ › RENAME GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the row's ⋯ menu lets go of the focus as it closes. */
+export const RenameGivesTheFocusBack: Story = {
+  name: "Rename — its dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await openAll(canvasElement);
+    await menuDialogGivesTheFocusBack(canvas.getByTestId("category-actions-55"), "rename-cat-55");
   },
 };

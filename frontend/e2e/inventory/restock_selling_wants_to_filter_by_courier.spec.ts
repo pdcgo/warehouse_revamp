@@ -157,11 +157,6 @@ test("Setup: three restocks — JNE arrived, J&T lost, one with no courier still
       })
     ).account.id,
   );
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.team,
-    accountId: account,
-    operational: true,
-  });
 
   const raise = async (n: number, courier?: string) =>
     String(

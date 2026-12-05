@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -200,19 +201,25 @@ func TestSeedTimesSendsEveryRunHoldingASpecsNewestTime(t *testing.T) {
 			E2E: &E2EResult{Specs: timed(float64(50+i), "a.spec.ts")}})
 	}
 
-	// newer still: a run of b that ran no test, and a 6-worker run of c (shares the CPU too thinly to plan with)
+	// newer still: a run of b that ran no test; a 6-worker run of c, headed by the remote.json it came back with (a run
+	// before #271) — it plans ÷ 2.3 since #271, here and there; and an 8-worker run of b (no slowdown measured there)
+	six := []*e2eWorker{{Name: "w1"}, {Name: "w2"}, {Name: "w3"}, {Name: "w4"}, {Name: "w5"}, {Name: "w6"}}
+
 	writeRun(t, root, &RunRecord{ID: "20261129-010000", Kind: "full", E2E: &E2EResult{Specs: map[string]*SpecResult{
 		"b.spec.ts": {Secs: 30}}}})
-	writeRun(t, root, &RunRecord{ID: "20261129-020000", Kind: "full", E2E: &E2EResult{Specs: timed(400, "c.spec.ts")},
-		Workers: []*e2eWorker{{Name: "w1"}, {Name: "w2"}, {Name: "w3"}, {Name: "w4"}, {Name: "w5"}, {Name: "w6"}}})
+	dir := writeRun(t, root, &RunRecord{ID: "20261129-020000", Kind: "full", E2E: &E2EResult{Specs: timed(460,
+		"c.spec.ts")}, Workers: six})
+	writeTree(t, dir, map[string]string{"remote.json": `{"run": "r1", "commit": "abc", "headed": true}`})
+	writeRun(t, root, &RunRecord{ID: "20261129-030000", Kind: "full", E2E: &E2EResult{Specs: timed(999, "b.spec.ts")},
+		Workers: append(six, &e2eWorker{Name: "w7"}, &e2eWorker{Name: "w8"})})
 
 	b, seeded, err := seedTimes(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if strings.Join(seeded, " ") != "20261128-100008 20261126-184922" {
-		t.Fatalf("a's newest re-run and the whole run (b's and c's times) travel, nothing else: %v", seeded)
+	if strings.Join(seeded, " ") != "20261129-020000 20261128-100008 20261126-184922" {
+		t.Fatalf("c's 6-worker run, a's newest re-run and the whole run (b's time) travel, nothing else: %v", seeded)
 	}
 
 	// Unpacked there, the plan reads the very times recordedTimes reads here.
@@ -243,6 +250,10 @@ func TestSeedTimesSendsEveryRunHoldingASpecsNewestTime(t *testing.T) {
 
 	if got := recordedTimes(reportDir(there))["a.spec.ts"].Secs; got != 58 {
 		t.Fatalf("a's newest time: %v", got)
+	}
+
+	if got := recordedTimes(reportDir(there))["c.spec.ts"]; math.Abs(got.Secs-200) > 1e-9 || got.Run != "20261129-020000" {
+		t.Fatalf("c's time there: %+v, want its 6-worker headed run's 460 s ÷ 2.3 = 200 s", got)
 	}
 }
 

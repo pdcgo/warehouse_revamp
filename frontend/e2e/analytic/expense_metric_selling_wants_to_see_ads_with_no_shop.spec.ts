@@ -117,11 +117,6 @@ async function seed() {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.team,
-    accountId: ground.account,
-    operational: true,
-  });
   ground.shop1 = await shop("1");
   ground.shop2 = await shop("2");
 

@@ -153,11 +153,6 @@ test("Setup: another selling team holds four products over two warehouses, one m
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.owner,
-    accountId: account,
-    operational: true,
-  });
 
   // One restock per warehouse — name → [count, total] — accepted onto the warehouse's rack unless `accept` is false.
   const restock = async (warehouse: string, lines: Record<string, [number, number]>, accept = true) => {

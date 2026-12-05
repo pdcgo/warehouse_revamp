@@ -96,7 +96,6 @@ async function whNoteGround(browser: Browser, page: Page, tag: string) {
       })
     ).account.id,
   );
-  await api(root, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId: seller, accountId: account, operational: true });
 
   // Sari on the test's own page, in her selling team; Dedi on a page of his own, in his warehouse; Eko in his.
   await signIn(page, sariUsername, PASSWORD);

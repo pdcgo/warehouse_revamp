@@ -127,11 +127,6 @@ test.describe("resolve restock problem", () => {
         openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
       });
       const accountId = String(created.account.id);
-      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-        teamId: ground.team,
-        accountId,
-        operational: true,
-      });
       ground.accounts[k] = { id: accountId, name };
 
       // GIVEN — raised for 10 × Rp 10.000 from that account, and counted in by the warehouse: 33 short by 2, 34 whole

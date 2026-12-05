@@ -36,6 +36,7 @@ import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { toaster } from "../../components/feedback/Toaster";
 import { FilterBar, FilterSearch } from "../../components/chrome/FilterBar";
+import { ClosingMenuLetsGoOfTheFocus } from "../../components/chrome/RowMenu";
 import { type CategoryTreeNode, categoryTreeRoot } from "../../features/categories/categoryTree";
 import { useIsMobile } from "../../layouts/shell";
 import { textCodec, useUrlState } from "../../lib/urlState";
@@ -207,50 +208,56 @@ export function CategoriesPage() {
 
         {/* THE ITEMS ACT THROUGH THE MENU'S onSelect, never their own onClick — a disabled item's DOM click still fires
             (owner: *"hapus disabled masih bisa ku klik"*), while the menu never selects a disabled one. */}
-        <Menu.Root
-          onSelect={(e) => {
-            if (e.value === "rename") setRenaming(category);
-            if (e.value === "move") setMoving(category);
-            if (e.value === "delete" && !hasChildren) setDeleting(category);
-          }}
-        >
-          <Menu.Trigger asChild>
-            <IconButton
-              size="xs"
-              variant="ghost"
-              aria-label={t("catalog.categories.actionsLabel", { name: category.name })}
-              data-testid={`category-actions-${id}`}
+        {/* Closing, the ⋯ menu lets go of the focus — a dialog an item opens gives it back to the ⋯ (#246). */}
+        <ClosingMenuLetsGoOfTheFocus>
+          {(letGo) => (
+            <Menu.Root
+              onOpenChange={letGo.onOpenChange}
+              onSelect={(e) => {
+                if (e.value === "rename") setRenaming(category);
+                if (e.value === "move") setMoving(category);
+                if (e.value === "delete" && !hasChildren) setDeleting(category);
+              }}
             >
-              <Icon as={MoreHorizontal} boxSize="4" />
-            </IconButton>
-          </Menu.Trigger>
-          <Portal>
-            <Menu.Positioner>
-              <Menu.Content>
-                <Menu.Item value="rename" data-testid={`rename-cat-${id}`}>
-                  <Icon as={Pencil} boxSize="4" />
-                  {t("catalog.categories.rename")}
-                </Menu.Item>
-                <Menu.Item value="move" data-testid={`move-cat-${id}`}>
-                  <Icon as={FolderInput} boxSize="4" />
-                  {t("catalog.categories.move")}
-                </Menu.Item>
-                {/* OFF WHILE IT HAS SUB-CATEGORIES, with its reason — the server would refuse it after the confirm. */}
-                <Menu.Item value="delete" color="fg.error" disabled={hasChildren} data-testid={`delete-cat-${id}`}>
-                  <Icon as={Trash2} boxSize="4" />
-                  <Stack gap="0">
-                    <Text>{t("catalog.delete")}</Text>
-                    {hasChildren && (
-                      <Text fontSize="xs" color="fg.muted" data-testid={`delete-blocked-${id}`}>
-                        {t("catalog.categories.deleteBlocked")}
-                      </Text>
-                    )}
-                  </Stack>
-                </Menu.Item>
-              </Menu.Content>
-            </Menu.Positioner>
-          </Portal>
-        </Menu.Root>
+              <Menu.Trigger asChild>
+                <IconButton
+                  size="xs"
+                  variant="ghost"
+                  aria-label={t("catalog.categories.actionsLabel", { name: category.name })}
+                  data-testid={`category-actions-${id}`}
+                >
+                  <Icon as={MoreHorizontal} boxSize="4" />
+                </IconButton>
+              </Menu.Trigger>
+              <Portal>
+                <Menu.Positioner>
+                  <Menu.Content ref={letGo.contentRef}>
+                    <Menu.Item value="rename" data-testid={`rename-cat-${id}`}>
+                      <Icon as={Pencil} boxSize="4" />
+                      {t("catalog.categories.rename")}
+                    </Menu.Item>
+                    <Menu.Item value="move" data-testid={`move-cat-${id}`}>
+                      <Icon as={FolderInput} boxSize="4" />
+                      {t("catalog.categories.move")}
+                    </Menu.Item>
+                    {/* OFF WHILE IT HAS SUB-CATEGORIES, with its reason — the server would refuse it after the confirm. */}
+                    <Menu.Item value="delete" color="fg.error" disabled={hasChildren} data-testid={`delete-cat-${id}`}>
+                      <Icon as={Trash2} boxSize="4" />
+                      <Stack gap="0">
+                        <Text>{t("catalog.delete")}</Text>
+                        {hasChildren && (
+                          <Text fontSize="xs" color="fg.muted" data-testid={`delete-blocked-${id}`}>
+                            {t("catalog.categories.deleteBlocked")}
+                          </Text>
+                        )}
+                      </Stack>
+                    </Menu.Item>
+                  </Menu.Content>
+                </Menu.Positioner>
+              </Portal>
+            </Menu.Root>
+          )}
+        </ClosingMenuLetsGoOfTheFocus>
       </HStack>
     );
   }

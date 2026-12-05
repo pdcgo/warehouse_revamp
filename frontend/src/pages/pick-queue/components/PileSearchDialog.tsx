@@ -141,9 +141,10 @@ export function PileSearchDialog({ open, onClose }: { open: boolean; onClose: ()
               {!listing ? (
                 <Field.Root>
                   <Field.Label>{t("warehouseOrders.pile.textLabel")}</Field.Label>
+                  {/* No `autoFocus`: the dialog's `initialFocusEl` gives it the focus, after it has recorded where it was
+                      opened from — an autoFocus took it first, and the focus fell to the page on close (#246). */}
                   <Textarea
                     ref={textRef}
-                    autoFocus
                     value={text}
                     rows={12}
                     minH="16rem"

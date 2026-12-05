@@ -101,7 +101,7 @@ test.beforeAll(async () => {
   });
   ground.productCode = product.product.productCode;
 
-  // The restock is paid from an operational account (a-restock-names-its-paying-account), at Rp 0 — it stays at 0.
+  // The restock is paid from an active account (a-restock-names-its-paying-account), at Rp 0 — it stays at 0.
   const account = await asRoot<{ account: { id: string } }>("financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
     teamId: ground.seller,
     type: "FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT",
@@ -111,11 +111,6 @@ test.beforeAll(async () => {
     accountNumber: `E2E-WIB-${SUFFIX}`,
     openingBalance: 0,
     openingOn: today(),
-  });
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.seller,
-    accountId: account.account.id,
-    operational: true,
   });
   const restock = await asRoot<{ request: { id: string; items: { id: string; count: string }[] } }>(
     "inventory.v1.RestockRequestService/RestockRequestCreate",

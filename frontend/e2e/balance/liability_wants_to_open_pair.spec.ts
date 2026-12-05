@@ -181,11 +181,6 @@ test.beforeAll(async ({ browser, request }) => {
         })
       ).account.id,
     );
-    await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId,
-      accountId: id,
-      operational: true,
-    });
 
     return id;
   };

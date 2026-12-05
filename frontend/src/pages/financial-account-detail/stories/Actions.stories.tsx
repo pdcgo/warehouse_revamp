@@ -14,6 +14,7 @@ import { formatRupiah } from "../../../lib/money";
 import { ExpensesPage } from "../../expenses/index";
 import { FinancialAccountDetailPage } from "../index";
 import { ACCOUNT_DETAIL_META, AtBcaGaji, AtKasGudang, BCA_GAJI, BCA_OPS, KAS, firstRow, loaded, rp } from "./kit";
+import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 
 // ACCOUNT DETAIL — Match Balance and Capital — a difference, an agreement, a cash box, and who may move money. The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
@@ -313,5 +314,14 @@ export const NoOperationalMark: Story = {
     await waitFor(() => expect(screen.getByTestId(`account-edit-${BCA_OPS.id}`)).toBeVisible());
     await expect(screen.queryByTestId(`account-unmark-operational-${BCA_OPS.id}`)).toBeNull();
     await expect(screen.queryByTestId(`account-mark-operational-${BCA_OPS.id}`)).toBeNull();
+  },
+};
+
+/** THE ⋯ › MODAL GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the account's ⋯ menu lets go of the focus as it closes. */
+export const CapitalGivesTheFocusBack: Story = {
+  name: "Capital — its dialog gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, expectedBalance["1301"]!);
+    await menuDialogGivesTheFocusBack(canvas.getByTestId(`account-actions-${BCA_OPS.id}`), `account-capital-${BCA_OPS.id}`);
   },
 };

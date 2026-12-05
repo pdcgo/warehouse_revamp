@@ -79,8 +79,7 @@ func TestOneWorkerPlanIsIsolatedWithTodaysBatches(t *testing.T) {
 		}
 	}
 
-	// Its batches are today's single-database batches, exactly: name order, six a batch, orders alone, the restock
-	// family together.
+	// Its batches are today's single-database batches, exactly: name order, six a batch, the restock family together.
 	want := planBatches(specs, batchSize)
 	if len(w.Batches) != len(want) {
 		t.Fatalf("batches %v, want %v", w.Batches, want)
@@ -92,9 +91,9 @@ func TestOneWorkerPlanIsIsolatedWithTodaysBatches(t *testing.T) {
 		}
 	}
 
-	if strings.Join(w.Batches[1], " ") != "orders.spec.ts" ||
-		strings.Join(w.Batches[3], " ") != "restock.spec.ts restock_selling_wants_to_edit.spec.ts restock_warehouse_wants_to_accept.spec.ts" {
-		t.Errorf("orders alone and the restock family together: %v", w.Batches)
+	if strings.Join(w.Batches[0], " ") != "auth.spec.ts orders.spec.ts products.spec.ts racks.spec.ts" ||
+		strings.Join(w.Batches[1], " ") != "restock.spec.ts restock_selling_wants_to_edit.spec.ts restock_warehouse_wants_to_accept.spec.ts" {
+		t.Errorf("orders.spec.ts in its name-order batch (#265) and the restock family together: %v", w.Batches)
 	}
 
 	// And their caps: three times each batch's estimate, at least today's fixed caps — 590 s, the restock family's
@@ -105,7 +104,7 @@ func TestOneWorkerPlanIsIsolatedWithTodaysBatches(t *testing.T) {
 		}
 	}
 
-	if p.batchCap(w, 3) != longSpecCap || p.batchCap(w, 0) != batchCap {
+	if p.batchCap(w, 1) != longSpecCap || p.batchCap(w, 0) != batchCap {
 		t.Error("the restock batch gets at least 1500 s, the others at least 590 s")
 	}
 
@@ -216,8 +215,8 @@ func TestPlanFullRunsOneIsolatedWorker(t *testing.T) {
 		"the live frontend/.e2e-lock.w1",
 		"a second full run refuses",
 		"meanwhile    the live tree's Go DB tests and smoke / affected --run (warehouse_test, :8081/:5175",
-		"b2  orders.spec.ts",
-		"b3  restock.spec.ts", "restock_warehouse_wants_to_accept.spec.ts",
+		"b1  auth.spec.ts (6s) orders.spec.ts (6s)",
+		"b2  restock.spec.ts", "restock_warehouse_wants_to_accept.spec.ts",
 		"capped at 3× its estimate, at least 9m50s (restock 25m0s)",
 		"· cap 25m0s",
 		"e2e wall     about",
@@ -240,8 +239,8 @@ func TestPlanFullRunsOneIsolatedWorker(t *testing.T) {
 	out.Reset()
 	plan.print(&out, fp, nil)
 
-	if !plan.Shared || plan.Workers != nil || len(plan.Batches) != 3 || plan.workerNames() != nil ||
-		!strings.Contains(out.String(), "--shared-db: 3 batches on warehouse_test, :8081/:5175") ||
+	if !plan.Shared || plan.Workers != nil || len(plan.Batches) != 2 || plan.workerNames() != nil ||
+		!strings.Contains(out.String(), "--shared-db: 2 batches on warehouse_test, :8081/:5175") ||
 		!strings.Contains(out.String(), "no Go DB tests either") {
 		t.Fatalf("--shared-db plan:\n%s", out.String())
 	}
@@ -476,18 +475,19 @@ func TestOneWorkerCapsGrowWithTheMeasuredBatch(t *testing.T) {
 	w := p.Workers[0]
 
 	// The batches are the single-database ones, unchanged: the family still runs together, the order specs in an
-	// ordinary batch of six, orders.spec.ts alone.
+	// ordinary batch of six, orders.spec.ts beside products.spec.ts (no spec runs alone since its split, #265).
 	if got, want := w.Batches, planBatches(specs, batchSize); len(got) != len(want) {
 		t.Fatalf("batches %v, want %v", got, want)
 	}
 
 	fam := batchHolding(t, w.Batches, "restock_selling_wants_to_edit.spec.ts")
 	ord := batchHolding(t, w.Batches, "order_selling_wants_to_create.spec.ts")
-	alone := batchHolding(t, w.Batches, "orders.spec.ts")
+	rest := batchHolding(t, w.Batches, "orders.spec.ts")
 	small := batchHolding(t, w.Batches, "auth.spec.ts")
 
-	if len(w.Batches[fam]) != 9 || len(w.Batches[ord]) != 6 || len(w.Batches[alone]) != 1 {
-		t.Fatalf("the family (9), the order specs (6) and orders.spec.ts alone: %v", w.Batches)
+	if len(w.Batches[fam]) != 9 || len(w.Batches[ord]) != 6 ||
+		strings.Join(w.Batches[rest], " ") != "orders.spec.ts products.spec.ts" {
+		t.Fatalf("the family (9), the order specs (6) and orders.spec.ts beside products.spec.ts: %v", w.Batches)
 	}
 
 	cases := []struct {
@@ -498,7 +498,7 @@ func TestOneWorkerCapsGrowWithTheMeasuredBatch(t *testing.T) {
 	}{
 		{"the restock family", fam, 1743, 5229 * time.Second},
 		{"the order acceptance specs", ord, 1116, 3348 * time.Second},
-		{"orders.spec.ts alone", alone, 243, 729 * time.Second},
+		{"orders.spec.ts beside products.spec.ts", rest, 270, 810 * time.Second},
 		{"a short batch", small, 115, batchCap},
 	}
 

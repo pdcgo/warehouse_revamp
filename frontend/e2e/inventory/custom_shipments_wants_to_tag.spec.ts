@@ -261,11 +261,6 @@ test.describe("custom shipment tags", () => {
         })
       ).account.id,
     );
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.seller,
-      accountId: account,
-      operational: true,
-    });
 
     // 20 units from the supplier, counted in with 2 broken: 18 on the rack.
     const restock = (

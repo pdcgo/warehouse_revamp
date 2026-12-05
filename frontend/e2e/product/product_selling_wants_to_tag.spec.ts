@@ -271,7 +271,6 @@ test.describe("product tags", () => {
           })
         ).account.id,
       );
-      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", { teamId, accountId: account, operational: true });
       const restock = await api(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
         teamId,
         warehouseId: ground.warehouse,

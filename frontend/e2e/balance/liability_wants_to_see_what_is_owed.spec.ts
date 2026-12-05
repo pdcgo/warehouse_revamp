@@ -201,14 +201,7 @@ test("Liability: a COD acceptance creates the debt every test below reads (#185)
 
   // Opened at 0 — nothing but the restock below moves it.
   const paidFrom = await openAccount(page, debtor, `E2E COD ${SUFFIX}`, `E2E-COD-${SUFFIX}`, 0);
-  // The restock is paid from an OPERATIONAL account (a-restock-names-its-paying-account) — the server refuses any other.
-  const marked = await call(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: debtor,
-    accountId: paidFrom,
-    operational: true,
-  });
-  expect(marked.status).toBe(200);
-
+  // The restock is paid from an active account — any-active-account-pays: no mark needed.
   const created = await call(page, "inventory.v1.RestockRequestService/RestockRequestCreate", {
     teamId: debtor,
     warehouseId,

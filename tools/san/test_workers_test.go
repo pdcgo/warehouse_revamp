@@ -195,7 +195,8 @@ func TestTheCheckedInCoupledListParses(t *testing.T) {
 	}
 }
 
-func TestWorkerBatchesNeverCutAUnitAndKeepOrdersAlone(t *testing.T) {
+// A unit is never cut; orders.spec.ts is an ordinary unit since its split (#265).
+func TestWorkerBatchesNeverCutAUnit(t *testing.T) {
 	units := []specUnit{
 		{Specs: []string{"a.spec.ts"}, Secs: 1}, {Specs: []string{"b.spec.ts", "c.spec.ts", "d.spec.ts"}, Secs: 3},
 		{Specs: []string{"e.spec.ts"}, Secs: 1}, {Specs: []string{"f.spec.ts", "g.spec.ts"}, Secs: 2},
@@ -204,7 +205,7 @@ func TestWorkerBatchesNeverCutAUnitAndKeepOrdersAlone(t *testing.T) {
 
 	batches, secs := workerBatches(units, 6)
 
-	want := []string{"a.spec.ts b.spec.ts c.spec.ts d.spec.ts e.spec.ts", "f.spec.ts g.spec.ts", "orders.spec.ts", "p.spec.ts"}
+	want := []string{"a.spec.ts b.spec.ts c.spec.ts d.spec.ts e.spec.ts", "f.spec.ts g.spec.ts orders.spec.ts p.spec.ts"}
 	if len(batches) != len(want) {
 		t.Fatalf("batches = %v, want %v", batches, want)
 	}
@@ -215,7 +216,7 @@ func TestWorkerBatchesNeverCutAUnitAndKeepOrdersAlone(t *testing.T) {
 		}
 	}
 
-	if secs[0] != 5 || secs[2] != 9 {
+	if len(secs) != 2 || secs[0] != 5 || secs[1] != 12 {
 		t.Errorf("batch seconds = %v", secs)
 	}
 }
@@ -481,7 +482,7 @@ func TestPlanBatchesKeepsTheRestockFamilyTogether(t *testing.T) {
 		"restock_selling_wants_to_edit.spec.ts", "settlement_imports.spec.ts", "products.spec.ts", "orders.spec.ts"}
 
 	got := planBatches(specs, batchSize)
-	want := []string{"orders.spec.ts", "products.spec.ts racks.spec.ts",
+	want := []string{"orders.spec.ts products.spec.ts racks.spec.ts",
 		"restock.spec.ts restock_selling_wants_to_edit.spec.ts restock_warehouse_wants_to_accept.spec.ts", "settlement_imports.spec.ts"}
 
 	if len(got) != len(want) {
@@ -494,7 +495,7 @@ func TestPlanBatchesKeepsTheRestockFamilyTogether(t *testing.T) {
 		}
 	}
 
-	if capFor(got[2]) != longSpecCap || capFor([]string{"restock_selling_wants_to_edit.spec.ts"}) != batchCap {
+	if capFor(got[1]) != longSpecCap || capFor([]string{"restock_selling_wants_to_edit.spec.ts"}) != batchCap {
 		t.Error("the restock family's batch gets the long cap; one split file alone the batch cap")
 	}
 }

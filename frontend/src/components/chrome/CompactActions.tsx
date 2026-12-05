@@ -2,6 +2,8 @@ import type { ElementType, ReactNode } from "react";
 import { HStack, Icon, IconButton, Menu, Portal } from "@chakra-ui/react";
 import { MoreHorizontal } from "lucide-react";
 
+import { useClosingMenuLetsGoOfTheFocus } from "./RowMenu";
+
 export const description =
   "A page header's actions on a phone: each one an ICON (its name the button's label), and past two, one ⋯ menu holding all of them with their names. The page's committing action is the brand fill, a destructive one red; a ⚠ mark sits beside its icon, or at the end of its menu line. The desktop keeps its labelled buttons, at most three (`HeaderActions` draws both from one list) — this is the phone's drawing of the same actions.";
 
@@ -40,7 +42,8 @@ export interface CompactAction {
 
 /**
  * THE ⋯ MENU — the folded actions, each its icon and its name, a destructive one red, a ⚠ mark at the end of its line.
- * Shared by both drawings of a header: the phone's (past two) and the desktop's (past three).
+ * Shared by both drawings of a header: the phone's (past two) and the desktop's (past three). Closing, it lets go of the
+ * focus, so a dialog an action opens gives it back to the ⋯ (`useClosingMenuLetsGoOfTheFocus`, #246).
  */
 export function ActionsMenu({
   items,
@@ -51,8 +54,10 @@ export function ActionsMenu({
   menuLabel: string;
   menuTestId?: string;
 }) {
+  const letGo = useClosingMenuLetsGoOfTheFocus();
+
   return (
-    <Menu.Root positioning={{ placement: "bottom-end" }}>
+    <Menu.Root positioning={{ placement: "bottom-end" }} onOpenChange={letGo.onOpenChange}>
       <Menu.Trigger asChild>
         <IconButton size="sm" variant="outline" colorPalette="gray" aria-label={menuLabel} flexShrink={0} data-testid={menuTestId}>
           <Icon as={MoreHorizontal} boxSize="4" />
@@ -60,7 +65,7 @@ export function ActionsMenu({
       </Menu.Trigger>
       <Portal>
         <Menu.Positioner>
-          <Menu.Content>
+          <Menu.Content ref={letGo.contentRef}>
             {items.map((action) => {
               const off = action.disabled || action.loading;
               return (

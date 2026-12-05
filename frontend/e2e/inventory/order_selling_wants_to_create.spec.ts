@@ -221,11 +221,6 @@ test.describe("selling:owner wants to create an order", () => {
           })
         ).account.id,
       );
-      await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-        teamId,
-        accountId: id,
-        operational: true,
-      });
       return id;
     };
     const account = await accountOf(ground.team, "01");

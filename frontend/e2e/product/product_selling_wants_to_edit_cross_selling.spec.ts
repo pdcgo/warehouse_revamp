@@ -168,11 +168,6 @@ test.beforeAll(async () => {
       })
     ).account.id,
   );
-  await asRoot("financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: ground.team,
-    accountId: ground.account,
-    operational: true,
-  });
 
   // A Product 1 of the owner's team (`tag` is its data's own tag: G12… / G13…), mapped by Selling 2 for returns.
   const product = async (tag: number, extra: Record<string, unknown>): Promise<Seeded> => {

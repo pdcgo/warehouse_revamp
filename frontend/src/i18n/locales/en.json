@@ -4480,6 +4480,7 @@
       "forceConfirm": "Yes, Force Packed",
       "notConfirmed": "Not taken into the list: only an order in Packing is picked.",
       "refused": "Not moved: {{reason}}",
+      "moveFailed": "The order could not be moved.",
       "statusPopup": {
         "title": "Change status",
         "open": "Change the status of {{ref}}",
@@ -4963,7 +4964,9 @@
       "noMatch": "No bundle matches that",
       "searching": "Searching…",
       "slotLocked": "Locked by its owner — fill this slot with something else.",
-      "slotArchived": "Archived — fill this slot with something else."
+      "slotArchived": "Archived — fill this slot with something else.",
+      "blockedBySlots_one": "{{count}} bundle slot does not hold exactly its quantity × the bundles ordered — fill it to create the order.",
+      "blockedBySlots_other": "{{count}} bundle slots do not hold exactly their quantity × the bundles ordered — fill them to create the order."
     },
     "returnMap": {
       "title": "Return Mapping",

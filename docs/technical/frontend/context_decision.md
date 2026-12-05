@@ -2062,6 +2062,8 @@ a pasted link ─────────────► the form ── Simpan 
 | applied to | the product form; the restock form — its Ubah, from the list's row menu and from the restock's page, both carry where they were (`SellingRestockActions`) |
 | pinned by | the product form's four stories in its entry; the restock form's `AnEditFromTheListSavesBackToTheList`, `AnEditFromTheListGoesBackToTheList`, `AnEditFromTheDetailSavesBackToTheDetail`, `ArrivedAddsALineOnlyWithANote` (by a link: the list) |
 
+✅ Built 2026-12-04 (#265, the warehouse order list → the pick page): the way out carries the list's address as the list last WROTE it — a tab clicked just before is in it. react-router commits a navigation inside a React transition, so under load `useLocation` was still the address before the tab when the row's ⋯ › Pick Order was clicked, and the pick page's way back opened Perlu konfirmasi; `fromHere` now reads `addressNow` ([lib/urlState.ts](../../../frontend/src/lib/urlState.ts)), the list's own pending write, for every form opened from a filtered list. Pinned by the order list's `TheWayBackKeepsTheTabBeforeTheRouterCatchesUp` (stories/Tabs.stories.tsx: the router's commit held, Dikemas, Pick Order, the pick page's Back is Dikemas).
+
 ## every-combobox-reopens-whole
 
 > Owner, in chat (2026-11-04): *"semua combobox kalau sudah select opsinya munculkan semua saat dibuka kembali, selalu

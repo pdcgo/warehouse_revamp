@@ -38,7 +38,7 @@ import {
 //   on the calendar — as the settlement report's own "3 rows, one per month" check does; the report names it for the owner.
 //
 // Seed names → this spec's data (the data keeps its own names): Selling 1 = a team of its own, its owner only ·
-// Account 1 = "BCA 21S <SUFFIX>" (bank BCA, operational).
+// Account 1 = "BCA 21S <SUFFIX>" (bank BCA).
 //
 // GROUND (beforeAll, as root, through the API from the test runner): Account 1 opened 120 days ago with Rp 1.000.000
 // (before the window). Capital in of Rp 300.000 on the 15th of the month two back, nothing in the month between,

@@ -150,7 +150,7 @@ test("setup: a seller returning to warehouse R, a second warehouse S, the crew, 
   });
 
   // STOCK FOR THE ORDERS: a rack in each warehouse, one product, a restock of 3 accepted onto each rack (paid from an
-  // OPERATIONAL account of the seller's own), and each warehouse's rate. R's rack also takes the accepted return.
+  // active account of the seller's own), and each warehouse's rate. R's rack also takes the accepted return.
   state.rRack = String((await ok(page, "inventory.v1.RackService/RackCreate", { teamId: state.r, code: `rz-r-${SUFFIX}` })).rack.id);
   const sRack = String((await ok(page, "inventory.v1.RackService/RackCreate", { teamId: state.s, code: `rz-s-${SUFFIX}` })).rack.id);
   const category = (await ok(page, "category.v1.CategoryService/CategoryCreate", { name: `E2E RetList ${SUFFIX}` })).category.id;
@@ -174,11 +174,6 @@ test("setup: a seller returning to warehouse R, a second warehouse S, the crew, 
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     })
   ).account.id;
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.seller,
-    accountId: account,
-    operational: true,
-  });
   for (const [warehouseId, rack] of [
     [state.r, state.rRack],
     [state.s, sRack],

@@ -4445,6 +4445,7 @@
       "forceConfirm": "Ya, Paksa Selesai Dikemas",
       "notConfirmed": "Tidak masuk daftar: hanya pesanan Dikemas yang diambil.",
       "refused": "Tidak dipindah: {{reason}}",
+      "moveFailed": "Pesanan tidak bisa dipindah.",
       "statusPopup": {
         "title": "Ubah status",
         "open": "Ubah status {{ref}}",
@@ -4925,7 +4926,9 @@
       "noMatch": "Tidak ada bundel yang cocok",
       "searching": "Mencari…",
       "slotLocked": "Dikunci pemiliknya — isi slot ini dengan produk lain.",
-      "slotArchived": "Diarsipkan — isi slot ini dengan produk lain."
+      "slotArchived": "Diarsipkan — isi slot ini dengan produk lain.",
+      "blockedBySlots_one": "{{count}} slot bundel belum berisi tepat jumlahnya × bundel yang dipesan — penuhi dulu untuk membuat pesanan.",
+      "blockedBySlots_other": "{{count}} slot bundel belum berisi tepat jumlahnya × bundel yang dipesan — penuhi dulu untuk membuat pesanan."
     },
     "returnMap": {
       "title": "Pemetaan Retur",

@@ -31,7 +31,7 @@ import { formatUnixDate } from "../../../lib/datetime";
 import { formatMarkup, withMarkup } from "../../../lib/markup";
 import { formatRupiah, formatRupiahRange } from "../../../lib/money";
 import { PRESSABLE } from "../../../lib/motion";
-import { ProductLockControl } from "../../../features/products/ProductLock";
+import { ProductLockControl, totalReadyOfAnswer } from "../../../features/products/ProductLock";
 import { QUIET_SALE_DAYS, STALE_STOCK_DAYS, daysAgo } from "../../../features/products/stockAge";
 import { useCanWrite, useTeam } from "../../../features/team/TeamContext";
 import { useScopedPath } from "../../../features/team/RootTeamScope";
@@ -600,12 +600,13 @@ export function ProductsTable({
   // THE LOCK — one setting, three ways (`one-lock-three-ways`): Terbuka, Min N pcs, Selalu dikunci. Edited in the row —
   // deciding who may sell what is a pass down the whole catalogue, and a trip into each product's form would turn a
   // two-minute review into forty. Only the owner may set it, and only on a live product. A minimum in force right now is
-  // badged — judged on the TOTAL stock, so not while a warehouse lens shows one building's.
+  // badged — judged on the TOTAL stock, so not while a warehouse lens shows one building's. The page's stock read named
+  // every product on it, so one it has no row for is at 0 — a product never stocked — not unknown (#267).
   function lockControl(product: Product) {
     return (
       <ProductLockControl
         product={product}
-        totalReady={warehouseId === 0n ? stockOf(product)?.readyQty : undefined}
+        totalReady={warehouseId === 0n ? totalReadyOfAnswer(query.data?.stock !== undefined, stockOf(product)) : undefined}
         editable={mode === "active" && writable}
         onSave={(fields) => saveLock(product, fields)}
         // Opened from the row's menu (Ubah Kunci) — the cell reads as plain text, no ✎ in it.

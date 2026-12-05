@@ -335,6 +335,28 @@ describe("the lines and the bundles", () => {
 
     expect(s.bundles.map((b) => b.key)).toEqual(["5-1", "5-2"]);
   });
+
+  // bundle 13 — 3 bundles ordered put 3 bundles' goods on the order (a-bundle-line-carries-its-quantity, #268).
+  it("scales the bundle's slots with its quantity — only that bundle's", () => {
+    const picked = {
+      id: 6n,
+      name: "Paket Hemat",
+      slots: [
+        { productId: kopi.id, productCode: kopi.productCode, name: kopi.name, ruleQty: 2 },
+        { productId: teh.id, productCode: teh.productCode, name: teh.name, ruleQty: 1 },
+      ],
+    };
+    const s = run(
+      blank(),
+      { type: "addBundle", picked },
+      { type: "addBundle", picked },
+      { type: "bundleQuantity", key: "6-1", quantity: "3" },
+    );
+
+    expect(s.bundles[0]!.quantity).toBe("3");
+    expect(s.bundles[0]!.slots.map((slot) => slot.fills.map((f) => f.quantity))).toEqual([["6"], ["3"]]);
+    expect(s.bundles[1]!.slots.map((slot) => slot.fills.map((f) => f.quantity))).toEqual([["2"], ["1"]]);
+  });
 });
 
 describe("Create's lock", () => {

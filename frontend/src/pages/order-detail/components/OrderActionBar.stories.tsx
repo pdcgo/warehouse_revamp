@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { OrderActionBar } from "./OrderActionBar";
+import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 
 // #11 — the detail page's buttons for the moves that had none (rowActions.ts): a shipped order may be marked a problem,
 // a problem order returned or written off. Forward actions first, destructive ones last (splitActions); three fit, so
@@ -86,5 +87,13 @@ export const ProblemOnAPhone: Story = {
   args: { stage: "problem", compact: true },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId("order-action-more")).toBeInTheDocument();
+  },
+};
+
+/** ⋯ › MARK AS LOST'S CONFIRM GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the ⋯ menu lets go as it closes. */
+export const LostGivesTheFocusBack: Story = {
+  name: "Mark as Lost's confirm gives the focus back to the ⋯",
+  play: async ({ canvasElement }) => {
+    await menuDialogGivesTheFocusBack(within(canvasElement).getByTestId("order-action-more"), "order-action-markLost");
   },
 };

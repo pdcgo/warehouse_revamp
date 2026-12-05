@@ -263,7 +263,7 @@ test("Setup: a selling team's product restocked from three suppliers into A and 
   state.t2 = await store(state.s1, "MARKETPLACE_TOKOPEDIA", names.t2);
   state.t3 = await store(state.s3, "MARKETPLACE_LAZADA", names.t3);
 
-  // Restocks name an OPERATIONAL paying account (a-restock-names-its-paying-account).
+  // Restocks name an active paying account (a-restock-names-its-paying-account, any-active-account-pays).
   state.account = String(
     (
       await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountCreate", {
@@ -280,11 +280,6 @@ test("Setup: a selling team's product restocked from three suppliers into A and 
       })
     ).account.id,
   );
-  await ok(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: state.owner,
-    accountId: state.account,
-    operational: true,
-  });
 
   // A restock of `count` for `total` from `supplierId` (and its store, when named) into `warehouse`.
   const raise = async (warehouse: string, count: number, total: number, supplierId: string, storeId?: string) => {

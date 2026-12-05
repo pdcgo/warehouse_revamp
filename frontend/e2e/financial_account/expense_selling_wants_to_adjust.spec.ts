@@ -38,7 +38,7 @@ import { API_URL } from "../env";
 // correction, never the new total) → Save (`submit-adjust`). Done THROUGH THE DIALOG by the owner.
 //
 // GROUND (beforeAll, as root, through the API) — one SELLING TEAM, root its owner, the selling:owner user its member,
-// Account 1 opened at Rp 10.000.000 five days ago and marked operational, and the given's expense, paid from it
+// Account 1 opened at Rp 10.000.000 five days ago (active — any-active-account-pays), and the given's expense, paid from it
 // (Operasional › Listrik Rp 500.000), typed by root THREE DAYS AGO (Jakarta) — so "the expense's day" and "the day it
 // was made" (today) are two different days. Before the WHEN the account's post of the expense is seen landed (its
 // balance is polled — the post is event-driven: expense_service publishes, the Pub/Sub emulator pushes,
@@ -159,11 +159,6 @@ async function makeSeat(page: Page): Promise<Seat> {
       openingOn: OPENING_ON,
     })
   ).account.id;
-  await rpc(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-    teamId: team,
-    accountId: account,
-    operational: true,
-  });
 
   const g = EXPENSE;
   const expense = (

@@ -198,11 +198,6 @@ test.describe("warehouse:all wants to accept a restock", () => {
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     });
     ground.account = String(account.account.id);
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.team,
-      accountId: ground.account,
-      operational: true,
-    });
 
     // GIVEN — per role, the restocks it will count in, raised here by root (any seller would do; the seller is not who
     // is being checked): one with one supplier, one with multi suppliers, and the multi one's control.
@@ -901,11 +896,6 @@ test.describe("warehouse:all wants to accept a restock in a warehouse with no ra
       openingOn: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }),
     });
     ground.account = String(account.account.id);
-    await api(page, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: ground.seller,
-      accountId: ground.account,
-      operational: true,
-    });
 
     // GIVEN — per role, a restock to its warehouse, set arrived: the box is in the building, not counted yet.
     for (const r of ROLES) {

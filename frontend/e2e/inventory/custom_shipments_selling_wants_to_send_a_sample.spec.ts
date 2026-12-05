@@ -192,11 +192,6 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
         })
       ).account.id,
     );
-    await api(root, "financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet", {
-      teamId: g.seller,
-      accountId: account,
-      operational: true,
-    });
 
     // Two batches, the older first: a restock counted in whole onto one rack each.
     const stock = async (count: number, total: number, rackId: string) => {

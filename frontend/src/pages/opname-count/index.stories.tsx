@@ -5,6 +5,7 @@ import { asTeam, routedPage } from "../../../.storybook/pageStory";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { OpnameCountPage } from "./index";
+import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 
 // The stock count (accepted 2026-11-02) — counting at the shelf, on a phone (opname.md §How Staff Work On Session),
 // laid out like Accept Delivery: rack tiles, then one three-column card per product.
@@ -190,5 +191,17 @@ export const FoundPicksOnlyWhatWasHeldHere: Story = {
     await userEvent.click(within(dialog).getByTestId("opname-found-submit"));
     await expect(await screen.findByText("Tepung Terigu Serbaguna 1kg — Karton added to A-01-1")).toBeInTheDocument();
     await expect(within(dialog).queryByTestId("opname-found-never-here")).toBeNull();
+  },
+};
+
+/** ON A PHONE THE HEADER'S ⋯ › ADD FOUND GIVES THE FOCUS BACK TO THE ⋯ — every time (#246): the ⋯ menu lets go as it closes. */
+export const PhoneAddFoundGivesTheFocusBack: Story = {
+  name: "Phone — the header's ⋯ › Add Found gives the focus back to it",
+  globals: { viewport: { value: "mobile2" } },
+  render: () => <RackA1 />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("opname-count-row-1504", {}, { timeout: 4000 });
+    await menuDialogGivesTheFocusBack(canvas.getByTestId("opname-count-actions"), "opname-count-add-found");
   },
 };

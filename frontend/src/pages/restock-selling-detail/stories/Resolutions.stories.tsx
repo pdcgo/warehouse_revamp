@@ -16,6 +16,7 @@ import {
   sellingAt,
   typeInto,
 } from "../../../features/restockResolution/storyKit";
+import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 
 // RESTOCK SELLING DETAIL · RESOLUSI (backlog #101, live since the-restock-resolutions-prototype-is-accepted). A problem
 // restock — Diterima with *Barang kurang* / *Barang rusak* — and a Hilang one carry a Resolusi section under the products:
@@ -264,5 +265,18 @@ export const OnAPhone: Story = {
     await expect(window.innerWidth).toBe(390);
     await expect(box.getByTestId("resolution-row-2")).toBeVisible();
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
+/**
+ * RECORD RESOLUTION › REFUND GIVES THE FOCUS BACK TO *RECORD RESOLUTION* — every time (#246): the record menu lets go of
+ * the focus as it closes, so the refund's dialog returns it to the button it was opened from.
+ */
+export const RecordGivesTheFocusBack: Story = {
+  name: "Record — the refund's dialog gives the focus back to the button",
+  parameters: { resolutionSeed: "empty" },
+  play: async ({ canvasElement }) => {
+    const { box } = await section(canvasElement);
+    await menuDialogGivesTheFocusBack(box.getByTestId("resolution-record"), "resolution-record-refund");
   },
 };

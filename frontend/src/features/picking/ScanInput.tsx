@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@chakra-ui/react";
 
@@ -8,11 +9,17 @@ import { Input } from "@chakra-ui/react";
 //
 // Shared by the warehouse's order list (Scan Label, the handover, Find Parcel) and the pick page's item scan
 // (the-item-scans-live-on-the-page), so a scan behaves the same wherever the gun is pointed.
+//
+// ⚠ IN A DIALOG THE DIALOG HANDS IT THE FOCUS (#246): the field's own `autoFocus` takes the focus as it mounts — before
+// the dialog, a frame later, records where it was opened from — so the dialog then gave the focus back to the field
+// (gone by then) and it fell to the page. A dialog passes `inputRef` and `initialFocusEl={() => ref.current}`; a field
+// on a page (the pick page's) still focuses itself.
 export function ScanInput({
   onScan,
   testId,
   label,
   placeholder,
+  inputRef,
 }: {
   onScan: (code: string) => void;
   testId: string;
@@ -21,6 +28,8 @@ export function ScanInput({
   /** The words in the empty field — *Scan, atau ketik lalu tekan Enter* when absent; a manual field under a scanner
    *  that is heard without it says it is for typing. */
   placeholder?: string;
+  /** Held by a DIALOG: the field takes no focus of its own — the dialog's `initialFocusEl` gives it the focus. */
+  inputRef?: RefObject<HTMLInputElement>;
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
@@ -28,7 +37,8 @@ export function ScanInput({
 
   return (
     <Input
-      autoFocus
+      ref={inputRef}
+      autoFocus={inputRef === undefined}
       value={value}
       placeholder={shown}
       aria-label={label ?? shown}
