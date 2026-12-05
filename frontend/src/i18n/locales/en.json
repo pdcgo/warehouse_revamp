@@ -3603,6 +3603,9 @@
       "complete": "Every item is exact",
       "setPicked": "Set Picked",
       "setPacked": "Mark Packed"
+    },
+    "pending": {
+      "barcode": {}
     }
   },
   "batches": {
@@ -6282,7 +6285,8 @@
       "attached": "Label",
       "missing": "No label",
       "attachedPages_one": "Label · {{count}} page",
-      "attachedPages_other": "Label · {{count}} pages"
+      "attachedPages_other": "Label · {{count}} pages",
+      "reason": {}
     },
     "move": {
       "title": "Confirm Orders",

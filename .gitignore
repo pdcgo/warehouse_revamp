@@ -46,11 +46,15 @@ app_development.exe
 # san test: the measured-testing record (the-full-e2e-waits-for-a-measured-yes) — fingerprints, runs, logs; local only
 /e2e_report/
 
-# the stable build (a-stable-build-is-app-development-exe-in-bin): bin/stable/app_development.exe, prev/, its log,
-# data and the export it is built from — made by pipeline/stable.yaml, never committed
+# the stable build's OLD place (bin/stable/, until 2026-12-01) — it now lives in build/staging/bin/, below
 /bin/
 # the frontend build the stable exe embeds — copied there only inside the pipeline's exported commit
 backend/cmd/app_development/stable/web/
 # san pipeline run's run folders (each-run-gets-its-own-folder) — the library also writes a .gitignore into it
 /.san_ops_pipeline_cache/
 development.yaml
+
+# build output, never committed: the stable build (a-stable-build-is-app-development-exe-in-bin) in build/staging/bin/
+# — app_development.exe, prev/, its log, data and the export it is built from, made by pipeline/stable.yaml — and
+# san extension build's packed extension, build/extension/dev_extension.zip (one copy, replaced on every build)
+/build/

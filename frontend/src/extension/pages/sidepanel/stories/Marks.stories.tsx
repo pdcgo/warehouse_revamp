@@ -1,119 +1,26 @@
-import { create } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { sessionScenario } from "../../../../../.storybook/sessionScenario";
-import { orderClient, orderDraftClient } from "../../../../api/clients";
 import i18n from "../../../../i18n/config";
 import { Role } from "../../../../gen/warehouse/role_base/v1/role_pb";
-import { OrderDraftByExternalRefsResponseSchema } from "../../../../gen/warehouse/selling/v1/order_draft_pb";
-import type { OrderDraftByExternalRefsRequest } from "../../../../gen/warehouse/selling/v1/order_draft_pb";
-import { OrderByExternalRefsResponseSchema, OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
-import type { OrderByExternalRefsRequest } from "../../../../gen/warehouse/selling/v1/order_pb";
+import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
 import { ServiceWorkerTransportProvider } from "../../../services/serviceWorkerTransport";
 import type { PanelPage, ShopeeOrderSummaryRead } from "../../../shopee/types";
 import { extensionSession, inPanelFrame, sampleOrder, withAuth } from "../../storyKit";
 import { SidePanel } from "../index";
+import { AT, holding, system } from "./systemMarks";
 
 // THE MARKS — where each Shopee order the panel shows stands in OUR system
 // (the-panel-marks-what-is-already-in-our-system): on the order list's rows and on the order card, the team's order's
 // status (the web app's OrderStatusBadge, "2" beside it when two orders carry the number), else "Draf", else nothing.
 // The two reads — OrderService.OrderByExternalRefs and OrderDraftService.OrderDraftByExternalRefs asked with NO shop —
-// are answered here by a story-side fake on the app's own clients, as the handlers answer them: the team's orders on
-// the numbers in every status, the team's drafts on them in EVERY shop (never a `manual` one). MADE-UP orders, drafts,
-// numbers and buyers only. 400px, English and Indonesian.
+// are answered here by a story-side fake on the app's own clients (./systemMarks.ts), as the handlers answer them: the
+// team's orders on the numbers in every status, the team's drafts on them in EVERY shop (never a `manual` one). MADE-UP
+// orders, drafts, numbers and buyers only. 400px, English and Indonesian.
 
 const LIST = "https://seller.shopee.co.id/portal/sale/order?type=toship";
-const AT = 1_764_800_000n; // a made-up moment; each order and draft is dated from it
-
-interface SystemOrder {
-  ref: string;
-  id: bigint;
-  status: OrderStatus;
-  at: bigint;
-  teamId?: bigint;
-}
-
-interface SystemDraft {
-  ref: string;
-  id: bigint;
-  at: bigint;
-  shopId: bigint;
-  teamId?: bigint;
-  source?: string;
-}
-
-/** What "our system" holds for a story, the reads it was asked, and a gate holding their answers. */
-const system = {
-  orders: [] as SystemOrder[],
-  drafts: [] as SystemDraft[],
-  orderAsks: [] as { teamId: bigint; refs: string[] }[],
-  draftAsks: [] as { teamId: bigint; shopId: bigint | undefined; refs: string[] }[],
-  gate: undefined as Promise<void> | undefined,
-  /** Lets the held answers through. */
-  release: () => {},
-};
-
-type MapItems = Record<string, { items: { d: { case: string; value: { mapData: Record<string, object> } } }[] }>;
-
-/** OrderByExternalRefs as order_by_external_refs.go answers: the team's orders on the refs, any status, any shop. */
-async function answerOrders(req: OrderByExternalRefsRequest) {
-  const refs = req.filter?.refs ?? [];
-  system.orderAsks.push({ teamId: req.teamId, refs: [...refs] });
-  await system.gate;
-
-  const items: MapItems = {};
-  for (const o of system.orders) {
-    if ((o.teamId ?? 12n) !== req.teamId || !refs.includes(o.ref)) continue;
-    const list = (items[o.ref] ??= { items: [{ d: { case: "orderRef", value: { mapData: {} } } }] });
-    list.items[0]!.d.value.mapData[o.id.toString()] = { orderId: o.id, shopId: 21n, status: o.status, createdAtUnix: o.at };
-  }
-
-  return create(OrderByExternalRefsResponseSchema, { items } as never);
-}
-
-/** OrderDraftByExternalRefs as order_draft_by_external_refs.go answers: the team's drafts on the refs, in the asked shop
- *  — in EVERY shop when none is asked — never a `manual` one. */
-async function answerDrafts(req: OrderDraftByExternalRefsRequest) {
-  const refs = req.filter?.refs ?? [];
-  const shopId = req.filter?.shopId;
-  system.draftAsks.push({ teamId: req.teamId, shopId, refs: [...refs] });
-  await system.gate;
-
-  const items: MapItems = {};
-  for (const d of system.drafts) {
-    if ((d.teamId ?? 12n) !== req.teamId || !refs.includes(d.ref) || d.source === "manual") continue;
-    if (shopId !== undefined && shopId > 0n && d.shopId !== shopId) continue;
-    const list = (items[d.ref] ??= { items: [{ d: { case: "draftRef", value: { mapData: {} } } }] });
-    list.items[0]!.d.value.mapData[d.id.toString()] = { draftId: d.id, shopId: d.shopId, authorUserId: 7n, createdAtUnix: d.at };
-  }
-
-  return create(OrderDraftByExternalRefsResponseSchema, { items } as never);
-}
-
-/** A `beforeEach`: our system holds these, the reads answer through the fake, nothing held. */
-function holding(orders: SystemOrder[], drafts: SystemDraft[]) {
-  return () => {
-    system.orders = [...orders];
-    system.drafts = [...drafts];
-    system.orderAsks = [];
-    system.draftAsks = [];
-    system.gate = undefined;
-    system.release = () => {};
-
-    const o = spyOn(orderClient, "orderByExternalRefs").mockImplementation(((req: OrderByExternalRefsRequest) =>
-      answerOrders(req)) as never);
-    const d = spyOn(orderDraftClient, "orderDraftByExternalRefs").mockImplementation(((req: OrderDraftByExternalRefsRequest) =>
-      answerDrafts(req)) as never);
-
-    return () => {
-      o.mockRestore();
-      d.mockRestore();
-    };
-  };
-}
-
 // The list's rows never open an order here; if one did, its OrderInfo would go to a service worker that serves nothing.
 const withServiceWorker: Decorator = (Story) => (
   <ServiceWorkerTransportProvider transport={createRouterTransport(() => {})}>
@@ -207,6 +114,17 @@ async function listMarked(canvasElement: HTMLElement, lng: "en" | "id") {
   await expect(mark(canvas, 5)).toHaveAttribute("data-state", "order");
   await expect(mark(canvas, 5)).toHaveAttribute("data-status", "completed");
 
+  // OUR icon first in every mark (owner, A) — it tells our status from Shopee's gray one above it, which has none.
+  for (const [n, badge] of [[1, "status"], [2, "status"], [3, "draft"], [5, "status"]] as const) {
+    const icon = within(mark(canvas, n)).getByTestId(`swx-mark-icon-${sn(n)}`);
+    await expect(icon).toBeVisible();
+    await expect(icon.getBoundingClientRect().right).toBeLessThanOrEqual(
+      canvas.getByTestId(`swx-mark-${badge}-${sn(n)}`).getBoundingClientRect().left,
+    );
+  }
+  await expect(canvas.queryByTestId(`swx-mark-icon-${sn(4)}`)).toBeNull();
+  await expect(canvas.getByTestId(`swx-order-list-status-${row(1).orderId}`).querySelector("svg")).toBeNull();
+
   // ONE read each, for the panel's team (Toko Melati, 12), the rows' numbers SORTED, the draft read with NO shop.
   const numbers = [1, 2, 3, 4, 5].map(sn);
   await expect(system.orderAsks).toEqual([{ teamId: 12n, refs: numbers }]);
@@ -259,6 +177,9 @@ export const MarkOpensTheWebApp: Story = {
     const box = mark(canvas, 1).getBoundingClientRect();
     const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
     await expect(mark(canvas, 1).contains(hit)).toBe(true);
+    // …and so is a pointer on its icon.
+    const icon = canvas.getByTestId(`swx-mark-icon-${sn(1)}`).getBoundingClientRect();
+    await expect(mark(canvas, 1).contains(document.elementFromPoint(icon.left + icon.width / 2, icon.top + icon.height / 2))).toBe(true);
 
     // …while the rest of the card is the row's button: a pointer on the buyer opens the order, as before the marks.
     const buyer = canvas.getByTestId(`swx-order-list-buyer-${row(1).orderId}`).getBoundingClientRect();
@@ -317,6 +238,7 @@ async function cardMarked(canvasElement: HTMLElement) {
 
   await waitFor(() => expect(cardMark(canvas)).toBeVisible(), { timeout: 5000 });
   await expect(within(canvas.getByTestId("swx-order-card")).getByTestId(`swx-mark-${ORDER_SN}`)).toBe(cardMark(canvas));
+  await expect(within(cardMark(canvas)).getByTestId(`swx-mark-icon-${ORDER_SN}`)).toBeVisible();
   await expect(system.draftAsks).toEqual([{ teamId: 12n, shopId: 0n, refs: [ORDER_SN] }]);
 
   return canvas;

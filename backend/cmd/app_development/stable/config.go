@@ -61,7 +61,7 @@ func ConfigProvidersBeside(exe string) []san_config.ConfigProvider {
 }
 
 // stableFile is the stable build's config.yaml, saying on a failure where the stable build's settings come from —
-// the error lands in bin/stable/app.log, read by whoever finds the exe stopped.
+// the error lands in build/staging/bin/app.log, read by whoever finds the exe stopped.
 type stableFile struct {
 	file *san_config.YamlSecretProvider
 }

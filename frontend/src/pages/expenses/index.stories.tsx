@@ -21,7 +21,7 @@ import { thisMonth } from "../../lib/period";
 import { ExpensesPage } from "./index";
 
 // EXPENSES — the money a team spent that no order caused (#170). expenseStub.ts plays the server's rules
-// (expense_service/expense_v1); the e2e (e2e/expenses.spec.ts) pins the same life against a real database.
+// (expense_service/expense_v1); the e2e (e2e/financial_account/expense_selling_wants_to_see_a_months_spending.spec.ts) pins the same life against a real database.
 //
 // Toko Melati (12), signed in as its Owner — this month (expenseFixtures.ts):
 //

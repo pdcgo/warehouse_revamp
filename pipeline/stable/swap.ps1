@@ -16,7 +16,7 @@
        stable.env left by an older run is removed;
     5. wait until it listens on the port, and keep its PID in app.pid for the next run.
 
-  Usage (from the step): powershell -NoProfile -ExecutionPolicy Bypass -File pipeline/stable/swap.ps1 -Dir <bin\stable> -Port 8095 -Commit <sha>
+  Usage (from the step): powershell -NoProfile -ExecutionPolicy Bypass -File pipeline/stable/swap.ps1 -Dir <build\staging\bin> -Port 8095 -Commit <sha>
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $Dir,

@@ -364,7 +364,7 @@ func TestThePipelinesConfigReadsBackIntoEveryField(t *testing.T) {
 	exe := filepath.Join(dir, "app_development.exe")
 	out := filepath.Join(dir, stable.ConfigName)
 	dsn := `host=localhost port=5433 user=user password=p'w#d: "x\y%s$HOME dbname=warehouse_stable sslmode=disable`
-	documents := `D:\pdcgo\warehouse_revamp\bin\stable\data\documents`
+	documents := `D:\pdcgo\warehouse_revamp\build\staging\bin\data\documents`
 
 	output, err := runWriter(t, out, "PORT=8095", "DSN="+dsn, "PROJECT=warehouse-stable", "DOCUMENTS="+documents,
 		"EMULATOR=localhost:8085")
@@ -431,7 +431,7 @@ func TestThePipelinesConfigReadsBackIntoEveryField(t *testing.T) {
 	}
 
 	if !strings.Contains(string(pipeline), `bash pipeline/stable/write_config.sh "$STABLE_DIR/config.yaml"`) {
-		t.Error("pipeline/stable.yaml's swap step no longer writes bin/stable/config.yaml with write_config.sh")
+		t.Error("pipeline/stable.yaml's swap step no longer writes build/staging/bin/config.yaml with write_config.sh")
 	}
 }
 

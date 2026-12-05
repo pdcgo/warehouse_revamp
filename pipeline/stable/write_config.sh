@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Writes the stable exe's settings file — bin/stable/config.yaml — for pipeline/stable.yaml's swap step
+# Writes the stable exe's settings file — build/staging/bin/config.yaml — for pipeline/stable.yaml's swap step
 # (a-stable-build-is-app-development-exe-in-bin, 🔄 2026-11-30: the stable build is configured by a YAML file, not by
 # environment variables). Its keys are the yaml tags of backend/cmd/app_development/config.go's Config; the stable exe
 # (-tags stable) reads this file from its own folder and nothing else — never the environment — and refuses to start
 # without it or without any of backend/cmd/app_development/stable's ConfigKeys.
 #
-#   PORT=8095 DSN='host=… dbname=warehouse_stable …' PROJECT=warehouse-stable DOCUMENTS='D:\…\bin\stable\data\documents' \
-#     EMULATOR=localhost:8085 bash pipeline/stable/write_config.sh bin/stable/config.yaml
+#   PORT=8095 DSN='host=… dbname=warehouse_stable …' PROJECT=warehouse-stable DOCUMENTS='D:\…\build\staging\bin\data\documents' \
+#     EMULATOR=localhost:8085 bash pipeline/stable/write_config.sh build/staging/bin/config.yaml
 #
 # Every value is written as a single-quoted YAML scalar (a ' inside it doubled), so a DSN whose password holds `#`, `:`,
 # `"`, `'` or `\` reads back exactly as given; a value holding a line break or another control character is refused.

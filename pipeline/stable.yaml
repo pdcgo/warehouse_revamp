@@ -2,7 +2,7 @@
 #
 #   go run ./tools/san pipeline run ./pipeline/stable.yaml
 #
-# ONE app_development.exe in bin/stable/ with the frontend's production build inside, serving the API and the screens
+# ONE app_development.exe in build/staging/bin/ with the frontend's production build inside, serving the API and the screens
 # on its own port beside the dev server — built from a COMMIT exported out of git (HEAD by default, never the working
 # tree's edits), on its own database and Pub/Sub project. It runs only when someone runs this command.
 #
@@ -15,7 +15,7 @@
 #   STABLE_DATABASE        warehouse_stable   on the docker-compose Postgres (POSTGRES_HOST/PORT/USER/PASSWORD as san reads them)
 #   STABLE_PUBSUB_PROJECT  warehouse-stable   its own emulator project: no dev event reaches it, none of its reaches dev
 #
-# What it leaves: bin/stable/app_development.exe (running, detached), prev/ (the exe it replaced), COMMIT, app.log,
+# What it leaves: build/staging/bin/app_development.exe (running, detached), prev/ (the exe it replaced), COMMIT, app.log,
 # app.pid, config.yaml (its settings — the exe reads them from there, never from the environment) + start.cmd (which
 # sets nothing), data/documents/, and .build/<sha>/ (the export it was built from).
 name: stable
@@ -25,7 +25,7 @@ jobs:
       # The settings this run resolves, written for the later steps (each step is its own bash).
       - run: |
           set -euo pipefail
-          mkdir -p bin/stable
+          mkdir -p build/staging/bin
           commit="${STABLE_COMMIT:-HEAD}"
           sha=$(git rev-parse --verify --quiet "$commit^{commit}") || { echo "✗ STABLE_COMMIT=$commit names no commit"; exit 1; }
           db="${STABLE_DATABASE:-warehouse_stable}"
@@ -42,7 +42,7 @@ jobs:
             echo "# Written by pipeline/stable.yaml's first step — this run's settings, sourced by every later step."
             printf 'ROOT=%q\n' "$PWD"
             printf 'SHA=%q\nSHORT=%q\n' "$sha" "${sha:0:12}"
-            printf 'STABLE_DIR=%q\nBUILD=%q\nEXPORT=%q\n' "$PWD/bin/stable" "$PWD/bin/stable/.build" "$PWD/bin/stable/.build/$sha"
+            printf 'STABLE_DIR=%q\nBUILD=%q\nEXPORT=%q\n' "$PWD/build/staging/bin" "$PWD/build/staging/bin/.build" "$PWD/build/staging/bin/.build/$sha"
             printf 'PORT=%q\nURL=%q\nDB=%q\n' "$port" "$url" "$db"
             printf 'PROJECT=%q\n' "${STABLE_PUBSUB_PROJECT:-warehouse-stable}"
             printf 'DSN=%q\n' "$dsn"
@@ -63,13 +63,13 @@ jobs:
             fi
           }
           EOF
-          } > bin/stable/run_settings.sh
-          source bin/stable/run_settings.sh
+          } > build/staging/bin/run_settings.sh
+          source build/staging/bin/run_settings.sh
           echo "commit $SHA ($commit) → $URL, database $DB, events project $PROJECT"
       # Clean the build folder — junctions first — and export the commit into it.
       - run: |
           set -euo pipefail
-          source bin/stable/run_settings.sh
+          source build/staging/bin/run_settings.sh
           git cat-file -e "$SHA:backend/cmd/app_development/stable/embed_stable.go" 2>/dev/null || {
             echo "✗ commit $SHORT has no stable build (backend/cmd/app_development/stable/) — it predates it; build a later commit"
             exit 1
@@ -80,7 +80,7 @@ jobs:
           rm -rf "$BUILD"/*/
           mkdir -p "$EXPORT"
           git archive --format=tar "$SHA" | tar -x -C "$EXPORT"
-          echo "exported $SHORT into bin/stable/.build/$SHA/"
+          echo "exported $SHORT into build/staging/bin/.build/$SHA/"
           # git archive leaves every submodule folder EMPTY: fill each from its own repo, at the commit this one records.
           while read -r _ path; do
             link=$(git ls-tree "$SHA" -- "$path" | awk '$2 == "commit" { print $3 }')
@@ -104,7 +104,7 @@ jobs:
     steps:
       - run: |
           set -euo pipefail
-          source bin/stable/run_settings.sh
+          source build/staging/bin/run_settings.sh
           ask() { docker exec -i "$PG_CONTAINER" psql -U "$PG_USER" -d "$DB" -At -v ON_ERROR_STOP=1 -c "$1"; }
           if ! out=$(ask 'SELECT 1' 2>&1); then
             if grep -q "database \"$DB\" does not exist" <<<"$out"; then
@@ -147,7 +147,7 @@ jobs:
     steps:
       - run: |
           set -euo pipefail
-          source bin/stable/run_settings.sh
+          source build/staging/bin/run_settings.sh
           fe="$EXPORT/frontend"
           if [ -d frontend/node_modules ] && [ "$(git rev-parse "$SHA:frontend/package-lock.json")" = "$(git hash-object frontend/package-lock.json)" ]; then
             trap 'unlink_modules "$fe"' EXIT
@@ -173,18 +173,18 @@ jobs:
     steps:
       - run: |
           set -euo pipefail
-          source bin/stable/run_settings.sh
+          source build/staging/bin/run_settings.sh
           cd "$EXPORT"
           go build -tags stable -trimpath \
             -ldflags "-X github.com/pdcgo/warehouse_revamp/backend/cmd/app_development/stable.Commit=$SHA" \
             -o "$(cygpath -m "$STABLE_DIR")/app_development.new.exe" ./backend/cmd/app_development
-          echo "✓ bin/stable/app_development.new.exe — commit $SHA"
+          echo "✓ build/staging/bin/app_development.new.exe — commit $SHA"
       - run: |
           set -euo pipefail
-          source bin/stable/run_settings.sh
+          source build/staging/bin/run_settings.sh
           cd "$EXPORT"
           go build -trimpath -o "$(cygpath -m "$BUILD")/san.exe" ./tools/san
-          echo "✓ bin/stable/.build/san.exe — the commit's san"
+          echo "✓ build/staging/bin/.build/san.exe — the commit's san"
 
   # Its own topics and PUSH subscriptions on the emulator, pushing to its own port. Idempotent — not a migration.
   events:
@@ -192,10 +192,10 @@ jobs:
     steps:
       - run: |
           set -euo pipefail
-          source bin/stable/run_settings.sh
+          source build/staging/bin/run_settings.sh
           timeout 180 "$BUILD/san.exe" pubsub ensure --project "$PROJECT" --emulator --push-base-url "http://host.docker.internal:$PORT"
 
-  # Its settings into bin/stable/config.yaml — the stable exe reads them from there alone, never from the environment
+  # Its settings into build/staging/bin/config.yaml — the stable exe reads them from there alone, never from the environment
   # (pipeline/stable/write_config.sh). Then: stop the running stable exe (only that one), keep it in prev/, put the new
   # one in place, start it detached through a start.cmd that sets nothing.
   swap:
@@ -203,12 +203,12 @@ jobs:
     steps:
       - run: |
           set -euo pipefail
-          source bin/stable/run_settings.sh
+          source build/staging/bin/run_settings.sh
           mkdir -p "$STABLE_DIR/data/documents"
           PORT="$PORT" DSN="$DSN" PROJECT="$PROJECT" DOCUMENTS="$(cygpath -w "$STABLE_DIR/data/documents")" \
             EMULATOR="${PUBSUB_EMULATOR_HOST:-localhost:8085}" \
             bash pipeline/stable/write_config.sh "$STABLE_DIR/config.yaml"
-          echo "✓ bin/stable/config.yaml — $URL, database $DB, events project $PROJECT"
+          echo "✓ build/staging/bin/config.yaml — $URL, database $DB, events project $PROJECT"
           powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File pipeline/stable/swap.ps1 \
             -Dir "$(cygpath -w "$STABLE_DIR")" -Port "$PORT" -Commit "$SHA"
 
@@ -218,7 +218,7 @@ jobs:
     steps:
       - run: |
           set -euo pipefail
-          source bin/stable/run_settings.sh
+          source build/staging/bin/run_settings.sh
           want="{\"commit\":\"$SHA\"}"
           body=
           for _ in $(seq 1 90); do
@@ -229,6 +229,6 @@ jobs:
             fi
             sleep 1
           done
-          echo "✗ $URL/healthz never answered commit $SHORT (last answer: ${body:-none}). The end of bin/stable/app.log:"
+          echo "✗ $URL/healthz never answered commit $SHORT (last answer: ${body:-none}). The end of build/staging/bin/app.log:"
           tail -n 20 "$STABLE_DIR/app.log" || true
           exit 1

@@ -3,12 +3,14 @@ import { useTranslation } from "react-i18next";
 
 import { OrderStatusBadge, orderStatusMeta } from "../../../../components/badges/OrderStatusBadge";
 import { useTeam } from "../../../../features/team/TeamContext";
+import { StorefrontMark } from "../../../components/StorefrontMark";
 import { draftUrl, orderUrl } from "../../../servers";
 import type { SystemMark as Mark } from "../marks";
 import { usePushTeam } from "./TeamField";
 
 // THE MARK OF A SHOPEE ORDER IN OUR SYSTEM (the-panel-marks-what-is-already-in-our-system) — on each row of the order
-// list and on the order card:
+// list and on the order card, OUR ICON first (the extension's StorefrontMark — owner, A: on a row Shopee's status sits
+// right above ours, and the icon says which one is ours), then:
 //   an order  the web app's own OrderStatusBadge (the status's name and colour, as every app screen draws it), and the
 //             count beside it when several orders carry the number (the newest's status is the one shown)
 //   a draft   a neutral "Draf" badge — the web app's word for a draft
@@ -16,7 +18,7 @@ import { usePushTeam } from "./TeamField";
 // A LINK opening that order (its detail page) or draft (the order form it seeds) in the web app, in a NEW tab — the
 // panel keeps its place. From the root team for a selling team the person is not in, the link carries the team, as
 // Open the Draft's does. Test ids: `swx-mark-<order number>`, `data-state="order|draft"`, and for an order
-// `data-status` (the status's id: pending, shipped, cancel, …).
+// `data-status` (the status's id: pending, shipped, cancel, …); the icon `swx-mark-icon-<order number>`.
 export function SystemMark({ orderSn, mark }: { orderSn: string; mark: Mark | undefined }) {
   const { t } = useTranslation();
   const { current } = useTeam();
@@ -49,25 +51,28 @@ export function SystemMark({ orderSn, mark }: { orderSn: string; mark: Mark | un
       data-state={order ? "order" : "draft"}
       data-status={order ? (orderStatusMeta(order.status)?.id ?? "unknown") : undefined}
     >
-      {order ? (
-        <HStack gap="1">
-          <OrderStatusBadge status={order.status} testId={`swx-mark-status-${orderSn}`} />
-          {order.count > 1 && (
-            <Badge
-              variant="outline"
-              colorPalette="gray"
-              title={t("swx:panel.mark.several", { n: order.count })}
-              data-testid={`swx-mark-count-${orderSn}`}
-            >
-              {order.count}
-            </Badge>
-          )}
-        </HStack>
-      ) : (
-        <Badge variant="outline" colorPalette="gray" data-testid={`swx-mark-draft-${orderSn}`}>
-          {t("swx:panel.mark.draft")}
-        </Badge>
-      )}
+      <HStack gap="1">
+        <StorefrontMark size={16} testId={`swx-mark-icon-${orderSn}`} />
+        {order ? (
+          <>
+            <OrderStatusBadge status={order.status} testId={`swx-mark-status-${orderSn}`} />
+            {order.count > 1 && (
+              <Badge
+                variant="outline"
+                colorPalette="gray"
+                title={t("swx:panel.mark.several", { n: order.count })}
+                data-testid={`swx-mark-count-${orderSn}`}
+              >
+                {order.count}
+              </Badge>
+            )}
+          </>
+        ) : (
+          <Badge variant="outline" colorPalette="gray" data-testid={`swx-mark-draft-${orderSn}`}>
+            {t("swx:panel.mark.draft")}
+          </Badge>
+        )}
+      </HStack>
     </Link>
   );
 }

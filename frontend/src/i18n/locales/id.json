@@ -3577,6 +3577,9 @@
       "complete": "Semua barang sudah pas",
       "setPicked": "Tandai Sudah Diambil",
       "setPacked": "Tandai Selesai Dikemas"
+    },
+    "pending": {
+      "barcode": {}
     }
   },
   "batches": {
@@ -6240,7 +6243,8 @@
       "attached": "Resi",
       "missing": "Tanpa resi",
       "attachedPages_one": "Resi · {{count}} halaman",
-      "attachedPages_other": "Resi · {{count}} halaman"
+      "attachedPages_other": "Resi · {{count}} halaman",
+      "reason": {}
     },
     "move": {
       "title": "Konfirmasi Pesanan",

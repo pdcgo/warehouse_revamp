@@ -347,6 +347,17 @@ The race suites that commit (`ledgerTables`, selling's `orderRaceTables`) wipe b
 go test -tags raceaudit -p 1 -count=1 -run 'TestRace_StockReport' -v ./backend/services/inventory_service/inventory_v1/
 ```
 
+**A recount's lost rows (backlog #226).** `StockAdjust`'s recount now writes its shortfall's `warehouse_stock_problems`
+rows and folds them (`foldLost`) at the end of `PostRecount` — after its batches (every batch of the product, locked
+first) and its rack row, before the liability post and the two report rows above: the order a Stock Adjust "lost" and a
+count's finalize already take, so no new edge. Proof: `TestRace_LostFold_RecountsAndLostAdjustsOnOneProduct`
+(`lost_fold_race_test.go`) — two recounts and six lost adjusts of one product at once, ×3 rounds, 8/8 ok each, no
+deadlock, register = report = every unit that left the racks.
+
+```sh
+go test -tags raceaudit -p 1 -count=1 -run 'TestRace_LostFold|TestInterleave_LostFold' -v ./backend/services/inventory_service/inventory_v1/
+```
+
 ## The supplier's running sold totals are the last locks (2026-11-28)
 
 [a-supplier-keeps-running-sold-totals](../../../../docs/business/supplier/context_decision.md#a-supplier-keeps-running-sold-totals)
