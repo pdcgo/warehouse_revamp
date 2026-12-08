@@ -253,8 +253,8 @@ export function sellingActions(shipment: Pick<CustomShipment, "status" | "payer"
 export const unitsOf = (shipment: Pick<CustomShipment, "items">): bigint =>
   shipment.items.reduce((sum, item) => sum + item.quantity, 0n);
 
-// WHERE THE SCREENS LIVE — both sides share the paths, as the transfer's do (`/inventories/transfer`): the page drawn is
+// WHERE THE SCREENS LIVE — both sides share the paths, as a restock's do (`/inbound/restock`): the page drawn is
 // chosen by the team type (router.tsx CustomShipmentRoute). The menu line sits in Inventories right after Transfer, on
 // both sides (custom-shipments-sit-in-inventories-after-transfer, layouts/nav.ts).
-export const CUSTOM_SHIPMENTS_PATH = "/inventories/custom-shipments";
+export const CUSTOM_SHIPMENTS_PATH = "/outbound/custom-shipments";
 export const customShipmentPath = (id: bigint) => `${CUSTOM_SHIPMENTS_PATH}/${id}`;

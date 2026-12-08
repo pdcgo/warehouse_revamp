@@ -24,7 +24,7 @@ const Routed = (path: string) =>
   routedPage(
     [
       {
-        path: "/warehouse-orders",
+        path: "/outbound/warehouse-orders",
         element: (
           <>
             <PickQueuePage />
@@ -32,12 +32,12 @@ const Routed = (path: string) =>
           </>
         ),
       },
-      marker("/warehouse-orders/:orderId", "at-pick-order"),
+      marker("/outbound/warehouse-orders/:orderId", "at-pick-order"),
     ],
     path,
   );
 
-const AtAll = Routed("/warehouse-orders?step=all");
+const AtAll = Routed("/outbound/warehouse-orders?step=all");
 
 const meta = {
   title: "Pages/Warehouse Order/List/Tags",
@@ -235,7 +235,7 @@ export const AnyOfThePickedTags: Story = {
  * and 110; the tabs' counts are asked with the same pick (`OrderStatFilter.tag_ids`) and Semua counts those three, and
  * Ekspor with nothing ticked writes exactly them — one predicate on the server (`scopedOrders`).
  */
-const AtTwoTags = Routed(`/warehouse-orders?step=all&tag=${TAG.kemasanUlang}%2C${TAG.bonusStiker}`);
+const AtTwoTags = Routed(`/outbound/warehouse-orders?step=all&tag=${TAG.kemasanUlang}%2C${TAG.bonusStiker}`);
 
 export const TheTabCountsAndEksporFollowTheTags: Story = {
   name: "Filter — the tab counts and Ekspor follow it",

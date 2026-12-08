@@ -167,8 +167,8 @@ export const APhoneFiltersByRangeInTheSheet: Story = {
 // (the-warehouse-filter-narrows-only-the-rows): Sumber's card reads the same whole Terjual and Siap. The pick lives in the
 // URL; Clear Filters takes both away.
 const AtDiscover = routedPage(
-  [{ path: "/inventories/suppliers/discover", element: <><DiscoverSuppliersPage /><LocationProbe /></> }],
-  "/inventories/suppliers/discover",
+  [{ path: "/suppliers/discover", element: <><DiscoverSuppliersPage /><LocationProbe /></> }],
+  "/suppliers/discover",
 );
 
 export const TheWarehouseNarrowsTheCards: Story = {

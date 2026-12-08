@@ -86,8 +86,8 @@ export const ChipsOnEveryRow: Story = {
  * rows, 503 carrying both. The picks are kept in the address (`tag=1,2`) and counted by Clear filters.
  */
 const ProblemList = routedPage(
-  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
-  "/inventories/restock",
+  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
+  "/inbound/restock",
 );
 
 export const TheProblemList: Story = {
@@ -130,8 +130,8 @@ export const TheProblemList: Story = {
 
 /** *Barang rusak* alone, opened from the address: only 503 — 507 was short, never broken. */
 const AtBroken = routedPage(
-  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
-  `/inventories/restock?tag=${TAG.broken}`,
+  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
+  `/inbound/restock?tag=${TAG.broken}`,
 );
 
 export const OneTagFromTheAddress: Story = {
@@ -177,8 +177,8 @@ export const TheFilterOffersTheAppWideList: Story = {
  * and Clear filters takes the tag away with the rest.
  */
 const AtPromo = routedPage(
-  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
-  `/inventories/restock?tag=${TAG.promo}`,
+  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
+  `/inbound/restock?tag=${TAG.promo}`,
 );
 
 export const NothingCarriesTheTag: Story = {
@@ -201,8 +201,8 @@ export const NothingCarriesTheTag: Story = {
  * the problem tags the census is asked with them, and Ekspor sends them.
  */
 const AtProblems = routedPage(
-  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
-  `/inventories/restock?tag=${TAG.missing},${TAG.broken}`,
+  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> }],
+  `/inbound/restock?tag=${TAG.missing},${TAG.broken}`,
 );
 
 export const TheStatisticsAndExportFollow: Story = {

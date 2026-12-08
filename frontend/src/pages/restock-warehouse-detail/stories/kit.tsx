@@ -19,13 +19,13 @@ import { RestockWarehouseDetailPage } from "../index";
 export function routedAt(id: bigint) {
   return routedPage(
     [
-      { path: "/inventories/restock/:requestId", element: <RestockWarehouseDetailPage /> },
-      marker("/inventories/restock/:requestId/accept", "at-restock-accept"),
+      { path: "/inbound/restock/:requestId", element: <RestockWarehouseDetailPage /> },
+      marker("/inbound/restock/:requestId/accept", "at-restock-accept"),
       // The labels' one address (the-labels-have-one-address) — static, so it ranks above :requestId.
-      markerWithSearch("/inventories/restock/labels", "at-restock-labels"),
-      marker("/inventories/restock", "at-restock-list"),
+      markerWithSearch("/inbound/restock/labels", "at-restock-labels"),
+      marker("/inbound/restock", "at-restock-list"),
     ],
-    `/inventories/restock/${id}`,
+    `/inbound/restock/${id}`,
   );
 }
 

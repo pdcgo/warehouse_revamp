@@ -11,7 +11,7 @@ import { PickQueuePage } from "../pick-queue";
 import { OrderReturnAcceptPage, description } from "./index";
 
 // THE RETURN ACCEPT WITH ITS STOCK HALF (inventory/return_decision.md the-return-accept-page-is-accepted, and
-// order/context_decision.md only-the-return-warehouse-accepts-a-return), at `/warehouse-orders/:orderId/accept-return`.
+// order/context_decision.md only-the-return-warehouse-accepts-a-return), at `/outbound/warehouse-orders/:orderId/accept-return`.
 //
 // A PAGE, as Accept Delivery and a transfer's accept are (a-counted-line-is-three-columns): per line what it is · what
 // came back (missing, broken — typed; sound — worked out) · where it goes (racks, split like Accept Delivery's).
@@ -54,9 +54,9 @@ const B_02_1 = 43n;
 const AtAccept = routedPage(
   [
     { path: RETURN_ACCEPT_PATH, element: <OrderReturnAcceptPage /> },
-    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
+    marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
-  `/warehouse-orders/${ORDER.id}/accept-return`,
+  `/outbound/warehouse-orders/${ORDER.id}/accept-return`,
 );
 
 // Receive a Return opens the page — the pick queue and the page under one router, so the navigation is real. The order's
@@ -64,11 +64,11 @@ const AtAccept = routedPage(
 // walk of products (the-pick-page-takes-any-number-of-orders).
 const AtQueue = routedPage(
   [
-    { path: "/warehouse-orders", element: <PickQueuePage /> },
+    { path: "/outbound/warehouse-orders", element: <PickQueuePage /> },
     { path: RETURN_ACCEPT_PATH, element: <OrderReturnAcceptPage /> },
-    marker("/warehouse-orders/:orderId/detail", "at-order-page"),
+    marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
-  "/warehouse-orders",
+  "/outbound/warehouse-orders",
 );
 
 const meta = {

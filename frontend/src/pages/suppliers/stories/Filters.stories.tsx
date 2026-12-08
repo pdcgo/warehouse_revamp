@@ -39,8 +39,8 @@ export const SearchesByName: Story = {
 // THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the list is narrowed by it; a change
 // is written back; Clear Filters writes them all away in one go (five filters, one navigation — none undoing another).
 const AtFilteredUrl = routedPage(
-  [{ path: "/inventories/suppliers", element: <><SuppliersPage /><LocationProbe /></> }],
-  `/inventories/suppliers?q=cahaya&type=${Marketplace.SHOPEE}`,
+  [{ path: "/suppliers", element: <><SuppliersPage /><LocationProbe /></> }],
+  `/suppliers?q=cahaya&type=${Marketplace.SHOPEE}`,
 );
 
 export const FiltersLiveInTheUrl: Story = {
@@ -113,8 +113,8 @@ export const TheWarehouseIsTheFirstPicker: Story = {
 // Siap read the same whole figures, every warehouse's, still asked per SUPPLIER. The pick lives in the URL; Clear Filters
 // takes it away and the list is whole again.
 const AtTheList = routedPage(
-  [{ path: "/inventories/suppliers", element: <><SuppliersPage /><LocationProbe /></> }],
-  "/inventories/suppliers",
+  [{ path: "/suppliers", element: <><SuppliersPage /><LocationProbe /></> }],
+  "/suppliers",
 );
 
 export const TheWarehouseNarrowsTheRows: Story = {
@@ -153,8 +153,8 @@ export const TheWarehouseNarrowsTheRows: Story = {
 // OPENED AT A URL CARRYING THE WAREHOUSE (a-lists-filters-live-in-the-url) — a refresh, or Back from a supplier, opens the
 // same narrowed list: Gudang Pusat keeps PT Sumber Makmur and PT Banyak Toko, its name alone in the picker.
 const AtGudangPusat = routedPage(
-  [{ path: "/inventories/suppliers", element: <><SuppliersPage /><LocationProbe /></> }],
-  "/inventories/suppliers?warehouse=11",
+  [{ path: "/suppliers", element: <><SuppliersPage /><LocationProbe /></> }],
+  "/suppliers?warehouse=11",
 );
 
 export const TheWarehouseStaysInTheUrl: Story = {

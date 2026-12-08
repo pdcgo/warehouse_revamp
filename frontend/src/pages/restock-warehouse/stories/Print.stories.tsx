@@ -15,11 +15,11 @@ import { WAREHOUSE_META, loaded } from "./kit";
 
 const AllDates = routedPage(
   [
-    { path: "/inventories/restock", element: <RestockWarehousePage /> },
-    markerWithSearch("/inventories/restock/labels", "at-restock-labels"),
-    marker("/inventories/restock/:requestId", "at-restock-detail"),
+    { path: "/inbound/restock", element: <RestockWarehousePage /> },
+    markerWithSearch("/inbound/restock/labels", "at-restock-labels"),
+    marker("/inbound/restock/:requestId", "at-restock-detail"),
   ],
-  "/inventories/restock?range=all",
+  "/inbound/restock?range=all",
 );
 
 const meta = {

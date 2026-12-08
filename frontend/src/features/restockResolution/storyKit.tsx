@@ -28,21 +28,21 @@ import { toaster } from "../../components/feedback/Toaster";
 // (.storybook/restockResolutionScenario.ts — empty by default, seeded here with the accepted prototype's rows unless the
 // story says `parameters.resolutionSeed: "empty"`).
 
-const DETAIL = "/inventories/restock/:requestId";
+const DETAIL = "/inbound/restock/:requestId";
 
 /** The selling team's restock screens and the custom-shipment ones they open, at `entry`. */
 export function sellingAt(entry: string | { pathname: string; state?: unknown }) {
   return routedPage(
     [
-      { path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> },
+      { path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe hidden /></> },
       { path: DETAIL, element: <><RestockSellingDetailPage /><LocationProbe hidden /></> },
       { path: `${DETAIL}/reshipping`, element: <RestockReshippingFormPage /> },
-      { path: "/inventories/custom-shipments", element: <><CustomShipmentSellingPage /><LocationProbe hidden /></> },
-      { path: "/inventories/custom-shipments/new", element: <CustomShipmentFormPage /> },
-      { path: "/inventories/custom-shipments/in/:parcelId", element: <><CustomShipmentInboundPage /><LocationProbe hidden /></> },
-      marker("/inventories/custom-shipments/:shipmentId", "at-custom-shipment"),
+      { path: "/outbound/custom-shipments", element: <><CustomShipmentSellingPage /><LocationProbe hidden /></> },
+      { path: "/outbound/custom-shipments/new", element: <CustomShipmentFormPage /> },
+      { path: "/outbound/custom-shipments/in/:parcelId", element: <><CustomShipmentInboundPage /><LocationProbe hidden /></> },
+      marker("/outbound/custom-shipments/:shipmentId", "at-custom-shipment"),
       marker(`${DETAIL}/edit`, "at-restock-edit"),
-      marker("/inventories/restock/new", "at-restock-new"),
+      marker("/inbound/restock/new", "at-restock-new"),
     ],
     entry,
   );
@@ -52,10 +52,10 @@ export function sellingAt(entry: string | { pathname: string; state?: unknown })
 export function warehouseAt(entry: string) {
   return routedPage(
     [
-      { path: "/inventories/restock", element: <><RestockWarehousePage /><LocationProbe hidden /></> },
-      { path: "/inventories/custom-shipments/in/:parcelId", element: <><CustomShipmentInboundPage /><LocationProbe hidden /></> },
+      { path: "/inbound/restock", element: <><RestockWarehousePage /><LocationProbe hidden /></> },
+      { path: "/outbound/custom-shipments/in/:parcelId", element: <><CustomShipmentInboundPage /><LocationProbe hidden /></> },
       marker(DETAIL, "at-restock-detail"),
-      marker("/inventories/restock/labels", "at-restock-labels"),
+      marker("/inbound/restock/labels", "at-restock-labels"),
     ],
     entry,
   );

@@ -28,7 +28,7 @@ when it applies one of these.
 | [a-segmented-choice-is-in-the-main-tone](#a-segmented-choice-is-in-the-main-tone) | a segmented control is drawn like a field, the chosen segment pale rose with a rose label; the grain picker carries an icon per grain | [financial account report](financial_accounts_decision.md#the-report-is-five-cards-and-one-table) |
 | [a-date-speaks-the-apps-language](#a-date-speaks-the-apps-language) | a formatted date and a relative time follow the language picked in the app, not the browser's — *kemarin*, *7 Okt 2026* | every screen through `lib/datetime` |
 | [the-desktop-shell-has-no-top-bar](#the-desktop-shell-has-no-top-bar) | the desktop shell has no top bar — no breadcrumb, search or bell; the page starts at the top beside the sidebar | every desktop screen |
-| [the-sidebar-is-in-sections](#the-sidebar-is-in-sections) | the desktop menu is in sections — Operasional, Keuangan, Tim; Kewajiban counts the payments awaiting confirmation; Profile is in the user card | every desktop screen |
+| [the-sidebar-is-in-sections](#the-sidebar-is-in-sections) | the desktop menu is in sections — Operasional, Keuangan, Tim; Kewajiban counts the payments awaiting confirmation; Profile is in the user card — 🔄 a warehouse's Operasional is Inventaris ▸ · Barang Masuk ▸ · Barang Keluar ▸ · Penyesuaian & Audit ▸ since [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) and [opname-and-found-stock-are-adjustment-and-audit](#opname-and-found-stock-are-adjustment-and-audit); a selling team's is Produk ▸ · Pemasok ▸ · Toko · Barang Masuk ▸ · Barang Keluar ▸ since [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) | every desktop screen |
 | [a-submenu-item-has-no-icon](#a-submenu-item-has-no-icon) | ⚠ provisional — a sub-menu item has no icon; the group header and the top-level items keep theirs | the desktop sidebar |
 | [the-sidebar-collapses-to-its-icons](#the-sidebar-collapses-to-its-icons) | the desktop sidebar collapses to its icons by « or Ctrl+B, remembered, never automatically; a group opens a flyout on click | the desktop sidebar |
 | [the-workspace-opens-under-its-card](#the-workspace-opens-under-its-card) | the team switcher (the workspace) opens as a panel straight under its card — beside the avatar when collapsed; the phone keeps the dialog | the desktop sidebar |
@@ -58,7 +58,7 @@ when it applies one of these.
 | [a-page-picks-its-view-over-its-filters](#a-page-picks-its-view-over-its-filters) | a page with two ways to read its data puts them as line tabs **over** its filter strip — the view decides which filters there are | the supplier statistics, the account report |
 | [settlement-is-one-sub-menu](#settlement-is-one-sub-menu) | the selling team's Penyelesaian, Laporan Penyelesaian and Impor Penyelesaian are one sub-menu — **Penyelesaian ▸ Daftar · Laporan · Impor**; a CS who only imports gets that one link flat | the sidebar |
 | [the-accounts-hold-what-moves-them](#the-accounts-hold-what-moves-them) | **Akun Keuangan ▸ Daftar Akun · Laporan Akun · Biaya · Kewajiban** — the accounts and the two flows that move them, one group; a shut group carries its children's count | the sidebar |
-| [orders-and-drafts-are-one-sub-menu](order_draft_decision.md#the-drafts-are-a-list-of-their-own) | **Pesanan ▸ Daftar · Draf** — the drafts, a list of their own now, sit in the Orders group; the phone's Orders tab lights on them too | the sidebar |
+| [orders-and-drafts-are-one-sub-menu](order_draft_decision.md#the-drafts-are-a-list-of-their-own) | **Pesanan ▸ Daftar · Draf** — the drafts, a list of their own now, sit in the Orders group; the phone's Orders tab lights on them too — 🔄 **Pesanan · Draf Pesanan** are children of Barang Keluar since [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) | the sidebar |
 | [the-sidebar-stays-short](#the-sidebar-stays-short) | the sidebar must not grow long — related screens become one sub-menu, a child names only its screen, a section holds a few entries | the sidebar, every new screen |
 | [the-more-sheet-is-a-menu-and-a-profile](#the-more-sheet-is-a-menu-and-a-profile) | the phone's menu sheet is two views switched at its foot — the **menu** with a search, and the **profile** with Edit Profil, Tema, Bahasa and Keluar; Profil is no longer a menu line | the phone shell |
 | [an-empty-list-shows-a-hint](#an-empty-list-shows-a-hint) | an empty table or list shows `EmptyHint` — an icon, the title, a line on why or what next, and the action that fills it or clears the filter — not a bare grey line | every list |
@@ -146,6 +146,14 @@ when it applies one of these.
 | [a-marketplace-and-a-courier-carry-their-logo](#a-marketplace-and-a-courier-carry-their-logo) | a marketplace and a courier carry their logo before their name in every badge, filter chip and the couriers' own list — every seeded courier has one; square, or a wordmark for JNE, J&T, J&T Cargo, TIKI, NCS, Grab and LEX; `BrandLogo`, a decorative picture on a white plate in dark mode; a courier's badge is gray, its logo its only colour | the warehouse order list's Filter panel, 2026-12-03 |
 | [a-filter-panels-buttons-sit-on-the-right](#a-filter-panels-buttons-sit-on-the-right) | a filter panel's foot has both buttons on the right — Reset, then Terapkan at the end — `FilterMore` | the warehouse order list's Filter panel, 2026-12-03 |
 | [active-filters-are-a-line-of-chips-under-the-strip](#active-filters-are-a-line-of-chips-under-the-strip) | while the Filter panel narrows a list, a small line under the strip names each of its filters as a chip with its own × — not the search, the date or the team; Reset — an outlined red button with its icon, in place of the red word — sits in the strip after Filter, there from the start and disabled while nothing narrows; on a phone the line scrolls and Reset stays in the sheet — `FilterBar`'s `applied` | the warehouse order list, 2026-12-03 |
+| [the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work) | a warehouse's menu: **Inventaris** — Produk · Rak · Batch — then **Operasional** — Pesanan · Restok · Barang Masuk ▸ · Barang Keluar ▸ · Stok Opname; no Inventaris group — 🔄 folded into three groups the same day, [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) | the warehouse sidebar and More sheet, 2026-12-04 |
+| [a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line) | a warehouse's transfers are two lines — **Transfer Stok** (outgoing) in Barang Keluar, **Kiriman Transfer** (incoming) in Barang Masuk; the page's Keluar/Masuk switch is gone — 🔄 named **Transfer Keluar** and **Transfer Masuk** since [a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk](#a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk); at `/outbound/transfer` and `/inbound/transfer`, a transfer's own page under its side's, since [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) | the warehouse transfer list, 2026-12-04 |
+| [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) | a warehouse's Operasional is **Inventaris ▸** Produk · Batch · Rak, **Barang Masuk ▸** Restok · Retur · Kiriman Transfer · Stok Ditemukan, **Barang Keluar ▸** Pesanan · Transfer Stok · Kirim Paket, then **Stok Opname** — 🔄 the transfers renamed, [a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk](#a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk); Stok Opname and Stok Ditemukan a fourth group, [opname-and-found-stock-are-adjustment-and-audit](#opname-and-found-stock-are-adjustment-and-audit) | the warehouse sidebar and More sheet, 2026-12-04 |
+| [a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk](#a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk) | a warehouse's two transfer lines are **Transfer Keluar** and **Transfer Masuk** (EN Outgoing Transfer · Incoming Transfer) | the warehouse sidebar and transfer list, 2026-12-04 |
+| [opname-and-found-stock-are-adjustment-and-audit](#opname-and-found-stock-are-adjustment-and-audit) | a warehouse's Stok Opname and Stok Ditemukan are one group, **Penyesuaian & Audit ▸ Stok Opname · Stok Ditemukan**, the last of Operasional | the warehouse sidebar and More sheet, 2026-12-04 |
+| [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) | a selling team's Operasional takes the warehouse's shape — **Produk ▸ · Pemasok ▸ · Toko**, then **Barang Masuk ▸** Restok · Transfer Stok and **Barang Keluar ▸** Pesanan · Draf Pesanan · Kirim Paket; no Inventaris group, no Pesanan group | the selling sidebar and More sheet, 2026-12-05 |
+| [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) | a screen's path starts with its menu group's — `/inbound` (Barang Masuk), `/outbound` (Barang Keluar), `/adjustment` (Penyesuaian & Audit), `/suppliers` (Pemasok), `/inventories` (Inventaris); an order and a product keep their own paths; every old address redirects — 🔄 the orders and a warehouse's Produk follow their groups too since [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | every screen in those groups, both team types, 2026-12-05 |
+| [an-order-and-a-warehouses-product-follow-their-group-too](#an-order-and-a-warehouses-product-follow-their-group-too) | the orders are under Barang Keluar's path — `/outbound/orders`, `/outbound/order-drafts`, `/outbound/warehouse-orders`, two names kept — and a warehouse's Produk under Inventaris's, `/inventories/products`; a selling team's Produk stays `/products`, its own group's path; every old address redirects | the selling and warehouse orders, a warehouse's Produk, 2026-12-05 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -3509,4 +3517,416 @@ flowchart LR
   X["every-filter-clears-from-its-own-x — Hapus Filter stays"] -->|held, renamed| A
   A --> W["the warehouse order list — applied"]
   A --> N["every other list — not yet"]
+```
+
+## the-warehouse-menu-parts-things-from-work
+
+> Owner, in chat (2026-12-04), on where a warehouse's returns belong: *"inventaris, barang masuk, barang keluar / transfer
+> jadi dibagis 2, transfer stok dan terima transfer"*, *"bahasa inggrisnya inbound, outbound"* — built as three groups
+> inside Operasional, then withdrawn: *"nda jadi, kembalikan"*. Then: *"nama groupnya kan operasional, kayanya lebih tepat
+> inventaris baru ada produk, batch, rak, stok keluar kaya order, transfer, dst, dan masuk kaya restok, return, found,
+> dst, coba kasih gambaran"*; *"atau kata operasional itu yang merujuk pada kegiatan, bukan produk, rak dan batch"*; on the
+> drawing: *"yaps, gudang saja dulu, tapi restok juga diluar kaya pesanan, transfer yang masuk masuk barang masuk, namanya
+> Kiriman Transfer atau semacam itu"*.
+
+```
+before — one Inventaris group of eight, inside Operasional
+OPERASIONAL
+  Produk
+  Pesanan
+  Inventaris ▸  Restok · Transfer Stok · Kirim Paket · Retur · Rak · Batch · Stok Opname · Stok Ditemukan
+
+now — the things, then the work
+INVENTARIS
+  Produk
+  Rak
+  Batch
+OPERASIONAL
+  Pesanan
+  Restok
+  Barang Masuk  ▸  Retur · Kiriman Transfer · Stok Ditemukan
+  Barang Keluar ▸  Transfer Stok · Kirim Paket
+  Stok Opname
+```
+
+| | |
+| --- | --- |
+| the rule | *Operasional* is what is DONE — an activity. The things it acts on, what is in the building, are **Inventaris**: a section of their own, before it |
+| Inventaris | Produk, Rak, Batch — lines, no group |
+| Operasional | **Pesanan** and **Restok** are lines of their own — the crew's day, opened again and again; in a group, coming back from another group would be two clicks, one group being open at a time. **Barang Masuk ▸** and **Barang Keluar ▸** are groups. **Stok Opname** is a line — a count corrects the stock both ways, so it is neither in nor out |
+| Barang Masuk | Retur · Kiriman Transfer · Stok Ditemukan — Stok Ditemukan for whoever may see it (`canReportFound`), its count on the group's line while the group is shut |
+| Barang Keluar | Transfer Stok · Kirim Paket — what leaves that is not an order |
+| English | Inventory · Operations · Inbound · Outbound · Stock Transfer · Incoming Transfer |
+| who | a **warehouse** team only (*"gudang saja dulu"*). A selling team keeps its menu — Produk ▸, Inventaris ▸ Restok · Transfer · Kirim Paket, Pemasok ▸, Toko, Pesanan ▸ |
+| the phone | the More sheet still draws no section headings ([the-sidebar-is-in-sections](#the-sidebar-is-in-sections)); Barang Masuk and Barang Keluar are its open sections, and its search names a line's section — *Batch · Inventaris*. The bottom bar keeps Beranda · Pesanan · Restok |
+| routes | unchanged — only the menu moved, except Kiriman Transfer's ([a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line)) |
+| where | `menuSectionsFor` in `nav.ts` — `nav.sectionInventory`, `warehouseInbound`, `WAREHOUSE_OUTBOUND` |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Warehouse menu*, *Warehouse: things, then work*; `…/Sidebar/Counts` — *Found stock waiting*; `Layouts/Mobile/MenuSheet`; `nav.test.ts` — *a warehouse's menu* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed):
+[the-sidebar-is-in-sections](#the-sidebar-is-in-sections) says *"Operasional, Keuangan, Tim"* and, for a warehouse,
+*"Inventaris moves up into Operasional, beside Pesanan"* — a warehouse now has an Inventaris SECTION before
+Operasional and no Inventaris group. The section is append-only and keeps its words; its index row carries a 🔄.
+
+Two **business** decisions name the old group. They are the owner's, not this chat's to edit, so they stay as written
+and the conflict is recorded here:
+
+| decision | says | for a warehouse now |
+| --- | --- | --- |
+| [custom-shipments-sit-in-inventories-after-transfer](../../business/custom_shipments/context_decision.md#custom-shipments-sit-in-inventories-after-transfer) | *"in Inventories, right after Transfer, on both sides"* | in **Barang Keluar**, still right after Transfer Stok; the selling side unchanged |
+| [found-stock-sits-after-stock-opname-with-its-count](../../business/inventory/opname_decision.md#found-stock-sits-after-stock-opname-with-its-count) | *"Inventories ▸ Found Stock, right after Stock Opname"* | the last of **Barang Masuk**, after Kiriman Transfer; Stok Opname is a line of Operasional. Its count and who sees it unchanged |
+
+Stale sites, each brought in line: `nav.ts`'s comments, the Sidebar stories (*Warehouse Team*'s comment, Menu — *Inventories
+in operations* replaced by *Warehouse: things, then work* — and Counts), the MenuSheet stories, `nav.test.ts`.
+
+```mermaid
+flowchart LR
+  S["the-sidebar-is-in-sections — Inventaris inside Operasional"] -->|narrowed| W["the-warehouse-menu-parts-things-from-work"]
+  C["custom-shipments-sit-in-inventories-after-transfer — business"] -->|"warehouse: Barang Keluar, after Transfer Stok"| W
+  F["found-stock-sits-after-stock-opname-with-its-count — business"] -->|"now the last of Barang Masuk"| W
+  W --> T["a-warehouses-incoming-transfers-are-their-own-line"]
+```
+
+## a-warehouses-incoming-transfers-are-their-own-line
+
+> Owner, in chat (2026-12-04), on a drawing that kept ONE Transfer line in Barang Keluar with the page's switch:
+> *"transfer yang masuk masuk barang masuk, namanya Kiriman Transfer atau semacam itu"*.
+
+```
+before — one line, the page switches the side
+Inventaris ▸ Transfer Stok   →   [ Keluar | Masuk ]   ← a segment on the page
+
+now — two lines, the path is the side
+Barang Keluar ▸ Transfer Stok      /inventories/transfer            Process, then Ship
+Barang Masuk  ▸ Kiriman Transfer   /inventories/transfer/incoming   Sign, then Accept
+```
+
+| | |
+| --- | --- |
+| the two lines | **Transfer Stok** — the transfers leaving this warehouse, at `/inventories/transfer`; **Kiriman Transfer** — those coming to it, at `/inventories/transfer/incoming`. One page (`WarehouseTransferWarehousePage`), its `direction` set by the route |
+| the switch | gone — the Keluar/Masuk segment (`transfer-direction*`) and the URL's `direction` are removed; the status tab, the search and the filters stay in the URL |
+| an old link | `/inventories/transfer?direction=incoming` lands on Kiriman Transfer, its other filters kept |
+| the phone | the page's own title names its line — *Transfer Stok* or *Kiriman Transfer* |
+| lit | Kiriman Transfer on its list and on every accept page (`/inventories/transfer/*/accept` — a claimed route may hold a `*` for one segment); a transfer's own page lights Transfer Stok whichever side it is — its URL does not say |
+| back | a transfer's page goes back to its line — Kiriman Transfer for one coming here |
+| the selling team | unchanged — one *Transfer* line, its own list |
+| English | Stock Transfer · Incoming Transfer |
+| pinned by | `Pages/Inventory/WarehouseTransfer/TransferWarehouse` — *Mobile*; `…/Rows` — *Incoming*, *Accept opens the count*; `…/Filters` — *Filters live in the URL*; `…/Phone` — *Incoming*; `nav.test.ts` |
+
+The business rule holds: the two directions are two jobs, two views
+([the-team-opens-the-sender-ships-the-receiver-accepts](../../business/inventory/warehouse_transfer_decision.md#the-team-opens-the-sender-ships-the-receiver-accepts))
+— they are now two menu lines rather than a switch on one page.
+
+```mermaid
+flowchart LR
+  K["Barang Keluar ▸ Transfer Stok"] --> O["/inventories/transfer — outgoing"]
+  M["Barang Masuk ▸ Kiriman Transfer"] --> I["/inventories/transfer/incoming — incoming"]
+  L["an old link with direction=incoming"] --> I
+  O --> D["a transfer's page"]
+  I --> D
+  D -->|"back, leaving here"| O
+  D -->|"back, coming here"| I
+  I --> A["the accept page — lights Kiriman Transfer"]
+```
+
+## the-warehouse-menu-is-three-groups
+
+> Owner, in chat (2026-12-04), on [the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work)
+> as built: *"kepanjangan inventaris jadi menu, lalu isinya jadi sub menu / pesanan masuk barang keluar, restok masuk
+> barang masuk"*; then *"bacth di atas rak"*.
+
+```
+before — a section of things, two lines and two groups of work (the same day)
+INVENTARIS    Produk · Rak · Batch
+OPERASIONAL   Pesanan · Restok · Barang Masuk ▸ · Barang Keluar ▸ · Stok Opname
+
+now — three groups and the count
+OPERASIONAL
+  Inventaris    ▸  Produk · Batch · Rak
+  Barang Masuk  ▸  Restok · Retur · Kiriman Transfer · Stok Ditemukan
+  Barang Keluar ▸  Pesanan · Transfer Stok · Kirim Paket
+  Stok Opname
+```
+
+| | |
+| --- | --- |
+| the rule | the menu must not be long ([the-sidebar-stays-short](#the-sidebar-stays-short)) — a warehouse's operations are three groups: its things, what arrives, what leaves |
+| Inventaris ▸ | Produk · **Batch · Rak** — Batch above Rak (owner) |
+| Barang Masuk ▸ | **Restok** first, then Retur · Kiriman Transfer · Stok Ditemukan (Stok Ditemukan for whoever may see it, its count on the group's line while shut) |
+| Barang Keluar ▸ | **Pesanan** first, then Transfer Stok · Kirim Paket |
+| Stok Opname | still a line of its own — a count corrects the stock both ways, so it is neither in nor out |
+| sections | a warehouse is back to Operasional · Keuangan · Tim; the Inventaris SECTION is gone (`nav.sectionInventory` removed) |
+| opening | the group holding the screen you are on opens itself, one group at a time — standing on Pesanan, Barang Keluar is open |
+| the phone | the bottom bar keeps Beranda · Pesanan · Restok, read from inside their groups; the More sheet draws the three groups as its open sections, Stok Opname as a line |
+| English | Inventories · Inbound · Outbound — the group key is the selling team's `nav.inventories` |
+| who | a warehouse team only; the selling team unchanged |
+| routes | unchanged |
+| where | `menuSectionsFor` in `nav.ts` — `WAREHOUSE_INVENTORIES`, `warehouseInbound`, `WAREHOUSE_OUTBOUND` |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Warehouse menu*, *Warehouse: three groups*; `…/Sidebar/Counts` — *Found stock waiting*; `Layouts/Mobile/MenuSheet`; `nav.test.ts` — *a warehouse's menu* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed):
+[the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work) — its Inventaris SECTION is now a
+group inside Operasional, and Pesanan and Restok are no longer lines of their own: Pesanan leads Barang Keluar, Restok
+leads Barang Masuk. The order inside Inventaris is Produk · Batch · Rak. Its section is append-only and keeps its
+words; its index row carries a 🔄, and so does [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s. The two
+business decisions it recorded still hold as it recorded them — Kirim Paket right after Transfer Stok, now third in
+Barang Keluar; Stok Ditemukan the last of Barang Masuk. Stale sites, each brought in line: `nav.ts`'s comments, the
+Sidebar stories (*Warehouse: things, then work* replaced by *Warehouse: three groups*), the MenuSheet and Counts
+stories, `nav.test.ts`.
+
+```mermaid
+flowchart LR
+  P["the-warehouse-menu-parts-things-from-work — Inventaris section, Pesanan and Restok lines"] -->|narrowed| G["the-warehouse-menu-is-three-groups"]
+  G --> I["Inventaris — Produk, Batch, Rak"]
+  G --> M["Barang Masuk — Restok first"]
+  G --> K["Barang Keluar — Pesanan first"]
+  G --> O["Stok Opname — a line"]
+```
+
+## a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk
+
+> Owner, in chat (2026-12-04), on the menu of [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups):
+> *"transfer jadi transfer masuk dan transfer keluar"*.
+
+```
+before                                     now
+Barang Masuk  ▸ … Kiriman Transfer         Barang Masuk  ▸ … Transfer Masuk
+Barang Keluar ▸ … Transfer Stok            Barang Keluar ▸ … Transfer Keluar
+```
+
+| | |
+| --- | --- |
+| the names | **Transfer Keluar** — the transfers leaving this warehouse; **Transfer Masuk** — those coming to it. Each names its direction, as its group does |
+| English | Outgoing Transfer · Incoming Transfer |
+| where they show | the two menu lines (`nav.transferOut`, `nav.transferIn`) and the page's own title on a phone |
+| unchanged | the lines, their paths and their lighting ([a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line)); a selling team's one line keeps *Transfer Stok* (`nav.warehouseTransfer`) |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Warehouse menu*; `Layouts/Mobile/MenuSheet`; `Pages/Inventory/WarehouseTransfer/TransferWarehouse` — *Mobile*, `…/Phone` — *Incoming*, *In Indonesian* |
+
+**What it narrows** (HARD RULE 11): [a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line)
+and [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) name the lines *Transfer Stok* and
+*Kiriman Transfer*. Their sections are append-only and keep their words; their index rows carry a 🔄. Stale sites,
+each brought in line: the comments in `nav.ts`, `router.tsx`, the transfer page, its detail page and its story kit;
+`nav.test.ts`.
+
+```mermaid
+flowchart LR
+  O["a-warehouses-incoming-transfers-are-their-own-line — Transfer Stok, Kiriman Transfer"] -->|renamed| N["a-warehouses-transfers-are-transfer-keluar-and-transfer-masuk"]
+  N --> K["Barang Keluar — Transfer Keluar"]
+  N --> M["Barang Masuk — Transfer Masuk"]
+```
+
+## opname-and-found-stock-are-adjustment-and-audit
+
+> Owner, in chat (2026-12-04): *"aku ganti, opname dan stok hilang jadi menu penyesuaian & audit"*. There is no
+> *Stok Hilang* screen; read as **Stok Ditemukan**, the one other stock-correction screen in the menu — said back to
+> the owner in the same reply, to be corrected if wrong.
+
+```
+before                                           now
+Barang Masuk  ▸ Restok · Retur ·                 Barang Masuk  ▸ Restok · Retur · Transfer Masuk
+                Transfer Masuk · Stok Ditemukan
+Barang Keluar ▸ …                                Barang Keluar ▸ …
+Stok Opname   (a line)                           Penyesuaian & Audit ▸ Stok Opname · Stok Ditemukan
+```
+
+| | |
+| --- | --- |
+| the group | **Penyesuaian & Audit** — the count and what it finds: Stok Opname, then Stok Ditemukan. The last group of Operasional |
+| English | Adjustment & Audit |
+| Stok Ditemukan | right after Stok Opname again; for whoever may see it (`canReportFound`); its count of waiting requests on the group's line while the group is shut, for the deciders only |
+| a group of one | a role that may not see Stok Ditemukan gets Stok Opname as a plain line — a heading over a single link is not drawn (the `settlementFor` rule) |
+| Barang Masuk | Restok · Retur · Transfer Masuk — stock found at the shelf is a correction, not an arrival |
+| where | `warehouseAdjustment` in `nav.ts`, `nav.adjustmentAudit` |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Warehouse menu*, *Warehouse: four groups*; `…/Sidebar/Counts` — the four found-stock stories; `nav.test.ts` — *a warehouse's menu* |
+
+**What it narrows** (HARD RULE 11): [the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups) — Stok
+Opname is no longer a line and Stok Ditemukan no longer in Barang Masuk; its section keeps its words, its index row
+carries a 🔄, as does [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s. It RESTORES the business decision
+[found-stock-sits-after-stock-opname-with-its-count](../../business/inventory/opname_decision.md#found-stock-sits-after-stock-opname-with-its-count)
+— *"right after Stock Opname"* holds again, in a group of the two; only the group's name still differs from the
+decision's *Inventories*, the one part of the conflict
+[the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work) recorded that is left. Stale sites, each brought in line: `nav.ts`'s comments, the Sidebar stories
+(*Warehouse: three groups* is *Warehouse: four groups*), the Counts stories, `nav.test.ts`.
+
+```mermaid
+flowchart LR
+  T["the-warehouse-menu-is-three-groups — Stok Opname a line, Stok Ditemukan in Barang Masuk"] -->|narrowed| A["opname-and-found-stock-are-adjustment-and-audit"]
+  A --> G["Penyesuaian & Audit — Stok Opname, Stok Ditemukan"]
+  A -->|restores| F["found-stock-sits-after-stock-opname-with-its-count — business"]
+```
+
+## the-selling-menu-has-barang-masuk-and-barang-keluar
+
+> Owner, in chat (2026-12-05), told that a warehouse's routes could not follow its new groups while a selling team's menu
+> still put Restok, Transfer Stok and Kirim Paket in Inventaris: *"kalau gitu kita perbaiki selling dulu, baru routenya
+> nanti"*. Which line goes in which group, and the order of the groups, is the agent's reading of "fix" as "the
+> warehouse's shape" — said back to the owner in the same reply, to be corrected.
+
+```
+before                                    now
+OPERASIONAL                               OPERASIONAL
+  Produk ▸      Produk Saya · Temukan       Produk ▸         Produk Saya · Temukan Produk · Bundel
+                Produk · Bundel             Pemasok ▸        Pemasok Saya · Temukan Pemasok · Laporan Pemasok
+  Inventaris ▸  Restok · Transfer Stok      Toko
+                · Kirim Paket               Barang Masuk ▸   Restok · Transfer Stok
+  Pemasok ▸     Pemasok Saya · …            Barang Keluar ▸  Pesanan · Draf Pesanan · Kirim Paket
+  Toko
+  Pesanan ▸     Daftar · Draf
+```
+
+| | |
+| --- | --- |
+| the rule | a selling team's menu takes the warehouse's shape ([the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups)): what the team keeps, then what comes in, then what goes out — so Restok and Kirim Paket, which both teams open, sit in the same group on both sides |
+| its things | **Produk ▸**, **Pemasok ▸**, **Toko** — unchanged inside; Pemasok moves up beside Produk |
+| Barang Masuk ▸ | **Restok · Transfer Stok** — the two ways its stock reaches a warehouse: from a supplier, from another warehouse |
+| Barang Keluar ▸ | **Pesanan** first, then **Draf Pesanan** — its full name, the heading over it no longer saying Pesanan — and **Kirim Paket** last, the parcel it asks a warehouse to send |
+| gone | the Inventaris group and the Pesanan group — `nav.ordersList` and `nav.orderDraftsShort` removed |
+| who | every role of a selling team; an owner and a CS get the same two groups |
+| lit | standing on the drafts lights *Draf Pesanan*, and Barang Keluar opens itself; a transfer's page lights Transfer Stok |
+| the phone | the bottom bar keeps Beranda · Pesanan · Produk; the More sheet draws Barang Masuk and Barang Keluar as open sections |
+| routes | unchanged — they come later (owner: *"baru routenya nanti"*) |
+| one path, two groups | `/inventories/transfer` is a selling team's Transfer Stok in **Barang Masuk** and a warehouse's Transfer Keluar in **Barang Keluar** — the one shared path whose group still differs by team |
+| English | Inbound · Outbound · Orders · Order Drafts · Transfers |
+| where | `SELLING_INBOUND`, `SELLING_OUTBOUND` in `nav.ts` |
+| pinned by | `Layouts/Desktop/Sidebar/Menu` — *Selling menu*, *Selling: things, then in and out*; `…/Sidebar/Active` — *Drafts light their own item*, *One group open at a time*; `Layouts/Desktop/DesktopLayout` — `TheShellHasNoTopBar`; `nav.test.ts` — *a selling team's menu*, *the custom shipments menu line* |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed):
+[the-drafts-are-a-list-of-their-own](order_draft_decision.md#the-drafts-are-a-list-of-their-own) puts the drafts in
+*"Pesanan ▸ Daftar · Draf"* — they are now Pesanan · Draf Pesanan in Barang Keluar. Its section is append-only and keeps
+its words; its index rows carry a 🔄 here (*orders-and-drafts-are-one-sub-menu*), in `order_draft_decision.md` and in
+`../order/design_decision.md`. [the-sidebar-is-in-sections](#the-sidebar-is-in-sections)'s row carries one too.
+
+One **business** decision names the old group. It is the owner's, not this chat's to edit, so it stays as written and
+the conflict is recorded here:
+
+| decision | says | for a selling team now |
+| --- | --- | --- |
+| [custom-shipments-sit-in-inventories-after-transfer](../../business/custom_shipments/context_decision.md#custom-shipments-sit-in-inventories-after-transfer) | *"in Inventories, right after Transfer, on both sides"* | the last of **Barang Keluar**, after Draf Pesanan — Transfer Stok is in Barang Masuk. The warehouse side still holds it, after Transfer Keluar |
+
+Stale sites, each brought in line: `nav.ts`'s comments (the #95 Inventories-under-Products reasoning is gone with the
+group), the Sidebar stories (*Selling Team*'s comment, Menu, Active), the DesktopLayout and MobileLayout stories,
+`nav.test.ts`.
+
+```mermaid
+flowchart LR
+  W["the-warehouse-menu-is-three-groups — the shape"] --> S["the-selling-menu-has-barang-masuk-and-barang-keluar"]
+  D["the-drafts-are-a-list-of-their-own — Pesanan ▸ Daftar · Draf"] -->|narrowed| S
+  C["custom-shipments-sit-in-inventories-after-transfer — business"] -->|"selling: last of Barang Keluar, after the drafts"| S
+  S --> I["Barang Masuk — Restok, Transfer Stok"]
+  S --> O["Barang Keluar — Pesanan, Draf Pesanan, Kirim Paket"]
+  S -.->|later| R["routes"]
+```
+
+## a-route-follows-its-menu-group
+
+> Owner, in chat (2026-12-05): *"lalu gimana dengan routenya?"*; told the routes could not follow the groups while a
+> selling team's menu disagreed, *"kalau gitu kita perbaiki selling dulu, baru routenya nanti"*; after
+> [the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar),
+> *"sekarang routenya"*; on the proposed map — English segments, only the prefix changes, an order and a product kept —
+> *"kerjakan"*.
+
+```
+before                                         now
+/inventories/restock/…                         /inbound/restock/…
+/inventories/returns                           /inbound/returns
+/inventories/transfer          (selling)       /inbound/transfer
+/inventories/transfer/incoming (warehouse)     /inbound/transfer
+/inventories/transfer          (warehouse)     /outbound/transfer
+/inventories/transfer/608                      /inbound/transfer/608 or /outbound/transfer/608 — by side
+/inventories/transfer/608/accept               /inbound/transfer/608/accept
+/inventories/custom-shipments/…                /outbound/custom-shipments/…
+/inventories/opname/sessions/…                 /adjustment/opname/sessions/…
+/inventories/found-stock                       /adjustment/found-stock
+/inventories/suppliers/…                       /suppliers/…
+/inventories/batches · /racks · /products/:id  unchanged
+/orders · /order-drafts · /warehouse-orders    unchanged
+/products/…                                    unchanged
+```
+
+| | |
+| --- | --- |
+| the rule | a screen's first path segment is its menu group's — the address says where the screen is in the menu. English, as every path already was; only the prefix changes, the rest of each path is as it was |
+| the groups | **Barang Masuk** `/inbound` · **Barang Keluar** `/outbound` · **Penyesuaian & Audit** `/adjustment` · **Pemasok** `/suppliers` · **Inventaris** `/inventories` (it keeps the old prefix: batches, racks, a warehouse's product) |
+| kept | an **order** (`/orders`, `/order-drafts`, `/warehouse-orders`) and a **product** (`/products`) — opened from every group (settlement, liability, returns, analytic); an order opened from a settlement is not "Barang Keluar". Two different order screens would also have had to share one `/outbound/orders` |
+| a transfer | its own page and its accept page are under its SIDE's path — a warehouse opens one coming to it at `/inbound/transfer/608`, one leaving at `/outbound/transfer/601`; the accept page is always `/inbound`. A selling team's are all `/inbound` (its Transfer Stok is a line of Barang Masuk). So the prefix alone lights the right line, and the `*` claim (`/inventories/transfer/*/accept`) is gone |
+| on the wrong side | a warehouse's transfer page reached under the other side's path moves itself to its own (a replacing navigation); a selling team under `/outbound/transfer` lands on `/inbound/transfer` |
+| old addresses | every moved prefix redirects to its new one, the rest of the path and the search kept — a loader redirect (`movedTo`), as the picking and draft addresses; the transfers through an element (`LegacyTransferForward`), because the side is the team's: the bare list to a selling team's or a warehouse's outgoing list, `?direction=incoming` and `/incoming` to `/inbound/transfer`. The older redirects keep working: a restock's labels, its receipt, a return's detail, the one-rack count |
+| where | `router.tsx`; `nav.ts`'s menu paths; `TRANSFER_PATH` in `features/warehouseTransfer/summary.ts`; every link and story (prefix only); the `san audit` screen table (`tools/san/audit_frontend_screens*.go`) and `docs/tools/san.md` |
+| pinned by | `nav.test.ts` — *puts every line of a group under the group's path*, *lights Transfer Masuk under /inbound…*; `Layouts/Desktop/Sidebar/Menu`; `Pages/Inventory/WarehouseTransfer/TransferWarehouse/Rows` — *A row opens under its side's path*; `…/TransferWarehouseDetail` — *Receiver accepts* (the page moves to `/inbound`) |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): every decision that names a moved path keeps its words —
+its section is append-only — and reads through this one. The index rows that STATE a path:
+[a-warehouses-incoming-transfers-are-their-own-line](#a-warehouses-incoming-transfers-are-their-own-line) (carries a 🔄)
+and [the-labels-have-one-address](restock_decision.md#the-labels-have-one-address) (carries a 🔄 in
+`restock_decision.md`). The sections that say *"routes unchanged"* —
+[the-warehouse-menu-parts-things-from-work](#the-warehouse-menu-parts-things-from-work),
+[the-warehouse-menu-is-three-groups](#the-warehouse-menu-is-three-groups),
+[the-selling-menu-has-barang-masuk-and-barang-keluar](#the-selling-menu-has-barang-masuk-and-barang-keluar) — were true
+when written. The *"one path, two groups"* row of the last is resolved: `/inventories/transfer` is now two paths. Older
+paths in the `_decision.md` files of batches, found stock, products, restock and suppliers are history, not instructions.
+
+The business and technical requirement docs that name an old path are the owner's and are not edited; the e2e specs that
+assert an old address are the tester's and are reported, not edited. Stale sites in code, each brought in line: every
+link, `navigate` and story route (prefix only), `nav.ts`'s comments, `router.tsx`'s comments, the `san audit` table.
+
+```mermaid
+flowchart LR
+  M["the menu groups — warehouse and selling"] --> R["a-route-follows-its-menu-group"]
+  R --> I["/inbound — restock, returns, transfer"]
+  R --> O["/outbound — transfer, custom-shipments"]
+  R --> A["/adjustment — opname, found-stock"]
+  R --> S["/suppliers"]
+  R --> K["kept — /orders, /warehouse-orders, /order-drafts, /products, /inventories"]
+  L["old /inventories addresses"] -->|redirect| R
+  T["a transfer's page"] -->|"by side"| I
+  T -->|"by side"| O
+```
+
+## an-order-and-a-warehouses-product-follow-their-group-too
+
+> Owner, in chat (2026-12-05), after [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) kept the orders and
+> the products on their own paths: *"kok tetap beberapa?"*; then *"misal ke /outbound ordersnya, apa efeknya?"*; told the
+> argument for keeping them was weak — an order is opened from many places, but so is a restock or a transfer, which
+> moved — and recommended moving them together with a warehouse's Produk, *"kerjakan"*.
+
+```
+before                                         now
+/orders · /orders/new · /orders/:id            /outbound/orders · /outbound/orders/new · /outbound/orders/:id
+/order-drafts                                  /outbound/order-drafts
+/warehouse-orders/…                            /outbound/warehouse-orders/…  (pick, print, :id, :id/detail, :id/accept-return)
+/products            (a warehouse)             /inventories/products
+/products/reprint-labels                       /inventories/products/reprint-labels
+/products/…          (a selling team, root)    unchanged — Produk is its own group (as Pemasok is /suppliers)
+```
+
+| | |
+| --- | --- |
+| the rule | [a-route-follows-its-menu-group](#a-route-follows-its-menu-group) with no exception left in Barang Keluar or Inventaris: every line of a group is under the group's path |
+| two names | `orders` and `warehouse-orders` stay separate — two screens (the selling team's list has shops, money and New Order; the warehouse's is its crew's queue), so two paths. One order's page, `/outbound/orders/:id`, stays shared, and a warehouse on `/outbound/orders` still lands on `/outbound/warehouse-orders` |
+| a warehouse's Produk | `/inventories/products` — the held list (ProductsPage, its warehouse branch), beside a product's own page `/inventories/products/:id` and the reprint `/inventories/products/reprint-labels`. The two paths land the other team type on its own, its search kept (`ProductsRoute`, `WarehouseProductsRoute`), because the team switcher changes the team without navigating |
+| a selling team's Produk | `/products` — its own group (Produk Saya · Temukan · Bundel), so the group's path is its own; the root team's Produk, a picked selling team's catalogue, too |
+| old addresses | a loader redirect each, the rest of the path and the search kept (`movedTo`): `/orders/*`, `/warehouse-orders/*`, `/order-drafts`, `/products/reprint-labels`. The older redirects land on the new paths directly: `/warehouse-orders/bulk-pick`, `/inventories/picking…`, `/order-drafts/:id` (the order form with `?draft=`), `/inventories/stock` (a warehouse to `/inventories/products`) |
+| where | `router.tsx`; `nav.ts` (`ORDERS`, `ORDER_DRAFTS`, `WAREHOUSE_ORDERS`, the new `WAREHOUSE_PRODUCTS`); every link, `navigate` and story route (prefix only); `REPRINT_LABELS_PATH`; `StockForward`; the `san audit` screen table and `docs/tools/san.md` |
+| pinned by | `nav.test.ts` — *puts every line of a group under the group's path* (no exception now, Inventaris included), *is each team's own Products*; `Layouts/Desktop/Sidebar/Menu`; `Pages/Inventory/StockForward` |
+
+**What it narrows** (HARD RULE 11 — recorded, not only fixed): the *kept* row of
+[a-route-follows-its-menu-group](#a-route-follows-its-menu-group) (carries a 🔄; its section is append-only and keeps its
+words). The index rows whose verdict IS an order address carry a 🔄:
+[the-old-warehouse-list-is-retired](warehouse_order_list_decision.md#the-old-warehouse-list-is-retired),
+[the-draft-opens-in-the-order-form](order_draft_decision.md#the-draft-opens-in-the-order-form) and
+[a-returns-batch-opens-its-order](batches_decision.md#a-returns-batch-opens-its-order). The rows that name `/orders`,
+`/orders/:id` or `/order-drafts` only to say WHICH screen lives there (order list, order detail, order draft, order create,
+`order/design_decision.md`) are history of the screen, not of its address, and read through this one.
+
+The business and technical requirement docs that name an old path are the owner's and are not edited; the e2e specs that
+assert an old address are the tester's and are reported, not edited. The legacy staging tree (`src/legacy/`) is not
+routed and keeps its own links.
+
+```mermaid
+flowchart LR
+  R["a-route-follows-its-menu-group"] --> N["an-order-and-a-warehouses-product-follow-their-group-too"]
+  N --> O["/outbound — orders, order-drafts, warehouse-orders"]
+  N --> I["/inventories — a warehouse's Produk and its reprint"]
+  N --> P["/products — a selling team's own Produk group, unchanged"]
+  L["old /orders, /warehouse-orders, /order-drafts, /products/reprint-labels"] -->|redirect| N
 ```

@@ -141,7 +141,7 @@ export const ToTheShopBlocks: Story = {
     for (const orderId of several!.foundOrderIds!) {
       const link = canvas.getByTestId(`line-found-order-${several!.id}-${orderId}`);
       await expect(link).toHaveTextContent(`#${orderId}`);
-      await expect(link).toHaveAttribute("href", `/orders/${orderId}`);
+      await expect(link).toHaveAttribute("href", `/outbound/orders/${orderId}`);
     }
     await expect(rowsShown(canvasElement)).toHaveLength(shopeeDone!.tally.postedToShop);
     await fitsTheScreen(canvasElement);
@@ -159,7 +159,7 @@ export const PostedBlocks: Story = {
     await expect(await canvas.findByTestId(`line-reason-${toOrder.id}`)).toHaveTextContent("Posted to its order");
     const link = canvas.getByTestId(`line-order-${toOrder.id}`);
     await expect(link).toHaveTextContent(`#${toOrder.orderId}`);
-    await expect(link).toHaveAttribute("href", `/orders/${toOrder.orderId}`);
+    await expect(link).toHaveAttribute("href", `/outbound/orders/${toOrder.orderId}`);
     // The order link sits on the result's line, beside it.
     const reason = canvas.getByTestId(`line-reason-${toOrder.id}`).getBoundingClientRect();
     await expect(Math.abs(link.getBoundingClientRect().top - reason.top)).toBeLessThan(6);
@@ -194,7 +194,7 @@ export const AlreadyThereBlocks: Story = {
         "Already in the ledger — imported before",
       );
       if (line.orderId > 0n) {
-        await expect(canvas.getByTestId(`line-order-${line.id}`)).toHaveAttribute("href", `/orders/${line.orderId}`);
+        await expect(canvas.getByTestId(`line-order-${line.id}`)).toHaveAttribute("href", `/outbound/orders/${line.orderId}`);
       } else {
         await expect(canvas.queryByTestId(`line-order-${line.id}`)).toBeNull();
       }
@@ -231,7 +231,7 @@ export const ThePagesGrow: Story = {
     await waitFor(() => expect(canvas.queryByTestId(`line-row-${first.id}`)).toBeNull());
     await expect(canvas.getByTestId("lines-pager-page-2")).toHaveAttribute("aria-current", "page");
     await expect(canvas.getByTestId("lines-pager-page-1")).toBeVisible();
-    await expect(canvas.getByTestId(`line-order-${next.id}`)).toHaveAttribute("href", `/orders/${next.orderId}`);
+    await expect(canvas.getByTestId(`line-order-${next.id}`)).toHaveAttribute("href", `/outbound/orders/${next.orderId}`);
 
     // Another tab: page 1 again, a fresh trail.
     settlementImportScenario.linesHoldMs = 0;

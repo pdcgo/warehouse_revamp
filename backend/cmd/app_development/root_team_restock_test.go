@@ -29,7 +29,7 @@ import (
 
 // THE ROOT TEAM'S RESTOCK FORM NEEDS NO SERVER CHANGE (backlog #199, a-root-restock-picks-the-selling-team).
 //
-// From the root team, Root and the System Administrator pick a selling team on `/inventories/restock/new` and the form
+// From the root team, Root and the System Administrator pick a selling team on `/inbound/restock/new` and the form
 // sends every request with the PICKED team's id (pages/restock-form, its `teamId` prop) — the same requests the form
 // sends inside that team. These tests make those calls the way the app does — a bearer token, through the REAL access
 // interceptor — as Root and as the Administrator, each a member of the root team ONLY (the people, the interceptor and
@@ -48,7 +48,7 @@ const (
 	rsAccount   uint64 = 9_000_132 // the picked team's operational account
 )
 
-// rsFormRPCs is EVERY RPC the restock form calls on `/inventories/restock/new` — grepped from the page and every part it
+// rsFormRPCs is EVERY RPC the restock form calls on `/inbound/restock/new` — grepped from the page and every part it
 // draws, case-insensitively — each as the form sends it, the picked team's id in its scope field.
 func rsFormRPCs(base string) []rpRPC {
 	team := rpMelati

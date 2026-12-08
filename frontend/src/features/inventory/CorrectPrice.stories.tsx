@@ -54,7 +54,7 @@ const AtBatch7001 = routedPage(
   [
     { path: "/inventories/batches/:batchId", element: <BatchDetailPage /> },
     marker("/inventories/batches", "at-batch-list"),
-    marker("/inventories/restock/:requestId", "at-restock-detail"),
+    marker("/inbound/restock/:requestId", "at-restock-detail"),
   ],
   "/inventories/batches/7001",
 );

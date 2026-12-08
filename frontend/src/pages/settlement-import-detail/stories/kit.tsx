@@ -27,7 +27,7 @@ const routes = [
   { path: "/settlement/imports/:fileId", element: <SettlementImportDetailPage /> },
   marker("/settlement/imports", "at-imports"),
   // Where an order link lands — a story can tell a link that opened from a tap that did not.
-  marker("/orders/:orderId", "at-order"),
+  marker("/outbound/orders/:orderId", "at-order"),
 ];
 export const AtShopeeDone = routedPage(routes, `/settlement/imports/${shopeeDone!.id}`);
 export const AtTiktokDone = routedPage(routes, `/settlement/imports/${tiktokDone!.id}`);

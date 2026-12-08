@@ -12,14 +12,14 @@ import { WAREHOUSE_ORDER_DETAIL_META } from "./kit";
 // returns where it was opened. The list, the pick page and this page are mounted for real.
 
 const routes = () => [
-  { path: "/warehouse-orders", element: <PickQueuePage /> },
-  { path: "/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
-  { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
+  { path: "/outbound/warehouse-orders", element: <PickQueuePage /> },
+  { path: "/outbound/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+  { path: "/outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
 ];
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-const AtTheList = routedPage(routes(), "/warehouse-orders?step=toConfirm");
-const AtThePickPage = routedPage(routes(), "/warehouse-orders/pick?ids=103");
+const AtTheList = routedPage(routes(), "/outbound/warehouse-orders?step=toConfirm");
+const AtThePickPage = routedPage(routes(), "/outbound/warehouse-orders/pick?ids=103");
 
 const meta = {
   title: "Pages/Warehouse Order/Detail/Entry",

@@ -16,12 +16,12 @@ import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 //   802  sample, picked, Kami bayar — the handover takes no cost
 //   805  reship, handed over, Kami bayar — the team edited its cost while picked
 
-const At801 = warehouseAt("/inventories/custom-shipments/801");
-const At803 = warehouseAt("/inventories/custom-shipments/803");
-const At808 = warehouseAt("/inventories/custom-shipments/808");
-const At802 = warehouseAt("/inventories/custom-shipments/802");
-const At805 = warehouseAt("/inventories/custom-shipments/805");
-const At806 = warehouseAt("/inventories/custom-shipments/806");
+const At801 = warehouseAt("/outbound/custom-shipments/801");
+const At803 = warehouseAt("/outbound/custom-shipments/803");
+const At808 = warehouseAt("/outbound/custom-shipments/808");
+const At802 = warehouseAt("/outbound/custom-shipments/802");
+const At805 = warehouseAt("/outbound/custom-shipments/805");
+const At806 = warehouseAt("/outbound/custom-shipments/806");
 
 const meta = {
   title: "Pages/Inventory/CustomShipment/Pick",

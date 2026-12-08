@@ -170,7 +170,7 @@ export const NothingYet: Story = {
 };
 
 // NOTHING MATCHES: the hint's Clear Filters is the strip's Clear — the search goes, from the URL too, and the rows return.
-const AtNoMatch = sellingAt("/inventories/transfer?q=zzz");
+const AtNoMatch = sellingAt("/inbound/transfer?q=zzz");
 
 export const NothingMatches: Story = {
   name: "Empty: nothing matches",

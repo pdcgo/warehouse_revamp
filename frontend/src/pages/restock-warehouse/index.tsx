@@ -308,7 +308,7 @@ export function RestockWarehousePage() {
       setDateField(RestockDateField.CREATED);
     });
 
-  const open = (request: RestockRequest) => navigate(`/inventories/restock/${request.id}`);
+  const open = (request: RestockRequest) => navigate(`/inbound/restock/${request.id}`);
 
   function teamLabel(id: bigint): string {
     return teamNames[id.toString()] ?? t("restock.teamRef", { id: id.toString() });

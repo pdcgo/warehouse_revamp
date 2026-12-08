@@ -60,7 +60,7 @@ export const description =
   "Accept Return: the return warehouse's crew has the parcel in its hands. Per line it types what is missing and what is broken, with a note if it wants one; the sound units are worked out and go onto its racks, split if they need to; a borrowed line says the code to print, and once accepted its labels are printed there and then, one per sound unit. The courier's ask at the door is entered only if it asked one. Accept waits until every sound unit has a rack. Another warehouse holding the parcel is told where it goes, and has no Accept.";
 
 // A PAGE, as Accept Delivery and a transfer's accept are (a-counted-line-is-three-columns), at
-// `/warehouse-orders/:orderId/accept-return` (the-return-accept-page-is-accepted). Two screens open it — the warehouse
+// `/outbound/warehouse-orders/:orderId/accept-return` (the-return-accept-page-is-accepted). Two screens open it — the warehouse
 // order detail and Receive a Return's found order (features/orders/returnAccept.ts).
 //
 // THE RETURN ACCEPT WITH ITS STOCK HALF, in one act (return_decision.md):
@@ -115,7 +115,7 @@ export function OrderReturnAcceptPage() {
   // Back to the screen that opened the page (the pick queue's Receive a Return, the order's page) — else the order's page,
   // which is its detail now that the pick page is a walk of products (the-pick-page-takes-any-number-of-orders).
   const from = (location.state as ReturnAcceptEntryState | null)?.from;
-  const orderPage = `/warehouse-orders/${rawId ?? ""}/detail`;
+  const orderPage = `/outbound/warehouse-orders/${rawId ?? ""}/detail`;
   const goBack = () => navigate(from ?? orderPage);
   const openOrder = () => navigate(orderPage);
 

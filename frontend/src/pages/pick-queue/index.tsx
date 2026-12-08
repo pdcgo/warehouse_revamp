@@ -114,7 +114,7 @@ const MARKETPLACE_CODEC = enumCodec(MARKETPLACES);
 /** Every status an order can be in — what "Semua" counts. */
 const EVERY_STATUS = ORDER_STATUSES.map((meta) => meta.status);
 
-// THE WAREHOUSE'S ORDER LIST — `/warehouse-orders`, the crew's screen, with the old system's columns
+// THE WAREHOUSE'S ORDER LIST — `/outbound/warehouse-orders`, the crew's screen, with the old system's columns
 // (`the-warehouse-row-is-the-old-systems-columns`), accepted as the design with its gaps closed
 // (`the-warehouse-order-list-is-accepted`).
 //
@@ -449,7 +449,7 @@ export function PickQueuePage() {
   // the-pick-page-takes-any-number-of-orders) — to read it; picking is the bar's or a row's Ambil Pesanan,
   // or a scanned label. With the way back to the list as it was.
   function openDetail(orderId: bigint) {
-    navigate(`/warehouse-orders/${orderId}/detail`, { state: fromHere(location) });
+    navigate(`/outbound/warehouse-orders/${orderId}/detail`, { state: fromHere(location) });
   }
 
   // A ROW'S ACTIONS (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): its one step button, and

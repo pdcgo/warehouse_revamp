@@ -22,12 +22,12 @@ import { WAREHOUSE_META, loaded } from "./kit";
 // and Toko Kenanga's 506 (ongoing — Barang Promo).
 
 const routes = [
-  { path: "/inventories/restock", element: <RestockWarehousePage /> },
-  marker("/inventories/restock/:requestId", "at-restock-detail"),
-  marker("/inventories/restock/:requestId/accept", "at-restock-accept"),
+  { path: "/inbound/restock", element: <RestockWarehousePage /> },
+  marker("/inbound/restock/:requestId", "at-restock-detail"),
+  marker("/inbound/restock/:requestId/accept", "at-restock-accept"),
 ];
 
-const AtPrioritas = routedPage(routes, `/inventories/restock?tag=${TAG.prioritas}`);
+const AtPrioritas = routedPage(routes, `/inbound/restock?tag=${TAG.prioritas}`);
 
 const meta = {
   title: "Pages/Inventory/Restock/RestockWarehouse/TagEdit",

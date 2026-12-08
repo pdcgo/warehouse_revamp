@@ -16,7 +16,7 @@ import {
   useProcessWarehouseTransfer,
   useShipWarehouseTransfer,
 } from "./queries";
-import { brokenOf, directionFor } from "./summary";
+import { TRANSFER_PATH, brokenOf, directionFor } from "./summary";
 import { canCorrectReceivedCount } from "../receivedCount/rules";
 import { CorrectReceivedCountDialog, type CorrectedLineInput } from "../receivedCount/CorrectReceivedCountDialog";
 import type { RowMenuItem } from "../../components/chrome/RowMenu";
@@ -95,7 +95,7 @@ function useTransferDoor(transfer: WarehouseTransfer, teamId: bigint) {
   function run(action: Exclude<WarehouseTransferAction, "correctCount">) {
     if (action === "accept") {
       // Accepting is COUNTING and PUTTING AWAY, line by line — a form with sections, so a PAGE, not a dialog.
-      navigate(`/inventories/transfer/${id}/accept`);
+      navigate(`${TRANSFER_PATH.incoming}/${id}/accept`);
       return;
     }
     setDialog(action);

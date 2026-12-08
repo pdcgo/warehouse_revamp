@@ -37,8 +37,8 @@ export function routedAt(productId: bigint | string) {
       { path: "/products/discover/:productId", element: <DiscoverProductDetailPage /> },
       marker("/products/discover", "at-discover"),
       marker("/products/:productId", "at-own-product"),
-      marker("/inventories/suppliers/discover/:supplierId", "at-supplier"),
-      markerWithSearch("/orders/new", "at-order-form"),
+      marker("/suppliers/discover/:supplierId", "at-supplier"),
+      markerWithSearch("/outbound/orders/new", "at-order-form"),
     ],
     `/products/discover/${productId}`,
   );

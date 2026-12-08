@@ -16,11 +16,11 @@ import { ProductsPage } from "../index";
 // Karton (2); Gudang Cabang (14) for Minyak (1). The list's tags themselves: ./WarehouseTags.stories.tsx.
 
 const routes = [
-  { path: "/products", element: <><ProductsPage /><LocationProbe hidden /></> },
+  { path: "/inventories/products", element: <><ProductsPage /><LocationProbe hidden /></> },
   { path: REPRINT_LABELS_PATH, element: <ProductReprintLabelsPage /> },
   marker("/inventories/products/:productId", "at-warehouse-product"),
 ];
-const AtProducts = routedPage(routes, "/products");
+const AtProducts = routedPage(routes, "/inventories/products");
 
 const meta = {
   title: "Pages/Products/Products/WarehouseReprint",

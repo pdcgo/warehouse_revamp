@@ -288,7 +288,7 @@ export function OrderDraftsPage() {
                       key={d.id.toString()}
                       cursor={writable ? "pointer" : undefined}
                       data-testid={`draft-row-${d.id}`}
-                      onClick={writable ? () => navigate(`/orders/new?draft=${d.id}`) : undefined}
+                      onClick={writable ? () => navigate(`/outbound/orders/new?draft=${d.id}`) : undefined}
                     >
                       {/* ⚠ STOPS THE ROW'S NAVIGATE — ticking a box must not open the draft. */}
                       <Table.Cell onClick={(e) => e.stopPropagation()}>

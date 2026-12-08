@@ -118,8 +118,8 @@ export const MobileTerimaOpensTheAcceptPage: Story = {
     const block = await rowOf(canvasElement, 109n);
 
     await userEvent.click(within(block).getByTestId("return-list-accept-109"));
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/warehouse-orders/109/accept-return"));
-    await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inventories\/returns$/);
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/outbound/warehouse-orders/109/accept-return"));
+    await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
   },
 };
 

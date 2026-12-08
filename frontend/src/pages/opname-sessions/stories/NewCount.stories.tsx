@@ -15,10 +15,10 @@ import { OpnameSessionsPage } from "../index";
 
 const Routed = routedPage(
   [
-    { path: "/inventories/opname/sessions", element: <OpnameSessionsPage /> },
-    marker("/inventories/opname/sessions/:sessionId", "at-session-detail"),
+    { path: "/adjustment/opname/sessions", element: <OpnameSessionsPage /> },
+    marker("/adjustment/opname/sessions/:sessionId", "at-session-detail"),
   ],
-  "/inventories/opname/sessions",
+  "/adjustment/opname/sessions",
 );
 
 const meta = {

@@ -20,10 +20,10 @@ import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 // (every rack its own row and its own most), its confirm waiting for a count; the act sends CustomShipmentMissingReport
 // and NOTHING else — no status move, no cancel — and the parcel can still be picked if the goods turn up.
 
-const At801 = warehouseAt("/inventories/custom-shipments/801");
-const At802 = warehouseAt("/inventories/custom-shipments/802");
-const At803 = warehouseAt("/inventories/custom-shipments/803");
-const At810 = warehouseAt("/inventories/custom-shipments/810");
+const At801 = warehouseAt("/outbound/custom-shipments/801");
+const At802 = warehouseAt("/outbound/custom-shipments/802");
+const At803 = warehouseAt("/outbound/custom-shipments/803");
+const At810 = warehouseAt("/outbound/custom-shipments/810");
 
 const meta = {
   title: "Pages/Inventory/CustomShipment/Pick/GoodsMissing",

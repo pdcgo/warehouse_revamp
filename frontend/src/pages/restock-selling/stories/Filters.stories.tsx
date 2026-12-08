@@ -48,8 +48,8 @@ export const TheArrivedTab: Story = {
 // THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the tab and the search are its; a
 // change is written back.
 const AtFilteredUrl = routedPage(
-  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
-  "/inventories/restock?status=arrived&q=JNT",
+  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
+  "/inbound/restock?status=arrived&q=JNT",
 );
 
 export const FiltersLiveInTheUrl: Story = {
@@ -73,8 +73,8 @@ export const FiltersLiveInTheUrl: Story = {
 // NOTHING MATCHES — the empty hint says so and clears the filters (an-empty-list-shows-a-hint); so does the strip's red
 // Hapus Filter (clear-filters-is-red-and-bold). The status tab is not a filter, and stays.
 const AtNoMatch = routedPage(
-  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
-  "/inventories/restock?status=ongoing&q=nothing-is-called-this",
+  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
+  "/inbound/restock?status=ongoing&q=nothing-is-called-this",
 );
 
 export const NothingMatchesClearsTheFilters: Story = {
@@ -99,8 +99,8 @@ export const NothingMatchesClearsTheFilters: Story = {
 // beside New Restock, no ⚠ on it any more. It sends what the rows on screen were asked with: here the Accepted tab and
 // JNE, so the file holds 507 alone — the one row the list shows — and the toast says the file is downloading.
 const AtList = routedPage(
-  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
-  "/inventories/restock",
+  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
+  "/inbound/restock",
 );
 
 const READY = "Export ready — the file is downloading";
@@ -257,8 +257,8 @@ export const TheCourierNarrowsTheRows: Story = {
 // …AND WHEN THE COURIER IS WHAT EMPTIES A TAB, the hint says nothing matches and offers to clear (an-empty-list-shows-a-hint)
 // — not that the tab has no restocks: Dalam Perjalanan holds 501, by JNE, and none by SiCepat.
 const AtNoCourierMatch = routedPage(
-  [{ path: "/inventories/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
-  "/inventories/restock?status=ongoing&courier=93",
+  [{ path: "/inbound/restock", element: <><RestockSellingPage /><LocationProbe /></> }],
+  "/inbound/restock?status=ongoing&courier=93",
 );
 
 export const NothingMatchesNamesTheCourier: Story = {
@@ -282,8 +282,8 @@ export const NothingMatchesNamesTheCourier: Story = {
 // set is in; a read each was three UserByIDs a load. Opened on Ongoing, so the rows accept nothing and the accepted-by
 // filter's people are named only through its own set; its RestockActorList answers last.
 const AtOngoing = routedPage(
-  [{ path: "/inventories/restock", element: <RestockSellingPage /> }],
-  "/inventories/restock?status=ongoing",
+  [{ path: "/inbound/restock", element: <RestockSellingPage /> }],
+  "/inbound/restock?status=ongoing",
 );
 
 export const ThePeopleAreNamedOnce: Story = {

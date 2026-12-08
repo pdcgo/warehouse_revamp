@@ -18,10 +18,10 @@ import { DiscoverSupplierDetailPage } from "../index";
 export function routedAt(supplierId: bigint) {
   return routedPage(
     [
-      { path: "/inventories/suppliers/discover/:supplierId", element: <DiscoverSupplierDetailPage /> },
-      marker("/inventories/suppliers/discover", "at-discover"),
+      { path: "/suppliers/discover/:supplierId", element: <DiscoverSupplierDetailPage /> },
+      marker("/suppliers/discover", "at-discover"),
     ],
-    `/inventories/suppliers/discover/${supplierId}`,
+    `/suppliers/discover/${supplierId}`,
   );
 }
 

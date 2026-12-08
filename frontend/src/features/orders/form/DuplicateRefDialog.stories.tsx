@@ -52,7 +52,7 @@ export const ALiveOrderOnTheRefWarns: Story = {
     const row = within(dialog).getByTestId("duplicate-ref-order-101");
     const link = within(row).getByTestId("duplicate-ref-order-link-101");
     await expect(link).toHaveTextContent("Order #101");
-    await expect(link).toHaveAttribute("href", "/orders/101");
+    await expect(link).toHaveAttribute("href", "/outbound/orders/101");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(row).toHaveTextContent("Pending");
     await expect(row).toHaveTextContent(`created ${formatUnixDate(yesterday)}`);
@@ -70,7 +70,7 @@ export const ADraftOnTheRefWarns: Story = {
 
     const link = within(dialog).getByTestId("duplicate-ref-draft-link-201");
     await expect(link).toHaveTextContent("Draft #201");
-    await expect(link).toHaveAttribute("href", "/orders/new?draft=201");
+    await expect(link).toHaveAttribute("href", "/outbound/orders/new?draft=201");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(within(dialog).getByTestId("duplicate-ref-draft-201")).toHaveTextContent(
       `created ${formatUnixDate(yesterday - DAY)}`,
@@ -88,7 +88,7 @@ export const ADraftLinkCarriesThePickedTeam: Story = {
 
     await expect(within(dialog).getByTestId("duplicate-ref-draft-link-201")).toHaveAttribute(
       "href",
-      "/orders/new?draft=201&team=12",
+      "/outbound/orders/new?draft=201&team=12",
     );
   },
 };
@@ -114,7 +114,7 @@ export const AColleaguesDraftIsNamedWithoutALink: Story = {
 
     const mine = within(dialog).getByTestId("duplicate-ref-draft-link-201");
     await expect(mine).toHaveTextContent("Draft #201");
-    await expect(mine).toHaveAttribute("href", "/orders/new?draft=201");
+    await expect(mine).toHaveAttribute("href", "/outbound/orders/new?draft=201");
   },
 };
 
@@ -223,7 +223,7 @@ export const TryAgainFindsNothingYet: Story = {
     await expect(lead).toHaveAttribute("data-retry", "nothing");
     await expect(lead).toHaveTextContent("SP-LOCK-0001");
     const link = within(dialog).getByTestId("duplicate-ref-check-orders");
-    await expect(link).toHaveAttribute("href", "/orders");
+    await expect(link).toHaveAttribute("href", "/outbound/orders");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(within(dialog).getByTestId("duplicate-ref-create-anyway")).toHaveTextContent("Send Again");
 

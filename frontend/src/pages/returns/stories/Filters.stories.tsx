@@ -90,7 +90,7 @@ export const TheFiltersComeBackFromTheAcceptPage: Story = {
     // The filter's own URL write (a gathered `replace`) can land after the rows — wait for it, as a person's click would.
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("team=12"));
     await userEvent.click(canvas.getByTestId("return-list-accept-101"));
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent("/inventories/returns?team=12"));
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent("/inbound/returns?team=12"));
 
     await userEvent.click(canvas.getByTestId("at-return-accept-back"));
     await rowOf(canvasElement, 101n);

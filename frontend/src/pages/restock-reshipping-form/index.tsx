@@ -54,7 +54,7 @@ function parseId(raw: string | undefined): bigint {
 // RECORDING A `reshipping` — the supplier sends the goods again — and its INBOUND custom shipment, in ONE step
 // (a-suppliers-reshipping-comes-in-as-a-custom-shipment, 🔄 *"A"* — who creates it and when): RestockResolutionCreate
 // with type RESHIPPING and its `reshipping` parcel, under the form's one key (a double tap is refused, never recorded
-// twice). Reached from the restock's *Catat Resolusi → Kirim Ulang* (route `/inventories/restock/:requestId/reshipping`).
+// twice). Reached from the restock's *Catat Resolusi → Kirim Ulang* (route `/inbound/restock/:requestId/reshipping`).
 //
 //   ← Restok #503                                    Kiriman Ulang dari Supplier
 //   Barang yang dikirim ulang                         the lines — product, count, price, typed by the seller; opened on
@@ -106,7 +106,7 @@ export function RestockReshippingFormPage() {
   );
   const draft = lines ?? opening;
   const warehouse = warehouseId > 0n ? warehouseId : (request?.warehouseId ?? 0n);
-  const back = () => navigate(cameFrom(location) ?? `/inventories/restock/${id}`);
+  const back = () => navigate(cameFrom(location) ?? `/inbound/restock/${id}`);
 
   if (teamId === undefined) {
     return (

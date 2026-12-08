@@ -18,8 +18,8 @@ import { rightClickRow } from "../../../components/chrome/rowMenuStory";
 // account* badge (the-settlement-missing-badge-is-accepted) — only while the parcel is Diminta; on a phone its own line in
 // the block; the warehouse's queue carries it too.
 
-const Selling = sellingAt("/inventories/custom-shipments");
-const Warehouse = warehouseAt("/inventories/custom-shipments");
+const Selling = sellingAt("/outbound/custom-shipments");
+const Warehouse = warehouseAt("/outbound/custom-shipments");
 
 const meta = {
   title: "Pages/Inventory/CustomShipment/SellingList/GoodsMissing",

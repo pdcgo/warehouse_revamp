@@ -7,7 +7,7 @@ import { ALL_DATES, type DateRange } from "../components/datetime/DateRangePicke
 // A LIST'S FILTERS LIVE IN THE URL (owner: *"untuk halaman tabel dan list pakai filter, filternya disimpan ke querystring
 // biar tidak hilang saat refresh"*, `a-lists-filters-live-in-the-url`):
 //
-//   /inventories/suppliers?q=sumber&type=1&range=3m
+//   /suppliers?q=sumber&type=1&range=3m
 //
 // so a refresh, Back from a detail page, or a link pasted to a colleague opens the same narrowed list.
 //

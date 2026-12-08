@@ -270,7 +270,7 @@ const Routed = routedPage(
   [
     { path: "/balance", element: <BalanceSheetPage sheet={august} /> },
     marker("/inventory", "at-inventory"),
-    marker("/inventories/restock", "at-restock"),
+    marker("/inbound/restock", "at-restock"),
     marker("/liability", "at-liability"),
     marker("/profit", "at-profit"),
   ],

@@ -20,11 +20,11 @@ import { RestockSellingDetailPage } from "../index";
 export function routedAt(id: bigint) {
   return routedPage(
     [
-      { path: "/inventories/restock/:requestId", element: <RestockSellingDetailPage /> },
-      marker("/inventories/restock/:requestId/edit", "at-restock-edit"),
-      marker("/inventories/restock", "at-restock-list"),
+      { path: "/inbound/restock/:requestId", element: <RestockSellingDetailPage /> },
+      marker("/inbound/restock/:requestId/edit", "at-restock-edit"),
+      marker("/inbound/restock", "at-restock-list"),
     ],
-    `/inventories/restock/${id}`,
+    `/inbound/restock/${id}`,
   );
 }
 

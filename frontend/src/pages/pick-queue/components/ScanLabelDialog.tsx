@@ -61,7 +61,7 @@ export function ScanLabelDialog({
 
   function openOrder(order: Order) {
     close();
-    navigate(`/warehouse-orders/${order.id}`);
+    navigate(`/outbound/warehouse-orders/${order.id}`);
   }
 
   async function scan(code: string) {

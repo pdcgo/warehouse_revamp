@@ -22,11 +22,11 @@ import {
 // on the restock's problem at its unit price, every one free to change), the courier, the resi (may follow), the
 // warehouse (opening on the restock's), the resolution's note; the supplier is the server's pick (0 — the one every
 // restock line names). Saved, the restock's Resolusi has the row and the parcel is on its way to the warehouse's
-// incoming list. Route: /inventories/restock/:requestId/reshipping.
+// incoming list. Route: /inbound/restock/:requestId/reshipping.
 
-const At503 = sellingAt({ pathname: "/inventories/restock/503/reshipping", state: { from: "/inventories/restock/503" } });
-const At504 = sellingAt({ pathname: "/inventories/restock/504/reshipping", state: { from: "/inventories/restock/504" } });
-const FromThe503 = sellingAt("/inventories/restock/503");
+const At503 = sellingAt({ pathname: "/inbound/restock/503/reshipping", state: { from: "/inbound/restock/503" } });
+const At504 = sellingAt({ pathname: "/inbound/restock/504/reshipping", state: { from: "/inbound/restock/504" } });
+const FromThe503 = sellingAt("/inbound/restock/503");
 
 const meta = {
   title: "Pages/Inventory/Restock/ReshippingForm",

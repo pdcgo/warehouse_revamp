@@ -27,7 +27,7 @@ import { OrdersPage } from "./index";
 
 const routes = [
   {
-    path: "/orders",
+    path: "/outbound/orders",
     element: (
       <>
         <OrdersPage />
@@ -35,11 +35,11 @@ const routes = [
       </>
     ),
   },
-  { path: "/orders/:orderId", element: <OrderDetailPage /> },
+  { path: "/outbound/orders/:orderId", element: <OrderDetailPage /> },
 ];
 
-const AtAll = routedPage(routes, "/orders");
-const AtVip = routedPage(routes, `/orders?tag=${TAG.vip}`);
+const AtAll = routedPage(routes, "/outbound/orders");
+const AtVip = routedPage(routes, `/outbound/orders?tag=${TAG.vip}`);
 
 const meta = {
   title: "Pages/Order/SellerOrderListPage/TagEdit",

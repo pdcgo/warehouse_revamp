@@ -123,7 +123,7 @@ export function FoundRequestTable(props: FoundRequestTableProps) {
       return (
         <Stack gap="0" fontSize="sm" data-testid={`found-request-decided-${r.id}`}>
           <Link asChild color="brand.fg" onClick={(e) => e.stopPropagation()} data-testid={`found-request-settled-link-${r.id}`}>
-            <RouterLink to={`/inventories/opname/sessions/${r.settledByCountingSessionId.toString()}`}>
+            <RouterLink to={`/adjustment/opname/sessions/${r.settledByCountingSessionId.toString()}`}>
               {t("foundRequest.card.settledByCount", { id: r.settledByCountingSessionId.toString() })}
             </RouterLink>
           </Link>

@@ -21,15 +21,15 @@ import { WarehouseTransferSellingPage } from "../index";
 export function sellingAt(entry: string) {
   return routedPage(
     [
-      { path: "/inventories/transfer", element: <><WarehouseTransferSellingPage /><LocationProbe hidden /></> },
-      marker("/inventories/transfer/new", "at-transfer-new"),
-      marker("/inventories/transfer/:transferId", "at-transfer-detail"),
+      { path: "/inbound/transfer", element: <><WarehouseTransferSellingPage /><LocationProbe hidden /></> },
+      marker("/inbound/transfer/new", "at-transfer-new"),
+      marker("/inbound/transfer/:transferId", "at-transfer-detail"),
     ],
     entry,
   );
 }
 
-export const Routed = sellingAt("/inventories/transfer");
+export const Routed = sellingAt("/inbound/transfer");
 
 /** Everything in a file's meta but its title. */
 export const SELLING_META = {

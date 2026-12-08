@@ -17,8 +17,8 @@ import { customShipmentScenario } from "../../../../.storybook/customShipmentSce
 //
 // The seed: #901 (503's, on its way, 2 Beras by JNE) and #902 (504's, at the door, 15 Gula, Rp 8.000 noted at Tiba).
 
-const Incoming = warehouseAt("/inventories/restock");
-const OnItsWay = warehouseAt("/inventories/restock?status=ongoing");
+const Incoming = warehouseAt("/inbound/restock");
+const OnItsWay = warehouseAt("/inbound/restock?status=ongoing");
 
 const meta = {
   title: "Pages/Inventory/Restock/RestockWarehouse/Inbound",

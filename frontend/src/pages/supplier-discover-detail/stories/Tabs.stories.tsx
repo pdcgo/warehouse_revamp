@@ -97,7 +97,7 @@ export const EachTabExportsItsOwnTable: Story = {
 const AtNusantaraProbed = routedPage(
   [
     {
-      path: "/inventories/suppliers/discover/:supplierId",
+      path: "/suppliers/discover/:supplierId",
       element: (
         <>
           <DiscoverSupplierDetailPage />
@@ -105,9 +105,9 @@ const AtNusantaraProbed = routedPage(
         </>
       ),
     },
-    marker("/inventories/suppliers/discover", "at-discover"),
+    marker("/suppliers/discover", "at-discover"),
   ],
-  `/inventories/suppliers/discover/${NUSANTARA.id}`,
+  `/suppliers/discover/${NUSANTARA.id}`,
 );
 
 export const TheChipNarrowsTheTabs: Story = {

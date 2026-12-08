@@ -146,7 +146,7 @@ export const FiltersByType: Story = {
 const AtFilteredUrl = routedPage(
   [
     {
-      path: "/inventories/suppliers/:supplierId",
+      path: "/suppliers/:supplierId",
       element: (
         <>
           <ChannelBrowser teamId={TEAM} supplierId={SUMBER.id} />
@@ -155,7 +155,7 @@ const AtFilteredUrl = routedPage(
       ),
     },
   ],
-  `/inventories/suppliers/${SUMBER.id}?store.q=tokopedia&store.type=${Marketplace.TOKOPEDIA}`,
+  `/suppliers/${SUMBER.id}?store.q=tokopedia&store.type=${Marketplace.TOKOPEDIA}`,
 );
 
 export const FiltersLiveInTheUrl: Story = {

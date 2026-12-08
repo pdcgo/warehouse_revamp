@@ -60,10 +60,10 @@ const WITH_A_PAGE: RouteObject = {
   // The list and everything it opens — a supplier's page, Discover, the report — the app's own paths.
   children: [...SUPPLIER_ROUTES, marker("*", "at-elsewhere")],
 };
-const AtTheSupplierList = routedPage([WITH_A_PAGE], "/inventories/suppliers");
+const AtTheSupplierList = routedPage([WITH_A_PAGE], "/suppliers");
 
 const AtHome = at("/");
-const AtDrafts = at("/order-drafts");
+const AtDrafts = at("/outbound/order-drafts");
 const AtBatchDetail = at("/inventories/batches/301");
 
 const meta = {
@@ -157,9 +157,10 @@ export const TheShellHasNoTopBar: Story = {
     const canvas = within(canvasElement);
     const sidebar = within(await canvas.findByRole("complementary"));
 
-    // Drafts is an item of its own, under Orders (the-drafts-are-a-list-of-their-own).
+    // Order Drafts is an item of its own, in Barang Keluar (the-drafts-are-a-list-of-their-own,
+    // the-selling-menu-has-barang-masuk-and-barang-keluar).
     await waitFor(() =>
-      expect(sidebar.getByRole("link", { name: "Drafts" })).toHaveAttribute("aria-current", "page"),
+      expect(sidebar.getByRole("link", { name: "Order Drafts" })).toHaveAttribute("aria-current", "page"),
     );
     await expect(canvas.queryByRole("banner")).toBeNull();
     await expect(canvas.getAllByRole("navigation")).toHaveLength(1);

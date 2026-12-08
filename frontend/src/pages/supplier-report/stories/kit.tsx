@@ -30,11 +30,11 @@ export const rp = (amount: bigint) => formatRupiah(amount).replace(/\s/g, " ");
 
 const Routed = routedPage(
   [
-    { path: "/inventories/suppliers/report", element: <SupplierReportPage /> },
-    marker("/inventories/suppliers/:supplierId", "at-own-supplier"),
-    marker("/inventories/suppliers/discover/:supplierId", "at-discover-supplier"),
+    { path: "/suppliers/report", element: <SupplierReportPage /> },
+    marker("/suppliers/:supplierId", "at-own-supplier"),
+    marker("/suppliers/discover/:supplierId", "at-discover-supplier"),
   ],
-  "/inventories/suppliers/report",
+  "/suppliers/report",
 );
 
 /** Everything in a file's meta but its title. */

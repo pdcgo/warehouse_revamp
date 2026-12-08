@@ -57,7 +57,7 @@ import { type PickPair, usePickCounts } from "../../features/picking/usePickCoun
 
 const VIEW_CODEC = oneOfCodec<PickView>(["product", "awb"]);
 
-/** The one order of `/warehouse-orders/:orderId`, or none when the segment is not a whole number. */
+/** The one order of `/outbound/warehouse-orders/:orderId`, or none when the segment is not a whole number. */
 function idsOfParam(raw: string): bigint[] {
   if (!/^\d+$/.test(raw)) return [];
   const id = BigInt(raw);
@@ -67,8 +67,8 @@ function idsOfParam(raw: string): bigint[] {
 // THE PICK PAGE — ONE PAGE FOR ANY NUMBER OF ORDERS (the-pick-page-takes-any-number-of-orders): it replaced both the bulk
 // pick list and the one order's pick page.
 //
-//   /warehouse-orders/pick?ids=103,104   the list's and a row's Ambil Pesanan, the order's page
-//   /warehouse-orders/103                one order — the address Scan Label opens (scan-label-opens-the-pick-page)
+//   /outbound/warehouse-orders/pick?ids=103,104   the list's and a row's Ambil Pesanan, the order's page
+//   /outbound/warehouse-orders/103                one order — the address Scan Label opens (scan-label-opens-the-pick-page)
 //
 // THE SHAPE (owner, 2026-12-01 — *"progress taruh atasnya summary tanpa card dan tanpa action … summary isinya cuma
 // total, picked hijau, remaining, unplaced … productsnya bagi jadi card … di kanan ada card kecil … di bawahnya baru list
@@ -110,7 +110,7 @@ function PickPage({ ids }: { ids: bigint[] }) {
   const isMobile = useIsMobile();
   // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED (a-form-returns-where-it-was-opened) — the list with its tab and filters,
   // or the order's page; by a scan or a link, the list. Read once: the view's own writes replace the address.
-  const [backTo] = useState(() => cameFrom(location) ?? "/warehouse-orders");
+  const [backTo] = useState(() => cameFrom(location) ?? "/outbound/warehouse-orders");
   const [view, setView] = useUrlState<PickView>("view", "product", VIEW_CODEC);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
@@ -483,7 +483,7 @@ function PickPage({ ids }: { ids: bigint[] }) {
       onToggle={toggle}
       onToggleAll={toggleAll}
       onSetPicked={() => void setPicked()}
-      onOpen={(id) => navigate(`/warehouse-orders/${id}/detail`, { state: fromHere(location) })}
+      onOpen={(id) => navigate(`/outbound/warehouse-orders/${id}/detail`, { state: fromHere(location) })}
     />
   );
 

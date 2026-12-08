@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Text } from "@chakra-ui/react";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
@@ -11,16 +12,27 @@ import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStor
 
 // ⚠ PROTOTYPE for implementation_analysis — the warehouse transfer decisions
 // (docs/business/inventory/warehouse_transfer_decision.md). One transfer as a WAREHOUSE reads it: Gudang Pusat (11) is
-// A for 601–607, Gudang Cabang (14) is their B.
+// A for 601–607, Gudang Cabang (14) is their B. Each story opens the transfer under /outbound — A's side — and the page
+// moves itself to /inbound for B (a-route-follows-its-menu-group); the inbound route says so (`detail-on-inbound`).
 
 function routedAt(id: bigint) {
   return routedPage(
     [
-      { path: "/inventories/transfer/:transferId", element: <WarehouseTransferWarehouseDetailPage /> },
-      marker("/inventories/transfer", "at-transfer-list"),
-      marker("/inventories/transfer/:transferId/accept", "at-transfer-accept"),
+      { path: "/outbound/transfer/:transferId", element: <WarehouseTransferWarehouseDetailPage /> },
+      {
+        path: "/inbound/transfer/:transferId",
+        element: (
+          <>
+            <WarehouseTransferWarehouseDetailPage />
+            <Text data-testid="detail-on-inbound" srOnly />
+          </>
+        ),
+      },
+      marker("/outbound/transfer", "at-transfer-list"),
+      marker("/inbound/transfer", "at-transfer-list"),
+      marker("/inbound/transfer/:transferId/accept", "at-transfer-accept"),
     ],
-    `/inventories/transfer/${id}`,
+    `/outbound/transfer/${id}`,
   );
 }
 
@@ -113,7 +125,8 @@ export const ReceiverOpensTheLabelPhoto: Story = {
   },
 };
 
-// B's view of a box at its door: Accept opens the count.
+// B's view of a box at its door: Accept opens the count. Opened under /outbound, the page has moved itself to B's side's
+// path, /inbound (a-route-follows-its-menu-group) — so the menu lights Transfer Masuk on it.
 export const ReceiverAccepts: Story = {
   render: () => <At604 />,
   beforeEach: () => {
@@ -123,6 +136,7 @@ export const ReceiverAccepts: Story = {
     const canvas = within(canvasElement);
 
     await expect(await canvas.findByTestId("transfer-detail-side")).toHaveTextContent(/incoming/i);
+    await expect(canvas.getByTestId("detail-on-inbound")).toBeInTheDocument();
     await userEvent.click(canvas.getByTestId("transfer-action-accept-604"));
     await canvas.findByTestId("at-transfer-accept");
   },

@@ -106,7 +106,7 @@ export function OpnameFinalizePage() {
     try {
       await finalize.mutateAsync({ teamId: teamId!, sessionId });
       toaster.create({ type: "success", title: t("opnameSession.finalize.done", { id: sessionId.toString() }) });
-      navigate(`/inventories/opname/sessions/${sessionId}`);
+      navigate(`/adjustment/opname/sessions/${sessionId}`);
     } catch (err) {
       toaster.create({ type: "error", title: rpcError(err) });
     }
@@ -121,7 +121,7 @@ export function OpnameFinalizePage() {
               size="xs"
               variant="ghost"
               aria-label={t("opnameSession.back")}
-              onClick={() => navigate(`/inventories/opname/sessions/${sessionId}`)}
+              onClick={() => navigate(`/adjustment/opname/sessions/${sessionId}`)}
               data-testid="opname-finalize-back"
             >
               <Icon as={ArrowLeft} boxSize="4" />

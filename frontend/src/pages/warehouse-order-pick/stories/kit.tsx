@@ -36,21 +36,21 @@ function AtOrderPage() {
 
 export function routes() {
   return [
-    { path: "/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
-    { path: "/warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
-    { path: "/warehouse-orders/:orderId/detail", element: <AtOrderPage /> },
-    marker("/warehouse-orders", "at-warehouse-orders"),
+    { path: "/outbound/warehouse-orders/pick", element: <WarehouseOrderPickPage /> },
+    { path: "/outbound/warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
+    { path: "/outbound/warehouse-orders/:orderId/detail", element: <AtOrderPage /> },
+    marker("/outbound/warehouse-orders", "at-warehouse-orders"),
   ];
 }
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-export const AtThree = routedPage(routes(), "/warehouse-orders/pick?ids=101,103,104");
-export const At103 = routedPage(routes(), "/warehouse-orders/103");
-export const At106 = routedPage(routes(), "/warehouse-orders/106");
-export const AtWithPending = routedPage(routes(), "/warehouse-orders/pick?ids=103,102");
-export const AtPendingOnly = routedPage(routes(), "/warehouse-orders/pick?ids=102");
-export const AtElsewhere = routedPage(routes(), "/warehouse-orders/pick?ids=107");
-export const AtNone = routedPage(routes(), "/warehouse-orders/pick");
+export const AtThree = routedPage(routes(), "/outbound/warehouse-orders/pick?ids=101,103,104");
+export const At103 = routedPage(routes(), "/outbound/warehouse-orders/103");
+export const At106 = routedPage(routes(), "/outbound/warehouse-orders/106");
+export const AtWithPending = routedPage(routes(), "/outbound/warehouse-orders/pick?ids=103,102");
+export const AtPendingOnly = routedPage(routes(), "/outbound/warehouse-orders/pick?ids=102");
+export const AtElsewhere = routedPage(routes(), "/outbound/warehouse-orders/pick?ids=107");
+export const AtNone = routedPage(routes(), "/outbound/warehouse-orders/pick");
 
 /** 101 read Dikonfirmasi, so it is picked with 103 and 104. */
 export const WITH_101_CONFIRMED = withOrderStatus(101n, OrderStatus.PROCESSED);
