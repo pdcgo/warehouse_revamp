@@ -6,7 +6,8 @@ import type { GetOneOrder } from "./getOneOrder";
 // Seller Centre's `get_one_order` → the panel's order. MADE-UP values only, in the shape a real answer has (key paths and
 // value patterns read once from a real order, no value of it) — this repo is public.
 
-/** A paid order: every field shown, the region's four UPPERCASE parts, the courier it ships with. */
+/** A paid order: every field shown, the region's three UPPERCASE parts in Shopee's order (kabupaten, kecamatan,
+ *  provinsi — no desa), the courier it ships with. */
 const PAID: GetOneOrder = {
   order_sn: "251204ABCDEFGH",
   total_price: "125000",
@@ -18,12 +19,12 @@ const PAID: GetOneOrder = {
   buyer_user: { user_name: "pembeli.contoh" },
   buyer_address_name: "Budi Contoh",
   buyer_address_phone: "081200000000",
-  shipping_address:
-    "Jl. Contoh Raya No. 12, RT.03/RW.05, Dekat Masjid Contoh, GANDARIA UTARA, KEBAYORAN BARU, KOTA JAKARTA SELATAN, DKI JAKARTA, ID, 12140",
+  shipping_address: "Jl. Contoh Raya No. 12, RT.03/RW.05, Dekat Masjid Contoh, KOTA JAKARTA SELATAN, KEBAYORAN BARU, DKI JAKARTA, ID, 12140",
   order_items: [
     { amount: 2, order_price: "45000", product: { name: "Kaos Polos Katun" }, item_model: { name: "Hitam, L" } },
     { amount: 1, order_price: "35000", product: { name: "Topi Kanvas" }, item_model: { name: "" } },
   ],
+  status_info_v2: { status: "Sudah Kirim" },
 };
 
 /** An unpaid order as Shopee shows it: recipient, phone and street masked, no ship-by, no fulfilment courier yet. */
@@ -34,7 +35,7 @@ const UNPAID_MASKED: GetOneOrder = {
   fulfillment_carrier_name: "",
   buyer_address_name: "B*********o",
   buyer_address_phone: "******00",
-  shipping_address: "*****ng Contoh Raya No. 12, RT.03/RW.05, Pondok Contoh Timur, PD. CONTOH BARU, KOTA CONTOH SELATAN, BANTEN, ID, 15229",
+  shipping_address: "*****ng Contoh Raya No. 12, RT.03/RW.05, Pondok Contoh Timur, KOTA CONTOH SELATAN, PD. CONTOH BARU, BANTEN, ID, 15229",
 };
 
 describe("readOfGetOneOrder — Seller Centre's order → the panel's order", () => {
@@ -46,7 +47,6 @@ describe("readOfGetOneOrder — Seller Centre's order → the panel's order", ()
       customerPhone: "081200000000",
       address: {
         line: "Jl. Contoh Raya No. 12, RT.03/RW.05, Dekat Masjid Contoh",
-        desa: "GANDARIA UTARA",
         kecamatan: "KEBAYORAN BARU",
         kabupaten: "KOTA JAKARTA SELATAN",
         provinsi: "DKI JAKARTA",
@@ -60,7 +60,17 @@ describe("readOfGetOneOrder — Seller Centre's order → the panel's order", ()
       orderedAt: 1796000000,
       shipBy: 1796172800,
       courier: "J&T Express",
+      status: "Sudah Kirim",
     });
+  });
+
+  it("reads Shopee's status words from status_info_v2.status — trimmed, a `*` kept; blank, absent or not a string → none", () => {
+    expect(readOfGetOneOrder({ order_sn: "251204ABCDEFGH", status_info_v2: { status: "  Telah Dikirim " } }).status).toBe("Telah Dikirim");
+    expect(readOfGetOneOrder({ order_sn: "251204ABCDEFGH", status_info_v2: { status: "Sudah *Kirim*" } }).status).toBe("Sudah *Kirim*");
+    expect(readOfGetOneOrder({ order_sn: "251204ABCDEFGH", status_info_v2: { status: "   " } }).status).toBeUndefined();
+    expect(readOfGetOneOrder({ order_sn: "251204ABCDEFGH", status_info_v2: { status: 4 } }).status).toBeUndefined();
+    expect(readOfGetOneOrder({ order_sn: "251204ABCDEFGH", status_info_v2: {} }).status).toBeUndefined();
+    expect(readOfGetOneOrder({ order_sn: "251204ABCDEFGH" }).status).toBeUndefined();
   });
 
   it("leaves what Shopee masked or did not set absent — the region parts and the postcode stay", () => {
@@ -198,38 +208,75 @@ describe("courierOf — the courier the order ships with, else the checkout pick
 });
 
 describe("addressOf — Shopee's one address string → its parts", () => {
-  it("takes four UPPERCASE parts from the end as provinsi, kabupaten, kecamatan, desa", () => {
-    expect(addressOf("Jl. Mawar No. 5, SUKAMAJU, CONTOH HILIR, KAB. CONTOH, JAWA BARAT, ID, 40111")).toEqual({
-      line: "Jl. Mawar No. 5",
-      desa: "SUKAMAJU",
+  // Shopee writes the region's parts KABUPATEN, KECAMATAN, PROVINSI, then ID and the postcode — and no desa (*Shopee's
+  // address string runs kabupaten → kecamatan → provinsi, and holds no desa*). The four shapes below are the ones seen
+  // on real orders (M masked, m mixed case, U UPPERCASE, K a KOTA / KAB / KABUPATEN part); every value is made up.
+  it("reads from the end provinsi, kecamatan, kabupaten — then stops: no desa — on `M, K, U, U, ID, Z`", () => {
+    expect(addressOf("*****ng Contoh No. 5, KABUPATEN CONTOH JAYA, CONTOH HILIR, JAWA BARAT, ID, 40111")).toEqual({
+      kabupaten: "KABUPATEN CONTOH JAYA",
       kecamatan: "CONTOH HILIR",
-      kabupaten: "KAB. CONTOH",
       provinsi: "JAWA BARAT",
       kodePos: "40111",
     });
   });
 
-  it("takes three UPPERCASE parts as kecamatan, kabupaten, provinsi — no desa — the mixed-case parts the line", () => {
-    expect(addressOf("Jl. Mawar No. 5, RT.1/RW.2, Kelurahan Contoh, CONTOH HILIR, KAB. CONTOH, JAWA BARAT, ID, 40111")).toEqual({
-      line: "Jl. Mawar No. 5, RT.1/RW.2, Kelurahan Contoh",
-      kecamatan: "CONTOH HILIR",
-      kabupaten: "KAB. CONTOH",
-      provinsi: "JAWA BARAT",
-      kodePos: "40111",
+  it("reads `M, m, K, U, U, ID, Z` — the mixed-case part is the line", () => {
+    expect(addressOf("*****ng Contoh 5, Gang Melati Contoh, KOTA CONTOH, CONTOH BARAT, BANTEN, ID, 15229")).toEqual({
+      line: "Gang Melati Contoh",
+      kabupaten: "KOTA CONTOH",
+      kecamatan: "CONTOH BARAT",
+      provinsi: "BANTEN",
+      kodePos: "15229",
     });
   });
 
-  it("stops the run at four: a fifth UPPERCASE part stays in the line", () => {
-    expect(addressOf("Jl. Mawar No. 5, BLOK C, SUKAMAJU, CONTOH HILIR, KAB. CONTOH, JAWA BARAT, ID, 40111")).toMatchObject({
+  it("reads `m, m, m, m, K, U, U, ID, Z` — four typed parts joined as the line", () => {
+    expect(
+      addressOf("Jl. Contoh Raya No. 12 Blok A-3, RT.03/RW.05 Contoh, Dekat Masjid Contoh, Perum Contoh, KAB. CONTOH UTARA, CONTOH TENGAH, JAWA TENGAH, ID, 50111"),
+    ).toEqual({
+      line: "Jl. Contoh Raya No. 12 Blok A-3, RT.03/RW.05 Contoh, Dekat Masjid Contoh, Perum Contoh",
+      kabupaten: "KAB. CONTOH UTARA",
+      kecamatan: "CONTOH TENGAH",
+      provinsi: "JAWA TENGAH",
+      kodePos: "50111",
+    });
+  });
+
+  it("reads `M, U, m, K, U, U, ID, Z` — an UPPERCASE street part further up stays in the line", () => {
+    expect(addressOf("*****ng Contoh No. 5, BLOK C-12, Samping Toko Contoh Jaya, KOTA CONTOH, CONTOH ILIR, SUMATERA UTARA, ID, 20111")).toEqual({
+      line: "BLOK C-12, Samping Toko Contoh Jaya",
+      kabupaten: "KOTA CONTOH",
+      kecamatan: "CONTOH ILIR",
+      provinsi: "SUMATERA UTARA",
+      kodePos: "20111",
+    });
+  });
+
+  it("never takes an UPPERCASE street part right before the kabupaten as a desa — it stays in the line", () => {
+    const read = addressOf("Jl. Mawar No. 5, BLOK C, KAB. CONTOH, CONTOH HILIR, JAWA BARAT, ID, 40111");
+
+    expect(read).toEqual({
       line: "Jl. Mawar No. 5, BLOK C",
-      desa: "SUKAMAJU",
+      kabupaten: "KAB. CONTOH",
+      kecamatan: "CONTOH HILIR",
+      provinsi: "JAWA BARAT",
+      kodePos: "40111",
+    });
+    expect(read).not.toHaveProperty("desa");
+    // Every part UPPERCASE: still three region parts, the rest the line.
+    expect(addressOf("PERUM CONTOH, BLOK C, KAB. CONTOH, CONTOH HILIR, JAWA BARAT, ID, 40111")).toEqual({
+      line: "PERUM CONTOH, BLOK C",
+      kabupaten: "KAB. CONTOH",
+      kecamatan: "CONTOH HILIR",
+      provinsi: "JAWA BARAT",
+      kodePos: "40111",
     });
   });
 
-  it("stops the run at the first part with a small letter", () => {
-    expect(addressOf("Jl. Mawar, Sukamaju, KAB. CONTOH, JAWA BARAT, ID, 40111")).toEqual({
+  it("reads a short run in the same order — two parts are provinsi and kecamatan, the kabupaten left unread", () => {
+    expect(addressOf("Jl. Mawar, Sukamaju, CONTOH HILIR, JAWA BARAT, ID, 40111")).toEqual({
       line: "Jl. Mawar, Sukamaju",
-      kabupaten: "KAB. CONTOH",
+      kecamatan: "CONTOH HILIR",
       provinsi: "JAWA BARAT",
       kodePos: "40111",
     });
@@ -240,7 +287,7 @@ describe("addressOf — Shopee's one address string → its parts", () => {
   });
 
   it("reads an address with no postcode", () => {
-    expect(addressOf("Jl. Mawar No. 5, CONTOH HILIR, KAB. CONTOH, JAWA BARAT, ID")).toEqual({
+    expect(addressOf("Jl. Mawar No. 5, KAB. CONTOH, CONTOH HILIR, JAWA BARAT, ID")).toEqual({
       line: "Jl. Mawar No. 5",
       kecamatan: "CONTOH HILIR",
       kabupaten: "KAB. CONTOH",
@@ -249,7 +296,7 @@ describe("addressOf — Shopee's one address string → its parts", () => {
   });
 
   it("reads an address with no \"ID\"", () => {
-    expect(addressOf("Jl. Mawar No. 5, CONTOH HILIR, KAB. CONTOH, JAWA BARAT, 40111")).toEqual({
+    expect(addressOf("Jl. Mawar No. 5, KAB. CONTOH, CONTOH HILIR, JAWA BARAT, 40111")).toEqual({
       line: "Jl. Mawar No. 5",
       kecamatan: "CONTOH HILIR",
       kabupaten: "KAB. CONTOH",
@@ -259,7 +306,7 @@ describe("addressOf — Shopee's one address string → its parts", () => {
   });
 
   it("drops a masked part alone — the street gone, RT/RW and the region kept", () => {
-    expect(addressOf("*****ng Mawar No. 5, RT.01/RW.02, Sukamaju, CONTOH HILIR, KAB. CONTOH, JAWA BARAT, ID, 40111")).toEqual({
+    expect(addressOf("*****ng Mawar No. 5, RT.01/RW.02, Sukamaju, KAB. CONTOH, CONTOH HILIR, JAWA BARAT, ID, 40111")).toEqual({
       line: "RT.01/RW.02, Sukamaju",
       kecamatan: "CONTOH HILIR",
       kabupaten: "KAB. CONTOH",
@@ -269,7 +316,7 @@ describe("addressOf — Shopee's one address string → its parts", () => {
   });
 
   it("has no line when every typed part is masked", () => {
-    expect(addressOf("*****ng Mawar No. 5, RT.**/RW.**, CONTOH HILIR, KAB. CONTOH, JAWA BARAT, ID, 40111")).toEqual({
+    expect(addressOf("*****ng Mawar No. 5, RT.**/RW.**, KAB. CONTOH, CONTOH HILIR, JAWA BARAT, ID, 40111")).toEqual({
       kecamatan: "CONTOH HILIR",
       kabupaten: "KAB. CONTOH",
       provinsi: "JAWA BARAT",
@@ -278,9 +325,9 @@ describe("addressOf — Shopee's one address string → its parts", () => {
   });
 
   it("never takes a masked part as a region part", () => {
-    expect(addressOf("Jl. Mawar, ****, KAB. CONTOH, JAWA BARAT, ID, 40111")).toEqual({
+    expect(addressOf("Jl. Mawar, ****, CONTOH HILIR, JAWA BARAT, ID, 40111")).toEqual({
       line: "Jl. Mawar",
-      kabupaten: "KAB. CONTOH",
+      kecamatan: "CONTOH HILIR",
       provinsi: "JAWA BARAT",
       kodePos: "40111",
     });

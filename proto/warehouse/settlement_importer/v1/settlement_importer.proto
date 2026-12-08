@@ -51,6 +51,19 @@ service SettlementImporterService {
     // the-admin-team-monitors-read-only).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // Shopee wallet transactions a person picked in the extension, each posted to settlement under Shopee's own
+  // transaction id (the-extension-syncs-shopee-wallet-transactions) — by hand, one row or a selection. One answer per
+  // transaction; the call is kept like an upload, an UploadedFile of kind EXTENSION with its lines, so the import pages
+  // show what was synced, held or refused.
+  rpc ShopeeWalletSync(ShopeeWalletSyncRequest) returns (ShopeeWalletSyncResponse);
+
+  // What the panel draws for the rows on screen — synced already, before the shop's file line, type not mapped,
+  // skipped, or syncable — and the shop's file line itself. Reads the importer's own tables only.
+  rpc ShopeeWalletSyncState(ShopeeWalletSyncStateRequest) returns (ShopeeWalletSyncStateResponse) {
+    // A READ — no row, no post, no event (the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // ── The file ─────────────────────────────────────────────────────────────────────────────────────
@@ -118,6 +131,18 @@ message UploadedFile {
   // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
   // From `uploaded_files.is_override`.
   bool is_override = 16;
+  // How it arrived — a FILE uploaded, or an EXTENSION sync (ShopeeWalletSync: no stored document, so `document_id` and
+  // `content_sha256` are empty, and `period_from` / `period_to` are its transactions' first and last day).
+  UploadedFileKind kind = 17;
+}
+
+// How an UploadedFile arrived (the-extension-syncs-shopee-wallet-transactions, its *the record*).
+enum UploadedFileKind {
+  UPLOADED_FILE_KIND_UNSPECIFIED = 0;
+  // A platform statement, uploaded — the import.
+  UPLOADED_FILE_KIND_FILE = 1;
+  // One ShopeeWalletSync call — the transactions a person picked in the extension. No stored document.
+  UPLOADED_FILE_KIND_EXTENSION = 2;
 }
 
 // ── The two imports ──────────────────────────────────────────────────────────────────────────────
@@ -352,6 +377,15 @@ enum UploadedFileLineReason {
   // POSTED to the shop: its ref found two or more LIVE orders in the shop, so no one order is credited with money
   // that may be another's (two-live-orders-on-a-ref-post-to-the-shop). `found_order_ids` names them.
   UPLOADED_FILE_LINE_REASON_SEVERAL_ORDERS = 7;
+  // SKIPPED: a synced transaction at or before the shop's file line — the newest Shopee FILE line that posted or was
+  // already there — which only a file brings in (the-extension-syncs-shopee-wallet-transactions).
+  UPLOADED_FILE_LINE_REASON_BEFORE_FILE_LINE = 8;
+  // HELD: a synced transaction whose order is in ANOTHER shop of the team — refused, nothing posted for it
+  // (a-file-with-another-shops-orders-is-refused, per transaction for a sync). `detail` names the shop.
+  UPLOADED_FILE_LINE_REASON_OTHER_SHOP = 9;
+  // SKIPPED: a Shopee FILE row at or after the shop's earliest synced transaction — the extension brings those
+  // (the-extension-syncs-shopee-wallet-transactions).
+  UPLOADED_FILE_LINE_REASON_SYNCED_BY_EXTENSION = 10;
 }
 
 // One row the file yielded, and what became of it.
@@ -411,7 +445,7 @@ message UploadedFileLineListFilter {
   // Empty = every outcome.
   repeated UploadedFileLineOutcome outcomes = 2 [(buf.validate.field).repeated.max_items = 4];
   // Empty = every reason.
-  repeated UploadedFileLineReason reasons = 3 [(buf.validate.field).repeated.max_items = 7];
+  repeated UploadedFileLineReason reasons = 3 [(buf.validate.field).repeated.max_items = 10];
 }
 
 enum UploadedFileLineListDataType {
@@ -451,4 +485,184 @@ message UploadedFileLineListResponse {
   repeated UploadedFileLineListResponseItem items = 1;
   repeated uint64 ids = 2;
   warehouse.common.v1.PageInfo page_info = 3;
+}
+
+// ── The extension's sync (the-extension-syncs-shopee-wallet-transactions) ────────────────────────
+//
+// A CS picks Shopee wallet transactions in the extension's Penyelesaian panel and syncs them — one row, or a selection —
+// into the shop they pick. Each posts to settlement under `shopee:wallet:<transaction_id>` (source EXTENSION), so a
+// re-sync answers ALREADY_THERE. ONE DATE LINE PER SHOP between the two sources: a transaction at or before the shop's
+// newest FILE line cannot be synced, and once a shop has synced, a Shopee file upload skips its rows from the shop's
+// first synced transaction on (UPLOADED_FILE_LINE_REASON_SYNCED_BY_EXTENSION).
+//
+// ⚠ Before anything is read or written, ShopAccessCheck must answer as it does for a file: the caller may work on the
+// shop, it is a Shopee shop, and it has a primary CS — else the call is refused (NotFound / PermissionDenied /
+// FailedPrecondition) and nothing is recorded.
+
+// Which way the money went — Shopee's `money_flow`: 2 in, 3 out.
+enum ShopeeWalletFlow {
+  SHOPEE_WALLET_FLOW_UNSPECIFIED = 0;
+  SHOPEE_WALLET_FLOW_IN = 1;
+  SHOPEE_WALLET_FLOW_OUT = 2;
+}
+
+// One wallet transaction, as the extension read it from Seller Centre's `get_wallet_transactions`.
+message ShopeeWalletTransaction {
+  // Shopee's own id — the ledger key is `shopee:wallet:<transaction_id>`.
+  string transaction_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 64
+  }];
+  // Shopee's numeric `transaction_type` (101 = an order's income) — mapped to the file's Tipe Transaksi, then to the
+  // reader's table; a type with no mapping is HELD (NOT_MAPPED).
+  int32 transaction_type = 2;
+  // Shopee's `status` — 3 = completed (*Transaksi Selesai*). 0 = not given. A withdrawal posts only when completed.
+  int32 status = 3;
+  ShopeeWalletFlow flow = 4 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // Plain rupiah, positive, as Shopee gives it — `flow` signs it.
+  double amount = 5 [(buf.validate.field).double = {
+    finite: true
+    gte: 0
+  }];
+  // `create_time`, unix seconds — the date line compares it, and the ledger row's day is its Jakarta day.
+  int64 created_at = 6 [(buf.validate.field).int64.gt = 0];
+  // Shopee's order number, when it belongs to one — it finds the order across the team, as a file's No. Pesanan does.
+  string order_sn = 7 [(buf.validate.field).string.max_len = 64];
+  // The note AS THE PANEL SHOWS IT (a-synced-row-reads-as-the-panel-shows-it) — Shopee's `comment` made readable: a
+  // JSON note's labelled fields `Label: value` joined " · ", or its plain text; never the raw JSON. An older extension
+  // still sends the raw `comment` here, and it is recorded as sent.
+  string description = 8 [(buf.validate.field).string.max_len = 4000];
+  // The row's title as the panel shows it — Shopee's own title, else the extension's for its type. The stored text is
+  // `title · description` (either alone when the other is empty, each trimmed): the ledger row's note (cut to 500) and
+  // the statement line's description, and what the 501 / 502 / 503 ads top-up rule reads.
+  string title = 9 [(buf.validate.field).string.max_len = 500];
+}
+
+message ShopeeWalletSyncRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 shop_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The rows picked — at most 200 a call.
+  repeated ShopeeWalletTransaction transactions = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+  }];
+}
+
+// What became of one transaction.
+enum ShopeeWalletSyncOutcome {
+  SHOPEE_WALLET_SYNC_OUTCOME_UNSPECIFIED = 0;
+  // Posted under its key now.
+  SHOPEE_WALLET_SYNC_OUTCOME_POSTED = 1;
+  // Its key was in the ledger already — synced before.
+  SHOPEE_WALLET_SYNC_OUTCOME_ALREADY_THERE = 2;
+  // At or before the shop's file line — only a file brings it in. Nothing posted.
+  SHOPEE_WALLET_SYNC_OUTCOME_BEFORE_FILE_LINE = 3;
+  // Its type has no mapping — HELD, as a file line is. Nothing posted.
+  SHOPEE_WALLET_SYNC_OUTCOME_NOT_MAPPED = 4;
+  // A withdrawal that did not complete, or the refund of a failed one (only-a-successful-withdrawal-is-recorded).
+  SHOPEE_WALLET_SYNC_OUTCOME_SKIPPED = 5;
+  // Its order is in another shop of the team — refused, nothing posted for it. `message` names the shop.
+  SHOPEE_WALLET_SYNC_OUTCOME_REFUSED_OTHER_SHOP = 6;
+  // Could not post — settlement refused it, or a fraction of a rupiah. `message` says why; syncing it again retries.
+  SHOPEE_WALLET_SYNC_OUTCOME_FAILED = 7;
+}
+
+message ShopeeWalletSyncResult {
+  string transaction_id = 1;
+  ShopeeWalletSyncOutcome outcome = 2;
+  // The order it posted to — 0 for the shop, or when nothing posted (REFUSED_OTHER_SHOP: still 0).
+  uint64 order_id = 3;
+  // In words, as the import's stream says a line.
+  string message = 4;
+}
+
+message ShopeeWalletSyncResponse {
+  // One per transaction, in the request's order.
+  repeated ShopeeWalletSyncResult results = 1;
+  // The call's own record — an UploadedFile of kind EXTENSION.
+  uint64 uploaded_file_id = 2;
+  // The shop's file line as this call saw it, unix seconds — 0 = none.
+  int64 file_line_at = 3;
+}
+
+// ── ShopeeWalletSyncState ────────────────────────────────────────────────────────────────────────
+
+// One row on the panel's screen.
+message ShopeeWalletSyncStateRow {
+  string transaction_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 64
+  }];
+  int32 transaction_type = 2;
+  int32 status = 3;
+  // Needed for the refund of a failed withdrawal (money back in), which is SKIPPED. UNSPECIFIED reads as out.
+  ShopeeWalletFlow flow = 4 [(buf.validate.field).enum.defined_only = true];
+  int64 created_at = 5 [(buf.validate.field).int64.gt = 0];
+}
+
+message ShopeeWalletSyncStateRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 shop_id = 2 [(buf.validate.field).uint64.gt = 0];
+  // The rows on screen — at most 200.
+  repeated ShopeeWalletSyncStateRow rows = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+  }];
+}
+
+// What the panel draws for a row, first match wins in this order.
+enum ShopeeWalletSyncState {
+  SHOPEE_WALLET_SYNC_STATE_UNSPECIFIED = 0;
+  // Its key posted, or was already there, through a sync of this shop.
+  SHOPEE_WALLET_SYNC_STATE_SYNCED = 1;
+  // At or before the shop's file line — *Sudah lewat impor file*, not selectable.
+  SHOPEE_WALLET_SYNC_STATE_BEFORE_FILE_LINE = 2;
+  // Its type has no mapping — a sync would hold it.
+  SHOPEE_WALLET_SYNC_STATE_NOT_MAPPED = 3;
+  // A withdrawal that did not complete, or a failed one's refund — a sync would skip it.
+  SHOPEE_WALLET_SYNC_STATE_SKIPPED = 4;
+  // None of the above — a sync posts it (its order's shop is checked only by the sync).
+  SHOPEE_WALLET_SYNC_STATE_SYNCABLE = 5;
+}
+
+message ShopeeWalletSyncStateItem {
+  string transaction_id = 1;
+  ShopeeWalletSyncState state = 2;
+}
+
+message ShopeeWalletSyncStateResponse {
+  // One per row, in the request's order.
+  repeated ShopeeWalletSyncStateItem items = 1;
+  // The shop's file line, unix seconds — the newest `at` among its Shopee FILE lines that posted or were already there;
+  // 0 = none.
+  int64 file_line_at = 2;
 }

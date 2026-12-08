@@ -26,6 +26,8 @@ const (
 	draftFieldPlatformShipmentDeadline = "platform_shipment_deadline_unix"
 	draftFieldBuyerUsername            = "buyer_username"
 	draftFieldPlatformTotal            = "platform_total"
+	// The resi — its own field: a person who corrected it has claimed it, whatever the app reads next.
+	draftFieldReceiptCode = "receipt_code"
 )
 
 // decodeTouched reads the jsonb column into a set.
@@ -153,6 +155,8 @@ func draftToProto(d *selling_service_models.OrderDraft) *sellingv1.OrderDraft {
 		BuyerUsername: d.BuyerUsername,
 		// What the buyer paid; 0 = not known yet, which Promote refuses.
 		PlatformTotal: d.PlatformTotal,
+		// The resi; "" = none. The order form opened from the draft starts with it.
+		ReceiptCode: d.ReceiptCode,
 	}
 }
 

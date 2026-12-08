@@ -3,6 +3,7 @@ package settlement_v1_test
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,6 +27,26 @@ type fakeStatements struct {
 	lines  map[uint64]settlement_v1.StatementLine
 	teamID uint64
 	asked  []uint64
+	// The search's side: the ids each order ref names, and every ask it received (scope and text).
+	refs     map[string][]uint64
+	refAsks  []string
+	refScope [2]uint64
+}
+
+// SettlementLogIDsByOrderRef answers from refs by a case-folded part of each key, as the importer's ILIKE does.
+func (f *fakeStatements) SettlementLogIDsByOrderRef(_ context.Context, teamID, shopID uint64, q string) ([]uint64, error) {
+	f.refAsks = append(f.refAsks, q)
+	f.refScope = [2]uint64{teamID, shopID}
+
+	out := []uint64{}
+
+	for ref, ids := range f.refs {
+		if strings.Contains(strings.ToLower(ref), strings.ToLower(q)) {
+			out = append(out, ids...)
+		}
+	}
+
+	return out, nil
 }
 
 func (f *fakeStatements) StatementLines(_ context.Context, teamID uint64, ids []uint64) (map[uint64]settlement_v1.StatementLine, error) {

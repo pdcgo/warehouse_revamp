@@ -13,6 +13,13 @@ type StatementSources interface {
 	// StatementLines returns, per settlement log id, the line that POSTED it (or, when none did, the first line that
 	// found it). A row no line names is absent. teamID is the reading scope — the root team reads every team's.
 	StatementLines(ctx context.Context, teamID uint64, logIDs []uint64) (map[uint64]StatementLine, error)
+
+	// SettlementLogIDsByOrderRef returns the settlement log ids whose statement line's ORDER REF holds q —
+	// case-insensitive, part of the text — for the search over the Reference column
+	// (shop-entries-search-the-reference). Only a line that posted its row to the shop for a ref that found no order or
+	// several names one, as only those show their ref. teamID is the reading scope (the root team reads every team's);
+	// shopID 0 is every shop. A read: it writes nothing.
+	SettlementLogIDsByOrderRef(ctx context.Context, teamID, shopID uint64, q string) ([]uint64, error)
 }
 
 // StatementLine is what the importer tells about one line.
@@ -45,6 +52,11 @@ type noStatementSources struct{}
 
 func (noStatementSources) StatementLines(context.Context, uint64, []uint64) (map[uint64]StatementLine, error) {
 	return map[uint64]StatementLine{}, nil
+}
+
+// SettlementLogIDsByOrderRef: with no importer no line carries a ref, so the search matches the notes alone.
+func (noStatementSources) SettlementLogIDsByOrderRef(context.Context, uint64, uint64, string) ([]uint64, error) {
+	return nil, nil
 }
 
 // noUserNames is a settlement with no user service wired: the screen falls back to the id.

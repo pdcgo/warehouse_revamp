@@ -13,6 +13,7 @@ import { shopeeOrderRoutes } from "../../../services/shopeeOrder";
 import type { DraftPush } from "../../../shopee/draftPush";
 import type { ShopeeOrderPageAnswer } from "../../../shopee/pageReader";
 import {
+  answeringShopUsername,
   extensionSession,
   inPanelFrame,
   sellerCentreOrder,
@@ -77,6 +78,8 @@ function serviceWorker(scenario: TabScenario): void {
       ],
     },
   });
+  // The header's ShopUsername answered for the story kit's made-up shop, apart from this story's tabs and log.
+  scene.transport = answeringShopUsername(scene.transport);
 }
 
 /** The panel's entry hands the transport in through the seam — here, the story's. */
@@ -190,10 +193,11 @@ async function filledCard(canvasElement: HTMLElement) {
   await expect(canvas.getByTestId("swx-order-username")).toHaveTextContent("pembeli.contoh");
   await expect(canvas.getByTestId("swx-order-customer")).toHaveTextContent("Budi Contoh");
   await expect(canvas.getByTestId("swx-order-phone")).toHaveTextContent("081200000000");
-  // The one address string, split: the typed street parts, then the region's parts, the postcode last.
+  // The one address string, split: the typed street parts, then the region's parts, the postcode last. Shopee writes
+  // KABUPATEN, KECAMATAN, PROVINSI and no desa; the card draws kecamatan, kabupaten.
   const address = canvas.getByTestId("swx-order-address");
   await expect(address).toHaveTextContent("Jl. Contoh Raya No. 12, RT.03/RW.05, Dekat Masjid Contoh");
-  await expect(address).toHaveTextContent("GANDARIA UTARA, KEBAYORAN BARU, KOTA JAKARTA SELATAN");
+  await expect(address).toHaveTextContent("KEBAYORAN BARU, KOTA JAKARTA SELATAN");
   await expect(address).toHaveTextContent("DKI JAKARTA 12140");
   await expect(address).not.toHaveTextContent(/\bID\b/);
   await expect(canvas.queryByTestId("swx-missing-address-line")).toBeNull();

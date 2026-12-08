@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 
 	marketplacev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/marketplace/v1"
+	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_marketplace"
 	"github.com/pdcgo/warehouse_revamp/backend/services/settlement_importer_service/settlement_importer_service_models"
@@ -76,6 +77,7 @@ func (s *Service) importStatement(ctx context.Context, in importRequest, sink *s
 		TeamID:          in.teamID,
 		ShopID:          shop.ID,
 		Platform:        san_marketplace.ToText(in.platform),
+		Kind:            kindFile,
 		DocumentID:      documentID,
 		ContentSha256:   hash,
 		Status:          statusRunning,
@@ -124,27 +126,42 @@ func (s *Service) importStatement(ctx context.Context, in importRequest, sink *s
 
 // checkShop is ShopAccessCheck, read as the importer's four refusals. The empty string is a pass.
 func (s *Service) checkShop(ctx context.Context, in importRequest, uploader uint64) (ShopCheck, string) {
-	shop, err := s.shops.CheckShop(ctx, in.teamID, in.shopID, uploader)
+	shop, refusal, _ := s.checkShopCode(ctx, in.teamID, in.shopID, in.platform, uploader)
+
+	return shop, refusal
+}
+
+// checkShopCode is checkShop with the connect code a unary call answers its refusal with — the sync's
+// (ShopeeWalletSync, ShopeeWalletSyncState): NotFound, Unavailable, PermissionDenied or FailedPrecondition.
+func (s *Service) checkShopCode(
+	ctx context.Context,
+	teamID, shopID uint64,
+	platform marketplacev1.Marketplace,
+	uploader uint64,
+) (ShopCheck, string, connect.Code) {
+	shop, err := s.shops.CheckShop(ctx, teamID, shopID, uploader)
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeNotFound {
-			return ShopCheck{}, "This shop is not one of your team's shops — nothing was stored"
+			return ShopCheck{}, "This shop is not one of your team's shops — nothing was stored", connect.CodeNotFound
 		}
 
-		return ShopCheck{}, "The shop could not be checked — nothing was stored: " + rpcMessage(err)
+		return ShopCheck{}, "The shop could not be checked — nothing was stored: " + rpcMessage(err), connect.CodeUnavailable
 	}
 
 	switch {
 	case !shop.HasAccess:
 		// a-write-needs-a-grant-or-a-manager
-		return shop, fmt.Sprintf("You have no access to %s — ask the team's owner or admin for it — nothing was stored", shop.Name)
-	case shop.Marketplace != in.platform:
-		return shop, fmt.Sprintf("%s is not a %s shop — nothing was stored", shop.Name, platformName(in.platform))
+		return shop, fmt.Sprintf("You have no access to %s — ask the team's owner or admin for it — nothing was stored", shop.Name),
+			connect.CodePermissionDenied
+	case shop.Marketplace != platform:
+		return shop, fmt.Sprintf("%s is not a %s shop — nothing was stored", shop.Name, platformName(platform)),
+			connect.CodeFailedPrecondition
 	case shop.PrimaryUserID == 0:
 		// a-shop-with-no-primary-cs-cannot-import — the owner's words, the shop's name in front.
-		return shop, fmt.Sprintf("%s has no primary CS — choose a primary CS first", shop.Name)
+		return shop, fmt.Sprintf("%s has no primary CS — choose a primary CS first", shop.Name), connect.CodeFailedPrecondition
 	}
 
-	return shop, ""
+	return shop, "", connect.CodeUnknown
 }
 
 // runStatement is the import's detached half: read, resolve every ref, check the file, post every line.
@@ -203,6 +220,18 @@ func (s *Service) runStatement(
 		return
 	}
 
+	// 7b · THE TWO SOURCES' DATE LINE, the file side (the-extension-syncs-shopee-wallet-transactions): once the shop
+	// has synced a Shopee wallet transaction, every row at or after its EARLIEST synced one is the extension's — SKIPPED,
+	// even a row nobody synced. Older rows import as today.
+	if in.platform == marketplacev1.Marketplace_MARKETPLACE_SHOPEE {
+		err = s.skipSyncedRows(ctx, file, stmt.records, log)
+		if err != nil {
+			s.fail(ctx, file, "The shop's synced transactions could not be read — nothing was posted: "+err.Error(), log)
+
+			return
+		}
+	}
+
 	// 8 · EVERY LINE — posted, already there, held or skipped, each a step on the stream. A line that
 	// cannot post never ends it (critique 7).
 	for i := range stmt.records {
@@ -244,6 +273,20 @@ func (s *Service) importLine(
 	rec *record,
 	found map[string][]OrderRef,
 ) (slog.Level, string, error) {
+	_, level, text, err := s.settleLine(ctx, file, shop, lineNo, rec, found)
+
+	return level, text, err
+}
+
+// settleLine is importLine, answering the line as written too — the sync names each transaction's outcome by it.
+func (s *Service) settleLine(
+	ctx context.Context,
+	file *settlement_importer_service_models.UploadedFile,
+	shop ShopCheck,
+	lineNo int,
+	rec *record,
+	found map[string][]OrderRef,
+) (settlement_importer_service_models.UploadedFileLine, slog.Level, string, error) {
 	line := settlement_importer_service_models.UploadedFileLine{
 		UploadedFileID: file.ID,
 		LineNo:         lineNo,
@@ -255,6 +298,7 @@ func (s *Service) importLine(
 		SettlementType: settlementTypeText[rec.settlementType],
 		Change:         rec.change,
 		OccurredOn:     dateOf(rec.occurredOn),
+		OccurredAt:     momentOf(rec.occurredOn),
 		Outcome:        rec.outcome,
 		Reason:         rec.reason,
 		Detail:         rec.detail,
@@ -276,12 +320,12 @@ func (s *Service) importLine(
 
 	err := s.db.WithContext(ctx).Create(&line).Error
 	if err != nil {
-		return level, text, err
+		return line, level, text, err
 	}
 
 	tally(file, &line)
 
-	return level, text, s.saveFile(ctx, file)
+	return line, level, text, s.saveFile(ctx, file)
 }
 
 // postLine is one SettlementPost, under the uploader's token. A ref that finds its order posts to that
@@ -305,6 +349,7 @@ func (s *Service) postLine(
 		Change:         rec.change,
 		OccurredOn:     rec.occurredOn.Format(dateLayout),
 		Note:           truncate(rec.description, noteMaxRunes),
+		Source:         sourceOf(file),
 	}
 
 	order, live, hasOrder := orderInShop(found[rec.orderRef], shop.ID)
@@ -374,6 +419,11 @@ func skippedLine(rec *record) (slog.Level, string) {
 		return slog.LevelWarn, fmt.Sprintf("a withdrawal that did not succeed (%s) — skipped", rec.detail)
 	case reasonRepeatsOrderDetails:
 		return slog.LevelInfo, rec.platformType + " repeat the order rows — skipped"
+	case reasonSyncedByExtension:
+		// One WARN line carries the count (skipSyncedRows); each row stays out of the closing summary.
+		return slog.LevelInfo, subject(rec) + " — synced from the extension's side of the date line — skipped"
+	case reasonBeforeFileLine:
+		return slog.LevelInfo, subject(rec) + " — at or before the shop's file import — skipped"
 	default:
 		return slog.LevelInfo, subject(rec) + " — skipped"
 	}
@@ -385,6 +435,8 @@ func heldLine(rec *record) string {
 		return fmt.Sprintf("type %q is not mapped — held", rec.platformType)
 	case reasonFractionalAmount:
 		return fmt.Sprintf("%s — a fraction of a rupiah (%s) is never rounded — held", subject(rec), rec.detail)
+	case reasonOtherShop:
+		return fmt.Sprintf("%s belongs to %s — refused, nothing posted", subject(rec), rec.detail)
 	default:
 		return subject(rec) + " — held"
 	}
@@ -648,6 +700,26 @@ func dateOf(t time.Time) *time.Time {
 	day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 
 	return &day
+}
+
+// momentOf is a line's occurred_at — the moment itself, nil when the line has none.
+func momentOf(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+
+	at := t.UTC()
+
+	return &at
+}
+
+// sourceOf is the write path a file's posts name in settlement — EXTENSION for a sync, IMPORTER for a file.
+func sourceOf(file *settlement_importer_service_models.UploadedFile) settlementv1.SourceType {
+	if file.Kind == kindExtension {
+		return settlementv1.SourceType_SOURCE_TYPE_EXTENSION
+	}
+
+	return settlementv1.SourceType_SOURCE_TYPE_IMPORTER
 }
 
 func periodText(file *settlement_importer_service_models.UploadedFile) string {

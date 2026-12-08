@@ -7,6 +7,21 @@ Users & Role System, Documents, region, shipping, expense.
 
 ---
 
+## 2026-12-08 · Shopee sync in plain words · ads top-up · Entri Toko by hand
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **Tested: a synced Shopee row reads in Shopee's own words, and the ads top-up is found on 501, 502 and 503 (#295 · #296)** | Entri Toko's Reference for a synced row now reads like the side panel ("Adjustment for Affiliate Free Sample Shipping Fee · Free Sample Order ID: …") instead of Shopee's raw JSON, and an *Isi Ulang Saldo Iklan* payment is booked as an ads fee whichever of the three types Shopee uses. |
+| **Tested: Tambah Entri on Entri Toko — a shop entry added by hand (#297)** | A person who can reverse a shop entry can now also add one by hand — pick the shop, the kind (fee, withdrawal, adjustment…), money in or taken, the day and a note; it shows as *Manual*, moves the Saldo, and can be reversed. |
+
+## 2026-12-07 · Shopee wallet sync in settlement · Entri Toko
+
+| What shipped | What it means for a person |
+| --- | --- |
+| **The extension's synced Shopee rows are tested: their own Ekstensi badge, a sync-state error that says so, and Shopee's own type groups (#283 · #284 · #285)** | A row synced from the side panel shows *Ekstensi* instead of *Impor*; if the panel cannot read what is already synced it says so with Coba lagi instead of hiding the button; and adjustments such as the affiliate sample shipping fee (464) now sync instead of staying *Belum dipetakan*. |
+| **Tested: Entri Toko search, and Shopee rows booked under their own kind (#286 · #287)** | Entri Toko gets a search over its Reference column (Shopee's description, a note, or the order ref of a row that matched no order). A Shopee affiliate fee, ads charge, lost-parcel payment or Shopee compensation is now booked as that kind, so the kind filter finds it — from the extension sync and from the file alike. |
+| **Tested: every settlement row keeps an order balance and a shop balance, and Entri Toko shows the shop's Saldo (#288 · #289)** | Each order still shows its own gap (what the buyer paid minus what reached us); each shop now also has a running Saldo — the money that really moved in it (payouts, withdrawals, fees, adjustments; the sale estimate left out). Entri Toko shows it per row and as a card: one shop, or every shop summed when none is picked. |
+
 ## 2026-12-05 · Hendra's pick-scan list · focus · open bugs
 
 | What shipped | What it means for a person |

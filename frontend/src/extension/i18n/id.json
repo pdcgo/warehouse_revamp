@@ -13,6 +13,7 @@
   "panel": {
     "loading": "Memeriksa siapa yang masuk…",
     "settings": "Pengaturan",
+    "shopRemembered": "Diingat untuk {{username}}",
     "notOrder": {
       "title": "Buka pesanan Shopee",
       "description": "Buka halaman pesanan di Shopee Seller Centre di jendela ini — pesanannya tampil di sini, siap dikirim sebagai draf."
@@ -20,6 +21,86 @@
     "unread": {
       "title": "Pesanan Shopee ini belum bisa dibaca",
       "description": "Ini halaman pesanan Shopee, tetapi pembacaannya belum dibuat — datang bersama pembaca halaman."
+    },
+    "settlement": {
+      "title": "Transaksi",
+      "flow": {
+        "label": "Jenis transaksi",
+        "all": "Semua",
+        "in": "Masuk",
+        "out": "Keluar"
+      },
+      "period": {
+        "label": "Periode",
+        "month": "Bulan Ini",
+        "week": "Minggu Ini",
+        "days30": "30 Hari"
+      },
+      "type": {
+        "other": "Transaksi {{type}}"
+      },
+      "detail": {
+        "transaction": "No. Transaksi",
+        "type": "Tipe",
+        "time": "Waktu",
+        "amount": "Jumlah",
+        "order": "No. Pesanan",
+        "buyer": "Pembeli",
+        "product": "Produk",
+        "note": "Catatan",
+        "reason": "Alasan Penyesuaian"
+      },
+      "count": "{{n}} ditampilkan",
+      "loading": "Membaca transaksi saldo Shopee…",
+      "empty": {
+        "title": "Belum ada transaksi",
+        "description": "Seller Centre tidak mencatat transaksi saldo untuk pilihan ini."
+      },
+      "noneYet": "Belum ada yang sejenis di transaksi yang terbaca — muat lagi untuk mencari lebih jauh.",
+      "notSignedIn": "Masuk ke Seller Centre di browser ini, lalu buka tab ini lagi.",
+      "failed": {
+        "title": "Transaksi tidak terbaca",
+        "description": "Seller Centre tidak memberikannya. Coba lagi sebentar lagi."
+      },
+      "more": "Muat Lagi",
+      "moreFailed": "Halaman berikutnya tidak terbaca — muat lagi.",
+      "followsPage": "Mengikuti filter halaman Shopee",
+      "followsPageRange": "{{from}} – {{to}}"
+    },
+    "sync": {
+      "shop": "Sinkron ke toko",
+      "pickShop": "Pilih toko Shopee",
+      "pickShopHint": "Pilih toko Shopee untuk menyinkronkan transaksi ke penyelesaian kita.",
+      "pickShopFirst": "Pilih toko Shopee di atas dulu.",
+      "signedOut": "Masuk ke San Warehouse di tab Pesanan untuk menyinkronkan transaksi ini ke penyelesaian kita.",
+      "state": {
+        "synced": "Sudah di San",
+        "beforeFileLine": "Sudah lewat impor file",
+        "notMapped": "Belum dipetakan",
+        "skipped": "Tidak dicatat"
+      },
+      "check": "Pilih {{title}} untuk disinkronkan",
+      "all": "Pilih semua ({{n}})",
+      "button": "Sinkronkan",
+      "buttonCount": "Sinkronkan ({{n}})",
+      "title": "Sinkronkan ke Penyelesaian",
+      "confirmOne": "Transaksi ini akan dicatat di penyelesaian toko {{shop}}.",
+      "confirmMany": "{{n}} transaksi akan dicatat di penyelesaian toko {{shop}}.",
+      "posted": "{{n}} dicatat di penyelesaian",
+      "already": "{{n}} sudah ada di penyelesaian",
+      "refused": "{{n}} tidak dicatat",
+      "why": {
+        "beforeFileLine": "sudah lewat impor file — hanya file yang membawanya",
+        "notMapped": "tipenya belum dipetakan",
+        "skipped": "penarikan yang gagal atau pengembaliannya tidak dicatat",
+        "otherShop": "pesanannya milik toko lain di tim ini",
+        "failed": "gagal dicatat",
+        "unknown": "Server tidak menyebut alasannya."
+      },
+      "unsent": "{{n}} tidak terkirim — {{error}}",
+      "failed": "Tidak ada yang tersinkron",
+      "stateFailed": "Status sinkron tidak terbaca",
+      "stateRetry": "Coba lagi"
     },
     "order": {
       "title": "Pesanan Shopee",
@@ -102,6 +183,27 @@
       "openOrder": "Buka pesanan ini di aplikasi web",
       "openDraft": "Buka draf ini di aplikasi web",
       "several": "{{n}} pesanan memakai nomor ini — yang terbaru ditampilkan"
+    },
+    "ship": {
+      "button": "Jadikan Dikirim",
+      "complete": "Jadikan Selesai",
+      "sync": "Sinkronkan status",
+      "syncCount": "Sinkronkan status ({{n}})",
+      "all": "Pilih semua ({{n}})",
+      "pick": "Pilih {{number}} untuk dijadikan {{status}}",
+      "target": "Akan dijadikan {{status}}",
+      "targetTwo": "Akan dijadikan {{first}}, lalu {{status}}",
+      "confirmOne": "Order {{ref}} yang statusnya [[from]] akan diubah menjadi [[to]].",
+      "confirmMany": "{{n}} order yang statusnya [[from]] akan diubah menjadi [[to]].",
+      "confirmMixed": "{{n}} order akan diubah statusnya:",
+      "shopeeNumber": "Nomor pesanan Shopee",
+      "ourOrder": "Pesanan kita",
+      "movedOne": "Pesanan dipindah ke {{status}}",
+      "moved": "{{n}} dipindah ke {{status}}",
+      "refused": "{{n}} tidak dipindah",
+      "toStatus": "ke {{status}}",
+      "noReason": "Server tidak menyebut alasannya.",
+      "failed": "Status tidak berubah"
     }
   },
   "settings": {

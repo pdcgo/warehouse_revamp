@@ -6,8 +6,11 @@ import {
   DEV_HOST_PERMISSIONS,
   DEV_PERMISSIONS,
   SERVICE_CLIENT_MATCHES,
+  WALLET_CONTENT_SCRIPTS,
+  WALLET_PAGE_MATCHES,
   backgroundEntry,
   builtManifestText,
+  contentScriptsOf,
   devManifest,
   isDevCopy,
   withApiHost,
@@ -58,23 +61,51 @@ describe("withApiHost", () => {
   });
 });
 
-// THE TWO COPIES (the-dev-copy-carries-san-remote): the CS build stays as it is; only the dev copy carries San Remote —
-// its permissions here, its service worker in entries/background/dev.ts.
+// THE TWO COPIES (the-dev-copy-carries-san-remote): the CS build stays as it is but for the wallet page's two content
+// scripts (penyelesaian-lists-shopees-income — both copies); only the dev copy carries San Remote — its permissions
+// here, its service worker in entries/background/dev.ts.
 describe("the CS build and the dev copy", () => {
   // The checkout may carry it with CRLF; the build has always written it back with LF.
   const publicText = publicManifestText.replace(/\r\n/g, "\n");
   type Built = { name: string; permissions: string[]; host_permissions: string[] } & Record<string, unknown>;
   const parse = (text: string) => JSON.parse(text) as Built;
   const cs = parse(publicText);
+  const walletPage = ["https://seller.shopee.co.id/portal/finance/wallet/*"];
+  const walletPair = [
+    { matches: walletPage, js: ["wallet-filter-main.js"], run_at: "document_start", world: "MAIN" },
+    { matches: walletPage, js: ["wallet-filter-bridge.js"], run_at: "document_start", world: "ISOLATED" },
+  ];
 
-  it("the CS build writes extension/public/manifest.json as it is — no San Remote permission", () => {
+  it("the CS build writes extension/public/manifest.json with only the wallet page's two content scripts added — no San Remote permission", () => {
     const built = builtManifestText(publicText, { dev: false, apiUrl: undefined });
+    const { content_scripts, ...others } = parse(built);
 
-    expect(built).toBe(publicText);
+    // Every key of the public file, in its order, byte for byte; `content_scripts` added at the end — the wallet pair.
+    expect(JSON.stringify(others, null, 2) + "\n").toBe(publicText);
+    expect(Object.keys(parse(built)).at(-1)).toBe("content_scripts");
+    expect(cs.content_scripts).toBeUndefined();
+    expect(content_scripts).toEqual(walletPair);
     for (const permission of ["userScripts", "alarms", "tabs"]) expect(parse(built).permissions).not.toContain(permission);
     expect(parse(built).host_permissions).not.toContain("<all_urls>");
-    expect(parse(built).content_scripts).toBeUndefined();
     expect(built).not.toContain("service-clients");
+  });
+
+  // penyelesaian-lists-shopees-income (its 🔄 *On the wallet page, Penyelesaian follows the page's filter*): the pair is
+  // not a debugging aid — both copies carry it, on the wallet page alone.
+  it("both copies list the wallet pair — MAIN world, then the isolated bridge — on the wallet page only, and nothing twice", () => {
+    expect(WALLET_PAGE_MATCHES).toEqual(walletPage);
+    for (const dev of [false, true]) {
+      const built = parse(builtManifestText(publicText, { dev, apiUrl: undefined }));
+      const scripts = built.content_scripts as typeof walletPair;
+      const wallet = scripts.filter((s) => s.js.some((js) => js.startsWith("wallet-filter-")));
+
+      expect(wallet, `dev ${dev}`).toEqual(walletPair);
+      expect(scripts.slice(0, 2), `dev ${dev}: the wallet pair first`).toEqual(walletPair);
+      // A rebuild rewrites the file it wrote before.
+      expect(parse(builtManifestText(JSON.stringify(built), { dev, apiUrl: undefined })).content_scripts).toEqual(scripts);
+    }
+    // The CS build has no other content script: nothing of it runs on another page.
+    expect(parse(builtManifestText(publicText, { dev: false, apiUrl: "https://api.example.test" })).content_scripts).toEqual(walletPair);
   });
 
   it("the dev copy adds exactly userScripts, alarms (storage is there already) and <all_urls>", () => {
@@ -127,6 +158,7 @@ describe("the CS build and the dev copy", () => {
 
     expect(SERVICE_CLIENT_MATCHES).toEqual(pages);
     expect(dev.content_scripts).toEqual([
+      ...walletPair,
       { matches: pages, js: ["service-clients-main.js"], run_at: "document_start", world: "MAIN" },
       { matches: pages, js: ["service-clients-bridge.js"], run_at: "document_start", world: "ISOLATED" },
     ]);
@@ -138,7 +170,18 @@ describe("the CS build and the dev copy", () => {
     const entries = Object.keys(import.meta.glob("./entries/content/*.ts")).map((p) => `src/extension/${p.slice(2)}`);
 
     expect(DEV_CONTENT_SCRIPTS.map((s) => s.file)).toEqual(["service-clients-main.js", "service-clients-bridge.js"]);
-    for (const script of DEV_CONTENT_SCRIPTS) expect(entries).toContain(script.entry);
+    expect(WALLET_CONTENT_SCRIPTS.map((s) => s.file)).toEqual(["wallet-filter-main.js", "wallet-filter-bridge.js"]);
+    for (const script of [...WALLET_CONTENT_SCRIPTS, ...DEV_CONTENT_SCRIPTS]) expect(entries).toContain(script.entry);
+  });
+
+  it("the build makes the scripts its manifest lists: the wallet pair in both copies, the page clients in the dev copy only", () => {
+    const files = (dev: boolean) => contentScriptsOf(dev).map((s) => s.file);
+    const listed = (dev: boolean) =>
+      (parse(builtManifestText(publicText, { dev, apiUrl: undefined })).content_scripts as typeof walletPair).flatMap((s) => s.js);
+
+    expect(files(false)).toEqual(["wallet-filter-main.js", "wallet-filter-bridge.js"]);
+    expect(files(true)).toEqual(["wallet-filter-main.js", "wallet-filter-bridge.js", "service-clients-main.js", "service-clients-bridge.js"]);
+    for (const dev of [false, true]) expect(listed(dev), `dev ${dev}`).toEqual(files(dev));
   });
 
   it("only --mode development is the dev copy", () => {

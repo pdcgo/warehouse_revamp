@@ -20,6 +20,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { ShopSelect } from "../../components/pickers/ShopSelect";
 import { useShopOptions } from "../../features/shops/queries";
 import { UploadedFileStatusBadge } from "../../features/settlementImport/UploadedFileStatusBadge";
+import { UploadedFileKindBadge } from "../../features/settlementImport/UploadedFileKindBadge";
 import { useUploadedFiles } from "../../features/settlementImport/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useActors } from "../../features/users/queries";
@@ -178,7 +179,12 @@ export function SettlementImportsPage() {
                         </HStack>
                       </Table.Cell>
                       <Table.Cell color={file.periodFrom ? undefined : "fg.muted"}>
-                        {file.periodFrom ? `${file.periodFrom} – ${file.periodTo}` : "—"}
+                        {/* An extension sync names itself here — its range is its transactions' days, and no file
+                            stands behind it (the-extension-syncs-shopee-wallet-transactions). */}
+                        <Stack gap="0.5" align="start">
+                          <UploadedFileKindBadge kind={file.kind} testId={`import-kind-${file.id}`} />
+                          <Text>{file.periodFrom ? `${file.periodFrom} – ${file.periodTo}` : "—"}</Text>
+                        </Stack>
                       </Table.Cell>
                       <Table.Cell>
                         {/* The uploader, with the "by Root team" badge when Root uploaded it from outside the team. */}

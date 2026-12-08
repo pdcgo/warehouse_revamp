@@ -76,8 +76,9 @@ func (s *Service) askShop(ctx context.Context, in PostInput, sourceText string) 
 			fmt.Errorf("asking the shop whether it is the team's: %w", err))
 	}
 
-	// Only an imported shop row counts for the shop's primary CS.
-	if sourceText != sourceImporter {
+	// Only an imported shop row counts for the shop's primary CS — a synced one (source extension) is imported too, one
+	// transaction at a time (the-extension-syncs-shopee-wallet-transactions).
+	if !importedSource(sourceText) {
 		return 0, nil
 	}
 

@@ -19,7 +19,8 @@ import { SystemMark } from "./SystemMark";
 // the order's mark in our system — its status, Draf, or nothing (the-panel-marks-what-is-already-in-our-system).
 // Under the courier, the parcel's TRACKING (*OrderInfo carries the parcel's tracking*): per package "Resi" and its
 // number to copy, the newest tracking line and its time, muted — nothing before the order ships, never a missing mark.
-// It is shown only: Kirim does not send it (no order or draft of ours holds a resi yet).
+// The first package's number is also what Kirim / Perbarui Draf send as the draft's resi (shopee/draftPush.ts `resiOf`,
+// *The draft carries the resi after all*); the row and its copy button stay.
 
 /** One label and its value — or the missing mark when the page did not show it. */
 function Fact({ label, field, value }: { label: string; field: string; value: ReactNode | undefined }) {

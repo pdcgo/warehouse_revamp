@@ -140,6 +140,58 @@ func (UploadedFileStatus) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{1}
 }
 
+// How an UploadedFile arrived (the-extension-syncs-shopee-wallet-transactions, its *the record*).
+type UploadedFileKind int32
+
+const (
+	UploadedFileKind_UPLOADED_FILE_KIND_UNSPECIFIED UploadedFileKind = 0
+	// A platform statement, uploaded — the import.
+	UploadedFileKind_UPLOADED_FILE_KIND_FILE UploadedFileKind = 1
+	// One ShopeeWalletSync call — the transactions a person picked in the extension. No stored document.
+	UploadedFileKind_UPLOADED_FILE_KIND_EXTENSION UploadedFileKind = 2
+)
+
+// Enum value maps for UploadedFileKind.
+var (
+	UploadedFileKind_name = map[int32]string{
+		0: "UPLOADED_FILE_KIND_UNSPECIFIED",
+		1: "UPLOADED_FILE_KIND_FILE",
+		2: "UPLOADED_FILE_KIND_EXTENSION",
+	}
+	UploadedFileKind_value = map[string]int32{
+		"UPLOADED_FILE_KIND_UNSPECIFIED": 0,
+		"UPLOADED_FILE_KIND_FILE":        1,
+		"UPLOADED_FILE_KIND_EXTENSION":   2,
+	}
+)
+
+func (x UploadedFileKind) Enum() *UploadedFileKind {
+	p := new(UploadedFileKind)
+	*p = x
+	return p
+}
+
+func (x UploadedFileKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UploadedFileKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[2].Descriptor()
+}
+
+func (UploadedFileKind) Type() protoreflect.EnumType {
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[2]
+}
+
+func (x UploadedFileKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UploadedFileKind.Descriptor instead.
+func (UploadedFileKind) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{2}
+}
+
 type UploadedFileListDataType int32
 
 const (
@@ -174,11 +226,11 @@ func (x UploadedFileListDataType) String() string {
 }
 
 func (UploadedFileListDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[2].Descriptor()
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[3].Descriptor()
 }
 
 func (UploadedFileListDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[2]
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[3]
 }
 
 func (x UploadedFileListDataType) Number() protoreflect.EnumNumber {
@@ -187,7 +239,7 @@ func (x UploadedFileListDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UploadedFileListDataType.Descriptor instead.
 func (UploadedFileListDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{2}
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{3}
 }
 
 // Default: created_at DESC, newest upload first.
@@ -224,11 +276,11 @@ func (x UploadedFileRowSort) String() string {
 }
 
 func (UploadedFileRowSort) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[3].Descriptor()
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[4].Descriptor()
 }
 
 func (UploadedFileRowSort) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[3]
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[4]
 }
 
 func (x UploadedFileRowSort) Number() protoreflect.EnumNumber {
@@ -237,7 +289,7 @@ func (x UploadedFileRowSort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UploadedFileRowSort.Descriptor instead.
 func (UploadedFileRowSort) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{3}
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{4}
 }
 
 type UploadedFileByIdsDataType int32
@@ -273,11 +325,11 @@ func (x UploadedFileByIdsDataType) String() string {
 }
 
 func (UploadedFileByIdsDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[4].Descriptor()
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[5].Descriptor()
 }
 
 func (UploadedFileByIdsDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[4]
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[5]
 }
 
 func (x UploadedFileByIdsDataType) Number() protoreflect.EnumNumber {
@@ -286,7 +338,7 @@ func (x UploadedFileByIdsDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UploadedFileByIdsDataType.Descriptor instead.
 func (UploadedFileByIdsDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{4}
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{5}
 }
 
 type UploadedFileLineOutcome int32
@@ -331,11 +383,11 @@ func (x UploadedFileLineOutcome) String() string {
 }
 
 func (UploadedFileLineOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[5].Descriptor()
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[6].Descriptor()
 }
 
 func (UploadedFileLineOutcome) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[5]
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[6]
 }
 
 func (x UploadedFileLineOutcome) Number() protoreflect.EnumNumber {
@@ -344,7 +396,7 @@ func (x UploadedFileLineOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UploadedFileLineOutcome.Descriptor instead.
 func (UploadedFileLineOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{5}
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{6}
 }
 
 type UploadedFileLineReason int32
@@ -367,19 +419,31 @@ const (
 	// POSTED to the shop: its ref found two or more LIVE orders in the shop, so no one order is credited with money
 	// that may be another's (two-live-orders-on-a-ref-post-to-the-shop). `found_order_ids` names them.
 	UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_SEVERAL_ORDERS UploadedFileLineReason = 7
+	// SKIPPED: a synced transaction at or before the shop's file line — the newest Shopee FILE line that posted or was
+	// already there — which only a file brings in (the-extension-syncs-shopee-wallet-transactions).
+	UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_BEFORE_FILE_LINE UploadedFileLineReason = 8
+	// HELD: a synced transaction whose order is in ANOTHER shop of the team — refused, nothing posted for it
+	// (a-file-with-another-shops-orders-is-refused, per transaction for a sync). `detail` names the shop.
+	UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_OTHER_SHOP UploadedFileLineReason = 9
+	// SKIPPED: a Shopee FILE row at or after the shop's earliest synced transaction — the extension brings those
+	// (the-extension-syncs-shopee-wallet-transactions).
+	UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_SYNCED_BY_EXTENSION UploadedFileLineReason = 10
 )
 
 // Enum value maps for UploadedFileLineReason.
 var (
 	UploadedFileLineReason_name = map[int32]string{
-		0: "UPLOADED_FILE_LINE_REASON_UNSPECIFIED",
-		1: "UPLOADED_FILE_LINE_REASON_NO_ORDER",
-		2: "UPLOADED_FILE_LINE_REASON_UNMAPPED_TYPE",
-		3: "UPLOADED_FILE_LINE_REASON_FRACTIONAL_AMOUNT",
-		4: "UPLOADED_FILE_LINE_REASON_REFUSED",
-		5: "UPLOADED_FILE_LINE_REASON_REPEATS_ORDER_DETAILS",
-		6: "UPLOADED_FILE_LINE_REASON_FAILED_WITHDRAWAL",
-		7: "UPLOADED_FILE_LINE_REASON_SEVERAL_ORDERS",
+		0:  "UPLOADED_FILE_LINE_REASON_UNSPECIFIED",
+		1:  "UPLOADED_FILE_LINE_REASON_NO_ORDER",
+		2:  "UPLOADED_FILE_LINE_REASON_UNMAPPED_TYPE",
+		3:  "UPLOADED_FILE_LINE_REASON_FRACTIONAL_AMOUNT",
+		4:  "UPLOADED_FILE_LINE_REASON_REFUSED",
+		5:  "UPLOADED_FILE_LINE_REASON_REPEATS_ORDER_DETAILS",
+		6:  "UPLOADED_FILE_LINE_REASON_FAILED_WITHDRAWAL",
+		7:  "UPLOADED_FILE_LINE_REASON_SEVERAL_ORDERS",
+		8:  "UPLOADED_FILE_LINE_REASON_BEFORE_FILE_LINE",
+		9:  "UPLOADED_FILE_LINE_REASON_OTHER_SHOP",
+		10: "UPLOADED_FILE_LINE_REASON_SYNCED_BY_EXTENSION",
 	}
 	UploadedFileLineReason_value = map[string]int32{
 		"UPLOADED_FILE_LINE_REASON_UNSPECIFIED":           0,
@@ -390,6 +454,9 @@ var (
 		"UPLOADED_FILE_LINE_REASON_REPEATS_ORDER_DETAILS": 5,
 		"UPLOADED_FILE_LINE_REASON_FAILED_WITHDRAWAL":     6,
 		"UPLOADED_FILE_LINE_REASON_SEVERAL_ORDERS":        7,
+		"UPLOADED_FILE_LINE_REASON_BEFORE_FILE_LINE":      8,
+		"UPLOADED_FILE_LINE_REASON_OTHER_SHOP":            9,
+		"UPLOADED_FILE_LINE_REASON_SYNCED_BY_EXTENSION":   10,
 	}
 )
 
@@ -404,11 +471,11 @@ func (x UploadedFileLineReason) String() string {
 }
 
 func (UploadedFileLineReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[6].Descriptor()
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[7].Descriptor()
 }
 
 func (UploadedFileLineReason) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[6]
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[7]
 }
 
 func (x UploadedFileLineReason) Number() protoreflect.EnumNumber {
@@ -417,7 +484,7 @@ func (x UploadedFileLineReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UploadedFileLineReason.Descriptor instead.
 func (UploadedFileLineReason) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{6}
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{7}
 }
 
 type UploadedFileLineListDataType int32
@@ -454,11 +521,11 @@ func (x UploadedFileLineListDataType) String() string {
 }
 
 func (UploadedFileLineListDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[7].Descriptor()
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[8].Descriptor()
 }
 
 func (UploadedFileLineListDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[7]
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[8]
 }
 
 func (x UploadedFileLineListDataType) Number() protoreflect.EnumNumber {
@@ -467,7 +534,7 @@ func (x UploadedFileLineListDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UploadedFileLineListDataType.Descriptor instead.
 func (UploadedFileLineListDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{7}
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{8}
 }
 
 // Default: occurred_on ASC, the file's own order.
@@ -504,11 +571,11 @@ func (x UploadedFileLineRowSort) String() string {
 }
 
 func (UploadedFileLineRowSort) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[8].Descriptor()
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[9].Descriptor()
 }
 
 func (UploadedFileLineRowSort) Type() protoreflect.EnumType {
-	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[8]
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[9]
 }
 
 func (x UploadedFileLineRowSort) Number() protoreflect.EnumNumber {
@@ -517,7 +584,193 @@ func (x UploadedFileLineRowSort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UploadedFileLineRowSort.Descriptor instead.
 func (UploadedFileLineRowSort) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{8}
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{9}
+}
+
+// Which way the money went — Shopee's `money_flow`: 2 in, 3 out.
+type ShopeeWalletFlow int32
+
+const (
+	ShopeeWalletFlow_SHOPEE_WALLET_FLOW_UNSPECIFIED ShopeeWalletFlow = 0
+	ShopeeWalletFlow_SHOPEE_WALLET_FLOW_IN          ShopeeWalletFlow = 1
+	ShopeeWalletFlow_SHOPEE_WALLET_FLOW_OUT         ShopeeWalletFlow = 2
+)
+
+// Enum value maps for ShopeeWalletFlow.
+var (
+	ShopeeWalletFlow_name = map[int32]string{
+		0: "SHOPEE_WALLET_FLOW_UNSPECIFIED",
+		1: "SHOPEE_WALLET_FLOW_IN",
+		2: "SHOPEE_WALLET_FLOW_OUT",
+	}
+	ShopeeWalletFlow_value = map[string]int32{
+		"SHOPEE_WALLET_FLOW_UNSPECIFIED": 0,
+		"SHOPEE_WALLET_FLOW_IN":          1,
+		"SHOPEE_WALLET_FLOW_OUT":         2,
+	}
+)
+
+func (x ShopeeWalletFlow) Enum() *ShopeeWalletFlow {
+	p := new(ShopeeWalletFlow)
+	*p = x
+	return p
+}
+
+func (x ShopeeWalletFlow) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ShopeeWalletFlow) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[10].Descriptor()
+}
+
+func (ShopeeWalletFlow) Type() protoreflect.EnumType {
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[10]
+}
+
+func (x ShopeeWalletFlow) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ShopeeWalletFlow.Descriptor instead.
+func (ShopeeWalletFlow) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{10}
+}
+
+// What became of one transaction.
+type ShopeeWalletSyncOutcome int32
+
+const (
+	ShopeeWalletSyncOutcome_SHOPEE_WALLET_SYNC_OUTCOME_UNSPECIFIED ShopeeWalletSyncOutcome = 0
+	// Posted under its key now.
+	ShopeeWalletSyncOutcome_SHOPEE_WALLET_SYNC_OUTCOME_POSTED ShopeeWalletSyncOutcome = 1
+	// Its key was in the ledger already — synced before.
+	ShopeeWalletSyncOutcome_SHOPEE_WALLET_SYNC_OUTCOME_ALREADY_THERE ShopeeWalletSyncOutcome = 2
+	// At or before the shop's file line — only a file brings it in. Nothing posted.
+	ShopeeWalletSyncOutcome_SHOPEE_WALLET_SYNC_OUTCOME_BEFORE_FILE_LINE ShopeeWalletSyncOutcome = 3
+	// Its type has no mapping — HELD, as a file line is. Nothing posted.
+	ShopeeWalletSyncOutcome_SHOPEE_WALLET_SYNC_OUTCOME_NOT_MAPPED ShopeeWalletSyncOutcome = 4
+	// A withdrawal that did not complete, or the refund of a failed one (only-a-successful-withdrawal-is-recorded).
+	ShopeeWalletSyncOutcome_SHOPEE_WALLET_SYNC_OUTCOME_SKIPPED ShopeeWalletSyncOutcome = 5
+	// Its order is in another shop of the team — refused, nothing posted for it. `message` names the shop.
+	ShopeeWalletSyncOutcome_SHOPEE_WALLET_SYNC_OUTCOME_REFUSED_OTHER_SHOP ShopeeWalletSyncOutcome = 6
+	// Could not post — settlement refused it, or a fraction of a rupiah. `message` says why; syncing it again retries.
+	ShopeeWalletSyncOutcome_SHOPEE_WALLET_SYNC_OUTCOME_FAILED ShopeeWalletSyncOutcome = 7
+)
+
+// Enum value maps for ShopeeWalletSyncOutcome.
+var (
+	ShopeeWalletSyncOutcome_name = map[int32]string{
+		0: "SHOPEE_WALLET_SYNC_OUTCOME_UNSPECIFIED",
+		1: "SHOPEE_WALLET_SYNC_OUTCOME_POSTED",
+		2: "SHOPEE_WALLET_SYNC_OUTCOME_ALREADY_THERE",
+		3: "SHOPEE_WALLET_SYNC_OUTCOME_BEFORE_FILE_LINE",
+		4: "SHOPEE_WALLET_SYNC_OUTCOME_NOT_MAPPED",
+		5: "SHOPEE_WALLET_SYNC_OUTCOME_SKIPPED",
+		6: "SHOPEE_WALLET_SYNC_OUTCOME_REFUSED_OTHER_SHOP",
+		7: "SHOPEE_WALLET_SYNC_OUTCOME_FAILED",
+	}
+	ShopeeWalletSyncOutcome_value = map[string]int32{
+		"SHOPEE_WALLET_SYNC_OUTCOME_UNSPECIFIED":        0,
+		"SHOPEE_WALLET_SYNC_OUTCOME_POSTED":             1,
+		"SHOPEE_WALLET_SYNC_OUTCOME_ALREADY_THERE":      2,
+		"SHOPEE_WALLET_SYNC_OUTCOME_BEFORE_FILE_LINE":   3,
+		"SHOPEE_WALLET_SYNC_OUTCOME_NOT_MAPPED":         4,
+		"SHOPEE_WALLET_SYNC_OUTCOME_SKIPPED":            5,
+		"SHOPEE_WALLET_SYNC_OUTCOME_REFUSED_OTHER_SHOP": 6,
+		"SHOPEE_WALLET_SYNC_OUTCOME_FAILED":             7,
+	}
+)
+
+func (x ShopeeWalletSyncOutcome) Enum() *ShopeeWalletSyncOutcome {
+	p := new(ShopeeWalletSyncOutcome)
+	*p = x
+	return p
+}
+
+func (x ShopeeWalletSyncOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ShopeeWalletSyncOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[11].Descriptor()
+}
+
+func (ShopeeWalletSyncOutcome) Type() protoreflect.EnumType {
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[11]
+}
+
+func (x ShopeeWalletSyncOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ShopeeWalletSyncOutcome.Descriptor instead.
+func (ShopeeWalletSyncOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{11}
+}
+
+// What the panel draws for a row, first match wins in this order.
+type ShopeeWalletSyncState int32
+
+const (
+	ShopeeWalletSyncState_SHOPEE_WALLET_SYNC_STATE_UNSPECIFIED ShopeeWalletSyncState = 0
+	// Its key posted, or was already there, through a sync of this shop.
+	ShopeeWalletSyncState_SHOPEE_WALLET_SYNC_STATE_SYNCED ShopeeWalletSyncState = 1
+	// At or before the shop's file line — *Sudah lewat impor file*, not selectable.
+	ShopeeWalletSyncState_SHOPEE_WALLET_SYNC_STATE_BEFORE_FILE_LINE ShopeeWalletSyncState = 2
+	// Its type has no mapping — a sync would hold it.
+	ShopeeWalletSyncState_SHOPEE_WALLET_SYNC_STATE_NOT_MAPPED ShopeeWalletSyncState = 3
+	// A withdrawal that did not complete, or a failed one's refund — a sync would skip it.
+	ShopeeWalletSyncState_SHOPEE_WALLET_SYNC_STATE_SKIPPED ShopeeWalletSyncState = 4
+	// None of the above — a sync posts it (its order's shop is checked only by the sync).
+	ShopeeWalletSyncState_SHOPEE_WALLET_SYNC_STATE_SYNCABLE ShopeeWalletSyncState = 5
+)
+
+// Enum value maps for ShopeeWalletSyncState.
+var (
+	ShopeeWalletSyncState_name = map[int32]string{
+		0: "SHOPEE_WALLET_SYNC_STATE_UNSPECIFIED",
+		1: "SHOPEE_WALLET_SYNC_STATE_SYNCED",
+		2: "SHOPEE_WALLET_SYNC_STATE_BEFORE_FILE_LINE",
+		3: "SHOPEE_WALLET_SYNC_STATE_NOT_MAPPED",
+		4: "SHOPEE_WALLET_SYNC_STATE_SKIPPED",
+		5: "SHOPEE_WALLET_SYNC_STATE_SYNCABLE",
+	}
+	ShopeeWalletSyncState_value = map[string]int32{
+		"SHOPEE_WALLET_SYNC_STATE_UNSPECIFIED":      0,
+		"SHOPEE_WALLET_SYNC_STATE_SYNCED":           1,
+		"SHOPEE_WALLET_SYNC_STATE_BEFORE_FILE_LINE": 2,
+		"SHOPEE_WALLET_SYNC_STATE_NOT_MAPPED":       3,
+		"SHOPEE_WALLET_SYNC_STATE_SKIPPED":          4,
+		"SHOPEE_WALLET_SYNC_STATE_SYNCABLE":         5,
+	}
+)
+
+func (x ShopeeWalletSyncState) Enum() *ShopeeWalletSyncState {
+	p := new(ShopeeWalletSyncState)
+	*p = x
+	return p
+}
+
+func (x ShopeeWalletSyncState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ShopeeWalletSyncState) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[12].Descriptor()
+}
+
+func (ShopeeWalletSyncState) Type() protoreflect.EnumType {
+	return &file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes[12]
+}
+
+func (x ShopeeWalletSyncState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ShopeeWalletSyncState.Descriptor instead.
+func (ShopeeWalletSyncState) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{12}
 }
 
 // The file's rows by outcome. A commissioned TikTok order yields TWO rows — its fund and its
@@ -637,7 +890,10 @@ type UploadedFile struct {
 	// THE UPLOAD WAS AN OVERRIDE — `created_by_user_id` is Root or the System Administrator and uploaded it inside a team they hold no role in (an-override-is-stamped-in-every-service);
 	// the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
 	// From `uploaded_files.is_override`.
-	IsOverride    bool `protobuf:"varint,16,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	IsOverride bool `protobuf:"varint,16,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	// How it arrived — a FILE uploaded, or an EXTENSION sync (ShopeeWalletSync: no stored document, so `document_id` and
+	// `content_sha256` are empty, and `period_from` / `period_to` are its transactions' first and last day).
+	Kind          UploadedFileKind `protobuf:"varint,17,opt,name=kind,proto3,enum=warehouse.settlement_importer.v1.UploadedFileKind" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -782,6 +1038,13 @@ func (x *UploadedFile) GetIsOverride() bool {
 		return x.IsOverride
 	}
 	return false
+}
+
+func (x *UploadedFile) GetKind() UploadedFileKind {
+	if x != nil {
+		return x.Kind
+	}
+	return UploadedFileKind_UPLOADED_FILE_KIND_UNSPECIFIED
 }
 
 type TiktokSettlementImportRequest struct {
@@ -2336,6 +2599,568 @@ func (x *UploadedFileLineListResponse) GetPageInfo() *v11.PageInfo {
 	return nil
 }
 
+// One wallet transaction, as the extension read it from Seller Centre's `get_wallet_transactions`.
+type ShopeeWalletTransaction struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Shopee's own id — the ledger key is `shopee:wallet:<transaction_id>`.
+	TransactionId string `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	// Shopee's numeric `transaction_type` (101 = an order's income) — mapped to the file's Tipe Transaksi, then to the
+	// reader's table; a type with no mapping is HELD (NOT_MAPPED).
+	TransactionType int32 `protobuf:"varint,2,opt,name=transaction_type,json=transactionType,proto3" json:"transaction_type,omitempty"`
+	// Shopee's `status` — 3 = completed (*Transaksi Selesai*). 0 = not given. A withdrawal posts only when completed.
+	Status int32            `protobuf:"varint,3,opt,name=status,proto3" json:"status,omitempty"`
+	Flow   ShopeeWalletFlow `protobuf:"varint,4,opt,name=flow,proto3,enum=warehouse.settlement_importer.v1.ShopeeWalletFlow" json:"flow,omitempty"`
+	// Plain rupiah, positive, as Shopee gives it — `flow` signs it.
+	Amount float64 `protobuf:"fixed64,5,opt,name=amount,proto3" json:"amount,omitempty"`
+	// `create_time`, unix seconds — the date line compares it, and the ledger row's day is its Jakarta day.
+	CreatedAt int64 `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Shopee's order number, when it belongs to one — it finds the order across the team, as a file's No. Pesanan does.
+	OrderSn string `protobuf:"bytes,7,opt,name=order_sn,json=orderSn,proto3" json:"order_sn,omitempty"`
+	// The note AS THE PANEL SHOWS IT (a-synced-row-reads-as-the-panel-shows-it) — Shopee's `comment` made readable: a
+	// JSON note's labelled fields `Label: value` joined " · ", or its plain text; never the raw JSON. An older extension
+	// still sends the raw `comment` here, and it is recorded as sent.
+	Description string `protobuf:"bytes,8,opt,name=description,proto3" json:"description,omitempty"`
+	// The row's title as the panel shows it — Shopee's own title, else the extension's for its type. The stored text is
+	// `title · description` (either alone when the other is empty, each trimmed): the ledger row's note (cut to 500) and
+	// the statement line's description, and what the 501 / 502 / 503 ads top-up rule reads.
+	Title         string `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeWalletTransaction) Reset() {
+	*x = ShopeeWalletTransaction{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeWalletTransaction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeWalletTransaction) ProtoMessage() {}
+
+func (x *ShopeeWalletTransaction) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeWalletTransaction.ProtoReflect.Descriptor instead.
+func (*ShopeeWalletTransaction) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ShopeeWalletTransaction) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *ShopeeWalletTransaction) GetTransactionType() int32 {
+	if x != nil {
+		return x.TransactionType
+	}
+	return 0
+}
+
+func (x *ShopeeWalletTransaction) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ShopeeWalletTransaction) GetFlow() ShopeeWalletFlow {
+	if x != nil {
+		return x.Flow
+	}
+	return ShopeeWalletFlow_SHOPEE_WALLET_FLOW_UNSPECIFIED
+}
+
+func (x *ShopeeWalletTransaction) GetAmount() float64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *ShopeeWalletTransaction) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+func (x *ShopeeWalletTransaction) GetOrderSn() string {
+	if x != nil {
+		return x.OrderSn
+	}
+	return ""
+}
+
+func (x *ShopeeWalletTransaction) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ShopeeWalletTransaction) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+type ShopeeWalletSyncRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ShopId uint64                 `protobuf:"varint,2,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
+	// The rows picked — at most 200 a call.
+	Transactions  []*ShopeeWalletTransaction `protobuf:"bytes,3,rep,name=transactions,proto3" json:"transactions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeWalletSyncRequest) Reset() {
+	*x = ShopeeWalletSyncRequest{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeWalletSyncRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeWalletSyncRequest) ProtoMessage() {}
+
+func (x *ShopeeWalletSyncRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeWalletSyncRequest.ProtoReflect.Descriptor instead.
+func (*ShopeeWalletSyncRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ShopeeWalletSyncRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *ShopeeWalletSyncRequest) GetShopId() uint64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *ShopeeWalletSyncRequest) GetTransactions() []*ShopeeWalletTransaction {
+	if x != nil {
+		return x.Transactions
+	}
+	return nil
+}
+
+type ShopeeWalletSyncResult struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	TransactionId string                  `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	Outcome       ShopeeWalletSyncOutcome `protobuf:"varint,2,opt,name=outcome,proto3,enum=warehouse.settlement_importer.v1.ShopeeWalletSyncOutcome" json:"outcome,omitempty"`
+	// The order it posted to — 0 for the shop, or when nothing posted (REFUSED_OTHER_SHOP: still 0).
+	OrderId uint64 `protobuf:"varint,3,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// In words, as the import's stream says a line.
+	Message       string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeWalletSyncResult) Reset() {
+	*x = ShopeeWalletSyncResult{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeWalletSyncResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeWalletSyncResult) ProtoMessage() {}
+
+func (x *ShopeeWalletSyncResult) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeWalletSyncResult.ProtoReflect.Descriptor instead.
+func (*ShopeeWalletSyncResult) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ShopeeWalletSyncResult) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *ShopeeWalletSyncResult) GetOutcome() ShopeeWalletSyncOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return ShopeeWalletSyncOutcome_SHOPEE_WALLET_SYNC_OUTCOME_UNSPECIFIED
+}
+
+func (x *ShopeeWalletSyncResult) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *ShopeeWalletSyncResult) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type ShopeeWalletSyncResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One per transaction, in the request's order.
+	Results []*ShopeeWalletSyncResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	// The call's own record — an UploadedFile of kind EXTENSION.
+	UploadedFileId uint64 `protobuf:"varint,2,opt,name=uploaded_file_id,json=uploadedFileId,proto3" json:"uploaded_file_id,omitempty"`
+	// The shop's file line as this call saw it, unix seconds — 0 = none.
+	FileLineAt    int64 `protobuf:"varint,3,opt,name=file_line_at,json=fileLineAt,proto3" json:"file_line_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeWalletSyncResponse) Reset() {
+	*x = ShopeeWalletSyncResponse{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeWalletSyncResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeWalletSyncResponse) ProtoMessage() {}
+
+func (x *ShopeeWalletSyncResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeWalletSyncResponse.ProtoReflect.Descriptor instead.
+func (*ShopeeWalletSyncResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ShopeeWalletSyncResponse) GetResults() []*ShopeeWalletSyncResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *ShopeeWalletSyncResponse) GetUploadedFileId() uint64 {
+	if x != nil {
+		return x.UploadedFileId
+	}
+	return 0
+}
+
+func (x *ShopeeWalletSyncResponse) GetFileLineAt() int64 {
+	if x != nil {
+		return x.FileLineAt
+	}
+	return 0
+}
+
+// One row on the panel's screen.
+type ShopeeWalletSyncStateRow struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	TransactionId   string                 `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	TransactionType int32                  `protobuf:"varint,2,opt,name=transaction_type,json=transactionType,proto3" json:"transaction_type,omitempty"`
+	Status          int32                  `protobuf:"varint,3,opt,name=status,proto3" json:"status,omitempty"`
+	// Needed for the refund of a failed withdrawal (money back in), which is SKIPPED. UNSPECIFIED reads as out.
+	Flow          ShopeeWalletFlow `protobuf:"varint,4,opt,name=flow,proto3,enum=warehouse.settlement_importer.v1.ShopeeWalletFlow" json:"flow,omitempty"`
+	CreatedAt     int64            `protobuf:"varint,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeWalletSyncStateRow) Reset() {
+	*x = ShopeeWalletSyncStateRow{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeWalletSyncStateRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeWalletSyncStateRow) ProtoMessage() {}
+
+func (x *ShopeeWalletSyncStateRow) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeWalletSyncStateRow.ProtoReflect.Descriptor instead.
+func (*ShopeeWalletSyncStateRow) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ShopeeWalletSyncStateRow) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *ShopeeWalletSyncStateRow) GetTransactionType() int32 {
+	if x != nil {
+		return x.TransactionType
+	}
+	return 0
+}
+
+func (x *ShopeeWalletSyncStateRow) GetStatus() int32 {
+	if x != nil {
+		return x.Status
+	}
+	return 0
+}
+
+func (x *ShopeeWalletSyncStateRow) GetFlow() ShopeeWalletFlow {
+	if x != nil {
+		return x.Flow
+	}
+	return ShopeeWalletFlow_SHOPEE_WALLET_FLOW_UNSPECIFIED
+}
+
+func (x *ShopeeWalletSyncStateRow) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+type ShopeeWalletSyncStateRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ShopId uint64                 `protobuf:"varint,2,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
+	// The rows on screen — at most 200.
+	Rows          []*ShopeeWalletSyncStateRow `protobuf:"bytes,3,rep,name=rows,proto3" json:"rows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeWalletSyncStateRequest) Reset() {
+	*x = ShopeeWalletSyncStateRequest{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeWalletSyncStateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeWalletSyncStateRequest) ProtoMessage() {}
+
+func (x *ShopeeWalletSyncStateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeWalletSyncStateRequest.ProtoReflect.Descriptor instead.
+func (*ShopeeWalletSyncStateRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ShopeeWalletSyncStateRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *ShopeeWalletSyncStateRequest) GetShopId() uint64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *ShopeeWalletSyncStateRequest) GetRows() []*ShopeeWalletSyncStateRow {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+type ShopeeWalletSyncStateItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TransactionId string                 `protobuf:"bytes,1,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	State         ShopeeWalletSyncState  `protobuf:"varint,2,opt,name=state,proto3,enum=warehouse.settlement_importer.v1.ShopeeWalletSyncState" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeWalletSyncStateItem) Reset() {
+	*x = ShopeeWalletSyncStateItem{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeWalletSyncStateItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeWalletSyncStateItem) ProtoMessage() {}
+
+func (x *ShopeeWalletSyncStateItem) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeWalletSyncStateItem.ProtoReflect.Descriptor instead.
+func (*ShopeeWalletSyncStateItem) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ShopeeWalletSyncStateItem) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *ShopeeWalletSyncStateItem) GetState() ShopeeWalletSyncState {
+	if x != nil {
+		return x.State
+	}
+	return ShopeeWalletSyncState_SHOPEE_WALLET_SYNC_STATE_UNSPECIFIED
+}
+
+type ShopeeWalletSyncStateResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One per row, in the request's order.
+	Items []*ShopeeWalletSyncStateItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// The shop's file line, unix seconds — the newest `at` among its Shopee FILE lines that posted or were already there;
+	// 0 = none.
+	FileLineAt    int64 `protobuf:"varint,2,opt,name=file_line_at,json=fileLineAt,proto3" json:"file_line_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopeeWalletSyncStateResponse) Reset() {
+	*x = ShopeeWalletSyncStateResponse{}
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopeeWalletSyncStateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopeeWalletSyncStateResponse) ProtoMessage() {}
+
+func (x *ShopeeWalletSyncStateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopeeWalletSyncStateResponse.ProtoReflect.Descriptor instead.
+func (*ShopeeWalletSyncStateResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ShopeeWalletSyncStateResponse) GetItems() []*ShopeeWalletSyncStateItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ShopeeWalletSyncStateResponse) GetFileLineAt() int64 {
+	if x != nil {
+		return x.FileLineAt
+	}
+	return 0
+}
+
 var File_warehouse_settlement_importer_v1_settlement_importer_proto protoreflect.FileDescriptor
 
 const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = "" +
@@ -2347,7 +3172,7 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"\bexisting\x18\x03 \x01(\rR\bexisting\x12\x12\n" +
 	"\x04held\x18\x04 \x01(\rR\x04held\x12\x18\n" +
 	"\askipped\x18\x05 \x01(\rR\askipped\x12$\n" +
-	"\x0eposted_to_shop\x18\x06 \x01(\rR\fpostedToShop\"\xcd\x05\n" +
+	"\x0eposted_to_shop\x18\x06 \x01(\rR\fpostedToShop\"\x95\x06\n" +
 	"\fUploadedFile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12\x17\n" +
@@ -2371,7 +3196,8 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"\vfinished_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"finishedAt\x12\x1f\n" +
 	"\vis_override\x18\x10 \x01(\bR\n" +
-	"isOverride\"\xa5\x01\n" +
+	"isOverride\x12F\n" +
+	"\x04kind\x18\x11 \x01(\x0e22.warehouse.settlement_importer.v1.UploadedFileKindR\x04kind\"\xa5\x01\n" +
 	"\x1dTiktokSettlementImportRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
 	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12/\n" +
@@ -2470,7 +3296,8 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"\x1aUploadedFileLineListFilter\x121\n" +
 	"\x10uploaded_file_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x0euploadedFileId\x12_\n" +
 	"\boutcomes\x18\x02 \x03(\x0e29.warehouse.settlement_importer.v1.UploadedFileLineOutcomeB\b\xbaH\x05\x92\x01\x02\x10\x04R\boutcomes\x12\\\n" +
-	"\areasons\x18\x03 \x03(\x0e28.warehouse.settlement_importer.v1.UploadedFileLineReasonB\b\xbaH\x05\x92\x01\x02\x10\aR\areasons\"\xf6\x01\n" +
+	"\areasons\x18\x03 \x03(\x0e28.warehouse.settlement_importer.v1.UploadedFileLineReasonB\b\xbaH\x05\x92\x01\x02\x10\n" +
+	"R\areasons\"\xf6\x01\n" +
 	"\x1eUploadedFileLineListFilterSort\x12@\n" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x12O\n" +
@@ -2488,7 +3315,53 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"\x1cUploadedFileLineListResponse\x12X\n" +
 	"\x05items\x18\x01 \x03(\v2B.warehouse.settlement_importer.v1.UploadedFileLineListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
-	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo*b\n" +
+	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xa4\x03\n" +
+	"\x17ShopeeWalletTransaction\x120\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\rtransactionId\x12)\n" +
+	"\x10transaction_type\x18\x02 \x01(\x05R\x0ftransactionType\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\x05R\x06status\x12R\n" +
+	"\x04flow\x18\x04 \x01(\x0e22.warehouse.settlement_importer.v1.ShopeeWalletFlowB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04flow\x12(\n" +
+	"\x06amount\x18\x05 \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\x06amount\x12&\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\tcreatedAt\x12\"\n" +
+	"\border_sn\x18\a \x01(\tB\a\xbaH\x04r\x02\x18@R\aorderSn\x12*\n" +
+	"\vdescription\x18\b \x01(\tB\b\xbaH\x05r\x03\x18\xa0\x1fR\vdescription\x12\x1e\n" +
+	"\x05title\x18\t \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\x05title\"\xda\x01\n" +
+	"\x17ShopeeWalletSyncRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
+	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12j\n" +
+	"\ftransactions\x18\x03 \x03(\v29.warehouse.settlement_importer.v1.ShopeeWalletTransactionB\v\xbaH\b\x92\x01\x05\b\x01\x10\xc8\x01R\ftransactions:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"\xc9\x01\n" +
+	"\x16ShopeeWalletSyncResult\x12%\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12S\n" +
+	"\aoutcome\x18\x02 \x01(\x0e29.warehouse.settlement_importer.v1.ShopeeWalletSyncOutcomeR\aoutcome\x12\x19\n" +
+	"\border_id\x18\x03 \x01(\x04R\aorderId\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"\xba\x01\n" +
+	"\x18ShopeeWalletSyncResponse\x12R\n" +
+	"\aresults\x18\x01 \x03(\v28.warehouse.settlement_importer.v1.ShopeeWalletSyncResultR\aresults\x12(\n" +
+	"\x10uploaded_file_id\x18\x02 \x01(\x04R\x0euploadedFileId\x12 \n" +
+	"\ffile_line_at\x18\x03 \x01(\x03R\n" +
+	"fileLineAt\"\x89\x02\n" +
+	"\x18ShopeeWalletSyncStateRow\x120\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\rtransactionId\x12)\n" +
+	"\x10transaction_type\x18\x02 \x01(\x05R\x0ftransactionType\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\x05R\x06status\x12P\n" +
+	"\x04flow\x18\x04 \x01(\x0e22.warehouse.settlement_importer.v1.ShopeeWalletFlowB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04flow\x12&\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\tcreatedAt\"\xd0\x01\n" +
+	"\x1cShopeeWalletSyncStateRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12 \n" +
+	"\ashop_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06shopId\x12[\n" +
+	"\x04rows\x18\x03 \x03(\v2:.warehouse.settlement_importer.v1.ShopeeWalletSyncStateRowB\v\xbaH\b\x92\x01\x05\b\x01\x10\xc8\x01R\x04rows:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05\"\x91\x01\n" +
+	"\x19ShopeeWalletSyncStateItem\x12%\n" +
+	"\x0etransaction_id\x18\x01 \x01(\tR\rtransactionId\x12M\n" +
+	"\x05state\x18\x02 \x01(\x0e27.warehouse.settlement_importer.v1.ShopeeWalletSyncStateR\x05state\"\x94\x01\n" +
+	"\x1dShopeeWalletSyncStateResponse\x12Q\n" +
+	"\x05items\x18\x01 \x03(\v2;.warehouse.settlement_importer.v1.ShopeeWalletSyncStateItemR\x05items\x12 \n" +
+	"\ffile_line_at\x18\x02 \x01(\x03R\n" +
+	"fileLineAt*b\n" +
 	"\bLogLevel\x12\x19\n" +
 	"\x15LOG_LEVEL_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eLOG_LEVEL_INFO\x10\x01\x12\x12\n" +
@@ -2499,7 +3372,11 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"\x1cUPLOADED_FILE_STATUS_RUNNING\x10\x01\x12$\n" +
 	" UPLOADED_FILE_STATUS_INTERRUPTED\x10\x02\x12\x1d\n" +
 	"\x19UPLOADED_FILE_STATUS_DONE\x10\x03\x12\x1f\n" +
-	"\x1bUPLOADED_FILE_STATUS_FAILED\x10\x04*\x99\x01\n" +
+	"\x1bUPLOADED_FILE_STATUS_FAILED\x10\x04*u\n" +
+	"\x10UploadedFileKind\x12\"\n" +
+	"\x1eUPLOADED_FILE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17UPLOADED_FILE_KIND_FILE\x10\x01\x12 \n" +
+	"\x1cUPLOADED_FILE_KIND_EXTENSION\x10\x02*\x99\x01\n" +
 	"\x18UploadedFileListDataType\x12,\n" +
 	"(UPLOADED_FILE_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x12(\n" +
 	"$UPLOADED_FILE_LIST_DATA_TYPE_GENERAL\x10\x01\x12%\n" +
@@ -2517,7 +3394,7 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"!UPLOADED_FILE_LINE_OUTCOME_POSTED\x10\x01\x12'\n" +
 	"#UPLOADED_FILE_LINE_OUTCOME_EXISTING\x10\x02\x12#\n" +
 	"\x1fUPLOADED_FILE_LINE_OUTCOME_HELD\x10\x03\x12&\n" +
-	"\"UPLOADED_FILE_LINE_OUTCOME_SKIPPED\x10\x04*\x84\x03\n" +
+	"\"UPLOADED_FILE_LINE_OUTCOME_SKIPPED\x10\x04*\x91\x04\n" +
 	"\x16UploadedFileLineReason\x12)\n" +
 	"%UPLOADED_FILE_LINE_REASON_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"UPLOADED_FILE_LINE_REASON_NO_ORDER\x10\x01\x12+\n" +
@@ -2526,7 +3403,11 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"!UPLOADED_FILE_LINE_REASON_REFUSED\x10\x04\x123\n" +
 	"/UPLOADED_FILE_LINE_REASON_REPEATS_ORDER_DETAILS\x10\x05\x12/\n" +
 	"+UPLOADED_FILE_LINE_REASON_FAILED_WITHDRAWAL\x10\x06\x12,\n" +
-	"(UPLOADED_FILE_LINE_REASON_SEVERAL_ORDERS\x10\a*\xac\x01\n" +
+	"(UPLOADED_FILE_LINE_REASON_SEVERAL_ORDERS\x10\a\x12.\n" +
+	"*UPLOADED_FILE_LINE_REASON_BEFORE_FILE_LINE\x10\b\x12(\n" +
+	"$UPLOADED_FILE_LINE_REASON_OTHER_SHOP\x10\t\x121\n" +
+	"-UPLOADED_FILE_LINE_REASON_SYNCED_BY_EXTENSION\x10\n" +
+	"*\xac\x01\n" +
 	"\x1cUploadedFileLineListDataType\x121\n" +
 	"-UPLOADED_FILE_LINE_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x12-\n" +
 	")UPLOADED_FILE_LINE_LIST_DATA_TYPE_GENERAL\x10\x01\x12*\n" +
@@ -2534,13 +3415,35 @@ const file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc = 
 	"\x17UploadedFileLineRowSort\x12+\n" +
 	"'UPLOADED_FILE_LINE_ROW_SORT_UNSPECIFIED\x10\x00\x12+\n" +
 	"'UPLOADED_FILE_LINE_ROW_SORT_OCCURRED_ON\x10\x01\x12&\n" +
-	"\"UPLOADED_FILE_LINE_ROW_SORT_CHANGE\x10\x022\x9d\x06\n" +
+	"\"UPLOADED_FILE_LINE_ROW_SORT_CHANGE\x10\x02*m\n" +
+	"\x10ShopeeWalletFlow\x12\"\n" +
+	"\x1eSHOPEE_WALLET_FLOW_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15SHOPEE_WALLET_FLOW_IN\x10\x01\x12\x1a\n" +
+	"\x16SHOPEE_WALLET_FLOW_OUT\x10\x02*\xf8\x02\n" +
+	"\x17ShopeeWalletSyncOutcome\x12*\n" +
+	"&SHOPEE_WALLET_SYNC_OUTCOME_UNSPECIFIED\x10\x00\x12%\n" +
+	"!SHOPEE_WALLET_SYNC_OUTCOME_POSTED\x10\x01\x12,\n" +
+	"(SHOPEE_WALLET_SYNC_OUTCOME_ALREADY_THERE\x10\x02\x12/\n" +
+	"+SHOPEE_WALLET_SYNC_OUTCOME_BEFORE_FILE_LINE\x10\x03\x12)\n" +
+	"%SHOPEE_WALLET_SYNC_OUTCOME_NOT_MAPPED\x10\x04\x12&\n" +
+	"\"SHOPEE_WALLET_SYNC_OUTCOME_SKIPPED\x10\x05\x121\n" +
+	"-SHOPEE_WALLET_SYNC_OUTCOME_REFUSED_OTHER_SHOP\x10\x06\x12%\n" +
+	"!SHOPEE_WALLET_SYNC_OUTCOME_FAILED\x10\a*\x8b\x02\n" +
+	"\x15ShopeeWalletSyncState\x12(\n" +
+	"$SHOPEE_WALLET_SYNC_STATE_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fSHOPEE_WALLET_SYNC_STATE_SYNCED\x10\x01\x12-\n" +
+	")SHOPEE_WALLET_SYNC_STATE_BEFORE_FILE_LINE\x10\x02\x12'\n" +
+	"#SHOPEE_WALLET_SYNC_STATE_NOT_MAPPED\x10\x03\x12$\n" +
+	" SHOPEE_WALLET_SYNC_STATE_SKIPPED\x10\x04\x12%\n" +
+	"!SHOPEE_WALLET_SYNC_STATE_SYNCABLE\x10\x052\xc9\b\n" +
 	"\x19SettlementImporterService\x12\x9d\x01\n" +
 	"\x16TiktokSettlementImport\x12?.warehouse.settlement_importer.v1.TiktokSettlementImportRequest\x1a@.warehouse.settlement_importer.v1.TiktokSettlementImportResponse0\x01\x12\x9d\x01\n" +
 	"\x16ShopeeSettlementImport\x12?.warehouse.settlement_importer.v1.ShopeeSettlementImportRequest\x1a@.warehouse.settlement_importer.v1.ShopeeSettlementImportResponse0\x01\x12\x8e\x01\n" +
 	"\x10UploadedFileList\x129.warehouse.settlement_importer.v1.UploadedFileListRequest\x1a:.warehouse.settlement_importer.v1.UploadedFileListResponse\"\x03\x90\x02\x01\x12\x91\x01\n" +
 	"\x11UploadedFileByIds\x12:.warehouse.settlement_importer.v1.UploadedFileByIdsRequest\x1a;.warehouse.settlement_importer.v1.UploadedFileByIdsResponse\"\x03\x90\x02\x01\x12\x9a\x01\n" +
-	"\x14UploadedFileLineList\x12=.warehouse.settlement_importer.v1.UploadedFileLineListRequest\x1a>.warehouse.settlement_importer.v1.UploadedFileLineListResponse\"\x03\x90\x02\x01BfZdgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement_importer/v1;settlement_importerv1b\x06proto3"
+	"\x14UploadedFileLineList\x12=.warehouse.settlement_importer.v1.UploadedFileLineListRequest\x1a>.warehouse.settlement_importer.v1.UploadedFileLineListResponse\"\x03\x90\x02\x01\x12\x89\x01\n" +
+	"\x10ShopeeWalletSync\x129.warehouse.settlement_importer.v1.ShopeeWalletSyncRequest\x1a:.warehouse.settlement_importer.v1.ShopeeWalletSyncResponse\x12\x9d\x01\n" +
+	"\x15ShopeeWalletSyncState\x12>.warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest\x1a?.warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse\"\x03\x90\x02\x01BfZdgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement_importer/v1;settlement_importerv1b\x06proto3"
 
 var (
 	file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescOnce sync.Once
@@ -2554,120 +3457,145 @@ func file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescGZIP
 	return file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDescData
 }
 
-var file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_warehouse_settlement_importer_v1_settlement_importer_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
+var file_warehouse_settlement_importer_v1_settlement_importer_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_warehouse_settlement_importer_v1_settlement_importer_proto_goTypes = []any{
 	(LogLevel)(0),                            // 0: warehouse.settlement_importer.v1.LogLevel
 	(UploadedFileStatus)(0),                  // 1: warehouse.settlement_importer.v1.UploadedFileStatus
-	(UploadedFileListDataType)(0),            // 2: warehouse.settlement_importer.v1.UploadedFileListDataType
-	(UploadedFileRowSort)(0),                 // 3: warehouse.settlement_importer.v1.UploadedFileRowSort
-	(UploadedFileByIdsDataType)(0),           // 4: warehouse.settlement_importer.v1.UploadedFileByIdsDataType
-	(UploadedFileLineOutcome)(0),             // 5: warehouse.settlement_importer.v1.UploadedFileLineOutcome
-	(UploadedFileLineReason)(0),              // 6: warehouse.settlement_importer.v1.UploadedFileLineReason
-	(UploadedFileLineListDataType)(0),        // 7: warehouse.settlement_importer.v1.UploadedFileLineListDataType
-	(UploadedFileLineRowSort)(0),             // 8: warehouse.settlement_importer.v1.UploadedFileLineRowSort
-	(*UploadedFileTally)(nil),                // 9: warehouse.settlement_importer.v1.UploadedFileTally
-	(*UploadedFile)(nil),                     // 10: warehouse.settlement_importer.v1.UploadedFile
-	(*TiktokSettlementImportRequest)(nil),    // 11: warehouse.settlement_importer.v1.TiktokSettlementImportRequest
-	(*TiktokSettlementImportResponse)(nil),   // 12: warehouse.settlement_importer.v1.TiktokSettlementImportResponse
-	(*ShopeeSettlementImportRequest)(nil),    // 13: warehouse.settlement_importer.v1.ShopeeSettlementImportRequest
-	(*ShopeeSettlementImportResponse)(nil),   // 14: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse
-	(*UploadedFileListRequest)(nil),          // 15: warehouse.settlement_importer.v1.UploadedFileListRequest
-	(*UploadedFileListFilter)(nil),           // 16: warehouse.settlement_importer.v1.UploadedFileListFilter
-	(*UploadedFileListFilterSort)(nil),       // 17: warehouse.settlement_importer.v1.UploadedFileListFilterSort
-	(*UploadedFileRowMapItem)(nil),           // 18: warehouse.settlement_importer.v1.UploadedFileRowMapItem
-	(*UploadedFileListResponseItem)(nil),     // 19: warehouse.settlement_importer.v1.UploadedFileListResponseItem
-	(*UploadedFileListResponse)(nil),         // 20: warehouse.settlement_importer.v1.UploadedFileListResponse
-	(*UploadedFileByIdsRequest)(nil),         // 21: warehouse.settlement_importer.v1.UploadedFileByIdsRequest
-	(*UploadedFileByIdsFilter)(nil),          // 22: warehouse.settlement_importer.v1.UploadedFileByIdsFilter
-	(*UploadedFileByIdsResponseItem)(nil),    // 23: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem
-	(*UploadedFileByIdsResponseList)(nil),    // 24: warehouse.settlement_importer.v1.UploadedFileByIdsResponseList
-	(*UploadedFileByIdsResponse)(nil),        // 25: warehouse.settlement_importer.v1.UploadedFileByIdsResponse
-	(*UploadedFileLine)(nil),                 // 26: warehouse.settlement_importer.v1.UploadedFileLine
-	(*UploadedFileLineListRequest)(nil),      // 27: warehouse.settlement_importer.v1.UploadedFileLineListRequest
-	(*UploadedFileLineListFilter)(nil),       // 28: warehouse.settlement_importer.v1.UploadedFileLineListFilter
-	(*UploadedFileLineListFilterSort)(nil),   // 29: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort
-	(*UploadedFileLineRowMapItem)(nil),       // 30: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem
-	(*UploadedFileLineListResponseItem)(nil), // 31: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem
-	(*UploadedFileLineListResponse)(nil),     // 32: warehouse.settlement_importer.v1.UploadedFileLineListResponse
-	nil,                                      // 33: warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry
-	nil,                                      // 34: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry
-	nil,                                      // 35: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry
-	(v1.Marketplace)(0),                      // 36: warehouse.marketplace.v1.Marketplace
-	(*timestamppb.Timestamp)(nil),            // 37: google.protobuf.Timestamp
-	(*v11.CommonPagination)(nil),             // 38: warehouse.common.v1.CommonPagination
-	(v11.CommonSortType)(0),                  // 39: warehouse.common.v1.CommonSortType
-	(v11.GeneralSort)(0),                     // 40: warehouse.common.v1.GeneralSort
-	(*v11.GeneralMapItem)(nil),               // 41: warehouse.common.v1.GeneralMapItem
-	(*v11.PageInfo)(nil),                     // 42: warehouse.common.v1.PageInfo
-	(v12.SettlementType)(0),                  // 43: warehouse.settlement.v1.SettlementType
+	(UploadedFileKind)(0),                    // 2: warehouse.settlement_importer.v1.UploadedFileKind
+	(UploadedFileListDataType)(0),            // 3: warehouse.settlement_importer.v1.UploadedFileListDataType
+	(UploadedFileRowSort)(0),                 // 4: warehouse.settlement_importer.v1.UploadedFileRowSort
+	(UploadedFileByIdsDataType)(0),           // 5: warehouse.settlement_importer.v1.UploadedFileByIdsDataType
+	(UploadedFileLineOutcome)(0),             // 6: warehouse.settlement_importer.v1.UploadedFileLineOutcome
+	(UploadedFileLineReason)(0),              // 7: warehouse.settlement_importer.v1.UploadedFileLineReason
+	(UploadedFileLineListDataType)(0),        // 8: warehouse.settlement_importer.v1.UploadedFileLineListDataType
+	(UploadedFileLineRowSort)(0),             // 9: warehouse.settlement_importer.v1.UploadedFileLineRowSort
+	(ShopeeWalletFlow)(0),                    // 10: warehouse.settlement_importer.v1.ShopeeWalletFlow
+	(ShopeeWalletSyncOutcome)(0),             // 11: warehouse.settlement_importer.v1.ShopeeWalletSyncOutcome
+	(ShopeeWalletSyncState)(0),               // 12: warehouse.settlement_importer.v1.ShopeeWalletSyncState
+	(*UploadedFileTally)(nil),                // 13: warehouse.settlement_importer.v1.UploadedFileTally
+	(*UploadedFile)(nil),                     // 14: warehouse.settlement_importer.v1.UploadedFile
+	(*TiktokSettlementImportRequest)(nil),    // 15: warehouse.settlement_importer.v1.TiktokSettlementImportRequest
+	(*TiktokSettlementImportResponse)(nil),   // 16: warehouse.settlement_importer.v1.TiktokSettlementImportResponse
+	(*ShopeeSettlementImportRequest)(nil),    // 17: warehouse.settlement_importer.v1.ShopeeSettlementImportRequest
+	(*ShopeeSettlementImportResponse)(nil),   // 18: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse
+	(*UploadedFileListRequest)(nil),          // 19: warehouse.settlement_importer.v1.UploadedFileListRequest
+	(*UploadedFileListFilter)(nil),           // 20: warehouse.settlement_importer.v1.UploadedFileListFilter
+	(*UploadedFileListFilterSort)(nil),       // 21: warehouse.settlement_importer.v1.UploadedFileListFilterSort
+	(*UploadedFileRowMapItem)(nil),           // 22: warehouse.settlement_importer.v1.UploadedFileRowMapItem
+	(*UploadedFileListResponseItem)(nil),     // 23: warehouse.settlement_importer.v1.UploadedFileListResponseItem
+	(*UploadedFileListResponse)(nil),         // 24: warehouse.settlement_importer.v1.UploadedFileListResponse
+	(*UploadedFileByIdsRequest)(nil),         // 25: warehouse.settlement_importer.v1.UploadedFileByIdsRequest
+	(*UploadedFileByIdsFilter)(nil),          // 26: warehouse.settlement_importer.v1.UploadedFileByIdsFilter
+	(*UploadedFileByIdsResponseItem)(nil),    // 27: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem
+	(*UploadedFileByIdsResponseList)(nil),    // 28: warehouse.settlement_importer.v1.UploadedFileByIdsResponseList
+	(*UploadedFileByIdsResponse)(nil),        // 29: warehouse.settlement_importer.v1.UploadedFileByIdsResponse
+	(*UploadedFileLine)(nil),                 // 30: warehouse.settlement_importer.v1.UploadedFileLine
+	(*UploadedFileLineListRequest)(nil),      // 31: warehouse.settlement_importer.v1.UploadedFileLineListRequest
+	(*UploadedFileLineListFilter)(nil),       // 32: warehouse.settlement_importer.v1.UploadedFileLineListFilter
+	(*UploadedFileLineListFilterSort)(nil),   // 33: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort
+	(*UploadedFileLineRowMapItem)(nil),       // 34: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem
+	(*UploadedFileLineListResponseItem)(nil), // 35: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem
+	(*UploadedFileLineListResponse)(nil),     // 36: warehouse.settlement_importer.v1.UploadedFileLineListResponse
+	(*ShopeeWalletTransaction)(nil),          // 37: warehouse.settlement_importer.v1.ShopeeWalletTransaction
+	(*ShopeeWalletSyncRequest)(nil),          // 38: warehouse.settlement_importer.v1.ShopeeWalletSyncRequest
+	(*ShopeeWalletSyncResult)(nil),           // 39: warehouse.settlement_importer.v1.ShopeeWalletSyncResult
+	(*ShopeeWalletSyncResponse)(nil),         // 40: warehouse.settlement_importer.v1.ShopeeWalletSyncResponse
+	(*ShopeeWalletSyncStateRow)(nil),         // 41: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRow
+	(*ShopeeWalletSyncStateRequest)(nil),     // 42: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest
+	(*ShopeeWalletSyncStateItem)(nil),        // 43: warehouse.settlement_importer.v1.ShopeeWalletSyncStateItem
+	(*ShopeeWalletSyncStateResponse)(nil),    // 44: warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse
+	nil,                                      // 45: warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry
+	nil,                                      // 46: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry
+	nil,                                      // 47: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry
+	(v1.Marketplace)(0),                      // 48: warehouse.marketplace.v1.Marketplace
+	(*timestamppb.Timestamp)(nil),            // 49: google.protobuf.Timestamp
+	(*v11.CommonPagination)(nil),             // 50: warehouse.common.v1.CommonPagination
+	(v11.CommonSortType)(0),                  // 51: warehouse.common.v1.CommonSortType
+	(v11.GeneralSort)(0),                     // 52: warehouse.common.v1.GeneralSort
+	(*v11.GeneralMapItem)(nil),               // 53: warehouse.common.v1.GeneralMapItem
+	(*v11.PageInfo)(nil),                     // 54: warehouse.common.v1.PageInfo
+	(v12.SettlementType)(0),                  // 55: warehouse.settlement.v1.SettlementType
 }
 var file_warehouse_settlement_importer_v1_settlement_importer_proto_depIdxs = []int32{
-	36, // 0: warehouse.settlement_importer.v1.UploadedFile.platform:type_name -> warehouse.marketplace.v1.Marketplace
+	48, // 0: warehouse.settlement_importer.v1.UploadedFile.platform:type_name -> warehouse.marketplace.v1.Marketplace
 	1,  // 1: warehouse.settlement_importer.v1.UploadedFile.status:type_name -> warehouse.settlement_importer.v1.UploadedFileStatus
-	9,  // 2: warehouse.settlement_importer.v1.UploadedFile.tally:type_name -> warehouse.settlement_importer.v1.UploadedFileTally
-	37, // 3: warehouse.settlement_importer.v1.UploadedFile.created_at:type_name -> google.protobuf.Timestamp
-	37, // 4: warehouse.settlement_importer.v1.UploadedFile.updated_at:type_name -> google.protobuf.Timestamp
-	37, // 5: warehouse.settlement_importer.v1.UploadedFile.finished_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: warehouse.settlement_importer.v1.TiktokSettlementImportResponse.level:type_name -> warehouse.settlement_importer.v1.LogLevel
-	10, // 7: warehouse.settlement_importer.v1.TiktokSettlementImportResponse.file:type_name -> warehouse.settlement_importer.v1.UploadedFile
-	0,  // 8: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse.level:type_name -> warehouse.settlement_importer.v1.LogLevel
-	10, // 9: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse.file:type_name -> warehouse.settlement_importer.v1.UploadedFile
-	16, // 10: warehouse.settlement_importer.v1.UploadedFileListRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileListFilter
-	17, // 11: warehouse.settlement_importer.v1.UploadedFileListRequest.sort:type_name -> warehouse.settlement_importer.v1.UploadedFileListFilterSort
-	2,  // 12: warehouse.settlement_importer.v1.UploadedFileListRequest.data_request:type_name -> warehouse.settlement_importer.v1.UploadedFileListDataType
-	38, // 13: warehouse.settlement_importer.v1.UploadedFileListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	36, // 14: warehouse.settlement_importer.v1.UploadedFileListFilter.platform:type_name -> warehouse.marketplace.v1.Marketplace
-	1,  // 15: warehouse.settlement_importer.v1.UploadedFileListFilter.statuses:type_name -> warehouse.settlement_importer.v1.UploadedFileStatus
-	39, // 16: warehouse.settlement_importer.v1.UploadedFileListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	40, // 17: warehouse.settlement_importer.v1.UploadedFileListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
-	3,  // 18: warehouse.settlement_importer.v1.UploadedFileListFilterSort.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowSort
-	33, // 19: warehouse.settlement_importer.v1.UploadedFileRowMapItem.map_data:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry
-	41, // 20: warehouse.settlement_importer.v1.UploadedFileListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	18, // 21: warehouse.settlement_importer.v1.UploadedFileListResponseItem.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem
-	19, // 22: warehouse.settlement_importer.v1.UploadedFileListResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileListResponseItem
-	42, // 23: warehouse.settlement_importer.v1.UploadedFileListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	22, // 24: warehouse.settlement_importer.v1.UploadedFileByIdsRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsFilter
-	4,  // 25: warehouse.settlement_importer.v1.UploadedFileByIdsRequest.data_request:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsDataType
-	41, // 26: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	18, // 27: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem
-	23, // 28: warehouse.settlement_importer.v1.UploadedFileByIdsResponseList.items:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem
-	34, // 29: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry
-	43, // 30: warehouse.settlement_importer.v1.UploadedFileLine.settlement_type:type_name -> warehouse.settlement.v1.SettlementType
-	5,  // 31: warehouse.settlement_importer.v1.UploadedFileLine.outcome:type_name -> warehouse.settlement_importer.v1.UploadedFileLineOutcome
-	6,  // 32: warehouse.settlement_importer.v1.UploadedFileLine.reason:type_name -> warehouse.settlement_importer.v1.UploadedFileLineReason
-	28, // 33: warehouse.settlement_importer.v1.UploadedFileLineListRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListFilter
-	29, // 34: warehouse.settlement_importer.v1.UploadedFileLineListRequest.sort:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListFilterSort
-	7,  // 35: warehouse.settlement_importer.v1.UploadedFileLineListRequest.data_request:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListDataType
-	38, // 36: warehouse.settlement_importer.v1.UploadedFileLineListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	5,  // 37: warehouse.settlement_importer.v1.UploadedFileLineListFilter.outcomes:type_name -> warehouse.settlement_importer.v1.UploadedFileLineOutcome
-	6,  // 38: warehouse.settlement_importer.v1.UploadedFileLineListFilter.reasons:type_name -> warehouse.settlement_importer.v1.UploadedFileLineReason
-	39, // 39: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	40, // 40: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
-	8,  // 41: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.line:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowSort
-	35, // 42: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.map_data:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry
-	41, // 43: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	30, // 44: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem.line:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowMapItem
-	31, // 45: warehouse.settlement_importer.v1.UploadedFileLineListResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListResponseItem
-	42, // 46: warehouse.settlement_importer.v1.UploadedFileLineListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	10, // 47: warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFile
-	24, // 48: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponseList
-	26, // 49: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFileLine
-	11, // 50: warehouse.settlement_importer.v1.SettlementImporterService.TiktokSettlementImport:input_type -> warehouse.settlement_importer.v1.TiktokSettlementImportRequest
-	13, // 51: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeSettlementImport:input_type -> warehouse.settlement_importer.v1.ShopeeSettlementImportRequest
-	15, // 52: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileList:input_type -> warehouse.settlement_importer.v1.UploadedFileListRequest
-	21, // 53: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileByIds:input_type -> warehouse.settlement_importer.v1.UploadedFileByIdsRequest
-	27, // 54: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileLineList:input_type -> warehouse.settlement_importer.v1.UploadedFileLineListRequest
-	12, // 55: warehouse.settlement_importer.v1.SettlementImporterService.TiktokSettlementImport:output_type -> warehouse.settlement_importer.v1.TiktokSettlementImportResponse
-	14, // 56: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeSettlementImport:output_type -> warehouse.settlement_importer.v1.ShopeeSettlementImportResponse
-	20, // 57: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileList:output_type -> warehouse.settlement_importer.v1.UploadedFileListResponse
-	25, // 58: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileByIds:output_type -> warehouse.settlement_importer.v1.UploadedFileByIdsResponse
-	32, // 59: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileLineList:output_type -> warehouse.settlement_importer.v1.UploadedFileLineListResponse
-	55, // [55:60] is the sub-list for method output_type
-	50, // [50:55] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	13, // 2: warehouse.settlement_importer.v1.UploadedFile.tally:type_name -> warehouse.settlement_importer.v1.UploadedFileTally
+	49, // 3: warehouse.settlement_importer.v1.UploadedFile.created_at:type_name -> google.protobuf.Timestamp
+	49, // 4: warehouse.settlement_importer.v1.UploadedFile.updated_at:type_name -> google.protobuf.Timestamp
+	49, // 5: warehouse.settlement_importer.v1.UploadedFile.finished_at:type_name -> google.protobuf.Timestamp
+	2,  // 6: warehouse.settlement_importer.v1.UploadedFile.kind:type_name -> warehouse.settlement_importer.v1.UploadedFileKind
+	0,  // 7: warehouse.settlement_importer.v1.TiktokSettlementImportResponse.level:type_name -> warehouse.settlement_importer.v1.LogLevel
+	14, // 8: warehouse.settlement_importer.v1.TiktokSettlementImportResponse.file:type_name -> warehouse.settlement_importer.v1.UploadedFile
+	0,  // 9: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse.level:type_name -> warehouse.settlement_importer.v1.LogLevel
+	14, // 10: warehouse.settlement_importer.v1.ShopeeSettlementImportResponse.file:type_name -> warehouse.settlement_importer.v1.UploadedFile
+	20, // 11: warehouse.settlement_importer.v1.UploadedFileListRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileListFilter
+	21, // 12: warehouse.settlement_importer.v1.UploadedFileListRequest.sort:type_name -> warehouse.settlement_importer.v1.UploadedFileListFilterSort
+	3,  // 13: warehouse.settlement_importer.v1.UploadedFileListRequest.data_request:type_name -> warehouse.settlement_importer.v1.UploadedFileListDataType
+	50, // 14: warehouse.settlement_importer.v1.UploadedFileListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	48, // 15: warehouse.settlement_importer.v1.UploadedFileListFilter.platform:type_name -> warehouse.marketplace.v1.Marketplace
+	1,  // 16: warehouse.settlement_importer.v1.UploadedFileListFilter.statuses:type_name -> warehouse.settlement_importer.v1.UploadedFileStatus
+	51, // 17: warehouse.settlement_importer.v1.UploadedFileListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	52, // 18: warehouse.settlement_importer.v1.UploadedFileListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	4,  // 19: warehouse.settlement_importer.v1.UploadedFileListFilterSort.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowSort
+	45, // 20: warehouse.settlement_importer.v1.UploadedFileRowMapItem.map_data:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry
+	53, // 21: warehouse.settlement_importer.v1.UploadedFileListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	22, // 22: warehouse.settlement_importer.v1.UploadedFileListResponseItem.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem
+	23, // 23: warehouse.settlement_importer.v1.UploadedFileListResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileListResponseItem
+	54, // 24: warehouse.settlement_importer.v1.UploadedFileListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	26, // 25: warehouse.settlement_importer.v1.UploadedFileByIdsRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsFilter
+	5,  // 26: warehouse.settlement_importer.v1.UploadedFileByIdsRequest.data_request:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsDataType
+	53, // 27: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	22, // 28: warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem.file:type_name -> warehouse.settlement_importer.v1.UploadedFileRowMapItem
+	27, // 29: warehouse.settlement_importer.v1.UploadedFileByIdsResponseList.items:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponseItem
+	46, // 30: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry
+	55, // 31: warehouse.settlement_importer.v1.UploadedFileLine.settlement_type:type_name -> warehouse.settlement.v1.SettlementType
+	6,  // 32: warehouse.settlement_importer.v1.UploadedFileLine.outcome:type_name -> warehouse.settlement_importer.v1.UploadedFileLineOutcome
+	7,  // 33: warehouse.settlement_importer.v1.UploadedFileLine.reason:type_name -> warehouse.settlement_importer.v1.UploadedFileLineReason
+	32, // 34: warehouse.settlement_importer.v1.UploadedFileLineListRequest.filter:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListFilter
+	33, // 35: warehouse.settlement_importer.v1.UploadedFileLineListRequest.sort:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListFilterSort
+	8,  // 36: warehouse.settlement_importer.v1.UploadedFileLineListRequest.data_request:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListDataType
+	50, // 37: warehouse.settlement_importer.v1.UploadedFileLineListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	6,  // 38: warehouse.settlement_importer.v1.UploadedFileLineListFilter.outcomes:type_name -> warehouse.settlement_importer.v1.UploadedFileLineOutcome
+	7,  // 39: warehouse.settlement_importer.v1.UploadedFileLineListFilter.reasons:type_name -> warehouse.settlement_importer.v1.UploadedFileLineReason
+	51, // 40: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	52, // 41: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	9,  // 42: warehouse.settlement_importer.v1.UploadedFileLineListFilterSort.line:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowSort
+	47, // 43: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.map_data:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry
+	53, // 44: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	34, // 45: warehouse.settlement_importer.v1.UploadedFileLineListResponseItem.line:type_name -> warehouse.settlement_importer.v1.UploadedFileLineRowMapItem
+	35, // 46: warehouse.settlement_importer.v1.UploadedFileLineListResponse.items:type_name -> warehouse.settlement_importer.v1.UploadedFileLineListResponseItem
+	54, // 47: warehouse.settlement_importer.v1.UploadedFileLineListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	10, // 48: warehouse.settlement_importer.v1.ShopeeWalletTransaction.flow:type_name -> warehouse.settlement_importer.v1.ShopeeWalletFlow
+	37, // 49: warehouse.settlement_importer.v1.ShopeeWalletSyncRequest.transactions:type_name -> warehouse.settlement_importer.v1.ShopeeWalletTransaction
+	11, // 50: warehouse.settlement_importer.v1.ShopeeWalletSyncResult.outcome:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncOutcome
+	39, // 51: warehouse.settlement_importer.v1.ShopeeWalletSyncResponse.results:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncResult
+	10, // 52: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRow.flow:type_name -> warehouse.settlement_importer.v1.ShopeeWalletFlow
+	41, // 53: warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest.rows:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateRow
+	12, // 54: warehouse.settlement_importer.v1.ShopeeWalletSyncStateItem.state:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncState
+	43, // 55: warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse.items:type_name -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateItem
+	14, // 56: warehouse.settlement_importer.v1.UploadedFileRowMapItem.MapDataEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFile
+	28, // 57: warehouse.settlement_importer.v1.UploadedFileByIdsResponse.ItemsEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFileByIdsResponseList
+	30, // 58: warehouse.settlement_importer.v1.UploadedFileLineRowMapItem.MapDataEntry.value:type_name -> warehouse.settlement_importer.v1.UploadedFileLine
+	15, // 59: warehouse.settlement_importer.v1.SettlementImporterService.TiktokSettlementImport:input_type -> warehouse.settlement_importer.v1.TiktokSettlementImportRequest
+	17, // 60: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeSettlementImport:input_type -> warehouse.settlement_importer.v1.ShopeeSettlementImportRequest
+	19, // 61: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileList:input_type -> warehouse.settlement_importer.v1.UploadedFileListRequest
+	25, // 62: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileByIds:input_type -> warehouse.settlement_importer.v1.UploadedFileByIdsRequest
+	31, // 63: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileLineList:input_type -> warehouse.settlement_importer.v1.UploadedFileLineListRequest
+	38, // 64: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSync:input_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncRequest
+	42, // 65: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSyncState:input_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateRequest
+	16, // 66: warehouse.settlement_importer.v1.SettlementImporterService.TiktokSettlementImport:output_type -> warehouse.settlement_importer.v1.TiktokSettlementImportResponse
+	18, // 67: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeSettlementImport:output_type -> warehouse.settlement_importer.v1.ShopeeSettlementImportResponse
+	24, // 68: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileList:output_type -> warehouse.settlement_importer.v1.UploadedFileListResponse
+	29, // 69: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileByIds:output_type -> warehouse.settlement_importer.v1.UploadedFileByIdsResponse
+	36, // 70: warehouse.settlement_importer.v1.SettlementImporterService.UploadedFileLineList:output_type -> warehouse.settlement_importer.v1.UploadedFileLineListResponse
+	40, // 71: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSync:output_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncResponse
+	44, // 72: warehouse.settlement_importer.v1.SettlementImporterService.ShopeeWalletSyncState:output_type -> warehouse.settlement_importer.v1.ShopeeWalletSyncStateResponse
+	66, // [66:73] is the sub-list for method output_type
+	59, // [59:66] is the sub-list for method input_type
+	59, // [59:59] is the sub-list for extension type_name
+	59, // [59:59] is the sub-list for extension extendee
+	0,  // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_settlement_importer_v1_settlement_importer_proto_init() }
@@ -2700,8 +3628,8 @@ func file_warehouse_settlement_importer_v1_settlement_importer_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc), len(file_warehouse_settlement_importer_v1_settlement_importer_proto_rawDesc)),
-			NumEnums:      9,
-			NumMessages:   27,
+			NumEnums:      13,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

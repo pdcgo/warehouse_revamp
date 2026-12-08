@@ -65,8 +65,8 @@ func (s *Service) SettlementPost(
 	}
 
 	// ⚠ LEFT UNSET for a shop-addressed row: there is no per-order account to return, and an empty
-	// OrderSettlement would read as an account whose every figure is 0. The row's own running position
-	// is on `entry.balance` either way.
+	// OrderSettlement would read as an account whose every figure is 0. The row's own running positions
+	// are on the entry either way — `order_balance` (unset on a shop row) and `shop_balance`.
 	if result.State != nil {
 		res.Settlement = settlementToProto(result.State)
 	}
@@ -141,7 +141,8 @@ type PostResult struct {
 
 	// THE ACCOUNT this row moved, and exactly one of them is set — the grain decides which
 	// (#an-entry-names-an-order-or-a-shop). A caller that only ever posts against orders can keep
-	// reading `State` and will never see a nil it did not ask for.
+	// reading `State` and will never see a nil it did not ask for. (An order row moves its shop's balance too —
+	// the-log-keeps-an-order-balance-and-a-shop-balance — read on the row's `ShopBalance`.)
 	State     *settlement_service_models.OrderSettlement
 	ShopState *settlement_service_models.ShopSettlement
 
@@ -187,6 +188,68 @@ func derefOrder(id *uint64) uint64 {
 	}
 
 	return *id
+}
+
+// lockShopAccount locks the shop's `shop_settlements` row FOR UPDATE, opening it first when the shop has none — the shop
+// balance's serialisation point (the-log-keeps-an-order-balance-and-a-shop-balance): every row computes its
+// `shop_balance` from the account's previous value, so two posts on one shop must queue here or one step is lost.
+//
+// LOCK FIRST, insert only on a miss: the common post meets an existing account and spends one statement. A miss then
+// inserts-if-absent and locks — lock-then-read cannot protect a row that is not there yet, and DO NOTHING rather than
+// an existence check, because the check and the insert would be the same race one level up.
+//
+// ⚠ ONE LOCK ORDER EVERYWHERE, so two writers never deadlock: a row naming an order takes its shop's account AFTER the
+// order's `order_settlements` row; a shop move takes its shops' accounts in shop-id order, also after the order's.
+func lockShopAccount(tx *gorm.DB, shopID, teamID uint64) (settlement_service_models.ShopSettlement, error) {
+	var accounts []settlement_service_models.ShopSettlement
+
+	err := tx.
+		Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("shop_id = ?", shopID).
+		Limit(1).
+		Find(&accounts).
+		Error
+	if err != nil {
+		return settlement_service_models.ShopSettlement{}, err
+	}
+
+	if len(accounts) == 1 {
+		return accounts[0], nil
+	}
+
+	opening := settlement_service_models.ShopSettlement{
+		ShopID: shopID,
+		TeamID: teamID,
+	}
+
+	err = tx.
+		Clauses(clause.OnConflict{DoNothing: true}).
+		Create(&opening).
+		Error
+	if err != nil {
+		return settlement_service_models.ShopSettlement{}, err
+	}
+
+	var account settlement_service_models.ShopSettlement
+
+	err = tx.
+		Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("shop_id = ?", shopID).
+		Take(&account).
+		Error
+
+	return account, err
+}
+
+// shopBalanceAfter is a row's `shop_balance`: the shop's previous value plus the row's change — except the ESTIMATE
+// (`initial_total` and its cancel), which carries the previous value unchanged
+// (the-log-keeps-an-order-balance-and-a-shop-balance). A sum of exact doubles, no rounding of its own.
+func shopBalanceAfter(prev float64, settlementType string, change float64) float64 {
+	if isInitialType(settlementType) {
+		return prev
+	}
+
+	return prev + change
 }
 
 // PostEntry is the in-process write path. See PostInput.
@@ -299,9 +362,6 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 			orderState settlement_service_models.OrderSettlement
 			shopState  settlement_service_models.ShopSettlement
 
-			// The position this row builds on, whichever account it came from.
-			prevBalance float64
-
 			// A post naming another shop than the order account's — refused, but only AFTER the idempotency lookup
 			// below: a retry of a row the ledger already holds under that shop (an order event redelivered after the
 			// order's shop was fixed and the account moved, MoveOrderShop) is answered with its own row, as every
@@ -382,30 +442,13 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 					wrongShop = false
 				}
 			}
-
-			prevBalance = orderState.LastBalance
 		} else {
 			// THE SHOP GRAIN. `shop_settlements` exists to be locked exactly as `order_settlements` is
 			// — without a row to take FOR UPDATE, two concurrent shop-addressed posts read the same
 			// previous balance and the second silently overwrites the first's position.
-			opening := settlement_service_models.ShopSettlement{
-				ShopID: in.ShopID,
-				TeamID: in.TeamID,
-			}
+			var err error
 
-			err := tx.
-				Clauses(clause.OnConflict{DoNothing: true}).
-				Create(&opening).
-				Error
-			if err != nil {
-				return dbError(err)
-			}
-
-			err = tx.
-				Clauses(clause.Locking{Strength: "UPDATE"}).
-				Where("shop_id = ?", in.ShopID).
-				Take(&shopState).
-				Error
+			shopState, err = lockShopAccount(tx, in.ShopID, in.TeamID)
 			if err != nil {
 				return dbError(err)
 			}
@@ -422,8 +465,6 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 
 				return errWrongTeam
 			}
-
-			prevBalance = shopState.LastBalance
 		}
 
 		// IDEMPOTENCY. `.Find` rather than `.First` — a miss here is the NORMAL case, and First would
@@ -562,6 +603,18 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 			}
 		}
 
+		// THE SHOP'S ACCOUNT, for a row naming an order — the shop balance moves on every row
+		// (the-log-keeps-an-order-balance-and-a-shop-balance). Taken AFTER the order's row (one lock order everywhere),
+		// once every refusal above has passed, and held only for the write below: the shop's row is the hot one, every
+		// order of the shop and its statement import queue on it. The shop is the account's — a late event was
+		// re-addressed to it above, and any other shop was refused. A shop row locked its account above.
+		if in.OrderID != 0 {
+			shopState, err = lockShopAccount(tx, in.ShopID, in.TeamID)
+			if err != nil {
+				return dbError(err)
+			}
+		}
+
 		entry := settlement_service_models.SettlementLog{
 			ShopID:         in.ShopID,
 			TeamID:         in.TeamID,
@@ -571,18 +624,22 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 			SourceType:     sourceText,
 			SettlementType: typeText,
 			Change:         in.Change,
-			// A sum of exact doubles — no rounding of its own; it equals Σ the log within the tolerance.
-			Balance:    prevBalance + in.Change,
-			UniqueID:   in.UniqueID,
-			OccurredOn: occurred,
+			// Sums of exact doubles — no rounding of their own; each equals its Σ of the log within the tolerance.
+			ShopBalance: shopBalanceAfter(shopState.LastBalance, typeText, in.Change),
+			UniqueID:    in.UniqueID,
+			OccurredOn:  occurred,
 			// `posted_on` is left to the column's DEFAULT CURRENT_DATE and read back by the insert, so
 			// the day the event announces is the day the database stored — one calendar, the session's.
 			Note: in.Note,
 		}
 
+		// The ORDER's running position — a shop row has none (NULL).
 		if in.OrderID != 0 {
 			order := in.OrderID
 			entry.OrderID = &order
+
+			orderBalance := orderState.LastBalance + in.Change
+			entry.OrderBalance = &orderBalance
 		}
 
 		if in.ReversesID != 0 {
@@ -603,16 +660,17 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 			return dbError(err)
 		}
 
-		// THE PROJECTION, into whichever account this row belongs to. Both are the same formula over
-		// the rows of that account:
+		// THE PROJECTIONS — the order's account for an order row, and the shop's account for every row that moves the
+		// shop balance. Each is the same formula over the rows of its account:
 		//
-		//	last_balance  =  SUM(change) over every row
-		//	initial_total = −SUM(change) over the two initial types   (order accounts only)
+		//	order  last_balance  =  SUM(change) over the order's rows
+		//	order  initial_total = −SUM(change) over the two initial types
+		//	shop   last_balance  =  SUM(change) over the shop's rows but the two initial types (the estimate)
 		//
 		// The second line is why a cancel needs no special case. Its `change` is the exact opposite of
 		// the sale's, so the running sum returns to zero on its own.
 		if in.OrderID != 0 {
-			orderState.LastBalance = entry.Balance
+			orderState.LastBalance = *entry.OrderBalance
 
 			if isInitialType(typeText) {
 				orderState.InitialTotal -= in.Change
@@ -627,10 +685,15 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 					"updated_at":    gorm.Expr("NOW()"),
 				}).
 				Error
-		} else {
-			// ⚠ The shop account has no `initial_total`: a sale belongs to an order, and the type
-			// guard above already refuses an initial row with no order.
-			shopState.LastBalance = entry.Balance
+			if err != nil {
+				return dbError(err)
+			}
+		}
+
+		// ⚠ The ESTIMATE leaves the shop's account as it was — its row carried the value unchanged, so there is nothing
+		// to write. (A shop row is never an estimate: the type guard above refuses an initial row with no order.)
+		if !isInitialType(typeText) {
+			shopState.LastBalance = entry.ShopBalance
 
 			err = tx.
 				Model(&settlement_service_models.ShopSettlement{}).
@@ -640,10 +703,9 @@ func (s *Service) postEntry(ctx context.Context, in PostInput, opts postOptions)
 					"updated_at":   gorm.Expr("NOW()"),
 				}).
 				Error
-		}
-
-		if err != nil {
-			return dbError(err)
+			if err != nil {
+				return dbError(err)
+			}
 		}
 
 		out = PostResult{Entry: entry, Created: true}

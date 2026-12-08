@@ -96,8 +96,8 @@ func TestSettlementPost_ShopAddressedOpensItsOwnAccount(t *testing.T) {
 		t.Errorf("shop last_balance = %v, want -20.000", result.ShopState.LastBalance)
 	}
 
-	if result.Entry.Balance != -20_000 {
-		t.Errorf("entry balance = %v, want -20.000 — the shop's chain starts here", result.Entry.Balance)
+	if result.Entry.ShopBalance != -20_000 {
+		t.Errorf("entry balance = %v, want -20.000 — the shop's chain starts here", result.Entry.ShopBalance)
 	}
 
 	// The row it locks must actually be on disk, or the next writer has nothing to serialise on.
@@ -113,11 +113,13 @@ func TestSettlementPost_ShopAddressedOpensItsOwnAccount(t *testing.T) {
 	}
 }
 
-// ⚠ THE TWO CHAINS ARE SEPARATE, and this is the test that pins it.
+// ⚠ THE ESTIMATE STAYS OUT OF THE SHOP BALANCE (the-log-keeps-an-order-balance-and-a-shop-balance), and the
+// order's own balance stays out of the shop row.
 //
-// Both grains carry the same `shop_id` and both fold into the same daily report — so it is tempting to
-// read `shop_settlements.last_balance` as "the shop's position". It is not: it holds the shop's DIRECT
-// movements only, and the order rows are a different chain entirely.
+// Both grains carry the same `shop_id` and both fold into the same daily report — but
+// `shop_settlements.last_balance` is the flow of money in the shop, which leaves the estimate out: the order's
+// −120.000 sale is a frozen expectation, not money that moved. (An order's non-estimate rows DO move it —
+// TestShopBalance_* in post_entry_balances_test.go.) Nor does a shop row move the order's account.
 func TestSettlementPost_TheTwoChainsDoNotMix(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := settlement_v1.NewService(db, nil, nil, primaryIs(shopPrimaryCS), nil, nil, nil)
@@ -132,10 +134,14 @@ func TestSettlementPost_TheTwoChainsDoNotMix(t *testing.T) {
 		t.Fatalf("shop row: %v", err)
 	}
 
-	// The shop chain opened at 0 and knows nothing of the order's −120.000.
+	// The shop balance opened at 0 and leaves out the order's −120.000 estimate.
 	if shopResult.ShopState.LastBalance != -20_000 {
-		t.Errorf("shop last_balance = %v, want -20.000 — the order's balance must not leak in",
+		t.Errorf("shop last_balance = %v, want -20.000 — the order's estimate must not leak in",
 			shopResult.ShopState.LastBalance)
+	}
+
+	if shopResult.Entry.OrderBalance != nil {
+		t.Errorf("the shop row's order_balance = %v, want NULL — a shop row moves no order", *shopResult.Entry.OrderBalance)
 	}
 
 	// And the order's account is untouched by the shop row.

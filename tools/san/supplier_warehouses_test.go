@@ -42,12 +42,38 @@ func u64(v uint64) string {
 	return strconv.FormatUint(v, 10)
 }
 
+// warehouseBackfillDB opens the test transaction of the warehouse backfill's test holding the supplier figures' locks
+// FIRST, in the order every transaction takes them — `process_event_lock` FOR SHARE, then the restock report in SHARE ROW
+// EXCLUSIVE, the backfill's day re-folds' table lock (backlog #293, as supplier_v1's restockRefoldDB for #237). `go test
+// ./...` runs every package's tests at once on one database, each one transaction held to its end: this test folds live
+// accepts (holding `figures_live_since` to its end) and then re-folds their days, whose LOCK TABLE waits on another
+// package's fold holding the report's ROW EXCLUSIVE while that fold waits on `figures_live_since` — 40P01 on both sides
+// (app_development's restock acceptance push). Taken first, holding nothing yet, the test only ever waits; and the lock
+// row before the table, so a replay test holding the lock row (supplier_v1's replayDB) never waits on this one's table.
+func warehouseBackfillDB(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	db := san_testdb.DB(t)
+
+	for _, stmt := range []string{
+		`SELECT key FROM supplier_service_metadata WHERE key = 'process_event_lock' FOR SHARE`,
+		`LOCK TABLE supplier_product_daily_reports IN SHARE ROW EXCLUSIVE MODE`,
+	} {
+		err := db.Exec(stmt).Error
+		if err != nil {
+			t.Fatalf("lock first — %s: %v", stmt, err)
+		}
+	}
+
+	return db
+}
+
 // `supplier backfill-warehouses`: restock figures folded before the reports carried the warehouse (collapsed under
 // warehouse 0, as supplier_service 00006 left them) are re-folded into the warehouse each restock was received at, read
 // from inventory's own accepts; every supplier's totals are printed equal BEFORE and AFTER; --dry-run writes nothing;
 // a second run finds nothing to do.
 func TestBackfillSupplierWarehouses_RefilesAndKeepsEveryTotal(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := warehouseBackfillDB(t)
 	san := &San{db: db, suppliers: NewSupplierFigures(db, NewReleaseInventory(db)), target: "test"}
 	ctx := context.Background()
 

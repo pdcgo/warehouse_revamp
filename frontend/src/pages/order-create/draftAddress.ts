@@ -5,8 +5,11 @@ import type { OrderDraft } from "../../gen/warehouse/selling/v1/order_draft_pb";
 // A draft's address as the form OPENS with it (the-cs-edits-the-whole-address-before-create). A draft keeps names only
 // (an-address-is-plain-names) and the picker works by code, so the four region levels come from the draft's
 // `regionMatch` — the one region-list place its names match (*Pre-filled when certain*) — and open EMPTY when there is
-// none, for the person to pick while reading the draft's own text (DraftAddressText). The postcode and the street line
-// are the draft's, as read. Every part stays editable: this is only where the form starts.
+// none, for the person to pick while reading the draft's own text (DraftAddressText). A draft with NO DESA (a Shopee
+// address has none) gets a match that stops at the kecamatan (*A draft with no desa pre-fills its three certain levels*):
+// three levels picked, the desa empty — its dropdown open on that kecamatan's desa for the person to pick — and no kode
+// pos of the place's, so the draft's own postcode stands. The postcode and the street line are the draft's, as read.
+// Every part stays editable: this is only where the form starts.
 export function addressOf(draft: Pick<OrderDraft, "address" | "regionMatch">): AddressValue {
   const a = draft.address;
   const m = draft.regionMatch;

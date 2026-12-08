@@ -54,11 +54,12 @@ async function loaded(canvasElement: HTMLElement) {
 async function rowActions(canvas: ReturnType<typeof within>, username: string): Promise<string[]> {
   const menu = await openRowSheet(within(canvas.getByTestId(`user-row-${username}`)).getByTestId(`row-actions-${username}`), `user-row-menu-${username}`);
   const items = within(menu).getAllByRole("menuitem");
-  await waitFor(() => expect(items[0]).toBeVisible());
+  await waitFor(() => expect(items[0]).toBeVisible(), { timeout: 5000 });
 
   const ids = items.map((i) => i.getAttribute("data-testid") ?? "");
   await userEvent.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryAllByRole("menuitem")).toHaveLength(0));
+  // The menu's close animation can outlast waitFor's 1 s default under a full run's Storybook load (the tester, 2026-12-07).
+  await waitFor(() => expect(screen.queryAllByRole("menuitem")).toHaveLength(0), { timeout: 5000 });
 
   return ids;
 }

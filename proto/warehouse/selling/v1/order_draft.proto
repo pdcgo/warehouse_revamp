@@ -162,15 +162,25 @@ message OrderDraft {
 
   // THE ADDRESS PICKER'S PRE-FILL (the-cs-edits-the-whole-address-before-create, *Pre-filled when certain*): when the
   // draft's four region names match EXACTLY ONE region_service place (RegionMatch), that place — codes, the region
-  // list's own names, its kode pos; `address_line` empty. Unset when they match none or several, or a level is empty:
-  // the form's dropdowns then open empty and the person picks, reading `address` as text. OrderDraftDetail only, worked
-  // out on every read and never stored — the draft keeps names (an-address-is-plain-names).
+  // list's own names, its kode pos; `address_line` empty. A draft with NO DESA (a Shopee address has none) is asked on
+  // its other three, and the one kecamatan they name comes back with `desa_code`, `desa_name` and `kode_pos` empty — the
+  // form opens with three levels picked and the desa to pick (*A draft with no desa pre-fills its three certain
+  // levels*). Unset when they match none or several, or the provinsi, kabupaten or kecamatan is empty: the form's
+  // dropdowns then open empty and the person picks, reading `address` as text. OrderDraftDetail only, worked out on
+  // every read and never stored — the draft keeps names (an-address-is-plain-names).
   OrderAddress region_match = 24;
 
   // THE LAST PUSH WAS AN OVERRIDE — `author_user_id` is Root or the System Administrator and pushed it inside a team they hold no role in (an-override-is-stamped-in-every-service);
   // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
   // From `order_drafts.is_override`, which follows the push.
   bool is_override = 25;
+
+  // THE RESI — the courier's tracking number, as the app read it off the marketplace or a person corrected it
+  // (`order_drafts.receipt_code`, selling 00061; the draft carries the resi after all, owner A, 2026-12-08 —
+  // its-parts-talk-through-connectrpc-service-worker). "" = none. The order form opened from the draft starts with it in
+  // its Resi field, still editable, and placing sends what the field holds as OrderCreateRequest.receipt_code. No
+  // uniqueness check at the draft.
+  string receipt_code = 26;
 }
 
 message OrderDraftListRequest {
@@ -368,6 +378,11 @@ message OrderDraftUpdateRequest {
   // The courier, as a person picked it — a shipment channel's id. Set = edited and marked touched, so the app's next push
   // leaves it alone; 0 clears it.
   optional uint64 shipment_channel_id = 15;
+
+  // The resi, as a person read it or corrected it — the order's own rule (OrderCreateRequest.receipt_code): up to 64
+  // characters, trimmed by the handler. Set = edited and marked touched, so the app's next push leaves it alone; "" (or
+  // spaces alone) clears it. Unset = the draft keeps its resi.
+  optional string receipt_code = 16 [(buf.validate.field).string.max_len = 64];
 }
 
 message OrderDraftUpdateResponse {
@@ -504,6 +519,13 @@ message OrderDraftPushRequest {
   // maps onto it (the-app-converts-the-courier-to-a-channel-id). 0 = the app could not map it; the draft keeps none and
   // the person picks one in the order form. Not looked up: a wrong mapping is the app's defect, corrected on the draft.
   uint64 shipment_channel_id = 16;
+
+  // THE RESI the app read off the marketplace — the parcel's tracking number (the draft carries the resi after all,
+  // 2026-12-08). The order's own rule (OrderCreateRequest.receipt_code): up to 64 characters, trimmed by the handler.
+  // ⚠ PRESENCE, unlike the fields above: UNSET leaves the draft's resi as it is — a new draft starts with none — so an
+  // app that read no resi this time never wipes one it sent before; SET writes it ("" clears), under the push's
+  // untouched-only rule like every field here — a resi a person edited (OrderDraftUpdate) is left alone.
+  optional string receipt_code = 17 [(buf.validate.field).string.max_len = 64];
 }
 
 message OrderDraftPushResponse {
@@ -569,6 +591,9 @@ message OrderDraftRefItem {
   // Whose draft it is — the caller can open only their own (OrderDraftDetail narrows to the author).
   uint64 author_user_id = 3;
   int64 created_at_unix = 4;
+  // The draft's resi (OrderDraft.receipt_code); "" = none — so a caller holding a fresher tracking number can tell the
+  // draft is behind without reading each draft whole.
+  string receipt_code = 5;
 }
 
 message OrderDraftRefMapItem {

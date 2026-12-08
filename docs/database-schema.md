@@ -607,6 +607,7 @@ erDiagram
         double      platform_total "what the buyer paid on the platform, as pushed or typed (a double since 00041, kept as typed) (00022; marketplace_total until 00026). 0 allowed on a draft — Promote copies it, and refuses a 0"
         timestamptz platform_created_at        "when the buyer ordered on the storefront, as pushed or corrected (00020). NULL allowed on a draft — Promote refuses it"
         timestamptz platform_shipment_deadline "the marketplace's ship-by time (00020). Optional everywhere"
+        text        receipt_code   "the resi - the courier's tracking number as the app read it or a person corrected it (00061), trimmed, up to 64 - '' = none. Push writes it only when sent; its own touched mark. The order form opened from the draft starts with it. Not unique, not indexed"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -1088,6 +1089,15 @@ erDiagram
     the 00037 key puts `shop_id` between the team and the ref, so with no shop the read walked every draft. Not unique;
     00037's index stays for the form's per-shop ask
     ([audit](../audits/services/selling_service/performances/OrderDraftByExternalRefs.md)).
+  - **`receipt_code`** (`00061`, `TEXT NOT NULL DEFAULT ''`) — the draft's RESI, the courier's tracking number as the app
+    read it off the marketplace or a person corrected it
+    ([the 2026-12-08 line of its-parts-talk-through-connectrpc-service-worker](technical/frontend/san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)
+    — the draft carries the resi after all). Trimmed, up to 64 characters — the order's own rule
+    (`OrderCreateRequest.receipt_code`, `orders.receipt`) — kept in the service, no `CHECK`. `OrderDraftPush` writes it
+    only when the request SETS it (unset keeps it — unlike the draft's other fields), under the untouched-only rule;
+    `OrderDraftUpdate` writes it and marks `receipt_code` touched. The order form opened from the draft starts with it in
+    its Resi field, and placing sends what that field holds. Not unique and no index: nothing reads drafts by their resi,
+    and placing keeps whatever the order form checks. Rows from before it read `''`.
 - **`team_return_configurations`** (00016) — where a selling team's returned parcels are received
   ([the-return-warehouse-lives-in-team-return-configurations](business/order/context_decision.md#the-return-warehouse-lives-in-team-return-configurations)).
   One row per team; **no row = not set**, the state order create will refuse once its check is on
@@ -3093,7 +3103,7 @@ platform never itemises. So the balance **never reaches zero, and that is correc
 
 **Every rupiah here is `double precision` since `00010`** (2026-11-06,
 [every-ledger-moves-to-double-rounded-when-frozen](business/order/context_decision.md#every-ledger-moves-to-double-rounded-when-frozen)) —
-the log's `change`/`balance`, both accounts, both daily reports' sixteen figures and both state reports' `close_balance`;
+the log's `change` and its two running balances (`order_balance`, `shop_balance` — `00014`), both accounts, both daily reports' sixteen figures and both state reports' `close_balance`;
 never `numeric`. `SettlementPost` stores `change` **exact** as it posts ([the-backend-never-rounds-money](business/order/context_decision.md#the-backend-never-rounds-money), 2026-11-06 — it rounded to
 whole rupiah before), so every column below is a sum of exact doubles and the reports equal the log within the tolerance.
 Comparisons in code go through `san_money.Equal` / `IsZero`, never `==`; an unrecorded sale is `abs(initial_total) <
@@ -3112,7 +3122,8 @@ erDiagram
     text source_type "importer, manual or order"
     text settlement_type "one of thirteen"
     double change "signed. POSITIVE IS MONEY TOWARD US. Exact as posted, never rounded (00010)"
-    double balance "running, after this row"
+    double order_balance "the ORDER's running position after this row - the gap in the profit. NULL on a shop row (00014, was balance)"
+    double shop_balance "the SHOP's running total after this row over every row of the shop but the estimate - initial_total and its cancel carry it unchanged (00014)"
     text unique_id "caller-generated. UNIQUE across the whole log"
     date occurred_on "the Jakarta day the money belongs to"
     date posted_on "the Jakarta day we learned it — CURRENT_DATE on a session pinned to Asia/Jakarta (00009)"
@@ -3133,9 +3144,9 @@ erDiagram
   }
 
   shop_settlements {
-    bigint shop_id PK "the row a shop-addressed writer LOCKS"
+    bigint shop_id PK "the row EVERY writer of the shop LOCKS - after the order's row (00014)"
     bigint team_id
-    double last_balance "the shop DIRECT movements only — not its whole position"
+    double last_balance "the shop balance now - every row of the shop but the estimate (00014); not its position"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -3171,11 +3182,20 @@ account keyed by order.
 
 ⚠ **BOTH ACCOUNTS EXIST TO BE LOCKED**, not merely read. Each is a read-modify-write on a running
 balance, so without a row to take `FOR UPDATE` two concurrent posts read the same previous value and
-the second erases the first. Proven absent for both grains in `post_entry_race_test.go`.
+the second erases the first. Proven absent for both grains in `post_entry_race_test.go`. Since `00014` **every** row
+moves its shop's balance, so every post locks the shop's row — an order row AFTER its order's row, an order's shop move
+both shops' rows in shop-id order: one lock order everywhere, so two writers never deadlock.
 
-⛔ **`shop_settlements.last_balance` IS NOT THE SHOP'S POSITION.** It sums the shop's DIRECT rows only.
-The order-addressed rows carry the same `shop_id` and fold into the same daily report, so
-`shop_settlement_daily_reports.close_balance` is a different and larger number. Two figures, one word.
+⛔ **`shop_settlements.last_balance` IS NOT THE SHOP'S POSITION.** Since `00014`
+([the-log-keeps-an-order-balance-and-a-shop-balance](business/settlement/context_decision.md#the-log-keeps-an-order-balance-and-a-shop-balance))
+it is the **shop balance** — Σ `change` over every row of the shop, order rows and shop entries alike, **leaving out the
+estimate** (`initial_total`, `initial_total_cancel`): the flow of money in the shop. The report's
+`shop_settlement_daily_reports.close_balance` (*Position to date*) folds the estimate too, so it is a different number.
+Each row keeps both running figures: `order_balance` (the order's, NULL on a shop row) and `shop_balance` (the shop's).
+
+`00014` renamed `balance` to `order_balance` (NULL on a shop row), added `shop_balance` and recomputed it for every
+existing row (running per shop, by id), and set every shop's account to its last row's value — a shop with only order
+rows got an account too.
 
 ### The sign convention, and the one place it flips
 
@@ -3188,8 +3208,9 @@ The order-addressed rows carry the same `shop_id` and fold into the same daily r
 Both state figures are recomputable from the log alone, which is what makes the ledger auditable:
 
 ```
-last_balance  =  SUM(change) over every row
-initial_total = −SUM(change) over { initial_total, initial_total_cancel }
+order  last_balance  =  SUM(change) over the order's rows
+order  initial_total = −SUM(change) over { initial_total, initial_total_cancel }
+shop   last_balance  =  SUM(change) over the shop's rows but { initial_total, initial_total_cancel }
 ```
 
 The second line is why a **cancel needs no special case**: its `change` is the exact opposite of the
@@ -3378,7 +3399,8 @@ erDiagram
     bigint team_id "the scope — opaque, no FK"
     bigint shop_id "the shop picked — opaque selling_service id"
     text platform "shopee or tiktok — the shop's marketplace picks it"
-    text document_id "document_service's stored bytes — opaque, no FK"
+    text kind "file or extension — an extension sync stores no document - 00006"
+    text document_id "document_service's stored bytes — opaque, no FK. Empty for an extension sync"
     text content_sha256 "the stored file's name. NOT unique — the same file twice is two rows"
     date period_from "the statement's own range, NULL until read"
     date period_to
@@ -3401,17 +3423,18 @@ erDiagram
     bigserial id PK
     bigint uploaded_file_id FK "uploaded_files"
     int line_no "the order read — the stream's step"
-    text sheet "Rincian Transaksi, Order details or Withdrawal records"
-    text unique_id "the ledger key — platform, sheet and the reader's hash"
+    text sheet "Rincian Transaksi, Order details, Withdrawal records - or Saldo Saya for a synced wallet transaction"
+    text unique_id "the ledger key — platform, sheet and the reader's hash, or shopee:wallet:<transaction_id>"
     text order_ref "as the file wrote it"
     text platform_type
     text description
     text settlement_type "settlement's text — empty when unmapped"
     double change "the reader's figure as a double (00004), never rounded - a real fraction is held, stored 0"
     date occurred_on
+    timestamptz occurred_at "the moment itself - the two sources' date line compares it - 00006, older lines carry 23:59:59 WIB of their day"
     bigint order_id "0 means the shop"
     text outcome "posted, existing, held or skipped"
-    text reason "no_order, unmapped_type, fractional_amount, refused, repeats_order_details, failed_withdrawal, several_orders"
+    text reason "no_order, unmapped_type, fractional_amount, refused, repeats_order_details, failed_withdrawal, several_orders, before_file_line, other_shop, synced_by_extension"
     text detail "a refusal's message, a fraction as written, a withdrawal's status"
     bigint settlement_log_id "the ledger row it posted or found — 0 when held or skipped"
     text found_order_ids "several_orders - the live orders the ref found, comma-joined ascending, else empty - 00003"
@@ -3427,6 +3450,8 @@ erDiagram
 | **no FK across services** | `team_id`, `shop_id`, `order_id`, `document_id`, `settlement_log_id` are other services' ids, kept as given |
 | **`found_order_ids` is a record, not a key** (`00003`) | a ref on two or more live orders posts to the shop and names them ([two-live-orders-on-a-ref-post-to-the-shop](business/settlement/settlement_importer_decision.md#two-live-orders-on-a-ref-post-to-the-shop)). TEXT, comma-joined ascending, `''` otherwise — selling's ids, never joined or filtered on; the file page filters by `reason` |
 | **no override stamp yet** | the import RPCs are server STREAMS, whose ctx carries no scope or role, so [an-override-is-stamped-in-every-service](business/user/context_decision.md#an-override-is-stamped-in-every-service) has nothing to read here. The rows it posts are stamped by `SettlementPost` (`settlement_logs.is_override`) |
+| **an extension sync is kept like an upload** (`00006`) | each `ShopeeWalletSync` call is an `uploaded_files` row of `kind = 'extension'` — no stored document, so `document_id` and `content_sha256` are `''` (the empty value the file page already reads as "no original"); its lines carry `sheet = 'Saldo Saya'` and the key `shopee:wallet:<transaction_id>` ([the-extension-syncs-shopee-wallet-transactions](business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions)). `kind` is CHECKed to `file` / `extension`, default `file` |
+| **the two sources' date line** (`00006`) | `occurred_at` is a line's moment. The shop's FILE line = the newest `occurred_at` of its Shopee `file` lines that posted or were already there — a synced transaction at or before it is refused; the SYNC line = the earliest of its `extension` lines that posted or were already there — a Shopee file row at or after it is skipped (`synced_by_extension`). A line written before `00006` was backfilled to 23:59:59 WIB of its `occurred_on`, the latest it can have been, so a file line is never drawn earlier than the truth |
 
 | index | answers |
 | --- | --- |
@@ -3435,6 +3460,9 @@ erDiagram
 | `uploaded_files_team_shop_created_idx` (team_id, shop_id, created_at DESC, id DESC) | the same, one shop's |
 | `uploaded_file_lines_file_outcome_idx` (uploaded_file_id, outcome, line_no) | one file's page — its lines by outcome, in the file's order |
 | `uploaded_file_lines_settlement_log_idx` (settlement_log_id, id) **WHERE settlement_log_id <> 0** | the statement a ledger row came from (`00005`) — `StatementLinesBySettlementLogIds`, asked in-process by settlement's Shop Entries, one page of ids at a time |
+| `uploaded_file_lines_file_at_idx` (uploaded_file_id, occurred_at) **WHERE outcome IN ('posted', 'existing') AND occurred_at IS NOT NULL** (`00006`) | the date line's two reads — one probe per upload of the shop (a LATERAL `ORDER BY occurred_at LIMIT 1`); measured 31–36 → 5.6–9.1 ms (file line) and 11.0 → 6.0 ms (sync line), no cost on a line's insert ([audit](../audits/services/settlement_importer_service/performances/ShopeeWalletSync.md)) |
+| `uploaded_file_lines_wallet_key_idx` (unique_id) **WHERE sheet = 'Saldo Saya'** (`00006`) | `ShopeeWalletSyncState`'s "synced already" — the rows on screen by key, among synced lines only; 61.5 → 1.1–2.4 ms for 200 keys |
+| `uploaded_file_lines_shop_ref_idx` (uploaded_file_id) INCLUDE (order_ref, settlement_log_id) **WHERE outcome = 'posted' AND reason IN ('no_order', 'several_orders')** (`00007`) | Entri Toko's search over a line's order ref ([shop-entries-search-the-reference](technical/frontend/settlement_report_decision.md#shop-entries-search-the-reference)) — `SettlementLogIdsByOrderRef`, only the lines that posted their row to the shop for their ref (~9%); 640–700 → 52–71 ms for a ref at a year of a big team's lines; the import and the sync (lines are written once, never updated) within noise |
 
 ---
 

@@ -145,7 +145,9 @@ describe("the page clients (window.shopeeOrderServiceClient)", () => {
   it("one global per served service, named from its descriptor, with its RPCs by proto name — nothing flat", () => {
     const clients = createServiceClients({ win: new FakeWindow(), services: SERVED_SERVICES });
 
-    expect(Object.keys(clients)).toEqual(["shopeeOrderServiceClient"]);
+    expect(Object.keys(clients)).toEqual(["shopeeOrderServiceClient", "shopeeSettlementServiceClient"]);
+    // ShopeeSettlementService (#276) got its own global by itself — the served list is the one place it was added.
+    expect(Object.keys(clients.shopeeSettlementServiceClient!)).toEqual(["ExtractSettlementList"]);
     expect(Object.keys(clients.shopeeOrderServiceClient!)).toEqual(["OrderInfo", "ExtractOrderList", "ShopUsername"]);
     expect(typeof clients.shopeeOrderServiceClient!.OrderInfo).toBe("function");
   });
@@ -406,5 +408,42 @@ describe("the page clients end to end — the page client, the bridge and the se
     // No Seller Centre tab is open here (`find` finds none): Seller Centre's home was opened for the read.
     expect(tabs.opened).toEqual(["https://seller.shopee.co.id/"]);
     expect(lines.filter((l) => l[0] === "groupCollapsed")).toHaveLength(1);
+  });
+
+  it("shopeeSettlementServiceClient.ExtractSettlementList({ flow }) — by itself — answers the wallet as JSON, int64 times strings", async () => {
+    const win = new FakeWindow();
+    // The wallet reader's answer (shopee/settlementReader.ts): signed in, one made-up money-out transaction and more.
+    const tabs = tabsReading({
+      signedIn: true,
+      given: true,
+      nextCursor: "cur-wallet-2",
+      hasMore: true,
+      transactions: [
+        { transaction_id: "7700000000000004000", transaction_type: 4000, money_flow: 3, amount: -45_000, create_time: 1_795_100_000, comment: "" },
+        { transaction_id: "7700000000000000101", transaction_type: 101, money_flow: 2, amount: 90_000, create_time: 1_795_000_000, order_sn: "261201SWXW0301" },
+      ],
+    });
+    startBridge({ win, transport: createRouterTransport(servedRoutes(tabs)), services: SERVED_SERVICES });
+    const { lines, log } = recordingLog();
+    const client = createServiceClients({ win, services: SERVED_SERVICES, log }).shopeeSettlementServiceClient!;
+
+    const answer = await client.ExtractSettlementList!({ flow: "SETTLEMENT_FLOW_OUT" });
+
+    expect(answer).toEqual({
+      settlements: [
+        { transactionId: "7700000000000004000", transactionType: 4000, label: "Penarikan", flow: "SETTLEMENT_FLOW_OUT", amount: 45000, createdAt: "1795100000" },
+      ],
+      nextCursor: "cur-wallet-2",
+    });
+    expect(win.sent(CALL_SOURCE)).toMatchObject([
+      { service: "san_warehouse_extension.shopee.v1.ShopeeSettlementService", method: "ExtractSettlementList", request: { flow: "SETTLEMENT_FLOW_OUT" } },
+    ]);
+    expect(tabs.opened).toEqual(["https://seller.shopee.co.id/"]);
+
+    // Called bare it sends {} — this month, both ways.
+    const bare = (await client.ExtractSettlementList!()) as { settlements: unknown[] };
+    expect(bare.settlements).toHaveLength(2);
+    expect(win.sent(CALL_SOURCE)).toMatchObject([{ request: { flow: "SETTLEMENT_FLOW_OUT" } }, { method: "ExtractSettlementList", request: {} }]);
+    expect(lines.filter((l) => l[0] === "groupCollapsed")).toHaveLength(2);
   });
 });

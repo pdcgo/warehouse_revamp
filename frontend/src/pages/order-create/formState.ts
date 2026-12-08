@@ -596,6 +596,10 @@ function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
   const deadline =
     draft.platformShipmentDeadlineUnix > 0n ? unixToDateTimeInput(draft.platformShipmentDeadlineUnix) : "";
   const address = addressOf(draft);
+  // THE RESI the draft carries (the draft carries the resi after all, 2026-12-08 — the app read it off the marketplace):
+  // the Resi field starts with it, still editable. A resi already in the field before the draft arrived — typed, or read
+  // off a label — is work, and wins: the draft's never replaces it.
+  const receiptCode = state.receiptCode.trim() !== "" ? state.receiptCode : draft.receiptCode;
   // NO LINE IS SEEDED: a draft stores no mapping (a-draft-stores-no-mapping) — its scraped lines are the text above the
   // products, and the person picks ours.
   const lines: LineDraft[] = [];
@@ -611,6 +615,7 @@ function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
     orderDate,
     deadline,
     buyerUsername: draft.buyerUsername,
+    receiptCode,
     warehouseId: draft.warehouseId > 0n ? draft.warehouseId : state.warehouseId,
     lines,
     // ⚠ The signature is the DRAFT's, not the form's: what was attached or typed before the draft arrived is work.
@@ -626,7 +631,7 @@ function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
       platformTotal,
       lines,
       bundles: 0,
-      receiptCode: "",
+      receiptCode: draft.receiptCode,
       orderDate,
       deadline,
       buyerUsername: draft.buyerUsername,

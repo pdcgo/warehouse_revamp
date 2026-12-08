@@ -164,6 +164,9 @@ export async function readShopeeOrderPage(run: ShopeeOrderPageRun): Promise<Shop
             item_model: { name: at(at(item, "item_model"), "name") },
           }))
         : [],
+      // Shopee's status WORDS ("Sudah Kirim"), the list card's `status_info.status` — the numeric `status` beside them
+      // is not read.
+      status_info_v2: { status: at(at(data, "status_info_v2"), "status") },
     },
     packages,
   };

@@ -2402,7 +2402,13 @@
     },
     "openStore": "Buka toko di {{marketplace}}",
     "openStoreAny": "Buka toko",
-    "rowMenuTitle": "Toko {{name}}"
+    "rowMenuTitle": "Toko {{name}}",
+    "select": {
+      "unavailable": "Toko tidak tersedia",
+      "noneOnMarketplace": "Tidak ada toko {{marketplace}}",
+      "placeholder": "Pilih toko",
+      "noneFound": "Toko tidak ditemukan"
+    }
   },
   "racks": {
     "title": "Rak",
@@ -4040,6 +4046,7 @@
     "title": "Entri Toko",
     "subtitle": "Uang yang dipindahkan marketplace untuk toko itu sendiri, bukan untuk pesanan — penarikan, biaya tingkat toko, dan baris laporan yang tidak cocok dengan pesanan mana pun.",
     "selectTeam": "Pilih tim untuk melihat entri tokonya.",
+    "searchPlaceholder": "Cari referensi, no. pesanan atau deskripsi",
     "allShops": "Semua toko",
     "allKinds": "Semua jenis",
     "kindLabel": "Jenis",
@@ -4052,13 +4059,17 @@
       "received": "Diterima",
       "receivedLine": "Pembayaran, biaya dan penyesuaian — tanpa penarikan",
       "withdrawn": "Ditarik",
-      "withdrawnLine": "Dipindahkan dari dompet marketplace ke bank"
+      "withdrawnLine": "Dipindahkan dari dompet marketplace ke bank",
+      "balance": "Saldo",
+      "balanceLine": "Hari ini, semua toko — tidak dipersempit oleh jenis, periode atau pencarian",
+      "balanceLineShop": "Hari ini, toko ini — tidak dipersempit oleh jenis, periode atau pencarian"
     },
     "col": {
       "date": "Tanggal",
       "shop": "Toko",
       "kind": "Jenis",
       "amount": "Jumlah",
+      "balance": "Saldo",
       "reference": "Referensi",
       "statement": "Dari"
     },
@@ -4082,7 +4093,14 @@
     "reversed": "Entri #{{id}} dibalikkan",
     "reverseFailed": "Entri tidak dapat dibalikkan",
     "reversedBadge": "Dibalikkan",
-    "reversalOf": "Membalikkan #{{id}}"
+    "reversalOf": "Membalikkan #{{id}}",
+    "balanceAfter": "Saldo {{amount}}",
+    "add": {
+      "previewIn": "Ini akan menambah {{amount}} ke toko.",
+      "previewOut": "Ini akan mengurangi {{amount}} dari toko.",
+      "posted": "Entri dicatat di {{shop}}",
+      "refused": "Entri tidak tercatat"
+    }
   },
   "orderSettlement": {
     "tab": "Settlement",
@@ -4186,6 +4204,7 @@
     },
     "source": {
       "importer": "Impor",
+      "extension": "Ekstensi",
       "manual": "Manual",
       "order": "Order"
     },
@@ -4468,6 +4487,9 @@
     "importFile": "Impor File",
     "empty": "Belum ada laporan yang diimpor.",
     "interruptedHint": "Server berhenti di tengah file. Unggah file yang sama lagi untuk menyelesaikannya — baris yang sudah tercatat tetap ada.",
+    "kind": {
+      "extension": "Sinkron ekstensi"
+    },
     "filter": {
       "allShops": "Semua toko",
       "clearShop": "Hapus filter toko",
@@ -4566,7 +4588,10 @@
       "refused": "Ditolak oleh penyelesaian",
       "repeatsOrderDetails": "Mengulang baris pesanan",
       "failedWithdrawal": "Penarikan yang tidak berhasil",
-      "severalOrders": "Ada di beberapa pesanan aktif — tidak ada yang dikreditkan"
+      "severalOrders": "Ada di beberapa pesanan aktif — tidak ada yang dikreditkan",
+      "beforeFileLine": "Sudah lewat impor file — hanya file yang membawanya",
+      "otherShop": "Pesanannya milik toko lain — ditolak, tidak dicatat",
+      "syncedByExtension": "Sejak transaksi pertama yang disinkron — dibawa ekstensi"
     },
     "result": {
       "postedToOrder": "Tercatat ke pesanannya",

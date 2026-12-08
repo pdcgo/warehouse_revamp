@@ -10,6 +10,11 @@ import type { ShopeeOrderLine, ShopeeOrderRead } from "./types";
 // goes as the proto's "not seen" — "" for a text, 0 for a number or a date, no address at all when no part of one
 // was read. Re-sending the same order number updates the draft (`created = false`), and once a person edited the
 // draft's lines a re-send no longer rewrites them — the server's rule, not this file's.
+//
+// THE RESI (its-parts-talk-through-connectrpc-service-worker, *The draft carries the resi after all*, owner A): Send as
+// Draft and Update Draft — the same push — carry the parcel's tracking number OrderInfo read as `receipt_code`: the
+// first package with a number (`tracking`, in Shopee's order), trimmed. None — not shipped yet, or `get_package` did
+// not answer — leaves the field OUT, never "": the proto's presence rule then keeps the draft's resi as it is.
 
 export type DraftPush = MessageInitShape<typeof OrderDraftPushRequestSchema>;
 
@@ -52,7 +57,22 @@ function addressOf(read: ShopeeOrderRead): DraftPush["address"] {
 
 const unix = (seconds: number | undefined) => BigInt(Math.max(0, Math.floor(seconds ?? 0)));
 
+/** The resi the draft carries: the first package whose number is not blank, trimmed — none → undefined. */
+export function resiOf(read: ShopeeOrderRead): string | undefined {
+  for (const parcel of read.tracking ?? []) {
+    const number = parcel.number?.trim() ?? "";
+
+    if (number !== "") {
+      return number;
+    }
+  }
+
+  return undefined;
+}
+
 export function draftPushOf(read: ShopeeOrderRead, target: DraftTarget): DraftPush {
+  const receiptCode = resiOf(read);
+
   return {
     teamId: target.teamId,
     source: EXTENSION_SOURCE,
@@ -73,5 +93,7 @@ export function draftPushOf(read: ShopeeOrderRead, target: DraftTarget): DraftPu
     buyerUsername: read.buyerUsername?.trim() ?? "",
     platformTotal: read.platformTotal ?? 0,
     shipmentChannelId: target.shipmentChannelId,
+    // Only when Shopee showed one: an absent field keeps the draft's resi (a re-send before shipping never wipes it).
+    ...(receiptCode !== undefined ? { receiptCode } : {}),
   };
 }

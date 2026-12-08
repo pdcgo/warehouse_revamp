@@ -41,6 +41,15 @@ declare namespace chrome {
     const onConnect: chrome.events.Event<(port: Port) => void>;
     /** `version` — the dev copy's San Remote link tells the hub which build attached. */
     function getManifest(): { version: string; message_serialization?: string };
+
+    // One-off messages — the wallet page's bridge (a content script) tells the side panel each new filter of the page,
+    // and answers the panel's ask (walletFilter/, through platform.ts). Rejects when nothing listens.
+    function sendMessage(message: unknown): Promise<unknown>;
+    /** A message from this extension's content scripts (`sender.tab` set) or pages; `sendResponse` replies to a
+     *  `tabs.sendMessage` / `runtime.sendMessage`. */
+    const onMessage: chrome.events.Event<
+      (message: unknown, sender: MessageSender, sendResponse: (response?: unknown) => void) => boolean | undefined
+    >;
   }
 
   // https://developer.chrome.com/docs/extensions/reference/api/sidePanel
@@ -86,6 +95,9 @@ declare namespace chrome {
     /** Opens a tab — `active: false` leaves the person's focus where it is. */
     function create(createProperties: { url?: string; active?: boolean; windowId?: number }): Promise<Tab>;
     function remove(tabId: number): Promise<void>;
+    /** Sends a message to the tab's content scripts (`frameId` 0: the top frame only) and answers their reply; rejects
+     *  when none listens. Needs no permission. */
+    function sendMessage(tabId: number, message: unknown, options?: { frameId?: number }): Promise<unknown>;
     const onActivated: chrome.events.Event<(activeInfo: { tabId: number; windowId: number }) => void>;
     const onUpdated: chrome.events.Event<(tabId: number, changeInfo: TabChangeInfo, tab: Tab) => void>;
   }
@@ -155,6 +167,8 @@ declare namespace chrome {
     interface StorageArea {
       get(keys?: string | string[] | null): Promise<{ [key: string]: unknown }>;
       set(items: object): Promise<void>;
+      /** The side panel's shop memory forgets a shop (platform.ts `extensionLocalStore`). */
+      remove(keys: string | string[]): Promise<void>;
     }
     interface StorageChange {
       oldValue?: unknown;

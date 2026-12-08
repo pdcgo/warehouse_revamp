@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Combobox, HStack, Span, useListCollection } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
 import { useShopOptions } from "../../features/shops/queries";
 import { ShopStatusBadge } from "../../features/shops/ShopStatusBadge";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
@@ -47,6 +48,7 @@ export interface ShopSelectProps {
    * so. Never on a form that writes new selling: those offer open shops only.
    */
   asFilter?: boolean;
+  /** The caller's own words for the empty field; omitted = the app's `shops.select.placeholder` ("Select a shop"). */
   placeholder?: string;
   disabled?: boolean;
 }
@@ -84,9 +86,10 @@ export function ShopSelect({
   withClosed = false,
   keepClosed = false,
   asFilter = false,
-  placeholder = "Select a shop",
+  placeholder,
   disabled,
 }: ShopSelectProps) {
+  const { t } = useTranslation();
   // Read through the cache rather than fetching here (#176's gap, found via a flaky e2e).
   //
   // The hand-rolled version fetched ONCE in an effect keyed on `teamId`, and on failure set an error
@@ -254,17 +257,19 @@ export function ShopSelect({
       <Combobox.Control>
         {/* A NARROWED-TO-NOTHING list says which storefront it found nothing on. "Select a shop"
             over an empty dropdown reads as a broken control; "No Shopee shops" is a fact about the
-            team, and points at the filter as the thing to change. */}
+            team, and points at the filter as the thing to change. Every word the picker writes itself is the app's
+            (shops.select.*), so the extension's Indonesian panel reads "Tidak ada toko Shopee"; the storefront's name
+            is marketplaceLabel's. A caller's own placeholder still wins over the default one. */}
         <Combobox.Input
           data-testid="shop-select"
           // Room for the badge beside the indicators, so a long name stops before it rather than running under it.
           pe={pickedClosed ? "calc(var(--combobox-input-height) * 1.5 + 4.5rem)" : undefined}
           placeholder={
             error
-              ? "Shops unavailable"
+              ? t("shops.select.unavailable")
               : filtering && query.isSuccess && shops.length === 0 && closedShops.length === 0
-                ? `No ${marketplaceLabel(marketplace)} shops`
-                : placeholder
+                ? t("shops.select.noneOnMarketplace", { marketplace: marketplaceLabel(marketplace) })
+                : (placeholder ?? t("shops.select.placeholder"))
           }
         />
         <Combobox.IndicatorGroup>
@@ -280,7 +285,7 @@ export function ShopSelect({
           (Same reasoning as MarketplaceSelect.) */}
       <Combobox.Positioner>
         <Combobox.Content>
-          <Combobox.Empty>No shops found</Combobox.Empty>
+          <Combobox.Empty data-testid="shop-select-none-found">{t("shops.select.noneFound")}</Combobox.Empty>
           {collection.items.map((item) => (
             <Combobox.Item
               item={item}

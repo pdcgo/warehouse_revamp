@@ -41,7 +41,7 @@ func (s *Service) OrderDraftByExternalRefs(
 	// it the no-shop read walked every draft). The planner may take either for a shop's ask; both seek.
 	query := s.db.
 		WithContext(ctx).
-		Select("id", "shop_id", "author_user_id", "external_id", "created_at").
+		Select("id", "shop_id", "author_user_id", "external_id", "created_at", "receipt_code").
 		Where("team_id = ?", req.Msg.GetTeamId()).
 		Where("source <> ?", draftSourceManual).
 		Where("external_id IN ?", filter.GetRefs())
@@ -75,6 +75,8 @@ func (s *Service) OrderDraftByExternalRefs(
 			ShopId:        draft.ShopID,
 			AuthorUserId:  draft.AuthorUserID,
 			CreatedAtUnix: draft.CreatedAt.Unix(),
+			// The draft's resi, so a caller holding a fresher tracking number sees the draft is behind.
+			ReceiptCode: draft.ReceiptCode,
 		}
 	}
 

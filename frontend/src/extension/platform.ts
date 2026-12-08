@@ -19,6 +19,12 @@ function extensionApi(): typeof chrome | undefined {
   return g.chrome?.sidePanel !== undefined && g.chrome.runtime?.id !== undefined ? g.chrome : undefined;
 }
 
+/** The active tab of the side panel's window: its id, and its address when the extension may read it. */
+export interface ActiveTab {
+  id: number | undefined;
+  url: string | undefined;
+}
+
 export const extensionPlatform = {
   /** Whether this page runs inside the extension (a popup or the side panel), not in a story or a plain tab. */
   inExtension(): boolean {
@@ -90,10 +96,18 @@ export const extensionPlatform = {
    * hosts in the manifest's host_permissions show their address). Returns the unsubscribe.
    */
   watchActiveTabUrl(onUrl: (url: string | undefined) => void): () => void {
+    return extensionPlatform.watchActiveTab((tab) => onUrl(tab?.url));
+  },
+
+  /**
+   * `watchActiveTabUrl` with the tab's id beside its address — `undefined` when the window has no tab (or outside the
+   * extension). The Penyelesaian tab follows a wallet page by its id (walletFilter/follow.tsx). Returns the unsubscribe.
+   */
+  watchActiveTab(onTab: (tab: ActiveTab | undefined) => void): () => void {
     const api = extensionApi();
 
     if (!api) {
-      onUrl(undefined);
+      onTab(undefined);
 
       return () => {};
     }
@@ -104,7 +118,7 @@ export const extensionPlatform = {
       void api.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
         const tab = tabs[0];
         windowId = tab?.windowId;
-        onUrl(tab?.url);
+        onTab(tab === undefined ? undefined : { id: tab.id, url: tab.url });
       });
     };
 
@@ -113,9 +127,9 @@ export const extensionPlatform = {
         read();
       }
     };
-    const onUpdated = (_tabId: number, change: chrome.tabs.TabChangeInfo, tab: chrome.tabs.Tab) => {
+    const onUpdated = (tabId: number, change: chrome.tabs.TabChangeInfo, tab: chrome.tabs.Tab) => {
       if (tab.active && (windowId === undefined || tab.windowId === windowId) && change.url !== undefined) {
-        onUrl(change.url);
+        onTab({ id: tabId, url: change.url });
       }
     };
 
@@ -127,6 +141,154 @@ export const extensionPlatform = {
       api.tabs.onActivated.removeListener(onActivated);
       api.tabs.onUpdated.removeListener(onUpdated);
     };
+  },
+
+  /**
+   * Sends `message` to the content scripts in tab `tabId`'s top frame (chrome.tabs.sendMessage — needs no permission)
+   * and answers their reply; `undefined` when none answers — no content script there (another page, a tab loaded before
+   * the extension was) — or outside the extension.
+   */
+  async askTab(tabId: number, message: unknown): Promise<unknown> {
+    const api = extensionApi();
+
+    if (!api) {
+      return undefined;
+    }
+
+    return api.tabs.sendMessage(tabId, message, { frameId: 0 }).catch(() => undefined);
+  },
+
+  /**
+   * Calls `listener` with each message this extension's content scripts send (chrome.runtime.sendMessage) and the id of
+   * the tab that sent it (`sender.tab.id`). Returns the unsubscribe. Outside the extension: never called.
+   */
+  onTabMessage(listener: (message: unknown, senderTabId: number | undefined) => void): () => void {
+    const api = extensionApi();
+
+    if (!api) {
+      return () => {};
+    }
+
+    const onMessage = (message: unknown, sender: chrome.runtime.MessageSender) => {
+      if (sender.id === api.runtime.id) {
+        listener(message, sender.tab?.id);
+      }
+
+      return false;
+    };
+
+    api.runtime.onMessage.addListener(onMessage);
+
+    return () => api.runtime.onMessage.removeListener(onMessage);
+  },
+};
+
+/**
+ * WHAT THE EXTENSION'S PAGES KEEP IN THIS BROWSER — `chrome.storage.local` (the manifest's `storage` permission), text
+ * by key: the side panel's shop memory (pages/sidepanel/shopMemory.ts — which of our shops a Seller Centre shop is).
+ * `extensionLocalStore` is Chrome's — an exported OBJECT, so a story spies on its methods — and a unit test hands the
+ * code a fake (localStoreFake.ts, beside this file). Outside the extension (a story, a test, a plain tab) nothing is
+ * kept: a read answers undefined, a write does nothing. A value that is not text reads as undefined.
+ */
+export interface LocalStore {
+  get(key: string): Promise<string | undefined>;
+  set(key: string, value: string): Promise<void>;
+  remove(key: string): Promise<void>;
+}
+
+/** Chrome's `LocalStore` — for the extension's pages. */
+export const extensionLocalStore: LocalStore = {
+  async get(key) {
+    const api = extensionApi();
+
+    if (!api) {
+      return undefined;
+    }
+
+    const items = await api.storage.local.get(key);
+    const value = items[key];
+
+    return typeof value === "string" ? value : undefined;
+  },
+
+  async set(key, value) {
+    const api = extensionApi();
+
+    if (!api) {
+      return;
+    }
+
+    await api.storage.local.set({ [key]: value });
+  },
+
+  async remove(key) {
+    const api = extensionApi();
+
+    if (!api) {
+      return;
+    }
+
+    await api.storage.local.remove(key);
+  },
+};
+
+/**
+ * The Chrome calls of the wallet page's ISOLATED-world bridge (walletFilter/bridge.ts — Penyelesaian follows the page's
+ * filter, penyelesaian-lists-shopees-income): a CONTENT SCRIPT, where only `chrome.runtime` is there. `walletPageRuntime`
+ * is Chrome's; a unit test hands the bridge a fake.
+ */
+export interface WalletPageRuntime {
+  /** Tells the extension's pages (the side panel) — none listening, or a closed panel, is not an error. */
+  send(message: unknown): void;
+  /** Calls `answer` with each message the extension sends this tab (chrome.tabs.sendMessage); what it returns — when
+   *  not undefined — is the reply. Returns the stop. */
+  onTabMessage(answer: (message: unknown) => unknown): () => void;
+}
+
+/** The `chrome` global in one of this extension's CONTENT SCRIPTS (or its pages), else undefined — a page script, a test. */
+function contentScriptApi(): typeof chrome | undefined {
+  const g = globalThis as { chrome?: typeof chrome };
+
+  return g.chrome?.runtime?.id !== undefined ? g.chrome : undefined;
+}
+
+/** Chrome's `WalletPageRuntime` — for the wallet page's bridge. Outside the extension it does nothing. */
+export const walletPageRuntime: WalletPageRuntime = {
+  send(message) {
+    const api = contentScriptApi();
+
+    if (!api) {
+      return;
+    }
+
+    try {
+      // No panel open → "Receiving end does not exist": nothing to tell, nothing to show on the page's console.
+      void api.runtime.sendMessage(message).catch(() => undefined);
+    } catch {
+      // The extension was reloaded: this page's old script is cut off from it until the page loads again.
+    }
+  },
+
+  onTabMessage(answer) {
+    const api = contentScriptApi();
+
+    if (!api) {
+      return () => {};
+    }
+
+    const onMessage = (message: unknown, _sender: chrome.runtime.MessageSender, sendResponse: (response?: unknown) => void) => {
+      const reply = answer(message);
+
+      if (reply !== undefined) {
+        sendResponse(reply);
+      }
+
+      return false;
+    };
+
+    api.runtime.onMessage.addListener(onMessage);
+
+    return () => api.runtime.onMessage.removeListener(onMessage);
   },
 };
 

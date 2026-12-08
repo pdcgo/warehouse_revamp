@@ -93,7 +93,8 @@ type shopMoveSum struct {
 // ⚠ UNDER THE ACCOUNT'S LOCK — the one every post on the order takes. A post that committed first is in the sums and
 // moves with them; one after it names the account's new shop or is refused (errWrongShop) — except a late event of the
 // order itself naming a shop the order was in before a recorded fix, which lands on the shop the account is on now
-// (orderLeftShop). Two fixes' events serialise on it too.
+// (orderLeftShop). Two fixes' events serialise on it too. The rows it writes also move the two shops' balances
+// (the-log-keeps-an-order-balance-and-a-shop-balance): both shops' accounts are locked after the order's, in shop-id order.
 //
 // THE CLAIM (order_settlement_shop_moves) makes it once-only and ORDERED: a redelivery finds its own row and moves
 // nothing, and a fix older than one already applied moves nothing either — the later fix already took the account to
@@ -209,20 +210,73 @@ GROUP BY shop_id, settlement_type`, in.OrderID, to).
 
 		out.Entries = shopMoveEntries(in, sums, out.State, occurred)
 
+		// THE SHOPS' ACCOUNTS (the-log-keeps-an-order-balance-and-a-shop-balance): the move's rows of the non-estimate
+		// types take the order's money out of the old shop's balance and into the new one's by themselves; the estimate's
+		// rows carry each shop's balance unchanged. Every shop the move writes a row on is locked — AFTER the order's
+		// row, in shop-id order, the one lock order every writer keeps, so two moves crossing between the same two shops
+		// queue rather than deadlock.
+		shops := make([]uint64, 0, 2)
+		for i := range out.Entries {
+			if !slices.Contains(shops, out.Entries[i].ShopID) {
+				shops = append(shops, out.Entries[i].ShopID)
+			}
+		}
+
+		slices.Sort(shops)
+
+		shopBalances := make(map[uint64]float64, len(shops))
+		for _, shopID := range shops {
+			account, err := lockShopAccount(tx, shopID, out.State.TeamID)
+			if err != nil {
+				return dbError(err)
+			}
+
+			shopBalances[shopID] = account.LastBalance
+		}
+
 		balance := out.State.LastBalance
+		movedShops := map[uint64]bool{}
 
 		for i := range out.Entries {
-			balance += out.Entries[i].Change
-			out.Entries[i].Balance = balance
+			entry := &out.Entries[i]
+
+			balance += entry.Change
+			orderBalance := balance
+			entry.OrderBalance = &orderBalance
+
+			shopBalances[entry.ShopID] = shopBalanceAfter(shopBalances[entry.ShopID], entry.SettlementType, entry.Change)
+			entry.ShopBalance = shopBalances[entry.ShopID]
+
+			if !isInitialType(entry.SettlementType) {
+				movedShops[entry.ShopID] = true
+			}
 
 			err = tx.
-				Create(&out.Entries[i]).
+				Create(entry).
 				Error
 			if isUniqueViolation(err) {
 				// A key only this move writes, taken: the ledger already holds a move this claim says never ran.
 				return errUniqueIDTaken
 			}
 
+			if err != nil {
+				return dbError(err)
+			}
+		}
+
+		for _, shopID := range shops {
+			if !movedShops[shopID] {
+				continue
+			}
+
+			err = tx.
+				Model(&settlement_service_models.ShopSettlement{}).
+				Where("shop_id = ?", shopID).
+				Updates(map[string]any{
+					"last_balance": shopBalances[shopID],
+					"updated_at":   gorm.Expr("NOW()"),
+				}).
+				Error
 			if err != nil {
 				return dbError(err)
 			}

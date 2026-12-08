@@ -65,5 +65,6 @@ export function shopeeOrderReadOf(order: ShopeeOrder): ShopeeOrderRead {
       latest: parcel.latest,
       latestAt: parcel.latestAt !== undefined ? Number(parcel.latestAt) : undefined,
     })),
+    status: order.status,
   };
 }

@@ -152,7 +152,12 @@ type ShopeeOrder struct {
 	// several), read from Seller Centre's own `get_package` (*OrderInfo carries the parcel's tracking*,
 	// docs/technical/frontend/san_warehouse_extension_decision.md). Empty before the order ships (no resi yet), and
 	// when `get_package` did not answer.
-	Tracking      []*ShopeeOrderTracking `protobuf:"bytes,12,rep,name=tracking,proto3" json:"tracking,omitempty"`
+	Tracking []*ShopeeOrderTracking `protobuf:"bytes,12,rep,name=tracking,proto3" json:"tracking,omitempty"`
+	// Shopee's own words for the order's status, as the list's `ShopeeOrderSummary.status` carries them ("Sudah Kirim",
+	// "Telah Dikirim", "Selesai") — `get_one_order`'s `status_info_v2.status`, trimmed; unset when blank or not given.
+	// The side panel offers Jadikan Dikirim from them (the-panel-sets-dikirim-when-shopee-has-shipped,
+	// docs/technical/frontend/san_warehouse_extension_decision.md).
+	Status        *string `protobuf:"bytes,13,opt,name=status,proto3,oneof" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -269,6 +274,13 @@ func (x *ShopeeOrder) GetTracking() []*ShopeeOrderTracking {
 		return x.Tracking
 	}
 	return nil
+}
+
+func (x *ShopeeOrder) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
 }
 
 // The address as names, the way an order stores it — every part may be missing.
@@ -819,7 +831,7 @@ const file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDesc = "" +
 	"\x10OrderInfoRequest\x12\x19\n" +
 	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\"Y\n" +
 	"\x11OrderInfoResponse\x12D\n" +
-	"\x05order\x18\x01 \x01(\v2..san_warehouse_extension.shopee.v1.ShopeeOrderR\x05order\"\xb3\x05\n" +
+	"\x05order\x18\x01 \x01(\v2..san_warehouse_extension.shopee.v1.ShopeeOrderR\x05order\"\xdb\x05\n" +
 	"\vShopeeOrder\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\tR\aorderId\x12\x19\n" +
 	"\border_sn\x18\x02 \x01(\tR\aorderSn\x12*\n" +
@@ -834,7 +846,8 @@ const file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDesc = "" +
 	"\aship_by\x18\n" +
 	" \x01(\x03H\x05R\x06shipBy\x88\x01\x01\x12\x1d\n" +
 	"\acourier\x18\v \x01(\tH\x06R\acourier\x88\x01\x01\x12R\n" +
-	"\btracking\x18\f \x03(\v26.san_warehouse_extension.shopee.v1.ShopeeOrderTrackingR\btrackingB\x11\n" +
+	"\btracking\x18\f \x03(\v26.san_warehouse_extension.shopee.v1.ShopeeOrderTrackingR\btracking\x12\x1b\n" +
+	"\x06status\x18\r \x01(\tH\aR\x06status\x88\x01\x01B\x11\n" +
 	"\x0f_buyer_usernameB\x10\n" +
 	"\x0e_customer_nameB\x11\n" +
 	"\x0f_customer_phoneB\x11\n" +
@@ -843,7 +856,8 @@ const file_san_warehouse_extension_shopee_v1_shopee_order_proto_rawDesc = "" +
 	"\n" +
 	"\b_ship_byB\n" +
 	"\n" +
-	"\b_courier\"\x95\x02\n" +
+	"\b_courierB\t\n" +
+	"\a_status\"\x95\x02\n" +
 	"\x12ShopeeOrderAddress\x12\x17\n" +
 	"\x04line\x18\x01 \x01(\tH\x00R\x04line\x88\x01\x01\x12\x17\n" +
 	"\x04desa\x18\x02 \x01(\tH\x01R\x04desa\x88\x01\x01\x12!\n" +

@@ -154,13 +154,19 @@ func NewImporterLedger(settlement settlementv1connect.SettlementWriteServiceClie
 }
 
 func (a *importerLedger) Post(ctx context.Context, post settlement_importer_v1.LedgerPost) (settlement_importer_v1.LedgerResult, error) {
+	// A file's line posts as IMPORTER; a synced wallet transaction as EXTENSION (the-extension-syncs-shopee-wallet-transactions).
+	source := post.Source
+	if source == settlementv1.SourceType_SOURCE_TYPE_UNSPECIFIED {
+		source = settlementv1.SourceType_SOURCE_TYPE_IMPORTER
+	}
+
 	resp, err := a.settlement.SettlementPost(ctx, connect.NewRequest(&settlementv1.SettlementPostRequest{
 		TeamId:          post.TeamID,
 		OrderId:         post.OrderID,
 		ShopId:          post.ShopID,
 		UniqueId:        post.UniqueID,
 		SettlementType:  post.SettlementType,
-		SourceType:      settlementv1.SourceType_SOURCE_TYPE_IMPORTER,
+		SourceType:      source,
 		Change:          post.Change,
 		OccurredOn:      post.OccurredOn,
 		Note:            post.Note,

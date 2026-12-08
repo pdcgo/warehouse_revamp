@@ -195,8 +195,9 @@ message SettlementLogPosted {
   // POSITIVE IS MONEY TOWARD US. An event published while it was an int64 still reads: protojson carried it as a
   // quoted number, which a double field accepts.
   double change = 10;
-  // The account's position after this row. Audit only — no report folds it.
-  double balance = 11;
+  // The ORDER's position after this row (the row's `order_balance`) — UNSET on a shop-addressed row. Audit only — no
+  // report folds it. Was `balance`, same number.
+  optional double order_balance = 11;
 
   // YYYY-MM-DD. The day the report BUCKETS on (#posted-on-buckets-the-report) — a string, so no
   // consumer re-derives a day from an instant in some other timezone.
@@ -211,6 +212,10 @@ message SettlementLogPosted {
   // on the row by settlement (#settlement-asks-the-shop-for-its-primary-cs). 0 = the row's actor counts it.
   // Carried, never re-asked: a replay folds the person the row was written with.
   uint64 user_id = 16;
+
+  // The SHOP's running total after this row (the row's `shop_balance`) — every row of the shop but the estimate
+  // (initial_total and its cancel), which carries it unchanged. Audit only — no report folds it.
+  double shop_balance = 18;
 }
 
 // OrderPlaced announces that an order was placed and COMMITTED (#153).

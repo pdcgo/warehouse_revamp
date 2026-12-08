@@ -4,6 +4,7 @@ import { createClient } from "@connectrpc/connect";
 import type { Transport } from "@connectrpc/connect";
 
 import { ShopeeOrderService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
+import { ShopeeSettlementService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_settlement_pb";
 
 // THE ONE SEAM BETWEEN THE EXTENSION'S PAGES AND ITS SERVICE WORKER — the Connect transport the side panel calls the
 // worker's services through. The live entry provides `createServiceWorkerTransport()` (entries/sidepanel/main.tsx — the
@@ -27,4 +28,15 @@ export function useShopeeOrderClient() {
   }
 
   return useMemo(() => createClient(ShopeeOrderService, transport), [transport]);
+}
+
+/** The ShopeeSettlementService client over the provided transport — the Penyelesaian tab's income. */
+export function useShopeeSettlementClient() {
+  const transport = useContext(ServiceWorkerTransportContext);
+
+  if (transport === null) {
+    throw new Error("useShopeeSettlementClient: no ServiceWorkerTransportProvider above (the side panel's entry mounts it)");
+  }
+
+  return useMemo(() => createClient(ShopeeSettlementService, transport), [transport]);
 }

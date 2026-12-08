@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { receiptLabel, receiptLabelFile } from "../../../../.storybook/fixtures";
 import { receiptCheckScenario } from "../../../../.storybook/sessionScenario";
-import { ORDER_CREATE_META } from "./kit";
+import { orderClient } from "../../../api/clients";
+import { ORDER_CREATE_META, RoutedFromDraft202, asMelatiWithMaps, mapDraftLines, passTheChecks } from "./kit";
 
-// ORDER CREATE — the receipt file and its two numbers, and the label read back.
+// ORDER CREATE — the receipt file and its two numbers, the label read back, and the resi a draft brings.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -203,5 +204,90 @@ export const NothingOnTheFormIsMarkedNotImplemented: Story = {
 
     await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
     await expect(canvas.queryAllByTestId(/^not-implemented-/)).toHaveLength(0);
+  },
+};
+
+// ── THE DRAFT'S RESI (the draft carries the resi after all — its-parts-talk-through-connectrpc-service-worker, the
+// 2026-12-08 line) ───────────────────────────────────────────────────────────────────────────────────────────────────
+//
+// Draft 202 carries the resi the app read off the marketplace (JX0123456789). The form opened from it starts with that
+// resi in its Resi field — still editable — and Create sends what the field holds as OrderCreateRequest.receipt_code.
+
+/** The OrderCreate requests the page sent — the real stub answers; the spy only records. */
+function recordOrderCreates() {
+  const spy = spyOn(orderClient, "orderCreate");
+  asMelatiWithMaps();
+
+  return { spy, restore: () => spy.mockRestore() };
+}
+
+let creates: ReturnType<typeof recordOrderCreates> | null = null;
+
+function recordingFromMelati() {
+  creates = recordOrderCreates();
+
+  return () => creates?.restore();
+}
+
+const sentResi = () => creates?.spy.mock.calls.map(([req]) => req.receiptCode) ?? [];
+
+/** The Resi field — and its label, read off the field it names. */
+function resiField(canvasElement: HTMLElement) {
+  const input = within(canvasElement).getByTestId("order-receipt-code");
+  const root = input.closest<HTMLElement>('[data-scope="field"][data-part="root"]');
+
+  return { input, root: root as HTMLElement };
+}
+
+export const ADraftsResiStartsTheField: Story = {
+  name: "From a draft — its resi, sent as it is (en)",
+  render: () => <RoutedFromDraft202 />,
+  beforeEach: recordingFromMelati,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("order-create-customer-name")).toHaveValue("Pak Mamat"), {
+      timeout: 4000,
+    });
+    await waitFor(() => expect(resiField(canvasElement).input).toHaveValue("JX0123456789"));
+    await expect(within(resiField(canvasElement).root).getByText("Tracking number")).toBeInTheDocument();
+    await expect(resiField(canvasElement).input).toBeEnabled();
+
+    await mapDraftLines(canvasElement);
+    const create = canvas.getByTestId("order-create-save");
+    await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
+    await userEvent.click(create);
+    await passTheChecks();
+
+    await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
+    await expect(sentResi()).toEqual(["JX0123456789"]);
+  },
+};
+
+// THE TYPED VALUE WINS: the person corrects the draft's resi in the field, and Create sends theirs.
+export const ADraftsResiIsTypedOver: Story = {
+  name: "From a draft — its resi typed over (id)",
+  render: () => <RoutedFromDraft202 />,
+  beforeEach: recordingFromMelati,
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(resiField(canvasElement).input).toHaveValue("JX0123456789"), { timeout: 4000 });
+    await expect(within(resiField(canvasElement).root).getByText("Nomor resi")).toBeInTheDocument();
+
+    await userEvent.clear(resiField(canvasElement).input);
+    await userEvent.click(resiField(canvasElement).input);
+    await userEvent.paste("SPXID0099887766");
+    await waitFor(() => expect(resiField(canvasElement).input).toHaveValue("SPXID0099887766"));
+
+    await mapDraftLines(canvasElement);
+    const create = canvas.getByTestId("order-create-save");
+    await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
+    await userEvent.click(create);
+    await passTheChecks();
+
+    await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
+    await expect(sentResi()).toEqual(["SPXID0099887766"]);
   },
 };

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Badge, Box, Button, Card, Field, HStack, Icon, Link, Separator, Stack, Text } from "@chakra-ui/react";
-import { ExternalLink, RotateCw, Send } from "lucide-react";
+import { CircleCheckBig, ExternalLink, PackageCheck, RotateCw, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { rpcError } from "../../../../api/clients";
@@ -11,18 +11,26 @@ import { useShopOptions } from "../../../../features/shops/queries";
 import { useTeam } from "../../../../features/team/TeamContext";
 import { useTeamDetail } from "../../../../features/teams/queries";
 import { Marketplace } from "../../../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../../../gen/warehouse/team/v1/team_pb";
 import { draftUrl, orderUrl } from "../../../servers";
 import { draftPushOf } from "../../../shopee/draftPush";
 import type { ShopeeOrderRead } from "../../../shopee/types";
 import { usePushOrderDraft, useSystemMarks } from "../queries";
+import { shipPickOf, targetOf } from "../shipMove";
+import { useShopPick } from "../shopMemory";
+import { RememberedShopHint } from "./RememberedShopHint";
+import { ShipConfirm } from "./ShipConfirm";
+import { ShipResult, useShipMove } from "./ShipMove";
 import { TeamField, usePushTeam } from "./TeamField";
 
 // SEND TO — where the draft goes (team, shop, warehouse) and the ONE primary action, Send as Draft.
 //
 // Every pick is optional to the draft but the team, which scopes the push (`team_id`): the shop and the warehouse
-// open on the obvious answer — the team's ONLY Shopee shop the person may write on, the team's default warehouse
-// (#145, as the order form) — and the person may change or clear them. The answer is said in place: created (with a
+// open on the obvious answer — the shop remembered for the Seller Centre shop the panel detected, else the team's ONLY
+// Shopee shop the person may write on (../shopMemory.ts — a pick here is remembered; the dim line
+// `swx-shop-remembered-hint-send` under a remembered start), the team's default warehouse (#145, as the order form) —
+// and the person may change or clear them. The answer is said in place: created (with a
 // link to the draft in the web app and Send Again), updated (the same order number was already a draft), or the
 // error with the form kept as it was.
 //
@@ -38,6 +46,14 @@ import { TeamField, usePushTeam } from "./TeamField";
 // While the mark reads the button waits (loading — no push before the answer); a failed read leaves Send as Draft (a
 // read never blocks CS). Test ids: `swx-send` `data-mode="send|update"`, `swx-send-update-note`, `swx-send-is-order`
 // (`data-status`), `swx-send-order-status`, `swx-send-order-count`, `swx-send-open-order`.
+//
+// SINKRONKAN STATUS ON THE CARD (the-panel-sets-dikirim-when-shopee-has-shipped, owner A; its 🔄 *One Sinkronkan status
+// for Dikirim AND Selesai*, owner A): under an order's mark, beside Open Order, when the list's rule offers this order a
+// move on Shopee's words for it (OrderInfo's `status`; shipMove.ts `syncMovesOf`), ONE button naming its move —
+// **Jadikan Dikirim** (Shopee shipped, ours Sudah diserahkan) or **Jadikan Selesai** (Shopee "Selesai", ours Dikirim — or
+// ours Sudah diserahkan: Dikirim, then Selesai): the same confirm (ShipConfirm, one order, from → to), the same moves
+// (OrderStatusChange for this team, one call per target), the answer said under the order's line (ShipResult) — the
+// marks re-read, so the status turns and the button goes. Test id `swx-card-ship` (`data-target="shipped|completed"`).
 export function SendCard({
   read,
   channelId,
@@ -70,13 +86,15 @@ function SendCardForTeam({
   const busy = push.isPending;
 
   // `null` = untouched, so the obvious answer below shows until the person picks.
-  const [shopPick, setShopPick] = useState<bigint | null>(null);
   const [warehousePick, setWarehousePick] = useState<bigint | null>(null);
 
-  // The SAME read ShopSelect makes for `writable` — one request.
+  // The SAME read ShopSelect makes for `writable` — one request. The shop starts on the person's pick, else the shop
+  // remembered for the Seller Centre shop the panel detected (when this list holds it), else the team's ONLY Shopee
+  // shop the person may write on, else none — and a pick here is remembered (../shopMemory.ts, owner A).
   const shops = useShopOptions({ teamId, writable: true, status: "open" });
   const shopee = (shops.data ?? []).filter((shop) => shop.marketplace === Marketplace.SHOPEE);
-  const shopId = shopPick ?? (shopee.length === 1 ? shopee[0]!.id : 0n);
+  const shopPick = useShopPick(shopee, teamId.toString());
+  const shopId = shopPick.shopId;
 
   const team = useTeamDetail({ teamId, enabled: teamId > 0n });
   const warehouseId = warehousePick ?? team.data?.info?.defaultWarehouseId ?? 0n;
@@ -88,6 +106,11 @@ function SendCardForTeam({
   const isDraft = mark !== undefined && "draft" in mark;
   // The FIRST answer is awaited (a re-read after Kirim keeps the last mark); a failed read is no mark.
   const marking = marks.isLoading;
+  // Sinkronkan status for this order — the order list's rule, on Shopee's words for it; the button names its target.
+  const ship = useShipMove();
+  const shipPick = order !== undefined ? shipPickOf(read.orderSn, read.status, mark) : undefined;
+  const shipLabel =
+    shipPick !== undefined && targetOf(shipPick) === OrderStatus.COMPLETED ? t("swx:panel.ship.complete") : t("swx:panel.ship.button");
 
   const send = () => {
     onBusy(true);
@@ -124,44 +147,48 @@ function SendCardForTeam({
           {/* An order: no shop or warehouse to pick — nothing is sent (the team above stays: another team may hold none). */}
           {!order && (
             <>
-              <Field.Root>
-                <Field.Label>{t("swx:panel.send.shop")}</Field.Label>
-                <Box w="full" data-testid="swx-send-shop">
-                  <ShopSelect
-                    teamId={teamId}
-                    writable
-                    marketplace={Marketplace.SHOPEE}
-                    value={shopId}
-                    placeholder={t("swx:panel.send.pickShop")}
-                    disabled={busy || teamId === 0n}
-                    onChange={setShopPick}
-                  />
-                </Box>
-              </Field.Root>
+                <Field.Root>
+                  <Field.Label>{t("swx:panel.send.shop")}</Field.Label>
+                  <Box w="full" data-testid="swx-send-shop">
+                    <ShopSelect
+                      teamId={teamId}
+                      writable
+                      marketplace={Marketplace.SHOPEE}
+                      value={shopId}
+                      placeholder={t("swx:panel.send.pickShop")}
+                      disabled={busy || teamId === 0n}
+                      onChange={shopPick.onPick}
+                    />
+                  </Box>
+                  {shopPick.rememberedFor !== undefined && (
+                    <RememberedShopHint username={shopPick.rememberedFor} testId="swx-shop-remembered-hint-send" />
+                  )}
+                </Field.Root>
 
-              <Field.Root>
-                <Field.Label>{t("swx:panel.send.warehouse")}</Field.Label>
-                <Box w="full" data-testid="swx-send-warehouse">
-                  <TeamSelect
-                    teamType={TeamType.WAREHOUSE}
-                    value={warehouseId}
-                    placeholder={t("swx:panel.send.pickWarehouse")}
-                    showType={false}
-                    disabled={busy || teamId === 0n}
-                    onChange={setWarehousePick}
-                  />
-                </Box>
-              </Field.Root>
+                <Field.Root>
+                  <Field.Label>{t("swx:panel.send.warehouse")}</Field.Label>
+                  <Box w="full" data-testid="swx-send-warehouse">
+                    <TeamSelect
+                      teamType={TeamType.WAREHOUSE}
+                      value={warehouseId}
+                      placeholder={t("swx:panel.send.pickWarehouse")}
+                      showType={false}
+                      disabled={busy || teamId === 0n}
+                      onChange={setWarehousePick}
+                    />
+                  </Box>
+                </Field.Root>
 
-              <Text fontSize="xs" color="fg.muted" data-testid="swx-send-may-miss">
-                {t("swx:panel.order.draftMayMiss")}
-              </Text>
+                <Text fontSize="xs" color="fg.muted" data-testid="swx-send-may-miss">
+                  {t("swx:panel.order.draftMayMiss")}
+                </Text>
             </>
           )}
 
           {order ? (
-            // Outline, not the subtle fill: the status badge keeps the colours it has on every app screen (a sky
-            // "packed" badge disappears into the info tone's fill).
+            <>
+            {/* Outline, not the subtle fill: the status badge keeps the colours it has on every app screen (a sky
+                "packed" badge disappears into the info tone's fill). */}
             <Alert.Root
               status="info"
               variant="outline"
@@ -191,9 +218,33 @@ function SendCardForTeam({
                       {t("swx:panel.send.openOrder")}
                     </Link>
                   </Button>
+                  {shipPick !== undefined && (
+                    <Button
+                      size="xs"
+                      colorPalette="brand"
+                      loading={ship.busy}
+                      onClick={() => ship.ask([shipPick])}
+                      data-testid="swx-card-ship"
+                      data-target={orderStatusMeta(targetOf(shipPick))?.id ?? "unknown"}
+                    >
+                      <Icon as={targetOf(shipPick) === OrderStatus.COMPLETED ? CircleCheckBig : PackageCheck} boxSize="3.5" />
+                      {shipLabel}
+                    </Button>
+                  )}
                 </HStack>
               </Alert.Content>
             </Alert.Root>
+            {ship.answer !== null && <ShipResult answer={ship.answer} />}
+            <ShipConfirm
+              picks={ship.asking}
+              title={shipLabel}
+              confirmLabel={shipLabel}
+              onClose={ship.close}
+              onConfirm={async () => {
+                await ship.confirm();
+              }}
+            />
+            </>
           ) : (
             <>
               {push.isError && (

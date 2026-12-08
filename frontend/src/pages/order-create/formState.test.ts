@@ -145,6 +145,38 @@ describe("a draft seeds the form once", () => {
 
     expect(isDirty(s, true)).toBe(true);
   });
+
+  // THE DRAFT CARRIES THE RESI (the 2026-12-08 line of its-parts-talk-through-connectrpc-service-worker): the Resi field
+  // starts with it — editable, and a resi already in the field wins.
+  it("starts the Resi field with the draft's resi, untouched as seeded", () => {
+    const s = run(blank(), { type: "seedDraft", draft: pushedDraft({ receiptCode: "JX0123456789" }) });
+
+    expect(s.receiptCode).toBe("JX0123456789");
+    expect(isDirty(s, true)).toBe(false);
+    expect(run(blank(), { type: "seedDraft", draft: pushedDraft() }).receiptCode).toBe("");
+  });
+
+  it("lets the person type over the draft's resi, and a re-read of the draft keeps what they typed", () => {
+    const seeded = run(blank(), { type: "seedDraft", draft: pushedDraft({ receiptCode: "JX0123456789" }) });
+    const afterTyping = typed(seeded, "receiptCode", "SPXID0099887766");
+
+    expect(isDirty(afterTyping, true)).toBe(true);
+
+    const reread = orderFormReducer(afterTyping, {
+      type: "seedDraft",
+      draft: pushedDraft({ receiptCode: "JX0000000001" }),
+    });
+
+    expect(reread.receiptCode).toBe("SPXID0099887766");
+  });
+
+  it("keeps a resi typed before the draft arrived — and counts it as work", () => {
+    const early = typed(blank(), "receiptCode", "JNE-777");
+    const s = orderFormReducer(early, { type: "seedDraft", draft: pushedDraft({ receiptCode: "JX0123456789" }) });
+
+    expect(s.receiptCode).toBe("JNE-777");
+    expect(isDirty(s, true)).toBe(true);
+  });
 });
 
 describe("a product page seeds the form once", () => {

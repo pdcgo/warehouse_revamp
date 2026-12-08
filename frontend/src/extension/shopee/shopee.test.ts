@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { matchChannel } from "./courier";
-import { draftPushOf, lineTitle } from "./draftPush";
+import { draftPushOf, lineTitle, resiOf } from "./draftPush";
 import { isShopeeOrderUrl, panelPageFor, shopeeOrderIdFromUrl } from "./types";
 
 // Made-up values only — this repo is public.
@@ -76,6 +76,38 @@ describe("draftPushOf", () => {
     expect(lineTitle({ name: "Tas", variation: "Cokelat" })).toBe("Tas — Cokelat");
     expect(lineTitle({ name: "Tas" })).toBe("Tas");
     expect(lineTitle({ variation: "Cokelat" })).toBe("Cokelat");
+  });
+
+  // The draft carries the resi after all (owner A): Kirim and Perbarui Draf — the same push — send it.
+  it("carries the resi — the first package with a number, trimmed; a blank number is passed over", () => {
+    const push = draftPushOf(
+      {
+        orderSn: "261202SWX0003",
+        lines: [],
+        tracking: [
+          { number: "   " },
+          { number: " SWX00000000009T ", latest: "Paket sedang diantar" },
+          { number: "SWX00000000010T" },
+        ],
+      },
+      target,
+    );
+
+    expect(push.receiptCode).toBe("SWX00000000009T");
+    expect(JSON.stringify(push, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value))).not.toContain("Paket");
+    expect(resiOf({ orderSn: "261202SWX0004", lines: [], tracking: [{ number: "SWX00000000011T" }, { number: "SWX00000000012T" }] })).toBe(
+      "SWX00000000011T",
+    );
+  });
+
+  it("leaves the resi OUT when Shopee showed none — never \"\", so the draft keeps its own", () => {
+    for (const tracking of [undefined, [], [{ number: "" }, { number: "  " }]]) {
+      const push = draftPushOf({ orderSn: "261202SWX0005", lines: [], tracking }, target);
+
+      expect(push.receiptCode).toBeUndefined();
+      expect("receiptCode" in push).toBe(false);
+      expect(resiOf({ orderSn: "261202SWX0005", lines: [], tracking })).toBeUndefined();
+    }
   });
 });
 

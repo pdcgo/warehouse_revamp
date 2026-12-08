@@ -401,9 +401,9 @@ func TestSettlementPost_StoresAFractionExact(t *testing.T) {
 		t.Fatalf("ads fee: %v", err)
 	}
 
-	if fee.Entry.Change != -2_500.5 || !san_money.Equal(fee.Entry.Balance, -sale+30_001.2-2_500.5) ||
+	if fee.Entry.Change != -2_500.5 || !san_money.Equal(*fee.Entry.OrderBalance, -sale+30_001.2-2_500.5) ||
 		!san_money.Equal(fee.State.LastBalance, -sale+30_001.2-2_500.5) {
-		t.Fatalf("fee = %v balance %v, account %v — −2.500,5 posts as −2.500,5", fee.Entry.Change, fee.Entry.Balance, fee.State.LastBalance)
+		t.Fatalf("fee = %v balance %v, account %v — −2.500,5 posts as −2.500,5", fee.Entry.Change, *fee.Entry.OrderBalance, fee.State.LastBalance)
 	}
 
 	// THE STORED ROWS are exact, and the account is their sum within the tolerance.

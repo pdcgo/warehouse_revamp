@@ -94,3 +94,65 @@ func TestDraftRegionMatcher_PrefillsADraftsAddressFromTheRegionList(t *testing.T
 		t.Fatalf("a Bogor that fits two places was pre-filled with %+v", unsure.GetRegionMatch())
 	}
 }
+
+// A DRAFT WITH NO DESA PRE-FILLS ITS THREE CERTAIN LEVELS, through the real wiring: a Shopee-shaped push (provinsi,
+// kabupaten, kecamatan, a kode pos, no desa) passes the request's validation with its blank desa, and opens with
+// region_service's one kecamatan as `region_match` — codes and the region list's spelling, desa and kode pos empty —
+// while the draft's own postcode stays on `address`. Two levels (the kecamatan blank too) are never pre-filled.
+func TestDraftRegionMatcher_ADraftWithNoDesaPrefillsThreeLevels(t *testing.T) {
+	db := san_testdb.DB(t)
+
+	plantRegion(t, db, "98", "", 1, "Jawa Barat Uji", "")
+	plantRegion(t, db, "98.01", "98", 2, "Kabupaten Bogor", "")
+	plantRegion(t, db, "98.01.01", "98.01", 3, "Bogor Barat", "")
+	plantRegion(t, db, "98.01.01.1001", "98.01.01", 4, "Menteng", "16111")
+	plantRegion(t, db, "98.01.01.1002", "98.01.01", 4, "Cilendek", "16112")
+
+	drafts := selling_v1.NewService(db, nil, nil, nil, nil, nil, nil, nil, nil,
+		NewDraftRegionMatcher(region_v1.NewService(db)), nil)
+	ctx := san_auth.WithIdentity(context.Background(), &role_basev1.Identity{IdentityId: 7})
+
+	pushed := func(ref, kecamatan string) *sellingv1.OrderDraft {
+		t.Helper()
+
+		res, err := drafts.OrderDraftPush(ctx, connect.NewRequest(&sellingv1.OrderDraftPushRequest{
+			TeamId: 2, Source: "scraper-app", ExternalId: ref, CustomerName: "Budi",
+			Address: &sellingv1.OrderAddress{
+				ProvinsiName: "JAWA BARAT UJI", KabupatenName: "KAB. BOGOR", KecamatanName: kecamatan,
+				KodePos: "16119", AddressLine: "Jl. Raya 1",
+			},
+		}))
+		if err != nil {
+			t.Fatalf("OrderDraftPush %s: %v", ref, err)
+		}
+
+		detail, err := drafts.OrderDraftDetail(ctx, connect.NewRequest(&sellingv1.OrderDraftDetailRequest{
+			TeamId: 2, DraftId: res.Msg.GetDraft().GetId(),
+		}))
+		if err != nil {
+			t.Fatalf("OrderDraftDetail %s: %v", ref, err)
+		}
+
+		return detail.Msg.GetDraft()
+	}
+
+	three := pushed("SHP-NODESA", "BOGOR BARAT")
+
+	match := three.GetRegionMatch()
+	if match.GetProvinsiCode() != "98" || match.GetKabupatenCode() != "98.01" || match.GetKecamatanCode() != "98.01.01" ||
+		match.GetKecamatanName() != "Bogor Barat" || match.GetKabupatenName() != "Kabupaten Bogor" {
+		t.Fatalf("region_match = %+v — want Bogor Barat of Kabupaten Bogor", match)
+	}
+
+	if match.GetDesaCode() != "" || match.GetDesaName() != "" || match.GetKodePos() != "" {
+		t.Fatalf("region_match = %+v — a draft with no desa gets no desa and no kode pos from the region list", match)
+	}
+
+	if three.GetAddress().GetKodePos() != "16119" {
+		t.Fatalf("the draft's postcode became %q — it must stay as the app read it", three.GetAddress().GetKodePos())
+	}
+
+	if two := pushed("SHP-TWOLEVELS", ""); two.GetRegionMatch() != nil {
+		t.Fatalf("a draft naming two levels was pre-filled with %+v", two.GetRegionMatch())
+	}
+}

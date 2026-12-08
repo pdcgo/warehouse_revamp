@@ -11,7 +11,7 @@ import type { ShopeeOrderAddress, ShopeeOrderLine, ShopeeOrderRead } from "./typ
 //   phone · shipping_address → the address parts (addressOf) · order_items[] → lines (product.name, item_model.name as
 //   the variation, amount, order_price) · total_price → platform total · create_time / ship_by_date → ordered at /
 //   ship by (unix seconds; 0 = not set) · the courier: fulfillment_carrier_name, else checkout_carrier_name, else
-//   actual_carrier.
+//   actual_carrier · status_info_v2.status → Shopee's status words (trimmed, blank → absent; a `*` stays text).
 // ⚠ my spec — MASKED = NOT SHOWN: Shopee hides the recipient, the phone and the street with `*` on some orders (an
 // unpaid one did). Any text carrying `*` counts as not shown — absent, so the panel says so and a draft never stores
 // asterisks; in the address only the masked PART goes (the region parts and the postcode stay).
@@ -41,9 +41,13 @@ export interface GetOneOrder {
   /** The recipient's name and phone — masked with `*` on some orders. */
   buyer_address_name?: unknown;
   buyer_address_phone?: unknown;
-  /** ONE comma-separated string: the typed street parts, then the region dataset's UPPERCASE parts, "ID", the postcode. */
+  /** ONE comma-separated string: the typed street parts, then the region dataset's UPPERCASE kabupaten, kecamatan and
+   *  provinsi (no desa), "ID", the postcode. */
   shipping_address?: unknown;
   order_items?: GetOneOrderItem[];
+  /** Shopee's own words for the order's status — `status` ("Sudah Kirim" on a shipped order), the words the list's
+   *  card carries in `status_info.status`. Beside it Shopee also sends a numeric `status`, which nothing reads. */
+  status_info_v2?: { status?: unknown };
 }
 
 /** One of `get_one_order`'s `order_items[]`, as far as the mapping reads it. */
@@ -116,9 +120,12 @@ const isRegionPart = (part: string) => /\p{Lu}/u.test(part) && !/\p{Ll}/u.test(p
 /**
  * The address parts in Shopee's ONE `shipping_address` string — split on commas and trimmed; a trailing 5-digit part
  * is the postcode; a trailing "ID" (after the postcode is taken) is the country and dropped; then, from the END, the
- * run of UPPERCASE parts (at most four): the last is the provinsi, then the kabupaten, then the kecamatan, then the desa
- * — only when a fourth is there. Every part before that run, joined with ", ", is the street line. A MASKED part (`*`)
- * drops alone — the region parts and the postcode stay — and a street made only of masked parts is absent.
+ * run of UPPERCASE parts, at most three. Shopee writes them KABUPATEN, KECAMATAN, PROVINSI and holds no desa (*Shopee's
+ * address string runs kabupaten → kecamatan → provinsi, and holds no desa*, san_warehouse_extension_decision.md), so
+ * the last is the provinsi, the one before it the kecamatan, the one before that the kabupaten — and the read STOPS:
+ * no desa is ever read, and an UPPERCASE street part before the kabupaten ("BLOK C") stays in the street line. Every
+ * part before the run, joined with ", ", is the street line. A MASKED part (`*`) drops alone — the region parts and
+ * the postcode stay — and a street made only of masked parts is absent.
  */
 export function addressOf(value: unknown): ShopeeOrderAddress | undefined {
   if (typeof value !== "string") {
@@ -139,16 +146,18 @@ export function addressOf(value: unknown): ShopeeOrderAddress | undefined {
     parts.pop();
   }
 
-  // The region run, read from the end: provinsi, kabupaten, kecamatan, desa.
+  // The region run, read from the end: provinsi, kecamatan, kabupaten — then stop (no desa). A run shorter than three
+  // is read in the same order and leaves the higher level unread (two parts → provinsi and kecamatan, no kabupaten)
+  // rather than guessing which level Shopee left out.
   const region: string[] = [];
 
-  while (region.length < 4 && parts.length > 0 && isRegionPart(parts[parts.length - 1]!)) {
+  while (region.length < 3 && parts.length > 0 && isRegionPart(parts[parts.length - 1]!)) {
     region.push(parts.pop()!);
   }
 
-  const [provinsi, kabupaten, kecamatan, desa] = region;
+  const [provinsi, kecamatan, kabupaten] = region;
   const line = parts.filter((part) => !part.includes("*")).join(", ");
-  const named = { line: line === "" ? undefined : line, desa, kecamatan, kabupaten, provinsi };
+  const named = { line: line === "" ? undefined : line, kecamatan, kabupaten, provinsi };
 
   for (const [key, part] of Object.entries(named)) {
     if (part !== undefined) {
@@ -182,5 +191,6 @@ export function readOfGetOneOrder(order: GetOneOrder): ShopeeOrderRead {
     orderedAt: unixSeconds(order.create_time),
     shipBy: unixSeconds(order.ship_by_date),
     courier: courierOf(order),
+    status: textOf(order.status_info_v2?.status),
   };
 }

@@ -27,7 +27,7 @@ const PAID_ORDER: GetOneOrder = {
   buyer_user: { user_name: "pembeli.contoh" },
   buyer_address_name: "Budi Contoh",
   buyer_address_phone: "081200000000",
-  shipping_address: "Jl. Contoh Raya No. 12, RT.03/RW.05, GANDARIA UTARA, KEBAYORAN BARU, KOTA JAKARTA SELATAN, DKI JAKARTA, ID, 12140",
+  shipping_address: "Jl. Contoh Raya No. 12, RT.03/RW.05, KOTA JAKARTA SELATAN, KEBAYORAN BARU, DKI JAKARTA, ID, 12140",
   order_items: [
     { amount: 2, order_price: "45000", product: { name: "Kaos Polos Katun" }, item_model: { name: "Hitam, L" } },
     { amount: 1, order_price: "35000", product: { name: "Topi Kanvas" }, item_model: { name: "" } },
@@ -250,12 +250,13 @@ describe("OrderInfo — opens the order in a background tab, reads it, closes th
     expect(order?.customerPhone).toBe("081200000000");
     expect(order?.address).toMatchObject({
       line: "Jl. Contoh Raya No. 12, RT.03/RW.05",
-      desa: "GANDARIA UTARA",
       kecamatan: "KEBAYORAN BARU",
       kabupaten: "KOTA JAKARTA SELATAN",
       provinsi: "DKI JAKARTA",
       kodePos: "12140",
     });
+    // Shopee's address holds no desa: the field stays unset.
+    expect(order?.address?.desa).toBeUndefined();
     expect(order?.lines.map((l) => [l.name, l.variation, l.quantity, l.unitPrice])).toEqual([
       ["Kaos Polos Katun", "Hitam, L", 2, 45000],
       ["Topi Kanvas", undefined, 1, 35000],
@@ -264,6 +265,16 @@ describe("OrderInfo — opens the order in a background tab, reads it, closes th
     expect(order?.orderedAt).toBe(1796000000n);
     expect(order?.shipBy).toBe(1796172800n);
     expect(order?.courier).toBe("J&T Express");
+  });
+
+  it("answers Shopee's status words (status_info_v2.status, trimmed) — and leaves status unset when Shopee gave none", async () => {
+    fakeChrome({ answer: { signedIn: true, found: true, order: { ...PAID_ORDER, status_info_v2: { status: " Sudah Kirim " } } } });
+
+    expect((await client().orderInfo({ url: ORDER_URL })).order?.status).toBe("Sudah Kirim");
+
+    fakeChrome({ answer: { signedIn: true, found: true, order: { ...PAID_ORDER, status_info_v2: { status: "" } } } });
+
+    expect((await client().orderInfo({ url: ORDER_URL })).order?.status).toBeUndefined();
   });
 
   it("leaves what Shopee masked UNSET in the answer — no asterisk crosses — and an unpaid order's 0 ship-by too", async () => {
@@ -277,7 +288,7 @@ describe("OrderInfo — opens the order in a background tab, reads it, closes th
           fulfillment_carrier_name: "",
           buyer_address_name: "B*********o",
           buyer_address_phone: "******00",
-          shipping_address: "*****ng Contoh Raya No. 12, KEBAYORAN BARU, KOTA JAKARTA SELATAN, DKI JAKARTA, ID, 12140",
+          shipping_address: "*****ng Contoh Raya No. 12, KOTA JAKARTA SELATAN, KEBAYORAN BARU, DKI JAKARTA, ID, 12140",
         },
       },
     });
@@ -380,7 +391,14 @@ describe("OrderInfo — the parcel's tracking, from Seller Centre's get_package"
           const answer =
             path === "/api/v3/order/get_package"
               ? failure
-              : { status: 200, body: JSON.stringify({ code: 0, data: path === "/api/v3/order/get_one_order" ? PAID_ORDER : {} }) };
+              : {
+                  status: 200,
+                  body: JSON.stringify({
+                    code: 0,
+                    // Shopee's numeric status beside its words, as on a shipped order — only the words cross.
+                    data: path === "/api/v3/order/get_one_order" ? { ...PAID_ORDER, status: 4, status_info_v2: { status: "Sudah Kirim" } } : {},
+                  }),
+                };
 
           if ("throws" in answer) {
             throw new TypeError("Failed to fetch");
@@ -394,6 +412,7 @@ describe("OrderInfo — the parcel's tracking, from Seller Centre's get_package"
 
       expect(order?.orderSn).toBe("251204ABCDEFGH");
       expect(order?.courier).toBe("J&T Express");
+      expect(order?.status).toBe("Sudah Kirim");
       expect(order?.tracking).toEqual([]);
       expect(fake.openTabs.size).toBe(0);
     }

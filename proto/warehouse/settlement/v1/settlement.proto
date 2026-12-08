@@ -169,6 +169,11 @@ enum SourceType {
   // `order_service`, on order create and on order cancel. The ONLY source that may post
   // SETTLEMENT_TYPE_INITIAL_TOTAL_CANCEL.
   SOURCE_TYPE_ORDER = 3;
+  // A platform's transaction posted one by one by a person from the extension — settlement_importer_service's
+  // ShopeeWalletSync, under the person's token and the platform's own transaction id, never a file
+  // (docs/business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions). A shop row
+  // from it counts for the shop's primary CS, as an imported one does.
+  SOURCE_TYPE_EXTENSION = 4;
 }
 
 // One row of the log. IMMUTABLE.
@@ -196,9 +201,13 @@ message SettlementEntry {
   // MONEY TOWARD US — see SettlementType.
   double change = 9;
 
-  // The running position AFTER this row — a sum of exact doubles, equal to the log within the tolerance. Derived and kept for the panel; the log
-  // stays what it is derived from.
-  double balance = 10;
+  // TWO RUNNING BALANCES after this row (the-log-keeps-an-order-balance-and-a-shop-balance) — each a sum of exact
+  // doubles, equal to the log within the tolerance. Derived and kept for the screens; the log stays what they are
+  // derived from.
+  //
+  // The ORDER's running position — what the buyer paid minus what reached us: the gap in the profit, the panel's
+  // running column. UNSET on a shop entry (order_id 0): a shop row moves no order. Was `balance`, same number.
+  optional double order_balance = 10;
 
   // TWO DATES, and they are not the same question. `occurred_on` is the day the platform says the
   // money belongs to; `posted_on` is the day we learned it. Equal on a same-day row, apart on a late
@@ -223,6 +232,11 @@ message SettlementEntry {
   // the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
   // From `settlement_logs.is_override`; an order event's row carries the act's own flag.
   bool is_override = 17;
+
+  // The SHOP's running total after this row (the-log-keeps-an-order-balance-and-a-shop-balance) — every row of the shop,
+  // order rows and shop entries alike, LEAVING OUT THE ESTIMATE (initial_total and its cancel): the flow of money in the
+  // shop. An estimate row carries the previous value unchanged. Entri Toko's Saldo column.
+  double shop_balance = 18;
 }
 
 // The state row — a PROJECTION of the log, recomputable from it alone.
@@ -501,7 +515,7 @@ message OrderSettlementDetailRequest {
 
 message OrderSettlementDetailResponse {
   OrderSettlement settlement = 1;
-  // Oldest first, so the running `balance` column reads downward the way it was built.
+  // Oldest first, so the running `order_balance` column reads downward the way it was built.
   repeated SettlementEntry entries = 2;
 }
 
@@ -530,6 +544,12 @@ message ShopSettlementEntryListFilter {
   // open. The report buckets by the same day, so a shop's entries add up to what the report folded for it.
   string posted_from = 3 [(buf.validate.field).string.pattern = "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"];
   string posted_to = 4 [(buf.validate.field).string.pattern = "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"];
+
+  // Free text over the Reference column (shop-entries-search-the-reference): a row's `note` — an imported or synced
+  // row's note IS its statement description — or the order ref its statement line carried (the importer's line, asked
+  // in-process). Case-insensitive, part of the text, trimmed; empty = no search. It narrows the count, the page AND
+  // the totals alike, as the kind filter does.
+  string q = 5;
 }
 
 enum ShopSettlementEntryListDataType {
@@ -625,6 +645,12 @@ message ShopSettlementEntryListResponse {
   // withdrawals, and −Σ change of the withdrawals (positive) — the report's own Received and Withdrawn.
   double total_received = 4;
   double total_withdrawn = 5;
+
+  // THE SHOP BALANCE TODAY (shop-entries-show-the-shop-balance) — Σ `shop_settlements.last_balance` over the shops in
+  // the filter: the picked shop, or every shop the scope reads when none is (the root team: every team's). Each shop's
+  // balance is every row of the shop but the estimate (the-log-keeps-an-order-balance-and-a-shop-balance). ⚠ NOT
+  // narrowed by the kind, the window or the search — it is today's balance, whatever rows the page lists.
+  double total_shop_balance = 6;
 }
 
 // ── maintenance ─────────────────────────────────────────────────────────────────────────────────

@@ -24,7 +24,7 @@ that policy from sitting beside team-scoped reads.
 ```mermaid
 flowchart LR
   O["selling_service — order placed, order cancelled"] -->|"in-process, after commit"| W["SettlementPost write path"]
-  P["a person on the order page"] -->|"SettlementPost"| W
+  P["a person — the order page · Entri Toko's Reverse and Tambah Entri, a shop row with no order"] -->|"SettlementPost"| W
   X["settlement_importer_service — a statement, line by line"] -->|"SettlementPost, under the uploader's token"| W
   W -.->|"an imported shop row only — its primary CS"| SH["ShopAccessCheck"]
   W --> L[("settlement_logs + the two accounts")]
@@ -91,7 +91,7 @@ sequenceDiagram
 
 ### The money is a double, stored exact as it posts (settlement 00010)
 
-Every rupiah this service holds — `settlement_logs.change`/`balance`, both accounts, both daily reports and both state
+Every rupiah this service holds — `settlement_logs.change`/`order_balance`/`shop_balance`, both accounts, both daily reports and both state
 reports — is `double precision` in the database and `double` on the wire since 2026-11-06
 ([every-ledger-moves-to-double-rounded-when-frozen](../../business/order/context_decision.md#every-ledger-moves-to-double-rounded-when-frozen)).
 **Posting is the freeze point**: `postEntry` refuses NaN and the infinities (`double.finite` on the wire, `errChangeNotFinite`
@@ -101,8 +101,22 @@ tolerance. Nothing downstream rounds: the fold adds the posted change as it is, 
 the folded sums. `OrderSettlementList` tells an unrecorded sale by `abs(initial_total) < 0.00005` (`san_money.ZeroBelow`),
 never `= 0`. Comparisons on these doubles use
 `san_money.Equal` / `IsZero` (4 places), never `==` — the over-cancel check, the re-fold's *same figures* and its carry.
-`SettlementLogPosted.change`/`balance` are doubles too; an event published while they were int64 still reads (protojson
+`SettlementLogPosted.change`/`order_balance`/`shop_balance` are doubles too; an event published while they were int64 still reads (protojson
 quoted the number, which a double accepts).
+
+### Every row keeps an order balance and a shop balance (settlement 00014)
+
+[the-log-keeps-an-order-balance-and-a-shop-balance](../../business/settlement/context_decision.md#the-log-keeps-an-order-balance-and-a-shop-balance)
+(2026-12-07). `SettlementEntry.balance` became **`order_balance`** (field 10, now `optional` — **unset on a shop
+entry**) and gained **`shop_balance`** (field 18); `SettlementLogPosted` the same (`order_balance` 11, `shop_balance` 18).
+
+| | |
+| --- | --- |
+| `order_balance` | the order's running position after the row — what the buyer paid minus what reached us (the gap in the profit). The order panel's running column; the old `balance`, same number |
+| `shop_balance` | the shop's running total after the row over EVERY row of the shop, order rows and shop entries alike, **leaving out the estimate** (`initial_total`, `initial_total_cancel`, which carry it unchanged) — the flow of money in the shop. Starts at 0 at the shop's first row |
+| `shop_settlements.last_balance` | that shop balance now — one account for every shop with a row |
+| the lock | every post locks its shop's account too: an order row AFTER its order's account, a shop row as before; `MoveOrderShop` locks both shops' accounts after the order's, in shop-id order. Measured on a busy shop (`post_entry_busy_shop_perf_test.go`: one 1 500-row import beside 600 order placements from four callers): the import ~3.5–4.3 → ~4.5–5.0 ms/row, an order placement's p50 ~5 → ~11 ms — the placements now queue on the shop's row behind the import's posts |
+| a shop move | its rows of the non-estimate types move the money out of the old shop's balance and into the new one's by themselves; the estimate's rows carry each shop's unchanged |
 
 ### A shop row asks the shop — before the transaction
 
@@ -542,7 +556,8 @@ sequenceDiagram
   L->>DB: reversals of the page (reverses_id IN page)
   L->>I: StatementLinesBySettlementLogIds(team, imported ids)
   L->>U: names of the posters and uploaders
-  L-->>S: ids, rows (entry, reversed_by_id, statement), page_info, totals
+  L->>DB: Σ shop_settlements.last_balance (the team's shops, or the one picked)
+  L-->>S: ids, rows (entry, reversed_by_id, statement), page_info, totals, total_shop_balance
 ```
 
 | | |
@@ -550,12 +565,41 @@ sequenceDiagram
 | rows | `order_id IS NULL`, the team's (`settlement_logs_shop_rows_idx (team_id, posted_on DESC, id DESC) WHERE order_id IS NULL`, 00011) |
 | filters | `shop_id` (0 = every shop), `settlement_types` (empty = all eleven; the sale and its cancel are refused — never a shop row), `posted_from` / `posted_to` — the LEARNED day, a Jakarta `DATE`, inclusive ([posted-on-buckets-the-report](../../business/settlement/context_decision.md#posted-on-buckets-the-report)) |
 | totals | `page_info.total_items` = Entries; `total_received` = Σ change of every row but withdrawals; `total_withdrawn` = −Σ withdrawals — over the filtered set, never the page ([the-report-headline-is-position-to-date](../../technical/frontend/settlement_report_decision.md#the-report-headline-is-position-to-date)) |
+| the shop balance | `total_shop_balance` (6, 2026-12-07, #289, [shop-entries-show-the-shop-balance](../../technical/frontend/settlement_report_decision.md#shop-entries-show-the-shop-balance)) = Σ `shop_settlements.last_balance` over the picked shop, or every shop of the scope (the root team: every team's) — today's balance, **never narrowed by the kind, the window or the search**. Each row's `entry.shop_balance` is its own shop's after it. One more statement (`shop_settlements_team_idx`; the primary key for one shop): 0.5 ms for a team of ~1 000 shops, 0.9 ms for the root team over ~4 000 — 3 → 4 queries a page, the RPC's wall within the run's noise (`shop_settlement_entry_list_perf_test.go`, before/after on one seed) |
 | a row | the `SettlementEntry` (`actor_name` resolved), `reversed_by_id` (0 = not reversed), and `statement` — the importer's line that POSTED it (file id, platform, period, sheet, description, ref, reason `SHOP_LINE` / `NO_ORDER` / `SEVERAL_ORDERS`, found orders, uploader + name); unset for a hand row |
 | seams | `StatementSources` → the importer's `StatementLinesBySettlementLogIds`, `UserNames` → `UserByIDs` — both in-process (`cmd/app_development/settlement_shop_entries.go`); settlement reads neither service's tables |
 
 Five queries a page (count+sums, page, reversals, the importer's lines, the names): 1.7 ms at 200 000 log rows a team
 (5 000 shop rows), 68 ms without the partial index — `shop_settlement_entry_list_perf_test.go` reads both plans. Not
 heavy; no write-up. **Reverse** is SettlementPost of the opposite row (above).
+
+#### The search — `filter.q` (2026-12-07, #286)
+
+[shop-entries-search-the-reference](../../technical/frontend/settlement_report_decision.md#shop-entries-search-the-reference):
+what the Reference column shows is what `q` finds — the row's `note` (an imported or synced row's note IS its statement
+description) or the order ref of the line that posted it to the shop (`no_order` / `several_orders`), which only the
+importer holds. Case-insensitive, part of the text (`ILIKE`, a typed `%` / `_` escaped), trimmed; empty = the read
+above, byte for byte. It narrows the count, the sums and the page alike, beside every other filter.
+
+```mermaid
+sequenceDiagram
+  participant S as Shop Entries
+  participant L as ShopSettlementEntryList
+  participant I as importer (in-process)
+  participant DB as settlement_logs
+  S->>L: team, shop, kinds, window, q
+  L->>I: SettlementLogIdsByOrderRef(team, shop, q)
+  I-->>L: the rows whose posting line's ref holds q
+  L->>DB: COUNT and sums WHERE note ILIKE q OR id IN those rows
+  L->>DB: the page, same filter
+  L-->>S: ids, rows, page_info, totals of the searched rows
+```
+
+| | |
+| --- | --- |
+| the ask | ONE per read, before the two reads share its answer, under the request's team and shop (`StatementSources.SettlementLogIDsByOrderRef` → `cmd/app_development/settlement_shop_entries.go`); none for an empty `q` |
+| the filter | `note ILIKE '%q%' ESCAPE '\'` alone when the importer named nothing, else `(note ILIKE … OR id IN (SELECT unnest(CAST(? AS bigint[]))))` — one bound array, a `hashed SubPlan` whether the cached plan is custom or generic |
+| the cost | importer 52–71 ms, list +0–4 ms for a ref or a word at a year's volume; the importer's broad answer (a two-character part every ref shares, ~100 000 ids) costs the list 60–110 ms — [audits/…/ShopSettlementEntryList.md](../../../audits/services/settlement_service/performances/ShopSettlementEntryList.md) |
 
 ### Who a USER filter offers — `SettlementPersonList`
 

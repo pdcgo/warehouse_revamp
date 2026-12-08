@@ -2,17 +2,18 @@ package settlement_service_models
 
 import "time"
 
-// ShopSettlement is a row of `shop_settlements` — one shop's DIRECT position, and the mirror of
-// OrderSettlement for the second grain (#an-entry-names-an-order-or-a-shop).
+// ShopSettlement is a row of `shop_settlements` — one shop's SHOP BALANCE, the flow of money in the shop
+// (the-log-keeps-an-order-balance-and-a-shop-balance), one row for every shop with any log row.
 //
-// ⚠ IT EXISTS TO BE LOCKED. A shop-addressed write computes the next `balance` from the previous one,
-// so without a row to take FOR UPDATE two concurrent posts read the same previous value and the second
-// silently overwrites the first's position. That is the same job `order_settlements.order_id` has done
-// for the order grain since the first migration.
+// ⚠ IT EXISTS TO BE LOCKED. EVERY write computes the row's `shop_balance` from the previous one — an order row as
+// well as a shop entry — so without a row to take FOR UPDATE two concurrent posts on one shop read the same previous
+// value and the second silently overwrites the first's step. The lock order is ONE everywhere: the order's
+// `order_settlements` row first (when the row names an order), then this row; an order's shop move locks both shops'
+// rows in shop-id order.
 //
 // Like OrderSettlement it is a PROJECTION and recomputable from the log alone:
 //
-//	LastBalance = SUM(Change) over every row with ShopID = this and OrderID IS NULL
+//	LastBalance = SUM(Change) over every row with ShopID = this, but the estimate (initial_total, initial_total_cancel)
 type ShopSettlement struct {
 	// ⚠ THE SHOP IS THE KEY — one column, so the row is lockable by a single value. A shop belongs to
 	// one team, so TeamID rides along denormalised rather than joining the key.
@@ -20,10 +21,9 @@ type ShopSettlement struct {
 
 	TeamID uint64
 
-	// ⚠ THE SHOP'S OWN DIRECT MOVEMENTS ONLY, never its whole position. Order-addressed rows carry the
-	// same ShopID and fold into the same daily report, so the report's `close_balance` is a different
-	// and larger number. Two figures, one word — use this one only where "what moved outside the
-	// orders" is what is meant.
+	// The shop balance now — the last row's `shop_balance`: every row of the shop but the estimate, payouts in,
+	// withdrawals out, fees, adjustments. ⚠ NOT the report's position (`close_balance`, *Position to date*), which
+	// folds the estimate too: two figures, named apart.
 	LastBalance float64
 
 	CreatedAt time.Time

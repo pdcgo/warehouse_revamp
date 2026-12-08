@@ -698,13 +698,16 @@ func (x *RegionResolveResponse) GetAncestry() *RegionAncestry {
 
 type RegionMatchRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The four levels as a marketplace wrote them. All four are required: a match on fewer levels names an area, not the
-	// place a parcel goes, so a caller holding fewer has nothing to match.
+	// The levels as a marketplace wrote them. Provinsi, kabupaten and kecamatan are required; the desa may be blank — a
+	// draft read without one (a Shopee address has none) is matched on the other three, and the answer is the ONE
+	// kecamatan they name, the desa left for the person to pick. A match on fewer than three levels names too wide an
+	// area to pre-fill, so a caller holding fewer has nothing to match.
 	ProvinsiName string `protobuf:"bytes,1,opt,name=provinsi_name,json=provinsiName,proto3" json:"provinsi_name,omitempty"`
 	// "Kabupaten Bogor", "Kab. Bogor", "Kab Bogor", "Kota Bogor" or "Bogor". A prefix must agree with the place's own
 	// (Kab. never matches a Kota); no prefix matches either.
 	KabupatenName string `protobuf:"bytes,2,opt,name=kabupaten_name,json=kabupatenName,proto3" json:"kabupaten_name,omitempty"`
 	KecamatanName string `protobuf:"bytes,3,opt,name=kecamatan_name,json=kecamatanName,proto3" json:"kecamatan_name,omitempty"`
+	// Blank = match on the three levels above, and answer the kecamatan.
 	DesaName      string `protobuf:"bytes,4,opt,name=desa_name,json=desaName,proto3" json:"desa_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -770,10 +773,11 @@ func (x *RegionMatchRequest) GetDesaName() string {
 
 type RegionMatchResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The one desa the names match, with its full ancestry (the region list's own spelling, codes and kode pos). Unset when
-	// none matches and when several do.
+	// The one place the names match, with its full ancestry (the region list's own spelling and codes): the desa and its
+	// kode pos when a desa was asked, the kecamatan — desa and kode pos empty — when it was blank. Unset when none
+	// matches and when several do.
 	Match *RegionAncestry `protobuf:"bytes,1,opt,name=match,proto3" json:"match,omitempty"`
-	// How many desa matched, capped at 2: 0 = none, 1 = `match` is set, 2 = more than one (ambiguous).
+	// How many places matched, capped at 2: 0 = none, 1 = `match` is set, 2 = more than one (ambiguous).
 	Matches       uint32 `protobuf:"varint,2,opt,name=matches,proto3" json:"matches,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -866,12 +870,12 @@ const file_warehouse_region_v1_region_proto_rawDesc = "" +
 	"\x14RegionResolveRequest\x12\x1d\n" +
 	"\x04code\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18\x14R\x04code:\x06\x92\xb5\x18\x02 \x01\"X\n" +
 	"\x15RegionResolveResponse\x12?\n" +
-	"\bancestry\x18\x01 \x01(\v2#.warehouse.region.v1.RegionAncestryR\bancestry\"\xd8\x01\n" +
+	"\bancestry\x18\x01 \x01(\v2#.warehouse.region.v1.RegionAncestryR\bancestry\"\xd6\x01\n" +
 	"\x12RegionMatchRequest\x12.\n" +
 	"\rprovinsi_name\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\fprovinsiName\x120\n" +
 	"\x0ekabupaten_name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\rkabupatenName\x120\n" +
-	"\x0ekecamatan_name\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\rkecamatanName\x12&\n" +
-	"\tdesa_name\x18\x04 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\bdesaName:\x06\x92\xb5\x18\x02 \x01\"j\n" +
+	"\x0ekecamatan_name\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\rkecamatanName\x12$\n" +
+	"\tdesa_name\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x18dR\bdesaName:\x06\x92\xb5\x18\x02 \x01\"j\n" +
 	"\x13RegionMatchResponse\x129\n" +
 	"\x05match\x18\x01 \x01(\v2#.warehouse.region.v1.RegionAncestryR\x05match\x12\x18\n" +
 	"\amatches\x18\x02 \x01(\rR\amatches*\x95\x01\n" +

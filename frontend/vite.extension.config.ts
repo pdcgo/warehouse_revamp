@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { build, defineConfig, type Plugin, type Rollup } from "vite";
 import react from "@vitejs/plugin-react";
 
-import { DEV_CONTENT_SCRIPTS, backgroundEntry, builtManifestText, isDevCopy } from "./src/extension/buildManifest";
+import { backgroundEntry, builtManifestText, contentScriptsOf, isDevCopy } from "./src/extension/buildManifest";
 
 // SAN WAREHOUSE EXTENSION — the frontend's SECOND build
 // (docs/technical/frontend/san_warehouse_extension_decision.md#the-san-warehouse-extension-is-a-second-build-of-the-frontend).
@@ -15,9 +15,10 @@ import { DEV_CONTENT_SCRIPTS, backgroundEntry, builtManifestText, isDevCopy } fr
 //   extension/sidepanel.html  Chrome's side panel — the working surface (the Shopee order, Send as Draft)
 //   src/extension/entries/background  the service worker, under a FIXED name the manifest names — the CS build's
 //       main.ts; the DEV copy's dev.ts = main.ts + San Remote's attach loop (the-dev-copy-carries-san-remote)
-//   src/extension/entries/content     the DEV copy's content scripts only — the page clients (`window.<service>Client`,
-//       `window.shopeeOrderServiceClient`) on Seller Centre and localhost pages
-//       (the-dev-copy-puts-serviceclient-in-the-page): service-clients-main.js + service-clients-bridge.js
+//   src/extension/entries/content     the content scripts: in BOTH copies the wallet page's pair (Penyelesaian follows
+//       the page's filter — penyelesaian-lists-shopees-income): wallet-filter-main.js + wallet-filter-bridge.js; in the
+//       DEV copy also the page clients (`window.<service>Client`, `window.shopeeOrderServiceClient`) on Seller Centre and
+//       localhost pages (the-dev-copy-puts-serviceclient-in-the-page): service-clients-main.js + service-clients-bridge.js
 //
 //   go run ./tools/san extension build san_warehouse_extension   → build/extension/san_warehouse_extension/ + its .zip
 //       the STAGING copy (owner: "build/extension/san_warehouse_extension/ is for staging") — a watch never writes it
@@ -27,7 +28,7 @@ import { DEV_CONTENT_SCRIPTS, backgroundEntry, builtManifestText, isDevCopy } fr
 //
 // ⚠ The web app's vite.config.ts and its dist/ are untouched: this file is the whole difference. Plain Vite, no
 // extension plugin (the recorded ⚠ my spec). A content script needs its own one-file IIFE build — Chrome cannot load a
-// content script's `import`s, and the shared chunks below are ES modules: `contentScriptsPlugin` (the dev copy only).
+// content script's `import`s, and the shared chunks below are ES modules: `contentScriptsPlugin`.
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 // THE BUILT MANIFEST (src/extension/buildManifest.ts), rewritten after each (re)build because the public folder is
@@ -44,13 +45,15 @@ function manifestPlugin(dev: boolean): Plugin {
   };
 }
 
-// THE DEV COPY'S CONTENT SCRIPTS (buildManifest.ts `DEV_CONTENT_SCRIPTS` — the page clients): each built on its
-// own, before this build, as ONE self-contained classic script (an IIFE, everything it imports inlined; its source map
-// beside it), then emitted into this build under its FIXED name — so it lands in whatever folder the build writes
-// (`--outDir` too). `target: "esnext"` keeps esbuild from lowering class fields into helpers declared OUTSIDE the IIFE
-// (in the MAIN world they would land on the page's own `window`). Every module it read is watched: `npm run dev`'s
-// watch rebuilds it on a save. Only the dev copy adds this plugin, so the CS build's files and manifest stay as they were.
-function contentScriptsPlugin(mode: string): Plugin {
+// THE CONTENT SCRIPTS (buildManifest.ts `contentScriptsOf` — the wallet page's pair in both copies, `WALLET_CONTENT_SCRIPTS`;
+// the dev copy's page clients too, `DEV_CONTENT_SCRIPTS`): each built on its own, before this build, as ONE
+// self-contained classic script (an IIFE, everything it imports inlined; in the dev copy its source map beside it and
+// not minified, in the CS build minified with no map — as the rest of each build), then emitted into this build under its
+// FIXED name — so it lands in whatever folder the build writes (`--outDir` too). `target: "esnext"`
+// keeps esbuild from lowering class fields into helpers declared OUTSIDE the IIFE (in the MAIN world they would land on
+// the page's own `window`). Every module it read is watched: `npm run dev`'s watch rebuilds it on a save. The CS build
+// gets only the wallet pair, so the page clients stay out of its files and manifest.
+function contentScriptsPlugin(mode: string, dev: boolean, scripts: readonly { file: string; entry: string }[]): Plugin {
   const files = new Map<string, string>();
 
   return {
@@ -59,7 +62,7 @@ function contentScriptsPlugin(mode: string): Plugin {
     async buildStart() {
       files.clear();
 
-      for (const script of DEV_CONTENT_SCRIPTS) {
+      for (const script of scripts) {
         const result = await build({
           configFile: false,
           mode,
@@ -74,8 +77,8 @@ function contentScriptsPlugin(mode: string): Plugin {
             copyPublicDir: false,
             reportCompressedSize: false,
             target: "esnext",
-            minify: false,
-            sourcemap: true,
+            minify: !dev,
+            sourcemap: dev,
             rollupOptions: {
               input: here(`./${script.entry}`),
               output: { format: "iife", entryFileNames: script.file, inlineDynamicImports: true },
@@ -112,7 +115,7 @@ export default defineConfig(({ mode }) => {
   const dev = isDevCopy(mode);
 
   return {
-    plugins: [react(), manifestPlugin(dev), ...(dev ? [contentScriptsPlugin(mode)] : [])],
+    plugins: [react(), manifestPlugin(dev), contentScriptsPlugin(mode, dev, contentScriptsOf(dev))],
     // THE OWNER'S @wargasipil/connectrpc-service-worker, from its SOURCE in the submodule — no build step, no second
     // node_modules (its-parts-talk-through-connectrpc-service-worker). Only src/extension/ imports it (the service
     // worker serves through it, the side panel's entry calls through it); the web app's build never sees this alias.

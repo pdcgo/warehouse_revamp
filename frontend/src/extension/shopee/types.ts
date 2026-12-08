@@ -47,8 +47,13 @@ export interface ShopeeOrderRead {
   /** The courier as Shopee names it ("J&T Express", "SPX Standard") — the extension maps it onto our channel. */
   courier?: string;
   /** The parcel's tracking — one per package Shopee lists, in its order (a split order has several); unset or empty
-   *  before the order ships (*OrderInfo carries the parcel's tracking*). Shown on the card, never sent with the draft. */
+   *  before the order ships (*OrderInfo carries the parcel's tracking*). Shown on the card; the first package's number
+   *  is also the draft's resi (draftPush.ts `resiOf`, *The draft carries the resi after all*). */
   tracking?: ShopeeOrderTracking[];
+  /** Shopee's own words for the order's status (get_one_order's `status_info_v2.status` — "Sudah Kirim"), as a list
+   *  row's `ShopeeOrderSummaryRead.status`: what the order card's Jadikan Dikirim reads
+   *  (the-panel-sets-dikirim-when-shopee-has-shipped). Unset when Shopee gave none. */
+  status?: string;
 }
 
 /** One package's tracking: its resi as the order page shows it, and the newest tracking line. */

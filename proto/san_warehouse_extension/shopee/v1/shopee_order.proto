@@ -108,6 +108,12 @@ message ShopeeOrder {
   // docs/technical/frontend/san_warehouse_extension_decision.md). Empty before the order ships (no resi yet), and
   // when `get_package` did not answer.
   repeated ShopeeOrderTracking tracking = 12;
+
+  // Shopee's own words for the order's status, as the list's `ShopeeOrderSummary.status` carries them ("Sudah Kirim",
+  // "Telah Dikirim", "Selesai") — `get_one_order`'s `status_info_v2.status`, trimmed; unset when blank or not given.
+  // The side panel offers Jadikan Dikirim from them (the-panel-sets-dikirim-when-shopee-has-shipped,
+  // docs/technical/frontend/san_warehouse_extension_decision.md).
+  optional string status = 13;
 }
 
 // The address as names, the way an order stores it — every part may be missing.

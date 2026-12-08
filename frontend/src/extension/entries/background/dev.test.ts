@@ -15,6 +15,7 @@ import { hubBackoff, hubTransport } from "../../sanRemote/hubLink";
 // a tab command runs through San Remote's carryOut; a dropped link and a changed hub address attach again.
 
 const ORDER_SERVICE = "san_warehouse_extension.shopee.v1.ShopeeOrderService";
+const SETTLEMENT_SERVICE = "san_warehouse_extension.shopee.v1.ShopeeSettlementService";
 const ORDER_URL = "https://seller.shopee.co.id/portal/sale/order/123456789";
 
 type Listener = (...args: never[]) => void;
@@ -184,10 +185,10 @@ function piecesOf(commandId: string) {
 }
 
 describe("the dev copy's service worker", () => {
-  it("serves our routes ONCE (main.ts) and attaches to San Remote's default hub, announcing ShopeeOrderService", () => {
+  it("serves our routes ONCE (main.ts) and attaches to San Remote's default hub, announcing every served service", () => {
     expect(fake.api.runtime.onConnect.listeners.size).toBe(1);
     expect(hub.attaches[0]!.server).toBe("http://127.0.0.1:7476");
-    expect(hub.attaches[0]!.req.services).toEqual([ORDER_SERVICE]);
+    expect(hub.attaches[0]!.req.services).toEqual([ORDER_SERVICE, SETTLEMENT_SERVICE]);
     expect(hub.attaches[0]!.req.extensionVersion).toBe("0.1.0");
     expect(hub.attaches[0]!.req.browserId).not.toBe("");
     expect(fake.alarms.created).toEqual([["reattach", { periodInMinutes: 0.5 }]]);
@@ -197,7 +198,7 @@ describe("the dev copy's service worker", () => {
     hub.send({ commandId: "", command: { case: "ping", value: {} } });
 
     await vi.waitFor(() =>
-      expect(info).toHaveBeenCalledWith(`San Remote: attached to http://127.0.0.1:7476, serving ${ORDER_SERVICE}`),
+      expect(info).toHaveBeenCalledWith(`San Remote: attached to http://127.0.0.1:7476, serving ${ORDER_SERVICE}, ${SETTLEMENT_SERVICE}`),
     );
   });
 
@@ -251,7 +252,7 @@ describe("the dev copy's service worker", () => {
   it("attaches again after the hub closed the link, and to a new address once San Remote's setting changes", async () => {
     hub.end();
     await vi.waitFor(() => expect(hub.attaches).toHaveLength(2));
-    expect(hub.attaches[1]!.req.services).toEqual([ORDER_SERVICE]);
+    expect(hub.attaches[1]!.req.services).toEqual([ORDER_SERVICE, SETTLEMENT_SERVICE]);
 
     await fake.api.storage.local.set({ server: "http://127.0.0.1:7999" });
     fake.api.storage.onChanged.emit({ server: { newValue: "http://127.0.0.1:7999" } }, "local");

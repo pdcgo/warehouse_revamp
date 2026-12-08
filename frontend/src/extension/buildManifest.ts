@@ -27,6 +27,25 @@ export const DEV_CONTENT_SCRIPTS = [
   { file: "service-clients-bridge.js", entry: "src/extension/entries/content/serviceClientsBridge.ts", world: "ISOLATED" },
 ] as const;
 
+// THE WALLET PAGE'S CONTENT SCRIPTS — in BOTH builds, on Seller Centre's wallet page only (`WALLET_PAGE_MATCHES`), both at
+// document_start (penyelesaian-lists-shopees-income, its 🔄 *On the wallet page, Penyelesaian follows the page's filter*
+// — not a debugging aid, unlike the page clients): one in the page's MAIN world reads the page's own wallet-list request
+// (walletFilter/pageHook.ts), one in the extension's ISOLATED world keeps its last filter and tells the side panel
+// (walletFilter/bridge.ts). Built as the page clients are (vite.extension.config.ts `contentScriptsPlugin`), in every mode.
+export const WALLET_CONTENT_SCRIPTS = [
+  { file: "wallet-filter-main.js", entry: "src/extension/entries/content/walletFilterMain.ts", world: "MAIN" },
+  { file: "wallet-filter-bridge.js", entry: "src/extension/entries/content/walletFilterBridge.ts", world: "ISOLATED" },
+] as const;
+
+/** The pages the wallet's content scripts run on — the side panel follows a tab on them (walletFilter/protocol.ts). */
+export const WALLET_PAGE_MATCHES: readonly string[] = ["https://seller.shopee.co.id/portal/finance/wallet/*"];
+
+/** Every content script a build carries, each built from its `entry` under its fixed `file`: the wallet page's in both
+ *  copies; the page clients' too in the dev copy. */
+export function contentScriptsOf(dev: boolean): readonly { file: string; entry: string; world: string }[] {
+  return dev ? [...WALLET_CONTENT_SCRIPTS, ...DEV_CONTENT_SCRIPTS] : [...WALLET_CONTENT_SCRIPTS];
+}
+
 type ContentScript = { matches: string[]; js: string[]; run_at?: string; world?: string };
 
 type Manifest = {
@@ -46,14 +65,29 @@ function withAll(list: string[] | undefined, more: readonly string[]): string[] 
   return out;
 }
 
-// `scripts` with each of the dev copy's content scripts it lacks (by file) appended.
-function withDevContentScripts(scripts: ContentScript[] | undefined): ContentScript[] {
+// `scripts` with each of `more` it lacks (by file) appended, on `matches`, at document_start in its own world.
+function withContentScripts(
+  scripts: ContentScript[] | undefined,
+  more: readonly { file: string; world: string }[],
+  matches: readonly string[],
+): ContentScript[] {
   const out = [...(scripts ?? [])];
-  for (const script of DEV_CONTENT_SCRIPTS) {
+  for (const script of more) {
     if (out.some((listed) => listed.js.includes(script.file))) continue;
-    out.push({ matches: [...SERVICE_CLIENT_MATCHES], js: [script.file], run_at: "document_start", world: script.world });
+    out.push({ matches: [...matches], js: [script.file], run_at: "document_start", world: script.world });
   }
   return out;
+}
+
+// `scripts` with each of the dev copy's content scripts it lacks (by file) appended.
+function withDevContentScripts(scripts: ContentScript[] | undefined): ContentScript[] {
+  return withContentScripts(scripts, DEV_CONTENT_SCRIPTS, SERVICE_CLIENT_MATCHES);
+}
+
+// The manifest with the wallet page's two content scripts (both copies) — never added twice (a watch rebuild rewrites
+// the file it wrote). Every other key as it was.
+export function withWalletContentScripts<T extends Manifest>(manifest: T): T {
+  return { ...manifest, content_scripts: withContentScripts(manifest.content_scripts, WALLET_CONTENT_SCRIPTS, WALLET_PAGE_MATCHES) };
 }
 
 // `manifest` without its optional hosts when the required `hosts` hold <all_urls>: every optional host is granted
@@ -131,10 +165,11 @@ export function backgroundEntry(dev: boolean): string {
   return dev ? "src/extension/entries/background/dev.ts" : "src/extension/entries/background/main.ts";
 }
 
-// The manifest.json text a build writes, from extension/public/manifest.json's text: the API's host (`withApiHost`),
-// then the dev copy's changes (`devManifest`). The CS build with no `--api` writes the public file as it is.
+// The manifest.json text a build writes, from extension/public/manifest.json's text: the API's host (`withApiHost`), the
+// wallet page's content scripts (`withWalletContentScripts` — both copies), then the dev copy's changes (`devManifest`).
+// The CS build with no `--api` writes the public file with `content_scripts` (the wallet pair) added at its end.
 export function builtManifestText(publicText: string, build: { dev: boolean; apiUrl: string | undefined }): string {
-  let manifest = withApiHost(JSON.parse(publicText) as Manifest, build.apiUrl);
+  let manifest = withWalletContentScripts(withApiHost(JSON.parse(publicText) as Manifest, build.apiUrl));
   if (build.dev) manifest = devManifest(manifest);
   return JSON.stringify(manifest, null, 2) + "\n";
 }

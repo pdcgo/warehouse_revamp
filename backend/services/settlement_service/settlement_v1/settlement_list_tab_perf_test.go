@@ -74,9 +74,9 @@ FROM (SELECT g, (hashtext(g::text) & 2147483647) % 100 AS h
 
 	for _, sel := range logs {
 		err = db.Exec(`
-INSERT INTO settlement_logs (order_id, shop_id, team_id, actor_id, source_type, settlement_type, change, balance,
+INSERT INTO settlement_logs (order_id, shop_id, team_id, actor_id, source_type, settlement_type, change, order_balance, shop_balance,
                              unique_id, occurred_on, posted_on, reverses_id)
-SELECT o, s, tm, 62, 'importer', ty, ch, 0, u || '-' || tm, DATE '2026-06-01', DATE '2026-06-01', r
+SELECT o, s, tm, 62, 'importer', ty, ch, 0, 0, u || '-' || tm, DATE '2026-06-01', DATE '2026-06-01', r
 FROM (`+sel+`) AS x(o, s, tm, ty, ch, u, r)`, teamID).Error
 		if err != nil {
 			t.Fatalf("seed the logs: %v", err)
@@ -90,9 +90,9 @@ FROM (`+sel+`) AS x(o, s, tm, ty, ch, u, r)`, teamID).Error
 
 	// The reversal of a reversed order's payout: the same type, the change negated, pointing back at it.
 	err = db.Exec(`
-INSERT INTO settlement_logs (order_id, shop_id, team_id, actor_id, source_type, settlement_type, change, balance,
+INSERT INTO settlement_logs (order_id, shop_id, team_id, actor_id, source_type, settlement_type, change, order_balance, shop_balance,
                              unique_id, occurred_on, posted_on, reverses_id)
-SELECT l.order_id, l.shop_id, l.team_id, 61, 'manual', 'fund', -l.change, 0, 'undo-' || l.id, l.occurred_on,
+SELECT l.order_id, l.shop_id, l.team_id, 61, 'manual', 'fund', -l.change, 0, 0, 'undo-' || l.id, l.occurred_on,
        l.posted_on, l.id
 FROM settlement_logs l
 JOIN perf_tab_orders o ON o.order_id = l.order_id AND o.kind = 'reversed'

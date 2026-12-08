@@ -37,10 +37,38 @@ func jakartaDay(daysAgo int) string {
 	return time.Now().In(time.FixedZone("WIB", 7*60*60)).AddDate(0, 0, -daysAgo).Format("2006-01-02")
 }
 
+// replayDB opens the test transaction of a REPLAY test, holding the replay's lock row FIRST (backlog #293). `go test
+// ./...` runs every package's tests at once on one database, each one transaction held to its end, and another
+// package's test folds live accepts there (app_development's restock and warehouse-transfer acceptance, through the
+// push route; tools/san's warehouse backfill): its fold reads `process_event_lock` FOR SHARE, writes its rows, then
+// upserts `figures_live_since`. A test here that folded first holds that very row, and its replay's take of
+// `process_event_lock` (FOR UPDATE, or the UPDATE that sets or ages the lock) then waits on the other's FOR SHARE while
+// the other waits on the row — 40P01 (analytic_replay_compute_deadlock_race_test.go). Production never holds a fold's
+// rows when it takes the replay's lock (the take is its own transaction); a test does, so it takes the lock FIRST,
+// holding nothing yet: from then on every other fold waits at its lock check, holding nothing of this test's.
+func replayDB(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	db := san_testdb.DB(t)
+
+	err := lockReplayRow(db)
+	if err != nil {
+		t.Fatalf("take the replay's lock row first: %v", err)
+	}
+
+	return db
+}
+
+// lockReplayRow is replayDB's first statement: `process_event_lock` locked as the replay's take locks it (FOR UPDATE),
+// before any row of a fold.
+func lockReplayRow(db *gorm.DB) error {
+	return db.Exec(`SELECT key FROM supplier_service_metadata WHERE key = 'process_event_lock' FOR UPDATE`).Error
+}
+
 // A replay deletes the figures and the dedup rows from its day on — one predicate, one transaction — seeks the
 // subscription to that Jakarta midnight, says "started", and lets the fold run again.
 func TestAnalyticReplayCompute_DeletesFromTheDaySeeksAndUnlocks(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := replayDB(t)
 	broker := &fakeBroker{window: 31 * 24 * time.Hour}
 	svc := supplier_v1.NewService(db, nil, broker, nil, nil, nil)
 
@@ -82,7 +110,7 @@ func TestAnalyticReplayCompute_DeletesFromTheDaySeeksAndUnlocks(t *testing.T) {
 // Figures folded by the backfill were never on the broker, so a replay must not delete them
 // (past-accepts-are-backfilled-once): it starts AFTER the live fold's first day, or it is refused.
 func TestAnalyticReplayCompute_RefusesTheBackfilledPast(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := replayDB(t)
 	svc := supplier_v1.NewService(db, nil, &fakeBroker{window: 31 * 24 * time.Hour}, nil, nil, nil)
 
 	replay := func(day string) error {
@@ -113,7 +141,7 @@ func TestAnalyticReplayCompute_RefusesTheBackfilledPast(t *testing.T) {
 // Outside the subscription's retention, with no broker, and while another replay holds the lock: refused, and nothing
 // is deleted.
 func TestAnalyticReplayCompute_RefusesWhatItCannotRebuild(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := replayDB(t)
 	broker := &fakeBroker{window: 7 * 24 * time.Hour}
 	svc := supplier_v1.NewService(db, nil, broker, nil, nil, nil)
 
@@ -151,7 +179,7 @@ func TestAnalyticReplayCompute_RefusesWhatItCannotRebuild(t *testing.T) {
 // The NEXT replay takes a dead replay's lock over, rather than being refused by a lock nobody will release — and then
 // releases it (a-dead-replays-lock-expires-after-a-minute).
 func TestAnalyticReplayCompute_TakesOverADeadReplaysLock(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := replayDB(t)
 	broker := &fakeBroker{window: 31 * 24 * time.Hour}
 	svc := supplier_v1.NewService(db, nil, broker, nil, nil, nil)
 
@@ -242,7 +270,7 @@ func replayService(db *gorm.DB, broker supplier_v1.ReplayBroker, goods *fakeGood
 //	order 8  placed 00:30 WIB on the day itself     IN — the boundary is the Jakarta midnight
 //	order 9  placed 23:59 WIB the day before        before the day — the seek may bring it (published after midnight)
 func TestAnalyticReplayCompute_ClearsPenjualanAndTheSeekRebuildsTheSameFigures(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := replayDB(t)
 	broker := &fakeBroker{window: 31 * 24 * time.Hour}
 
 	goods := &fakeGoods{takes: map[uint64][]supplier_v1.SaleTakePart{
@@ -368,7 +396,7 @@ func TestAnalyticReplayCompute_ClearsPenjualanAndTheSeekRebuildsTheSameFigures(t
 // holding only the cancel is cleared, the seek brings the cancel back, and the placement, when it lands, adds on its day
 // and takes back on the cancel's — as if no replay had run.
 func TestAnalyticReplayCompute_ACancelFirstWhosePlacementIsOnItsWayIsRebuilt(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := replayDB(t)
 	broker := &fakeBroker{window: 31 * 24 * time.Hour}
 	goods := &fakeGoods{takes: map[uint64][]supplier_v1.SaleTakePart{
 		7120: {{ProductID: salKaos, SupplierID: salSumber, TeamID: sellingA, WarehouseID: 5, Units: 3}},

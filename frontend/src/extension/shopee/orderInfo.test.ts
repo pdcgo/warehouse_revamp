@@ -54,6 +54,7 @@ describe("shopeeOrderReadOf", () => {
           { number: "SWX00000000001T", latest: "Paket sedang diantar ke alamat penerima.", latestAt: 1796300000n },
           { number: "SWX00000000002T" },
         ],
+        status: "Sudah Kirim",
       }),
     );
 
@@ -72,6 +73,7 @@ describe("shopeeOrderReadOf", () => {
         { number: "SWX00000000001T", latest: "Paket sedang diantar ke alamat penerima.", latestAt: 1796300000 },
         { number: "SWX00000000002T", latest: undefined, latestAt: undefined },
       ],
+      status: "Sudah Kirim",
     });
   });
 
@@ -87,5 +89,6 @@ describe("shopeeOrderReadOf", () => {
     expect(read.courier).toBeUndefined();
     expect(read.lines).toEqual([{ name: undefined, variation: undefined, quantity: undefined, unitPrice: undefined }]);
     expect(read.tracking).toEqual([]);
+    expect(read.status).toBeUndefined();
   });
 });

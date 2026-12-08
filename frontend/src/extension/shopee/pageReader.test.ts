@@ -31,7 +31,7 @@ const ORDER_DATA = {
   buyer_user: { user_id: 9, user_name: "pembeli.contoh", portrait: "x" },
   buyer_address_name: "B*********o",
   buyer_address_phone: "******00",
-  shipping_address: "*****ng Contoh Raya No. 12, RT.03/RW.05, Pondok Contoh, KEBAYORAN BARU, KOTA CONTOH, DKI JAKARTA, ID, 12140",
+  shipping_address: "*****ng Contoh Raya No. 12, RT.03/RW.05, Pondok Contoh, KOTA CONTOH, KEBAYORAN BARU, DKI JAKARTA, ID, 12140",
   seller_address: { name: "Toko Contoh", phone: "x" },
   remark: "",
   note: "",
@@ -159,6 +159,7 @@ describe("readShopeeOrderPage — Seller Centre read from inside the page, as Sa
         buyer_address_phone: "******00",
         shipping_address: ORDER_DATA.shipping_address,
         order_items: [{ amount: 2, order_price: "45000", product: { name: "Kaos Polos Katun" }, item_model: { name: "Hitam, L" } }],
+        status_info_v2: { status: "Belum Bayar" },
       },
       packages: PACKAGES,
     } satisfies ShopeeOrderPageAnswer);
@@ -180,6 +181,21 @@ describe("readShopeeOrderPage — Seller Centre read from inside the page, as Sa
 
     expect(empty.signedIn && empty.found && empty.order.order_items).toEqual([]);
     expect(empty.signedIn && empty.found && empty.order.order_sn).toBeUndefined();
+    expect(empty.signedIn && empty.found && empty.order.status_info_v2).toEqual({ status: undefined });
+  });
+
+  it("hands back Shopee's status words raw — `status_info_v2.status` — and no status when that key is not an object", async () => {
+    page("SPC_CDS=abc-123", ORDER_PAGE, {
+      [GET_ONE_ORDER]: { body: '{"code":0,"data":{"order_sn":"251204ABCDEFGH","status":4,"status_info_v2":{"status":" Sudah Kirim ","status_description":"x"}}}' },
+    });
+    const shipped = await readShopeeOrderPage(QUICK);
+
+    expect(shipped.signedIn && shipped.found && shipped.order.status_info_v2).toEqual({ status: " Sudah Kirim " });
+
+    page("SPC_CDS=abc-123", ORDER_PAGE, { [GET_ONE_ORDER]: { body: '{"code":0,"data":{"order_sn":"251204ABCDEFGH","status_info_v2":"Sudah Kirim"}}' } });
+    const odd = await readShopeeOrderPage(QUICK);
+
+    expect(odd.signedIn && odd.found && odd.order.status_info_v2).toEqual({ status: undefined });
   });
 
   it("answers found: false with Seller Centre's code and message when get_one_order does not answer code 0", async () => {

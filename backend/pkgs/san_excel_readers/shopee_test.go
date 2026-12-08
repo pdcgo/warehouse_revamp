@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -292,7 +293,8 @@ func TestNewShopeeSettlementDocumentRejectsAnotherPlatform(t *testing.T) {
 	}
 }
 
-// The mapping table from context.md, keyed on "Tipe Transaksi" alone.
+// The mapping table from context.md — each "Tipe Transaksi" group's kind, for a row whose Deskripsi the description
+// table does not know (here, none at all).
 func TestShopeeSettlementType(t *testing.T) {
 	cases := []struct {
 		transaction san_excel_readers.ShopeeSettlementType
@@ -380,6 +382,122 @@ func TestShopeeSettlementTypeCoversTheSamples(t *testing.T) {
 
 	if len(unmapped) != 0 {
 		t.Fatalf("transaction types with no mapping: %v", unmapped)
+	}
+}
+
+// a-shopee-row-books-the-kind-its-type-names: inside Penyesuaian and Pembayaran dengan Saldo Penjual the Deskripsi
+// picks the row's own kind — case-folded, by the words it STARTS with (the order or parcel number follows them) — and a
+// description the table does not know keeps the group's kind, never an error. Every other group ignores the Deskripsi.
+// The descriptions are the sample workbooks' own (and the real import's top-up), numbers and all.
+func TestShopeeSettlementTypeReadsTheDescription(t *testing.T) {
+	const (
+		ams       = "Pemotongan biaya komisi AMS untuk Pesanan 260202M3QERYDU"
+		lost      = "Kompensasi kehilangan untuk paket #SPXID05479928533C pada pesanan #25121265K0JD8D. Untuk Penjual yang mengaktifkan Asuransi Pengiriman Shopee, pengajuan klaim sedang diproses. Mohon ditunggu"
+		adsTopUp  = "Isi Ulang Saldo Iklan/Koin Penjual"
+		premium   = "Penyesuaian Saldo Penjual untuk biaya premi Pesanan yang Gagal Terkirim: 2512126PQE3802"
+		plain     = "Penyesuaian untuk 2510168EY3K8VG"
+		lostGoods = "[Penambahan Wallet] Penggantian Dana Sebagian Barang Hilang 2511280637SS8X"
+	)
+
+	cases := []struct {
+		name        string
+		transaction san_excel_readers.ShopeeSettlementType
+		description string
+		want        san_excel_readers.SettlementType
+	}{
+		{"an AMS commission deduction", san_excel_readers.ShopeeAdjustment, ams, "affiliate_fee"},
+		{"a lost-parcel compensation", san_excel_readers.ShopeeAdjustment, lost, "logistic_reimbursement"},
+		{"the ads top-up", san_excel_readers.ShopeeBalancePayment, adsTopUp, "external_ads_fee"},
+
+		// Case-folded, as TikTok's types are — Shopee's copy is respelled without notice.
+		{"respelled in capitals", san_excel_readers.ShopeeAdjustment, strings.ToUpper(ams), "affiliate_fee"},
+		{"respelled in lower case", san_excel_readers.ShopeeBalancePayment, strings.ToLower(adsTopUp), "external_ads_fee"},
+
+		// A description the table does not know keeps the group's kind.
+		{"an insurance premium adjustment", san_excel_readers.ShopeeAdjustment, premium, "marketplace_adjustment"},
+		{"a plain adjustment", san_excel_readers.ShopeeAdjustment, plain, "marketplace_adjustment"},
+		{"a partial lost-goods refund", san_excel_readers.ShopeeAdjustment, lostGoods, "marketplace_adjustment"},
+		{"a blank description", san_excel_readers.ShopeeAdjustment, "", "marketplace_adjustment"},
+		{"another balance payment", san_excel_readers.ShopeeBalancePayment, "Pembayaran dengan Saldo Penjual", "marketplace_adjustment"},
+		{"the words mid-sentence", san_excel_readers.ShopeeAdjustment, "Koreksi " + ams, "marketplace_adjustment"},
+
+		// The table is per group: a description books its kind only in the group it was seen in.
+		{"the top-up words typed Penyesuaian", san_excel_readers.ShopeeAdjustment, adsTopUp, "marketplace_adjustment"},
+		{"the AMS words typed a balance payment", san_excel_readers.ShopeeBalancePayment, ams, "marketplace_adjustment"},
+
+		// Groups that bundle one kind never read the Deskripsi.
+		{"a withdrawal", san_excel_readers.ShopeeWithdrawal, ams, "withdrawal"},
+		{"order income", san_excel_readers.ShopeeOrderIncome, lost, "fund"},
+		{"FLEXI", san_excel_readers.ShopeeFlexiExport, adsTopUp, "marketplace_program"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			item := san_excel_readers.ShopeeSettlementItem{Type: tc.transaction, Description: tc.description}
+
+			got, err := item.SettlementType()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Errorf("SettlementType() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// An unknown Tipe Transaksi is still an error, whatever its Deskripsi says — the description refines a known group,
+// it never stands in for one.
+func TestShopeeSettlementTypeDescriptionNeverMapsAnUnknownType(t *testing.T) {
+	item := san_excel_readers.ShopeeSettlementItem{
+		Type:        "Something Shopee Invents Next Quarter",
+		Description: "Pemotongan biaya komisi AMS untuk Pesanan 260202M3QERYDU",
+	}
+
+	_, err := item.SettlementType()
+	if !errors.Is(err, san_excel_readers.ErrNoSettlementTypeMapping) {
+		t.Fatalf("err = %v, want ErrNoSettlementTypeMapping", err)
+	}
+}
+
+// The evidence, read off the sample workbooks: of their 60 Penyesuaian rows, the one AMS commission deduction books
+// affiliate_fee, the two lost-parcel compensations logistic_reimbursement, and the other 57 keep marketplace_adjustment.
+func TestShopeeSampleAdjustmentsBookTheirOwnKind(t *testing.T) {
+	kinds := map[san_excel_readers.SettlementType]int{}
+
+	for _, name := range shopeeSampleNames(t) {
+		doc := openShopeeSample(t, name)
+
+		items, err := doc.GetItems()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, item := range items {
+			if item.Type != san_excel_readers.ShopeeAdjustment {
+				continue
+			}
+
+			kind, err := item.SettlementType()
+			if err != nil {
+				t.Fatal(err)
+			}
+			kinds[kind]++
+		}
+	}
+
+	want := map[san_excel_readers.SettlementType]int{
+		san_excel_readers.SettlementAffiliateFee:          1,
+		san_excel_readers.SettlementLogisticReimbursement: 2,
+		san_excel_readers.SettlementMarketplaceAdjustment: 57,
+	}
+	if len(kinds) != len(want) {
+		t.Fatalf("the samples' Penyesuaian rows book %v, want %v", kinds, want)
+	}
+	for kind, count := range want {
+		if kinds[kind] != count {
+			t.Fatalf("the samples' Penyesuaian rows book %v, want %v", kinds, want)
+		}
 	}
 }
 

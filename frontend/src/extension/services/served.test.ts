@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { AppService } from "../../gen/warehouse/app/v1/app_pb";
 import { ShopeeOrderService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
+import { ShopeeSettlementService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_settlement_pb";
 import type { BackgroundTabs } from "../platform";
 import { clientGlobalName, clientTable } from "../serviceClients/protocol";
 import { servedRoutes } from "./routes";
@@ -22,8 +23,11 @@ const noTabs: BackgroundTabs = {
 };
 
 describe("the served services", () => {
-  it("are ShopeeOrderService today", () => {
-    expect(SERVED_SERVICES.map((s) => s.typeName)).toEqual(["san_warehouse_extension.shopee.v1.ShopeeOrderService"]);
+  it("are ShopeeOrderService and ShopeeSettlementService today", () => {
+    expect(SERVED_SERVICES.map((s) => s.typeName)).toEqual([
+      "san_warehouse_extension.shopee.v1.ShopeeOrderService",
+      "san_warehouse_extension.shopee.v1.ShopeeSettlementService",
+    ]);
   });
 
   it("each get a page global named from the descriptor — ShopeeOrderService → shopeeOrderServiceClient, its RPCs on it", () => {
@@ -31,7 +35,7 @@ describe("the served services", () => {
     const client = table.get("shopeeOrderServiceClient");
 
     expect(clientGlobalName(ShopeeOrderService)).toBe("shopeeOrderServiceClient");
-    expect([...table.keys()]).toEqual(["shopeeOrderServiceClient"]);
+    expect([...table.keys()]).toEqual(["shopeeOrderServiceClient", "shopeeSettlementServiceClient"]);
     expect(client?.service).toBe(ShopeeOrderService);
     expect([...(client?.methods.keys() ?? [])]).toEqual(["OrderInfo", "ExtractOrderList", "ShopUsername"]);
     expect(client?.methods.get("OrderInfo")?.method.localName).toBe("orderInfo");
@@ -42,6 +46,17 @@ describe("the served services", () => {
     // ShopUsername (#261) is there by itself too — its request has no url: called bare, it sends {}.
     expect(client?.methods.get("ShopUsername")?.method.localName).toBe("shopUsername");
     expect(client?.methods.get("ShopUsername")?.defaultsToPageUrl).toBe(false);
+  });
+
+  it("give ShopeeSettlementService (#276) its own global by itself — shopeeSettlementServiceClient.ExtractSettlementList", () => {
+    const settlement = clientTable(SERVED_SERVICES).get("shopeeSettlementServiceClient");
+
+    expect(clientGlobalName(ShopeeSettlementService)).toBe("shopeeSettlementServiceClient");
+    expect(settlement?.service).toBe(ShopeeSettlementService);
+    expect([...(settlement?.methods.keys() ?? [])]).toEqual(["ExtractSettlementList"]);
+    expect(settlement?.methods.get("ExtractSettlementList")?.method.localName).toBe("extractSettlementList");
+    // Its request has no url: called bare, it sends {} — this month of the wallet, both ways.
+    expect(settlement?.methods.get("ExtractSettlementList")?.defaultsToPageUrl).toBe(false);
   });
 
   it("never map two services to the same global name", () => {

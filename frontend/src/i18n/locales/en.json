@@ -2418,7 +2418,13 @@
     },
     "openStore": "Open the store on {{marketplace}}",
     "openStoreAny": "Open the store",
-    "rowMenuTitle": "Shop {{name}}"
+    "rowMenuTitle": "Shop {{name}}",
+    "select": {
+      "unavailable": "Shops unavailable",
+      "noneOnMarketplace": "No {{marketplace}} shops",
+      "placeholder": "Select a shop",
+      "noneFound": "No shops found"
+    }
   },
   "racks": {
     "title": "Racks",
@@ -4068,6 +4074,7 @@
     "title": "Shop Entries",
     "subtitle": "Money the marketplace moved for the shop itself, not for an order — withdrawals, shop-level fees, and statement lines no order matched.",
     "selectTeam": "Select a team to view its shop entries.",
+    "searchPlaceholder": "Search reference, order ref or description",
     "allShops": "All shops",
     "allKinds": "All kinds",
     "kindLabel": "Kind",
@@ -4080,13 +4087,17 @@
       "received": "Received",
       "receivedLine": "Payouts, fees and adjustments — withdrawals left out",
       "withdrawn": "Withdrawn",
-      "withdrawnLine": "Moved from the marketplace wallet to the bank"
+      "withdrawnLine": "Moved from the marketplace wallet to the bank",
+      "balance": "Balance",
+      "balanceLine": "Today, every shop — not narrowed by kind, period or search",
+      "balanceLineShop": "Today, this shop — not narrowed by kind, period or search"
     },
     "col": {
       "date": "Date",
       "shop": "Shop",
       "kind": "Kind",
       "amount": "Amount",
+      "balance": "Balance",
       "reference": "Reference",
       "statement": "From"
     },
@@ -4110,7 +4121,14 @@
     "reversed": "Entry #{{id}} reversed",
     "reverseFailed": "Could not reverse the entry",
     "reversedBadge": "Reversed",
-    "reversalOf": "Reverses #{{id}}"
+    "reversalOf": "Reverses #{{id}}",
+    "balanceAfter": "Balance {{amount}}",
+    "add": {
+      "previewIn": "This will add {{amount}} to the shop.",
+      "previewOut": "This will take {{amount}} from the shop.",
+      "posted": "Entry posted to {{shop}}",
+      "refused": "The entry was not posted"
+    }
   },
   "orderSettlement": {
     "tab": "Settlement",
@@ -4215,6 +4233,7 @@
     },
     "source": {
       "importer": "Import",
+      "extension": "Extension",
       "manual": "Manual",
       "order": "Order"
     },
@@ -4504,6 +4523,9 @@
     "importFile": "Import File",
     "empty": "No statement has been imported yet.",
     "interruptedHint": "The server stopped mid-file. Upload the same file again to finish it — rows already posted are kept.",
+    "kind": {
+      "extension": "Extension sync"
+    },
     "filter": {
       "allShops": "All shops",
       "clearShop": "Clear shop filter",
@@ -4602,7 +4624,10 @@
       "refused": "Refused by settlement",
       "repeatsOrderDetails": "Repeats the order rows",
       "failedWithdrawal": "A withdrawal that did not succeed",
-      "severalOrders": "On several live orders — none was credited"
+      "severalOrders": "On several live orders — none was credited",
+      "beforeFileLine": "At or before the shop's file import — only a file brings it in",
+      "otherShop": "Its order is another shop's — refused, nothing posted",
+      "syncedByExtension": "From the shop's first synced transaction on — the extension brings it"
     },
     "result": {
       "postedToOrder": "Posted to its order",

@@ -753,8 +753,9 @@ type SettlementLogPosted struct {
 	// POSITIVE IS MONEY TOWARD US. An event published while it was an int64 still reads: protojson carried it as a
 	// quoted number, which a double field accepts.
 	Change float64 `protobuf:"fixed64,10,opt,name=change,proto3" json:"change,omitempty"`
-	// The account's position after this row. Audit only — no report folds it.
-	Balance float64 `protobuf:"fixed64,11,opt,name=balance,proto3" json:"balance,omitempty"`
+	// The ORDER's position after this row (the row's `order_balance`) — UNSET on a shop-addressed row. Audit only — no
+	// report folds it. Was `balance`, same number.
+	OrderBalance *float64 `protobuf:"fixed64,11,opt,name=order_balance,json=orderBalance,proto3,oneof" json:"order_balance,omitempty"`
 	// YYYY-MM-DD. The day the report BUCKETS on (#posted-on-buckets-the-report) — a string, so no
 	// consumer re-derives a day from an instant in some other timezone.
 	PostedOn string `protobuf:"bytes,12,opt,name=posted_on,json=postedOn,proto3" json:"posted_on,omitempty"`
@@ -765,7 +766,10 @@ type SettlementLogPosted struct {
 	// WHO THE PER-USER REPORT COUNTS A SHOP ROW FOR — the shop's primary CS on an IMPORTED shop row, written
 	// on the row by settlement (#settlement-asks-the-shop-for-its-primary-cs). 0 = the row's actor counts it.
 	// Carried, never re-asked: a replay folds the person the row was written with.
-	UserId        uint64 `protobuf:"varint,16,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId uint64 `protobuf:"varint,16,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// The SHOP's running total after this row (the row's `shop_balance`) — every row of the shop but the estimate
+	// (initial_total and its cancel), which carries it unchanged. Audit only — no report folds it.
+	ShopBalance   float64 `protobuf:"fixed64,18,opt,name=shop_balance,json=shopBalance,proto3" json:"shop_balance,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -877,9 +881,9 @@ func (x *SettlementLogPosted) GetChange() float64 {
 	return 0
 }
 
-func (x *SettlementLogPosted) GetBalance() float64 {
-	if x != nil {
-		return x.Balance
+func (x *SettlementLogPosted) GetOrderBalance() float64 {
+	if x != nil && x.OrderBalance != nil {
+		return *x.OrderBalance
 	}
 	return 0
 }
@@ -915,6 +919,13 @@ func (x *SettlementLogPosted) GetNote() string {
 func (x *SettlementLogPosted) GetUserId() uint64 {
 	if x != nil {
 		return x.UserId
+	}
+	return 0
+}
+
+func (x *SettlementLogPosted) GetShopBalance() float64 {
+	if x != nil {
+		return x.ShopBalance
 	}
 	return 0
 }
@@ -4214,7 +4225,7 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x04R\x06userId\x12\x19\n" +
 	"\bactor_id\x18\x03 \x01(\x04R\aactorId:\x14\x8a\xb5\x18\x10\n" +
-	"\x0emember-removed\"\x88\x05\n" +
+	"\x0emember-removed\"\xcd\x05\n" +
 	"\x13SettlementLogPosted\x12\x15\n" +
 	"\x06log_id\x18\x01 \x01(\x04R\x05logId\x12\x1b\n" +
 	"\tunique_id\x18\x02 \x01(\tR\buniqueId\x12\x19\n" +
@@ -4228,16 +4239,18 @@ const file_warehouse_events_v1_event_proto_rawDesc = "" +
 	"\vsource_type\x18\t \x01(\x0e2#.warehouse.settlement.v1.SourceTypeR\n" +
 	"sourceType\x12\x16\n" +
 	"\x06change\x18\n" +
-	" \x01(\x01R\x06change\x12\x18\n" +
-	"\abalance\x18\v \x01(\x01R\abalance\x12\x1b\n" +
+	" \x01(\x01R\x06change\x12(\n" +
+	"\rorder_balance\x18\v \x01(\x01H\x00R\forderBalance\x88\x01\x01\x12\x1b\n" +
 	"\tposted_on\x18\f \x01(\tR\bpostedOn\x12\x1f\n" +
 	"\voccurred_on\x18\r \x01(\tR\n" +
 	"occurredOn\x12\x1f\n" +
 	"\vreverses_id\x18\x0e \x01(\x04R\n" +
 	"reversesId\x12\x12\n" +
 	"\x04note\x18\x0f \x01(\tR\x04note\x12\x17\n" +
-	"\auser_id\x18\x10 \x01(\x04R\x06userId:\x1b\x8a\xb5\x18\x17\n" +
-	"\x15settlement-log-posted\"\xa9\x04\n" +
+	"\auser_id\x18\x10 \x01(\x04R\x06userId\x12!\n" +
+	"\fshop_balance\x18\x12 \x01(\x01R\vshopBalance:\x1b\x8a\xb5\x18\x17\n" +
+	"\x15settlement-log-postedB\x10\n" +
+	"\x0e_order_balance\"\xa9\x04\n" +
 	"\vOrderPlaced\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x1d\n" +
@@ -4714,6 +4727,7 @@ func file_warehouse_events_v1_event_proto_init() {
 		(*Event_ExpenseAdjusted)(nil),
 		(*Event_FinancialAccountCapitalRecorded)(nil),
 	}
+	file_warehouse_events_v1_event_proto_msgTypes[3].OneofWrappers = []any{}
 	file_warehouse_events_v1_event_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

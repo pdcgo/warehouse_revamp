@@ -13,6 +13,7 @@
   "panel": {
     "loading": "Checking who is signed in…",
     "settings": "Settings",
+    "shopRemembered": "Remembered for {{username}}",
     "notOrder": {
       "title": "Open a Shopee order",
       "description": "Open an order's page in Shopee Seller Centre in this window — it shows here, ready to send as a draft."
@@ -20,6 +21,86 @@
     "unread": {
       "title": "This Shopee order cannot be read yet",
       "description": "This is a Shopee order page, but reading it is not built yet — it comes with the page reader."
+    },
+    "settlement": {
+      "title": "Transactions",
+      "flow": {
+        "label": "Which way the money went",
+        "all": "All",
+        "in": "In",
+        "out": "Out"
+      },
+      "period": {
+        "label": "Period",
+        "month": "This Month",
+        "week": "This Week",
+        "days30": "30 Days"
+      },
+      "type": {
+        "other": "Transaction {{type}}"
+      },
+      "detail": {
+        "transaction": "Transaction No.",
+        "type": "Type",
+        "time": "Time",
+        "amount": "Amount",
+        "order": "Order No.",
+        "buyer": "Buyer",
+        "product": "Product",
+        "note": "Note",
+        "reason": "Alasan Penyesuaian"
+      },
+      "count": "{{n}} shown",
+      "loading": "Reading Shopee's balance transactions…",
+      "empty": {
+        "title": "No transactions yet",
+        "description": "Seller Centre lists no balance transaction for this choice."
+      },
+      "noneYet": "None of this kind among the transactions read so far — load more to look further.",
+      "notSignedIn": "Sign in to Seller Centre in this browser, then open this tab again.",
+      "failed": {
+        "title": "The transactions could not be read",
+        "description": "Seller Centre did not give them. Try again in a moment."
+      },
+      "more": "Load More",
+      "moreFailed": "The next page could not be read — load it again.",
+      "followsPage": "Following the Shopee page's filter",
+      "followsPageRange": "{{from}} – {{to}}"
+    },
+    "sync": {
+      "shop": "Sync to shop",
+      "pickShop": "Pick a Shopee shop",
+      "pickShopHint": "Pick a Shopee shop to sync transactions to our settlement.",
+      "pickShopFirst": "Pick a Shopee shop above first.",
+      "signedOut": "Sign in to San Warehouse on the Orders tab to sync these transactions to our settlement.",
+      "state": {
+        "synced": "Already in San",
+        "beforeFileLine": "Covered by a file import",
+        "notMapped": "Not mapped",
+        "skipped": "Not recorded"
+      },
+      "check": "Select {{title}} to sync",
+      "all": "Select all ({{n}})",
+      "button": "Sync",
+      "buttonCount": "Sync ({{n}})",
+      "title": "Sync to Settlement",
+      "confirmOne": "This transaction will be recorded in {{shop}}'s settlement.",
+      "confirmMany": "{{n}} transactions will be recorded in {{shop}}'s settlement.",
+      "posted": "{{n}} recorded in settlement",
+      "already": "{{n}} already in settlement",
+      "refused": "{{n}} not recorded",
+      "why": {
+        "beforeFileLine": "covered by a file import — only a file brings it in",
+        "notMapped": "its type is not mapped",
+        "skipped": "a failed withdrawal or its refund is not recorded",
+        "otherShop": "its order belongs to another shop of the team",
+        "failed": "could not be recorded",
+        "unknown": "The server gave no reason."
+      },
+      "unsent": "{{n}} not sent — {{error}}",
+      "failed": "Nothing synced",
+      "stateFailed": "Sync status could not be read",
+      "stateRetry": "Try again"
     },
     "order": {
       "title": "Shopee Order",
@@ -102,6 +183,27 @@
       "openOrder": "Open this order in the web app",
       "openDraft": "Open this draft in the web app",
       "several": "{{n}} orders carry this number — the newest is shown"
+    },
+    "ship": {
+      "button": "Mark as Shipped",
+      "complete": "Mark as Completed",
+      "sync": "Sync status",
+      "syncCount": "Sync status ({{n}})",
+      "all": "Select all ({{n}})",
+      "pick": "Pick {{number}} to move to {{status}}",
+      "target": "Will move to {{status}}",
+      "targetTwo": "Will move to {{first}}, then {{status}}",
+      "confirmOne": "Order {{ref}} at [[from]] will be changed to [[to]].",
+      "confirmMany": "{{n}} orders at [[from]] will be changed to [[to]].",
+      "confirmMixed": "{{n}} orders will change status:",
+      "shopeeNumber": "Shopee order number",
+      "ourOrder": "Our order",
+      "movedOne": "Order moved to {{status}}",
+      "moved": "{{n}} moved to {{status}}",
+      "refused": "{{n}} not moved",
+      "toStatus": "to {{status}}",
+      "noReason": "The server gave no reason.",
+      "failed": "The status did not change"
     }
   },
   "settings": {

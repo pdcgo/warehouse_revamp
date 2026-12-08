@@ -34,6 +34,8 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [the-import-pages-tab-note-stays-on-a-phone](#the-import-pages-tab-note-stays-on-a-phone) | on a phone the tab's explanation line stays, on every tab, wrapped whole |
 | [a-phone-import-block-opens-only-its-order-link](#a-phone-import-block-opens-only-its-order-link) | a phone block opens nothing itself; only its order link opens the order |
 | [the-import-detail-phone-prototype-is-accepted](#the-import-detail-phone-prototype-is-accepted) | the import detail page on a phone, as drawn |
+| [a-shopee-row-books-the-kind-its-type-names](#a-shopee-row-books-the-kind-its-type-names) | a Shopee row books the kind its own type names (affiliate, ads, shipping, reimbursements) — the sync by `transaction_type`, the file by *Deskripsi*; an unknown one keeps its group's kind |
+| [a-synced-row-reads-as-the-panel-shows-it](#a-synced-row-reads-as-the-panel-shows-it) | a synced wallet transaction is recorded in the panel's words — its title and its readable note (`title · note`), never Shopee's raw JSON comment |
 
 ## the-import-is-one-streamed-call
 
@@ -1023,3 +1025,155 @@ person settles it by hand; the reason the doubles exist is kept out of this repo
 ⚠ Not built — the prototype only (backlog #94).
 
 ✅ **Built 2026-11-19** (backlog #94). Live, both shells. Below `md` the page draws the accepted phone design for real — `useIsMobile()`, a JS breakpoint, so one layout mounts; the Storybook-only gate `phonePrototype.tsx` is deleted. The standing rules apply on the desktop too, each from its own decision: one `GrowingPager` (`lines-pager`) in place of the old `Pagination` — 10 / 20 / 50 per page on a desktop, centred with no size on a phone ([every-list-pages-with-the-growing-pager](../../technical/frontend/context_decision.md#every-list-pages-with-the-growing-pager), [a-phone-pager-is-centred-without-a-page-size](../../technical/frontend/context_decision.md#a-phone-pager-is-centred-without-a-page-size)); the `EmptyHint` in place of the table on an empty tab, its title the old sentence and `lines-empty` kept ([an-empty-list-shows-a-hint](../../technical/frontend/context_decision.md#an-empty-list-shows-a-hint)); `ListSkeleton` for the file's and a tab's first load instead of a spinner, `import-detail-loading` / `lines-loading` ([motion-is-small-quick-and-shared](../../technical/frontend/context_decision.md#motion-is-small-quick-and-shared)); the by-line in the app's language and WIB (the full form) and the table's date cells short, *27 Sep* ([a-table-date-is-short-and-every-time-is-wib](../../technical/frontend/context_decision.md#a-table-date-is-short-and-every-time-is-wib)); and a new tab shows its skeleton until its own rows land, never the previous tab's (this decision's guard). Every existing test id kept; the prototype's new ones live as they were. No proto, Go or i18n change. Code: [index.tsx](../../../frontend/src/pages/settlement-import-detail/index.tsx), [LineBlock.tsx](../../../frontend/src/pages/settlement-import-detail/components/LineBlock.tsx); stories *Pages / Settlement / ImportDetail* › Default, **Mobile** right after it ([every-page-has-a-mobile-story](../../technical/frontend/context_decision.md#every-page-has-a-mobile-story)), *…/Phone* (7) and *…/PhoneRows* (10), and the desktop's *Rows*, *File* and *States* gained a story per standing rule.
+
+----
+## the-extension-syncs-shopee-wallet-transactions
+
+> Chat *(owner, 2026-12-05)*, on the extension's Penyelesaian tab (Seller Centre's *Saldo Saya* transactions): *"can it
+> sync to our settlement ?"* — offered A (the extension fetches Shopee's own Transaction Report and feeds
+> `ShopeeSettlementImport`), **B** (post each transaction directly under Shopee's `transaction_id`, a new source), C (no
+> sync): *"B"*. Then *"sync is manual per item or per selected, for prevent upload twice we have like unique ref right ?"*;
+> asked how one transaction is kept from arriving once by file and once by sync — A (one date line per shop), B (match
+> on order + type + amount + second, unverified), C (no guard): *"A"*.
+
+**The verdict.** A CS syncs Shopee wallet transactions from the extension, **by hand — one row, or the rows they
+select** — into the shop they pick. Each is posted to settlement **under Shopee's own transaction id**, so syncing it
+again answers *already there*. Because a file's key (an md5 of its columns) can never equal a synced row's, **each shop
+has one date line between the two sources**: a transaction at or before the shop's newest **file-imported** Shopee
+transaction cannot be synced, and once a shop has synced, a later file upload **skips** its rows from the shop's first
+synced transaction on.
+
+```mermaid
+flowchart LR
+  T["a wallet transaction, picked in the panel"] --> L{"at or before the shop's newest file-imported row?"}
+  L -->|"yes"| F["NOT SYNCED - Sudah lewat impor file"]
+  L -->|"no"| M{"its type mapped, a withdrawal completed?"}
+  M -->|"no"| H["NOT SYNCED - held / skipped, as a file line would be"]
+  M -->|"yes"| P["SettlementPost under shopee:wallet:transaction_id"]
+  P --> N["POSTED, or ALREADY THERE"]
+  U["a later Shopee file upload for that shop"] --> S{"a row at or after the shop's first synced transaction?"}
+  S -->|"yes"| K["SKIPPED - synced_by_extension, a WARN line"]
+  S -->|"no"| I["imported as today"]
+```
+
+### The spec
+
+| | |
+| --- | --- |
+| who, when | CS and up ([cs-and-up-import-daily](#cs-and-up-import-daily)); by hand only — a row's own action, or a selection + one button. Nothing syncs by itself |
+| the shop | the shop the CS picks, as the import trusts it ([the-picked-shop-is-trusted-no-platform-ref](../shop/context_decision.md#the-picked-shop-is-trusted-no-platform-ref)); ⚠ my spec: it opens on the team's only Shopee shop the person may write on, as the panel's Kirim card does. The safety net is the import's own: a transaction whose order belongs to ANOTHER shop of the team is refused ([a-file-with-another-shops-orders-is-refused](#a-file-with-another-shops-orders-is-refused), per transaction here) |
+| the key | ⚠ my spec `shopee:wallet:<transaction_id>` — settlement's global `unique_id`; a re-sync answers *already there* ([the-row-key-is-the-only-dedupe](#the-row-key-is-the-only-dedupe)) |
+| the date line | per shop: the newest `at` among the shop's Shopee FILE lines that posted or were already there. A transaction with `create_time` at or before it is refused, reason `before_file_line`; the panel shows those rows *Sudah lewat impor file*, not selectable |
+| the file side | once the shop has a synced transaction, a Shopee file upload for it SKIPS every row at or after the shop's EARLIEST synced transaction: outcome `skipped`, reason `synced_by_extension`, a `WARN` on the stream with the count — older rows import as today |
+| the type | ⚠ my spec: Shopee's numeric `transaction_type` → the file's *Tipe Transaksi* group (the wallet page's own type filter groups them) → the reader's existing table ([the-excel-reader-reads-every-statement](#the-excel-reader-reads-every-statement)): order income → `fund`, *Penarikan Dana* → `withdrawal`, *Penyesuaian* → `marketplace_adjustment`, *Pembayaran dengan Saldo Penjual* → `marketplace_adjustment`; a type with no mapping is HELD (not posted, said so), as a file line is |
+| withdrawals | only a completed one ([only-a-successful-withdrawal-is-recorded](#only-a-successful-withdrawal-is-recorded)); a failed one and its refund are skipped |
+| the amount | whole rupiah, signed by Shopee's direction (`money_flow` 2 in, 3 out) |
+| the order and the user | `order_sn` finds the order across the team, as a file's *No. Pesanan* does; `user_id` = the order's creator, else the shop's primary CS ([user-id-is-the-orders-creator-else-the-shops-primary-cs](#user-id-is-the-orders-creator-else-the-shops-primary-cs)); no order → posted to the shop ([an-unmatched-ref-posts-to-the-shop](#an-unmatched-ref-posts-to-the-shop)) |
+| the source | ⚠ my spec: settlement's `SourceType` gains `SOURCE_TYPE_EXTENSION` — a platform's transaction posted one by one by a person from the extension, never a file |
+| the record | ⚠ my spec: each sync call is kept like an upload — a row in the import list of kind *extension*, no stored file, its lines with their outcomes — so the import pages show what was synced, held or refused |
+| what the panel reads | per row: synced already · before the file line · type not mapped · syncable — one read for the rows on screen |
+
+### What it accepts
+
+- **A shop that synced cannot later fill those days from a file** — the file's rows from the first synced transaction on
+  are skipped, even for a transaction nobody synced. Sync it from the panel instead.
+- **A transaction older than the shop's newest file row can only come from a file.**
+
+✅ **Built 2026-12-05** (backlog #281, the backend half — the panel is #282) — `ShopeeWalletSync` posts up to 200 picked transactions a call through the import's own policy (the shop check, the order lookup across the team, the other-shop refusal **per transaction**, user_id, `SettlementPost`, outcomes), and `ShopeeWalletSyncState` (`NO_SIDE_EFFECTS`) answers SYNCED · BEFORE_FILE_LINE · NOT_MAPPED · SKIPPED · SYNCABLE plus the shop's file line. The ⚠ points, as built: **the key** `shopee:wallet:<transaction_id>`, as written; **the source** `SOURCE_TYPE_EXTENSION = 4` — settlement counts its shop rows for the shop's primary CS like an imported row, Entri Toko reads its statement line, and both settlement screens draw the *Impor* badge for it ([the-source-is-a-badge](../../technical/frontend/order_settlement_decision.md#the-source-is-a-badge) names no fifth); **the record** — an `uploaded_files` row of kind `extension` (00006), `document_id` / `content_sha256` empty (the file page already reads empty as no original, so no column became nullable), its period the transactions' Jakarta days, its lines on sheet *Saldo Saya*; the list labels it *Sinkron ekstensi* / *Extension sync* and its page shows no Download; **the type** — Shopee's numeric type → the file's *Tipe Transaksi* → the reader's table: the wallet page's *Tipe Transaksi* filter asks Seller Centre for its groups at run time (`get_wallet_transaction_types_meta`), so its bundle holds no number → option table; the table was derived from the page's own title chain instead — 101 102 → Penghasilan dari Pesanan (`fund`), 201 203 4000 4001 → Penarikan Dana (`withdrawal`), 501 502 503 → Pembayaran dengan Saldo Penjual (`marketplace_adjustment`), 401 402 406 407 408 411 415 461 468 471 474 477 (the *Penyesuaian oleh Shopee* titles) → Penyesuaian (`marketplace_adjustment`). **Unresolved — held as not mapped, one line in `shopeeWalletFileTypes` each:** 301 302 504 505 (refunds; the file reader maps no refund type either), 801 802 (SPinjam), 404 405 412 413 414 416 417 418 419 450 451 460 462 463 464 465 469 472 473 (their own titles, no proof which file type), 478 479 483 484 (no title at all). **Withdrawals** post only at Shopee `status` 3 (*Transaksi Selesai* — the bundle's status table: 1 initial, 2 processing, 3 completed, 4 failed, 100 partly completed) with money going out; the extension's `ShopeeSettlement` gained `optional int32 status` and its reader reads it. **The date line** compares a new `uploaded_file_lines.occurred_at` (00006) to the second; a line written before it carries 23:59:59 WIB of its day — the latest it can have been, so the file line is never drawn earlier than the truth. A refused shop check refuses the whole call (NotFound / PermissionDenied / FailedPrecondition) with nothing recorded. Not built, reported: a per-shop first-synced moment kept on a row (the sync line reads one index probe per sync call — 6 ms at 2,006 calls), and folding the sync's per-line row update into one.
+
+🔄 *(2026-12-07)* **The badge: *Ekstensi* (owner A)** — see [the-source-is-a-badge](../../technical/frontend/order_settlement_decision.md#the-source-is-a-badge). Backlog #283.
+
+🔄 *(2026-12-07)* **The type table is Shopee's own grouping.** The owner: *"why Adjustment for Affiliate Free Sample Shipping Fee cant sync"* — type 464 was held *Belum dipetakan*: #281 derived the table from the page's titles and could not prove 464's group. Read in his Seller Centre (2026-12-07): the wallet page's *Tipe Transaksi* filter comes from `GET /api/v4/seller/local_wallet/get_wallet_transaction_types_meta?client_type=1` → `transaction_tabs[]` (tab_type, tab_type_name, transaction_types, per money_flow the type names) — Shopee's OWN grouping: 1 `wallet_order_income` (101 102 2101 2102) → *Penghasilan dari Pesanan*; 2 `wallet_adjustment_filter` (401 402 404 405 406 407 408 411–419 460–465 468 469 471–474 477 478 479 483 484 2406 2407 — 464 is AFFILIATE_SAMPLE_SHIPPING_FEE_DEDUCT) → *Penyesuaian*; 3 `wallet_wallet_payment` (501 502 503 450) → *Pembayaran dengan Saldo Penjual*; 4 `wallet_refund_from_order` (301 302 451 504 505) → *Pengembalian Dana atas Pesanan*; 5 `wallet_withdrawals` (201 203 4000 4001) → *Penarikan Dana*; 8 `seller_loan` (801 802) → SPinjam. ⚠ my spec: the table follows those groups through the reader's existing file-type table, so a synced row books as its file row would (464 → `marketplace_adjustment`); groups the file table has no type for — refunds from orders and SPinjam — stay HELD, as their file lines are. Backlog #285.
+
+✅ **Built 2026-12-07** (backlog #285) — *The type table is Shopee's own grouping*, as written: `shopeeWalletFileTypes` ([wallet_record.go](../../../backend/services/settlement_importer_service/settlement_importer_v1/wallet_record.go)) now lists every type of `get_wallet_transaction_types_meta`'s tab 1 → *Penghasilan dari Pesanan* (`fund`), tab 2 → *Penyesuaian* (`marketplace_adjustment`), tab 3 → *Pembayaran dengan Saldo Penjual* (`marketplace_adjustment`) and tab 5 → *Penarikan Dana* (`withdrawal`) — 47 numbers, each with Shopee's own NAME beside it and a comment naming the endpoint and the 2026-12-07 read; #281's title-chain derivation comment is gone. **What changed against #281's ✅ list of unresolved types:** every one of its 21 mappings keeps its file type; newly mapped — 464 (AFFILIATE_SAMPLE_SHIPPING_FEE_DEDUCT, the owner's case) with 404 405 412 413 414 416 417 418 419 460 462 463 465 469 472 473 478 479 483 484 → *Penyesuaian*, 450 PAID_ADS_CHARGE → *Pembayaran dengan Saldo Penjual*, plus 2101 2102 (order income) and 2406 2407 (adjustment), which Shopee lists for MY only. **Still held** *Belum dipetakan*, as their file lines are (the reader has no type for the group): tab 4 refunds from orders — 301 302 504 505 and 451 PAID_ADS_REFUND — and tab 8 SPinjam 801 802. **Withdrawals** keep [only-a-successful-withdrawal-is-recorded](#only-a-successful-withdrawal-is-recorded) unchanged: 201 WITHDRAWAL_CREATED, 4000 and 4001 post only at status 3 with money going out; 203 WITHDRAWAL_CANCELLED is the money coming back (Shopee lists it as money in) → skipped `failed_withdrawal`. Pinned by `TestShopeeWalletFileTypes_AreShopeesOwnGrouping` (each number of tabs 1, 2, 3, 5 to its file type, tabs 4 and 8 held, nothing else mapped), `TestClassifyWallet_EachTabBooksAsItsFileLine`, `TestClassifyWallet_WithdrawalTabKeepsTheRule` and the DB test `TestShopeeWalletSync_AffiliateSampleShippingFeeSyncsAsAdjustment` (464 reads SYNCABLE, posts `marketplace_adjustment` −9.500 to the shop, then reads SYNCED). The extension's own type labels are not part of this.
+
+🔄 *(2026-12-07)* **The type books its own kind (owner B)** — a synced transaction's kind follows its own `transaction_type`, not only its group: [a-shopee-row-books-the-kind-its-type-names](#a-shopee-row-books-the-kind-its-type-names).
+
+✅ **Built 2026-12-07** (backlog #287) — *The type books its own kind*: `shopeeWalletFileTypes` carries each listed type's own kind beside its file *Tipe Transaksi*, 501 by its note — the table, its evidence and its tests are in [a-shopee-row-books-the-kind-its-type-names](#a-shopee-row-books-the-kind-its-type-names).
+
+🔄 *(2026-12-08)* **A synced row reads as the panel shows it** — title and readable note, not the raw `comment`: [a-synced-row-reads-as-the-panel-shows-it](#a-synced-row-reads-as-the-panel-shows-it).
+
+---
+
+## a-shopee-row-books-the-kind-its-type-names
+
+> In chat *(owner, 2026-12-07)*, on Entri Toko: every Shopee row lands in only three of a shop entry's eleven kinds —
+> `fund`, `withdrawal`, `marketplace_adjustment` — so an affiliate fee, an ads charge or a lost-parcel payment all read
+> *Penyesuaian marketplace* and the kind filter finds none of them. Offered A (keep the kinds, Shopee's description as a
+> column + filter), **B** (map each Shopee type to its own kind, on the sync AND the file), C (leave it): *"B"*.
+> **Against my recommendation** (A: one table, file and sync can never drift).
+
+**The verdict.** A Shopee row books **the kind its own type names** — an affiliate charge is `affiliate_fee`, an ads
+charge `external_ads_fee`, a lost-parcel payment `logistic_reimbursement` — not its *Tipe Transaksi* group's one kind.
+Both sources do it: the **extension sync** reads Shopee's numeric `transaction_type`, the **file** (which has no number)
+reads the row's *Deskripsi*. A row neither table recognises keeps its group's kind, as today. This reverses the
+*keying on the column, not the description* half of
+[shopee-maps-on-tipe-transaksi-alone](../../technical/packages/excel_readers/context_decision.md#shopee-maps-on-tipe-transaksi-alone)
+for the groups that bundle several kinds; its *an unknown group is an error* half stands.
+
+```mermaid
+flowchart LR
+  S["a synced wallet transaction"] --> N{"its transaction_type in the type table?"}
+  F["a Shopee file row"] --> D{"its Deskripsi in the description table?"}
+  N -->|"yes"| K["that type's own kind"]
+  D -->|"yes"| K
+  N -->|"no"| G["its group's kind, as today"]
+  D -->|"no"| G
+  G --> P["SettlementPost"]
+  K --> P
+```
+
+### The spec
+
+| | |
+| --- | --- |
+| affiliate_fee | ⚠ my spec: 460 AFFILIATE_FEE_DEDUCT · 412 AFFILIATE_COMMISSION_FEE_ADD · 462 / 463 AMS_COMMISSION_FEE_ADD / DEDUCT · 464 AFFILIATE_SAMPLE_SHIPPING_FEE_DEDUCT (the owner's *"Adjustment for Affiliate Free Sample Shipping Fee"*) |
+| external_ads_fee | ⚠ my spec: 450 PAID_ADS_CHARGE · 501 PAID_BY_WALLET when its description is the ads top-up (*Isi Ulang Saldo Iklan/Koin Penjual* — the reader's own note calls `external_ads_fee` its home) |
+| shipment_adjustment | ⚠ my spec: 408 FSF_COST_PASSING_DEDUCT · 468 SHIPPING_FEE_CLAIM_ADD |
+| logistic_reimbursement | ⚠ my spec: 461 LOST_PARCEL_SELLER_ADD |
+| platform_reimbursement | ⚠ my spec: Shopee compensating the seller — 415 SELLER_COMPENSATE_ADD · 465 NON_RECEIPT_RR_SELLER_COMPENSATE_ADD · 471 INSTANT_CANCELLATION_SELLER_COMPENSATE_ADD · 474 FULFILMENT_COMPENSATE_ADD · 477 RETURN_COMPENSATION_SERVICE_ADD |
+| marketplace_program | ⚠ my spec: 416 / 417 CAMPAIGN_PACKAGE_ADD / MINUS — a programme the seller joins, as FLEXI is ([flexi-is-a-marketplace-program](../../technical/packages/excel_readers/context_decision.md#flexi-is-a-marketplace-program)) |
+| marketplace_adjustment | every other *Penyesuaian* and *Pembayaran dengan Saldo Penjual* type, as today (401 402 404–407 411 413 414 418 419 469 472 473 478 479 483 484 2406 2407 · 502 503 · 501 that is not the ads top-up) |
+| the file side | ⚠ my spec: the Excel reader keeps `Tipe Transaksi` as the first key and, inside *Penyesuaian* and *Pembayaran dengan Saldo Penjual*, a *Deskripsi* table (case-folded, as TikTok's lookup is) picks the same kind the sync's number does. A description the table does not know keeps the group's kind — never an error, never `other`, because the group IS known |
+| one transaction, one kind | ⚠ my spec: a test pins that each type's Shopee description gives the file the same kind the number gives the sync — the date line already keeps one transaction from arriving both ways, this keeps the two from disagreeing on what it is |
+| rows already posted | ⚠ my spec: not re-booked — a settlement row is never edited, and a re-import answers *already there* under its old kind. Nothing is in production, so no history needs moving |
+| refunds, SPinjam | still HELD, as #285 leaves them |
+| TikTok | untouched — its reader already maps per type |
+
+✅ **Built 2026-12-07** (backlog #287) — both sides, as the spec table says; nothing in proto, the schema or a screen changed. **The sync** — #285's one table, `shopeeWalletFileTypes` ([wallet_record.go](../../../backend/services/settlement_importer_service/settlement_importer_v1/wallet_record.go)), now carries each listed type's own kind beside its file *Tipe Transaksi*: `affiliate_fee` 412 460 462 463 464 · `external_ads_fee` 450 · `shipment_adjustment` 408 468 · `logistic_reimbursement` 461 · `platform_reimbursement` 415 465 471 474 477 · `marketplace_program` 416 417; 501 books `external_ads_fee` only when Shopee's note, case-folded, contains *saldo iklan*; every other type books its group's kind through the reader's table, and refunds (tab 4) and SPinjam stay held. **The file** — `ShopeeSettlementItem.SettlementType()` ([shopee.go](../../../backend/pkgs/san_excel_readers/shopee.go)) keeps *Tipe Transaksi* first (an unknown one is still an error), then inside *Penyesuaian* and *Pembayaran dengan Saldo Penjual* reads `shopeeDescriptionKinds`, folded with TikTok's `foldKeys` and matched by the words a description STARTS with — Shopee writes the order or parcel number into the sentence, so a whole-text key would never match twice: *Pemotongan biaya komisi AMS untuk Pesanan …* → `affiliate_fee` (463 AMS_COMMISSION_FEE_DEDUCT; `awan_biaya_ams.xlsx`), *Kompensasi kehilangan untuk paket …* → `logistic_reimbursement` (461 LOST_PARCEL_SELLER_ADD; `awan_biaya_ams.xlsx`, `shopee_wd_tidak_cocok.xlsx`), *Isi Ulang Saldo Iklan/Koin Penjual* → `external_ads_fee` (501; the real import the reader notes). An unknown description keeps the group's kind; `ShopeeSettlementItem`'s fields are untouched ([hash-the-whole-struct](../../technical/packages/excel_readers/context_decision.md#hash-the-whole-struct)). **Left at the group's kind, for want of evidence:** the samples' other 57 *Penyesuaian* rows (*… biaya premi Pesanan yang Gagal Terkirim …*, *Penyesuaian untuk …*, *[Penambahan Wallet] Penggantian Dana Sebagian Barang Hilang …* — none names one listed type); and no file description of 412 460 462 464 450 408 468 415 465 471 474 477 416 417 has been seen (the local dev database holds no Shopee file line, and its synced lines are 101 and 4000 with empty notes), so a FILE row of those types books `marketplace_adjustment` until its description gets a line. ⚠ Seller Centre's own title chain (the panel's `walletLabels.ts`) gives the top-up words to 502 / 503, not 501 — reported to the owner, built as written. **One transaction, one kind:** `TestWalletKinds_AgreeWithTheFileReader` (each evidenced pair, and every tab-2 type without a kind of its own against the samples' unknown descriptions). **Not re-booked:** neither key carries the kind — `TestShopeeKinds_APostedRowIsNotReBooked`. Also `TestShopeeSettlementTypeReadsTheDescription`, `TestShopeeSampleAdjustmentsBookTheirOwnKind`, `TestShopeeWalletFileTypes_OwnKindsAreTheDecisionsTable`, `TestClassifyWallet_AdsTopUpByItsNote` and the DB tests `TestShopeeWalletSync_EachTypeBooksTheKindItNames` and `TestShopeeSettlementImport_ADescriptionBooksTheKindItNames`; #285's DB test is renamed `TestShopeeWalletSync_AffiliateSampleShippingFeeSyncsAsAffiliateFee` (464 now posts `affiliate_fee`, 450 `external_ads_fee`).
+
+🔄 *(2026-12-07)* **The held refunds and SPinjam book too, on the sync (owner A).** The owner: *"is all mapped ?"* — 7 of Shopee's 54 wallet types were still held after #285 (tab 4 *Pengembalian Dana atas Pesanan*, tab 8 SPinjam). Offered A (map all 7 on the sync), B (the 5 refunds only, SPinjam held), C (keep all 7 held); **owner A**. ⚠ my spec, the kinds: 451 PAID_ADS_REFUND → `external_ads_fee` (the ads charge coming back); 301 REFUND_VERIFIED_ADD · 302 AUTO_REFUND_ADD · 504 SPM_REFUND_ADD · 505 APM_REFUND_ADD → `marketplace_adjustment`; 801 AUTO_DEDUCT_SELLER · 802 DISBURSEMENT_LOAN_SELLER → `other` — the shop's balance matches Shopee's while a loan is never counted as income or cost. A synced line names its group: *Pengembalian Dana atas Pesanan (301)*, *SPinjam (802)*. The FILE side is unchanged — a file line of those groups stays held until a real *Saldo Saya* file shows Shopee's words for them (no guessed *Tipe Transaksi* text). This replaces the table's *refunds, SPinjam — still HELD* row and #285's held half; a type outside Shopee's 54 is still held. Backlog #290.
+
+✅ **Built 2026-12-07** (backlog #290) — *The held refunds and SPinjam book too, on the sync*, as written, the sync only; nothing in proto, the schema, a screen or `san_excel_readers` changed. `shopeeWalletFileTypes` ([wallet_record.go](../../../backend/services/settlement_importer_service/settlement_importer_v1/wallet_record.go)) now maps all 54 of Shopee's types: 451 PAID_ADS_REFUND → `external_ads_fee`; 301 REFUND_VERIFIED_ADD, 302 AUTO_REFUND_ADD, 504 SPM_REFUND_ADD, 505 APM_REFUND_ADD → `marketplace_adjustment`; 801 AUTO_DEDUCT_SELLER, 802 DISBURSEMENT_LOAN_SELLER → `other` — each carries its kind directly, with no file *Tipe Transaksi* (a new `group` beside `file` names the synced line: *Pengembalian Dana atas Pesanan (301)*, *SPinjam (802)*), so a direction never changes the kind and the amount keeps Shopee's sign (802 money in posts +, 801 money out −). Settlement takes `other` and a money-in `external_ads_fee` from the sync's `SettlementPost` as any other row: the post checks the kind and the grain, never the sign. A type outside the 54 (e.g. 999) is still held `unmapped_type` / NOT_MAPPED. **The file side** is untouched — a file row typed *Pengembalian Dana atas Pesanan* or *SPinjam* is still held (`TestShopeeSettlementImport_ARefundOrSPinjamRowIsStillHeld`, `TestShopeeFile_TheRefundAndLoanGroupsHaveNoFileType`). Tests: `TestShopeeWalletFileTypes_AreShopeesOwnGrouping` (54 mapped, nothing else), `TestShopeeWalletFileTypes_OwnKindsAreTheDecisionsTable`, `TestClassifyWallet_EachTabBooksAsItsFileLine` (both directions), `TestClassifyWallet_TheRefundsAndSPinjamBookTheirOwnKind`, `TestClassifyWallet_ATypeOutsideShopeesTabsIsHeld`, and the DB test `TestShopeeWalletSync_AffiliateSampleShippingFeeSyncsAsAffiliateFee` (451 +external_ads_fee, 301 marketplace_adjustment, 802 + / 801 − other: SYNCABLE before, SYNCED after; 999 NOT_MAPPED); the sync tests that used 301 / 801 as the unmapped example now use the made-up 999. ⚠ The e2e spec `settlement_selling_wants_to_sync_shopee_wallet.spec.ts` still sends 301 as its NOT_MAPPED row (T4) — the e2e owner's to move to a made-up type.
+
+🔄 *(2026-12-08)* **The ads top-up is 501, 502 and 503 (owner A, as recommended).** #287's builder found the extension's own labels (`walletLabels.ts`) put the top-up words on 502 SPM_DEDUCT and 503 APM_DEDUCT, not 501 — asked: A the "saldo iklan" note rule on all three · B 501 only · C wait for a real synced top-up; the owner: *"A"*. A synced 501, 502 or 503 whose note holds "saldo iklan" (case-folded) books `external_ads_fee`, else `marketplace_adjustment`; the file side already books the top-up by its *Deskripsi*, whatever the number.
+
+✅ **Built 2026-12-08** (backlog #295) — `shopeeWalletFileTypes` marks 502 and 503 `adsTopUp` beside 501 (`wallet_record.go`); `TestClassifyWallet_AdsTopUpByItsNote`, `TestWalletKinds_AgreeWithTheFileReader` and the DB test `TestShopeeWalletSync_EachTypeBooksTheKindItNames` (a synced 503 top-up → external_ads_fee) pin it; both mutants (502 / 503 back to the group's kind) killed. ⚠ Still unseen: a real synced top-up's note — the sync's note is Shopee's `comment`, often empty, so the rule may not fire until one is seen.
+
+---
+
+## a-synced-row-reads-as-the-panel-shows-it
+
+> In chat *(owner, 2026-12-08)*: *"why reference {"free_sample_order_id":"1795768144011236743"} in shop entries"* —
+> a synced 464 (affiliate free-sample shipping fee) whose Reference on Entri Toko is Shopee's raw `comment`. Offered
+> **A** (the extension sends what its panel shows — the title and the readable note — and that is the row's note), B
+> (keep the raw JSON, Entri Toko formats it when drawn), C (leave it): *"A"*, as recommended.
+
+**The verdict.** A synced wallet transaction is recorded **in the words the side panel shows it**: Shopee's title for
+the row and its note made readable (a JSON `comment`'s labelled fields in Shopee's words, never the raw JSON). Both the
+ledger row's note and the statement line's description read
+*"Adjustment for Affiliate Free Sample Shipping Fee · Free Sample Order ID: 1795768144011236743"* — so Entri Toko's
+Reference, the order ledger and the search all read Shopee's words.
+
+### The spec
+
+| | |
+| --- | --- |
+| the wire | ⚠ my spec: `ShopeeWalletTransaction.title` (new, 9) — the row's label as the panel titles it (`shopee/settlement.ts` `label`: Shopee's own title, else walletLabels.ts's); `description` (8) becomes the note **as the panel shows it** (`settlementNoteOf` — each labelled field `Label: value`, joined ` · `, or the plain text), no longer the raw `comment` |
+| the stored text | ⚠ my spec: the server joins them — `title · note`, either alone when the other is empty, cut to 500 for the ledger note as today; the statement line's description the same text. Both empty → "" (the Reference falls back to the sheet, *Saldo Saya*) |
+| the ads top-up rule | ⚠ my spec: [the 501 / 502 / 503 rule](#a-shopee-row-books-the-kind-its-type-names) reads that joined text — the top-up's words (*Isi Ulang Saldo Iklan/Koin Penjual*) are its TITLE, so the rule now sees them |
+| the raw comment | not kept — the panel reads it from Shopee whenever it lists the row |
+| rows already synced | keep their note (a row is never edited) — one row on the dev database; nothing in production |
+| an older extension | still sends the raw comment as `description` and no title — recorded as it sends it |
+
+✅ **Built 2026-12-08** (backlog #296) — as the spec table says; no migration (a line's `description` is `TEXT`), nothing on Entri Toko or in settlement_service. **The wire** — `ShopeeWalletTransaction.title` (9, max 500) is new and `description` (8) is the note as the panel shows it ([settlement_importer.proto](../../../proto/warehouse/settlement_importer/v1/settlement_importer.proto)). **The extension** — `syncTransactionOf` ([walletSync.ts](../../../frontend/src/extension/pages/sidepanel/walletSync.ts)) sends `title` = the row's `label` (cut to the request's 500 characters, so one long label never refuses a call) and `description` = `syncNoteOf`: the panel's own `settlementNoteOf` — each labelled field `Label: value` joined ` · `, then the plain text (one that only repeats the title left out) — never the raw JSON; the order-number field the panel's row drops (it draws the order beside it) is KEPT, since the stored text stands alone. **The server** — `walletTransactionsOf` reads `title` and `walletStoredText` ([shopee_wallet_sync.go](../../../backend/services/settlement_importer_service/settlement_importer_v1/shopee_wallet_sync.go)) joins `title · description`, each trimmed, either alone when the other is empty, "" when both are — the ledger row's note (cut to 500, as before), the statement line's description (`walletRecord`), and what `walletKind`'s 501 / 502 / 503 ads top-up rule reads, so a top-up TITLED *Isi Ulang Saldo Iklan/Koin Penjual* with an empty comment now books `external_ads_fee`. An older extension (no title, the raw comment) is stored as sent; rows already synced are not rewritten. The owner's row, synced again by this build, would read *"Adjustment for Affiliate Free Sample Shipping Fee · Free Sample Order ID: 1795768144011236743"*. Tests: `TestWalletStoredText_TitleAndNoteJoined`, `TestWalletTransactionsOf_ReadsTheTitle`, `TestClassifyWallet_AdsTopUpByItsTitle`, and the DB tests `TestShopeeWalletSync_StoresTheTitleAndTheReadableNote` (title + a JSON-made note, title only, note only, neither → "", trimmed, a long one cut to 500 on the note only — the ledger note and the line's description each), `TestShopeeWalletSync_TheAdsTopUpReadsItsTitle` (501 502 503 titled, empty comment → `external_ads_fee`; a 501 titled otherwise → `marketplace_adjustment`), `TestShopeeWalletSync_AnOlderExtensionIsStoredAsSent`; `walletSync.test.ts` (a JSON note, the kept order field, a plain note, an empty / unlabelled / broken-JSON note, a title only, the 500 cut); the story *Yes → one call; recorded, …* (`SettlementSyncMove.stories.tsx`) pins the live panel's request carrying each row's title and readable note. Mutants killed: 4 Go, 5 unit, 2 story.

@@ -94,7 +94,9 @@ export const SignedOut: Story = {
     // signing in; nothing of the order.
     await waitFor(() => expect(canvas.getByTestId("swx-panel-signed-out")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getByRole("button", { name: i18n.t("account.signIn") })).toBeEnabled();
-    await expect(canvas.getByTestId("swx-panel-header")).toHaveTextContent(i18n.t("swx:name"));
+    // No shop handed in (the live entry reads it — stories/Header.stories.tsx): the title is the extension's name.
+    await expect(canvas.getByTestId("swx-panel-title")).toHaveTextContent(i18n.t("swx:name"));
+    await expect(canvas.getByTestId("swx-panel-title")).toHaveAttribute("data-shop", "unknown");
     await expect(canvas.getByTestId("swx-panel-settings")).toHaveAttribute("aria-label", i18n.t("swx:panel.settings"));
     await expect(canvas.queryByTestId("swx-panel-not-order")).toBeNull();
 
@@ -134,7 +136,8 @@ export const NotAnOrderPage: Story = {
       timeout: 5000,
     });
     await expect(canvas.queryByTestId("swx-order-card")).toBeNull();
-    await expect(canvas.getByTestId("swx-panel-header")).toHaveTextContent(i18n.t("swx:name"));
+    await expect(canvas.getByTestId("swx-panel-title")).toHaveTextContent(i18n.t("swx:name"));
+    await expect(canvas.getByTestId("swx-panel-title")).toHaveAttribute("data-shop", "unknown");
     // The header's right end: the language switch and Settings (⚙) — the sign-out icon moved into Settings.
     await expect(canvas.getByTestId("swx-panel-settings")).toHaveAttribute("title", i18n.t("swx:panel.settings"));
     await expect(within(canvas.getByTestId("swx-panel-header")).getByTestId("lang-switch")).toBeVisible();

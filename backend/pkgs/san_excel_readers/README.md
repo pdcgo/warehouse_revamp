@@ -131,7 +131,7 @@ Maps a platform transaction type onto settlement_service's `settlement_type`.
 
 | | |
 | --- | --- |
-| **Shopee** | ✅ all four measured types map — `fund`, `withdrawal`, `marketplace_adjustment`, `marketplace_program` |
+| **Shopee** | ✅ all four measured types map — `fund`, `withdrawal`, `marketplace_adjustment`, `marketplace_program`; inside `Penyesuaian` and `Pembayaran dengan Saldo Penjual` a known `Deskripsi` books its own kind (below) |
 | **TikTok** | ⚠ **table is incomplete** — six types map, and the lookup **folds case** because TikTok respells its own vocabulary. The rest still return `ErrNoSettlementTypeMapping` — see `tiktokSettlementTypes`. ⚠ The vocabulary is OPEN: one mapped type appears in no sample at all, so expect an unmapped type on real data and handle the error rather than panicking |
 
 Two rules, the same on both sides:
@@ -146,9 +146,15 @@ FAILED is refunded by a second `Penarikan Dana` row with a *positive* amount, an
 `withdrawal`: the pair nets to zero because the changes do, not because the types differ. Same for
 the 34 sampled `Penghasilan dari Pesanan` rows that are negative.
 
-⚠ The table keys on the transaction-type COLUMN only, never on `Deskripsi`. One consequence:
-a sampled AMS commission deduction is typed `Penyesuaian`, so it lands in `marketplace_adjustment`,
-and **no Shopee row ever produces `external_ads_fee` or `affiliate_fee`**. See the clarify.
+**Shopee: the type column first, then the description.** `Tipe Transaksi` is the first key — an unknown
+value is the error above. Inside the two groups that bundle several kinds, `Penyesuaian` and `Pembayaran
+dengan Saldo Penjual`, the row's `Deskripsi` then picks its own kind
+([a-shopee-row-books-the-kind-its-type-names](../../../docs/business/settlement/settlement_importer_decision.md#a-shopee-row-books-the-kind-its-type-names)):
+an AMS commission deduction (`Pemotongan biaya komisi AMS untuk Pesanan …`) is `affiliate_fee`, a lost-parcel
+compensation (`Kompensasi kehilangan untuk paket …`) `logistic_reimbursement`, the ads top-up (`Isi Ulang Saldo
+Iklan/Koin Penjual`) `external_ads_fee`. A description matches by the words it STARTS with (Shopee writes the order
+or parcel number after them), case-folded as TikTok's types are; one the table does not know keeps the group's
+`marketplace_adjustment` — never an error, because the group is known. See `shopeeDescriptionKinds`.
 
 ## Not implemented
 

@@ -1,10 +1,12 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { Code, ConnectError } from "@connectrpc/connect";
 
 import { shops } from "../../../.storybook/fixtures";
 import { closeShopForStory, setShopWriter } from "../../../.storybook/shopStub";
+import { shopClient } from "../../api/clients";
 import { ShopSelect, description } from "./ShopSelect";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { ShopStatus } from "../../gen/warehouse/selling/v1/selling_pb";
@@ -160,6 +162,126 @@ export const NoShopsOnThatMarketplace: Story = {
     await waitFor(() =>
       expect(canvas.getByTestId("shop-select")).toHaveAttribute("placeholder", "No Bukalapak shops"),
     );
+  },
+};
+
+// THE PICKER'S OWN WORDS ARE THE APP'S (#291): the two placeholders it writes itself follow the language around it — the
+// extension's Indonesian panel read "No Shopee shops" before. A list narrowed to nothing, in Indonesian; the storefront's
+// name stays marketplaceLabel's.
+export const NoShopsOnThatMarketplaceId: Story = {
+  name: "No shops on that marketplace (id)",
+  args: { marketplace: Marketplace.BUKALAPAK },
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() =>
+      expect(canvas.getByTestId("shop-select")).toHaveAttribute("placeholder", "Tidak ada toko Bukalapak"),
+    );
+  },
+};
+
+// A SHOP LIST THAT FAILS says so in the field — never an empty dropdown that reads as a team with no shops. Storybook's
+// QueryClient retries nothing, so the one refusal lands.
+function failTheShopList() {
+  const spy = spyOn(shopClient, "shopList").mockRejectedValue(
+    new ConnectError("selling_service unavailable", Code.Unavailable),
+  );
+
+  return () => {
+    spy.mockRestore();
+  };
+}
+
+export const ShopsUnavailable: Story = {
+  beforeEach: failTheShopList,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("shop-select")).toHaveAttribute("placeholder", "Shops unavailable"), {
+      timeout: 5000,
+    });
+  },
+};
+
+export const ShopsUnavailableId: Story = {
+  name: "Shops unavailable (id)",
+  beforeEach: failTheShopList,
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("shop-select")).toHaveAttribute("placeholder", "Toko tidak tersedia"), {
+      timeout: 5000,
+    });
+  },
+};
+
+// THE PICKER'S LAST TWO ENGLISH WORDS ARE THE APP'S TOO (#292): the placeholder it falls back on when a caller passes
+// none (the order form, the statement import), and the line under a search that matches no shop — the extension's
+// Indonesian panel showed that one in English. English unchanged.
+export const NoPlaceholderPassed: Story = {
+  name: "No placeholder passed",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("shop-select")).toHaveAttribute("placeholder", "Select a shop"));
+  },
+};
+
+export const NoPlaceholderPassedId: Story = {
+  name: "No placeholder passed (id)",
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("shop-select")).toHaveAttribute("placeholder", "Pilih toko"));
+  },
+};
+
+// A caller's own placeholder still wins over the default, in either language.
+export const ACallersPlaceholderWins: Story = {
+  name: "A caller's placeholder wins (id)",
+  args: { placeholder: "Semua toko Melati" },
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("shop-select")).toHaveAttribute("placeholder", "Semua toko Melati"));
+  },
+};
+
+/** Searches for a shop the team does not run, once the list has landed (the field remounts when it arrives, and a
+ *  search typed before is lost); the list then holds no option, only the picker's own line. */
+async function searchForNoShop(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const first = `shop-select-option-${shops[0]!.id}`;
+
+  await userEvent.click(canvas.getByTestId("shop-select"));
+  await waitFor(() => expect(canvas.getByTestId(first)).toBeVisible(), { timeout: 5000 });
+  await userEvent.paste("Cempaka");
+  await waitFor(() => expect(canvas.getByTestId("shop-select-none-found")).toBeVisible(), { timeout: 5000 });
+  await expect(canvas.queryAllByTestId(/^shop-select-option-/)).toHaveLength(0);
+
+  return canvas;
+}
+
+export const NoShopMatchesTheSearch: Story = {
+  name: "No shop matches the search",
+  play: async ({ canvasElement }) => {
+    const canvas = await searchForNoShop(canvasElement);
+
+    await expect(canvas.getByTestId("shop-select-none-found")).toHaveTextContent(/^No shops found$/);
+  },
+};
+
+export const NoShopMatchesTheSearchId: Story = {
+  name: "No shop matches the search (id)",
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = await searchForNoShop(canvasElement);
+
+    await expect(canvas.getByTestId("shop-select-none-found")).toHaveTextContent(/^Toko tidak ditemukan$/);
   },
 };
 

@@ -1,8 +1,10 @@
-import { Badge, Box, Button, chakra, Flex, HStack, Icon, Spinner, Stack, Text } from "@chakra-ui/react";
-import { CloudOff, Inbox, LogIn, Package, RotateCw, Truck } from "lucide-react";
+import { useState } from "react";
+import { Badge, Box, Button, chakra, Checkbox, Flex, HStack, Icon, Spinner, Stack, Text } from "@chakra-ui/react";
+import { ArrowRight, CloudOff, Inbox, LogIn, Package, RefreshCw, RotateCw, Truck } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
+import { orderStatusLabelKey, orderStatusMeta } from "../../../../components/badges/OrderStatusBadge";
 import { MarketplaceBadge } from "../../../../components/badges/MarketplaceBadge";
 import { EmptyHint } from "../../../../components/feedback/EmptyHint";
 import { RefreshOverlay } from "../../../../components/feedback/RefreshOverlay";
@@ -11,7 +13,12 @@ import { formatRupiah } from "../../../../lib/money";
 import type { OrderListState, ShopeeOrderListRead, ShopeeOrderListTab, ShopeeOrderSummaryRead } from "../../../shopee/types";
 import type { SystemMark as Mark } from "../marks";
 import { useSystemMarks } from "../queries";
+import { shipPickOf, targetOf } from "../shipMove";
+import type { ShipPick } from "../shipMove";
+import { ShipConfirm } from "./ShipConfirm";
+import { ShipResult, useShipMove } from "./ShipMove";
 import { SystemMark } from "./SystemMark";
+import { usePushTeam } from "./TeamField";
 
 // THE SHOPEE ORDER LIST IN THE SIDE PANEL — when the active tab is Seller Centre's order LIST page, what
 // `ShopeeOrderService.ExtractOrderList` answers for it (the-panel-lists-the-shopee-order-list,
@@ -26,6 +33,17 @@ import { SystemMark } from "./SystemMark";
 // Each row also carries the order's MARK in our system (the-panel-marks-what-is-already-in-our-system): its status in
 // the team's orders, else Draf, else nothing — under Shopee's own status, on the buyer's line, read for the rows shown
 // at once (`useSystemMarks`).
+// SINKRONKAN STATUS (the-panel-sets-dikirim-when-shopee-has-shipped, its 🔄 *One Sinkronkan status for Dikirim AND
+// Selesai*, owner A): a row the rule offers a move on (shipMove.ts `syncMovesOf` — Shopee shipped + ours Sudah
+// diserahkan → Dikirim; Shopee "Selesai" + ours Dikirim → Selesai, or + ours Sudah diserahkan → Dikirim then Selesai)
+// carries a CHECKBOX before its number — above the row's stretched button, as the mark is, so ticking it never opens the
+// order — and its TARGET after our mark ("→ Dikirim" / "→ Selesai", so the line reads ours → where it goes); no other
+// row has either. While any row qualifies, a bar stays at the list's top (sticky): "Pilih semua (k)" and the primary
+// Sinkronkan status (n), held at 0. Its press asks first (ShipConfirm, each order from → to), then OrderStatusChange for
+// the panel's team — one call per target, Dikirim first; the answer is said under the bar (ShipResult), the ticks clear
+// and the marks re-read, so a moved row shows its new status and loses its checkbox. Test ids (#274's kept on the same
+// elements): `swx-ship-pick-<order_sn>`, `swx-ship-bar`, `swx-ship-all`, `swx-ship`; new: `swx-sync-target-<order_sn>`
+// (`data-target="shipped|completed"`, `data-steps`).
 
 export function OrderList({
   tab,
@@ -45,6 +63,33 @@ export function OrderList({
   const { t } = useTranslation();
   const orders = state.kind === "listed" ? state.list.orders : [];
   const marks = useSystemMarks(orders.map((order) => order.orderSn));
+
+  // The rows Sinkronkan status is offered on, each with OUR order's id and status (the mark's) and its moves, and the
+  // ones ticked — by Shopee's number. Another team is another set of marks: the ticks start over.
+  const offered = orders.flatMap((order): ShipPick[] => {
+    const pick = shipPickOf(order.orderSn, order.status, order.orderSn !== "" ? marks.data?.[order.orderSn] : undefined);
+
+    return pick !== undefined ? [pick] : [];
+  });
+  const teamId = usePushTeam();
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [pickedFor, setPickedFor] = useState(teamId);
+  if (pickedFor !== teamId) {
+    setPickedFor(teamId);
+    setPicked(new Set());
+  }
+  const chosen = offered.filter((pick) => picked.has(pick.orderSn));
+  const ship = useShipMove();
+
+  const tick = (orderSn: string, on: boolean) => {
+    const next = new Set(picked);
+    if (on) {
+      next.add(orderSn);
+    } else {
+      next.delete(orderSn);
+    }
+    setPicked(next);
+  };
 
   return (
     <Stack gap="card" data-testid="swx-order-list" data-tab={tab}>
@@ -90,21 +135,106 @@ export function OrderList({
         />
       )}
 
+      {state.kind === "listed" && offered.length > 0 && (
+        <ShipBar
+          offered={offered.length}
+          chosen={chosen.length}
+          busy={ship.busy}
+          onAll={(on) => setPicked(on ? new Set(offered.map((pick) => pick.orderSn)) : new Set())}
+          onShip={() => ship.ask(chosen)}
+        />
+      )}
+
+      {ship.answer !== null && <ShipResult answer={ship.answer} />}
+
       {state.kind === "listed" && state.list.orders.length > 0 && (
         <RefreshOverlay busy={refreshing}>
           <Stack gap="2" data-testid="swx-order-list-rows">
-            {state.list.orders.map((order) => (
-              <OrderRow
-                key={order.orderId}
-                order={order}
-                mark={order.orderSn !== "" ? marks.data?.[order.orderSn] : undefined}
-                onOpen={() => onOpen(order)}
-              />
-            ))}
+            {state.list.orders.map((order) => {
+              const offer = offered.find((pick) => pick.orderSn === order.orderSn);
+
+              return (
+                <OrderRow
+                  key={order.orderId}
+                  order={order}
+                  mark={order.orderSn !== "" ? marks.data?.[order.orderSn] : undefined}
+                  pick={
+                    offer
+                      ? { checked: picked.has(offer.orderSn), target: offer, onChange: (on) => tick(offer.orderSn, on) }
+                      : undefined
+                  }
+                  onOpen={() => onOpen(order)}
+                />
+              );
+            })}
           </Stack>
         </RefreshOverlay>
       )}
+
+      <ShipConfirm
+        picks={ship.asking}
+        title={t("swx:panel.ship.sync")}
+        confirmLabel={t("swx:panel.ship.syncCount", { n: ship.asking?.length ?? 0 })}
+        onClose={ship.close}
+        onConfirm={async () => {
+          if (await ship.confirm()) {
+            setPicked(new Set());
+          }
+        }}
+      />
     </Stack>
+  );
+}
+
+/** The bar over the rows while any row qualifies: tick them all (or none), and Sinkronkan status for the ticked ones —
+ *  held at 0. It stays at the top of the panel while the rows scroll under it. */
+function ShipBar({
+  offered,
+  chosen,
+  busy,
+  onAll,
+  onShip,
+}: {
+  offered: number;
+  chosen: number;
+  busy: boolean;
+  onAll: (on: boolean) => void;
+  onShip: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <HStack
+      position="sticky"
+      top="0"
+      zIndex="2"
+      justify="space-between"
+      gap="2"
+      px="3"
+      py="2"
+      bg="bg.panel"
+      borderWidth="1px"
+      borderColor="border"
+      rounded="l2"
+      data-testid="swx-ship-bar"
+    >
+      <Checkbox.Root
+        checked={chosen === 0 ? false : chosen === offered ? true : "indeterminate"}
+        onCheckedChange={(e) => onAll(e.checked === true)}
+        minW="0"
+        data-testid="swx-ship-all"
+      >
+        <Checkbox.HiddenInput />
+        <Checkbox.Control />
+        <Checkbox.Label fontSize="sm" truncate>
+          {t("swx:panel.ship.all", { n: offered })}
+        </Checkbox.Label>
+      </Checkbox.Root>
+      <Button colorPalette="brand" flexShrink={0} disabled={chosen === 0} loading={busy} onClick={onShip} data-testid="swx-ship">
+        <Icon as={RefreshCw} boxSize="4" />
+        {t("swx:panel.ship.syncCount", { n: chosen })}
+      </Button>
+    </HStack>
   );
 }
 
@@ -149,13 +279,27 @@ function ListHeader({ tab, list }: { tab: ShopeeOrderListTab; list: ShopeeOrderL
 /**
  * One order — a card that opens the order. The card's BUTTON is its number, stretched over the whole card (its
  * `::before`), so a click anywhere on the card opens the order as before; the mark is a LINK into the web app, so it
- * sits beside the button (never inside it) and above the stretch.
+ * sits beside the button (never inside it) and above the stretch — and so does the Sinkronkan status checkbox, when the
+ * row has one (`pick`); its target then follows our mark.
  */
-function OrderRow({ order, mark, onOpen }: { order: ShopeeOrderSummaryRead; mark: Mark | undefined; onOpen: () => void }) {
+function OrderRow({
+  order,
+  mark,
+  pick,
+  onOpen,
+}: {
+  order: ShopeeOrderSummaryRead;
+  mark: Mark | undefined;
+  /** Sinkronkan status's checkbox and the row's move — only on a row the rule offers one on. */
+  pick?: { checked: boolean; target: ShipPick; onChange: (on: boolean) => void };
+  onOpen: () => void;
+}) {
   const { t } = useTranslation();
   const id = order.orderId;
   const [first, ...rest] = order.lines;
   const missing = t("swx:panel.order.missing");
+  const target = pick ? targetOf(pick.target) : undefined;
+  const targetName = target !== undefined ? t(orderStatusLabelKey(target)) : "";
 
   return (
     <Box
@@ -173,23 +317,39 @@ function OrderRow({ order, mark, onOpen }: { order: ShopeeOrderSummaryRead; mark
     >
       <Stack gap="1.5">
         <HStack justify="space-between" gap="2" align="start">
-          <chakra.button
-            type="button"
-            onClick={onOpen}
-            textAlign="start"
-            minW="0"
-            cursor="pointer"
-            _before={{ content: '""', position: "absolute", inset: "0", rounded: "l2" }}
-            _focusVisible={{
-              outline: "none",
-              _before: { outlineWidth: "2px", outlineStyle: "solid", outlineOffset: "2px", outlineColor: "colorPalette.focusRing" },
-            }}
-            data-testid={`swx-order-list-row-${id}`}
-          >
-            <Text as="span" display="block" fontSize="sm" fontWeight="bold" fontFamily="mono" truncate data-testid={`swx-order-list-number-${id}`}>
-              {order.orderSn !== "" ? order.orderSn : t("swx:panel.list.noNumber")}
-            </Text>
-          </chakra.button>
+          <HStack gap="2" minW="0">
+            {pick && (
+              <Checkbox.Root
+                checked={pick.checked}
+                onCheckedChange={(e) => pick.onChange(e.checked === true)}
+                // Above the row's stretched button, as the mark is: a tick never opens the order.
+                position="relative"
+                zIndex="1"
+                flexShrink={0}
+                data-testid={`swx-ship-pick-${order.orderSn}`}
+              >
+                <Checkbox.HiddenInput aria-label={t("swx:panel.ship.pick", { number: order.orderSn, status: targetName })} />
+                <Checkbox.Control />
+              </Checkbox.Root>
+            )}
+            <chakra.button
+              type="button"
+              onClick={onOpen}
+              textAlign="start"
+              minW="0"
+              cursor="pointer"
+              _before={{ content: '""', position: "absolute", inset: "0", rounded: "l2" }}
+              _focusVisible={{
+                outline: "none",
+                _before: { outlineWidth: "2px", outlineStyle: "solid", outlineOffset: "2px", outlineColor: "colorPalette.focusRing" },
+              }}
+              data-testid={`swx-order-list-row-${id}`}
+            >
+              <Text as="span" display="block" fontSize="sm" fontWeight="bold" fontFamily="mono" truncate data-testid={`swx-order-list-number-${id}`}>
+                {order.orderSn !== "" ? order.orderSn : t("swx:panel.list.noNumber")}
+              </Text>
+            </chakra.button>
+          </HStack>
           {order.status !== undefined && (
             <Badge size="sm" variant="subtle" colorPalette="gray" flexShrink={0} data-testid={`swx-order-list-status-${id}`}>
               {order.status}
@@ -201,7 +361,32 @@ function OrderRow({ order, mark, onOpen }: { order: ShopeeOrderSummaryRead; mark
           <Text fontSize="sm" color={order.buyerUsername !== undefined ? "fg" : "fg.muted"} truncate data-testid={`swx-order-list-buyer-${id}`}>
             {order.buyerUsername ?? missing}
           </Text>
-          <SystemMark orderSn={order.orderSn} mark={mark} />
+          <HStack gap="1.5" flexShrink={0}>
+            <SystemMark orderSn={order.orderSn} mark={mark} />
+            {pick && target !== undefined && (
+              // Where Sinkronkan status takes this order — after our mark, so the line reads ours → its target. Above the
+              // row's stretched button, so its words (both steps of a two-move order) show on hover.
+              <HStack
+                gap="0.5"
+                position="relative"
+                zIndex="1"
+                color="brand.fg"
+                title={
+                  pick.target.moves.length > 1
+                    ? t("swx:panel.ship.targetTwo", { first: t(orderStatusLabelKey(pick.target.moves[0]!)), status: targetName })
+                    : t("swx:panel.ship.target", { status: targetName })
+                }
+                data-testid={`swx-sync-target-${order.orderSn}`}
+                data-target={orderStatusMeta(target)?.id ?? "unknown"}
+                data-steps={pick.target.moves.length}
+              >
+                <Icon as={ArrowRight} boxSize="3.5" />
+                <Text fontSize="xs" fontWeight="bold" whiteSpace="nowrap">
+                  {targetName}
+                </Text>
+              </HStack>
+            )}
+          </HStack>
         </HStack>
 
         <HStack gap="1.5" minW="0" fontSize="sm" color="fg.muted">

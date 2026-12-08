@@ -166,6 +166,26 @@ test.describe("selling:owner wants to see money not tied to an order (withdrawal
       await expect(page.getByTestId(`shop-entry-ref-${await idOf(payout)}`)).toHaveText(`Ref ${ref("N")} · no order found`);
     });
 
+    // #289 (shop-entries-show-the-shop-balance — no acceptance row names it yet, so a regression step, never marked):
+    // each row's Saldo is its shop's money after it — the running total of every row of the shop by id, the estimate
+    // left out (the-log-keeps-an-order-balance-and-a-shop-balance, #288) — and the Saldo card is the shop's balance
+    // today. Root's ads fee is the shop's first row (−Rp 20.000); the statement's two rows follow in the order the
+    // import posted them, so whichever came later ends at the card's figure, −Rp 245.000.
+    await test.step("regression: Saldo — each row's shop balance after it, and the card the shop's balance today (#289)", async () => {
+      const wId = await idOf(withdrawal);
+      const pId = await idOf(payout);
+      const total = UNMATCHED - ADS - WITHDRAWN;
+      const money = (n: number) => (n < 0 ? `−${rp(-n)}` : rp(n));
+      expect(Number(e.ads), "the ads fee was posted before the import").toBeLessThan(Math.min(Number(wId), Number(pId)));
+      await expect(page.getByTestId(`shop-entry-balance-${e.ads}`)).toHaveText(money(-ADS));
+      const withdrawalFirst = Number(wId) < Number(pId);
+      await expect(page.getByTestId(`shop-entry-balance-${wId}`)).toHaveText(money(withdrawalFirst ? -ADS - WITHDRAWN : total));
+      await expect(page.getByTestId(`shop-entry-balance-${pId}`)).toHaveText(money(withdrawalFirst ? total : UNMATCHED - ADS));
+      // The card: no shop picked → every shop the owner reads, and this team has only Shop 1's rows.
+      await expect(page.getByTestId("shop-entries-balance")).toHaveText(money(total));
+      await expect(page.getByTestId("shop-entries-balance-card")).toContainText("Today, every shop");
+    });
+
     await test.step("then: imported row links to its statement", async () => {
       const statement = `Statement ${dayShort(today())}`;
       for (const row of [withdrawal, payout]) {

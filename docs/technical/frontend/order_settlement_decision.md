@@ -16,7 +16,7 @@ and moved here on 2026-10-02; each old heading there now points here.
 | [the-sale-is-the-marketplace-selling-price](#the-sale-is-the-marketplace-selling-price) | the recorded sale is written **harga jual marketplace** (EN *marketplace selling price*), never "total marketplace" |
 | [the-gap-is-an-adjustment](#the-gap-is-an-adjustment) | what reached us less the selling price is **Penyesuaian** (EN *Adjustment*), signed — not *Hilang* / *Lebih* |
 | [the-unitemised-take-is-a-deduction](#the-unitemised-take-is-a-deduction) | the selling price less every payout is **Potongan** (EN *Deductions*) — not *Tidak dirinci* |
-| [the-source-is-a-badge](#the-source-is-a-badge) | an entry's source — Import · Manual · Order — is a badge in the ledger; the list row shows none |
+| [the-source-is-a-badge](#the-source-is-a-badge) | an entry's source — Import · Extension · Manual · Order — is a badge in the ledger; the list row shows none |
 | [order-detail-manages-the-ledger](#order-detail-manages-the-ledger) | the order page MANAGES settlement — read, add, reverse — as a third tab. ⚠ widens the verbs, not the guarantees: append-only stands |
 | [the-ledger-reads-tanggal-and-its-balance-is-full-strength](#the-ledger-reads-tanggal-and-its-balance-is-full-strength) | the ledger's columns are Tanggal · Jenis · Sumber · Detail · Perubahan · Saldo; the balance is never muted; the source stacks when cramped |
 | [the-ledger-summary-is-the-order-lists-cards](#the-ledger-summary-is-the-order-lists-cards) | the ledger's four figures are the order list's cards; a margin with no recorded cost is "—" |
@@ -235,6 +235,10 @@ Storybook. The column, its summary card and its ⚠ marks are removed; no column
 - **The list row shows no source badge** (owner, 2026-10-02: *"hilangkan sama sekali"*). Whether an order holds a
   hand-typed entry needs its entries, and a list row carries none — the earlier *has manual entries* line was
   only ever right in Storybook, whose sample rows carry their entries. No column was added for it (*"ga perlu"*).
+
+🔄 *(2026-12-07)* **A row synced from the extension shows its own badge, *Ekstensi*.** After #281 posted Shopee wallet transactions under the new `SOURCE_TYPE_EXTENSION` and drew them as *Impor*, the owner was asked: A a new *Ekstensi* badge, B keep *Impor*, C *Impor* + a marker — he chose **A**. The table gains `extension` | **Ekstensi** — ⚠ my spec: blue | the ledger and Entri Toko, on every synced entry. Only the badge changes: wherever an `importer` entry is treated as imported money (the shop's statement line, primary CS, manual-entry review), an `extension` entry is treated the same. Backlog #283.
+
+✅ Built 2026-12-07 (backlog #283) — a row synced from the extension draws its own badge, **Ekstensi** / *Extension*, blue (Chakra's `blue` palette, as the other categorical badges), lucide `Puzzle` icon, testid `source-badge-extension`: `SettlementSourceBadge` gains `extension` (i18n `orderSettlement.source.extension`); `features/settlement/adapt.ts` maps `SOURCE_TYPE_EXTENSION` → `extension` for the ledger and `shopEntries.ts` `sourceKey` for Entri Toko (both drew *Impor* since #281). Only the badge changed: everywhere else the synced row is imported money as before — the ledger stamps *oleh tim Root* on a hand-typed row only, `manualEntries()` leaves it out, Entri Toko's statement line, totals and Reverse follow the row's statement and kind, not its source, and settlement's primary-CS count is the backend's, unchanged. Pinned by `sourceType.test.ts`, the badge's *Extension Has Its Own Badge* / *Extension In Indonesian*, and *Synced row · Ekstensi* (desktop + phone) in `pages/order-settlement/stories/Source.stories.tsx` and `pages/settlement-shop-entries/stories/Source.stories.tsx`.
 
 ## order-detail-manages-the-ledger
 

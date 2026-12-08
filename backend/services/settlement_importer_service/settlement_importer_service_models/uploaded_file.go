@@ -14,6 +14,10 @@ type UploadedFile struct {
 	// "shopee" or "tiktok" — san_marketplace's text. The shop's marketplace picks it.
 	Platform string
 
+	// "file" — an uploaded statement — or "extension" — one ShopeeWalletSync call, with no stored document: its
+	// DocumentID and ContentSha256 are "" (00006, the-extension-syncs-shopee-wallet-transactions).
+	Kind string `gorm:"default:file"`
+
 	DocumentID    string
 	ContentSha256 string `gorm:"column:content_sha256"`
 

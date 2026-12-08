@@ -72,8 +72,8 @@ func TestSettlementPost_AnImportedShopRowCountsForThePrimaryCS(t *testing.T) {
 	}
 
 	// ⚠ A withdrawal COUNTS in the position (#withdrawal-counts-in-the-position).
-	if result.Entry.Balance != -500_000 || result.ShopState.LastBalance != -500_000 {
-		t.Errorf("balance = %v, last_balance = %v, want −500.000 both", result.Entry.Balance, result.ShopState.LastBalance)
+	if result.Entry.ShopBalance != -500_000 || result.ShopState.LastBalance != -500_000 {
+		t.Errorf("balance = %v, last_balance = %v, want −500.000 both", result.Entry.ShopBalance, result.ShopState.LastBalance)
 	}
 }
 

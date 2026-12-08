@@ -23,7 +23,9 @@ import (
 
 // RegionMatch over the REAL region list — the pinned 91.599-row seed, loaded into the test's transaction (it rolls back
 // with it). The cases are the shapes a draft brings: one place, the country's commonest desa name (Sidomulyo, 98 desa),
-// two desa of one name in one kecamatan, and a provinsi alias no row carries.
+// two desa of one name in one kecamatan, and a provinsi alias no row carries — and the same with a blank desa (three
+// levels): one kecamatan, the commonest kecamatan name (Karanganyar, 6), the seed's one prefix-less pair (Sorong, a Kota
+// and a Kabupaten), an alias.
 func TestPerf_RegionMatch(t *testing.T) {
 	db, probe := san_perf.Wrap(san_testdb.DB(t))
 
@@ -77,6 +79,20 @@ func TestPerf_RegionMatch(t *testing.T) {
 		},
 		"an alias no row carries": {
 			ProvinsiName: "DKI Jakarta", KabupatenName: "Kota Jakarta Utara", KecamatanName: "Koja", DesaName: "Tugu Utara",
+		},
+		// A blank desa asks three levels (A draft with no desa pre-fills its three certain levels): the candidate read is
+		// of kecamatan rows.
+		"three levels, one kecamatan": {
+			ProvinsiName: "Jawa Barat", KabupatenName: "Kab. Bogor", KecamatanName: "Cibinong",
+		},
+		"three levels, the commonest kecamatan name": {
+			ProvinsiName: "Jawa Tengah", KabupatenName: "Kabupaten Demak", KecamatanName: "Karanganyar",
+		},
+		"three levels, the one prefix-less pair": {
+			ProvinsiName: "Papua Barat Daya", KabupatenName: "Sorong", KecamatanName: "Sorong",
+		},
+		"three levels, an alias no row carries": {
+			ProvinsiName: "DKI Jakarta", KabupatenName: "Kota Jakarta Utara", KecamatanName: "Koja",
 		},
 	}
 

@@ -43,8 +43,8 @@ type orderPlacement struct {
 	// The shipping receipt already uploaded to document_service, if any. Recorded as given — the id
 	// is not verified, see OrderCreateRequest.receipt for why.
 	receipt *sellingv1.OrderReceipt
-	// The tracking number printed on that receipt, verbatim. "" = not known yet. From a draft it is what was typed on
-	// the draft page — a draft does not keep one (the-draft-page-wears-the-order-form), but its Promote sends it.
+	// The tracking number printed on that receipt, verbatim. "" = not known yet. From a draft it is what the form's Resi
+	// field holds — seeded from the draft's own resi (`order_drafts.receipt_code`, selling 00061), still editable.
 	receiptCode string
 	// The platform's two dates, unix seconds, 0 = none. The order date is REQUIRED (validate); the deadline is not.
 	platformCreatedAt        int64

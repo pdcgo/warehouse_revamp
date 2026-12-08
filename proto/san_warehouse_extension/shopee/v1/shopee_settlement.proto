@@ -1,0 +1,141 @@
+syntax = "proto3";
+
+// The settlement half of san_warehouse_extension.shopee.v1 — the same contract the San Warehouse Extension's SERVICE
+// WORKER serves (shopee_order.proto says why it sits under san_warehouse_extension/): never mounted on the application
+// server, its Go stubs generated with every other proto and used by nothing.
+package san_warehouse_extension.shopee.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/san_warehouse_extension/shopee/v1;shopeev1";
+
+// ShopeeSettlementService answers the money Shopee Seller Centre moved for the shop — what its wallet page, *Saldo Saya*
+// (`https://seller.shopee.co.id/portal/finance/wallet/shopeepay`), lists as transactions (penyelesaian-lists-shopees-income,
+// docs/technical/frontend/san_warehouse_extension_decision.md; owner: "the settlement for extension is form this page
+// https://seller.shopee.co.id/portal/finance/wallet/shopeepay"). Its own service, as settlement is not an order.
+service ShopeeSettlementService {
+  // ExtractSettlementList answers one page of the wallet's transactions — money in (an order's income) and money out —
+  // over `start_date`..`end_date`, newest first, as the wallet page's table lists them.
+  //
+  // It reads in a Seller Centre tab already open — any `https://seller.shopee.co.id/*` page, the active one first — and
+  // opens no tab; with none, in a background tab of `https://seller.shopee.co.id/` it opens and closes, as
+  // ShopeeOrderService.ShopUsername does. The read is Seller Centre's own `get_wallet_transactions`, asked for every
+  // transaction type the page's "all types" holds — or, given the wallet page's own filter (`transaction_types`,
+  // `begin_time`, `end_time`), for exactly that. A malformed day, or a first day after the last → `invalid_argument`;
+  // not signed in to Seller Centre, or Seller Centre refusing the read (an `error` other than 0, with its code and
+  // message) → `failed_precondition`; no answer within 30 s → `deadline_exceeded`.
+  //
+  // HARD RULE 9 — paged by Shopee's own cursor: at most 20 transactions read a page, never "everything"; `next_cursor`
+  // asks the next. With `flow` set, a page's transactions of the other direction are left out, so a page may hold fewer
+  // than 20 — none, even — while `next_cursor` still says there is more.
+  rpc ExtractSettlementList(ExtractSettlementListRequest) returns (ExtractSettlementListResponse);
+}
+
+// Which way the money went — the wallet page's *Jenis Transaksi*.
+enum SettlementFlow {
+  // A request: both ways (the page's default). A transaction: Shopee gave neither 2 nor 3.
+  SETTLEMENT_FLOW_UNSPECIFIED = 0;
+  // Money in — *Transaksi Masuk* (Shopee's `money_flow` 2): an order's income, a refund to the shop.
+  SETTLEMENT_FLOW_IN = 1;
+  // Money out — *Transaksi Keluar* (Shopee's `money_flow` 3): a withdrawal, a payment with the balance.
+  SETTLEMENT_FLOW_OUT = 2;
+}
+
+message ExtractSettlementListRequest {
+  // The first and last day, `YYYY-MM-DD`, both included — Jakarta days (00:00 WIB of the first to 23:59:59 WIB of the
+  // last, Shopee's `begin_time` / `end_time`). A day that is not a real `YYYY-MM-DD` date, or a first day after the last,
+  // is refused (`invalid_argument`). Unset: this month — its 1st, and today — as the wallet page opens (*Dalam bulan
+  // ini*).
+  optional string start_date = 1;
+  optional string end_date = 2;
+
+  // Only money in, or only money out; unset or SETTLEMENT_FLOW_UNSPECIFIED: both. Seller Centre's read takes no
+  // direction, so the other direction's transactions are left out of each page after it answers.
+  optional SettlementFlow flow = 3;
+
+  // The page to read — a `next_cursor` an earlier page answered for the same days and flow. Unset: the first page.
+  optional string cursor = 4;
+
+  // THE WALLET PAGE'S OWN FILTER, used VERBATIM when given — the side panel's Penyelesaian follows it while Seller
+  // Centre's wallet page is the active tab (penyelesaian-lists-shopees-income, its 🔄 *On the wallet page, Penyelesaian
+  // follows the page's filter*): what that page's own `get_wallet_transactions` asked. Its types as the page sent them
+  // ("Transaksi Keluar" + Terapkan sends 25 of the 50) — they say which way already, so `flow` is left unset with them;
+  // empty: every type of the page's "all types", as before.
+  repeated int32 transaction_types = 5;
+
+  // Its `begin_time` / `end_time`, unix seconds, as the page sent them — each wins over its day above (`start_date` /
+  // `end_date`, else this month's). Below 0, or a begin after the end → `invalid_argument`.
+  optional int64 begin_time = 6;
+  optional int64 end_time = 7;
+}
+
+message ExtractSettlementListResponse {
+  // The page's transactions, in Shopee's order (newest first) — at most 20.
+  repeated ShopeeSettlement settlements = 1;
+
+  // The next page's cursor — `get_wallet_transactions`' `next_cursor`, only while its `pagination.has_more` is true.
+  // Unset: this is the last page.
+  optional string next_cursor = 2;
+}
+
+// One wallet transaction, as the wallet page's table shows it (Tanggal / Tipe / Deskripsi / No. Pesanan / the amount). A
+// text Shopee left blank stays UNSET; a `*` in one is text (the shop's own wallet, nothing of the buyer's masked).
+message ShopeeSettlement {
+  // Shopee's id of the transaction — `transaction_id`, trimmed. A transaction without one is left out.
+  string transaction_id = 1;
+
+  // Shopee's transaction type — `transaction_type` (101 = the income of an order; the wallet page's names for the
+  // others are in the extension's shopee/walletLabels.ts). 0 when Shopee gave no whole number.
+  int32 transaction_type = 2;
+
+  // What the transaction is, in Shopee's words — as Seller Centre's wallet page titles it: `shopee_title` when the reader
+  // found it, else the title the extension's table (shopee/walletLabels.ts) gives `title_key`, else the one it gives the
+  // type — the order number filled in where that title names one ("Penghasilan dari Pesanan #<order_sn>" for 101) —,
+  // never the `comment`; "" when none of them names it — the side panel then names it by its type.
+  string label = 3;
+
+  // Which way the money went — `money_flow` 2 → in, 3 → out, anything else → unspecified.
+  SettlementFlow flow = 4;
+
+  // How much, plain rupiah — `amount` as Shopee gives it (whole rupiah, NOT the 1/100 000 unit of the order list),
+  // without its sign: `flow` says which way. A double (the-backend-never-rounds-money); unset when Shopee gave no number.
+  optional double amount = 5;
+
+  // When it happened, unix seconds — `create_time`; 0 when Shopee gave none.
+  int64 created_at = 6;
+
+  // The order it belongs to, when it does — Shopee's order number (`order_sn`) and the order page's id (`order_id`,
+  // exact digits).
+  optional string order_sn = 7;
+  optional string order_id = 8;
+
+  // The buyer's Shopee username — `user_name`, trimmed.
+  optional string buyer_username = 9;
+
+  // The order's product as Shopee names it — `product_name`, trimmed — and how many items (`item_length`, above 0).
+  optional string product_name = 10;
+  optional uint32 item_count = 11;
+
+  // Shopee's own note on it — `comment`, trimmed, as Shopee wrote it: a machine note, JSON on some types (the side
+  // panel shows only its labelled fields, never the raw text).
+  optional string description = 12;
+
+  // Shopee's own title for it, as a KEY of the wallet page's catalogue — `txn_title`, trimmed; unset when blank. The
+  // page titles a transaction by it when set, before its type's title (penyelesaian-lists-shopees-income, its 🔄
+  // *Shopee's own title and reason are read too*); `label` follows it.
+  optional string title_key = 13;
+
+  // Why Shopee adjusted the balance — `reason`, trimmed; unset when blank. The side panel shows it as *Alasan
+  // Penyesuaian*, as the wallet page's detail does.
+  optional string reason = 14;
+
+  // The words `title_key` names in Shopee's Indonesian catalogue, when the reader found them there: looked up — only
+  // for a key the extension's table does not name — in the catalogue files the Seller Centre tab has loaded, the page's
+  // `{…}` placeholders filled from the transaction (its order number, its order id) and any other left out. Unset: no
+  // key, a key the table names, no file loaded, or not found.
+  optional string shopee_title = 15;
+
+  // Shopee's own status of the transaction — `status`, a whole number: 3 = completed (*Transaksi Selesai*); the wallet
+  // page's others are 1 initial and 2 processing (*Sedang Diproses*), 4 failed (*Gagal*), 100 partly completed (read
+  // from the page's bundle, its status table). Unset when Shopee gave no whole number. The sync posts a withdrawal only
+  // when completed (only-a-successful-withdrawal-is-recorded, settlement_importer's ShopeeWalletSync).
+  optional int32 status = 16;
+}

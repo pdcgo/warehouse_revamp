@@ -160,6 +160,11 @@ const (
 	// `order_service`, on order create and on order cancel. The ONLY source that may post
 	// SETTLEMENT_TYPE_INITIAL_TOTAL_CANCEL.
 	SourceType_SOURCE_TYPE_ORDER SourceType = 3
+	// A platform's transaction posted one by one by a person from the extension — settlement_importer_service's
+	// ShopeeWalletSync, under the person's token and the platform's own transaction id, never a file
+	// (docs/business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions). A shop row
+	// from it counts for the shop's primary CS, as an imported one does.
+	SourceType_SOURCE_TYPE_EXTENSION SourceType = 4
 )
 
 // Enum value maps for SourceType.
@@ -169,12 +174,14 @@ var (
 		1: "SOURCE_TYPE_IMPORTER",
 		2: "SOURCE_TYPE_MANUAL",
 		3: "SOURCE_TYPE_ORDER",
+		4: "SOURCE_TYPE_EXTENSION",
 	}
 	SourceType_value = map[string]int32{
 		"SOURCE_TYPE_UNSPECIFIED": 0,
 		"SOURCE_TYPE_IMPORTER":    1,
 		"SOURCE_TYPE_MANUAL":      2,
 		"SOURCE_TYPE_ORDER":       3,
+		"SOURCE_TYPE_EXTENSION":   4,
 	}
 )
 
@@ -508,9 +515,13 @@ type SettlementEntry struct {
 	// Signed rupiah, a double, stored EXACT as posted — never rounded (the-backend-never-rounds-money). POSITIVE IS
 	// MONEY TOWARD US — see SettlementType.
 	Change float64 `protobuf:"fixed64,9,opt,name=change,proto3" json:"change,omitempty"`
-	// The running position AFTER this row — a sum of exact doubles, equal to the log within the tolerance. Derived and kept for the panel; the log
-	// stays what it is derived from.
-	Balance float64 `protobuf:"fixed64,10,opt,name=balance,proto3" json:"balance,omitempty"`
+	// TWO RUNNING BALANCES after this row (the-log-keeps-an-order-balance-and-a-shop-balance) — each a sum of exact
+	// doubles, equal to the log within the tolerance. Derived and kept for the screens; the log stays what they are
+	// derived from.
+	//
+	// The ORDER's running position — what the buyer paid minus what reached us: the gap in the profit, the panel's
+	// running column. UNSET on a shop entry (order_id 0): a shop row moves no order. Was `balance`, same number.
+	OrderBalance *float64 `protobuf:"fixed64,10,opt,name=order_balance,json=orderBalance,proto3,oneof" json:"order_balance,omitempty"`
 	// TWO DATES, and they are not the same question. `occurred_on` is the day the platform says the
 	// money belongs to; `posted_on` is the day we learned it. Equal on a same-day row, apart on a late
 	// fee — and a screen that showed only one could not tell a late charge from a backdated one.
@@ -528,7 +539,11 @@ type SettlementEntry struct {
 	// THE ACTOR WAS AN OVERRIDE — `actor_id` is Root or the System Administrator and posted it inside a team they hold no role in (an-override-is-stamped-in-every-service);
 	// the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
 	// From `settlement_logs.is_override`; an order event's row carries the act's own flag.
-	IsOverride    bool `protobuf:"varint,17,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	IsOverride bool `protobuf:"varint,17,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	// The SHOP's running total after this row (the-log-keeps-an-order-balance-and-a-shop-balance) — every row of the shop,
+	// order rows and shop entries alike, LEAVING OUT THE ESTIMATE (initial_total and its cancel): the flow of money in the
+	// shop. An estimate row carries the previous value unchanged. Entri Toko's Saldo column.
+	ShopBalance   float64 `protobuf:"fixed64,18,opt,name=shop_balance,json=shopBalance,proto3" json:"shop_balance,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -626,9 +641,9 @@ func (x *SettlementEntry) GetChange() float64 {
 	return 0
 }
 
-func (x *SettlementEntry) GetBalance() float64 {
-	if x != nil {
-		return x.Balance
+func (x *SettlementEntry) GetOrderBalance() float64 {
+	if x != nil && x.OrderBalance != nil {
+		return *x.OrderBalance
 	}
 	return 0
 }
@@ -680,6 +695,13 @@ func (x *SettlementEntry) GetIsOverride() bool {
 		return x.IsOverride
 	}
 	return false
+}
+
+func (x *SettlementEntry) GetShopBalance() float64 {
+	if x != nil {
+		return x.ShopBalance
+	}
+	return 0
 }
 
 // The state row — a PROJECTION of the log, recomputable from it alone.
@@ -1488,7 +1510,7 @@ func (x *OrderSettlementDetailRequest) GetOrderId() uint64 {
 type OrderSettlementDetailResponse struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Settlement *OrderSettlement       `protobuf:"bytes,1,opt,name=settlement,proto3" json:"settlement,omitempty"`
-	// Oldest first, so the running `balance` column reads downward the way it was built.
+	// Oldest first, so the running `order_balance` column reads downward the way it was built.
 	Entries       []*SettlementEntry `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1546,8 +1568,13 @@ type ShopSettlementEntryListFilter struct {
 	SettlementTypes []SettlementType `protobuf:"varint,2,rep,packed,name=settlement_types,json=settlementTypes,proto3,enum=warehouse.settlement.v1.SettlementType" json:"settlement_types,omitempty"`
 	// The LEARNED day — `posted_on`, a Jakarta day (posted-on-buckets-the-report) — inclusive, YYYY-MM-DD. Empty ends are
 	// open. The report buckets by the same day, so a shop's entries add up to what the report folded for it.
-	PostedFrom    string `protobuf:"bytes,3,opt,name=posted_from,json=postedFrom,proto3" json:"posted_from,omitempty"`
-	PostedTo      string `protobuf:"bytes,4,opt,name=posted_to,json=postedTo,proto3" json:"posted_to,omitempty"`
+	PostedFrom string `protobuf:"bytes,3,opt,name=posted_from,json=postedFrom,proto3" json:"posted_from,omitempty"`
+	PostedTo   string `protobuf:"bytes,4,opt,name=posted_to,json=postedTo,proto3" json:"posted_to,omitempty"`
+	// Free text over the Reference column (shop-entries-search-the-reference): a row's `note` — an imported or synced
+	// row's note IS its statement description — or the order ref its statement line carried (the importer's line, asked
+	// in-process). Case-insensitive, part of the text, trimmed; empty = no search. It narrows the count, the page AND
+	// the totals alike, as the kind filter does.
+	Q             string `protobuf:"bytes,5,opt,name=q,proto3" json:"q,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1606,6 +1633,13 @@ func (x *ShopSettlementEntryListFilter) GetPostedFrom() string {
 func (x *ShopSettlementEntryListFilter) GetPostedTo() string {
 	if x != nil {
 		return x.PostedTo
+	}
+	return ""
+}
+
+func (x *ShopSettlementEntryListFilter) GetQ() string {
+	if x != nil {
+		return x.Q
 	}
 	return ""
 }
@@ -2005,8 +2039,13 @@ type ShopSettlementEntryListResponse struct {
 	// withdrawals, and −Σ change of the withdrawals (positive) — the report's own Received and Withdrawn.
 	TotalReceived  float64 `protobuf:"fixed64,4,opt,name=total_received,json=totalReceived,proto3" json:"total_received,omitempty"`
 	TotalWithdrawn float64 `protobuf:"fixed64,5,opt,name=total_withdrawn,json=totalWithdrawn,proto3" json:"total_withdrawn,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// THE SHOP BALANCE TODAY (shop-entries-show-the-shop-balance) — Σ `shop_settlements.last_balance` over the shops in
+	// the filter: the picked shop, or every shop the scope reads when none is (the root team: every team's). Each shop's
+	// balance is every row of the shop but the estimate (the-log-keeps-an-order-balance-and-a-shop-balance). ⚠ NOT
+	// narrowed by the kind, the window or the search — it is today's balance, whatever rows the page lists.
+	TotalShopBalance float64 `protobuf:"fixed64,6,opt,name=total_shop_balance,json=totalShopBalance,proto3" json:"total_shop_balance,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ShopSettlementEntryListResponse) Reset() {
@@ -2070,6 +2109,13 @@ func (x *ShopSettlementEntryListResponse) GetTotalReceived() float64 {
 func (x *ShopSettlementEntryListResponse) GetTotalWithdrawn() float64 {
 	if x != nil {
 		return x.TotalWithdrawn
+	}
+	return 0
+}
+
+func (x *ShopSettlementEntryListResponse) GetTotalShopBalance() float64 {
+	if x != nil {
+		return x.TotalShopBalance
 	}
 	return 0
 }
@@ -2294,7 +2340,7 @@ var File_warehouse_settlement_v1_settlement_proto protoreflect.FileDescriptor
 
 const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\n" +
-	"(warehouse/settlement/v1/settlement.proto\x12\x17warehouse.settlement.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\"\xbc\x04\n" +
+	"(warehouse/settlement/v1/settlement.proto\x12\x17warehouse.settlement.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\"\x81\x05\n" +
 	"\x0fSettlementEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
 	"\tunique_id\x18\x02 \x01(\tR\buniqueId\x12\x19\n" +
@@ -2305,9 +2351,9 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\vsource_type\x18\a \x01(\x0e2#.warehouse.settlement.v1.SourceTypeR\n" +
 	"sourceType\x12P\n" +
 	"\x0fsettlement_type\x18\b \x01(\x0e2'.warehouse.settlement.v1.SettlementTypeR\x0esettlementType\x12\x16\n" +
-	"\x06change\x18\t \x01(\x01R\x06change\x12\x18\n" +
-	"\abalance\x18\n" +
-	" \x01(\x01R\abalance\x12\x1f\n" +
+	"\x06change\x18\t \x01(\x01R\x06change\x12(\n" +
+	"\rorder_balance\x18\n" +
+	" \x01(\x01H\x00R\forderBalance\x88\x01\x01\x12\x1f\n" +
 	"\voccurred_on\x18\v \x01(\tR\n" +
 	"occurredOn\x12\x1b\n" +
 	"\tposted_on\x18\f \x01(\tR\bpostedOn\x12\x1f\n" +
@@ -2318,7 +2364,9 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"actor_name\x18\x0f \x01(\tR\tactorName\x12\x17\n" +
 	"\auser_id\x18\x10 \x01(\x04R\x06userId\x12\x1f\n" +
 	"\vis_override\x18\x11 \x01(\bR\n" +
-	"isOverride\"\xd3\x01\n" +
+	"isOverride\x12!\n" +
+	"\fshop_balance\x18\x12 \x01(\x01R\vshopBalanceB\x10\n" +
+	"\x0e_order_balance\"\xd3\x01\n" +
 	"\x0fOrderSettlement\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\x04R\aorderId\x12#\n" +
 	"\rinitial_total\x18\x02 \x01(\x01R\finitialTotal\x12!\n" +
@@ -2394,13 +2442,14 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\n" +
 	"settlement\x18\x01 \x01(\v2(.warehouse.settlement.v1.OrderSettlementR\n" +
 	"settlement\x12B\n" +
-	"\aentries\x18\x02 \x03(\v2(.warehouse.settlement.v1.SettlementEntryR\aentries\"\xb1\x02\n" +
+	"\aentries\x18\x02 \x03(\v2(.warehouse.settlement.v1.SettlementEntryR\aentries\"\xbf\x02\n" +
 	"\x1dShopSettlementEntryListFilter\x12\x17\n" +
 	"\ashop_id\x18\x01 \x01(\x04R\x06shopId\x12i\n" +
 	"\x10settlement_types\x18\x02 \x03(\x0e2'.warehouse.settlement.v1.SettlementTypeB\x15\xbaH\x12\x92\x01\x0f\x10\v\"\v\x82\x01\b\x10\x01 \x00 \x01 \aR\x0fsettlementTypes\x12G\n" +
 	"\vposted_from\x18\x03 \x01(\tB&\xbaH#r!2\x1f^([0-9]{4}-[0-9]{2}-[0-9]{2})?$R\n" +
 	"postedFrom\x12C\n" +
-	"\tposted_to\x18\x04 \x01(\tB&\xbaH#r!2\x1f^([0-9]{4}-[0-9]{2}-[0-9]{2})?$R\bpostedTo\"\xcb\x02\n" +
+	"\tposted_to\x18\x04 \x01(\tB&\xbaH#r!2\x1f^([0-9]{4}-[0-9]{2}-[0-9]{2})?$R\bpostedTo\x12\f\n" +
+	"\x01q\x18\x05 \x01(\tR\x01q\"\xcb\x02\n" +
 	"\x1eShopSettlementEntryListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12V\n" +
 	"\x06filter\x18\x02 \x01(\v26.warehouse.settlement.v1.ShopSettlementEntryListFilterB\x06\xbaH\x03\xc8\x01\x01R\x06filter\x12[\n" +
@@ -2433,13 +2482,14 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2,.warehouse.settlement.v1.ShopSettlementEntryR\x05value:\x028\x01\"w\n" +
 	"#ShopSettlementEntryListResponseItem\x12K\n" +
 	"\x05entry\x18\x01 \x01(\v23.warehouse.settlement.v1.ShopSettlementEntryMapItemH\x00R\x05entryB\x03\n" +
-	"\x01d\"\x93\x02\n" +
+	"\x01d\"\xc1\x02\n" +
 	"\x1fShopSettlementEntryListResponse\x12R\n" +
 	"\x05items\x18\x01 \x03(\v2<.warehouse.settlement.v1.ShopSettlementEntryListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
 	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\x12%\n" +
 	"\x0etotal_received\x18\x04 \x01(\x01R\rtotalReceived\x12'\n" +
-	"\x0ftotal_withdrawn\x18\x05 \x01(\x01R\x0etotalWithdrawn\"l\n" +
+	"\x0ftotal_withdrawn\x18\x05 \x01(\x01R\x0etotalWithdrawn\x12,\n" +
+	"\x12total_shop_balance\x18\x06 \x01(\x01R\x10totalShopBalance\"l\n" +
 	"\x1cAnalyticReplayComputeRequest\x12B\n" +
 	"\n" +
 	"start_date\x18\x01 \x01(\tB#\xbaH r\x1e2\x1c^[0-9]{4}-[0-9]{2}-[0-9]{2}$R\tstartDate:\b\x92\xb5\x18\x04\n" +
@@ -2470,13 +2520,14 @@ const file_warehouse_settlement_v1_settlement_proto_rawDesc = "" +
 	"\x12*\n" +
 	"&SETTLEMENT_TYPE_LOGISTIC_REIMBURSEMENT\x10\v\x12*\n" +
 	"&SETTLEMENT_TYPE_PLATFORM_REIMBURSEMENT\x10\f\x12'\n" +
-	"#SETTLEMENT_TYPE_MARKETPLACE_PROGRAM\x10\r*r\n" +
+	"#SETTLEMENT_TYPE_MARKETPLACE_PROGRAM\x10\r*\x8d\x01\n" +
 	"\n" +
 	"SourceType\x12\x1b\n" +
 	"\x17SOURCE_TYPE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14SOURCE_TYPE_IMPORTER\x10\x01\x12\x16\n" +
 	"\x12SOURCE_TYPE_MANUAL\x10\x02\x12\x15\n" +
-	"\x11SOURCE_TYPE_ORDER\x10\x03*\xde\x01\n" +
+	"\x11SOURCE_TYPE_ORDER\x10\x03\x12\x19\n" +
+	"\x15SOURCE_TYPE_EXTENSION\x10\x04*\xde\x01\n" +
 	"\x16OrderSettlementListTab\x12)\n" +
 	"%ORDER_SETTLEMENT_LIST_TAB_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"ORDER_SETTLEMENT_LIST_TAB_AWAITING\x10\x01\x12#\n" +
@@ -2623,6 +2674,7 @@ func file_warehouse_settlement_v1_settlement_proto_init() {
 	if File_warehouse_settlement_v1_settlement_proto != nil {
 		return
 	}
+	file_warehouse_settlement_v1_settlement_proto_msgTypes[0].OneofWrappers = []any{}
 	file_warehouse_settlement_v1_settlement_proto_msgTypes[8].OneofWrappers = []any{
 		(*OrderSettlementListResponseItem_General)(nil),
 		(*OrderSettlementListResponseItem_Settlement)(nil),

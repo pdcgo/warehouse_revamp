@@ -147,7 +147,9 @@ func createDraft(
 		// As the app read them off the storefront; 0 = it could not see one.
 		PlatformCreatedAt:        timeOrNil(msg.GetPlatformCreatedAtUnix()),
 		PlatformShipmentDeadline: timeOrNil(msg.GetPlatformShipmentDeadlineUnix()),
-		Items:                    draftItemModels(msg.GetItems()),
+		// The resi as the app read it, trimmed (the order's rule); unset = none yet.
+		ReceiptCode: strings.TrimSpace(msg.GetReceiptCode()),
+		Items:       draftItemModels(msg.GetItems()),
 	}
 
 	err := tx.Create(draft).Error
@@ -249,6 +251,13 @@ func mergeDraft(
 	if !touched[draftFieldPlatformShipmentDeadline] {
 		draft.PlatformShipmentDeadline = timeOrNil(msg.GetPlatformShipmentDeadlineUnix())
 		updates["platform_shipment_deadline"] = draft.PlatformShipmentDeadline
+	}
+
+	// The resi goes by PRESENCE, unlike the fields above: unset leaves it — an app that read no resi this time never
+	// wipes one it sent before —, set writes it trimmed ("" clears), unless a person has corrected it (touched).
+	if msg.ReceiptCode != nil && !touched[draftFieldReceiptCode] {
+		draft.ReceiptCode = strings.TrimSpace(msg.GetReceiptCode())
+		updates["receipt_code"] = draft.ReceiptCode
 	}
 
 	err = tx.

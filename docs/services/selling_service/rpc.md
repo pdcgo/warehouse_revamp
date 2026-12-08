@@ -603,7 +603,8 @@ names only and best effort ([a-draft-carries-the-scraped-address](../../business
 The order form's region picker works by code, so `OrderDraftDetail` asks region_service, in-process, for the ONE place
 the draft's four names match — the address picker's pre-fill
 ([the-cs-edits-the-whole-address-before-create](../../business/order/context_decision.md#the-cs-edits-the-whole-address-before-create),
-*Pre-filled when certain*).
+*Pre-filled when certain*). A draft with no desa (a Shopee address has none) is asked on its other three levels and
+pre-fills the ONE kecamatan they name, the desa left to pick (*A draft with no desa pre-fills its three certain levels*).
 
 ```mermaid
 sequenceDiagram
@@ -618,12 +619,12 @@ sequenceDiagram
     SELL->>DB: one transaction - the draft row, then its ONE address row - insert, or update of untouched parts
     UI->>SELL: OrderDraftDetail
     SELL->>DB: the draft, its address row, its lines
-    alt all four region names present
-        SELL->>REG: MatchRegion - the four names as the draft holds them
-        REG-->>SELL: the one place, or none - several or none both answer none
+    alt provinsi, kabupaten and kecamatan present
+        SELL->>REG: MatchRegion - the names as the draft holds them, a blank desa as blank
+        REG-->>SELL: the one desa, or with a blank desa the one kecamatan - several or none both answer none
     end
     SELL-->>UI: draft - address as text, region_match when certain
-    UI->>UI: dropdowns pre-filled from region_match, else empty - postcode and street seeded - all editable
+    UI->>UI: dropdowns pre-filled from region_match - four, or three and the desa to pick - else empty - postcode and street seeded - all editable
     UI->>SELL: OrderCreate - what the person left in the form, the codes discarded
 ```
 
@@ -632,9 +633,9 @@ sequenceDiagram
 | written | `OrderDraftPush` creates the row with the draft (always, empty fields and all) and a re-push updates its untouched parts (`customer_name`, `customer_phone`, `address` — the address one touched field); `OrderDraftUpdate` writes the present parts and marks them. Under the draft's `FOR UPDATE` lock, in its transaction |
 | read | `OrderDraftDetail` (one row), `OrderDraftList` (`attachDraftAddresses`, one `order_draft_id IN` read for the page), `OrderDraftUpdate` / push responses |
 | the wire | unchanged: `OrderDraft.customer_name` / `customer_phone` / `address` from the row; the address's `_code` fields always empty |
-| the matcher | region_service `RegionMatch`: exact on all four levels after normalising case and spacing and the kabupaten level's Kabupaten / Kab. / Kab / Kota (Administrasi) prefix — a written prefix must agree with the place's, none matches either; several desa matched (a prefix-less name fitting a Kota and a Kabupaten, two desa of one name in one kecamatan) = no match. Two queries (the desa candidates through `regions_name_lower_idx`, their ancestors by key), 0.5–2.1 ms over the 91 599-row seed (`TestPerf_RegionMatch`) |
-| the seam | `selling_v1.RegionMatcher` → `cmd/app_development/order_draft_regions.go` (`protovalidate` first; a name the request refuses is no match) → `region_v1.RegionMatch`. A blank level is never asked; a failed lookup is logged and leaves `region_match` unset — the read never fails over a pre-fill |
-| `region_match` | `OrderDraft.region_match` (24), an `OrderAddress` with codes, the region list's spelling and the desa's kode pos; `OrderDraftDetail` only, never stored. The form takes the draft's own postcode over the place's |
+| the matcher | region_service `RegionMatch`: exact on every level asked after normalising case and spacing and the kabupaten level's Kabupaten / Kab. / Kab / Kota (Administrasi) prefix — a written prefix must agree with the place's, none matches either; several matched (a prefix-less name fitting a Kota and a Kabupaten, two desa of one name in one kecamatan) = no match. A blank desa (`desa_name` optional on the wire, max 100) matches on provinsi + kabupaten + kecamatan and answers the one kecamatan, no desa and no kode pos; a named desa that matches nothing is no match, never a fall back to three levels; fewer than three levels read nothing. Two queries (the leaf candidates — desa, or kecamatan — through `regions_name_lower_idx`, their ancestors by key), 0.5–2.1 ms over the 91 599-row seed, three levels 0.5–1.1 ms (`TestPerf_RegionMatch`) |
+| the seam | `selling_v1.RegionMatcher` → `cmd/app_development/order_draft_regions.go` (`protovalidate` first; a name the request refuses is no match) → `region_v1.RegionMatch`. A blank provinsi, kabupaten or kecamatan is never asked (a blank desa is); a failed lookup is logged and leaves `region_match` unset — the read never fails over a pre-fill |
+| `region_match` | `OrderDraft.region_match` (24), an `OrderAddress` with codes, the region list's spelling and the desa's kode pos — or, for a draft with no desa, the kecamatan's with `desa_code`, `desa_name` and `kode_pos` empty; `OrderDraftDetail` only, never stored. The form takes the draft's own postcode over the place's, and opens the desa dropdown empty on the kecamatan's desa when the match has none |
 | the list's Ready | `readyDrafts` needs the row's `customer_name` and `address_line` and the draft's `shipment_channel_id` — no mapping ([the-drafts-list-counts-no-mapping](../../technical/frontend/order_draft_decision.md#the-drafts-list-counts-no-mapping)); ≈10 ms over 50 000 drafts (`TestPerf_OrderDraftListReadyCount`) |
 
 ## The submit's own key — `OrderCreate.idempotency_key` (backlog #10, slice 1)
@@ -1047,6 +1048,13 @@ A quoted number from a client written for the old `int64` still parses.
 | --- | --- | --- |
 | `platformTotal` | `platform_total = 15` | what the buyer paid the platform, as the app read it. Optional on a push (0 = could not see one); Promote refuses a draft still at 0 ([platform-total-is-required-at-finalize](../../business/order/context_decision.md#platform-total-is-required-at-finalize)). A person's typed figure is touched and wins |
 | `items[].unitPrice` | `OrderDraftItem.unit_price = 6` | what the platform charged per unit for that row — the owner's `platform_price`. Information beside the mapping; deleted with the draft, never copied onto the order |
+| `receiptCode` | `optional string receipt_code = 17` | the resi — the parcel's tracking number the app read (selling `00061`; the draft carries the resi after all, [the 2026-12-08 line](../../technical/frontend/san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)). Trimmed, up to 64 characters — `OrderCreateRequest.receipt_code`'s rule. ⚠ **By presence, unlike every other push field:** left out = the draft keeps its resi (a new draft starts with none), so a re-push that read none never wipes it; sent = written (`""` clears), unless a person corrected it (`receipt_code` touched). No uniqueness check at the draft |
+
+**The resi on the reads.** `OrderDraft.receipt_code` (26) on every draft the push, `OrderDraftUpdate`, `OrderDraftDetail`
+and `OrderDraftList` answer, and `OrderDraftRefItem.receipt_code` (5) on `OrderDraftByExternalRefs` — so a caller holding
+a fresher tracking number sees a draft is behind without reading it whole. The web app's order form opened from a draft
+(`?draft=`) starts with it in its Resi field, editable — a resi already in the field (typed, or read off a label) wins —
+and placing sends what the field holds as `OrderCreateRequest.receipt_code`.
 
 > ⚠ **Changed 2026-10-23** (selling `00026`/`00027`). `marketplaceTotal` was renamed **`platformTotal`** (same field
 > number 15, so a binary-protobuf client is unaffected) and `shippingCost` (10) was **dropped** — a draft carries no
@@ -1139,6 +1147,11 @@ handler makes sense read alone.
 is neither written nor marked. If "unset" and "set to empty" were indistinguishable, the first save
 anybody made would mark every field touched and freeze the whole draft against the app forever — and
 clearing a wrongly-scraped phone number would stop being expressible at all.
+
+**The resi is an edit like the others** (`optional string receipt_code = 16`, selling `00061`): set = written trimmed, up
+to 64 characters (the order's rule), and `receipt_code` marked touched, so the app's next push leaves it; `""` (or spaces
+alone) clears it and still marks it; unset = the draft keeps its resi. A push racing the edit waits on the draft's
+`FOR UPDATE` and then reads the mark (`TestInterleave_OrderDraftResi_APushWaitsForThePersonsEdit`, `-tags raceaudit`).
 
 **The lines are sent as the complete desired set** (`items`, a wrapper message so it has presence —
 absent means "leave the lines alone", present-and-empty means "this draft has no lines"). An id edits

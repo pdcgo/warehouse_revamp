@@ -1,10 +1,14 @@
+import { useMemo } from "react";
+
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
-import { ORDER_CREATE_META, RoutedFromDraft, RoutedFromDraft202, asMelatiWithMaps } from "./kit";
+import { ORDER_CREATE_META, RoutedFromDraft, RoutedFromDraft202, asMelatiWithMaps, routes } from "./kit";
 
-// ORDER CREATE — the draft's address: pre-filled when it matches one place, still editable, empty when it matches none.
+// ORDER CREATE — the draft's address: pre-filled when it matches one place, still editable, empty when it matches none,
+// and three levels picked when the draft has no desa.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -97,5 +101,75 @@ export const ADraftAddressWithNoMatchOpensEmpty: Story = {
     await userEvent.click(jabar);
     await waitFor(() => expect(levelInput(canvasElement, "provinsi")).toHaveValue("Jawa Barat"));
     await expect(levelInput(canvasElement, "kabupaten")).toBeEnabled();
+  },
+};
+
+// ── A draft with no desa (A draft with no desa pre-fills its three certain levels) ─────────────────────────────────────
+
+// Draft 204 — Jawa Barat › Kota Bandung › Cicendo and NO desa, as a Shopee draft reads (its address string has none),
+// and no postcode.
+function RoutedFromDraft204() {
+  const router = useMemo(() => createMemoryRouter(routes, { initialEntries: ["/order-create?draft=204"] }), []);
+
+  return <RouterProvider router={router} />;
+}
+
+const kodePosInput = (canvasElement: HTMLElement) =>
+  within(within(canvasElement).getByTestId("address-kodepos")).getByRole("combobox");
+
+// THREE LEVELS PICKED, THE DESA TO PICK: the draft's three names match ONE kecamatan, so provinsi, kabupaten and
+// kecamatan open picked in the region list's spelling, and the desa opens EMPTY — its dropdown on Cicendo's own desa,
+// where even its only one, Pajajaran, is the person's to pick. No postcode comes from the region list: the draft had
+// none, and the field stays empty until the desa is picked.
+export const ADraftWithNoDesaOpensThreeLevelsPicked: Story = {
+  name: "No desa, three levels picked (en)",
+  render: () => <RoutedFromDraft204 />,
+  beforeEach: asTeam(12n),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(levelInput(canvasElement, "kecamatan")).toHaveValue("Cicendo"), { timeout: 4000 });
+    await expect(levelInput(canvasElement, "provinsi")).toHaveValue("Jawa Barat");
+    await expect(levelInput(canvasElement, "kabupaten")).toHaveValue("Kota Bandung");
+    await expect(levelInput(canvasElement, "desa")).toHaveValue("");
+    await expect(levelInput(canvasElement, "desa")).toBeEnabled();
+    await expect(levelInput(canvasElement, "desa")).toHaveAttribute("placeholder", "Select a village");
+    await expect(kodePosInput(canvasElement)).toHaveValue("");
+    await expect(canvas.getByTestId("address-line")).toHaveValue("Jl. Cicendo No. 8");
+    await expect(canvas.getByTestId("draft-address-text-place")).toHaveTextContent("Cicendo, Kota Bandung, Jawa Barat");
+
+    // The desa dropdown lists that kecamatan's desa and no other's — and picking one finishes the address.
+    await userEvent.click(levelInput(canvasElement, "desa"));
+    await waitFor(() => expect(screen.getByTestId("address-desa-option-3273021002")).toBeVisible(), { timeout: 5000 });
+    await expect(screen.queryByTestId("address-desa-option-3273011001")).toBeNull();
+    await userEvent.click(screen.getByTestId("address-desa-option-3273021002"));
+
+    await waitFor(() => expect(levelInput(canvasElement, "desa")).toHaveValue("Pajajaran"));
+    await expect(kodePosInput(canvasElement)).toHaveValue("40173");
+    await expect(levelInput(canvasElement, "kecamatan")).toHaveValue("Cicendo");
+  },
+};
+
+// …IN BAHASA INDONESIA: the same start — three levels picked, the desa empty under its own placeholder, the
+// marketplace's text titled in Indonesian.
+export const ADraftWithNoDesaOpensThreeLevelsPickedId: Story = {
+  name: "No desa, three levels picked (id)",
+  render: () => <RoutedFromDraft204 />,
+  beforeEach: asTeam(12n),
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(levelInput(canvasElement, "kecamatan")).toHaveValue("Cicendo"), { timeout: 4000 });
+    await expect(levelInput(canvasElement, "provinsi")).toHaveValue("Jawa Barat");
+    await expect(levelInput(canvasElement, "kabupaten")).toHaveValue("Kota Bandung");
+    await expect(levelInput(canvasElement, "desa")).toHaveValue("");
+    await expect(levelInput(canvasElement, "desa")).toHaveAttribute("placeholder", "Pilih desa atau kelurahan");
+    await expect(kodePosInput(canvasElement)).toHaveValue("");
+    await expect(canvas.getByTestId("draft-address-text")).toHaveTextContent("Alamat dari marketplace");
+
+    await userEvent.click(levelInput(canvasElement, "desa"));
+    await waitFor(() => expect(screen.getByTestId("address-desa-option-3273021002")).toBeVisible(), { timeout: 5000 });
+    await expect(levelInput(canvasElement, "desa")).toHaveValue("");
   },
 };

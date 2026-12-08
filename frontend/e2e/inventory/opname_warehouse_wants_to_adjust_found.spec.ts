@@ -194,7 +194,9 @@ async function deciderSees(browser: Browser, b: Ground, who: Person, id: string)
   try {
     await signInAs(p, who.user, PASSWORD, b.warehouse);
     await p.goto("/inventories/found-stock");
-    await expect(p.getByTestId("found-requests-page")).toBeVisible();
+    // A fresh page's first load (sign-in, then the route's module and its reads): under a 6-worker full run it ran past
+    // the 10 s default once (20261205-184359, the heading drawn, the list still loading) and passed alone — wait longer.
+    await expect(p.getByTestId("found-requests-page")).toBeVisible({ timeout: 30_000 });
     await expect(p.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
     const row = p.getByTestId(`found-request-${id}`);
     await expect(row).toBeVisible();

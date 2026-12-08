@@ -87,7 +87,7 @@ export const SELLER_CENTRE_HOME = "https://seller.shopee.co.id/";
 
 /** A Seller Centre page — where a tab opened on `SELLER_CENTRE_HOME` must land to be read (its login too: there the
  *  reader answers not signed in). */
-function isSellerCentreUrl(url: string | undefined): url is string {
+export function isSellerCentreUrl(url: string | undefined): url is string {
   return url !== undefined && url.startsWith(SELLER_CENTRE_HOME);
 }
 
@@ -223,9 +223,10 @@ async function readAccountIn(
  * Reads where the person already has `find` open — an address, or a whole site as `https://<host>/*`
  * (`BackgroundTabs.find`, the active tab first): `read` runs in that tab under `withinLimit`, and the tab is never
  * opened or closed. With none, `readInNewTab(open, …)` — a background tab opened, read and ALWAYS closed.
- * ExtractOrderList and ShopUsername read this way.
+ * ExtractOrderList and ShopUsername read this way, and ShopeeSettlementService's ExtractSettlementList
+ * (services/shopeeSettlement.ts).
  */
-async function readWhereShownElseNewTab<T>(
+export async function readWhereShownElseNewTab<T>(
   find: string,
   open: string,
   what: string,
@@ -310,7 +311,7 @@ function readInNewTab<T>(
 }
 
 /** `work`, or `signal`'s reason the moment it aborts — whichever comes first. */
-function untilStopped<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+export function untilStopped<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(signal.reason);
@@ -353,6 +354,7 @@ export function orderOf(orderId: string, read: ShopeeOrderRead): MessageInitShap
       latest: parcel.latest,
       latestAt: parcel.latestAt !== undefined ? BigInt(Math.trunc(parcel.latestAt)) : undefined,
     })),
+    status: read.status,
   };
 }
 

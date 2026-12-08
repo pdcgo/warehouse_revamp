@@ -133,6 +133,10 @@ The cost is recorded as an open question — one sampled row is an AMS commissio
 `Penyesuaian`, so it lands in `marketplace_adjustment`, and **no Shopee row ever produces
 `external_ads_fee` or `affiliate_fee`.**
 
+🔄 *(2026-12-07)* **The description now refines the group (owner B).** The open cost above — *no Shopee row ever produces `external_ads_fee` or `affiliate_fee`* — is closed by [a-shopee-row-books-the-kind-its-type-names](../../../business/settlement/settlement_importer_decision.md#a-shopee-row-books-the-kind-its-type-names): inside *Penyesuaian* and *Pembayaran dengan Saldo Penjual* a *Deskripsi* table picks the row's own kind; a description it does not know keeps the group's kind. An unknown `Tipe Transaksi` is still an error.
+
+✅ **Built 2026-12-07** (backlog #287) — *The description now refines the group*: `SettlementType()` keeps `Tipe Transaksi` first and an unknown one is still `ErrNoSettlementTypeMapping`; inside *Penyesuaian* and *Pembayaran dengan Saldo Penjual* `shopeeDescriptionKinds` (case-folded with `foldKeys`, matched by the words a description starts with, since the order or parcel number follows them) picks the row's own kind, and an unknown description keeps the group's. The item's fields are untouched ([hash-the-whole-struct](#hash-the-whole-struct)). The table and its evidence: [a-shopee-row-books-the-kind-its-type-names](../../../business/settlement/settlement_importer_decision.md#a-shopee-row-books-the-kind-its-type-names).
+
 ## flexi-is-a-marketplace-program
 
 > Owner (2026-09-24): **"for `Program Ekspor Shopee FLEXI` its `marketplace_program`"** — against

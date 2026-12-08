@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/region/v1/region.proto.
  */
 export const file_warehouse_region_v1_region: GenFile = /*@__PURE__*/
-  fileDesc("CiB3YXJlaG91c2UvcmVnaW9uL3YxL3JlZ2lvbi5wcm90bxITd2FyZWhvdXNlLnJlZ2lvbi52MSJ8CgZSZWdpb24SDAoEY29kZRgBIAEoCRITCgtwYXJlbnRfY29kZRgCIAEoCRIvCgVsZXZlbBgDIAEoDjIgLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uTGV2ZWwSDAoEbmFtZRgEIAEoCRIQCghrb2RlX3BvcxgFIAEoCSLWAQoOUmVnaW9uQW5jZXN0cnkSFQoNcHJvdmluc2lfY29kZRgBIAEoCRIVCg1wcm92aW5zaV9uYW1lGAIgASgJEhYKDmthYnVwYXRlbl9jb2RlGAMgASgJEhYKDmthYnVwYXRlbl9uYW1lGAQgASgJEhYKDmtlY2FtYXRhbl9jb2RlGAUgASgJEhYKDmtlY2FtYXRhbl9uYW1lGAYgASgJEhEKCWRlc2FfY29kZRgHIAEoCRIRCglkZXNhX25hbWUYCCABKAkSEAoIa29kZV9wb3MYCSABKAkicAoRUmVnaW9uTGlzdFJlcXVlc3QSHAoLcGFyZW50X2NvZGUYASABKAlCB7pIBHICGBQSNQoEcGFnZRgCIAEoCzIfLndhcmVob3VzZS5jb21tb24udjEuUGFnZUZpbHRlckIGukgDyAEBOgaStRgCIAEidAoSUmVnaW9uTGlzdFJlc3BvbnNlEiwKB3JlZ2lvbnMYASADKAsyGy53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvbhIwCglwYWdlX2luZm8YAiABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvIogBChNSZWdpb25TZWFyY2hSZXF1ZXN0EhQKAXEYASABKAlCCbpIBnIEEAIYZBI5CgVsZXZlbBgCIAEoDjIgLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uTGV2ZWxCCLpIBYIBAhABEhgKBWxpbWl0GAMgASgNQgm6SAYqBBgUKAE6BpK1GAIgASJMChRSZWdpb25TZWFyY2hSZXNwb25zZRI0CgdyZXN1bHRzGAEgAygLMiMud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25BbmNlc3RyeSJnChxSZWdpb25TZWFyY2hCeUtvZGVQb3NSZXF1ZXN0EiUKCGtvZGVfcG9zGAEgASgJQhO6SBByDhADGAUyCF5bMC05XSskEhgKBWxpbWl0GAIgASgNQgm6SAYqBBgUKAE6BpK1GAIgASJVCh1SZWdpb25TZWFyY2hCeUtvZGVQb3NSZXNwb25zZRI0CgdyZXN1bHRzGAEgAygLMiMud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25BbmNlc3RyeSI3ChRSZWdpb25SZXNvbHZlUmVxdWVzdBIXCgRjb2RlGAEgASgJQgm6SAZyBBABGBQ6BpK1GAIgASJOChVSZWdpb25SZXNvbHZlUmVzcG9uc2USNQoIYW5jZXN0cnkYASABKAsyIy53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvbkFuY2VzdHJ5IqIBChJSZWdpb25NYXRjaFJlcXVlc3QSIAoNcHJvdmluc2lfbmFtZRgBIAEoCUIJukgGcgQQARhkEiEKDmthYnVwYXRlbl9uYW1lGAIgASgJQgm6SAZyBBABGGQSIQoOa2VjYW1hdGFuX25hbWUYAyABKAlCCbpIBnIEEAEYZBIcCglkZXNhX25hbWUYBCABKAlCCbpIBnIEEAEYZDoGkrUYAiABIloKE1JlZ2lvbk1hdGNoUmVzcG9uc2USMgoFbWF0Y2gYASABKAsyIy53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvbkFuY2VzdHJ5Eg8KB21hdGNoZXMYAiABKA0qlQEKC1JlZ2lvbkxldmVsEhwKGFJFR0lPTl9MRVZFTF9VTlNQRUNJRklFRBAAEhkKFVJFR0lPTl9MRVZFTF9QUk9WSU5TSRABEhoKFlJFR0lPTl9MRVZFTF9LQUJVUEFURU4QAhIaChZSRUdJT05fTEVWRUxfS0VDQU1BVEFOEAMSFQoRUkVHSU9OX0xFVkVMX0RFU0EQBDKdBAoNUmVnaW9uU2VydmljZRJdCgpSZWdpb25MaXN0EiYud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25MaXN0UmVxdWVzdBonLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uTGlzdFJlc3BvbnNlEmMKDFJlZ2lvblNlYXJjaBIoLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uU2VhcmNoUmVxdWVzdBopLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uU2VhcmNoUmVzcG9uc2USfgoVUmVnaW9uU2VhcmNoQnlLb2RlUG9zEjEud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25TZWFyY2hCeUtvZGVQb3NSZXF1ZXN0GjIud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25TZWFyY2hCeUtvZGVQb3NSZXNwb25zZRJmCg1SZWdpb25SZXNvbHZlEikud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25SZXNvbHZlUmVxdWVzdBoqLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uUmVzb2x2ZVJlc3BvbnNlEmAKC1JlZ2lvbk1hdGNoEicud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25NYXRjaFJlcXVlc3QaKC53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvbk1hdGNoUmVzcG9uc2VCTFpKZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3dhcmVob3VzZS9yZWdpb24vdjE7cmVnaW9udjFiBnByb3RvMw", [file_buf_validate_validate, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
+  fileDesc("CiB3YXJlaG91c2UvcmVnaW9uL3YxL3JlZ2lvbi5wcm90bxITd2FyZWhvdXNlLnJlZ2lvbi52MSJ8CgZSZWdpb24SDAoEY29kZRgBIAEoCRITCgtwYXJlbnRfY29kZRgCIAEoCRIvCgVsZXZlbBgDIAEoDjIgLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uTGV2ZWwSDAoEbmFtZRgEIAEoCRIQCghrb2RlX3BvcxgFIAEoCSLWAQoOUmVnaW9uQW5jZXN0cnkSFQoNcHJvdmluc2lfY29kZRgBIAEoCRIVCg1wcm92aW5zaV9uYW1lGAIgASgJEhYKDmthYnVwYXRlbl9jb2RlGAMgASgJEhYKDmthYnVwYXRlbl9uYW1lGAQgASgJEhYKDmtlY2FtYXRhbl9jb2RlGAUgASgJEhYKDmtlY2FtYXRhbl9uYW1lGAYgASgJEhEKCWRlc2FfY29kZRgHIAEoCRIRCglkZXNhX25hbWUYCCABKAkSEAoIa29kZV9wb3MYCSABKAkicAoRUmVnaW9uTGlzdFJlcXVlc3QSHAoLcGFyZW50X2NvZGUYASABKAlCB7pIBHICGBQSNQoEcGFnZRgCIAEoCzIfLndhcmVob3VzZS5jb21tb24udjEuUGFnZUZpbHRlckIGukgDyAEBOgaStRgCIAEidAoSUmVnaW9uTGlzdFJlc3BvbnNlEiwKB3JlZ2lvbnMYASADKAsyGy53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvbhIwCglwYWdlX2luZm8YAiABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvIogBChNSZWdpb25TZWFyY2hSZXF1ZXN0EhQKAXEYASABKAlCCbpIBnIEEAIYZBI5CgVsZXZlbBgCIAEoDjIgLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uTGV2ZWxCCLpIBYIBAhABEhgKBWxpbWl0GAMgASgNQgm6SAYqBBgUKAE6BpK1GAIgASJMChRSZWdpb25TZWFyY2hSZXNwb25zZRI0CgdyZXN1bHRzGAEgAygLMiMud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25BbmNlc3RyeSJnChxSZWdpb25TZWFyY2hCeUtvZGVQb3NSZXF1ZXN0EiUKCGtvZGVfcG9zGAEgASgJQhO6SBByDhADGAUyCF5bMC05XSskEhgKBWxpbWl0GAIgASgNQgm6SAYqBBgUKAE6BpK1GAIgASJVCh1SZWdpb25TZWFyY2hCeUtvZGVQb3NSZXNwb25zZRI0CgdyZXN1bHRzGAEgAygLMiMud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25BbmNlc3RyeSI3ChRSZWdpb25SZXNvbHZlUmVxdWVzdBIXCgRjb2RlGAEgASgJQgm6SAZyBBABGBQ6BpK1GAIgASJOChVSZWdpb25SZXNvbHZlUmVzcG9uc2USNQoIYW5jZXN0cnkYASABKAsyIy53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvbkFuY2VzdHJ5IqABChJSZWdpb25NYXRjaFJlcXVlc3QSIAoNcHJvdmluc2lfbmFtZRgBIAEoCUIJukgGcgQQARhkEiEKDmthYnVwYXRlbl9uYW1lGAIgASgJQgm6SAZyBBABGGQSIQoOa2VjYW1hdGFuX25hbWUYAyABKAlCCbpIBnIEEAEYZBIaCglkZXNhX25hbWUYBCABKAlCB7pIBHICGGQ6BpK1GAIgASJaChNSZWdpb25NYXRjaFJlc3BvbnNlEjIKBW1hdGNoGAEgASgLMiMud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25BbmNlc3RyeRIPCgdtYXRjaGVzGAIgASgNKpUBCgtSZWdpb25MZXZlbBIcChhSRUdJT05fTEVWRUxfVU5TUEVDSUZJRUQQABIZChVSRUdJT05fTEVWRUxfUFJPVklOU0kQARIaChZSRUdJT05fTEVWRUxfS0FCVVBBVEVOEAISGgoWUkVHSU9OX0xFVkVMX0tFQ0FNQVRBThADEhUKEVJFR0lPTl9MRVZFTF9ERVNBEAQynQQKDVJlZ2lvblNlcnZpY2USXQoKUmVnaW9uTGlzdBImLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uTGlzdFJlcXVlc3QaJy53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvbkxpc3RSZXNwb25zZRJjCgxSZWdpb25TZWFyY2gSKC53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvblNlYXJjaFJlcXVlc3QaKS53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvblNlYXJjaFJlc3BvbnNlEn4KFVJlZ2lvblNlYXJjaEJ5S29kZVBvcxIxLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uU2VhcmNoQnlLb2RlUG9zUmVxdWVzdBoyLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uU2VhcmNoQnlLb2RlUG9zUmVzcG9uc2USZgoNUmVnaW9uUmVzb2x2ZRIpLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uUmVzb2x2ZVJlcXVlc3QaKi53YXJlaG91c2UucmVnaW9uLnYxLlJlZ2lvblJlc29sdmVSZXNwb25zZRJgCgtSZWdpb25NYXRjaBInLndhcmVob3VzZS5yZWdpb24udjEuUmVnaW9uTWF0Y2hSZXF1ZXN0Gigud2FyZWhvdXNlLnJlZ2lvbi52MS5SZWdpb25NYXRjaFJlc3BvbnNlQkxaSmdpdGh1Yi5jb20vcGRjZ28vd2FyZWhvdXNlX3JldmFtcC9iYWNrZW5kL2dlbi93YXJlaG91c2UvcmVnaW9uL3YxO3JlZ2lvbnYxYgZwcm90bzM", [file_buf_validate_validate, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
 
 /**
  * One administrative region.
@@ -331,8 +331,10 @@ export const RegionResolveResponseSchema: GenMessage<RegionResolveResponse> = /*
  */
 export type RegionMatchRequest = Message<"warehouse.region.v1.RegionMatchRequest"> & {
   /**
-   * The four levels as a marketplace wrote them. All four are required: a match on fewer levels names an area, not the
-   * place a parcel goes, so a caller holding fewer has nothing to match.
+   * The levels as a marketplace wrote them. Provinsi, kabupaten and kecamatan are required; the desa may be blank — a
+   * draft read without one (a Shopee address has none) is matched on the other three, and the answer is the ONE
+   * kecamatan they name, the desa left for the person to pick. A match on fewer than three levels names too wide an
+   * area to pre-fill, so a caller holding fewer has nothing to match.
    *
    * @generated from field: string provinsi_name = 1;
    */
@@ -352,6 +354,8 @@ export type RegionMatchRequest = Message<"warehouse.region.v1.RegionMatchRequest
   kecamatanName: string;
 
   /**
+   * Blank = match on the three levels above, and answer the kecamatan.
+   *
    * @generated from field: string desa_name = 4;
    */
   desaName: string;
@@ -369,15 +373,16 @@ export const RegionMatchRequestSchema: GenMessage<RegionMatchRequest> = /*@__PUR
  */
 export type RegionMatchResponse = Message<"warehouse.region.v1.RegionMatchResponse"> & {
   /**
-   * The one desa the names match, with its full ancestry (the region list's own spelling, codes and kode pos). Unset when
-   * none matches and when several do.
+   * The one place the names match, with its full ancestry (the region list's own spelling and codes): the desa and its
+   * kode pos when a desa was asked, the kecamatan — desa and kode pos empty — when it was blank. Unset when none
+   * matches and when several do.
    *
    * @generated from field: warehouse.region.v1.RegionAncestry match = 1;
    */
   match?: RegionAncestry | undefined;
 
   /**
-   * How many desa matched, capped at 2: 0 = none, 1 = `match` is set, 2 = more than one (ambiguous).
+   * How many places matched, capped at 2: 0 = none, 1 = `match` is set, 2 = more than one (ambiguous).
    *
    * @generated from field: uint32 matches = 2;
    */
@@ -497,9 +502,11 @@ export const RegionService: GenService<{
   /**
    * FOUR NAMES IN, THE ONE PLACE THEY NAME OUT — or none (the-cs-edits-the-whole-address-before-create, *Pre-filled when
    * certain*). A draft's address arrives as plain names (an-address-is-plain-names), and the order form's picker works by
-   * code; when the four names match EXACTLY ONE desa, its ancestry is the pre-fill. Exact on all four levels after
+   * code; when the four names match EXACTLY ONE desa, its ancestry is the pre-fill. Exact on every level asked after
    * normalising case, spacing and the kabupaten level's Kabupaten / Kab. / Kota prefix — never a fuzzy guess: a wrong
    * pre-fill would look like a person's pick. Several matches or none answer no match, and the person picks.
+   * A BLANK DESA asks three levels (*A draft with no desa pre-fills its three certain levels* — a Shopee address has
+   * none): the ONE kecamatan provinsi + kabupaten + kecamatan name, its ancestry stopping there (no desa, no kode pos).
    *
    * @generated from rpc warehouse.region.v1.RegionService.RegionMatch
    */

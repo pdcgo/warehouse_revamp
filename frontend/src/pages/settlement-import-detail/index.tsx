@@ -31,6 +31,7 @@ import { toaster } from "../../components/feedback/Toaster";
 import { useShopOptions } from "../../features/shops/queries";
 import { FileTally } from "../../features/settlementImport/FileTally";
 import { UploadedFileStatusBadge } from "../../features/settlementImport/UploadedFileStatusBadge";
+import { UploadedFileKindBadge } from "../../features/settlementImport/UploadedFileKindBadge";
 import { type LineView, useUploadedFile, useUploadedFileLines } from "../../features/settlementImport/queries";
 import { useTeam } from "../../features/team/TeamContext";
 import { useActors } from "../../features/users/queries";
@@ -63,6 +64,10 @@ const REASON: Record<UploadedFileLineReason, string> = {
   [UploadedFileLineReason.REPEATS_ORDER_DETAILS]: "settlementImports.reason.repeatsOrderDetails",
   [UploadedFileLineReason.FAILED_WITHDRAWAL]: "settlementImports.reason.failedWithdrawal",
   [UploadedFileLineReason.SEVERAL_ORDERS]: "settlementImports.reason.severalOrders",
+  // The extension's sync and the file side of its date line (the-extension-syncs-shopee-wallet-transactions).
+  [UploadedFileLineReason.BEFORE_FILE_LINE]: "settlementImports.reason.beforeFileLine",
+  [UploadedFileLineReason.OTHER_SHOP]: "settlementImports.reason.otherShop",
+  [UploadedFileLineReason.SYNCED_BY_EXTENSION]: "settlementImports.reason.syncedByExtension",
 };
 
 // What each view tells the person to do about its rows.
@@ -231,6 +236,7 @@ function FileDetail({ teamId, file }: { teamId: bigint; file: UploadedFile }) {
               </Heading>
               <MarketplaceBadge marketplace={file.platform} size="sm" />
               <UploadedFileStatusBadge status={file.status} />
+              <UploadedFileKindBadge kind={file.kind} testId="import-detail-kind" />
             </Flex>
             <CompactActions
               menuLabel={t("common.actions")}
@@ -267,6 +273,7 @@ function FileDetail({ teamId, file }: { teamId: bigint; file: UploadedFile }) {
               </Heading>
               <MarketplaceBadge marketplace={file.platform} size="sm" />
               <UploadedFileStatusBadge status={file.status} />
+              <UploadedFileKindBadge kind={file.kind} testId="import-detail-kind" />
             </HStack>
             <Text fontSize="sm" color="fg.muted" data-testid="import-detail-period">
               {file.periodFrom

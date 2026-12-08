@@ -14,7 +14,8 @@ import { SidePanel } from "../index";
 // docs/technical/frontend/san_warehouse_extension_decision.md): under the courier, per package "Resi" and its number to
 // copy, then the newest tracking line and its time, muted — an order not shipped yet shows none. Fed a typed order with
 // MADE-UP values (the Active Tab stories feed one the live way, through OrderInfo and Seller Centre's get_package), in the
-// panel's 400px column. Kirim does not send it: nothing in our system holds a resi yet.
+// panel's 400px column. Kirim sends the first package's number as the draft's resi (*The draft carries the resi after
+// all*; the Send the Resi stories pin each case) — never the tracking line.
 
 const orderPage = (read: ShopeeOrderRead): PanelPage => ({ kind: "order", read });
 
@@ -72,7 +73,7 @@ export const OnePackage: Story = {
     const canvas = await trackingShown(canvasElement, shippedOrder, "en");
     const [parcel] = shippedOrder.tracking!;
 
-    // Kirim does not carry it: the draft has no field for a resi — the push holds neither the number nor the line.
+    // Kirim carries the resi (the draft carries the resi after all) — the number as the card shows it, never the line.
     await waitFor(() => expect(within(canvas.getByTestId("swx-send-shop")).getByRole("combobox")).toHaveValue("Melati Official"), {
       timeout: 5000,
     });
@@ -83,7 +84,7 @@ export const OnePackage: Story = {
     await waitFor(() => expect(pushes()).toHaveLength(1), { timeout: 5000 });
     const sent = JSON.stringify(pushes()[0], (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value));
     await expect(pushes()[0]?.externalId).toBe(shippedOrder.orderSn);
-    await expect(sent).not.toContain(parcel!.number);
+    await expect(pushes()[0]?.receiptCode).toBe("SWX00000000001T");
     await expect(sent).not.toContain(parcel!.latest!);
   },
 };

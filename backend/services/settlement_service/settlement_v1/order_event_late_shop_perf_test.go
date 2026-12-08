@@ -74,7 +74,7 @@ func latePerfSeed(t *testing.T, db *gorm.DB) (common, moved []latePerfOrder) {
 
 		logs = append(logs, settlement_service_models.SettlementLog{
 			OrderID: &orderID, ShopID: placed, TeamID: latePerfTeam, ActorID: 1, SourceType: "order",
-			SettlementType: "initial_total", Change: -latePerfSale, Balance: -latePerfSale,
+			SettlementType: "initial_total", Change: -latePerfSale, OrderBalance: orderBalanceOf(-latePerfSale),
 			UniqueID: fmt.Sprintf("perf217-open-%d", id), OccurredOn: day.AddDate(0, 0, o%28), PostedOn: day.AddDate(0, 0, o%28),
 		})
 
@@ -95,7 +95,7 @@ func latePerfSeed(t *testing.T, db *gorm.DB) (common, moved []latePerfOrder) {
 			}{{placed, latePerfSale, 0}, {ord.account, -latePerfSale, -latePerfSale}} {
 				logs = append(logs, settlement_service_models.SettlementLog{
 					OrderID: &orderID, ShopID: leg.shop, TeamID: latePerfTeam, ActorID: 1, SourceType: "order",
-					SettlementType: "initial_total", Change: leg.change, Balance: leg.bal,
+					SettlementType: "initial_total", Change: leg.change, OrderBalance: orderBalanceOf(leg.bal),
 					UniqueID:   fmt.Sprintf("order-shop-moved:%d:%d:initial_total", fix, leg.shop),
 					OccurredOn: day.AddDate(0, 1, 0), PostedOn: day.AddDate(0, 1, 0),
 				})

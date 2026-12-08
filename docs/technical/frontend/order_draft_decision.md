@@ -68,6 +68,8 @@ that line. See [design_clarify.md](../order/design_clarify.md#question).
 decisions — recorded in
 [the-build-lets-a-person-draft-and-promotes-on-the-server](../../business/order/context_clarify.md#the-build-lets-a-person-draft-and-promotes-on-the-server).
 
+🔄 *(2026-12-08)* **The draft now stores the resi** — `order_drafts.receipt_code` (selling 00061, backlog #300; [the draft carries the resi after all](san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)). This table's *Resi — no field* row is out of date: the list still shows nothing in that column until backlog #304 wires it.
+
 ## the-draft-summary-is-three-cards
 
 > Owner, in chat (2026-09-30): asked which statistics the existing data can carry, then *"3 teratas saja"*.
@@ -166,6 +168,8 @@ flowchart TB
 
 - The create form's cards moved to `features/orders/form/` (with its `pending`, `checks`, `bundles` and samples), so both
   screens draw the same parts. Its invoice and credit rows are `form/money.ts`, used by both.
+
+🔄 *(2026-12-08)* **The resi is no longer among what a draft does not store** — the draft keeps `receipt_code` (backlog #300, [the draft carries the resi after all](san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)), and the form opened from the draft starts its Resi field with it (editable; a resi typed before the draft loaded wins, ⚠ #300's spec). The other fields in that row stay unkept.
 
 ## a-draft-row-maps-to-a-product-a-bundle-or-a-split
 

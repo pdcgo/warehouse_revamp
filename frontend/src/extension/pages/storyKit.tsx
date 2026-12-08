@@ -1,13 +1,19 @@
 import { Box } from "@chakra-ui/react";
+import { createRouterTransport } from "@connectrpc/connect";
+import type { Transport } from "@connectrpc/connect";
 import type { Decorator } from "@storybook/react-vite";
 
 import { sessionScenario } from "../../../.storybook/sessionScenario";
 import { AuthProvider } from "../../features/auth/AuthContext";
 import { clearToken, setToken } from "../../features/auth/tokenStorage";
+import { ShopeeOrderService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../i18n/config";
 import { addExtensionText } from "../i18n";
+import type { BackgroundTabs } from "../platform";
 import { writeSaved } from "../servers";
+import { SELLER_CENTRE_HOME, shopeeOrderRoutes } from "../services/shopeeOrder";
+import type { ShopeeAccountPageAnswer } from "../shopee/accountReader";
 import type { GetOneOrder } from "../shopee/getOneOrder";
 import type { GetPackage } from "../shopee/getPackage";
 import type { ShopeeOrderRead } from "../shopee/types";
@@ -108,7 +114,8 @@ export const orderUnmatchedCourier: ShopeeOrderRead = {
 
 // ── Seller Centre's answers (get_one_order), as the page reader hands them to OrderInfo ─────────────────────────────
 
-/** A paid order, every field shown: four region parts, J&T as the courier it ships with (our channel 92). */
+/** A paid order, every field shown: the region's three parts in Shopee's order (kabupaten, kecamatan, provinsi — no
+ *  desa), J&T as the courier it ships with (our channel 92). */
 export const sellerCentreOrder: GetOneOrder = {
   order_sn: "251204SWXB0001",
   total_price: "134000",
@@ -120,8 +127,7 @@ export const sellerCentreOrder: GetOneOrder = {
   buyer_user: { user_name: "pembeli.contoh" },
   buyer_address_name: "Budi Contoh",
   buyer_address_phone: "081200000000",
-  shipping_address:
-    "Jl. Contoh Raya No. 12, RT.03/RW.05, Dekat Masjid Contoh, GANDARIA UTARA, KEBAYORAN BARU, KOTA JAKARTA SELATAN, DKI JAKARTA, ID, 12140",
+  shipping_address: "Jl. Contoh Raya No. 12, RT.03/RW.05, Dekat Masjid Contoh, KOTA JAKARTA SELATAN, KEBAYORAN BARU, DKI JAKARTA, ID, 12140",
   order_items: [
     { amount: 2, order_price: "45000", product: { name: "Kaos Polos Katun Combed 30s" }, item_model: { name: "Hitam, L" } },
     { amount: 1, order_price: "44000", product: { name: "Topi Kanvas" }, item_model: { name: "" } },
@@ -137,7 +143,7 @@ export const sellerCentreOrderMasked: GetOneOrder = {
   fulfillment_carrier_name: "",
   buyer_address_name: "B*********o",
   buyer_address_phone: "******00",
-  shipping_address: "*****ng Contoh Raya No. 12, RT.**/RW.**, PD. CONTOH BARU, KOTA CONTOH SELATAN, BANTEN, ID, 15229",
+  shipping_address: "*****ng Contoh Raya No. 12, RT.**/RW.**, KOTA CONTOH SELATAN, PD. CONTOH BARU, BANTEN, ID, 15229",
 };
 
 // ── The parcel's tracking (get_package) — *OrderInfo carries the parcel's tracking* ──────────────────────────────────
@@ -185,3 +191,47 @@ export const sellerCentrePackages: GetPackage[] = [
     ],
   },
 ];
+
+// ── The shop signed in to Seller Centre (ShopUsername) — *The side panel's title is the shop's Shopee username* ─────
+
+/** Seller Centre's two account reads for a made-up shop, as the account reader (shopee/accountReader.ts) hands them
+ *  back — `shopName` blank when Shopee gave none. */
+export function sellerCentreAccountOf(username: string, shopName = ""): ShopeeAccountPageAnswer {
+  return {
+    signedIn: true,
+    user_info: { code: 0, message: "", data: { user_name: username } },
+    shop_info: { data: { shop_id: 900001, name: shopName } },
+  };
+}
+
+/** The made-up shop the live panel's stories are signed in to Seller Centre as: its username, and its name. */
+export const SHOP_USERNAME = "toko.contoh";
+export const SHOP_NAME = "Toko Contoh Official";
+
+/**
+ * `transport` with ShopUsername answered for the kit's made-up shop — the live panel (`SidePanelForTab`) reads it for
+ * its header each time it opens (pages/sidepanel/shopUsername.ts) — through the REAL route and mapping
+ * (services/shopeeOrder.ts) over a Seller Centre tab already open, so nothing is opened. Every other call goes to
+ * `transport` as it was: a story's own fake tabs and request log see only the reads that story is about.
+ */
+export function answeringShopUsername(transport: Transport, account = sellerCentreAccountOf(SHOP_USERNAME, SHOP_NAME)): Transport {
+  const sellerCentreTab: BackgroundTabs = {
+    open: async () => {
+      throw new Error("a Seller Centre tab is open — ShopUsername opens nothing");
+    },
+    find: async () => 5,
+    loaded: async () => SELLER_CENTRE_HOME,
+    run: async <A, T>(_tabId: number, _reader: (arg: A) => T | Promise<T>, _arg: A) => account as T,
+    close: async () => {},
+  };
+  const shop = createRouterTransport(shopeeOrderRoutes(sellerCentreTab));
+  const isShopUsername = (method: { parent: { typeName: string }; name: string }) =>
+    method.parent.typeName === ShopeeOrderService.typeName && method.name === "ShopUsername";
+
+  return {
+    unary: (method, signal, timeoutMs, header, input, contextValues) =>
+      (isShopUsername(method) ? shop : transport).unary(method, signal, timeoutMs, header, input, contextValues),
+    stream: (method, signal, timeoutMs, header, input, contextValues) =>
+      transport.stream(method, signal, timeoutMs, header, input, contextValues),
+  };
+}

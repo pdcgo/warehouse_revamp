@@ -59,6 +59,11 @@ type OrderDraft struct {
 	PlatformCreatedAt        *time.Time
 	PlatformShipmentDeadline *time.Time
 
+	// THE RESI (00061) — the courier's tracking number, as the app pushed it or a person corrected it, trimmed, up to 64
+	// characters (the order's own rule, OrderCreateRequest.receipt_code). '' = none. Not unique and not indexed: the order
+	// form opened from the draft starts with it, and placing sends what that field holds.
+	ReceiptCode string
+
 	// The lines; loaded on demand (OrderDraftDetail).
 	Items []OrderDraftItem `gorm:"foreignKey:DraftID"`
 

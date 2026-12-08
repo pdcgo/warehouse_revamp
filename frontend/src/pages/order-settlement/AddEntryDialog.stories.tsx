@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { AddEntryDialog, type EntryDraft } from "./components/AddEntryDialog";
+import { AddEntryDialog, type EntryDraft } from "../../features/settlement/AddEntryDialog";
 import { MANUAL_TYPES, type PostingRole } from "./model";
 import { awaiting, noEstimate, worked } from "./fixtures";
 

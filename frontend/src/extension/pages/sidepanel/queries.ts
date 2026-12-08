@@ -1,11 +1,13 @@
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { orderClient, orderDraftClient } from "../../../api/clients";
+import { orderClient, orderDraftClient, rpcError, settlementImporterClient } from "../../../api/clients";
 import { listQuery } from "../../../api/queryClient";
 import { useAuth } from "../../../features/auth/AuthContext";
 import { useInvalidateOrderDrafts } from "../../../features/orderDrafts/queries";
-import { useShopeeOrderClient } from "../../services/serviceWorkerTransport";
+import type { ShopeeSettlement } from "../../../gen/san_warehouse_extension/shopee/v1/shopee_settlement_pb";
+import type { ShopeeWalletSyncResult } from "../../../gen/warehouse/settlement_importer/v1/settlement_importer_pb";
+import { useShopeeOrderClient, useShopeeSettlementClient } from "../../services/serviceWorkerTransport";
 import type { DraftPush } from "../../shopee/draftPush";
 import { panelPageOf } from "../../shopee/orderInfo";
 import { orderListPageOf } from "../../shopee/orderList";
@@ -13,6 +15,11 @@ import { isShopeeOrderListUrl, isShopeeOrderUrl, shopeeOrderListTabOf } from "..
 import type { PanelPage } from "../../shopee/types";
 import { usePushTeam } from "./components/TeamField";
 import { markNumbers, marksOf } from "./marks";
+import { settlementAskKey, settlementRequestOf } from "./settlement";
+import type { SettlementAsk } from "./settlement";
+import { runSyncMoves } from "./shipMove";
+import type { ShipPick } from "./shipMove";
+import { syncBatchesOf, syncStateRowsOf, syncTransactionOf } from "./walletSync";
 
 // THE PUSH — OrderDraftPush, the third-party app's intake (drafts-exist-only-for-the-third-party-app), through the
 // app's own order-draft client. The web app has no push hook on purpose (features/orderDrafts/queries.ts: "NO PUSH
@@ -37,6 +44,30 @@ export function usePushOrderDraft() {
 
 /** The prefix of every marks read — what a push invalidates. */
 export const SYSTEM_MARKS_KEY = ["swx", "systemMarks"] as const;
+
+/**
+ * SINKRONKAN STATUS FROM THE PANEL (the-panel-sets-dikirim-when-shopee-has-shipped, its 🔄 *One Sinkronkan status for
+ * Dikirim AND Selesai*) — the web app's own move, `OrderService.OrderStatusChange`, for the orders the panel offers it
+ * on (shipMove.ts `syncMovesOf`): ONE call per target — Dikirim (`ORDER_STATUS_SHIPPED`) first, then Selesai
+ * (`ORDER_STATUS_COMPLETED`), the second only for orders whose first moved (shipMove.ts `runSyncMoves`) — each up to
+ * 200 (the list shows at most 40), as `teamId` — the panel's team, the one its marks read for. Through the app's own
+ * order client, the web-app transport Kirim's OrderDraftPush uses; no backend change.
+ *
+ * It resolves to the outcome per order — a refusal is an answer, never a failed call (as the web app's
+ * `useOrderStatusChange`); a call that fails refuses its orders with the app's words for the failure (`rpcError`), and
+ * only when NO call got an answer is the answer `failed`. Once it settles the marks are read again (`SYSTEM_MARKS_KEY`),
+ * so a moved order's row and card show its new status and lose the offer; the promise waits for that read.
+ */
+export function useSyncStatus() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ["swx", "syncStatus"],
+    mutationFn: ({ teamId, picks }: { teamId: bigint; picks: ShipPick[] }) =>
+      runSyncMoves(picks, async (to, orderIds) => (await orderClient.orderStatusChange({ teamId, orderIds, to })).results, rpcError),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: SYSTEM_MARKS_KEY }),
+  });
+}
 
 /** At most this many numbers a read: OrderDraftByExternalRefs' cap (50 refs). A Shopee list page shows 40 and the card
  *  one, so the cap never bites; it keeps a longer list from turning the whole read into a validation error. */
@@ -127,6 +158,121 @@ export function useRereadOrderList(url: string): () => void {
   const queryClient = useQueryClient();
 
   return () => void queryClient.refetchQueries({ queryKey: orderListKey(url) });
+}
+
+/** The key of one page of the Penyelesaian tab's transactions: the ask (the direction and the days — or the wallet
+ *  page's filter and which of its requests, settlement.ts `settlementAskKey`) and the page's cursor ("" = the first). */
+const settlementKey = (ask: SettlementAsk, cursor: string | undefined) => ["swx", "shopeeSettlement", settlementAskKey(ask), cursor ?? ""] as const;
+
+/**
+ * THE PENYELESAIAN TAB'S TRANSACTIONS — `ShopeeSettlementService.ExtractSettlementList` (penyelesaian-lists-shopees-income:
+ * Seller Centre's wallet), served by the extension's service worker: ONE QUERY PER PAGE, keyed by the direction, the days
+ * and the page's cursor —
+ * the first page (no cursor), then each page "Muat lagi" asked (`cursors`, each the one the page before answered).
+ * Asked only while `enabled` — the tab is the one picked: it reads when opened, never on the panel's open — so picking it
+ * again reads every page again (rule 10: always fresh, each page's rows kept on screen while it reads). The first page is
+ * `listQuery`: another direction or period keeps the last list's rows on screen, dimmed, until its own first page lands
+ * (a later page starts over with each). `retry: false`, as the order reads: Seller Centre refusing, or a signed-out
+ * browser, is not cured by asking again — Coba Lagi asks once more.
+ */
+export function useSettlementPages(ask: SettlementAsk, cursors: readonly string[], enabled: boolean) {
+  const client = useShopeeSettlementClient();
+  const first = useQuery({
+    queryKey: settlementKey(ask, undefined),
+    queryFn: ({ signal }) => client.extractSettlementList(settlementRequestOf(ask), { signal }),
+    enabled,
+    retry: false,
+    ...listQuery,
+  });
+  const later = useQueries({
+    queries: cursors.map((cursor) => ({
+      queryKey: settlementKey(ask, cursor),
+      queryFn: ({ signal }: { signal: AbortSignal }) => client.extractSettlementList(settlementRequestOf(ask, cursor), { signal }),
+      enabled,
+      retry: false,
+    })),
+  });
+
+  return [first, ...later];
+}
+
+/** The prefix of every sync-state read — what a sync invalidates. */
+export const WALLET_SYNC_STATE_KEY = ["swx", "walletSyncState"] as const;
+
+/**
+ * WHERE THE WALLET ROWS ON SCREEN STAND IN OUR SETTLEMENT (the-extension-syncs-shopee-wallet-transactions, *what the
+ * panel reads*) — `SettlementImporterService.ShopeeWalletSyncState`, through the app's own importer client (the web-app
+ * transport the marks and Jadikan Dikirim use, never the service worker): ONE CALL PER PAGE of rows (`rowPages` — the
+ * first page, then each page "Muat Lagi" read), never one per row, keyed by the team, the shop and the page's ids, so
+ * another shop, a re-read page with other rows or another filter is a new read while a page already marked is not asked
+ * again. Only with a team and a shop. A sync invalidates every one (`useWalletSync`). The always-fresh default (rule 10):
+ * a re-read keeps the marks drawn until it lands. A failed read is logged and marks nothing — no row is then offered.
+ */
+export function useWalletSyncStates(teamId: bigint, shopId: bigint, rowPages: readonly (readonly ShopeeSettlement[])[]) {
+  const states = useQueries({
+    queries: rowPages.map((rows) => {
+      const asked = syncStateRowsOf(rows);
+
+      return {
+        queryKey: [...WALLET_SYNC_STATE_KEY, teamId.toString(), shopId.toString(), asked.map((row) => row.transactionId)],
+        queryFn: ({ signal }: { signal: AbortSignal }) => settlementImporterClient.shopeeWalletSyncState({ teamId, shopId, rows: asked }, { signal }),
+        enabled: teamId > 0n && shopId > 0n && asked.length > 0,
+      };
+    }),
+  });
+  const failed = states.find((state) => state.error)?.error;
+
+  useEffect(() => {
+    if (failed) {
+      console.warn("San Warehouse Extension: the sync marks did not read — no row is offered", failed);
+    }
+  }, [failed]);
+
+  return states;
+}
+
+/** What a sync answered: each row's result from the calls that answered — and, when a LATER call failed after an earlier
+ *  one answered, the rows it never sent and why. */
+export interface WalletSyncAnswer {
+  results: ShopeeWalletSyncResult[];
+  unsent: ShopeeSettlement[];
+  error?: unknown;
+}
+
+/**
+ * THE SYNC (the-extension-syncs-shopee-wallet-transactions; owner: "sync is manual per item or per selected") —
+ * `SettlementImporterService.ShopeeWalletSync` for the rows a person confirmed, into `shopId` for `teamId`, through the
+ * app's own importer client: at most `walletSyncLimits.batch` (200, the request's cap) a call, one call after another in
+ * the rows' order (walletSync.ts `syncBatchesOf`). It resolves to the per-row results — a refusal is an answer, never a
+ * failed call — and rejects only when the FIRST call fails (nothing sent). Once it settles either way every sync-state
+ * read is read again (`WALLET_SYNC_STATE_KEY`), so a recorded row shows *Sudah di San* and loses its checkbox.
+ */
+export function useWalletSync() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: ["swx", "walletSync"],
+    mutationFn: async ({ teamId, shopId, rows }: { teamId: bigint; shopId: bigint; rows: ShopeeSettlement[] }): Promise<WalletSyncAnswer> => {
+      const results: ShopeeWalletSyncResult[] = [];
+      const batches = syncBatchesOf(rows);
+
+      for (const [i, batch] of batches.entries()) {
+        try {
+          const answer = await settlementImporterClient.shopeeWalletSync({ teamId, shopId, transactions: batch.map(syncTransactionOf) });
+          results.push(...answer.results);
+        } catch (error) {
+          if (i === 0) {
+            throw error;
+          }
+
+          return { results, unsent: batches.slice(i).flat(), error };
+        }
+      }
+
+      return { results, unsent: [] };
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: WALLET_SYNC_STATE_KEY }),
+  });
 }
 
 /** The side panel's page for the active tab's address — for Seller Centre's order list, ExtractOrderList's read of it

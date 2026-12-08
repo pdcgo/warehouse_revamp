@@ -142,9 +142,9 @@ func imrAssertChain(t *testing.T, rows []settlement_service_models.SettlementLog
 	for _, row := range rows {
 		running += row.Change
 
-		if row.Balance != running {
+		if row.ShopBalance != running {
 			t.Fatalf("row %v (%s) has balance %v, want %v — it was built on a stale previous balance",
-				row.ID, row.UniqueID, row.Balance, running)
+				row.ID, row.UniqueID, row.ShopBalance, running)
 		}
 	}
 
@@ -248,9 +248,9 @@ func TestInterleave_ImportedShopRow_TheAskHoldsNoLock(t *testing.T) {
 	}
 
 	// A read the account after the ask, under its lock — so it builds on B's committed row.
-	if resultA.Entry.Balance != resultB.Entry.Balance-2_000 {
+	if resultA.Entry.ShopBalance != resultB.Entry.ShopBalance-2_000 {
 		t.Fatalf("A's balance %v, want B's %v − 2 000 — A built on a position read before its ask",
-			resultA.Entry.Balance, resultB.Entry.Balance)
+			resultA.Entry.ShopBalance, resultB.Entry.ShopBalance)
 	}
 
 	for _, result := range []settlement_v1.PostResult{resultA, resultB} {
@@ -306,7 +306,7 @@ func TestInterleave_ImportedShopRow_APosterHoldingTheAccountBlocksTheNext(t *tes
 		}),
 		san_race.Do("A", stepWrite, func(tx *gorm.DB) error {
 			err := tx.Exec(`
-INSERT INTO settlement_logs (shop_id, team_id, actor_id, user_id, source_type, settlement_type, change, balance, unique_id, occurred_on)
+INSERT INTO settlement_logs (shop_id, team_id, actor_id, user_id, source_type, settlement_type, change, shop_balance, unique_id, occurred_on)
 VALUES (?, ?, ?, ?, 'importer', 'other', -2000, -3000, 'imr-held-a', '2026-09-28')`,
 				imrShop, team, imrActorA, shopPrimaryCS).Error
 			if err != nil {
@@ -332,8 +332,8 @@ VALUES (?, ?, ?, ?, 'importer', 'other', -2000, -3000, 'imr-held-a', '2026-09-28
 	}
 
 	// −1 000 opening, −2 000 by A, −3 000 by B. B built on −1 000 would read −4 000: the lost update.
-	if resultB.Entry.Balance != -6_000 {
-		t.Fatalf("B's balance %v, want −6 000 — B used a balance read before it held the lock", resultB.Entry.Balance)
+	if resultB.Entry.ShopBalance != -6_000 {
+		t.Fatalf("B's balance %v, want −6 000 — B used a balance read before it held the lock", resultB.Entry.ShopBalance)
 	}
 
 	running := imrAssertChain(t, imrShopRows(t, db, imrShop))
@@ -535,7 +535,7 @@ func TestInterleave_ImportedShopRow_AKeyCollidingAcrossShopsIsRefusedTheSame(t *
 	sched := h.Interleave(t,
 		san_race.Do("A", stepA, func(tx *gorm.DB) error {
 			return tx.Exec(`
-INSERT INTO settlement_logs (shop_id, team_id, actor_id, user_id, source_type, settlement_type, change, balance, unique_id, occurred_on)
+INSERT INTO settlement_logs (shop_id, team_id, actor_id, user_id, source_type, settlement_type, change, shop_balance, unique_id, occurred_on)
 VALUES (?, ?, ?, ?, 'importer', 'other', -1000, -2000, 'imr-collide', '2026-09-28')`,
 				imrShop, team, uploader, shopPrimaryCS).Error
 		}),

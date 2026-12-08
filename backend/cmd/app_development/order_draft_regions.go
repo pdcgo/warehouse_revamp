@@ -12,10 +12,11 @@ import (
 	selling_v1 "github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_v1"
 )
 
-// draftRegionMatcher answers selling's RegionMatcher from region_service: the one place a draft's four region names
-// name, for the order form's address pre-fill (the-cs-edits-the-whole-address-before-create, *Pre-filled when
-// certain*). It calls the RegionMatch handler in-process, so the matching rule lives once, in the service that owns the
-// region list.
+// draftRegionMatcher answers selling's RegionMatcher from region_service: the one place a draft's region names name, for
+// the order form's address pre-fill (the-cs-edits-the-whole-address-before-create, *Pre-filled when certain*) — the
+// desa four names name, or, when the desa is blank, the kecamatan the other three name, its desa and kode pos empty
+// (*A draft with no desa pre-fills its three certain levels*). It calls the RegionMatch handler in-process, so the
+// matching rule lives once, in the service that owns the region list.
 type draftRegionMatcher struct {
 	regions *region_v1.Service
 }

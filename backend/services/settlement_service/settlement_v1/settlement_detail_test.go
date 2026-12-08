@@ -71,12 +71,12 @@ func TestOrderSettlementDetail_ReturnsTheLogOldestFirst(t *testing.T) {
 	}
 
 	// The running balance must climb the way it was built: −120.000 then −10.000.
-	if first.GetBalance() != -sale {
-		t.Errorf("first balance = %v, want %v", first.GetBalance(), -sale)
+	if first.GetOrderBalance() != -sale {
+		t.Errorf("first balance = %v, want %v", first.GetOrderBalance(), -sale)
 	}
 
-	if got.GetEntries()[1].GetBalance() != -sale+arrived {
-		t.Errorf("second balance = %v, want %v", got.GetEntries()[1].GetBalance(), -sale+arrived)
+	if got.GetEntries()[1].GetOrderBalance() != -sale+arrived {
+		t.Errorf("second balance = %v, want %v", got.GetEntries()[1].GetOrderBalance(), -sale+arrived)
 	}
 
 	if got.GetSettlement().GetInitialTotal() != sale {

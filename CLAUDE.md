@@ -829,14 +829,15 @@ frontend/
                       by KIND, each with its <Component>.stories.tsx beside it
     api/ lib/ i18n/ gen/ theme.ts router.tsx
     extension/        San Warehouse Extension's code — entries/ (popup, sidepanel, background: main.ts the CS build's
-                      service worker, dev.ts the dev copy's = main.ts + San Remote; content/: the DEV copy's
-                      page-client scripts), pages/<screen>/,
+                      service worker, dev.ts the dev copy's = main.ts + San Remote; content/: the wallet page's
+                      filter scripts — both builds — and the DEV copy's page-client scripts), pages/<screen>/,
                       shopee/, i18n/ (its own `swx` namespace), platform.ts (every chrome.* call), chrome.d.ts,
                       servers.ts (its API / web-app addresses — the panel's Settings), services/ (the Connect services
                       its service worker serves — served.ts the ONE list, routes.ts their routes — and the pages' one
                       transport seam to them), sanRemote/ (the DEV copy's link to San Remote's hub), serviceClients/
                       (the DEV copy's page clients, `window.shopeeOrderServiceClient`: the clients, the bridge, their
-                      message protocol)
+                      message protocol), walletFilter/ (the wallet page's own filter: the MAIN-world hook, the bridge,
+                      their messages, the panel's `useWalletPageFollow`)
 ```
 
 **The extension is a second build of this project, and the web app never imports it**
@@ -857,11 +858,47 @@ the app server), the side panel calls them through `services/serviceWorkerTransp
 `ExtractOrderList` for the order LIST page (`pages/sidepanel/queries.ts` `usePanelPage`, a query keyed by the tab's
 address; the list's rows open their order through OrderInfo,
 [the-panel-lists-the-shopee-order-list](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-lists-the-shopee-order-list)).
+Both are on the panel's **Pesanan** tab: under its header the panel has two tabs — Pesanan, every state it shows (signed
+out, not an order, the order with Send To, the list), and **Penyelesaian**, Seller Centre's wallet transactions (*Saldo
+Saya* — `ShopeeSettlementService.ExtractSettlementList`, `services/shopeeSettlement.ts`; `pages/sidepanel/components/SettlementList.tsx`:
+Semua / Masuk / Keluar over Bulan Ini / Minggu Ini / 30 Hari, Muat Lagi by Shopee's cursor; it mounts the first time its tab is
+picked and reads only while picked; each row is named in Shopee's own words — by Shopee's own `txn_title` when it carries
+one (a KEY of the wallet page's catalogue: the table below when it names that key, else the words the wallet reader finds
+for it in the Indonesian catalogue files the Seller Centre tab has loaded — `…/id.col<n>.json` resource entries, no address
+in the code; a failure there never fails the read), else by its `transaction_type` from ONE static table,
+`shopee/walletLabels.ts` (derived from the wallet page's catalogue, each title with its catalogue key — a type Shopee adds is
+a line there; 478 479 483 484 are not resolved), Shopee's `comment` is never drawn raw (`walletNoteOf`: a JSON note's
+labelled fields only), Shopee's `reason` shows as *Alasan Penyesuaian*, and a tap opens
+the transaction's detail in place; while Seller Centre's wallet page is the active tab it follows THAT PAGE's own filter
+instead — its time and types sent verbatim (`ExtractSettlementListRequest.transaction_types` / `begin_time` / `end_time`),
+its own direction and period hidden, a new read at each of the page's list requests — through the wallet page's content
+scripts below (`walletFilter/follow.tsx`),
+[penyelesaian-lists-shopees-income](docs/technical/frontend/san_warehouse_extension_decision.md#penyelesaian-lists-shopees-income));
+signed in to the warehouse it also syncs rows to OUR settlement BY HAND (`components/WalletSync.tsx` — a shop picker at its
+top, opening as Kirim's does (below: the remembered shop, else the team's only Shopee shop); a mark per row from `SettlementImporterService.ShopeeWalletSyncState`, ONE call
+per page of rows — a read that fails says so under the picker, `rpcError`'s words + Coba lagi, its page's rows unmarked and
+unoffered (#284); a checkbox on each syncable row + #274's sticky bar, a row's own Sinkronkan in its detail, a confirm naming
+the shop and the count, then `ShopeeWalletSync` at most 200 a call, the answer in place and the marks read again — rules in
+`pages/sidepanel/walletSync.ts`, calls in `queries.ts` through the app's own importer client, never the service worker;
+signed out the tab lists as before with one line;
+[the-extension-syncs-shopee-wallet-transactions](docs/business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions));
+the pick is React state in `SidePanel` (Pesanan on every open, kept across a page change) and both panels stay mounted
+([the-panel-has-two-tabs-pesanan-and-penyelesaian](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-has-two-tabs-pesanan-and-penyelesaian)).
 OrderInfo always reads in a background tab it opens and closes; ExtractOrderList reads in a tab already showing that
 address when there is one (`platform.ts` `BackgroundTabs.find` — every fake `BackgroundTabs` in tests and stories
-carries it), else the same way; `ShopUsername` (the signed-in shop's Shopee username, id and name — no screen shows
-it) reads in ANY open Seller Centre page (`find`'s site form, `https://seller.shopee.co.id/*`), else in a background
-tab of Seller Centre's home — both through ONE helper, `services/shopeeOrder.ts` `readWhereShownElseNewTab`. ⚠ Seller Centre's `get_order_list_card_list` takes at most 5 ids a call (6+ →
+carries it), else the same way; `ShopUsername` (the signed-in shop's Shopee username, id and name — the panel's header
+shows the username: `pages/sidepanel/shopUsername.ts` `useShopUsername`, one query read when the panel opens and again
+when the active tab becomes a Seller Centre page, drawn by `components/ShopTitle.tsx`, the extension's name while it is
+not known; it is also the DETECTED shop both shop pickers — Kirim's and Sinkron ke toko's — remember a person's pick for,
+in chrome.storage.local (`pages/sidepanel/shopMemory.ts` `useShopPick`, the ONE module both use; keyed by Shopee's shop id,
+else the username; through `platform.ts` `extensionLocalStore`): each starts on the person's pick → the remembered shop
+when its own list holds it → the team's only writable Shopee shop → empty, a dim *Diingat untuk {username}* under a
+remembered start,
+[the-panel-has-two-tabs-pesanan-and-penyelesaian](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-has-two-tabs-pesanan-and-penyelesaian);
+every story of the live panel `SidePanelForTab` wraps its transport in the story kit's
+`answeringShopUsername`, so its own fake tabs and request log never see that read) reads in ANY open Seller Centre page
+(`find`'s site form, `https://seller.shopee.co.id/*`), else in a background
+tab of Seller Centre's home — both through ONE helper, `services/shopeeOrder.ts` `readWhereShownElseNewTab` (exported; ExtractSettlementList reads ShopUsername's way through it). ⚠ Seller Centre's `get_order_list_card_list` takes at most 5 ids a call (6+ →
 code 120410353): `services/shopeeOrder.ts` `orderListPage.cardBatch`. The package comes from the submodule's SOURCE — an alias + `resolve.dedupe:
 ["@connectrpc/connect", "@bufbuild/protobuf"]` in `vite.extension.config.ts` and `vitest.unit.config.ts`, and tsconfig
 `paths` (which also pin the package's own Connect/protobuf imports to `frontend/node_modules`'s ESM types); only
@@ -891,10 +928,18 @@ lists (`buildManifest.ts` `DEV_CONTENT_SCRIPTS`, on `seller.shopee.co.id`, `loca
 `entries/content/serviceClientsMain.ts` in the page's MAIN world defines the globals, `serviceClientsBridge.ts` in the
 isolated world forwards ONLY served RPCs from the page's own window to the worker (`createServiceWorkerTransport()` +
 `createClient`, `fromJson`/`toJson`). A new service goes into `services/served.ts` `SERVED_SERVICES` — the ONE list the
-worker serves (`servedRoutes()`) and the page clients read, so it gets its own `<name>Client` by itself; two served
+worker serves (`servedRoutes()`, which San Remote's hub link announces) and the page clients read, so it gets its own
+`<name>Client` by itself (today `ShopeeOrderService` and `ShopeeSettlementService` → `window.shopeeSettlementServiceClient`); two served
 services must never map to one global name (a unit test). Each content script is its own IIFE build
-(`contentScriptsPlugin` in `vite.extension.config.ts`, development mode only — Chrome cannot load a content script's
-`import`s), so the CS build's files and manifest stay as they are.
+(`contentScriptsPlugin` in `vite.extension.config.ts` — Chrome cannot load a content script's `import`s), in every mode,
+for the list `buildManifest.ts` `contentScriptsOf(dev)` names: the CS build gets ONLY the wallet page's pair (minified, no
+maps), so its manifest is the public file plus that one `content_scripts` key. **Both builds carry two content scripts on
+the wallet page** (`https://seller.shopee.co.id/portal/finance/wallet/*`, `WALLET_CONTENT_SCRIPTS`, at `document_start`):
+`entries/content/walletFilterMain.ts` (MAIN world, `walletFilter/pageHook.ts`) READS — never changes — the page's own
+`get_wallet_transactions` body through its wrapped `fetch` / `XMLHttpRequest` (a body with a `cursor` is the same filter,
+not a new one); `walletFilterBridge.ts` (isolated, `walletFilter/bridge.ts`; its Chrome calls are `platform.ts`
+`walletPageRuntime`) keeps the last filter, sends each new one (`chrome.runtime.sendMessage`, kind `swx-wallet-filter`) and
+answers the panel's `chrome.tabs.sendMessage` ask; the panel follows only its active tab's messages (`sender.tab.id`).
 
 **A phone gets a DIFFERENT SHELL, not the desktop one squeezed.** `Layout` reads one media query
 (`useIsMobile`, Chakra's `md`) and mounts `DesktopLayout` — a persistent 258px sidebar beside the page,

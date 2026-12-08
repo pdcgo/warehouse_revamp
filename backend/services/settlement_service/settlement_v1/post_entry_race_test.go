@@ -28,6 +28,7 @@ import (
 	"testing"
 
 	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_money"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_race"
 	settlement_v1 "github.com/pdcgo/warehouse_revamp/backend/services/settlement_service/settlement_v1"
 )
@@ -242,10 +243,12 @@ func TestRace_SettlementPost_ShopGrainDoesNotLoseAnUpdate(t *testing.T) {
 			balance, posters, each, want, want-balance)
 	}
 
-	// And the projection must equal the log it projects — the shop's DIRECT rows only.
+	// And the projection must equal the log it projects — the shop's rows but the estimate
+	// (the-log-keeps-an-order-balance-and-a-shop-balance); only shop entries here.
 	var summed float64
 
-	err = db.Raw(`SELECT COALESCE(SUM(change), 0) FROM settlement_logs WHERE shop_id = ? AND order_id IS NULL`, shop).
+	err = db.Raw(`SELECT COALESCE(SUM(change), 0) FROM settlement_logs
+WHERE shop_id = ? AND settlement_type NOT IN ('initial_total', 'initial_total_cancel')`, shop).
 		Scan(&summed).
 		Error
 	if err != nil {
@@ -351,5 +354,190 @@ func TestRace_SettlementPost_AShopEntryIsReversedOnce(t *testing.T) {
 
 	if balance != 0 {
 		t.Fatalf("shop last_balance = %v after one reversal of -45000, want 0", balance)
+	}
+}
+
+// ⚠ THE SHOP BALANCE ON A BUSY SHOP (the-log-keeps-an-order-balance-and-a-shop-balance): order rows and shop entries
+// on ONE shop at the same instant — every order racer on an order of its own, so only the shop's account serialises
+// them — must never lose a shop_balance step. A third post an order's sale (the estimate, which carries the balance
+// unchanged), a third a payout, a third a shop fee. Every row's shop_balance must equal the running Σ of the shop's
+// rows but the estimate, in the order they were written, and the account must equal the last — × 10 rounds.
+func TestRace_SettlementPost_OrderRowsAndShopEntriesShareTheShopBalance(t *testing.T) {
+	h := san_race.New(t, settlementTables...)
+	db := h.DB()
+	svc := settlement_v1.NewService(db, nil, nil, &raceShopPrimary{user: shopPrimaryCS}, nil, nil, nil)
+	ctx := context.Background()
+
+	const racers = 12
+
+	var want float64
+
+	for round := range 10 {
+		res := h.Race(t, racers, func(i int) error {
+			in := settlement_v1.PostInput{
+				TeamID:     team,
+				ShopID:     shop,
+				UniqueID:   fmt.Sprintf("busy-%d-%d", round, i),
+				OccurredOn: "2026-08-28",
+			}
+
+			switch i % 3 {
+			case 0:
+				in.OrderID = order + uint64(round*racers+i)
+				in.SettlementType = settlementv1.SettlementType_SETTLEMENT_TYPE_INITIAL_TOTAL
+				in.SourceType = settlementv1.SourceType_SOURCE_TYPE_ORDER
+				in.Change = -sale
+			case 1:
+				in.OrderID = order + uint64(round*racers+i)
+				in.SettlementType = settlementv1.SettlementType_SETTLEMENT_TYPE_FUND
+				in.SourceType = settlementv1.SourceType_SOURCE_TYPE_IMPORTER
+				in.Change = float64(1_000 + i)
+			default:
+				in.SettlementType = settlementv1.SettlementType_SETTLEMENT_TYPE_OTHER
+				in.SourceType = settlementv1.SourceType_SOURCE_TYPE_IMPORTER
+				in.Change = -float64(500 + i)
+			}
+
+			_, err := svc.PostEntry(ctx, in)
+
+			return err
+		})
+
+		res.Report(t)
+
+		if res.Failed() != 0 {
+			t.Fatalf("round %d: %d of %d posts failed — every one was a legitimate entry, none may deadlock", round, res.Failed(), racers)
+		}
+
+		for i := range racers {
+			switch i % 3 {
+			case 1:
+				want += float64(1_000 + i)
+			case 2:
+				want -= float64(500 + i)
+			}
+		}
+	}
+
+	rows := shopLogRows(t, db, shop)
+	if len(rows) != 10*racers {
+		t.Fatalf("%d rows on the shop, want %d", len(rows), 10*racers)
+	}
+
+	running := assertShopChain(t, rows)
+
+	account, _ := shopAccount(t, db, shop)
+	if !san_money.Equal(running, want) || !san_money.Equal(account.LastBalance, want) {
+		t.Fatalf("the shop's rows chain to %v and its account says %v, want %v — a shop_balance step was lost",
+			running, account.LastBalance, want)
+	}
+}
+
+// ⚠ NO DEADLOCK BESIDE AN ORDER'S SHOP MOVE (the-log-keeps-an-order-balance-and-a-shop-balance): two orders moving in
+// OPPOSITE directions between two shops (X: shop → newShop, Y: newShop → shop) while shop entries and other orders' rows
+// post on both shops. Every writer takes the order's row first and the shops' accounts after it, a move both of them in
+// shop-id order — so they queue and never cycle. × 10 rounds: no caller fails (a deadlock is 40P01), and each shop's
+// rows chain to its account.
+func TestRace_SettlementPost_ShopMovesBesidePostsNeverDeadlock(t *testing.T) {
+	h := san_race.New(t, shopMoveTables...)
+	db := h.DB()
+	svc := settlement_v1.NewService(db, nil, nil, &raceShopPrimary{user: shopPrimaryCS}, nil, nil, nil)
+	ctx := context.Background()
+
+	open := func(orderID, shopID uint64, paid float64) {
+		t.Helper()
+
+		for _, in := range []settlement_v1.PostInput{
+			{OrderID: orderID, ShopID: shopID, UniqueID: fmt.Sprintf("open-%d", orderID),
+				SettlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_INITIAL_TOTAL,
+				SourceType:     settlementv1.SourceType_SOURCE_TYPE_ORDER, Change: -sale},
+			{OrderID: orderID, ShopID: shopID, UniqueID: fmt.Sprintf("paid-%d", orderID),
+				SettlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_FUND,
+				SourceType:     settlementv1.SourceType_SOURCE_TYPE_IMPORTER, Change: paid},
+		} {
+			in.TeamID = team
+			in.OccurredOn = "2026-08-28"
+
+			_, err := svc.PostEntry(ctx, in)
+			if err != nil {
+				t.Fatalf("open order %d: %v", orderID, err)
+			}
+		}
+	}
+
+	for round := range 10 {
+		x := order + uint64(round)*10
+		y := x + 1
+
+		open(x, shop, 1_000)
+		open(y, newShop, 2_000)
+
+		res := h.Race(t, 6, func(i int) error {
+			switch i {
+			case 0:
+				_, err := svc.MoveOrderShop(ctx, settlement_v1.ShopMoveInput{
+					TeamID: team, OrderID: x, FromShopID: shop, ToShopID: newShop, ChangeID: uint64(round*2 + 1), OccurredOn: "2026-11-18",
+				})
+
+				return err
+			case 1:
+				_, err := svc.MoveOrderShop(ctx, settlement_v1.ShopMoveInput{
+					TeamID: team, OrderID: y, FromShopID: newShop, ToShopID: shop, ChangeID: uint64(round*2 + 2), OccurredOn: "2026-11-18",
+				})
+
+				return err
+			case 2, 3:
+				target := shop
+				if i == 3 {
+					target = newShop
+				}
+
+				_, err := svc.PostEntry(ctx, settlement_v1.PostInput{
+					TeamID: team, ShopID: target, UniqueID: fmt.Sprintf("fee-%d-%d", round, i),
+					SettlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_OTHER,
+					SourceType:     settlementv1.SourceType_SOURCE_TYPE_IMPORTER, Change: -100, OccurredOn: "2026-11-18",
+				})
+
+				return err
+			default:
+				target := shop
+				if i == 5 {
+					target = newShop
+				}
+
+				other := x + uint64(i)
+
+				_, err := svc.PostEntry(ctx, settlement_v1.PostInput{
+					TeamID: team, ShopID: target, OrderID: other, UniqueID: fmt.Sprintf("line-%d-%d", round, i),
+					SettlementType: settlementv1.SettlementType_SETTLEMENT_TYPE_FUND,
+					SourceType:     settlementv1.SourceType_SOURCE_TYPE_IMPORTER, Change: 300, OccurredOn: "2026-11-18",
+				})
+
+				return err
+			}
+		})
+
+		res.Report(t)
+
+		if res.Failed() != 0 {
+			t.Fatalf("round %d: %d of 6 writers failed — two moves crossing and the posts beside them must queue, never deadlock",
+				round, res.Failed())
+		}
+	}
+
+	for _, shopID := range []uint64{shop, newShop} {
+		running := assertShopChain(t, shopLogRows(t, db, shopID))
+
+		account, _ := shopAccount(t, db, shopID)
+		if !san_money.Equal(account.LastBalance, running) {
+			t.Fatalf("shop %d's account %v, its rows chain to %v — a move or a post lost a step", shopID, account.LastBalance, running)
+		}
+	}
+
+	// The two moves each round traded 1.000 and 2.000 of payout between the shops; the fees and lines stayed. Ten
+	// rounds: the old shop ends with Y's payouts, the new one with X's.
+	oldShop, _ := shopAccount(t, db, shop)
+	if want := 10 * (2_000 - 100 + 300); !san_money.Equal(oldShop.LastBalance, float64(want)) {
+		t.Fatalf("shop %d's balance %v, want %v", shop, oldShop.LastBalance, want)
 	}
 }

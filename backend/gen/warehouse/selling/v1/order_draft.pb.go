@@ -303,14 +303,23 @@ type OrderDraft struct {
 	ShipmentChannelId uint64 `protobuf:"varint,23,opt,name=shipment_channel_id,json=shipmentChannelId,proto3" json:"shipment_channel_id,omitempty"`
 	// THE ADDRESS PICKER'S PRE-FILL (the-cs-edits-the-whole-address-before-create, *Pre-filled when certain*): when the
 	// draft's four region names match EXACTLY ONE region_service place (RegionMatch), that place — codes, the region
-	// list's own names, its kode pos; `address_line` empty. Unset when they match none or several, or a level is empty:
-	// the form's dropdowns then open empty and the person picks, reading `address` as text. OrderDraftDetail only, worked
-	// out on every read and never stored — the draft keeps names (an-address-is-plain-names).
+	// list's own names, its kode pos; `address_line` empty. A draft with NO DESA (a Shopee address has none) is asked on
+	// its other three, and the one kecamatan they name comes back with `desa_code`, `desa_name` and `kode_pos` empty — the
+	// form opens with three levels picked and the desa to pick (*A draft with no desa pre-fills its three certain
+	// levels*). Unset when they match none or several, or the provinsi, kabupaten or kecamatan is empty: the form's
+	// dropdowns then open empty and the person picks, reading `address` as text. OrderDraftDetail only, worked out on
+	// every read and never stored — the draft keeps names (an-address-is-plain-names).
 	RegionMatch *OrderAddress `protobuf:"bytes,24,opt,name=region_match,json=regionMatch,proto3" json:"region_match,omitempty"`
 	// THE LAST PUSH WAS AN OVERRIDE — `author_user_id` is Root or the System Administrator and pushed it inside a team they hold no role in (an-override-is-stamped-in-every-service);
 	// the screen shows the shared "by Root team" badge beside the person (an-override-shows-a-platform-badge).
 	// From `order_drafts.is_override`, which follows the push.
-	IsOverride    bool `protobuf:"varint,25,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	IsOverride bool `protobuf:"varint,25,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
+	// THE RESI — the courier's tracking number, as the app read it off the marketplace or a person corrected it
+	// (`order_drafts.receipt_code`, selling 00061; the draft carries the resi after all, owner A, 2026-12-08 —
+	// its-parts-talk-through-connectrpc-service-worker). "" = none. The order form opened from the draft starts with it in
+	// its Resi field, still editable, and placing sends what the field holds as OrderCreateRequest.receipt_code. No
+	// uniqueness check at the draft.
+	ReceiptCode   string `protobuf:"bytes,26,opt,name=receipt_code,json=receiptCode,proto3" json:"receipt_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -497,6 +506,13 @@ func (x *OrderDraft) GetIsOverride() bool {
 		return x.IsOverride
 	}
 	return false
+}
+
+func (x *OrderDraft) GetReceiptCode() string {
+	if x != nil {
+		return x.ReceiptCode
+	}
+	return ""
 }
 
 type OrderDraftListRequest struct {
@@ -1166,8 +1182,12 @@ type OrderDraftUpdateRequest struct {
 	// The courier, as a person picked it — a shipment channel's id. Set = edited and marked touched, so the app's next push
 	// leaves it alone; 0 clears it.
 	ShipmentChannelId *uint64 `protobuf:"varint,15,opt,name=shipment_channel_id,json=shipmentChannelId,proto3,oneof" json:"shipment_channel_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The resi, as a person read it or corrected it — the order's own rule (OrderCreateRequest.receipt_code): up to 64
+	// characters, trimmed by the handler. Set = edited and marked touched, so the app's next push leaves it alone; "" (or
+	// spaces alone) clears it. Unset = the draft keeps its resi.
+	ReceiptCode   *string `protobuf:"bytes,16,opt,name=receipt_code,json=receiptCode,proto3,oneof" json:"receipt_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OrderDraftUpdateRequest) Reset() {
@@ -1289,6 +1309,13 @@ func (x *OrderDraftUpdateRequest) GetShipmentChannelId() uint64 {
 		return *x.ShipmentChannelId
 	}
 	return 0
+}
+
+func (x *OrderDraftUpdateRequest) GetReceiptCode() string {
+	if x != nil && x.ReceiptCode != nil {
+		return *x.ReceiptCode
+	}
+	return ""
 }
 
 type OrderDraftUpdateResponse struct {
@@ -1498,8 +1525,14 @@ type OrderDraftPushRequest struct {
 	// maps onto it (the-app-converts-the-courier-to-a-channel-id). 0 = the app could not map it; the draft keeps none and
 	// the person picks one in the order form. Not looked up: a wrong mapping is the app's defect, corrected on the draft.
 	ShipmentChannelId uint64 `protobuf:"varint,16,opt,name=shipment_channel_id,json=shipmentChannelId,proto3" json:"shipment_channel_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// THE RESI the app read off the marketplace — the parcel's tracking number (the draft carries the resi after all,
+	// 2026-12-08). The order's own rule (OrderCreateRequest.receipt_code): up to 64 characters, trimmed by the handler.
+	// ⚠ PRESENCE, unlike the fields above: UNSET leaves the draft's resi as it is — a new draft starts with none — so an
+	// app that read no resi this time never wipes one it sent before; SET writes it ("" clears), under the push's
+	// untouched-only rule like every field here — a resi a person edited (OrderDraftUpdate) is left alone.
+	ReceiptCode   *string `protobuf:"bytes,17,opt,name=receipt_code,json=receiptCode,proto3,oneof" json:"receipt_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OrderDraftPushRequest) Reset() {
@@ -1628,6 +1661,13 @@ func (x *OrderDraftPushRequest) GetShipmentChannelId() uint64 {
 		return x.ShipmentChannelId
 	}
 	return 0
+}
+
+func (x *OrderDraftPushRequest) GetReceiptCode() string {
+	if x != nil && x.ReceiptCode != nil {
+		return *x.ReceiptCode
+	}
+	return ""
 }
 
 type OrderDraftPushResponse struct {
@@ -1810,6 +1850,9 @@ type OrderDraftRefItem struct {
 	// Whose draft it is — the caller can open only their own (OrderDraftDetail narrows to the author).
 	AuthorUserId  uint64 `protobuf:"varint,3,opt,name=author_user_id,json=authorUserId,proto3" json:"author_user_id,omitempty"`
 	CreatedAtUnix int64  `protobuf:"varint,4,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
+	// The draft's resi (OrderDraft.receipt_code); "" = none — so a caller holding a fresher tracking number can tell the
+	// draft is behind without reading each draft whole.
+	ReceiptCode   string `protobuf:"bytes,5,opt,name=receipt_code,json=receiptCode,proto3" json:"receipt_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1870,6 +1913,13 @@ func (x *OrderDraftRefItem) GetCreatedAtUnix() int64 {
 		return x.CreatedAtUnix
 	}
 	return 0
+}
+
+func (x *OrderDraftRefItem) GetReceiptCode() string {
+	if x != nil {
+		return x.ReceiptCode
+	}
+	return ""
 }
 
 type OrderDraftRefMapItem struct {
@@ -2086,7 +2136,7 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\bquantity\x18\x05 \x01(\rR\bquantity\x12\x1d\n" +
 	"\n" +
 	"unit_price\x18\x06 \x01(\x01R\tunitPriceJ\x04\b\x04\x10\x05R\n" +
-	"product_id\"\xd7\a\n" +
+	"product_id\"\xfa\a\n" +
 	"\n" +
 	"OrderDraft\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
@@ -2114,7 +2164,8 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\x13shipment_channel_id\x18\x17 \x01(\x04R\x11shipmentChannelId\x12E\n" +
 	"\fregion_match\x18\x18 \x01(\v2\".warehouse.selling.v1.OrderAddressR\vregionMatch\x12\x1f\n" +
 	"\vis_override\x18\x19 \x01(\bR\n" +
-	"isOverrideJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eJ\x04\b\x12\x10\x13R\rshipping_codeR\rshipping_costR\x13unmapped_item_count\"\xe6\x02\n" +
+	"isOverride\x12!\n" +
+	"\freceipt_code\x18\x1a \x01(\tR\vreceiptCodeJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eJ\x04\b\x12\x10\x13R\rshipping_codeR\rshipping_costR\x13unmapped_item_count\"\xe6\x02\n" +
 	"\x15OrderDraftListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12B\n" +
 	"\x06filter\x18\x02 \x01(\v2*.warehouse.selling.v1.OrderDraftListFilterR\x06filter\x12B\n" +
@@ -2159,7 +2210,7 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"unit_price\x18\x04 \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\tunitPriceJ\x04\b\x02\x10\x03R\n" +
 	"product_id\"Q\n" +
 	"\x0fOrderDraftLines\x12>\n" +
-	"\x05lines\x18\x01 \x03(\v2(.warehouse.selling.v1.OrderDraftLineEditR\x05lines\"\xc9\a\n" +
+	"\x05lines\x18\x01 \x03(\v2(.warehouse.selling.v1.OrderDraftLineEditR\x05lines\"\x8b\b\n" +
 	"\x17OrderDraftUpdateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\"\n" +
 	"\bdraft_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\adraftId\x12\x1c\n" +
@@ -2174,7 +2225,8 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\x1fplatform_shipment_deadline_unix\x18\f \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x05R\x1cplatformShipmentDeadlineUnix\x88\x01\x01\x123\n" +
 	"\x0ebuyer_username\x18\r \x01(\tB\a\xbaH\x04r\x02\x18dH\x06R\rbuyerUsername\x88\x01\x01\x12<\n" +
 	"\x0eplatform_total\x18\x0e \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00H\aR\rplatformTotal\x88\x01\x01\x123\n" +
-	"\x13shipment_channel_id\x18\x0f \x01(\x04H\bR\x11shipmentChannelId\x88\x01\x01:\v\x92\xb5\x18\a\n" +
+	"\x13shipment_channel_id\x18\x0f \x01(\x04H\bR\x11shipmentChannelId\x88\x01\x01\x12/\n" +
+	"\freceipt_code\x18\x10 \x01(\tB\a\xbaH\x04r\x02\x18@H\tR\vreceiptCode\x88\x01\x01:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05B\n" +
 	"\n" +
 	"\b_shop_idB\x0f\n" +
@@ -2185,7 +2237,8 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	" _platform_shipment_deadline_unixB\x11\n" +
 	"\x0f_buyer_usernameB\x11\n" +
 	"\x0f_platform_totalB\x16\n" +
-	"\x14_shipment_channel_idJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"\x14_shipment_channel_idB\x0f\n" +
+	"\r_receipt_codeJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"R\rshipping_codeR\rshipping_cost\"R\n" +
 	"\x18OrderDraftUpdateResponse\x126\n" +
 	"\x05draft\x18\x01 \x01(\v2 .warehouse.selling.v1.OrderDraftR\x05draft\"u\n" +
@@ -2195,7 +2248,7 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\xbaH\a\x92\x01\x04\b\x01\x10dR\bdraftIds:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05\"4\n" +
 	"\x18OrderDraftDeleteResponse\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\rR\adeleted\"\x84\x06\n" +
+	"\adeleted\x18\x01 \x01(\rR\adeleted\"\xc6\x06\n" +
 	"\x15OrderDraftPushRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12!\n" +
 	"\x06source\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x06source\x12+\n" +
@@ -2212,8 +2265,10 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\x1fplatform_shipment_deadline_unix\x18\r \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x1cplatformShipmentDeadlineUnix\x12.\n" +
 	"\x0ebuyer_username\x18\x0e \x01(\tB\a\xbaH\x04r\x02\x18dR\rbuyerUsername\x127\n" +
 	"\x0eplatform_total\x18\x0f \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\rplatformTotal\x12.\n" +
-	"\x13shipment_channel_id\x18\x10 \x01(\x04R\x11shipmentChannelId:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x03\x04\x05J\x04\b\t\x10\n" +
+	"\x13shipment_channel_id\x18\x10 \x01(\x04R\x11shipmentChannelId\x12/\n" +
+	"\freceipt_code\x18\x11 \x01(\tB\a\xbaH\x04r\x02\x18@H\x00R\vreceiptCode\x88\x01\x01:\v\x92\xb5\x18\a\n" +
+	"\x05\x01\x02\x03\x04\x05B\x0f\n" +
+	"\r_receipt_codeJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
 	"\x10\vR\rshipping_codeR\rshipping_cost\"j\n" +
 	"\x16OrderDraftPushResponse\x126\n" +
@@ -2226,12 +2281,13 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12T\n" +
 	"\x06filter\x18\x02 \x01(\v24.warehouse.selling.v1.OrderDraftByExternalRefsFilterB\x06\xbaH\x03\xc8\x01\x01R\x06filter\x12Y\n" +
 	"\fdata_request\x18\x03 \x03(\x0e26.warehouse.selling.v1.OrderDraftByExternalRefsDataTypeR\vdataRequest:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x03\x04\x05\"\x95\x01\n" +
+	"\x05\x01\x02\x03\x04\x05\"\xb8\x01\n" +
 	"\x11OrderDraftRefItem\x12\x19\n" +
 	"\bdraft_id\x18\x01 \x01(\x04R\adraftId\x12\x17\n" +
 	"\ashop_id\x18\x02 \x01(\x04R\x06shopId\x12$\n" +
 	"\x0eauthor_user_id\x18\x03 \x01(\x04R\fauthorUserId\x12&\n" +
-	"\x0fcreated_at_unix\x18\x04 \x01(\x03R\rcreatedAtUnix\"\xcf\x01\n" +
+	"\x0fcreated_at_unix\x18\x04 \x01(\x03R\rcreatedAtUnix\x12!\n" +
+	"\freceipt_code\x18\x05 \x01(\tR\vreceiptCode\"\xcf\x01\n" +
 	"\x14OrderDraftRefMapItem\x12R\n" +
 	"\bmap_data\x18\x01 \x03(\v27.warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntryR\amapData\x1ac\n" +
 	"\fMapDataEntry\x12\x10\n" +
@@ -2386,6 +2442,7 @@ func file_warehouse_selling_v1_order_draft_proto_init() {
 		(*OrderDraftListResponseItem_OrderDraft)(nil),
 	}
 	file_warehouse_selling_v1_order_draft_proto_msgTypes[12].OneofWrappers = []any{}
+	file_warehouse_selling_v1_order_draft_proto_msgTypes[16].OneofWrappers = []any{}
 	file_warehouse_selling_v1_order_draft_proto_msgTypes[22].OneofWrappers = []any{
 		(*OrderDraftByExternalRefsResponseItem_DraftRef)(nil),
 	}

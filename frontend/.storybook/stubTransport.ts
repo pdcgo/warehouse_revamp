@@ -76,7 +76,12 @@ import {
 import { shopEntrySettlementPost, shopSettlementEntryList } from "./shopEntriesStub";
 import * as settlementFixtures from "../src/pages/order-settlement/fixtures";
 import { settlementScenario } from "./settlementScenario";
-import { resetSettlementImportScenario, settlementImportScenario } from "./settlementImportScenario";
+import {
+  EXTENSION_SYNC_IMPORT,
+  EXTENSION_SYNC_LINES,
+  resetSettlementImportScenario,
+  settlementImportScenario,
+} from "./settlementImportScenario";
 import {
   ADMIN_TEAM,
   labelScanScenario,
@@ -623,6 +628,13 @@ export function resetSettlementImports() {
   nextImportLineId = 99_000n;
   resetSettlementImportScenario();
 }
+
+// With `settlementImportScenario.extensionSync`, the team's list also holds one EXTENSION sync, newest first, and its
+// lines (the-extension-syncs-shopee-wallet-transactions) — read at call time, so a story's beforeEach can turn it on.
+const importsNow = (): StubImport[] =>
+  settlementImportScenario.extensionSync ? [{ ...EXTENSION_SYNC_IMPORT, tally: { ...EXTENSION_SYNC_IMPORT.tally } }, ...importsTable] : importsTable;
+const importLinesNow = (): StubImportLine[] =>
+  settlementImportScenario.extensionSync ? [...EXTENSION_SYNC_LINES, ...importLinesTable] : importLinesTable;
 
 type ImportMessage = { level: LogLevel; message: string; step?: number; count?: number; file?: StubImport };
 
@@ -2836,7 +2848,7 @@ export const transport = createRouterTransport(({ service }) => {
           sourceType: stubSourceType[e.sourceType],
           settlementType: stubSettlementType[e.settlementType],
           change: e.change,
-          balance: e.balance,
+          orderBalance: e.balance,
           occurredOn: e.occurredOn,
           postedOn: e.postedOn,
           reversesId: e.reversesId ? BigInt(e.reversesId) : 0n,
@@ -2848,8 +2860,8 @@ export const transport = createRouterTransport(({ service }) => {
     // Shop Entries — a shop's own rows (shopEntriesStub.ts).
     shopSettlementEntryList,
   });
-  // The ledger's one write — served for a shop entry's reversal only (shopEntriesStub.ts); any other post stays
-  // unanswered, as before.
+  // The ledger's one write — served for a shop entry (shopEntriesStub.ts): a row's reversal, or a row posted by hand
+  // from Tambah Entri; any order post stays unanswered, as before.
   service(SettlementWriteService, { settlementPost: shopEntrySettlementPost });
 
   // THE SETTLEMENT METRICS, folded from one ledger book (fixtures: settlementBook) by the service's own rules —
@@ -2865,7 +2877,7 @@ export const transport = createRouterTransport(({ service }) => {
 
   service(SettlementImporterService, {
     uploadedFileList: (req) => {
-      const rows = importsTable
+      const rows = importsNow()
         .filter((f) => f.teamId === req.teamId)
         .filter((f) => !req.filter?.shopId || f.shopId === req.filter.shopId)
         .filter((f) => !req.filter?.platform || f.platform === req.filter.platform)
@@ -2877,18 +2889,18 @@ export const transport = createRouterTransport(({ service }) => {
       if (settlementImportScenario.fileHoldMs > 0) await sleep(settlementImportScenario.fileHoldMs);
       return byIds(
         "file",
-        importsTable.filter((f) => f.teamId === req.teamId),
+        importsNow().filter((f) => f.teamId === req.teamId),
         req.filter?.ids ?? [],
       );
     },
     uploadedFileLineList: async (req) => {
       if (settlementImportScenario.linesHoldMs > 0) await sleep(settlementImportScenario.linesHoldMs);
       const fileId = req.filter?.uploadedFileId ?? 0n;
-      const owned = importsTable.some((f) => f.id === fileId && f.teamId === req.teamId);
+      const owned = importsNow().some((f) => f.id === fileId && f.teamId === req.teamId);
       const outcomes = req.filter?.outcomes ?? [];
       const reasons = req.filter?.reasons ?? [];
       const rows = owned
-        ? importLinesTable
+        ? importLinesNow()
             .filter((l) => l.uploadedFileId === fileId)
             .filter((l) => outcomes.length === 0 || outcomes.includes(l.outcome))
             .filter((l) => reasons.length === 0 || reasons.includes(l.reason))

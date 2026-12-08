@@ -9,7 +9,7 @@ import { actingTeamFor } from "../../../features/orders/actingTeam";
 import { rpcError } from "../../../api/clients";
 import { useOrderSettlement, usePostSettlementEntry } from "../../../features/settlement/queries";
 import { OrderLedgerPanel } from "../../order-settlement/components/OrderLedgerPanel";
-import type { EntryDraft } from "../../order-settlement/components/AddEntryDialog";
+import type { EntryDraft } from "../../../features/settlement/AddEntryDialog";
 import type { PostingRole, SettlementEntry } from "../../order-settlement/model";
 import { ListSkeleton } from "../../../components/feedback/ListSkeleton";
 

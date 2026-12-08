@@ -13,7 +13,7 @@ import { readShopeeOrderListPage } from "../../../shopee/listReader";
 import type { ShopeeOrderListPageAnswer } from "../../../shopee/listReader";
 import type { OrderListCard } from "../../../shopee/orderList";
 import type { ShopeeOrderPageAnswer, ShopeeOrderPageRun } from "../../../shopee/pageReader";
-import { extensionSession, inPanelFrame, sellerCentreOrder, withAuth } from "../../storyKit";
+import { answeringShopUsername, extensionSession, inPanelFrame, sellerCentreOrder, withAuth } from "../../storyKit";
 import { SidePanelForTab } from "../index";
 
 // THE ORDER LIST PAGE → THE PANEL'S LIST, THROUGH THE SERVICE WORKER (the-panel-lists-the-shopee-order-list): with the
@@ -144,6 +144,8 @@ function serviceWorker(scenario: Scenario = {}): void {
       ],
     },
   });
+  // The header's ShopUsername answered for the story kit's made-up shop, apart from this story's tabs and log.
+  scene.transport = answeringShopUsername(scene.transport);
 }
 
 const withServiceWorker: Decorator = (Story) => (

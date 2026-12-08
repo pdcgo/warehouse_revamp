@@ -35,9 +35,17 @@ var reasonEnum = map[string]settlement_importerv1.UploadedFileLineReason{
 	reasonRepeatsOrderDetails: settlement_importerv1.UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_REPEATS_ORDER_DETAILS,
 	reasonFailedWithdrawal:    settlement_importerv1.UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_FAILED_WITHDRAWAL,
 	reasonSeveralOrders:       settlement_importerv1.UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_SEVERAL_ORDERS,
+	reasonBeforeFileLine:      settlement_importerv1.UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_BEFORE_FILE_LINE,
+	reasonOtherShop:           settlement_importerv1.UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_OTHER_SHOP,
+	reasonSyncedByExtension:   settlement_importerv1.UploadedFileLineReason_UPLOADED_FILE_LINE_REASON_SYNCED_BY_EXTENSION,
 }
 
 var reasonText = reverseOf(reasonEnum)
+
+var kindEnum = map[string]settlement_importerv1.UploadedFileKind{
+	kindFile:      settlement_importerv1.UploadedFileKind_UPLOADED_FILE_KIND_FILE,
+	kindExtension: settlement_importerv1.UploadedFileKind_UPLOADED_FILE_KIND_EXTENSION,
+}
 
 // settlementTypeEnum maps the reader's classification — which IS settlement's text, read from the same
 // list (docs/business/settlement/context.md) — onto the contract settlement takes.
@@ -117,6 +125,7 @@ func fileToProto(file *settlement_importer_service_models.UploadedFile, now time
 		IsOverride: file.IsOverride,
 		CreatedAt:  timestamppb.New(file.CreatedAt),
 		UpdatedAt:  timestamppb.New(file.UpdatedAt),
+		Kind:       kindEnum[file.Kind],
 	}
 
 	if file.PeriodFrom != nil {

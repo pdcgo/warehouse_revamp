@@ -173,8 +173,8 @@ func TestMoveOrderShop_MovesTheAccountAndItsFigures(t *testing.T) {
 	}
 
 	// The last row's running balance is the account's — the log and the projection agree.
-	if last := got.Entries[len(got.Entries)-1]; !san_money.Equal(last.Balance, state.LastBalance) {
-		t.Fatalf("the last moving row's balance %v, the account's %v", last.Balance, state.LastBalance)
+	if last := got.Entries[len(got.Entries)-1]; !san_money.Equal(*last.OrderBalance, state.LastBalance) {
+		t.Fatalf("the last moving row's balance %v, the account's %v", *last.OrderBalance, state.LastBalance)
 	}
 
 	_, err = post(t, svc, settlement_v1.PostInput{

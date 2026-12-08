@@ -18,7 +18,7 @@ import { SettlementSourceBadge } from "../../../components/badges/SettlementSour
 import { RootTeamBadge } from "../../../components/entity/ActorName";
 import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
 import { ConfirmDialog } from "../../../components/feedback/ConfirmDialog";
-import { AddEntryDialog, type EntryDraft } from "./AddEntryDialog";
+import { AddEntryDialog, type EntryDraft } from "../../../features/settlement/AddEntryDialog";
 import { MarginBreakdown } from "./MarginBreakdown";
 import { useIsMobile } from "../../../layouts/shell";
 import { todayWibDateInput } from "../../../lib/datetime";

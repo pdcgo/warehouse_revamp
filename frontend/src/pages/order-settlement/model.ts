@@ -59,8 +59,13 @@ export type SettlementType =
  * ⚠ `order` is separate from `importer` even though both are machines. It is what makes "only
  * order_service may post a cancel" a check the write API can make, and it keeps `manualEntries()` —
  * the design's only review surface — meaning what it says.
+ *
+ * `extension` — a wallet transaction a person synced from the extension (SOURCE_TYPE_EXTENSION,
+ * the-extension-syncs-shopee-wallet-transactions). Its own value only for its badge, *Ekstensi*
+ * (the-source-is-a-badge): everywhere else it is imported money, exactly as `importer` — never a
+ * hand-typed entry, so `manualEntries()` leaves it out.
  */
-export type SourceType = "importer" | "manual" | "order";
+export type SourceType = "importer" | "extension" | "manual" | "order";
 
 /**
  * Who is looking at the form. DECIDED — `the-write-set-is-cs-and-up`.

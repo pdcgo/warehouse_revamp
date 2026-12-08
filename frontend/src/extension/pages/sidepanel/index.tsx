@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Box, Button, Flex, HStack, Icon, IconButton, Spinner, Stack, Text } from "@chakra-ui/react";
+import type { ReactNode } from "react";
+import { Box, Button, Flex, HStack, Icon, IconButton, Spinner, Stack, Tabs, Text } from "@chakra-ui/react";
 import { ArrowLeft, FileSearch, Settings, ShoppingBag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { StorefrontMark } from "../../components/StorefrontMark";
 import { EmptyHint } from "../../../components/feedback/EmptyHint";
 import { ProductListExternal } from "../../../components/products/ProductListExternal";
 import { useAuth } from "../../../features/auth/AuthContext";
@@ -22,7 +22,12 @@ import { OrderCard } from "./components/OrderCard";
 import { OrderList } from "./components/OrderList";
 import { SendCard } from "./components/SendCard";
 import { SettingsView } from "./components/SettingsView";
+import { SettlementList } from "./components/SettlementList";
+import { ShopTitle } from "./components/ShopTitle";
 import { useOrderInfo, usePanelPage, useRereadOrderList } from "./queries";
+import { DetectedShopProvider } from "./shopMemory";
+import { useShopUsername } from "./shopUsername";
+import type { PanelShop } from "./shopUsername";
 
 // CHROME'S SIDE PANEL — the extension's working surface (it-works-in-chromes-side-panel-opened-from-the-popup), laid
 // out for 400px and holding at 360. One panel per window, following the active tab:
@@ -36,37 +41,110 @@ import { useOrderInfo, usePanelPage, useRereadOrderList } from "./queries";
 // The HEADER is on every state, signed out and loading too: its ⚙ opens Settings (the server's address, Sign Out —
 // *The panel's sign-out button becomes Settings*), and the address must be reachable before signing in to another
 // server. Settings takes the panel's place (no dialog over a 400px column) and the header's back ← returns; the
-// panel's work stays mounted under it, so a half-filled Send To is still there on the way back.
-export function SidePanel({ page }: { page: PanelPage }) {
+// panel's work stays mounted under it, so a half-filled Send To is still there on the way back. Its title is the shop
+// signed in to Seller Centre — `shop`, its Shopee username (*The side panel's title is the shop's Shopee username*;
+// the live entry's `SidePanelForTab` reads it, shopUsername.ts) — and the extension's name while that is not known
+// (components/ShopTitle.tsx); Settings keeps its own.
+//
+// UNDER THE HEADER, TWO TABS (the-panel-has-two-tabs-pesanan-and-penyelesaian): Pesanan holds every state above, as it
+// was; Penyelesaian lists Seller Centre's income — Pending and Sudah Dilepas (penyelesaian-lists-shopees-income,
+// components/SettlementList.tsx), read only once its tab is picked. Settings covers the tabs too.
+export function SidePanel({ page, shop }: { page: PanelPage; shop?: PanelShop }) {
   const { identity } = useAuth();
   const [settings, setSettings] = useState(false);
+  // THE PICKED TAB — Pesanan each time the panel opens (a new page, so a new state), and kept while it stays open. Held
+  // HERE, above everything the page decides: the active Shopee tab changing (`page`) never resets it, nor does signing
+  // in (the team provider then wraps the panel, which mounts it again).
+  const [tab, setTab] = useState<PanelTab>("order");
 
   const panel = (
     <Stack gap="0" minH="100dvh" data-testid="swx-panel">
-      <PanelHeader settings={settings} onOpen={() => setSettings(true)} onBack={() => setSettings(false)} />
+      <PanelHeader settings={settings} shop={shop} onOpen={() => setSettings(true)} onBack={() => setSettings(false)} />
       {settings && (
         <Box p="card" flex="1">
           <SettingsView onSignedOut={() => setSettings(false)} />
         </Box>
       )}
       <Flex direction="column" flex="1" display={settings ? "none" : "flex"} data-testid="swx-panel-main">
-        <PanelMain page={page} />
+        <PanelTabs tab={tab} onTab={setTab}>
+          <PanelMain page={page} />
+        </PanelTabs>
       </Flex>
     </Stack>
   );
 
-  return identity ? <ExtensionTeamProvider>{panel}</ExtensionTeamProvider> : panel;
+  // The header's shop is also what both shop pickers remember their pick for (Kirim's and Sinkron ke toko's —
+  // shopMemory.ts, *The panel remembers which of our shops a Seller Centre shop is*).
+  return (
+    <DetectedShopProvider shop={shop}>{identity ? <ExtensionTeamProvider>{panel}</ExtensionTeamProvider> : panel}</DetectedShopProvider>
+  );
+}
+
+/** The panel's two tabs: Pesanan (every state the panel had before them) and Penyelesaian. */
+type PanelTab = "order" | "settlement";
+
+/**
+ * THE TAB ROW AND ITS TWO PANELS — the web app's tab look (the `line` tabs of theme.ts: the picked tab bold in the main
+ * tone, ONE underline sliding to it) across the column's whole width, named with the app's own menu words (`nav.orders`,
+ * `nav.settlement`). Both panels stay mounted: back on Pesanan, the order, a half-filled Send To and an order opened from
+ * the list are as they were left, and nothing is read again. Pesanan adds no padding of its own — what it holds lays
+ * itself out as it did under the header — and still fills the column, so the signed-out login keeps the panel to the
+ * window's height.
+ */
+function PanelTabs({ tab, onTab, children }: { tab: PanelTab; onTab: (tab: PanelTab) => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  // Penyelesaian's list mounts the first time its tab is picked — it reads only then, never on the panel's open — and
+  // stays mounted after, as Pesanan does (its segment and period kept); it reads again each time it is picked.
+  const [settlementOpened, setSettlementOpened] = useState(tab === "settlement");
+  if (tab === "settlement" && !settlementOpened) {
+    setSettlementOpened(true);
+  }
+
+  return (
+    <Tabs.Root
+      value={tab}
+      onValueChange={(e) => onTab(e.value as PanelTab)}
+      display="flex"
+      flexDirection="column"
+      flex="1"
+      data-testid="swx-tabs"
+    >
+      <Tabs.List px="card" data-testid="swx-tabs-list">
+        <Tabs.Trigger value="order" data-testid="swx-tab-order">
+          {t("nav.orders")}
+        </Tabs.Trigger>
+        <Tabs.Trigger value="settlement" data-testid="swx-tab-settlement">
+          {t("nav.settlement")}
+        </Tabs.Trigger>
+        {/* One underline, sliding to the picked tab (motion-is-small-quick-and-shared). */}
+        <Tabs.Indicator />
+      </Tabs.List>
+
+      {/* A tab here switches the VIEW, so its panel fades in place (`swap`). */}
+      <Tabs.Content value="order" p="0" flex="1" display="flex" flexDirection="column" animationStyle="swap">
+        {children}
+      </Tabs.Content>
+
+      <Tabs.Content value="settlement" p="card" animationStyle="swap" data-testid="swx-panel-settlement">
+        {/* Seller Centre's income — it reads only while this tab is the one picked, never on the panel's open. */}
+        {settlementOpened && <SettlementList active={tab === "settlement"} />}
+      </Tabs.Content>
+    </Tabs.Root>
+  );
 }
 
 /**
  * The panel for the ACTIVE TAB'S ADDRESS — the live entry's (entries/sidepanel/main.tsx): its page is what the service
- * worker's `ShopeeOrderService.OrderInfo` answers for that address (`usePanelPage`), through the one transport seam
- * (services/serviceWorkerTransport.tsx), so a story hands it `createRouterTransport` over the same routes.
+ * worker's `ShopeeOrderService.OrderInfo` answers for that address (`usePanelPage`), and its header names the shop
+ * signed in to Seller Centre (`useShopUsername` — read when the panel opens and again when the tab becomes a Seller
+ * Centre page), both through the one transport seam (services/serviceWorkerTransport.tsx), so a story hands it
+ * `createRouterTransport` over the same routes.
  */
 export function SidePanelForTab({ url }: { url: string | undefined }) {
   const page = usePanelPage(url);
+  const shop = useShopUsername(url);
 
-  return <SidePanel page={page} />;
+  return <SidePanel page={page} shop={shop} />;
 }
 
 function PanelMain({ page }: { page: PanelPage }) {
@@ -100,7 +178,17 @@ function PanelMain({ page }: { page: PanelPage }) {
   );
 }
 
-function PanelHeader({ settings, onOpen, onBack }: { settings: boolean; onOpen: () => void; onBack: () => void }) {
+function PanelHeader({
+  settings,
+  shop,
+  onOpen,
+  onBack,
+}: {
+  settings: boolean;
+  shop: PanelShop | undefined;
+  onOpen: () => void;
+  onBack: () => void;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -130,12 +218,7 @@ function PanelHeader({ settings, onOpen, onBack }: { settings: boolean; onOpen: 
           </Text>
         </HStack>
       ) : (
-        <HStack gap="2" color="brand.solid" minW="0">
-          <StorefrontMark size={20} />
-          <Text fontSize="sm" fontWeight="bold" truncate>
-            {t("swx:name")}
-          </Text>
-        </HStack>
+        <ShopTitle shop={shop} />
       )}
       <HStack gap="2" flexShrink={0}>
         <LanguageSwitch size="md" />

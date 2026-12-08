@@ -58,6 +58,9 @@ const sourceTypeOf: Record<number, SourceType> = {
   [WireSourceType.IMPORTER]: "importer",
   [WireSourceType.MANUAL]: "manual",
   [WireSourceType.ORDER]: "order",
+  // Synced from the extension — imported money, one transaction at a time: never a hand-typed entry
+  // (the-extension-syncs-shopee-wallet-transactions). Its own value for its own badge, Ekstensi (the-source-is-a-badge).
+  [WireSourceType.EXTENSION]: "extension",
 };
 
 /** The slices a settlement list needs. */
@@ -85,7 +88,9 @@ export function entryFromWire(wire: WireSettlementEntry): SettlementEntry {
     uniqueId: wire.uniqueId,
     settlementType: settlementTypeOf[wire.settlementType] ?? "other",
     change: wire.change,
-    balance: wire.balance,
+    // The ORDER's running position (the-log-keeps-an-order-balance-and-a-shop-balance) — set on every order row, the
+    // only rows this panel reads; unset only on a shop entry.
+    balance: wire.orderBalance ?? 0,
     sourceType: sourceTypeOf[wire.sourceType] ?? "importer",
     // ⚠ The id, not a name. Resolving it needs user_service, and a ledger does not read another
     // service's tables (HARD RULE 3) — the screen looks it up where it already lists people.

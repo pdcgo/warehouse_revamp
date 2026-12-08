@@ -55,6 +55,17 @@ func (a *settlementStatementSources) StatementLines(
 	return out, nil
 }
 
+// SettlementLogIDsByOrderRef answers the shop entries' search over the order ref from the importer's own lines
+// (shop-entries-search-the-reference).
+func (a *settlementStatementSources) SettlementLogIDsByOrderRef(
+	ctx context.Context,
+	teamID uint64,
+	shopID uint64,
+	q string,
+) ([]uint64, error) {
+	return a.importer.SettlementLogIdsByOrderRef(ctx, teamID, shopID, q)
+}
+
 // settlementUserNames answers settlement's UserNames from UserByIDs, in-process.
 type settlementUserNames struct {
 	users *user_v1.Service
