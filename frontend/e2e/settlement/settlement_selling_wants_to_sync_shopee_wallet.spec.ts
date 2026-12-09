@@ -293,7 +293,7 @@ test.describe("selling:cs wants to sync Shopee wallet transactions — the exten
       const onOrder = withRef(posted, ref("A1"));
       expect.soft(onOrder).toHaveLength(1);
       expect.soft(onOrder[0]?.result).toBe(POSTED_TO_ORDER);
-      expect.soft(onOrder[0]?.order).toBe(`/orders/${ground.orderA}`);
+      expect.soft(onOrder[0]?.order).toBe(`/outbound/orders/${ground.orderA}`);
       expect.soft(onOrder[0]?.text).toContain(PAYOUT_A.toLocaleString("id-ID"));
       expect.soft(onOrder[0]?.text).toContain("Saldo Saya");
       const toShop = withRef(posted, ref("A9"));

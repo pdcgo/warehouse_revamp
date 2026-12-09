@@ -878,7 +878,10 @@ signed in to the warehouse it also syncs rows to OUR settlement BY HAND (`compon
 top, opening as Kirim's does (below: the remembered shop, else the team's only Shopee shop); a mark per row from `SettlementImporterService.ShopeeWalletSyncState`, ONE call
 per page of rows — a read that fails says so under the picker, `rpcError`'s words + Coba lagi, its page's rows unmarked and
 unoffered (#284); a checkbox on each syncable row + #274's sticky bar, a row's own Sinkronkan in its detail, a confirm naming
-the shop and the count, then `ShopeeWalletSync` at most 200 a call, the answer in place and the marks read again — rules in
+the shop and the count, then `ShopeeWalletSync` at most 200 a call — each row in the panel's words, its `title` (the row's
+label) and its note readable (`syncNoteOf` over `settlementNoteOf`, never Shopee's raw `comment`; the server stores
+`title · note`, [a-synced-row-reads-as-the-panel-shows-it](docs/business/settlement/settlement_importer_decision.md#a-synced-row-reads-as-the-panel-shows-it))
+— the answer in place and the marks read again — rules in
 `pages/sidepanel/walletSync.ts`, calls in `queries.ts` through the app's own importer client, never the service worker;
 signed out the tab lists as before with one line;
 [the-extension-syncs-shopee-wallet-transactions](docs/business/settlement/settlement_importer_decision.md#the-extension-syncs-shopee-wallet-transactions));
@@ -929,7 +932,7 @@ lists (`buildManifest.ts` `DEV_CONTENT_SCRIPTS`, on `seller.shopee.co.id`, `loca
 isolated world forwards ONLY served RPCs from the page's own window to the worker (`createServiceWorkerTransport()` +
 `createClient`, `fromJson`/`toJson`). A new service goes into `services/served.ts` `SERVED_SERVICES` — the ONE list the
 worker serves (`servedRoutes()`, which San Remote's hub link announces) and the page clients read, so it gets its own
-`<name>Client` by itself (today `ShopeeOrderService` and `ShopeeSettlementService` → `window.shopeeSettlementServiceClient`); two served
+`<name>Client` by itself (today `ShopeeOrderService` and `ShopeeSettlementService` → `window.shopeeSettlementServiceClient`, then TikTok Shop's skeleton `TiktokOrderService` / `TiktokSettlementService` → `window.tiktokOrderServiceClient` / `window.tiktokSettlementServiceClient`, every call `unimplemented` until #307 — the panel picks its view by `src/extension/marketplace.ts` `marketplaceOfUrl`, [the-panel-also-reads-tiktok-shop](docs/technical/frontend/san_warehouse_extension_decision.md#the-panel-also-reads-tiktok-shop)); two served
 services must never map to one global name (a unit test). Each content script is its own IIFE build
 (`contentScriptsPlugin` in `vite.extension.config.ts` — Chrome cannot load a content script's `import`s), in every mode,
 for the list `buildManifest.ts` `contentScriptsOf(dev)` names: the CS build gets ONLY the wallet page's pair (minified, no
@@ -1119,9 +1122,14 @@ More UI rules:
   ubah-tag-is-in-every-tagged-lists-row-menu); mounted inside the row it stops its own clicks and gives the focus back
   to the row's ⋯, mounted beside the rows it is given `returnFocus`. A closing `RowMenu` lets go of the focus
   (`useClosingMenuLetsGoOfTheFocus`, #240): any dialog an item opens returns it to the row's ⋯ by itself — never a
-  per-list `setTimeout` + `.focus()` fallback; a page's own ⋯ `Menu` whose items open a dialog spreads the same hook.
-  Pin it with `dialogGivesTheFocusBack` (rowMenuStory.ts): 3 round trips, one is not enough. The phone sheet
-  (`RowMenuButton`) does the same since #245.
+  per-list `setTimeout` + `.focus()` fallback; a page's own ⋯ `Menu` whose items open a dialog spreads the same hook
+  (`CompactActions` does; a menu drawn in a `.map` wraps itself in `<ClosingMenuLetsGoOfTheFocus>`). The phone sheet
+  (`RowMenuButton`) hands the focus to its ⋯ in the microtasks right after a pick (#245), so the item's dialog returns
+  there too. A dialog holding a field gives it the focus with `initialFocusEl`, never the field's `autoFocus` (it takes
+  the focus before the dialog records where it was opened from — `ScanInput` takes an `inputRef` for that, #246); a
+  popover a menu item opens (no trigger of its own) names the row's ⋯ as its `finalFocusEl` (`rowDotsOf`). Pin each
+  with `dialogGivesTheFocusBack` (a phone block: `sheetDots`), `menuDialogGivesTheFocusBack` or
+  `buttonDialogGivesTheFocusBack` (rowMenuStory.ts): 3 round trips, one is not enough.
   ⚠ **A disabled `Menu.Item` still fires its `onClick`** — Zag only skips *selecting* it, the DOM click goes through
   (owner: *"hapus disabled masih bisa ku klik"*). Act through the menu's `onSelect`, or give a disabled item no
   handler (`onClick={disabled ? undefined : …}`), and pin it with a story that clicks the disabled item.

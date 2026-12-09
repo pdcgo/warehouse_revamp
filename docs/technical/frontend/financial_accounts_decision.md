@@ -577,6 +577,10 @@ Nomor rekening (tidak wajib)
 ⚠ It replaces [lainnya-is-offered-with-a-warning](#lainnya-is-offered-with-a-warning) — Lainnya is no longer a provider
 option on a bank account.
 
+🔄 *(2026-12-08, owner)* **Penyedia gains an other provider per type** — *Bank lain* after Jago, *Dompet lain* after ShopeePay (ShopeePay still picked first for a new wallet): [bank-and-wallet-offer-other](../../business/financial_account/context_decision.md#bank-and-wallet-offer-other). ⛔ Not built — backlog #306.
+
+✅ *(2026-12-08)* **Built (#306)** — Penyedia ends with *Bank lain* after Jago and *Dompet lain* after ShopeePay, ShopeePay still picked first for a new wallet, the name's example saying which bank or wallet once an other one is picked: [bank-and-wallet-offer-other](../../business/financial_account/context_decision.md#bank-and-wallet-offer-other).
+
 ## kas-and-lainnya-ask-no-provider
 
 > Owner, in chat (2026-10-06): *"yang tidak perlu pilih penyedia kecuali dompet, hilangkan saja field penyedianya"*.
@@ -595,6 +599,8 @@ Jenis  ( ◉ Dompet digital ) → Penyedia [ShopeePay ⌄]  — kept, though it 
 | where | New Account and Tentukan Rekening alike |
 
 It narrows [the-form-asks-the-type-first](#the-form-asks-the-type-first)'s *the provider in words*.
+
+🔄 *(2026-12-08, built #306)* The picker's lists above gained their other provider — a bank account offers BCA · BNI · Jago · *Bank lain*, a digital wallet ShopeePay · *Dompet lain* ([bank-and-wallet-offer-other](../../business/financial_account/context_decision.md#bank-and-wallet-offer-other)); Kas and Lainnya still ask no provider.
 
 ## set-account-reads-lengkapi-data-or-pindah-saldo
 

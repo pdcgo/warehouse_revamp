@@ -447,7 +447,7 @@ test.describe(`warehouse:all wants to find a batch (${C1})`, () => {
 
         // It is a way there: the link opens that restock's page (and its click does not open the batch).
         await source.click();
-        await expect.soft(page).toHaveURL(new RegExp(`/inventories/restock/${ground.g1Restock}$`));
+        await expect.soft(page).toHaveURL(new RegExp(`/inbound/restock/${ground.g1Restock}$`));
         await page.goBack();
         await expect(row(page, id)).toBeVisible();
       });

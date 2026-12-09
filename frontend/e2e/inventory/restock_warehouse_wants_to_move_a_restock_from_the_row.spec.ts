@@ -73,7 +73,7 @@ test.describe("warehouse:owner moves a restock from its Restok Masuk row", () =>
     const id = ground.restock;
     await login(page, OWNER, PASSWORD);
     await page.evaluate((team) => window.sessionStorage.setItem("warehouse_revamp.team", team), ground.warehouse);
-    await page.goto("/inventories/restock?status=all");
+    await page.goto("/inbound/restock?status=all");
     await expect(page.getByTestId("restock-inbound-page")).toBeVisible();
     const row = page.getByTestId(`restock-row-${id}`);
     await expect(row.getByTestId("restock-status-1")).toBeVisible();
@@ -87,7 +87,7 @@ test.describe("warehouse:owner moves a restock from its Restok Masuk row", () =>
       await row.click({ button: "right" });
       await expect(page.getByTestId(`restock-row-menu-${id}`)).toHaveCount(0);
       await expect(page.getByRole("menu")).toHaveCount(0);
-      await expect(page).toHaveURL(/\/inventories\/restock(\?|$)/);
+      await expect(page).toHaveURL(/\/inbound\/restock(\?|$)/);
     });
 
     await test.step("regression: Accept on an on-the-way row is in its ⋯, after Set Arrived's own item", async () => {
@@ -110,7 +110,7 @@ test.describe("warehouse:owner moves a restock from its Restok Masuk row", () =>
       await expect(page.getByRole("alertdialog", { name: `Set Arrived — Restock #${id}`, exact: true })).toBeVisible();
       await page.getByTestId("confirm-action").click();
       await expect(row.getByTestId("restock-status-4")).toBeVisible();
-      await expect(page).toHaveURL(/\/inventories\/restock(\?|$)/);
+      await expect(page).toHaveURL(/\/inbound\/restock(\?|$)/);
       await expect(page.getByTestId("restock-detail-page")).toHaveCount(0);
     });
 
@@ -118,7 +118,7 @@ test.describe("warehouse:owner moves a restock from its Restok Masuk row", () =>
       await expect(row.getByTestId(`restock-action-accept-${id}`)).toHaveText("Accept");
       await expect(page.getByTestId(`restock-action-sign-${id}`)).toHaveCount(0);
       await row.getByTestId(`restock-action-accept-${id}`).click();
-      await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}/accept$`));
+      await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}/accept$`));
     });
   });
 });

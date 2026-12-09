@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
+import { categoryService } from "../../../../.storybook/categoryStub";
 import { liveProducts } from "../../../../.storybook/productStub";
 import { AtEditMinyak, PRODUCT_FORM_META, attach, loaded, loadedMinyak, picture, retype } from "./kit";
 
@@ -141,6 +142,74 @@ export const ATakenCodeIsSaidUnderTheCode: Story = {
     await userEvent.type(canvas.getByTestId("product-edit-sku"), "B", { delay: 30 });
     await waitFor(() => expect(canvas.queryByTestId("product-edit-sku-taken")).toBeNull());
     await expect(canvas.getByTestId("product-edit-save")).toBeEnabled();
+  },
+};
+
+/** A CATEGORY DELETED SINCE THE FORM OPENED (a-category-holding-products-is-not-deleted, #318): Dapur was picked, then
+ * somebody deleted it — empty, so the delete went through. Save is refused by the server, and said UNDER KATEGORI, as a
+ * taken code is said under the code: the field turns red, Save stays shut and the line by it names what it waits for,
+ * nothing is created and nothing is said at the top. The category list is read again with the refusal, so Dapur is gone
+ * from the picker; picking another clears the line, and the product is filed there. */
+export const ADeletedCategoryIsSaidUnderKategori: Story = {
+  name: "Category deleted since",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await userEvent.type(canvas.getByTestId("product-edit-sku"), "ANG-047", { delay: 30 });
+    await userEvent.type(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 1L — Pouch", { delay: 30 });
+    await pickDapur(canvas);
+
+    // Somebody else deletes Dapur while the form is open — it holds no product, so the delete goes through.
+    categoryService.categoryDelete({ categoryId: 55n });
+
+    await userEvent.click(canvas.getByTestId("product-edit-save"));
+
+    await waitFor(() =>
+      expect(canvas.getByTestId("product-edit-category-gone")).toHaveTextContent("This category was deleted — pick another"),
+    );
+    await expect(canvas.queryByTestId("product-edit-error")).toBeNull();
+    await expect(canvas.queryByTestId("at-products")).toBeNull();
+    await expect(canvas.getByTestId("product-edit-save")).toBeDisabled();
+    await expect(canvas.getByTestId("product-edit-missing-categoryGone")).toHaveTextContent("a category that still exists");
+    await expect(liveProducts().some((p) => p.productCode === "SL-03-ANG-047")).toBe(false);
+
+    // The tree was read again with the refusal: Dapur is gone, so Rumah Tangga is an END category now, and a click
+    // picks it instead of drilling into it.
+    await userEvent.click(canvas.getByTestId("category-select"));
+    const parent = await canvas.findByTestId("category-node-Rumah Tangga");
+    await waitFor(() => expect(parent).toBeVisible());
+    await userEvent.click(parent);
+    await waitFor(() => expect(canvas.getByTestId("category-select")).toHaveTextContent("Rumah Tangga"));
+    await expect(canvas.getByTestId("category-select")).not.toHaveTextContent("Dapur");
+    await waitFor(() => expect(canvas.queryByTestId("product-edit-category-gone")).toBeNull());
+    await expect(canvas.getByTestId("product-edit-save")).toBeEnabled();
+
+    await userEvent.click(canvas.getByTestId("product-edit-save"));
+    await waitFor(() => expect(canvas.getByTestId("at-products")).toBeInTheDocument());
+    await expect(liveProducts().find((p) => p.productCode === "SL-03-ANG-047")).toMatchObject({ categoryId: 54n });
+  },
+};
+
+/** The same on an EDIT that moves the product: Minyak (filed on Rumah Tangga) is moved to Dapur, Dapur is deleted
+ * meanwhile, and Save is refused under Kategori — the product keeps its category and its name. */
+export const AMoveToADeletedCategoryIsSaidUnderKategori: Story = {
+  name: "Moved to a deleted category",
+  render: () => <AtEditMinyak />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loadedMinyak(canvasElement);
+    const before = liveProducts().find((p) => p.id === 700n)!;
+    const { categoryId, name } = before;
+
+    await retype(canvas.getByTestId("product-edit-name"), "Minyak Goreng Sawit 2L — Jeriken");
+    await pickDapur(canvas);
+    categoryService.categoryDelete({ categoryId: 55n });
+
+    await userEvent.click(canvas.getByTestId("product-edit-save"));
+
+    await waitFor(() => expect(canvas.getByTestId("product-edit-category-gone")).toBeVisible());
+    await expect(canvas.getByTestId("product-edit-save")).toBeDisabled();
+    await expect(canvas.queryByTestId("at-product-detail")).toBeNull();
+    await expect(liveProducts().find((p) => p.id === 700n)).toMatchObject({ categoryId, name });
   },
 };
 

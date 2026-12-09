@@ -141,7 +141,7 @@ async function opensWhole(page: Page, testId: string) {
 
 // THE SIGN — Dedi, from the warehouse's inbound row: Tandai Tiba, the charge asked for (or not), typed, noted.
 async function signFor(door: Page, id: string, charge?: { typed: string; note: string }) {
-  await door.goto("/inventories/restock?status=all");
+  await door.goto("/inbound/restock?status=all");
   await expect(door.getByTestId("restock-inbound-page")).toBeVisible();
   const row = door.getByTestId(`restock-row-${id}`);
   await expect(row.getByTestId("restock-status-1")).toBeVisible();
@@ -183,7 +183,7 @@ async function terima(door: Page, id: string) {
   await door.getByTestId("confirm-action").click();
   const res = await accepted;
   expect(res.status()).toBe(200);
-  await expect(door).toHaveURL(new RegExp(`/inventories/restock/${id}$`));
+  await expect(door).toHaveURL(new RegExp(`/inbound/restock/${id}$`));
 
   return res.request().postDataJSON() as Record<string, unknown>;
 }
@@ -234,7 +234,7 @@ test.describe("the courier's charge typed at Tandai Tiba is kept, and Terima's f
     expect(String(kept.warehouseAdditionalCostFile ?? "")).toBe(String(sent.warehouseAdditionalCostFile));
 
     // ── THE WAREHOUSE'S PAGE (Dedi): Kiriman's charge, its note and slip, said as NOTED — final at Terima ──────────────
-    await door.goto(`/inventories/restock/${id}`);
+    await door.goto(`/inbound/restock/${id}`);
     await expect(door.getByTestId("restock-detail-page")).toBeVisible();
     await expect(door.getByTestId("restock-detail-courier-charge")).toContainText("8.000");
     await expect(door.getByTestId("restock-detail-courier-charge-note")).toHaveText(NOTE);
@@ -243,7 +243,7 @@ test.describe("the courier's charge typed at Tandai Tiba is kept, and Terima's f
     await opensWhole(door, "restock-detail-courier-photo");
 
     // ── THE SELLING TEAM'S PAGE (Sari): its Ongkir COD card shows once a charge is noted — the same figure, noted ─────
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await expect(page.getByTestId("restock-detail-page")).toBeVisible();
     const card = page.getByTestId("restock-detail-courier-charge-card");
     await expect(card.getByTestId("restock-detail-courier-charge")).toContainText("8.000");
@@ -257,7 +257,7 @@ test.describe("the courier's charge typed at Tandai Tiba is kept, and Terima's f
     await expect(await ledgerEntries(page, g, id)).toHaveCount(0);
 
     // ── TERIMA opens with Tiba's charge, its note and its slip (already kept) — Dedi changes the charge to Rp 10.000 ──
-    await door.goto(`/inventories/restock/${id}/accept`);
+    await door.goto(`/inbound/restock/${id}/accept`);
     await expect(door.getByTestId(`accept-line-${g.product.id}`)).toBeVisible();
     await expect(door.getByTestId("accept-courier-owed")).toContainText("8.000");
     await expect(door.getByTestId("accept-courier-paid-line")).toContainText(NOTE);
@@ -279,7 +279,7 @@ test.describe("the courier's charge typed at Tandai Tiba is kept, and Terima's f
     expect(String(final.warehouseAdditionalCostFile ?? "")).toBe(String(sent.warehouseAdditionalCostFile));
 
     // The selling page now says it is OWED, at Terima's figure.
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     const owedCard = page.getByTestId("restock-detail-courier-charge-card");
     await expect(owedCard.getByTestId("restock-detail-courier-charge")).toContainText("10.000");
     await expect(owedCard.getByTestId("restock-detail-courier-charge-owed")).toContainText("Your team owes it to the warehouse");
@@ -319,20 +319,20 @@ test.describe("the courier's charge typed at Tandai Tiba is kept, and Terima's f
     expect(keptNone.warehouseAdditionalCostNote ?? "").toBe("");
 
     // Neither page draws a charge for R2: the warehouse's Kiriman has no figure, the selling page no Ongkir COD card.
-    await door.goto(`/inventories/restock/${none}`);
+    await door.goto(`/inbound/restock/${none}`);
     await expect(door.getByTestId("restock-detail-page")).toBeVisible();
     await expect(door.getByTestId("restock-detail-courier-charge")).toHaveCount(0);
-    await page.goto(`/inventories/restock/${none}`);
+    await page.goto(`/inbound/restock/${none}`);
     await expect(page.getByTestId("restock-detail-page")).toBeVisible();
     await expect(page.getByTestId("restock-detail-courier-charge-card")).toHaveCount(0);
 
     // …and its Terima opens with no charge.
-    await door.goto(`/inventories/restock/${none}/accept`);
+    await door.goto(`/inbound/restock/${none}/accept`);
     await expect(door.getByTestId(`accept-line-${g.product.id}`)).toBeVisible();
     await expect(door.getByTestId("accept-courier-none")).toBeVisible();
 
     // ── R1's TERIMA: opened with Tiba's Rp 7.500, left as it is ───────────────────────────────────────────────────────
-    await door.goto(`/inventories/restock/${noted}/accept`);
+    await door.goto(`/inbound/restock/${noted}/accept`);
     await expect(door.getByTestId(`accept-line-${g.product.id}`)).toBeVisible();
     await expect(door.getByTestId("accept-courier-owed")).toContainText("7.500");
     await countAllIn(door, g);

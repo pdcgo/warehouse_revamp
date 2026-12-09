@@ -180,7 +180,7 @@ async function onHand(page: Page, warehouse: string, rackId: string, productId: 
 
 // The Stock Opname page's New Count dialog, open — `choose` picks the plan and its target.
 async function openNewCount(page: Page, choose: (dialog: Locator) => Promise<void>) {
-  await page.goto("/inventories/opname/sessions");
+  await page.goto("/adjustment/opname/sessions");
   await expect(page.getByTestId("opname-sessions-page")).toBeVisible();
   await expect(page.getByTestId("opname-new-session")).toBeEnabled();
   await page.getByTestId("opname-new-session").click();
@@ -220,7 +220,7 @@ async function pickRack(dialog: Locator, rackId: string) {
 
 // The count's watch page, its rows drawn; checks every row the server listed is on the screen with its rack and book.
 async function rowsOnScreen(page: Page, session: string, rows: Map<string, { id: string; book: string }>, label: Map<string, string>) {
-  await page.goto(`/inventories/opname/sessions/${session}`);
+  await page.goto(`/adjustment/opname/sessions/${session}`);
   const table = page.getByTestId("opname-detail-table");
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr[data-testid^="opname-row-"]')).toHaveCount(rows.size);
@@ -509,7 +509,7 @@ test.describe(`${GIVEN} (${C1})`, () => {
       });
 
       await test.step("then: count started, status active", async () => {
-        await expect(page).toHaveURL(new RegExp(`/inventories/opname/sessions/${session}$`));
+        await expect(page).toHaveURL(new RegExp(`/adjustment/opname/sessions/${session}$`));
         await expect(page.getByTestId("opname-detail-heading")).toContainText(`#${session}`);
         await expect(page.getByTestId("opname-session-status-1")).toHaveText("Active");
         const detail = await api(page, "inventory.v1.OpnameService/OpnameSessionDetail", { teamId: b.warehouse, sessionId: session });
@@ -537,7 +537,7 @@ test.describe(`${GIVEN} (${C1})`, () => {
 
       await test.step("then: every rack listed, the empty one too", async () => {
         await page.getByTestId("opname-detail-count").click();
-        await expect(page).toHaveURL(new RegExp(`/inventories/opname/sessions/${session}/count`));
+        await expect(page).toHaveURL(new RegExp(`/adjustment/opname/sessions/${session}/count`));
         await expect(page.getByTestId("opname-count-racks")).toBeVisible();
         for (const rack of [a, rb, c]) await expect(page.getByTestId(`opname-count-rack-${rack.id}`)).toContainText(rack.code);
         await expect.poll(() => tiles(page)).toEqual([a.id, rb.id, c.id].sort());
@@ -552,10 +552,10 @@ test.describe(`${GIVEN} (${C1})`, () => {
         try {
           await signIn(staff, b.staff, PASSWORD);
           await useTeam(staff, b.warehouse);
-          await staff.goto("/inventories/opname/sessions");
+          await staff.goto("/adjustment/opname/sessions");
           await expect(staff.getByTestId("opname-active-session")).toContainText(`#${session}`);
           await staff.getByTestId("opname-active-count").click();
-          await expect(staff).toHaveURL(new RegExp(`/inventories/opname/sessions/${session}/count`));
+          await expect(staff).toHaveURL(new RegExp(`/adjustment/opname/sessions/${session}/count`));
           await expect(staff.getByTestId("opname-count-racks")).toBeVisible();
           for (const rack of [a, rb, c]) await expect(staff.getByTestId(`opname-count-rack-${rack.id}`)).toContainText(rack.code);
           await expect.poll(() => tiles(staff)).toEqual([a.id, rb.id, c.id].sort());
@@ -857,7 +857,7 @@ test.describe(`${GIVEN} (${C6})`, () => {
       await asRole(page, b);
 
       await test.step("then: cannot start, names the earlier count", async () => {
-        await page.goto("/inventories/opname/sessions");
+        await page.goto("/adjustment/opname/sessions");
         await expect(page.getByTestId("opname-sessions-page")).toBeVisible();
         await expect(page.getByTestId("opname-active-session")).toContainText(`Count #${b.earlier} is active`);
         await expect(page.getByTestId("opname-new-session")).toBeDisabled();

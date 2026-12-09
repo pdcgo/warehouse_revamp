@@ -13,47 +13,78 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-// THE GENERATED MIGRATION IS THE CSV IN THE TREE (the-regions-are-seeded-by-a-migration). region_service's 00003 is
-// `region build-seed`'s output for db_migrations/seed/regions.csv, byte for byte: a CSV edited (or regenerated from new
-// SHAs) without its migration, or a migration edited by hand, fails here.
+// THE GENERATED MIGRATIONS ARE THE CSV IN THE TREE (the-regions-are-seeded-by-a-migration,
+// a-new-region-edition-is-a-diff-migration). region_service's 00003 holds the first edition and every
+// *_seed_regions_diff.sql after it the difference to the next one; together they hold db_migrations/seed/regions.csv.
+// Each file is checked byte for byte against what `region build-seed` renders for the edition before it and the edition
+// after it, so a migration edited by hand fails here — and a CSV edited (or regenerated from new SHAs) without its diff
+// migration fails on the last step.
 //
-// A NEW edition is a NEW migration, so this test does not ask anyone to regenerate 00003 — it never changes once
-// applied. When the next edition lands as its own migration, this test moves to compare THAT one with the CSV, and
-// 00003 stays pinned as the file it is.
+// A migration never changes once applied, so this test never asks anyone to regenerate one: a new edition of the CSV is
+// a NEW diff migration, which `build-seed` writes.
 func TestRegionSeedMigrationIsTheCSVInTheTree(t *testing.T) {
+	steps, err := regionEditionChain(defaultRegionMigrationPath())
+	if err != nil {
+		t.Fatalf("reading the generated region migrations: %v", err)
+	}
+
+	for i, s := range steps {
+		name := filepath.Base(s.Path)
+
+		var want []byte
+
+		if i == 0 {
+			want, err = renderRegionMigration(s.After)
+		} else {
+			want, _, err = renderRegionDiffMigration(s.Before, s.After)
+		}
+
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+
+		// The checkout converts LF to CRLF; line endings are not content.
+		got := bytes.ReplaceAll(s.Body, []byte("\r\n"), []byte("\n"))
+
+		sameLines(t, name, got, want)
+	}
+
 	rows, err := readRegionSeed(defaultRegionSeedPath())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	want, err := renderRegionMigration(rows)
-	if err != nil {
-		t.Fatal(err)
+	held := steps[len(steps)-1].After
+
+	d := diffRegions(held, rows)
+	if !d.empty() {
+		t.Fatalf("the CSV in the tree is another edition than the migrations hold (%d added, %d changed, %d removed) — "+
+			"`%s` writes the next-numbered diff migration for it", len(d.Added), len(d.Changed), len(d.Removed),
+			regionBuildSeedCommand)
+	}
+}
+
+// sameLines fails on the first line where a generated migration differs from its render.
+func sameLines(t *testing.T, name string, got, want []byte) {
+	t.Helper()
+
+	if bytes.Equal(got, want) {
+		return
 	}
 
-	raw, err := os.ReadFile(defaultRegionMigrationPath())
-	if err != nil {
-		t.Fatalf("the seed migration is missing (%v) — `%s` writes it from the CSV", err, regionBuildSeedCommand)
-	}
+	gotLines := strings.Split(string(got), "\n")
+	wantLines := strings.Split(string(want), "\n")
 
-	// The checkout converts LF to CRLF; line endings are not content.
-	got := bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n"))
-
-	if !bytes.Equal(got, want) {
-		gotLines := strings.Split(string(got), "\n")
-		wantLines := strings.Split(string(want), "\n")
-
-		for i := 0; i < min(len(gotLines), len(wantLines)); i++ {
-			if gotLines[i] != wantLines[i] {
-				t.Fatalf("%s is not what `%s` writes from the CSV in the tree — line %d is\n  %q\nbut the CSV gives\n  %q\n"+
-					"A migration never changes once applied: a new edition of the CSV is a NEW migration "+
-					"(the-regions-are-seeded-by-a-migration), and a hand edit of 00003 is reverted", regionSeedMigrationName,
-					regionBuildSeedCommand, i+1, gotLines[i], wantLines[i])
-			}
+	for i := 0; i < min(len(gotLines), len(wantLines)); i++ {
+		if gotLines[i] != wantLines[i] {
+			t.Fatalf("%s is not what `%s` writes for its editions — line %d is\n  %q\nbut the render gives\n  %q\n"+
+				"A migration never changes once applied: a new edition of the CSV is a NEW migration "+
+				"(a-new-region-edition-is-a-diff-migration), and a hand edit is reverted", name,
+				regionBuildSeedCommand, i+1, gotLines[i], wantLines[i])
 		}
-
-		t.Fatalf("%s has %d lines, the CSV renders %d", regionSeedMigrationName, len(gotLines), len(wantLines))
 	}
+
+	t.Fatalf("%s has %d lines, its render %d", name, len(gotLines), len(wantLines))
 }
 
 // The generator is deterministic and its file has the shape the decision specifies: a header saying it is generated
@@ -364,14 +395,28 @@ func TestRegionSeedMigrationOnARealDatabase(t *testing.T) {
 		return v
 	}
 
+	// The newest region_service migration — 00003 today, a later edition's diff migration once one exists.
+	regionDir, err := migrationsDir("region_service")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	next, err := nextMigrationVersion(regionDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	latest := next - 1
+
 	// 1. A fresh database, `migrate up-all`: the whole country.
 	err = migrateUpAll(ctx, db, targetLocal)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if count() != 91599 || regionVersion() != 3 {
-		t.Fatalf("after migrate up-all: %d regions at region_service version %d — want 91599 at 3", count(), regionVersion())
+	if count() != len(seed) || regionVersion() != latest {
+		t.Fatalf("after migrate up-all: %d regions at region_service version %d — want %d at %d", count(),
+			regionVersion(), len(seed), latest)
 	}
 
 	holdsTheCSV("after migrate up-all")
@@ -410,24 +455,50 @@ func TestRegionSeedMigrationOnARealDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 4. A database `region load-seed` filled BEFORE the migration existed (the dev database): the migration finds
-	// every row already holding its values and writes none of them.
-	err = loadRegions(ctx, db, targetLocal, seed, false)
+	// 4. A database `region load-seed` filled BEFORE the migration existed (the dev database): the seed migration finds
+	// every row already holding its values and writes none of them. It is loaded with the edition 00003 holds — the CSV
+	// until a later edition's diff migration exists, which then takes it to the CSV.
+	steps, err := regionEditionChain(defaultRegionMigrationPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seedVersion, err := migrationVersionOf(filepath.Base(steps[0].Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = loadRegions(ctx, db, targetLocal, steps[0].After, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	loaded := fingerprint()
 
+	err = goose.UpToContext(ctx, db, dir, seedVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if regionVersion() != seedVersion || fingerprint() != loaded {
+		t.Fatalf("over load-seed's rows the seed migration (version %d) rewrote regions — want version %d, nothing "+
+			"written", regionVersion(), seedVersion)
+	}
+
 	err = goose.UpContext(ctx, db, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if regionVersion() != 3 || fingerprint() != loaded {
-		t.Fatalf("over load-seed's rows the migration (version %d) rewrote regions — want version 3, nothing written",
-			regionVersion())
+	if regionVersion() != latest {
+		t.Fatalf("after the rest of the migrations: version %d — want %d", regionVersion(), latest)
 	}
+
+	if len(steps) == 1 && fingerprint() != loaded {
+		t.Fatal("no edition after the seed, yet the migrations rewrote load-seed's rows")
+	}
+
+	loaded = fingerprint()
 
 	holdsTheCSV("load-seed, then the migration")
 

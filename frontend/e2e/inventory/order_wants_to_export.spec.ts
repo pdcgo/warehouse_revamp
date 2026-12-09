@@ -350,7 +350,7 @@ test.describe("selling:owner wants to take orders to a spreadsheet (status tab: 
     await signInAs(page, OWNER.key, ground.team);
 
     // GIVEN — Orders › Shipped: 25 orders, two pages at the list's 20.
-    await page.goto("/orders?status=shipped");
+    await page.goto("/outbound/orders?status=shipped");
     await expect(page.getByTestId("orders-tab-shipped")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("orders-table")).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('[data-testid^="order-row-"]')).toHaveCount(PAGE_SIZE, { timeout: 15_000 });
@@ -413,7 +413,7 @@ test("regression #183: the warehouse's export of its Packed tab names the status
   await signInAs(page, WH_OWNER.key, ground.warehouse);
 
   // Warehouse Orders › Packed, narrowed by the search to this test's two packed orders.
-  await page.goto("/warehouse-orders?step=packed");
+  await page.goto("/outbound/warehouse-orders?step=packed");
   await expect(page.getByTestId("pick-tab-packed")).toHaveAttribute("aria-selected", "true");
   await page.getByTestId("warehouse-orders-search").fill(TERM);
   for (const id of ground.packed) await expect(page.getByTestId(`pick-queue-row-${id}`)).toBeVisible({ timeout: 15_000 });

@@ -7,7 +7,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //
 // ONE test, as ONE role (e2e-tests-one-role): doc 32 (e2e) — (own drafts · colleague's drafts) / open menu
 // Orders ▸ Drafts, as selling:owner. WHEN: the owner reaches its drafts list by the MENU — the sidebar's Orders group,
-// then its Drafts item — never by typing /order-drafts. THEN `only own drafts shown`: every draft the owner pushed is
+// then its Drafts item — never by typing /outbound/order-drafts. THEN `only own drafts shown`: every draft the owner pushed is
 // listed, and none a colleague pushed in the same team is. A draft is personal working state (docs/business/order —
 // OrderDraftList narrows to the caller's author_user_id on top of the team scope): a draft belongs to the login the app
 // pushed it with.
@@ -119,16 +119,18 @@ test.describe("selling:owner wants to see their drafts", () => {
     expect(own).toHaveLength(PER_PERSON);
     expect(colleagues).toHaveLength(3 * PER_PERSON + 1);
 
-    // WHEN — the owner opens menu Orders ▸ Drafts, in the team: from the app's home, the sidebar's Orders group, then its
-    // Drafts item (the group's children stay mounted while it is shut, hidden — open it first). Clicked, never typed.
+    // WHEN — the owner opens menu Barang Keluar ▸ Draf Pesanan, in the team (the-selling-menu-has-barang-masuk-and-barang-keluar:
+    // the drafts are a child of Barang Keluar since hfrada's 8fa28d5f, no longer of an Orders group): from the app's home,
+    // the sidebar's Barang Keluar group, then its drafts item (the group's children stay mounted while it is shut, hidden —
+    // open it first). Clicked, never typed.
     await signIn(page, username(OWNER.key));
     await page.goto("/");
-    const group = page.getByTestId("nav-group-toggle-nav.orders");
-    const item = page.getByTestId("nav-group-nav.orders").locator('a[href="/order-drafts"]');
+    const group = page.getByTestId("nav-group-toggle-nav.outbound");
+    const item = page.getByTestId("nav-group-nav.outbound").locator('a[href="/outbound/order-drafts"]');
     await expect(item).toHaveCount(1);
     if (!(await item.isVisible())) await group.click();
     await item.click();
-    await expect(page).toHaveURL(/\/order-drafts/);
+    await expect(page).toHaveURL(/\/outbound\/order-drafts/);
     await expect(page.getByTestId("team-switcher")).toContainText(`E2E Df Seller ${SUFFIX}`);
     await expect(page.getByTestId("order-drafts-table")).toBeVisible();
 

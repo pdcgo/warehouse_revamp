@@ -19,7 +19,7 @@ test.beforeAll(async ({ browser }) => {
 
 test("Export: the order list downloads as an .xlsx file", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
-  await page.goto("/orders");
+  await page.goto("/outbound/orders");
   await expect(page.getByTestId("orders-export")).toBeVisible();
 
   const downloading = page.waitForEvent("download");

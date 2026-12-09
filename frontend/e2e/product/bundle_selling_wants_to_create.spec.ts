@@ -183,7 +183,7 @@ test.describe(`${GIVEN} (${C1})`, () => {
     });
 
     await test.step("then: can be chosen when making an order", async () => {
-      await page.goto("/orders/new");
+      await page.goto("/outbound/orders/new");
       await expect(page.getByTestId("order-create-page")).toBeVisible();
       await pickTeam(page, page.getByTestId("order-warehouse"), WH_CODE);
       await page.getByTestId("order-contents-bundles").click();

@@ -6,7 +6,11 @@ import type { PendingList, PendingPart } from "../../features/pending/registry";
 // This is a PREVIEW of the screen the owner specified: seven sections down one page, rather than the
 // three tabs the built detail page has. Most of what the sections need is real — the order, its lines
 // and their products' pictures, its timeline, its notes, its address, its tracking number and its frozen warehouse
-// fee. What is missing is the parcel's trail.
+// fee — and, since #229, the parcel's trail, read through Biteship (an-orders-tracking-is-read-through-biteship).
+//
+// ⚠ THE ONE ENTRY LEFT SHOWS ONLY WHILE THE SERVER READS NO TRACKING (no Biteship key — the read answers *not
+// configured*): the page then reads exactly as it did before, mark and strip included (the-biteship-tracking-design-
+// is-accepted, *the ⚠ marks*). With tracking read, the page passes an empty list and neither is drawn.
 //
 // The list shrinks by one entry each time something behind it lands. See `features/pending` for the
 // four kinds and for why the badge's number is the position in this array.

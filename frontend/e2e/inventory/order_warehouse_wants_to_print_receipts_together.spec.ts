@@ -15,8 +15,8 @@ import { API_URL } from "../env";
 //   · the merged file is the warehouse's own document (it reads it back), and the seller's labels were never shared;
 //   · ANOTHER warehouse asking for the same orders gets none of them: NOT_SHIPPED_HERE each, and no link.
 //
-// The staff print the way the crew does, from the LIVE warehouse list (/warehouse-orders): tick the three rows and press
-// the bulk bar's Cetak Resi, which OPENS THE PRINT PAGE (/warehouse-orders/print) with them, in the list's order
+// The staff print the way the crew does, from the LIVE warehouse list (/outbound/warehouse-orders): tick the three rows and press
+// the bulk bar's Cetak Resi, which OPENS THE PRINT PAGE (/outbound/warehouse-orders/print) with them, in the list's order
 // (the-print-page-and-the-courier-count-prototype-is-accepted — it no longer prints at once). Since hfrada's page (#238b,
 // the-print-page-previews-each-label / the-labels-print-through-the-browser) the page draws each label from its own
 // one-order read and Print is the BROWSER's print of the drawn labels: the order with no label is named before printing
@@ -250,7 +250,7 @@ test("Print: the warehouse's staff prints the three together — one PDF of 3 pa
   await login(page, STAFF, STAFF_PASSWORD);
 
   // The staff's one team is the warehouse; the list's All tab holds the three orders, newest first.
-  await page.goto("/warehouse-orders?step=all");
+  await page.goto("/outbound/warehouse-orders?step=all");
   const ticked = [state.withShopee, state.withoutLabel, state.withLazada];
   for (const id of ticked) {
     await expect(page.getByTestId(`pick-queue-row-${id}`)).toBeVisible();
@@ -260,7 +260,7 @@ test("Print: the warehouse's staff prints the three together — one PDF of 3 pa
 
   // Cetak Resi opens the print page with the three, in the list's order — it prints nothing yet.
   await page.getByTestId("pick-queue-bulk-print").click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/print\\?ids=${ticked.join("(,|%2C)")}$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/print\\?ids=${ticked.join("(,|%2C)")}$`));
   for (const id of ticked) await expect(page.getByTestId(`print-receipts-step-${id}`)).toBeVisible();
   // The order with no label is named before printing — its AWB row and its paper's place — and opens unticked.
   await expect(page.getByTestId(`print-receipts-label-${state.withoutLabel}`)).toHaveAttribute("data-label", "noLabel");

@@ -76,7 +76,7 @@ const sentAs = (answer: Response) => (JSON.parse(answer.request().postData() ?? 
 
 // The list, narrowed to one order by its marketplace ref — the root team's list mixes every team's orders.
 async function rowOf(page: Page, key: string): Promise<Locator> {
-  await page.goto(`/orders?q=${encodeURIComponent(refOf(key))}`, { timeout: 60_000 });
+  await page.goto(`/outbound/orders?q=${encodeURIComponent(refOf(key))}`, { timeout: 60_000 });
   const row = page.getByTestId(`order-row-${ground.o[key]}`);
   await expect(row).toBeVisible({ timeout: 20_000 });
 
@@ -93,7 +93,7 @@ async function rowMenu(page: Page, orderId: string, waitFor: string): Promise<st
 }
 
 async function openOrder(page: Page, orderId: string) {
-  await page.goto(`/orders/${orderId}`, { timeout: 60_000 });
+  await page.goto(`/outbound/orders/${orderId}`, { timeout: 60_000 });
   await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 20_000 });
 }
 
@@ -395,7 +395,7 @@ test.describe("from the root team, Root and the Administrator manage a selling t
     await rootInRootTeam(page);
 
     // Nothing picked: the prompt and the picker, no form.
-    await page.goto("/orders/new", { timeout: 60_000 });
+    await page.goto("/outbound/orders/new", { timeout: 60_000 });
     await expect(page.getByTestId("order-create-pick-team")).toBeVisible({ timeout: 20_000 });
     await expect(picker).toBeVisible();
     await expect(page.getByTestId("order-create-team-help")).toBeVisible();
@@ -410,7 +410,7 @@ test.describe("from the root team, Root and the Administrator manage a selling t
 
     // K picked: in the address, the prompt gone, the form drawn with K's shop — not L's.
     await pickTeam(page, picker, CODE.k);
-    await expect(page).toHaveURL(new RegExp(`/orders/new\\?(.*&)?team=${ground.k}(&|$)`));
+    await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?(.*&)?team=${ground.k}(&|$)`));
     await expect(page.getByTestId("order-create-pick-team")).toHaveCount(0);
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await listLanded(page.locator('[data-testid^="shop-select-option-"]'));
@@ -420,14 +420,14 @@ test.describe("from the root team, Root and the Administrator manage a selling t
 
     // L picked instead: the form starts again, empty, on L's shops.
     await pickTeam(page, picker, CODE.l);
-    await expect(page).toHaveURL(new RegExp(`/orders/new\\?(.*&)?team=${ground.l}(&|$)`));
+    await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?(.*&)?team=${ground.l}(&|$)`));
     await expect(page.getByTestId("order-create-customer-name")).toHaveValue("");
     await expect(shopOptions(page, SHOP_NAME.l)).toHaveCount(1);
     await expect(shopOptions(page, SHOP_NAME.k)).toHaveCount(0);
 
     // Back on K, the order placed through the form.
     await pickTeam(page, picker, CODE.k);
-    await expect(page).toHaveURL(new RegExp(`/orders/new\\?(.*&)?team=${ground.k}(&|$)`));
+    await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?(.*&)?team=${ground.k}(&|$)`));
     await expect(page.getByTestId("order-create-customer-name")).toHaveValue("");
     await page.getByTestId("order-create-customer-name").fill(`E2E RootMgr New Buyer ${SUFFIX}`);
     await openShops(page);
@@ -453,7 +453,7 @@ test.describe("from the root team, Root and the Administrator manage a selling t
 
     // It is K's order — as K reads it, and on the root team's list under K's name, placed by Root team.
     expect((await orderAsSeller(id)).teamId).toBe(ground.k);
-    await page.goto(`/orders?q=${encodeURIComponent(ref)}`, { timeout: 60_000 });
+    await page.goto(`/outbound/orders?q=${encodeURIComponent(ref)}`, { timeout: 60_000 });
     const row = page.getByTestId(`order-row-${id}`);
     await expect(row).toBeVisible({ timeout: 20_000 });
     await expect(row).toContainText(TEAM_NAME.k);
@@ -462,7 +462,7 @@ test.describe("from the root team, Root and the Administrator manage a selling t
 
   test("Impor Pesanan: the dialog asks the selling team first, and another team goes back to the storefront choice", async ({ page }) => {
     await rootInRootTeam(page);
-    await page.goto("/orders", { timeout: 60_000 });
+    await page.goto("/outbound/orders", { timeout: 60_000 });
     await page.getByTestId("orders-import").click();
 
     const dialog = page.getByTestId("import-orders-dialog");
@@ -492,7 +492,7 @@ test.describe("from the root team, Root and the Administrator manage a selling t
     await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), ground.k);
 
     // New Order: the form at once, K's shop on it, no picker.
-    await page.goto("/orders/new", { timeout: 60_000 });
+    await page.goto("/outbound/orders/new", { timeout: 60_000 });
     await expect(page.getByTestId("order-create-page")).toBeVisible({ timeout: 20_000 });
     await expect(page).not.toHaveURL(/[?&]team=/);
     await listLanded(page.locator('[data-testid^="shop-select-option-"]'));
@@ -501,7 +501,7 @@ test.describe("from the root team, Root and the Administrator manage a selling t
     await expect(page.getByTestId("order-create-pick-team")).toHaveCount(0);
 
     // Impor Pesanan: the storefront choice first, no team picker.
-    await page.goto("/orders", { timeout: 60_000 });
+    await page.goto("/outbound/orders", { timeout: 60_000 });
     await page.getByTestId("orders-import").click();
     const dialog = page.getByTestId("import-orders-dialog");
     await expect(dialog.getByTestId("import-marketplaces")).toBeVisible();
@@ -619,11 +619,11 @@ test.describe("from the root team, Root and the Administrator manage a selling t
 
     // WHEN — New Order from the root team, K picked, the form typed in with the draft's Order ID, Create.
     await rootInRootTeam(page);
-    await page.goto("/orders/new", { timeout: 60_000 });
+    await page.goto("/outbound/orders/new", { timeout: 60_000 });
     const picker = page.getByTestId("order-create-team-picker");
     await expect(picker).toBeVisible({ timeout: 20_000 });
     await pickTeam(page, picker, CODE.k);
-    await expect(page).toHaveURL(new RegExp(`/orders/new\\?(.*&)?team=${ground.k}(&|$)`));
+    await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?(.*&)?team=${ground.k}(&|$)`));
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await page.getByTestId("order-create-customer-name").fill(`E2E RootMgr Dup Buyer ${SUFFIX}`);
     await openShops(page);
@@ -646,11 +646,11 @@ test.describe("from the root team, Root and the Administrator manage a selling t
     await expect(dialog.getByTestId("duplicate-ref-lead")).toContainText(ref);
     const link = dialog.getByTestId(`duplicate-ref-draft-link-${draft}`);
     await expect(link).toHaveText(`Draft #${draft}`);
-    await expect(link).toHaveAttribute("href", `/orders/new?draft=${draft}&team=${ground.k}`);
+    await expect(link).toHaveAttribute("href", `/outbound/orders/new?draft=${draft}&team=${ground.k}`);
     expect(sent).toBe(0);
 
     // The link's target (it opens in a new tab): K's form, seeded from the draft — no team to pick again.
-    await page.goto(`/orders/new?draft=${draft}&team=${ground.k}`, { timeout: 60_000 });
+    await page.goto(`/outbound/orders/new?draft=${draft}&team=${ground.k}`, { timeout: 60_000 });
     await expect(page.getByTestId("order-create-page")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("order-create-pick-team")).toHaveCount(0);
     await expect(page.getByTestId("order-create-draft-ref")).toHaveText(`Draft ${ref}`);

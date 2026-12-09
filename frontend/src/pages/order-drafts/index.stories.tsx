@@ -25,6 +25,7 @@ import { OrderDraftsPage } from "./index";
 //   | TheRowIsRealFieldsOnly          | shop and author are the draft's own — no invented cell       |
 //   |                                 | "oleh <name> via <app>" on one line; a `manual` draft no app |
 //   | AWarehouseHasNoDrafts           | a draft has ONE side — the team that typed it                |
+//   | TheResiColumnShowsTheDraftsResi | the draft's own resi after the reference, copyable; "—" none |
 //   | TheRowOpensTheDraft             | the whole row is the way in                                  |
 //   | CopyingTheReferenceStaysHere    | the reference copies, and does not open the draft            |
 //   | AStageTabGoesBackToTheList      | the strip is shared — a stage tab returns to /outbound/orders        |
@@ -280,6 +281,31 @@ export const TheRowIsRealFieldsOnly: Story = {
     const manual = await canvas.findByTestId(`draft-row-${NO_DATE.id}`);
     await expect(NO_DATE.source).toBe("manual");
     await expect(within(manual).getByTestId("order-placed-by")).not.toHaveTextContent("via");
+  },
+};
+
+/**
+ * THE RESI IS THE DRAFT'S OWN (`receipt_code`, backlog #300 → #304; the-draft-list-is-the-drafts-tab's 2026-12-08 line):
+ * its column sits where the order list's does, right after the reference, and reads the order list's own cell — 202's
+ * JX0123456789, copyable; 201 has none, so "—". Copying it stays on the list.
+ */
+export const TheResiColumnShowsTheDraftsResi: Story = {
+  name: "The resi column — the draft's own, after the reference",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const ready = await canvas.findByTestId(`draft-receipt-${READY.id}`);
+
+    const headers = within(canvas.getByTestId("order-drafts-table"))
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent?.trim() ?? "");
+    await expect(headers.indexOf("Tracking no.")).toBe(headers.indexOf("Reference") + 1);
+
+    await expect(READY.receiptCode).toBe("JX0123456789");
+    await expect(within(ready).getByTestId("order-receipt")).toHaveTextContent(READY.receiptCode!);
+    await expect(within(canvas.getByTestId(`draft-receipt-${OPEN.id}`)).getByTestId("order-receipt-none")).toHaveTextContent("—");
+
+    await userEvent.click(within(ready).getByTestId("order-receipt"));
+    await expect(canvas.queryByTestId("at-order-form")).toBeNull();
   },
 };
 

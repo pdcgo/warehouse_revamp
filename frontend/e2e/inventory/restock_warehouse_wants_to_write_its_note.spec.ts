@@ -211,7 +211,7 @@ test.describe("the receiving warehouse writes its own note", () => {
 
     // The warehouse's page: Catatan is the timeline with the add box over it — empty, 0/1000, Tambah Catatan off while
     // blank (spaces are blank) — and Sari's note on it under the selling team's badge. No Ubah on it.
-    await g.door.goto(`/inventories/restock/${id}`);
+    await g.door.goto(`/inbound/restock/${id}`);
     // The page draws ONE timeline — its Catatan section's.
     const timeline = g.door.getByTestId("restock-note-timeline");
     const box = timeline.getByTestId("restock-note-add");
@@ -268,7 +268,7 @@ test.describe("the receiving warehouse writes its own note", () => {
 
     // THEN — Sari's page reads the same timeline: the warehouse's note on top with Dedi's name, her own under it — and
     // offers her no Ubah on either.
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     const hers = page.getByTestId("restock-note-timeline");
     await expectOrder(hers, notes);
     await expectNote(hers, mine, "warehouse", g.dediName);
@@ -276,7 +276,7 @@ test.describe("the receiving warehouse writes its own note", () => {
     await expect(hers.getByRole("button", { name: EDIT })).toHaveCount(0);
 
     // THEN — Sari's list, the row's ⋯ › Catatan: the same timeline, the same writers, nothing to edit.
-    await page.goto("/inventories/restock");
+    await page.goto("/inbound/restock");
     await page.getByTestId(`restock-actions-${id}`).click();
     await page.getByTestId(`restock-action-notes-${id}`).click();
     const dialog = page.getByTestId("restock-notes-dialog");
@@ -288,7 +288,7 @@ test.describe("the receiving warehouse writes its own note", () => {
 
     // THEN — Terima, where Dedi counts the box in: both notes READ under accept-notes, the last added on top — and no add
     // box there (no field, no Tambah Catatan).
-    await g.door.goto(`/inventories/restock/${id}/accept`);
+    await g.door.goto(`/inbound/restock/${id}/accept`);
     const atDoor = g.door.getByTestId("accept-notes");
     await expectOrder(atDoor.getByTestId("restock-note-timeline"), notes);
     await expectNote(atDoor, mine, "warehouse", g.dediName);
@@ -312,7 +312,7 @@ test.describe("the receiving warehouse writes its own note", () => {
     await test.step("ongoing, on a phone: Tambah Catatan opens the bottom sheet — Batal adds nothing, Simpan adds Dedi's note on top", async () => {
       // Signed in wide (the phone shell has no current-user), then the screen narrows.
       await g.door.setViewportSize(PHONE);
-      await g.door.goto(`/inventories/restock/${id1}`);
+      await g.door.goto(`/inbound/restock/${id1}`);
       const timeline = g.door.getByTestId("restock-note-timeline");
       const open = timeline.getByTestId("restock-note-add-open");
       await expect(open).toBeVisible();
@@ -384,7 +384,7 @@ test.describe("the receiving warehouse writes its own note", () => {
 
       // Sari's page: root's note on top of the four, under the warehouse's badge, its writer carrying the "by Root team"
       // badge — not Dedi's name.
-      await page.goto(`/inventories/restock/${id1}`);
+      await page.goto(`/inbound/restock/${id1}`);
       const timeline = page.getByTestId("restock-note-timeline");
       await expectOrder(timeline, await notesOf(page, g.seller, id1));
       const tid = `restock-note-item-${n.id}`;

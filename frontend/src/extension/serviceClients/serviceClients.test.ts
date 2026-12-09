@@ -145,10 +145,18 @@ describe("the page clients (window.shopeeOrderServiceClient)", () => {
   it("one global per served service, named from its descriptor, with its RPCs by proto name — nothing flat", () => {
     const clients = createServiceClients({ win: new FakeWindow(), services: SERVED_SERVICES });
 
-    expect(Object.keys(clients)).toEqual(["shopeeOrderServiceClient", "shopeeSettlementServiceClient"]);
+    expect(Object.keys(clients)).toEqual([
+      "shopeeOrderServiceClient",
+      "shopeeSettlementServiceClient",
+      "tiktokOrderServiceClient",
+      "tiktokSettlementServiceClient",
+    ]);
     // ShopeeSettlementService (#276) got its own global by itself — the served list is the one place it was added.
     expect(Object.keys(clients.shopeeSettlementServiceClient!)).toEqual(["ExtractSettlementList"]);
     expect(Object.keys(clients.shopeeOrderServiceClient!)).toEqual(["OrderInfo", "ExtractOrderList", "ShopUsername"]);
+    // So did TikTok Shop's skeleton (#312) — its calls answer `unimplemented` until its readers are built.
+    expect(Object.keys(clients.tiktokOrderServiceClient!)).toEqual(["ShopIdentity", "OrderInfo", "ExtractOrderList"]);
+    expect(Object.keys(clients.tiktokSettlementServiceClient!)).toEqual(["ExtractSettlementList"]);
     expect(typeof clients.shopeeOrderServiceClient!.OrderInfo).toBe("function");
   });
 

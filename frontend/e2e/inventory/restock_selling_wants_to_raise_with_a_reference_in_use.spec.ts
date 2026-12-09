@@ -78,7 +78,7 @@ function heldIn(res: { status: number; body: any }) {
 // The create form filled in full but for its references — one product, its supplier, the warehouse, the paying
 // account and the courier — so the ready line waits on the resi alone.
 async function fillAllButReferences(page: Page, s: Awaited<ReturnType<typeof seed>>) {
-  await page.goto("/inventories/restock/new");
+  await page.goto("/inbound/restock/new");
 
   await page.getByTestId("restock-pick-products").click();
   await tick(page, s.skuA);
@@ -106,7 +106,7 @@ async function fillAllButReferences(page: Page, s: Awaited<ReturnType<typeof see
 
 // The restock the list shows for a product only this test raised.
 async function restockIdOf(page: Page, productCode: string) {
-  await expect(page).toHaveURL(/\/inventories\/restock$/);
+  await expect(page).toHaveURL(/\/inbound\/restock$/);
   const row = page.getByTestId("restock-requests-table").locator("tbody tr").filter({ hasText: productCode });
   await expect(row).toHaveCount(1);
 
@@ -229,7 +229,7 @@ test.describe("a reference in use stops the restock", () => {
     const mineId = await restockIdOf(page, s.skuA);
 
     // THE EDIT FORM — the restock is not its own duplicate: opened on its own resi, it is ready, no danger.
-    await page.goto(`/inventories/restock/${mineId}/edit`);
+    await page.goto(`/inbound/restock/${mineId}/edit`);
     await expect(page.getByTestId("restock-receipt")).toHaveValue(mineR);
     await expect(page.getByTestId("restock-form-ready")).toBeVisible();
     await expect(receiptTaken).toHaveCount(0);
@@ -259,7 +259,7 @@ test.describe("a reference in use stops the restock", () => {
     const saved = page.waitForResponse((r) => r.url().includes("RestockRequestService/RestockRequestUpdate"));
     await page.getByTestId("submit-restock").click();
     expect((await saved).status()).toBe(200);
-    await expect(page).toHaveURL(/\/inventories\/restock$/);
+    await expect(page).toHaveURL(/\/inbound\/restock$/);
 
     const detail = await api(page, "inventory.v1.RestockRequestService/RestockRequestDetail", {
       teamId: seller,
@@ -302,7 +302,7 @@ test.describe("a reference in use stops the restock", () => {
     await expect(receiptTaken.getByTestId("restock-status-1")).toBeVisible();
     await expect(page.getByTestId("restock-form-missing-receiptTaken")).toBeVisible();
     await expect(page.getByTestId("submit-restock")).toBeDisabled();
-    await expect(page).toHaveURL(/\/inventories\/restock\/new$/);
+    await expect(page).toHaveURL(/\/inbound\/restock\/new$/);
 
     // The refusal sticks to THAT value: another resi lets it go, and the restock saves.
     await page.getByTestId("restock-receipt").fill(`E2E-LATE-R2-${SUFFIX}`);

@@ -2,18 +2,18 @@
 
 Written by `go run ./tools/san audit frontend --baseline` ([frontend-speed-is-measured-by-a-dev-tool](../../docs/development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)). Rows: #126. Page `frontend/src/pages/inventory`, route `/inventory?warehouse={warehouse_team}`, opened as **root**.
 
-**Verdict:** 3 screen requests on a warm load (+2 shell); 2-deep waiting chains (WarehouseStockList → TeamByIds); no duplicate; usable in 483 ms.
+**Verdict:** 4 screen requests on a warm load (+2 shell); 2-deep waiting chains (WarehouseStockList → TeamByIds); no duplicate; usable in 387 ms.
 
-**Measured:** 2026-11-21 · `frontend/src` tree `3dee851ef19c` + 214 uncommitted file(s) · production build `4dbf4bc09b6aaf23` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 1 warm load(s) · NOISY — counts only, a full e2e run was live beside it; times recorded, not judged.
+**Measured:** 2026-12-08 · `frontend/src` tree `324e9cdee491` + 78 uncommitted file(s) · production build `deef8a0abf9ef40f` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 5 warm load(s) · quiet machine.
 
 | measure | value |
 | --- | --- |
-| requests per load (warm) | 5 — shell 2 · screen 3 |
-| requests, cold load | 5 |
+| requests per load (warm) | 6 — shell 2 · screen 4 |
+| requests, cold load | 6 |
 | same RPC asked twice | 0 |
-| CORS pre-checks (OPTIONS) | 0 warm · 5 cold |
+| CORS pre-checks (OPTIONS) | 0 warm · 6 cold |
 | waiting chain (measured) | depth 2 (2 over 2 dependency passes) — WarehouseStockList → TeamByIds |
-| time until usable | 483 ms median (483–483, 1 warm) — noisy · cold 1031 ms |
+| time until usable | 387 ms median (347–482, 5 warm) · cold 825 ms |
 | counts agree across warm loads | yes |
 | requests after one save | — no save measured |
 
@@ -26,6 +26,7 @@ The reference warm load, every Connect call: how many times, its wave in the wai
 | `AuthService/CheckAccess` | 1 | shell |  |
 | `UserService/TeamAccessList` | 1 | shell |  |
 | `InventoryService/WarehouseStockList` | 1 | 1 |  |
+| `ProductService/ProductTagList` | 1 | 1 |  |
 | `TeamService/TeamByIds` | 1 | 2 |  |
 | `TeamService/TeamList` | 1 | 1 |  |
 
@@ -40,3 +41,4 @@ A discussion document (audits/README.md): acting on one is a separate, explicitl
 | Date | requests | dup | chain | usable ms | after save | commits/key | change |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-21 | 3 | 0 | 2 | 483 (noisy) | — | — | first baseline (P4) |
+| 2026-12-08 | 4 | 0 | 2 | 387 | — | — | requests 3→4 |

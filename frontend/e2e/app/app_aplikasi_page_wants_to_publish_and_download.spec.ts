@@ -1119,6 +1119,198 @@ test.describe("Root publishes apps and the teams download them — the Aplikasi 
     });
   });
 
+  // ── #258: the dialog on a short window — docs/technical/frontend/apps_decision.md#the-app-dialog-scrolls-inside-its-box ─
+  //
+  // The verdict (owner A, 2026-12-08): the shared Tambah / Ubah Aplikasi dialog never grows past the window — its box is
+  // the window less the dialog's margins, the header (title + ×) at the top and the footer (the ready line · Tambah
+  // Aplikasi / Simpan) at the bottom stay in view, and only the form between them scrolls. A dialog shorter than the
+  // window (Unggah Versi) looks as before; a phone's bottom sheet is unchanged. ⚠ my-spec row: a refusal under the fold
+  // scrolls into view inside the box on Simpan. No acceptance row names it — the steps are `regression:`.
+  //
+  // The window is a 1366 × 768 laptop's (the owner's case): with the icon picker and the Cara pakai editor the form is
+  // about 964 px tall, so it does not fit there. Test ids (#258's note): <testId>-body (the part that scrolls) and
+  // <testId>-footer on app-form and app-version-form.
+
+  test.describe("the Tambah / Ubah dialog on a 1366 × 768 laptop (#258)", () => {
+    const LAPTOP = { width: 1366, height: 768 };
+
+    /** The dialog's open animation over: a box read mid-scale is smaller than the box. */
+    async function settledBox(dialog: Locator) {
+      await expect(dialog).toBeVisible();
+      await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
+      const box = await dialog.boundingBox();
+      expect(box, "the dialog's box").not.toBeNull();
+
+      return box!;
+    }
+
+    /** The box stays inside the window, its × and its footer's `save` in view — the top edge too. */
+    async function expectInsideTheWindow(page: Page, testId: string, save: string) {
+      const dialog = page.getByTestId(testId);
+      const box = await settledBox(dialog);
+      const height = page.viewportSize()!.height;
+      expect(box.y, "the box's top inside the window").toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, "the box's bottom inside the window").toBeLessThanOrEqual(height);
+      await expect(dialog.getByTestId(`${testId}-close`), "the × in view").toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByTestId(`${testId}-footer`), "the footer in view").toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByTestId(save), "the save in view").toBeInViewport({ ratio: 1 });
+
+      return box;
+    }
+
+    /** The body's scroll: its height, the part shown, and where it is scrolled to. */
+    const scrollOf = (body: Locator) =>
+      body.evaluate((el) => ({ height: el.scrollHeight, shown: el.clientHeight, top: el.scrollTop, overflow: getComputedStyle(el).overflowY }));
+
+    /** Scrolled to its end: the body's last part in view, its first one gone above — the header and the save kept. */
+    async function scrollToTheEnd(page: Page, top: number) {
+      const form = page.getByTestId("app-form");
+      const body = form.getByTestId("app-form-body");
+      await body.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await expect.poll(async () => (await scrollOf(body)).top, { message: "the body scrolled" }).toBeGreaterThan(0);
+      await expect(form.getByTestId("app-form-usage-field"), "Cara pakai, the last field, in view").toBeInViewport();
+      await expect(form.getByTestId("app-form-name"), "the name, the first field, scrolled away").not.toBeInViewport();
+      // Only the form moved: the box did not, and its × and its save are where they were.
+      const box = await expectInsideTheWindow(page, "app-form", "app-form-save");
+      expect(Math.round(box.y), "the box did not move").toBe(Math.round(top));
+    }
+
+    test("Tambah Aplikasi stays inside the window — the × and the save in view, only the form scrolls — and saves from there", async ({ page }) => {
+      const name = appName("Laptop Add");
+      await page.setViewportSize(LAPTOP);
+      await asRootIn(page);
+      await openApps(page);
+      const form = page.getByTestId("app-form");
+      const body = form.getByTestId("app-form-body");
+      let top = 0;
+
+      await test.step("regression: Tambah Aplikasi opens inside the window, its × and its save in view", async () => {
+        await page.getByTestId("apps-add").click();
+        top = (await expectInsideTheWindow(page, "app-form", "app-form-save")).y;
+        expect(page.viewportSize(), "the laptop's window").toEqual(LAPTOP);
+      });
+
+      await test.step("regression: the form is taller than its box and scrolls inside it", async () => {
+        const scroll = await scrollOf(body);
+        expect(scroll.overflow, "the body scrolls").toMatch(/^(auto|scroll)$/);
+        expect(scroll.height, "the form is taller than the part shown").toBeGreaterThan(scroll.shown);
+      });
+
+      await test.step("regression: scrolled to Cara pakai, the × and the save stay where they were", async () => {
+        await scrollToTheEnd(page, top);
+      });
+
+      await test.step("regression: filled and saved from the footer — the app is made", async () => {
+        await form.getByTestId("app-form-name").fill(name);
+        await form.getByTestId("app-form-show-root").click();
+        await form.getByTestId("app-form-usage-input").fill(GUIDE);
+        await expect(form.getByTestId("app-form-ready-ready")).toBeVisible();
+        const created = answerOf(page, `${APP}/AppCreate`);
+        await form.getByTestId("app-form-save").click();
+        expect((await created).status(), "AppCreate").toBe(200);
+        await expect(form).toBeHidden();
+        expect(await listed(await root(), ROOT_TEAM, name)).toEqual([name]);
+      });
+    });
+
+    test("Ubah with a guide stays inside the window too — the guide scrolls inside, Simpan in view and keeps it", async ({ page }) => {
+      const name = appName("Laptop Edit");
+      const app = String(((await ok(await root(), `${APP}/AppCreate`, { name, description: "Before.", showTo: [ROOT], usage: GUIDE })).app as Json).id);
+      await page.setViewportSize(LAPTOP);
+      await asRootIn(page);
+      await openApps(page);
+      const form = page.getByTestId("app-form");
+      let top = 0;
+
+      await test.step("regression: Ubah opens inside the window, the guide read, its × and Simpan in view", async () => {
+        await openEdit(page, app, GUIDE);
+        top = (await expectInsideTheWindow(page, "app-form", "app-form-save")).y;
+        const scroll = await scrollOf(form.getByTestId("app-form-body"));
+        expect(scroll.height, "the form is taller than the part shown").toBeGreaterThan(scroll.shown);
+      });
+
+      await test.step("regression: scrolled to the guide, Simpan saves the edit and keeps the guide", async () => {
+        await scrollToTheEnd(page, top);
+        await form.getByTestId("app-form-description").fill("After the laptop edit.");
+        const updated = answerOf(page, `${APP}/AppUpdate`);
+        await form.getByTestId("app-form-save").click();
+        expect((await updated).status(), "AppUpdate").toBe(200);
+        await expect(form).toBeHidden();
+        const saved = await rootGet(app);
+        expect(String(saved.description ?? "")).toBe("After the laptop edit.");
+        expect(String(saved.usage ?? ""), "the guide kept").toBe(GUIDE);
+      });
+    });
+
+    test("a refusal under the fold scrolls into view inside the box on Tambah Aplikasi", async ({ page }) => {
+      const name = appName("Laptop Taken");
+      await publish(name, [ROOT]);
+      await page.setViewportSize(LAPTOP);
+      await asRootIn(page);
+      await openApps(page);
+      const form = page.getByTestId("app-form");
+      const body = form.getByTestId("app-form-body");
+      const refusal = form.getByTestId("app-form-refusal");
+
+      await test.step("regression: a used name, saved with Cara pakai in view → the refusal scrolls into view, in the box", async () => {
+        await page.getByTestId("apps-add").click();
+        const top = (await expectInsideTheWindow(page, "app-form", "app-form-save")).y;
+        await form.getByTestId("app-form-name").fill(name);
+        await form.getByTestId("app-form-show-root").click();
+        await scrollToTheEnd(page, top);
+        const scrolled = (await scrollOf(body)).top;
+
+        await form.getByTestId("app-form-save").click();
+        await expect(refusal).toHaveAttribute("data-reason", "name-taken");
+        await expect(refusal, "the refusal in view").toBeInViewport({ ratio: 1 });
+        // …because the BODY scrolled up to it: it sits inside the part shown, and the box still fits the window.
+        expect((await scrollOf(body)).top, "the body scrolled up").toBeLessThan(scrolled);
+        const shown = (await body.boundingBox())!;
+        const line = (await refusal.boundingBox())!;
+        expect(line.y, "the refusal below the body's top").toBeGreaterThanOrEqual(shown.y - 1);
+        expect(line.y + line.height, "the refusal above the body's bottom").toBeLessThanOrEqual(shown.y + shown.height + 1);
+        await expectInsideTheWindow(page, "app-form", "app-form-save");
+        await form.getByTestId("app-form-close").click();
+        await expect(form).toBeHidden();
+        expect(await listed(await root(), ROOT_TEAM, name), "still the one app of that name").toEqual([name]);
+      });
+    });
+
+    test("Unggah Versi on the same laptop: inside the window, its submit in view", async ({ page }) => {
+      const app = await publish(appName("Laptop Upload"), [ROOT]);
+      await page.setViewportSize(LAPTOP);
+      await asRootIn(page);
+      await openApps(page);
+
+      await test.step("regression: the shorter dialog sits inside the window as before, its × and submit in view", async () => {
+        await rowMenu(page, app, "upload");
+        await expectInsideTheWindow(page, "app-version-form", "app-version-form-submit");
+        await page.getByTestId("app-version-form-close").click();
+        await expect(page.getByTestId("app-version-form")).toBeHidden();
+      });
+    });
+
+    test("on a phone Tambah Aplikasi is still the bottom sheet — its form scrolls inside, the save in view", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await asRootIn(page);
+      await openApps(page);
+      const sheet = page.getByTestId("app-form");
+
+      await test.step("regression: a sheet from the window's bottom edge, its save in view and its body scrolling", async () => {
+        await page.getByTestId("apps-add").click();
+        const box = await settledBox(sheet);
+        expect(Math.round(box.y + box.height), "the sheet sits on the bottom edge").toBe(844);
+        await expect(sheet.getByTestId("app-form-save"), "the save in view").toBeInViewport({ ratio: 1 });
+        const scroll = await scrollOf(sheet.getByTestId("app-form-body"));
+        expect(scroll.height, "the form is taller than the part shown").toBeGreaterThan(scroll.shown);
+        await sheet.getByTestId("app-form-close").click();
+        await expect(sheet).toBeHidden();
+      });
+    });
+  });
+
   // ── the teams read: #242 thens 8–9, 13–14; #251 thens 2, 10 ────────────────────────────────────────────────────────
 
   test.describe("the teams read and download the apps", () => {

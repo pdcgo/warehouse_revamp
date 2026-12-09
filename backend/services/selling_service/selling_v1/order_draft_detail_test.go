@@ -111,18 +111,19 @@ func TestOrderDraftDetail_RefusesWithoutAnIdentity(t *testing.T) {
 	}
 }
 
-// fakeRegions answers RegionMatcher with `match` (nil = no unique match) or `err`, and records what it was asked.
+// fakeRegions answers RegionMatcher with `match` (nil = no unique match) or `err`, and records what it was asked: the
+// four names and the postcode.
 type fakeRegions struct {
 	match *sellingv1.OrderAddress
 	err   error
-	asked [][4]string
+	asked [][5]string
 }
 
 func (f *fakeRegions) MatchRegion(
 	_ context.Context,
-	provinsi, kabupaten, kecamatan, desa string,
+	provinsi, kabupaten, kecamatan, desa, kodePos string,
 ) (*sellingv1.OrderAddress, error) {
-	f.asked = append(f.asked, [4]string{provinsi, kabupaten, kecamatan, desa})
+	f.asked = append(f.asked, [5]string{provinsi, kabupaten, kecamatan, desa, kodePos})
 
 	return f.match, f.err
 }
@@ -166,8 +167,9 @@ func TestOrderDraftDetail_PrefillsTheAddressWhenTheNamesMatchOnePlace(t *testing
 		t.Fatalf("OrderDraftDetail: %v", err)
 	}
 
-	if len(regions.asked) != 1 || regions.asked[0] != [4]string{"Jawa Barat", "Kab. Bogor", "Cibinong", "Pakansari"} {
-		t.Fatalf("the matcher was asked %v — want the draft's four names once", regions.asked)
+	if len(regions.asked) != 1 ||
+		regions.asked[0] != [5]string{"Jawa Barat", "Kab. Bogor", "Cibinong", "Pakansari", "16915"} {
+		t.Fatalf("the matcher was asked %v — want the draft's four names and its postcode once", regions.asked)
 	}
 
 	match := draft.GetRegionMatch()
@@ -249,8 +251,10 @@ func TestOrderDraftDetail_ADraftWithNoDesaIsAskedWithThreeLevels(t *testing.T) {
 		t.Fatalf("OrderDraftDetail: %v", err)
 	}
 
-	if len(regions.asked) != 1 || regions.asked[0] != [4]string{"JAWA BARAT", "KAB. BOGOR", "CIBINONG", ""} {
-		t.Fatalf("the matcher was asked %v — want the draft's three names and a blank desa, once", regions.asked)
+	if len(regions.asked) != 1 ||
+		regions.asked[0] != [5]string{"JAWA BARAT", "KAB. BOGOR", "CIBINONG", "", "16917"} {
+		t.Fatalf("the matcher was asked %v — want the draft's three names, a blank desa and its postcode, once",
+			regions.asked)
 	}
 
 	match := draft.GetRegionMatch()
@@ -291,5 +295,47 @@ func TestOrderDraftDetail_TwoLevelsAreNeverAsked(t *testing.T) {
 
 	if len(regions.asked) != 0 {
 		t.Fatalf("two-level drafts were asked about: %v", regions.asked)
+	}
+}
+
+// THE KODE POS PICKS THE DESA WHEN IT NAMES EXACTLY ONE IN THE MATCHED KECAMATAN (the-cs-edits-the-whole-address-before-
+// create): a draft with no desa is asked with its postcode as it holds it — spaces and all, the region list trims — and
+// when the matcher answers a desa, `region_match` carries that desa with its full ancestry and kode pos, as a four-name
+// match does, while `address` keeps the draft's own text and postcode.
+func TestOrderDraftDetail_ADraftWithNoDesaPassesItsPostcodeAndTakesThePickedDesa(t *testing.T) {
+	db := san_testdb.DB(t)
+	regions := &fakeRegions{match: &sellingv1.OrderAddress{
+		ProvinsiCode: "32", ProvinsiName: "Jawa Barat", KabupatenCode: "32.01", KabupatenName: "Kabupaten Bogor",
+		KecamatanCode: "32.01.01", KecamatanName: "Cibinong", DesaCode: "32.01.01.1007", DesaName: "Pakansari",
+		KodePos: "16915",
+	}}
+	svc := newServiceWithRegions(t, db, regions)
+
+	msg := scrape()
+	msg.ExternalId = "SHP-KODEPOS"
+	msg.Address = &sellingv1.OrderAddress{
+		ProvinsiName: "JAWA BARAT", KabupatenName: "KAB. BOGOR", KecamatanName: "CIBINONG", KodePos: " 16915 ",
+		AddressLine: "Jl. Raya 5",
+	}
+
+	draft, err := draftDetail(t, svc, 7, 2, push(t, svc, 7, msg).GetDraft().GetId())
+	if err != nil {
+		t.Fatalf("OrderDraftDetail: %v", err)
+	}
+
+	if len(regions.asked) != 1 ||
+		regions.asked[0] != [5]string{"JAWA BARAT", "KAB. BOGOR", "CIBINONG", "", " 16915 "} {
+		t.Fatalf("the matcher was asked %v — want the draft's three names, a blank desa and its postcode as held",
+			regions.asked)
+	}
+
+	match := draft.GetRegionMatch()
+	if match.GetKecamatanCode() != "32.01.01" || match.GetDesaCode() != "32.01.01.1007" ||
+		match.GetDesaName() != "Pakansari" || match.GetKodePos() != "16915" {
+		t.Fatalf("region_match = %+v — want the desa the postcode picked, full ancestry and kode pos", match)
+	}
+
+	if draft.GetAddress().GetDesaName() != "" || draft.GetAddress().GetKodePos() != " 16915 " {
+		t.Fatalf("address = %+v — the draft's own text and postcode must stay as read", draft.GetAddress())
 	}
 }

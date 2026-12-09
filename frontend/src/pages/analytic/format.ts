@@ -108,7 +108,17 @@ export function useKeyNamesAhead(group: TableGroup | undefined, keys: string[], 
  * (Lost stock), so a sample name there would put a made-up product on a real loss.
  */
 /** A provider's enum number (`FinancialAccountProvider`) as the account screens' i18n key. */
-const PROVIDER_KEY: Record<string, string> = { "1": "cash", "2": "bca", "3": "bni", "4": "jago", "5": "shopeepay", "6": "unknown" };
+const PROVIDER_KEY: Record<string, string> = {
+  "1": "cash",
+  "2": "bca",
+  "3": "bni",
+  "4": "jago",
+  "5": "shopeepay",
+  "6": "unknown",
+  // A bank or a wallet outside the list — *Bank lain*, *Dompet lain* (bank-and-wallet-offer-other).
+  "7": "otherBank",
+  "8": "otherWallet",
+};
 
 export function keyLabel(group: TableGroup, key: string, t: TFunction, language: string, names?: Map<string, string>): string {
   if (!isTimeGroup(group)) {

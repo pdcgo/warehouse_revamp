@@ -548,6 +548,42 @@ func TestFinancialAccountReportExport_AccountsReadAsTheReportNamesThem(t *testin
 	}
 }
 
+// bank-and-wallet-offer-other: every place a provider is named names both — the file reads *Bank lain* and *Dompet
+// lain*, on each account and as two provider groups of their own, banks and wallets kept apart.
+func TestFinancialAccountReportExport_OtherProvidersReadAsBankLainAndDompetLain(t *testing.T) {
+	db := san_testdb.DB(t)
+	store := &fakeReportExports{}
+	svc := financial_account_v1.NewService(db, testShops, store, nil)
+
+	mustCreate(t, svc, otherBank(teamA, "Mandiri Operasional", "1370000010", 300_000))
+	mustCreate(t, svc, otherWallet(teamA, "GoPay Operasional", "081300000010", 50_000))
+
+	file, err := runReportExport(t, svc, store, breakdownExport(teamA, window(30, 0)))
+	if err != nil {
+		t.Fatalf("export: %v", err)
+	}
+
+	byName := map[string][]string{}
+	for _, row := range file.rows["Per Akun"][1:] {
+		byName[row[0]] = row
+	}
+
+	if got := byName["Mandiri Operasional"]; got == nil || got[1] != "Bank lain" {
+		t.Fatalf("Mandiri = %v (rows %v), want provider Bank lain", got, file.rows["Per Akun"])
+	}
+
+	if got := byName["GoPay Operasional"]; got == nil || got[1] != "Dompet lain" {
+		t.Fatalf("GoPay = %v (rows %v), want provider Dompet lain", got, file.rows["Per Akun"])
+	}
+
+	assertRows(t, file, "Per Penyedia", [][]string{
+		{"Penyedia", "Saldo awal", "Perubahan bersih", "Saldo akhir"},
+		{"Bank lain", "0", "300000", "300000"},
+		{"Dompet lain", "0", "50000", "50000"},
+		{"Total", "0", "350000", "350000"},
+	})
+}
+
 // What the report is not: a view it does not have, a Periode with no grain or a week, no window; who may ask; no store.
 func TestFinancialAccountReportExport_Refusals(t *testing.T) {
 	db := san_testdb.DB(t)

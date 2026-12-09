@@ -36,6 +36,7 @@ reversed is renamed and its references grepped (RULE 12), never quietly edited a
 | [the-tracking-link-prototype-is-accepted](#the-tracking-link-prototype-is-accepted) | the resi tracking-link design is accepted, the list's ↗ included |
 | [a-tracking-link-must-carry-the-resi](#a-tracking-link-must-carry-the-resi) | a courier's tracking link must carry {resi}; one without it is refused |
 | [an-orders-tracking-is-read-through-biteship](#an-orders-tracking-is-read-through-biteship) | the later A arrives: Biteship reads a resi's tracking through `backend/pkgs/san_biteship`; shipment keeps the last answer; the order shows status + history beside the link — it reports, it moves no status |
+| [the-biteship-tracking-design-is-accepted](#the-biteship-tracking-design-is-accepted) | the #229 tracking screens are accepted as drawn: a status chip after the resi's ↗, the courier's trail on Pengiriman and under the warehouse's RESI, *Kode pelacakan* on Channel Pengiriman; the chip wraps on a narrow column |
 
 ---
 
@@ -809,3 +810,38 @@ flowchart LR
 ⛔ Not built — backlog #228 (the package + shipment's read), #229 (the screens).
 
 ✅ **Built 2026-12-02** (backlog #228) — the package and shipment's read, no screen yet: `backend/pkgs/san_biteship` (`New` + `WithBaseURL` / `WithHTTPClient`, `PublicTracking` — one request, no retry; typed `Status` with `Final()`; `ErrNoAPIKey` / `ErrUnauthorized` / `ErrNotFound` / `*APIError`; tested against a fake server only); the config's `biteship.api_key` / `biteship.base_url` (env `BITESHIP_API_KEY` / `BITESHIP_BASE_URL`) in both servers — no key, no client, and the read answers *not configured*; `ShipmentChannel.biteship_courier_code` seeded by shipment `00004` as the *which courier* row says (deleted channels too), root only on create and update (absent leaves it, `""` clears it); `ShipmentTrackingGet` (`ShipmentTrackingService`, any signed-in user) answers *tracked*, *not trackable*, *not configured*, *not found* or *lookup failed*, keeping one row per courier code + resi in `shipment_trackings` (30 minutes, a final status for good, an upsert, no lock across the lookup). Where Biteship's docs are silent the build maps a not-found from its code `40003003` or HTTP 404. The screens are #229. Flow: [rpc.md](../../services/shipment_service/rpc.md#shipmenttrackingget--a-resis-tracking-through-biteship).
+
+🔄 *(2026-12-08)* The screens' mocks are accepted as drawn — [the-biteship-tracking-design-is-accepted](#the-biteship-tracking-design-is-accepted). ⛔ Screens not built — backlog #229.
+
+✅ **Screens built 2026-12-08** (backlog #229) — [the-biteship-tracking-design-is-accepted](#the-biteship-tracking-design-is-accepted) carries what was built.
+
+---
+
+## the-biteship-tracking-design-is-accepted
+
+> Owner (Heri), in chat (2026-12-08, `revamp_dev` desktop chat): *"A"*, as recommended — to the #229 mock accept (pictures `D:/hermes/profiles/revamp_dev/accepts/229/` 01–18, README there; asked first 2026-12-02 14:35, re-asked 2026-12-08): *"Do you accept this look? **A** (recommended): accept as drawn. I build the Storybook prototype next. On narrow screens (1181 px), the badge wraps under the resi. **B**: accept, but on narrow screens the badge shows only the status, and the time moves to a tooltip. **C**: change something."* The message listed: the seller's page (a status badge beside the resi, e.g. *Dalam perjalanan · 2 Des 10.14*, and the courier's real history under Pengiriman), the warehouse's page (the same badge beside RESI, the history as a new field under it), root's *Channel Pengiriman* (a new optional *Kode pelacakan*; empty = that courier is not tracked), and today's invented 4-row history removed.
+
+**The verdict.** The tracking screens of [an-orders-tracking-is-read-through-biteship](#an-orders-tracking-is-read-through-biteship) are accepted as drawn in `accepts/229` (README *Design as drawn*):
+
+| where | as drawn |
+| --- | --- |
+| the chip | the app's Badge, like the order status badge: `<latest status> · <time>` (id time format, `2 Des 10.14`); blue subtle in transit, green subtle when delivered; after the ↗ in the same wrapping row — the seller's Info reference and the warehouse's RESI; not repeated in the seller's Pengiriman leg |
+| narrow column | the chip **wraps** under the resi (1181 px, picture 01b) — the time is not dropped (B not taken); on a phone it takes its own line |
+| the trail | the leg's existing `Rail`, newest first, the newest dot in brand colour and its title bold, `time · note` under each; then one muted line *Dibaca HH.MM dari Biteship*; no refresh button |
+| the warehouse's page | a new field **JEJAK PENGIRIMAN** in the *Pelanggan & pengiriman* grid, pinned under RESI — no existing field moves; on a phone it follows ID PESANAN |
+| the states | *not trackable*: no chip, *Kurir ini tidak dilacak di aplikasi — buka ↗ di situs kurir* (the ↗ only when the courier has a link) · *not found*: no chip, *Resi belum terbaca di kurir — biasanya muncul beberapa jam setelah paket diserahkan* · *lookup failed* with a kept copy: the kept trail and chip, ⚠ *Gagal membaca data terbaru — menampilkan data HH.MM* in place of the *Dibaca* line · *not configured*: exactly today's screen |
+| the ⚠ marks | *Jejak pengiriman*'s *belum diimplementasi* mark and the page's *1 bagian layar ini belum diimplementasi* bar go (they stay only while not configured, as today) |
+| Channel Pengiriman | a **Kode pelacakan** column after *Link pelacakan* (mono, `—` when empty) and a fifth, optional field *Kode pelacakan (Biteship)* under *Link pelacakan*, hint *Kosong = pesanan kurir ini tidak dilacak di aplikasi*, no `*` |
+| today's invented trail | `pages/order-detail/shipmentMock.ts` (`mockOutboundTrail`) is deleted — every Dikirim order today shows a made-up history |
+
+| point | ⚠ my spec (not drawn — the build's defaults) |
+| --- | --- |
+| *lookup failed* with no kept copy | no chip; the trail area reads the *not found* line's place with *Gagal membaca data dari kurir — coba buka lagi nanti* |
+| returned / cancelled / disposed | a chip like the others: red subtle for returned, grey subtle for cancelled and disposed |
+| the courier's notes | shown as the courier wrote them (often English, upper case); the status word is Biteship's status in Indonesian (*picked* Diterima di gerai, *in_transit* Dalam perjalanan, *dropping_off* Dibawa kurir, *delivered* Terkirim, …) — Biteship has no *Tiba di kota tujuan*; such a row reads *Dalam perjalanan* with the courier's note |
+
+*(Asked later: the return resi — [the-return-leg-waits-for-tracking](../../technical/frontend/order_detail_decision.md#the-return-leg-waits-for-tracking) said it is asked again when tracking is designed.)*
+
+⛔ Not built — backlog #229 (Storybook prototype → live, no second accept).
+
+✅ **Built 2026-12-08** (backlog #229, e2e pending) — the screens as drawn, live (no prototype phase: #228's read was already served, so the Storybook stories ARE the prototype, on the real stub): `frontend/src/features/shipment/tracking.ts` (`useShipmentTracking` — read ONCE per page open, only when the order has a courier and a resi, at any status; `trackingReadOf` maps each answer) and `ShipmentTracking.tsx` (`TrackingChip`, `TrackingTrail`); the seller's Info reference gets the chip after the ↗ (`OrderReferences`), Pengiriman the trail (`ShipmentLeg`, chip not repeated); the warehouse's RESI the chip and *Jejak pengiriman* as a field appended last, pinned to RESI's column (`InfoPanel`); *Channel Pengiriman* the *Kode pelacakan* column after the link and the optional *Kode pelacakan (Biteship)* field (lower-cased as typed, refused unless `[a-z0-9_]`, the value shown always sent — emptied clears it); `pages/order-detail/shipmentMock.ts` deleted; the trail's ⚠ mark and the page's strip only while *not configured*. ⚠ my spec, not drawn: a *Dibaca* / *menampilkan data* time read before today carries its day (`2 Des 13.05` — a final status is kept for good); an order with no resi reads *Belum ada resi — jejak pengiriman terbaca setelah resi diisi* and makes no read; a read the seat may not make (PermissionDenied — the admin monitor; the RPC is not NO_SIDE_EFFECTS) reads as before tracking, without the ⚠; any other read error shows the *failed, nothing kept* line; *on_hold*, *rejected* and *courier_not_found* chips are blue like in transit; Biteship's own `link` is not drawn (the channel's ↗ stays the courier's page); while the read is on its way the trail's place shows two skeleton lines. Stories: *Features/Shipment/Tracking*, *Pages/Order/OrderDetailPage/Tracking*, *Pages/Shipment/ShipmentChannels/Tracking code*.

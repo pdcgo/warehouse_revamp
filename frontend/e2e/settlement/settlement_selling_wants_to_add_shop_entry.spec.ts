@@ -305,6 +305,23 @@ test.describe("selling:owner wants to add a shop entry by hand (Shop 1 holds a p
         })
         .toPass({ timeout: 45_000 });
     });
+
+    await test.step("regression: on the account the withdrawal by hand reads By hand · its writer, in bold — no source named (#316)", async () => {
+      // a-statement-row-says-how-it-came-where-from-and-who (docs/business/financial_account/context_decision.md):
+      // settlement's source Manual travels on SettlementLogPosted, the account keeps it, so a withdrawal typed on Entri
+      // Toko reads By hand · who typed it, as a transfer does — never Automatic (the type alone would say).
+      const row = page
+        .getByTestId("account-log-table")
+        .locator('[data-testid^="account-log-row-"]')
+        .filter({ hasText: "Withdrawal" });
+      await expect.soft(row).toHaveCount(1);
+      const how = row.locator('[data-testid^="account-log-how-"]');
+      await expect.soft(how).toHaveAttribute("data-how", "manual");
+      await expect.soft(how).toHaveText("By hand");
+      await expect.soft(how).toHaveCSS("font-weight", "700");
+      await expect.soft(row.locator('[data-testid^="account-log-source-"]')).toHaveCount(0);
+      await expect.soft(row.locator('[data-testid^="account-log-way-"]')).toHaveText(`By hand · ${OWNER.name}`);
+    });
   });
 });
 

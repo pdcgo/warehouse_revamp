@@ -237,13 +237,13 @@ test.describe(`selling:owner wants to stop using a product (${CASE})`, () => {
       await expect.soft(page.getByTestId(`product-row-${p.code}`)).toHaveCount(0);
 
       // Choosing for a restock.
-      await page.goto("/inventories/restock/new");
+      await page.goto("/inbound/restock/new");
       await page.getByTestId("restock-pick-products").click();
       const restock = await pickerSearched(page, term, control);
       await expect.soft(restock.filter({ hasText: p.code }), "restock picker").toHaveCount(0);
 
       // Choosing for an order (My Product, the warehouse picked).
-      await page.goto("/orders/new");
+      await page.goto("/outbound/orders/new");
       await expect(page.getByTestId("order-create-page")).toBeVisible();
       await pickTeam(page, page.getByTestId("order-warehouse"), WH_CODE);
       await page.getByTestId("order-create-add-line").click();

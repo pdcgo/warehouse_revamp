@@ -59,6 +59,13 @@ func (s *Service) ProductCreate(
 			return err
 		}
 
+		// A deleted (or unknown) category is refused, and a live one held until this insert commits — a delete of it
+		// running now waits for the insert and counts it (product_category_live.go, backlog #318).
+		err = s.fileOnLiveCategory(ctx, tx, product.CategoryID)
+		if err != nil {
+			return err
+		}
+
 		return tx.Create(product).Error
 	})
 	if err != nil {

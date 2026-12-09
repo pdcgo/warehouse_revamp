@@ -11,9 +11,10 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/category_service/category_service_models"
 )
 
-// CategoryCreate adds a node to the global taxonomy. parent_id = 0 makes it top-level; any other
-// parent_id must reference an existing, active category (else InvalidArgument — a soft-deleted
-// parent would pass the FK but is not a valid place to hang a new child).
+// CategoryCreate adds a node to the global taxonomy. parent_id = 0 makes it top-level; any other parent_id must be a
+// live category: an id that is no category is InvalidArgument, a deleted one FailedPrecondition. The parent is HELD
+// live until the insert commits (holdParent, backlog #319), so a sub-category added while its parent is being deleted
+// either waits and is refused, or is waited for and counted by the delete — it never lands under a deleted parent.
 func (s *Service) CategoryCreate(
 	ctx context.Context,
 	req *connect.Request[categoryv1.CategoryCreateRequest],
@@ -25,21 +26,20 @@ func (s *Service) CategoryCreate(
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if category.ParentID != nil {
-			exists, err := categoryActive(tx, *category.ParentID)
+			err := holdParent(tx, *category.ParentID)
 			if err != nil {
 				return err
-			}
-
-			if !exists {
-				return errParentMissing
 			}
 		}
 
 		return tx.Create(category).Error
 	})
 	if err != nil {
-		if errors.Is(err, errParentMissing) {
+		switch {
+		case errors.Is(err, errParentMissing):
 			return nil, connect.NewError(connect.CodeInvalidArgument, errParentMissing)
+		case errors.Is(err, errParentDeleted):
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errParentDeleted)
 		}
 
 		return nil, dbError(err)

@@ -148,7 +148,7 @@ test.beforeAll(async () => {
 /** Signed in as the selling owner, on an empty order form. */
 async function openForm(page: Page) {
   await signInAs(page, USERNAME, PASSWORD, ground.seller);
-  await page.goto("/orders/new");
+  await page.goto("/outbound/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
 
   const browserDay = await page.evaluate(() => new Date().toLocaleDateString("en-CA"));

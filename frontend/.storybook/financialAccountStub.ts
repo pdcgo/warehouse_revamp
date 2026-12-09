@@ -37,6 +37,7 @@ import {
   FinancialAccountType,
 } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
 import { type AccountFixture, financialAccountLogs, financialAccounts } from "./financialAccountFixtures";
+import { SourceType } from "../src/gen/warehouse/settlement/v1/settlement_pb";
 import { dayKey, shops } from "./fixtures";
 import { accountReportExportScenario, resetAccountReportExportScenario } from "./financialAccountExportScenario";
 
@@ -67,6 +68,8 @@ type StubLog = {
   isOverride?: boolean;
   /** The expense the row was posted from (`expense_id` — the history's *dari Biaya #N*); absent reads 0. */
   expenseId?: bigint;
+  /** A withdrawal's settlement source (`settlement_source` — *Manual* / *Otomatis · Ekstensi Chrome*); absent is none. */
+  settlementSource?: SourceType;
 };
 
 // The signed-in person every hand row is recorded under — the stub's CheckAccess answers Ani.
@@ -104,6 +107,7 @@ function seedLogs(): StubLog[] {
     createdAt: atTen(dayKey(l.ago)),
     groupId: l.groupId ?? 0n,
     counterAccountId: l.counterAccountId ?? 0n,
+    settlementSource: l.settlementSource,
   }));
 }
 
@@ -291,6 +295,7 @@ function wireLog(l: StubLog) {
     counterAccountId: l.counterAccountId,
     isOverride: l.isOverride ?? false,
     expenseId: l.expenseId ?? 0n,
+    settlementSource: l.settlementSource ?? SourceType.UNSPECIFIED,
   };
 }
 
@@ -355,6 +360,20 @@ function mustBeUnregistered(provider: FinancialAccountProvider, accountNumber: s
     throw new ConnectError(
       `this account is already recorded${taken.status === FinancialAccountStatus.ARCHIVED ? " (archived)" : ""} — one real account, one row`,
       Code.AlreadyExists,
+    );
+  }
+}
+
+// An other provider goes with its own type only (bank-and-wallet-offer-other) — *Bank lain* with a bank account,
+// *Dompet lain* with a digital wallet — as the server's checkIdentity refuses any other pair.
+function mustPairOtherProvider(type: FinancialAccountType, provider: FinancialAccountProvider) {
+  if (
+    (provider === FinancialAccountProvider.OTHER_BANK && type !== FinancialAccountType.BANK_ACCOUNT) ||
+    (provider === FinancialAccountProvider.OTHER_WALLET && type !== FinancialAccountType.WALLET)
+  ) {
+    throw new ConnectError(
+      "provider Bank lain goes only with a bank account, Dompet lain only with a digital wallet",
+      Code.InvalidArgument,
     );
   }
 }
@@ -540,6 +559,7 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
     if ((req.type === FinancialAccountType.UNKNOWN) !== (req.provider === FinancialAccountProvider.UNKNOWN)) {
       throw new ConnectError("type Lainnya and provider Lainnya go together", Code.InvalidArgument);
     }
+    mustPairOtherProvider(req.type, req.provider);
     if (req.type !== FinancialAccountType.CASH && req.type !== FinancialAccountType.UNKNOWN && req.accountNumber.trim() === "") {
       throw new ConnectError("a bank account or a wallet needs its number", Code.InvalidArgument);
     }
@@ -593,6 +613,7 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
 
     if (req.target.case === "fillIn") {
       const t = req.target.value;
+      mustPairOtherProvider(t.type, t.provider);
       if (t.type !== FinancialAccountType.CASH && t.accountNumber.trim() === "") {
         throw new ConnectError("a bank account or a wallet needs its number", Code.InvalidArgument);
       }

@@ -123,7 +123,7 @@ async function pageAs(browser: Browser, user: string, password: string, team: st
 
 // The seller's order page — its Tag section drawn.
 async function sellerDetail(page: Page, key: string) {
-  await page.goto(`/orders/${ground.o[key]}`);
+  await page.goto(`/outbound/orders/${ground.o[key]}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible();
   const box = page.getByTestId("section-tags").getByTestId("order-tags-box");
   await expect(box).toBeVisible();
@@ -133,7 +133,7 @@ async function sellerDetail(page: Page, key: string) {
 
 // The seller's list, searched for one order's marketplace ref — its row.
 async function sellerRow(page: Page, key: string) {
-  await page.goto(`/orders?q=${encodeURIComponent(refOf(key))}`);
+  await page.goto(`/outbound/orders?q=${encodeURIComponent(refOf(key))}`);
   const row = page.getByTestId(`order-row-${ground.o[key]}`);
   await expect(row).toBeVisible({ timeout: 15_000 });
 
@@ -380,7 +380,7 @@ test.describe("order tags", () => {
 
     // The warehouse's order page, Info tab (where it opens): a confirmed order, tagged by the staff.
     await as(page, STAFF, PASSWORD, ground.warehouse);
-    await page.goto(`/orders/${id}`);
+    await page.goto(`/outbound/orders/${id}`);
     await expect(page.getByTestId("order-detail-tab-info")).toHaveAttribute("aria-selected", "true");
     const detailBox = page.getByTestId("order-detail-tags").getByTestId("order-tags-box");
     await expect(detailBox).toBeVisible();
@@ -390,10 +390,10 @@ test.describe("order tags", () => {
     const first = await tagCalled(page, ground.warehouse, onDetail);
     expect(first.type).toBe(CUSTOM);
 
-    // The order's own page shows it too, and tags from there — /warehouse-orders/<id>/detail, its Tag section (since
+    // The order's own page shows it too, and tags from there — /outbound/warehouse-orders/<id>/detail, its Tag section (since
     // hfrada's pages, #238, the pick page has no Tag box: the-pick-page-drops-the-tag-box-the-tags-decision-put-there;
     // the box is on the order's page, which every order's number opens).
-    await page.goto(`/warehouse-orders/${id}/detail`);
+    await page.goto(`/outbound/warehouse-orders/${id}/detail`);
     const pickBox = page.getByTestId("warehouse-order-tags-panel").getByTestId("order-tags-box");
     await expect(pickBox.getByTestId(`order-tag-${first.id}`)).toHaveText(onDetail);
     await typeTag(page, onPick);
@@ -404,7 +404,7 @@ test.describe("order tags", () => {
 
     // The warehouse's list: the Tag column right after Status. Order Gudang's Tag column is narrow (#231): the FIRST
     // chip — the system's first, then by name: Pecah Belah before Rak Retur — and a +1 whose hover names the other.
-    await page.goto("/warehouse-orders?step=confirm");
+    await page.goto("/outbound/warehouse-orders?step=confirm");
     const whRow = page.getByTestId(`pick-queue-row-${id}`);
     await expect(whRow).toBeVisible({ timeout: 15_000 });
     const head = await headers(page, "pick-queue-table");
@@ -497,7 +497,7 @@ test.describe("order tags", () => {
     const { fa, fb } = ground;
 
     await as(page, OWNER, PASSWORD, ground.seller);
-    await page.goto("/orders");
+    await page.goto("/outbound/orders");
     await expect(page.getByTestId(`order-row-${f3}`)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("orders-tag-filter").getByTestId("order-tag-filter-select")).toBeVisible();
 
@@ -554,7 +554,7 @@ test.describe("order tags", () => {
 
     await as(page, STAFF, PASSWORD, ground.warehouse);
     // Unfiltered, the building holds more than the two (every order of S and O ships from it).
-    await page.goto("/warehouse-orders?step=all");
+    await page.goto("/outbound/warehouse-orders?step=all");
     await expect(page.getByTestId(`pick-queue-row-${ground.o.f3}`)).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => Number(await page.getByTestId("pick-tab-count-all").innerText())).toBeGreaterThan(2);
 
@@ -822,7 +822,7 @@ test.describe("order tags", () => {
     // WHEN — Order Gudang, in Indonesian (set after the sign-in, whose form the helper reads in English), its Dikemas
     // step searched for that order.
     await page.evaluate(() => window.localStorage.setItem("warehouse.lang", "id"));
-    await page.goto(`/warehouse-orders?step=confirm&q=${encodeURIComponent(refOf("gudang"))}`);
+    await page.goto(`/outbound/warehouse-orders?step=confirm&q=${encodeURIComponent(refOf("gudang"))}`);
     const row = page.getByTestId(`pick-queue-row-${id}`);
     await expect(row).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("html")).toHaveAttribute("lang", "id");
@@ -861,7 +861,7 @@ test.describe("order tags", () => {
   // take-off changes the row's chips in place, then the list re-reads — a tag-filtered list drops the row, its popup with it.
   test.describe("Ubah Tag from the order lists' row menu (#233)", () => {
     const onPesanan = /\/orders(\?[^/]*)?$/;
-    const onOrderGudang = /\/warehouse-orders(\?[^/]*)?$/;
+    const onOrderGudang = /\/outbound\/warehouse-orders(\?[^/]*)?$/;
 
     // The menu's items, in order, by test id.
     const menuItems = (menu: Locator) =>
@@ -961,7 +961,7 @@ test.describe("order tags", () => {
       await api(page, `${RPC}/OrderTagAdd`, { teamId: ground.warehouse, orderId: id, tagId: oldId });
 
       // The pending order's row on To Confirm, searched by its ref.
-      await page.goto(`/warehouse-orders?step=toConfirm&q=${encodeURIComponent(refOf("pqtag"))}`);
+      await page.goto(`/outbound/warehouse-orders?step=toConfirm&q=${encodeURIComponent(refOf("pqtag"))}`);
       const row = page.getByTestId(`pick-queue-row-${id}`);
       await expect(row).toBeVisible({ timeout: 15_000 });
       const cell = row.getByTestId(`order-tags-cell-${id}`);
@@ -1003,9 +1003,9 @@ test.describe("order tags", () => {
       await expect(page).toHaveURL(onOrderGudang);
       expect(ids(await tagsOn(page, ground.warehouse, id))).toEqual([made.id]);
 
-      // The order's own page (the row's own click since #238 — /warehouse-orders/<id>/detail, its Tag section; the pick
+      // The order's own page (the row's own click since #238 — /outbound/warehouse-orders/<id>/detail, its Tag section; the pick
       // page has no Tag box any more) shows the new tag, the old one gone.
-      await page.goto(`/warehouse-orders/${id}/detail`);
+      await page.goto(`/outbound/warehouse-orders/${id}/detail`);
       const pickBox = page.getByTestId("warehouse-order-tags-panel").getByTestId("order-tags-box");
       await expect(pickBox.getByTestId(`order-tag-${made.id}`)).toHaveText(newName);
       await expect(pickBox.getByTestId(`order-tag-${oldId}`)).toHaveCount(0);
@@ -1029,7 +1029,7 @@ test.describe("order tags", () => {
 
       // Order Gudang, monitoring the warehouse: the ⋯ opens with the label item, and no Edit Tags.
       await page.evaluate((team) => window.sessionStorage.setItem("warehouse_revamp.team", team), ground.warehouse);
-      await page.goto(`/warehouse-orders?step=toConfirm&q=${encodeURIComponent(refOf("mon"))}`);
+      await page.goto(`/outbound/warehouse-orders?step=toConfirm&q=${encodeURIComponent(refOf("mon"))}`);
       const whRow = page.getByTestId(`pick-queue-row-${id}`);
       await expect(whRow).toBeVisible({ timeout: 15_000 });
       await whRow.getByTestId(`pick-queue-actions-${id}`).click();
@@ -1051,7 +1051,7 @@ test.describe("order tags", () => {
       await api(page, `${RPC}/OrderTagAdd`, { teamId: ground.seller, orderId: id, tagId });
 
       // The list filtered by that tag: the one order.
-      await page.goto(`/orders?tag=${tagId}`);
+      await page.goto(`/outbound/orders?tag=${tagId}`);
       const row = page.getByTestId(`order-row-${id}`);
       await expect(row).toBeVisible({ timeout: 15_000 });
       await expect(page.locator('[data-testid^="order-row-"]')).toHaveCount(1);
@@ -1077,7 +1077,7 @@ test.describe("order tags", () => {
       expect((await api(page, `${RPC}/OrderDetail`, { teamId: ground.seller, orderId: id })).order.status).toBe("ORDER_STATUS_CANCEL");
 
       // Pesanan › Cancelled, the order's row.
-      await page.goto(`/orders?status=cancel&q=${encodeURIComponent(refOf("ended"))}`);
+      await page.goto(`/outbound/orders?status=cancel&q=${encodeURIComponent(refOf("ended"))}`);
       await expect(page.getByTestId("orders-tab-cancel")).toHaveAttribute("aria-selected", "true");
       const row = page.getByTestId(`order-row-${id}`);
       await expect(row).toBeVisible({ timeout: 15_000 });

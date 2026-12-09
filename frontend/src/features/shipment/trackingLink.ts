@@ -53,3 +53,12 @@ export function trackingLinkProblem(url: string): TrackingLinkProblem | null {
 
   return null;
 }
+
+/**
+ * The code Biteship knows a courier by (`jne`, `gojek`) — checked as the channel form saves it, by the server's own rule
+ * (an-orders-tracking-is-read-through-biteship): lower-case letters, digits and `_`, up to 50. `""` is fine — the field
+ * is OPTIONAL, and empty means Biteship cannot track this courier (its orders keep the link only).
+ */
+export function biteshipCodeIsValid(code: string): boolean {
+  return /^[a-z0-9_]{0,50}$/.test(code.trim());
+}

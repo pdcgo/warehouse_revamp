@@ -1,19 +1,19 @@
 # order-drafts — frontend speed audit
 
-Written by `go run ./tools/san audit frontend --baseline` ([frontend-speed-is-measured-by-a-dev-tool](../../docs/development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)). Rows: #126. Page `frontend/src/pages/order-drafts`, route `/order-drafts`, opened as **seller**.
+Written by `go run ./tools/san audit frontend --baseline` ([frontend-speed-is-measured-by-a-dev-tool](../../docs/development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)). Rows: #126. Page `frontend/src/pages/order-drafts`, route `/outbound/order-drafts`, opened as **seller**.
 
-**Verdict:** 3 screen requests on a warm load (+3 shell); no waiting chain; no duplicate; usable in 474 ms.
+**Verdict:** 5 screen requests on a warm load (+3 shell); 2-deep waiting chains (OrderDraftList → ShipmentChannelList · OrderDraftList → UserByIDs); no duplicate; usable in 528 ms.
 
-**Measured:** 2026-11-21 · `frontend/src` tree `3dee851ef19c` + 214 uncommitted file(s) · production build `4dbf4bc09b6aaf23` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 1 warm load(s) · NOISY — counts only, a full e2e run was live beside it; times recorded, not judged.
+**Measured:** 2026-12-08 · `frontend/src` tree `324e9cdee491` + 58 uncommitted file(s) · production build `b8fd0292a3af767b` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 5 warm load(s) · quiet machine.
 
 | measure | value |
 | --- | --- |
-| requests per load (warm) | 6 — shell 3 · screen 3 |
-| requests, cold load | 6 |
+| requests per load (warm) | 8 — shell 3 · screen 5 |
+| requests, cold load | 8 |
 | same RPC asked twice | 0 |
-| CORS pre-checks (OPTIONS) | 0 warm · 5 cold |
-| waiting chain (measured) | depth 1 (1 over 2 dependency passes) — OrderDraftList · ShopList |
-| time until usable | 474 ms median (474–474, 1 warm) — noisy · cold 1016 ms |
+| CORS pre-checks (OPTIONS) | 0 warm · 8 cold |
+| waiting chain (measured) | depth 2 (2 over 2 dependency passes) — OrderDraftList → ShipmentChannelList · OrderDraftList → UserByIDs |
+| time until usable | 528 ms median (510–574, 5 warm) · cold 1049 ms |
 | counts agree across warm loads | yes |
 | requests after one save | — no save measured |
 
@@ -27,7 +27,9 @@ The reference warm load, every Connect call: how many times, its wave in the wai
 | `LiabilityService/LiabilityPositionList` | 1 | shell |  |
 | `UserService/TeamAccessList` | 1 | shell |  |
 | `OrderDraftService/OrderDraftList` | 2 | 1 |  |
+| `ShipmentChannelService/ShipmentChannelList` | 1 | 2 |  |
 | `ShopService/ShopList` | 1 | 1 |  |
+| `UserService/UserByIDs` | 1 | 2 |  |
 
 ## Findings
 
@@ -40,3 +42,4 @@ A discussion document (audits/README.md): acting on one is a separate, explicitl
 | Date | requests | dup | chain | usable ms | after save | commits/key | change |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-21 | 3 | 0 | 1 | 474 (noisy) | — | — | first baseline (P4) |
+| 2026-12-08 | 5 | 0 | 2 | 528 | — | — | requests 3→5; chain 1→2 |

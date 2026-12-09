@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Checkbox, Field, Fieldset, Flex, Icon, Input, Skeleton, Spinner, Stack, Text, Textarea } from "@chakra-ui/react";
 import { Plus, Save } from "lucide-react";
@@ -40,9 +40,9 @@ export const showToWord = (type: TeamType) => teamTypeLabel(type).toLowerCase();
 // off; an untouched icon sends neither). The server's refusals are said inside: a name another app has (the name field
 // turns red), an icon refused.
 //
-// Test ids: app-form (-close), -refusal (`data-reason`), -name, -name-count, -icon-field, -icon (the picker's own),
-// -description, -description-count, -show-to(-field), -show-<type>, -usage-field, -usage (the editor's own),
-// -usage-loading, -loading, -load-failed, -ready, -save.
+// Test ids: app-form (-close, -body: the part that scrolls, -footer), -refusal (`data-reason`), -name, -name-count,
+// -icon-field, -icon (the picker's own), -description, -description-count, -show-to(-field), -show-<type>, -usage-field,
+// -usage (the editor's own), -usage-loading, -loading, -load-failed, -ready, -save.
 export function AppFormDialog({
   app,
   teamId,
@@ -67,6 +67,15 @@ export function AppFormDialog({
   const [usage, setUsage] = useState("");
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ reason: AppsRefusal; text: string } | null>(null);
+
+  // A REFUSAL UNDER THE FOLD (the-app-dialog-scrolls-inside-its-box, ⚠ my spec): the form scrolls inside its box, so a
+  // save pressed with the guide in view would put the refusal — and the name field under it — above what is shown. It
+  // scrolls into view inside the box. (The save stays off until the form is complete, so the server's refusal is the
+  // only error a Simpan can raise.)
+  const refusalRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (refusal) refusalRef.current?.scrollIntoView({ block: "nearest" });
+  }, [refusal]);
 
   // Ubah's read of the whole app — the one that carries the guide.
   const full = useAppGet({ teamId, appId: app?.id, editing: true });
@@ -144,7 +153,7 @@ export function AppFormDialog({
     >
       <Stack gap="card">
         {refusal && (
-          <Text color="fg.error" fontSize="sm" data-testid="app-form-refusal" data-reason={refusal.reason}>
+          <Text ref={refusalRef} color="fg.error" fontSize="sm" data-testid="app-form-refusal" data-reason={refusal.reason}>
             {refusal.text}
           </Text>
         )}

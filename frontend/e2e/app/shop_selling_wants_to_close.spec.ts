@@ -80,7 +80,7 @@ async function useTeam(page: Page) {
 
 // The order form's shop picker, opened: which of this team's two shops it offers.
 async function orderFormOffers(page: Page) {
-  await page.goto("/orders/new");
+  await page.goto("/outbound/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
   await openShops(page);
   await expect(page.getByTestId(`shop-select-option-${shopOpen}`)).toBeVisible();
@@ -252,7 +252,7 @@ test("Closed, the Orders filter still offers it after the open shop, badged — 
   await login(page);
   await useTeam(page);
 
-  await page.goto("/orders");
+  await page.goto("/outbound/orders");
   await expect(page.getByTestId(`order-row-${orderOnOpen}`)).toBeVisible();
   await expect(page.getByTestId(`order-row-${orderOnClosing}`)).toBeVisible();
 

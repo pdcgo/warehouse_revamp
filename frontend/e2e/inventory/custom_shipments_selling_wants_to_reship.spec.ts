@@ -129,7 +129,7 @@ async function availableAtW(page: Page): Promise<string> {
 
 // The reship form, opened as Sari: kind *Kirim balik ke supplier*, the restock picked, its broken line drawn.
 async function openReshipForm(page: Page) {
-  await page.goto("/inventories/custom-shipments/new");
+  await page.goto("/outbound/custom-shipments/new");
   await expect(page.getByTestId("custom-shipment-form")).toBeVisible();
   await page.getByTestId("custom-shipment-form-kind-reship").click();
   await expect(page.getByTestId("custom-shipment-form-reship")).toBeVisible();
@@ -151,14 +151,14 @@ async function pickCourier(page: Page) {
 async function submit(page: Page): Promise<string> {
   await expect(page.getByTestId("custom-shipment-form-ready")).toBeVisible();
   await page.getByTestId("custom-shipment-form-submit").click();
-  await expect(page).toHaveURL(/\/inventories\/custom-shipments\/\d+$/);
+  await expect(page).toHaveURL(/\/outbound\/custom-shipments\/\d+$/);
   await expect(page.getByTestId("custom-shipment-detail-page")).toBeVisible();
 
-  return /\/inventories\/custom-shipments\/(\d+)$/.exec(page.url())![1]!;
+  return /\/outbound\/custom-shipments\/(\d+)$/.exec(page.url())![1]!;
 }
 
 async function openDetail(page: Page, id: string) {
-  await page.goto(`/inventories/custom-shipments/${id}`);
+  await page.goto(`/outbound/custom-shipments/${id}`);
   await expect(page.getByTestId("custom-shipment-detail-page")).toBeVisible();
 }
 
@@ -366,7 +366,7 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
     await expect(page.getByTestId(`custom-shipment-broken-${ground.product}`)).toHaveText(BROKEN_NOTE);
 
     // …and so on the selling list.
-    await page.goto("/inventories/custom-shipments");
+    await page.goto("/outbound/custom-shipments");
     const row = page.getByTestId(`custom-shipment-row-${ground.firstReship}`);
     await expect(row.getByTestId("custom-shipment-kind-reship")).toBeVisible();
     await expect(row.getByTestId("custom-shipment-status-requested")).toBeVisible();
@@ -496,7 +496,7 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
 
     // Wawan's queue: the parcel, no amount on its row.
     await as(page, WAWAN, PASSWORD, ground.warehouse);
-    await page.goto("/inventories/custom-shipments");
+    await page.goto("/outbound/custom-shipments");
     await expect(page.getByTestId("custom-shipments-warehouse")).toBeVisible();
     const row = page.getByTestId(`custom-shipment-row-${id}`);
     await expect(row.getByTestId("custom-shipment-status-requested")).toBeVisible();
@@ -504,7 +504,7 @@ test.describe("custom shipments — reships and the Kami bayar money", () => {
 
     // Its pick page: the broken units come from the restock, no rack to walk to; no amount anywhere; the cost edit is
     // a row that says only that it changed.
-    await page.goto(`/inventories/custom-shipments/${id}`);
+    await page.goto(`/outbound/custom-shipments/${id}`);
     const pick = page.getByTestId("custom-shipment-pick-page");
     await expect(pick).toBeVisible();
     await expect(page.getByTestId("custom-shipment-lines-broken-hint")).toContainText(`#${ground.restock}`);

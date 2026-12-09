@@ -41,6 +41,20 @@ const auditDepDelayMS = 1000
 // one run of two, at one more pass's cost — about a second per screen request.
 const auditDepPasses = 2
 
+// auditDepSlackMS is how far before an answer a request may start and still be read as fired by it: a start is the
+// browser's wall time and an end its monotonic one, a fraction of a millisecond apart. A measured link whose request
+// started earlier than that in the reference load cannot be a wait — nothing waits on an answer that has not come —
+// and is dropped (waitedPossible). The driver reads its held loads by event order instead (deps.mjs): a held
+// request's own timing counts the hold twice.
+const auditDepSlackMS = 2.0
+
+// auditDepRetries is how many times the driver re-runs one held load that was SLOW as a whole — a request moved by
+// half the hold although it started before the held answer came (a busy machine: a full run's Go or Storybook step
+// beside the audit). A load still slow after them keeps only its possible links; a screen re-runs at most as many held
+// loads as it has requests (run.mjs: dep_retries). Backlog #323: run 20261208-201214 read order create 4·3 deep from
+// 25 such links — its chain is 2.
+const auditDepRetries = 2
+
 // ── what the driver records ───────────────────────────────────────────────────────────────────────
 
 type auditRawRequest struct {
@@ -64,9 +78,13 @@ type auditRawPreflight struct {
 }
 
 type auditRawLoad struct {
-	Kind       string              `json:"kind"`           // cold | warm
-	Deps       bool                `json:"deps,omitempty"` // its requests carry After (the dependency pass ran)
-	DepPasses  int                 `json:"dep_passes,omitempty"`
+	Kind      string `json:"kind"`           // cold | warm
+	Deps      bool   `json:"deps,omitempty"` // its requests carry After (the dependency pass ran)
+	DepPasses int    `json:"dep_passes,omitempty"`
+	// DepReruns is how many held loads the driver re-ran because they were slow as a whole (auditDepRetries);
+	// DepDropped the links it dropped from a held load still slow after its re-runs.
+	DepReruns  int                 `json:"dep_reruns,omitempty"`
+	DepDropped int                 `json:"dep_dropped,omitempty"`
 	UsableMS   *float64            `json:"usable_ms"`
 	Never      bool                `json:"never"`
 	NotReady   string              `json:"not_ready,omitempty"`
@@ -168,10 +186,12 @@ type auditMeasure struct {
 	Preflights     int               `json:"preflights"`
 	ChainDepth     int               `json:"chain_depth"`
 	Chain          []string          `json:"chain"`
-	Chains         [][]string        `json:"chains,omitempty"`       // every chain as deep, the critical one first
-	ChainMethod    string            `json:"chain_method"`           // "measured" (the dependency pass) or "timing"
-	ChainDepths    []int             `json:"chain_depths,omitempty"` // the depth each dependency pass read
-	Waves          map[string][]int  `json:"waves,omitempty"`        // method → its chain depths in the reference load
+	Chains         [][]string        `json:"chains,omitempty"`        // every chain as deep, the critical one first
+	ChainMethod    string            `json:"chain_method"`            // "measured" (the dependency pass) or "timing"
+	ChainDepths    []int             `json:"chain_depths,omitempty"`  // the depth each dependency pass read
+	SlowReruns     int               `json:"slow_reruns,omitempty"`   // held loads the driver re-ran: slow as a whole
+	LinksDropped   int               `json:"links_dropped,omitempty"` // measured links no request can have waited on
+	Waves          map[string][]int  `json:"waves,omitempty"`         // method → its chain depths in the reference load
 	ShellByMethod  map[string]int    `json:"shell_by_method,omitempty"`
 	UsableMS       auditSpread       `json:"usable_ms"`
 	ColdUsableMS   float64           `json:"cold_usable_ms"`
@@ -349,7 +369,8 @@ func wavesOf(reqs []auditRawRequest, depth []int, keep func(int) bool) map[strin
 // (the screen's). It needs no timing window, so a long render between an answer and the call it fires (a 45-line
 // shelf) does not break a chain, and two branches running side by side are never joined by coincidence. Of the
 // chains that deep, the one returned is the CRITICAL one — its last call answers last, which moves with the CPU; every
-// chain that deep comes back too, once each and sorted, so a baseline written twice reads the same.
+// chain that deep comes back too, once each and sorted, so a baseline written twice reads the same. A link that is
+// impossible in the reference load (waitedPossible) is never followed: it was measured in a slow held load.
 func chainFromDeps(reqs []auditRawRequest, keep func(int) bool) (int, []string, map[string][]int, [][]string) {
 	depth := make([]int, len(reqs))
 	parent := make([]int, len(reqs))
@@ -371,7 +392,7 @@ func chainFromDeps(reqs []auditRawRequest, keep func(int) bool) (int, []string, 
 		parent[i] = -1
 
 		for _, j := range reqs[i].After {
-			if j < 0 || j >= len(reqs) || j == i || !keep(j) {
+			if j < 0 || j >= len(reqs) || j == i || !keep(j) || !waitedPossible(reqs, i, j) {
 				continue
 			}
 
@@ -433,6 +454,61 @@ func chainFromDeps(reqs []auditRawRequest, keep func(int) bool) (int, []string, 
 	sort.Slice(all, func(a, b int) bool { return strings.Join(all[a], " ") < strings.Join(all[b], " ") })
 
 	return depth[deepest], chain, wavesOf(reqs, depth, keep), all
+}
+
+// waitedPossible says whether request i can have waited on j's answer: it started after that answer arrived in the
+// reference load (auditDepSlackMS either side). A measured link that fails it came from a held load that was slow as a
+// whole — a busy machine moves every request, the ones fired before the held answer too — not from a call waiting.
+func waitedPossible(reqs []auditRawRequest, i, j int) bool {
+	return reqs[i].Start+auditDepSlackMS >= reqs[j].End
+}
+
+// impossibleLinks counts, over every dependency pass, the measured links among the screen's requests (keep) that no
+// request can have waited on (waitedPossible) — the links chainFromDeps drops.
+func impossibleLinks(ref auditRawLoad, keep func(int) bool) int {
+	n := 0
+
+	for i, r := range ref.Requests {
+		lists := r.AfterPasses
+		if len(lists) == 0 {
+			lists = [][]int{r.After}
+		}
+
+		for _, after := range lists {
+			for _, j := range after {
+				if j < 0 || j >= len(ref.Requests) || j == i || !keep(i) || !keep(j) {
+					continue
+				}
+
+				if !waitedPossible(ref.Requests, i, j) {
+					n++
+				}
+			}
+		}
+	}
+
+	return n
+}
+
+// slowNote says, after a chain, what the dependency pass set aside: held loads it re-ran because they were slow as a
+// whole, and links no request can have waited on (dropped) — "" when there were none. A reading with such a note was
+// taken on a busy machine: its chain stands, but read the screen's other runs before acting on a change.
+func slowNote(m auditMeasure) string {
+	var parts []string
+
+	if m.SlowReruns > 0 {
+		parts = append(parts, fmt.Sprintf("%d held load(s) re-run", m.SlowReruns))
+	}
+
+	if m.LinksDropped > 0 {
+		parts = append(parts, fmt.Sprintf("%d impossible link(s) dropped", m.LinksDropped))
+	}
+
+	if len(parts) == 0 {
+		return ""
+	}
+
+	return " · slow loads: " + strings.Join(parts, ", ")
 }
 
 // chainsText is every chain as deep, "A → B → C · D → E → F" (the one chain when only it is known).
@@ -648,6 +724,8 @@ func measureScreen(raw auditRawScreen, def auditScreenDef, shell []auditShellRea
 		keep := func(i int) bool { return !isShell(ref.Requests[i], shell) }
 		m.ChainDepth, m.Chain, m.Waves, m.Chains = chainFromDeps(ref.Requests, keep)
 		m.ChainDepths = passDepths(ref, keep)
+		m.SlowReruns = ref.DepReruns
+		m.LinksDropped = ref.DepDropped + impossibleLinks(ref, keep)
 	} else {
 		// No dependency pass: the timing rule over the screen's requests, the chain most warm loads read (a tie takes
 		// the deeper).
@@ -1135,7 +1213,8 @@ func screenMarkdown(m auditMeasure, def auditScreenDef, facts auditRunFacts) str
 		passes = " (" + depthsText(m.ChainDepths) + " over " + fmt.Sprint(len(m.ChainDepths)) + " dependency passes)"
 	}
 
-	w("| waiting chain (%s) | depth %d%s%s |\n", m.ChainMethod, m.ChainDepth, passes, listOrEmpty([]string{chainsText(m)}))
+	w("| waiting chain (%s) | depth %d%s%s%s |\n", m.ChainMethod, m.ChainDepth, passes, listOrEmpty([]string{chainsText(m)}),
+		slowNote(m))
 
 	usable := "never within 15 s"
 	if m.UsableMS.N > 0 {
@@ -1343,6 +1422,8 @@ func auditSummaryLine(m auditMeasure) string {
 	if m.ChainDepth > 1 {
 		chain += " (" + chainsText(m) + ")"
 	}
+
+	chain += slowNote(m)
 
 	agree := ""
 	if !m.CountsAgree {

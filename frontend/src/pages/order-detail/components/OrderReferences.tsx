@@ -3,6 +3,8 @@ import { Box, Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { courierCodeOf, useShippingCatalogue } from "../../../features/shipping/catalogue";
 import { TrackingLink, useTrackingHref } from "../../../features/shipment/CourierTrackingLink";
+import { TrackingChip } from "../../../features/shipment/ShipmentTracking";
+import type { TrackingRead } from "../../../features/shipment/tracking";
 
 import { CopyText } from "../../../components/chrome/CopyText";
 
@@ -24,16 +26,23 @@ import { CopyText } from "../../../components/chrome/CopyText";
 // THE COURIER'S TRACKING PAGE (the-tracking-link-prototype-is-accepted): beside the copyable resi, a ↗ *Lacak di situs
 // kurir* opening the courier's own page on this parcel in a new tab — when the courier has a link (read from the same
 // shared catalogue that names the courier here; features/shipment/CourierTrackingLink.tsx). No link: the resi alone.
+//
+// THE PARCEL'S LATEST STATUS (the-biteship-tracking-design-is-accepted): a chip `<status> · <time>` after the ↗, in the
+// same wrapping row — read through Biteship by the page and handed here. On a narrow column it wraps under the resi,
+// its time kept (the owner's A); with no answer to show (no key, not trackable, not found) there is no chip.
 export function OrderReferences({
   channelId = 0n,
   receiptCode,
   orderRefId,
+  tracking,
 }: {
   /** The order's `shipment_channel_id` — printed as its courier code, read from the shared catalogue. 0 = none. */
   channelId?: bigint;
   receiptCode?: string;
   /** `order_external_ref_id`. "" on a phone order. */
   orderRefId: string;
+  /** The order's tracking, read once by the page — its chip follows the ↗. */
+  tracking?: TrackingRead;
 }) {
   const { t } = useTranslation();
   const { couriers, loading } = useShippingCatalogue();
@@ -53,6 +62,7 @@ export function OrderReferences({
               )}
               <CopyText value={receiptCode} mono fontSize="md" />
               {trackingHref && <TrackingLink href={trackingHref} hint testId="order-reference-track" />}
+              {tracking && <TrackingChip read={tracking} />}
             </Flex>
           ) : undefined}
         </Reference>

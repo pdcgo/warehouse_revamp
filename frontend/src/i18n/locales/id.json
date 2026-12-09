@@ -746,6 +746,7 @@
         "skuTaken": "kode produk yang belum dipakai",
         "name": "nama",
         "category": "kategori",
+        "categoryGone": "kategori yang masih ada",
         "markup": "markup cross yang benar",
         "minimum": "stok minimum"
       },
@@ -762,6 +763,7 @@
       "descriptionPlaceholder": "Contoh: kopi arabika bubuk kemasan 250 g, sangrai medium, tahan 12 bulan",
       "categoryPlaceholder": "Pilih kategori",
       "categoryHelp": "Setiap produk dikelompokkan di bawah kategori akhir.",
+      "categoryGone": "Kategori ini sudah dihapus — pilih kategori lain",
       "crossMarkupHelp": "Tambahan yang dibayar tim lain di atas harga modal Anda saat menjual produk ini di pesanan mereka. Kosongkan jika tidak ada.",
       "crossMarkupInvalid": "Masukkan persen antara 0 dan 1000.",
       "units": "pcs",
@@ -1419,6 +1421,7 @@
       "title": "Pengiriman",
       "deadline": "Batas kirim",
       "noTracking": "Belum ada jejak pengiriman. Kebanyakan pesanan memang tidak punya — belum ada yang membaca balik dari kurir.",
+      "noResi": "Belum ada resi — jejak pengiriman terbaca setelah resi diisi.",
       "outbound": "Pengiriman order",
       "trail": "Jejak pengiriman"
     },
@@ -3274,6 +3277,8 @@
       "moveHelp": "Pilih induk barunya, atau kosongkan untuk menjadikannya kategori teratas. Sub-kategorinya ikut pindah.",
       "movedToast": "\"{{name}}\" dipindahkan",
       "deleteBlocked": "Hapus sub-kategorinya dulu",
+      "deleteBlockedProducts_one": "Masih ada {{count}} produk di kategori ini",
+      "deleteBlockedProducts_other": "Masih ada {{count}} produk di kategori ini",
       "namePlaceholder": "Contoh: Audio",
       "newSubTitle": "Sub-kategori Baru",
       "childrenColumn": "Sub-kategori",
@@ -4324,7 +4329,38 @@
     "trackingUrlNotHttps": "Link harus diawali https://",
     "trackingUrlNoResi": "Link harus memuat {resi}, di tempat nomor resi",
     "trackingUrlNotAUrl": "Ini bukan alamat web",
+    "biteshipCode": "Kode pelacakan",
+    "biteshipCodeField": "Kode pelacakan (Biteship)",
+    "biteshipCodeHelp": "Kosong = pesanan kurir ini tidak dilacak di aplikasi",
+    "biteshipCodeInvalid": "Hanya huruf kecil, angka dan _",
+    "biteshipCodePlaceholder": "mis. jne",
     "rowMenuTitle": "Kurir {{name}}"
+  },
+  "shipmentTracking": {
+    "status": {
+      "confirmed": "Dikonfirmasi",
+      "allocated": "Kurir ditugaskan",
+      "pickingUp": "Kurir menuju penjemputan",
+      "picked": "Diterima di gerai",
+      "inTransit": "Dalam perjalanan",
+      "droppingOff": "Dibawa kurir",
+      "returnInTransit": "Dalam perjalanan kembali",
+      "onHold": "Ditahan",
+      "delivered": "Terkirim",
+      "rejected": "Ditolak",
+      "courierNotFound": "Kurir tidak tersedia",
+      "returned": "Dikembalikan",
+      "cancelled": "Dibatalkan",
+      "disposed": "Dimusnahkan"
+    },
+    "read": "Dibaca {{time}} dari Biteship",
+    "stale": "Gagal membaca data terbaru — menampilkan data {{time}}",
+    "notTrackable": "Kurir ini tidak dilacak di aplikasi",
+    "notTrackableOpen": "buka",
+    "notTrackableLink": "di situs kurir",
+    "notFound": "Resi belum terbaca di kurir — biasanya muncul beberapa jam setelah paket diserahkan",
+    "failed": "Gagal membaca data dari kurir — coba buka lagi nanti",
+    "loading": "Membaca jejak pengiriman"
   },
   "warehouseOrders": {
     "col": {
@@ -4718,7 +4754,9 @@
       "bni": "BNI",
       "jago": "Jago",
       "shopeepay": "ShopeePay",
-      "unknown": "Lainnya"
+      "unknown": "Lainnya",
+      "otherBank": "Bank lain",
+      "otherWallet": "Dompet lain"
     },
     "type": {
       "wallet": "Dompet digital",
@@ -4762,6 +4800,8 @@
       "openingOn": "Per tanggal",
       "fixedHelp": "tetap: nomor lain berarti akun lain",
       "namePlaceholder": "mis. BCA Operasional",
+      "namePlaceholderOtherBank": "mis. Mandiri Operasional",
+      "namePlaceholderOtherWallet": "mis. GoPay Operasional",
       "numberPlaceholder": "mis. 1234567890",
       "holderPlaceholder": "mis. PT Melati Sejahtera",
       "descriptionPlaceholder": "mis. Menampung penarikan toko dan membayar restock"
@@ -4807,7 +4847,9 @@
       "fillHelp": "Akun ini menjadi akun tersebut — barisnya tetap, tiap penarikan di harinya sendiri.",
       "into": "Pindahkan uangnya ke",
       "moveHelp": "{{amount}} pindah ke akun itu, {{shops}} menarik ke sana mulai sekarang, dan akun ini diarsipkan.",
-      "namePlaceholder": "mis. BCA TikTok"
+      "namePlaceholder": "mis. BCA TikTok",
+      "namePlaceholderOtherBank": "mis. Mandiri TikTok",
+      "namePlaceholderOtherWallet": "mis. GoPay TikTok"
     },
     "actions": {
       "label": "Aksi akun",
@@ -4866,8 +4908,13 @@
       "by": "Oleh",
       "recorded": "Dicatat",
       "recordedOn": "dicatat {{date}}",
-      "byHand": "manual · {{name}}",
-      "automatic": "otomatis — dari tempat kejadiannya",
+      "manual": "Manual",
+      "automatic": "Otomatis",
+      "fromWhereItHappened": "dari tempat kejadiannya",
+      "source": {
+        "extension": "Ekstensi Chrome",
+        "importer": "Impor file"
+      },
       "allTypes": "Semua jenis",
       "searchType": "Cari jenis",
       "noType": "Tidak ada jenis yang cocok.",

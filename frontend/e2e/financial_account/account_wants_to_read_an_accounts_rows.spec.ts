@@ -260,5 +260,30 @@ test.describe(`selling:owner wants to read an account's rows (${C43})`, () => {
         await expect(cells.nth(4), `row ${i + 1}'s balance after`).toHaveText(balance);
       }
     });
+
+    await test.step("regression: each row says how it came, in bold — the imported withdrawal Automatic · File import, the expense Automatic — from where it happened, the opening By hand (#316)", async () => {
+      // a-statement-row-says-how-it-came-where-from-and-who (docs/business/financial_account/context_decision.md): the
+      // withdrawal's event carries settlement's source (IMPORTER here), the account keeps it and names it; a row with no
+      // source goes by its type (the expense: Biaya's listener); the opening is typed by a person. The bold word is
+      // account-log-how-<id> (data-how), the source's name account-log-source-<id>.
+      const way = (i: number) => logRows(page).nth(i).locator('[data-testid^="account-log-way-"]');
+      const how = (i: number) => logRows(page).nth(i).locator('[data-testid^="account-log-how-"]');
+      const source = (i: number) => logRows(page).nth(i).locator('[data-testid^="account-log-source-"]');
+
+      await expect(how(0)).toHaveAttribute("data-how", "automatic");
+      await expect(how(0)).toHaveText("Automatic");
+      await expect(how(0)).toHaveCSS("font-weight", "700");
+      await expect(source(0)).toHaveText("File import");
+      await expect(way(0)).toContainText("Automatic · File import");
+
+      await expect(how(1)).toHaveAttribute("data-how", "automatic");
+      await expect(source(1)).toHaveCount(0);
+      await expect(way(1)).toHaveText("Automatic — from where it happened");
+
+      await expect(how(2)).toHaveAttribute("data-how", "manual");
+      await expect(how(2)).toHaveText("By hand");
+      await expect(source(2)).toHaveCount(0);
+      await expect(way(2)).toContainText(/By hand · \S/);
+    });
   });
 });

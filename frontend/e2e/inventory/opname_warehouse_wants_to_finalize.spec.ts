@@ -415,13 +415,13 @@ async function build(g: Given, r: Role): Promise<Ground> {
 // the page read (OpnameFinalizePreview).
 async function openFinalize(page: Page, b: Ground): Promise<Record<string, any>> {
   await signInAs(page, b.user, PASSWORD, b.warehouse);
-  await page.goto(`/inventories/opname/sessions/${b.session}`);
+  await page.goto(`/adjustment/opname/sessions/${b.session}`);
   await expect(page.getByTestId("opname-detail-page")).toBeVisible();
   const finalize = page.getByTestId("opname-detail-finalize");
   await expect(finalize).toBeEnabled();
   const preview = page.waitForResponse((res) => res.url().includes("OpnameService/OpnameFinalizePreview"));
   await finalize.click();
-  await expect(page).toHaveURL(new RegExp(`/inventories/opname/sessions/${b.session}/finalize$`));
+  await expect(page).toHaveURL(new RegExp(`/adjustment/opname/sessions/${b.session}/finalize$`));
   const json = (await (await preview).json()) as Record<string, any>;
   await expect(page.getByTestId("opname-finalize-page")).toBeVisible();
   await expect(page.getByTestId("opname-finalize-summary")).toBeVisible();
@@ -451,7 +451,7 @@ async function confirm(page: Page, b: Ground, dialog: Locator): Promise<Finalize
   const res = await answer;
   const json = (await res.json().catch(() => ({}))) as Finalized;
   expect(res.ok(), JSON.stringify(json)).toBe(true);
-  await expect(page).toHaveURL(new RegExp(`/inventories/opname/sessions/${b.session}$`));
+  await expect(page).toHaveURL(new RegExp(`/adjustment/opname/sessions/${b.session}$`));
   await expect(page.getByTestId("opname-detail-page")).toBeVisible();
 
   return json;
@@ -588,7 +588,7 @@ test.describe(`${GIVEN} (${CASE[19]})`, () => {
         const s = await sessionOf(b);
         expect(s.status).toBe("OPNAME_SESSION_STATUS_FINISH");
         expect(String(s.finalizedById)).toBe(b.userId);
-        await page.goto(`/inventories/opname/sessions/${b.session}/finalize`);
+        await page.goto(`/adjustment/opname/sessions/${b.session}/finalize`);
         await expect(page.getByTestId("opname-finalize-finished")).toHaveText(
           "This count is finalized — its problem, found and move transactions are posted.",
         );
@@ -890,7 +890,7 @@ test.describe(`${GIVEN} (${CASE[24]})`, () => {
 
       await test.step("then: finalize not offered, says how many rows are left", async () => {
         await signInAs(page, b.user, PASSWORD, b.warehouse);
-        await page.goto(`/inventories/opname/sessions/${b.session}`);
+        await page.goto(`/adjustment/opname/sessions/${b.session}`);
         await expect(page.getByTestId("opname-detail-page")).toBeVisible();
         await expect(page.getByTestId("opname-summary-counted")).toContainText("1 / 2");
         await expect(page.getByTestId("opname-detail-finalize")).toBeDisabled();
@@ -898,7 +898,7 @@ test.describe(`${GIVEN} (${CASE[24]})`, () => {
 
         // the finalize page by its address
         const preview = page.waitForResponse((res) => res.url().includes("OpnameService/OpnameFinalizePreview"));
-        await page.goto(`/inventories/opname/sessions/${b.session}/finalize`);
+        await page.goto(`/adjustment/opname/sessions/${b.session}/finalize`);
         expect(((await (await preview).json()) as Record<string, any>).block).toBe("OPNAME_FINALIZE_BLOCK_ROWS_NOT_COUNTED");
         await expect(page.getByTestId("opname-finalize-block-2")).toHaveText("1 rows are not counted yet.");
         await expect(page.getByTestId("opname-finalize-submit")).toBeDisabled();
@@ -959,12 +959,12 @@ test.describe(`${GIVEN} (${CASE[35]})`, () => {
           b.session,
           b.userId,
         ]);
-        await page.goto("/inventories/found-stock?status=all");
+        await page.goto("/adjustment/found-stock?status=all");
         const row = page.getByTestId(`found-request-${b.found}`);
         await expect(row.getByTestId("found-request-status-4")).toHaveText("Settled by count");
         await expect(page.getByTestId(`found-request-settled-link-${b.found}`)).toHaveText(`Settled by count #${b.session}`);
         const listed = page.waitForResponse((res) => res.url().includes("FoundRequestService/FoundRequestList"));
-        await page.goto("/inventories/found-stock");
+        await page.goto("/adjustment/found-stock");
         await listed;
         await expect(page.getByTestId("found-requests-page")).toBeVisible();
         await expect(page.getByTestId(`found-request-${b.found}`)).toHaveCount(0);

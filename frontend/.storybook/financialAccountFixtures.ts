@@ -15,6 +15,7 @@ import {
   FinancialAccountStatus,
   FinancialAccountType,
 } from "../src/gen/warehouse/financial_account/v1/financial_account_pb";
+import { SourceType } from "../src/gen/warehouse/settlement/v1/settlement_pb";
 
 export interface AccountFixture {
   id: bigint;
@@ -44,6 +45,9 @@ export interface LogFixture {
   ago: number;
   groupId?: bigint;
   counterAccountId?: bigint;
+  /** How a withdrawal's settlement row came — typed on Entri Toko, an uploaded file, the extension's sync; absent is
+   *  none, a row from before the source was kept (a-statement-row-says-how-it-came-where-from-and-who). */
+  settlementSource?: SourceType;
 }
 
 const ACTIVE = FinancialAccountStatus.ACTIVE;
@@ -153,7 +157,8 @@ export const financialAccountLogs: LogFixture[] = [
   { id: 1408n, accountId: 1308n, changeType: T.OPENING_BALANCE, change: 750_000, description: "Opening balance", actorId: ANI, ago: 20 },
 
   // BCA Operasional's month
-  { id: 1409n, accountId: 1301n, changeType: T.WITHDRAWAL, change: 3_500_000, description: "Withdrawal from shop #21", actorId: LISTENER, ago: 35 },
+  // Imported from Melati Official's statement file by Ani (a-statement-row-says-how-it-came-where-from-and-who).
+  { id: 1409n, accountId: 1301n, changeType: T.WITHDRAWAL, change: 3_500_000, description: "Withdrawal from shop #21", actorId: ANI, ago: 35, settlementSource: SourceType.IMPORTER },
   { id: 1410n, accountId: 1301n, changeType: T.RESTOCK, change: -2_750_000, description: "Restock R-1021 — PT Sumber Makmur", actorId: LISTENER, ago: 32 },
   { id: 1411n, accountId: 1306n, changeType: T.RESTOCK, change: -150_000, description: "Courier's ask — restock R-1021", actorId: LISTENER, ago: 32 },
   { id: 1412n, accountId: 1301n, changeType: T.TRANSFER, change: -3_000_000, description: "To BCA Gaji — September payroll", actorId: ANI, ago: 27, groupId: 1n, counterAccountId: 1302n },
@@ -169,7 +174,8 @@ export const financialAccountLogs: LogFixture[] = [
   { id: 1422n, accountId: 1301n, changeType: T.TRANSFER, change: -500_000, description: "To ShopeePay Melati — top-up", actorId: ANI, ago: 6, groupId: 3n, counterAccountId: 1303n },
   { id: 1423n, accountId: 1303n, changeType: T.TRANSFER, change: 500_000, description: "From BCA Operasional — top-up", actorId: ANI, ago: 6, groupId: 3n, counterAccountId: 1301n },
   { id: 1424n, accountId: 1304n, changeType: T.WITHDRAWAL, change: 2_500_000, description: "Withdrawal from shop #25", actorId: LISTENER, ago: 4 },
-  { id: 1425n, accountId: 1301n, changeType: T.WITHDRAWAL, change: 2_000_000, description: "Withdrawal from shop #21", actorId: LISTENER, ago: 3 },
+  // Synced from Seller Centre's wallet by Ani through the Chrome extension.
+  { id: 1425n, accountId: 1301n, changeType: T.WITHDRAWAL, change: 2_000_000, description: "Withdrawal from shop #21", actorId: ANI, ago: 3, settlementSource: SourceType.EXTENSION },
   { id: 1426n, accountId: 1303n, changeType: T.RESTOCK, change: -400_000, description: "Restock R-1044 — PT Sumber Makmur", actorId: LISTENER, ago: 2 },
   { id: 1427n, accountId: 1301n, changeType: T.CAPITAL, change: 1_000_000, description: "Capital in — the owner's top-up", actorId: ANI, ago: 2 },
   { id: 1428n, accountId: 1301n, changeType: T.ADJUSTMENT, change: -6_500, description: "Reconcile — the app showed Rp 11.443.500 · bank fee", actorId: ANI, ago: 1 },

@@ -213,7 +213,7 @@ sequenceDiagram
     else no link yet
         L->>DB: create an unknown account and link it — unique shop_id
     end
-    L->>DB: post — the sign turned, on the day the money moved
+    L->>DB: post — the sign turned, on the day the money moved, with the settlement row's person and its source
     L-->>B: 200 acks · any error NACKs and Pub/Sub redelivers
 ```
 
@@ -223,6 +223,13 @@ sequenceDiagram
 | a new shop's first withdrawals at once | one creates the unknown account; the others hit the unique `shop_id`, roll back with their claim, and are redelivered into it |
 | a move-in commits while a withdrawal waits on the old account | the re-check under the lock sees the new link and fails; the redelivery posts into the real account |
 | an archived account the shop still names | posts — refusing would dead-letter money that moved |
+
+The row keeps how the settlement row came — `source_type` in settlement's own words in `settlement_source` (`manual`
+typed on Entri Toko, `importer` an uploaded file, `extension` the Chrome extension's sync), read off the enum's name so
+a later app needs no change here — and `FinancialAccountLogList` returns it as `settlement_source`: the statement's
+*Manual* / *Otomatis · Ekstensi Chrome* / *Otomatis · Impor file*
+([a-statement-row-says-how-it-came-where-from-and-who](../../business/financial_account/context_decision.md#a-statement-row-says-how-it-came-where-from-and-who)).
+An event with no source, and every other row, keep it empty.
 
 The description names the shop by id (`Withdrawal from shop #21`) — a listener hears an event, not a person,
 so it has no caller to ask the shop's service with. The screens put the shop's name in.

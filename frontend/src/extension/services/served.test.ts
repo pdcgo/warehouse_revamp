@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { AppService } from "../../gen/warehouse/app/v1/app_pb";
 import { ShopeeOrderService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
 import { ShopeeSettlementService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_settlement_pb";
+import { TiktokOrderService } from "../../gen/san_warehouse_extension/tiktok/v1/tiktok_order_pb";
+import { TiktokSettlementService } from "../../gen/san_warehouse_extension/tiktok/v1/tiktok_settlement_pb";
 import type { BackgroundTabs } from "../platform";
 import { clientGlobalName, clientTable } from "../serviceClients/protocol";
 import { servedRoutes } from "./routes";
@@ -23,10 +25,12 @@ const noTabs: BackgroundTabs = {
 };
 
 describe("the served services", () => {
-  it("are ShopeeOrderService and ShopeeSettlementService today", () => {
+  it("are Shopee's two services, then TikTok Shop's two (the skeleton, #312) today", () => {
     expect(SERVED_SERVICES.map((s) => s.typeName)).toEqual([
       "san_warehouse_extension.shopee.v1.ShopeeOrderService",
       "san_warehouse_extension.shopee.v1.ShopeeSettlementService",
+      "san_warehouse_extension.tiktok.v1.TiktokOrderService",
+      "san_warehouse_extension.tiktok.v1.TiktokSettlementService",
     ]);
   });
 
@@ -35,7 +39,12 @@ describe("the served services", () => {
     const client = table.get("shopeeOrderServiceClient");
 
     expect(clientGlobalName(ShopeeOrderService)).toBe("shopeeOrderServiceClient");
-    expect([...table.keys()]).toEqual(["shopeeOrderServiceClient", "shopeeSettlementServiceClient"]);
+    expect([...table.keys()]).toEqual([
+      "shopeeOrderServiceClient",
+      "shopeeSettlementServiceClient",
+      "tiktokOrderServiceClient",
+      "tiktokSettlementServiceClient",
+    ]);
     expect(client?.service).toBe(ShopeeOrderService);
     expect([...(client?.methods.keys() ?? [])]).toEqual(["OrderInfo", "ExtractOrderList", "ShopUsername"]);
     expect(client?.methods.get("OrderInfo")?.method.localName).toBe("orderInfo");
@@ -56,6 +65,24 @@ describe("the served services", () => {
     expect([...(settlement?.methods.keys() ?? [])]).toEqual(["ExtractSettlementList"]);
     expect(settlement?.methods.get("ExtractSettlementList")?.method.localName).toBe("extractSettlementList");
     // Its request has no url: called bare, it sends {} — this month of the wallet, both ways.
+    expect(settlement?.methods.get("ExtractSettlementList")?.defaultsToPageUrl).toBe(false);
+  });
+
+  it("give TikTok Shop's services (#312) their own globals by themselves — tiktokOrderServiceClient, tiktokSettlementServiceClient", () => {
+    const table = clientTable(SERVED_SERVICES);
+    const order = table.get("tiktokOrderServiceClient");
+    const settlement = table.get("tiktokSettlementServiceClient");
+
+    expect(clientGlobalName(TiktokOrderService)).toBe("tiktokOrderServiceClient");
+    expect(clientGlobalName(TiktokSettlementService)).toBe("tiktokSettlementServiceClient");
+    expect(order?.service).toBe(TiktokOrderService);
+    expect([...(order?.methods.keys() ?? [])]).toEqual(["ShopIdentity", "OrderInfo", "ExtractOrderList"]);
+    // The requests take what Shopee's take: an address for the order and the list, nothing for the shop.
+    expect(order?.methods.get("ShopIdentity")?.defaultsToPageUrl).toBe(false);
+    expect(order?.methods.get("OrderInfo")?.defaultsToPageUrl).toBe(true);
+    expect(order?.methods.get("ExtractOrderList")?.defaultsToPageUrl).toBe(true);
+    expect(settlement?.service).toBe(TiktokSettlementService);
+    expect([...(settlement?.methods.keys() ?? [])]).toEqual(["ExtractSettlementList"]);
     expect(settlement?.methods.get("ExtractSettlementList")?.defaultsToPageUrl).toBe(false);
   });
 

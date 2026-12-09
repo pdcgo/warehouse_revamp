@@ -3,13 +3,12 @@ import { Flex, Icon, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { courierCodeOf, useShippingCatalogue } from "../../../features/shipping/catalogue";
 import { TrackingLink, useTrackingHref } from "../../../features/shipment/CourierTrackingLink";
+import { TrackingTrail, trackingDrawsTrail } from "../../../features/shipment/ShipmentTracking";
+import type { TrackingRead } from "../../../features/shipment/tracking";
 import { Truck } from "lucide-react";
 
-import { formatUnixDateTime } from "../../../lib/datetime";
 import { CopyText } from "../../../components/chrome/CopyText";
-import type { TrailEvent } from "../shipmentMock";
 import { Fact, SectionEmpty } from "../../../components/chrome/DetailSection";
-import { Rail } from "../../../features/orders/Rail";
 
 // THE ORDER'S LEG OF THE PARCEL'S JOURNEY — out to the buyer: a courier, a tracking number, the ship-by
 // deadline, and the trail the courier reported.
@@ -17,30 +16,36 @@ import { Rail } from "../../../features/orders/Rail";
 // ⚠ THERE IS NO RETURN LEG (the-return-leg-waits-for-tracking): no return shipment record exists, and the
 // return resi is asked again when tracking is designed.
 //
-// ⚠ A LEG WITH NO TRAIL SAYS SO. Most parcels carry no trail here — nothing reads the courier back yet
-// — and a missing trail must read as "not recorded", not as "this screen does not show trails".
+// THE TRAIL IS THE COURIER'S, READ THROUGH BITESHIP (an-orders-tracking-is-read-through-biteship, the look:
+// the-biteship-tracking-design-is-accepted): the page reads the order's tracking once and hands it here — the rail
+// newest first and its *Dibaca … dari Biteship* line, or the one line that stands in its place (not trackable, not
+// found yet, failed). The status chip is NOT repeated here: the rail's top row already is the latest status.
+//
+// ⚠ A LEG WITH NO TRAIL SAYS SO. With no Biteship key on the server (or a read this seat may not make) the leg reads
+// exactly as it did before tracking — *no tracking trail recorded*, its ⚠ mark beside the label.
 //
 // THE COURIER'S TRACKING PAGE (the-tracking-link-prototype-is-accepted): the resi gets a ↗ *Lacak di situs kurir* beside
-// its copy action — the way to follow the parcel while no trail is read back — when the courier has a link (the shared
-// catalogue, as the courier code above). No link: the copyable resi alone.
+// its copy action when the courier has a link (the shared catalogue, as the courier code above). No link: the copyable
+// resi alone.
 export function ShipmentLeg({
   title,
   channelId = 0n,
   receiptCode,
   extra,
-  trail,
+  tracking,
   trailMark,
   testId,
 }: {
   title: string;
-  /** ⚠ beside the trail's label — nothing reads the courier back. */
+  /** ⚠ beside the trail's label — only while the server reads no tracking (no Biteship key). */
   trailMark?: ReactNode;
   /** The order's `shipment_channel_id` — printed as its courier code, read from the shared catalogue. 0 = none. */
   channelId?: bigint;
   receiptCode?: string;
   /** A third fact — the order leg's ship-by deadline. */
   extra?: { label: string; value?: ReactNode; mark?: ReactNode };
-  trail: TrailEvent[];
+  /** The order's tracking, read once by the page (`useShipmentTracking`). */
+  tracking: TrackingRead;
   testId: string;
 }) {
   const { t } = useTranslation();
@@ -90,18 +95,13 @@ export function ShipmentLeg({
         {trailMark}
       </Flex>
 
-      {trail.length === 0 ? (
-        <SectionEmpty>{t("orderDetail.shipping.noTracking")}</SectionEmpty>
+      {trackingDrawsTrail(tracking) ? (
+        <TrackingTrail read={tracking} trackingHref={trackingHref} testId={`${testId}-trail`} />
       ) : (
-        // NEWEST FIRST — the question is "where is it now", and the answer is the top line.
-        <Rail
-          testId={`${testId}-trail`}
-          items={[...trail].reverse().map((event) => ({
-            key: event.at.toString(),
-            title: event.text,
-            meta: `${formatUnixDateTime(event.at)} · ${event.place}`,
-          }))}
-        />
+        <SectionEmpty>
+          {/* No resi: nothing to read yet — said as that, not as a courier that reads nothing back. */}
+          {receiptCode?.trim() ? t("orderDetail.shipping.noTracking") : t("orderDetail.shipping.noResi")}
+        </SectionEmpty>
       )}
     </Stack>
   );

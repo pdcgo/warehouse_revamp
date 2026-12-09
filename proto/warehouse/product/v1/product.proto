@@ -209,7 +209,8 @@ message ProductCreateRequest {
   }];
   string description = 4 [(buf.validate.field).string = {max_len: 1000}];
 
-  // Category is required — every new product is filed under one taxonomy node.
+  // Category is required — every new product is filed under one taxonomy node. A category that is deleted (or never
+  // existed) is refused — FailedPrecondition with a ProductCategoryDeleted detail (a-category-holding-products-is-not-deleted).
   uint64 category_id = 5 [(buf.validate.field).uint64.gt = 0];
 
   // Up to 5 catalogue images; the first is the cover. Optional (a product may have none yet).
@@ -737,7 +738,9 @@ message ProductUpdateRequest {
   }];
   optional string description = 5 [(buf.validate.field).string = {max_len: 1000}];
 
-  // Category stays required: when present it must be a real node. Absent = leave alone.
+  // Category stays required: when present it must be a real node. Absent = leave alone. MOVING the product to a category
+  // that is deleted (or never existed) is refused — FailedPrecondition with a ProductCategoryDeleted detail; sending the
+  // category it already has is not a move, so a form that always sends it still saves.
   optional uint64 category_id = 6 [(buf.validate.field).uint64.gt = 0];
 
   // The gallery. A nil wrapper leaves images untouched; a present wrapper REPLACES the set with
@@ -761,6 +764,14 @@ message ProductUpdateRequest {
 
 message ProductUpdateResponse {
   Product product = 1;
+}
+
+// ProductCategoryDeleted rides the FailedPrecondition of a ProductCreate — or a ProductUpdate that moves the product — whose
+// category is deleted, or never existed (a-category-holding-products-is-not-deleted): a form opened before the category
+// was deleted, or saved while the delete ran. The form says it under its category field (*Kategori ini sudah dihapus —
+// pilih kategori lain*).
+message ProductCategoryDeleted {
+  uint64 category_id = 1;
 }
 
 message ProductDetailRequest {

@@ -1,9 +1,12 @@
 package financial_account_v1
 
 import (
+	"strings"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	financial_accountv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1"
+	settlementv1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/settlement/v1"
 	m "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_service_models"
 )
 
@@ -18,12 +21,14 @@ var typeText = map[financial_accountv1.FinancialAccountType]string{
 }
 
 var providerText = map[financial_accountv1.FinancialAccountProvider]string{
-	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_CASH:      m.ProviderCash,
-	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_BCA:       m.ProviderBCA,
-	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_BNI:       m.ProviderBNI,
-	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_JAGO:      m.ProviderJago,
-	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY: m.ProviderShopeePay,
-	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN:   m.ProviderUnknown,
+	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_CASH:         m.ProviderCash,
+	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_BCA:          m.ProviderBCA,
+	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_BNI:          m.ProviderBNI,
+	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_JAGO:         m.ProviderJago,
+	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY:    m.ProviderShopeePay,
+	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN:      m.ProviderUnknown,
+	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK:   m.ProviderOtherBank,
+	financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET: m.ProviderOtherWallet,
 }
 
 var statusText = map[financial_accountv1.FinancialAccountStatus]string{
@@ -122,5 +127,33 @@ func logToProto(l m.FinancialAccountLog) *financial_accountv1.FinancialAccountLo
 		IsOverride: l.IsOverride,
 		// The expense it was posted from — *dari Biaya #N*.
 		ExpenseId: l.ExpenseID,
+		// How a withdrawal came — *Manual* / *Otomatis · Ekstensi Chrome* / *Otomatis · Impor file*.
+		SettlementSource: settlementSourceEnum(l.SettlementSource),
 	}
+}
+
+// settlementSourceText is how a settlement row's source is kept on the account row — settlement's own words, read off
+// the enum's name (SOURCE_TYPE_EXTENSION → "extension"), so a source settlement adds later (a third-party app) is kept
+// and returned with no change here (a-statement-row-says-how-it-came-where-from-and-who). UNSPECIFIED, and a number
+// this build does not know, keep nothing: the row then reads as one with no source.
+func settlementSourceText(source settlementv1.SourceType) string {
+	if source == settlementv1.SourceType_SOURCE_TYPE_UNSPECIFIED {
+		return ""
+	}
+
+	name, ok := settlementv1.SourceType_name[int32(source)]
+	if !ok {
+		return ""
+	}
+
+	return strings.ToLower(strings.TrimPrefix(name, "SOURCE_TYPE_"))
+}
+
+// settlementSourceEnum reads settlementSourceText back; an empty word, and one the enum no longer has, are UNSPECIFIED.
+func settlementSourceEnum(text string) settlementv1.SourceType {
+	if text == "" {
+		return settlementv1.SourceType_SOURCE_TYPE_UNSPECIFIED
+	}
+
+	return settlementv1.SourceType(settlementv1.SourceType_value["SOURCE_TYPE_"+strings.ToUpper(text)])
 }

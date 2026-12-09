@@ -9,13 +9,13 @@ import { pickTeam } from "../shared/pickers";
 // acceptance then names the Retur list (docs/acceptances/inventory/return.md), so there is no `then:` step here.
 //
 // Business rules (docs/business/inventory/return_decision.md):
-// - the-retur-menu-is-the-warehouses-return-list — /inventories/returns lists the returns of the orders this warehouse
+// - the-retur-menu-is-the-warehouses-return-list — /inbound/returns lists the returns of the orders this warehouse
 //   ships and of the selling teams whose return warehouse it is, from the real data; a waiting row opens the accept page.
 // - the-retur-list-prototype-is-accepted (*As drawn*) — tabs Awaiting acceptance / Accepted / All, counted over the
 //   filters; a row = resi + unit count, newest first, no money; a lost return leaves the list; search, Asked date,
 //   seller, marketplace and courier with the tab kept in the URL; Accept only on a return addressed HERE and only for a
-//   writer, opening /warehouse-orders/:id/accept-return with the list's address; *Returns to <warehouse>* and no Accept
-//   otherwise; an accepted row, and every row for a monitor, opens /warehouse-orders/:id; one block per return on a
+//   writer, opening /outbound/warehouse-orders/:id/accept-return with the list's address; *Returns to <warehouse>* and no Accept
+//   otherwise; an accepted row, and every row for a monitor, opens /outbound/warehouse-orders/:id; one block per return on a
 //   phone; the old /inventories/returns/:returnId lands on the list.
 // - only-the-return-warehouse-accepts-a-return (docs/business/order/context_decision.md); the-admin-team-monitors-read-only.
 //
@@ -98,7 +98,7 @@ async function asTeam(page: Page, teamId: string) {
 
 /** The Retur list, narrowed to this file's orders (and `extra` query parameters), its page landed. */
 async function openList(page: Page, extra = "") {
-  await page.goto(`/inventories/returns?q=${TOKEN}${extra}`);
+  await page.goto(`/inbound/returns?q=${TOKEN}${extra}`);
   await expect(page.getByTestId("return-list-page")).toBeVisible();
   await expect(page.getByTestId("return-list-loading")).toHaveCount(0, { timeout: 15_000 });
 }
@@ -249,7 +249,7 @@ test("R's owner: both returns addressed here wait under Awaiting acceptance — 
 }) => {
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
   await asTeam(page, state.r);
-  await page.goto("/inventories/returns");
+  await page.goto("/inbound/returns");
   await expect(page.getByTestId("return-list-page")).toBeVisible();
 
   // The search narrows by the orders' ref and lands in the URL.
@@ -303,14 +303,14 @@ test("R's owner: Accept opens the accept page with the list's address; accepted,
   page,
 }) => {
   // Parked as an app bug from the #238 merge until #252 (pages/returns/index.tsx now links the order's own page
-  // /warehouse-orders/:id/detail — /warehouse-orders/:id is the pick page).
+  // /outbound/warehouse-orders/:id/detail — /outbound/warehouse-orders/:id is the pick page).
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
   await asTeam(page, state.r);
   await openList(page);
   await expect(row(page, state.a)).toBeVisible();
 
   await page.getByTestId(`return-list-accept-${state.a}`).click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.a}/accept-return$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.a}/accept-return$`));
 
   // A whole parcel: both units sound, onto R's rack.
   await expect(page.getByTestId(`return-accept-ordered-${state.aItem}`)).toHaveText("Ordered 2");
@@ -322,7 +322,7 @@ test("R's owner: Accept opens the accept page with the list's address; accepted,
   await page.getByTestId("confirm-action").click();
 
   // The accept comes back to the list it was opened from — the same narrowed address.
-  await expect(page).toHaveURL(new RegExp(`/inventories/returns\\?q=${TOKEN}$`));
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns\\?q=${TOKEN}$`));
   await expect(page.getByTestId("return-list-tab-waiting")).toHaveAttribute("aria-selected", "true");
 
   // The counts move: one waiting (B), one accepted (A).
@@ -338,9 +338,9 @@ test("R's owner: Accept opens the accept page with the list's address; accepted,
   await expect(page.getByTestId(`return-list-accept-${state.a}`)).toHaveCount(0);
 
   // An accepted row opens the order's page (the-retur-list-prototype-is-accepted, A) — since hfrada's #238 the
-  // warehouse's order page is /warehouse-orders/:id/detail (/warehouse-orders/:id is the pick page).
+  // warehouse's order page is /outbound/warehouse-orders/:id/detail (/outbound/warehouse-orders/:id is the pick page).
   await row(page, state.a).click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.a}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.a}/detail$`));
   await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 });
 
@@ -362,11 +362,11 @@ test("S's crew: the return it shipped back to R reads Returns to R with no Accep
   // The row opens the accept page, which says where the parcel goes and offers no Accept
   // (only-the-return-warehouse-accepts-a-return); its Back returns to the same list.
   await row(page, state.b).click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.b}/accept-return$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.b}/accept-return$`));
   await expect(page.getByTestId("return-accept-refused-title")).toHaveText(`This return goes to ${R_NAME}`);
   await expect(page.getByTestId("return-accept-submit")).toHaveCount(0);
   await page.getByTestId("return-accept-back").click();
-  await expect(page).toHaveURL(new RegExp(`/inventories/returns\\?q=${TOKEN}$`));
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns\\?q=${TOKEN}$`));
   await expect(row(page, state.b)).toBeVisible();
 });
 
@@ -395,14 +395,14 @@ test("Monitor: the admin team reads R's returns with no Accept and no Receive a 
 
   // Every row opens the order's page for a monitor — the accept page is a write.
   await row(page, state.b).click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.b}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.b}/detail$`));
   await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 });
 
 test("A selling team has no Retur list: the page says it is a warehouse's", async ({ page }) => {
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
   await asTeam(page, state.seller);
-  await page.goto("/inventories/returns");
+  await page.goto("/inbound/returns");
 
   await expect(page.getByTestId("returns-not-warehouse")).toBeVisible();
   await expect(page.getByTestId("return-list-page")).toHaveCount(0);
@@ -413,7 +413,7 @@ test("The tab, the search and the seller survive a reload; a marketplace of none
 }) => {
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
   await asTeam(page, state.r);
-  await page.goto("/inventories/returns");
+  await page.goto("/inbound/returns");
   await expect(page.getByTestId("return-list-page")).toBeVisible();
 
   await page.getByTestId("return-list-search").fill(TOKEN);
@@ -450,7 +450,7 @@ test("The tab, the search and the seller survive a reload; a marketplace of none
 
   // The old sample page's detail address lands on the list (its page is gone).
   await page.goto("/inventories/returns/RTN-0142");
-  await expect(page).toHaveURL(/\/inventories\/returns$/);
+  await expect(page).toHaveURL(/\/inbound\/returns$/);
   await expect(page.getByTestId("return-list-page")).toBeVisible();
 });
 
@@ -482,7 +482,7 @@ test("Phone: one block per return — Accept on the waiting one, the accepted on
 
   await expect(page.getByTestId("return-list-receive")).toBeVisible();
 
-  // The accepted block opens the order's page — /warehouse-orders/:id/detail since #252 (/warehouse-orders/:id is the pick page).
+  // The accepted block opens the order's page — /outbound/warehouse-orders/:id/detail since #252 (/outbound/warehouse-orders/:id is the pick page).
   await blockA.getByTestId(`return-list-order-${state.a}`).click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.a}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.a}/detail$`));
 });

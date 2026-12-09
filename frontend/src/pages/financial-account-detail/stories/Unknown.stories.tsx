@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { expectedBalance } from "../../../../.storybook/financialAccountFixtures";
+import { FinancialAccountProvider } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { ACCOUNT_DETAIL_META, AtUnknown, BCA_GAJI, BCA_OPS, UNKNOWN, firstRow, loaded, rp } from "./kit";
 
 // ACCOUNT DETAIL — an unknown account — what it says, and Set Account: fill in or move in. The page's stories are grouped by the part of the screen they are about
@@ -62,6 +63,35 @@ export const FillInTheUnknownAccount: Story = {
     await waitFor(() => expect(canvas.getByTestId("account-name-heading")).toHaveTextContent("BCA TikTok"));
     await expect(canvas.queryByTestId("account-unknown-explained")).toBeNull();
     // The two withdrawals are still its rows, each on its own day.
+    await expect(within(canvas.getByTestId("account-log-table")).getAllByRole("row")).toHaveLength(1 + 2);
+  },
+};
+
+// bank-and-wallet-offer-other: Set Account's fill-in offers the same lists, each ending with its other provider — a
+// Mandiri account becomes a *Bank lain* one, the name's example saying which bank, its rows kept.
+export const FillInAsABankOutsideTheList: Story = {
+  name: "Fill in as other bank",
+  render: () => <AtUnknown />,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, expectedBalance["1304"]!);
+
+    await openSetAccount(canvas);
+    const provider = await screen.findByTestId("identify-provider");
+    await waitFor(() => expect(provider).toBeVisible());
+    await userEvent.click(provider);
+    const other = await screen.findByTestId(`identify-provider-option-${FinancialAccountProvider.OTHER_BANK}`);
+    await waitFor(() => expect(other).toBeVisible());
+    const banks = screen.getAllByTestId(/^identify-provider-option-/).map((o) => o.textContent?.trim());
+    await expect(banks).toEqual(["BCA", "BNI", "Jago", "Other bank"]);
+    await userEvent.click(other);
+
+    await expect(screen.getByTestId("identify-name")).toHaveAttribute("placeholder", "e.g. Mandiri TikTok");
+    await userEvent.type(screen.getByTestId("identify-number"), "1370000098", { delay: 20 });
+    await userEvent.type(screen.getByTestId("identify-name"), "Mandiri TikTok", { delay: 20 });
+    await userEvent.click(screen.getByTestId("identify-save"));
+
+    await waitFor(() => expect(canvas.getByTestId("account-name-heading")).toHaveTextContent("Mandiri TikTok"));
+    await expect(canvas.queryByTestId("account-unknown-explained")).toBeNull();
     await expect(within(canvas.getByTestId("account-log-table")).getAllByRole("row")).toHaveLength(1 + 2);
   },
 };

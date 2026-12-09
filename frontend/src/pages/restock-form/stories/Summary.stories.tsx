@@ -231,10 +231,19 @@ export const TheSummaryFoldsItsProducts: Story = {
 
     // Unfolding, the list cannot scroll until the box has finished growing — no scrollbar flashes through the
     // animation (owner: *"collapse muncul scrollbar dan mengganggu"*, the-summary-folds-without-a-scrollbar).
+    // The reading is taken where it cannot lose the race (#326): a MutationObserver on the list reads its overflow in the
+    // microtasks right after the toggle's render changes it — before the animation can end, which is a later task. Read
+    // once after a find, a loaded machine reached the list after the animation had ended, and it said `auto`.
+    const list = canvas.getByTestId("restock-summary-lines");
+    // The fold's own hold is over first, so the unfold's toggle is what hides the overflow again.
+    await waitFor(() => expect(getComputedStyle(list).overflowY).toBe("auto"), { timeout: 5000 });
+    const asItUnfolds: string[] = [];
+    const watch = new MutationObserver(() => asItUnfolds.push(getComputedStyle(list).overflowY));
+    watch.observe(list, { attributes: true });
     await userEvent.click(toggle);
-    const list = await canvas.findByTestId("restock-summary-lines");
-    await expect(getComputedStyle(list).overflowY).toBe("hidden");
-    await waitFor(() => expect(getComputedStyle(list).overflowY).toBe("auto"));
+    await waitFor(() => expect(asItUnfolds[0]).toBe("hidden"), { timeout: 5000 });
+    await waitFor(() => expect(getComputedStyle(list).overflowY).toBe("auto"), { timeout: 5000 });
+    watch.disconnect();
     await expect(list).toBeVisible();
   },
 };

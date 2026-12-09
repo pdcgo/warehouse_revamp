@@ -184,7 +184,7 @@ test("Count: the warehouse plans a count of every rack, and the shelves are lock
   // The retired one-rack page's address lands on the counts, and the menu opens them.
   await page.goto("/inventories/opname");
   await expect(page.getByTestId("opname-sessions-page")).toBeVisible();
-  await expect(page).toHaveURL(/\/inventories\/opname\/sessions$/);
+  await expect(page).toHaveURL(/\/adjustment\/opname\/sessions$/);
 
   await page.getByTestId("opname-new-session").click();
   await page.getByTestId("opname-plan-all").click();
@@ -224,7 +224,7 @@ test("Count: staff count blind, give every difference its reason, and mark each 
 
   const count = async (rack: string, product: string, n: number, opts: { broken?: number; lost?: string; over?: string } = {}) => {
     const row = rowOf(product, rack);
-    await page.goto(`/inventories/opname/sessions/${state.session}/count?rack=${rack}`);
+    await page.goto(`/adjustment/opname/sessions/${state.session}/count?rack=${rack}`);
     await expect(page.getByTestId(`opname-count-row-${row}`)).toBeVisible();
 
     // BLIND: the book figure is not on the screen before the count.
@@ -265,7 +265,7 @@ test("Count: a second person finalizes — the problem and the move post, the ra
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.warehouse);
 
-  await page.goto(`/inventories/opname/sessions/${state.session}/finalize`);
+  await page.goto(`/adjustment/opname/sessions/${state.session}/finalize`);
   await expect(page.getByTestId("opname-finalize-summary")).toBeVisible();
 
   await expect(page.getByTestId("opname-finalize-owed")).toContainText("Rp 30.000");
@@ -319,7 +319,7 @@ test("Count: the warehouse Admin plans a one-product count, picking from what th
   await login(page, ADMIN, STAFF_PASSWORD);
   await useTeam(page, state.warehouse);
 
-  await page.goto("/inventories/opname/sessions");
+  await page.goto("/adjustment/opname/sessions");
   await expect(page.getByTestId("opname-sessions-page")).toBeVisible();
   await page.getByTestId("opname-new-session").click();
   const dialog = page.getByTestId("opname-new-session-dialog");

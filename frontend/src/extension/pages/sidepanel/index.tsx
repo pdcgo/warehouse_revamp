@@ -11,6 +11,8 @@ import { useTeam } from "../../../features/team/TeamContext";
 import { useShipmentChannelOptions } from "../../../features/shipment/queries";
 import { LanguageSwitch } from "../../../layouts/PreferenceSwitches";
 import { LoginPage } from "../../../pages/login";
+import { marketplaceOfUrl } from "../../marketplace";
+import type { Marketplace } from "../../marketplace";
 import { EXTENSION_SOURCE } from "../../platform";
 import { matchChannel } from "../../shopee/courier";
 import { lineTitle } from "../../shopee/draftPush";
@@ -24,6 +26,7 @@ import { SendCard } from "./components/SendCard";
 import { SettingsView } from "./components/SettingsView";
 import { SettlementList } from "./components/SettlementList";
 import { ShopTitle } from "./components/ShopTitle";
+import { TiktokPreparing } from "./components/TiktokPreparing";
 import { useOrderInfo, usePanelPage, useRereadOrderList } from "./queries";
 import { DetectedShopProvider } from "./shopMemory";
 import { useShopUsername } from "./shopUsername";
@@ -49,25 +52,44 @@ import type { PanelShop } from "./shopUsername";
 // UNDER THE HEADER, TWO TABS (the-panel-has-two-tabs-pesanan-and-penyelesaian): Pesanan holds every state above, as it
 // was; Penyelesaian lists Seller Centre's income — Pending and Sudah Dilepas (penyelesaian-lists-shopees-income,
 // components/SettlementList.tsx), read only once its tab is picked. Settings covers the tabs too.
-export function SidePanel({ page, shop }: { page: PanelPage; shop?: PanelShop }) {
+//
+// THE MARKETPLACE PICKS THE VIEW (the-panel-also-reads-tiktok-shop — its 🔄 *The skeleton first*): `marketplace` is the
+// active tab's (marketplace.ts `marketplaceOfUrl`). A Shopee tab — and any other page — is the panel above, exactly as
+// before; a TikTok Shop tab titles the header *TikTok Shop* and shows, on both tabs, that TikTok Shop support is being
+// prepared (components/TiktokPreparing.tsx), signed in or not — nothing is read there. Penyelesaian's Shopee list, once
+// opened, stays mounted and still under it, so a return to a Shopee tab finds it as it was left.
+export function SidePanel({ page, shop, marketplace }: { page: PanelPage; shop?: PanelShop; marketplace?: Marketplace }) {
   const { identity } = useAuth();
   const [settings, setSettings] = useState(false);
   // THE PICKED TAB — Pesanan each time the panel opens (a new page, so a new state), and kept while it stays open. Held
   // HERE, above everything the page decides: the active Shopee tab changing (`page`) never resets it, nor does signing
   // in (the team provider then wraps the panel, which mounts it again).
   const [tab, setTab] = useState<PanelTab>("order");
+  const tiktok = marketplace === "tiktok";
 
   const panel = (
-    <Stack gap="0" minH="100dvh" data-testid="swx-panel">
-      <PanelHeader settings={settings} shop={shop} onOpen={() => setSettings(true)} onBack={() => setSettings(false)} />
+    <Stack gap="0" minH="100dvh" data-testid="swx-panel" data-marketplace={tiktok ? "tiktok" : "shopee"}>
+      <PanelHeader
+        settings={settings}
+        shop={shop}
+        marketplace={marketplace}
+        onOpen={() => setSettings(true)}
+        onBack={() => setSettings(false)}
+      />
       {settings && (
         <Box p="card" flex="1">
           <SettingsView onSignedOut={() => setSettings(false)} />
         </Box>
       )}
       <Flex direction="column" flex="1" display={settings ? "none" : "flex"} data-testid="swx-panel-main">
-        <PanelTabs tab={tab} onTab={setTab}>
-          <PanelMain page={page} />
+        <PanelTabs tab={tab} onTab={setTab} tiktok={tiktok}>
+          {tiktok ? (
+            <Box p="card" flex="1">
+              <TiktokPreparing testId="swx-panel-tiktok" />
+            </Box>
+          ) : (
+            <PanelMain page={page} />
+          )}
         </PanelTabs>
       </Flex>
     </Stack>
@@ -91,12 +113,24 @@ type PanelTab = "order" | "settlement";
  * itself out as it did under the header — and still fills the column, so the signed-out login keeps the panel to the
  * window's height.
  */
-function PanelTabs({ tab, onTab, children }: { tab: PanelTab; onTab: (tab: PanelTab) => void; children: ReactNode }) {
+function PanelTabs({
+  tab,
+  onTab,
+  tiktok,
+  children,
+}: {
+  tab: PanelTab;
+  onTab: (tab: PanelTab) => void;
+  tiktok: boolean;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   // Penyelesaian's list mounts the first time its tab is picked — it reads only then, never on the panel's open — and
-  // stays mounted after, as Pesanan does (its segment and period kept); it reads again each time it is picked.
-  const [settlementOpened, setSettlementOpened] = useState(tab === "settlement");
-  if (tab === "settlement" && !settlementOpened) {
+  // stays mounted after, as Pesanan does (its segment and period kept); it reads again each time it is picked. Never on
+  // a TikTok Shop tab: there Penyelesaian says TikTok Shop is being prepared, and Shopee's list (when already opened)
+  // stays mounted, hidden and still, until a Shopee tab is back.
+  const [settlementOpened, setSettlementOpened] = useState(tab === "settlement" && !tiktok);
+  if (tab === "settlement" && !settlementOpened && !tiktok) {
     setSettlementOpened(true);
   }
 
@@ -126,8 +160,14 @@ function PanelTabs({ tab, onTab, children }: { tab: PanelTab; onTab: (tab: Panel
       </Tabs.Content>
 
       <Tabs.Content value="settlement" p="card" animationStyle="swap" data-testid="swx-panel-settlement">
-        {/* Seller Centre's income — it reads only while this tab is the one picked, never on the panel's open. */}
-        {settlementOpened && <SettlementList active={tab === "settlement"} />}
+        {tiktok && <TiktokPreparing testId="swx-settlement-tiktok" />}
+        {/* Seller Centre's income — it reads only while this tab is the one picked, never on the panel's open, and never
+            while a TikTok Shop tab is active (`display: contents` draws no box of its own: the list lays out as before). */}
+        {settlementOpened && (
+          <Box display={tiktok ? "none" : "contents"} data-testid="swx-settlement-shopee">
+            <SettlementList active={tab === "settlement" && !tiktok} />
+          </Box>
+        )}
       </Tabs.Content>
     </Tabs.Root>
   );
@@ -144,7 +184,7 @@ export function SidePanelForTab({ url }: { url: string | undefined }) {
   const page = usePanelPage(url);
   const shop = useShopUsername(url);
 
-  return <SidePanel page={page} shop={shop} />;
+  return <SidePanel page={page} shop={shop} marketplace={marketplaceOfUrl(url)} />;
 }
 
 function PanelMain({ page }: { page: PanelPage }) {
@@ -181,11 +221,13 @@ function PanelMain({ page }: { page: PanelPage }) {
 function PanelHeader({
   settings,
   shop,
+  marketplace,
   onOpen,
   onBack,
 }: {
   settings: boolean;
   shop: PanelShop | undefined;
+  marketplace: Marketplace | undefined;
   onOpen: () => void;
   onBack: () => void;
 }) {
@@ -218,7 +260,7 @@ function PanelHeader({
           </Text>
         </HStack>
       ) : (
-        <ShopTitle shop={shop} />
+        <ShopTitle shop={shop} marketplace={marketplace} />
       )}
       <HStack gap="2" flexShrink={0}>
         <LanguageSwitch size="md" />

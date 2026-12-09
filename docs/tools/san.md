@@ -85,7 +85,7 @@ Outside a checkout it says so, rather than quietly looking in the wrong place.
 | [`migrate`](#migrate) | Run goose migrations for one service, or `up-all` for every service |
 | [`seed`](#seed) | Development fixtures — `root`, `dev`, `categories` |
 | [`db`](#db) | Create, reset and drop the **test** database (`warehouse_test`) |
-| [`region`](#region) | Build region_service's reference data and the seed migration generated from it; load a test database's fixture in its place |
+| [`region`](#region) | Build region_service's reference data and the seed migration generated from it — a new edition as the next-numbered diff migration; load a test database's fixture in its place |
 | [`dev setup`](#dev-setup) | Make a checkout runnable: submodules, containers, every migration, the dev logins, the warehouse fees, categories, regions, `npm install`. Safe to re-run |
 | [`dev run`](#dev-run) | Start the containers, the API and the UI in one terminal — Ctrl-C stops all of it |
 | [`extension build`](#extension-build) | Build the repo's Chrome extensions — `dev_extension` (the PDC Developer Extension, `typescripts/dev_extension` → its `dist/`) and `san_warehouse_extension` (San Warehouse Extension, `frontend/`'s second build → `build/extension/san_warehouse_extension/`); no name builds both. `npm install` first when needed (in `frontend/` only when `node_modules` is missing), pack each as `build/extension/<name>.zip`, and print both |
@@ -300,36 +300,55 @@ and never drops, so it is safe to run beside a live suite; global-setup still re
 `region_service`'s reference data: Indonesia's administrative regions and their postcodes. **Every migrated
 database has them**: region_service's `00003_seed_regions.sql` inserts all 91,599 rows, generated from the CSV
 ([the-regions-are-seeded-by-a-migration](../technical/development/workflow_decision.md#the-regions-are-seeded-by-a-migration)),
+and each later edition is a generated diff migration after it
+([a-new-region-edition-is-a-diff-migration](../technical/development/workflow_decision.md#a-new-region-edition-is-a-diff-migration)),
 so `migrate up-all` is the whole step — dev, stable, production and the test templates alike.
 
 ```sh
 go run ./tools/san region build-seed   # download the PINNED sources, write regions.csv AND the migration generated from it
+go run ./tools/san region build-seed --from-csv <edition.csv>   # the same, from a CSV of the seed's shape instead of a download
 go run ./tools/san region load-seed --file <fixture.csv> --replace --dsn …   # a test database: its fixture instead of the country
 ```
 
 | Sub-command | Flags | |
 | --- | --- | --- |
-| `build-seed` | `--out`, `--migration`, `--wilayah-sha`, `--kodepos-sha` | Reproducible: same SHAs in, the same CSV and migration out, byte for byte |
+| `build-seed` | `--out`, `--migration`, `--from-csv`, `--wilayah-sha`, `--kodepos-sha` | Reproducible: same SHAs (or the same CSV) in, the same CSV and migration out, byte for byte. `--from-csv` skips the download: that file's rows, checked as a download is, are the edition |
 | `load-seed` | `--file`, `--replace`, `--dsn` | An idempotent upsert that skips a row already holding its values — on a migrated database the checked-in CSV writes nothing. `--replace` empties `regions` first, in the same transaction: how a test template swaps the migrated country for its fixture. It refuses Production |
 
-**The migration is generated, never hand-edited.** `build-seed` writes `00003_seed_regions.sql` from the CSV it has
-just written, read back — so it is exactly what `TestRegionSeedMigrationIsTheCSVInTheTree` renders from the checked-in
-CSV, and that test fails when the two disagree. The file (6.3 MB, one row a line):
+**The migrations are generated, never hand-edited.** `build-seed` writes them from the CSV it has just written, read
+back — so they are exactly what `TestRegionSeedMigrationIsTheCSVInTheTree` renders for the checked-in CSV: it walks
+`00003` and every diff migration after it, checks each byte for byte against its render, and fails when the edition
+they hold together is not the CSV. The seed migration (6.3 MB, one row a line):
 
 - a header saying it is generated, by which command, and from which CSV, with the rows per level;
 - batched `INSERT … ON CONFLICT (code) DO UPDATE … WHERE` the row differs, 1,000 rows a statement — a database whose
   rows `load-seed` loaded before the migration existed (the dev database) changes nothing;
 - a `-- +goose Down` deleting exactly the codes it inserts, children first. 00001's down still drops the table.
 
-**A new edition is a NEW migration** — a migration never changes once applied. So `build-seed` writes the migration
-only when it is missing, says *unchanged* when it already holds this CSV, and **refuses, writing nothing**, when the
-CSV would be another edition: generating the next-number migration for an edition bump is not built yet.
-`--migration ""` writes the CSV only (a review copy, with `--out` somewhere else).
+**A new edition is a diff migration** — a migration never changes once applied, so `00003` is never rewritten. When
+the CSV is another edition than the generated migrations hold (`00003`, then every `*_seed_regions_diff.sql` after it,
+replayed in order — read from the files, so no database is needed), `build-seed` writes the **next-numbered**
+`<n>_seed_regions_diff.sql` (the number after every migration in the folder, as `migrate create` counts) with only the
+difference:
+
+| | |
+| --- | --- |
+| up | the added and changed rows upserted — one statement per level, provinsi first, so a new kecamatan is there before its new desa; a row already holding its values is skipped — then the removed codes deleted, children first |
+| down | the edition before, exactly: the removed rows and the changed rows' old values upserted the same way, then the added codes deleted, children first |
+| a row whose parent is not in the table | skipped (`WHERE … EXISTS` the parent) — a test database holding only its fixture migrates up and down cleanly; on every other database each parent is there |
+
+The same CSV again writes no migration (*unchanged — the migrations … already hold this edition*); a diff migration is
+created exclusively, never over an existing file. After writing one, `build-seed` reports the removed codes the **local
+dev database** still names: every column called `provinsi_code`, `kabupaten_code`, `kecamatan_code`, `desa_code` or
+`region_code` outside `regions`, counted per table — today none exists (an address is names,
+[an-address-is-plain-names](../business/order/context_decision.md#an-address-is-plain-names)). The delete is written
+either way; an unreachable dev database is said in one line, never an error. `--migration ""` writes the CSV only (a
+review copy, with `--out` somewhere else).
 
 **Pinned by commit SHA, never a branch.** Upstream `master` moves whenever the government revises
 the wilayah (roughly yearly), and an unpinned fetch would silently change the country under us.
 Bumping the edition is a deliberate act: change the SHA constants in
-[`tools/san/region.go`](../../tools/san/region.go), re-run, review the diff.
+[`tools/san/region.go`](../../tools/san/region.go), re-run, review the diff migration it writes.
 
 **The test databases keep only their fixture.** They migrate as every database does, then empty `regions`, so no Go
 test or e2e spec sees 91,599 regions it did not ask for: `san test full`'s template (`warehouse_test_tpl`) and the speed
@@ -346,16 +365,26 @@ sequenceDiagram
     participant S as san region build-seed
     participant GH as raw.githubusercontent
     participant T as the checkout
-    S->>GH: wilayah.sql and wilayah_kodepos.sql at the pinned commits
-    S->>S: parse, join each kode pos onto its desa, check the tree
-    S->>S: render the migration from the rows
-    S->>T: read db_migrations/00003_seed_regions.sql
-    alt it holds another edition
-        S-->>T: refuse — nothing written, a new edition is a NEW migration
-    else missing, or the same bytes
-        S->>T: write db_migrations/seed/regions.csv
-        S->>T: read the CSV back and render again — must be the same bytes
-        S->>T: write 00003 when missing, else say unchanged
+    participant D as the local dev database
+    alt --from-csv
+        S->>T: read that CSV, sorted by code
+    else a download
+        S->>GH: wilayah.sql and wilayah_kodepos.sql at the pinned commits
+        S->>S: parse, join each kode pos onto its desa
+    end
+    S->>S: check the tree
+    S->>T: read 00003_seed_regions.sql and every later *_seed_regions_diff.sql
+    S->>S: replay their Up sections — the edition the migrations hold
+    S->>T: write db_migrations/seed/regions.csv
+    S->>T: read the CSV back and plan again — must be the same migration, byte for byte
+    alt no seed migration yet
+        S->>T: write 00003_seed_regions.sql, the whole edition
+    else the migrations hold this edition
+        S-->>T: nothing written — unchanged
+    else another edition
+        S->>T: create the next-numbered n_seed_regions_diff.sql, only the difference
+        S->>D: count rows naming a removed code, per region-code column
+        D-->>S: the counts, or unreachable — said, never an error
     end
 ```
 
@@ -367,7 +396,11 @@ working directory.
 
 | Message | Cause |
 | --- | --- |
-| `… already holds another edition of the regions — a migration never changes once applied …` | The CSV these SHAs give differs from the seed migration in the tree. Nothing was written |
+| `… does not open with the generated header …` | A file of the chain (`00003`, or a `*_seed_regions_diff.sql`) was written or edited by hand. Nothing was written |
+| `… comes before the seed migration …` | A diff migration numbered at or below `00003` |
+| `the edition after … does not hang together` | Replaying the chain leaves an orphan, a duplicate or a wrong level — a hand edit |
+| `… does not read back as the rows it was written from …` | The CSV did not round-trip; the migration is not written |
+| `writing the new edition's migration: … exists` | The next-numbered file appeared meanwhile — a diff migration is never overwritten |
 | `fetching wilayah: …` / `fetching kodepos: …` | No network, or the pinned commit is gone upstream |
 | `parsed N wilayah rows but the dump has M tuple lines` | Upstream changed how it quotes a name; the seed would have holes |
 | `region value … holds a line break or a NUL` | A value the one-row-a-line migration cannot carry |
@@ -1756,7 +1789,7 @@ the role whose daily work it is, and counts — it **asserts nothing** (a measur
 | requests per load | every Connect POST of a warm load; the **shell**'s (CheckAccess, TeamAccessList, the sidebar's two one-row badge reads — `layouts/desktop/Sidebar.tsx`) apart from the **screen**'s own. Every warm load must ask the same — a count that differs is itself a finding (a race) |
 | the same RPC asked twice | same method, same body, inside one load |
 | CORS pre-checks | the `OPTIONS` requests (seen through the DevTools protocol), informative. The API keeps a pre-check 7200 s (`Access-Control-Max-Age`, backlog #127 — Chromium's own cap; it kept one 5 s before), so a warm load asks none; the cold load opens a fresh browser context per screen and still pays one per request shape |
-| calls waiting on each other | **measured**, not guessed from timings: one more load per screen request holds THAT request's answer back 1 s; every request that then starts ≥ 0.5 s later waits on it. The chain depth is the longest path; every chain that deep is listed. The pass runs **twice** (`auditDepPasses`): the depth each pass read is kept (`chain_depths`), so a chain is judged only when it holds in both (the unstable-chain rule, below) |
+| calls waiting on each other | **measured**, not guessed from timings: one more load per screen request holds THAT request's answer back 1 s; every request that then starts ≥ 0.5 s later waits on it. The chain depth is the longest path; every chain that deep is listed. The pass runs **twice** (`auditDepPasses`): the depth each pass read is kept (`chain_depths`), so a chain is judged only when it holds in both (the unstable-chain rule, below). A **slow held load** is not a reading ([below](#a-slow-held-load-is-not-a-dependency)) |
 | time until usable | in the page (a `requestAnimationFrame` loop): the first frame with the screen's ready element shown, no loading marker in it (`[role="status"]`, `.chakra-spinner`, `[data-busy="true"]`) and no Connect request in flight — held 500 ms with no new request; capped at 15 s ("never usable"). Warm median and min–max |
 | requests after one save | the screen's one representative write done through the UI on a warm load; every Connect POST from its answer until 1 s quiet. A read the screen lists missing reads *stale?*; one asked twice or more than listed + 2 reads *storm*. A write the API **refused** (its answer 4xx/5xx — the driver keeps the answer's first 400 bytes) reads *refused*: nothing after it is a refresh, so it is never compared |
 | re-renders while typing | per form field the screen lists (P2, [below](#typing--re-renders-per-keystroke)): React **commits** and **components** rendered per keystroke (the median over the keys), the **trailing** commits after the typing stops, and the components named — where each re-render starts, the app's own rendered most, every component rendered most. On a load of its own, apart from the timed ones |
@@ -1832,6 +1865,36 @@ It shares nothing with the tester (worker w1, `warehouse_test_tpl`, `.full_run.l
 
 **A dependency that holds only sometimes flips a chain between runs**: a call fired by a timer OR an answer, whichever comes later, waits on the answer in one run and not in the next. order-create's `WarehouseReceivingStatus` read depth 2 (after the warehouse `TeamList`) in four 2026-11-21 runs and 1 in a fifth — P1's baseline. `--files` never calls such a flip a regression: see *the unstable-chain rule* below.
 
+#### A slow held load is not a dependency
+
+Nothing waits on an answer that has not come. When a held load moves a request by half the hold although that request
+started **before** the held answer arrived, the whole load was slow — a busy machine (run `20261208-201214` measured
+order create beside a full run's local Go and Storybook steps: every request moved whenever one was held, 25 links read
+a request "waiting" on an answer that came after it started, the two passes read 4·3, and #321 was filed for a chain
+that is 2). Backlog #323 reads it out at two places:
+
+- **The driver** (`frontend/scripts/speed-audit/deps.mjs` `heldMoves`, used by `run.mjs`) re-runs such a held load, up
+  to `auditDepRetries` (2) times — a screen re-runs at most as many held loads as it has requests — and prints
+  `<screen>: slow load — re-run (holding <Method>: <the requests> moved, but started before its answer)`. A load still
+  slow after that keeps only its possible links (`slow load — dropped N impossible link(s) on <Method> (…)`; a shell
+  read that moved early counts as evidence, never as a link). The
+  reference load records both (`dep_reruns`, `dep_dropped`). *Before the answer* is read by the ORDER the driver saw
+  the requests start and finish in, never by the held request's timing: Playwright restarts a request's timing when its
+  route lets it go, so a held request's `end` counts the hold twice (order create's held `TeamList` "answered" at
+  2534 ms although it finished at 1488, and the `WarehouseReceivingStatus` it fired at 1503 would have read as early).
+- **Go** (`chainFromDeps`, `waitedPossible`) never follows a link whose request started before that answer in the
+  reference load (`auditDepSlackMS` = 2 ms either side — a start is the browser's wall time, an end its monotonic one),
+  so a results.json measured before #323 reads the same way.
+
+A screen whose pass set something aside says so after its chain — in the summary line and its md's *waiting chain*
+row: `· slow loads: 9 held load(s) re-run, 31 impossible link(s) dropped`. The chain stands; read the screen's other
+runs before acting on a change. Measured 2026-12-08: order create on a quiet machine reads chain 2 (`TeamList →
+WarehouseReceivingStatus`) with nothing set aside, as before (`e2e_report/frontend_audit/20261208-220846`); with 15 of
+the 16 cores kept busy it re-ran 9 held loads, dropped 31 impossible links and still read 2 in both passes
+(`20261208-221340`). Over every
+`results.json` on disk (2026-11-21 → 2026-12-08, 1,459 screen readings) the Go rule lowered 82 readings of a busy
+machine (`restock-accept` 8 → 2, `order-detail` 7 → 2, `201214`'s order create 4·3 → 2·2) and changed no other.
+
 **Beside a full run** (a live `.full_run.lock` in any checkout) it does not refuse — nothing is shared — but runs
 **counts only**: one warm load per screen, its times recorded as *noisy* and never judged.
 
@@ -1849,7 +1912,8 @@ and a resi; the first with 8 lines), two shops (the first with three users), and
 (TeamReturnConfigurationSet — an order is refused without one). 186 API calls. **P4's daily ground**
 (`tools/san/audit_frontend_seed_daily.go`, #126), on top: 25 orders on shop 1 from the warehouse's ready stock
 (products 46–58, one unit each — never rack A's, product 54 or product 60, which the P1 screens and the count stand
-on), 25 order drafts (OrderDraftPush), a capital deposit and 24 running costs on the first account, 3 found reports on
+on), 25 order drafts (OrderDraftPush — pushed as the **seller**, not root: a draft is its author's own and the drafts
+screen opens as the seller, #314 — each with a courier and a resi), a capital deposit and 24 running costs on the first account, 3 found reports on
 rack C, one open count of rack J (last: an open count locks its rack's stock), and the newest batch's id read back.
 Its events settle before the template's API stops — the ledger's 55 entries (30 courier charges + 25 order fees), a
 settlement account per order, the first account's log — and the order metrics' fold, which no list reads back, gets
@@ -1910,7 +1974,8 @@ Since #124 the dependency pass runs twice: rack-detail 23 s → 44 s a screen on
 loads, its 7 screen requests held back twice); all ten, counts only beside an isolated run, 4 min.
 Since #125 the typing pass adds a load and ten keys per field and pass (two passes) — a screen, counts only beside an
 isolated run: order-create (three fields) 79 s, restock-edit (two) 58 s, product-edit (one) 23 s; all ten 5 min 17 s.
-The driver's limit grows with it (`auditDriverLimit`: per screen 1 min + 25 s a load + 30 s a typed field and pass).
+The driver's limit grows with it (`auditDriverLimit`: per screen 1 min + 25 s a load + 30 s a typed field and pass,
+and since #323 30 s a screen for re-running slow held loads).
 Since #126 (P4, 50 screens): P4's 40 daily screens, counts only beside an isolated run, **17 min** (16 min 56 s and
 17 min 9 s in two runs; 3–70 s a screen — `warehouse-product`'s 17 screen requests, each held back twice, the
 longest); the ten 6 min; all 50 about 23 min counts only. A run with 5 warm loads on a quiet machine adds four loads a screen (≈ 1 s each).

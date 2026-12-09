@@ -44,8 +44,12 @@ export const PriveTypedOnExpenses: Story = {
     );
 
     // A Setor Modal made on this page stays a hand row — no *from Expenses*.
-    await expect(canvas.getByTestId(`account-log-way-${CAPITAL_LOGS.deposit}`)).toHaveTextContent("by hand · Ani Rahayu");
+    await expect(canvas.getByTestId(`account-log-way-${CAPITAL_LOGS.deposit}`)).toHaveTextContent("By hand · Ani Rahayu");
     await expect(canvas.queryByTestId(`account-log-via-expenses-${CAPITAL_LOGS.deposit}`)).toBeNull();
+    // The prive's line is unchanged but for the bold word before it (a-statement-row-says-how-it-came-where-from-and-who).
+    await expect(canvas.getByTestId(`account-log-way-${CAPITAL_LOGS.prive}`)).toHaveTextContent(
+      `By hand · from Expenses #${TYPED.prive} · Ani Rahayu`,
+    );
     await expect(firstRow(canvas)).toHaveTextContent("Capital");
 
     // MONEY IN typed on Biaya — its own change type, never a plus-sign expense (money-in-on-biaya-is-its-own-change-type).

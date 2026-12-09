@@ -40,6 +40,11 @@ type FinancialAccountLog struct {
 	// The expense_service expense the row was posted from — every row the expense listener posts; 0 otherwise. The
 	// account history's *dari Biaya #N* (the-expense-types-prototype-is-accepted). Another service's id: no FK.
 	ExpenseID uint64
+
+	// HOW A WITHDRAWAL CAME — the source of the settlement row the withdrawal listener posted it from, in settlement's
+	// own words (`manual`, `importer`, `extension`); '' on every other row and on a withdrawal posted before it was kept
+	// (a-statement-row-says-how-it-came-where-from-and-who).
+	SettlementSource string
 }
 
 func (FinancialAccountLog) TableName() string {

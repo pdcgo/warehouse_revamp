@@ -41,7 +41,8 @@ export function TypeSegment({
   );
 }
 
-/** The providers of one type — the banks for a bank account, ShopeePay for a digital wallet. */
+/** The providers of one type — the banks for a bank account, the wallets for a digital wallet, each list ending with its
+ * other provider (*Bank lain*, *Dompet lain* — `bank-and-wallet-offer-other`). */
 export function ProviderPicker({
   value,
   onChange,

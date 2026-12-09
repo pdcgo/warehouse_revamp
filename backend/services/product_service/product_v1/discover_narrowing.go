@@ -16,8 +16,14 @@ import (
 // (a-picked-branch-keeps-its-whole-subtree). The tree is category_service's, which this service must not join to (HARD
 // RULE 3); the composition root answers it in-process (cmd/app_development/product_categories.go). An id that is no
 // category answers nothing.
+//
+// It also answers whether a product may be FILED on a category (LockLive, product_category_live.go): asked inside a
+// create or a category move, on the write's own transaction, and holding the category until it ends.
 type CategoryTree interface {
 	SubtreeIDs(ctx context.Context, categoryID uint64) ([]uint64, error)
+	// LockLive is true while the category exists and is not deleted, and holds it (FOR KEY SHARE) until tx ends — so a
+	// CategoryDelete of it either waits for this write and counts its product, or makes this write wait and answers false.
+	LockLive(ctx context.Context, tx *gorm.DB, categoryID uint64) (bool, error)
 }
 
 var errNoCategoryTree = errors.New("the category tree cannot be read — try again without the category filter")

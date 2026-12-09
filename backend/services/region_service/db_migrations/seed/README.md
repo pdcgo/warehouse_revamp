@@ -15,14 +15,18 @@ go run ./tools/san region build-seed
 ```
 
 That is the whole step — it downloads the two pinned dumps, converts them, checks the result,
-rewrites this file, and writes `00003_seed_regions.sql` from it. Same SHAs in, the same CSV and the
-same migration out, byte for byte. Neither file is ever edited by hand: `TestRegionSeedMigrationIsTheCSVInTheTree`
-(tools/san) fails when the CSV and the migration disagree.
+rewrites this file, and writes the migration from it — `00003_seed_regions.sql` the first time, a new
+edition's diff migration after it (below). Same SHAs in, the same CSV and the same migration out, byte for
+byte. Neither file is ever edited by hand: `TestRegionSeedMigrationIsTheCSVInTheTree`
+(tools/san) fails when the CSV and the migrations disagree.
 
-> **A new edition is a NEW migration.** A migration never changes once applied, so `build-seed` writes
-> `00003` only when it is missing, says *unchanged* when it already holds this CSV, and **refuses —
-> writing nothing —** when the CSV would be another edition. Generating the next-number migration for
-> an edition bump is not built yet.
+> **A new edition is a diff migration**
+> ([a-new-region-edition-is-a-diff-migration](../../../../../docs/technical/development/workflow_decision.md#a-new-region-edition-is-a-diff-migration)).
+> A migration never changes once applied, so `00003` is never rewritten. When the CSV is another edition than
+> the generated migrations hold (`00003`, then every `*_seed_regions_diff.sql` after it), `build-seed` writes
+> the **next-numbered** `<n>_seed_regions_diff.sql` holding only the difference — added and changed rows
+> upserted, removed codes deleted; its down restores the edition before. The same CSV again writes nothing.
+> `--from-csv <file>` takes an edition from a CSV of this shape instead of the download.
 
 ## Into a database
 
@@ -39,8 +43,7 @@ that writes nothing over a migrated database — for a re-load by hand and for t
 they migrate like every database, then swap the country for their own few rows with
 `load-seed --file <fixture> --replace` (the e2e and speed-audit templates), or truncate it
 (`san_testdb`, where each test inserts what it asserts on). *(A region REMOVED upstream is not
-deleted by an upsert; a full sync would need a delete pass, worth building only when a bump actually
-drops one.)*
+deleted by an upsert; a new edition's diff migration deletes it — `build-seed` writes one.)*
 
 > **Why the rows ARE in a migration now.** They were kept out because Postgres in Docker cannot read
 > a host file, so a server-side `COPY … FROM '<path>'` would not work. A migration that carries the

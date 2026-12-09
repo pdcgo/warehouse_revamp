@@ -45,7 +45,7 @@ type Key = (typeof KEYS)[number];
 
 const ground = { warehouse: "", o: {} as Record<Key, string> };
 const refOf = (key: Key) => `NXREF${SUFFIX}${key}`;
-const onTheList = /\/warehouse-orders(\?[^/]*)?$/;
+const onTheList = /\/outbound\/warehouse-orders(\?[^/]*)?$/;
 
 async function statusOf(page: Page, orderId: string): Promise<string> {
   const res = await api(page, "selling.v1.OrderService/OrderDetail", { teamId: ground.warehouse, orderId });
@@ -213,7 +213,7 @@ test("warehouse:owner: at 1280 every step's row has only its ⋯; a To Confirm r
   const moves = countMoves(page);
 
   // Every step's row on Semua: none has its step button, each ends with its ⋯.
-  await page.goto("/warehouse-orders?step=all");
+  await page.goto("/outbound/warehouse-orders?step=all");
   await expect(page.getByTestId("pick-tab-all")).toHaveAttribute("aria-selected", "true");
   for (const key of KEYS) {
     await expect(page.getByTestId(`pick-queue-row-${ground.o[key]}`)).toBeVisible();
@@ -223,7 +223,7 @@ test("warehouse:owner: at 1280 every step's row has only its ⋯; a To Confirm r
 
   // To Confirm, the order the ⋯ moves.
   const id = ground.o.confirmMe;
-  await page.goto("/warehouse-orders");
+  await page.goto("/outbound/warehouse-orders");
   await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`pick-queue-row-${id}`);
   await expect(row).toBeVisible();
@@ -292,7 +292,7 @@ test("warehouse:owner: at 1440 a row's one button is its step's main action — 
   const o = ground.o;
   const step = (key: Key) => page.getByTestId(`pick-queue-step-${o[key]}`);
   const onAll = async () => {
-    await page.goto("/warehouse-orders?step=all");
+    await page.goto("/outbound/warehouse-orders?step=all");
     await expect(page.getByTestId("pick-tab-all")).toHaveAttribute("aria-selected", "true");
     for (const key of KEYS) await expect(page.getByTestId(`pick-queue-row-${o[key]}`)).toBeVisible();
   };
@@ -342,7 +342,7 @@ test("warehouse:owner: at 1440 a row's one button is its step's main action — 
 
   // Pick — the pick page with that one order (the ⋯'s Pick Order).
   await step("packing").click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${o.packing}$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/pick\\?ids=${o.packing}$`));
   await expect(page.getByTestId("pick-list-table")).toBeVisible();
   expect(moves.sent, "opening the pick page moves nothing").toBe(0);
 
@@ -370,7 +370,7 @@ test("warehouse:owner: at 1440 a row's one button is its step's main action — 
   // Last: the print page is the one that loads pdf.js, and a fresh e2e dev server re-bundles its deps when it first
   // meets it — a page opened right after can mix the two bundles (React's useContext of null): the runner's, not the app's.
   await step("printable").click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/print\\?ids=${o.printable}$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/print\\?ids=${o.printable}$`));
   await expect(page.getByTestId(`print-receipts-row-${o.printable}`)).toBeVisible({ timeout: 15_000 });
   expect(moves.sent, "opening the print page moves nothing more").toBe(1);
   expect(await statusOf(page, o.printable)).toBe("ORDER_STATUS_PENDING");

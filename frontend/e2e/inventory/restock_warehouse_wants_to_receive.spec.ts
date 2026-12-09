@@ -115,7 +115,7 @@ test.describe("warehouse:all wants to receive a restock", () => {
   async function openInbound(page: Page, key: string, id: string, status: number) {
     await login(page, username(key), PASSWORD);
     await page.evaluate((team) => window.sessionStorage.setItem("warehouse_revamp.team", team), ground.warehouse);
-    await page.goto("/inventories/restock?status=all");
+    await page.goto("/inbound/restock?status=all");
     await expect(page.getByTestId("restock-inbound-page")).toBeVisible();
     const row = page.getByTestId(`restock-row-${id}`);
     await expect(row.getByTestId(`restock-status-${status}`)).toBeVisible();
@@ -201,7 +201,7 @@ test.describe("warehouse:all wants to receive a restock", () => {
         if (c.cod) {
           await test.step("then: COD recorded on restock", async () => {
             // The restock's own page, as the role that signed for it: Kiriman's charge, its note, said as noted at the sign.
-            await page.goto(`/inventories/restock/${id}`);
+            await page.goto(`/inbound/restock/${id}`);
             await expect(page.getByTestId("restock-detail-page")).toBeVisible();
             await expect.soft(page.getByTestId("restock-detail-courier-charge")).toContainText(COD.shown, { timeout: 10_000 });
             await expect.soft(page.getByTestId("restock-detail-courier-charge-note")).toHaveText(COD.note);

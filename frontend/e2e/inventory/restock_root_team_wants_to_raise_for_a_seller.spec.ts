@@ -9,7 +9,7 @@ import { listLanded, pickTeam } from "../shared/pickers";
 // FROM THE ROOT TEAM, THE RESTOCK FORM PICKS THE SELLING TEAM — end to end, on the real server and Postgres (backlog
 // #199). The rule (docs/business/inventory/restock_decision.md, a-root-restock-picks-the-selling-team, with its ✅ Built
 // paragraph):
-//   - `/inventories/restock/new` on the ROOT team, for Root and the System Administrator: a *Tim penjual* picker
+//   - `/inbound/restock/new` on the ROOT team, for Root and the System Administrator: a *Tim penjual* picker
 //     (`restock-form-team-picker`, selling teams only); until a team is picked a prompt (`restock-form-pick-team`) and no
 //     form; once picked, that team's own form — its products, accounts… — with a help line (`restock-form-team-help`),
 //     the pick in the address (`?team=<id>`). Another team picked starts the form again, empty;
@@ -63,7 +63,7 @@ async function rootInRootTeam(page: Page) {
 const sentAs = (answer: Response) => (JSON.parse(answer.request().postData() ?? "{}") as { teamId?: string }).teamId;
 
 // The create form's address with the pick in it.
-const formOn = (team: string) => new RegExp(`/inventories/restock/new\\?(.*&)?team=${team}(&|$)`);
+const formOn = (team: string) => new RegExp(`/inbound/restock/new\\?(.*&)?team=${team}(&|$)`);
 
 // The open form's product picker offers `present` and never `absent` — searched for by its code too, so a picker that
 // lists other teams' products past its first page is caught — then closed again.
@@ -158,7 +158,7 @@ test.describe("from the root team, Root and the Administrator raise a restock fo
     await rootInRootTeam(page);
 
     // Nothing picked: the prompt and the picker, no form.
-    await page.goto("/inventories/restock/new", { timeout: 60_000 });
+    await page.goto("/inbound/restock/new", { timeout: 60_000 });
     await expect(page.getByTestId("restock-form-pick-team")).toBeVisible({ timeout: 20_000 });
     await expect(picker).toBeVisible();
     await expect(page.getByTestId("restock-create-page")).toHaveCount(0);
@@ -205,7 +205,7 @@ test.describe("from the root team, Root and the Administrator raise a restock fo
     await rootInRootTeam(page);
 
     // WHEN — the form on K (the pick in the address), one line of K's product, W, K's account, JNE, a resi and a note.
-    await page.goto(`/inventories/restock/new?team=${ground.k}`, { timeout: 60_000 });
+    await page.goto(`/inbound/restock/new?team=${ground.k}`, { timeout: 60_000 });
     await expect(page.getByTestId("restock-create-page")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("restock-form-pick-team")).toHaveCount(0);
     await page.getByTestId("restock-pick-products").click();
@@ -259,10 +259,10 @@ test.describe("from the root team, Root and the Administrator raise a restock fo
     try {
       await signInAs(owner, OWNER, PASSWORD, ground.k);
       // K's only restock, so on the list's first page whatever it filters by default (an ongoing one is listed).
-      await owner.goto("/inventories/restock", { timeout: 60_000 });
+      await owner.goto("/inbound/restock", { timeout: 60_000 });
       await expect(owner.getByTestId(`restock-row-${id}`)).toBeVisible({ timeout: 20_000 });
 
-      await owner.goto(`/inventories/restock/${id}`, { timeout: 60_000 });
+      await owner.goto(`/inbound/restock/${id}`, { timeout: 60_000 });
       await expect(owner.getByTestId("restock-detail-page")).toBeVisible({ timeout: 20_000 });
       await owner.getByTestId("section-nav-timeline").click();
       const steps = owner.getByTestId("restock-detail-timeline-section").locator("[data-testid^='restock-timeline-'][data-kind]");
@@ -275,7 +275,7 @@ test.describe("from the root team, Root and the Administrator raise a restock fo
       await expect(owner.getByTestId(`${item}-by`).getByTestId("root-team-badge")).toHaveText("by Root team");
 
       // Inside K nothing changed: the form at once, no team to pick.
-      await owner.goto("/inventories/restock/new", { timeout: 60_000 });
+      await owner.goto("/inbound/restock/new", { timeout: 60_000 });
       await expect(owner.getByTestId("restock-create-page")).toBeVisible({ timeout: 20_000 });
       await expect(owner.getByTestId("restock-pick-products")).toBeVisible();
       await expect(owner.getByTestId("restock-form-team-picker")).toHaveCount(0);
@@ -330,7 +330,7 @@ test.describe("from the root team, Root and the Administrator raise a restock fo
     await restok();
     await expect(page.getByTestId("restock-line-0")).toContainText(P.part);
     await pickTeam(page, page.getByTestId("restock-form-team-picker"), CODE.l);
-    await expect(page).toHaveURL(new RegExp(`/inventories/restock/new\\?team=${ground.l}$`));
+    await expect(page).toHaveURL(new RegExp(`/inbound/restock/new\\?team=${ground.l}$`));
     await expect(page.getByTestId("restock-no-products")).toBeVisible();
     await expect(page.getByTestId("restock-line-0")).toHaveCount(0);
     await page.getByTestId("restock-create-back").click();
@@ -340,7 +340,7 @@ test.describe("from the root team, Root and the Administrator raise a restock fo
   test("the Administrator, on the root team, gets the same: the prompt, then K's form with K's products only", async ({ page }) => {
     await signInAs(page, ADMIN, PASSWORD, ROOT_TEAM);
 
-    await page.goto("/inventories/restock/new", { timeout: 60_000 });
+    await page.goto("/inbound/restock/new", { timeout: 60_000 });
     await expect(page.getByTestId("restock-form-pick-team")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("restock-create-page")).toHaveCount(0);
 

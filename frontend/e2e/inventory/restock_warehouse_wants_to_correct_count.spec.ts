@@ -221,7 +221,7 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
     const id = restock.request.id;
     const item = restock.request.items[0].id;
 
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await page.getByTestId(`restock-action-correct-count-${id}`).click();
     const form = page.getByTestId("rc-dialog");
     await expect(form).toBeVisible();
@@ -266,7 +266,7 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
         // …and the warehouse's: the rack holds it, the line's Missing reads the door's.
         await signIn(page, username(r.key), ground.warehouse);
         await expect(await onRack(page, productId)).toHaveText(String(c.accepted));
-        await page.goto(`/inventories/restock/${id}`);
+        await page.goto(`/inbound/restock/${id}`);
         await expect(page.getByTestId(`restock-detail-received-${productId}`)).toContainText(String(c.accepted));
         if (c.missingBefore === "—") {
           await expect(page.getByTestId(`restock-detail-missing-${productId}`)).toHaveText("—");
@@ -280,7 +280,7 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
 
         // THEN — as the warehouse that corrected it.
         await test.step("then: restock shows corrected received count", async () => {
-          await page.goto(`/inventories/restock/${id}`);
+          await page.goto(`/inbound/restock/${id}`);
           await expect.soft(page.getByTestId(`restock-detail-received-${productId}`)).toContainText(String(c.real));
           await expect.soft(page.getByTestId(`restock-detail-received-${productId}-was`)).toHaveText(`corrected from ${c.accepted}`);
         });
@@ -320,7 +320,7 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
         });
 
         await test.step("then: selling team sees correction value", async () => {
-          await page.goto(`/inventories/restock/${id}`);
+          await page.goto(`/inbound/restock/${id}`);
           await expect.soft(page.getByTestId(`restock-detail-correction-badge-${productId}`)).toHaveText(c.badge);
           await page.getByTestId(`restock-detail-adjustment-${productId}`).click();
           const detail = page.getByTestId(`restock-detail-adjustment-${productId}-dialog`);
@@ -344,7 +344,7 @@ test.describe("warehouse:owner · warehouse:admin wants to correct a received co
         await test.step("then: recorded at 1 supplier", async () => {
           await expect
             .soft(async () => {
-              await page.goto(`/inventories/suppliers/${ground.supplier}`);
+              await page.goto(`/suppliers/${ground.supplier}`);
               await page.getByTestId("supplier-tab-statistics").click();
               await page.getByTestId("statistics-view-product").click();
               const row = page

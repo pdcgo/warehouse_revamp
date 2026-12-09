@@ -36,12 +36,12 @@ import { listLanded, pickTeam } from "../shared/pickers";
 // The WHEN — 1 unit of the product, the marketplace paid Rp 100.000, the warehouse charges a flat Rp 1.000 an order (its
 // floor and its cap both Rp 1.000): goods Rp 10.000 · warehouse fee Rp 1.000 · total Rp 11.000.
 // (typed in) — every field typed on /orders/new. (from draft) — a draft pushed the way the scraper app does (its shop,
-// warehouse, buyer, Order ID, order date and Rp 100.000), opened from /order-drafts; the person picks the product,
+// warehouse, buyer, Order ID, order date and Rp 100.000), opened from /outbound/order-drafts; the person picks the product,
 // its quantity and the courier, writes the note and attaches the label, as on a typed order.
 //
 // How each then is read:
 // - `order created with 1 product` — the order's own page: ONE item line, the product, pending.
-// - `draft removed from drafts` — /order-drafts no longer lists the draft.
+// - `draft removed from drafts` — /outbound/order-drafts no longer lists the draft.
 // - `note shown in order timeline` — the note typed on the form is the order's first timeline row with no status
 //   (a-note-is-a-timeline-row), drawn in its Notes section (Catatan).
 // - `ready stock of 1 product decreases at 1 warehouse` — the seller's Ready at the warehouse, on its product picker:
@@ -338,7 +338,7 @@ test.describe("selling:owner wants to create an order", () => {
   // (cross product) — what the SELLER can draw of a borrowed product: the order form's picker, Other tab, READY at the
   // warehouse (the form's "available" lens — what a pick would find).
   async function readyOnOrderForm(page: Page, code: string) {
-    await page.goto("/orders/new");
+    await page.goto("/outbound/orders/new");
     await expect(page.getByTestId("order-create-page")).toBeVisible();
     await pickTeam(page, page.getByTestId("order-warehouse"), WH_CODE);
     await page.getByTestId("order-create-add-line").click();
@@ -358,14 +358,14 @@ test.describe("selling:owner wants to create an order", () => {
 
     if (c.draft) {
       // Opened from the drafts list, where the scraper's push landed: the form is seeded from it.
-      await page.goto("/order-drafts");
+      await page.goto("/outbound/order-drafts");
       await page.getByTestId(/^draft-row-/).filter({ hasText: ref(c) }).getByTestId(/^draft-updated-/).click();
       await expect(page).toHaveURL(/\/orders\/new\?draft=\d+$/);
       await expect(page.getByTestId("order-create-draft-ref")).toHaveText(`Draft ${ref(c)}`);
       await expect(page.getByTestId("order-external-ref-id")).toHaveValue(ref(c));
       await expect(page.getByTestId("order-marketplace-total")).toHaveValue("100.000");
     } else {
-      await page.goto("/orders/new");
+      await page.goto("/outbound/orders/new");
       await expect(page.getByTestId("order-create-page")).toBeVisible();
       await page.getByTestId("order-create-customer-name").fill(`E2E Buyer ${OWNER.key} ${c.key}`);
       await listLanded(page.locator('[data-testid^="shop-select-option-"]'));
@@ -442,14 +442,14 @@ test.describe("selling:owner wants to create an order", () => {
 
       if (c.draft) {
         await test.step("then: draft removed from drafts", async () => {
-          await page.goto("/order-drafts");
+          await page.goto("/outbound/order-drafts");
           await expect(page.getByTestId("order-drafts-table")).toBeVisible();
           await expect.soft(page.getByTestId(/^draft-row-/).filter({ hasText: ref(c) })).toHaveCount(0);
         });
       }
 
       await test.step("then: note shown in order timeline", async () => {
-        await page.goto(`/orders/${orderId}`);
+        await page.goto(`/outbound/orders/${orderId}`);
         const notes = page.getByTestId("section-notes").getByTestId("order-note-text");
         await expect.soft(notes.filter({ hasText: note(c) })).toHaveCount(1);
       });
@@ -485,7 +485,7 @@ test.describe("selling:owner wants to create an order", () => {
       });
 
       await test.step("then: order shows items cost and warehouse fee", async () => {
-        await page.goto(`/orders/${orderId}`);
+        await page.goto(`/outbound/orders/${orderId}`);
         await expect.soft(page.getByTestId("section-items").locator('[data-testid^="order-item-"]').first()).toContainText(m.unit);
         await expect.soft(page.getByTestId("order-money-breakdown")).toContainText(m.goods);
         await expect.soft(page.getByTestId("money-fees")).toContainText(m.fee);
@@ -495,7 +495,7 @@ test.describe("selling:owner wants to create an order", () => {
       await test.step("then: sale recorded in order settlement", async () => {
         await expect
           .soft(async () => {
-            await page.goto(`/orders/${orderId}`);
+            await page.goto(`/outbound/orders/${orderId}`);
             await expect(page.getByTestId("order-ledger-panel")).toBeVisible({ timeout: 3_000 });
             await expect(page.getByTestId("settlement-summary")).toContainText("Rp 100.000", { timeout: 2_000 });
           })
@@ -527,7 +527,7 @@ test.describe("selling:owner wants to create an order", () => {
       await test.step("then: recorded at 1 supplier", async () => {
         await expect
           .soft(async () => {
-            await owner.goto(`/inventories/suppliers/${supplier}`);
+            await owner.goto(`/suppliers/${supplier}`);
             await owner.getByTestId("supplier-tab-statistics").click();
             await owner.getByTestId("statistics-view-product").click();
             const row = owner
@@ -575,13 +575,13 @@ test.describe("selling:owner wants to create an order", () => {
       // THEN — as the warehouse the order ships from (warehouse:staff).
       await signIn(page, WH_USER, ground.warehouse);
       await test.step("then: target warehouse sees order pending", async () => {
-        await page.goto("/warehouse-orders");
+        await page.goto("/outbound/warehouse-orders");
         await expect.soft(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
         await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible();
       });
 
       await test.step("then: target warehouse can print receipt", async () => {
-        await page.goto(`/orders/${orderId}`);
+        await page.goto(`/outbound/orders/${orderId}`);
         await expect(page.getByTestId("order-detail-page")).toBeVisible();
         await expect.soft(page.getByTestId("order-detail-receipt")).toContainText(LABEL);
         const [answer, popup] = await Promise.all([

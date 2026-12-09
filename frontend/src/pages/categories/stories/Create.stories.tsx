@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { CATEGORIES_META, loaded, openAll, openDialog, pickParent, visibleNames } from "./kit";
+import { deleteCategoryForStory } from "../../../../.storybook/categoryStub";
 
 // CATEGORIES — New Category and ＋ Sub-category — under the node, a duplicate refused. The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
@@ -62,6 +63,29 @@ export const ADuplicateNameIsRefused: Story = {
     await userEvent.click(within(dialog).getByTestId("submit-create-category"));
 
     await waitFor(() => expect(within(dialog).getByTestId("create-category-error")).toHaveTextContent("already exists"));
+    await expect(canvas.queryByTestId("category-row-56")).toBeNull();
+  },
+};
+
+/**
+ * A PARENT DELETED SINCE THE PAGE READ (backlog #319) — Headphone is on screen, somebody deletes it elsewhere, then ＋ under
+ * it: the server refuses (the parent was deleted — pick another), the form says so, and the tree re-reads, so Headphone
+ * leaves it instead of waiting there to be refused again.
+ */
+export const UnderAParentDeletedSinceTheRead: Story = {
+  name: "Parent deleted since the read",
+  play: async ({ canvasElement }) => {
+    const canvas = await openAll(canvasElement);
+
+    // Deleted elsewhere, after this page read the tree.
+    deleteCategoryForStory(53n);
+
+    const dialog = await openDialog(canvas.getByTestId("add-child-53"));
+    await userEvent.type(within(dialog).getByTestId("new-category-name"), "Earbud", { delay: 20 });
+    await userEvent.click(within(dialog).getByTestId("submit-create-category"));
+
+    await waitFor(() => expect(within(dialog).getByTestId("create-category-error")).toHaveTextContent("was deleted"));
+    await waitFor(() => expect(canvas.queryByTestId("category-row-53")).toBeNull());
     await expect(canvas.queryByTestId("category-row-56")).toBeNull();
   },
 };

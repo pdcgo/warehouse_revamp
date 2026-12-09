@@ -28,7 +28,7 @@ import { API_URL } from "../env";
 //
 // #183: the status picked is packed now (ORDER_STATUS_PACKED, step key `packed`); #239 its words: processed reads
 // Dikemas / Packing, packed Selesai dikemas / Packed (the-steps-read-dikemas-then-selesai-dikemas).
-// #238 (hfrada's pages): a row opens the order's own page `/warehouse-orders/<id>/detail`; the row's ⋯ *Ambil Pesanan*
+// #238 (hfrada's pages): a row opens the order's own page `/outbound/warehouse-orders/<id>/detail`; the row's ⋯ *Ambil Pesanan*
 // (Pick Order, `pick-queue-open-<id>`) and the page's own open the pick page (ambil-pesanan-opens-the-pick-page).
 //
 // Printing from the bulk bar by clicking is order_warehouse_wants_to_print_receipts_together.spec.ts's (it carries real label files).
@@ -247,7 +247,7 @@ test("setup: a seller, its warehouse with stock, the crew, a monitor, three orde
 
 test("List: a plain Move to Packed is offered nowhere — not in a row's menu, not in Change Step (only Force Packed)", async ({ page }) => {
   await login(page, STAFF, PASSWORD);
-  await page.goto("/warehouse-orders?step=confirm");
+  await page.goto("/outbound/warehouse-orders?step=confirm");
 
   const id = state.stillConfirmed;
   const row = page.getByTestId(`pick-queue-row-${id}`);
@@ -324,7 +324,7 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   page,
 }) => {
   await login(page, STAFF, PASSWORD);
-  await page.goto("/warehouse-orders");
+  await page.goto("/outbound/warehouse-orders");
 
   // A writer's door is Pack Orders (the pick station), in Scan Label's place — *Scan to Pack* since 3fd4427b
   // (both-scans-listen-with-a-pulse-under-the-manual-field). Nothing listed yet: the scanner's icon, Pick Orders off
@@ -342,7 +342,7 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   await expect(page.getByTestId("pick-station-result")).toHaveAttribute("data-state", "none");
   await expect(page.getByTestId("pick-station-list")).toHaveCount(0);
   await expect(pick).toBeDisabled();
-  await expect(page).toHaveURL(/\/warehouse-orders$/);
+  await expect(page).toHaveURL(/\/outbound\/warehouse-orders$/);
 
   // The parcel's tracking number, asked of the server: its one Dikemas order goes into the station's list — its AWB, its
   // Order ID — the icon gone, and Pick Orders 1 opens the pick page with it (hfrada's 688b32d2,
@@ -355,7 +355,7 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   await expect(pick).toBeEnabled();
   await expect(pick).toHaveText("Pick Orders 1");
   await pick.click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${state.pickMe}(&|$)`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/pick\\?ids=${state.pickMe}(&|$)`));
 
   // THE RACKS FIRST — the walk reads the shelf the take drew from.
   await expect(page.getByTestId("pick-list-table")).toContainText(RACK);
@@ -394,7 +394,7 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   await expect(page.getByTestId("pick-scan-hint")).toHaveCount(0);
   const detail = await ok(page, "selling.v1.OrderService/OrderDetail", { teamId: state.warehouse, orderId: state.pickMe });
   expect(detail.order.status).toBe("ORDER_STATUS_PACKED");
-  await page.goto("/warehouse-orders?step=packed");
+  await page.goto("/outbound/warehouse-orders?step=packed");
   await expect(page.getByTestId(`pick-queue-row-${state.pickMe}`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-actions-${state.pickMe}`)).toBeVisible();
   await expect(page.getByTestId(`pick-queue-step-${state.pickMe}`)).toHaveCount(0);
@@ -404,7 +404,7 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
 
 test("Retur: the tab lists the return coming back, counted and in the URL", async ({ page }) => {
   await login(page, STAFF, PASSWORD);
-  await page.goto("/warehouse-orders");
+  await page.goto("/outbound/warehouse-orders");
 
   await expect(page.getByTestId("pick-tab-count-return")).toHaveText("1");
   await page.getByTestId("pick-tab-return").click();
@@ -427,7 +427,7 @@ test("Retur: the tab lists the return coming back, counted and in the URL", asyn
 test("Monitor: the admin team reads the list and the pick page, and is offered no write", async ({ page }) => {
   await login(page, MONITOR, PASSWORD);
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), state.warehouse);
-  await page.goto("/warehouse-orders?step=confirm");
+  await page.goto("/outbound/warehouse-orders?step=confirm");
 
   await expect(page.getByTestId(`pick-queue-row-${state.stillConfirmed}`)).toBeVisible();
 
@@ -472,12 +472,12 @@ test("Monitor: the admin team reads the list and the pick page, and is offered n
   await page.getByTestId(`pick-queue-id-${state.stillConfirmed}`).click();
 
   // The order's page: its goods and racks, to read.
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.stillConfirmed}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.stillConfirmed}/detail$`));
   await expect(page.getByTestId("warehouse-order-items")).toContainText(RACK);
 
   // Its Ambil Pesanan opens the pick page — the racks, and no count, no box, no Mark Packed (a monitor reads the walk).
   await page.getByTestId("warehouse-order-open-pick").click();
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${state.stillConfirmed}(&|$)`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/pick\\?ids=${state.stillConfirmed}(&|$)`));
   await expect(page.getByTestId("pick-list-table")).toContainText(RACK);
   await expect(page.getByTestId("pick-scan-hint")).toHaveCount(0);
   await expect(page.getByTestId("pick-progress")).toHaveCount(0);
@@ -485,10 +485,10 @@ test("Monitor: the admin team reads the list and the pick page, and is offered n
   await expect(page.getByTestId("pick-order-set-packed")).toHaveCount(0);
 
   // The monitor's Scan Label reads a label the old way: the order's tracking number opens its pick page, to read.
-  await page.goto("/warehouse-orders");
+  await page.goto("/outbound/warehouse-orders");
   await page.getByTestId("warehouse-orders-scan-label").click();
   await scan(page, "scan-label-input", `WLRESIB${SUFFIX}`);
-  await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${state.stillConfirmed}$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.stillConfirmed}$`));
   await expect(page.getByTestId("pick-list-table")).toContainText(RACK);
   await expect(page.getByTestId("pick-scan-hint")).toHaveCount(0);
 });

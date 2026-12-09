@@ -26,6 +26,7 @@ import { ActorName } from "../../components/entity/ActorName";
 import { useTeams } from "../../features/teams/queries";
 import { useShopOptions } from "../../features/shops/queries";
 import { NotImplemented } from "../../features/pending/NotImplemented";
+import type { PendingList } from "../../features/pending/registry";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { OrderStatusBadge } from "../../components/badges/OrderStatusBadge";
 import { stageOfStatus } from "../../features/orders/stages";
@@ -55,8 +56,8 @@ import type { SectionKey } from "./sections";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useIsMobile } from "../../layouts/shell";
 import { MoneyBreakdown } from "./components/MoneyBreakdown";
-import { ORDER_DETAIL_PENDING } from "./pending";
-import { mockOutboundTrail } from "./shipmentMock";
+import { ORDER_DETAIL_PENDING, type PendingId } from "./pending";
+import { useShipmentTracking } from "../../features/shipment/tracking";
 import { ShipmentLeg } from "./components/ShipmentLeg";
 import { OrderReferences } from "./components/OrderReferences";
 import { NotesSection, noteWriter } from "../../features/orders/NotesSection";
@@ -167,6 +168,15 @@ export function SellerOrderDetailPage() {
   // section — this team may tag the order when it is one of its two sides (OrderTagAdd answers NotFound otherwise).
   const tagsApi = useOrderTags(order ?? undefined);
 
+  // THE PARCEL'S TRACKING (an-orders-tracking-is-read-through-biteship, the-biteship-tracking-design-is-accepted): read
+  // ONCE here and handed to the two places that draw it — the chip after Info's resi, the trail in Pengiriman. Asked only
+  // when the order has a courier and a resi.
+  const tracking = useShipmentTracking(order?.shipmentChannelId, order?.receiptCode);
+  // ⚠ THE TRAIL'S MARK, AND THE PAGE'S STRIP, STAY ONLY WHILE THE SERVER READS NO TRACKING (no Biteship key): then the
+  // leg reads exactly as before. Read from any courier, the trail is no longer a missing part of the screen.
+  const pending: PendingList<PendingId> =
+    tracking.kind === "notConfigured" ? ORDER_DETAIL_PENDING : { ...ORDER_DETAIL_PENDING, parts: [] };
+
   // ── The layout's own state. All of it before the early returns: hooks may not be conditional.
   const mobile = useIsMobile();
   // The side column only where there is room for it beside the nav: Chakra's `xl`.
@@ -235,7 +245,6 @@ export function SellerOrderDetailPage() {
   const deadline = orderDeadline(order);
   // The number printed on the slip, as it was typed at create. "" = not recorded, shown as such.
   const receiptCode = order.receiptCode;
-  const outboundTrail = mockOutboundTrail(order.id, order.status, order.createdAtUnix);
 
   // ⚠ THE COST SIDE, summed off the lines — see `MoneyBreakdown` for why this is what "total produk"
   // means. Each line at its HARGA BELI — what the goods cost the seller, a borrowed line WITH its owner's markup
@@ -268,6 +277,7 @@ export function SellerOrderDetailPage() {
           channelId={order.shipmentChannelId}
           receiptCode={receiptCode}
           orderRefId={order.orderExternalRefId}
+          tracking={tracking}
         />
 
         <Separator />
@@ -505,8 +515,10 @@ export function SellerOrderDetailPage() {
           label: t("orderDetail.shipping.deadline"),
           value: deadline !== undefined ? formatUnixDateTime(deadline) : undefined,
         }}
-        trail={outboundTrail}
-        trailMark={<NotImplemented list={ORDER_DETAIL_PENDING} id="shippingTracking" />}
+        tracking={tracking}
+        trailMark={
+          tracking.kind === "notConfigured" ? <NotImplemented list={ORDER_DETAIL_PENDING} id="shippingTracking" /> : undefined
+        }
         testId="shipment-outbound"
       />
     </Section>
@@ -660,7 +672,7 @@ export function SellerOrderDetailPage() {
           first thing read, but they scroll away instead of riding over every section. */}
       {mobile && deadlineLine}
 
-      <NotImplementedSummary list={ORDER_DETAIL_PENDING} />
+      <NotImplementedSummary list={pending} />
 
       {/* ① WHERE THE ORDER IS, as a picture — under the header, not in it (owner: *"jangan di sticky"*),
           so the sticky block stays one line. */}

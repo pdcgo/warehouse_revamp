@@ -71,13 +71,20 @@ export const PageOfDraft = routedPage(appRoutes, "/apps/4");
 export const PageOfMissing = routedPage(appRoutes, "/apps/99");
 
 export const PHONE = { viewport: { value: "phone390" } } as const;
+/** A 1366 × 768 laptop — shorter than the Tambah / Ubah dialog (the-app-dialog-scrolls-inside-its-box). */
+export const LAPTOP = { viewport: { value: "laptop1366" } } as const;
 
 /** Everything in a page story file's meta but its title and tags — Root's page by default; a story says its caller. */
 export const APPS_META = {
   parameters: {
     signedIn: true,
     dataRouter: true,
-    viewport: { options: { phone390: { name: "Phone 390", styles: { width: "390px", height: "844px" }, type: "mobile" } } },
+    viewport: {
+      options: {
+        phone390: { name: "Phone 390", styles: { width: "390px", height: "844px" }, type: "mobile" },
+        laptop1366: { name: "Laptop 1366", styles: { width: "1366px", height: "768px" }, type: "desktop" },
+      },
+    },
   },
   beforeEach: () => {
     toaster.remove();
@@ -138,9 +145,9 @@ export async function isBottomSheet(el: HTMLElement) {
 }
 
 /**
- * The popup is a centred dialog: as much room at its left as at its right, clear of the screen's top — when it fits the
- * screen's height. Tambah / Ubah with the icon and the guide (≈ 960px) is taller than a 900px screen: it then starts at
- * the top and scrolls with the page (Chakra's outside scroll), still centred across.
+ * The popup is a centred dialog: as much room at its left as at its right, clear of the screen's top AND its foot. Tambah
+ * / Ubah with the icon and the guide (≈ 960px) is taller than a 900px screen, so it scrolls inside its own box
+ * (the-app-dialog-scrolls-inside-its-box) — never again starting at the top edge and scrolling with the page.
  */
 export async function isCentred(el: HTMLElement) {
   await waitFor(
@@ -148,8 +155,8 @@ export async function isCentred(el: HTMLElement) {
       const r = el.getBoundingClientRect();
       expect(Math.abs(r.left - (window.innerWidth - r.right))).toBeLessThan(2);
       expect(r.left).toBeGreaterThan(20);
-      if (r.height <= window.innerHeight - 40) expect(r.top).toBeGreaterThan(20);
-      else expect(r.top).toBeGreaterThanOrEqual(0);
+      expect(r.top).toBeGreaterThan(20);
+      expect(r.bottom).toBeLessThan(window.innerHeight - 20);
     },
     { timeout: 5000 },
   );

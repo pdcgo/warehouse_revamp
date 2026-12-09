@@ -195,3 +195,178 @@ func TestFinancialAccountCreate_ALainnyaIsAllowedWhatAnUnknownIs(t *testing.T) {
 	// Out of it is how the money leaves it — as from the listener's.
 	mustTransfer(t, svc, teamA, lainnya.GetId(), kas.GetId(), 100_000, day(0))
 }
+
+// otherBank is a bank outside the list — a bank account at provider *Bank lain*, its name saying which bank
+// (bank-and-wallet-offer-other).
+func otherBank(team uint64, name, number string, opening float64) accountSpec {
+	s := bca(team, name, number, opening)
+	s.provider = financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK
+
+	return s
+}
+
+// otherWallet is a wallet outside the list — a digital wallet at provider *Dompet lain* (bank-and-wallet-offer-other).
+func otherWallet(team uint64, name, number string, opening float64) accountSpec {
+	return accountSpec{
+		team:     team,
+		name:     name,
+		typ:      financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_WALLET,
+		provider: financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET,
+		number:   number,
+		opening:  opening,
+	}
+}
+
+// bank-and-wallet-offer-other: a Mandiri account is a BANK ACCOUNT at *Bank lain*, a GoPay one a DIGITAL WALLET at
+// *Dompet lain* — stored as `other_bank` / `other_wallet`, never `unknown`, each opening with its row.
+func TestFinancialAccountCreate_AnOtherBankAndAnOtherWalletOpen(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	mandiri := mustCreate(t, svc, otherBank(teamA, "Mandiri Operasional", "1370000002", 500_000))
+	gopay := mustCreate(t, svc, otherWallet(teamA, "GoPay Operasional", "081300000002", 0))
+
+	if mandiri.GetType() != financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_BANK_ACCOUNT ||
+		mandiri.GetProvider() != financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK ||
+		mandiri.GetAccountNumber() != "1370000002" {
+		t.Fatalf("mandiri = %+v", mandiri)
+	}
+
+	if gopay.GetType() != financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_WALLET ||
+		gopay.GetProvider() != financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET {
+		t.Fatalf("gopay = %+v", gopay)
+	}
+
+	stored := map[uint64]string{}
+	for _, id := range []uint64{mandiri.GetId(), gopay.GetId()} {
+		var a m.FinancialAccount
+
+		err := db.Where("id = ?", id).Take(&a).Error
+		if err != nil {
+			t.Fatalf("load %d: %v", id, err)
+		}
+
+		stored[id] = a.Type + "/" + a.Provider
+	}
+
+	if stored[mandiri.GetId()] != "bank_account/other_bank" || stored[gopay.GetId()] != "wallet/other_wallet" {
+		t.Fatalf("stored = %v", stored)
+	}
+
+	if rows := logs(t, db, mandiri.GetId()); len(rows) != 1 || rows[0].ChangeType != m.ChangeOpeningBalance || rows[0].Change != 500_000 {
+		t.Fatalf("mandiri's rows = %+v", rows)
+	}
+}
+
+// bank-and-wallet-offer-other: the number is still asked and still unique per provider — every bank outside the list
+// shares *Bank lain*, so a BRI account with a Mandiri account's digits collides (the spec's ⚠), while the same digits
+// at BCA are another account.
+func TestFinancialAccountCreate_AnOtherBankStillNeedsAUniqueNumber(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	_, err := create(svc, otherBank(teamA, "Mandiri", "", 0))
+	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
+		t.Fatalf("no number: code = %v, want InvalidArgument", code)
+	}
+
+	_, err = create(svc, otherWallet(teamA, "GoPay", "", 0))
+	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
+		t.Fatalf("a wallet with no number: code = %v, want InvalidArgument", code)
+	}
+
+	mustCreate(t, svc, otherBank(teamA, "Mandiri", "1370000004", 0))
+
+	_, err = create(svc, otherBank(teamB, "BRI Usaha", "1370000004", 0))
+	if code := connectCode(t, err); code != connect.CodeAlreadyExists {
+		t.Fatalf("the same digits at Bank lain: code = %v, want AlreadyExists", code)
+	}
+
+	mustCreate(t, svc, bca(teamB, "BCA Usaha", "1370000004", 0))
+}
+
+// bank-and-wallet-offer-other (my spec): *Bank lain* goes only with a bank account and *Dompet lain* only with a
+// digital wallet — every other pair is refused, and nothing is written.
+func TestFinancialAccountCreate_AnOtherProviderGoesWithItsOwnTypeOnly(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	bankOnAWallet := otherWallet(teamA, "Bank lain on a wallet", "081300000005", 0)
+	bankOnAWallet.provider = financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK
+
+	walletOnABank := otherBank(teamA, "Dompet lain on a bank", "1370000005", 0)
+	walletOnABank.provider = financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET
+
+	bankOnCash := cash(teamA, "Bank lain on a cash box", 0)
+	bankOnCash.provider = financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK
+
+	walletOnCash := cash(teamA, "Dompet lain on a cash box", 0)
+	walletOnCash.provider = financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET
+
+	cases := map[string]accountSpec{
+		"Bank lain on a wallet":         bankOnAWallet,
+		"Dompet lain on a bank account": walletOnABank,
+		"Bank lain on a cash box":       bankOnCash,
+		"Dompet lain on a cash box":     walletOnCash,
+	}
+
+	for name, spec := range cases {
+		_, err := create(svc, spec)
+		if code := connectCode(t, err); code != connect.CodeInvalidArgument {
+			t.Errorf("%s: code = %v, want InvalidArgument", name, code)
+
+			continue
+		}
+
+		if !strings.Contains(err.Error(), "Bank lain goes only with a bank account") {
+			t.Errorf("%s: message = %q", name, err.Error())
+		}
+	}
+
+	// Type Lainnya keeps its own pair: an other provider on it is half a Lainnya pair.
+	lainnyaAtOtherBank := other(teamA, "Lainnya at Bank lain", "", 0)
+	lainnyaAtOtherBank.provider = financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK
+
+	_, err := create(svc, lainnyaAtOtherBank)
+	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
+		t.Fatalf("type Lainnya at Bank lain: code = %v, want InvalidArgument", code)
+	}
+
+	var count int64
+
+	err = db.Model(&m.FinancialAccount{}).
+		Where("team_id = ?", teamA).
+		Count(&count).
+		Error
+	if err != nil {
+		t.Fatalf("count: %v", err)
+	}
+
+	if count != 0 {
+		t.Fatalf("%d accounts written, want none", count)
+	}
+}
+
+// bank-and-wallet-offer-other: a *Bank lain* account does everything a bank account does — money goes INTO it, it is
+// reconciled, and it takes no Tentukan Rekening (that is only for an unknown account).
+func TestFinancialAccountCreate_AnOtherBankIsAnOrdinaryAccount(t *testing.T) {
+	db := san_testdb.DB(t)
+	svc := newService(t, db)
+
+	mandiri := mustCreate(t, svc, otherBank(teamA, "Mandiri Operasional", "1370000006", 100_000))
+	gopay := mustCreate(t, svc, otherWallet(teamA, "GoPay Operasional", "081300000006", 0))
+	kas := mustCreate(t, svc, cash(teamA, "Kas", 100_000))
+
+	mustTransfer(t, svc, teamA, kas.GetId(), mandiri.GetId(), 25_000, day(0))
+	mustTransfer(t, svc, teamA, mandiri.GetId(), gopay.GetId(), 5_000, day(0))
+
+	_, err := reconcile(svc, teamA, mandiri.GetId(), 120_000, "bank app")
+	if err != nil {
+		t.Fatalf("reconcile a Bank lain account: %v", err)
+	}
+
+	_, err = identify(svc, mandiri.GetId(), bcaIdentity("1370000007", "BCA Operasional"))
+	if code := connectCode(t, err); code != connect.CodeFailedPrecondition {
+		t.Fatalf("Tentukan Rekening on a Bank lain account: code = %v, want FailedPrecondition", code)
+	}
+}

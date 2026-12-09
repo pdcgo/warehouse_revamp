@@ -355,7 +355,7 @@ test.describe(`selling:owner wants to fix a product's details (${C15})`, () => {
       expect.soft(Number(line.unitCost)).toBe(UNIT_COST);
       expect.soft(Number(line.unitCostWithMarkup)).toBe(11_250);
       // And its page says so: the line's unit at Rp 11.250.
-      await other.goto(`/orders/${before}`);
+      await other.goto(`/outbound/orders/${before}`);
       await expect(other.getByTestId("order-detail-page")).toBeVisible();
       const row = other.getByTestId(`order-item-${line.id}`);
       await expect.soft(row).toContainText(p.code);
@@ -398,7 +398,7 @@ test.describe(`selling:owner wants to fix a product's details (${C17})`, () => {
     });
 
     await test.step("then: other teams cannot choose it when making an order", async () => {
-      await other.goto("/orders/new");
+      await other.goto("/outbound/orders/new");
       await expect(other.getByTestId("order-create-page")).toBeVisible();
       await pickTeam(other, other.getByTestId("order-warehouse"), W1_CODE);
       await other.getByTestId("order-create-add-line").click();
@@ -430,7 +430,7 @@ test.describe(`selling:owner wants to fix a product's details (${C17})`, () => {
       expect.soft(order.status).toBe("ORDER_STATUS_SHIPPING");
       expect.soft(String((order.items ?? [])[0]?.productId)).toBe(p.id);
       // The other team's order page shows it handed to the courier.
-      await other.goto(`/orders/${before}`);
+      await other.goto(`/outbound/orders/${before}`);
       await expect(other.getByTestId("order-detail-page")).toBeVisible();
       await expect.soft(other.getByTestId("order-detail-header").getByTestId("order-status-6")).toHaveText("Handed over");
     });

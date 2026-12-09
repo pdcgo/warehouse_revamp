@@ -172,7 +172,7 @@ async function orderOf(page: Page, orderId: string, teamId = ground.team): Promi
 // The seller's Orders on one status tab, narrowed by the order's Order ID — the list has drawn its answer (rows or the
 // empty state) once this returns.
 async function openOrdersTab(page: Page, status: "shipped" | "completed", ref: string) {
-  await page.goto(`/orders?status=${status}&q=${ref}`);
+  await page.goto(`/outbound/orders?status=${status}&q=${ref}`);
   await expect(page.getByTestId(`orders-tab-${status}`)).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("orders-table").or(page.getByTestId("orders-empty")).first()).toBeVisible({ timeout: 15_000 });
 }
@@ -373,7 +373,7 @@ test.describe("selling:owner wants to complete an order (status: shipped · 1 or
     });
 
     await test.step("then: complete recorded in order timeline", async () => {
-      await page.goto(`/orders/${orderId}`);
+      await page.goto(`/outbound/orders/${orderId}`);
       await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
       await expect.soft(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "completed");
       const step = page.getByTestId("section-timeline").getByTestId("order-timeline-completed");
@@ -398,7 +398,7 @@ test.describe("selling:owner wants to complete an order (status: shipped · 1 or
     const wh = await crewPage(browser);
     try {
       await test.step("then: warehouse sees order completed", async () => {
-        await wh.goto(`/orders/${orderId}`);
+        await wh.goto(`/outbound/orders/${orderId}`);
         const detail = wh.getByTestId("order-detail-page");
         await expect(detail).toBeVisible({ timeout: 15_000 });
         await expect.soft(detail.getByTestId("order-status-8").first()).toBeVisible();
@@ -408,7 +408,7 @@ test.describe("selling:owner wants to complete an order (status: shipped · 1 or
         await expect.soft(wh.getByTestId("order-timeline-completed-by")).toContainText(userOf(OWNER.key));
 
         // Its Orders › Semua: the order, with the Completed badge.
-        await wh.goto(`/warehouse-orders?step=all&q=${ref}`);
+        await wh.goto(`/outbound/warehouse-orders?step=all&q=${ref}`);
         await expect(wh.getByTestId("pick-tab-all")).toHaveAttribute("aria-selected", "true");
         const row = wh.getByTestId(`pick-queue-row-${orderId}`);
         await expect.soft(row).toBeVisible({ timeout: 15_000 });

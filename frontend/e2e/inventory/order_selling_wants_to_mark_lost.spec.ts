@@ -187,7 +187,7 @@ type Tab = "shipped" | "lost";
 // The seller's Orders on one status tab, narrowed by the order's Order ID — the list has drawn its answer (rows or the
 // empty state) once this returns.
 async function openOrdersTab(page: Page, status: Tab, ref: string) {
-  await page.goto(`/orders?status=${status}&q=${ref}`);
+  await page.goto(`/outbound/orders?status=${status}&q=${ref}`);
   await expect(page.getByTestId(`orders-tab-${status}`)).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("orders-table").or(page.getByTestId("orders-empty")).first()).toBeVisible({ timeout: 15_000 });
 }
@@ -365,7 +365,7 @@ test.describe("selling:owner wants to mark an order lost (status: shipped · 1 o
     });
 
     await test.step("then: lost recorded in order timeline", async () => {
-      await page.goto(`/orders/${orderId}`);
+      await page.goto(`/outbound/orders/${orderId}`);
       await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
       await expect.soft(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "lost");
       const step = page.getByTestId("section-timeline").getByTestId("order-timeline-lost");
@@ -382,7 +382,7 @@ test.describe("selling:owner wants to mark an order lost (status: shipped · 1 o
     const wh = await crewPage(browser);
     try {
       await test.step("then: warehouse sees order lost", async () => {
-        await wh.goto(`/orders/${orderId}`);
+        await wh.goto(`/outbound/orders/${orderId}`);
         const detail = wh.getByTestId("order-detail-page");
         await expect(detail).toBeVisible({ timeout: 15_000 });
         await expect.soft(detail.getByTestId("order-status-10").first()).toBeVisible();
@@ -392,7 +392,7 @@ test.describe("selling:owner wants to mark an order lost (status: shipped · 1 o
         await expect.soft(wh.getByTestId("order-timeline-lost-by")).toContainText(userOf(OWNER.key));
 
         // Its Orders › Semua: the order, with the Lost badge.
-        await wh.goto(`/warehouse-orders?step=all&q=${ref}`);
+        await wh.goto(`/outbound/warehouse-orders?step=all&q=${ref}`);
         await expect(wh.getByTestId("pick-tab-all")).toHaveAttribute("aria-selected", "true");
         const row = wh.getByTestId(`pick-queue-row-${orderId}`);
         await expect.soft(row).toBeVisible({ timeout: 15_000 });
@@ -432,7 +432,7 @@ test.describe("selling:owner wants to mark an order lost (status: shipped · 1 o
         await page.keyboard.press("Escape");
 
         // The order page: no action bar at all.
-        await page.goto(`/orders/${orderId}`);
+        await page.goto(`/outbound/orders/${orderId}`);
         await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "lost", { timeout: 15_000 });
         await expect.soft(page.getByTestId("order-action-bar")).toHaveCount(0);
         await expect.soft(page.getByTestId("order-action-more")).toHaveCount(0);
@@ -445,7 +445,7 @@ test.describe("selling:owner wants to mark an order lost (status: shipped · 1 o
         }
 
         // The crew: no return, accept or cancel on its page, and its forced return is refused.
-        await wh.goto(`/orders/${orderId}`);
+        await wh.goto(`/outbound/orders/${orderId}`);
         await expect(wh.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
         await expect.soft(wh.getByTestId("order-status-10").first()).toBeVisible();
         for (const id of ["order-force-return", "order-accept-return", "order-cancel"]) {

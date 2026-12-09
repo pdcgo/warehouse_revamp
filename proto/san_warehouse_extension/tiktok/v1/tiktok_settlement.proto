@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+// The settlement half of san_warehouse_extension.tiktok.v1 — the same contract the San Warehouse Extension's SERVICE
+// WORKER serves (tiktok_order.proto says why it sits under san_warehouse_extension/ and why it is a skeleton): never
+// mounted on the application server, its Go stubs generated with every other proto and used by nothing.
+package san_warehouse_extension.tiktok.v1;
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/san_warehouse_extension/tiktok/v1;tiktokv1";
+
+// TiktokSettlementService answers the money TikTok Shop Seller Center moved for the shop — its finance pages' list —
+// for the panel's Penyelesaian (step 5 of the-panel-also-reads-tiktok-shop), as ShopeeSettlementService does for
+// Shopee's wallet. Its own service, as settlement is not an order. ⚠ Not built: every call answers `unimplemented`
+// until the probe.
+service TiktokSettlementService {
+  // ExtractSettlementList answers one page of the shop's transactions over `start_date`..`end_date`, newest first.
+  // Paged (HARD RULE 9) — never "everything"; how TikTok pages (a cursor, a page number) comes from the probe.
+  rpc ExtractSettlementList(ExtractSettlementListRequest) returns (ExtractSettlementListResponse);
+}
+
+// Which way the money went.
+enum SettlementFlow {
+  // A request: both ways. A transaction: TikTok said neither.
+  SETTLEMENT_FLOW_UNSPECIFIED = 0;
+  // Money in — an order's income, a refund to the shop.
+  SETTLEMENT_FLOW_IN = 1;
+  // Money out — a withdrawal, a fee.
+  SETTLEMENT_FLOW_OUT = 2;
+}
+
+// The request takes what Shopee's ExtractSettlementListRequest takes for the panel's own ask — the days, the
+// direction, the page — and not Shopee's wallet-page filter, which is Shopee's page.
+message ExtractSettlementListRequest {
+  // The first and last day, `YYYY-MM-DD`, both included — Jakarta days. Unset: this month, its 1st to today.
+  optional string start_date = 1;
+  optional string end_date = 2;
+
+  // Only money in, or only money out; unset or SETTLEMENT_FLOW_UNSPECIFIED: both.
+  optional SettlementFlow flow = 3;
+
+  // The page to read — a `next_cursor` an earlier page answered for the same days and flow. Unset: the first page.
+  optional string cursor = 4;
+}
+
+message ExtractSettlementListResponse {
+  // The page's transactions, newest first.
+  repeated TiktokSettlement settlements = 1;
+
+  // The next page's cursor. Unset: this is the last page.
+  optional string next_cursor = 2;
+}
+
+// One transaction of the shop's finance list. ⚠ Shaped by the probe — the fields Shopee's `ShopeeSettlement` carries
+// (the type, the label, the flow, the amount, the time, the order) are added once TikTok's finance calls have been read.
+message TiktokSettlement {
+  // TikTok's id of the transaction, exact.
+  string transaction_id = 1;
+}

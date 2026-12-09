@@ -42,12 +42,14 @@ var reportTypes = []struct {
 
 // providerLabels name a provider as the report does; an unknown provider is *Lainnya*.
 var providerLabels = map[string]string{
-	m.ProviderCash:      "Kas",
-	m.ProviderBCA:       "BCA",
-	m.ProviderBNI:       "BNI",
-	m.ProviderJago:      "Jago",
-	m.ProviderShopeePay: "ShopeePay",
-	m.ProviderUnknown:   "Lainnya",
+	m.ProviderCash:        "Kas",
+	m.ProviderBCA:         "BCA",
+	m.ProviderBNI:         "BNI",
+	m.ProviderJago:        "Jago",
+	m.ProviderShopeePay:   "ShopeePay",
+	m.ProviderUnknown:     "Lainnya",
+	m.ProviderOtherBank:   "Bank lain",
+	m.ProviderOtherWallet: "Dompet lain",
 }
 
 func providerLabel(provider string) string {

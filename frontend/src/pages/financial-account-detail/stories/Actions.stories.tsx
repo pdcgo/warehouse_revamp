@@ -284,7 +284,7 @@ export const ASetorModalShowsOnBiaya: Story = {
     // The account: one by-hand capital row, the balance moved at once.
     await waitFor(() => expect(canvas.getByTestId("account-detail-balance")).toHaveTextContent(rp(12_443_500)));
     await expect(firstRow(canvas)).toHaveTextContent("Capital in — Top up for stock");
-    await expect(firstRow(canvas)).toHaveTextContent("by hand");
+    await expect(firstRow(canvas)).toHaveTextContent("By hand");
     // Biaya: exactly one record for the act.
     await expect(expenseCountForStory(EXPENSE_TEAM)).toBe(before + 1);
 

@@ -8,7 +8,7 @@ import { pickTeam } from "../shared/pickers";
 // selling:all wants to move stock to another warehouse — the checks behind docs/acceptances/inventory/warehouse_transfer.md,
 // section *create*, givens 1–4 (when *create transfer*). One test per role the givens name — selling:owner,
 // selling:admin, selling:cs — each signed in as a person of that role in ONE selling team, opening the transfer as a
-// person does: Transfers › the form (/inventories/transfer/new), From A, To B, Pick Products, the count, the shipping and
+// person does: Transfers › the form (/inbound/transfer/new), From A, To B, Pick Products, the count, the shipping and
 // the account that pays it, Create Transfer. transfer_wants_to_move_stock.spec.ts stays the transfer's end-to-end regression (create → ship
 // → accept → the money); this file is the acceptance of its first act.
 //
@@ -239,7 +239,7 @@ test.beforeAll(async () => {
 
 // The form, filled up to the products: From, To, the one product picked (its count starts at 1).
 async function openForm(page: Page, from: string, to: string, p: Product) {
-  await page.goto("/inventories/transfer/new");
+  await page.goto("/inbound/transfer/new");
   await expect(page.getByTestId("transfer-form")).toBeVisible();
   // Both pickers list warehouses, so an option's testid is on the page twice — pickTeam clicks the open list's.
   await pickTeam(page, page.getByTestId("transfer-form-from"), from);
@@ -257,9 +257,9 @@ async function create(page: Page): Promise<string> {
   await page.getByTestId("transfer-form-submit").click();
   const res = await answer;
   expect(res.ok(), `WarehouseTransferCreate: ${res.status()}`).toBe(true);
-  await expect(page).toHaveURL(/\/inventories\/transfer\/\d+$/);
+  await expect(page).toHaveURL(/\/inbound\/transfer\/\d+$/);
 
-  return /\/inventories\/transfer\/(\d+)$/.exec(page.url())![1]!;
+  return /\/inbound\/transfer\/(\d+)$/.exec(page.url())![1]!;
 }
 
 // The product's Ready cell on Products under a warehouse's lens — the column found by its header, not by position.
@@ -274,14 +274,17 @@ async function readyCell(page: Page, warehouse: string, code: string): Promise<L
   return row.getByRole("cell").nth(i);
 }
 
-// A warehouse person's Transfers list in one direction — the transfer's row there.
+// A warehouse person's Transfers list in one direction — the transfer's row there. Each direction is its own menu line
+// and path since hfrada's 8fa28d5f (a-warehouses-incoming-transfers-are-their-own-line, a-route-follows-its-menu-group):
+// Transfer Keluar at /outbound/transfer, Transfer Masuk at /inbound/transfer — the old direction switch is gone.
 async function inQueue(browser: Browser, who: string, warehouse: string, direction: "outgoing" | "incoming", transfer: string) {
   const page = await browser.newPage();
+  const path = direction === "outgoing" ? "/outbound/transfer" : "/inbound/transfer";
   try {
     await signInAs(page, who, PASSWORD, warehouse);
-    await page.goto(`/inventories/transfer?direction=${direction}`);
+    await page.goto(path);
     await expect(page.getByTestId("transfers-table")).toBeVisible();
-    await expect(page.getByTestId(`transfer-direction-${direction}`)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByTestId(`transfer-row-${transfer}`)).toBeVisible();
   } finally {
     await page.close();
@@ -474,7 +477,7 @@ test.describe(`${GIVEN} (${C4})`, () => {
         const toast = page.locator('[data-scope="toast"][data-part="root"][data-type="error"]');
         await expect(toast).toContainText(`held on rack ${RACK_C}`);
         await expect(toast).toContainText(`count #${ground.session}`);
-        await expect(page).toHaveURL(/\/inventories\/transfer\/new$/);
+        await expect(page).toHaveURL(/\/inbound\/transfer\/new$/);
         await expect(page.getByTestId("transfer-form")).toBeVisible();
       });
     });

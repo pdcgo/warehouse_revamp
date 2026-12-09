@@ -211,7 +211,7 @@ test.describe("selling:all wants to cancel a restock", () => {
 
   // The warehouse's inbound summary — what is on its way or at the door: how many restocks, how many pieces.
   async function queueIs(page: Page, restocks: string, units: string) {
-    await page.goto("/inventories/restock");
+    await page.goto("/inbound/restock");
     await expect(page.getByTestId("restock-stat-restocks-value")).toHaveText(restocks);
     await expect(page.getByTestId("restock-stat-units-value")).toHaveText(units);
   }
@@ -225,7 +225,7 @@ test.describe("selling:all wants to cancel a restock", () => {
 
   // WHEN — Cancel on the restock's own page, the money question answered, confirmed.
   async function cancel(page: Page, id: string, returned: boolean) {
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await expect(page.getByTestId("restock-detail-status").getByTestId(`restock-status-${ONGOING}`)).toBeVisible();
     await page.getByTestId(`restock-action-cancel-${id}`).click();
     await expect(page.getByTestId("restock-cancel-review")).toBeVisible();
@@ -275,13 +275,13 @@ test.describe("selling:all wants to cancel a restock", () => {
 
         // THEN — as the seller: the restock's page and its Riwayat, the picker's Ongoing, the account and Analytic.
         await test.step("then: status changed from ongoing to cancelled", async () => {
-          await page.goto(`/inventories/restock/${id}`);
+          await page.goto(`/inbound/restock/${id}`);
           await expect.soft(page.getByTestId("restock-detail-status").getByTestId(`restock-status-${CANCELLED}`)).toBeVisible();
           // Nothing is left to do to a cancelled restock — no Cancel, no Edit.
           await expect.soft(page.getByTestId(`restock-action-cancel-${id}`)).toHaveCount(0);
         });
         await test.step("then: cancel recorded in restock timeline", async () => {
-          await page.goto(`/inventories/restock/${id}`);
+          await page.goto(`/inbound/restock/${id}`);
           const moves = page.locator("[data-testid^='restock-timeline-'][data-kind='status']");
           await expect.soft(moves).toHaveCount(1);
           const move = moves.first().locator("[data-testid$='-move']");
@@ -333,11 +333,11 @@ test.describe("selling:all wants to cancel a restock", () => {
         await test.step("then: target warehouse sees restock cancelled", async () => {
           const row = await inboundRow(page, id);
           await expect.soft(row.getByTestId(`restock-status-${CANCELLED}`)).toBeVisible();
-          await page.goto(`/inventories/restock/${id}`);
+          await page.goto(`/inbound/restock/${id}`);
           await expect.soft(page.getByTestId("restock-detail-status").getByTestId(`restock-status-${CANCELLED}`)).toBeVisible();
         });
         await test.step("then: total warehouse receive decreases", async () => {
-          await page.goto("/inventories/restock");
+          await page.goto("/inbound/restock");
           await expect.soft(page.getByTestId("restock-stat-restocks-value")).toHaveText("0");
           await expect.soft(page.getByTestId("restock-stat-units-value")).toHaveText("0");
         });

@@ -63,6 +63,8 @@ renamed and its references grepped (RULE 12), never quietly edited away. The ope
 | [five-types-for-a-warehouses-costs](#five-types-for-a-warehouses-costs) | five types join the one shared list — Sewa tempat, Bahan packing, Transport · bensin · parkir, Perbaikan · perawatan, Upah harian · lembur — and Listrik reads Listrik · air | owner, as recommended | — |
 | [the-root-team-manages-its-own-and-every-teams-money](#the-root-team-manages-its-own-and-every-teams-money) | the root team holds its own accounts and expenses, and its Akun and Biaya screens pick any team to manage as an override — owner C, against my recommendation | owner, against my recommendation | — |
 | [any-active-account-pays](#any-active-account-pays) | the operational mark is dropped — every form naming the account that paid offers every active account of the team (never archived, never `unknown`) | owner, as recommended | — |
+| [bank-and-wallet-offer-other](#bank-and-wallet-offer-other) | each picked provider list ends with an other provider — bank: BCA · BNI · Jago · Bank lain, wallet: ShopeePay · Dompet lain; an ordinary account whose name says which · Kas and Lainnya unchanged | owner, his own instruction | — |
+| [a-statement-row-says-how-it-came-where-from-and-who](#a-statement-row-says-how-it-came-where-from-and-who) | every statement row says how it came in bold (Manual / Otomatis), then for an automatic row where from (Ekstensi Chrome, Impor file, a later app by its own source) and who — a withdrawal typed on Entri Toko reads Manual | owner, as recommended | — |
 
 ## the-accounts-are-one-ledger
 
@@ -1344,6 +1346,10 @@ flowchart LR
 
 🔄 *(2026-11-16, re-audit)* **Built, as reshaped** — a bank outside the list became **type** Lainnya ([the-type-decides-the-provider](#the-type-decides-the-provider)), and the server opens it ([lainnya-is-opened-by-the-server](#lainnya-is-opened-by-the-server)): `FinancialAccountCreate` passes `allowOther` to `checkIdentity` (`financial_account_service/financial_account_v1/financial_account_create.go`, `account_rules.go`), which takes type and provider `unknown` as a pair, number optional (`TestFinancialAccountCreate_TypeLainnyaOpensWithoutANumber`); a bank-type account with provider Lainnya stays refused as half a pair (`TestFinancialAccountCreate_RefusesHalfALainnyaPairOrTomorrow`); the *⚠ not built* row above is history.
 
+🔄 *(2026-12-08, owner)* **Its shape is back, on a provider of its own** — a bank outside the list is a bank account again, an ordinary account whose name says the bank, now under provider `other_bank` (a wallet: `other_wallet`), never `unknown`: [bank-and-wallet-offer-other](#bank-and-wallet-offer-other). ⛔ Not built — backlog #306.
+
+✅ *(2026-12-08)* **Built (#306)** — a bank or wallet outside the list now opens as *Bank lain* / *Dompet lain*: [bank-and-wallet-offer-other](#bank-and-wallet-offer-other) carries the built line.
+
 ## the-type-decides-the-provider
 
 > In chat *(owner, 2026-10-06)* — *"gini aja, tambah jenis lainnya, penyedianya jelas lainnya, no rekening tidak wajib ·
@@ -1382,6 +1388,10 @@ flowchart LR
   there, which lessens it.
 
 🔄 *(2026-11-16, re-audit)* **Built** — [lainnya-is-opened-by-the-server](#lainnya-is-opened-by-the-server) lifted the no-API-change rule for Lainnya: New Account opens type and provider `unknown` as a pair, number optional, through `checkIdentity`'s `allowOther` (`financial_account_service/financial_account_v1/account_rules.go`, `financial_account_create.go`; `TestFinancialAccountCreate_TypeLainnyaOpensWithoutANumber`, `TestFinancialAccountCreate_ALainnyaIsAllowedWhatAnUnknownIs`), and no pending mark is left on the account screens (`features/financialAccount/`); the *⚠ not built* row above is history.
+
+🔄 *(2026-12-08, owner)* **Each picked list ends with an other provider** — bank → BCA · BNI · Jago · *Bank lain*, digital wallet → ShopeePay · *Dompet lain* ([bank-and-wallet-offer-other](#bank-and-wallet-offer-other)). A bank or wallet outside the list is a bank or wallet account again, not type Lainnya; Kas and Lainnya keep their fixed provider. ⛔ Not built — backlog #306.
+
+✅ *(2026-12-08)* **Built (#306)** — a bank or wallet outside the list now opens as *Bank lain* / *Dompet lain*: [bank-and-wallet-offer-other](#bank-and-wallet-offer-other) carries the built line.
 
 ## lainnya-is-opened-by-the-server
 
@@ -1726,3 +1736,76 @@ tester's fixtures keep working) and #248 (P2: the RPC, the fields and the table 
 calling it). Code comments, proto comments and `gen/` change with the build.
 
 ✅ **Built 2026-12-04 (#247, P1)** — every check and screen stops asking; the RPC, the `operational` field, `operational_only` and `operational_accounts` stay for #248. Server: one rule per seam — inventory's `checkActive` (restock create, an ongoing update that changes the account, a transfer's shipping, a courier, a resolution's refund) and expense's `checkPayingAccount` (every type, Prive and Setoran modal included) take any ACTIVE account of the team and refuse an archived one, an `unknown` one (new `PayingAccount.Unknown`, read from the account's type by the composition root's `restock_accounts.go` / `expense_accounts.go` — the transfer path used to take one) and another team's, FailedPrecondition *"<name> is archived — it is not one of the team's active accounts"*, *"<name> has no bank named yet — it is …"*, *"account #N is …"*; `errAccountNotOperational` / `errNotOperational` and the *ask an admin to mark it operational* wording are gone; proto comments only (`restock_request`, `custom_shipment`, `expense`, `event`, `financial_account`). Screens: `FinancialAccountSelect` has no `operationalOnly` (every *Paid from* shares one read of the team's active accounts, `unknown` left out); the accounts list and the account page lose *Tandai / Hapus Tanda Operasional* and its confirm (`account-mark-operational-<id>`, `account-unmark-operational-<id>` removed), the Operasional badge (`account-operational-<id>` removed; the page's header badge had no id) and the Filter panel — it held *Hanya operasional* alone, the archived switch having left for its own view (`account-operational-only`, `account-options-trigger`, `account-options-panel`, `account-options-count` removed; the `?operational=` URL key dropped); `useOperationalSet` deleted. The restock form's account box keeps *Belum ada akun — buat satu.* (owner, admin, with the link) and *Minta owner atau admin Anda menyiapkan akun.* (CS) — `data-case="unmarked"` removed, the picker's empty line *Belum ada akun*; Biaya's hint *Tim ini belum punya rekening …* (`expense-no-operational` → `expense-no-account`), shown for every type, and switching type keeps the picked account. Tests: `cmd/app_development/restock_accounts_test.go`, `expense_accounts_test.go` (the real seam: an active, unmarked account raises a restock and records a Biaya; archived, `unknown` and another team's refused), `inventory_v1` `TestRestockRequestCreate_TakesAnyActiveAccount`, `TestRestockRequestUpdate_TakesAnyChangedActiveAccount`, the transfer and courier tests (+`unknown`), `expense_v1` `TestExpenseCreate_AnyActiveAccountPays`, `TestExpenseCreate_EveryTypeTakesAnyActiveAccount`, `TestExpenseAcceptance_11_AnActiveUnmarkedAccountPays`; stories `Pages/FinancialAccount/Accounts/Operational` (no mark), `…/Filters`, `…/Rows`, `…/RowMenu`, `Pages/FinancialAccount/Account/Actions` › *No operational mark*, `Components/Pickers/FinancialAccountSelect` › *Every active account*, `Pages/Inventory/Restock/RestockForm/Helpers` › *Account · …*, `pages/expenses` (RecordExpenseDialog, RecordTypes, Warehouse, RootTeamPick).
+
+---
+
+## bank-and-wallet-offer-other
+
+> In chat *(owner, 2026-12-08)* — *"in every provider of the type, add other"*, right after he was told a digital wallet
+> offers ShopeePay alone and any other wallet opens as type Lainnya. His own instruction.
+
+**The verdict.** Every type whose provider a person picks ends its list with an **other** provider: a bank account
+offers BCA · BNI · Jago · **Bank lain**, a digital wallet ShopeePay · **Dompet lain**. A Mandiri or a GoPay account is
+then a bank or a wallet like any other — not type Lainnya.
+
+```mermaid
+flowchart LR
+  T{"type"} -->|"Rekening bank"| B["BCA · BNI · Jago · Bank lain"]
+  T -->|"Dompet digital"| W["ShopeePay · Dompet lain"]
+  T -->|"Kas"| K["Kas — set by itself, unchanged"]
+  T -->|"Lainnya"| L["Lainnya — set by itself, unchanged"]
+  B --> A["an ordinary account — its name says which bank or wallet"]
+  W --> A
+```
+
+### The spec
+
+| | |
+| --- | --- |
+| the providers | two new values, one per type: `other_bank` — *Bank lain* / *Other bank* — and `other_wallet` — *Dompet lain* / *Other wallet*. ⚠ my spec: one per type, so the Account Report's provider groups keep banks and wallets apart and each label says which; never `unknown`, which stays the listener's and type Lainnya's |
+| the pair | ⚠ my spec: `other_bank` only with type bank, `other_wallet` only with type wallet — the server refuses any other pair, as it refuses half of the `unknown` pair ([lainnya-is-opened-by-the-server](#lainnya-is-opened-by-the-server)) |
+| cash | unchanged — its provider is Kas, set by the type, so there is no list to add to (⚠ my reading of *every provider of the type*) |
+| type Lainnya | unchanged — still the type for an account outside bank / wallet / cash, provider Lainnya, number optional |
+| which bank or wallet it is | the account's name — *Mandiri Operasional* — as [another-bank-is-provider-lainnya](#another-bank-is-provider-lainnya) had it. ⚠ my spec: the name field's placeholder suggests it once an other provider is picked |
+| what the account may do | everything a bank or wallet account does — reconcile, *Paid from*, receive a transfer, take a shop's withdrawals, a team payment — with no warning and no *Tentukan Rekening* |
+| the number | required, as for every bank and wallet · unique per provider ([a-real-account-is-recorded-once](#a-real-account-is-recorded-once)) — ⚠ so every bank outside the list shares `other_bank`: a Mandiri and a BRI account with the same number would collide. Rare; adding that bank to the list removes it |
+| the order and the default | ⚠ my spec: the other provider is last in its list; a new wallet still opens with ShopeePay picked (today's flow), a bank with none picked |
+| Tentukan Rekening | its fill-in offers the same lists, so an unknown account can become a *Bank lain* or *Dompet lain* account |
+| the storage | ⚠ my spec: `FinancialAccountProvider` gains `OTHER_BANK` 7 and `OTHER_WALLET` 8; a new migration widens `financial_accounts_provider_known` with `other_bank`, `other_wallet` |
+| every place a provider is named | the shared vocabulary, the Account Report's provider groups and its export, the analytic labels — each names both |
+| existing type-Lainnya accounts | left as they are (not in production) |
+| acceptance | no then lists the provider choices, so every given holds — `financial_account/account.md` 14–21 name BCA, 19 names type and provider other (Lainnya) |
+
+⛔ **Not built** — backlog #306, ⏸ waits for the Kanban switch (it starts as a card there).
+
+✅ **Built 2026-12-08 (#306)** — proto `FinancialAccountProvider` gains `OTHER_BANK` 7 and `OTHER_WALLET` 8 (FinancialAccountCreate takes providers 1–8, Tentukan Rekening's fill-in 1–5, 7, 8); `financial_account_service` migration `00005_other_bank_and_other_wallet` widens `financial_accounts_provider_known` with `other_bank`, `other_wallet`; `checkIdentity` (`financial_account_v1/account_rules.go`) refuses *Bank lain* off a bank account and *Dompet lain* off a digital wallet — InvalidArgument *"provider Bank lain goes only with a bank account, Dompet lain only with a digital wallet"*, on New Account and Tentukan Rekening alike, the other providers still taken in any pair; the report export names them *Bank lain* / *Dompet lain* (`providerLabels`), each its own *Per Penyedia* group. Screens: `PROVIDERS_BY_TYPE` (`features/financialAccount/vocab.ts`) ends the bank list with *Bank lain* (Other bank) and the wallet list with *Dompet lain* (Other wallet), on New Account and Tentukan Rekening; a new wallet still opens on ShopeePay (`providerFor`), a bank with none picked; once an other provider is picked the name's example reads *mis. Mandiri Operasional* / *mis. GoPay Operasional* (Tentukan Rekening: *mis. Mandiri TikTok* / *mis. GoPay TikTok*, `namePlaceholderKey`); its badge is gray; Edit shows it in the fixed line; the Analytic page's provider rows name both (`pages/analytic/format.ts`). Tests: `TestFinancialAccountCreate_AnOtherBankAndAnOtherWalletOpen`, `…_AnOtherBankStillNeedsAUniqueNumber`, `…_AnOtherProviderGoesWithItsOwnTypeOnly`, `…_AnOtherBankIsAnOrdinaryAccount`, `TestFinancialAccountIdentify_FillInAsAnOtherBank` / `…_FillInAsAnOtherWallet`, `TestFinancialAccountReportExport_OtherProvidersReadAsBankLainAndDompetLain`, `features/financialAccount/vocab.test.ts`, stories *Pages/FinancialAccount/Accounts/Create* › Type decides provider · Other bank · Other wallet and *Pages/FinancialAccount/Account/Unknown* › Fill in as other bank.
+
+---
+
+## a-statement-row-says-how-it-came-where-from-and-who
+
+> Owner (Heri), in chat (2026-12-08, `revamp_dev` desktop chat): first *"withdrawal can be automatic and manual"* and *"and when automatic, it can read the identity right ?"* (both true — #297's Tambah Entri posts a withdrawal by hand; an imported or synced one stores its uploader, [every-entry-names-its-actor](../settlement/context_decision.md#every-entry-names-its-actor)); then *"A, and add bold on type automatic or manual, and in automatic can we change with by chrome extension ? so when we have other 3rd party app we can add other too later"* — to *"8 of 8: what should a withdrawal row on the account page say? **A** (recommended): it names its person either way: *otomatis · Ani Rahayu* (who imported or synced it) when it came from an import, and *manual · Ani Rahayu* when it was typed on Entri Toko, the same as a transfer row; result 2 becomes "the withdrawal row names the person who imported it". **B**: keep the page as it is — every withdrawal reads *otomatis* with no name, even one typed by hand. **C**: imported withdrawals stop storing the person."* (mock `D:/hermes/profiles/revamp_dev/accepts/q8_withdrawal_actor/` 01, 02; his additions drawn after the answer as 03). Raised by acceptance `financial_account/account.md` id 47's second then, *"the withdrawal row names no one"* (#171).
+
+**The verdict.** On an account's statement (the table and the row's detail dialog) every row says **how it came** — the word in **bold** — then, for an automatic row, **where it came from**, then **who**:
+
+| the row | reads (id · en) |
+| --- | --- |
+| typed by a person — opening, transfer, capital, adjustment, and a withdrawal posted by hand on Entri Toko (settlement source *Manual*) | **Manual** · Ani Rahayu · **By hand** · Ani Rahayu |
+| a withdrawal synced from the Chrome extension (settlement source *Extension*, the Shopee wallet sync) | **Otomatis** · Ekstensi Chrome · Ani Rahayu · **Automatic** · Chrome extension · Ani Rahayu |
+| a withdrawal from an uploaded statement file (settlement source *Importer*) | **Otomatis** · Impor file · Ani Rahayu · **Automatic** · File import · Ani Rahayu |
+| a later third-party app | its own settlement source value and its own name in the same slot — the label list is keyed by source, so adding an app is one value + one name |
+
+The person is the one settlement names for the row (the uploader / syncer / typer, override badge as today). It reverses the account page's *automatic — from where it happened* for every withdrawal (the type decided it) and id 47's *"names no one"*.
+
+| point | ⚠ my spec |
+| --- | --- |
+| where the source comes from | financial_account keeps the settlement row's `source_type` (already on `SettlementLogPosted`) on the withdrawal's account row and returns it in `FinancialAccountLogList`; a withdrawal posted by hand reads *Manual* although its type is a listener's |
+| rows with no source | an account row written before this (no source kept) or by another listener (Biaya, team payments) keeps **Otomatis** — dari tempat kejadiannya, the word bold; no backfill (dev data only, not in production) |
+| an automatic row with no person | the source with no name (**Otomatis** · Ekstensi Chrome) |
+| Biaya rows (`ViaExpenses`) | unchanged but for the bold word |
+| the words | *Ekstensi Chrome* is the owner's *"by chrome extension"*; the settlement ledger's own badge keeps *Ekstensi* / *Impor* ([the-source-is-a-badge](../../technical/frontend/order_settlement_decision.md#the-source-is-a-badge)) |
+| acceptance | id 47's second then contradicts this — reported to the tester to reword (*"the withdrawal row names the person who imported it"*); id 46's *"says automatic"* still holds |
+
+⛔ Not built — the build card is filed on the board (tier 4).
+
+✅ **Built 2026-12-08 (#316)** — proto `FinancialAccountLog.settlement_source = 15` (settlement's own `SourceType`, so a later app is one value there); `financial_account_service` migration `00006_withdrawal_settlement_source` adds `financial_account_logs.settlement_source TEXT NOT NULL DEFAULT ''` (no CHECK, no backfill); the withdrawal listener keeps `SettlementLogPosted.source_type` in settlement's own words — `manual`, `importer`, `extension`, read off the enum's name (`settlementSourceText` / `settlementSourceEnum`, `financial_account_v1/mapper.go`), a word the enum lost reads UNSPECIFIED — and `FinancialAccountLogList` returns it. Screens: `LogWay` (`pages/financial-account-detail/components/LogWay.tsx`, replacing `ViaExpenses`) draws the line under every row of `AccountLogTable` and the *Oleh* line of `AccountLogDetailDialog`: **Manual** · Ani Rahayu / **Otomatis** · Ekstensi Chrome · Ani Rahayu / **Otomatis** · Impor file · Ani Rahayu / **Otomatis** — dari tempat kejadiannya (en **By hand** / **Automatic** · Chrome extension / File import / — from where it happened), the bold word only; `cameByHand` + `SOURCE_KEY` in `features/financialAccount/vocab.ts` (MANUAL by hand whatever the type, any other source automatic, no source by type). ⚠ my spec, the build's defaults (not asked): a row with no person shows no name (**Otomatis** · Ekstensi Chrome, as the table says, and **Manual** alone); a source this screen has no name for (`ORDER`, never a withdrawal's) reads as no source; a Biaya capital row reads **Manual** · dari Biaya #N · who; a no-source automatic row shows no name even when a person is stored (the table's *keeps* wording). Test ids: `account-log-how-<id>` (`data-how` manual / automatic), `account-log-source-<id>`, `account-log-detail-how`, `account-log-detail-source`. Tests: `TestWithdrawal_KeepsHowItCame`, `TestWithdrawal_EverySettlementSourceComesBackAsItWent`, `TestFinancialAccountLogList_AWithdrawalSaysHowItCame`, `features/financialAccount/vocab.test.ts` (*where an automatic row came from*), stories *Pages/FinancialAccount/Account/How it came* (every kind, en + id, 1662, 1181, phone detail) and the updated *Row origin*, *Statement › Which way in*, *FromBiaya*.

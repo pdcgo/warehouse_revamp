@@ -253,7 +253,7 @@ async function build(r: Role): Promise<Ground> {
 // Signed in as `who`, in the warehouse: Found Stock on `tab`.
 async function foundStock(page: Page, b: Ground, who: Person, tab: "waiting" | "rejected") {
   await signInAs(page, who.user, PASSWORD, b.warehouse);
-  await page.goto(tab === "waiting" ? "/inventories/found-stock" : "/inventories/found-stock?status=rejected");
+  await page.goto(tab === "waiting" ? "/adjustment/found-stock" : "/adjustment/found-stock?status=rejected");
   await expect(page.getByTestId("found-requests-page")).toBeVisible();
 }
 
@@ -341,7 +341,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
       await expect(page.getByTestId(`found-request-reported-${b.found}`)).toContainText(b.staff.name);
       // what approving WOULD post — the claim this rejection must not make
       await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Claimed back Rp\s?20\.000$/);
-      await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
+      await expect(page.getByTestId("nav-count-/adjustment/found-stock")).toHaveText("1");
 
       // WHEN — Reject (the owner from the row's ⋯ — #208 put it there —, the admin from the Rincian) → the confirm, a
       // reason → Reject.
@@ -379,10 +379,10 @@ test.describe(`${GIVEN} (${CASE})`, () => {
           reason,
         ]);
         // the role's Found Stock: off Waiting and off the menu's count; on the Rejected tab, decided by them, with why
-        await page.goto("/inventories/found-stock");
+        await page.goto("/adjustment/found-stock");
         await expect(page.getByTestId("found-requests-page")).toBeVisible();
         await expect(page.getByTestId(`found-request-${b.found}`)).toHaveCount(0);
-        await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveCount(0);
+        await expect(page.getByTestId("nav-count-/adjustment/found-stock")).toHaveCount(0);
         await page.getByTestId("found-requests-tab-rejected").click();
         await rejectedShown(page, b, reason);
 

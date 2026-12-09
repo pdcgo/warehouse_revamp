@@ -3489,7 +3489,7 @@ erDiagram
     bigserial id PK
     bigint team_id "the scope — opaque, no FK"
     text type "wallet, bank_account, cash or unknown"
-    text provider "cash, bca, bni, jago, shopeepay or unknown"
+    text provider "cash, bca, bni, jago, shopeepay, other_bank, other_wallet or unknown"
     text status "active or archived — archived only at zero"
     text account_number "a bank number or a wallet phone — empty for cash and unknown"
     text name "unique in the team, case-blind"
@@ -3514,6 +3514,7 @@ erDiagram
     bigint group_id "both legs of one transfer — 0 for a single-leg row"
     bigint counter_account_id "a transfer's other account — 0 otherwise"
     bigint expense_id "the expense_records id the expense listener posted it from, no FK — 0 otherwise (00004)"
+    text settlement_source "a withdrawal's settlement source in settlement's words — manual, importer, extension; empty otherwise and before 00006 (no CHECK: a later app is one enum value)"
     timestamptz created_at "when it was recorded"
   }
   shop_accounts {
@@ -3573,6 +3574,8 @@ read from `san_auth.IsOverride`. A listener's row has no caller, so it takes its
 the event's `actor_id`: a `withdrawal` the settlement row's stamp (`SettlementLogPosted`), both `team_payment` legs the
 confirmer's (`LiabilityPaymentAccepted`, from `liability_payments.confirmed_is_override`). Rows from before the column,
 or from an event published before the field, read false.
+
+**`other_bank` / `other_wallet`** (`00005`) — *Bank lain* and *Dompet lain*, a bank or a wallet outside the list ([bank-and-wallet-offer-other](business/financial_account/context_decision.md#bank-and-wallet-offer-other)): `financial_accounts_provider_known` widened to take them. Each goes with its own type only (`other_bank` with `bank_account`, `other_wallet` with `wallet`) — the server's `checkIdentity` refuses any other pair, as it refuses half of the `unknown` pair; the table checks the vocabulary, not the pairs. The number stays unique per provider, so every bank outside the list shares `other_bank`.
 
 | index | answers |
 | --- | --- |

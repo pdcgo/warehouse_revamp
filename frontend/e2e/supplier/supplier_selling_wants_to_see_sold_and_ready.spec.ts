@@ -82,7 +82,7 @@ const state = {
 
 // The supplier's row on the list: its Terjual and Siap cells.
 async function expectListFigures(page: Page, sold: RegExp, ready: RegExp) {
-  await page.goto("/inventories/suppliers");
+  await page.goto("/suppliers");
   await expect(page.getByTestId(`supplier-sold-${state.supplier}`)).toHaveText(sold);
   await expect(page.getByTestId(`supplier-ready-${state.supplier}`)).toHaveText(ready);
 }
@@ -197,7 +197,7 @@ test("Supplier goods: an order takes 2 — the list, the store and Gudang terkai
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.seller);
 
-  await page.goto("/orders/new");
+  await page.goto("/outbound/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
   await page.getByTestId("order-create-customer-name").fill(`E2E Goods ${SUFFIX}`);
   await openShops(page);
@@ -255,7 +255,7 @@ async function expectProductFigures(page: Page, sold: RegExp, ready: RegExp) {
   const row = page.getByTestId("products-table").locator("tbody tr");
 
   await expect(async () => {
-    await page.goto(`/inventories/suppliers/${state.supplier}`);
+    await page.goto(`/suppliers/${state.supplier}`);
     await page.getByTestId("supplier-tab-products").click();
     await expect(row).toHaveCount(1, { timeout: 3000 });
   }).toPass({ timeout: 45_000 });
@@ -279,7 +279,7 @@ test("Supplier goods: the Produk tab lists the restocked product at its store �
 
 // The supplier page's Statistik tab: the window's Penjualan card.
 async function expectStatisticsSales(page: Page, value: RegExp, units: RegExp) {
-  await page.goto(`/inventories/suppliers/${state.supplier}`);
+  await page.goto(`/suppliers/${state.supplier}`);
   await page.getByTestId("supplier-tab-statistics").click();
   await expect(page.getByTestId("statistics-summary-sales-value")).toHaveText(value, { timeout: 3000 });
   await expect(page.getByTestId("statistics-summary-sales-units")).toHaveText(units, { timeout: 3000 });
@@ -299,7 +299,7 @@ test("Supplier goods: Penjualan reads the order's selling value on its day — t
   expect(headers[headers.indexOf("Restocked") + 1]).toBe("Sales");
 
   // The Supplier Report, searched to this supplier: its row and the headline read the same sale.
-  await page.goto(`/inventories/suppliers/report?q=${encodeURIComponent(`E2E Sumber Goods ${SUFFIX}`)}`);
+  await page.goto(`/suppliers/report?q=${encodeURIComponent(`E2E Sumber Goods ${SUFFIX}`)}`);
   const row = page.getByTestId(`supplier-report-row-${state.supplier}`);
   await expect(row.getByTestId("figure-sales")).toHaveText(/^2Rp\s?100\.000$/);
   await expect(page.getByTestId("supplier-report-summary-sales-value")).toHaveText(/^Rp\s?100\.000$/);
@@ -310,16 +310,16 @@ test("Supplier goods: the Terjual band narrows the list on the server", async ({
   await useTeam(page, state.seller);
 
   // 2 sold: inside < 500 (lower-inclusive from 0), outside 500–1.000.
-  await page.goto("/inventories/suppliers?sold=0-500");
+  await page.goto("/suppliers?sold=0-500");
   await expect(page.getByTestId(`supplier-row-${state.supplier}`)).toBeVisible();
   await expect(page.getByTestId("supplier-range-sold-trigger")).toHaveText(/Sold: < 500/);
 
-  await page.goto("/inventories/suppliers?sold=500-1000");
+  await page.goto("/suppliers?sold=500-1000");
   await expect(page.getByTestId("suppliers-none-match")).toBeVisible();
   await expect(page.getByTestId(`supplier-row-${state.supplier}`)).toHaveCount(0);
 
   // Siap 3 is in < 50.
-  await page.goto("/inventories/suppliers?ready=0-50");
+  await page.goto("/suppliers?ready=0-50");
   await expect(page.getByTestId(`supplier-row-${state.supplier}`)).toBeVisible();
 });
 
@@ -328,7 +328,7 @@ test("Supplier goods: the Gudang filter keeps the supplier under the warehouse i
   await useTeam(page, state.seller);
 
   // Picked on the list: the restock went into warehouse A, so the supplier stays — its figures whole, 2 sold · 3 ready.
-  await page.goto("/inventories/suppliers");
+  await page.goto("/suppliers");
   await expect(page.getByTestId(`supplier-row-${state.supplier}`)).toBeVisible();
   await pickTeam(page, page.getByTestId("supplier-warehouse-filter"), state.whCode);
   await expect(page).toHaveURL(new RegExp(`[?&]warehouse=${state.warehouse}(&|$)`));
@@ -337,15 +337,15 @@ test("Supplier goods: the Gudang filter keeps the supplier under the warehouse i
   await expect(page.getByTestId(`supplier-ready-${state.supplier}`)).toHaveText(/^3restocked /);
 
   // Warehouse B never received its goods: nothing matches — and the URL keeps the pick.
-  await page.goto(`/inventories/suppliers?warehouse=${state.warehouseB}`);
+  await page.goto(`/suppliers?warehouse=${state.warehouseB}`);
   await expect(page.getByTestId("suppliers-none-match")).toBeVisible();
   await expect(page.getByTestId(`supplier-row-${state.supplier}`)).toHaveCount(0);
 
   // Discover, every team's suppliers, searched to this one: under A, not under B.
   const named = encodeURIComponent(`E2E Sumber Goods ${SUFFIX}`);
-  await page.goto(`/inventories/suppliers/discover?q=${named}&warehouse=${state.warehouse}`);
+  await page.goto(`/suppliers/discover?q=${named}&warehouse=${state.warehouse}`);
   await expect(page.getByTestId(`discover-supplier-row-${state.supplier}`)).toBeVisible();
-  await page.goto(`/inventories/suppliers/discover?q=${named}&warehouse=${state.warehouseB}`);
+  await page.goto(`/suppliers/discover?q=${named}&warehouse=${state.warehouseB}`);
   await expect(page.getByTestId("discover-suppliers-none-match")).toBeVisible();
   await expect(page.getByTestId(`discover-supplier-row-${state.supplier}`)).toHaveCount(0);
 });
@@ -358,7 +358,7 @@ test("Supplier goods: the order cancelled, its 2 units are counted back", async 
 
   // Inventory's OrderCancelled listener releases the take — so polled.
   await expect(async () => {
-    await page.goto("/inventories/suppliers");
+    await page.goto("/suppliers");
     await expect(page.getByTestId(`supplier-sold-${state.supplier}`)).toHaveText(/^0$/, { timeout: 3000 });
     await expect(page.getByTestId(`supplier-ready-${state.supplier}`)).toHaveText(/^5restocked /, { timeout: 3000 });
   }).toPass({ timeout: 45_000 });
@@ -457,7 +457,7 @@ test("Supplier goods: the warehouse chip narrows the Toko and Produk tabs — B'
   // Benang alone — the link is the accept's fold, so polled.
   const chips = page.getByTestId("supplier-warehouses-chips");
   await expect(async () => {
-    await page.goto(`/inventories/suppliers/${state.supplier}?warehouse=${state.warehouseB}`);
+    await page.goto(`/suppliers/${state.supplier}?warehouse=${state.warehouseB}`);
     await expect(chips.getByRole("button", { name: state.whBName })).toHaveAttribute("aria-pressed", "true", { timeout: 3000 });
     await page.getByTestId("supplier-tab-products").click();
     await expect(page.getByTestId("products-table").locator("tbody tr")).toHaveCount(1, { timeout: 3000 });
@@ -482,7 +482,7 @@ test("Supplier goods: the warehouse chip narrows the Toko and Produk tabs — B'
 
 // Statistik's headline under a chip — restocked value and units — and its Per Produk rows' product names.
 async function expectStatisticsUnderChip(page: Page, warehouse: string, value: RegExp, units: RegExp, products: string[]) {
-  await page.goto(`/inventories/suppliers/${state.supplier}${warehouse === "" ? "" : `?warehouse=${warehouse}`}`);
+  await page.goto(`/suppliers/${state.supplier}${warehouse === "" ? "" : `?warehouse=${warehouse}`}`);
   await page.getByTestId("supplier-tab-statistics").click();
   await expect(page.getByTestId("statistics-summary-restocked-value")).toHaveText(value, { timeout: 3000 });
   await expect(page.getByTestId("statistics-summary-restocked-units")).toHaveText(units, { timeout: 3000 });
@@ -569,7 +569,7 @@ test("Supplier goods: Statistik reads a year at most — over a year sends nothi
   });
 
   await test.step("a loaded window first — the default last month: 9 units restocked for Rp 90.000", async () => {
-    await page.goto(`/inventories/suppliers/${state.supplier}`);
+    await page.goto(`/suppliers/${state.supplier}`);
     await page.getByTestId("supplier-tab-statistics").click();
     await expect(page.getByTestId("statistics-summary-restocked-value")).toHaveText(/^Rp\s?90\.000$/, { timeout: 10_000 });
     await expect(page.locator('[data-testid^="statistics-series-row-"]').first()).toBeVisible();
@@ -594,7 +594,7 @@ test("Supplier goods: Statistik reads a year at most — over a year sends nothi
   });
 
   await test.step("in the address: 366 days reads — the year itself is allowed", async () => {
-    await page.goto(`/inventories/suppliers/${state.supplier}?stat.range=${addDays(day, -365)}..${day}`);
+    await page.goto(`/suppliers/${state.supplier}?stat.range=${addDays(day, -365)}..${day}`);
     await page.getByTestId("supplier-tab-statistics").click();
     await expect(page.getByTestId("statistics-summary-restocked-value")).toHaveText(/^Rp\s?90\.000$/, { timeout: 10_000 });
     await expect(page.getByTestId("statistics-range-invalid")).toHaveCount(0);
@@ -605,11 +605,11 @@ test("Supplier goods: Statistik reads a year at most — over a year sends nothi
     await page.waitForLoadState("networkidle");
     reads.length = 0;
     const from = addDays(day, -366);
-    await page.goto(`/inventories/suppliers/${state.supplier}?stat.range=${from}..${day}`);
+    await page.goto(`/suppliers/${state.supplier}?stat.range=${from}..${day}`);
     await page.getByTestId("supplier-tab-statistics").click();
     await expectYearRefused(page, 367, reads);
 
-    await page.goto(`/inventories/suppliers/${state.supplier}?stat.range=2024-01-01..2025-12-31`);
+    await page.goto(`/suppliers/${state.supplier}?stat.range=2024-01-01..2025-12-31`);
     await page.getByTestId("supplier-tab-statistics").click();
     await expectYearRefused(page, 731, reads);
     await expect(page).toHaveURL(/[?&]stat\.range=2024-01-01\.\.2025-12-31(&|$)/);
@@ -617,7 +617,7 @@ test("Supplier goods: Statistik reads a year at most — over a year sends nothi
 
   await test.step("the Discover detail's Statistik refuses the same address", async () => {
     reads.length = 0;
-    await page.goto(`/inventories/suppliers/discover/${state.supplier}?stat.range=2024-01-01..2025-12-31`);
+    await page.goto(`/suppliers/discover/${state.supplier}?stat.range=2024-01-01..2025-12-31`);
     await expect(page.getByTestId("discover-detail-page")).toBeVisible({ timeout: 10_000 });
     await page.getByTestId("supplier-tab-statistics").click();
     await expectYearRefused(page, 731, reads);

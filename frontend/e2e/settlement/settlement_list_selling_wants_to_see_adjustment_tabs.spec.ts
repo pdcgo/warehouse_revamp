@@ -17,7 +17,7 @@ import { today } from "../shared/settlement_statements";
 //   The count, the page AND the cards follow the tab; the tab is kept in the URL (`?tab=`) and a tab change starts the
 //   pager over.
 // - the-settlement-list-is-blocks-on-a-phone — on a phone each order is a three-line block (ref + Penyesuaian · shop ·
-//   Harga jual / Diterima) and the WHOLE block opens `/orders/<id>`; the pager is the shared GrowingPager.
+//   Harga jual / Diterima) and the WHOLE block opens `/outbound/orders/<id>`; the pager is the shared GrowingPager.
 // - the-settlement-list-reads-each-orders-ref-and-shop (#232) — each row names its order by the order's CURRENT
 //   marketplace ref (selling's OrderRefsByIds, ONE call per page, the caller's selling team only — another team's or an
 //   unknown id is left out) and its shop by name (the team's shops the shop filter reads); an order with no marketplace
@@ -385,7 +385,7 @@ test.describe("selling:owner wants to see the settlement list by its adjustment 
       await settled(page);
       // Not the ref — the WHOLE block is the target (the-settlement-list-is-blocks-on-a-phone).
       await page.getByTestId(`settlement-block-figures-${b}`).click();
-      await expect(page).toHaveURL(new RegExp(`/orders/${b}(?!\\d)`));
+      await expect(page).toHaveURL(new RegExp(`/outbound/orders/${b}(?!\\d)`));
     });
 
     await test.step("regression: an order with no marketplace ref reads the em-dash on line 1, its shop on line 2 (#232)", async () => {

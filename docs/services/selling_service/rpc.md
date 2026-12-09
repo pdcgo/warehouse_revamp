@@ -604,7 +604,9 @@ The order form's region picker works by code, so `OrderDraftDetail` asks region_
 the draft's four names match — the address picker's pre-fill
 ([the-cs-edits-the-whole-address-before-create](../../business/order/context_decision.md#the-cs-edits-the-whole-address-before-create),
 *Pre-filled when certain*). A draft with no desa (a Shopee address has none) is asked on its other three levels and
-pre-fills the ONE kecamatan they name, the desa left to pick (*A draft with no desa pre-fills its three certain levels*).
+pre-fills the ONE kecamatan they name, the desa left to pick (*A draft with no desa pre-fills its three certain levels*)
+— unless its postcode names exactly one desa of that kecamatan, which then pre-fills all four (*The kode pos picks the
+desa when it names exactly one in the matched kecamatan*).
 
 ```mermaid
 sequenceDiagram
@@ -620,8 +622,8 @@ sequenceDiagram
     UI->>SELL: OrderDraftDetail
     SELL->>DB: the draft, its address row, its lines
     alt provinsi, kabupaten and kecamatan present
-        SELL->>REG: MatchRegion - the names as the draft holds them, a blank desa as blank
-        REG-->>SELL: the one desa, or with a blank desa the one kecamatan - several or none both answer none
+        SELL->>REG: MatchRegion - the names as the draft holds them, a blank desa as blank, and its postcode
+        REG-->>SELL: the one desa, or with a blank desa the one kecamatan - or its one desa carrying the postcode - several or none both answer none
     end
     SELL-->>UI: draft - address as text, region_match when certain
     UI->>UI: dropdowns pre-filled from region_match - four, or three and the desa to pick - else empty - postcode and street seeded - all editable
@@ -633,9 +635,9 @@ sequenceDiagram
 | written | `OrderDraftPush` creates the row with the draft (always, empty fields and all) and a re-push updates its untouched parts (`customer_name`, `customer_phone`, `address` — the address one touched field); `OrderDraftUpdate` writes the present parts and marks them. Under the draft's `FOR UPDATE` lock, in its transaction |
 | read | `OrderDraftDetail` (one row), `OrderDraftList` (`attachDraftAddresses`, one `order_draft_id IN` read for the page), `OrderDraftUpdate` / push responses |
 | the wire | unchanged: `OrderDraft.customer_name` / `customer_phone` / `address` from the row; the address's `_code` fields always empty |
-| the matcher | region_service `RegionMatch`: exact on every level asked after normalising case and spacing and the kabupaten level's Kabupaten / Kab. / Kab / Kota (Administrasi) prefix — a written prefix must agree with the place's, none matches either; several matched (a prefix-less name fitting a Kota and a Kabupaten, two desa of one name in one kecamatan) = no match. A blank desa (`desa_name` optional on the wire, max 100) matches on provinsi + kabupaten + kecamatan and answers the one kecamatan, no desa and no kode pos; a named desa that matches nothing is no match, never a fall back to three levels; fewer than three levels read nothing. Two queries (the leaf candidates — desa, or kecamatan — through `regions_name_lower_idx`, their ancestors by key), 0.5–2.1 ms over the 91 599-row seed, three levels 0.5–1.1 ms (`TestPerf_RegionMatch`) |
-| the seam | `selling_v1.RegionMatcher` → `cmd/app_development/order_draft_regions.go` (`protovalidate` first; a name the request refuses is no match) → `region_v1.RegionMatch`. A blank provinsi, kabupaten or kecamatan is never asked (a blank desa is); a failed lookup is logged and leaves `region_match` unset — the read never fails over a pre-fill |
-| `region_match` | `OrderDraft.region_match` (24), an `OrderAddress` with codes, the region list's spelling and the desa's kode pos — or, for a draft with no desa, the kecamatan's with `desa_code`, `desa_name` and `kode_pos` empty; `OrderDraftDetail` only, never stored. The form takes the draft's own postcode over the place's, and opens the desa dropdown empty on the kecamatan's desa when the match has none |
+| the matcher | region_service `RegionMatch`: exact on every level asked after normalising case and spacing and the kabupaten level's Kabupaten / Kab. / Kab / Kota (Administrasi) prefix — a written prefix must agree with the place's, none matches either; several matched (a prefix-less name fitting a Kota and a Kabupaten, two desa of one name in one kecamatan) = no match. A blank desa (`desa_name` optional on the wire, max 100) matches on provinsi + kabupaten + kecamatan and answers the one kecamatan, no desa and no kode pos; a named desa that matches nothing is no match, never a fall back to three levels; fewer than three levels read nothing. A blank desa's `kode_pos` (5, optional, max 10): once the three names match ONE kecamatan, a kode pos of five digits after trimming that EXACTLY ONE desa of THAT kecamatan carries answers that desa with its full ancestry, as four names would; none or several = the kecamatan; it never moves the kecamatan and a named desa never reads it. Two queries (the leaf candidates — desa, or kecamatan — through `regions_name_lower_idx`, their ancestors by key), 0.5–2.1 ms over the 91 599-row seed, three levels 0.5–1.1 ms (`TestPerf_RegionMatch`); the kode pos adds a third, that kecamatan's desa carrying the code (`LIMIT 2`, a BitmapAnd of `regions_kode_pos_idx` and `regions_parent_code_idx`, 0.04–0.08 ms executed — no new index), 0.5–1.1 ms in all, the 108-desa kecamatan included |
+| the seam | `selling_v1.RegionMatcher` → `cmd/app_development/order_draft_regions.go` (`protovalidate` first; a name the request refuses is no match; the draft's postcode is passed as it holds it, and one the request refuses — over 10 characters — is dropped so the names are still asked) → `region_v1.RegionMatch`. A blank provinsi, kabupaten or kecamatan is never asked (a blank desa is); a failed lookup is logged and leaves `region_match` unset — the read never fails over a pre-fill |
+| `region_match` | `OrderDraft.region_match` (24), an `OrderAddress` with codes, the region list's spelling and the desa's kode pos — or, for a draft with no desa, the kecamatan's with `desa_code`, `desa_name` and `kode_pos` empty, unless the draft's postcode names one desa of that kecamatan (then that desa, as four names give it); `OrderDraftDetail` only, never stored. The form takes the draft's own postcode over the place's, and opens the desa dropdown empty on the kecamatan's desa when the match has none |
 | the list's Ready | `readyDrafts` needs the row's `customer_name` and `address_line` and the draft's `shipment_channel_id` — no mapping ([the-drafts-list-counts-no-mapping](../../technical/frontend/order_draft_decision.md#the-drafts-list-counts-no-mapping)); ≈10 ms over 50 000 drafts (`TestPerf_OrderDraftListReadyCount`) |
 
 ## The submit's own key — `OrderCreate.idempotency_key` (backlog #10, slice 1)

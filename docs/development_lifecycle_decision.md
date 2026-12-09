@@ -122,6 +122,8 @@ would simply not happen.
 - **Ranking order:** bugs that hurt a person → money that is wrong or missing → order robustness → cleanup. Unblocked before blocked; a cheap win moves up. The owner may override any position.
 - `backlog.md` ranks WORK; [biggest_question.md](biggest_question.md) still ranks open QUESTIONS. An item blocked on a question links to it.
 
+🔄 *(2026-12-08, owner — "can you cancel all and start switch to kanban now?", then A)* **The ranked list is the Kanban board `warehouse-revamp`; `backlog.md` is its export.** Every open row became a card (same `#N` in its title, the tier as its priority); the dispatcher starts the next ready card itself, and the tester reviews the same card — Done is still its green. `docs/development_state/backlog.md` keeps its tiers and numbers, but its marked regions are rewritten from the board after card moves (`kanban_backlog.py export`) and are never edited by hand. The board lives on the dev PC only (a local SQLite file); another PC reads the exported `backlog.md` through git.
+
 ---
 
 ## the-full-e2e-waits-for-a-measured-yes
@@ -632,3 +634,63 @@ Never *waiting* alone. Both bots' status replies use these words.
 | the rule's text | `docs/acceptances/guide.md` [the-cheapest-test-proves-a-then](acceptances/guide.md#the-cheapest-test-proves-a-then) (the tester's) |
 | why, measured | 580 of the 605 e2e givens name more than one role (1688 role tests where one each is 580); in the 30 Nov full run they took 5.3 h of 6.5 h of e2e — one sample role each keeps 1.5 h (~3.8 h, 59 % less per full run); 119 of their thens read as permissions and move to `unittest` |
 | open | who re-splits the 580 existing givens — the owner's next question, not yet asked |
+
+---
+
+## the-settlement-lists-order-ref-read-is-the-baseline
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-07): *"A"*, **as recommended** — to: the speed audit run for
+> #289 flags two COUNT lines on `/settlement` (requests 3 → 4, waiting chain 1 → 2, `SettlementService`'s
+> `OrderRefsByIds`), which no slice of that day caused — the order-reference read came with commit 4d5708ee
+> (2026-12-02), after the 2026-11-21 baseline. A: accept it and make it the screen's new baseline · B: build a faster
+> way to load the order refs.
+
+**The verdict.** The `/settlement` list's order-reference read is accepted as it is. The screen's audit baseline is
+re-measured with it (`go run ./tools/san audit frontend --screen settlement --baseline`), so a later slice is compared
+against 4 requests and a chain of 2, and these two lines stop showing as FIX. Under
+[a-slice-fixes-the-speed-regression-it-caused](#a-slice-fixes-the-speed-regression-it-caused) a count already in the
+baseline is reported, never fixed unasked — this moves it there by the owner's word, not by a slice's.
+
+✅ **Built 2026-12-07** — `go run ./tools/san audit frontend --screen settlement --baseline` (18:03): `audits/frontend/settlement.md` and the screen's entry in `baseline.json` now read 7 requests (shell 3 · screen 4), no duplicate, chain 2 (OrderSettlementList → OrderRefsByIds), usable 460 ms (451–489); every other screen's baseline untouched.
+
+---
+
+## the-speed-baseline-takes-eight-screens-decided-reads
+
+> Owner (Heri), in `revamp_dev`'s Telegram chat (2026-12-08): *"A"*, **as recommended** — to: the speed audit's
+> baseline (2026-11-22) predates later slices, so #318's `--files` run (`e2e_report/frontend_audit/20261208-201214/`)
+> flags COUNT lines no slice of that day caused. Eight screens make one request more each, every one a decided
+> feature's read with no duplicate — `ProductTagList` (products 8 → 9, warehouse-products 2 → 3, inventory 3 → 4,
+> product-detail), `ProductDerivedList` + `ProductLogList` (product-detail 7 → 10), `ShipmentTrackingGet` (order-detail
+> 8 → 9, #229), `RestockRequestNoteList` (restock-selling-detail 7 → 8, restock-warehouse-detail 6 → 7, restock-accept
+> 8 → 9). Order create's waiting chain went 2 → 4 (WarehouseReceivingStatus → TeamList → TeamDetail → ShopList).
+> A: re-take the eight screens' baseline, accepting their reads; order create stays as it is and gets its own card to
+> shorten the chain · B: re-take all nine, order create as it is now · C: leave the baseline.
+
+**The verdict.** The eight screens' baseline is re-measured with their reads (`go run ./tools/san audit frontend
+--screen <s> --baseline` per screen, on a quiet machine): products, product-detail, order-detail, restock-selling-detail,
+restock-warehouse-detail, restock-accept, warehouse-products, inventory — every other screen's baseline untouched, as
+[the-settlement-lists-order-ref-read-is-the-baseline](#the-settlement-lists-order-ref-read-is-the-baseline) did for one.
+Order create's chain is NOT accepted: its baseline stays, so it keeps showing as FIX, and a slice shortens it under
+[the-speed-audits-old-findings-are-fixed-smallest-first](#the-speed-audits-old-findings-are-fixed-smallest-first)'s
+limit (calls run side by side where the page already knows the ids; a chain that needs a NEW combined server read is a
+measured question to the owner first).
+
+⛔ Not built — backlog #320 (the eight screens' baseline), #321 (order create's chain).
+
+✅ **Built 2026-12-08** (#320) — `go run ./tools/san audit frontend --screen products,product-detail,order-detail,restock-selling-detail,restock-warehouse-detail,restock-accept,warehouse-products,inventory --baseline` (20:48), then product-detail (20:56) and order-detail (21:14) re-taken alone: in the first run one of product-detail's two dependency passes read a 7-deep chain beside a 2, and order-detail's reference load was a slow one, which hid its wait on `OrderDetail` (chain 1·1) — either reading as the baseline would have let a deeper chain pass unjudged. The eight `audits/frontend/<screen>.md` and their `baseline.json` entries now hold exactly the decided reads and nothing else moved: products 9 screen requests, product-detail 10, order-detail 9 (`ShipmentTrackingGet` in `OrderDetail`'s wave), restock-selling-detail 8, restock-warehouse-detail 7, restock-accept 9, warehouse-products 3, inventory 4; no duplicate; every chain 2 in both passes, as before; all eight are now quiet 5-warm-load readings (the 2026-11-21 ones were one noisy load each). Every other screen's entry is untouched — order-create's stays, #314's order-drafts and the settlement entry are kept. Proof: `--files frontend/src/features/products/queries.ts` (`e2e_report/frontend_audit/20261208-211508/`) — 19 screens, 0 counts worse, no line for any of the eight. #321 (order create's chain) is still not built.
+
+✅ **Measured 2026-12-08** (#321) — **nothing to build: order create's chain is 2, the baseline's, and no slice lengthened it** — the 4 was one noisy reading. `go run ./tools/san audit frontend --files frontend/src/pages/order-create/index.tsx` on the current tree (`e2e_report/frontend_audit/20261208-213519/`): requests 12 → 12, duplicates 0 → 0, chain 2 → 2 (`TeamList → WarehouseReceivingStatus`, the same in both dependency passes), 0 counts worse — as the runs at 17:55, 20:58 and 21:15 read it too (`20261208-175545`, `-205842`, `-211508`). The 20:12 run (`20261208-201214`) ran beside full run `20261208-195136`'s local Go and Storybook steps: its two passes disagreed (4·3) and its links are impossible — the warehouses' `TeamList` (started 489 ms) "waited on" `WarehouseReceivingStatus` (started 584 ms); every request moved together whenever one of a run of consecutive targets was held (pass 1 the last three, pass 2 the first two) — whole loads slowed by the machine, not a call waiting on an answer. The chain that is left is the page's real one: the warehouse picker's options (mounted hidden) each read `WarehouseClosedNote`'s receiving state once the warehouse list answers — it never waits on `TeamDetail`'s default. One step shorter would need the receiving state inside the team list's answer — a new combined server read, not asked for: the baseline is 2. Nothing changed in the code or on the screen.
+
+🔄 *(2026-12-08)* **The per-warehouse receiving-state reads stay as they are — owner B** (against the recommendation).
+Owner (Heri), `revamp_dev`'s Telegram chat: *"Q #324 B"* — to: *on the new-order page the warehouse picker asks
+whether each warehouse is open for receiving one call per warehouse (`WarehouseClosedNote` per option,
+`WarehouseReceivingStatus` with `warehouseIds: [one id]`), although the RPC takes a batch — a team with 5 warehouses
+sends 5 calls. An old finding, so fixed only on your word. A (recommended): one call for every warehouse, the screen the
+same · B: leave it.* **The verdict:** left as it is; the old finding stays reported under
+[a-slice-fixes-the-speed-regression-it-caused](#a-slice-fixes-the-speed-regression-it-caused) and is never fixed
+unasked. Backlog #324 is closed unbuilt.
+
+🔄 **2026-12-08** (backlog #322) — **warehouse-order-detail gets its FIRST baseline; nothing is accepted over an old one.** The warehouse crew's own order page (`/outbound/warehouse-orders/{id}/detail`, `pages/warehouse-order-detail`, put in the audit by #255) had no entry in `audits/frontend/baseline.json`, so `--files` printed *no base* for it and judged nothing. Taken alone on a quiet machine — `go run ./tools/san audit frontend --screen warehouse-order-detail --baseline` (`e2e_report/frontend_audit/20261208-214236/`; the live full run, `20261208-210956`, ran wholly on the e2e PC; 0 *SLOW SQL >= 200ms* in the audit's api.log): 9 screen requests (+2 shell), no duplicate, chain 3 in both dependency passes (`OrderDetail → StockPickLocations →` ShopByIds · TeamByIds · UserByIDs · ProductByIds), usable 476 ms (466–485, 5 warm), 4 requests after its save (OrderNoteCreate). Only that entry was added — every other screen's is byte-for-byte the one before. Proof: `--files frontend/src/pages/warehouse-order-detail/index.tsx` (`20261208-214503/`) now judges it — 0 counts worse, chain 3 again in both passes, listed *already there* (reported, never fixed unasked). The chain is the pick page's shared read (`usePickOrder`: the order and its shelves committed as one answer, kept as argued in #134); this page's names and pictures wait on that answer though they need only the order's ids — reported to the chat as a gap, nothing built here.
+
+✅ **Built 2026-12-08** (backlog #323, ⚠ my spec — it makes the re-take rule above hold: a baseline re-taken beside a busy machine must not carry a chain the page does not have) — **the speed audit stops reading a slow load as a dependency.** Nothing waits on an answer that has not come: a held load that moves a request by half the hold although that request started before the held answer arrived was slow as a whole. The driver (`frontend/scripts/speed-audit/deps.mjs` `heldMoves`, read by event order — a held request's own Playwright timing counts the hold twice) re-runs such a load up to twice, at most one pass's worth a screen, prints *slow load — re-run*, and keeps only the possible links of a load that stays slow; Go (`chainFromDeps`, `waitedPossible`) never follows a link whose request started before that answer in the reference load, so old `results.json` read the same way. The summary line and the screen's md name what was set aside (`· slow loads: N held load(s) re-run, M impossible link(s) dropped`). Proof: `TestAuditChainDropsTheLinksOfASlowHeldLoad` — run `20261208-201214`'s order create (4·3, 25 impossible links) now reads 2·2, run `20261208-213519` reads exactly its `measures.json` (chain `TeamList → WarehouseReceivingStatus`, 2·2, the same waves); order create live on a quiet machine 2·2 with nothing set aside (`20261208-220846`), and with 15 of 16 cores kept busy 9 held loads re-run, 31 links dropped, still 2·2 (`20261208-221340`). Over every run on disk the Go rule lowered 82 of 1,459 screen readings (all with impossible links) and changed no other. Baselines untouched. [docs/tools/san.md](tools/san.md#a-slow-held-load-is-not-a-dependency).

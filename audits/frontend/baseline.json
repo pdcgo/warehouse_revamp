@@ -729,13 +729,14 @@
   },
   "inventory": {
     "screen": "inventory",
-    "date": "2026-11-21",
+    "date": "2026-12-08",
     "role": "root",
     "url": "http://localhost:5251/inventory?warehouse=2",
     "requests_shell": 2,
-    "requests_screen": 3,
+    "requests_screen": 4,
     "by_method": {
       "InventoryService/WarehouseStockList": 1,
+      "ProductService/ProductTagList": 1,
       "TeamService/TeamByIds": 1,
       "TeamService/TeamList": 1
     },
@@ -761,6 +762,9 @@
       "InventoryService/WarehouseStockList": [
         1
       ],
+      "ProductService/ProductTagList": [
+        1
+      ],
       "TeamService/TeamByIds": [
         2
       ],
@@ -773,18 +777,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 483.2,
-      "min": 483.2,
-      "max": 483.2,
-      "n": 1
+      "median": 387.3,
+      "min": 346.6,
+      "max": 481.9,
+      "n": 5
     },
-    "cold_usable_ms": 1031.3,
-    "cold_requests": 5,
-    "cold_preflights": 5,
-    "warm_loads": 1,
+    "cold_usable_ms": 825.3,
+    "cold_requests": 6,
+    "cold_preflights": 6,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -795,6 +799,15 @@
         "noisy": true,
         "after_save": -1,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 387.3,
+        "after_save": -1,
+        "change": "requests 3→4"
       }
     ]
   },
@@ -1618,17 +1631,18 @@
   },
   "order-detail": {
     "screen": "order-detail",
-    "date": "2026-11-21",
+    "date": "2026-12-08",
     "role": "seller",
-    "url": "http://localhost:5251/orders/1",
+    "url": "http://localhost:5251/outbound/orders/1",
     "requests_shell": 3,
-    "requests_screen": 8,
+    "requests_screen": 9,
     "by_method": {
       "OrderService/OrderDetail": 1,
       "OrderService/OrderTagList": 1,
       "ProductService/ProductByIds": 1,
       "SettlementService/OrderSettlementDetail": 1,
       "ShipmentChannelService/ShipmentChannelList": 1,
+      "ShipmentTrackingService/ShipmentTrackingGet": 1,
       "ShopService/ShopList": 1,
       "TeamService/TeamList": 1,
       "UserService/UserByIDs": 1
@@ -1638,7 +1652,7 @@
     "chain_depth": 2,
     "chain": [
       "OrderService/OrderDetail",
-      "ProductService/ProductByIds"
+      "ShopService/ShopList"
     ],
     "chains": [
       [
@@ -1652,6 +1666,10 @@
       [
         "OrderService/OrderDetail",
         "ShipmentChannelService/ShipmentChannelList"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "ShipmentTrackingService/ShipmentTrackingGet"
       ],
       [
         "OrderService/OrderDetail",
@@ -1683,6 +1701,9 @@
       "ShipmentChannelService/ShipmentChannelList": [
         2
       ],
+      "ShipmentTrackingService/ShipmentTrackingGet": [
+        2
+      ],
       "ShopService/ShopList": [
         2
       ],
@@ -1699,15 +1720,15 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 764.2,
-      "min": 764.2,
-      "max": 764.2,
-      "n": 1
+      "median": 467.4,
+      "min": 461.3,
+      "max": 507.3,
+      "n": 5
     },
-    "cold_usable_ms": 1330.9,
-    "cold_requests": 11,
-    "cold_preflights": 11,
-    "warm_loads": 1,
+    "cold_usable_ms": 986.1,
+    "cold_requests": 12,
+    "cold_preflights": 12,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
     "after_save": {
@@ -1727,7 +1748,7 @@
       },
       "verdict": "recorded"
     },
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -1738,45 +1759,65 @@
         "noisy": true,
         "after_save": 3,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 467.4,
+        "after_save": 3,
+        "change": "requests 8→9"
       }
     ]
   },
   "order-drafts": {
     "screen": "order-drafts",
-    "date": "2026-11-21",
+    "date": "2026-12-08",
     "role": "seller",
-    "url": "http://localhost:5251/order-drafts",
+    "url": "http://localhost:5251/outbound/order-drafts",
     "requests_shell": 3,
-    "requests_screen": 3,
+    "requests_screen": 5,
     "by_method": {
       "OrderDraftService/OrderDraftList": 2,
-      "ShopService/ShopList": 1
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "ShopService/ShopList": 1,
+      "UserService/UserByIDs": 1
     },
     "duplicates": 0,
     "preflights": 0,
-    "chain_depth": 1,
+    "chain_depth": 2,
     "chain": [
-      "OrderDraftService/OrderDraftList"
+      "OrderDraftService/OrderDraftList",
+      "ShipmentChannelService/ShipmentChannelList"
     ],
     "chains": [
       [
-        "OrderDraftService/OrderDraftList"
+        "OrderDraftService/OrderDraftList",
+        "ShipmentChannelService/ShipmentChannelList"
       ],
       [
-        "ShopService/ShopList"
+        "OrderDraftService/OrderDraftList",
+        "UserService/UserByIDs"
       ]
     ],
     "chain_method": "measured",
     "chain_depths": [
-      1,
-      1
+      2,
+      2
     ],
     "waves": {
       "OrderDraftService/OrderDraftList": [
         1
       ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        2
+      ],
       "ShopService/ShopList": [
         1
+      ],
+      "UserService/UserByIDs": [
+        2
       ]
     },
     "shell_by_method": {
@@ -1785,18 +1826,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 474.1,
-      "min": 474.1,
-      "max": 474.1,
-      "n": 1
+      "median": 527.8,
+      "min": 510,
+      "max": 573.7,
+      "n": 5
     },
-    "cold_usable_ms": 1016.3,
-    "cold_requests": 6,
-    "cold_preflights": 5,
-    "warm_loads": 1,
+    "cold_usable_ms": 1048.8,
+    "cold_requests": 8,
+    "cold_preflights": 8,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -1807,6 +1848,15 @@
         "noisy": true,
         "after_save": -1,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 5,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 527.8,
+        "after_save": -1,
+        "change": "requests 3→5; chain 1→2"
       }
     ]
   },
@@ -1908,17 +1958,20 @@
   },
   "product-detail": {
     "screen": "product-detail",
-    "date": "2026-11-21",
+    "date": "2026-12-08",
     "role": "seller",
     "url": "http://localhost:5251/products/1",
     "requests_shell": 3,
-    "requests_screen": 7,
+    "requests_screen": 10,
     "by_method": {
       "CategoryService/CategoryList": 1,
       "InventoryService/OwnerBatchList": 1,
       "InventoryService/OwnerStockByIds": 1,
       "OrderService/OrderProductActivityByIds": 1,
       "ProductService/ProductDetail": 1,
+      "ProductService/ProductLogList": 1,
+      "ProductService/ProductTagList": 1,
+      "TeamReturnConfigurationService/ProductDerivedList": 1,
       "TeamService/TeamList": 2
     },
     "duplicates": 0,
@@ -1926,12 +1979,20 @@
     "chain_depth": 2,
     "chain": [
       "CategoryService/CategoryList",
-      "InventoryService/OwnerBatchList"
+      "TeamService/TeamList"
     ],
     "chains": [
       [
         "CategoryService/CategoryList",
         "InventoryService/OwnerBatchList"
+      ],
+      [
+        "CategoryService/CategoryList",
+        "ProductService/ProductLogList"
+      ],
+      [
+        "CategoryService/CategoryList",
+        "ProductService/ProductTagList"
       ],
       [
         "CategoryService/CategoryList",
@@ -1959,6 +2020,15 @@
       "ProductService/ProductDetail": [
         1
       ],
+      "ProductService/ProductLogList": [
+        2
+      ],
+      "ProductService/ProductTagList": [
+        2
+      ],
+      "TeamReturnConfigurationService/ProductDerivedList": [
+        1
+      ],
       "TeamService/TeamList": [
         1,
         2
@@ -1970,18 +2040,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 602.6,
-      "min": 602.6,
-      "max": 602.6,
-      "n": 1
+      "median": 613.9,
+      "min": 593.4,
+      "max": 716.2,
+      "n": 5
     },
-    "cold_usable_ms": 1198.8,
-    "cold_requests": 10,
-    "cold_preflights": 9,
-    "warm_loads": 1,
+    "cold_usable_ms": 1152.8,
+    "cold_requests": 13,
+    "cold_preflights": 12,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -1992,6 +2062,15 @@
         "noisy": true,
         "after_save": -1,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 10,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 613.9,
+        "after_save": -1,
+        "change": "requests 7→10"
       }
     ]
   },
@@ -2212,17 +2291,18 @@
   },
   "products": {
     "screen": "products",
-    "date": "2026-11-21",
+    "date": "2026-12-08",
     "role": "seller",
     "url": "http://localhost:5251/products",
     "requests_shell": 3,
-    "requests_screen": 8,
+    "requests_screen": 9,
     "by_method": {
       "InventoryService/OwnerStockByIds": 1,
       "InventoryService/OwnerStockStat": 1,
       "OrderService/OrderActivityStat": 1,
       "OrderService/OrderProductActivityByIds": 1,
       "ProductService/ProductList": 2,
+      "ProductService/ProductTagList": 1,
       "TeamService/TeamList": 2
     },
     "duplicates": 0,
@@ -2263,6 +2343,9 @@
       "ProductService/ProductList": [
         1
       ],
+      "ProductService/ProductTagList": [
+        1
+      ],
       "TeamService/TeamList": [
         1
       ]
@@ -2273,18 +2356,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 1095.9,
-      "min": 1095.9,
-      "max": 1095.9,
-      "n": 1
+      "median": 790.4,
+      "min": 713.2,
+      "max": 829.4,
+      "n": 5
     },
-    "cold_usable_ms": 1656.2,
-    "cold_requests": 11,
-    "cold_preflights": 9,
-    "warm_loads": 1,
+    "cold_usable_ms": 1387.3,
+    "cold_requests": 12,
+    "cold_preflights": 11,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -2295,6 +2378,15 @@
         "noisy": true,
         "after_save": -1,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 790.4,
+        "after_save": -1,
+        "change": "requests 8→9"
       }
     ]
   },
@@ -2573,16 +2665,17 @@
   },
   "restock-accept": {
     "screen": "restock-accept",
-    "date": "2026-11-21",
+    "date": "2026-12-08",
     "role": "wh_owner",
-    "url": "http://localhost:5251/inventories/restock/32/accept",
+    "url": "http://localhost:5251/inbound/restock/32/accept",
     "requests_shell": 4,
-    "requests_screen": 8,
+    "requests_screen": 9,
     "by_method": {
       "InventoryService/ProductPlaces": 1,
       "ProductService/ProductByIds": 1,
       "RackService/RackList": 1,
       "RestockRequestService/RestockRequestDetail": 1,
+      "RestockRequestService/RestockRequestNoteList": 1,
       "ShipmentChannelService/ShipmentChannelByIds": 1,
       "ShipmentChannelService/ShipmentChannelList": 1,
       "TeamService/TeamDetail": 1,
@@ -2593,7 +2686,7 @@
     "chain_depth": 2,
     "chain": [
       "RestockRequestService/RestockRequestDetail",
-      "ProductService/ProductByIds"
+      "RestockRequestService/RestockRequestNoteList"
     ],
     "chains": [
       [
@@ -2607,6 +2700,10 @@
       [
         "RestockRequestService/RestockRequestDetail",
         "RackService/RackList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RestockRequestService/RestockRequestNoteList"
       ],
       [
         "RestockRequestService/RestockRequestDetail",
@@ -2643,6 +2740,9 @@
       "RestockRequestService/RestockRequestDetail": [
         1
       ],
+      "RestockRequestService/RestockRequestNoteList": [
+        2
+      ],
       "ShipmentChannelService/ShipmentChannelByIds": [
         2
       ],
@@ -2663,18 +2763,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 918.2,
-      "min": 918.2,
-      "max": 918.2,
-      "n": 1
+      "median": 785.2,
+      "min": 756.6,
+      "max": 810.1,
+      "n": 5
     },
-    "cold_usable_ms": 1502.7,
-    "cold_requests": 12,
-    "cold_preflights": 12,
-    "warm_loads": 1,
+    "cold_usable_ms": 1416.5,
+    "cold_requests": 13,
+    "cold_preflights": 13,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -2685,6 +2785,15 @@
         "noisy": true,
         "after_save": -1,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 9,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 785.2,
+        "after_save": -1,
+        "change": "requests 8→9"
       }
     ]
   },
@@ -3242,15 +3351,16 @@
   },
   "restock-selling-detail": {
     "screen": "restock-selling-detail",
-    "date": "2026-11-21",
+    "date": "2026-12-08",
     "role": "seller",
-    "url": "http://localhost:5251/inventories/restock/1",
+    "url": "http://localhost:5251/inbound/restock/1",
     "requests_shell": 3,
-    "requests_screen": 7,
+    "requests_screen": 8,
     "by_method": {
       "FinancialAccountService/FinancialAccountByIds": 1,
       "ProductService/ProductByIds": 1,
       "RestockRequestService/RestockRequestDetail": 1,
+      "RestockRequestService/RestockRequestNoteList": 1,
       "RestockRequestService/RestockTagList": 1,
       "SupplierService/SupplierByIds": 1,
       "TeamService/TeamDetail": 1,
@@ -3271,6 +3381,10 @@
       [
         "RestockRequestService/RestockRequestDetail",
         "ProductService/ProductByIds"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RestockRequestService/RestockRequestNoteList"
       ],
       [
         "RestockRequestService/RestockRequestDetail",
@@ -3300,6 +3414,9 @@
       "RestockRequestService/RestockRequestDetail": [
         1
       ],
+      "RestockRequestService/RestockRequestNoteList": [
+        2
+      ],
       "RestockRequestService/RestockTagList": [
         1
       ],
@@ -3319,18 +3436,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 673.6,
-      "min": 673.6,
-      "max": 673.6,
-      "n": 1
+      "median": 643.5,
+      "min": 593.8,
+      "max": 689.6,
+      "n": 5
     },
-    "cold_usable_ms": 1217.7,
-    "cold_requests": 10,
-    "cold_preflights": 10,
-    "warm_loads": 1,
+    "cold_usable_ms": 1213.9,
+    "cold_requests": 11,
+    "cold_preflights": 11,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -3341,6 +3458,15 @@
         "noisy": true,
         "after_save": -1,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 8,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 643.5,
+        "after_save": -1,
+        "change": "requests 7→8"
       }
     ]
   },
@@ -3449,15 +3575,16 @@
   },
   "restock-warehouse-detail": {
     "screen": "restock-warehouse-detail",
-    "date": "2026-11-21",
+    "date": "2026-12-08",
     "role": "wh_owner",
-    "url": "http://localhost:5251/inventories/restock/1",
+    "url": "http://localhost:5251/inbound/restock/1",
     "requests_shell": 4,
-    "requests_screen": 6,
+    "requests_screen": 7,
     "by_method": {
       "ProductService/ProductByIds": 1,
       "RackService/RackList": 1,
       "RestockRequestService/RestockRequestDetail": 1,
+      "RestockRequestService/RestockRequestNoteList": 1,
       "RestockRequestService/RestockTagList": 1,
       "TeamService/TeamDetail": 1,
       "UserService/UserByIDs": 1
@@ -3477,6 +3604,10 @@
       [
         "RestockRequestService/RestockRequestDetail",
         "RackService/RackList"
+      ],
+      [
+        "RestockRequestService/RestockRequestDetail",
+        "RestockRequestService/RestockRequestNoteList"
       ],
       [
         "RestockRequestService/RestockRequestDetail",
@@ -3502,6 +3633,9 @@
       "RestockRequestService/RestockRequestDetail": [
         1
       ],
+      "RestockRequestService/RestockRequestNoteList": [
+        2
+      ],
       "RestockRequestService/RestockTagList": [
         1
       ],
@@ -3519,18 +3653,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 668.2,
-      "min": 668.2,
-      "max": 668.2,
-      "n": 1
+      "median": 597.7,
+      "min": 574.1,
+      "max": 613.7,
+      "n": 5
     },
-    "cold_usable_ms": 1230.5,
-    "cold_requests": 10,
-    "cold_preflights": 10,
-    "warm_loads": 1,
+    "cold_usable_ms": 1317.7,
+    "cold_requests": 11,
+    "cold_preflights": 11,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -3541,6 +3675,15 @@
         "noisy": true,
         "after_save": -1,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 7,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 597.7,
+        "after_save": -1,
+        "change": "requests 6→7"
       }
     ]
   },
@@ -3630,35 +3773,38 @@
   },
   "settlement": {
     "screen": "settlement",
-    "date": "2026-11-21",
+    "date": "2026-12-07",
     "role": "seller",
     "url": "http://localhost:5251/settlement",
     "requests_shell": 3,
-    "requests_screen": 3,
+    "requests_screen": 4,
     "by_method": {
+      "OrderService/OrderRefsByIds": 1,
       "SettlementService/OrderSettlementList": 1,
       "ShopService/ShopList": 2
     },
     "duplicates": 0,
     "preflights": 0,
-    "chain_depth": 1,
+    "chain_depth": 2,
     "chain": [
-      "ShopService/ShopList"
+      "SettlementService/OrderSettlementList",
+      "OrderService/OrderRefsByIds"
     ],
     "chains": [
       [
-        "SettlementService/OrderSettlementList"
-      ],
-      [
-        "ShopService/ShopList"
+        "SettlementService/OrderSettlementList",
+        "OrderService/OrderRefsByIds"
       ]
     ],
     "chain_method": "measured",
     "chain_depths": [
-      1,
-      1
+      2,
+      2
     ],
     "waves": {
+      "OrderService/OrderRefsByIds": [
+        2
+      ],
       "SettlementService/OrderSettlementList": [
         1
       ],
@@ -3672,18 +3818,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 665.7,
-      "min": 665.7,
-      "max": 665.7,
-      "n": 1
+      "median": 460.5,
+      "min": 450.7,
+      "max": 488.6,
+      "n": 5
     },
-    "cold_usable_ms": 1062.7,
-    "cold_requests": 6,
-    "cold_preflights": 5,
-    "warm_loads": 1,
+    "cold_usable_ms": 973.6,
+    "cold_requests": 7,
+    "cold_preflights": 7,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -3694,6 +3840,15 @@
         "noisy": true,
         "after_save": -1,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-07",
+        "requests": 4,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 460.5,
+        "after_save": -1,
+        "change": "requests 3→4; chain 1→2"
       }
     ]
   },
@@ -4746,6 +4901,136 @@
       }
     ]
   },
+  "warehouse-order-detail": {
+    "screen": "warehouse-order-detail",
+    "date": "2026-12-08",
+    "role": "wh_staff",
+    "url": "http://localhost:5251/outbound/warehouse-orders/2/detail",
+    "requests_shell": 2,
+    "requests_screen": 9,
+    "by_method": {
+      "InventoryService/StockPickLocations": 1,
+      "OrderService/OrderDetail": 1,
+      "OrderService/OrderTagList": 1,
+      "ProductService/ProductByIds": 1,
+      "RackService/RackList": 1,
+      "ShipmentChannelService/ShipmentChannelList": 1,
+      "ShopService/ShopByIds": 1,
+      "TeamService/TeamByIds": 1,
+      "UserService/UserByIDs": 1
+    },
+    "duplicates": 0,
+    "preflights": 0,
+    "chain_depth": 3,
+    "chain": [
+      "OrderService/OrderDetail",
+      "InventoryService/StockPickLocations",
+      "UserService/UserByIDs"
+    ],
+    "chains": [
+      [
+        "OrderService/OrderDetail",
+        "InventoryService/StockPickLocations",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "InventoryService/StockPickLocations",
+        "ShopService/ShopByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "InventoryService/StockPickLocations",
+        "TeamService/TeamByIds"
+      ],
+      [
+        "OrderService/OrderDetail",
+        "InventoryService/StockPickLocations",
+        "UserService/UserByIDs"
+      ]
+    ],
+    "chain_method": "measured",
+    "chain_depths": [
+      3,
+      3
+    ],
+    "waves": {
+      "InventoryService/StockPickLocations": [
+        2
+      ],
+      "OrderService/OrderDetail": [
+        1
+      ],
+      "OrderService/OrderTagList": [
+        1
+      ],
+      "ProductService/ProductByIds": [
+        3
+      ],
+      "RackService/RackList": [
+        1
+      ],
+      "ShipmentChannelService/ShipmentChannelList": [
+        1
+      ],
+      "ShopService/ShopByIds": [
+        3
+      ],
+      "TeamService/TeamByIds": [
+        3
+      ],
+      "UserService/UserByIDs": [
+        3
+      ]
+    },
+    "shell_by_method": {
+      "AuthService/CheckAccess": 1,
+      "UserService/TeamAccessList": 1
+    },
+    "usable_ms": {
+      "median": 475.9,
+      "min": 466.5,
+      "max": 485.1,
+      "n": 5
+    },
+    "cold_usable_ms": 1078,
+    "cold_requests": 11,
+    "cold_preflights": 11,
+    "warm_loads": 5,
+    "counts_agree": true,
+    "never_usable": 0,
+    "after_save": {
+      "name": "OrderNoteCreate (a note on the order, as the warehouse)",
+      "rpc": "OrderService/OrderNoteCreate",
+      "sent": true,
+      "count": 4,
+      "rpcs": [
+        "OrderService/OrderDetail",
+        "OrderService/OrderTagList",
+        "InventoryService/StockPickLocations",
+        "UserService/UserByIDs"
+      ],
+      "by_method": {
+        "InventoryService/StockPickLocations": 1,
+        "OrderService/OrderDetail": 1,
+        "OrderService/OrderTagList": 1,
+        "UserService/UserByIDs": 1
+      },
+      "verdict": "recorded"
+    },
+    "noisy": false,
+    "history": [
+      {
+        "date": "2026-12-08",
+        "requests": 9,
+        "dup": 0,
+        "chain": 3,
+        "usable_ms": 475.9,
+        "after_save": 4,
+        "change": "first baseline (P4)"
+      }
+    ]
+  },
   "warehouse-orders": {
     "screen": "warehouse-orders",
     "date": "2026-11-21",
@@ -4969,13 +5254,14 @@
   },
   "warehouse-products": {
     "screen": "warehouse-products",
-    "date": "2026-11-21",
+    "date": "2026-12-08",
     "role": "wh_owner",
-    "url": "http://localhost:5251/products",
+    "url": "http://localhost:5251/inventories/products",
     "requests_shell": 4,
-    "requests_screen": 2,
+    "requests_screen": 3,
     "by_method": {
       "InventoryService/WarehouseStockList": 1,
+      "ProductService/ProductTagList": 1,
       "TeamService/TeamByIds": 1
     },
     "duplicates": 0,
@@ -5000,6 +5286,9 @@
       "InventoryService/WarehouseStockList": [
         1
       ],
+      "ProductService/ProductTagList": [
+        1
+      ],
       "TeamService/TeamByIds": [
         2
       ]
@@ -5011,18 +5300,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 479.5,
-      "min": 479.5,
-      "max": 479.5,
-      "n": 1
+      "median": 397.4,
+      "min": 383.1,
+      "max": 401.1,
+      "n": 5
     },
-    "cold_usable_ms": 895.5,
+    "cold_usable_ms": 907,
     "cold_requests": 7,
     "cold_preflights": 7,
-    "warm_loads": 1,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -5033,6 +5322,15 @@
         "noisy": true,
         "after_save": -1,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-08",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 397.4,
+        "after_save": -1,
+        "change": "requests 2→3"
       }
     ]
   }

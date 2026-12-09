@@ -35,6 +35,8 @@ type entry struct {
 	counterAccountID uint64
 	// The expense a row of the expense listener was posted from; 0 for every other row.
 	expenseID uint64
+	// The settlement row's source a withdrawal was posted from (settlementSourceText); '' for every other row.
+	settlementSource string
 }
 
 // lockAccounts loads the team's accounts FOR UPDATE, in id order. Another team's account, or one that does
@@ -105,6 +107,7 @@ func post(tx *gorm.DB, account *m.FinancialAccount, e entry) (m.FinancialAccount
 		GroupID:          e.groupID,
 		CounterAccountID: e.counterAccountID,
 		ExpenseID:        e.expenseID,
+		SettlementSource: e.settlementSource,
 	}
 
 	err := tx.Create(&row).Error

@@ -200,7 +200,7 @@ async function orderWithBundle(page: Page, r: Role, bundleId: string): Promise<s
   const a = product("A");
   const b = product("B");
 
-  await page.goto("/orders/new");
+  await page.goto("/outbound/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
   await page.getByTestId("order-create-customer-name").fill(`E2E BundleEdit Buyer ${r.key}`);
   await openShops(page);
@@ -237,7 +237,7 @@ async function orderWithBundle(page: Page, r: Role, bundleId: string): Promise<s
 
 // An order's lines on its page: exactly A × 1 and B × 2 (the qty is the row's 4th cell).
 async function expectOrderLines(page: Page, orderId: string) {
-  await page.goto(`/orders/${orderId}`);
+  await page.goto(`/outbound/orders/${orderId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible();
   const lines = page.getByTestId("section-items").locator('[data-testid^="order-item-"]');
   await expect(lines).toHaveCount(2);

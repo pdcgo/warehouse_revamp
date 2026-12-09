@@ -55,7 +55,7 @@ import { signIn } from "../session";
 //           and a second Mark Counted sent anyway under the counter's own token are refused (failed_precondition, *the row
 //           is counted*) and the row keeps its count and drafts;
 //     then: the admin sees it counted, with who counted it — ANOTHER person, a warehouse admin of the same warehouse, on
-//           the count's watch page (/inventories/opname/sessions/<id>): the row's state *Counted* with the counter's name
+//           the count's watch page (/adjustment/opname/sessions/<id>): the row's state *Counted* with the counter's name
 //           under it, its drafts and reasons, the row on the *Counted* tab, and OpnameRowList's countedById = the counter.
 //   12 (rack A · product X 5 in system · counted 3 · no reason for lost)
 //     then: cannot mark counted, says every draft needs a reason — Mark Counted disabled with *Write a reason for every
@@ -201,10 +201,10 @@ async function openRackA(page: Page, b: Ground): Promise<Row> {
 
 // Already signed in: the same way again, from the Stock Opname list — what the server says about the row now.
 async function toRackA(page: Page, b: Ground): Promise<Row> {
-  await page.goto("/inventories/opname/sessions");
+  await page.goto("/adjustment/opname/sessions");
   await expect(page.getByTestId("opname-active-session")).toContainText(`#${b.session}`);
   await page.getByTestId("opname-active-count").click();
-  await expect(page).toHaveURL(new RegExp(`/inventories/opname/sessions/${b.session}/count`));
+  await expect(page).toHaveURL(new RegExp(`/adjustment/opname/sessions/${b.session}/count`));
   const tile = page.getByTestId(`opname-count-rack-${b.rack.id}`);
   await expect(tile).toContainText(b.rack.code);
   const answer = page.waitForResponse((r) => r.url().includes("OpnameService/OpnameRackCount"));
@@ -668,7 +668,7 @@ test.describe(`${GIVEN} (${C11})`, () => {
           await signIn(watch, b.watcher, PASSWORD);
           await watch.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), b.warehouse);
           const listed = watch.waitForResponse((res) => res.url().includes("OpnameService/OpnameRowList"));
-          await watch.goto(`/inventories/opname/sessions/${b.session}`);
+          await watch.goto(`/adjustment/opname/sessions/${b.session}`);
           await expect(watch.getByTestId("opname-detail-page")).toBeVisible();
           const json = (await (await listed).json()) as { items?: { row?: { mapData?: Record<string, Row> } }[] };
           const listedRow = (json.items ?? []).map((it) => it.row?.mapData?.[row]).find((x) => !!x)!;
@@ -960,10 +960,10 @@ async function seedFound(browser: import("@playwright/test").Browser, g: 15 | 16
 async function toCount(page: Page, f: FoundGround) {
   await signIn(page, f.user, PASSWORD);
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), f.warehouse);
-  await page.goto("/inventories/opname/sessions");
+  await page.goto("/adjustment/opname/sessions");
   await expect(page.getByTestId("opname-active-session")).toContainText(`#${f.session}`);
   await page.getByTestId("opname-active-count").click();
-  await expect(page).toHaveURL(new RegExp(`/inventories/opname/sessions/${f.session}/count`));
+  await expect(page).toHaveURL(new RegExp(`/adjustment/opname/sessions/${f.session}/count`));
 }
 
 // A rack's tile on the count's rack list; returns its rows as the rack's own answer (OpnameRackCount) carried them.
@@ -1153,7 +1153,7 @@ test.describe(`${GIVEN} (${C16})`, () => {
   }
 });
 
-// send back row — the admin's "recount Rak A" on the count's watch page (/inventories/opname/sessions/<id>): a counted
+// send back row — the admin's "recount Rak A" on the count's watch page (/adjustment/opname/sessions/<id>): a counted
 // row goes back to not counted, its count, its counter and its drafts cleared, and it is counted again blind, with its
 // one recount (a-counted-row-is-read-only-until-sent-back, a-row-keeps-only-its-latest-count) — givens 17–18 (section
 // *count*). They name warehouse:owner and warehouse:admin, the roles OpnameRowSendBack serves: one test per role, each in
@@ -1268,7 +1268,7 @@ async function watchRow(page: Page, b: SendBackGround, row: string): Promise<Row
     await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), b.warehouse);
   }
   const listed = page.waitForResponse((res) => res.url().includes("OpnameService/OpnameRowList"));
-  await page.goto(`/inventories/opname/sessions/${b.session}`);
+  await page.goto(`/adjustment/opname/sessions/${b.session}`);
   await expect(page.getByTestId("opname-detail-page")).toBeVisible();
   const json = (await (await listed).json()) as { items?: { row?: { mapData?: Record<string, Row> } }[] };
   const listedRow = (json.items ?? []).map((it) => it.row?.mapData?.[row]).find((x) => !!x)!;
@@ -1328,7 +1328,7 @@ async function expectBackToNotCounted(page: Page, b: SendBackGround, row: string
 
 // The counter on the count page again: rack A's tile 0 of 1 counted, and the card blind, with its box — to be counted.
 async function expectToCountAgain(counter: Page, b: SendBackGround, row: string) {
-  await counter.goto(`/inventories/opname/sessions/${b.session}/count`);
+  await counter.goto(`/adjustment/opname/sessions/${b.session}/count`);
   await expect(counter.getByTestId(`opname-count-rack-progress-${b.rack.id}`)).toHaveText("0 of 1 counted");
   const reopened = await toRackA(counter, b);
   expect(reopened.id).toBe(row);

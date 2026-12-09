@@ -336,7 +336,7 @@ async function discoverShows(browser: Browser, k: Key) {
 // The team's order page and restock page: their lines still carry the code they were written with.
 async function pastKeepOld(page: Page, k: Key) {
   const g = ground.g[k];
-  await page.goto(`/orders/${g.order}`);
+  await page.goto(`/outbound/orders/${g.order}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible();
   for (const p of g.p) {
     const line = page.getByTestId(`order-item-${p.item}`);
@@ -344,7 +344,7 @@ async function pastKeepOld(page: Page, k: Key) {
     await expect(line).not.toContainText(NEW(k));
   }
 
-  await page.goto(`/inventories/restock/${g.restock}`);
+  await page.goto(`/inbound/restock/${g.restock}`);
   for (const p of g.p) {
     const line = page.getByTestId(`restock-detail-item-${p.id}`);
     await expect(line).toContainText(oldCode(k, p));

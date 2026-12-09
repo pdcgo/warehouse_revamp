@@ -6,6 +6,7 @@ The owner's decisions about the **Aplikasi** screen and its menu line. What the 
 | --- | --- |
 | [apps-prototype-is-accepted](#apps-prototype-is-accepted) | the Apps prototype is the live design: Aplikasi last with a gap above it, Root's row Unduh + ⋯, a member's row Unduh + Riwayat, one-line descriptions, a history of 10 a page with Terbaru, file name and size, confirmations centred on a phone |
 | [apps-detail-prototype-is-accepted](#apps-detail-prototype-is-accepted) | the Apps detail prototype is the live design: a detail page with Versi Terbaru beside the guide (first on a phone), Root's Unggah Versi + ⋯, icons with a name-coloured letter tile, guide headings at card size, the list's Riwayat becomes Detail |
+| [the-app-dialog-scrolls-inside-its-box](#the-app-dialog-scrolls-inside-its-box) | the Tambah / Ubah Aplikasi dialog never grows past the window: header and footer stay in view, only the form scrolls inside the box (a phone unchanged) |
 
 ---
 
@@ -61,3 +62,21 @@ The owner's decisions about the **Aplikasi** screen and its menu line. What the 
 | the description | ≤ 300, one line in the list (two on a phone), whole on the page |
 
 ✅ **Built 2026-12-04 (backlog #251).** `/apps/:appId` (`pages/apps/detail/index.tsx` → `AppDetailPage`) reads `useAppGet` (`features/apps/queries.ts`, a by-id hook on the plain default per HARD RULE 10, keyed under `key.apps` so every write refreshes it); NOT_FOUND is the page's not-found state, never its error; the history is `useAppVersionList` ten a page (`VersionHistoryList`), Unduh asks the link on the click. Root: Unggah Versi (`UploadVersionDialog`), ⋯ Ubah (`AppFormDialog`) · Hapus (`components/DeleteAppConfirm.tsx`, shared with the list, then back to `/apps`). The newest-version card reads *Diunduh sebagai …* (`apps.upload.savedAs`). The list draws every row's icon (`app.icon_url`, else the letter tile), the name links to the page, a member's Riwayat is **Detail**, Root's ⋯ *Unggah Versi · Detail · Ubah · Hapus*; the History dialog is gone. *Tambah / Ubah* always carry the icon picker and the Cara pakai editor: a picked icon is uploaded on save (APP_ICON, team 1) and sent as `icon_document_id` (a retry after a refused save re-sends that upload, never a second one), Hapus on an existing icon sends `remove_icon`, an untouched one neither; `usage` goes on every write, and Ubah keeps Simpan off (*Memuat Cara pakai…*) until `AppGet` answered, so an edit never wipes a guide. Storybook: `.storybook/appStub.ts` answers `AppGet`, the icon's three ways and the 300 / 5000 caps; RequestUpload knows APP_ICON. Pictures: `D:/hermes/profiles/revamp_dev/accepts/251/live/`.
+
+---
+
+## the-app-dialog-scrolls-inside-its-box
+
+> Owner, in revamp_dev's desktop chat (2026-12-08): **"A"**, as recommended — to *"2 of 8: #258, the Tambah / Ubah Aplikasi dialog on a short screen. With the icon picker and the Cara pakai editor, the dialog is about 964 px tall. On a 1366 × 768 laptop it starts at the top edge, and its button sits below the window. **A** (recommended): the form scrolls inside its own box, and the header and the button stay in view. **B**: leave it as it is today."* — pictures `D:/hermes/profiles/revamp_dev/accepts/q258/` (01, 01b the mock of A; 02, 03 today; README there). Asked first 2026-12-04 16:35 (backlog #258).
+
+**The verdict.** The shared Tambah / Ubah Aplikasi dialog (`AppsPopup`) never grows past the window: its box is the window's height less the dialog's margins, the header (title + ×) stays at the top and the footer (*Siap ditambahkan* · Batal · Tambah Aplikasi / Simpan) at the bottom, and only the form between them scrolls — Chakra's `scrollBehavior="inside"`. A dialog shorter than the window looks as today.
+
+| | |
+| --- | --- |
+| a phone | unchanged — it is already a bottom sheet (`maxH 90dvh`) with its own scroll |
+| ⚠ my spec — scope | this dialog (`AppsPopup`, both Tambah and Ubah) — not a rule for every dialog; another tall dialog is asked on its own |
+| ⚠ my spec — a refusal or a field error under the fold | the first invalid field or the refusal scrolls into view inside the box on Simpan |
+
+⛔ Not built — backlog #258.
+
+✅ **Built 2026-12-08 (backlog #258).** `pages/apps/components/AppsPopup.tsx` gives its desktop `Dialog.Root` `scrollBehavior="inside"`: the box is the window less Chakra's margins (`calc(100% - 7.5rem)`), the header and the footer stay, only `Dialog.Body` scrolls (test ids `<testId>-body`, `<testId>-footer`); the phone's bottom sheet is unchanged. It is the shared popup, so Unggah Versi gets it too — shorter than the window, it looks as before. `AppFormDialog` scrolls a server refusal (*name already used*, *icon refused*) into view inside the box (`scrollIntoView({ block: "nearest" })`); the save stays off until the form is complete, so a refusal is the only error a Simpan can raise. Stories (*Pages/Apps/App form*, 1366 × 768): *Laptop · Tambah / Ubah — the form scrolls inside, the save in view*, *Laptop · Tambah — a refusal under the fold scrolls into view*; the kit's `isCentred` now also asserts the foot clears the window (*Each edit — a centred dialog* at 900 px).

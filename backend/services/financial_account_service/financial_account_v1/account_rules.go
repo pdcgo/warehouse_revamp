@@ -54,6 +54,16 @@ func checkIdentity(
 		return identity{accountType: accountType, provider: provider, number: number}, nil
 	}
 
+	// AN OTHER PROVIDER GOES WITH ITS OWN TYPE (bank-and-wallet-offer-other): *Bank lain* is a bank account's,
+	// *Dompet lain* a wallet's — on New Account and on Tentukan Rekening's fill-in alike.
+	if provider == m.ProviderOtherBank && accountType != m.TypeBankAccount {
+		return identity{}, errOtherProviderPair
+	}
+
+	if provider == m.ProviderOtherWallet && accountType != m.TypeWallet {
+		return identity{}, errOtherProviderPair
+	}
+
 	if accountType == m.TypeCash {
 		// A cash box has no number to record (a-real-account-is-recorded-once exempts it).
 		number = ""

@@ -45,6 +45,7 @@ import { MoveCategoryDialog } from "./components/MoveCategoryDialog";
 import { RenameCategoryDialog } from "./components/RenameCategoryDialog";
 import { useBranchCountOption } from "./branchCountMock";
 import { categoryProducts, productCountShown } from "./productCounts";
+import { deleteBlockOf } from "./deleteBlock";
 import { useCategories, useCategoryProductCounts, useDeleteCategory } from "./queries";
 
 // A row's actions are their own clicks and keys — the tree under them must not open, close or move its focus.
@@ -74,7 +75,7 @@ const ACTIONS_W = "11rem";
 //   Nama                              Sub-kategori   Produk                     Aksi
 //   ▸ Makanan                                    1         120   [＋ Sub-kategori] [⋯]
 //   ▸ Minuman                                    —           0   [＋ Sub-kategori] [⋯]
-//   ⋯ → Ubah Nama · Pindahkan · Hapus (off, with its reason, while it has sub-categories)
+//   ⋯ → Ubah Nama · Pindahkan · Hapus (off, with its reason, while it has sub-categories or live products)
 //
 // Everything is read from the one full-tree read the page already made: the child counts, the search (the matches and
 // the path to each), the branches to open. The tree arrives SHUT — the top level — and one button opens or shuts all.
@@ -161,8 +162,9 @@ export function CategoriesPage() {
         title: t("catalog.categories.deletedToast", { name: category.name }),
       });
     } catch (err) {
-      // The server refuses a category that still has sub-categories (FailedPrecondition) — the menu says so first,
-      // but a sub-category added elsewhere since the tree was read still lands here.
+      // The server refuses a category that still has sub-categories or live products (FailedPrecondition) — the menu
+      // says so first, but a sub-category added or a product filed elsewhere since the page read still lands here. The
+      // page re-reads either way (useDeleteCategory), so its Hapus is then off with the reason.
       toaster.create({ type: "error", title: t("catalog.deleteFailed"), description: rpcError(err) });
     }
   }
@@ -171,7 +173,8 @@ export function CategoriesPage() {
   // a phone — and the rest in its ⋯: Ubah Nama, Pindahkan, Hapus.
   function actions(category: Category) {
     const id = category.id.toString();
-    const hasChildren = (childCount.get(id) ?? 0) > 0;
+    // Why Hapus is off — sub-categories first, then the live products filed on it (deleteBlock.ts).
+    const blocked = deleteBlockOf(childCount.get(id) ?? 0, products ? (products.get(id)?.own ?? 0) : undefined);
 
     return (
       <HStack
@@ -216,7 +219,7 @@ export function CategoriesPage() {
               onSelect={(e) => {
                 if (e.value === "rename") setRenaming(category);
                 if (e.value === "move") setMoving(category);
-                if (e.value === "delete" && !hasChildren) setDeleting(category);
+                if (e.value === "delete" && !blocked) setDeleting(category);
               }}
             >
               <Menu.Trigger asChild>
@@ -240,14 +243,17 @@ export function CategoriesPage() {
                       <Icon as={FolderInput} boxSize="4" />
                       {t("catalog.categories.move")}
                     </Menu.Item>
-                    {/* OFF WHILE IT HAS SUB-CATEGORIES, with its reason — the server would refuse it after the confirm. */}
-                    <Menu.Item value="delete" color="fg.error" disabled={hasChildren} data-testid={`delete-cat-${id}`}>
+                    {/* OFF WHILE IT HAS SUB-CATEGORIES OR LIVE PRODUCTS, with its reason — the server would refuse it after
+                        the confirm (a-category-holding-products-is-not-deleted). */}
+                    <Menu.Item value="delete" color="fg.error" disabled={blocked !== null} data-testid={`delete-cat-${id}`}>
                       <Icon as={Trash2} boxSize="4" />
                       <Stack gap="0">
                         <Text>{t("catalog.delete")}</Text>
-                        {hasChildren && (
-                          <Text fontSize="xs" color="fg.muted" data-testid={`delete-blocked-${id}`}>
-                            {t("catalog.categories.deleteBlocked")}
+                        {blocked && (
+                          <Text fontSize="xs" color="fg.muted" data-testid={`delete-blocked-${id}`} data-reason={blocked.reason}>
+                            {blocked.reason === "children"
+                              ? t("catalog.categories.deleteBlocked")
+                              : t("catalog.categories.deleteBlockedProducts", { count: blocked.count })}
                           </Text>
                         )}
                       </Stack>

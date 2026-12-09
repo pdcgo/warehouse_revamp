@@ -15,7 +15,7 @@ import { todayWibDateInput } from "../../lib/datetime";
 import { FormDialog } from "./FormDialog";
 import { ProviderPicker, TypeSegment } from "./fields";
 import { useCreateAccount, useUpdateAccount } from "./queries";
-import { PROVIDERS_BY_TYPE, PROVIDER_KEY, TYPE_KEY, fixedProvider, providerFor } from "./vocab";
+import { PROVIDERS_BY_TYPE, PROVIDER_KEY, TYPE_KEY, fixedProvider, namePlaceholderKey, providerFor } from "./vocab";
 
 // New Account, or Edit — docs/business/financial_account/context_decision.md.
 //
@@ -129,7 +129,12 @@ export function AccountFormDialog({
     >
       <Field.Root required>
         <Field.Label>{t("financialAccounts.form.name")}</Field.Label>
-        <Input value={name} placeholder={t("financialAccounts.form.namePlaceholder")} data-testid="account-name" onChange={(e) => setName(e.target.value)} />
+        <Input
+          value={name}
+          placeholder={t(namePlaceholderKey(provider, "form"))}
+          data-testid="account-name"
+          onChange={(e) => setName(e.target.value)}
+        />
         <Field.HelperText>{t("financialAccounts.form.nameHelp")}</Field.HelperText>
       </Field.Root>
 

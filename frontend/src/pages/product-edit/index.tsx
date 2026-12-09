@@ -24,7 +24,7 @@ import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { useScopedPath } from "../../features/team/RootTeamScope";
-import { SAVE_PRODUCT, useSaveProduct } from "../../features/products/queries";
+import { SAVE_PRODUCT, categoryDeletedOf, useSaveProduct } from "../../features/products/queries";
 import { useSeedOnce } from "../../lib/useSeedOnce";
 import { useProductRecord } from "./queries";
 import { useTeamsByIds } from "../../features/teams/queries";
@@ -84,6 +84,10 @@ export function ProductEditPage() {
   // kept as the value refused, so the error stands under the field until that value is changed, and returns if it is
   // typed back.
   const [takenPart, setTakenPart] = useState<string | null>(null);
+  // THE CATEGORY THE SERVER REFUSED because it was deleted since the form opened (a-category-holding-products-is-not-
+  // deleted, #318) — kept as the id refused, so the line stands under Kategori, and Save stays shut, until another
+  // category is picked. Said under its field, as a taken code is said under the code.
+  const [goneCategory, setGoneCategory] = useState<bigint | null>(null);
 
   // THE CODE IS COMPOSED ON WRITE (the-field-is-product-code-composed-on-write): the form types the TEAM'S PART, and the
   // team's code stands fixed in front of it. `codePart` is null until it is typed on an edit, so the part is read off the
@@ -224,6 +228,13 @@ export function ProductEditPage() {
         setTakenPart(typedPart);
         return;
       }
+      // A CATEGORY DELETED SINCE THE FORM OPENED is said UNDER KATEGORI too — its own detail tells it apart from the other
+      // FailedPrecondition (a used product's code), which stays the sentence at the top.
+      const gone = categoryDeletedOf(err);
+      if (gone !== null) {
+        setGoneCategory(gone);
+        return;
+      }
       setError(rpcError(err));
     }
   }
@@ -254,6 +265,8 @@ export function ProductEditPage() {
 
   // The part the server refused, while it is still the one typed.
   const partTaken = takenPart !== null && part.trim() === takenPart;
+  // The category the server refused as deleted, while it is still the one picked.
+  const categoryGone = goneCategory !== null && categoryId === goneCategory;
 
   // Category is required; the code's part and the name too. The backend enforces all three regardless. Each thing that is
   // not there yet has a name, in the order the form asks for them, for the line by Save
@@ -263,6 +276,7 @@ export function ProductEditPage() {
     partTaken && "skuTaken",
     name.trim() === "" && "name",
     categoryId <= 0n && "category",
+    categoryGone && "categoryGone",
     crossMarkupBps === null && "markup",
     !lockUsable && "minimum",
   ].filter((m): m is string => m !== false);
@@ -399,7 +413,7 @@ export function ProductEditPage() {
                     />
                   </Field.Root>
 
-                  <Field.Root required>
+                  <Field.Root required invalid={categoryGone}>
                     <Field.Label>{t("products.field.category")}</Field.Label>
                     <CategorySelect
                       value={categoryId}
@@ -407,7 +421,11 @@ export function ProductEditPage() {
                       placeholder={t("products.form.categoryPlaceholder")}
                       leafOnly
                     />
-                    <Field.HelperText>{t("products.form.categoryHelp")}</Field.HelperText>
+                    {categoryGone ? (
+                      <Field.ErrorText data-testid="product-edit-category-gone">{t("products.form.categoryGone")}</Field.ErrorText>
+                    ) : (
+                      <Field.HelperText>{t("products.form.categoryHelp")}</Field.HelperText>
+                    )}
                   </Field.Root>
                 </Stack>
               </Card.Body>

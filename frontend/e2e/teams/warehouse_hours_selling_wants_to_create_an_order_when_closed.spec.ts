@@ -239,7 +239,7 @@ async function signInAs(page: Page, r: Role) {
 // The order form up to its warehouse: the buyer and the role's shop, then the warehouse picker OPEN on this spec's three
 // warehouses (typed `Hrs<SUFFIX>`), left open for the caller to read.
 async function openFormAndPicker(page: Page, r: Role, c: Case) {
-  await page.goto("/orders/new");
+  await page.goto("/outbound/orders/new");
   await expect(page.getByTestId("order-create-page")).toBeVisible();
   await page.getByTestId("order-create-customer-name").fill(`E2E Buyer ${r.key} ${c}`);
   await listLanded(page.locator('[data-testid^="shop-select-option-"]'));

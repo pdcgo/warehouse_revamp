@@ -734,6 +734,9 @@ export function orderDetailFor(id: bigint) {
 //   204  NO DESA, as a Shopee draft reads (Kota Bandung › Cicendo, no postcode) — the three levels name ONE kecamatan, so
 //        the form opens with them picked and the desa left to pick, even though Cicendo holds only Pajajaran
 //        (*A draft with no desa pre-fills its three certain levels*)
+//   206  NO DESA but a postcode (Kota Bandung › Sukajadi, 40163) — the three levels name ONE kecamatan and 40163 names
+//        exactly ONE of its desa (Sukagalih; Sukawarna carries 40162), so the form opens with all four picked (*The kode
+//        pos picks the desa when it names exactly one in the matched kecamatan*)
 const draftAddressNames = (
   provinsiName: string, kabupatenName: string, kecamatanName: string, desaName: string, kodePos: string, addressLine: string,
 ) => ({
@@ -746,6 +749,7 @@ export const draftAddresses: Record<string, ReturnType<typeof draftAddressNames>
   "202": draftAddressNames("Jawa Barat", "Kab. Bandung", "Cicendo", "Pajajaran", "40173", "Jl. Pajajaran No. 12"),
   "203": draftAddressNames("", "", "", "", "", "Jl. Melati No. 3, Bandung"),
   "204": draftAddressNames("Jawa Barat", "Kota Bandung", "Cicendo", "", "", "Jl. Cicendo No. 8"),
+  "206": draftAddressNames("Jawa Barat", "Kota Bandung", "Sukajadi", "", "40163", "Jl. Sukagalih No. 21"),
 };
 
 // ── Order drafts ────────────────────────────────────────────────────────────────────────────────
@@ -762,6 +766,9 @@ export const orderDrafts = [
   // (a-draft-stores-no-mapping), so no line keeps any of them from Ready (the-drafts-list-counts-no-mapping).
   { id: 203n, teamId: 12n, authorUserId: 61n, source: "manual", externalId: "MEL-9003", shopId: 21n, warehouseId: 11n, customerName: "Bu Rina", customerPhone: "0812-3456-0103", buyerUsername: "", shipmentChannelId: 91n, itemCount: 1, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: 0n, platformShipmentDeadlineUnix: 0n, platformTotal: 55_000, address: draftAddresses["203"] },
   { id: 204n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9004", shopId: 22n, warehouseId: 11n, customerName: "Pak Yusuf", customerPhone: "0812-3456-0104", buyerUsername: "", shipmentChannelId: 93n, itemCount: 1, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: daysAgo(1) - 7_200n, platformShipmentDeadlineUnix: 0n, platformTotal: 0, address: draftAddresses["204"] },
+  // A Shopee-shaped draft whose POSTCODE settles the desa its address string lacks (see 206 above); no stored sell price,
+  // like 204, so it is not Ready either.
+  { id: 206n, teamId: 12n, authorUserId: 61n, source: "ScraperX", externalId: "MEL-9006", shopId: 22n, warehouseId: 11n, customerName: "Bu Sari", customerPhone: "0812-3456-0106", buyerUsername: "", shipmentChannelId: 93n, itemCount: 1, touchedFields: [], createdAtUnix: daysAgo(1), updatedAtUnix: daysAgo(1), platformCreatedAtUnix: daysAgo(1) - 7_200n, platformShipmentDeadlineUnix: 0n, platformTotal: 0, address: draftAddresses["206"] },
 ];
 
 // ── What a draft DETAIL read adds — its lines ───────────────────────────────────────────────────
@@ -778,7 +785,7 @@ export const orderDrafts = [
 //        201 has no order date and no stored sell price, the other things Promote names
 //        (platform-created-at-is-required-at-finalize, platform-total-is-required-at-finalize) — its field follows the
 //        rows' 155.000, which is not stored until it is saved.
-//   203  204  list rows only — no lines here, so their detail opens empty. The list reads only their counts.
+//   203  204  206  list rows only — no lines here, so their detail opens empty. The list reads only their counts.
 //
 export const orderDraftItems: Record<
   string,
@@ -808,7 +815,9 @@ export function orderDraftDetailFor(id: bigint) {
 // fixture tree: exact on all four levels after normalising case and spacing, the kabupaten level's Kabupaten / Kab. /
 // Kota prefix agreeing when one is written; ONE desa = its place, several or none = undefined. A blank desa matches on
 // the other three (*A draft with no desa pre-fills its three certain levels*): ONE kecamatan = it, desa and kode pos
-// empty. Fewer than three levels = undefined.
+// empty — unless the draft's kode pos (five digits, trimmed) names exactly one desa of THAT kecamatan, which is then the
+// answer (*The kode pos picks the desa when it names exactly one in the matched kecamatan*). A named desa never reads
+// the kode pos. Fewer than three levels = undefined.
 const normaliseRegion = (name: string) => name.trim().split(/\s+/).join(" ").toLowerCase();
 
 function splitKabupaten(name: string): { kind: string; base: string } {
@@ -820,7 +829,9 @@ function splitKabupaten(name: string): { kind: string; base: string } {
   return { kind: "", base: n };
 }
 
-export function regionMatchFor(address?: { provinsiName: string; kabupatenName: string; kecamatanName: string; desaName: string }) {
+export function regionMatchFor(address?: {
+  provinsiName: string; kabupatenName: string; kecamatanName: string; desaName: string; kodePos?: string;
+}) {
   if (!address || !address.provinsiName || !address.kabupatenName || !address.kecamatanName) return undefined;
 
   const byCode = new Map(regionTree.map((r) => [r.code, r]));
@@ -847,7 +858,13 @@ export function regionMatchFor(address?: { provinsiName: string; kabupatenName: 
   if (hits.length !== 1) return undefined;
 
   const leaf = hits[0]!;
-  const desa = threeLevels ? undefined : leaf;
+  // The kode pos picks the desa when it names exactly one in the matched kecamatan: read for a blank desa only, five
+  // digits once trimmed, and only among THAT kecamatan's desa — none or several leave the three levels.
+  const kodePos = (address.kodePos ?? "").trim();
+  const carriers = threeLevels && /^[0-9]{5}$/.test(kodePos)
+    ? regionTree.filter((r) => r.level === 4 && r.parentCode === leaf.code && r.kodePos === kodePos)
+    : [];
+  const desa = threeLevels ? (carriers.length === 1 ? carriers[0] : undefined) : leaf;
   const kec = threeLevels ? leaf : byCode.get(leaf.parentCode)!;
   const kab = byCode.get(kec.parentCode)!;
   const prov = byCode.get(kab.parentCode)!;

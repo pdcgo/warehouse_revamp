@@ -199,7 +199,7 @@ test.beforeAll(async () => {
 // ── the screens ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function openTransfer(page: Page, transfer: string, status: string) {
-  await page.goto(`/inventories/transfer/${transfer}`);
+  await page.goto(`/outbound/transfer/${transfer}`);
   await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
   await expect(page.getByTestId("transfer-detail-title")).toContainText(`#${transfer}`);
   await expect(page.getByTestId("transfer-detail-status")).toHaveText(status);

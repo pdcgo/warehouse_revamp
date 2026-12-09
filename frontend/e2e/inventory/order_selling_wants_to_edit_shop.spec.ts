@@ -268,7 +268,7 @@ async function fixShop(page: Page, orderId: string, shopId: string) {
 
 // The order's page, its Shop fact drawn.
 async function openOrder(page: Page, orderId: string) {
-  await page.goto(`/orders/${orderId}`);
+  await page.goto(`/outbound/orders/${orderId}`);
   await expect(page.getByTestId("order-shop-name")).toBeVisible({ timeout: 15_000 });
 }
 
@@ -593,7 +593,7 @@ test("A cancelled order's shop is fixed from the Pesanan row's ⋯ — the popov
   }).toPass({ timeout: 45_000 });
 
   // WHEN — Pesanan › Cancelled, the order's row: no step button, its ⋯ → Change Shop; B, Next, the confirm, Change Shop.
-  await page.goto(`/orders?status=cancel&q=${refOf("cancelled")}`);
+  await page.goto(`/outbound/orders?status=cancel&q=${refOf("cancelled")}`);
   await expect(page.getByTestId("orders-tab-cancel")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`order-row-${orderId}`);
   await expect(row).toBeVisible({ timeout: 15_000 });
@@ -620,7 +620,7 @@ test("A cancelled order's shop is fixed from the Pesanan row's ⋯ — the popov
     await expect.soft(page.getByText(/Shop changed|Toko diubah/).first()).toBeVisible();
     await expect.soft(row).toContainText(SHOP.B);
     await expect.soft(row).not.toContainText(SHOP.A);
-    expect.soft(new URL(page.url()).pathname, "the row's fix did not open the order").toBe("/orders");
+    expect.soft(new URL(page.url()).pathname, "the row's fix did not open the order").toBe("/outbound/orders");
     const after = await orderOf(page, orderId);
     expect.soft(after.shopId).toBe(B);
     expect.soft(after.status).toBe("ORDER_STATUS_CANCEL");

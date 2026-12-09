@@ -89,6 +89,9 @@ func InitializeApp() (*App, error) {
 		NewPubsubClient,
 		NewEventSender,
 		category_v1.NewService,
+		// Whether live products are still filed on a category, asked of product_service before a delete — see
+		// category_filed_products.go.
+		NewCategoryFiledProducts,
 		document_v1.NewService,
 		inventory_v1.NewService,
 		// Which order a return's batch came back from — asked of selling_service in-process. See return_orders.go.

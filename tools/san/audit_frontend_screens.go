@@ -452,6 +452,7 @@ type auditPlanScreen struct {
 	WarmLoads    int                `json:"warm_loads"`
 	DepDelayMS   int                `json:"dep_delay_ms"`
 	DepPasses    int                `json:"dep_passes"`
+	DepRetries   int                `json:"dep_retries"`
 	Shell        []auditShellRead   `json:"shell"`
 }
 
@@ -532,6 +533,7 @@ func buildAuditPlan(seat *auditSeat, screens []auditScreenDef, ids *auditSeedIDs
 			WarmLoads:    warm,
 			DepDelayMS:   auditDepDelayMS,
 			DepPasses:    auditDepPasses,
+			DepRetries:   auditDepRetries,
 			Shell:        auditShell,
 		}
 

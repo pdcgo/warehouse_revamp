@@ -108,7 +108,7 @@ test("warehouse:staff — on a phone the order detail's tabs run across the top,
   const wh = await crewPage(browser);
   try {
     // The desktop first, as it was: tabs in a column beside the panel, the items a table.
-    await wh.goto(`/orders/${orderId}`);
+    await wh.goto(`/outbound/orders/${orderId}`);
     await expect(wh.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
     // Two tabs only: a warehouse's order page has no Settlement tab (#194, the-warehouse-order-page-has-no-settlement-tab).
     const [info, timeline] = ["info", "timeline"].map((t) => wh.getByTestId(`order-detail-tab-${t}`));
@@ -214,7 +214,7 @@ test("selling:owner — on a phone the journey's six labels wrap under their dot
   try {
     await signIn(page, g.usernames[ROLES[0].key], PASSWORD);
     await useTeam(page, g.team);
-    await page.goto(`/orders/${orderId}`);
+    await page.goto(`/outbound/orders/${orderId}`);
     await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "pending", { timeout: 15_000 });
 
     const labels = JOURNEY.map((id) => page.getByTestId(`stage-step-label-${id}`));

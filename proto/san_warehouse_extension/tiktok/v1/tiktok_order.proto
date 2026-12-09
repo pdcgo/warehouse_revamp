@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+// san_warehouse_extension.tiktok.v1 is the TikTok Shop half of the contract the San Warehouse Extension's SERVICE WORKER
+// serves — beside san_warehouse_extension.shopee.v1, never instead of it (the-panel-also-reads-tiktok-shop,
+// docs/technical/frontend/san_warehouse_extension_decision.md: one panel, the marketplace read from the active tab, each
+// marketplace its OWN reader and contract). Like Shopee's it is never mounted on the application server; its Go stubs
+// are generated with every other proto and used by nothing.
+//
+// ⚠ THE SKELETON (its 🔄 *The skeleton first — no TikTok account yet*): the owner has no TikTok Shop account yet, so
+// nothing of TikTok Seller Center has been read. The requests take what Shopee's take; the answers are left MINIMAL —
+// an id each — and are shaped by the probe of the owner's signed-in Seller Center (step 0). Until then the service
+// worker answers every call `unimplemented` ("TikTok Shop belum didukung").
+package san_warehouse_extension.tiktok.v1;
+
+import "buf/validate/validate.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/san_warehouse_extension/tiktok/v1;tiktokv1";
+
+// TiktokOrderService answers what the extension knows about TikTok Shop Seller Center orders — one order (OrderInfo),
+// or the orders its order list shows (ExtractOrderList) — and the shop signed in to Seller Center (ShopIdentity), as
+// ShopeeOrderService does for Shopee. ⚠ Not built: every call answers `unimplemented` until the probe.
+service TiktokOrderService {
+  // ShopIdentity answers the TikTok shop signed in to Seller Center in this browser — what the panel's header will name
+  // and the shop pickers remember (step 1, #307). Shopee's is ShopUsername; TikTok's name for the shop is not known yet,
+  // so the RPC is named for what it answers, not for a field.
+  rpc ShopIdentity(ShopIdentityRequest) returns (ShopIdentityResponse);
+
+  // OrderInfo takes the address of a Seller Center order page and answers with that order (step 2). The address's
+  // shape comes from the probe.
+  rpc OrderInfo(OrderInfoRequest) returns (OrderInfoResponse);
+
+  // ExtractOrderList takes the address of Seller Center's order LIST page and answers the orders that list shows
+  // (step 2). Capped as Shopee's is — never "everything" (HARD RULE 9); its page size comes from the probe.
+  rpc ExtractOrderList(ExtractOrderListRequest) returns (ExtractOrderListResponse);
+}
+
+// ShopIdentity asks nothing: the shop is the one this browser is signed in to Seller Center as.
+message ShopIdentityRequest {}
+
+message ShopIdentityResponse {
+  // ⚠ Shaped by the probe: TikTok's own id of the shop — a string, exact, never parsed as a number.
+  string shop_id = 1;
+}
+
+message OrderInfoRequest {
+  // The order page's address, as the browser shows it.
+  string url = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message OrderInfoResponse {
+  TiktokOrder order = 1;
+}
+
+// One TikTok Shop order, as far as the extension could read it. ⚠ Shaped by the probe — the fields Shopee's
+// `ShopeeOrder` carries (the buyer, the address, the lines, the courier, the resi, the status) are added once TikTok's
+// own data calls have been read.
+message TiktokOrder {
+  // TikTok's id of the order — a string, exact, never parsed as a number.
+  string order_id = 1;
+}
+
+message ExtractOrderListRequest {
+  // The list page's address, as the browser shows it.
+  string url = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message ExtractOrderListResponse {
+  // The list's orders, in TikTok's order. ⚠ Shaped by the probe: the tab, the total and the page size.
+  repeated TiktokOrderSummary orders = 1;
+}
+
+// One order as Seller Center's order LIST shows it. ⚠ Shaped by the probe.
+message TiktokOrderSummary {
+  // TikTok's id of the order — what OrderInfo opens.
+  string order_id = 1;
+}

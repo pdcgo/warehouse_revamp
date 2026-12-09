@@ -289,13 +289,13 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     await as(page, STAFF, PASSWORD, ground.wh);
 
     await test.step("regression: the restock's arrival is called Set Arrived — on its row, its page and its dialog", async () => {
-      await page.goto("/inventories/restock?status=all");
+      await page.goto("/inbound/restock?status=all");
       await expect(page.getByTestId("restock-inbound-page")).toBeVisible();
       const row = page.getByTestId(`restock-row-${id}`);
       await expect(row.getByTestId("restock-status-1")).toBeVisible();
       await expect(row.getByTestId(`restock-action-sign-${id}`)).toHaveText("Set Arrived");
 
-      await page.goto(`/inventories/restock/${id}`);
+      await page.goto(`/inbound/restock/${id}`);
       await expect(page.getByTestId("restock-detail-page")).toBeVisible();
       await expect(page.getByTestId(`restock-action-sign-${id}`)).toHaveText("Set Arrived");
       await page.getByTestId(`restock-action-sign-${id}`).click();
@@ -324,7 +324,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     });
 
     await test.step("regression: the page shows the amount, an empty note and the noted line; the trail's new row says set arrived", async () => {
-      await page.goto(`/inventories/restock/${id}`);
+      await page.goto(`/inbound/restock/${id}`);
       await expect(page.getByTestId("restock-detail-page")).toBeVisible();
       await expect(page.getByTestId("restock-detail-courier-charge")).toHaveText(new RegExp(`^${rpText(SIGN_CHARGE)}$`));
       await expect(page.getByTestId("restock-detail-courier-charge-note")).toHaveText("");
@@ -341,7 +341,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     const pid = ground.product;
     await as(page, STAFF, PASSWORD, ground.wh);
 
-    await page.goto(`/inventories/restock/${id}/accept`);
+    await page.goto(`/inbound/restock/${id}/accept`);
     await expect(page.getByTestId(`accept-line-${pid}`)).toBeVisible();
     // Set arrived with no charge, so Terima opens on none.
     await expect(page.getByTestId("accept-courier-none")).toBeVisible();
@@ -372,7 +372,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       const sent = sentOf(res);
       expect(Number(sent.warehouseAdditionalCost)).toBe(ACCEPT_CHARGE);
       expect(sent.warehouseAdditionalCostNote ?? "").toBe("");
-      await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}$`));
+      await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}$`));
 
       const kept = await restockDetail(page, id);
       expect(kept.status).toBe("RESTOCK_REQUEST_STATUS_ACCEPTED");
@@ -399,7 +399,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     await as(page, STAFF, PASSWORD, ground.wh);
 
     await test.step("regression: Set Arrived from its Restok Masuk row — Ada, the amount, the note left empty: optional, no error", async () => {
-      await page.goto("/inventories/restock?status=ongoing");
+      await page.goto("/inbound/restock?status=ongoing");
       const row = page.getByTestId(`inbound-row-${parcel}`);
       await expect(row.getByTestId("inbound-status-on_the_way")).toBeVisible();
       await row.getByTestId(`inbound-action-sign-${parcel}`).click();
@@ -427,7 +427,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     });
 
     await test.step("regression: its page shows the amount, and the charge line starts at its meaning — no dangling dash", async () => {
-      await page.goto(`/inventories/custom-shipments/in/${parcel}`);
+      await page.goto(`/outbound/custom-shipments/in/${parcel}`);
       await expect(page.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", "warehouse");
       await expect(page.getByTestId("inbound-status-arrived")).toBeVisible();
       await expect(page.getByTestId("inbound-door-charge")).toContainText(rp(ARRIVE_CHARGE));
@@ -444,7 +444,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
 
     const dialog = page.getByTestId("inbound-receive-dialog");
     await test.step("regression: Count In — the unit onto the rack, then Ada, the amount, the note left empty: optional, no error", async () => {
-      await page.goto("/inventories/restock?status=arrived");
+      await page.goto("/inbound/restock?status=arrived");
       const row = page.getByTestId(`inbound-row-${parcel}`);
       await expect(row.getByTestId("inbound-status-arrived")).toBeVisible();
       await row.getByTestId(`inbound-action-receive-${parcel}`).click();
@@ -479,7 +479,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     });
 
     await test.step("regression: its page shows the amount, and the charge line starts at its meaning — no dangling dash", async () => {
-      await page.goto(`/inventories/custom-shipments/in/${parcel}`);
+      await page.goto(`/outbound/custom-shipments/in/${parcel}`);
       await expect(page.getByTestId("inbound-detail-page")).toHaveAttribute("data-side", "warehouse");
       await expect(page.getByTestId("inbound-status-received")).toBeVisible();
       await expect(page.getByTestId("inbound-door-charge")).toContainText(rp(RECEIVE_CHARGE));
@@ -495,7 +495,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     );
 
     await test.step("regression: both units counted onto W's rack, the charge typed, the note left empty — no error, Accept enabled", async () => {
-      await page.goto(`/inventories/transfer/${id}/accept`);
+      await page.goto(`/inbound/transfer/${id}/accept`);
       await expect(page.getByTestId("accept-page")).toBeVisible();
       await page.getByTestId(`accept-line-${item}-arrived`).fill("2");
       await pickRack(page.getByTestId(`accept-line-${item}-placements`), ground.rack);
@@ -515,7 +515,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       const sent = sentOf(res);
       expect(Number(sent.warehouseAdditionalCost)).toBe(TRANSFER_CHARGE);
       expect(sent.warehouseAdditionalCostNote ?? "").toBe("");
-      await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${id}$`));
+      await expect(page).toHaveURL(new RegExp(`/inbound/transfer/${id}$`));
 
       const kept = (await api(page, `${TRANSFERS}/WarehouseTransferDetail`, { teamId: ground.wh, transferId: id })).transfer;
       expect(kept.status).toBe("WAREHOUSE_TRANSFER_STATUS_ACCEPTED");
@@ -537,12 +537,12 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     await as(page, STAFF, PASSWORD, ground.wh);
 
     await test.step("regression: the unit onto W's rack, the charge typed, the note left empty — no error, ready, Accept enabled", async () => {
-      // The order's own page (since #238 /warehouse-orders/<id>/detail — the pick page carries no order act) opens it.
-      await page.goto(`/warehouse-orders/${orderId}/detail`);
+      // The order's own page (since #238 /outbound/warehouse-orders/<id>/detail — the pick page carries no order act) opens it.
+      await page.goto(`/outbound/warehouse-orders/${orderId}/detail`);
       const open = page.getByTestId("warehouse-order-accept-return");
       await expect(open).toBeVisible({ timeout: 15_000 });
       await open.click();
-      await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/accept-return$`));
+      await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/accept-return$`));
       await expect(page.getByTestId(`return-accept-line-${itemId}`)).toBeVisible({ timeout: 15_000 });
       await pickRack(page.getByTestId(`return-accept-rack-${itemId}-0`), ground.rack);
 
@@ -564,7 +564,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
       expect(Number(sent.courierCharge)).toBe(RETURN_CHARGE);
       expect(sent.courierChargeNote ?? "").toBe("");
       // …and goes back to the order's page it was opened from.
-      await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${orderId}/detail$`));
+      await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/detail$`));
 
       type Log = { status?: string; note?: string };
       const order = (await api(page, `${ORDERS}/OrderDetail`, { teamId: ground.wh, orderId })).order as { status: string; timelineLogs?: Log[] };
@@ -576,7 +576,7 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     });
 
     await test.step("regression: the order's timeline shows that row — Courier charge and the amount, nothing after it", async () => {
-      await page.goto(`/orders/${orderId}`);
+      await page.goto(`/outbound/orders/${orderId}`);
       await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
       await page.getByTestId("order-detail-tab-timeline").click();
       await expect(page.getByTestId("order-detail-timeline")).toBeVisible();

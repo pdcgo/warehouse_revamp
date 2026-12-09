@@ -118,7 +118,7 @@ const scope = (domain: string, teamId: bigint | undefined, params?: Params) =>
   [domain, teamId?.toString() ?? "none", ...(params ? [params] : [])] as const;
 
 // Global reference data — deliberately NOT team-scoped, because it is the same for everyone.
-// Regions and the courier catalogue are the only things in this app that are, and they are listed
+// Regions, the courier catalogue and a resi's tracking are the only things in this app that are, and they are listed
 // here rather than left to judgement, so "does this need a team?" is answered by looking.
 const global = (domain: string, params?: Params) =>
   [domain, ...(params ? [params] : [])] as const;
@@ -188,6 +188,9 @@ export const key = {
   // No team: global reference data (see `global` above).
   regions: (params?: Params) => global("regions", params),
   shipmentChannels: (params?: Params) => global("shipmentChannels", params),
+  // A resi's courier tracking (features/shipment/tracking.ts) — keyed by channel + resi, never by team: the read stores
+  // no team's data, and a parcel's trail is the same whoever opens its order. Its own prefix: no write here changes it.
+  shipmentTracking: (params?: Params) => global("shipmentTracking", params),
   categories: (params?: Params) => global("categories", params),
 } as const;
 

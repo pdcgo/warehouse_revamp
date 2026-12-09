@@ -21,7 +21,7 @@ import (
 //   - It ranks by the SAME figures the fill answers with (the message's own field), so the order and the numbers agree.
 //   - No total: it says whether another page follows (a-page-says-whether-another-follows).
 //
-// The keys are few — a team's accounts, six providers, nine types, at most 366 days — so every key's figures are read
+// The keys are few — a team's accounts, eight providers, nine types, at most 366 days — so every key's figures are read
 // (two statements at most, the-balance-series-is-a-running-sum) and ranked here.
 func (s *Service) MetricSearch(
 	ctx context.Context,

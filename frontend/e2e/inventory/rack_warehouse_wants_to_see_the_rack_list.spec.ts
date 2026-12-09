@@ -88,7 +88,7 @@ async function asRole(page: Page, key: Key, teamId: string) {
 }
 
 const racksLink = (page: Page) => page.getByTestId("sidebar").locator('a[href="/inventories/racks"]');
-const restockLink = (page: Page) => page.getByTestId("sidebar").locator('a[href="/inventories/restock"]');
+const restockLink = (page: Page) => page.getByTestId("sidebar").locator('a[href="/inbound/restock"]');
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);

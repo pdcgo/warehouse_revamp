@@ -207,13 +207,13 @@ test.describe(`selling:owner wants to use a product again (${CASE})`, () => {
       await expect.soft(page.getByTestId(`product-row-${still.code}`), "still-archived left out").toHaveCount(0);
 
       // Chosen for a restock — the form's first line carries it under its code.
-      await page.goto("/inventories/restock/new");
+      await page.goto("/inbound/restock/new");
       await page.getByTestId("restock-pick-products").click();
       await chooseInPicker(page, term, p, still, control, "restock");
       await expect.soft(page.getByTestId("restock-line-0"), "restock line").toContainText(p.code);
 
       // Chosen for an order (My Product, the warehouse picked).
-      await page.goto("/orders/new");
+      await page.goto("/outbound/orders/new");
       await expect(page.getByTestId("order-create-page")).toBeVisible();
       await pickTeam(page, page.getByTestId("order-warehouse"), WH_CODE);
       await page.getByTestId("order-create-add-line").click();

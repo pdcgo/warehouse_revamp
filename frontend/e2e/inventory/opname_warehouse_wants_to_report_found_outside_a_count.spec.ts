@@ -193,9 +193,9 @@ test("Found: the Admin reports two units on the Adjust dialog — nothing posts,
   state.request = list.ids[0];
 
   // The menu carries the one waiting, beside Stock Opname; the page says why this Admin may not approve it.
-  await page.goto("/inventories/found-stock");
+  await page.goto("/adjustment/found-stock");
   await expect(page.getByTestId("found-requests-page")).toBeVisible();
-  await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
+  await expect(page.getByTestId("nav-count-/adjustment/found-stock")).toHaveText("1");
   // One request a row (the-found-list-is-a-table): what was found is its own cell.
   await expect(page.getByTestId(`found-request-units-${state.request}`)).toContainText("2 units");
   // #208: a blocked row draws no Approve at all, the reason stays; Withdraw is in the row's ⋯
@@ -218,8 +218,8 @@ test("Found: a second Owner approves — the found posts and the product's stock
   await login(page, OWNER, PASSWORD);
   await useTeam(page, state.warehouse);
 
-  await page.goto("/inventories/found-stock");
-  await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
+  await page.goto("/adjustment/found-stock");
+  await expect(page.getByTestId("nav-count-/adjustment/found-stock")).toHaveText("1");
   const approve = page.getByTestId(`found-request-approve-${state.request}`);
   await expect(approve).toBeEnabled();
   await expect(page.getByTestId(`found-request-minted-${state.request}`)).toContainText("Rp 20.000");
@@ -228,7 +228,7 @@ test("Found: a second Owner approves — the found posts and the product's stock
 
   // Off the waiting list, and off the menu's count — a 0 is never drawn.
   await expect(page.getByTestId(`found-request-${state.request}`)).toHaveCount(0);
-  await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveCount(0);
+  await expect(page.getByTestId("nav-count-/adjustment/found-stock")).toHaveCount(0);
 
   // The rack they were found on holds them; the batch ledger moved the same two — a new batch of 2 at Rp 10.000.
   await expect.poll(() => onHandOnRack(page)).toBe("12");

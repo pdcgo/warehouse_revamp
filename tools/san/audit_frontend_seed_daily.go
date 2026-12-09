@@ -77,10 +77,9 @@ type auditDailyIDs struct {
 	Batch         uint64   `json:"batch"`
 }
 
-// auditDailyClients are the clients the daily ground calls, as root.
+// auditDailyClients are the clients the daily ground calls, as root (the drafts are the seller's own — drafts()).
 type auditDailyClients struct {
 	order      sellingv1connect.OrderServiceClient
-	draft      sellingv1connect.OrderDraftServiceClient
 	expense    expensev1connect.ExpenseServiceClient
 	found      inventoryv1connect.FoundRequestServiceClient
 	opname     inventoryv1connect.OpnameServiceClient
@@ -94,7 +93,6 @@ func (s *auditSeeder) daily() auditDailyClients {
 
 	return auditDailyClients{
 		order:      sellingv1connect.NewOrderServiceClient(h, s.api, opts),
-		draft:      sellingv1connect.NewOrderDraftServiceClient(h, s.api, opts),
 		expense:    expensev1connect.NewExpenseServiceClient(h, s.api, opts),
 		found:      inventoryv1connect.NewFoundRequestServiceClient(h, s.api, opts),
 		opname:     inventoryv1connect.NewOpnameServiceClient(h, s.api, opts),
@@ -119,7 +117,7 @@ func (s *auditSeeder) seedDaily(ctx context.Context, ids *auditSeedIDs) error {
 		return err
 	}
 
-	err = s.drafts(ctx, c, ids, d)
+	err = s.drafts(ctx, ids, d)
 	if err != nil {
 		return err
 	}
@@ -210,14 +208,26 @@ func (s *auditSeeder) orders(ctx context.Context, c auditDailyClients, ids *audi
 }
 
 // drafts pushes auditDrafts order drafts, as a storefront scrape would (OrderDraftPush): each names shop 1, the
-// warehouse, the courier and one line by the product's code.
-func (s *auditSeeder) drafts(ctx context.Context, c auditDailyClients, ids *auditSeedIDs, d *auditDailyIDs) error {
+// warehouse, the courier, a resi and one line by the product's code.
+//
+// ⚠ PUSHED AS THE SELLER, not as root (#314): a draft is its author's own — OrderDraftList lists only the CALLER'S
+// drafts — and the drafts screen opens as the seller, so drafts pushed as root left the audit measuring an empty list.
+// The resi makes each row draw its Resi cell with the courier's tracking link (#304), not the empty dash.
+func (s *auditSeeder) drafts(ctx context.Context, ids *auditSeedIDs, d *auditDailyIDs) error {
+	token, err := auditLogin(ctx, s.api, ids.Users["seller"], auditUserPassword)
+	if err != nil {
+		return err
+	}
+
+	draft := sellingv1connect.NewOrderDraftServiceClient(s.httpClient, s.api,
+		connect.WithInterceptors(bearerInterceptor(token)))
 	products := auditOrderProducts()
 
 	for i := 1; i <= auditDrafts; i++ {
 		p := products[(i-1)%len(products)]
+		resi := fmt.Sprintf("AUDDRAFRESI%02d", i)
 
-		_, err := c.draft.OrderDraftPush(ctx, connect.NewRequest(&sellingv1.OrderDraftPushRequest{
+		_, err := draft.OrderDraftPush(ctx, connect.NewRequest(&sellingv1.OrderDraftPushRequest{
 			TeamId:            ids.SellingTeam,
 			Source:            "audit",
 			ExternalId:        fmt.Sprintf("AUDIT-DRAFT-%02d", i),
@@ -226,6 +236,7 @@ func (s *auditSeeder) drafts(ctx context.Context, c auditDailyClients, ids *audi
 			CustomerName:      fmt.Sprintf("Audit Draf %02d", i),
 			PlatformTotal:     auditOrderTotal,
 			ShipmentChannelId: ids.Courier,
+			ReceiptCode:       &resi,
 			Items: []*sellingv1.OrderDraftItem{{
 				ExternalSku: ids.ProductCodes[p], ExternalName: fmt.Sprintf("Audit Produk %02d", p+1), Quantity: 1,
 				UnitPrice: auditOrderTotal,

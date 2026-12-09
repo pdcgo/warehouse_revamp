@@ -233,7 +233,7 @@ function watchMoves(page: Page) {
 // Orders on the order's tab, narrowed by its Order ID › the row's menu › Find Parcel.
 async function openFind(page: Page, step: "packed" | "handover", slot: string, refSlot = slot) {
   const orderId = ground.orders[slot]!;
-  await page.goto(`/warehouse-orders?step=${step}&q=${refOf(refSlot)}`);
+  await page.goto(`/outbound/warehouse-orders?step=${step}&q=${refOf(refSlot)}`);
   await expect(page.getByTestId(`pick-tab-${step}`)).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
 
@@ -450,7 +450,7 @@ test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_LABEL})`
       expect.soft(statusRows(after), "no new status row on its timeline").toBe(statusRows(before));
 
       // Still on Dikemas.
-      await page.goto(`/warehouse-orders?step=packed&q=${refOf(slot)}`);
+      await page.goto(`/outbound/warehouse-orders?step=packed&q=${refOf(slot)}`);
       await expect(page.getByTestId("pick-tab-packed")).toHaveAttribute("aria-selected", "true");
       await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
     });

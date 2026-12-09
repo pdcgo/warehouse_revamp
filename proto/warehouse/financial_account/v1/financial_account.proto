@@ -7,6 +7,7 @@ import "google/protobuf/timestamp.proto";
 import "warehouse/common/v1/list.proto";
 import "warehouse/common/v1/page.proto";
 import "warehouse/role_base/v1/role.proto";
+import "warehouse/settlement/v1/settlement.proto";
 
 option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/financial_account/v1;financial_accountv1";
 
@@ -83,7 +84,8 @@ service FinancialAccountService {
 // ---------------------------------------------------------------------------- the vocabulary
 
 // What KIND of place holds the money. Picked on the form, apart from `provider` — a mismatched pair
-// saves (type-and-provider-are-picked-apart).
+// saves (type-and-provider-are-picked-apart), except an OTHER provider, which goes with its own type only
+// (bank-and-wallet-offer-other).
 enum FinancialAccountType {
   FINANCIAL_ACCOUNT_TYPE_UNSPECIFIED = 0;
   FINANCIAL_ACCOUNT_TYPE_WALLET = 1;
@@ -109,6 +111,12 @@ enum FinancialAccountProvider {
   FINANCIAL_ACCOUNT_PROVIDER_SHOPEEPAY = 5;
   // See FINANCIAL_ACCOUNT_TYPE_UNKNOWN.
   FINANCIAL_ACCOUNT_PROVIDER_UNKNOWN = 6;
+  // *Bank lain* — a bank outside the list, last in a bank account's providers (bank-and-wallet-offer-other). An
+  // ordinary bank account whose NAME says which bank; only with type BANK_ACCOUNT, refused with any other type.
+  FINANCIAL_ACCOUNT_PROVIDER_OTHER_BANK = 7;
+  // *Dompet lain* — a wallet outside the list, last in a digital wallet's providers (bank-and-wallet-offer-other).
+  // Only with type WALLET, refused with any other type.
+  FINANCIAL_ACCOUNT_PROVIDER_OTHER_WALLET = 8;
 }
 
 enum FinancialAccountStatus {
@@ -435,6 +443,13 @@ message FinancialAccountLog {
   // (an expense, a correction, a Prive or Setoran modal typed on Biaya, money in); 0 for every other row. The account
   // history's *dari Biaya #N* (the-expense-types-prototype-is-accepted). From `financial_account_logs.expense_id`.
   uint64 expense_id = 14;
+  // HOW A WITHDRAWAL CAME — the source of the settlement row the withdrawal listener posted it from
+  // (`SettlementLogPosted.source_type`): MANUAL, typed on Entri Toko — the statement reads *Manual* although a withdrawal
+  // is a listener's type; IMPORTER, an uploaded statement file — *Otomatis · Impor file*; EXTENSION, the Chrome
+  // extension's wallet sync — *Otomatis · Ekstensi Chrome* (a-statement-row-says-how-it-came-where-from-and-who). It is
+  // settlement's own enum, so a later third-party app is one value there and one name on the screen. UNSPECIFIED on every
+  // other row, and on a withdrawal posted before it was kept (no backfill). From `financial_account_logs.settlement_source`.
+  warehouse.settlement.v1.SourceType settlement_source = 15;
 }
 
 message FinancialAccountLogListRequest {
@@ -525,14 +540,15 @@ message FinancialAccountCreateRequest {
     (warehouse.role_base.v1.use_scope) = true
   ];
   // UNKNOWN is type *Lainnya* (the-type-decides-the-provider): the type sets its provider, so the two come
-  // as a PAIR — UNKNOWN with UNKNOWN, refused otherwise — and its number is optional.
+  // as a PAIR — UNKNOWN with UNKNOWN, refused otherwise — and its number is optional. OTHER_BANK goes only with
+  // BANK_ACCOUNT and OTHER_WALLET only with WALLET (bank-and-wallet-offer-other).
   FinancialAccountType type = 2 [(buf.validate.field).enum = {
     defined_only: true
     in: [1, 2, 3, 4]
   }];
   FinancialAccountProvider provider = 3 [(buf.validate.field).enum = {
     defined_only: true
-    in: [1, 2, 3, 4, 5, 6]
+    in: [1, 2, 3, 4, 5, 6, 7, 8]
   }];
   string name = 4 [(buf.validate.field).string = {
     min_len: 1
@@ -626,7 +642,7 @@ message FinancialAccountIdentity {
   }];
   FinancialAccountProvider provider = 2 [(buf.validate.field).enum = {
     defined_only: true
-    in: [1, 2, 3, 4, 5]
+    in: [1, 2, 3, 4, 5, 7, 8]
   }];
   string account_number = 3 [(buf.validate.field).string.max_len = 40];
   string holder_name = 4 [(buf.validate.field).string.max_len = 120];

@@ -333,7 +333,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
 
       // WHEN — the watch page → Cancel Count → the confirm → OpnameSessionCancel.
       await signInAs(page, b.user, PASSWORD, b.warehouse);
-      await page.goto(`/inventories/opname/sessions/${b.session}`);
+      await page.goto(`/adjustment/opname/sessions/${b.session}`);
       await expect(page.getByTestId("opname-detail-page")).toBeVisible();
       await expect(page.getByTestId("opname-session-status-1")).toHaveText("Active");
       await expect(page.getByTestId("opname-summary-counted")).toContainText("1 / 2");
@@ -357,7 +357,7 @@ test.describe(`${GIVEN} (${CASE})`, () => {
         expect((await sessionOf(b)).status).toBe("OPNAME_SESSION_STATUS_CANCEL");
 
         // The counts list: no active count left, and this one under Cancelled.
-        await page.goto("/inventories/opname/sessions");
+        await page.goto("/adjustment/opname/sessions");
         await expect(page.getByTestId(`opname-session-row-${b.session}`)).toBeVisible();
         await expect(page.getByTestId("opname-active-session")).toHaveCount(0);
         await page.getByTestId("opname-tab-cancel").click();

@@ -6,7 +6,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 // ── selling:owner wants to finish a draft — the checks behind docs/acceptances/inventory/order.md (## draft) ─────────
 //
 // ONE test, as ONE role (e2e-tests-one-role): doc 33 (e2e) — (1 draft from app · Product 1) / open draft order, as
-// selling:owner. WHEN: the owner opens the draft from its drafts list (/order-drafts → the row). THEN `draft opens in
+// selling:owner. WHEN: the owner opens the draft from its drafts list (/outbound/order-drafts → the row). THEN `draft opens in
 // order form with its data`: the order form (/orders/new?draft=<id>, the-draft-opens-in-the-order-form) opens SEEDED
 // from everything the app pushed:
 //
@@ -177,7 +177,7 @@ test.describe("selling:owner wants to finish a draft", () => {
 
     // GIVEN — the owner's one draft from the app, on its drafts list.
     await signIn(page, USERNAME);
-    await page.goto("/order-drafts");
+    await page.goto("/outbound/order-drafts");
     await expect(page.getByTestId("team-switcher")).toContainText(SELLER);
     const row = page.getByTestId(`draft-row-${draftId}`);
     await expect(row).toContainText(REF);
@@ -187,7 +187,7 @@ test.describe("selling:owner wants to finish a draft", () => {
 
     await test.step("then: draft opens in order form with its data", async () => {
       // The order form, on this draft.
-      await expect(page).toHaveURL(new RegExp(`/orders/new\\?draft=${draftId}$`));
+      await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?draft=${draftId}$`));
       await expect(page.getByTestId("order-create-page")).toBeVisible();
       await expect.soft(page.getByTestId("order-create-draft-ref")).toHaveText(`Draft ${REF}`);
 

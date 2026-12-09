@@ -244,7 +244,7 @@ function listedFor(page: Page, term: string) {
  * the popup has two tabs, My Supplier (scope OWN) and Other Supplier (scope OTHER_TEAMS), and a search reads BOTH —
  * the ids are the two answers together (the-supplier-popup-has-my-supplier-and-other-supplier-tabs). */
 async function pickerSearch(page: Page, term: string) {
-  await page.goto("/inventories/restock/new");
+  await page.goto("/inbound/restock/new");
   await page.getByTestId(`${PICKER}-trigger`).click();
   await expect(page.getByTestId(`${PICKER}-dialog`)).toBeVisible();
   const listed = Promise.all(
@@ -276,7 +276,7 @@ async function pickerTab(who: Page, mine: boolean) {
 /** Discover Supplier searched for `term`, as `page`'s team; the ids its search answered. */
 async function discoverSearch(page: Page, term: string) {
   const listed = listedFor(page, term);
-  await page.goto(`/inventories/suppliers/discover?q=${encodeURIComponent(term)}`);
+  await page.goto(`/suppliers/discover?q=${encodeURIComponent(term)}`);
   await expect(page.getByTestId("discover-suppliers-page")).toBeVisible();
 
   return await listed;
@@ -284,7 +284,7 @@ async function discoverSearch(page: Page, term: string) {
 
 /** A restock's supplier cell on the team's restock list (All, its default tab), as the signed-in team reads it. */
 async function restockListed(page: Page, restock: Restock) {
-  await page.goto("/inventories/restock");
+  await page.goto("/inbound/restock");
   await expect(page.getByTestId("restock-selling-page")).toBeVisible();
   await expect(page.getByTestId(`restock-row-${restock.id}`)).toBeVisible();
 
@@ -293,7 +293,7 @@ async function restockListed(page: Page, restock: Restock) {
 
 /** The supplier's row on the Supplier Report, searched to its name (every team's restocks, the last month). */
 async function reportRow(page: Page, name: string, id: string) {
-  await page.goto(`/inventories/suppliers/report?q=${encodeURIComponent(name)}`);
+  await page.goto(`/suppliers/report?q=${encodeURIComponent(name)}`);
   await expect(page.getByTestId("supplier-report-page")).toBeVisible();
 
   return page.getByTestId(`supplier-report-row-${id}`);
@@ -323,7 +323,7 @@ test.describe(`selling:owner wants to stop buying from a supplier (${C6})`, () =
       await page.getByTestId(`${PICKER}-cancel`).click();
 
       // …a past restock names it, and the Supplier Report holds its figures (a fold: wait until both accepts landed).
-      await page.goto(`/inventories/restock/${keeperRestock.id}`);
+      await page.goto(`/inbound/restock/${keeperRestock.id}`);
       await expect(page.getByTestId(`restock-detail-supplier-${keeperRestock.productId}`)).toContainText(name6(r));
       await expect(async () => {
         const row = await reportRow(page, name6(r), s.id);
@@ -336,7 +336,7 @@ test.describe(`selling:owner wants to stop buying from a supplier (${C6})`, () =
         page.on("request", (req) => {
           if (req.url().endsWith(SUPPLIER_DELETE)) deletes += 1;
         });
-        await page.goto("/inventories/suppliers");
+        await page.goto("/suppliers");
         await expect(page.getByTestId("suppliers-page")).toBeVisible();
         const row = page.getByTestId(`supplier-row-${s.id}`);
         await expect(row).toBeVisible();
@@ -412,12 +412,12 @@ test.describe(`selling:owner wants to stop buying from a supplier (${C6})`, () =
       await test.step("then: past restocks of every team still show its name", async () => {
         // The keeper's own past restock — on the list and on its page.
         await expect(await restockListed(page, keeperRestock)).toContainText(name6(r));
-        await page.goto(`/inventories/restock/${keeperRestock.id}`);
+        await page.goto(`/inbound/restock/${keeperRestock.id}`);
         await expect(page.getByTestId(`restock-detail-supplier-${keeperRestock.productId}`)).toContainText(name6(r));
 
         // The other team's past restock naming the same supplier.
         await expect(await restockListed(other, otherRestock)).toContainText(name6(r));
-        await other.goto(`/inventories/restock/${otherRestock.id}`);
+        await other.goto(`/inbound/restock/${otherRestock.id}`);
         await expect(other.getByTestId(`restock-detail-supplier-${otherRestock.productId}`)).toContainText(name6(r));
       });
       await other.close();
@@ -443,13 +443,13 @@ test.describe(`selling:owner wants to stop buying from a supplier (${C7})`, () =
       await signInAs(page, user(r), PASSWORD, ground.keeper);
 
       // The given: the restock is still ongoing and its line names the supplier and its store.
-      await page.goto(`/inventories/restock/${restock.id}`);
+      await page.goto(`/inbound/restock/${restock.id}`);
       await expect(page.getByTestId("restock-detail-status").getByTestId("restock-status-1")).toBeVisible();
       await expect(line()).toContainText(name7(r));
       await expect(line()).toContainText(store7(r));
 
       // The WHEN — from the supplier's own page: Delete beside its name, confirmed.
-      await page.goto(`/inventories/suppliers/${s.id}`);
+      await page.goto(`/suppliers/${s.id}`);
       await expect(page.getByTestId("supplier-detail-page")).toBeVisible();
       await page.getByTestId("supplier-detail-delete").click();
       const ask = page.getByRole("alertdialog", { name: "Delete Supplier" });
@@ -457,12 +457,12 @@ test.describe(`selling:owner wants to stop buying from a supplier (${C7})`, () =
       const deleted = page.waitForResponse((res) => res.url().endsWith(SUPPLIER_DELETE));
       await ask.getByTestId("confirm-action").click();
       expect((await deleted).status()).toBe(200);
-      await expect(page).toHaveURL(/\/inventories\/suppliers$/);
+      await expect(page).toHaveURL(/\/suppliers$/);
       await expect(page.getByTestId(`supplier-row-${s.id}`)).toHaveCount(0);
 
       await test.step("then: the ongoing restock keeps it and can still be edited and accepted", async () => {
         // Keeps it — the line still names the supplier and its store.
-        await page.goto(`/inventories/restock/${restock.id}`);
+        await page.goto(`/inbound/restock/${restock.id}`);
         await expect(page.getByTestId("restock-detail-status").getByTestId("restock-status-1")).toBeVisible();
         await expect(line()).toContainText(name7(r));
         await expect(line()).toContainText(store7(r));
@@ -481,13 +481,13 @@ test.describe(`selling:owner wants to stop buying from a supplier (${C7})`, () =
         const sent = res.request().postDataJSON().items?.[0] ?? {};
         expect(String(sent.supplierId)).toBe(s.id);
         expect(String(sent.supplierChannelId)).toBe(s.store);
-        await expect(page).toHaveURL(new RegExp(`/inventories/restock/${restock.id}$`));
+        await expect(page).toHaveURL(new RegExp(`/inbound/restock/${restock.id}$`));
         await expect(line()).toContainText(name7(r));
         await expect(line()).toContainText(store7(r));
 
         // Accepted — the warehouse counts the 3 in onto its rack on the accept page.
         const wh = await asPerson(browser, WH_USER, ground.warehouse);
-        await wh.goto(`/inventories/restock/${restock.id}/accept`);
+        await wh.goto(`/inbound/restock/${restock.id}/accept`);
         const pid = restock.productId;
         await expect(wh.getByTestId(`accept-line-${pid}`)).toBeVisible();
         await wh.getByTestId(`accept-all-arrived-${pid}`).click();
@@ -505,7 +505,7 @@ test.describe(`selling:owner wants to stop buying from a supplier (${C7})`, () =
         await wh.close();
 
         // The selling team's restock now reads accepted, and still names the supplier and its store.
-        await page.goto(`/inventories/restock/${restock.id}`);
+        await page.goto(`/inbound/restock/${restock.id}`);
         await expect(page.getByTestId("restock-detail-status").getByTestId("restock-status-2")).toBeVisible();
         await expect(line()).toContainText(name7(r));
         await expect(line()).toContainText(store7(r));

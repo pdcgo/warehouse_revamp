@@ -3,11 +3,15 @@ import type { ConnectRouter } from "@connectrpc/connect";
 
 import { ShopeeOrderService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
 import { ShopeeSettlementService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_settlement_pb";
+import { TiktokOrderService } from "../../gen/san_warehouse_extension/tiktok/v1/tiktok_order_pb";
+import { TiktokSettlementService } from "../../gen/san_warehouse_extension/tiktok/v1/tiktok_settlement_pb";
 import { extensionTabs } from "../platform";
 import type { BackgroundTabs } from "../platform";
 import { SERVED_SERVICES } from "./served";
 import { shopeeOrderRoutes } from "./shopeeOrder";
 import { shopeeSettlementRoutes } from "./shopeeSettlement";
+import { tiktokOrderRoutes } from "./tiktokOrder";
+import { tiktokSettlementRoutes } from "./tiktokSettlement";
 
 // THE SERVICE WORKER'S ROUTES — every service of SERVED_SERVICES (services/served.ts, the ONE list) with its
 // implementation: `serveServiceWorker` (entries/background/main.ts) and the dev copy's San Remote link
@@ -21,6 +25,9 @@ type Implementation = (tabs: BackgroundTabs) => (router: ConnectRouter) => Conne
 const IMPLEMENTATIONS: ReadonlyMap<DescService, Implementation> = new Map<DescService, Implementation>([
   [ShopeeOrderService, shopeeOrderRoutes],
   [ShopeeSettlementService, shopeeSettlementRoutes],
+  // TikTok Shop's skeleton: every call `unimplemented` until its readers are built (services/tiktokOrder.ts).
+  [TiktokOrderService, tiktokOrderRoutes],
+  [TiktokSettlementService, tiktokSettlementRoutes],
 ]);
 
 /** The routes of `services` (SERVED_SERVICES), reading tabs through `tabs` — Chrome's in the worker, a fake in a story.

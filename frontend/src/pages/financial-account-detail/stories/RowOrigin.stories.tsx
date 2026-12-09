@@ -16,9 +16,10 @@ import { AccountLogTable } from "../components/AccountLogTable";
 import { ACCOUNT_DETAIL_META, loaded } from "./kit";
 
 // ACCOUNT DETAIL — WHERE A ROW CAME FROM AND WHEN, as the given's `selling:owner`: a row typed by a person says *by
-// hand* and who, a row a listener posted (a withdrawal from an imported settlement) says *automatic*
-// (one-way-in-per-type); and a row dated the day the money moved says when it was recorded when that was another day
-// (the-log-keeps-the-day-the-money-moved) — acceptance financial_account/account.md 43 and 44.
+// hand* and who, a row a listener posted (a withdrawal from an imported settlement) says *automatic*, where from and who
+// (one-way-in-per-type, a-statement-row-says-how-it-came-where-from-and-who); and a row dated the day the money moved
+// says when it was recorded when that was another day (the-log-keeps-the-day-the-money-moved) — acceptance
+// financial_account/account.md 46 and 48. Every kind of row: Account/How it came.
 
 const meta = {
   title: "Pages/FinancialAccount/Account/Row origin",
@@ -33,9 +34,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * account.md 43 — `selling:owner` wants to read an account's rows (a transfer in Account 1 created by hand, a withdrawal
+ * account.md 46 — `selling:owner` wants to read an account's rows (a transfer in Account 1 created by hand, a withdrawal
  * in Account 1 created from import settlement) → the transfer row says by hand, with who made it; the withdrawal row
- * says automatic. BCA Operasional's rows 1422 (Ani's transfer to ShopeePay) and 1425 (a shop's withdrawal).
+ * says automatic — and, since a-statement-row-says-how-it-came-where-from-and-who, where from (*File import*) and who
+ * imported it. BCA Operasional's rows 1422 (Ani's transfer to ShopeePay) and 1409 (Melati Official's withdrawal, from
+ * the statement file Ani uploaded). The story keeps its name: the e2e spec's notes point at it.
  */
 export const ATransferIsByHandAWithdrawalAutomatic: Story = {
   name: "account 43 · transfer by hand, withdrawal automatic",
@@ -43,11 +46,13 @@ export const ATransferIsByHandAWithdrawalAutomatic: Story = {
     const canvas = await loaded(canvasElement, expectedBalance["1301"]!);
 
     await expect(canvas.getByTestId("account-log-row-1422")).toHaveTextContent("Transfer");
-    await expect(canvas.getByTestId("account-log-way-1422")).toHaveTextContent("by hand · Ani Rahayu");
+    await expect(canvas.getByTestId("account-log-way-1422")).toHaveTextContent("By hand · Ani Rahayu");
+    await expect(canvas.getByTestId("account-log-how-1422")).toHaveAttribute("data-how", "manual");
 
-    await expect(canvas.getByTestId("account-log-row-1425")).toHaveTextContent("Withdrawal");
-    await expect(canvas.getByTestId("account-log-way-1425")).toHaveTextContent("automatic");
-    await expect(canvas.getByTestId("account-log-way-1425")).not.toHaveTextContent("by hand");
+    await expect(canvas.getByTestId("account-log-row-1409")).toHaveTextContent("Withdrawal");
+    await expect(canvas.getByTestId("account-log-way-1409")).toHaveTextContent("Automatic · File import · Ani Rahayu");
+    await expect(canvas.getByTestId("account-log-how-1409")).toHaveAttribute("data-how", "automatic");
+    await expect(canvas.getByTestId("account-log-way-1409")).not.toHaveTextContent("By hand");
   },
 };
 
@@ -71,7 +76,7 @@ const movedYesterday = create(FinancialAccountLogSchema, {
   createdAt: at(todayAt),
 });
 
-/** account.md 44 — `selling:owner` wants to read an account's rows (a transfer in Account 1 created today, money moved yesterday) → the row dated yesterday, saying it was recorded today. */
+/** account.md 48 — `selling:owner` wants to read an account's rows (a transfer in Account 1 created today, money moved yesterday) → the row dated yesterday, saying it was recorded today. */
 export const ARowMovedYesterdayRecordedToday: Story = {
   name: "account 44 · dated yesterday, recorded today",
   render: () => <AccountLogTable logs={[movedYesterday]} actorName={() => "Ani Rahayu"} describe={(text: string) => text} />,

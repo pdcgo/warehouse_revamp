@@ -110,6 +110,8 @@ var (
 	errNameARealAccount = connect.NewError(connect.CodeInvalidArgument, errors.New("name a real account — a bank, a wallet or a cash box, never Lainnya again"))
 
 	errOtherIsAPair = connect.NewError(connect.CodeInvalidArgument, errors.New("type Lainnya sets provider Lainnya — the two come together"))
+
+	errOtherProviderPair = connect.NewError(connect.CodeInvalidArgument, errors.New("provider Bank lain goes only with a bank account, Dompet lain only with a digital wallet"))
 )
 
 func dbError(err error) error {

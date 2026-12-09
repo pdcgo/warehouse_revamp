@@ -147,7 +147,7 @@ test.describe("resolve lost restock", () => {
 
   // The restock's page, its Resolusi section drawn — the GIVEN: lost.
   async function openResolutions(page: Page, id: string) {
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await expect(page.getByTestId("restock-detail-status").getByTestId(`restock-status-${LOST}`)).toBeVisible();
     await expect(page.getByTestId("restock-detail-resolutions-section").getByTestId("resolution-section")).toBeVisible();
   }
@@ -199,7 +199,7 @@ test.describe("resolve lost restock", () => {
     const pid = ground.product;
     await openResolutions(page, id);
     await pick(page, "reshipping");
-    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}/reshipping$`));
+    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}/reshipping$`));
     await expect(page.getByTestId("reshipping-form")).toBeVisible();
     await expect(page.getByTestId(`reshipping-line-${pid}`)).toBeVisible();
     await expect(page.getByTestId(`reshipping-count-${pid}`)).toHaveValue(String(ORDERED));
@@ -223,7 +223,7 @@ test.describe("resolve lost restock", () => {
     };
     expect(String(sent.reshipping.warehouseId)).toBe(ground.warehouse);
     expect(sent.reshipping.lines.map((l) => [String(l.productId), String(l.count)])).toEqual([[pid, String(count)]]);
-    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}$`));
     const body = (await res.json()) as { resolution: { id: string }; customShipment: { id: string } };
     return { resolution: String(body.resolution.id), parcel: String(body.customShipment.id) };
   }
@@ -254,15 +254,15 @@ test.describe("resolve lost restock", () => {
 
   // What IS built for the goods sent again: the parcel exists, the resolution row links it, its warehouse has it on its way.
   async function inboundParcelArrives(page: Page, id: string, sent: { resolution: string; parcel: string }, units: number) {
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await page.getByTestId(`resolution-row-${sent.resolution}-parcel-link`).click();
-    await expect.soft(page).toHaveURL(new RegExp(`/inventories/custom-shipments/in/${sent.parcel}$`));
+    await expect.soft(page).toHaveURL(new RegExp(`/outbound/custom-shipments/in/${sent.parcel}$`));
     await expect.soft(page.getByTestId("inbound-title")).toContainText(`#${sent.parcel}`);
     await expect.soft(page.getByTestId("inbound-restock")).toContainText(`#${id}`);
     await expect.soft(page.getByTestId(`inbound-line-${ground.product}`)).toBeVisible();
 
     await signIn(page, STAFF, ground.warehouse);
-    await page.goto("/inventories/restock");
+    await page.goto("/inbound/restock");
     const inbound = page.getByTestId(`inbound-row-${sent.parcel}`);
     await expect.soft(inbound).toBeVisible();
     await expect.soft(inbound.getByTestId("inbound-status-on_the_way")).toBeVisible();
@@ -302,7 +302,7 @@ test.describe("resolve lost restock", () => {
         const prefix = `resolution-row-${resolution}`;
 
         await test.step("then: solution recorded on restock", async () => {
-          await page.goto(`/inventories/restock/${id}`);
+          await page.goto(`/inbound/restock/${id}`);
           await expect.soft(page.getByTestId(prefix)).toHaveAttribute("data-type", "REFUND");
           await expect.soft(page.getByTestId(prefix).getByTestId("resolution-type-refund")).toBeVisible();
           await expect.soft(page.getByTestId(`${prefix}-refund`)).toHaveText(`${rupiah(TOTAL)} into ${account.name}`);
@@ -338,7 +338,7 @@ test.describe("resolve lost restock", () => {
         const sent = await recordReshipping(page, id, RESENT, k, `kirim ulang sisanya ${r.key} ${SUFFIX}`);
 
         await test.step("then: both solutions recorded on restock", async () => {
-          await page.goto(`/inventories/restock/${id}`);
+          await page.goto(`/inbound/restock/${id}`);
           await expect.soft(resolutionRows(page)).toHaveCount(2);
           await expect.soft(page.getByTestId(`resolution-row-${refund}`)).toHaveAttribute("data-type", "REFUND");
           await expect.soft(page.getByTestId(`resolution-row-${refund}-refund`)).toHaveText(`${rupiah(PART_REFUND)} into ${account.name}`);
@@ -366,7 +366,7 @@ test.describe("resolve lost restock", () => {
       const rows = page.locator('[data-testid^="restock-row-"]');
 
       await signIn(page, username("own"));
-      await page.goto("/inventories/restock");
+      await page.goto("/inbound/restock");
       await expect(page.getByTestId(`restock-row-${id}`)).toBeVisible();
       const before = await rows.count();
 
@@ -375,7 +375,7 @@ test.describe("resolve lost restock", () => {
 
       await test.step("then: resent goods arrive as new restock", async () => {
         await expect(async () => {
-          await page.goto("/inventories/restock");
+          await page.goto("/inbound/restock");
           await expect(page.getByTestId(`restock-row-${id}`)).toBeVisible({ timeout: 3_000 });
           expect(await rows.count()).toBe(before + 1);
         }).toPass({ timeout: 15_000 });

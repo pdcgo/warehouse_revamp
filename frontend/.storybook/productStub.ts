@@ -8,6 +8,8 @@
 //                              a taken one is AlreadyExists (the-field-is-product-code-composed-on-write).
 //   a correction needs no use  an edit may correct the part only of a product with no history; any other is
 //                              FailedPrecondition. Sending the part it already has is no correction.
+//   a live category only       a create, or an edit MOVING the product, naming a deleted category is FailedPrecondition
+//                              with a ProductCategoryDeleted detail (#318); the category it already has is no move.
 //   archive keeps the code     ProductArchive marks the row; ProductDetail still answers it (the page says
 //                              "archived" and offers Unarchive), ProductByIds resolves it; Unarchive cannot collide.
 //
@@ -26,13 +28,13 @@ import { Code, ConnectError } from "@connectrpc/connect";
 
 import { CommonSortType } from "../src/gen/warehouse/common/v1/list_pb";
 import { BatchOrigin, MovementKind, StockChangeType } from "../src/gen/warehouse/inventory/v1/inventory_pb";
-import { ProductByIdsDataType, ProductLockFilter, ProductRowSort, ProductStatus } from "../src/gen/warehouse/product/v1/product_pb";
+import { ProductByIdsDataType, ProductCategoryDeletedSchema, ProductLockFilter, ProductRowSort, ProductStatus } from "../src/gen/warehouse/product/v1/product_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { SAMPLE_LOST_WAREHOUSE, SAMPLE_PRODUCTS, SAMPLE_SELLER } from "../src/features/analytic/sample";
 import { addDays, jakartaDayOfUnix } from "../src/lib/jakartaDay";
 import { productBatches, products as productFixtures, teams as teamFixtures, warehouseStock } from "./fixtures";
 import { isEmptied, priceLogsOf, priceNow } from "./batchPriceScenario";
-import { subtreeOf } from "./categoryStub";
+import { filedProductsFrom, isLiveCategory, subtreeOf } from "./categoryStub";
 import {
   discoverHistoryCalls,
   discoverStockCalls,
@@ -119,6 +121,11 @@ const MINYAK: Partial<ProductRow> = {
 };
 
 let rows: ProductRow[] = [];
+
+// CategoryDelete asks this stub how many LIVE products are filed on a category (a-category-holding-products-is-not-deleted)
+// — directly on it, archived ones left out, as product_v1.LiveProductsFiled counts. Read at call time, so every story's
+// own products count.
+filedProductsFrom((categoryId) => rows.filter((p) => !p.archived && p.categoryId === categoryId).length);
 
 // Whether the Analytic sample's products are CATALOGUE rows for this story (`listAnalyticSampleProducts`) — off by
 // default, so no other picker story meets them.
@@ -349,6 +356,19 @@ function requireFreeCode(productCode: string, self?: bigint) {
   }
 }
 
+// A product is filed only on a LIVE category (a-category-holding-products-is-not-deleted, #318): a create, or an edit that
+// moves the product, naming a deleted one is refused with a ProductCategoryDeleted detail, as product_service refuses it.
+function requireLiveCategory(categoryId: bigint) {
+  if (categoryId !== 0n && !isLiveCategory(categoryId)) {
+    throw new ConnectError(
+      `this category was deleted — pick another (category ${categoryId})`,
+      Code.FailedPrecondition,
+      undefined,
+      [{ desc: ProductCategoryDeletedSchema, value: { categoryId } }],
+    );
+  }
+}
+
 // A declaration, not a const: the seed above calls it at module load, before this line runs.
 function withCover(row: ProductRow) {
   row.defaultImageUrl = row.images[0]?.url ?? "";
@@ -564,6 +584,7 @@ export const productService = {
   }) => {
     const productCode = composeCode(req.teamId, req.productCodePart);
     requireFreeCode(productCode);
+    requireLiveCategory(req.categoryId);
     const id = rows.reduce((max, r) => (r.id > max ? r.id : max), 0n) + 1n;
     neverUsed.add(id);
     const row: ProductRow = {
@@ -594,6 +615,8 @@ export const productService = {
     const productCode = req.productCodePart !== undefined ? composeCode(req.teamId, req.productCodePart) : row.productCode;
     // What the edit changes, read before it lands — the history line an override edit writes (#179, teamCodeStub.ts).
     const changes = productEditChanges(row, req, productCode);
+    // A MOVE to a deleted category is refused before anything lands; the category it already has is not a move.
+    if (req.categoryId !== undefined && req.categoryId !== row.categoryId) requireLiveCategory(req.categoryId);
     if (productCode !== row.productCode) {
       if (!neverUsed.has(row.id)) {
         throw new ConnectError(

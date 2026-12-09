@@ -42,6 +42,12 @@ var kabupatenPrefixes = []struct {
 // provinsi + kabupaten + kecamatan name, its ancestry stopping there — no desa, no kode pos. Fewer than three levels is
 // no match: a kabupaten alone is too wide an area to pre-fill.
 //
+// With a blank desa the draft's kode pos may still pick it (*The kode pos picks the desa when it names exactly one in
+// the matched kecamatan*): once the three names have matched ONE kecamatan, a kode pos of five digits (after trimming)
+// that EXACTLY ONE desa of THAT kecamatan carries answers that desa with its full ancestry, as four names would. None or
+// several such desa leave the kecamatan answer as it was. The kode pos never moves the kecamatan — a desa of another
+// kecamatan carrying it is never read — and is never consulted when a desa is named.
+//
 // EXACT, after normalising what a person would not call a difference: case, runs of spaces, and the kabupaten level's
 // Kabupaten / Kab. / Kab / Kota prefix (a prefix the caller wrote must agree with the place's — "Kab. Bogor" is never
 // Kota Bogor; no prefix matches either). Nothing fuzzy: a near miss pre-filled would look like a person's pick, so it
@@ -50,7 +56,8 @@ var kabupatenPrefixes = []struct {
 // its three levels: the draft named a place the region list does not have, and the person settles it.
 //
 // Two queries, never N+1: the leaf candidates (desa, or kecamatan) through `regions_name_lower_idx` (a prefix LIKE, so a
-// stored trailing space cannot hide a row), then every exact candidate's ancestors at once by primary key.
+// stored trailing space cannot hide a row), then every exact candidate's ancestors at once by primary key. A third,
+// only for a blank desa with a five-digit kode pos and ONE kecamatan matched: that kecamatan's desa carrying the code.
 func (s *Service) RegionMatch(
 	ctx context.Context,
 	req *connect.Request[regionv1.RegionMatchRequest],
@@ -125,11 +132,75 @@ func (s *Service) RegionMatch(
 	}
 
 	out := &regionv1.RegionMatchResponse{Matches: uint32(min(len(matched), 2))}
-	if len(matched) == 1 {
-		out.Match = buildAncestry(byCode, matched[0])
+	if len(matched) != 1 {
+		return connect.NewResponse(out), nil
+	}
+
+	out.Match = buildAncestry(byCode, matched[0])
+
+	// The kode pos picks the desa when it names exactly one in the matched kecamatan: read only for a blank desa, and
+	// only inside the ONE kecamatan the names matched — it never moves the kecamatan, and a named desa never reads it.
+	kodePos := fiveDigitKodePos(req.Msg.GetKodePos())
+	if desa != "" || kodePos == "" {
+		return connect.NewResponse(out), nil
+	}
+
+	desaRow, err := s.onlyDesaWithKodePos(ctx, matched[0], kodePos)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	if desaRow != nil {
+		byCode[desaRow.Code] = *desaRow
+		out.Match = buildAncestry(byCode, desaRow.Code)
 	}
 
 	return connect.NewResponse(out), nil
+}
+
+// onlyDesaWithKodePos is the ONE desa of the kecamatan carrying the kode pos, or nil when none or several do. One query
+// through `regions_parent_code_idx` — a kecamatan holds 108 desa at most in the seed — capped at two rows: a second
+// says "several", which is all the answer needs.
+func (s *Service) onlyDesaWithKodePos(
+	ctx context.Context,
+	kecamatanCode string,
+	kodePos string,
+) (*region_service_models.Region, error) {
+	var desas []region_service_models.Region
+
+	err := s.db.
+		WithContext(ctx).
+		Where("parent_code = ? AND level = ? AND kode_pos = ?", kecamatanCode, region_service_models.LevelDesa, kodePos).
+		Order("code ASC").
+		Limit(2).
+		Find(&desas).
+		Error
+	if err != nil {
+		return nil, err
+	}
+
+	if len(desas) != 1 {
+		return nil, nil
+	}
+
+	return &desas[0], nil
+}
+
+// fiveDigitKodePos is a kode pos as the region list writes one — five digits once trimmed — or "" for anything else (a
+// blank, a partial code, a code with letters or a suffix), which then picks nothing.
+func fiveDigitKodePos(raw string) string {
+	kodePos := strings.TrimSpace(raw)
+	if len(kodePos) != 5 {
+		return ""
+	}
+
+	for _, c := range kodePos {
+		if c < '0' || c > '9' {
+			return ""
+		}
+	}
+
+	return kodePos
 }
 
 // normaliseName is the comparison form of a region name: lower case, trimmed, every run of spaces one space.

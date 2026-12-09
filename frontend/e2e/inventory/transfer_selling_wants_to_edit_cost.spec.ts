@@ -237,7 +237,7 @@ test.beforeAll(async () => {
 // ── the screens ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function openTransfer(page: Page, transfer: string, status: string) {
-  await page.goto(`/inventories/transfer/${transfer}`);
+  await page.goto(`/inbound/transfer/${transfer}`);
   await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
   await expect(page.getByTestId("transfer-detail-title")).toContainText(`#${transfer}`);
   await expect(page.getByTestId("transfer-detail-status")).toHaveText(status);
@@ -427,7 +427,7 @@ test.describe(`${GIVEN} (${C8})`, () => {
         await expect(page.locator('[data-testid^="transfer-action-"]')).toHaveCount(0);
 
         // The list: the accepted row carries no actions menu, the process row does.
-        await page.goto("/inventories/transfer");
+        await page.goto("/inbound/transfer");
         await expect(page.getByTestId(`transfer-row-${g.t8}`)).toBeVisible();
         await expect(page.getByTestId(`transfer-actions-${g.control}`)).toBeVisible();
         await expect(page.getByTestId(`transfer-actions-${g.t8}`)).toHaveCount(0);

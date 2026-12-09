@@ -268,12 +268,12 @@ export async function addProducts(page: Page, skus: string[]) {
 export async function pickSeller(page: Page, g: OrderGround) {
   await expect(page.getByTestId("order-create-pick-team")).toBeVisible();
   await pickTeam(page, page.getByTestId("order-create-team-picker"), g.sellerCode);
-  await expect(page).toHaveURL(new RegExp(`/orders/new\\?(.*&)?team=${g.sellerId}(&|$)`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/orders/new\\?(.*&)?team=${g.sellerId}(&|$)`));
   await expect(page.getByTestId("order-create-page")).toBeVisible();
 }
 
 export async function openOrderForm(page: Page, g: OrderGround) {
-  await page.goto("/orders/new");
+  await page.goto("/outbound/orders/new");
   await pickSeller(page, g);
 }
 
@@ -454,7 +454,7 @@ async function moveFromTheRowMenu(page: Page, orderId: string, to: "confirm" | "
 // CONFIRM FROM THE LIST: on Perlu konfirmasi the row's ⋯ › Move to Packing, its confirm's yes — one OrderStatusChange —
 // moves the order to Dikemas and the row leaves the tab.
 async function confirmFromTheRow(page: Page, orderId: string) {
-  await page.goto("/warehouse-orders");
+  await page.goto("/outbound/warehouse-orders");
   await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`pick-queue-row-${orderId}`);
   await expect(row).toBeVisible();
@@ -466,7 +466,7 @@ async function confirmFromTheRow(page: Page, orderId: string) {
 // THE HANDOVER FROM THE LIST on Selesai dikemas — the row's ⋯ › Move to Handed over, then its confirm's yes, moves it
 // to Sudah diserahkan, the end of the warehouse's work: there its row has no move forward left in its ⋯.
 async function handOverFromTheRow(page: Page, orderId: string) {
-  await page.goto("/warehouse-orders?step=packed");
+  await page.goto("/outbound/warehouse-orders?step=packed");
   await expect(page.getByTestId("pick-tab-packed")).toHaveAttribute("aria-selected", "true");
   const row = page.getByTestId(`pick-queue-row-${orderId}`);
   await expect(row).toBeVisible();
@@ -481,11 +481,11 @@ async function handOverFromTheRow(page: Page, orderId: string) {
 }
 
 // The warehouse walks an order to the courier — its three moves where they live now (the-old-warehouse-list-is-retired):
-// Move to Packing in the row's ⋯, Mark Packed on the order's pick page (/warehouse-orders/:id) after the item scan, Move
+// Move to Packing in the row's ⋯, Mark Packed on the order's pick page (/outbound/warehouse-orders/:id) after the item scan, Move
 // to Handed over in the row's ⋯. The page must already work in the ground's warehouse (`switchToWarehouse`).
 export async function walkToHandover(page: Page, g: OrderGround, orderId: string) {
   await confirmFromTheRow(page, orderId);
-  await page.goto(`/warehouse-orders/${orderId}`);
+  await page.goto(`/outbound/warehouse-orders/${orderId}`);
   await pickByScan(page, g, orderId);
   await handOverFromTheRow(page, orderId);
 }
@@ -514,7 +514,7 @@ export async function toShipped(page: Page, g: OrderGround, customer: string): P
 
   // Customer service sees it moving on the platform.
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
-  await page.goto(`/orders/${orderId}`);
+  await page.goto(`/outbound/orders/${orderId}`);
   await pressMove(page, "order-action-ship", "Mark as Shipped");
   await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "shipped");
 

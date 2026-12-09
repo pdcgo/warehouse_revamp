@@ -8,7 +8,7 @@ import { API_URL } from "../env";
 //
 // Business rules:
 // - the-warehouse-order-page-has-no-settlement-tab (docs/technical/frontend/order_detail_decision.md): the warehouse's
-//   order page (`/orders/:orderId` for a WAREHOUSE team — WarehouseOrderDetail) has two tabs, *Info* and *Timeline*. The
+//   order page (`/outbound/orders/:orderId` for a WAREHOUSE team — WarehouseOrderDetail) has two tabs, *Info* and *Timeline*. The
 //   Settlement tab is gone (its test id `order-detail-tab-settlement` with it), and the page sends NO settlement read: a
 //   warehouse never reads the seller's settlement (the read is refused anyway, so the tab could only say *Not settled
 //   yet*). Not changed: the selling team's order page and the root team's keep their Settlement section.
@@ -214,7 +214,7 @@ test("warehouse:owner opens a selling team's order — Info and Timeline only, n
   const reads = watchSettlementReads(page);
   reads.length = 0;
 
-  await page.goto(`/orders/${ground.order}`);
+  await page.goto(`/outbound/orders/${ground.order}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
   // The warehouse's own page (the tabbed one), on the order it ships.
   await expect(page.getByTestId("order-detail-tabs")).toBeVisible();
@@ -256,7 +256,7 @@ test("warehouse:owner opens a selling team's order — Info and Timeline only, n
       const read = seller.waitForResponse((res) => res.url().endsWith("/warehouse.settlement.v1.SettlementService/OrderSettlementDetail"), {
         timeout: 20_000,
       });
-      await seller.goto(`/orders/${ground.order}`);
+      await seller.goto(`/outbound/orders/${ground.order}`);
       await expect(seller.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
       await expect.soft(seller.getByTestId("section-settlement")).toBeVisible();
       const answer = await read.catch(() => null);

@@ -3,6 +3,7 @@ package product_v1_test
 import (
 	"context"
 	"fmt"
+	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -18,7 +19,41 @@ import (
 func newService(t *testing.T, db *gorm.DB) *product_v1.Service {
 	t.Helper()
 
-	return product_v1.NewService(db, history, teamCodes, nil, nil)
+	return product_v1.NewService(db, history, teamCodes, nil, categories)
+}
+
+// categories is the category reader a create and a category move ask (a-category-holding-products-is-not-deleted): every
+// id is a live category here. A test of the refusal builds its own, with the ids it deletes; the real one locks
+// category_service's row at the composition root (cmd/app_development/product_categories.go).
+var categories = &fakeLiveCategories{}
+
+// fakeLiveCategories answers every id live but those it deletes, and records what it was asked to file on.
+type fakeLiveCategories struct {
+	deleted map[uint64]bool
+
+	mu    sync.Mutex
+	asked []uint64
+}
+
+// SubtreeIDs — no test of a create or an edit reads Discover's tree: an id is its own branch.
+func (f *fakeLiveCategories) SubtreeIDs(_ context.Context, categoryID uint64) ([]uint64, error) {
+	return []uint64{categoryID}, nil
+}
+
+func (f *fakeLiveCategories) LockLive(_ context.Context, _ *gorm.DB, categoryID uint64) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.asked = append(f.asked, categoryID)
+
+	return !f.deleted[categoryID], nil
+}
+
+func (f *fakeLiveCategories) askedSoFar() []uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return append([]uint64(nil), f.asked...)
 }
 
 // teamCodes is the team code every product code is composed from (the-field-is-product-code-composed-on-write): team N's

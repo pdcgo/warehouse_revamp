@@ -53,7 +53,7 @@ async function useSellingTeam(page: Page) {
 }
 
 async function gotoSuppliers(page: Page) {
-  await page.goto("/inventories/suppliers");
+  await page.goto("/suppliers");
   // The PAGE, not the table: an empty list says so in a sentence, and draws no table (the-suppliers-list-follows-the-screen-rules).
   await expect(page.getByTestId("suppliers-page")).toBeVisible();
 }

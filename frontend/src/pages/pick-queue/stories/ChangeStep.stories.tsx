@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { openDialog } from "../../../components/chrome/rowMenuStory";
 import { LIST_META, NEW_HERE, openMenuOf, PROCESSED_HERE, rowOf, tick } from "./kit";
 import { confirmMove } from "./moveConfirmStory";
 
@@ -61,6 +62,42 @@ export const ChangeStepOffersPackedOnlyForced: Story = {
   },
 };
 
+/**
+ * Picks a row's *Back to To Confirm* from its menu and returns the reason dialog's button once the dialog asks (#327).
+ * Under a full run's load the pick can come to nothing: the item's click never reaches the menu, which stays open with
+ * no dialog (a Chakra `Menu.Item` click swallowed), or the menu has closed under it. So each round looks for a dialog
+ * FIRST — a pick that landed is never picked again, and a dialog of any other kind ends the rounds — then clicks the
+ * item again while the menu is still open (a landed pick always closes it), and opens the menu again only once it has
+ * closed AND a slow dialog has had its time. A going back that asks nothing never shows this dialog, so it still fails
+ * here, on the same find.
+ */
+async function pickBackUntilItAsks(canvasElement: HTMLElement, id: bigint): Promise<HTMLElement> {
+  const itemId = `pick-queue-move-${id}-toConfirm`;
+  const asked = () => screen.queryByTestId("step-back-confirm");
+  const dialogShows = (timeout: number) => waitFor(() => expect(asked()).not.toBeNull(), { timeout }).catch(() => undefined);
+  const until = Date.now() + 9000;
+
+  for (let round = 0; !asked() && !openDialog() && Date.now() < until; round += 1) {
+    let item = screen.queryByTestId(itemId);
+    if (!item?.checkVisibility()) {
+      if (round > 0) {
+        // The menu closed: the last pick may have landed with a slow dialog — give it its time before opening again.
+        await dialogShows(3000);
+        if (asked() || openDialog()) break;
+      }
+      await waitFor(() => expect(screen.queryByTestId(`pick-queue-row-menu-${id}`)).toBeNull(), { timeout: 3000 });
+      await openMenuOf(canvasElement, id);
+      item = await screen.findByTestId(itemId);
+    }
+
+    await waitFor(() => expect(item).toBeVisible());
+    await userEvent.click(item);
+    await dialogShows(2000);
+  }
+
+  return screen.findByTestId("step-back-confirm", {}, { timeout: 1000 });
+}
+
 /** Going back to the queue is a warning with a reason — the button waits until one is written. */
 export const GoingBackAsksForAReason: Story = {
   play: async ({ canvasElement }) => {
@@ -69,13 +106,8 @@ export const GoingBackAsksForAReason: Story = {
 
     await userEvent.click(canvas.getByTestId("pick-tab-confirm"));
     await rowOf(canvasElement, PROCESSED_HERE.id);
-    await openMenuOf(canvasElement, PROCESSED_HERE.id);
 
-    const back = await screen.findByTestId(`pick-queue-move-${PROCESSED_HERE.id}-toConfirm`);
-    await waitFor(() => expect(back).toBeVisible());
-    await userEvent.click(back);
-
-    const confirm = await screen.findByTestId("step-back-confirm", {}, { timeout: 5000 });
+    const confirm = await pickBackUntilItAsks(canvasElement, PROCESSED_HERE.id);
     // Back goes to the queue — pending, Perlu konfirmasi (the-status-move-is-the-only-journey).
     await expect(within(await screen.findByTestId("step-back-dialog")).getByText("Back to To Confirm")).toBeInTheDocument();
     await expect(confirm).toBeDisabled();

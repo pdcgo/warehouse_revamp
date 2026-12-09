@@ -14,7 +14,7 @@ import {
 import { formatRupiahNumber } from "../../lib/money";
 import { FormDialog } from "./FormDialog";
 import { ProviderPicker, TypeSegment } from "./fields";
-import { IDENTIFIABLE_TYPES, PROVIDERS_BY_TYPE, fixedProvider, providerFor } from "./vocab";
+import { IDENTIFIABLE_TYPES, PROVIDERS_BY_TYPE, fixedProvider, namePlaceholderKey, providerFor } from "./vocab";
 import { useIdentifyAccount } from "./queries";
 
 type Mode = "fill" | "move";
@@ -163,7 +163,12 @@ export function IdentifyDialog({
           </Field.Root>
           <Field.Root required>
             <Field.Label>{t("financialAccounts.form.name")}</Field.Label>
-            <Input value={name} placeholder={t("financialAccounts.identify.namePlaceholder")} data-testid="identify-name" onChange={(e) => setName(e.target.value)} />
+            <Input
+              value={name}
+              placeholder={t(namePlaceholderKey(provider, "identify"))}
+              data-testid="identify-name"
+              onChange={(e) => setName(e.target.value)}
+            />
           </Field.Root>
           <Text fontSize="sm" color="fg.muted">
             {t("financialAccounts.identify.fillHelp")}

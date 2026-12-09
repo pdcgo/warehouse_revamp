@@ -33,7 +33,7 @@ import { API_URL } from "../env";
 // - the warehouse's list makes the move (the pick page says "a move back to pending is the list's"): a row's menu ›
 //   back to Perlu konfirmasi opens a dialog that asks for the reason, and the reason travels with the move.
 // - the steps' words (#239, the-steps-read-dikemas-then-selesai-dikemas): processed reads Dikemas (Packing), packed
-//   Selesai dikemas (Packed). hfrada's pages (#238): the order's own page `/warehouse-orders/<id>/detail` reads it; a
+//   Selesai dikemas (Packed). hfrada's pages (#238): the order's own page `/outbound/warehouse-orders/<id>/detail` reads it; a
 //   step move — Confirm too — is the list's (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
 //   hfrada's 688b32d2 (the-rows-button-is-its-steps-main-action, a-rows-button-shows-only-from-1440): a row's one button
 //   is its step's MAIN action (Perlu konfirmasi: Print Label, only with a label file) and shows only from 1440 wide;
@@ -178,13 +178,13 @@ function handBacksIn(order: OrderRecord, note: string): Log[] {
 
 // The order's page, drawn.
 async function openOrder(page: Page, orderId: string) {
-  await page.goto(`/orders/${orderId}`);
+  await page.goto(`/outbound/orders/${orderId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
 }
 
 // Orders on one step's tab, narrowed by the order's Order ID.
 async function openStep(page: Page, step: string, slot: string) {
-  await page.goto(`/warehouse-orders?step=${step}&q=${refOf(slot)}`);
+  await page.goto(`/outbound/warehouse-orders?step=${step}&q=${refOf(slot)}`);
   await expect(page.getByTestId(`pick-tab-${step}`)).toHaveAttribute("aria-selected", "true");
 }
 
@@ -249,7 +249,7 @@ async function expectBackToPending(page: Page, answer: Response, step: string, s
   }
 
   // The order's own page reads it pending.
-  await page.goto(`/warehouse-orders/${orderId}/detail`);
+  await page.goto(`/outbound/warehouse-orders/${orderId}/detail`);
   await expect.soft(page.getByTestId("order-status-1")).toBeVisible({ timeout: 15_000 });
 }
 

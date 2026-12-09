@@ -22,7 +22,7 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   label again is the same order), the fulfilled sound — each row its AWB, Order ID and courier
 //   (`pick-station-order|awb|ref|courier-<id>`) and a ✕ (`pick-station-remove-<id>`: out of the list, unmoved).
 //   *Ambil Pesanan n* (en *Pick Orders n*, `pick-station-pick`) is off while the list is empty and opens the pick page
-//   `/warehouse-orders/pick?ids=<a>,<b>` with the listed orders in the order they were scanned, Back returning to the
+//   `/outbound/warehouse-orders/pick?ids=<a>,<b>` with the listed orders in the order they were scanned, Back returning to the
 //   list. The goods are scanned and the orders marked Selesai dikemas THERE (order_warehouse_wants_to_pick.spec.ts) —
 //   nothing in the station moves an order. Anything else is answered as before, nothing listed: another step → its
 //   status and *Buka*; several live orders → each with *Buka*; none → the wrong sound and a sentence. GONE from the
@@ -250,7 +250,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
 
   // The warehouse list narrowed to one order on a step's tab, and its row.
   async function rowOn(page: Page, step: string, key: string) {
-    await page.goto(`/warehouse-orders?step=${step}&q=${refOf(key)}`);
+    await page.goto(`/outbound/warehouse-orders?step=${step}&q=${refOf(key)}`);
     const row = page.getByTestId(`pick-queue-row-${ground.orders[key]}`);
     await expect(row).toBeVisible({ timeout: 15_000 });
     return row;
@@ -416,7 +416,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     await signIn(page, OWNER, ground.warehouse);
     const [a, b] = [ground.orders.listA!, ground.orders.listB!];
     const sent = watchMoves(page);
-    await page.goto("/warehouse-orders");
+    await page.goto("/outbound/warehouse-orders");
 
     await test.step("a writer's header door is Scan to Pack, in Scan Label's place; it opens on the focused field and the pulsing hint", async () => {
       // Pindai untuk Kemas (en Scan to Pack, both-scans-listen-with-a-pulse-under-the-manual-field) — a button of the
@@ -477,14 +477,14 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
 
     await test.step("Pick Orders 2 opens the pick page with the two orders, in the order they were scanned", async () => {
       await pickButton(page).click();
-      await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${a}(,|%2C)${b}$`));
+      await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/pick\\?ids=${a}(,|%2C)${b}$`));
       await expect.soft(page.getByTestId("pick-station")).toHaveCount(0);
       for (const id of [a, b]) await expect(page.getByTestId(`pick-order-row-${id}`)).toBeVisible({ timeout: 15_000 });
       expect.soft(sent, "opening the pick page moves nothing").toHaveLength(0);
       for (const id of [a, b]) expect.soft((await orderOf(page, id)).status).toBe("ORDER_STATUS_PROCESSED");
       // Back returns to the warehouse list.
       await page.getByTestId("pick-order-back").click();
-      await expect.soft(page).toHaveURL(/\/warehouse-orders(\?[^/]*)?$/);
+      await expect.soft(page).toHaveURL(/\/outbound\/warehouse-orders(\?[^/]*)?$/);
     });
   });
 
@@ -492,7 +492,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     await signIn(page, OWNER, ground.warehouse);
     const id = ground.orders.skip!;
     const sent = watchMoves(page);
-    await page.goto("/warehouse-orders");
+    await page.goto("/outbound/warehouse-orders");
     await openStation(page);
     await putInList(page, "skip");
     await expect(pickButton(page)).toBeEnabled();
@@ -521,7 +521,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     await installEar(page);
     await signIn(page, OWNER, ground.warehouse);
     const twins = [ground.orders.twinA!, ground.orders.twinB!];
-    await page.goto("/warehouse-orders");
+    await page.goto("/outbound/warehouse-orders");
     await openStation(page);
     const good = await goodToneThenRemove(page);
 
@@ -546,14 +546,14 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
 
     // The crew picks one: its Open is that order's pick page.
     await page.getByTestId(`pick-station-match-open-${twins[0]}`).click();
-    await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${twins[0]}$`));
+    await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${twins[0]}$`));
   });
 
   test("warehouse:owner scans the label of an order not Confirmed — its status and Open, nothing to scan", async ({ page }) => {
     await installEar(page);
     await signIn(page, OWNER, ground.warehouse);
     const id = ground.orders.pending!;
-    await page.goto("/warehouse-orders");
+    await page.goto("/outbound/warehouse-orders");
     await openStation(page);
     const good = await goodToneThenRemove(page);
 
@@ -573,7 +573,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     await expect.soft(page.getByTestId("pick-station-list")).toHaveCount(0);
 
     await page.getByTestId("pick-station-elsewhere-open").click();
-    await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${id}$`));
     await expect.soft(page.getByTestId("order-status-1").first()).toBeVisible();
     expect.soft((await orderOf(page, id)).status).toBe("ORDER_STATUS_PENDING");
   });
@@ -581,7 +581,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
   test("warehouse:owner scans a label no order carries — the wrong sound and a sentence", async ({ page }) => {
     await installEar(page);
     await signIn(page, OWNER, ground.warehouse);
-    await page.goto("/warehouse-orders");
+    await page.goto("/outbound/warehouse-orders");
     await openStation(page);
     const good = await goodToneThenRemove(page);
 
@@ -595,7 +595,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     await expect.soft(page.getByTestId("pick-station-list")).toHaveCount(0);
     await expect.soft(page.getByTestId("pick-station-elsewhere")).toHaveCount(0);
     await expect.soft(page.locator("[data-testid^='pick-station-match-']")).toHaveCount(0);
-    await expect.soft(page).toHaveURL(/\/warehouse-orders$/);
+    await expect.soft(page).toHaveURL(/\/outbound\/warehouse-orders$/);
     await expect.soft(page.getByTestId("pick-station-label")).toBeEditable();
   });
 
@@ -713,7 +713,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
 
     // Straight to Pick Orders 1: the pick page with this order — its goods are scanned there.
     await pickButton(page).click();
-    await expect(page).toHaveURL(new RegExp(`/warehouse-orders/pick\\?ids=${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/pick\\?ids=${id}$`));
     await expect(page.getByTestId(`pick-order-row-${id}`)).toBeVisible({ timeout: 15_000 });
     expect.soft(sent, "nothing moved on the way").toHaveLength(0);
     expect.soft((await orderOf(page, id)).status).toBe("ORDER_STATUS_PROCESSED");
@@ -750,7 +750,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     // The history line (a-warehouse-may-force-an-order-to-picked-without-scanning, *Stored as a mark*) — the station's
     // force is gone, so the mark is read here, after the popup's.
     await test.step("the warehouse's order detail: Packed · forced, no scan · by <who>", async () => {
-      await page.goto(`/orders/${id}`);
+      await page.goto(`/outbound/orders/${id}`);
       await expect(page.getByTestId("order-detail-page")).toBeVisible();
       await page.getByTestId("order-detail-tab-timeline").click();
       await expect(page.getByTestId("order-detail-timeline")).toBeVisible();
@@ -763,7 +763,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
       const seller = await browser.newPage();
       try {
         await signIn(seller, SELLER_OWNER, ground.seller);
-        await seller.goto(`/orders/${id}`);
+        await seller.goto(`/outbound/orders/${id}`);
         await expect(seller.getByTestId("order-detail-page")).toBeVisible();
         const history = seller.getByTestId("section-timeline");
         await expect.soft(history.getByTestId("order-timeline-packed")).toContainText(`Packed · forced, no scan · by ${OWNER_NAME}`);
@@ -780,7 +780,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     await signIn(page, OWNER, ground.warehouse);
     const [a, b, p] = [ground.orders.bulkA!, ground.orders.bulkB!, ground.orders.bulkP!];
     const sent = watchMoves(page);
-    await page.goto(`/warehouse-orders?step=all&q=UQR${SUFFIX}BULK`);
+    await page.goto(`/outbound/warehouse-orders?step=all&q=UQR${SUFFIX}BULK`);
     for (const id of [a, b, p]) await expect(page.getByTestId(`pick-queue-row-${id}`)).toBeVisible({ timeout: 15_000 });
 
     await test.step("a pending order ticked: Change Step offers its own move, never Force Packed", async () => {
@@ -871,7 +871,7 @@ test.describe("regression: the pick station, the row status popup and Paksa Dike
     // progress, no − + Penuhi, no box, no button*).
     await page.getByTestId("warehouse-orders-scan-label").click();
     await scan(page, "scan-label-input", labelOf("mon"));
-    await expect(page).toHaveURL(new RegExp(`/warehouse-orders/${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${id}$`));
     await expect(page.getByTestId(`pick-order-row-${id}`)).toBeVisible();
     await expect.soft(page.getByTestId("pick-list-table")).toBeVisible();
     await expect.soft(page.getByTestId("pick-progress")).toHaveCount(0);

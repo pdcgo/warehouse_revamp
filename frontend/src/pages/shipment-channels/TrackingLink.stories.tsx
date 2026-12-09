@@ -62,7 +62,17 @@ export const TheLinksColumn: Story = {
     await expect(cell).toHaveTextContent(JNE_LINK);
     await expect(canvas.getByTestId(`shipment-channel-tracking-${sicepat!.code}`)).toHaveTextContent("—");
     const headers = [...canvasElement.querySelectorAll("thead th")].map((th) => th.textContent);
-    await expect(headers).toEqual(["Code", "Name", "Description", "Tracking link", "Status", "Updated", "Actions"]);
+    // The Kode pelacakan column follows the link (the-biteship-tracking-design-is-accepted).
+    await expect(headers).toEqual([
+      "Code",
+      "Name",
+      "Description",
+      "Tracking link",
+      "Tracking code",
+      "Status",
+      "Updated",
+      "Actions",
+    ]);
   },
 };
 

@@ -116,6 +116,15 @@ func (s *Service) ProductUpdate(
 			}
 		}
 
+		// A MOVE to another category asks it as a create does — a deleted (or unknown) one is refused, a live one held
+		// until this edit commits (product_category_live.go, backlog #318). The category it already has is not a move.
+		if req.Msg.CategoryId != nil {
+			err = s.refileOnLiveCategory(ctx, tx, teamID, productID, req.Msg.GetCategoryId())
+			if err != nil {
+				return err
+			}
+		}
+
 		// THE RIWAYAT LINE's "old" side: an override edit reads what it is about to change under the row's lock — after a
 		// correction's own lock, before the write (product_update_log.go). The team's own edits skip it.
 		var before *productBeforeEdit

@@ -1,0 +1,232 @@
+{
+ "kind": "warm",
+ "deps": true,
+ "dep_passes": 2,
+ "usable_ms": 614.5,
+ "never": false,
+ "requests": [
+  {
+   "method": "AuthService/CheckAccess",
+   "body": "{\"token\":\"x\"}",
+   "start": 178.8,
+   "end": 181.3,
+   "status": 200
+  },
+  {
+   "method": "UserService/TeamAccessList",
+   "body": "{\"dataRequest\":[\"TEAM_ACCESS_DATA_TYPE_TEAM_ACCESS\"],\"page\":{\"page\":1,\"limit\":200}}",
+   "start": 215.8,
+   "end": 220.7,
+   "status": 200
+  },
+  {
+   "method": "LiabilityService/LiabilityPositionList",
+   "body": "{\"teamId\":\"3\",\"filter\":{},\"dataRequest\":[\"LIABILITY_POSITION_LIST_DATA_TYPE_POSITION\"],\"page\":{\"page\":1,\"limit\":1}}",
+   "start": 269.8,
+   "end": 274.4,
+   "status": 200
+  },
+  {
+   "method": "TeamService/TeamList",
+   "body": "{\"filter\":{\"teamType\":\"TEAM_TYPE_WAREHOUSE\"},\"dataRequest\":[\"TEAM_LIST_DATA_TYPE_TEAM\"],\"page\":{\"page\":1,\"limit\":200}}",
+   "start": 489.4,
+   "end": 492.1,
+   "status": 200,
+   "after": [
+    9,
+    10,
+    11
+   ],
+   "after_passes": [
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "method": "ShipmentChannelService/ShipmentChannelList",
+   "body": "{\"filter\":{},\"dataRequest\":[\"SHIPMENT_CHANNEL_LIST_DATA_TYPE_CHANNEL\"],\"page\":{\"page\":1,\"limit\":200}}",
+   "start": 489.9,
+   "end": 492.7,
+   "status": 200,
+   "after": [
+    9,
+    10,
+    11
+   ],
+   "after_passes": [
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "method": "ShopService/ShopList",
+   "body": "{\"teamId\":\"3\",\"filter\":{\"writable\":true,\"status\":\"SHOP_LIST_STATUS_OPEN\"},\"dataRequest\":[\"SHOP_LIST_DATA_TYPE_SHOP\"],\"page\":{\"page\":1,\"limit\":100}}",
+   "start": 490.5,
+   "end": 529,
+   "status": 200,
+   "after": [
+    9,
+    10,
+    11
+   ],
+   "after_passes": [
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "method": "ShopService/ShopList",
+   "body": "{\"teamId\":\"3\",\"filter\":{\"status\":\"SHOP_LIST_STATUS_CLOSED\"},\"dataRequest\":[\"SHOP_LIST_DATA_TYPE_SHOP\"],\"page\":{\"page\":1,\"limit\":100}}",
+   "start": 491,
+   "end": 493.8,
+   "status": 200,
+   "after": [
+    9,
+    10,
+    11
+   ],
+   "after_passes": [
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "method": "TeamService/TeamList",
+   "body": "{\"filter\":{\"priorityProductOnly\":true},\"dataRequest\":[\"TEAM_LIST_DATA_TYPE_TEAM\"],\"page\":{\"page\":1,\"limit\":200}}",
+   "start": 491.9,
+   "end": 495.2,
+   "status": 200,
+   "after": [
+    9,
+    10,
+    11
+   ],
+   "after_passes": [
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "method": "RegionService/RegionList",
+   "body": "{\"page\":{\"page\":1,\"limit\":200}}",
+   "start": 492.6,
+   "end": 526.9,
+   "status": 200,
+   "after": [
+    9,
+    10,
+    11
+   ],
+   "after_passes": [
+    [
+     9,
+     10,
+     11
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "method": "TeamService/TeamDetail",
+   "body": "{\"teamId\":\"3\"}",
+   "start": 493.9,
+   "end": 498,
+   "status": 200,
+   "after": [
+    10,
+    11
+   ],
+   "after_passes": [
+    [
+     10,
+     11
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "method": "TeamService/TeamList",
+   "body": "{\"filter\":{},\"dataRequest\":[\"TEAM_LIST_DATA_TYPE_TEAM\"],\"page\":{\"page\":1,\"limit\":200}}",
+   "start": 494.9,
+   "end": 498,
+   "status": 200,
+   "after": [
+    9,
+    11
+   ],
+   "after_passes": [
+    [
+     9,
+     11
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "method": "WarehouseInfoService/WarehouseReceivingStatus",
+   "body": "{\"warehouseIds\":[\"2\"]}",
+   "start": 583.7,
+   "end": 586.9,
+   "status": 200,
+   "after": [
+    3,
+    9,
+    10
+   ],
+   "after_passes": [
+    [
+     3,
+     9,
+     10
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  }
+ ],
+ "preflights": []
+}

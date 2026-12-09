@@ -35,9 +35,10 @@ import { API_URL } from "../env";
 //   is the selling team's: the server refuses the warehouse ("only the selling team moves shipping to shipped").
 // - the order's action table (features/orders/rowActions.ts, every-allowed-move-has-a-button): `shipping` offers Mark as
 //   Shipped; `shipped` offers Complete Order (the status diagram's `shipped → completed`).
-// - the order page's Pengiriman (pages/order-detail/pending.ts `shippingTracking`, kind `missing`): the courier trail is
-//   not modelled — "nothing reads the courier back yet" — and the screen marks it so. What the order offers instead is
-//   the courier's own page (an-orders-resi-links-to-the-couriers-tracking-page, a-tracking-link-must-carry-the-resi).
+// - the order page's Pengiriman: the courier's trail is read through Biteship since #229
+//   (an-orders-tracking-is-read-through-biteship); this spec's courier has no Biteship code, so the trail's place says
+//   it is not tracked, with the courier's ↗. What the order offers is the courier's own page
+//   (an-orders-resi-links-to-the-couriers-tracking-page, a-tracking-link-must-carry-the-resi).
 //
 // The WHEN — customer service works down Orders › Shipping: the order's row (the list narrowed by its Order ID), its row
 // menu, Mark as Shipped. (The order page's own Mark as Shipped is pressed by order_warehouse_wants_to_hand_over.spec.ts's
@@ -184,7 +185,7 @@ async function orderOf(page: Page, orderId: string, teamId = ground.team): Promi
 // The seller's Orders on one status tab, narrowed by the order's Order ID — the list has drawn its answer (rows or the
 // empty state) once this returns.
 async function openOrdersTab(page: Page, status: "shipping" | "shipped", ref: string) {
-  await page.goto(`/orders?status=${status}&q=${ref}`);
+  await page.goto(`/outbound/orders?status=${status}&q=${ref}`);
   await expect(page.getByTestId(`orders-tab-${status}`)).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("orders-table").or(page.getByTestId("orders-empty")).first()).toBeVisible({ timeout: 15_000 });
 }
@@ -361,7 +362,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
     });
 
     await test.step("then: shipped recorded in order timeline", async () => {
-      await page.goto(`/orders/${orderId}`);
+      await page.goto(`/outbound/orders/${orderId}`);
       await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
       const step = page.getByTestId("section-timeline").getByTestId("order-timeline-shipped");
       await expect.soft(step).toHaveCount(1);
@@ -377,7 +378,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
     const wh = await crewPage(browser);
     try {
       await test.step("then: warehouse sees order shipped", async () => {
-        await wh.goto(`/orders/${orderId}`);
+        await wh.goto(`/outbound/orders/${orderId}`);
         const detail = wh.getByTestId("order-detail-page");
         await expect(detail).toBeVisible({ timeout: 15_000 });
         await expect.soft(detail.getByTestId("order-status-7").first()).toBeVisible();
@@ -387,7 +388,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
         await expect.soft(wh.getByTestId("order-timeline-shipped-by")).toContainText(userOf(OWNER.key));
 
         // Its Orders: no longer on Sudah diserahkan; on Semua, with the Shipped badge.
-        await wh.goto(`/warehouse-orders?step=handover&q=${ref}`);
+        await wh.goto(`/outbound/warehouse-orders?step=handover&q=${ref}`);
         await expect(wh.getByTestId("pick-tab-handover")).toHaveAttribute("aria-selected", "true");
         await expect(wh.getByTestId("pick-queue-table")).toBeVisible({ timeout: 15_000 });
         await expect.soft(wh.getByTestId(`pick-queue-row-${orderId}`)).toHaveCount(0);
@@ -408,7 +409,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
     await test.step("then: parcel tracking shown on order", async () => {
       // NOW a link to the courier's own page for this parcel (an-orders-resi-links-to-the-couriers-tracking-page): ↗
       // beside the resi in the Info reference and in Pengiriman's leg, opening in a new tab.
-      await page.goto(`/orders/${orderId}`);
+      await page.goto(`/outbound/orders/${orderId}`);
       await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "shipped", { timeout: 15_000 });
       const href = trackOf(resiOf(OWNER.key));
       await expect.soft(page.getByTestId("order-reference-receipt")).toContainText(resiOf(OWNER.key));
@@ -421,8 +422,19 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
       await expect.soft(leg.getByTestId("shipment-outbound-track")).toHaveAttribute("href", href);
     });
 
+    await test.step("regression: a shipped order draws no invented trail — its courier is not tracked, said in the trail's place (#229)", async () => {
+      // the-biteship-tracking-design-is-accepted: the made-up 4-row history every Dikirim order showed is gone; this
+      // spec's courier has no Biteship code, so the read answers *not trackable* — one line, with the courier's ↗.
+      const leg = page.getByTestId("section-shipping").getByTestId("shipment-outbound");
+      const line = leg.getByTestId("shipment-outbound-trail-message");
+      await expect(line).toHaveAttribute("data-state", "notTrackable");
+      await expect.soft(line.getByTestId("shipment-outbound-trail-courier-link")).toHaveAttribute("href", trackOf(resiOf(OWNER.key)));
+      await expect(leg.locator('[data-testid^="shipment-outbound-trail-event-"]')).toHaveCount(0);
+      await expect(page.getByTestId("tracking-chip")).toHaveCount(0);
+    });
+
     await test.step("then: order can be completed", async () => {
-      await page.goto(`/orders/${orderId}`);
+      await page.goto(`/outbound/orders/${orderId}`);
       await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "shipped", { timeout: 15_000 });
       const complete = page.getByTestId("order-action-complete");
       await expect(complete).toBeVisible();
@@ -475,7 +487,7 @@ test.describe("selling:owner wants to mark an order shipped (status: shipping ·
 
     // Still the list — the button never opened the order.
     await page.waitForTimeout(500);
-    expect.soft(new URL(page.url()).pathname, "the step button did not open the order").toBe("/orders");
+    expect.soft(new URL(page.url()).pathname, "the step button did not open the order").toBe("/outbound/orders");
     await expect.soft(page.getByTestId("order-detail-page")).toHaveCount(0);
     expect((await orderOf(page, orderId)).status).toBe("ORDER_STATUS_SHIPPED");
 

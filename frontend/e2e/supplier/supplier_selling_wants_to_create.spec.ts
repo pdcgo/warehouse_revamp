@@ -82,7 +82,7 @@ test.beforeAll(async () => {
 
 /** New Supplier on My Supplier, as the signed-in role; the new supplier's id from the SupplierCreate answer. */
 async function createOnMySupplier(page: Page, f: { name: string; contact?: string; address?: string }) {
-  await page.goto("/inventories/suppliers");
+  await page.goto("/suppliers");
   await expect(page.getByTestId("suppliers-page")).toBeVisible();
   await page.getByTestId("open-create-supplier").click();
   await page.getByTestId("supplier-name").fill(f.name);
@@ -103,7 +103,7 @@ async function createOnMySupplier(page: Page, f: { name: string; contact?: strin
  * It opens on My Supplier — every team here keeps a supplier of its own — and Other Supplier is a click on its tab.
  */
 async function openRestockPicker(page: Page, name: string, id: string, tab: "mine" | "others" = "mine") {
-  await page.goto("/inventories/restock/new");
+  await page.goto("/inbound/restock/new");
   const p = "restock-all-supplier-picker";
   await page.getByTestId(`${p}-trigger`).click();
   await expect(page.getByTestId(`${p}-dialog`)).toBeVisible();
@@ -151,7 +151,7 @@ test.describe(`selling:owner wants to buy from a new supplier (${C1})`, () => {
 
       const other = await asOther(browser);
       await test.step("then: other teams find it in Discover Supplier", async () => {
-        await other.goto(`/inventories/suppliers/discover?q=${encodeURIComponent(name)}`);
+        await other.goto(`/suppliers/discover?q=${encodeURIComponent(name)}`);
         await expect(other.getByTestId("discover-suppliers-page")).toBeVisible();
         const card = other.getByTestId(`discover-supplier-row-${id}`);
         await expect(card).toBeVisible();

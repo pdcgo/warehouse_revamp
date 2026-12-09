@@ -4,11 +4,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { draftAddresses, regionMatchFor } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { ORDER_CREATE_META, RoutedFromDraft, RoutedFromDraft202, asMelatiWithMaps, routes } from "./kit";
 
 // ORDER CREATE — the draft's address: pre-filled when it matches one place, still editable, empty when it matches none,
-// and three levels picked when the draft has no desa.
+// three levels picked when the draft has no desa, and all four when its kode pos names one desa of that kecamatan.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -171,5 +172,71 @@ export const ADraftWithNoDesaOpensThreeLevelsPickedId: Story = {
     await userEvent.click(levelInput(canvasElement, "desa"));
     await waitFor(() => expect(screen.getByTestId("address-desa-option-3273021002")).toBeVisible(), { timeout: 5000 });
     await expect(levelInput(canvasElement, "desa")).toHaveValue("");
+  },
+};
+
+// ── A draft with no desa whose kode pos names one (The kode pos picks the desa when it names exactly one in the matched
+// kecamatan) ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+// Draft 206 — Jawa Barat › Kota Bandung › Sukajadi, NO desa (a Shopee draft), and the postcode 40163.
+function RoutedFromDraft206() {
+  const router = useMemo(() => createMemoryRouter(routes, { initialEntries: ["/order-create?draft=206"] }), []);
+
+  return <RouterProvider router={router} />;
+}
+
+// THE KODE POS PICKS THE DESA: the three names match ONE kecamatan, Sukajadi, and exactly one of its desa carries the
+// draft's 40163 — Sukagalih (Sukawarna carries 40162) — so the form opens with ALL FOUR levels picked, as a four-name
+// match does, the postcode and street the draft's. The marketplace's text beside it still has no desa. The pick stays
+// editable: Sukajadi's other desa is there to choose.
+export const ADraftsKodePosPicksTheDesa: Story = {
+  name: "No desa, the kode pos picks it (en)",
+  render: () => <RoutedFromDraft206 />,
+  beforeEach: asTeam(12n),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(levelInput(canvasElement, "desa")).toHaveValue("Sukagalih"), { timeout: 4000 });
+    await expect(levelInput(canvasElement, "provinsi")).toHaveValue("Jawa Barat");
+    await expect(levelInput(canvasElement, "kabupaten")).toHaveValue("Kota Bandung");
+    await expect(levelInput(canvasElement, "kecamatan")).toHaveValue("Sukajadi");
+    await expect(kodePosInput(canvasElement)).toHaveValue("40163");
+    await expect(canvas.getByTestId("address-line")).toHaveValue("Jl. Sukagalih No. 21");
+    await expect(canvas.getByTestId("draft-address-text")).toHaveTextContent("Address from the marketplace");
+    await expect(canvas.getByTestId("draft-address-text-place")).toHaveTextContent("Sukajadi, Kota Bandung, Jawa Barat 40163");
+    await expect(canvas.getByTestId("draft-address-text-place")).not.toHaveTextContent("Sukagalih");
+
+    await userEvent.click(levelInput(canvasElement, "desa"));
+    await waitFor(() => expect(screen.getByTestId("address-desa-option-3273011001")).toBeVisible(), { timeout: 5000 });
+    await userEvent.click(screen.getByTestId("address-desa-option-3273011001"));
+
+    await waitFor(() => expect(levelInput(canvasElement, "desa")).toHaveValue("Sukawarna"));
+    await expect(kodePosInput(canvasElement)).toHaveValue("40162");
+    await expect(levelInput(canvasElement, "kecamatan")).toHaveValue("Sukajadi");
+
+    // The stub answers as region_service does: a kode pos only ANOTHER kecamatan's desa carries never moves the match —
+    // draft 204's Cicendo with Sukajadi's 40163 stays three levels, no desa.
+    const elsewhere = regionMatchFor({ ...draftAddresses["204"]!, kodePos: "40163" });
+    await expect(elsewhere?.kecamatanCode).toBe("327302");
+    await expect(elsewhere?.desaCode).toBe("");
+  },
+};
+
+// …IN BAHASA INDONESIA: the same start — all four levels picked from the postcode, the marketplace's text titled in
+// Indonesian.
+export const ADraftsKodePosPicksTheDesaId: Story = {
+  name: "No desa, the kode pos picks it (id)",
+  render: () => <RoutedFromDraft206 />,
+  beforeEach: asTeam(12n),
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(levelInput(canvasElement, "desa")).toHaveValue("Sukagalih"), { timeout: 4000 });
+    await expect(levelInput(canvasElement, "provinsi")).toHaveValue("Jawa Barat");
+    await expect(levelInput(canvasElement, "kabupaten")).toHaveValue("Kota Bandung");
+    await expect(levelInput(canvasElement, "kecamatan")).toHaveValue("Sukajadi");
+    await expect(kodePosInput(canvasElement)).toHaveValue("40163");
+    await expect(canvas.getByTestId("draft-address-text")).toHaveTextContent("Alamat dari marketplace");
   },
 };

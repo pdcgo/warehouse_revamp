@@ -185,7 +185,7 @@ async function saveEdit(page: Page) {
 
 /** A restock's supplier cell on the team's restock list (All, its default tab), as the signed-in team reads it. */
 async function restockListed(page: Page, restock: Restock) {
-  await page.goto("/inventories/restock");
+  await page.goto("/inbound/restock");
   await expect(page.getByTestId("restock-selling-page")).toBeVisible();
   await expect(page.getByTestId(`restock-row-${restock.id}`)).toBeVisible();
 
@@ -202,11 +202,11 @@ test.describe(`selling:owner wants to keep a supplier's details right (${C4})`, 
       await signInAs(page, user(r), PASSWORD, ground.keeper);
 
       // The given: before the edit, the past restock names the supplier by its OLD name.
-      await page.goto(`/inventories/restock/${keeperRestock.id}`);
+      await page.goto(`/inbound/restock/${keeperRestock.id}`);
       await expect(page.getByTestId(`restock-detail-supplier-${keeperRestock.productId}`)).toContainText(oldName(r));
 
       // The WHEN — from the supplier's row on My Supplier: the dialog opens filled with the old name.
-      await page.goto("/inventories/suppliers");
+      await page.goto("/suppliers");
       await expect(page.getByTestId("suppliers-page")).toBeVisible();
       // Edit is an item of the row's ⋯ (#208).
       await page.getByTestId(`supplier-actions-${id}`).click();
@@ -226,14 +226,14 @@ test.describe(`selling:owner wants to keep a supplier's details right (${C4})`, 
         await expect(page.getByTestId(`supplier-row-${id}`)).toContainText(newName(r));
         await expect(page.getByTestId(`supplier-row-${id}`)).not.toContainText(oldName(r));
 
-        await page.goto(`/inventories/suppliers/${id}`);
+        await page.goto(`/suppliers/${id}`);
         await expect(page.getByTestId("supplier-detail-page")).toBeVisible();
         await expect(page.getByTestId("supplier-detail-name")).toHaveText(newName(r));
       });
 
       const other = await asOther(browser);
       await test.step("then: other teams see the new name on Discover Supplier", async () => {
-        await other.goto(`/inventories/suppliers/discover?q=${encodeURIComponent(newName(r))}`);
+        await other.goto(`/suppliers/discover?q=${encodeURIComponent(newName(r))}`);
         await expect(other.getByTestId("discover-suppliers-page")).toBeVisible();
         const card = other.getByTestId(`discover-supplier-row-${id}`);
         await expect(card).toBeVisible();
@@ -242,7 +242,7 @@ test.describe(`selling:owner wants to keep a supplier's details right (${C4})`, 
         await expect(card).toContainText(KEEPER_NAME);
 
         // Its page on Discover reads the new name too.
-        await other.goto(`/inventories/suppliers/discover/${id}`);
+        await other.goto(`/suppliers/discover/${id}`);
         await expect(other.getByTestId("discover-detail-page")).toBeVisible();
         await expect(other.getByTestId("discover-detail-name")).toHaveText(newName(r));
       });
@@ -252,7 +252,7 @@ test.describe(`selling:owner wants to keep a supplier's details right (${C4})`, 
         const own = await restockListed(page, keeperRestock);
         await expect(own).toContainText(newName(r));
         await expect(own).not.toContainText(oldName(r));
-        await page.goto(`/inventories/restock/${keeperRestock.id}`);
+        await page.goto(`/inbound/restock/${keeperRestock.id}`);
         const ownLine = page.getByTestId(`restock-detail-supplier-${keeperRestock.productId}`);
         await expect(ownLine).toContainText(newName(r));
         await expect(ownLine).not.toContainText(oldName(r));
@@ -261,7 +261,7 @@ test.describe(`selling:owner wants to keep a supplier's details right (${C4})`, 
         const theirs = await restockListed(other, otherRestock);
         await expect(theirs).toContainText(newName(r));
         await expect(theirs).not.toContainText(oldName(r));
-        await other.goto(`/inventories/restock/${otherRestock.id}`);
+        await other.goto(`/inbound/restock/${otherRestock.id}`);
         const theirLine = other.getByTestId(`restock-detail-supplier-${otherRestock.productId}`);
         await expect(theirLine).toContainText(newName(r));
         await expect(theirLine).not.toContainText(oldName(r));

@@ -22,6 +22,13 @@
       "title": "Pesanan Shopee ini belum bisa dibaca",
       "description": "Ini halaman pesanan Shopee, tetapi pembacaannya belum dibuat — datang bersama pembaca halaman."
     },
+    "tiktok": {
+      "title": "TikTok Shop",
+      "preparing": {
+        "title": "Dukungan TikTok Shop sedang disiapkan",
+        "description": "Untuk sekarang panel ini bekerja di Shopee Seller Centre."
+      }
+    },
     "settlement": {
       "title": "Transaksi",
       "flow": {

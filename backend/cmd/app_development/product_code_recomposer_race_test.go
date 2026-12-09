@@ -106,6 +106,16 @@ type neverUsed struct{}
 
 func (neverUsed) ProductHasHistory(context.Context, uint64) (bool, error) { return false, nil }
 
+// everyCategoryLive — this audit races team codes, not categories: every category a product is filed on here is live
+// (a-category-holding-products-is-not-deleted is category_delete_race_test.go's).
+type everyCategoryLive struct{}
+
+func (everyCategoryLive) SubtreeIDs(_ context.Context, categoryID uint64) ([]uint64, error) {
+	return []uint64{categoryID}, nil
+}
+
+func (everyCategoryLive) LockLive(context.Context, *gorm.DB, uint64) (bool, error) { return true, nil }
+
 type raceCodeWorld struct {
 	h        *san_race.Harness
 	codes    *committedTeamCodes
@@ -140,7 +150,7 @@ func newRaceCodeWorld(t *testing.T, stock product_v1.StockNarrower) raceCodeWorl
 	}
 
 	codes := &committedTeamCodes{db: h.DB()}
-	products := product_v1.NewService(h.DB(), neverUsed{}, codes, stock, nil)
+	products := product_v1.NewService(h.DB(), neverUsed{}, codes, stock, everyCategoryLive{})
 
 	return raceCodeWorld{h: h, codes: codes, products: products, teams: team_v1.NewService(h.DB(), nil, NewProductCodeRecomposer(products))}
 }

@@ -6,7 +6,7 @@ import { rpcError } from "../../../api/clients";
 import type { ShipmentChannel } from "../../../gen/warehouse/shipment/v1/shipment_pb";
 import { toaster } from "../../../components/feedback/Toaster";
 import { useCreateShipmentChannel, useUpdateShipmentChannel } from "../../../features/shipment/queries";
-import { RESI_PLACEHOLDER, trackingLinkProblem } from "../../../features/shipment/trackingLink";
+import { RESI_PLACEHOLDER, biteshipCodeIsValid, trackingLinkProblem } from "../../../features/shipment/trackingLink";
 
 // Creates OR edits a shipment channel. Root only (only-root-manages-channels).
 //
@@ -22,6 +22,12 @@ import { RESI_PLACEHOLDER, trackingLinkProblem } from "../../../features/shipmen
 // (an empty one clears it). It refuses a link that is not https, holds no `{resi}` or is no address (trackingLinkProblem,
 // the server's own rule) once the field is left, and keeps Save off until it is fixed. Editable like name and desc
 // (a-code-never-changes 🔄).
+//
+// THE BITESHIP CODE (an-orders-tracking-is-read-through-biteship, the-biteship-tracking-design-is-accepted): a fifth,
+// OPTIONAL field under the link — *Kode pelacakan (Biteship)*, the code Biteship knows this courier by. Empty = this
+// courier's orders are not tracked in the app (they keep the link). Sent as `biteship_courier_code` by Create and
+// Update, always the value shown, so clearing it clears it. Lower-case letters, digits and `_` (the server's rule); the
+// box lower-cases as typed, like Kode, and keeps Save off while anything else is in it.
 export function ShipmentChannelFormDialog({
   channel,
   open: openProp,
@@ -60,7 +66,11 @@ export function ShipmentChannelFormDialog({
   const [trackingTouched, setTrackingTouched] = useState(false);
   const trackingProblem = trackingLinkProblem(trackingUrl);
 
-  const canSave = (editing || code.trim() !== "") && name.trim() !== "" && trackingProblem === null;
+  const [biteshipCode, setBiteshipCode] = useState(channel?.biteshipCourierCode ?? "");
+  const biteshipValid = biteshipCodeIsValid(biteshipCode);
+
+  const canSave =
+    (editing || code.trim() !== "") && name.trim() !== "" && trackingProblem === null && biteshipValid;
 
   function reset() {
     setCode("");
@@ -68,6 +78,7 @@ export function ShipmentChannelFormDialog({
     setDesc("");
     setTrackingUrl("");
     setTrackingTouched(false);
+    setBiteshipCode("");
     setError("");
   }
 
@@ -75,13 +86,13 @@ export function ShipmentChannelFormDialog({
     event.preventDefault();
     setError("");
     setTrackingTouched(true);
-    if (trackingProblem !== null) return;
+    if (trackingProblem !== null || !biteshipValid) return;
 
     const onError = (err: unknown) => setError(rpcError(err));
 
     if (channel) {
       update.mutate(
-        { channelId: channel.id, name, desc, trackingUrl: trackingUrl.trim() },
+        { channelId: channel.id, name, desc, trackingUrl: trackingUrl.trim(), biteshipCourierCode: biteshipCode.trim() },
         {
           onSuccess: () => {
             toaster.create({ type: "success", title: t("shipmentChannels.updatedToast", { name }) });
@@ -94,7 +105,7 @@ export function ShipmentChannelFormDialog({
     }
 
     create.mutate(
-      { code: code.trim(), name, desc, trackingUrl: trackingUrl.trim() },
+      { code: code.trim(), name, desc, trackingUrl: trackingUrl.trim(), biteshipCourierCode: biteshipCode.trim() },
       {
         onSuccess: () => {
           toaster.create({ type: "success", title: t("shipmentChannels.createdToast", { name }) });
@@ -192,6 +203,27 @@ export function ShipmentChannelFormDialog({
                       <Field.HelperText data-testid="shipment-channel-tracking-url-help">
                         {t("shipmentChannels.trackingUrlHelp")}
                       </Field.HelperText>
+                    )}
+                  </Field.Root>
+
+                  <Field.Root invalid={!biteshipValid}>
+                    <Field.Label>{t("shipmentChannels.biteshipCodeField")}</Field.Label>
+                    <Input
+                      value={biteshipCode}
+                      fontFamily="mono"
+                      fontSize="sm"
+                      placeholder={t("shipmentChannels.biteshipCodePlaceholder")}
+                      data-testid="shipment-channel-biteship-code"
+                      onChange={(e) => setBiteshipCode(e.target.value.toLowerCase())}
+                    />
+                    {biteshipValid ? (
+                      <Field.HelperText data-testid="shipment-channel-biteship-code-help">
+                        {t("shipmentChannels.biteshipCodeHelp")}
+                      </Field.HelperText>
+                    ) : (
+                      <Field.ErrorText data-testid="shipment-channel-biteship-code-error">
+                        {t("shipmentChannels.biteshipCodeInvalid")}
+                      </Field.ErrorText>
                     )}
                   </Field.Root>
                 </Stack>

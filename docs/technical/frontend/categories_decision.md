@@ -18,6 +18,7 @@ is the one decision that touches them — 🔄 superseded 2026-10-31 by [a-produ
 | [a-branch-shows-the-hand](#a-branch-shows-the-hand) | a branch, which opens on a click, shows the hand cursor; a leaf keeps the arrow |
 | [a-picked-branch-keeps-its-whole-subtree](#a-picked-branch-keeps-its-whole-subtree) | picking a category branch keeps the branch and every category under it | owner, as recommended | — |
 | [a-categorys-count-is-its-whole-branch](#a-categorys-count-is-its-whole-branch) | a category's Produk count is its whole branch — the same set Discover's Kategori filter keeps |
+| [a-category-holding-products-is-not-deleted](#a-category-holding-products-is-not-deleted) | a category that still has live products cannot be deleted: Hapus is off with *Masih ada N produk di kategori ini*, as with sub-categories, and the server refuses too |
 
 ## the-category-page-is-a-tree
 
@@ -186,3 +187,71 @@ Nama                              Sub-kategori   Produk ⚠1                  Ak
 > Owner (Heri), in chat (2026-11-21): *"A"*, as recommended — to (#115, pictures `D:/hermes/profiles/revamp_dev/accepts/q115/` 01–04): on **Kategori**, the *Produk* count beside a branch (*Makanan* holding *Snack › Keripik*; 8 filed on Makanan, 40 on Snack, 72 on Keripik) — A: the whole branch, Makanan 120 · Snack 112 · Keripik 72, the same set Discover's Kategori filter keeps ([a-picked-branch-keeps-its-whole-subtree](#a-picked-branch-keeps-its-whole-subtree)); B: only the products filed directly on that node, Makanan 8 · Snack 40 · Keripik 72 (a node with none reads —); C: both, *8 · 120 total*. It answers the point [the-product-count-is-a-marked-sample](#the-product-count-is-a-marked-sample) left *"the owner's call when the count is built"* (and [a-product-has-one-category](../../business/product/context_decision.md#a-product-has-one-category)'s *"stays the screen's question"*).
 
 **The verdict.** A category's *Produk* figure is **its whole branch**: the live products filed on it and on every category under it, so a branch here reads the same number Discover keeps when that branch is picked. One figure per row; the own-only count is not shown. As built in #115 (`productCountShown`, `pages/categories/productCounts.ts`).
+
+---
+
+## a-category-holding-products-is-not-deleted
+
+> Owner (Heri), in revamp_dev's desktop chat (2026-12-08): **"A"**, as recommended — to *"5 of 8: deleting a category that still has products. Today Delete is allowed. Its products then appear on no row of Kategori, while Discover's branch filter still counts them, so the two counts can differ. **A** (recommended): Hapus is off while a category has products, as with sub-categories. You move the products first. **B**: deleting moves its products to the parent category. **C**: leave it as it is today."* — pictures `D:/hermes/profiles/revamp_dev/accepts/q_category_delete/` (01 the mock of A, 02 B, 03 today; README there). Found by #115; asked from the backlog's *Waiting on the owner*.
+
+**The verdict.** A category that still has products filed on it cannot be deleted, exactly as one with sub-categories cannot ([the-category-page-is-a-tree](#the-category-page-is-a-tree)): in its ⋯, **Hapus** is off with *Masih ada N produk di kategori ini* under it (en *This category still holds N products*); the person moves the products (or files them elsewhere) first.
+
+| | |
+| --- | --- |
+| which products | the live ones filed on that category — the figure the page already shows (`ProductCategoryCounts`); a category Hapus can reach has no sub-categories, so its own count is its branch's |
+| both reasons | sub-categories win the hint when a node has both (*Hapus sub-kategorinya dulu*) |
+| ⚠ my spec — the server | refuses too: `CategoryDelete` answers FailedPrecondition when a live product is still filed on the category (category_service asks product_service, as it refuses active children), so a product filed since the page read meets the refusal as a toast, as a sub-category added elsewhere does |
+| ⚠ my spec — archived products | they do not hold Delete (not in the count); an archived product keeps its category id and reads no category |
+
+⛔ Not built — the build card is filed on the board (tier 4).
+
+✅ **Built 2026-12-08** (backlog #317) — the page's ⋯ › Hapus is off with *Masih ada N produk di kategori ini* (en *This
+category still holds N products*) while live products are filed on the category, from the count it already reads
+(`pages/categories/deleteBlock.ts`, sub-categories first); a refused delete shows its toast and the page re-reads
+(`useDeleteCategory` invalidates on settle), so Hapus is then off with the reason. `CategoryDelete` refuses with
+FailedPrecondition after its sub-category check, asking product_service through `category_v1.FiledProducts` →
+`product_v1.LiveProductsFiled` on its own transaction (`cmd/app_development/category_filed_products.go`); archived
+products do not hold it. Tests `category_delete_test.go`, `live_products_filed_test.go`, `category_filed_products_test.go`
+(live / only archived / none, and a product filed since the page read), stories *Pages/Categories/Categories/Actions* ›
+*Delete off with products* (also id, phone), *Delete off — sub-categories win*, *Delete — archived products do not hold
+it*, *Delete refused since the read — a toast, then off*. ⚠ A product saved WHILE the delete runs still lands on the
+deleted category (proved, `category_delete_race_test.go`) — the fix is product_service's half:
+[audits/services/category_service/concurrency/CategoryDelete.md](../../../audits/services/category_service/concurrency/CategoryDelete.md).
+
+🔄 *(2026-12-08)* ⚠ my spec — **product_service closes the race's other half** (backlog #318, built as a card): a
+product create or edit naming a category that is deleted (or never existed) is refused with *Kategori ini sudah dihapus —
+pilih kategori lain* (en *This category was deleted — pick another*), and `CategoryDelete` takes the category row
+`FOR UPDATE` so a product save and the delete cannot both pass. Owner A's rule (*Hapus is off while a category has
+products*) then holds under a race too; no owner question — nobody files a product on a deleted category.
+
+✅ **Built 2026-12-08** (backlog #318) — a product is filed only on a live category: `ProductCreate`, and
+`ProductUpdate` when it MOVES the product, ask category_service through `CategoryTree.LockLive` (`category_v1.LockLive`,
+`cmd/app_development/product_categories.go`) on the write's own transaction and refuse a deleted or unknown category —
+FailedPrecondition with a `ProductCategoryDeleted` detail (`product_v1/product_category_live.go`). `CategoryDelete` takes
+the category row `FOR UPDATE` before it counts (`lockForDelete`) while the write holds it `FOR KEY SHARE`, so a save
+racing the delete either waits and is refused, or is waited for and counted — the audit's finding is flipped
+([CategoryDelete.md](../../../audits/services/category_service/concurrency/CategoryDelete.md) ✅ fixed;
+`category_delete_race_test.go`, both orders, 2 mutations killed). ⚠ my spec, as built: the product form says the
+refusal UNDER Kategori (*Kategori ini sudah dihapus — pilih kategori lain*, en *This category was deleted — pick
+another*), as a taken code is said under the code, not as a toast — Save held and its ready line naming *kategori yang
+masih ada* until another category is picked, and the category list read again so the deleted node leaves the picker;
+an edit sending the category the product already has is not a move and is not asked (as an untouched code part is no
+correction), so a product left on a category deleted before #317 still saves its name; a service built without the
+reader refuses every create and move (Unavailable). Tests `product_v1/product_category_live_test.go`,
+`category_v1/lock_live_test.go`, `cmd/app_development/product_category_live_test.go` (the real seam), stories
+*Pages/Products/ProductForm/Save* › *Category deleted since*, *Moved to a deleted category* (2 mutations killed).
+
+✅ **Built 2026-12-08** (backlog #319) — ⚠ my spec, as the card set it: a sub-category never lands under a deleted
+parent. `CategoryCreate`, and `CategoryUpdate` when it MOVES a category, read the parent `FOR KEY SHARE` by id
+(`holdParent`, `category_v1/lock_live.go`) and hold it until the save commits; `CategoryDelete` already takes it
+`FOR UPDATE` before counting its sub-categories, so a sub-category added or moved at the same moment as its parent's
+delete is either waited for and counted (the delete refused — it has sub-categories) or waits and is refused itself.
+A deleted parent — deleted before the call or by a delete it waited for — is FailedPrecondition, *the parent category
+was deleted — pick another*; an id that never was a category stays InvalidArgument, *parent category not found*. ⚠ my
+spec, the page: a refused create or move re-reads the tree too (`useSaveCategory` `onSettled`, as a refused delete
+does), so a parent deleted since the page read leaves the tree and the pickers, and the dialog shows the server's
+sentence as it shows a duplicate name. Proved in
+[CategoryDelete.md](../../../audits/services/category_service/concurrency/CategoryDelete.md) finding 2 (four orders,
+`category_v1/parent_hold_race_test.go`, 2 lock mutations killed); tests `category_v1/parent_hold_test.go`, stories
+*Pages/Categories/Categories/Create* › *Parent deleted since the read* and *…/Actions* › *Move — target deleted since
+the read* (the re-read's mutation killed).

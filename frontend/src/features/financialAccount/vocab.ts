@@ -3,6 +3,7 @@ import {
   FinancialAccountProvider as P,
   FinancialAccountType,
 } from "../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { SourceType } from "../../gen/warehouse/settlement/v1/settlement_pb";
 
 // The accounts' vocabulary, once — every screen of the domain names a provider, a type and a change type
 // the same way and in the same colour (docs/business/financial_account).
@@ -17,17 +18,37 @@ export const PROVIDER_KEY: Record<number, string> = {
   [P.JAGO]: "financialAccounts.provider.jago",
   [P.SHOPEEPAY]: "financialAccounts.provider.shopeepay",
   [P.UNKNOWN]: "financialAccounts.provider.unknown",
+  [P.OTHER_BANK]: "financialAccounts.provider.otherBank",
+  [P.OTHER_WALLET]: "financialAccounts.provider.otherWallet",
 };
 
 // THE TYPE DECIDES THE PROVIDER (owner, `the-type-decides-the-provider`) — a bank account picks among the banks, a
-// digital wallet among the wallets (ShopeePay, for now), and a cash box and type Lainnya have theirs set for them.
-// It replaces type-and-provider-are-picked-apart on the screens; the server still takes any pair.
+// digital wallet among the wallets, and a cash box and type Lainnya have theirs set for them. EACH PICKED LIST ENDS
+// WITH AN OTHER PROVIDER (owner, `bank-and-wallet-offer-other`): *Bank lain* last among the banks, *Dompet lain* last
+// among the wallets — a bank or wallet outside the list is a bank or wallet account whose name says which. The server
+// takes each other provider with its own type only; the existing ones it still takes in any pair.
 export const PROVIDERS_BY_TYPE: Record<number, P[]> = {
-  [FinancialAccountType.BANK_ACCOUNT]: [P.BCA, P.BNI, P.JAGO],
-  [FinancialAccountType.WALLET]: [P.SHOPEEPAY],
+  [FinancialAccountType.BANK_ACCOUNT]: [P.BCA, P.BNI, P.JAGO, P.OTHER_BANK],
+  [FinancialAccountType.WALLET]: [P.SHOPEEPAY, P.OTHER_WALLET],
   [FinancialAccountType.CASH]: [P.CASH],
   [FinancialAccountType.UNKNOWN]: [P.UNKNOWN],
 };
+
+// The provider a type opens with when a person picks it — a new wallet still opens on ShopeePay, as before it had a
+// second choice (my spec, `bank-and-wallet-offer-other`); a bank opens with none picked.
+const OPENS_WITH: Record<number, P> = {
+  [FinancialAccountType.WALLET]: P.SHOPEEPAY,
+};
+
+/**
+ * The name field's example, as an i18n key. A bank or wallet outside the list is named by the account's name, so once
+ * *Bank lain* or *Dompet lain* is picked the example says which (my spec, `bank-and-wallet-offer-other`). `form` is New
+ * Account / Edit, `identify` Tentukan Rekening's fill-in.
+ */
+export function namePlaceholderKey(provider: P, dialog: "form" | "identify"): string {
+  const suffix = provider === P.OTHER_BANK ? "OtherBank" : provider === P.OTHER_WALLET ? "OtherWallet" : "";
+  return `financialAccounts.${dialog}.namePlaceholder${suffix}`;
+}
 
 /** The provider a type sets by itself — Kas for a cash box, Lainnya for type Lainnya. None where a person picks. */
 export function fixedProvider(type: FinancialAccountType): P | undefined {
@@ -37,12 +58,12 @@ export function fixedProvider(type: FinancialAccountType): P | undefined {
 }
 
 /**
- * The provider to hold once the type changes: the one it sets, the only one it offers, the current one if the
- * new type still offers it — else none, and the person picks.
+ * The provider to hold once the type changes: the one it sets, the current one if the new type still offers it, the
+ * one the type opens with (ShopeePay for a wallet) — else none, and the person picks.
  */
 export function providerFor(type: FinancialAccountType, current: P): P {
   const offered = PROVIDERS_BY_TYPE[type] ?? [];
-  return fixedProvider(type) ?? (offered.length === 1 ? offered[0]! : offered.includes(current) ? current : P.UNSPECIFIED);
+  return fixedProvider(type) ?? (offered.includes(current) ? current : OPENS_WITH[type] ?? P.UNSPECIFIED);
 }
 
 export const TYPE_KEY: Record<number, string> = {
@@ -124,6 +145,28 @@ export const CHANGE_TYPE_PALETTE: Record<number, string> = {
 // Which way a row came in (one-way-in-per-type) — the log says so, because a row nobody typed is a row
 // nobody on this screen can correct by hand.
 export const BY_HAND: ReadonlySet<T> = new Set([T.OPENING_BALANCE, T.TRANSFER, T.CAPITAL, T.ADJUSTMENT]);
+
+// WHERE AN AUTOMATIC ROW CAME FROM — keyed by the source of the settlement row a withdrawal was posted from
+// (`FinancialAccountLog.settlement_source`, a-statement-row-says-how-it-came-where-from-and-who): *Ekstensi Chrome*, *Impor
+// file*. A later third-party app is one value of settlement's SourceType and one line here. MANUAL has no name: a
+// withdrawal typed on Entri Toko reads *Manual*, as a hand row does.
+export const SOURCE_KEY: Partial<Record<SourceType, string>> = {
+  [SourceType.EXTENSION]: "financialAccounts.log.source.extension",
+  [SourceType.IMPORTER]: "financialAccounts.log.source.importer",
+};
+
+/**
+ * HOW A STATEMENT ROW CAME — by hand or automatic, the word the row shows in bold
+ * (a-statement-row-says-how-it-came-where-from-and-who). A withdrawal says so by its settlement source: typed on Entri
+ * Toko (MANUAL) is by hand although a withdrawal is a listener's type, any other source automatic; every row with no
+ * source — another listener's, a withdrawal posted before the source was kept — goes by its type (one-way-in-per-type).
+ */
+export function cameByHand(log: { changeType: T; settlementSource: SourceType }): boolean {
+  if (log.settlementSource === SourceType.MANUAL) return true;
+  if (log.settlementSource !== SourceType.UNSPECIFIED) return false;
+
+  return BY_HAND.has(log.changeType);
+}
 
 export const isUnknown = (account: { type: FinancialAccountType }) => account.type === FinancialAccountType.UNKNOWN;
 

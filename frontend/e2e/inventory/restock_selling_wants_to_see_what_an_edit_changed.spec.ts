@@ -164,7 +164,7 @@ test.describe("an edit's trail row says what changed", () => {
     // note, T's total Rp 25.000, Q is taken off and R 3 for Rp 30.000 is added. The restock's own note is not on the edit
     // form since #210 (a-restocks-notes-are-a-timeline-added-to-never-edited) — the save sends it back unchanged.
     await asTeam(page, g.seller);
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await page.getByTestId(`restock-action-edit-${id}`).click();
     await expect(page.getByTestId("restock-edit-page")).toBeVisible();
     await expect(page.getByTestId("restock-line-0")).toContainText(p);
@@ -192,7 +192,7 @@ test.describe("an edit's trail row says what changed", () => {
 
     await expect(page.getByTestId("restock-form-ready")).toBeVisible();
     await page.getByTestId("submit-restock").click();
-    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}$`));
 
     // THEN — the selling team's page: ONE edit row, every change under it, the restock's own fields first (in the
     // trail's order), then the lines as sent, the removed line last.
@@ -245,7 +245,7 @@ test.describe("an edit's trail row says what changed", () => {
 
     // THEN — the warehouse's page: the same row, the box's side only.
     await asTeam(page, g.warehouse);
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await expect(page.getByTestId(row)).toHaveAttribute("data-kind", "edit");
     const changes = page.getByTestId(`${row}-changes`);
     await expect(changes).toBeVisible();
@@ -290,7 +290,7 @@ test.describe("an edit's trail row says what changed", () => {
 
     // WHEN — Edit Lines: P becomes 12 for Rp 120.000, and Q 5 for Rp 50.000 is added, naming its supplier and store.
     await asTeam(page, g.seller);
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await page.getByTestId(`restock-action-edit-lines-${id}`).click();
     await expect(page.getByTestId("restock-edit-page")).toBeVisible();
     await page.getByTestId("restock-qty-0").fill("12");
@@ -312,7 +312,7 @@ test.describe("an edit's trail row says what changed", () => {
 
     await expect(page.getByTestId("restock-form-ready")).toBeVisible();
     await page.getByTestId("submit-restock").click();
-    await expect(page).toHaveURL(new RegExp(`/inventories/restock/${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/inbound/restock/${id}$`));
 
     // THEN — the selling team's page: the lines only (nothing else can change once arrived); the added line names itself,
     // its count, its total, its supplier and store, and its note.
@@ -329,7 +329,7 @@ test.describe("an edit's trail row says what changed", () => {
 
     // THEN — the warehouse's page: the counts and the note, never the price, supplier or store.
     await asTeam(page, g.warehouse);
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await expect(page.getByTestId(`${row}-changes`)).toBeVisible();
     await test.step("then: the warehouse page reads the box — counts and the note only", async () => {
       await expect.soft(page.getByTestId(`${row}-change-line-${g.ids.p}`)).toHaveText(`E2E ${p} · 10 → 12 pcs`);
@@ -389,7 +389,7 @@ test.describe("an edit's trail row says what changed", () => {
 
     // THEN — the selling team's page: both rows; the empty edit shows who and when, nothing under it.
     await asTeam(page, g.seller);
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await expect(page.locator("[data-testid^='restock-timeline-'][data-kind='edit']")).toHaveCount(2);
     await expect(page.getByTestId(nothing)).toBeVisible();
     await expect(page.getByTestId(`${nothing}-changes`)).toHaveCount(0);
@@ -398,7 +398,7 @@ test.describe("an edit's trail row says what changed", () => {
 
     // THEN — the new warehouse's page: the move, not the shipping.
     await asTeam(page, g.warehouse2);
-    await page.goto(`/inventories/restock/${id}`);
+    await page.goto(`/inbound/restock/${id}`);
     await expect(page.getByTestId(`${moved}-change-warehouse`)).toBeVisible();
     await expect(page.getByTestId(`${moved}-change-shipment_cost`)).toHaveCount(0);
     await expect(page.getByTestId(`${nothing}-changes`)).toHaveCount(0);

@@ -216,7 +216,7 @@ test.beforeAll(async () => {
 // ── the screens ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function openTransfer(page: Page, transfer: string, status: string) {
-  await page.goto(`/inventories/transfer/${transfer}`);
+  await page.goto(`/inbound/transfer/${transfer}`);
   await expect(page.getByTestId("transfer-detail-page")).toBeVisible();
   await expect(page.getByTestId("transfer-detail-title")).toContainText(`#${transfer}`);
   await expect(page.getByTestId("transfer-detail-status")).toHaveText(status);
@@ -364,7 +364,7 @@ test.describe(`${GIVEN} (${C10})`, () => {
         await expect(page.getByTestId(`transfer-action-cancel-${g.t10}`)).toHaveCount(0);
 
         // The list: the created row's menu has Cancel Transfer, the process row's has only Edit Cost.
-        await page.goto("/inventories/transfer");
+        await page.goto("/inbound/transfer");
         await expect(page.getByTestId(`transfer-row-${g.t10}`)).toBeVisible();
         await page.getByTestId(`transfer-actions-${g.control}`).click();
         await expect(page.getByTestId(`transfer-action-cancel-${g.control}`)).toBeVisible();

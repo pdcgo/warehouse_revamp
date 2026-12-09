@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -91,6 +93,88 @@ func TestAuditChainFromMeasuredDependencies(t *testing.T) {
 	depth, _, _, _ = chainFromDeps(reqs, screen)
 	if depth < 1 || depth > 4 {
 		t.Fatalf("a cycle: depth %d", depth)
+	}
+}
+
+// readAuditLoad reads a recorded reference load from testdata/speed_audit — a real run's, the token in its sign-in
+// check's body replaced.
+func readAuditLoad(t *testing.T, name string) auditRawLoad {
+	t.Helper()
+
+	b, err := os.ReadFile(filepath.Join("testdata", "speed_audit", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var l auditRawLoad
+
+	err = json.Unmarshal(b, &l)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return l
+}
+
+// A slow held load is not a dependency (backlog #323). Run 20261208-201214 measured order create beside a full run's
+// local Go and Storybook steps: whenever one of a run of consecutive targets was held, EVERY request moved — those that
+// had started before the held answer came too — so 25 of its links are impossible (the warehouses' TeamList, started at
+// 489 ms, "waited on" WarehouseReceivingStatus, started at 584 ms; 3 ↔ 9 ↔ 10 ↔ 11), and its two passes read 4·3,
+// which filed #321 for nothing. A link no request can have waited on is never followed: the same load reads the page's
+// chain, 2, in both passes. The quiet run of 21:35 (213519) reads exactly what it read then.
+func TestAuditChainDropsTheLinksOfASlowHeldLoad(t *testing.T) {
+	slow := readAuditLoad(t, "order-create_20261208-201214.json")
+	keep := func(i int) bool { return !isShell(slow.Requests[i], auditShell) }
+
+	depth, chain, _, _ := chainFromDeps(slow.Requests, keep)
+	if depth != 2 || !reflect.DeepEqual(passDepths(slow, keep), []int{2, 2}) {
+		t.Fatalf("the slow run: depth %d, passes %v (chain %v) — want 2 and 2·2", depth, passDepths(slow, keep), chain)
+	}
+
+	if chain[len(chain)-1] != "WarehouseInfoService/WarehouseReceivingStatus" {
+		t.Errorf("the slow run's chain %v should end at WarehouseReceivingStatus — the one call that waits", chain)
+	}
+
+	if n := impossibleLinks(slow, keep); n != 25 {
+		t.Errorf("impossible links %d, want the 25 scripts/audit_deps.py counts", n)
+	}
+
+	m := measureScreen(auditRawScreen{Name: "order-create", Loads: []auditRawLoad{slow}}, auditScreenDef{}, auditShell,
+		false, "2026-12-08")
+	if m.ChainDepth != 2 || m.LinksDropped != 25 || !strings.Contains(auditSummaryLine(m), "chain 2 (") ||
+		!strings.Contains(auditSummaryLine(m), " · slow loads: 25 impossible link(s) dropped") {
+		t.Errorf("the slow run's measure: depth %d, dropped %d — %s", m.ChainDepth, m.LinksDropped, auditSummaryLine(m))
+	}
+
+	slow.DepReruns, slow.DepDropped = 3, 2 // what the driver set aside counts too
+
+	m = measureScreen(auditRawScreen{Name: "order-create", Loads: []auditRawLoad{slow}}, auditScreenDef{}, auditShell,
+		false, "2026-12-08")
+	if !strings.Contains(auditSummaryLine(m), " · slow loads: 3 held load(s) re-run, 27 impossible link(s) dropped") {
+		t.Errorf("the driver's re-runs and drops: %s", auditSummaryLine(m))
+	}
+
+	quiet := readAuditLoad(t, "order-create_20261208-213519.json")
+	keep = func(i int) bool { return !isShell(quiet.Requests[i], auditShell) }
+
+	depth, chain, waves, all := chainFromDeps(quiet.Requests, keep)
+	if depth != 2 || strings.Join(shortAll(chain), " → ") != "TeamList → WarehouseReceivingStatus" || len(all) != 1 ||
+		!reflect.DeepEqual(passDepths(quiet, keep), []int{2, 2}) {
+		t.Fatalf("the quiet run: depth %d, chain %v, every chain %v, passes %v — want 2, TeamList → "+
+			"WarehouseReceivingStatus, alone, 2·2 (its measures.json)", depth, chain, all, passDepths(quiet, keep))
+	}
+
+	want := map[string][]int{"RegionService/RegionList": {1}, "ShipmentChannelService/ShipmentChannelList": {1},
+		"ShopService/ShopList": {1}, "TeamService/TeamDetail": {1}, "TeamService/TeamList": {1},
+		"WarehouseInfoService/WarehouseReceivingStatus": {2}}
+	if !reflect.DeepEqual(waves, want) {
+		t.Errorf("the quiet run's waves %v, want its measures.json's %v", waves, want)
+	}
+
+	m = measureScreen(auditRawScreen{Name: "order-create", Loads: []auditRawLoad{quiet}}, auditScreenDef{}, auditShell,
+		false, "2026-12-08")
+	if m.LinksDropped != 0 || m.SlowReruns != 0 || strings.Contains(auditSummaryLine(m), "slow loads") {
+		t.Errorf("the quiet run sets nothing aside: %s", auditSummaryLine(m))
 	}
 }
 

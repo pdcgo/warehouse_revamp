@@ -86,8 +86,9 @@ func defaultRegionSeedPath() string {
 	return filepath.Join(root, "region_service", "db_migrations", "seed", "regions.csv")
 }
 
-// regionSeedMigrationName is region_service's generated migration holding every region of the seed CSV
-// (the-regions-are-seeded-by-a-migration): `build-seed` writes it, nothing else, and nobody edits it by hand.
+// regionSeedMigrationName is region_service's generated migration holding every region of the first edition
+// (the-regions-are-seeded-by-a-migration): `build-seed` writes it, nothing else, and nobody edits it by hand. A later
+// edition is a diff migration beside it (region_edition.go, a-new-region-edition-is-a-diff-migration).
 const regionSeedMigrationName = "00003_seed_regions.sql"
 
 // defaultRegionMigrationPath is where `build-seed` writes the seed migration, resolved against the repository root
@@ -109,7 +110,8 @@ func regionCommand() *cli.Command {
 			{
 				Name: "build-seed",
 				Usage: "download the PINNED wilayah + kodepos dumps and write the regions CSV seed and the migration " +
-					"generated from it (reproducible: same SHAs in, same bytes out)",
+					"generated from it (reproducible: same SHAs in, same bytes out) — another edition than the migrations " +
+					"hold is written as the next-numbered migration holding only the difference",
 				Flags: []cli.Flag{
 					&cli.StringFlag{
 						Name:  "out",
@@ -118,9 +120,15 @@ func regionCommand() *cli.Command {
 					},
 					&cli.StringFlag{
 						Name: "migration",
-						Usage: "the seed migration generated from the CSV; defaults to region_service's " +
-							regionSeedMigrationName + ", written once and never rewritten — empty writes the CSV only",
+						Usage: "the seed migration; defaults to region_service's " + regionSeedMigrationName + ". Written " +
+							"once and never rewritten: another edition goes beside it as the next-numbered " +
+							"<n>" + regionDiffMigrationSuffix + " — empty writes the CSV only",
 						Value: defaultRegionMigrationPath(),
+					},
+					&cli.StringFlag{
+						Name: "from-csv",
+						Usage: "take the edition from this regions CSV (the seed's shape) instead of downloading the pinned " +
+							"dumps; it is checked as a download is, then written to --out",
 					},
 					&cli.StringFlag{
 						Name:  "wilayah-sha",
@@ -169,8 +177,8 @@ const regionInsertBatch = 1000
 // re-load by hand.
 //
 // Idempotent: an upsert on the code that skips a row already holding these values, so re-running writes nothing and a
-// changed name is updated in place. NOTE: a region REMOVED upstream is not deleted here (without --replace) — a full
-// sync would need a delete pass, which is only worth building when an edition bump actually drops one.
+// changed name is updated in place. NOTE: a region REMOVED upstream is not deleted here (without --replace) — a new
+// edition's diff migration deletes it (a-new-region-edition-is-a-diff-migration).
 func loadRegionSeed(ctx context.Context, cmd *cli.Command) error {
 	rows, err := readRegionSeed(cmd.String("file"))
 	if err != nil {
@@ -336,58 +344,31 @@ func nullIfEmpty(s string) any {
 	return s
 }
 
-// buildRegionSeed is the whole pipeline: fetch both pinned dumps, parse them, join kode pos onto the
-// desa rows, verify the result hangs together, write a deterministic CSV, and generate region_service's seed migration
-// from that CSV (the-regions-are-seeded-by-a-migration). It is a documented, repeatable step — not a one-off manual
-// import.
+// buildRegionSeed is the whole pipeline: fetch both pinned dumps (or read --from-csv), parse them, join kode pos onto
+// the desa rows, verify the result hangs together, write a deterministic CSV, and generate region_service's migration
+// from that CSV — the seed migration when there is none (the-regions-are-seeded-by-a-migration), else the next-numbered
+// diff migration for another edition (a-new-region-edition-is-a-diff-migration), else nothing. It is a documented,
+// repeatable step — not a one-off manual import.
 func buildRegionSeed(ctx context.Context, cmd *cli.Command) error {
-	wilayahSHA := cmd.String("wilayah-sha")
-	kodeposSHA := cmd.String("kodepos-sha")
 	out := cmd.String("out")
 	migration := cmd.String("migration")
 
-	fmt.Printf("region seed — %s\n", kepmendagriEdition)
-	fmt.Printf("  wilayah  %s@%s\n", wilayahSourceRepo, wilayahSHA[:12])
-	fmt.Printf("  kodepos  %s@%s\n", kodeposSourceRepo, kodeposSHA[:12])
-
-	wilayahSQL, err := fetchRaw(ctx, wilayahSourceRepo, wilayahSHA, wilayahSourcePath)
-	if err != nil {
-		return fmt.Errorf("fetching wilayah: %w", err)
-	}
-
-	kodeposSQL, err := fetchRaw(ctx, kodeposSourceRepo, kodeposSHA, kodeposSourcePath)
-	if err != nil {
-		return fmt.Errorf("fetching kodepos: %w", err)
-	}
-
-	regions, err := parseWilayah(wilayahSQL)
+	regions, postcodes, attached, err := regionEditionSource(ctx, cmd)
 	if err != nil {
 		return err
 	}
-
-	postcodes, err := parseKodepos(kodeposSQL)
-	if err != nil {
-		return err
-	}
-
-	attached := attachKodePos(regions, postcodes)
 
 	err = validateRegionTree(regions)
 	if err != nil {
 		return err
 	}
 
-	// The migration is checked BEFORE anything is written: a seed migration already in the tree that holds another
-	// edition is refused here, so a refused run leaves the CSV and the migration as they were.
-	var body []byte
+	// What the migration takes is decided BEFORE anything is written: a chain of migrations that cannot be read back is
+	// refused here, so a refused run leaves the CSV and the migrations as they were.
+	var plan regionEditionPlan
 
 	if migration != "" {
-		body, err = renderRegionMigration(regions)
-		if err != nil {
-			return err
-		}
-
-		err = checkRegionMigration(migration, body)
+		plan, err = planRegionEdition(migration, regions)
 		if err != nil {
 			return err
 		}
@@ -404,39 +385,112 @@ func buildRegionSeed(ctx context.Context, cmd *cli.Command) error {
 		return nil
 	}
 
-	return writeRegionMigrationFromCSV(out, migration, body)
+	err = writeRegionMigrationFromCSV(out, migration, plan)
+	if err != nil {
+		return err
+	}
+
+	// A removed code an address or a warehouse still names is said, never a reason to keep it (⚠ my spec).
+	reportRemovedRegionCodes(ctx, localDSN(), plan.Diff.Removed)
+
+	return nil
 }
 
-// writeRegionMigrationFromCSV renders the migration from the CSV AS WRITTEN — read back, exactly as
-// TestRegionSeedMigrationIsTheCSVInTheTree renders it from the checked-in file — and writes it, once. want is what the
-// same rows rendered before the CSV was written: the two must agree, or the CSV did not round-trip.
-func writeRegionMigrationFromCSV(csvPath, migration string, want []byte) error {
+// regionEditionSource is the edition `build-seed` writes: the pinned dumps downloaded and joined, or --from-csv read
+// back (sorted by code, as the CSV is written). postcodes is nil for a CSV — its kode pos is already on its rows.
+func regionEditionSource(ctx context.Context, cmd *cli.Command) ([]region, map[string]string, int, error) {
+	fromCSV := cmd.String("from-csv")
+
+	if fromCSV != "" {
+		fmt.Printf("region seed — from %s\n", fromCSV)
+
+		regions, err := readRegionSeed(fromCSV)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+
+		sort.Slice(regions, func(i, j int) bool { return regions[i].Code < regions[j].Code })
+
+		attached := 0
+
+		for _, r := range regions {
+			if r.Level == 4 && r.KodePos != "" {
+				attached++
+			}
+		}
+
+		return regions, nil, attached, nil
+	}
+
+	wilayahSHA := cmd.String("wilayah-sha")
+	kodeposSHA := cmd.String("kodepos-sha")
+
+	fmt.Printf("region seed — %s\n", kepmendagriEdition)
+	fmt.Printf("  wilayah  %s@%s\n", wilayahSourceRepo, wilayahSHA[:12])
+	fmt.Printf("  kodepos  %s@%s\n", kodeposSourceRepo, kodeposSHA[:12])
+
+	wilayahSQL, err := fetchRaw(ctx, wilayahSourceRepo, wilayahSHA, wilayahSourcePath)
+	if err != nil {
+		return nil, nil, 0, fmt.Errorf("fetching wilayah: %w", err)
+	}
+
+	kodeposSQL, err := fetchRaw(ctx, kodeposSourceRepo, kodeposSHA, kodeposSourcePath)
+	if err != nil {
+		return nil, nil, 0, fmt.Errorf("fetching kodepos: %w", err)
+	}
+
+	regions, err := parseWilayah(wilayahSQL)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+
+	postcodes, err := parseKodepos(kodeposSQL)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+
+	attached := attachKodePos(regions, postcodes)
+
+	return regions, postcodes, attached, nil
+}
+
+// writeRegionMigrationFromCSV plans the migration from the CSV AS WRITTEN — read back, exactly as
+// TestRegionSeedMigrationIsTheCSVInTheTree reads the checked-in file — and writes it, once. want is what the same rows
+// planned before the CSV was written: the two must agree, or the CSV did not round-trip.
+func writeRegionMigrationFromCSV(csvPath, migration string, want regionEditionPlan) error {
 	rows, err := readRegionSeed(csvPath)
 	if err != nil {
 		return err
 	}
 
-	body, err := renderRegionMigration(rows)
+	plan, err := planRegionEdition(migration, rows)
 	if err != nil {
 		return err
 	}
 
-	if !bytes.Equal(body, want) {
+	if plan.Path != want.Path || !bytes.Equal(plan.Body, want.Body) {
 		return fmt.Errorf("%s does not read back as the rows it was written from — the migration is not written", csvPath)
 	}
 
-	written, err := writeRegionMigration(migration, body)
+	written, err := writeRegionEdition(plan)
 	if err != nil {
 		return err
 	}
 
-	if !written {
-		fmt.Printf("%s unchanged — it already holds this CSV (%d bytes)\n", migration, len(body))
-
-		return nil
+	switch {
+	case plan.Path == "":
+		fmt.Printf("unchanged — the migrations (%s) already hold this edition, %d rows; no migration written\n",
+			strings.Join(plan.Chain, ", "), plan.Held)
+	case plan.Seed && !written:
+		fmt.Printf("%s unchanged — it already holds this CSV (%d bytes)\n", plan.Path, len(plan.Body))
+	case plan.Seed:
+		fmt.Printf("wrote %s (%d bytes)\n", plan.Path, len(plan.Body))
+	default:
+		fmt.Printf("\na new edition: the migrations (%s) hold %d rows; this one adds %d, changes %d, removes %d\n",
+			strings.Join(plan.Chain, ", "), plan.Held, len(plan.Diff.Added), len(plan.Diff.Changed),
+			len(plan.Diff.Removed))
+		fmt.Printf("wrote %s (%d bytes)\n", plan.Path, len(plan.Body))
 	}
-
-	fmt.Printf("wrote %s (%d bytes)\n", migration, len(body))
 
 	return nil
 }
@@ -579,8 +633,8 @@ func sqlLiteralOrNull(s string) (string, error) {
 }
 
 // checkRegionMigration refuses a seed migration already in the tree that holds something else: a migration never
-// changes once applied, so a different CSV is a NEW edition — the next number — never an edit of this file. Line
-// endings are not content (this checkout converts LF to CRLF on checkout).
+// changes once applied, so a different CSV is a NEW edition — the next number, planRegionEdition's diff — never an edit
+// of this file. Line endings are not content (this checkout converts LF to CRLF on checkout).
 func checkRegionMigration(path string, body []byte) error {
 	existing, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -596,8 +650,8 @@ func checkRegionMigration(path string, body []byte) error {
 	}
 
 	return fmt.Errorf("%s already holds another edition of the regions — a migration never changes once applied, so "+
-		"a new edition is a NEW migration (the next number; the-regions-are-seeded-by-a-migration), and generating one "+
-		"is not built yet. Nothing was written", path)
+		"a new edition is a NEW migration (the next number, holding only the difference: "+
+		"a-new-region-edition-is-a-diff-migration). Nothing was written", path)
 }
 
 // writeRegionMigration writes the seed migration unless the same bytes are already there (false: unchanged).
@@ -815,7 +869,11 @@ func report(regions []region, postcodes map[string]string, attached int, out str
 	fmt.Printf("  kecamatan       %6d\n", levels[3])
 	fmt.Printf("  desa/kelurahan  %6d\n", desa)
 	fmt.Printf("  total           %6d\n", len(regions))
-	fmt.Printf("\n  kode pos: %d of %d desa (%d source rows); %d desa have none\n",
-		attached, desa, len(postcodes), desa-attached)
+	if postcodes == nil {
+		fmt.Printf("\n  kode pos: %d of %d desa; %d desa have none\n", attached, desa, desa-attached)
+	} else {
+		fmt.Printf("\n  kode pos: %d of %d desa (%d source rows); %d desa have none\n",
+			attached, desa, len(postcodes), desa-attached)
+	}
 	fmt.Printf("\nwrote %s\n", out)
 }

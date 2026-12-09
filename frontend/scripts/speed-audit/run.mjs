@@ -36,6 +36,8 @@ import { chromium } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { heldMoves } from "./deps.mjs";
+
 const argv = process.argv.slice(2);
 const arg = (name) => {
   const i = argv.indexOf(`--${name}`);
@@ -280,7 +282,7 @@ async function twoFrames(page) {
 
 // The page's Connect traffic: each POST goes to the sink open when it STARTED.
 async function recorder(context, page) {
-  const st = { sink: null, map: new Map(), last: Date.now(), inflight: 0, onFinished: null };
+  const st = { sink: null, map: new Map(), last: Date.now(), inflight: 0, onFinished: null, seq: 0 };
 
   page.on("request", (req) => {
     const method = connectMethod(req.url());
@@ -289,7 +291,10 @@ async function recorder(context, page) {
     st.last = Date.now();
     st.inflight++;
 
-    const r = { method, body: req.postData() ?? "", wall: Date.now(), timing: null, wallEnd: null, status: 0 };
+    // seq / seqEnd: the order this process saw the request start and finish in (one counter for both) — what the
+    // dependency pass reads a held load by (deps.mjs): a held request's Playwright timing restarts when its route
+    // lets it go, and so counts the hold twice in its end.
+    const r = { method, body: req.postData() ?? "", wall: Date.now(), timing: null, wallEnd: null, status: 0, seq: ++st.seq };
     st.map.set(req, r);
     if (st.sink) st.sink.requests.push(r);
   });
@@ -302,6 +307,7 @@ async function recorder(context, page) {
     st.inflight--;
     st.last = Date.now();
     r.wallEnd = Date.now();
+    r.seqEnd = ++st.seq;
     r.timing = req.timing();
     if (failed) r.failed = true;
 
@@ -399,7 +405,11 @@ async function load(page, st, s, kind) {
     usable_ms: a.never || a.usable === null ? null : Math.round(a.usable * 10) / 10,
     never: Boolean(a.never || a.usable === null),
     ...(a.never ? { not_ready: a.reason } : {}),
-    requests: sink.requests.map((r) => timed(r, a.origin)),
+    requests: sink.requests.map((r) =>
+      // A held load (the dependency pass's own, never written out) also carries the order its requests started and
+      // finished in.
+      kind === "dep" ? { ...timed(r, a.origin), seq: r.seq, seq_end: r.seqEnd ?? Infinity } : timed(r, a.origin),
+    ),
     preflights: sink.preflights.map((p) => ({ url: p.url, start: Math.round((p.wall - a.origin) * 10) / 10 })),
   };
 }
@@ -415,12 +425,19 @@ async function load(page, st, s, kind) {
 // The pass runs `dep_passes` times (tools/san: auditDepPasses). `after` is the first pass's; `after_passes` has every
 // pass's, so Go can judge a chain only when it holds in every pass — a wait that is measured in one pass and not the
 // next (a call fired by a timer or an answer, whichever comes later) is not a chain the slice made.
+//
+// A held load that was SLOW as a whole (deps.mjs heldMoves: a request moved by D/2 though it started before the held
+// answer came) is no reading: it is re-run, up to `dep_retries` times, and the screen re-runs at most as many held
+// loads as it has requests over all its passes — a busy machine must not make the audit endless. A load still slow
+// after that keeps only its possible links. Both are printed ("slow load — re-run") and counted on the reference load
+// (`dep_reruns`, `dep_dropped`).
 async function dependencyPass(page, st, s, ref) {
   const passes = Math.max(1, s.dep_passes ?? 1);
   const afterOf = [];
+  const slow = { left: ref.requests.filter((r) => !isShellRead(s, r)).length, reruns: 0, dropped: 0 };
 
   for (let p = 0; p < passes; p++) {
-    afterOf.push(await onePass(page, st, s, ref));
+    afterOf.push(await onePass(page, st, s, ref, slow));
   }
 
   ref.requests.forEach((r, i) => {
@@ -429,12 +446,20 @@ async function dependencyPass(page, st, s, ref) {
   });
   ref.deps = true;
   ref.dep_passes = passes;
+  if (slow.reruns > 0) ref.dep_reruns = slow.reruns;
+  if (slow.dropped > 0) ref.dep_dropped = slow.dropped;
+}
+
+// A read of the app's shell (the sign-in check, the team switcher, the sidebar's badges) — never held, never a link.
+function isShellRead(s, r) {
+  return s.shell.some((x) => x.method === r.method && r.body.includes(x.body_has ?? ""));
 }
 
 // onePass is one dependency pass: for each request of the reference load, the indices of the requests it waits on.
-async function onePass(page, st, s, ref) {
+// `slow` is the screen's re-run budget and what it set aside (dependencyPass).
+async function onePass(page, st, s, ref, slow) {
   const D = s.dep_delay_ms;
-  const isShell = (r) => s.shell.some((x) => x.method === r.method && r.body.includes(x.body_has ?? ""));
+  const retries = s.dep_retries ?? 2;
   const occurrences = (reqs) => {
     const seen = {};
     return reqs.map((r) => {
@@ -448,34 +473,56 @@ async function onePass(page, st, s, ref) {
   const after = ref.requests.map(() => []);
 
   for (const [t, target] of ref.requests.entries()) {
-    if (isShell(target)) continue;
+    if (isShellRead(s, target)) continue;
 
     const nth = Number(refKeys[t].split("\u0000")[2]);
     const [service, method] = target.method.split("/");
     const glob = `**/*.${service}/${method}`;
-    let seen = 0;
 
-    const hold = async (route) => {
-      const req = route.request();
-      if (req.method() === "POST" && (req.postData() ?? "") === target.body) {
-        seen++;
-        if (seen === nth) await sleep(D);
-      }
-      await route.continue().catch(() => undefined);
+    // One load with THAT request's answer held back D ms, read against the reference load.
+    const held = async () => {
+      let seen = 0;
+      const hold = async (route) => {
+        const req = route.request();
+        if (req.method() === "POST" && (req.postData() ?? "") === target.body) {
+          seen++;
+          if (seen === nth) await sleep(D);
+        }
+        await route.continue().catch(() => undefined);
+      };
+
+      await page.route(glob, hold);
+      const l = await load(page, st, s, "dep");
+      await page.unroute(glob, hold);
+
+      return heldMoves(ref.requests, refKeys, t, l.requests, occurrences(l.requests), D);
     };
 
-    await page.route(glob, hold);
-    const l = await load(page, st, s, "dep");
-    await page.unroute(glob, hold);
+    let read = await held();
+    const early = () => {
+      const names = [...new Set(read.early.map((i) => ref.requests[i].method.split("/")[1]))];
+      return names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "");
+    };
 
-    const keys = occurrences(l.requests);
-    const startOf = new Map(keys.map((k, i) => [k, l.requests[i].start]));
+    for (let tries = 0; read.early.length > 0 && tries < retries && slow.left > 0; tries++) {
+      slow.left--;
+      slow.reruns++;
+      console.log(`    ${s.name}: slow load — re-run (holding ${method}: ${early()} moved, but started before its answer)`);
+      read = await held();
+    }
 
-    refKeys.forEach((k, i) => {
-      if (i === t) return;
-      const moved = startOf.get(k);
-      if (moved !== undefined && moved - ref.requests[i].start >= D / 2) after[i].push(t);
-    });
+    if (read.early.length > 0) {
+      // A shell read that moved early is evidence of a slow load too, but never a link Go reads: not counted.
+      const dropped = read.early.filter((i) => !isShellRead(s, ref.requests[i])).length;
+      slow.dropped += dropped;
+      if (dropped > 0) {
+        console.log(`    ${s.name}: slow load — dropped ${dropped} impossible link(s) on ${method} (${early()})`);
+      }
+    }
+
+    for (const i of read.moved) {
+      if (!read.early.includes(i)) after[i].push(t);
+    }
   }
 
   return after;

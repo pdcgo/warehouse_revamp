@@ -107,8 +107,12 @@ export const EveryDeclaredGapIsMarkedOnScreen: Story = {
 
     await waitFor(() => expect(canvas.getByTestId("summary-tiles")).toBeInTheDocument());
 
+    // The trail's mark waits for the tracking read: it stays only while the server reads no tracking (no Biteship key —
+    // every story's default), and the page learns that from the read (the-biteship-tracking-design-is-accepted).
     for (const part of ORDER_DETAIL_PENDING.parts) {
-      await expect(canvas.queryAllByTestId(`not-implemented-${part.id}`).length).toBeGreaterThan(0);
+      await waitFor(() => expect(canvas.queryAllByTestId(`not-implemented-${part.id}`).length).toBeGreaterThan(0), {
+        timeout: 4000,
+      });
     }
   },
 };

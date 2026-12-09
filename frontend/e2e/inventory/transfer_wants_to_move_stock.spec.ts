@@ -160,7 +160,7 @@ test("Transfer: the team opens it on the form, paying the trip from the operatio
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, "1");
 
-  await page.goto("/inventories/transfer/new");
+  await page.goto("/inbound/transfer/new");
   await expect(page.getByTestId("transfer-form")).toBeVisible();
 
   // Both pickers list warehouses, so an option's testid is on the page twice — pickTeam clicks the open list's.
@@ -180,8 +180,8 @@ test("Transfer: the team opens it on the form, paying the trip from the operatio
   await expect(page.getByTestId("transfer-form-submit")).toBeEnabled();
   await page.getByTestId("transfer-form-submit").click();
 
-  await expect(page).toHaveURL(/\/inventories\/transfer\/\d+$/);
-  state.transfer = /\/inventories\/transfer\/(\d+)$/.exec(page.url())![1]!;
+  await expect(page).toHaveURL(/\/inbound\/transfer\/\d+$/);
+  state.transfer = /\/inbound\/transfer\/(\d+)$/.exec(page.url())![1]!;
 
   const detail = await rpc<{ transfer: { shipmentCost: number; financeAccountId: string; items: { count: string }[] } }>(
     page,
@@ -197,7 +197,7 @@ test("Transfer: A processes and ships it", async ({ page }) => {
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.whA);
 
-  await page.goto(`/inventories/transfer/${state.transfer}`);
+  await page.goto(`/outbound/transfer/${state.transfer}`);
   await page.getByTestId(`transfer-action-process-${state.transfer}`).click();
   await page.getByTestId("confirm-action").click();
   await expect(page.getByTestId(`transfer-action-ship-${state.transfer}`)).toBeVisible();
@@ -222,7 +222,7 @@ test("Transfer: B counts it in with the courier's charge — the stock is at B",
   );
   const item = detail.transfer.items[0]!.id;
 
-  await page.goto(`/inventories/transfer/${state.transfer}/accept`);
+  await page.goto(`/inbound/transfer/${state.transfer}/accept`);
   await expect(page.getByTestId("accept-page")).toBeVisible();
 
   await page.getByTestId(`accept-line-${item}-arrived`).fill(String(SENT));
@@ -237,7 +237,7 @@ test("Transfer: B counts it in with the courier's charge — the stock is at B",
   await expect(page.getByTestId("accept-submit")).toBeEnabled();
   await page.getByTestId("accept-submit").click();
   await page.getByTestId("confirm-action").click();
-  await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${state.transfer}$`));
+  await expect(page).toHaveURL(new RegExp(`/inbound/transfer/${state.transfer}$`));
 
   expect(await onRack(page, state.whB, state.rackB)).toBe(String(SENT));
   expect(await onRack(page, state.whA, state.rackA)).toBe(String(STOCKED - SENT));
@@ -326,7 +326,7 @@ test("Transfer: every side opens the label photo, a fourth team is refused", asy
 
   const opensFor = async (teamId: string) => {
     await useTeam(page, teamId);
-    await page.goto(`/inventories/transfer/${transfer}`);
+    await page.goto(`/inbound/transfer/${transfer}`);
     const button = page.getByTestId("transfer-detail-label-photo-open");
     await expect(button).toBeVisible();
 
@@ -392,13 +392,13 @@ test("Transfer: on a phone the lists read as blocks, and A processes one from it
 
   // The desktop row says who opened it, small under the owning team (the-inbound-row-says-who-and-when).
   await useTeam(page, state.whA);
-  await page.goto("/inventories/transfer");
+  await page.goto("/outbound/transfer");
   await expect(page.getByTestId("transfers-table")).toBeVisible();
   await expect(page.getByTestId(`transfer-owner-${transfer}`).getByTestId(`transfer-created-by-${transfer}`)).toHaveText(/^by \S/);
 
   // A phone — signed in on the desktop shell first (login waits for its current-user), then narrowed.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/inventories/transfer");
+  await page.goto("/outbound/transfer");
   await expect(page.getByTestId("transfers-table")).toHaveAttribute("data-layout", "phone");
   await expect(page.locator("table")).toHaveCount(0);
   const block = page.getByTestId(`transfer-row-${transfer}`);
@@ -410,7 +410,7 @@ test("Transfer: on a phone the lists read as blocks, and A processes one from it
   await block.getByTestId(`transfer-action-process-${transfer}`).click();
   await page.getByTestId("confirm-action").click();
   await expect(block.getByTestId(`transfer-action-ship-${transfer}`)).toBeVisible();
-  await expect(page).toHaveURL(/\/inventories\/transfer$/);
+  await expect(page).toHaveURL(/\/outbound\/transfer$/);
   const detail = await rpc<{ transfer: { status: string } }>(page, "inventory.v1.WarehouseTransferService/WarehouseTransferDetail", {
     teamId: state.whA,
     transferId: transfer,
@@ -419,11 +419,11 @@ test("Transfer: on a phone the lists read as blocks, and A processes one from it
 
   // The block opens the transfer.
   await block.getByTestId(`transfer-other-${transfer}`).click();
-  await expect(page).toHaveURL(new RegExp(`/inventories/transfer/${transfer}$`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/transfer/${transfer}$`));
 
   // The team's own list reads as blocks too.
   await useTeam(page, "1");
-  await page.goto("/inventories/transfer");
+  await page.goto("/inbound/transfer");
   await expect(page.getByTestId("transfers-table")).toHaveAttribute("data-layout", "phone");
   await expect(page.getByTestId(`transfer-row-${transfer}`)).toBeVisible();
   await expect(page.getByTestId(`transfer-route-${transfer}`)).toContainText(`E2E Transfer A ${SUFFIX}`);

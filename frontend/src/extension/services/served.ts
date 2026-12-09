@@ -2,6 +2,8 @@ import type { DescService } from "@bufbuild/protobuf";
 
 import { ShopeeOrderService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
 import { ShopeeSettlementService } from "../../gen/san_warehouse_extension/shopee/v1/shopee_settlement_pb";
+import { TiktokOrderService } from "../../gen/san_warehouse_extension/tiktok/v1/tiktok_order_pb";
+import { TiktokSettlementService } from "../../gen/san_warehouse_extension/tiktok/v1/tiktok_settlement_pb";
 
 // THE SERVICES THE EXTENSION'S SERVICE WORKER SERVES — the ONE list. Two readers:
 //   services/routes.ts   `servedRoutes()`: the worker serves exactly these (entries/background/main.ts, and the dev
@@ -16,4 +18,13 @@ import { ShopeeSettlementService } from "../../gen/san_warehouse_extension/shope
 //
 // ⚠ DESCRIPTORS ONLY: the dev copy's MAIN-world content script bundles this file into the page, so it must never reach
 // the routes, Chrome, or the app's code.
-export const SERVED_SERVICES: readonly DescService[] = [ShopeeOrderService, ShopeeSettlementService];
+//
+// TikTok Shop's two services sit beside Shopee's (the-panel-also-reads-tiktok-shop) — served, so their page globals are
+// `window.tiktokOrderServiceClient` and `window.tiktokSettlementServiceClient` — and answer `unimplemented` until their
+// readers are built (services/tiktokOrder.ts, the skeleton).
+export const SERVED_SERVICES: readonly DescService[] = [
+  ShopeeOrderService,
+  ShopeeSettlementService,
+  TiktokOrderService,
+  TiktokSettlementService,
+];

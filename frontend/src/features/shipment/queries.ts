@@ -115,19 +115,20 @@ export function useCreateShipmentChannel() {
   const invalidate = useInvalidateShipmentChannels();
 
   return useMutation({
-    mutationFn: (vars: { code: string; name: string; desc: string; trackingUrl: string }) =>
+    mutationFn: (vars: { code: string; name: string; desc: string; trackingUrl: string; biteshipCourierCode: string }) =>
       shipmentChannelClient.shipmentChannelCreate(vars),
     onSuccess: () => invalidate(),
   });
 }
 
-// Name, desc and the tracking link — there is no code to send (a-code-never-changes). Each is written as sent, so an
-// empty link clears it. The invalidation drops the courier catalogue too, so every order's ↗ follows the new link.
+// Name, desc, the tracking link and the Biteship code — there is no code to send (a-code-never-changes). Each is written
+// as sent, so an empty link or an empty Biteship code clears it (the form always sends the code it shows). The
+// invalidation drops the courier catalogue too, so every order's ↗ follows the new link.
 export function useUpdateShipmentChannel() {
   const invalidate = useInvalidateShipmentChannels();
 
   return useMutation({
-    mutationFn: (vars: { channelId: bigint; name: string; desc: string; trackingUrl: string }) =>
+    mutationFn: (vars: { channelId: bigint; name: string; desc: string; trackingUrl: string; biteshipCourierCode: string }) =>
       shipmentChannelClient.shipmentChannelUpdate(vars),
     onSuccess: () => invalidate(),
   });

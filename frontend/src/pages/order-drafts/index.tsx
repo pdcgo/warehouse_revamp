@@ -30,7 +30,7 @@ import {
   useOldestOrderDraft,
   useOrderDrafts,
 } from "../../features/orderDrafts/queries";
-import { CreatedCell, DateCell, OrderRefCell, OwnerCell } from "../../features/orders/OrderRowCells";
+import { CreatedCell, DateCell, OrderRefCell, OwnerCell, ReceiptCell } from "../../features/orders/OrderRowCells";
 import { useShopOptions } from "../../features/shops/queries";
 import { useActors } from "../../features/users/queries";
 import { DraftSummary } from "./components/DraftSummary";
@@ -48,8 +48,9 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 // A LIST OF ITS OWN (owner: *"draft perlu dipisahkan dari list pesanan, dia jadi list sendiri"*,
 // `the-drafts-are-a-list-of-their-own`) — its own title, reached from the menu (Pesanan ▸ Daftar · Draf), no longer a
 // tab of the order list. The ROW keeps the order list's grammar (`the-draft-list-is-the-drafts-tab` decided it): the
-// reference with a second line under it, the shop, when it was written and by whom, a kebab. Only the columns a draft
-// can honestly fill — no status, resi, marketplace date, cost or marketplace total — so nothing on the row is invented.
+// reference with a second line under it, the resi, the shop, when it was written and by whom, a kebab. Only the columns a
+// draft can honestly fill — no status, marketplace date, cost or marketplace total — so nothing on the row is invented.
+// The resi joined them once the draft stored it (`order_drafts.receipt_code`, backlog #300 → #304).
 //
 // A row opens the draft IN THE ORDER FORM (`the-draft-opens-in-the-order-form`). The one thing the order table does
 // not have: selection and bulk delete. Nothing expires, and an app pushing continuously fills this list far faster than
@@ -251,6 +252,8 @@ export function OrderDraftsPage() {
                     )}
                   </Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orderDrafts.reference")}</Table.ColumnHeader>
+                  {/* Where the order list has it — right after the reference (the-draft-list-is-the-drafts-tab). */}
+                  <Table.ColumnHeader>{t("orders.receiptColumn")}</Table.ColumnHeader>
                   <Table.ColumnHeader>{t("orders.shop")}</Table.ColumnHeader>
                   {/* "Dibuat", not the order list's "Dipesan" — nobody has ordered anything yet. */}
                   <Table.ColumnHeader>{t("orderDrafts.created")}</Table.ColumnHeader>
@@ -331,6 +334,13 @@ export function OrderDraftsPage() {
                             )
                           }
                         />
+                      </Table.Cell>
+
+                      {/* THE DRAFT'S RESI (`receipt_code`, backlog #300 → #304) — the order list's own cell: copyable, the
+                          courier's ↗ beside it when its courier has a tracking page, "—" when the draft has none. Both the
+                          copy and the ↗ stop the row's click, so neither opens the draft. */}
+                      <Table.Cell data-testid={`draft-receipt-${d.id}`}>
+                        <ReceiptCell code={d.receiptCode} channelId={d.shipmentChannelId} />
                       </Table.Cell>
 
                       <Table.Cell>

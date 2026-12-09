@@ -23,7 +23,7 @@ test("Edit Resi: the seller replaces the tracking number while the parcel is in 
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   const replaced = `${tracking}B`;
 
-  await page.goto("/orders");
+  await page.goto("/outbound/orders");
   await page.getByTestId("orders-search").fill(tracking);
   const row = page.getByTestId(/^order-row-/).first();
   await expect(row).toContainText(tracking);
@@ -39,7 +39,7 @@ test("Edit Resi: the seller replaces the tracking number while the parcel is in 
   await dialog.getByTestId("edit-receipt-save").click();
   await expect(dialog).toBeHidden();
 
-  await page.goto(`/orders/${orderId}`);
+  await page.goto(`/outbound/orders/${orderId}`);
   await expect(page.getByTestId("order-reference-receipt")).toContainText(replaced);
   await expect(page.getByTestId("order-detail-receipt")).toContainText("resi-jne.pdf");
   await expect(page.getByTestId("section-notes")).toContainText(`Resi: ${tracking} → ${replaced}`);

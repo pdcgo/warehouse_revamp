@@ -327,7 +327,7 @@ test.describe(`selling:owner wants to sell a new product (${C1})`, () => {
 
     await test.step("then: can be chosen for a restock or a bundle", async () => {
       // The restock form's product picker.
-      await page.goto("/inventories/restock/new");
+      await page.goto("/inbound/restock/new");
       await page.getByTestId("restock-pick-products").click();
       await tickRow(await pickerRow(page, full));
       await page.getByTestId("product-picker-confirm").click();
@@ -343,7 +343,7 @@ test.describe(`selling:owner wants to sell a new product (${C1})`, () => {
     });
 
     await test.step("then: can be chosen for an order, shown with stock 0", async () => {
-      await page.goto("/orders/new");
+      await page.goto("/outbound/orders/new");
       await expect(page.getByTestId("order-create-page")).toBeVisible();
       await pickTeam(page, page.getByTestId("order-warehouse"), WH_CODE);
       await page.getByTestId("order-create-add-line").click();

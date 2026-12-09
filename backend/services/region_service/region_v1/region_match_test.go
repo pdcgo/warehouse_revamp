@@ -282,3 +282,165 @@ func TestRegionMatch_NoMatch(t *testing.T) {
 		}
 	}
 }
+
+// seedKodePosTree is seedMatchTree with Cibinong's desa filled out the way the seed has them — one kode pos naming ONE
+// desa (Pakansari 16915, Karadenan 16913) and one naming SEVERAL (16914, Pondok Rajeg and Tengah):
+//
+//	Kabupaten Bogor › Cibinong (32.01.01) — Pakansari 16915, Pondok Rajeg 16914, Tengah 16914, Karadenan 16913
+//	Kabupaten Bogor › Bogor Barat (32.01.02) — Menteng 16111
+//	Kota Bogor › Bogor Tengah (32.71.02) — Paledang 16122   ← a code no Cibinong desa carries, ONE desa elsewhere
+func seedKodePosTree(t *testing.T, db *gorm.DB) {
+	t.Helper()
+
+	seedMatchTree(t, db)
+	insertRegion(t, db, "32.01.01.1002", "32.01.01", 4, "Pondok Rajeg", "16914")
+	insertRegion(t, db, "32.01.01.1003", "32.01.01", 4, "Tengah", "16914")
+	insertRegion(t, db, "32.01.01.1004", "32.01.01", 4, "Karadenan", "16913")
+}
+
+func matchWithKodePos(
+	t *testing.T,
+	svc *region_v1.Service,
+	provinsi, kabupaten, kecamatan, desa, kodePos string,
+) *regionv1.RegionMatchResponse {
+	t.Helper()
+
+	resp, err := svc.RegionMatch(context.Background(), connect.NewRequest(&regionv1.RegionMatchRequest{
+		ProvinsiName:  provinsi,
+		KabupatenName: kabupaten,
+		KecamatanName: kecamatan,
+		DesaName:      desa,
+		KodePos:       kodePos,
+	}))
+	if err != nil {
+		t.Fatalf("RegionMatch: %v", err)
+	}
+
+	return resp.Msg
+}
+
+// wantCibinongOnly fails unless the answer is the three-level one: Cibinong with no desa and no kode pos.
+func wantCibinongOnly(t *testing.T, label string, got *regionv1.RegionMatchResponse) {
+	t.Helper()
+
+	m := got.GetMatch()
+	if got.GetMatches() != 1 || m.GetKecamatanCode() != "32.01.01" || m.GetKabupatenCode() != "32.01" ||
+		m.GetDesaCode() != "" || m.GetDesaName() != "" || m.GetKodePos() != "" {
+		t.Fatalf("%s: want Cibinong with no desa, got %d %+v", label, got.GetMatches(), m)
+	}
+}
+
+// THE KODE POS PICKS THE DESA WHEN IT NAMES EXACTLY ONE IN THE MATCHED KECAMATAN (the-cs-edits-the-whole-address-before-
+// create): a draft with no desa whose three names match ONE kecamatan, and whose kode pos ONE desa of that kecamatan
+// carries, is answered with that desa — its full ancestry, codes, the region list's spelling and its kode pos, as four
+// names would give. Trimmed first; in one extra query.
+func TestRegionMatch_ABlankDesasKodePosPicksTheOneDesaOfItsKecamatan(t *testing.T) {
+	db, probe := san_perf.Wrap(san_testdb.DB(t))
+	seedKodePosTree(t, db)
+	svc := region_v1.NewService(db)
+
+	probe.Reset()
+
+	got := matchWithKodePos(t, svc, "JAWA BARAT", "KAB. BOGOR", "CIBINONG", "", "16915")
+	if got.GetMatches() != 1 || got.GetMatch() == nil {
+		t.Fatalf("want one match, got %d (%+v)", got.GetMatches(), got.GetMatch())
+	}
+
+	m := got.GetMatch()
+	if m.GetProvinsiCode() != "32" || m.GetKabupatenCode() != "32.01" || m.GetKecamatanCode() != "32.01.01" ||
+		m.GetDesaCode() != "32.01.01.1001" {
+		t.Fatalf("codes wrong: %+v", m)
+	}
+
+	if m.GetProvinsiName() != "Jawa Barat" || m.GetKabupatenName() != "Kabupaten Bogor" ||
+		m.GetKecamatanName() != "Cibinong" || m.GetDesaName() != "Pakansari" || m.GetKodePos() != "16915" {
+		t.Fatalf("the region list's own names and kode pos expected: %+v", m)
+	}
+
+	if probe.Count() != 3 {
+		t.Fatalf("the kode pos costs ONE extra query, got %d in all", probe.Count())
+	}
+
+	// Trimmed: a kode pos with spaces round it is the same code.
+	got = matchWithKodePos(t, svc, "Jawa Barat", "Kabupaten Bogor", "Cibinong", "", " 16913 ")
+	if got.GetMatch().GetDesaCode() != "32.01.01.1004" || got.GetMatch().GetDesaName() != "Karadenan" {
+		t.Fatalf("a trimmed 16913: want Karadenan, got %d %+v", got.GetMatches(), got.GetMatch())
+	}
+}
+
+// Several desa of the kecamatan carrying the kode pos, or none, leave the three-level answer as #303 built it — and so
+// does a kode pos that is not five digits (partial, with letters, with a suffix, blank), which costs no extra query. A
+// kode pos ONE desa of ANOTHER kecamatan carries never moves the answer there.
+func TestRegionMatch_ABlankDesasKodePosNamingSeveralNoneOrAnotherKecamatanKeepsThreeLevels(t *testing.T) {
+	db, probe := san_perf.Wrap(san_testdb.DB(t))
+	seedKodePosTree(t, db)
+	svc := region_v1.NewService(db)
+
+	for label, kodePos := range map[string]string{
+		"two desa carry 16914":               "16914",
+		"no desa carries 16999":              "16999",
+		"16122 is Paledang's, in Kota Bogor": "16122",
+		"16111 is Menteng's, in Bogor Barat": "16111",
+	} {
+		wantCibinongOnly(t, label, matchWithKodePos(t, svc, "Jawa Barat", "Kab. Bogor", "Cibinong", "", kodePos))
+	}
+
+	for label, kodePos := range map[string]string{
+		"partial":  "1691",
+		"letters":  "1691a",
+		"a suffix": "16915-1",
+		"blank":    "",
+	} {
+		probe.Reset()
+
+		wantCibinongOnly(t, label, matchWithKodePos(t, svc, "Jawa Barat", "Kab. Bogor", "Cibinong", "", kodePos))
+
+		if probe.Count() != 2 {
+			t.Fatalf("%s: a kode pos that is not five digits reads nothing more — want two queries, got %d", label,
+				probe.Count())
+		}
+	}
+}
+
+// A NAMED DESA IGNORES THE KODE POS: four names that match one desa answer it whatever the kode pos names (here another
+// desa of the same kecamatan), in the four-name match's two queries — the kode pos is never read. A named desa matching
+// nothing stays no match, even when the kode pos names one desa of the kecamatan.
+func TestRegionMatch_ANamedDesaIgnoresTheKodePos(t *testing.T) {
+	db, probe := san_perf.Wrap(san_testdb.DB(t))
+	seedKodePosTree(t, db)
+	svc := region_v1.NewService(db)
+
+	probe.Reset()
+
+	got := matchWithKodePos(t, svc, "Jawa Barat", "Kab. Bogor", "Cibinong", "Pakansari", "16913")
+	if got.GetMatches() != 1 || got.GetMatch().GetDesaCode() != "32.01.01.1001" || got.GetMatch().GetKodePos() != "16915" {
+		t.Fatalf("a named desa: want Pakansari 16915, got %d %+v", got.GetMatches(), got.GetMatch())
+	}
+
+	if probe.Count() != 2 {
+		t.Fatalf("a named desa reads no kode pos: want two queries, got %d", probe.Count())
+	}
+
+	got = matchWithKodePos(t, svc, "Jawa Barat", "Kab. Bogor", "Cibinong", "Pakansar", "16913")
+	if got.GetMatches() != 0 || got.GetMatch() != nil {
+		t.Fatalf("a desa matching nothing: want no match, got %d %+v", got.GetMatches(), got.GetMatch())
+	}
+}
+
+// The kode pos never stands in for the names: several kecamatan matched (a prefix-less Bogor's two Bogor Barat) or none
+// stay no match even with a kode pos ONE desa of one of them carries.
+func TestRegionMatch_AKodePosNeverSettlesTheKecamatan(t *testing.T) {
+	db := san_testdb.DB(t)
+	seedKodePosTree(t, db)
+	svc := region_v1.NewService(db)
+
+	got := matchWithKodePos(t, svc, "Jawa Barat", "Bogor", "Bogor Barat", "", "16111")
+	if got.GetMatches() != 2 || got.GetMatch() != nil {
+		t.Fatalf("two Bogor Barat: want 2 and no match, got %d %+v", got.GetMatches(), got.GetMatch())
+	}
+
+	got = matchWithKodePos(t, svc, "Jawa Barat", "Kabupaten Bogor", "Cibinon", "", "16915")
+	if got.GetMatches() != 0 || got.GetMatch() != nil {
+		t.Fatalf("a misspelt kecamatan: want no match, got %d %+v", got.GetMatches(), got.GetMatch())
+	}
+}

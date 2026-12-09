@@ -375,7 +375,7 @@ test.describe("selling:owner wants to cancel an order", () => {
 
   // WHEN — cancel order on the order's own page, as whoever is signed in: Cancel Order, then its confirm.
   async function cancel(page: Page, orderId: string) {
-    await page.goto(`/orders/${orderId}`);
+    await page.goto(`/outbound/orders/${orderId}`);
     await expect(page.getByTestId("order-detail-page")).toBeVisible();
     await page.getByTestId("order-action-cancel").click();
     await page.getByTestId("confirm-action").click();
@@ -399,7 +399,7 @@ test.describe("selling:owner wants to cancel an order", () => {
 
   // The order's Settlement: the sale's figure on its summary.
   async function soldOf(page: Page, orderId: string) {
-    await page.goto(`/orders/${orderId}`);
+    await page.goto(`/outbound/orders/${orderId}`);
     // 10 s, not 3: under a long run's load the order page can still be "Loading" past 3 s on every try of the caller's
     // 30 s toPass (red once in the #148 affected run, 2026-11-27 — passed alone).
     await expect(page.getByTestId("order-ledger-panel")).toBeVisible({ timeout: 10_000 });
@@ -408,7 +408,7 @@ test.describe("selling:owner wants to cancel an order", () => {
 
   // The supplier's Statistics by product: this product's Sales cell.
   async function supplierSales(page: Page, code: string) {
-    await page.goto(`/inventories/suppliers/${ground.supplier}`);
+    await page.goto(`/suppliers/${ground.supplier}`);
     await page.getByTestId("supplier-tab-statistics").click();
     await page.getByTestId("statistics-view-product").click();
     const row = page
@@ -437,7 +437,7 @@ test.describe("selling:owner wants to cancel an order", () => {
 
   // The order's page reads it cancelled: the stepper, the header, and no Cancel Order left.
   async function expectCancelled(page: Page, orderId: string) {
-    await page.goto(`/orders/${orderId}`);
+    await page.goto(`/outbound/orders/${orderId}`);
     await expect(page.getByTestId("order-detail-page")).toBeVisible();
     await expect.soft(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "cancel");
     await expect.soft(page.getByTestId("order-detail-header")).toContainText("Cancelled");
@@ -580,7 +580,7 @@ test.describe("selling:owner wants to cancel an order", () => {
     // The GIVEN, read where a then says it moves — as the owner, then the warehouse on a page of its own, and the
     // seller's ledger.
     await signIn(page, username(OWNER.key), ground.team);
-    await page.goto(`/orders/${orderId}`);
+    await page.goto(`/outbound/orders/${orderId}`);
     await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "pending");
     await expect(async () => {
       await expect(await readyAt(page, WH_CODE, code)).toHaveText(String(STOCK - QTY), { timeout: 2_000 });
@@ -633,7 +633,7 @@ test.describe("selling:owner wants to cancel an order", () => {
     await test.step("then: sale cancelled in order settlement", async () => {
       await expect
         .soft(async () => {
-          await page.goto(`/orders/${orderId}`);
+          await page.goto(`/outbound/orders/${orderId}`);
           const panel = page.getByTestId("order-ledger-panel");
           await expect(panel).toBeVisible({ timeout: 3_000 });
           const types = panel.locator('[data-testid^="ledger-type-"]');
@@ -677,7 +677,7 @@ test.describe("selling:owner wants to cancel an order", () => {
     });
 
     await test.step("then: warehouse sees order cancelled", async () => {
-      await wh.goto(`/warehouse-orders?q=${ref(c)}`);
+      await wh.goto(`/outbound/warehouse-orders?q=${ref(c)}`);
       await wh.getByTestId("pick-tab-all").click();
       await expect(wh.getByTestId("pick-tab-all")).toHaveAttribute("aria-selected", "true");
       const row = wh.getByTestId(`pick-queue-row-${orderId}`);
@@ -712,7 +712,7 @@ test.describe("selling:owner wants to cancel an order", () => {
     await signIn(creditor, paid.user, paid.creditor);
 
     // WHEN — through the seller's own order page, as the owner.
-    await page.goto(`/orders/${orderId}`);
+    await page.goto(`/outbound/orders/${orderId}`);
     await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "pending");
     await cancel(page, orderId);
     await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "cancel", { timeout: 15_000 });
@@ -760,7 +760,7 @@ test.describe("selling:owner wants to cancel an order", () => {
     await signIn(crossPage, paid.user, paid.creditor);
 
     // WHEN — through the seller's own order page, as the owner.
-    await page.goto(`/orders/${orderId}`);
+    await page.goto(`/outbound/orders/${orderId}`);
     await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "pending");
     await cancel(page, orderId);
     await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "cancel", { timeout: 15_000 });

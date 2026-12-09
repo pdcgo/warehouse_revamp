@@ -172,7 +172,7 @@ test.describe("selling:all wants to follow up restock problems", () => {
       const rows = page.locator('[data-testid^="restock-row-"]');
 
       await signIn(page, username(r.key));
-      await page.goto("/inventories/restock");
+      await page.goto("/inbound/restock");
       await expect(page.getByTestId("restock-selling-page")).toBeVisible();
 
       // GIVEN — unfiltered, the team's five restocks, the two with no problem among them.

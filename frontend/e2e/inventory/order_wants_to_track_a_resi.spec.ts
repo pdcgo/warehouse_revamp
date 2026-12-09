@@ -25,6 +25,26 @@ import type { Ground, Role } from "../shared/settlement_import_helpers";
 // Not pinned here (the hand-off's *Not in this slice*, no decision covers them): links on the pick page, the warehouse's
 // queue, the print page, and restock / transfer / custom-shipment / return resis.
 //
+// ── #229 — the courier's own trail, read through Biteship (the bottom of this file) ────────────────────────────────────
+// - an-orders-tracking-is-read-through-biteship — the order pages ask ShipmentTrackingGet (the order's courier + its
+//   resi) on every open, only when the order has both; the courier's Biteship code is on its channel (`''` = Biteship
+//   cannot track it — its orders keep the link only); root keeps it (only-root-manages-channels); no key on the server →
+//   *not configured*, no lookup, and nothing else changes.
+// - the-biteship-tracking-design-is-accepted — the chip `<status> · <time>` after the ↗ (the seller's Info reference,
+//   the warehouse's RESI), never repeated in Pengiriman; the trail newest first, then *Read HH.MM from Biteship* (or ⚠
+//   *showing the data from HH.MM* for a kept copy after a failed lookup); not trackable / not found / failed with nothing
+//   kept: ONE line in the trail's place, no chip (not trackable offers the courier's ↗ when it has a link); *not
+//   configured*: exactly today's screen, its ⚠ mark and the page's strip included — the marks go otherwise; the
+//   warehouse's page: a new field *Tracking trail* under RESI; Channel Pengiriman: a *Tracking code* column after
+//   *Tracking link* (`—` when empty) and an optional *Tracking code (Biteship)* field, lower-cased as typed, `[a-z0-9_]`.
+//   Build defaults (⚠ my spec, accepted with it): no resi → *No resi yet …* and no read.
+// The e2e API has NO Biteship key (#229's note): a coded courier (JNE, code `jne`) reads *not configured*, a courier of
+// this spec's own (no code) *not trackable* — both from the real server. Biteship is not on the e2e network, so the
+// TRACKED / NOT_FOUND / LOOKUP_FAILED answers are served AT THE BROWSER (page.route) in ShipmentTrackingGetResponse's
+// wire shape — the screens' reading of each answer; the server's own states are #228's Go tests against a fake Biteship.
+// No acceptance row names the trail (inventory/order.md's *parcel tracking shown on order* is read through the ↗ in
+// order_selling_wants_to_mark_shipped), so these steps are `regression:`.
+//
 // GROUND (beforeAll, as root, through the API): a selling team with a user per selling role, a warehouse it returns to
 // with a warehouse:staff user, stock (sellingGround), one Shopee shop (root and the CS on it), and three couriers of the
 // run's own: LINKED (a link with `{resi}`), PLAIN (no link) and GONE (a link, deleted after its order was placed).
@@ -42,6 +62,10 @@ const ref = (slot: string) => `TL${SUFFIX}${slot.toUpperCase()}`;
 const linkedResi = (key: string) => `TL ${SUFFIX}/${key.toUpperCase()}#1`;
 const PLAIN_RESI = `TLP${SUFFIX}`;
 const GONE_RESI = `TLG${SUFFIX}`;
+// #229: an order on JNE — channel 1, whose Biteship code shipment 00004 seeded as `jne`.
+const JNE_CHANNEL = "1";
+const CODED_RESI = `TLJ${SUFFIX}`;
+const TRACKING = "shipment.v1.ShipmentTrackingService/ShipmentTrackingGet";
 
 let g: Ground;
 const ground = {
@@ -105,14 +129,14 @@ async function stubCourierSites(page: Page) {
 
 // The seller's order page, drawn — its references and its Pengiriman.
 async function openSellerOrder(page: Page, orderId: string) {
-  await page.goto(`/orders/${orderId}`);
+  await page.goto(`/outbound/orders/${orderId}`);
   await expect(page.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("order-reference-receipt")).toBeVisible();
 }
 
 // The warehouse's order page, drawn — its Info tab is the default.
 async function openWarehouseOrder(wh: Page, orderId: string) {
-  await wh.goto(`/orders/${orderId}`);
+  await wh.goto(`/outbound/orders/${orderId}`);
   await expect(wh.getByTestId("order-detail-page")).toBeVisible({ timeout: 15_000 });
   await expect(wh.getByTestId("order-detail-tab-info")).toHaveAttribute("aria-selected", "true");
 }
@@ -165,6 +189,7 @@ test.beforeAll(async ({ browser }) => {
   await place("plain", ground.plain, PLAIN_RESI);
   await place("nores", ground.linked, "");
   await place("gone", ground.gone, GONE_RESI);
+  await place("coded", JNE_CHANNEL, CODED_RESI);
   // GONE is deleted AFTER its order was placed — a deleted courier still names (and links) its old orders.
   await api(page, `${CHANNELS}/ShipmentChannelDelete`, { channelId: ground.gone });
 
@@ -307,10 +332,10 @@ test.describe("The seller's order and list link the resi to the courier's page",
       await tab.waitForLoadState();
       expect.soft(tab.url()).toBe(href);
       await tab.close();
-      expect.soft(new URL(page.url()).pathname).toBe(`/orders/${orderId}`);
+      expect.soft(new URL(page.url()).pathname).toBe(`/outbound/orders/${orderId}`);
 
       // The list: the ↗ alone on the resi's line — its click opens the courier's page, never the order.
-      await page.goto(`/orders?q=${ref(r.key)}`);
+      await page.goto(`/outbound/orders?q=${ref(r.key)}`);
       const row = page.getByTestId(`order-row-${orderId}`);
       await expect(row).toBeVisible({ timeout: 15_000 });
       await expect.soft(row.getByTestId("order-receipt")).toContainText(resi);
@@ -322,7 +347,7 @@ test.describe("The seller's order and list link the resi to the courier's page",
       expect.soft(listTab.url()).toBe(href);
       await listTab.close();
       await page.waitForTimeout(500);
-      expect.soft(new URL(page.url()).pathname, "the ↗ did not open the order").toBe("/orders");
+      expect.soft(new URL(page.url()).pathname, "the ↗ did not open the order").toBe("/outbound/orders");
     });
   }
 });
@@ -359,7 +384,7 @@ test("A courier with no link — no ↗ anywhere, the resi still shown", async (
   await expect(page.getByTestId("section-shipping").getByTestId("shipment-outbound")).toContainText(PLAIN_RESI);
   await expect(page.getByTestId("shipment-outbound-track")).toHaveCount(0);
 
-  await page.goto(`/orders?q=${ref("plain")}`);
+  await page.goto(`/outbound/orders?q=${ref("plain")}`);
   const row = page.getByTestId(`order-row-${orderId}`);
   await expect(row).toBeVisible({ timeout: 15_000 });
   await settled(page);
@@ -408,4 +433,296 @@ test("A deleted courier's link still opens for its old orders", async ({ page })
   await openSellerOrder(page, orderId);
   await expect(page.getByTestId("order-reference-receipt")).toContainText(GONE_RESI);
   await expect(page.getByTestId("order-reference-track")).toHaveAttribute("href", hrefOf(GONE_LINK, GONE_RESI));
+});
+
+// ── #229: the courier's own trail, read through Biteship ─────────────────────────────────────────────────────────────────
+
+/** Every ShipmentTrackingGet the page sends from now on — each request's JSON body. */
+function trackingAsks(page: Page) {
+  const bodies: Record<string, unknown>[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith(`/warehouse.${TRACKING}`)) bodies.push((r.postDataJSON() ?? {}) as Record<string, unknown>);
+  });
+
+  return bodies;
+}
+
+/** Biteship is not on the e2e network: ShipmentTrackingGet answered AT THE BROWSER with `answer` (the wire's JSON). */
+async function answerTracking(page: Page, answer: Record<string, unknown>) {
+  await page.unroute(`**/warehouse.${TRACKING}`);
+  await page.route(`**/warehouse.${TRACKING}`, async (route) => {
+    const req = route.request();
+    if (req.method() !== "POST") return route.continue();
+    await route.fulfill({
+      status: 200,
+      headers: { "access-control-allow-origin": req.headers()["origin"] ?? "*", vary: "Origin" },
+      contentType: "application/json",
+      body: JSON.stringify(answer),
+    });
+  });
+}
+
+const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+const HOUR = 3_600_000;
+/** A parcel in transit — newest first, as Biteship's answer is kept. */
+const HISTORY = [
+  { time: iso(2 * HOUR), status: "in_transit", note: `DEPARTED FROM SORTING CENTER JAKARTA ${SUFFIX}` },
+  { time: iso(5 * HOUR), status: "picked", note: "SHIPMENT PICKED UP" },
+  { time: iso(6 * HOUR), status: "allocated", note: "" },
+];
+const TRACKED = { state: "SHIPMENT_TRACKING_STATE_TRACKED", status: "in_transit", history: HISTORY, readAt: iso(10 * 60_000) };
+
+test("Root keeps a courier's Biteship code on Channel Pengiriman — optional, lower-cased as typed, [a-z0-9_] only, emptied clears it (#229)", async ({
+  page,
+}) => {
+  const code = `tlb_${SUFFIX}`;
+  await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
+  const table = page.getByTestId("shipment-channels-table");
+  const field = page.getByTestId("shipment-channel-biteship-code");
+  const error = page.getByTestId("shipment-channel-biteship-code-error");
+  const save = page.getByTestId("shipment-channel-save");
+  const cell = page.getByTestId(`shipment-channel-biteship-${code}`);
+  /** This courier as the server keeps it — its JSON. */
+  const kept = async () => {
+    const list = await call(page, `${CHANNELS}/ShipmentChannelList`, { filter: { q: code }, page: { page: 1, limit: 20 } });
+    expect(list.status).toBe(200);
+    expect(list.body.ids ?? [], code).toHaveLength(1);
+    const byIds = await call(page, `${CHANNELS}/ShipmentChannelByIds`, { filter: { ids: list.body.ids } });
+    expect(byIds.status).toBe(200);
+
+    return JSON.stringify(byIds.body);
+  };
+
+  await test.step("regression: a Tracking code column right after Tracking link — JNE's `jne`, SPX's —", async () => {
+    await page.goto("/shipping?q=jne");
+    await expect(table).toBeVisible({ timeout: 15_000 });
+    const headers = (await table.locator("thead th").allTextContents()).map((h) => h.trim());
+    expect(headers[headers.indexOf("Tracking link") + 1], `the headers ${headers.join(" | ")}`).toBe("Tracking code");
+    await expect(page.getByTestId("shipment-channel-biteship-jne")).toHaveText("jne");
+    await page.goto("/shipping?q=spx");
+    await expect(page.getByTestId("shipment-channel-biteship-spx")).toHaveText("—", { timeout: 15_000 });
+  });
+
+  await test.step("regression: the optional field — empty saves; typed upper-case it is lower-cased; a '-' is refused with Save off", async () => {
+    await page.goto("/shipping");
+    await expect(table).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId("open-create-shipment-channel").click();
+    await page.getByTestId("shipment-channel-code").fill(code);
+    await page.getByTestId("shipment-channel-name").fill(`E2E Kurir Biteship ${SUFFIX}`);
+    await expect(field).toHaveValue("");
+    await expect(page.getByTestId("shipment-channel-biteship-code-help")).toHaveText("Empty = this courier's orders are not tracked in the app");
+    await expect(save, "the code is optional").toBeEnabled();
+
+    await field.fill("SiCepat-X");
+    await expect(field).toHaveValue("sicepat-x");
+    await expect(error).toHaveText("Lower-case letters, digits and _ only");
+    await expect(save).toBeDisabled();
+
+    await field.fill("SiCepat_2");
+    await expect(field).toHaveValue("sicepat_2");
+    await expect(error).toHaveCount(0);
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(field, "the dialog closed on the save").toBeHidden();
+    await page.goto(`/shipping?q=${code}`);
+    await expect(cell).toHaveText("sicepat_2", { timeout: 15_000 });
+    expect(await kept()).toContain(`"biteshipCourierCode":"sicepat_2"`);
+  });
+
+  await test.step("regression: Edit holds the code; emptied, the courier is not tracked (—) and the server keeps none", async () => {
+    await page.getByTestId(`shipment-channel-actions-${code}`).click();
+    await page.getByTestId(`edit-${code}`).click();
+    await expect(field).toHaveValue("sicepat_2");
+    await field.fill("");
+    await expect(error).toHaveCount(0);
+    await save.click();
+    await expect(cell).toHaveText("—", { timeout: 15_000 });
+    expect(await kept()).not.toContain("biteshipCourierCode");
+  });
+});
+
+test("A courier Biteship cannot track — the trail's place says so, with the courier's ↗ when it has one; no chip, no ⚠ (#229)", async ({
+  page,
+  browser,
+}) => {
+  const resi = linkedResi("own");
+  await signInAs(page, ROLES[0]);
+  await stubCourierSites(page);
+  const asked = trackingAsks(page);
+  const leg = page.getByTestId("section-shipping").getByTestId("shipment-outbound");
+
+  await test.step("regression: the seller's order on a courier with a link and no Biteship code — the line, its ↗, asked once", async () => {
+    await openSellerOrder(page, ground.orders.own!);
+    const line = leg.getByTestId("shipment-outbound-trail-message");
+    await expect(line).toHaveAttribute("data-state", "notTrackable");
+    await expect(line).toHaveText("This courier is not tracked in the app — open on the courier's site");
+    const link = line.getByTestId("shipment-outbound-trail-courier-link");
+    await expect(link).toHaveAttribute("href", hrefOf(LINK, resi));
+    await expect.soft(link).toHaveAttribute("target", "_blank");
+    await settled(page);
+    await expect(page.getByTestId("tracking-chip")).toHaveCount(0);
+    await expect(page.locator('[data-testid^="not-implemented-"]'), "no ⚠ mark, no strip").toHaveCount(0);
+    await expect(leg.locator('[data-testid^="shipment-outbound-trail-event-"]')).toHaveCount(0);
+    // One read for the page, of THIS courier and THIS resi (trimmed only at its ends).
+    expect(asked, "ShipmentTrackingGet").toEqual([{ shipmentChannelId: ground.linked, resi }]);
+  });
+
+  await test.step("regression: a courier with no link either — the line alone, no ↗", async () => {
+    await openSellerOrder(page, ground.orders.plain!);
+    const line = leg.getByTestId("shipment-outbound-trail-message");
+    await expect(line).toHaveAttribute("data-state", "notTrackable");
+    await expect(line).toHaveText("This courier is not tracked in the app");
+    await expect(line.getByTestId("shipment-outbound-trail-courier-link")).toHaveCount(0);
+    await expect(page.getByTestId("tracking-chip")).toHaveCount(0);
+  });
+
+  await test.step("regression: warehouse:staff — a Tracking trail field saying the same, with the ↗; no chip", async () => {
+    const wh = await crewPage(browser);
+    try {
+      await openWarehouseOrder(wh, ground.orders.own!);
+      const trail = wh.getByTestId("order-detail-tracking");
+      await expect(trail).toContainText("Tracking trail");
+      const line = trail.getByTestId("order-detail-tracking-trail-message");
+      await expect(line).toHaveAttribute("data-state", "notTrackable");
+      await expect(line.getByTestId("order-detail-tracking-trail-courier-link")).toHaveAttribute("href", hrefOf(LINK, resi));
+      await settled(wh);
+      await expect(wh.getByTestId("tracking-chip")).toHaveCount(0);
+    } finally {
+      await wh.close();
+    }
+  });
+});
+
+test("With no Biteship key on the server, a JNE order reads as before — no chip, no trail, the ⚠ mark and the strip (#229)", async ({
+  page,
+  browser,
+}) => {
+  await signInAs(page, ROLES[0]);
+  const jne = await call(page, `${CHANNELS}/ShipmentChannelByIds`, { filter: { ids: [JNE_CHANNEL] } });
+  expect(JSON.stringify(jne.body), "channel 1 is JNE, Biteship code jne").toContain(`"biteshipCourierCode":"jne"`);
+  const leg = page.getByTestId("section-shipping").getByTestId("shipment-outbound");
+
+  await test.step("regression: the seller's page — the read answers not configured, and the leg is today's", async () => {
+    const answer = page.waitForResponse((r) => r.url().endsWith(`/warehouse.${TRACKING}`) && r.request().method() === "POST");
+    await openSellerOrder(page, ground.orders.coded!);
+    expect((await (await answer).json()).state, "the e2e API has no Biteship key").toBe("SHIPMENT_TRACKING_STATE_NOT_CONFIGURED");
+    await expect(page.getByTestId("not-implemented-shippingTracking")).toBeVisible();
+    await expect(page.getByTestId("not-implemented-summary")).toBeVisible();
+    await expect(leg).toContainText("No tracking trail recorded.");
+    await expect(leg.getByTestId("shipment-outbound-trail-message")).toHaveCount(0);
+    await expect(leg.locator('[data-testid^="shipment-outbound-trail-event-"]')).toHaveCount(0);
+    await expect(page.getByTestId("tracking-chip")).toHaveCount(0);
+    await expect(page.getByTestId("order-reference-receipt")).toContainText(CODED_RESI);
+  });
+
+  await test.step("regression: the warehouse's page — RESI as before, no Tracking trail field, no chip", async () => {
+    const wh = await crewPage(browser);
+    try {
+      await openWarehouseOrder(wh, ground.orders.coded!);
+      await expect(wh.getByTestId("order-detail-resi")).toContainText(CODED_RESI);
+      await settled(wh);
+      await expect(wh.getByTestId("order-detail-tracking")).toHaveCount(0);
+      await expect(wh.getByTestId("tracking-chip")).toHaveCount(0);
+    } finally {
+      await wh.close();
+    }
+  });
+});
+
+test("An order with no resi — the leg says there is none yet, and no tracking is asked (#229)", async ({ page, browser }) => {
+  await signInAs(page, ROLES[0]);
+  const asked = trackingAsks(page);
+
+  await openSellerOrder(page, ground.orders.nores!);
+  await settled(page);
+  const leg = page.getByTestId("section-shipping").getByTestId("shipment-outbound");
+  await expect(leg).toContainText("No resi yet — the trail is read once a resi is entered.");
+  await expect(leg.getByTestId("shipment-outbound-trail-message")).toHaveCount(0);
+  expect(asked, "no ShipmentTrackingGet").toEqual([]);
+
+  const wh = await crewPage(browser);
+  try {
+    const whAsked = trackingAsks(wh);
+    await openWarehouseOrder(wh, ground.orders.nores!);
+    await settled(wh);
+    await expect(wh.getByTestId("order-detail-tracking")).toHaveCount(0);
+    expect(whAsked, "no ShipmentTrackingGet on the warehouse's page").toEqual([]);
+  } finally {
+    await wh.close();
+  }
+});
+
+test("Biteship's answers on the order pages — the chip, the trail newest first, a kept copy, not found, failed (#229)", async ({
+  page,
+  browser,
+}) => {
+  const orderId = ground.orders.coded!;
+  await signInAs(page, ROLES[0]);
+  const leg = page.getByTestId("section-shipping").getByTestId("shipment-outbound");
+  const chip = page.getByTestId("order-reference-receipt").getByTestId("tracking-chip");
+
+  await test.step("regression: tracked — the chip after the resi, the trail newest first, Read … from Biteship, no ⚠", async () => {
+    await answerTracking(page, TRACKED);
+    await openSellerOrder(page, orderId);
+    await expect(chip).toHaveAttribute("data-status", "in_transit");
+    await expect(chip).toHaveText(/^In transit · .*\d.*$/);
+    // Not repeated in Pengiriman: the rail's top row already is the latest status.
+    await expect(leg.getByTestId("tracking-chip")).toHaveCount(0);
+    const events = leg.locator('[data-testid^="shipment-outbound-trail-event-"]');
+    await expect(events).toHaveCount(3);
+    await expect(leg.getByTestId("shipment-outbound-trail-event-0")).toContainText("In transit");
+    await expect(leg.getByTestId("shipment-outbound-trail-event-0")).toContainText(`DEPARTED FROM SORTING CENTER JAKARTA ${SUFFIX}`);
+    await expect(leg.getByTestId("shipment-outbound-trail-event-1")).toContainText("Picked up by the courier");
+    await expect(leg.getByTestId("shipment-outbound-trail-event-1")).toContainText("SHIPMENT PICKED UP");
+    await expect(leg.getByTestId("shipment-outbound-trail-event-2")).toContainText("Courier assigned");
+    await expect(leg.getByTestId("shipment-outbound-trail-read")).toHaveText(/^Read .+ from Biteship$/);
+    await expect(leg.getByTestId("shipment-outbound-trail-stale")).toHaveCount(0);
+    await expect(page.locator('[data-testid^="not-implemented-"]'), "no ⚠ mark, no strip").toHaveCount(0);
+  });
+
+  await test.step("regression: the lookup failed with a kept copy — the kept trail and chip, ⚠ showing the data from …", async () => {
+    await answerTracking(page, { ...TRACKED, state: "SHIPMENT_TRACKING_STATE_LOOKUP_FAILED" });
+    await openSellerOrder(page, orderId);
+    await expect(leg.getByTestId("shipment-outbound-trail-stale")).toHaveText(/^Could not read the latest — showing the data from .+$/);
+    await expect(leg.getByTestId("shipment-outbound-trail-read")).toHaveCount(0);
+    await expect(leg.locator('[data-testid^="shipment-outbound-trail-event-"]')).toHaveCount(3);
+    await expect(chip).toHaveAttribute("data-status", "in_transit");
+  });
+
+  await test.step("regression: not found yet — one line in the trail's place, no chip", async () => {
+    await answerTracking(page, { state: "SHIPMENT_TRACKING_STATE_NOT_FOUND" });
+    await openSellerOrder(page, orderId);
+    const line = leg.getByTestId("shipment-outbound-trail-message");
+    await expect(line).toHaveAttribute("data-state", "notFound");
+    await expect(line).toHaveText(
+      "The courier has not read this resi yet — it usually shows a few hours after the parcel is handed over",
+    );
+    await expect(page.getByTestId("tracking-chip")).toHaveCount(0);
+  });
+
+  await test.step("regression: the lookup failed with nothing kept — one line saying so, no chip", async () => {
+    await answerTracking(page, { state: "SHIPMENT_TRACKING_STATE_LOOKUP_FAILED" });
+    await openSellerOrder(page, orderId);
+    const line = leg.getByTestId("shipment-outbound-trail-message");
+    await expect(line).toHaveAttribute("data-state", "failed");
+    await expect(line).toHaveText("Could not read the courier's data — try opening it again later");
+    await expect(page.getByTestId("tracking-chip")).toHaveCount(0);
+  });
+
+  await test.step("regression: warehouse:staff, tracked — the chip after RESI, the Tracking trail field's rail", async () => {
+    const wh = await crewPage(browser);
+    try {
+      await answerTracking(wh, TRACKED);
+      await openWarehouseOrder(wh, orderId);
+      const whChip = wh.getByTestId("order-detail-resi").getByTestId("tracking-chip");
+      await expect(whChip).toHaveAttribute("data-status", "in_transit");
+      await expect(whChip).toHaveText(/^In transit · .*\d.*$/);
+      const trail = wh.getByTestId("order-detail-tracking");
+      await expect(trail.locator('[data-testid^="order-detail-tracking-trail-event-"]')).toHaveCount(3);
+      await expect(trail.getByTestId("order-detail-tracking-trail-event-0")).toContainText("In transit");
+      await expect(trail.getByTestId("order-detail-tracking-trail-read")).toHaveText(/^Read .+ from Biteship$/);
+    } finally {
+      await wh.close();
+    }
+  });
 });

@@ -80,7 +80,7 @@ func rlServe(t *testing.T) *rlRun {
 	t.Helper()
 
 	run := &rlRun{db: san_testdb.DB(t), history: fakeHistory{}}
-	svc := product_v1.NewService(run.db, run.history, teamCodes, nil, nil)
+	svc := product_v1.NewService(run.db, run.history, teamCodes, nil, categories)
 
 	run.signer = san_auth.NewSigner("product-update-log-test", time.Hour)
 	chain := connect.WithInterceptors(validate.NewInterceptor(), access_interceptors.NewInterceptor(run.signer, rlAccess{}))

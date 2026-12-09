@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { referenceQuery } from "../../../api/queryClient";
 import type { ShopUsernameResponse } from "../../../gen/san_warehouse_extension/shopee/v1/shopee_order_pb";
+import { marketplaceOfUrl } from "../../marketplace";
 import { useShopeeOrderClient } from "../../services/serviceWorkerTransport";
 import { isSellerCentreUrl } from "../../services/shopeeOrder";
 
@@ -76,12 +77,17 @@ export const SHOP_USERNAME_KEY = ["swx", "shopUsername"] as const;
  * and not being signed in is not cured by asking again. It reads with or without a warehouse sign-in: it is Seller
  * Centre's, nothing of ours, and the header is on every state, the login too. A failure is no error on screen — the
  * header reads the extension's name — and is logged once.
+ *
+ * Never while the active tab is TikTok Shop's (marketplace.ts — the-panel-also-reads-tiktok-shop, the skeleton): the
+ * header reads *TikTok Shop* there and nothing is read, so a panel opened on a TikTok tab opens no Shopee tab. The last
+ * answer is kept, and a Shopee Seller Centre tab reads again as before (`rereadsShop`).
  */
 export function useShopUsername(activeUrl: string | undefined): PanelShop | undefined {
   const client = useShopeeOrderClient();
   const read = useQuery({
     queryKey: SHOP_USERNAME_KEY,
     queryFn: ({ signal }) => client.shopUsername({}, { signal }),
+    enabled: marketplaceOfUrl(activeUrl) !== "tiktok",
     retry: false,
     ...referenceQuery,
   });

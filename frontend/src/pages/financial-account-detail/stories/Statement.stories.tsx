@@ -55,7 +55,7 @@ export const MobileStatementRowOpensItsDetail: Story = {
     const detail = await screen.findByTestId("account-log-detail");
     await waitFor(() => expect(detail).toBeVisible());
     await expect(within(detail).getByTestId("account-log-detail-description")).toHaveTextContent("Reconcile — the app showed");
-    await expect(within(detail).getByTestId("account-log-detail-way")).toHaveTextContent("by hand · Ani Rahayu");
+    await expect(within(detail).getByTestId("account-log-detail-way")).toHaveTextContent("By hand · Ani Rahayu");
     await expect(within(detail).getByTestId("account-log-detail-balance")).toHaveTextContent(rp(11_443_500));
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByTestId("account-log-detail")).toBeNull());
@@ -99,15 +99,20 @@ export const AStatementRowDoesNotLightUp: Story = {
   },
 };
 
-// one-way-in-per-type: each row says which way it came in — a listener's row is not corrected here.
+// one-way-in-per-type, a-statement-row-says-how-it-came-where-from-and-who: each row says how it came in — in bold, then
+// for an automatic one where from and who. A listener's row is not corrected here.
 export const EachRowSaysWhichWayItCameIn: Story = {
   name: "Which way in",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, expectedBalance["1301"]!);
 
-    await expect(canvas.getByTestId("account-log-way-1425")).toHaveTextContent("automatic");
+    // A withdrawal synced through the Chrome extension, one from an uploaded file, one from before sources were kept.
+    await expect(canvas.getByTestId("account-log-way-1425")).toHaveTextContent("Automatic · Chrome extension · Ani Rahayu");
+    await expect(canvas.getByTestId("account-log-way-1409")).toHaveTextContent("Automatic · File import · Ani Rahayu");
+    await expect(canvas.getByTestId("account-log-way-1415")).toHaveTextContent("Automatic — from where it happened");
     // A listener writes the shop by id; the statement shows its name.
     await expect(canvas.getByTestId("account-log-row-1425")).toHaveTextContent("Withdrawal from Melati Official");
-    await expect(canvas.getByTestId("account-log-way-1427")).toHaveTextContent("by hand · Ani Rahayu");
+    await expect(canvas.getByTestId("account-log-way-1427")).toHaveTextContent("By hand · Ani Rahayu");
+    await expect(canvas.getByTestId("account-log-how-1427")).toHaveTextContent(/^By hand$/);
   },
 };

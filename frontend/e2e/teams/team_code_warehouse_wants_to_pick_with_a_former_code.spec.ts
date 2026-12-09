@@ -179,14 +179,14 @@ async function setPicked(page: Page, rpc: string, testId = "pick-order-set-packe
   expect(answer.status()).toBe(200);
 }
 
-// An order's pick page (/warehouse-orders/<id>, the one pick page since #238), opened as the crew opens it: the order
+// An order's pick page (/outbound/warehouse-orders/<id>, the one pick page since #238), opened as the crew opens it: the order
 // listed as one to pick (still processed — its box drawn, no *not in Packing* line), its scan waiting. Answers the
 // page's own ProductCodesByIds read — the codes its scan takes for each product (the line's code is the card's; the
 // old page's `data-scan-codes` has no counterpart on the new one).
 type PageCodes = { items?: Record<string, { productCode?: string; formerCodes?: string[] }> };
 async function openOrderPick(page: Page, orderId: string): Promise<PageCodes> {
   const codes = page.waitForResponse((res) => res.url().endsWith("/warehouse.product.v1.ProductService/ProductCodesByIds"));
-  await page.goto(`/warehouse-orders/${orderId}`);
+  await page.goto(`/outbound/warehouse-orders/${orderId}`);
   await expect(page.getByTestId(`pick-order-row-${orderId}`)).toBeVisible();
   await expect(page.getByTestId(`pick-order-check-${orderId}`)).toBeVisible();
   await expect(page.getByTestId(`pick-order-left-out-${orderId}`)).toHaveCount(0);
@@ -474,7 +474,7 @@ test.describe("a product's former codes still find it", () => {
     await as(page, W_OWNER, PASSWORD, ground.warehouse);
 
     const pickSample = async (id: string, lineCode: string, takes: string, scans: string[]) => {
-      await page.goto(`/inventories/custom-shipments/${id}`);
+      await page.goto(`/outbound/custom-shipments/${id}`);
       await expect(page.getByTestId("custom-shipment-pick-page")).toBeVisible();
       const line = scanLine(page);
       await expect(line).toHaveCount(1);

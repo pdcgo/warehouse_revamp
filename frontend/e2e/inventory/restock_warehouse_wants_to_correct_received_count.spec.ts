@@ -204,7 +204,7 @@ test("Dewi's Analytic Restock today, before: 12 accepted, nothing missing", asyn
 test("Sari, A's Staff, has no Correct Received Count — Print stays", async ({ page }) => {
   await login(page, SARI, PASSWORD);
   await useTeam(page, state.whA);
-  await page.goto(`/inventories/restock/${state.restock}`);
+  await page.goto(`/inbound/restock/${state.restock}`);
 
   await expect(page.getByTestId(`restock-action-labels-${state.restock}`)).toBeVisible();
   await expect(page.getByTestId(`restock-action-correct-count-${state.restock}`)).toHaveCount(0);
@@ -213,7 +213,7 @@ test("Sari, A's Staff, has no Correct Received Count — Print stays", async ({ 
 test("Wati corrects 12 → 10 with a reason: corrected from 12, Kurang 2 (correction), the history row", async ({ page }) => {
   await login(page, WATI, PASSWORD);
   await useTeam(page, state.whA);
-  await page.goto(`/inventories/restock/${state.restock}`);
+  await page.goto(`/inbound/restock/${state.restock}`);
 
   await page.getByTestId(`restock-action-correct-count-${state.restock}`).click();
   const form = page.getByTestId("rc-dialog");
@@ -252,7 +252,7 @@ test("Dewi reads the correction with the money she bears: Rp 20.000, in the line
 }) => {
   await login(page, DEWI, PASSWORD);
   await useTeam(page, state.seller);
-  await page.goto(`/inventories/restock/${state.restock}`);
+  await page.goto(`/inbound/restock/${state.restock}`);
 
   await expect(page.getByTestId(`restock-detail-correction-badge-${state.product}`)).toHaveText("Missing (correction) +2");
   await page.getByTestId(`restock-detail-adjustment-${state.product}`).click();
@@ -334,7 +334,7 @@ test("A transfer typed one short at B: Wati corrects 3 → 4 — the unit goes i
 
   await login(page, WATI, PASSWORD);
   await useTeam(page, state.whB);
-  await page.goto(`/inventories/transfer/${state.transfer}`);
+  await page.goto(`/inbound/transfer/${state.transfer}`);
 
   await page.getByTestId(`transfer-action-correct-count-${state.transfer}`).click();
   const form = page.getByTestId("rc-dialog");
@@ -380,7 +380,7 @@ test("A stale form is refused: a correction lands while Wati's form is open, and
 }) => {
   await login(page, WATI, PASSWORD);
   await useTeam(page, state.whA);
-  await page.goto(`/inventories/restock/${state.restock}`);
+  await page.goto(`/inbound/restock/${state.restock}`);
 
   await page.getByTestId(`restock-action-correct-count-${state.restock}`).click();
   const form = page.getByTestId("rc-dialog");

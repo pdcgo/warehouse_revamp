@@ -4,14 +4,13 @@ import { Button, CloseButton, Dialog, Flex, Portal, Separator, Stack, Text } fro
 
 import type { FinancialAccountLog } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import { BalanceText, ChangeText, ChangeTypeBadge } from "../../../features/financialAccount/badges";
-import { BY_HAND } from "../../../features/financialAccount/vocab";
 import { formatUnixDate } from "../../../lib/datetime";
-import { ActorName } from "../../../components/entity/ActorName";
-import { ViaExpenses } from "./ViaExpenses";
+import { LogWay } from "./LogWay";
 
 // ONE STATEMENT ROW, WHOLE (owner: *"keterangan di mobile lebih baik dihidden saja, atau buat modal detail untuk
 // mobile"*, `a-phone-statement-row-opens-its-detail`) — a phone's row is the date, the type and the money; what it
-// leaves out is here: why, who, and when it was typed beside when the money moved.
+// leaves out is here: why, how it came and who (a-statement-row-says-how-it-came-where-from-and-who), and when it was
+// typed beside when the money moved.
 export function AccountLogDetailDialog({
   log,
   onClose,
@@ -65,16 +64,13 @@ export function AccountLogDetailDialog({
                     </Stack>
                     <Line label={t("financialAccounts.log.by")}>
                       <Text fontSize="sm" textAlign="end" data-testid="account-log-detail-way">
-                        <ViaExpenses log={log} actorName={actorName} testId="account-log-detail-via-expenses">
-                          {BY_HAND.has(log.changeType) ? (
-                            <ActorName
-                              name={t("financialAccounts.log.byHand", { name: actorName(log.actorId) })}
-                              isOverride={log.isOverride}
-                            />
-                          ) : (
-                            t("financialAccounts.log.automatic")
-                          )}
-                        </ViaExpenses>
+                        <LogWay
+                          log={log}
+                          actorName={actorName}
+                          size="sm"
+                          testIdPrefix="account-log-detail"
+                          viaExpensesTestId="account-log-detail-via-expenses"
+                        />
                       </Text>
                     </Line>
                     <Line label={t("financialAccounts.log.recorded")}>

@@ -13,6 +13,8 @@ import { useProductsByIds } from "../../../features/products/queries";
 import { useIsMobile } from "../../../layouts/shell";
 import { CopyText } from "../../../components/chrome/CopyText";
 import { TrackingLink, useTrackingHref } from "../../../features/shipment/CourierTrackingLink";
+import { TrackingChip, TrackingTrail, trackingDrawsTrail } from "../../../features/shipment/ShipmentTracking";
+import { useShipmentTracking } from "../../../features/shipment/tracking";
 
 // INFO — WHAT THE ORDER IS: who it is for, where it goes, what is in it and what it came to.
 //
@@ -37,6 +39,15 @@ export function InfoPanel({
   // copyable, with a ↗ to the courier's own page when the courier has a link (the shared catalogue OrderCourierBadge
   // already reads). The warehouse follows a parcel that left its building from here (a return, a lost parcel).
   const trackingHref = useTrackingHref(order.shipmentChannelId, order.receiptCode);
+  // THE PARCEL'S TRACKING, READ THROUGH BITESHIP (an-orders-tracking-is-read-through-biteship, the look:
+  // the-biteship-tracking-design-is-accepted): the status chip after RESI's ↗, and the courier's trail as a field of its
+  // own — JEJAK PENGIRIMAN, appended LAST and pinned to RESI's column on two columns, so no existing field moves (on a
+  // phone it follows ID PESANAN). No Biteship key on the server, no resi, or a read this seat may not make: no field, as
+  // before.
+  const tracking = useShipmentTracking(order.shipmentChannelId, order.receiptCode);
+  // RESI's column on the two-column grid: the fields before it are customer, the buyer's username (only when there is
+  // one), phone, address and courier — so RESI is the 5th or the 6th item.
+  const resiColumn = ((order.buyerUsername !== "" ? 5 : 4) % 2) + 1;
   // A PHONE READS EACH LINE AS A BLOCK (backlog #105, a-phone-reads-each-line-as-a-block) — the seller's page's blocks
   // (`ItemBlocks`), each with its product's picture from ONE batched `ProductByIds` (it answers a warehouse for any team's
   // product). Asked on a phone only: the desktop table draws no picture, so it sends nothing new.
@@ -81,6 +92,7 @@ export function InfoPanel({
                     <Flex gap="2" align="center" wrap="wrap" data-testid="order-detail-resi">
                       <CopyText value={order.receiptCode.trim()} mono />
                       {trackingHref && <TrackingLink href={trackingHref} hint testId="order-detail-resi-track" />}
+                      <TrackingChip read={tracking} />
                     </Flex>
                   ) : undefined
                 }
@@ -98,6 +110,20 @@ export function InfoPanel({
                     </Text>
                   }
                 />
+              )}
+              {/* JEJAK PENGIRIMAN — not a `Field`: that one clamps its value to three lines, and a trail is a rail. */}
+              {trackingDrawsTrail(tracking) && (
+                <Stack
+                  gap="1.5"
+                  minW="0"
+                  gridColumn={{ base: "auto", sm: String(resiColumn) }}
+                  data-testid="order-detail-tracking"
+                >
+                  <Text fontSize="xs" fontWeight="medium" color="fg.muted" textTransform="uppercase">
+                    {t("orderDetail.shipping.trail")}
+                  </Text>
+                  <TrackingTrail read={tracking} trackingHref={trackingHref} testId="order-detail-tracking-trail" />
+                </Stack>
               )}
             </SimpleGrid>
           </Stack>

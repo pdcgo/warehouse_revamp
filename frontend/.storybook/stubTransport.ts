@@ -61,6 +61,7 @@ import {
 import { ShopService } from "../src/gen/warehouse/selling/v1/selling_pb";
 import { ShipmentChannelService } from "../src/gen/warehouse/shipment/v1/shipment_pb";
 import { ReceiptCheckResult, ReceiptService } from "../src/gen/warehouse/shipment/v1/receipt_pb";
+import { ShipmentTrackingService } from "../src/gen/warehouse/shipment/v1/tracking_pb";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { TeamService, TeamType } from "../src/gen/warehouse/team/v1/team_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
@@ -182,6 +183,12 @@ import { orderPrintByIds } from "./orderPrintStub";
 import { orderRefsByIds, orderSettlementList } from "./settlementListStub";
 import { orderByExternalRefs, orderDraftByExternalRefs } from "./duplicateRefStub";
 import { recordTrackingLinkSave, resetTrackingLinkScenario, storyLinkOf } from "./trackingLinkStub";
+import {
+  checkedBiteshipCode,
+  resetTrackingScenario,
+  seededBiteshipCodes,
+  storyTrackingAnswer,
+} from "./shipmentTrackingStub";
 import { trackingLinkProblem } from "../src/features/shipment/trackingLink";
 import { orderAnswerInterceptor, refuseOrderCreateIfScripted } from "./orderAnswerStub";
 import { warehouseFeeService } from "./warehouseFeeStub";
@@ -407,15 +414,25 @@ type StubChannel = (typeof shipmentChannels)[number] & {
   createdAt: ReturnType<typeof timestampFromDate>;
   updatedAt: ReturnType<typeof timestampFromDate>;
   trackingUrl?: string;
+  // The code Biteship knows the courier by — seeded as shipment 00004 does (shipmentTrackingStub.ts), written by Create
+  // and Update under the server's rule; "" = not tracked.
+  biteshipCourierCode: string;
 };
 const channelSeedDate = new Date("2026-09-01T09:00:00+07:00");
 const seedChannels = (): StubChannel[] =>
-  shipmentChannels.map((c) => ({ ...c, createdAt: timestampFromDate(channelSeedDate), updatedAt: timestampFromDate(channelSeedDate) }));
+  shipmentChannels.map((c) => ({
+    ...c,
+    createdAt: timestampFromDate(channelSeedDate),
+    updatedAt: timestampFromDate(channelSeedDate),
+    biteshipCourierCode: seededBiteshipCodes[c.code] ?? "",
+  }));
 let channelTable: StubChannel[] = seedChannels();
 
 export function resetShipmentChannels() {
   channelTable = seedChannels();
   resetTrackingLinkScenario();
+  // …and the tracking a story gave its resis (shipmentTrackingStub.ts): off again — the pages read as before tracking.
+  resetTrackingScenario();
 }
 
 /** A channel as the server answers it — with its tracking link (its own once written, else its story's). */
@@ -1399,6 +1416,7 @@ export const transport = createRouterTransport(({ service }) => {
     shipmentChannelByIds: (req) => byIds("channel", channelTable.map(servedChannel), req.filter?.ids ?? []),
     shipmentChannelCreate: (req) => {
       const trackingUrl = checkedTrackingUrl(req.trackingUrl);
+      const biteshipCourierCode = checkedBiteshipCode(req.biteshipCourierCode ?? "");
       const existing = channelTable.find((c) => c.code === req.code);
       if (existing) {
         // a-deleted-code-is-restored-not-recreated — the message says which way out.
@@ -1420,17 +1438,27 @@ export const transport = createRouterTransport(({ service }) => {
         createdAt: now,
         updatedAt: now,
         trackingUrl,
+        biteshipCourierCode,
       };
       channelTable = [...channelTable, row];
       recordTrackingLinkSave(row.id, trackingUrl);
 
       return { channel: row };
     },
-    // Every editable field is written as sent — an empty link clears it.
+    // Every editable field is written as sent — an empty link clears it; the Biteship code only when it is SENT (absent
+    // leaves it, "" clears it), as the server does.
     shipmentChannelUpdate: (req) => {
       const trackingUrl = checkedTrackingUrl(req.trackingUrl);
       const row = channelById(req.channelId);
-      Object.assign(row, { name: req.name, desc: req.desc, trackingUrl, updatedAt: timestampFromDate(new Date()) });
+      const biteshipCourierCode =
+        req.biteshipCourierCode === undefined ? row.biteshipCourierCode : checkedBiteshipCode(req.biteshipCourierCode);
+      Object.assign(row, {
+        name: req.name,
+        desc: req.desc,
+        trackingUrl,
+        biteshipCourierCode,
+        updatedAt: timestampFromDate(new Date()),
+      });
       recordTrackingLinkSave(row.id, trackingUrl);
       return { channel: servedChannel(row) };
     },
@@ -1443,6 +1471,16 @@ export const transport = createRouterTransport(({ service }) => {
       const row = channelById(req.channelId);
       Object.assign(row, { isDeleted: false, updatedAt: timestampFromDate(new Date()) });
       return { channel: servedChannel(row) };
+    },
+  });
+
+  // A RESI'S TRACKING (an-orders-tracking-is-read-through-biteship) — the channel looked up as the server does (an id
+  // that never existed is NotFound, a deleted one still answers), then the story's answer (shipmentTrackingStub.ts):
+  // NOT_CONFIGURED unless the story turned tracking on.
+  service(ShipmentTrackingService, {
+    shipmentTrackingGet: (req) => {
+      const row = channelById(req.shipmentChannelId);
+      return storyTrackingAnswer(row.id, row.biteshipCourierCode, req.resi);
     },
   });
 

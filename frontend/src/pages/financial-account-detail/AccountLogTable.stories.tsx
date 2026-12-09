@@ -14,7 +14,7 @@ import { AccountLogTable } from "./components/AccountLogTable";
 //
 //   | story               | the rule it pins                                                  |
 //   | ------------------- | ----------------------------------------------------------------- |
-//   | Default             | by hand names who; a listener row says it was automatic           |
+//   | Default             | by hand names who; a listener row with no source says it was automatic — every kind: Account/How it came |
 //   | ARowRecordedLater   | the day the money moved leads; the day it was typed shows under it |
 //   | BelowZeroIsWarned   | the balance may go below zero, and says so wherever it is shown    |
 //   | Empty               | the statement's own sentence                                       |
@@ -65,12 +65,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A row typed by a person names them; a row a listener posted says it came from where it happened. */
+/** A row typed by a person says so and names them; a row a listener posted, with no source, says where it happened. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId(`account-log-way-${opening.id}`)).toHaveTextContent("by hand · Ani");
-    await expect(canvas.getByTestId(`account-log-way-${withdrawal.id}`)).toHaveTextContent(/automatic/i);
+    await expect(canvas.getByTestId(`account-log-way-${opening.id}`)).toHaveTextContent("By hand · Ani");
+    await expect(canvas.getByTestId(`account-log-way-${withdrawal.id}`)).toHaveTextContent("Automatic — from where it happened");
     // The shop's id became its name.
     await expect(canvas.getByTestId(`account-log-row-${withdrawal.id}`)).toHaveTextContent("Melati Official");
   },

@@ -44,7 +44,9 @@ service RegionService {
   // normalising case, spacing and the kabupaten level's Kabupaten / Kab. / Kota prefix — never a fuzzy guess: a wrong
   // pre-fill would look like a person's pick. Several matches or none answer no match, and the person picks.
   // A BLANK DESA asks three levels (*A draft with no desa pre-fills its three certain levels* — a Shopee address has
-  // none): the ONE kecamatan provinsi + kabupaten + kecamatan name, its ancestry stopping there (no desa, no kode pos).
+  // none): the ONE kecamatan provinsi + kabupaten + kecamatan name, its ancestry stopping there (no desa, no kode pos) —
+  // unless the request's kode pos names exactly one desa of THAT kecamatan, which is then the answer, as four names
+  // would give it (*The kode pos picks the desa when it names exactly one in the matched kecamatan*).
   rpc RegionMatch(RegionMatchRequest) returns (RegionMatchResponse);
 }
 
@@ -207,12 +209,19 @@ message RegionMatchRequest {
   }];
   // Blank = match on the three levels above, and answer the kecamatan.
   string desa_name = 4 [(buf.validate.field).string.max_len = 100];
+  // The draft's postcode, as it holds it; blank = none. Read only when the desa is blank and the three names match ONE
+  // kecamatan: when it is five digits after trimming and EXACTLY ONE desa of that kecamatan carries it, the answer is
+  // that desa, with its full ancestry, as four names would give (*The kode pos picks the desa when it names exactly one
+  // in the matched kecamatan*). None or several such desa = the kecamatan, as without it. It never moves the kecamatan
+  // and is never read when a desa is named.
+  string kode_pos = 5 [(buf.validate.field).string.max_len = 10];
 }
 
 message RegionMatchResponse {
   // The one place the names match, with its full ancestry (the region list's own spelling and codes): the desa and its
-  // kode pos when a desa was asked, the kecamatan — desa and kode pos empty — when it was blank. Unset when none
-  // matches and when several do.
+  // kode pos when a desa was asked, the kecamatan — desa and kode pos empty — when it was blank, unless `kode_pos`
+  // names exactly one desa of that kecamatan (then that desa and its kode pos). Unset when none matches and when several
+  // do.
   RegionAncestry match = 1;
   // How many places matched, capped at 2: 0 = none, 1 = `match` is set, 2 = more than one (ambiguous).
   uint32 matches = 2;

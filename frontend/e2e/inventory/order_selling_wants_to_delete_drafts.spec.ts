@@ -76,7 +76,7 @@ async function signIn(page: Page, user: string) {
 }
 
 async function openDrafts(page: Page) {
-  await page.goto("/order-drafts");
+  await page.goto("/outbound/order-drafts");
   await expect(page.getByTestId("team-switcher")).toContainText(TEAM_NAME);
   await expect(page.getByTestId("order-drafts-table")).toBeVisible();
 }

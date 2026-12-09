@@ -56,6 +56,10 @@ interface SaveCategoryVars {
 
 // Rename and Move are TWO edits of one RPC — CategoryUpdate's fields are optional, so each sends only its own and the
 // other is left as it is on the server, not overwritten with what a form happened to hold.
+//
+// A REFUSED save re-reads too (onSettled, as a refused delete does): the server refuses a parent deleted since the page
+// read (FailedPrecondition, backlog #319) and a name another sibling took meanwhile, and the re-read takes the deleted
+// node out of the tree — and out of the pickers — instead of leaving it there to be refused again.
 export function useSaveCategory() {
   const invalidate = useInvalidateCategories();
 
@@ -64,15 +68,18 @@ export function useSaveCategory() {
       categoryId === undefined
         ? await categoryClient.categoryCreate({ name: name ?? "", parentId: parentId ?? 0n })
         : await categoryClient.categoryUpdate({ categoryId, name, parentId }),
-    onSuccess: () => invalidate(),
+    onSettled: () => invalidate(),
   });
 }
 
+// A REFUSED delete re-reads too (onSettled, not onSuccess): the server refuses a category that gained a sub-category or a
+// live product since the page read (a-category-holding-products-is-not-deleted), and the re-read turns its Hapus off with
+// the reason, instead of leaving a Hapus that is refused again on the next try.
 export function useDeleteCategory() {
   const invalidate = useInvalidateCategories();
 
   return useMutation({
     mutationFn: (vars: { categoryId: bigint }) => categoryClient.categoryDelete(vars),
-    onSuccess: () => invalidate(),
+    onSettled: () => invalidate(),
   });
 }

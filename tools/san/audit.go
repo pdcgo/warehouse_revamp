@@ -398,12 +398,13 @@ func runAuditFrontend(ctx context.Context, root string, opts auditOptions, out i
 }
 
 // auditDriverLimit is how long the driver may take: a minute a screen plus 25 s a load, and 30 s for each typing
-// pass of a field (a fresh load, its setup — a product picked —, ten keys and the quiet).
+// pass of a field (a fresh load, its setup — a product picked —, ten keys and the quiet), and 30 s a screen for the
+// dependency pass's re-runs of slow held loads (auditDepRetries).
 func auditDriverLimit(screens []auditScreenDef, warm int) time.Duration {
 	var limit time.Duration
 
 	for _, s := range screens {
-		limit += time.Minute + time.Duration(warm+1)*25*time.Second
+		limit += time.Minute + time.Duration(warm+1)*25*time.Second + 30*time.Second
 		limit += time.Duration(len(s.Typing)*auditTypingPasses) * 30 * time.Second
 	}
 

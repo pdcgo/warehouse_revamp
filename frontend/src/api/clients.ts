@@ -13,6 +13,7 @@ import { WarehouseFeeService } from "../gen/warehouse/warehouse/v1/warehouse_fee
 import { WarehouseInfoService } from "../gen/warehouse/warehouse/v1/warehouse_info_pb";
 import { ShipmentChannelService } from "../gen/warehouse/shipment/v1/shipment_pb";
 import { ReceiptService } from "../gen/warehouse/shipment/v1/receipt_pb";
+import { ShipmentTrackingService } from "../gen/warehouse/shipment/v1/tracking_pb";
 import { CategoryService } from "../gen/warehouse/category/v1/category_pb";
 import { DocumentService } from "../gen/warehouse/document/v1/document_pb";
 import { InventoryService } from "../gen/warehouse/inventory/v1/inventory_pb";
@@ -68,6 +69,9 @@ export const warehouseFeeClient = createClient(WarehouseFeeService, transport);
 export const warehouseInfoClient = createClient(WarehouseInfoService, transport);
 // The ONE courier catalogue (docs/business/shipment) — public reads, root writes.
 export const shipmentChannelClient = createClient(ShipmentChannelService, transport);
+// A resi's courier tracking, read through Biteship (an-orders-tracking-is-read-through-biteship) — signed in; the server
+// keeps the last answer per courier + resi, so a repeat view costs no lookup.
+export const shipmentTrackingClient = createClient(ShipmentTrackingService, transport);
 // Reads an uploaded shipping label (receipt-check-is-shipments) — signed in, stores nothing.
 export const receiptClient = createClient(ReceiptService, transport);
 export const categoryClient = createClient(CategoryService, transport);

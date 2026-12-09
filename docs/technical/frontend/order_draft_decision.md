@@ -70,6 +70,8 @@ decisions — recorded in
 
 🔄 *(2026-12-08)* **The draft now stores the resi** — `order_drafts.receipt_code` (selling 00061, backlog #300; [the draft carries the resi after all](san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)). This table's *Resi — no field* row is out of date: the list still shows nothing in that column until backlog #304 wires it.
 
+✅ **Built 2026-12-08 (backlog #304).** The drafts list has its Resi column after the reference, where the order list has it — the draft's own `receipt_code`, so the table above's *Resi — no field* row now reads *Resi — `receipt_code`*. ⚠ *my spec:* the cell IS the order list's `ReceiptCell` — the resi copyable, the courier's ↗ beside it when the draft's courier has a tracking page, "—" when the draft has none; the copy and the ↗ stop the row's click, so neither opens the draft. It costs the page one courier-catalogue read when it has rows (`referenceQuery`, shared with every courier picker). Pinned by *Pages/Order/OrderDraftsPage › The resi column*; per-row test id `draft-receipt-<id>`.
+
 ## the-draft-summary-is-three-cards
 
 > Owner, in chat (2026-09-30): asked which statistics the existing data can carry, then *"3 teratas saja"*.

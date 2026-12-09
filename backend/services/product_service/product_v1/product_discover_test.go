@@ -484,6 +484,11 @@ func (f *fakeCategories) SubtreeIDs(_ context.Context, categoryID uint64) ([]uin
 	return f.tree[categoryID], f.err
 }
 
+// LockLive — Discover's stories file nothing, so every category is live here.
+func (f *fakeCategories) LockLive(_ context.Context, _ *gorm.DB, _ uint64) (bool, error) {
+	return true, f.err
+}
+
 // shelfFixture: team 2's kaos (markup 10%), celana (0%), topi (25%), jaket (10%) and a never-stocked one; team 3's
 // sinars (10%). Categories: kaos 10, celana 11 (under 10), topi 12 (under 11), sinars 13 (another branch).
 type shelfFixture struct {

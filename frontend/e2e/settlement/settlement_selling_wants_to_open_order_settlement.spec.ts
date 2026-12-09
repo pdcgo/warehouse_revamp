@@ -127,7 +127,7 @@ async function openOrderSettlement(page: Page, orderId: string, orderRef: string
   });
   await settled(page);
   await row.click();
-  await expect(page).toHaveURL(new RegExp(`/orders/${orderId}(?!\\d)`));
+  await expect(page).toHaveURL(new RegExp(`/outbound/orders/${orderId}(?!\\d)`));
 
   const panel = page.getByTestId("order-ledger-panel");
   await expect(panel).toBeVisible({ timeout: 10_000 });

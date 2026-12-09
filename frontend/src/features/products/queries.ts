@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { ConnectError } from "@connectrpc/connect";
 import {
   categoryClient,
   inventoryClient,
@@ -14,7 +15,7 @@ import {
   type WarehouseProductSearchItem,
   type WarehouseProductSearchResponse,
 } from "../../gen/warehouse/inventory/v1/inventory_pb";
-import { ProductListDataType, ProductLockFilter, ProductRowSort, ProductStatus } from "../../gen/warehouse/product/v1/product_pb";
+import { ProductCategoryDeletedSchema, ProductListDataType, ProductLockFilter, ProductRowSort, ProductStatus } from "../../gen/warehouse/product/v1/product_pb";
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { teamsByIdsQuery } from "../teams/queries";
 import {
@@ -907,8 +908,13 @@ export function useProductDailyMoves(args: { teamId: bigint | undefined; product
 // leaves on success, and the screen it returns to reads afresh.
 export const SAVE_PRODUCT = ["products", "write", "save"] as const;
 
+// A CATEGORY DELETED SINCE THE FORM OPENED (a-category-holding-products-is-not-deleted, #318): a create, or an edit that
+// moves the product, naming a category that was deleted meanwhile is refused with a ProductCategoryDeleted detail. The
+// category tree is then re-read with the refusal, so every open picker drops the deleted node — the form says the
+// refusal under its Kategori field (`categoryDeletedOf`), and the person picks another from a list that no longer has it.
 export function useSaveProduct() {
   const invalidate = useInvalidateProducts();
+  const client = useQueryClient();
 
   return useMutation({
     mutationKey: SAVE_PRODUCT,
@@ -921,7 +927,20 @@ export function useSaveProduct() {
         ? await productClient.productCreate(vars.fields)
         : await productClient.productUpdate({ ...vars.fields, productId: vars.productId }),
     onSuccess: () => invalidate(),
+    onError: (err) => {
+      if (categoryDeletedOf(err) !== null) {
+        void client.invalidateQueries({ queryKey: key.categories() });
+      }
+    },
   });
+}
+
+/** The category a product write was refused for, deleted (or never there) — from its ProductCategoryDeleted detail; null
+ * for any other error. */
+export function categoryDeletedOf(err: unknown): bigint | null {
+  const [gone] = ConnectError.from(err).findDetails(ProductCategoryDeletedSchema);
+
+  return gone ? gone.categoryId : null;
 }
 
 // ARCHIVE (a-used-product-is-archived-never-deleted) — any time, even with stock on a shelf: the row keeps its id, its
