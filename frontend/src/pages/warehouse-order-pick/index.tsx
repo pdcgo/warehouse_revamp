@@ -41,7 +41,6 @@ import { SummaryCard, SummaryStrip } from "../../features/orders/SummaryCard";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { useProductsByIds } from "../../features/products/queries";
 import { useRacks } from "../../features/racks/queries";
-import { NO_SHOPS, useShopsByIds } from "../../features/shops/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { cameFrom, fromHere } from "../../lib/cameFrom";
 import { enterStep } from "../../lib/motion";
@@ -117,8 +116,9 @@ function PickPage({ ids }: { ids: bigint[] }) {
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const warehouseId = isWarehouse ? current?.teamId : undefined;
-  const query = useBulkPick({ warehouseId, ids });
-  const shops = useShopsByIds({ shopIds: (query.data?.orders ?? []).map((order) => order.shopId) }).data ?? NO_SHOPS;
+  // The lines and their racks (`query`, committed together) — and the lines alone the moment they answer (`ahead`, #328),
+  // for what needs only their ids: the products' pictures below.
+  const { query, ahead } = useBulkPick({ warehouseId, ids });
   // The racks' NAMES under their codes — the warehouse's RackList, one cache entry every screen naming a rack shares.
   const racks = useRacks({ warehouseId: warehouseId ?? 0n, enabled: warehouseId !== undefined });
   const rackNames = useMemo(() => new Map((racks.data ?? []).map((rack) => [rack.id.toString(), rack.name])), [racks.data]);
@@ -128,8 +128,8 @@ function PickPage({ ids }: { ids: bigint[] }) {
 
   // ── What the page reads, worked out once. ────────────────────────────────────────────────────────────────────────
   const answer = useMemo(
-    () => (query.data ? bulkPickAnswerOf(query.data.orders, query.data.locations, shops) : undefined),
-    [query.data, shops],
+    () => (query.data ? bulkPickAnswerOf(query.data.orders, query.data.locations) : undefined),
+    [query.data],
   );
   const orderPicks = useMemo(() => (answer ? groupByOrder(answer) : []), [answer]);
   const pickablePicks = useMemo(
@@ -156,8 +156,17 @@ function PickPage({ ids }: { ids: bigint[] }) {
   );
   const counts = usePickCounts(pairs, query.data?.codes);
   // THE PICTURES — the lines carry none, so the page looks every product up in ONE batched ProductByIds, as the order's
-  // page and Accept Return do (a-product-line-shows-its-picture).
-  const covers = useProductsByIds({ teamId: warehouseId, productIds: products.map((product) => product.productId) }).data;
+  // page and Accept Return do (a-product-line-shows-its-picture). Asked from `ahead` — the products of the Dikonfirmasi
+  // orders, the cards' very set — so it goes out beside the racks, not after them (#328); the ids are sorted in the key,
+  // so the committed answer asks nothing again.
+  const coverIds = useMemo(
+    () =>
+      (ahead ?? [])
+        .filter((order) => order.status === OrderStatus.PROCESSED)
+        .flatMap((order) => order.lines.map((line) => line.productId)),
+    [ahead],
+  );
+  const covers = useProductsByIds({ teamId: warehouseId, productIds: coverIds }).data;
   const writer = current ? canWrite(current) : false;
   const scanning = writer && pairs.length > 0;
   useScannerEvents(counts.scan, scanning);

@@ -1,5 +1,4 @@
 import type { StockPickLocation } from "../../gen/warehouse/inventory/v1/inventory_pb";
-import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import type { OrderPick as OrderPickRow, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 
 // THE PICK LIST — the one pick page's arithmetic (the-pick-page-takes-any-number-of-orders): one order or many, their
@@ -9,7 +8,7 @@ import type { OrderPick as OrderPickRow, OrderStatus } from "../../gen/warehouse
 // already drew from (the-placement-page-reads-racks-by-transaction-id). The list names the rack; nobody confirms it
 // (a-wrong-rack-pick-waits-for-the-count).
 //
-// THE CONTRACT — two reads for the page's ids, then the shops' names (useBulkPick, features/picking/queries.ts):
+// THE CONTRACT — two reads for the page's ids (useBulkPick, features/picking/queries.ts):
 //
 //   selling   OrderService.OrderPickLines { team_id: the warehouse, order_ids: 1–50 }
 //               → orders: OrderPick { order_id, transaction_id, status, shop_id, order_external_ref_id,
@@ -22,7 +21,9 @@ import type { OrderPick as OrderPickRow, OrderStatus } from "../../gen/warehouse
 //               → locations: { transaction_id, product_id, rack_id, rack_code, quantity }
 //             ONE query (`transaction_id IN … AND warehouse_id = …`, netted per take), ordered take → product → rack; a
 //             take of another building adds nothing.
-//   selling   ShopService.ShopByIds — each order's shop name and marketplace, as the warehouse list labels its rows.
+//
+// No shop is read: the page names none (checked-orders-are-marked-picked — an order reads its id, its AWB and whether
+// it is fulfilled), so the ShopByIds once read beside these is gone (#328).
 //
 // Both caps are 50 — the warehouse list's largest page, so one tick of its head fills it (BULK_PICK_MAX).
 
@@ -33,8 +34,6 @@ export interface BulkPickOrder {
   status: OrderStatus;
   /** The take's inventory transaction — what the racks are read by (the-placement-page-reads-racks-by-transaction-id). */
   transactionId: bigint;
-  shopName: string;
-  marketplace: Marketplace;
   orderExternalRefId: string;
   shipmentChannelId: bigint;
   /** The resi; "" when nobody recorded one. */
@@ -71,43 +70,30 @@ export interface BulkPickAnswer {
   locations: BulkPickLocation[];
 }
 
-/** A shop's label, as ShopByIds answers it (features/shops ShopNames). */
-export interface BulkPickShop {
-  name: string;
-  marketplace: Marketplace;
-}
-
 /**
- * THE PAGE'S ANSWER from its reads: each order OrderPickLines answered (in the asked order, its shop labelled from
- * ShopByIds — "" until the names land), and every location StockPickLocations answered for their takes.
+ * THE PAGE'S ANSWER from its reads: each order OrderPickLines answered (in the asked order), and every location
+ * StockPickLocations answered for their takes.
  */
 export function bulkPickAnswerOf(
   orders: readonly OrderPickRow[],
   locations: readonly StockPickLocation[],
-  shops: ReadonlyMap<string, BulkPickShop>,
 ): BulkPickAnswer {
   return {
-    orders: orders.map((order) => {
-      const shop = shops.get(order.shopId.toString());
-
-      return {
-        id: order.orderId,
-        status: order.status,
-        transactionId: order.transactionId,
-        shopName: shop?.name ?? "",
-        marketplace: shop?.marketplace ?? Marketplace.UNSPECIFIED,
-        orderExternalRefId: order.orderExternalRefId,
-        shipmentChannelId: order.shipmentChannelId,
-        receiptCode: order.receiptCode,
-        reprintLabel: order.reprintLabel,
-        lines: order.lines.map((line) => ({
-          productId: line.productId,
-          name: line.name,
-          productCode: line.productCode,
-          quantity: line.quantity,
-        })),
-      };
-    }),
+    orders: orders.map((order) => ({
+      id: order.orderId,
+      status: order.status,
+      transactionId: order.transactionId,
+      orderExternalRefId: order.orderExternalRefId,
+      shipmentChannelId: order.shipmentChannelId,
+      receiptCode: order.receiptCode,
+      reprintLabel: order.reprintLabel,
+      lines: order.lines.map((line) => ({
+        productId: line.productId,
+        name: line.name,
+        productCode: line.productCode,
+        quantity: line.quantity,
+      })),
+    })),
     locations: locations.map((loc) => ({
       transactionId: loc.transactionId,
       productId: loc.productId,

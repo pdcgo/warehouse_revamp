@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { withOrderStatus } from "../../../../.storybook/sessionScenario";
+import { inventoryClient, orderClient, productClient, shopClient } from "../../../api/clients";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { At106, PICK_META, loaded } from "./kit";
 
@@ -138,5 +140,51 @@ export const TheProductCodeCopies: Story = {
 
     await expect(canvas.getByTestId("product-list-item-sku-301")).toHaveTextContent("KPH-M");
     await expect(canvas.getByTestId("product-list-item-sku-301").tagName).toBe("BUTTON");
+  },
+};
+
+// THE PICTURES ARE ASKED WITH THE RACKS (#328, the-speed-audits-old-findings-are-fixed-smallest-first) — ProductByIds needs
+// only the lines' product ids, so it goes out the moment OrderPickLines answers, while StockPickLocations is still out; it
+// waited for it — three deep. The lines are asked once, the pictures once, and the page still draws once the lines AND
+// their racks are in, never by halves. No shop is asked: the page names none (checked-orders-are-marked-picked).
+let racksHeld: HeldRpc | undefined;
+
+export const PicturesAskedWithTheRacks: Story = {
+  name: "Pictures asked with the racks",
+  beforeEach: () => {
+    // Where the takes drew the lines from answers late — the pictures that used to queue behind it go out meanwhile.
+    racksHeld = holdRpc(inventoryClient, "stockPickLocations");
+    const spies = [spyOn(orderClient, "orderPickLines"), spyOn(productClient, "productByIds"), spyOn(shopClient, "shopByIds")];
+
+    return () => {
+      racksHeld?.restore();
+      for (const spy of spies) spy.mockRestore();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // Held: the racks. Asked all the same — the pictures of the Dikonfirmasi orders' products (101, 103, 104).
+    await waitFor(
+      () => {
+        expect(callsOf(inventoryClient.stockPickLocations).length).toBeGreaterThan(0);
+        expect(callsOf(productClient.productByIds).length).toBeGreaterThan(0);
+      },
+      { timeout: 5000 },
+    );
+    const asked = callsOf(productClient.productByIds)[0]![0] as { filter: { ids: bigint[] } };
+    await expect(asked.filter.ids.map(String)).toEqual(["301", "302", "303"]);
+    // ...and the page is not drawn by halves: still its first load's shape.
+    await expect(canvas.getByTestId("pick-order-loading")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("pick-order-page")).toBeNull();
+
+    racksHeld?.release();
+    const page = await loaded(canvasElement);
+
+    // All of it at once — the cards with their racks; the lines read once, the pictures once, no shop at all.
+    await waitFor(() => expect(page.getByTestId("pick-shelf-301-41")).toHaveTextContent("A-01-1"), { timeout: 4000 });
+    await expect(callsOf(orderClient.orderPickLines).length).toBe(1);
+    await expect(callsOf(productClient.productByIds).length).toBe(1);
+    await expect(callsOf(shopClient.shopByIds).length).toBe(0);
   },
 };

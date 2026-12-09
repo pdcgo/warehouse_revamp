@@ -133,7 +133,7 @@ const isPickPageOf = (id: string) => (query: { queryKey: readonly unknown[] }) =
 /** A cached list page (`useOrders`). */
 type OrderListPage = { orders: Order[]; totalItems: number };
 
-/** The pick page's cache entry (`usePickOrder`): the order, and the racks and codes read beside it. */
+/** The pick page's cache entry (`usePickOrder`): the order, and the racks read beside it. */
 type PickEntry = { order: Order | null };
 
 /** The page with the order's row carrying `tags` — the same page when the order is not on it. */

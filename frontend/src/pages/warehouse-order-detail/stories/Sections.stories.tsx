@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
+import { inventoryClient, orderClient, productClient, shopClient, teamClient, userClient } from "../../../api/clients";
 import { At103, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 
 // THE WAREHOUSE'S ORDER PAGE — one page of sections under a nav, Info last, the side column, Pengiriman, how it arrives.
@@ -152,5 +154,83 @@ export const InfoFolds: Story = {
 
     await userEvent.click(toggle);
     await waitFor(() => expect(more).not.toBeVisible());
+  },
+};
+
+// THE NAMES ARE ASKED WITH THE SHELVES, NOT AFTER THEM (#325, the-speed-audits-old-findings-are-fixed-smallest-first) —
+// the shop, the team, the people and the products' pictures need only the order's ids, so they go out the moment
+// OrderDetail answers, while StockPickLocations is still out. They waited for it — three deep. The order is asked once,
+// and the page still draws once the order AND its shelves are in, never by halves.
+let shelvesHeld: HeldRpc | undefined;
+
+export const NamesAskedWithTheShelves: Story = {
+  name: "Names asked with the shelves",
+  beforeEach: () => {
+    // Where the lines were taken from answers late — the names that used to queue behind it go out meanwhile.
+    shelvesHeld = holdRpc(inventoryClient, "stockPickLocations");
+    const spies = [
+      spyOn(orderClient, "orderDetail"),
+      spyOn(shopClient, "shopByIds"),
+      spyOn(teamClient, "teamByIds"),
+      spyOn(userClient, "userByIDs"),
+      spyOn(productClient, "productByIds"),
+    ];
+
+    return () => {
+      shelvesHeld?.restore();
+      for (const spy of spies) spy.mockRestore();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // Held: the shelves. Asked all the same — the shop, the selling team, the people, the products.
+    await waitFor(
+      () => {
+        expect(callsOf(inventoryClient.stockPickLocations).length).toBeGreaterThan(0);
+        expect(callsOf(shopClient.shopByIds).length).toBeGreaterThan(0);
+        expect(callsOf(teamClient.teamByIds).length).toBeGreaterThan(0);
+        expect(callsOf(userClient.userByIDs).length).toBeGreaterThan(0);
+        expect(callsOf(productClient.productByIds).length).toBeGreaterThan(0);
+      },
+      { timeout: 5000 },
+    );
+    // ...and the page is not drawn by halves: still its first load's shape.
+    await expect(canvas.getByTestId("warehouse-order-loading")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("warehouse-order-page")).toBeNull();
+
+    shelvesHeld?.release();
+    const page = await loaded(canvasElement);
+
+    // All of it at once: whose order, the racks its lines came off — and the order read once, not again for the names.
+    await waitFor(() => expect(page.getByTestId("warehouse-order-seller")).toHaveTextContent("Toko Melati"), {
+      timeout: 4000,
+    });
+    await expect(await page.findByTestId("warehouse-order-rack-301-41")).toHaveTextContent("A-01-1");
+    await expect(callsOf(orderClient.orderDetail).length).toBe(1);
+  },
+};
+
+// NO SCAN CODES ASKED (#329, the-speed-audits-old-findings-are-fixed-smallest-first) — the page draws a Dikonfirmasi
+// order's lines and their racks and scans nothing (its goods are scanned on the pick page, which reads the codes itself),
+// so ProductCodesByIds is not asked: it was, beside the shelves, for a field nothing read. The page draws only once its
+// shelves are in, so by then a read beside them would already have gone out.
+export const NoScanCodesAsked: Story = {
+  name: "No scan codes asked",
+  render: () => <At103 />,
+  beforeEach: () => {
+    const spies = [spyOn(inventoryClient, "stockPickLocations"), spyOn(productClient, "productCodesByIds")];
+
+    return () => {
+      for (const spy of spies) spy.mockRestore();
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const page = await loaded(canvasElement);
+
+    // 103, Dikonfirmasi (the fixture's PROCESSED): its one line drawn with the rack it came off.
+    await expect(await page.findByTestId("warehouse-order-rack-301-43")).toHaveTextContent("B-02-1");
+    await expect(callsOf(inventoryClient.stockPickLocations).length).toBe(1);
+    await expect(callsOf(productClient.productCodesByIds).length).toBe(0);
   },
 };

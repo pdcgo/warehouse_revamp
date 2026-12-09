@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 
 import { StockPickLocationSchema } from "../../gen/warehouse/inventory/v1/inventory_pb";
-import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { OrderPickSchema, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import type { BulkPickAnswer, BulkPickOrder } from "./bulkPick";
 import { BULK_PICK_MAX, bulkPickAnswerOf, bulkPickIdsOf, groupByOrder, groupByProduct, pickPath } from "./bulkPick";
@@ -17,8 +16,6 @@ function order(id: bigint, lines: [bigint, string, number][]): BulkPickOrder {
     id,
     status: OrderStatus.PROCESSED,
     transactionId: 70_000n + id,
-    shopName: "Melati Official",
-    marketplace: Marketplace.SHOPEE,
     orderExternalRefId: `SP-${id}`,
     shipmentChannelId: 91n,
     receiptCode: "",
@@ -143,7 +140,7 @@ describe("the address", () => {
 });
 
 describe("the reads, as the page holds them", () => {
-  it("labels each order from its shop, keeps the asked order, and files every rack under its take", () => {
+  it("keeps the asked order, carries each order's facts, and files every rack under its take", () => {
     const answer = bulkPickAnswerOf(
       [
         create(OrderPickSchema, {
@@ -161,23 +158,21 @@ describe("the reads, as the page holds them", () => {
         create(OrderPickSchema, { orderId: 103n, transactionId: 70_103n, shopId: 99n, lines: [] }),
       ],
       [create(StockPickLocationSchema, { transactionId: 70_104n, productId: 302n, rackId: 43n, rackCode: "B-02-1", quantity: 2n })],
-      new Map([["23", { name: "Toko Lazada", marketplace: Marketplace.LAZADA }]]),
     );
 
     expect(answer.orders.map((o) => o.id)).toEqual([104n, 103n]);
     expect(answer.orders[0]).toMatchObject({
       status: OrderStatus.PROCESSED,
       transactionId: 70_104n,
-      shopName: "Toko Lazada",
-      marketplace: Marketplace.LAZADA,
       orderExternalRefId: "LZ-4471902",
       shipmentChannelId: 95n,
       receiptCode: "JP0001",
       reprintLabel: true,
       lines: [{ productId: 302n, productCode: "KPP-L", name: "Kaos Putih", quantity: 2 }],
     });
-    // A shop whose name has not landed reads blank, never another shop's; an unmarked order reads unmarked.
-    expect(answer.orders[1]).toMatchObject({ shopName: "", marketplace: Marketplace.UNSPECIFIED, reprintLabel: false });
+    // An unmarked order reads unmarked. No shop is carried: the page names none (#328).
+    expect(answer.orders[1]).toMatchObject({ reprintLabel: false });
+    expect(answer.orders[0]).not.toHaveProperty("shopName");
     expect(answer.locations).toEqual([{ transactionId: 70_104n, productId: 302n, rackId: 43n, rackCode: "B-02-1", quantity: 2n }]);
     expect(groupByOrder(answer)[0]!.lines[0]!.racks).toEqual([{ rackId: 43n, rackCode: "B-02-1", quantity: 2 }]);
   });

@@ -4809,49 +4809,43 @@
   },
   "warehouse-order": {
     "screen": "warehouse-order",
-    "date": "2026-11-21",
+    "date": "2026-12-09",
     "role": "wh_staff",
-    "url": "http://localhost:5251/warehouse-orders/2",
+    "url": "http://localhost:5251/outbound/warehouse-orders/2",
     "requests_shell": 2,
-    "requests_screen": 4,
+    "requests_screen": 3,
     "by_method": {
       "InventoryService/StockPickLocations": 1,
-      "OrderService/OrderDetail": 1,
-      "OrderService/OrderTagList": 1,
-      "ShipmentChannelService/ShipmentChannelList": 1
+      "OrderService/OrderPickLines": 1,
+      "RackService/RackList": 1
     },
     "duplicates": 0,
     "preflights": 0,
-    "chain_depth": 3,
+    "chain_depth": 2,
     "chain": [
-      "OrderService/OrderDetail",
-      "InventoryService/StockPickLocations",
-      "ShipmentChannelService/ShipmentChannelList"
+      "OrderService/OrderPickLines",
+      "InventoryService/StockPickLocations"
     ],
     "chains": [
       [
-        "OrderService/OrderDetail",
-        "InventoryService/StockPickLocations",
-        "ShipmentChannelService/ShipmentChannelList"
+        "OrderService/OrderPickLines",
+        "InventoryService/StockPickLocations"
       ]
     ],
     "chain_method": "measured",
     "chain_depths": [
-      3,
-      3
+      2,
+      2
     ],
     "waves": {
       "InventoryService/StockPickLocations": [
         2
       ],
-      "OrderService/OrderDetail": [
+      "OrderService/OrderPickLines": [
         1
       ],
-      "OrderService/OrderTagList": [
+      "RackService/RackList": [
         1
-      ],
-      "ShipmentChannelService/ShipmentChannelList": [
-        3
       ]
     },
     "shell_by_method": {
@@ -4859,35 +4853,18 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 345,
-      "min": 345,
-      "max": 345,
-      "n": 1
+      "median": 286.6,
+      "min": 272.1,
+      "max": 337.7,
+      "n": 5
     },
-    "cold_usable_ms": 867.2,
-    "cold_requests": 6,
-    "cold_preflights": 6,
-    "warm_loads": 1,
+    "cold_usable_ms": 803,
+    "cold_requests": 5,
+    "cold_preflights": 5,
+    "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
-    "after_save": {
-      "name": "OrderStatusChange (the order's next step)",
-      "rpc": "OrderService/OrderStatusChange",
-      "sent": true,
-      "count": 3,
-      "rpcs": [
-        "OrderService/OrderDetail",
-        "OrderService/OrderTagList",
-        "InventoryService/StockPickLocations"
-      ],
-      "by_method": {
-        "InventoryService/StockPickLocations": 1,
-        "OrderService/OrderDetail": 1,
-        "OrderService/OrderTagList": 1
-      },
-      "verdict": "recorded"
-    },
-    "noisy": true,
+    "noisy": false,
     "history": [
       {
         "date": "2026-11-21",
@@ -4898,6 +4875,15 @@
         "noisy": true,
         "after_save": 3,
         "change": "first baseline (P4)"
+      },
+      {
+        "date": "2026-12-09",
+        "requests": 3,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 286.6,
+        "after_save": -1,
+        "change": "no change past a threshold"
       }
     ]
   },

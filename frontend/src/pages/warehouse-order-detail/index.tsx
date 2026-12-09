@@ -127,21 +127,22 @@ export function WarehouseOrderDetailPage() {
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const warehouseId = isWarehouse ? current?.teamId : undefined;
 
-  // The order AND the racks its take drew each line from, in one read — the pick page's own (usePickOrder), so opening
-  // one page after the other asks nothing again.
-  const query = usePickOrder({ warehouseId, orderId });
+  // The order AND the racks its take drew each line from, in one read (usePickOrder) — the page draws once both are in.
+  const { query, ahead } = usePickOrder({ warehouseId, orderId });
   const order = query.data?.order ?? null;
   const locations = query.data?.locations ?? [];
   // The courier's name, read beside the order rather than after it (the pick page's reason, #134).
   useShippingCatalogue();
 
   // THE NAMES AROUND THE ORDER — each a label, each one batched read: the shop (across teams, the list's own read), the
-  // selling team, the person who typed it in, the people on the timeline and in the notes, the racks.
-  const { shop, seller } = useOrderParties(order);
-  const typistOf = useTypists(order ? [order] : []);
+  // selling team, the person who typed it in, the people on the timeline and in the notes, the racks. Asked from `ahead`,
+  // the order the moment OrderDetail answers: they need only its ids, so they go out beside the shelves, never after
+  // them (#325, the-speed-audits-old-findings-are-fixed-smallest-first).
+  const { shop, seller } = useOrderParties(ahead);
+  const typistOf = useTypists(ahead ? [ahead] : []);
   // The person themself, for their picture — the same read useTypists makes, so it is asked once.
-  const typists = useActors(order ? [order.createdByUserId] : []);
-  const actors = useActors(order?.timelineLogs.map((log) => log.actorId) ?? []);
+  const typists = useActors(ahead ? [ahead.createdByUserId] : []);
+  const actors = useActors(ahead?.timelineLogs.map((log) => log.actorId) ?? []);
   const racks = useRacks({ warehouseId: warehouseId ?? 0n, enabled: warehouseId !== undefined });
   const rackNames = useMemo(
     () => new Map((racks.data ?? []).map((rack) => [rack.id.toString(), rack.name])),
@@ -150,7 +151,7 @@ export function WarehouseOrderDetailPage() {
 
   // THE PICTURES — the lines carry none, so the page looks every product up in ONE batched ProductByIds
   // (a-product-line-shows-its-picture); a picture opens big on a click (a-small-picture-opens-its-preview).
-  const covers = useProductsByIds({ teamId: warehouseId, productIds: order?.items.map((item) => item.productId) ?? [] }).data;
+  const covers = useProductsByIds({ teamId: warehouseId, productIds: ahead?.items.map((item) => item.productId) ?? [] }).data;
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   // Info's fold — shut on arrival (info-folds-under-created-by).
   const [infoOpen, setInfoOpen] = useState(false);
