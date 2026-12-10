@@ -10,10 +10,10 @@
 // marketplace its OWN reader and contract). Like Shopee's it is never mounted on the application server; its Go stubs
 // are generated with every other proto and used by nothing.
 //
-// ⚠ THE SKELETON (its 🔄 *The skeleton first — no TikTok account yet*): the owner has no TikTok Shop account yet, so
-// nothing of TikTok Seller Center has been read. The requests take what Shopee's take; the answers are left MINIMAL —
-// an id each — and are shaped by the probe of the owner's signed-in Seller Center (step 0). Until then the service
-// worker answers every call `unimplemented` ("TikTok Shop belum didukung").
+// Built in steps (the-panel-also-reads-tiktok-shop): ShopIdentity is read (step 1, #307); OrderInfo and
+// ExtractOrderList are read (step 2, #308) — both shaped by probes of the owner's signed-in Seller Center (its 🔄
+// *Step 0* and step 2's own). Seller Center's ORDER NUMBER is its `main_order_id`: the order page's `order_no`, the
+// number the drafts and orders of our system carry as their `external_id` — so `order_id` below is both.
 
 package tiktokv1
 
@@ -70,10 +70,19 @@ func (*ShopIdentityRequest) Descriptor() ([]byte, []int) {
 	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{0}
 }
 
+// The shop Seller Center has open (step 1, #307 — shaped by the probe, the-panel-also-reads-tiktok-shop's 🔄 *Step 0*):
+// read from Seller Center's own `POST /api/v1/seller/workbench/get_all_sellers` — the `seller_map` entry whose
+// `seller_id` is the `oec_seller_id_unified_seller_env` cookie, the shop the page is working as.
 type ShopIdentityResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// ⚠ Shaped by the probe: TikTok's own id of the shop — a string, exact, never parsed as a number.
-	ShopId        string `protobuf:"bytes,1,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
+	// TikTok's own id of the shop — `seller_id`, 19 digits today — a string, exact, never parsed as a number. What the
+	// panel's shop pickers remember the shop by.
+	ShopId string `protobuf:"bytes,1,opt,name=shop_id,json=shopId,proto3" json:"shop_id,omitempty"`
+	// The shop's name as Seller Center shows it (`shop_name`), trimmed — what the panel's header names; empty when TikTok
+	// gave none.
+	ShopName string `protobuf:"bytes,2,opt,name=shop_name,json=shopName,proto3" json:"shop_name,omitempty"`
+	// The shop's code (`shop_code`), the id Seller Center shows the seller — empty when TikTok gave none.
+	ShopCode      string `protobuf:"bytes,3,opt,name=shop_code,json=shopCode,proto3" json:"shop_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -115,9 +124,23 @@ func (x *ShopIdentityResponse) GetShopId() string {
 	return ""
 }
 
+func (x *ShopIdentityResponse) GetShopName() string {
+	if x != nil {
+		return x.ShopName
+	}
+	return ""
+}
+
+func (x *ShopIdentityResponse) GetShopCode() string {
+	if x != nil {
+		return x.ShopCode
+	}
+	return ""
+}
+
 type OrderInfoRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The order page's address, as the browser shows it.
+	// The order page's address, as the browser shows it — `/order/detail?order_no=<digits>`, any other query beside it.
 	Url           string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -204,13 +227,46 @@ func (x *OrderInfoResponse) GetOrder() *TiktokOrder {
 	return nil
 }
 
-// One TikTok Shop order, as far as the extension could read it. ⚠ Shaped by the probe — the fields Shopee's
-// `ShopeeOrder` carries (the buyer, the address, the lines, the courier, the resi, the status) are added once TikTok's
-// own data calls have been read.
+// One TikTok Shop order, as far as the extension could read it — mapped by the side panel into the same view as a
+// Shopee order (the-panel-also-reads-tiktok-shop: one panel, each marketplace its own contract). Every field but the id
+// and the lines is `optional`: a field TikTok did not show — or masked with `*` — stays UNSET, and the panel says so.
+// The number types are Shopee's `ShopeeOrder`'s for the same values (and OrderDraftPush's).
 type TiktokOrder struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// TikTok's id of the order — a string, exact, never parsed as a number.
-	OrderId       string `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// TikTok's id of the order — `main_order_id`, 18 digits today, a string, exact (never parsed as a number). It is the
+	// ORDER NUMBER too: the order page's `order_no` and the `external_id` our drafts and orders carry for it.
+	OrderId string `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// The buyer's TikTok nickname (`buyer_nickname`) — masked with `*` on every order the probe read, so unset today.
+	BuyerNickname *string `protobuf:"bytes,2,opt,name=buyer_nickname,json=buyerNickname,proto3,oneof" json:"buyer_nickname,omitempty"`
+	// The recipient's name and phone (`shipping_address.items[]`'s `name`, and `plain_phone` else `phone`) — masked on
+	// every order the probe read, so unset today: Kirim asks for them at its press (step 3).
+	CustomerName  *string `protobuf:"bytes,3,opt,name=customer_name,json=customerName,proto3,oneof" json:"customer_name,omitempty"`
+	CustomerPhone *string `protobuf:"bytes,4,opt,name=customer_phone,json=customerPhone,proto3,oneof" json:"customer_phone,omitempty"`
+	// Where it ships, as names (an-address-is-plain-names). Unset = TikTok showed no part of it.
+	Address *TiktokOrderAddress `protobuf:"bytes,5,opt,name=address,proto3" json:"address,omitempty"`
+	// The order's lines (`sku_module[]`). Empty = TikTok showed no readable line.
+	Lines []*TiktokOrderLine `protobuf:"bytes,6,rep,name=lines,proto3" json:"lines,omitempty"`
+	// What the buyer pays, rupiah — `price_module.grand_total.price_val`. A double (the-backend-never-rounds-money).
+	PlatformTotal *float64 `protobuf:"fixed64,7,opt,name=platform_total,json=platformTotal,proto3,oneof" json:"platform_total,omitempty"`
+	// When the order was placed (`trade_order_module.create_time`), unix seconds.
+	OrderedAt *int64 `protobuf:"varint,8,opt,name=ordered_at,json=orderedAt,proto3,oneof" json:"ordered_at,omitempty"`
+	// TikTok's ship-by deadline (`trade_order_module.latest_rts_time` — the latest ready-to-ship time), unix seconds.
+	// Unset before the order is paid.
+	ShipBy *int64 `protobuf:"varint,9,opt,name=ship_by,json=shipBy,proto3,oneof" json:"ship_by,omitempty"`
+	// The courier as TikTok names it (`delivery_module[]`'s `shipment_provider_info.name`, the first package's) — unset
+	// until TikTok has assigned one.
+	Courier *string `protobuf:"bytes,10,opt,name=courier,proto3,oneof" json:"courier,omitempty"`
+	// The parcel's tracking — one entry per package (`delivery_module[]` with a `tracking_no`), in TikTok's order: its
+	// resi, and the newest tracking line (`logistics_info_module[]` of the same `fulfill_unit_id`). Empty before the
+	// order ships.
+	Tracking []*TiktokOrderTracking `protobuf:"bytes,11,rep,name=tracking,proto3" json:"tracking,omitempty"`
+	// TikTok's own words for the order's main status — the name of Seller Center's list tab the status sits in
+	// ("Perlu dikirim", "Dikirim", "Selesai", "Dibatalkan", "Dalam proses"; an unpaid order "Belum Dibayar", as its row
+	// says). Unset for a status the extension does not know.
+	Status *string `protobuf:"bytes,12,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	// TikTok's code for the main status (`order_status_module[].main_order_status`): 100 unpaid, 101 to ship, 102 shipped,
+	// 103 completed, 104 cancelled, 110 pending. Unset when TikTok gave none. What a later status rule reads (step 4).
+	StatusCode    *int32 `protobuf:"varint,13,opt,name=status_code,json=statusCode,proto3,oneof" json:"status_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -252,9 +308,319 @@ func (x *TiktokOrder) GetOrderId() string {
 	return ""
 }
 
+func (x *TiktokOrder) GetBuyerNickname() string {
+	if x != nil && x.BuyerNickname != nil {
+		return *x.BuyerNickname
+	}
+	return ""
+}
+
+func (x *TiktokOrder) GetCustomerName() string {
+	if x != nil && x.CustomerName != nil {
+		return *x.CustomerName
+	}
+	return ""
+}
+
+func (x *TiktokOrder) GetCustomerPhone() string {
+	if x != nil && x.CustomerPhone != nil {
+		return *x.CustomerPhone
+	}
+	return ""
+}
+
+func (x *TiktokOrder) GetAddress() *TiktokOrderAddress {
+	if x != nil {
+		return x.Address
+	}
+	return nil
+}
+
+func (x *TiktokOrder) GetLines() []*TiktokOrderLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *TiktokOrder) GetPlatformTotal() float64 {
+	if x != nil && x.PlatformTotal != nil {
+		return *x.PlatformTotal
+	}
+	return 0
+}
+
+func (x *TiktokOrder) GetOrderedAt() int64 {
+	if x != nil && x.OrderedAt != nil {
+		return *x.OrderedAt
+	}
+	return 0
+}
+
+func (x *TiktokOrder) GetShipBy() int64 {
+	if x != nil && x.ShipBy != nil {
+		return *x.ShipBy
+	}
+	return 0
+}
+
+func (x *TiktokOrder) GetCourier() string {
+	if x != nil && x.Courier != nil {
+		return *x.Courier
+	}
+	return ""
+}
+
+func (x *TiktokOrder) GetTracking() []*TiktokOrderTracking {
+	if x != nil {
+		return x.Tracking
+	}
+	return nil
+}
+
+func (x *TiktokOrder) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *TiktokOrder) GetStatusCode() int32 {
+	if x != nil && x.StatusCode != nil {
+		return *x.StatusCode
+	}
+	return 0
+}
+
+// The address as names, the way an order stores it — every part may be missing. TikTok's `shipping_address`: the street
+// in its `items[]` (`address`, then `address_detail`), the region levels in `districts[]`, top-down — provinsi,
+// kabupaten, kecamatan, desa. TikTok masks the street and the two finer levels on every order the probe read.
+type TiktokOrderAddress struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Street, house number, RT/RW — the part no region dataset supplies.
+	Line      *string `protobuf:"bytes,1,opt,name=line,proto3,oneof" json:"line,omitempty"`
+	Desa      *string `protobuf:"bytes,2,opt,name=desa,proto3,oneof" json:"desa,omitempty"`
+	Kecamatan *string `protobuf:"bytes,3,opt,name=kecamatan,proto3,oneof" json:"kecamatan,omitempty"`
+	Kabupaten *string `protobuf:"bytes,4,opt,name=kabupaten,proto3,oneof" json:"kabupaten,omitempty"`
+	Provinsi  *string `protobuf:"bytes,5,opt,name=provinsi,proto3,oneof" json:"provinsi,omitempty"`
+	// TikTok's address carries no postcode key: unset.
+	KodePos       *string `protobuf:"bytes,6,opt,name=kode_pos,json=kodePos,proto3,oneof" json:"kode_pos,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokOrderAddress) Reset() {
+	*x = TiktokOrderAddress{}
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokOrderAddress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokOrderAddress) ProtoMessage() {}
+
+func (x *TiktokOrderAddress) ProtoReflect() protoreflect.Message {
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokOrderAddress.ProtoReflect.Descriptor instead.
+func (*TiktokOrderAddress) Descriptor() ([]byte, []int) {
+	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TiktokOrderAddress) GetLine() string {
+	if x != nil && x.Line != nil {
+		return *x.Line
+	}
+	return ""
+}
+
+func (x *TiktokOrderAddress) GetDesa() string {
+	if x != nil && x.Desa != nil {
+		return *x.Desa
+	}
+	return ""
+}
+
+func (x *TiktokOrderAddress) GetKecamatan() string {
+	if x != nil && x.Kecamatan != nil {
+		return *x.Kecamatan
+	}
+	return ""
+}
+
+func (x *TiktokOrderAddress) GetKabupaten() string {
+	if x != nil && x.Kabupaten != nil {
+		return *x.Kabupaten
+	}
+	return ""
+}
+
+func (x *TiktokOrderAddress) GetProvinsi() string {
+	if x != nil && x.Provinsi != nil {
+		return *x.Provinsi
+	}
+	return ""
+}
+
+func (x *TiktokOrderAddress) GetKodePos() string {
+	if x != nil && x.KodePos != nil {
+		return *x.KodePos
+	}
+	return ""
+}
+
+// One line of the order as TikTok shows it.
+type TiktokOrderLine struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The product's title, verbatim (`product_name`).
+	Name *string `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// TikTok's variation text (`sku_name`).
+	Variation *string `protobuf:"bytes,2,opt,name=variation,proto3,oneof" json:"variation,omitempty"`
+	Quantity  *uint32 `protobuf:"varint,3,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
+	// Rupiah (`sku_unit_price.price_val`).
+	UnitPrice     *float64 `protobuf:"fixed64,4,opt,name=unit_price,json=unitPrice,proto3,oneof" json:"unit_price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokOrderLine) Reset() {
+	*x = TiktokOrderLine{}
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokOrderLine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokOrderLine) ProtoMessage() {}
+
+func (x *TiktokOrderLine) ProtoReflect() protoreflect.Message {
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokOrderLine.ProtoReflect.Descriptor instead.
+func (*TiktokOrderLine) Descriptor() ([]byte, []int) {
+	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *TiktokOrderLine) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *TiktokOrderLine) GetVariation() string {
+	if x != nil && x.Variation != nil {
+		return *x.Variation
+	}
+	return ""
+}
+
+func (x *TiktokOrderLine) GetQuantity() uint32 {
+	if x != nil && x.Quantity != nil {
+		return *x.Quantity
+	}
+	return 0
+}
+
+func (x *TiktokOrderLine) GetUnitPrice() float64 {
+	if x != nil && x.UnitPrice != nil {
+		return *x.UnitPrice
+	}
+	return 0
+}
+
+// One package's tracking: the resi, then the newest tracking line.
+type TiktokOrderTracking struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The courier's resi (`tracking_no`), trimmed. A package with none is not listed.
+	Number string `protobuf:"bytes,1,opt,name=number,proto3" json:"number,omitempty"`
+	// The newest tracking line (`logistics_detail_item.display_msg`), trimmed. Unset when TikTok gave none.
+	Latest *string `protobuf:"bytes,2,opt,name=latest,proto3,oneof" json:"latest,omitempty"`
+	// When that line was logged (`logistics_detail_item.timestamp`, milliseconds there), unix seconds.
+	LatestAt      *int64 `protobuf:"varint,3,opt,name=latest_at,json=latestAt,proto3,oneof" json:"latest_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TiktokOrderTracking) Reset() {
+	*x = TiktokOrderTracking{}
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TiktokOrderTracking) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TiktokOrderTracking) ProtoMessage() {}
+
+func (x *TiktokOrderTracking) ProtoReflect() protoreflect.Message {
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TiktokOrderTracking.ProtoReflect.Descriptor instead.
+func (*TiktokOrderTracking) Descriptor() ([]byte, []int) {
+	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *TiktokOrderTracking) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *TiktokOrderTracking) GetLatest() string {
+	if x != nil && x.Latest != nil {
+		return *x.Latest
+	}
+	return ""
+}
+
+func (x *TiktokOrderTracking) GetLatestAt() int64 {
+	if x != nil && x.LatestAt != nil {
+		return *x.LatestAt
+	}
+	return 0
+}
+
 type ExtractOrderListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The list page's address, as the browser shows it.
+	// The list page's address, as the browser shows it — its `tab=` picks the tab (none, or one Seller Center's list does
+	// not have: all).
 	Url           string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -262,7 +628,7 @@ type ExtractOrderListRequest struct {
 
 func (x *ExtractOrderListRequest) Reset() {
 	*x = ExtractOrderListRequest{}
-	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[5]
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -274,7 +640,7 @@ func (x *ExtractOrderListRequest) String() string {
 func (*ExtractOrderListRequest) ProtoMessage() {}
 
 func (x *ExtractOrderListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[5]
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -287,7 +653,7 @@ func (x *ExtractOrderListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtractOrderListRequest.ProtoReflect.Descriptor instead.
 func (*ExtractOrderListRequest) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{5}
+	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ExtractOrderListRequest) GetUrl() string {
@@ -299,15 +665,20 @@ func (x *ExtractOrderListRequest) GetUrl() string {
 
 type ExtractOrderListResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The list's orders, in TikTok's order. ⚠ Shaped by the probe: the tab, the total and the page size.
-	Orders        []*TiktokOrderSummary `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
+	// The tab's first page as Seller Center serves the page (at most 20), in TikTok's order.
+	Orders []*TiktokOrderSummary `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
+	// The tab the address names, Seller Center's own word for it: "all", "to_ship", "shipped", "completed", "pending",
+	// "cancellation" or "fail_delivery".
+	Tab string `protobuf:"bytes,2,opt,name=tab,proto3" json:"tab,omitempty"`
+	// TikTok's count of the tab's orders (`total_count`) — more than `orders` holds when the tab runs past its first page.
+	Total         uint32 `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExtractOrderListResponse) Reset() {
 	*x = ExtractOrderListResponse{}
-	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[6]
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -319,7 +690,7 @@ func (x *ExtractOrderListResponse) String() string {
 func (*ExtractOrderListResponse) ProtoMessage() {}
 
 func (x *ExtractOrderListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[6]
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -332,7 +703,7 @@ func (x *ExtractOrderListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtractOrderListResponse.ProtoReflect.Descriptor instead.
 func (*ExtractOrderListResponse) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{6}
+	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ExtractOrderListResponse) GetOrders() []*TiktokOrderSummary {
@@ -342,18 +713,46 @@ func (x *ExtractOrderListResponse) GetOrders() []*TiktokOrderSummary {
 	return nil
 }
 
-// One order as Seller Center's order LIST shows it. ⚠ Shaped by the probe.
+func (x *ExtractOrderListResponse) GetTab() string {
+	if x != nil {
+		return x.Tab
+	}
+	return ""
+}
+
+func (x *ExtractOrderListResponse) GetTotal() uint32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+// One order as Seller Center's order LIST shows it — a little less than OrderInfo's `TiktokOrder`: none of the buyer's
+// own details, no dates. Every field but the id and the lines is `optional`.
 type TiktokOrderSummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// TikTok's id of the order — what OrderInfo opens.
-	OrderId       string `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// TikTok's id of the order — `main_order_id`, exact — which is also its order number: OrderInfo takes its page's
+	// address, and our marks match it.
+	OrderId string `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// The buyer's TikTok nickname — masked with `*` on every order the probe read, so unset today.
+	BuyerNickname *string `protobuf:"bytes,2,opt,name=buyer_nickname,json=buyerNickname,proto3,oneof" json:"buyer_nickname,omitempty"`
+	// TikTok's own words for the main status, as `TiktokOrder.status`.
+	Status *string `protobuf:"bytes,3,opt,name=status,proto3,oneof" json:"status,omitempty"`
+	// TikTok's code for the main status, as `TiktokOrder.status_code`.
+	StatusCode *int32 `protobuf:"varint,4,opt,name=status_code,json=statusCode,proto3,oneof" json:"status_code,omitempty"`
+	// What the buyer pays, rupiah (`price_module.grand_total.price_val`).
+	Total *float64 `protobuf:"fixed64,5,opt,name=total,proto3,oneof" json:"total,omitempty"`
+	// The courier as TikTok names it, once assigned.
+	Courier *string `protobuf:"bytes,6,opt,name=courier,proto3,oneof" json:"courier,omitempty"`
+	// The items, each its name and quantity — what the panel's list row shows (as Shopee's `ShopeeOrderSummary.lines`).
+	Lines         []*TiktokOrderLine `protobuf:"bytes,7,rep,name=lines,proto3" json:"lines,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TiktokOrderSummary) Reset() {
 	*x = TiktokOrderSummary{}
-	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[7]
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -365,7 +764,7 @@ func (x *TiktokOrderSummary) String() string {
 func (*TiktokOrderSummary) ProtoMessage() {}
 
 func (x *TiktokOrderSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[7]
+	mi := &file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -378,7 +777,7 @@ func (x *TiktokOrderSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TiktokOrderSummary.ProtoReflect.Descriptor instead.
 func (*TiktokOrderSummary) Descriptor() ([]byte, []int) {
-	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{7}
+	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TiktokOrderSummary) GetOrderId() string {
@@ -388,26 +787,144 @@ func (x *TiktokOrderSummary) GetOrderId() string {
 	return ""
 }
 
+func (x *TiktokOrderSummary) GetBuyerNickname() string {
+	if x != nil && x.BuyerNickname != nil {
+		return *x.BuyerNickname
+	}
+	return ""
+}
+
+func (x *TiktokOrderSummary) GetStatus() string {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	return ""
+}
+
+func (x *TiktokOrderSummary) GetStatusCode() int32 {
+	if x != nil && x.StatusCode != nil {
+		return *x.StatusCode
+	}
+	return 0
+}
+
+func (x *TiktokOrderSummary) GetTotal() float64 {
+	if x != nil && x.Total != nil {
+		return *x.Total
+	}
+	return 0
+}
+
+func (x *TiktokOrderSummary) GetCourier() string {
+	if x != nil && x.Courier != nil {
+		return *x.Courier
+	}
+	return ""
+}
+
+func (x *TiktokOrderSummary) GetLines() []*TiktokOrderLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
 var File_san_warehouse_extension_tiktok_v1_tiktok_order_proto protoreflect.FileDescriptor
 
 const file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDesc = "" +
 	"\n" +
 	"4san_warehouse_extension/tiktok/v1/tiktok_order.proto\x12!san_warehouse_extension.tiktok.v1\x1a\x1bbuf/validate/validate.proto\"\x15\n" +
-	"\x13ShopIdentityRequest\"/\n" +
+	"\x13ShopIdentityRequest\"i\n" +
 	"\x14ShopIdentityResponse\x12\x17\n" +
-	"\ashop_id\x18\x01 \x01(\tR\x06shopId\"-\n" +
+	"\ashop_id\x18\x01 \x01(\tR\x06shopId\x12\x1b\n" +
+	"\tshop_name\x18\x02 \x01(\tR\bshopName\x12\x1b\n" +
+	"\tshop_code\x18\x03 \x01(\tR\bshopCode\"-\n" +
 	"\x10OrderInfoRequest\x12\x19\n" +
 	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\"Y\n" +
 	"\x11OrderInfoResponse\x12D\n" +
-	"\x05order\x18\x01 \x01(\v2..san_warehouse_extension.tiktok.v1.TiktokOrderR\x05order\"(\n" +
+	"\x05order\x18\x01 \x01(\v2..san_warehouse_extension.tiktok.v1.TiktokOrderR\x05order\"\xf6\x05\n" +
 	"\vTiktokOrder\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\tR\aorderId\"4\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x12*\n" +
+	"\x0ebuyer_nickname\x18\x02 \x01(\tH\x00R\rbuyerNickname\x88\x01\x01\x12(\n" +
+	"\rcustomer_name\x18\x03 \x01(\tH\x01R\fcustomerName\x88\x01\x01\x12*\n" +
+	"\x0ecustomer_phone\x18\x04 \x01(\tH\x02R\rcustomerPhone\x88\x01\x01\x12O\n" +
+	"\aaddress\x18\x05 \x01(\v25.san_warehouse_extension.tiktok.v1.TiktokOrderAddressR\aaddress\x12H\n" +
+	"\x05lines\x18\x06 \x03(\v22.san_warehouse_extension.tiktok.v1.TiktokOrderLineR\x05lines\x12*\n" +
+	"\x0eplatform_total\x18\a \x01(\x01H\x03R\rplatformTotal\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"ordered_at\x18\b \x01(\x03H\x04R\torderedAt\x88\x01\x01\x12\x1c\n" +
+	"\aship_by\x18\t \x01(\x03H\x05R\x06shipBy\x88\x01\x01\x12\x1d\n" +
+	"\acourier\x18\n" +
+	" \x01(\tH\x06R\acourier\x88\x01\x01\x12R\n" +
+	"\btracking\x18\v \x03(\v26.san_warehouse_extension.tiktok.v1.TiktokOrderTrackingR\btracking\x12\x1b\n" +
+	"\x06status\x18\f \x01(\tH\aR\x06status\x88\x01\x01\x12$\n" +
+	"\vstatus_code\x18\r \x01(\x05H\bR\n" +
+	"statusCode\x88\x01\x01B\x11\n" +
+	"\x0f_buyer_nicknameB\x10\n" +
+	"\x0e_customer_nameB\x11\n" +
+	"\x0f_customer_phoneB\x11\n" +
+	"\x0f_platform_totalB\r\n" +
+	"\v_ordered_atB\n" +
+	"\n" +
+	"\b_ship_byB\n" +
+	"\n" +
+	"\b_courierB\t\n" +
+	"\a_statusB\x0e\n" +
+	"\f_status_code\"\x95\x02\n" +
+	"\x12TiktokOrderAddress\x12\x17\n" +
+	"\x04line\x18\x01 \x01(\tH\x00R\x04line\x88\x01\x01\x12\x17\n" +
+	"\x04desa\x18\x02 \x01(\tH\x01R\x04desa\x88\x01\x01\x12!\n" +
+	"\tkecamatan\x18\x03 \x01(\tH\x02R\tkecamatan\x88\x01\x01\x12!\n" +
+	"\tkabupaten\x18\x04 \x01(\tH\x03R\tkabupaten\x88\x01\x01\x12\x1f\n" +
+	"\bprovinsi\x18\x05 \x01(\tH\x04R\bprovinsi\x88\x01\x01\x12\x1e\n" +
+	"\bkode_pos\x18\x06 \x01(\tH\x05R\akodePos\x88\x01\x01B\a\n" +
+	"\x05_lineB\a\n" +
+	"\x05_desaB\f\n" +
+	"\n" +
+	"_kecamatanB\f\n" +
+	"\n" +
+	"_kabupatenB\v\n" +
+	"\t_provinsiB\v\n" +
+	"\t_kode_pos\"\xc5\x01\n" +
+	"\x0fTiktokOrderLine\x12\x17\n" +
+	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x12!\n" +
+	"\tvariation\x18\x02 \x01(\tH\x01R\tvariation\x88\x01\x01\x12\x1f\n" +
+	"\bquantity\x18\x03 \x01(\rH\x02R\bquantity\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"unit_price\x18\x04 \x01(\x01H\x03R\tunitPrice\x88\x01\x01B\a\n" +
+	"\x05_nameB\f\n" +
+	"\n" +
+	"_variationB\v\n" +
+	"\t_quantityB\r\n" +
+	"\v_unit_price\"\x85\x01\n" +
+	"\x13TiktokOrderTracking\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\tR\x06number\x12\x1b\n" +
+	"\x06latest\x18\x02 \x01(\tH\x00R\x06latest\x88\x01\x01\x12 \n" +
+	"\tlatest_at\x18\x03 \x01(\x03H\x01R\blatestAt\x88\x01\x01B\t\n" +
+	"\a_latestB\f\n" +
+	"\n" +
+	"_latest_at\"4\n" +
 	"\x17ExtractOrderListRequest\x12\x19\n" +
-	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\"i\n" +
+	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\"\x91\x01\n" +
 	"\x18ExtractOrderListResponse\x12M\n" +
-	"\x06orders\x18\x01 \x03(\v25.san_warehouse_extension.tiktok.v1.TiktokOrderSummaryR\x06orders\"/\n" +
+	"\x06orders\x18\x01 \x03(\v25.san_warehouse_extension.tiktok.v1.TiktokOrderSummaryR\x06orders\x12\x10\n" +
+	"\x03tab\x18\x02 \x01(\tR\x03tab\x12\x14\n" +
+	"\x05total\x18\x03 \x01(\rR\x05total\"\xe6\x02\n" +
 	"\x12TiktokOrderSummary\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\tR\aorderId2\x9b\x03\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x12*\n" +
+	"\x0ebuyer_nickname\x18\x02 \x01(\tH\x00R\rbuyerNickname\x88\x01\x01\x12\x1b\n" +
+	"\x06status\x18\x03 \x01(\tH\x01R\x06status\x88\x01\x01\x12$\n" +
+	"\vstatus_code\x18\x04 \x01(\x05H\x02R\n" +
+	"statusCode\x88\x01\x01\x12\x19\n" +
+	"\x05total\x18\x05 \x01(\x01H\x03R\x05total\x88\x01\x01\x12\x1d\n" +
+	"\acourier\x18\x06 \x01(\tH\x04R\acourier\x88\x01\x01\x12H\n" +
+	"\x05lines\x18\a \x03(\v22.san_warehouse_extension.tiktok.v1.TiktokOrderLineR\x05linesB\x11\n" +
+	"\x0f_buyer_nicknameB\t\n" +
+	"\a_statusB\x0e\n" +
+	"\f_status_codeB\b\n" +
+	"\x06_totalB\n" +
+	"\n" +
+	"\b_courier2\x9b\x03\n" +
 	"\x12TiktokOrderService\x12\x7f\n" +
 	"\fShopIdentity\x126.san_warehouse_extension.tiktok.v1.ShopIdentityRequest\x1a7.san_warehouse_extension.tiktok.v1.ShopIdentityResponse\x12v\n" +
 	"\tOrderInfo\x123.san_warehouse_extension.tiktok.v1.OrderInfoRequest\x1a4.san_warehouse_extension.tiktok.v1.OrderInfoResponse\x12\x8b\x01\n" +
@@ -425,31 +942,38 @@ func file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescGZIP() []b
 	return file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDescData
 }
 
-var file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_goTypes = []any{
 	(*ShopIdentityRequest)(nil),      // 0: san_warehouse_extension.tiktok.v1.ShopIdentityRequest
 	(*ShopIdentityResponse)(nil),     // 1: san_warehouse_extension.tiktok.v1.ShopIdentityResponse
 	(*OrderInfoRequest)(nil),         // 2: san_warehouse_extension.tiktok.v1.OrderInfoRequest
 	(*OrderInfoResponse)(nil),        // 3: san_warehouse_extension.tiktok.v1.OrderInfoResponse
 	(*TiktokOrder)(nil),              // 4: san_warehouse_extension.tiktok.v1.TiktokOrder
-	(*ExtractOrderListRequest)(nil),  // 5: san_warehouse_extension.tiktok.v1.ExtractOrderListRequest
-	(*ExtractOrderListResponse)(nil), // 6: san_warehouse_extension.tiktok.v1.ExtractOrderListResponse
-	(*TiktokOrderSummary)(nil),       // 7: san_warehouse_extension.tiktok.v1.TiktokOrderSummary
+	(*TiktokOrderAddress)(nil),       // 5: san_warehouse_extension.tiktok.v1.TiktokOrderAddress
+	(*TiktokOrderLine)(nil),          // 6: san_warehouse_extension.tiktok.v1.TiktokOrderLine
+	(*TiktokOrderTracking)(nil),      // 7: san_warehouse_extension.tiktok.v1.TiktokOrderTracking
+	(*ExtractOrderListRequest)(nil),  // 8: san_warehouse_extension.tiktok.v1.ExtractOrderListRequest
+	(*ExtractOrderListResponse)(nil), // 9: san_warehouse_extension.tiktok.v1.ExtractOrderListResponse
+	(*TiktokOrderSummary)(nil),       // 10: san_warehouse_extension.tiktok.v1.TiktokOrderSummary
 }
 var file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_depIdxs = []int32{
-	4, // 0: san_warehouse_extension.tiktok.v1.OrderInfoResponse.order:type_name -> san_warehouse_extension.tiktok.v1.TiktokOrder
-	7, // 1: san_warehouse_extension.tiktok.v1.ExtractOrderListResponse.orders:type_name -> san_warehouse_extension.tiktok.v1.TiktokOrderSummary
-	0, // 2: san_warehouse_extension.tiktok.v1.TiktokOrderService.ShopIdentity:input_type -> san_warehouse_extension.tiktok.v1.ShopIdentityRequest
-	2, // 3: san_warehouse_extension.tiktok.v1.TiktokOrderService.OrderInfo:input_type -> san_warehouse_extension.tiktok.v1.OrderInfoRequest
-	5, // 4: san_warehouse_extension.tiktok.v1.TiktokOrderService.ExtractOrderList:input_type -> san_warehouse_extension.tiktok.v1.ExtractOrderListRequest
-	1, // 5: san_warehouse_extension.tiktok.v1.TiktokOrderService.ShopIdentity:output_type -> san_warehouse_extension.tiktok.v1.ShopIdentityResponse
-	3, // 6: san_warehouse_extension.tiktok.v1.TiktokOrderService.OrderInfo:output_type -> san_warehouse_extension.tiktok.v1.OrderInfoResponse
-	6, // 7: san_warehouse_extension.tiktok.v1.TiktokOrderService.ExtractOrderList:output_type -> san_warehouse_extension.tiktok.v1.ExtractOrderListResponse
-	5, // [5:8] is the sub-list for method output_type
-	2, // [2:5] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	4,  // 0: san_warehouse_extension.tiktok.v1.OrderInfoResponse.order:type_name -> san_warehouse_extension.tiktok.v1.TiktokOrder
+	5,  // 1: san_warehouse_extension.tiktok.v1.TiktokOrder.address:type_name -> san_warehouse_extension.tiktok.v1.TiktokOrderAddress
+	6,  // 2: san_warehouse_extension.tiktok.v1.TiktokOrder.lines:type_name -> san_warehouse_extension.tiktok.v1.TiktokOrderLine
+	7,  // 3: san_warehouse_extension.tiktok.v1.TiktokOrder.tracking:type_name -> san_warehouse_extension.tiktok.v1.TiktokOrderTracking
+	10, // 4: san_warehouse_extension.tiktok.v1.ExtractOrderListResponse.orders:type_name -> san_warehouse_extension.tiktok.v1.TiktokOrderSummary
+	6,  // 5: san_warehouse_extension.tiktok.v1.TiktokOrderSummary.lines:type_name -> san_warehouse_extension.tiktok.v1.TiktokOrderLine
+	0,  // 6: san_warehouse_extension.tiktok.v1.TiktokOrderService.ShopIdentity:input_type -> san_warehouse_extension.tiktok.v1.ShopIdentityRequest
+	2,  // 7: san_warehouse_extension.tiktok.v1.TiktokOrderService.OrderInfo:input_type -> san_warehouse_extension.tiktok.v1.OrderInfoRequest
+	8,  // 8: san_warehouse_extension.tiktok.v1.TiktokOrderService.ExtractOrderList:input_type -> san_warehouse_extension.tiktok.v1.ExtractOrderListRequest
+	1,  // 9: san_warehouse_extension.tiktok.v1.TiktokOrderService.ShopIdentity:output_type -> san_warehouse_extension.tiktok.v1.ShopIdentityResponse
+	3,  // 10: san_warehouse_extension.tiktok.v1.TiktokOrderService.OrderInfo:output_type -> san_warehouse_extension.tiktok.v1.OrderInfoResponse
+	9,  // 11: san_warehouse_extension.tiktok.v1.TiktokOrderService.ExtractOrderList:output_type -> san_warehouse_extension.tiktok.v1.ExtractOrderListResponse
+	9,  // [9:12] is the sub-list for method output_type
+	6,  // [6:9] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_init() }
@@ -457,13 +981,18 @@ func file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_init() {
 	if File_san_warehouse_extension_tiktok_v1_tiktok_order_proto != nil {
 		return
 	}
+	file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[4].OneofWrappers = []any{}
+	file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[5].OneofWrappers = []any{}
+	file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[6].OneofWrappers = []any{}
+	file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[7].OneofWrappers = []any{}
+	file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDesc), len(file_san_warehouse_extension_tiktok_v1_tiktok_order_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

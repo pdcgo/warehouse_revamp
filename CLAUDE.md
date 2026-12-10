@@ -641,7 +641,7 @@ it once a real domain service replaces it.
 | Lint the contract | `cd proto && buf lint` |
 | Regenerate Go + TS | `cd proto && buf generate` — needs Go and `frontend/node_modules`; **no Buf account** |
 | Set up a checkout (fresh, or after a pull) | `go run ./tools/san dev setup` — submodules, docker, every migration, the supplier figures backfill, dev logins, categories, regions, npm install; idempotent, LOCAL database only |
-| Run the whole dev stack (docker + API + UI) | `go run ./tools/san dev run` — one terminal, output prefixed per server, Ctrl-C stops all of it. Starts the Pub/Sub emulator too, and makes its topics and its PUSH subscriptions to the API (:8080) on every start, so every event consumer runs locally |
+| Run the whole dev stack (docker + API + UI) | `go run ./tools/san dev run` — one terminal, output prefixed per server, Ctrl-C stops all of it. Starts the Pub/Sub emulator too, and makes its topics and its PUSH subscriptions to the API (:8080) on every start, so every event consumer runs locally; and Jaeger, with the API's traces at http://localhost:16686 |
 | Run the API (`:8080`) | `cd backend && go run ./cmd/app_development` |
 | Build / vet / test Go | `go build ./... && go vet ./... && go test ./...` — **from the repo root**, so it covers `tools/` too |
 | Fetch / test a submodule package | `git submodule update --init` after a clone (the build needs it), then `cd backend/pkgs/san_receipt_readers && go test ./...` — root `./...` never enters a nested module. A change there is committed and pushed **in the submodule first**, then committed here as a pointer move |
@@ -776,6 +776,24 @@ keeps topics in memory, so they are re-made on every start.
 > **Push subscriptions must have a dead-letter policy.** Pub/Sub treats any non-2xx as a NACK,
 > so a permanently malformed message is redelivered forever. The handler cannot distinguish
 > poison from transient, and silently ACKing bad payloads would lose them.
+
+### Tracing — [backend/pkgs/san_tracing/](backend/pkgs/san_tracing/)
+
+One OpenTelemetry trace runs from the browser's call through every RPC and every event to the listener
+([a-trace-runs-from-the-click-to-the-listener](docs/technical/architecture/context_decision.md#a-trace-runs-from-the-click-to-the-listener)).
+`san_tracing.Setup` runs once at start (a Wire provider, before the mux): the W3C propagator always, the exporter only
+when the config's `tracing.otlp_endpoint` (env `OTLP_ENDPOINT`) is set — empty = off, nothing fails.
+
+- **The handler chain is trace → protovalidate → access**, built in ONE place (`handlerInterceptors` in
+  `cmd/app_development/service_api.go`): `HandlerInterceptor()` (otelconnect, trusting the remote parent) must stay
+  FIRST, or the access interceptor's `san_tracing.TagIdentity` has no span to write the caller onto.
+- **A span carries ids, names, the status, the error text and the caller's identity — never a request body**, never a
+  successful event's body (a failed event's `event.payload`, written by `event_source`'s push handler, is kept). Do
+  not add a request message, a header value or a URL query to a span.
+- Services call each other through the internal client, whose `san_tracing.Transport` carries `traceparent` — a new
+  service-to-service client built on another `http.Client` drops the trace at that hop.
+- Locally: Jaeger in `docker-compose.yaml` (viewer `http://localhost:16686`); `san dev run` points the API at it, and
+  every other server (e2e, speed audit, a bare `go run`) exports nothing — [san.md](docs/tools/san.md#traces--jaeger).
 
 ### Caching — [backend/pkgs/san_caches/](backend/pkgs/san_caches/)
 

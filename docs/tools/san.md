@@ -109,6 +109,7 @@ Outside a checkout it says so, rather than quietly looking in the wrong place.
 | [`report refold`](#report-refold) | Rebuild ONE scope's day of an EVENT-FED report from its log — a shop's or a person's settlement day (every later day's carry follows), a seller team's order metrics or expense metrics, a supplier's restock figures or Penjualan — the repair for a day that is wrong while the log is right. `--dry-run` prints it first. Safe to re-run — a second run changes nothing |
 | [`pubsub ensure`](#pubsub-ensure) | Make every declared event topic and subscription exist, with the safe defaults |
 | [`pubsub redrive`](#pubsub-redrive) | Re-publish everything sitting in a dead-letter queue back to its topic |
+| [`pubsub drop-backlog`](#pubsub-drop-backlog) | The emulator only: delete every subscription and topic of a project with every message they hold — an e2e project's old events (undelivered, and the history a topic retains), an emulator busy retrying pushes to closed ports. Every e2e batch does it to its own project before and after it runs |
 | [`pubsub releases`](#pubsub-releases) | List and replay the dead-lettered stock releases (`InventoryTxCancel`, `OrderCancelled`) through inventory's own listener |
 | [`remote`](#remote) | Serve this checkout to a coding agent — shell commands, streamed, behind a bearer token kept per workspace |
 | [`remote mcp`](#remote-mcp) | Serve this checkout as **MCP tools** — the command for Claude Web and any other client we did not write, behind a tunnel |
@@ -594,6 +595,46 @@ nothing wrong with it. So `dev run` and `dev setup` both:
 
 Under `--no-docker` it still makes the topics when the emulator answers, and only **warns** when it does not:
 every screen but placing an order works without it.
+
+### Traces — Jaeger
+
+The same `docker compose up` starts **Jaeger** (no profile), and `dev run` starts the API with
+`OTLP_ENDPOINT=http://localhost:4317`, so every RPC and every event the dev server handles lands in ONE trace
+([a-trace-runs-from-the-click-to-the-listener](../technical/architecture/context_decision.md#a-trace-runs-from-the-click-to-the-listener)).
+Read them at **http://localhost:16686** — service `app_development`; search a person's calls by the tag
+`identity.id=<user id>`. Every call the web app or San Warehouse Extension makes starts its own trace (a
+`traceparent`), and an unexpected error's toast shows its code — *Kode: 4bf92f35*, the trace id's first 8
+characters; its copy button gives the whole id: paste it into Jaeger's *Lookup by Trace ID* to open that click's
+trace.
+
+| | |
+| --- | --- |
+| only `dev run` points the API there | the server's own default is no address (tracing off), so the e2e's servers, the speed audit's and a bare `go run ./cmd/app_development` export nothing |
+| an `OTLP_ENDPOINT` of your own wins | `dev run` adds it only when the variable is unset — `OTLP_ENDPOINT=` (empty) turns tracing off for that run |
+| Jaeger down | the API still serves; the spans it could not send are dropped, with an error in its log |
+| kept | in Jaeger's memory only — restarting the container empties it |
+| deployed (`san deploy`) | not Jaeger: **Google Cloud Trace**, signed as the revision's own service account — [The deployed service](#the-deployed-service) |
+
+The stable build sends to the same Jaeger under service `app_stable` (its `config.yaml`'s `tracing` block, written by
+`pipeline/stable/write_config.sh`).
+
+**The browser's own spans** ([the-browser-records-and-exports-its-own-spans](../technical/architecture/context_decision.md#the-browser-records-and-exports-its-own-spans))
+come in through the API itself: `POST /v1/traces` on `app_development` (dev and the stable exe), OTLP/HTTP in
+protobuf or JSON — the OpenTelemetry web SDK's exporter needs only the API's address. The API forwards them the way
+its own spans go (the same endpoint and credentials), so they show in Jaeger under service **`app_web`** (San
+Warehouse Extension's under `app_extension`), in the same trace as the server's spans of each call.
+
+| | |
+| --- | --- |
+| who may send | a signed-in person only: no token, a bad or an expired one, or an AI agent's credential → 401, nothing forwarded. The sign-in page's spans wait in the browser for the token |
+| who it says sent them | the token's person — the five `identity.*` tags written onto every span, over any the browser wrote |
+| what a span keeps | only its list (`browserKeys` in [`san_tracing/receive.go`](../../backend/pkgs/san_tracing/receive.go)): `page.route` + `page.param.<name>`, the call's `rpc.*` / `http.*` name and status, an error's `exception.*`, `browser.*` / `user_agent.original`, `service.version`, a click's `click.test_id`. A URL keeps no query (`url.full`, `http.url` and the span's own name are cut at `?`); any other key is dropped and counted in the span's *dropped attributes* |
+| how big | at most 1 MiB per request — more is refused whole (413) |
+| tracing off (no `OTLP_ENDPOINT`) | the spans are accepted and dropped — the browser sees a success, nothing fails |
+| Jaeger down | the browser still hears a success, with its spans counted as rejected (so it does not resend them); the API logs the loss after 5 s at most |
+
+A key the browser starts sending that is not on the list arrives dropped — add it to `browserKeys` with a test, never
+a key carrying a query, a body or screen text.
 
 ### What it does NOT do
 
@@ -1374,7 +1415,7 @@ no worker can see, reset or be pushed another's data ([frontend/playwright.confi
 | database | `warehouse_test_w1` | `warehouse_test_w2` | `warehouse_test_w3` | each batch's global-setup **clones** `warehouse_test_tpl` (`db reset-test --template`, ~1 s); the worker's teardown drops it |
 | API port | 8181 | 8182 | 8183 | `E2E_API_PORT` — the backend's `ADDR`, `INTERNAL_BASE_URL`, `DOCUMENT_BASE_URL`; specs call `API_URL` |
 | UI port | 5181 | 5182 | 5183 | `E2E_UI_PORT` — Vite, `ALLOWED_ORIGINS`, Playwright's `baseURL` |
-| events | `warehouse-e2e-w1` | `warehouse-e2e-w2` | `warehouse-e2e-w3` | `E2E_PUBSUB_PROJECT` — the emulator project; `pubsub ensure` points its push subscriptions at the worker's own API port |
+| events | `warehouse-e2e-w1` | `warehouse-e2e-w2` | `warehouse-e2e-w3` | `E2E_PUBSUB_PROJECT` — the emulator project; `pubsub ensure` points its push subscriptions at the worker's own API port. Before and after every batch san deletes the project's subscriptions and topics with every message they hold, and the batch's `pubsub ensure` makes them again, empty — so a fresh clone never receives an older database's events ([`pubsub drop-backlog`](#pubsub-drop-backlog)) |
 | the rest | | | | its run lock `frontend/.e2e-lock.wN`, output `test-results/wN/`, Vite cache `node_modules/.vite-e2e-wN`, saved sign-ins `e2e/.auth/wN/`, Playwright's transform cache `<temp>/san-playwright-cache/wN` (`PWTEST_CACHE_DIR`, [why](#a-batch-that-stopped-before-any-test-is-re-run-once)) |
 
 A port another program holds is **skipped** for the next free pair (8184/5184, …) and named in the plan — never
@@ -1906,10 +1947,11 @@ own chunking — request counts do not depend on the split, load times a little.
 **The seed** (`tools/san/audit_frontend_seed.go`) goes **through the audit's own API** with the generated Connect
 clients, as root — every row validated and written by its real handler, the events delivered by the real push: a
 warehouse (info, fee) and a selling team, five users (warehouse owner and staff, seller, two CS), 15 suppliers, two
-operational accounts, 60 products, 10 racks — rack A holding 45 product lines, with moves and samples —, 30 restocks
+accounts, 60 products, 10 racks — rack A holding 45 product lines, with moves and samples —, 30 restocks
 accepted (each with a courier charge at the door → 30 liability entries, waited for) and 10 open (each with a courier
 and a resi; the first with 8 lines), two shops (the first with three users), and the selling team's return warehouse
-(TeamReturnConfigurationSet — an order is refused without one). 186 API calls. **P4's daily ground**
+(TeamReturnConfigurationSet — an order is refused without one). 184 API calls (186 until #248 dropped the two
+operational marks). **P4's daily ground**
 (`tools/san/audit_frontend_seed_daily.go`, #126), on top: 25 orders on shop 1 from the warehouse's ready stock
 (products 46–58, one unit each — never rack A's, product 54 or product 60, which the P1 screens and the count stand
 on), 25 order drafts (OrderDraftPush — pushed as the **seller**, not root: a draft is its author's own and the drafts
@@ -1917,7 +1959,7 @@ screen opens as the seller, #314 — each with a courier and a resi), a capital 
 rack C, one open count of rack J (last: an open count locks its rack's stock), and the newest batch's id read back.
 Its events settle before the template's API stops — the ledger's 55 entries (30 courier charges + 25 order fees), a
 settlement account per order, the first account's log — and the order metrics' fold, which no list reads back, gets
-3 s after them. **266 API calls; the template rebuild 22 s (the seed 11 s)**. The only SQL is what
+3 s after them. **264 API calls (266 before #248); the template rebuild 22 s (the seed 11 s)**. The only SQL is what
 `db reset-test`, `migrate up-all`, `region load-seed --replace` (its own five-row chain in place of the country region_service's
 `00003` seeds), `seed root` (its own password) and
 `seed categories` already do — run in process, the same commands.
@@ -3249,6 +3291,19 @@ constant beside the handler that serves it):
 | `liability-custom-shipment-received` | `custom-shipment-received` | an INBOUND parcel's courier charge at the door, final at its Terima (backlog #101): the selling team owes the warehouse it came to, a `custom_shipment_fee` once per parcel — push route `/event/liability-custom-shipment-received/push` |
 | `inventory-tx-cancel` | `inventory-tx-cancel` | inventory releases the stock take of an order create that failed after it, by the order's key — the backup of the order's direct release ([the-compensation-event-is-inventory-tx-cancel](../business/order/context_decision.md#the-compensation-event-is-inventory-tx-cancel), [the-release-is-direct-then-the-event](../business/order/context_decision.md#the-release-is-direct-then-the-event)). A cancel that meets a stock count is NACKed on purpose and redelivered until the count ends, so its dead-letter holds the ones that outlasted the retry limit — give them back with [`pubsub releases replay`](#pubsub-releases) ([a-stuck-release-is-replayed-by-san](../business/order/context_decision.md#a-stuck-release-is-replayed-by-san), [a-cancel-still-meets-the-count-first](../business/order/context_decision.md#a-cancel-still-meets-the-count-first)) — push route `/event/inventory-tx-cancel/push` |
 | `inventory-order-cancelled` | `order-cancelled` | inventory releases a cancelled order's stock take by the order's key — the cancel no longer releases inside its own flow ([inventory-returns-stock-on-order-cancelled](../business/order/context_decision.md#inventory-returns-stock-on-order-cancelled), [every-release-goes-by-the-key](../business/order/context_decision.md#every-release-goes-by-the-key)). A release that meets a stock count (a cancel that slipped past the order's count check) is NACKed on purpose and redelivered until the count ends; the dead-letter holds the ones that outlasted the retry limit — give them back with [`pubsub releases replay`](#pubsub-releases) once the count is over, which leaves the other consumers' dead-letters on the same `.dlq` alone ([a-stuck-release-is-replayed-by-san](../business/order/context_decision.md#a-stuck-release-is-replayed-by-san), [a-cancel-still-meets-the-count-first](../business/order/context_decision.md#a-cancel-still-meets-the-count-first)) — push route `/event/inventory-order-cancelled/push` |
+| `notification-restock-created` | `restock-created` | notification_service: the restock's warehouse is told a box is on its way — one item, the selling team as its actor ([the-bell-is-a-teams-notification-feed](../business/notification/context_decision.md#the-bell-is-a-teams-notification-feed), its ⚠ topic → team table; backlog #331 P1b — the 14 topics that notify nobody have none) — push route `/event/notification-restock-created/push` |
+| `notification-restock-cancelled` | `restock-cancelled` | notification_service: the restock's warehouse — read from the restock, the event names none — is told it is called off — push route `/event/notification-restock-cancelled/push` |
+| `notification-restock-accepted` | `restock-accepted` | notification_service: the selling team is told its goods were counted in, the warehouse as its actor — push route `/event/notification-restock-accepted/push` |
+| `notification-restock-received-count-corrected` | `restock-received-count-corrected` | notification_service: the selling team is told the count it was given changed — push route `/event/notification-restock-received-count-corrected/push` |
+| `notification-warehouse-transfer-created` | `warehouse-transfer-created` | notification_service: warehouse A AND warehouse B are told — one item each, each naming the other — push route `/event/notification-warehouse-transfer-created/push` |
+| `notification-warehouse-transfer-cancelled` | `warehouse-transfer-cancelled` | notification_service: A and B — read from the transfer, the event names neither — are told the move is off — push route `/event/notification-warehouse-transfer-cancelled/push` |
+| `notification-warehouse-transfer-accepted` | `warehouse-transfer-accepted` | notification_service: the selling team is told its goods arrived at B, B as its actor, naming A — push route `/event/notification-warehouse-transfer-accepted/push` |
+| `notification-custom-shipment-created` | `custom-shipment-created` | notification_service: the warehouse it ships from is told of a parcel to send — push route `/event/notification-custom-shipment-created/push` |
+| `notification-custom-shipment-cancelled` | `custom-shipment-cancelled` | notification_service: that warehouse is told the parcel is off — push route `/event/notification-custom-shipment-cancelled/push` |
+| `notification-custom-shipment-handed-over` | `custom-shipment-handed-over` | notification_service: the selling team is told its parcel left with the courier — push route `/event/notification-custom-shipment-handed-over/push` |
+| `notification-custom-shipment-received` | `custom-shipment-received` | notification_service: the selling team is told an inbound parcel (a supplier's reship) was counted in — push route `/event/notification-custom-shipment-received/push` |
+| `notification-order-return-accepted` | `order-return-accepted` | notification_service: the selling team is told its returned parcel is back in stock — push route `/event/notification-order-return-accepted/push` |
+| `notification-liability-payment-accepted` | `liability-payment-accepted` | notification_service: the payer team is told the creditor confirmed its payment — push route `/event/notification-liability-payment-accepted/push` |
 
 ⚠ **`settlement-fold` and `supplier-fold` (with `supplier-count-corrected`) are SEEKED by their service's `AnalyticReplayCompute`**, which reaches back as far as the topic's
 31-day retention. The replay reads that reach from Pub/Sub itself, so a topic created by anything other
@@ -3293,6 +3348,40 @@ anything that did get through the first time is a duplicate the second.
 not be decoded never gets there: the receiver records it and acks
 ([reject-never-nacks](../../guidelines/architectures/event_library.md#reject-never-nacks)), so redrive
 is not where you look for those.
+
+## `pubsub drop-backlog`
+
+```sh
+go run ./tools/san pubsub --project warehouse-e2e-w1 --emulator drop-backlog
+```
+
+**The emulator only** (it refuses without `--emulator`): deletes EVERY subscription of the project — push and pull, the `.dlq.triage` ones too — with every message they had not delivered, then EVERY topic of the project (the DLQs too) with the history it retains. `pubsub ensure` makes both again, empty; a subscription made on a topic made anew receives only what is published after it. A whole e2e project (78 subscriptions, 54 topics) drops in ~0.3 s.
+
+```mermaid
+sequenceDiagram
+    participant R as san (runPlaywrightBatch)
+    participant E as emulator — the batch's project
+    participant P as Playwright (e2e/global-setup.ts)
+    R->>E: delete every subscription, then every topic
+    R->>P: run the batch
+    P->>E: pubsub ensure — topics and subscriptions made again, empty
+    P->>E: the tests publish, and receive only their own events
+    P-->>R: the batch ends (passed, failed or stopped)
+    R->>E: delete every subscription, then every topic, again
+```
+
+| Error | |
+| --- | --- |
+| *drop-backlog … runs against the emulator only (--emulator)* | without `--emulator` — real Pub/Sub is never touched |
+| *listing the subscriptions / topics of `<project>`*, *deleting `<name>`* | the emulator refused a call; what was deleted before it stays deleted, and a second run finishes the rest |
+
+⚠ **Why the topics too?** `pubsub ensure` gives every topic 31 days of retention ([no-archive-events-live-31-days](../technical/event_architecture/context_decision.md#no-archive-events-live-31-days)), and on the emulator a subscription MADE on a topic that retains messages — a new name, or a deleted one's made again — is handed every message the topic still holds, acked ones included (real Pub/Sub starts a new subscription at its making). The first version deleted only the subscriptions, and its gate run on the e2e PC (runs/20261209-192541) replayed each worker's whole history into the next batch: ~600 old events in 6 s into a fresh API, `too many clients already`, 41 of 48 batches stopped before their first test. Pinned by `TestDropEventBacklogDeliversNothingTheTopicsHeld`, on the topics `pubsub ensure` itself makes.
+
+**Why it exists (backlog #338).** The emulator keeps each subscription's undelivered messages in memory and keeps PUSHING them, with back-off, to the subscription's URL for as long as the container is up. An e2e worker's project outlives every batch's database, so the next batch's server — on a fresh clone — was handed the events an earlier database published (#331's first run on the e2e PC wrote 99+ notifications of transfers made three hours before), and between runs the retries go to API ports nobody listens on. Measured on this machine (2026-12-09): 4,000 messages on a probe project pushing to a closed port held the emulator at **~10.5 cores** (1,034–1,068 % over 10 samples); 20 s after `drop-backlog` it was back at its idle 0.3–0.7 cores, and its threads at their idle count within a minute.
+
+**Every e2e batch does it itself.** `runPlaywrightBatch` (`tools/san/test_runner.go`) drops the batch's own project (`E2E_PUBSUB_PROJECT`, else `warehouse-e2e` — what `frontend/e2e/env.ts` reads) **before** Playwright starts — so the first batch of a run is the run's start — and **after** it ends (also when the batch failed or the run was stopped: that drop runs on a context the stop does not cancel), when no server of that project is up, so no event of a batch is lost. `e2e/global-setup.ts`'s `pubsub ensure` (the first thing every Playwright run does after checking the emulator) makes the topics and subscriptions again before any test publishes — nothing publishes before it: an event is sent only from a request, and no test has run yet. Each drop is ~0.3 s, and ensure making them anew well under a second: about a second a batch. The batch log ends with one `events:` line for each (a `⚠ events:` line when the emulator did not answer — the batch goes on, and global-setup names the fix). Only projects starting `warehouse-e2e` are dropped, never `warehouse-dev`, whose backlog is the dev database's own events.
+
+⚠ **Why not a seek to now?** The emulator answers `Seek` with *Unimplemented* (`gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators`, 2026-12-09); deleting the subscriptions and topics is its equivalent there. Real Pub/Sub is never touched: setup there never deletes ([`pubsub ensure`](#pubsub-ensure)).
 
 ## `pubsub releases`
 
@@ -3983,7 +4072,7 @@ flowchart TD
     G -->|"no, or --allow-dirty"| S["print the plan"]
     S --> D{"--dry-run?"}
     D -->|"yes"| C["print the gcloud commands, stop"]
-    D -->|"no"| F["preflight: every secret exists, and the Cloud Run service is ours"]
+    D -->|"no"| F["preflight: every secret exists, the Cloud Run service is ours, the Telemetry API is on (a warning only)"]
     F --> Y["type production"]
     Y --> B["gcloud run deploy --source . — Cloud Build compiles backend/cmd/service"]
     B --> H["GET the new URL /healthz"]
@@ -4002,12 +4091,19 @@ flowchart TD
    - every secret in the service's row exists (`gcloud secrets describe`) — all missing ones named at once;
    - the Cloud Run service is **ours**: it does not exist yet, or carries the label `app=warehouse-revamp`. The
      project is **shared with other systems**, a deploy replaces the service it names, so a same-named service
-     without our label is refused.
+     without our label is refused;
+   - the **Telemetry API** (`telemetry.googleapis.com`, Google Cloud Trace's OTLP endpoint) is enabled — a ⚠ WARNING
+     only, never a stop: the service runs and serves either way, but Cloud Trace refuses its spans until
+     `gcloud services enable telemetry.googleapis.com --project=<project>`.
 6. **Confirms** — type `production` (the same guard `san_dbtarget` puts on every database command).
 7. **Deploys** — `gcloud run deploy <name> --source=.` with buildpacks: `GOOGLE_BUILDABLE` is the service's entry
    point, `GOOGLE_GO_VERSION` is go.mod's `go` line (not the buildpack's "latest"). The secrets are mapped to env
-   by `--set-secrets`, the revision labelled `app`, `service`, `commit`. gcloud runs on san's console, so it may
-   ask to create the `cloud-run-source-deploy` repository or enable an API on a first run.
+   by `--set-secrets`, the revision labelled `app`, `service`, `commit`. Its **spans go to Google Cloud Trace**
+   ([a-trace-runs-from-the-click-to-the-listener](../technical/architecture/context_decision.md#a-trace-runs-from-the-click-to-the-listener)):
+   `OTLP_ENDPOINT=https://telemetry.googleapis.com`, `OTLP_CREDENTIALS=google`, `TRACE_PROJECT_ID=<the project>` —
+   by `--update-env-vars` (the rest of the plain environment stays as deployed), or inside the env file when
+   `--allowed-origins` is given, since that file replaces the whole plain environment. gcloud runs on san's console,
+   so it may ask to create the `cloud-run-source-deploy` repository or enable an API on a first run.
 8. **Checks** `GET <url>/healthz` and prints the URL. A deploy that already succeeded is not failed by this.
 
 **What goes up** is decided by [.gcloudignore](../../.gcloudignore) — a whitelist of `go.mod`, `go.sum` and
@@ -4033,7 +4129,9 @@ with `gcloud meta list-files-for-upload` (≈ 830 files, ≈ 10 MB).
   because the access interceptor reads `user_team_roles` from the same database.
 - **Create secrets or grant IAM.** Once, per project:
   `gcloud secrets create revamp-database-url --data-file=-` (and `revamp-jwt-secret`), and the Cloud Run runtime
-  service account needs *Secret Manager Secret Accessor* and, for the socket, *Cloud SQL Client*.
+  service account needs *Secret Manager Secret Accessor*, for the socket *Cloud SQL Client*, and for its spans
+  *Cloud Telemetry Traces Writer* (`roles/telemetry.tracesWriter`) — with the Telemetry API enabled in the project
+  (`gcloud services enable telemetry.googleapis.com`, which preflight checks).
 - **Touch a database.** It never asks Local/Production, and `--dsn` means nothing to it.
 
 ### The deployed service
@@ -4045,6 +4143,13 @@ the probe. Run it locally with `go run ./backend/cmd/shipment_service` (`:8090`,
 - **It refuses to start on Cloud Run with a dev default** for `JWT_SECRET` or `DATABASE_URL` (`K_SERVICE` set): a
   missing secret would otherwise make every signed-in call Unauthenticated. Cloud Run keeps the old revision.
 - **`JWT_SECRET` must be user_service's**: this service verifies tokens it does not mint.
+- **Its spans go to Google Cloud Trace**, service `shipment_service` — every export signed with the revision's OWN
+  service account (Application Default Credentials, from Cloud Run's metadata server: no key file anywhere, scope
+  `trace.append`), filed under the deploy's project (`gcp.project_id`, which Google's endpoint requires). Read them in
+  the Cloud console's *Trace explorer*. A missing role or API never stops the service: each refused batch is logged and
+  dropped. Locally `go run ./backend/cmd/shipment_service` exports nothing unless given `OTLP_ENDPOINT` (Jaeger:
+  `http://localhost:4317`, no credentials); `tracing.credentials: google` with any other https endpoint signs with the
+  account `gcloud auth application-default login` stored.
 - ⚠ **No sign-in is deployed yet.** The channel reads are public and work; the label check and the channel writes
   need a token from user_service, which still runs only in the dev server.
 - ⚠ **No agent verifier, no team kinds**: an AI-agent bearer (`wha_…`) answers Unauthenticated here.
@@ -4062,6 +4167,9 @@ the probe. Run it locally with `go run ./backend/cmd/shipment_service` (`:8090`,
 | `secrets missing (or not readable) in <project>: …` | create them — or the account lacks access |
 | `the Cloud Run service … is NOT labelled app=warehouse-revamp` | a same-named service belongs to something else; refused |
 | `deployed with a dev default for JWT_SECRET` (in Cloud Run's log) | the revision would not start; check the secret mapping |
+| `⚠ the Telemetry API is not enabled in <project>` (preflight) | the deploy goes on; enable it once — the command is in the message — or Cloud Trace refuses the spans |
+| `tracing.credentials "google": no Application Default Credentials` (the service's start) | it found no account to sign with — on a laptop, `gcloud auth application-default login`; on Cloud Run the metadata server always answers |
+| an export error naming `PermissionDenied` (in Cloud Run's log) | the runtime service account lacks `roles/telemetry.tracesWriter`; the service still serves |
 
 ---
 

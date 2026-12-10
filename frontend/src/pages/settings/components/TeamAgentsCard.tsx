@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { personName as nameOfPerson } from "../../../lib/users";
 import { Alert, Separator, Skeleton, Stack, Switch, Text } from "@chakra-ui/react";
 import { Bot } from "lucide-react";
@@ -40,6 +40,19 @@ export function TeamAgentsCard({ teamId }: TeamAgentsCardProps) {
 
   const policy = useTeamAgentPolicy({ teamId });
   const setPolicy = useSetTeamAgentPolicy();
+
+  // A SCREEN READER reads the switch's hidden checkbox, not its drawing (backlog #358, as #355 on the profile's push
+  // switch). A click ticks that checkbox itself before the write answers, and the switch is controlled: a refused write
+  // keeps the drawn value, so nothing redraws it and the checkbox kept the click ("checked" under a switch drawn off).
+  // After every render it is put back to what is drawn.
+  const drawnOn = policy.data ?? false;
+  const switchInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const input = switchInput.current;
+    if (input && input.checked !== drawnOn) {
+      input.checked = drawnOn;
+    }
+  });
 
   const query = useTeamAgentConnections({ teamId, page, pageSize: PAGE_SIZE });
   const revoke = useRevokeTeamAgentConnection();
@@ -87,7 +100,7 @@ export function TeamAgentsCard({ teamId }: TeamAgentsCardProps) {
             onCheckedChange={(e) => void flip(!!e.checked)}
             data-testid="settings-agents-members"
           >
-            <Switch.HiddenInput />
+            <Switch.HiddenInput ref={switchInput} />
             <Switch.Control />
             <Switch.Label>{t("agents.team.membersMayConnect")}</Switch.Label>
           </Switch.Root>

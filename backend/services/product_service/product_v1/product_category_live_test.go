@@ -32,7 +32,7 @@ func categoryWorld(t *testing.T) (*gorm.DB, *product_v1.Service, *fakeLiveCatego
 	db := san_testdb.DB(t)
 	cats := &fakeLiveCategories{deleted: map[uint64]bool{goneCategory: true}}
 
-	return db, product_v1.NewService(db, history, teamCodes, nil, cats), cats
+	return db, product_v1.NewService(db, history, teamCodes, nil, cats, nil), cats
 }
 
 // requireCategoryGone fails unless err is the refusal: FailedPrecondition, its detail naming the category.
@@ -209,7 +209,7 @@ func TestProductUpdate_AMoveToALiveCategoryIsFiled(t *testing.T) {
 // touch the category still saves.
 func TestProductCategory_NoReaderRefusesFiling(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := product_v1.NewService(db, history, teamCodes, nil, nil)
+	svc := product_v1.NewService(db, history, teamCodes, nil, nil, nil)
 
 	_, err := svc.ProductCreate(context.Background(), connect.NewRequest(&productv1.ProductCreateRequest{
 		TeamId: 2, ProductCodePart: "NOREADER-1", Name: "Nowhere", CategoryId: liveCategory,

@@ -35,6 +35,7 @@ import {
 } from "../../gen/warehouse/inventory/v1/inventory_pb";
 import type { OrderProductActivityByIdsResponse } from "../../gen/warehouse/selling/v1/order_pb";
 import type { ProductDerivedListResponse } from "../../gen/warehouse/selling/v1/return_configuration_pb";
+import { type Division, screenDivisions } from "./division";
 
 // The guideline list/by-ids RPCs (guidelines/service-guideline.md) return per-id "slices" keyed by
 // product id, plus a sorted `ids` list, instead of a flat Product[]. The product screens still want
@@ -60,10 +61,28 @@ function rowToProduct(r: ProductRowItem): Product {
     crossMarkupBps: r.crossMarkupBps,
     crossLocked: r.crossLocked,
     reservedStock: r.reservedStock,
+    // Its own Riset switch as stored (Product.research) — it reads Riset only while its team is a research team.
+    research: r.research,
     // Its tags — filled by ProductList only, the owning team's list (products-have-their-own-tag-list, 🔄 who sees); a
     // by-ids row carries none.
     tags: r.tags,
   });
+}
+
+// EACH DISCOVER ROW'S DIVISION(S) (ProductRowItem.divisions — the server's answer, ProductDiscover only), by product id, in
+// the screen's names. Product has no field for them, so they ride beside the rebuilt products.
+export function divisionsFromList(items: ProductListResponseItem[]): Map<string, Division[]> {
+  const out = new Map<string, Division[]>();
+
+  for (const it of items) {
+    if (it.d.case === "product") {
+      for (const [id, row] of Object.entries(it.d.value.mapData)) {
+        out.set(id, screenDivisions(row.divisions));
+      }
+    }
+  }
+
+  return out;
 }
 
 function rowMap(items: ProductListResponseItem[]): Map<string, Product> {

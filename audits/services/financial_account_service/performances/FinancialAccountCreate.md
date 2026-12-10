@@ -64,3 +64,5 @@ small, mechanical change to `reloadAccount`; **I would make it.**
 | Date | Median | Statements | Change |
 | --- | --- | --- | --- |
 | 2026-10-01 | 4.3 ms | 11 | first audit |
+
+🔄 *(2026-12-10, backlog #248 — not re-measured)* `operational_accounts` is dropped ([any-active-account-pays](../../../../docs/business/financial_account/context_decision.md#any-active-account-pays)): the answer is re-read in TWO queries now — the row and its shops — one fewer than above; the ONE-statement recommendation would save one query, not two.

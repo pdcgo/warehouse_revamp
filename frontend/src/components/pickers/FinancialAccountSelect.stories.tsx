@@ -114,8 +114,8 @@ export const OffersEveryActiveAccount: Story = {
     await expect(option(canvas, SHOPEEPAY.id)).toBeVisible();
     await expect(option(canvas, account("Kas Melati").id)).toBeVisible();
     await expect(reads).toBe(1);
-    // The request the stub received: no filter at all, so `operational_only` is absent.
-    await expect((asked[0] as { operationalOnly?: boolean } | undefined)?.operationalOnly).toBeUndefined();
+    // The request the stub received: no filter at all — the team's active accounts.
+    await expect(asked[0]).toBeUndefined();
   },
 };
 

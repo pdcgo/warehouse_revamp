@@ -436,19 +436,10 @@
     },
     "division": {
       "label": "Pembagian produk",
+      "all": "Semua",
       "priority": "Prioritas",
       "research": "Riset",
       "general": "Umum"
-    },
-    "pending": {
-      "division": {
-        "label": "Pembagian produk",
-        "reason": "Prioritas, Riset dan Umum ditetapkan per produk, tapi aturannya belum ada di context bisnis dan belum disimpan di mana pun. Pilihannya disimpan, tapi belum menyaring."
-      },
-      "divisionBadge": {
-        "label": "Badge pembagian produk",
-        "reason": "Pembagian Prioritas, Riset dan Umum belum disimpan di mana pun. Badge di kartu adalah contoh."
-      }
     },
     "stock": {
       "ready": "Siap",
@@ -493,13 +484,7 @@
     "stockHelp": "Pesanan dikirim dari satu gudang — di sinilah stoknya siap, dan berapa harganya di gudang itu.",
     "warehouse": "Gudang",
     "ready": "Siap",
-    "noWarehouses": "Belum ada gudang.",
-    "pending": {
-      "division": {
-        "label": "Prioritas / Riset",
-        "reason": "data contoh — pembagian produk diatur per produk tapi belum disimpan di mana pun, jadi sama dengan contoh di kartu Temukan Produk"
-      }
-    }
+    "noWarehouses": "Belum ada gudang."
   },
   "products": {
     "toast": {
@@ -563,6 +548,13 @@
       "lockedNow": "Terkunci",
       "lockedNowHint": "Total stok {{total}} di bawah minimum {{min}} — tim lain tidak bisa memesannya sekarang",
       "saved": "Kunci disimpan"
+    },
+    "research": {
+      "label": "Produk riset",
+      "hint": "Tampil di Riset pada Temukan Produk",
+      "savedOn": "Ditandai sebagai produk riset",
+      "savedOff": "Bukan produk riset lagi",
+      "failed": "Gagal mengubah tanda riset"
     },
     "lead": "Katalog tim ini — yang dijual, yang ada di rak, dan yang sedang dikirim.",
     "none": "Belum ada produk.",
@@ -1556,12 +1548,6 @@
         "noAccount": "Tanpa akun pembayar",
         "accountRef": "Akun #{{id}}"
       },
-      "pending": {
-        "cancelReview": {
-          "label": "Pemeriksaan pembatalan",
-          "reason": "Dialog pembatalan bilang pembatalan akan diperiksa; belum ada yang memeriksanya."
-        }
-      },
       "export": "Ekspor",
       "courierAll": "Semua kurir"
     },
@@ -1654,12 +1640,6 @@
       "goodOfOrdered": "Stok aman untuk diterima gudang",
       "missingBadge_one": "kurang {{count}}",
       "missingBadge_other": "kurang {{count}}",
-      "pending": {
-        "cancelReview": {
-          "label": "Pemeriksaan pembatalan",
-          "reason": "Dialog pembatalan bilang pembatalan akan diperiksa; belum ada yang memeriksanya."
-        }
-      },
       "navLabel": "Bagian restok",
       "receiptPhotoLabel": "Foto resi",
       "section": {
@@ -1871,12 +1851,7 @@
       "invoiceRefTaken": "Order ID ini sudah dipakai restok #{{id}}",
       "receiptTaken": "Resi ini sudah dipakai restok #{{id}}",
       "refCheckFailed": "Belum bisa dicek apakah sudah dipakai restok lain.",
-      "pending": {
-        "receiptCheck": {
-          "label": "Cek resi",
-          "reason": "Dicek di layar ini dan ditolak server, hanya atas restok tim ini — resi yang sudah dipakai restok tim lain tidak tertangkap, dan apakah harus tertangkap belum diputuskan."
-        }
-      },
+      "receiptHeldByOtherTeam": "Resi ini sudah dipakai tim lain",
       "rootTeam": {
         "teamLabel": "Tim penjual",
         "pickPlaceholder": "Pilih tim penjual",
@@ -1886,7 +1861,6 @@
     "cancel": {
       "title": "Batalkan Restok #{{id}}",
       "message": "Restok ini masih dalam perjalanan. Setelah dibatalkan, tidak bisa dibuka lagi.",
-      "review": "Pembatalan restok akan diperiksa.",
       "confirm": "Batalkan Restok",
       "keep": "Simpan Restok",
       "moneyQuestion": "Apakah uangnya kembali?",
@@ -2931,6 +2905,17 @@
     "codeEdit": {
       "help": "Produk tim ini ikut berganti kode; gudang yang menyimpan stoknya mencetak ulang label.",
       "typeFixed": "Tipe tim tidak dapat diubah setelah dibuat."
+    },
+    "marks": {
+      "makePriority": "Jadikan Prioritas",
+      "removePriority": "Hapus Prioritas",
+      "makeResearch": "Jadikan Tim Riset",
+      "removeResearch": "Hapus Tim Riset",
+      "priorityOn": "{{name}} sekarang tim Prioritas",
+      "priorityOff": "{{name}} bukan tim Prioritas lagi",
+      "researchOn": "{{name}} sekarang tim Riset",
+      "researchOff": "{{name}} bukan tim Riset lagi",
+      "failed": "Gagal mengubah tanda tim"
     }
   },
   "users": {
@@ -6146,7 +6131,8 @@
     "dataLoss": "Terjadi kesalahan di server. Coba lagi.",
     "permissionDenied": "Anda tidak diizinkan melakukan ini.",
     "unauthenticated": "Sesi masuk Anda telah berakhir. Silakan masuk lagi.",
-    "refused": "Server menolak permintaan ini."
+    "refused": "Server menolak permintaan ini.",
+    "traceCode": "Kode: {{code}}"
   },
   "override": {
     "byRootTeam": "oleh tim Root",
@@ -7082,6 +7068,62 @@
       "andMore": "dan {{count}} lainnya",
       "confirm": "Hapus Aplikasi",
       "deleted": "{{name}} dihapus"
+    }
+  },
+  "notification": {
+    "title": "Notifikasi",
+    "unreadCount": "{{count}} belum dibaca",
+    "markAllRead": "Tandai Semua Dibaca",
+    "emptyTitle": "Belum ada notifikasi",
+    "emptyHint": "Saat tim lain melakukan sesuatu yang menyangkut tim ini, kabarnya muncul di sini.",
+    "unread": "Belum dibaca",
+    "moreUnread": "{{more}} · ada notifikasi belum dibaca",
+    "loadFailed": "Notifikasi tidak dapat dimuat",
+    "markFailed": "Notifikasi tidak dapat ditandai dibaca",
+    "kind": {
+      "restockSent": "mengirim restok",
+      "restockCancelled": "membatalkan restok",
+      "restockReceived": "menerima restok Anda",
+      "restockCountCorrected": "mengoreksi jumlah diterima restok Anda",
+      "transferSent": "mengirim transfer stok",
+      "transferCancelled": "membatalkan transfer stok",
+      "transferReceived": "menerima transfer stok Anda",
+      "packageSent": "mengirim paket",
+      "packageCancelled": "membatalkan paket",
+      "packageHandedOver": "menyerahkan paket Anda ke kurir",
+      "packageReceived": "menerima paket masuk Anda",
+      "returnAccepted": "menerima retur pesanan Anda",
+      "paymentConfirmed": "mengonfirmasi pembayaran Anda",
+      "other": "melakukan sesuatu yang menyangkut tim ini"
+    },
+    "record": {
+      "restock": "Restok #{{ref}}",
+      "transfer": "Transfer #{{ref}}",
+      "transferWith": "Transfer #{{ref}} · dengan {{other}}",
+      "transferFrom": "Transfer #{{ref}} · dari {{other}}",
+      "package": "Paket #{{ref}}",
+      "order": "Pesanan #{{ref}}",
+      "liability": "Kewajiban · {{ref}}",
+      "other": "#{{ref}}"
+    },
+    "push": {
+      "askTitle": "Aktifkan notifikasi",
+      "askHint": "Dapat kabar di perangkat ini, walau aplikasi tertutup.",
+      "askButton": "Aktifkan",
+      "blockedTitle": "Notifikasi diblokir di browser ini",
+      "blockedHint": "Klik ikon gembok di samping alamat → Notifikasi → Izinkan.",
+      "homeScreenTitle": "Aktifkan notifikasi",
+      "homeScreenHint": "Di iPhone: Bagikan → Tambah ke Layar Utama, lalu buka aplikasi dari sana.",
+      "unsupported": "Browser ini tidak bisa menerima notifikasi push.",
+      "allowed": "Browser ini menerima notifikasi push.",
+      "sectionTitle": "Notifikasi",
+      "switchLabel": "Notifikasi push",
+      "switchHint": "Kabar untuk tim Anda sampai ke perangkat Anda saat aplikasi tertutup. Lonceng tetap mencatat semuanya.",
+      "switchAsks": "Menyalakannya akan meminta izin browser ini.",
+      "generic": "Notifikasi baru",
+      "askFailed": "Notifikasi tidak dapat diaktifkan",
+      "switchFailed": "Pengaturan notifikasi push tidak dapat disimpan",
+      "opening": "Membuka notifikasi…"
     }
   }
 }

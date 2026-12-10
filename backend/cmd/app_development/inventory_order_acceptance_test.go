@@ -207,7 +207,7 @@ func ioiSeed(t *testing.T) *ioiWorld {
 
 	forward := connect.WithInterceptors(san_auth.ForwardBearer())
 
-	products := product_v1.NewService(db, NewProductHistory(db), ioiTeamCodes{db: db}, NewProductStockNarrower(db), NewProductCategoryTree(db))
+	products := product_v1.NewService(db, NewProductHistory(db), ioiTeamCodes{db: db}, NewProductStockNarrower(db), NewProductCategoryTree(db), nil)
 	w.inventory = inventory_v1.NewService(db, w.ledger, nil, ioiSuppliers{}, nil, NewInventoryProductReader(products), nil, nil, NewInventoryReturnOrders(db), ioiPeople{})
 	w.selling = selling_v1.NewService(db, NewStockPicker(w.inventory), send, NewProductCatalog(products), nil, runsEveryShop{}, nil,
 		ioiFee{}, nil, nil, ioiNames{})
@@ -1435,7 +1435,7 @@ func TestInventoryOrderAcceptance_25_TheCancelCancelsTheSaleAndTakesItBackAtTheS
 
 // ── a fee already paid, then the cancel (28, 29) ───────────────────────────────────────────────────────────────────
 
-// ioiAccount opens `team`'s Account 1 — bank BCA, Rp 0 — and marks it operational, in-process, as its owner set it up.
+// ioiAccount opens `team`'s Account 1 — bank BCA, Rp 0 — in-process, as its owner set it up.
 func (w *ioiWorld) ioiAccount(t *testing.T, team uint64) uint64 {
 	t.Helper()
 
@@ -1453,16 +1453,7 @@ func (w *ioiWorld) ioiAccount(t *testing.T, team uint64) uint64 {
 		t.Fatalf("open Account 1 of %d: %v", team, err)
 	}
 
-	id := created.Msg.GetAccount().GetId()
-
-	_, err = w.accounts.FinancialAccountOperationalSet(owner, connect.NewRequest(&financial_accountv1.FinancialAccountOperationalSetRequest{
-		TeamId: team, AccountId: id, Operational: true,
-	}))
-	if err != nil {
-		t.Fatalf("mark Account 1 of %d operational: %v", team, err)
-	}
-
-	return id
+	return created.Msg.GetAccount().GetId()
 }
 
 // ioiPaid is the given's "already paid": the payer's owner records `amount` to the creditor from `from`, the creditor's

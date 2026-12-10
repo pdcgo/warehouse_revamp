@@ -128,6 +128,50 @@ export async function openMenuOf(canvasElement: HTMLElement, id: bigint): Promis
 }
 
 /**
+ * Picks `itemTestId` from the row's menu (opened here) and returns `shownTestId` once the pick has opened it — the item's
+ * dialog, or a control in it (#327, #348). Under a full run's load the pick can come to nothing: the item's click never
+ * reaches the menu, which stays open with no dialog (a Chakra `Menu.Item` click swallowed), or the menu has closed under
+ * it. So each round looks for what the pick opens FIRST — a pick that landed is never picked again, and a dialog of any
+ * other kind ends the rounds — then clicks the item again while the menu is still open (a landed pick always closes it),
+ * and opens the menu again only once it has closed AND a slow dialog has had its time. A pick that opens something
+ * else, or nothing, still fails here, on the same find.
+ */
+export async function pickUntilShown(
+  canvasElement: HTMLElement,
+  id: bigint,
+  itemTestId: string,
+  shownTestId: string,
+): Promise<HTMLElement> {
+  const menuTestId = `pick-queue-row-menu-${id}`;
+  const shown = () => screen.queryByTestId(shownTestId);
+  // A dialog the pick did not open. A phone's menu is a bottom sheet — a dialog itself — so it is never one of them.
+  const otherDialog = () =>
+    [...screen.queryAllByRole("alertdialog"), ...screen.queryAllByRole("dialog")].some((d) => d.dataset.testid !== menuTestId);
+  const showsWithin = (timeout: number) => waitFor(() => expect(shown()).not.toBeNull(), { timeout }).catch(() => undefined);
+  const until = Date.now() + 9000;
+
+  for (let round = 0; !shown() && !otherDialog() && Date.now() < until; round += 1) {
+    let item = screen.queryByTestId(itemTestId);
+    if (!item?.checkVisibility()) {
+      if (round > 0) {
+        // The menu closed: the last pick may have landed with a slow dialog — give it its time before opening again.
+        await showsWithin(3000);
+        if (shown() || otherDialog()) break;
+      }
+      await waitFor(() => expect(screen.queryByTestId(menuTestId)).toBeNull(), { timeout: 3000 });
+      await openMenuOf(canvasElement, id);
+      item = await screen.findByTestId(itemTestId);
+    }
+
+    await waitFor(() => expect(item).toBeVisible());
+    await userEvent.click(item);
+    await showsWithin(2000);
+  }
+
+  return screen.findByTestId(shownTestId, {}, { timeout: 1000 });
+}
+
+/**
  * A HEADER ACTION — its labelled button on a desktop, its icon on a phone, or, past two of them, a line of the ⋯ menu
  * (a-phone-header-action-is-an-icon). The menu's lines are portalled, so the header's own is looked for in the canvas.
  */

@@ -72,9 +72,6 @@ const (
 	// FinancialAccountServiceFinancialAccountShopSetProcedure is the fully-qualified name of the
 	// FinancialAccountService's FinancialAccountShopSet RPC.
 	FinancialAccountServiceFinancialAccountShopSetProcedure = "/warehouse.financial_account.v1.FinancialAccountService/FinancialAccountShopSet"
-	// FinancialAccountServiceFinancialAccountOperationalSetProcedure is the fully-qualified name of the
-	// FinancialAccountService's FinancialAccountOperationalSet RPC.
-	FinancialAccountServiceFinancialAccountOperationalSetProcedure = "/warehouse.financial_account.v1.FinancialAccountService/FinancialAccountOperationalSet"
 )
 
 // FinancialAccountServiceClient is a client for the
@@ -99,9 +96,6 @@ type FinancialAccountServiceClient interface {
 	FinancialAccountReconcile(context.Context, *connect.Request[v1.FinancialAccountReconcileRequest]) (*connect.Response[v1.FinancialAccountReconcileResponse], error)
 	// Which account a shop withdraws into — its `shop_accounts` row.
 	FinancialAccountShopSet(context.Context, *connect.Request[v1.FinancialAccountShopSetRequest]) (*connect.Response[v1.FinancialAccountShopSetResponse], error)
-	// Marks or unmarks an account in `operational_accounts`. Nothing asks the mark since any-active-account-pays — every
-	// active account of the team pays — and no screen calls this; it, the field and the table go in backlog #248.
-	FinancialAccountOperationalSet(context.Context, *connect.Request[v1.FinancialAccountOperationalSetRequest]) (*connect.Response[v1.FinancialAccountOperationalSetResponse], error)
 }
 
 // NewFinancialAccountServiceClient constructs a client for the
@@ -198,31 +192,24 @@ func NewFinancialAccountServiceClient(httpClient connect.HTTPClient, baseURL str
 			connect.WithSchema(financialAccountServiceMethods.ByName("FinancialAccountShopSet")),
 			connect.WithClientOptions(opts...),
 		),
-		financialAccountOperationalSet: connect.NewClient[v1.FinancialAccountOperationalSetRequest, v1.FinancialAccountOperationalSetResponse](
-			httpClient,
-			baseURL+FinancialAccountServiceFinancialAccountOperationalSetProcedure,
-			connect.WithSchema(financialAccountServiceMethods.ByName("FinancialAccountOperationalSet")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // financialAccountServiceClient implements FinancialAccountServiceClient.
 type financialAccountServiceClient struct {
-	financialAccountList           *connect.Client[v1.FinancialAccountListRequest, v1.FinancialAccountListResponse]
-	financialAccountByIds          *connect.Client[v1.FinancialAccountByIdsRequest, v1.FinancialAccountByIdsResponse]
-	financialAccountOverview       *connect.Client[v1.FinancialAccountOverviewRequest, v1.FinancialAccountOverviewResponse]
-	financialAccountLogList        *connect.Client[v1.FinancialAccountLogListRequest, v1.FinancialAccountLogListResponse]
-	financialAccountCreate         *connect.Client[v1.FinancialAccountCreateRequest, v1.FinancialAccountCreateResponse]
-	financialAccountUpdate         *connect.Client[v1.FinancialAccountUpdateRequest, v1.FinancialAccountUpdateResponse]
-	financialAccountIdentify       *connect.Client[v1.FinancialAccountIdentifyRequest, v1.FinancialAccountIdentifyResponse]
-	financialAccountArchive        *connect.Client[v1.FinancialAccountArchiveRequest, v1.FinancialAccountArchiveResponse]
-	financialAccountRestore        *connect.Client[v1.FinancialAccountRestoreRequest, v1.FinancialAccountRestoreResponse]
-	financialAccountTransfer       *connect.Client[v1.FinancialAccountTransferRequest, v1.FinancialAccountTransferResponse]
-	financialAccountCapital        *connect.Client[v1.FinancialAccountCapitalRequest, v1.FinancialAccountCapitalResponse]
-	financialAccountReconcile      *connect.Client[v1.FinancialAccountReconcileRequest, v1.FinancialAccountReconcileResponse]
-	financialAccountShopSet        *connect.Client[v1.FinancialAccountShopSetRequest, v1.FinancialAccountShopSetResponse]
-	financialAccountOperationalSet *connect.Client[v1.FinancialAccountOperationalSetRequest, v1.FinancialAccountOperationalSetResponse]
+	financialAccountList      *connect.Client[v1.FinancialAccountListRequest, v1.FinancialAccountListResponse]
+	financialAccountByIds     *connect.Client[v1.FinancialAccountByIdsRequest, v1.FinancialAccountByIdsResponse]
+	financialAccountOverview  *connect.Client[v1.FinancialAccountOverviewRequest, v1.FinancialAccountOverviewResponse]
+	financialAccountLogList   *connect.Client[v1.FinancialAccountLogListRequest, v1.FinancialAccountLogListResponse]
+	financialAccountCreate    *connect.Client[v1.FinancialAccountCreateRequest, v1.FinancialAccountCreateResponse]
+	financialAccountUpdate    *connect.Client[v1.FinancialAccountUpdateRequest, v1.FinancialAccountUpdateResponse]
+	financialAccountIdentify  *connect.Client[v1.FinancialAccountIdentifyRequest, v1.FinancialAccountIdentifyResponse]
+	financialAccountArchive   *connect.Client[v1.FinancialAccountArchiveRequest, v1.FinancialAccountArchiveResponse]
+	financialAccountRestore   *connect.Client[v1.FinancialAccountRestoreRequest, v1.FinancialAccountRestoreResponse]
+	financialAccountTransfer  *connect.Client[v1.FinancialAccountTransferRequest, v1.FinancialAccountTransferResponse]
+	financialAccountCapital   *connect.Client[v1.FinancialAccountCapitalRequest, v1.FinancialAccountCapitalResponse]
+	financialAccountReconcile *connect.Client[v1.FinancialAccountReconcileRequest, v1.FinancialAccountReconcileResponse]
+	financialAccountShopSet   *connect.Client[v1.FinancialAccountShopSetRequest, v1.FinancialAccountShopSetResponse]
 }
 
 // FinancialAccountList calls
@@ -303,12 +290,6 @@ func (c *financialAccountServiceClient) FinancialAccountShopSet(ctx context.Cont
 	return c.financialAccountShopSet.CallUnary(ctx, req)
 }
 
-// FinancialAccountOperationalSet calls
-// warehouse.financial_account.v1.FinancialAccountService.FinancialAccountOperationalSet.
-func (c *financialAccountServiceClient) FinancialAccountOperationalSet(ctx context.Context, req *connect.Request[v1.FinancialAccountOperationalSetRequest]) (*connect.Response[v1.FinancialAccountOperationalSetResponse], error) {
-	return c.financialAccountOperationalSet.CallUnary(ctx, req)
-}
-
 // FinancialAccountServiceHandler is an implementation of the
 // warehouse.financial_account.v1.FinancialAccountService service.
 type FinancialAccountServiceHandler interface {
@@ -331,9 +312,6 @@ type FinancialAccountServiceHandler interface {
 	FinancialAccountReconcile(context.Context, *connect.Request[v1.FinancialAccountReconcileRequest]) (*connect.Response[v1.FinancialAccountReconcileResponse], error)
 	// Which account a shop withdraws into — its `shop_accounts` row.
 	FinancialAccountShopSet(context.Context, *connect.Request[v1.FinancialAccountShopSetRequest]) (*connect.Response[v1.FinancialAccountShopSetResponse], error)
-	// Marks or unmarks an account in `operational_accounts`. Nothing asks the mark since any-active-account-pays — every
-	// active account of the team pays — and no screen calls this; it, the field and the table go in backlog #248.
-	FinancialAccountOperationalSet(context.Context, *connect.Request[v1.FinancialAccountOperationalSetRequest]) (*connect.Response[v1.FinancialAccountOperationalSetResponse], error)
 }
 
 // NewFinancialAccountServiceHandler builds an HTTP handler from the service implementation. It
@@ -425,12 +403,6 @@ func NewFinancialAccountServiceHandler(svc FinancialAccountServiceHandler, opts 
 		connect.WithSchema(financialAccountServiceMethods.ByName("FinancialAccountShopSet")),
 		connect.WithHandlerOptions(opts...),
 	)
-	financialAccountServiceFinancialAccountOperationalSetHandler := connect.NewUnaryHandler(
-		FinancialAccountServiceFinancialAccountOperationalSetProcedure,
-		svc.FinancialAccountOperationalSet,
-		connect.WithSchema(financialAccountServiceMethods.ByName("FinancialAccountOperationalSet")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/warehouse.financial_account.v1.FinancialAccountService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FinancialAccountServiceFinancialAccountListProcedure:
@@ -459,8 +431,6 @@ func NewFinancialAccountServiceHandler(svc FinancialAccountServiceHandler, opts 
 			financialAccountServiceFinancialAccountReconcileHandler.ServeHTTP(w, r)
 		case FinancialAccountServiceFinancialAccountShopSetProcedure:
 			financialAccountServiceFinancialAccountShopSetHandler.ServeHTTP(w, r)
-		case FinancialAccountServiceFinancialAccountOperationalSetProcedure:
-			financialAccountServiceFinancialAccountOperationalSetHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -520,8 +490,4 @@ func (UnimplementedFinancialAccountServiceHandler) FinancialAccountReconcile(con
 
 func (UnimplementedFinancialAccountServiceHandler) FinancialAccountShopSet(context.Context, *connect.Request[v1.FinancialAccountShopSetRequest]) (*connect.Response[v1.FinancialAccountShopSetResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.financial_account.v1.FinancialAccountService.FinancialAccountShopSet is not implemented"))
-}
-
-func (UnimplementedFinancialAccountServiceHandler) FinancialAccountOperationalSet(context.Context, *connect.Request[v1.FinancialAccountOperationalSetRequest]) (*connect.Response[v1.FinancialAccountOperationalSetResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.financial_account.v1.FinancialAccountService.FinancialAccountOperationalSet is not implemented"))
 }

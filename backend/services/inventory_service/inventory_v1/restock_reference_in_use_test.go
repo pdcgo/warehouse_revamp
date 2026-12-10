@@ -293,9 +293,9 @@ func TestRestockReferenceInUse_AnEmptyReferenceHoldsNothing(t *testing.T) {
 	}
 }
 
-// THIS TEAM'S RESTOCKS ONLY — the rule as decided. Another team's restock holding the same resi is not refused: that
-// case is not defined by the decision (the form's pending mark keeps it described), so it is pinned here as what is
-// BUILT, not as a rule.
+// THIS TEAM'S RESTOCKS ONLY — the refusal is per team. Another team's restock holding the same resi is not refused: the
+// owner's 2026-12-09 🔄 (B) has it WARN and let the save through — the form asks RestockReceiptHeldByOtherTeam for that
+// (restock_receipt_held_by_other_team_test.go), and the save is never stopped by it. The Order ID stays per team.
 func TestRestockReferenceInUse_AnotherTeamsRestockIsNotJudged(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)

@@ -148,7 +148,8 @@ export const AnExamplePageOpensItsDetail: Story = {
 // ── The rules worth failing on ──────────────────────────────────────────────────────────────────
 
 // NO TOP BAR (owner: *"di app shell, kita tidak perlu heading yang ada breadcrumbnya"*) — the page starts at the top,
-// beside the sidebar: no header landmark, no breadcrumb, no search, no bell, no hamburger. The team and the screen
+// beside the sidebar: no header landmark, no breadcrumb, no search, no bell over the page (it sits in the sidebar's logo
+// row — `the-bell-is-a-teams-notification-feed`), no hamburger. The team and the screen
 // are the sidebar's to say — the switcher, and the lit item.
 export const TheShellHasNoTopBar: Story = {
   beforeEach: asTeam(SELLING.id),

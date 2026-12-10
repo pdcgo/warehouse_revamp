@@ -61,7 +61,7 @@ func TestPerf_ProductByIdsImages(t *testing.T) {
 		}
 	}
 
-	svc := product_v1.NewService(db, nil, nil, nil, nil)
+	svc := product_v1.NewService(db, nil, nil, nil, nil, nil)
 	ctx := perfCtx()
 	row := []productv1.ProductByIdsDataType{productv1.ProductByIdsDataType_PRODUCT_BY_IDS_DATA_TYPE_PRODUCT}
 	withImages := append(append([]productv1.ProductByIdsDataType{}, row...), productv1.ProductByIdsDataType_PRODUCT_BY_IDS_DATA_TYPE_IMAGES)

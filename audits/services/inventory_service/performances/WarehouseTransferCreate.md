@@ -95,3 +95,5 @@ table above), warm, 5 runs. The probe's count includes the test transaction's `S
 | --- | --- | --- |
 | 1 | 9.2 ms | 23 |
 | 20 | 14.0 ms | 23 |
+
+🔄 *(2026-12-10, backlog #248 — not re-measured)* the `operational_accounts` read above is gone: since #247 the paying account's check asks only whether it is ACTIVE and not `unknown` ([any-active-account-pays](../../../../docs/business/financial_account/context_decision.md#any-active-account-pays)), and #248 dropped the table.

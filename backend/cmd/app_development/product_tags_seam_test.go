@@ -49,7 +49,7 @@ func TestWarehouseStockList_TagsThroughTheRealReader(t *testing.T) {
 	)
 
 	db := san_testdb.DB(t)
-	products := product_v1.NewService(db, nil, nil, nil, nil)
+	products := product_v1.NewService(db, nil, nil, nil, nil, nil)
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, NewInventoryProductReader(products), nil, nil, nil, nil)
 
 	kaosMelati := insertCatalogue(t, db, melati, "E6-KAOS-01", "Kaos Temuan", false)
@@ -120,7 +120,7 @@ func TestProductTagsByIds_AWarehouseReadsWhatItHolds(t *testing.T) {
 	)
 
 	db := san_testdb.DB(t)
-	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil)
+	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil, nil)
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, NewInventoryProductReader(products), nil, nil, nil, nil)
 
 	here := insertCatalogue(t, db, melati, "E8-KAOS-01", "Kaos Di Sini", false)

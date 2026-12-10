@@ -26,7 +26,7 @@ const (
 )
 
 func rpService(db *gorm.DB) *product_v1.Service {
-	return product_v1.NewService(db, history, teamCodes, nil, nil)
+	return product_v1.NewService(db, history, teamCodes, nil, nil, nil)
 }
 
 // rpWaiting tags the product `need_reprint_code` and makes it wait for the warehouses — as the code change leaves it.

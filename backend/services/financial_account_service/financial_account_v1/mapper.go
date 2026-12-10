@@ -80,10 +80,9 @@ var (
 	changeTypeEnum = invert(changeTypeText)
 )
 
-// accountExtras is what a row of `financial_accounts` does not hold: its operational mark and its shops.
+// accountExtras is what a row of `financial_accounts` does not hold: its shops.
 type accountExtras struct {
-	operational bool
-	shopIDs     []uint64
+	shopIDs []uint64
 }
 
 func accountToProto(a m.FinancialAccount, extra accountExtras) *financial_accountv1.FinancialAccount {
@@ -102,7 +101,6 @@ func accountToProto(a m.FinancialAccount, extra accountExtras) *financial_accoun
 		Name:          a.Name,
 		HolderName:    a.HolderName,
 		Description:   a.Description,
-		Operational:   extra.operational,
 		ShopIds:       shopIDs,
 		CreatedAt:     timestamppb.New(a.CreatedAt),
 		UpdatedAt:     timestamppb.New(a.UpdatedAt),

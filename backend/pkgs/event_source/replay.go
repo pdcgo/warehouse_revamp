@@ -7,6 +7,8 @@ import (
 
 	"cloud.google.com/go/pubsub/v2"
 	"cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -70,4 +72,13 @@ func SeekSubscription(
 	}
 
 	return nil
+}
+
+// SeekIsUnimplemented reports whether a SeekSubscription error is the broker saying it does not do a seek to a time on
+// that subscription AT ALL — an answer that holds for as long as the broker runs, never a passing failure.
+//
+// Real Pub/Sub never answers so. The local emulator does, for an ORDERED subscription — and every subscription
+// desiredSubscription makes is ordered, so every fold's is (measured 2026-12-09, backlog #341: an unordered one seeks).
+func SeekIsUnimplemented(err error) bool {
+	return status.Code(err) == codes.Unimplemented
 }

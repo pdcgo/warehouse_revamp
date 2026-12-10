@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -29,6 +30,11 @@ type replayBroker struct {
 	mu     sync.Mutex
 	window time.Duration
 	known  bool
+
+	// Whether a seek can redeliver at all, learnt once like the window (backlog #341). Only a DEFINITE answer is kept
+	// — the seek worked, or the broker said Unimplemented; a failed probe is never cached and the replay is refused.
+	seekKnown bool
+	seekErr   error
 }
 
 func NewReplayBroker(client *pubsub.Client) settlement_v1.ReplayBroker {
@@ -77,6 +83,44 @@ func (b *replayBroker) ReplayWindow(ctx context.Context) (time.Duration, error) 
 	b.known = true
 
 	return window, nil
+}
+
+// CanSeek learns ONCE whether a seek can redeliver on every subscription the replay seeks: a probe seek of each to now
+// (backlog #341). The local Pub/Sub emulator answers Unimplemented to a seek on an ORDERED subscription — every fold's
+// is — so on the dev stack the replay is refused before it deletes anything, and the figures stay as they were.
+//
+// ⚠ A probe seek to now is a REAL seek: on a broker that can seek, it marks everything published so far as delivered.
+// So the services ask this last, under their lock, right before the delete and their own seek to the start day — which
+// marks everything from that day undelivered again: the two together are exactly the replay's own seek.
+func (b *replayBroker) CanSeek(ctx context.Context) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if b.seekKnown {
+		return b.seekErr
+	}
+
+	now := time.Now()
+
+	for _, sub := range append([]string{b.subscription}, b.also...) {
+		err := event_source.SeekSubscription(ctx, b.client, b.client.Project(), sub, now)
+		if event_source.SeekIsUnimplemented(err) {
+			b.seekErr = fmt.Errorf("the local Pub/Sub emulator cannot replay: it answers Unimplemented to a seek on "+
+				"subscription %s (it seeks no ordered subscription) — on the dev stack a replay could only delete", sub)
+			b.seekKnown = true
+
+			return b.seekErr
+		}
+
+		if err != nil {
+			return fmt.Errorf("cannot learn whether subscription %s can seek — refusing rather than guessing: %w", sub, err)
+		}
+	}
+
+	b.seekErr = nil
+	b.seekKnown = true
+
+	return nil
 }
 
 func (b *replayBroker) Seek(ctx context.Context, to time.Time) error {

@@ -26,6 +26,15 @@ export interface DraftTarget {
   shipmentChannelId: bigint;
 }
 
+/** THE LABEL FILE (the-panel-uploads-the-label-file) — `OrderDraftPushRequest.receipt`, a message, so it has presence:
+ *  handed → sent as it is (an empty `documentId` clears the draft's file); not handed → left OUT, and the draft keeps
+ *  its file. Which file to hand, and when, is the send area's rule (components/SendCard.tsx `receiptToSend`). */
+export interface DraftReceipt {
+  documentId: string;
+  filename: string;
+  mimeType: string;
+}
+
 /** A line's title as the draft stores it: the listing's title, then Shopee's variation after a dash. */
 export function lineTitle(line: ShopeeOrderLine): string {
   const name = line.name?.trim() ?? "";
@@ -70,7 +79,7 @@ export function resiOf(read: ShopeeOrderRead): string | undefined {
   return undefined;
 }
 
-export function draftPushOf(read: ShopeeOrderRead, target: DraftTarget): DraftPush {
+export function draftPushOf(read: ShopeeOrderRead, target: DraftTarget, receipt?: DraftReceipt): DraftPush {
   const receiptCode = resiOf(read);
 
   return {
@@ -95,5 +104,7 @@ export function draftPushOf(read: ShopeeOrderRead, target: DraftTarget): DraftPu
     shipmentChannelId: target.shipmentChannelId,
     // Only when Shopee showed one: an absent field keeps the draft's resi (a re-send before shipping never wipes it).
     ...(receiptCode !== undefined ? { receiptCode } : {}),
+    // The label file only when the panel hands one (SendCard's `receiptToSend`): absent keeps the draft's file.
+    ...(receipt !== undefined ? { receipt: { ...receipt } } : {}),
   };
 }

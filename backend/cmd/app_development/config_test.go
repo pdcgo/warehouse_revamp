@@ -395,6 +395,9 @@ func TestThePipelinesConfigReadsBackIntoEveryField(t *testing.T) {
 	want.PubsubProject = "warehouse-stable"
 	want.PubsubEmulatorHost = "localhost:8085"
 	want.RedisAddr = ""
+	// The traces go to the local Jaeger by default, filed under app_stable (a-trace-runs-from-the-click-to-the-listener).
+	want.Tracing.OtlpEndpoint = "http://localhost:4317"
+	want.Tracing.ServiceName = "app_stable"
 
 	if !reflect.DeepEqual(*cfg, *want) {
 		t.Errorf("the pipeline's config.yaml read back as\n%+v\nwant\n%+v", *cfg, *want)
@@ -417,12 +420,12 @@ func TestThePipelinesConfigReadsBackIntoEveryField(t *testing.T) {
 		written = append(written, key)
 	}
 
-	wantKeys := append(slices.Clone(stable.ConfigKeys), "redis_addr")
+	wantKeys := append(slices.Clone(stable.ConfigKeys), "redis_addr", "tracing")
 	slices.Sort(written)
 	slices.Sort(wantKeys)
 
 	if !slices.Equal(written, wantKeys) {
-		t.Errorf("it writes %v, want every stable key and redis_addr: %v", written, wantKeys)
+		t.Errorf("it writes %v, want every stable key, redis_addr and tracing: %v", written, wantKeys)
 	}
 
 	pipeline, err := os.ReadFile(filepath.Join("..", "..", "..", "pipeline", "stable.yaml"))

@@ -25,8 +25,8 @@ A product is **Prioritas**, **Riset** or **Umum**, set per product; Discover Pro
 
 <table style="border-collapse: collapse; text-align: left;" border="1">
 <tr><th>id</th><th>test_type</th><th>given</th><th>when</th><th>then</th><th>status</th></tr>
-<tr><td rowspan="2" valign="top">1</td><td rowspan="2" valign="top"><code>e2e</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to find products to sell<ul><li>products of other teams</li><li>some Prioritas, some Riset, some Umum</li></ul></td><td rowspan="2" valign="top">open menu <code>Products ▸ Discover Product</code></td><td>only Prioritas products shown at first</td><td>🚧 unimplemented</td></tr>
-<tr><td>each product shows its division badge: Prioritas, Riset or Umum</td><td>🚧 unimplemented</td></tr>
+<tr><td rowspan="2" valign="top">1</td><td rowspan="2" valign="top"><code>e2e</code></td><td rowspan="2" valign="top"><code>selling:owner</code><br>wants to find products to sell<ul><li>products of other teams</li><li>some Prioritas, some Riset, some Umum</li></ul></td><td rowspan="2" valign="top">open menu <code>Products ▸ Discover Product</code></td><td>only Prioritas products shown at first</td><td>✅ ok</td></tr>
+<tr><td>each product shows its division badge: Prioritas, Riset or Umum</td><td>✅ ok</td></tr>
 <tr><td>2</td><td><code>unittest</code></td><td><code>selling:all</code><br>wants to find products to sell<ul><li>products of other teams</li><li>some Prioritas, some Riset, some Umum</li><li>filter division: <code>Prioritas</code></li></ul></td><td>call API <code>ProductService/ProductDiscover</code></td><td>only Prioritas products shown</td><td>🚧 unimplemented</td></tr>
 <tr><td>3</td><td><code>unittest</code></td><td><code>selling:all</code><br>wants to find products to sell<ul><li>products of other teams</li><li>some Prioritas, some Riset, some Umum</li><li>filter division: <code>Riset</code></li></ul></td><td>call API <code>ProductService/ProductDiscover</code></td><td>only Riset products shown</td><td>🚧 unimplemented</td></tr>
 </table>

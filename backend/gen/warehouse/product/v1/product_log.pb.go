@@ -99,6 +99,9 @@ const (
 	ProductLogField_PRODUCT_LOG_FIELD_CROSS_LOCKED ProductLogField = 7
 	// The lock's minimum stock (the hold-back, one-lock-three-ways) — old → new units in decimal.
 	ProductLogField_PRODUCT_LOG_FIELD_RESERVED_STOCK ProductLogField = 8
+	// The product's own Riset switch (a-research-team-marks-its-research-products) — old → new "true" / "false", as
+	// stored (ProductUpdateRequest.research).
+	ProductLogField_PRODUCT_LOG_FIELD_RESEARCH ProductLogField = 9
 )
 
 // Enum value maps for ProductLogField.
@@ -113,6 +116,7 @@ var (
 		6: "PRODUCT_LOG_FIELD_CROSS_MARKUP",
 		7: "PRODUCT_LOG_FIELD_CROSS_LOCKED",
 		8: "PRODUCT_LOG_FIELD_RESERVED_STOCK",
+		9: "PRODUCT_LOG_FIELD_RESEARCH",
 	}
 	ProductLogField_value = map[string]int32{
 		"PRODUCT_LOG_FIELD_UNSPECIFIED":    0,
@@ -124,6 +128,7 @@ var (
 		"PRODUCT_LOG_FIELD_CROSS_MARKUP":   6,
 		"PRODUCT_LOG_FIELD_CROSS_LOCKED":   7,
 		"PRODUCT_LOG_FIELD_RESERVED_STOCK": 8,
+		"PRODUCT_LOG_FIELD_RESEARCH":       9,
 	}
 )
 
@@ -234,7 +239,7 @@ type ProductLog struct {
 	IsOverride    bool  `protobuf:"varint,7,opt,name=is_override,json=isOverride,proto3" json:"is_override,omitempty"`
 	CreatedAtUnix int64 `protobuf:"varint,8,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
 	// An `updated` line's changed fields, in the form's order (code, name, description, category, pictures, markup, lock,
-	// minimum stock) — never empty there; empty on a `code_changed` line.
+	// minimum stock, then the Riset switch) — never empty there; empty on a `code_changed` line.
 	Changes       []*ProductLogChange `protobuf:"bytes,9,rep,name=changes,proto3" json:"changes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -664,7 +669,7 @@ const file_warehouse_product_v1_product_log_proto_rawDesc = "" +
 	"\x0eProductLogKind\x12 \n" +
 	"\x1cPRODUCT_LOG_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dPRODUCT_LOG_KIND_CODE_CHANGED\x10\x01\x12\x1c\n" +
-	"\x18PRODUCT_LOG_KIND_UPDATED\x10\x02*\xc3\x02\n" +
+	"\x18PRODUCT_LOG_KIND_UPDATED\x10\x02*\xe3\x02\n" +
 	"\x0fProductLogField\x12!\n" +
 	"\x1dPRODUCT_LOG_FIELD_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1ePRODUCT_LOG_FIELD_PRODUCT_CODE\x10\x01\x12\x1a\n" +
@@ -674,7 +679,8 @@ const file_warehouse_product_v1_product_log_proto_rawDesc = "" +
 	"\x18PRODUCT_LOG_FIELD_IMAGES\x10\x05\x12\"\n" +
 	"\x1ePRODUCT_LOG_FIELD_CROSS_MARKUP\x10\x06\x12\"\n" +
 	"\x1ePRODUCT_LOG_FIELD_CROSS_LOCKED\x10\a\x12$\n" +
-	" PRODUCT_LOG_FIELD_RESERVED_STOCK\x10\bBNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1b\x06proto3"
+	" PRODUCT_LOG_FIELD_RESERVED_STOCK\x10\b\x12\x1e\n" +
+	"\x1aPRODUCT_LOG_FIELD_RESEARCH\x10\tBNZLgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/product/v1;productv1b\x06proto3"
 
 var (
 	file_warehouse_product_v1_product_log_proto_rawDescOnce sync.Once

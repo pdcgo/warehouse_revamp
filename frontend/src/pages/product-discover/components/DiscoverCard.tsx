@@ -1,18 +1,17 @@
 import { Stack } from "@chakra-ui/react";
 
 import { ProductCard } from "../../../components/products/ProductCard";
-import { NotImplemented } from "../../../features/pending/NotImplemented";
 import type { DiscoverStockRow, OwnerStockRow } from "../../../features/products/adapt";
 import { DiscoverBadges } from "../../../features/products/DiscoverBadges";
+import type { Division } from "../../../features/products/division";
 import type { Product } from "../../../gen/warehouse/product/v1/product_pb";
-import { DISCOVER_PENDING } from "../pending";
 import { DiscoverPrice } from "./DiscoverPrice";
 import { DiscoverStock } from "./DiscoverStock";
 
 // ONE DISCOVER CARD — the shared ProductCard with what Discover adds to it:
 //
 //   ┌──────────────────────────────┐
-//   │ [Prioritas] ⚠ [🔒 Min 5 pcs] │   the division and the lock, on the cover (a-discover-card-says-locked-as-the-title-does)
+//   │ [★ Prioritas] [🔒 Min 5 pcs] │   the division and the lock, on the cover (a-discover-card-says-locked-as-the-title-does)
 //   │            cover             │
 //   ├──────────────────────────────┤
 //   │ Kopi Arabika 250g            │
@@ -28,12 +27,15 @@ import { DiscoverStock } from "./DiscoverStock";
 // another page in Storybook's sidebar (`the-card-states-are-pinned-on-the-page`).
 export function DiscoverCard({
   product,
+  divisions,
   teamName,
   own,
   ownStock,
   stock,
 }: {
   product: Product;
+  /** Its divisions — the row's own, as the server answered them (ProductRowItem.divisions). */
+  divisions?: readonly Division[];
   teamName?: string;
   /** The team standing here owns it — the cost shows too. */
   own: boolean;
@@ -57,11 +59,7 @@ export function DiscoverCard({
       // as the product page's title does, so a minimum in force says Terkunci here too
       // (a-discover-card-says-locked-as-the-title-does).
       coverBadges={
-        <DiscoverBadges
-          product={product}
-          totalReady={stock?.totalReadyQty}
-          divisionMark={<NotImplemented list={DISCOVER_PENDING} id="divisionBadge" />}
-        />
+        <DiscoverBadges product={product} divisions={divisions} totalReady={stock?.totalReadyQty} />
       }
     />
   );

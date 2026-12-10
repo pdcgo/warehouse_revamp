@@ -31,6 +31,11 @@ import (
 // every team's products, the cross price tested here with the product's own markup (discover_narrowing.go). KATEGORI is
 // a branch with everything below it, the subtree read once through the CategoryTree seam and bound on this table's own
 // category column.
+//
+// Discover's DIVISION (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products): Prioritas,
+// Riset and Umum narrow by the teams' marks, read once through the TeamMarks seam (team_marks.go) and bound as id arrays
+// on this table's own team and research columns — the same narrowing every copy of the scope carries, so the lock and
+// shelf filters' candidates, the count and the page all describe one division. Each row answers its division(s).
 func (s *Service) ProductDiscover(
 	ctx context.Context,
 	req *connect.Request[productv1.ProductDiscoverRequest],
@@ -55,6 +60,15 @@ func (s *Service) ProductDiscover(
 	categoryID := req.Msg.GetCategoryId()
 
 	categories, err := s.categoriesUnder(ctx, categoryID)
+	if err != nil {
+		return nil, err
+	}
+
+	// THE TEAM MARKS — read once, before anything else, when the division narrows or the rows carry it
+	// (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products).
+	division := req.Msg.GetDivision()
+
+	marks, marked, err := s.discoverMarks(ctx, division, req.Msg.GetDataRequest())
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +131,7 @@ func (s *Service) ProductDiscover(
 			}
 		}
 
-		return query
+		return narrowByDivision(query, division, marks)
 	}
 
 	query, err := s.narrowByOrderable(ctx, scope(), scope, filter.GetLock())
@@ -162,6 +176,10 @@ func (s *Service) ProductDiscover(
 	}
 
 	items, ids := productListItems(products, req.Msg.GetDataRequest())
+
+	if marked {
+		withDivisions(items, products, marks)
+	}
 
 	return connect.NewResponse(&productv1.ProductDiscoverResponse{
 		Items: items,

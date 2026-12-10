@@ -27,6 +27,15 @@ service RestockRequestService {
   // (a-created-restock-tells-the-financial-account). A resi or an Order ID another restock of the team holds, not
   // cancelled, is ALREADY_EXISTS with RestockReferenceInUse (a-reference-in-use-stops-the-restock-form).
   rpc RestockRequestCreate(RestockRequestCreateRequest) returns (RestockRequestCreateResponse);
+  // A RESI ANOTHER TEAM'S RESTOCK HOLDS — the form's warning (a-reference-in-use-stops-the-restock-form, its 🔄
+  // 2026-12-09, owner B): whether a restock of any OTHER team, not cancelled, carries this resi — exact, letter case and
+  // the spaces around it aside. Yes or no, nothing else: never the team, the restock or its status. Holds nothing — the
+  // save goes through; this team's own restocks are Create's refusal and the list's search, not this.
+  rpc RestockReceiptHeldByOtherTeam(RestockReceiptHeldByOtherTeamRequest) returns (RestockReceiptHeldByOtherTeamResponse) {
+    // A READ — it writes no row, moves no file and announces nothing (an-agent-only-reads-for-now,
+    // the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Both sides list: a team sees restocks it raised and restocks coming to it as a warehouse.
   rpc RestockRequestList(RestockRequestListRequest) returns (RestockRequestListResponse) {
     // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
@@ -596,6 +605,33 @@ message RestockReferenceHeld {
 // one value at the same second cannot both pass. One entry per reference held — never none.
 message RestockReferenceInUse {
   repeated RestockReferenceHeld held = 1;
+}
+
+message RestockReceiptHeldByOtherTeamRequest {
+  // The SELLING team's form asks, as it raises or edits — the roles that raise a restock (RestockRequestCreate's).
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS
+    ]
+  };
+
+  // The asking team: its own restocks are never the answer.
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  // The resi as typed; compared letter case and the spaces around it aside. Empty (or only spaces) is held by nobody.
+  string receipt = 2 [(buf.validate.field).string.max_len = 100];
+}
+
+// Whether ANOTHER team's restock, not cancelled, holds the resi — and nothing else: no team, no restock, no status
+// leaves the server (a selling team cannot read another team's restocks).
+message RestockReceiptHeldByOtherTeamResponse {
+  bool held = 1;
 }
 
 message RestockRequestListRequest {

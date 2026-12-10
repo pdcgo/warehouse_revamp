@@ -1,19 +1,19 @@
 # opname-session-detail — frontend speed audit
 
-Written by `go run ./tools/san audit frontend --baseline` ([frontend-speed-is-measured-by-a-dev-tool](../../docs/development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)). Rows: #126. Page `frontend/src/pages/opname-session-detail`, route `/inventories/opname/sessions/{opname_session}`, opened as **wh_owner**.
+Written by `go run ./tools/san audit frontend --baseline` ([frontend-speed-is-measured-by-a-dev-tool](../../docs/development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)). Rows: #126. Page `frontend/src/pages/opname-session-detail`, route `/adjustment/opname/sessions/{opname_session}`, opened as **wh_owner**.
 
-**Verdict:** 5 screen requests on a warm load (+4 shell); 3-deep waiting chains (OpnameSessionDetail → UserByIDs → RackList); no duplicate; usable in 547 ms.
+**Verdict:** 6 screen requests on a warm load (+4 shell); 2-deep waiting chains (OpnameRowList → TeamByIds · OpnameSessionDetail → UserByIDs); no duplicate; usable in 1289 ms.
 
-**Measured:** 2026-11-21 · `frontend/src` tree `3dee851ef19c` + 214 uncommitted file(s) · production build `4dbf4bc09b6aaf23` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 1 warm load(s) · NOISY — counts only, a full e2e run was live beside it; times recorded, not judged.
+**Measured:** 2026-12-10 · `frontend/src` tree `831c0eccde42` · production build `eae33b0a41107a87` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 5 warm load(s) · quiet machine.
 
 | measure | value |
 | --- | --- |
-| requests per load (warm) | 9 — shell 4 · screen 5 |
-| requests, cold load | 9 |
+| requests per load (warm) | 10 — shell 4 · screen 6 |
+| requests, cold load | 10 |
 | same RPC asked twice | 0 |
-| CORS pre-checks (OPTIONS) | 0 warm · 9 cold |
-| waiting chain (measured) | depth 3 (3 over 2 dependency passes) — OpnameSessionDetail → UserByIDs → RackList |
-| time until usable | 547 ms median (547–547, 1 warm) — noisy · cold 1075 ms |
+| CORS pre-checks (OPTIONS) | 0 warm · 10 cold |
+| waiting chain (measured) | depth 2 (2 over 2 dependency passes) — OpnameRowList → TeamByIds · OpnameSessionDetail → UserByIDs |
+| time until usable | 1289 ms median (1076–1738, 5 warm) · cold 1732 ms |
 | counts agree across warm loads | yes |
 | requests after one save | — no save measured |
 
@@ -27,9 +27,10 @@ The reference warm load, every Connect call: how many times, its wave in the wai
 | `FoundRequestService/FoundRequestList` | 1 | shell |  |
 | `LiabilityService/LiabilityPositionList` | 1 | shell |  |
 | `UserService/TeamAccessList` | 1 | shell |  |
+| `NotificationService/NotificationUnreadCount` | 1 | 1 |  |
 | `OpnameService/OpnameRowList` | 1 | 1 |  |
 | `OpnameService/OpnameSessionDetail` | 1 | 1 |  |
-| `RackService/RackList` | 1 | 3 |  |
+| `RackService/RackList` | 1 | 1 |  |
 | `TeamService/TeamByIds` | 1 | 2 |  |
 | `UserService/UserByIDs` | 1 | 2 |  |
 
@@ -37,11 +38,11 @@ The reference warm load, every Connect call: how many times, its wave in the wai
 
 A discussion document (audits/README.md): acting on one is a separate, explicitly-asked task.
 
-1. **A 3-deep waiting chain** — OpnameSessionDetail → UserByIDs → RackList: each call starts only when the one before answers, so the screen pays 3 round trips before it can draw. *Fix:* the later reads as query hooks keyed on the earlier answers (#120–#122 — they still wait, but can be prefetched or merged into one RPC that answers the names with the rows). *Trade-off:* a merged RPC couples two services' reads.
-2. **What the code does** — The seeded count of rack J (open, nothing counted yet).
+1. **What the code does** — The seeded count of rack J (open, nothing counted yet).
 
 ## History
 
 | Date | requests | dup | chain | usable ms | after save | commits/key | change |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-21 | 5 | 0 | 3 | 547 (noisy) | — | — | first baseline (P4) |
+| 2026-12-10 | 6 | 0 | 2 | 1289 | — | — | requests 5→6; usable (noisy) 547 ms→1289 ms |

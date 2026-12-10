@@ -25,6 +25,7 @@ import (
 //	go run ./tools/san pubsub ensure --project warehouse-dev --emulator
 //	go run ./tools/san pubsub redrive --project warehouse-dev --topic order-placed --emulator
 //	go run ./tools/san pubsub --project warehouse-dev --emulator releases list
+//	go run ./tools/san pubsub --project warehouse-e2e-w1 --emulator drop-backlog   (pubsub_backlog.go — emulator only)
 func pubsubCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "pubsub",
@@ -44,6 +45,7 @@ func pubsubCommand() *cli.Command {
 			pubsubEnsureCommand(),
 			pubsubRedriveCommand(),
 			pubsubReleasesCommand(),
+			pubsubDropBacklogCommand(),
 		},
 	}
 }
@@ -463,6 +465,75 @@ func declaredSubscriptions() []event_source.Subscription {
 			ID:     "supplier-order-cancelled",
 			Topic:  "order-cancelled",
 			Filter: `attributes.event_type = "warehouse.events.v1.OrderCancelled"`,
+		},
+		// notification_service's feeds — mirrors notification_service.*Subscription (push_handler.go,
+		// the-bell-is-a-teams-notification-feed, its ⚠ topic → team table): ONE per notifying topic, all to the one
+		// handler, which writes an item for each team another team's act concerns. The SAME topics as the ledgers' and the
+		// folds', each its OWN subscription. The decision's 14 *not notified* topics get none (pubsub_notification_test.go).
+		{
+			ID:     "notification-restock-created",
+			Topic:  "restock-created",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockCreated"`,
+		},
+		{
+			ID:     "notification-restock-cancelled",
+			Topic:  "restock-cancelled",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockCancelled"`,
+		},
+		{
+			ID:     "notification-restock-accepted",
+			Topic:  "restock-accepted",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockAccepted"`,
+		},
+		{
+			ID:     "notification-restock-received-count-corrected",
+			Topic:  "restock-received-count-corrected",
+			Filter: `attributes.event_type = "warehouse.events.v1.RestockReceivedCountCorrected"`,
+		},
+		{
+			ID:     "notification-warehouse-transfer-created",
+			Topic:  "warehouse-transfer-created",
+			Filter: `attributes.event_type = "warehouse.events.v1.WarehouseTransferCreated"`,
+		},
+		{
+			ID:     "notification-warehouse-transfer-cancelled",
+			Topic:  "warehouse-transfer-cancelled",
+			Filter: `attributes.event_type = "warehouse.events.v1.WarehouseTransferCancelled"`,
+		},
+		{
+			ID:     "notification-warehouse-transfer-accepted",
+			Topic:  "warehouse-transfer-accepted",
+			Filter: `attributes.event_type = "warehouse.events.v1.WarehouseTransferAccepted"`,
+		},
+		{
+			ID:     "notification-custom-shipment-created",
+			Topic:  "custom-shipment-created",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentCreated"`,
+		},
+		{
+			ID:     "notification-custom-shipment-cancelled",
+			Topic:  "custom-shipment-cancelled",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentCancelled"`,
+		},
+		{
+			ID:     "notification-custom-shipment-handed-over",
+			Topic:  "custom-shipment-handed-over",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentHandedOver"`,
+		},
+		{
+			ID:     "notification-custom-shipment-received",
+			Topic:  "custom-shipment-received",
+			Filter: `attributes.event_type = "warehouse.events.v1.CustomShipmentReceived"`,
+		},
+		{
+			ID:     "notification-order-return-accepted",
+			Topic:  "order-return-accepted",
+			Filter: `attributes.event_type = "warehouse.events.v1.OrderReturnAccepted"`,
+		},
+		{
+			ID:     "notification-liability-payment-accepted",
+			Topic:  "liability-payment-accepted",
+			Filter: `attributes.event_type = "warehouse.events.v1.LiabilityPaymentAccepted"`,
 		},
 	}
 }

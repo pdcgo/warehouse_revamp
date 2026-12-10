@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { EmptyHint } from "../../../../components/feedback/EmptyHint";
 
 /**
- * WHAT A TIKTOK SHOP TAB SHOWS FOR NOW (the-panel-also-reads-tiktok-shop, its 🔄 *The skeleton first — no TikTok
- * account yet*): on both Pesanan and Penyelesaian, that TikTok Shop support is being prepared — and nothing is read.
- * The steps after the probe (#307 the shop, then the orders, Kirim, the status and Penyelesaian) replace it, part by
- * part.
+ * WHAT A TIKTOK SHOP TAB'S PENYELESAIAN SHOWS FOR NOW (the-panel-also-reads-tiktok-shop, its 🔄 *The skeleton first — no
+ * TikTok account yet*): that TikTok Shop support is being prepared — and no income is read. The header names the TikTok
+ * shop (step 1, #307) and Pesanan shows its orders (step 2, #308 — components/TiktokOrders.tsx); Penyelesaian is step 5,
+ * which replaces this.
  */
 export function TiktokPreparing({ testId }: { testId: string }) {
   const { t } = useTranslation();

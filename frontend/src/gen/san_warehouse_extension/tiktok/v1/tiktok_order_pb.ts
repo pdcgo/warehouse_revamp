@@ -8,10 +8,10 @@
 // marketplace its OWN reader and contract). Like Shopee's it is never mounted on the application server; its Go stubs
 // are generated with every other proto and used by nothing.
 //
-// ⚠ THE SKELETON (its 🔄 *The skeleton first — no TikTok account yet*): the owner has no TikTok Shop account yet, so
-// nothing of TikTok Seller Center has been read. The requests take what Shopee's take; the answers are left MINIMAL —
-// an id each — and are shaped by the probe of the owner's signed-in Seller Center (step 0). Until then the service
-// worker answers every call `unimplemented` ("TikTok Shop belum didukung").
+// Built in steps (the-panel-also-reads-tiktok-shop): ShopIdentity is read (step 1, #307); OrderInfo and
+// ExtractOrderList are read (step 2, #308) — both shaped by probes of the owner's signed-in Seller Center (its 🔄
+// *Step 0* and step 2's own). Seller Center's ORDER NUMBER is its `main_order_id`: the order page's `order_no`, the
+// number the drafts and orders of our system carry as their `external_id` — so `order_id` below is both.
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file san_warehouse_extension/tiktok/v1/tiktok_order.proto.
  */
 export const file_san_warehouse_extension_tiktok_v1_tiktok_order: GenFile = /*@__PURE__*/
-  fileDesc("CjRzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi90aWt0b2svdjEvdGlrdG9rX29yZGVyLnByb3RvEiFzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEiFQoTU2hvcElkZW50aXR5UmVxdWVzdCInChRTaG9wSWRlbnRpdHlSZXNwb25zZRIPCgdzaG9wX2lkGAEgASgJIigKEE9yZGVySW5mb1JlcXVlc3QSFAoDdXJsGAEgASgJQge6SARyAhABIlIKEU9yZGVySW5mb1Jlc3BvbnNlEj0KBW9yZGVyGAEgASgLMi4uc2FuX3dhcmVob3VzZV9leHRlbnNpb24udGlrdG9rLnYxLlRpa3Rva09yZGVyIh8KC1Rpa3Rva09yZGVyEhAKCG9yZGVyX2lkGAEgASgJIi8KF0V4dHJhY3RPcmRlckxpc3RSZXF1ZXN0EhQKA3VybBgBIAEoCUIHukgEcgIQASJhChhFeHRyYWN0T3JkZXJMaXN0UmVzcG9uc2USRQoGb3JkZXJzGAEgAygLMjUuc2FuX3dhcmVob3VzZV9leHRlbnNpb24udGlrdG9rLnYxLlRpa3Rva09yZGVyU3VtbWFyeSImChJUaWt0b2tPcmRlclN1bW1hcnkSEAoIb3JkZXJfaWQYASABKAkymwMKElRpa3Rva09yZGVyU2VydmljZRJ/CgxTaG9wSWRlbnRpdHkSNi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuU2hvcElkZW50aXR5UmVxdWVzdBo3LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5TaG9wSWRlbnRpdHlSZXNwb25zZRJ2CglPcmRlckluZm8SMy5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuT3JkZXJJbmZvUmVxdWVzdBo0LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5PcmRlckluZm9SZXNwb25zZRKLAQoQRXh0cmFjdE9yZGVyTGlzdBI6LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5FeHRyYWN0T3JkZXJMaXN0UmVxdWVzdBo7LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5FeHRyYWN0T3JkZXJMaXN0UmVzcG9uc2VCWlpYZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3Nhbl93YXJlaG91c2VfZXh0ZW5zaW9uL3Rpa3Rvay92MTt0aWt0b2t2MWIGcHJvdG8z", [file_buf_validate_validate]);
+  fileDesc("CjRzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi90aWt0b2svdjEvdGlrdG9rX29yZGVyLnByb3RvEiFzYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEiFQoTU2hvcElkZW50aXR5UmVxdWVzdCJNChRTaG9wSWRlbnRpdHlSZXNwb25zZRIPCgdzaG9wX2lkGAEgASgJEhEKCXNob3BfbmFtZRgCIAEoCRIRCglzaG9wX2NvZGUYAyABKAkiKAoQT3JkZXJJbmZvUmVxdWVzdBIUCgN1cmwYASABKAlCB7pIBHICEAEiUgoRT3JkZXJJbmZvUmVzcG9uc2USPQoFb3JkZXIYASABKAsyLi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuVGlrdG9rT3JkZXIi6AQKC1Rpa3Rva09yZGVyEhAKCG9yZGVyX2lkGAEgASgJEhsKDmJ1eWVyX25pY2tuYW1lGAIgASgJSACIAQESGgoNY3VzdG9tZXJfbmFtZRgDIAEoCUgBiAEBEhsKDmN1c3RvbWVyX3Bob25lGAQgASgJSAKIAQESRgoHYWRkcmVzcxgFIAEoCzI1LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5UaWt0b2tPcmRlckFkZHJlc3MSQQoFbGluZXMYBiADKAsyMi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuVGlrdG9rT3JkZXJMaW5lEhsKDnBsYXRmb3JtX3RvdGFsGAcgASgBSAOIAQESFwoKb3JkZXJlZF9hdBgIIAEoA0gEiAEBEhQKB3NoaXBfYnkYCSABKANIBYgBARIUCgdjb3VyaWVyGAogASgJSAaIAQESSAoIdHJhY2tpbmcYCyADKAsyNi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuVGlrdG9rT3JkZXJUcmFja2luZxITCgZzdGF0dXMYDCABKAlIB4gBARIYCgtzdGF0dXNfY29kZRgNIAEoBUgIiAEBQhEKD19idXllcl9uaWNrbmFtZUIQCg5fY3VzdG9tZXJfbmFtZUIRCg9fY3VzdG9tZXJfcGhvbmVCEQoPX3BsYXRmb3JtX3RvdGFsQg0KC19vcmRlcmVkX2F0QgoKCF9zaGlwX2J5QgoKCF9jb3VyaWVyQgkKB19zdGF0dXNCDgoMX3N0YXR1c19jb2RlIuABChJUaWt0b2tPcmRlckFkZHJlc3MSEQoEbGluZRgBIAEoCUgAiAEBEhEKBGRlc2EYAiABKAlIAYgBARIWCglrZWNhbWF0YW4YAyABKAlIAogBARIWCglrYWJ1cGF0ZW4YBCABKAlIA4gBARIVCghwcm92aW5zaRgFIAEoCUgEiAEBEhUKCGtvZGVfcG9zGAYgASgJSAWIAQFCBwoFX2xpbmVCBwoFX2Rlc2FCDAoKX2tlY2FtYXRhbkIMCgpfa2FidXBhdGVuQgsKCV9wcm92aW5zaUILCglfa29kZV9wb3MinwEKD1Rpa3Rva09yZGVyTGluZRIRCgRuYW1lGAEgASgJSACIAQESFgoJdmFyaWF0aW9uGAIgASgJSAGIAQESFQoIcXVhbnRpdHkYAyABKA1IAogBARIXCgp1bml0X3ByaWNlGAQgASgBSAOIAQFCBwoFX25hbWVCDAoKX3ZhcmlhdGlvbkILCglfcXVhbnRpdHlCDQoLX3VuaXRfcHJpY2UiawoTVGlrdG9rT3JkZXJUcmFja2luZxIOCgZudW1iZXIYASABKAkSEwoGbGF0ZXN0GAIgASgJSACIAQESFgoJbGF0ZXN0X2F0GAMgASgDSAGIAQFCCQoHX2xhdGVzdEIMCgpfbGF0ZXN0X2F0Ii8KF0V4dHJhY3RPcmRlckxpc3RSZXF1ZXN0EhQKA3VybBgBIAEoCUIHukgEcgIQASJ9ChhFeHRyYWN0T3JkZXJMaXN0UmVzcG9uc2USRQoGb3JkZXJzGAEgAygLMjUuc2FuX3dhcmVob3VzZV9leHRlbnNpb24udGlrdG9rLnYxLlRpa3Rva09yZGVyU3VtbWFyeRILCgN0YWIYAiABKAkSDQoFdG90YWwYAyABKA0iowIKElRpa3Rva09yZGVyU3VtbWFyeRIQCghvcmRlcl9pZBgBIAEoCRIbCg5idXllcl9uaWNrbmFtZRgCIAEoCUgAiAEBEhMKBnN0YXR1cxgDIAEoCUgBiAEBEhgKC3N0YXR1c19jb2RlGAQgASgFSAKIAQESEgoFdG90YWwYBSABKAFIA4gBARIUCgdjb3VyaWVyGAYgASgJSASIAQESQQoFbGluZXMYByADKAsyMi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuVGlrdG9rT3JkZXJMaW5lQhEKD19idXllcl9uaWNrbmFtZUIJCgdfc3RhdHVzQg4KDF9zdGF0dXNfY29kZUIICgZfdG90YWxCCgoIX2NvdXJpZXIymwMKElRpa3Rva09yZGVyU2VydmljZRJ/CgxTaG9wSWRlbnRpdHkSNi5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuU2hvcElkZW50aXR5UmVxdWVzdBo3LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5TaG9wSWRlbnRpdHlSZXNwb25zZRJ2CglPcmRlckluZm8SMy5zYW5fd2FyZWhvdXNlX2V4dGVuc2lvbi50aWt0b2sudjEuT3JkZXJJbmZvUmVxdWVzdBo0LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5PcmRlckluZm9SZXNwb25zZRKLAQoQRXh0cmFjdE9yZGVyTGlzdBI6LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5FeHRyYWN0T3JkZXJMaXN0UmVxdWVzdBo7LnNhbl93YXJlaG91c2VfZXh0ZW5zaW9uLnRpa3Rvay52MS5FeHRyYWN0T3JkZXJMaXN0UmVzcG9uc2VCWlpYZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3Nhbl93YXJlaG91c2VfZXh0ZW5zaW9uL3Rpa3Rvay92MTt0aWt0b2t2MWIGcHJvdG8z", [file_buf_validate_validate]);
 
 /**
  * ShopIdentity asks nothing: the shop is the one this browser is signed in to Seller Center as.
@@ -40,15 +40,35 @@ export const ShopIdentityRequestSchema: GenMessage<ShopIdentityRequest> = /*@__P
   messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 0);
 
 /**
+ * The shop Seller Center has open (step 1, #307 — shaped by the probe, the-panel-also-reads-tiktok-shop's 🔄 *Step 0*):
+ * read from Seller Center's own `POST /api/v1/seller/workbench/get_all_sellers` — the `seller_map` entry whose
+ * `seller_id` is the `oec_seller_id_unified_seller_env` cookie, the shop the page is working as.
+ *
  * @generated from message san_warehouse_extension.tiktok.v1.ShopIdentityResponse
  */
 export type ShopIdentityResponse = Message<"san_warehouse_extension.tiktok.v1.ShopIdentityResponse"> & {
   /**
-   * ⚠ Shaped by the probe: TikTok's own id of the shop — a string, exact, never parsed as a number.
+   * TikTok's own id of the shop — `seller_id`, 19 digits today — a string, exact, never parsed as a number. What the
+   * panel's shop pickers remember the shop by.
    *
    * @generated from field: string shop_id = 1;
    */
   shopId: string;
+
+  /**
+   * The shop's name as Seller Center shows it (`shop_name`), trimmed — what the panel's header names; empty when TikTok
+   * gave none.
+   *
+   * @generated from field: string shop_name = 2;
+   */
+  shopName: string;
+
+  /**
+   * The shop's code (`shop_code`), the id Seller Center shows the seller — empty when TikTok gave none.
+   *
+   * @generated from field: string shop_code = 3;
+   */
+  shopCode: string;
 };
 
 /**
@@ -63,7 +83,7 @@ export const ShopIdentityResponseSchema: GenMessage<ShopIdentityResponse> = /*@_
  */
 export type OrderInfoRequest = Message<"san_warehouse_extension.tiktok.v1.OrderInfoRequest"> & {
   /**
-   * The order page's address, as the browser shows it.
+   * The order page's address, as the browser shows it — `/order/detail?order_no=<digits>`, any other query beside it.
    *
    * @generated from field: string url = 1;
    */
@@ -95,19 +115,111 @@ export const OrderInfoResponseSchema: GenMessage<OrderInfoResponse> = /*@__PURE_
   messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 3);
 
 /**
- * One TikTok Shop order, as far as the extension could read it. ⚠ Shaped by the probe — the fields Shopee's
- * `ShopeeOrder` carries (the buyer, the address, the lines, the courier, the resi, the status) are added once TikTok's
- * own data calls have been read.
+ * One TikTok Shop order, as far as the extension could read it — mapped by the side panel into the same view as a
+ * Shopee order (the-panel-also-reads-tiktok-shop: one panel, each marketplace its own contract). Every field but the id
+ * and the lines is `optional`: a field TikTok did not show — or masked with `*` — stays UNSET, and the panel says so.
+ * The number types are Shopee's `ShopeeOrder`'s for the same values (and OrderDraftPush's).
  *
  * @generated from message san_warehouse_extension.tiktok.v1.TiktokOrder
  */
 export type TiktokOrder = Message<"san_warehouse_extension.tiktok.v1.TiktokOrder"> & {
   /**
-   * TikTok's id of the order — a string, exact, never parsed as a number.
+   * TikTok's id of the order — `main_order_id`, 18 digits today, a string, exact (never parsed as a number). It is the
+   * ORDER NUMBER too: the order page's `order_no` and the `external_id` our drafts and orders carry for it.
    *
    * @generated from field: string order_id = 1;
    */
   orderId: string;
+
+  /**
+   * The buyer's TikTok nickname (`buyer_nickname`) — masked with `*` on every order the probe read, so unset today.
+   *
+   * @generated from field: optional string buyer_nickname = 2;
+   */
+  buyerNickname?: string | undefined;
+
+  /**
+   * The recipient's name and phone (`shipping_address.items[]`'s `name`, and `plain_phone` else `phone`) — masked on
+   * every order the probe read, so unset today: Kirim asks for them at its press (step 3).
+   *
+   * @generated from field: optional string customer_name = 3;
+   */
+  customerName?: string | undefined;
+
+  /**
+   * @generated from field: optional string customer_phone = 4;
+   */
+  customerPhone?: string | undefined;
+
+  /**
+   * Where it ships, as names (an-address-is-plain-names). Unset = TikTok showed no part of it.
+   *
+   * @generated from field: san_warehouse_extension.tiktok.v1.TiktokOrderAddress address = 5;
+   */
+  address?: TiktokOrderAddress | undefined;
+
+  /**
+   * The order's lines (`sku_module[]`). Empty = TikTok showed no readable line.
+   *
+   * @generated from field: repeated san_warehouse_extension.tiktok.v1.TiktokOrderLine lines = 6;
+   */
+  lines: TiktokOrderLine[];
+
+  /**
+   * What the buyer pays, rupiah — `price_module.grand_total.price_val`. A double (the-backend-never-rounds-money).
+   *
+   * @generated from field: optional double platform_total = 7;
+   */
+  platformTotal?: number | undefined;
+
+  /**
+   * When the order was placed (`trade_order_module.create_time`), unix seconds.
+   *
+   * @generated from field: optional int64 ordered_at = 8;
+   */
+  orderedAt?: bigint | undefined;
+
+  /**
+   * TikTok's ship-by deadline (`trade_order_module.latest_rts_time` — the latest ready-to-ship time), unix seconds.
+   * Unset before the order is paid.
+   *
+   * @generated from field: optional int64 ship_by = 9;
+   */
+  shipBy?: bigint | undefined;
+
+  /**
+   * The courier as TikTok names it (`delivery_module[]`'s `shipment_provider_info.name`, the first package's) — unset
+   * until TikTok has assigned one.
+   *
+   * @generated from field: optional string courier = 10;
+   */
+  courier?: string | undefined;
+
+  /**
+   * The parcel's tracking — one entry per package (`delivery_module[]` with a `tracking_no`), in TikTok's order: its
+   * resi, and the newest tracking line (`logistics_info_module[]` of the same `fulfill_unit_id`). Empty before the
+   * order ships.
+   *
+   * @generated from field: repeated san_warehouse_extension.tiktok.v1.TiktokOrderTracking tracking = 11;
+   */
+  tracking: TiktokOrderTracking[];
+
+  /**
+   * TikTok's own words for the order's main status — the name of Seller Center's list tab the status sits in
+   * ("Perlu dikirim", "Dikirim", "Selesai", "Dibatalkan", "Dalam proses"; an unpaid order "Belum Dibayar", as its row
+   * says). Unset for a status the extension does not know.
+   *
+   * @generated from field: optional string status = 12;
+   */
+  status?: string | undefined;
+
+  /**
+   * TikTok's code for the main status (`order_status_module[].main_order_status`): 100 unpaid, 101 to ship, 102 shipped,
+   * 103 completed, 104 cancelled, 110 pending. Unset when TikTok gave none. What a later status rule reads (step 4).
+   *
+   * @generated from field: optional int32 status_code = 13;
+   */
+  statusCode?: number | undefined;
 };
 
 /**
@@ -118,11 +230,137 @@ export const TiktokOrderSchema: GenMessage<TiktokOrder> = /*@__PURE__*/
   messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 4);
 
 /**
+ * The address as names, the way an order stores it — every part may be missing. TikTok's `shipping_address`: the street
+ * in its `items[]` (`address`, then `address_detail`), the region levels in `districts[]`, top-down — provinsi,
+ * kabupaten, kecamatan, desa. TikTok masks the street and the two finer levels on every order the probe read.
+ *
+ * @generated from message san_warehouse_extension.tiktok.v1.TiktokOrderAddress
+ */
+export type TiktokOrderAddress = Message<"san_warehouse_extension.tiktok.v1.TiktokOrderAddress"> & {
+  /**
+   * Street, house number, RT/RW — the part no region dataset supplies.
+   *
+   * @generated from field: optional string line = 1;
+   */
+  line?: string | undefined;
+
+  /**
+   * @generated from field: optional string desa = 2;
+   */
+  desa?: string | undefined;
+
+  /**
+   * @generated from field: optional string kecamatan = 3;
+   */
+  kecamatan?: string | undefined;
+
+  /**
+   * @generated from field: optional string kabupaten = 4;
+   */
+  kabupaten?: string | undefined;
+
+  /**
+   * @generated from field: optional string provinsi = 5;
+   */
+  provinsi?: string | undefined;
+
+  /**
+   * TikTok's address carries no postcode key: unset.
+   *
+   * @generated from field: optional string kode_pos = 6;
+   */
+  kodePos?: string | undefined;
+};
+
+/**
+ * Describes the message san_warehouse_extension.tiktok.v1.TiktokOrderAddress.
+ * Use `create(TiktokOrderAddressSchema)` to create a new message.
+ */
+export const TiktokOrderAddressSchema: GenMessage<TiktokOrderAddress> = /*@__PURE__*/
+  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 5);
+
+/**
+ * One line of the order as TikTok shows it.
+ *
+ * @generated from message san_warehouse_extension.tiktok.v1.TiktokOrderLine
+ */
+export type TiktokOrderLine = Message<"san_warehouse_extension.tiktok.v1.TiktokOrderLine"> & {
+  /**
+   * The product's title, verbatim (`product_name`).
+   *
+   * @generated from field: optional string name = 1;
+   */
+  name?: string | undefined;
+
+  /**
+   * TikTok's variation text (`sku_name`).
+   *
+   * @generated from field: optional string variation = 2;
+   */
+  variation?: string | undefined;
+
+  /**
+   * @generated from field: optional uint32 quantity = 3;
+   */
+  quantity?: number | undefined;
+
+  /**
+   * Rupiah (`sku_unit_price.price_val`).
+   *
+   * @generated from field: optional double unit_price = 4;
+   */
+  unitPrice?: number | undefined;
+};
+
+/**
+ * Describes the message san_warehouse_extension.tiktok.v1.TiktokOrderLine.
+ * Use `create(TiktokOrderLineSchema)` to create a new message.
+ */
+export const TiktokOrderLineSchema: GenMessage<TiktokOrderLine> = /*@__PURE__*/
+  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 6);
+
+/**
+ * One package's tracking: the resi, then the newest tracking line.
+ *
+ * @generated from message san_warehouse_extension.tiktok.v1.TiktokOrderTracking
+ */
+export type TiktokOrderTracking = Message<"san_warehouse_extension.tiktok.v1.TiktokOrderTracking"> & {
+  /**
+   * The courier's resi (`tracking_no`), trimmed. A package with none is not listed.
+   *
+   * @generated from field: string number = 1;
+   */
+  number: string;
+
+  /**
+   * The newest tracking line (`logistics_detail_item.display_msg`), trimmed. Unset when TikTok gave none.
+   *
+   * @generated from field: optional string latest = 2;
+   */
+  latest?: string | undefined;
+
+  /**
+   * When that line was logged (`logistics_detail_item.timestamp`, milliseconds there), unix seconds.
+   *
+   * @generated from field: optional int64 latest_at = 3;
+   */
+  latestAt?: bigint | undefined;
+};
+
+/**
+ * Describes the message san_warehouse_extension.tiktok.v1.TiktokOrderTracking.
+ * Use `create(TiktokOrderTrackingSchema)` to create a new message.
+ */
+export const TiktokOrderTrackingSchema: GenMessage<TiktokOrderTracking> = /*@__PURE__*/
+  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 7);
+
+/**
  * @generated from message san_warehouse_extension.tiktok.v1.ExtractOrderListRequest
  */
 export type ExtractOrderListRequest = Message<"san_warehouse_extension.tiktok.v1.ExtractOrderListRequest"> & {
   /**
-   * The list page's address, as the browser shows it.
+   * The list page's address, as the browser shows it — its `tab=` picks the tab (none, or one Seller Center's list does
+   * not have: all).
    *
    * @generated from field: string url = 1;
    */
@@ -134,18 +372,33 @@ export type ExtractOrderListRequest = Message<"san_warehouse_extension.tiktok.v1
  * Use `create(ExtractOrderListRequestSchema)` to create a new message.
  */
 export const ExtractOrderListRequestSchema: GenMessage<ExtractOrderListRequest> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 5);
+  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 8);
 
 /**
  * @generated from message san_warehouse_extension.tiktok.v1.ExtractOrderListResponse
  */
 export type ExtractOrderListResponse = Message<"san_warehouse_extension.tiktok.v1.ExtractOrderListResponse"> & {
   /**
-   * The list's orders, in TikTok's order. ⚠ Shaped by the probe: the tab, the total and the page size.
+   * The tab's first page as Seller Center serves the page (at most 20), in TikTok's order.
    *
    * @generated from field: repeated san_warehouse_extension.tiktok.v1.TiktokOrderSummary orders = 1;
    */
   orders: TiktokOrderSummary[];
+
+  /**
+   * The tab the address names, Seller Center's own word for it: "all", "to_ship", "shipped", "completed", "pending",
+   * "cancellation" or "fail_delivery".
+   *
+   * @generated from field: string tab = 2;
+   */
+  tab: string;
+
+  /**
+   * TikTok's count of the tab's orders (`total_count`) — more than `orders` holds when the tab runs past its first page.
+   *
+   * @generated from field: uint32 total = 3;
+   */
+  total: number;
 };
 
 /**
@@ -153,20 +406,64 @@ export type ExtractOrderListResponse = Message<"san_warehouse_extension.tiktok.v
  * Use `create(ExtractOrderListResponseSchema)` to create a new message.
  */
 export const ExtractOrderListResponseSchema: GenMessage<ExtractOrderListResponse> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 6);
+  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 9);
 
 /**
- * One order as Seller Center's order LIST shows it. ⚠ Shaped by the probe.
+ * One order as Seller Center's order LIST shows it — a little less than OrderInfo's `TiktokOrder`: none of the buyer's
+ * own details, no dates. Every field but the id and the lines is `optional`.
  *
  * @generated from message san_warehouse_extension.tiktok.v1.TiktokOrderSummary
  */
 export type TiktokOrderSummary = Message<"san_warehouse_extension.tiktok.v1.TiktokOrderSummary"> & {
   /**
-   * TikTok's id of the order — what OrderInfo opens.
+   * TikTok's id of the order — `main_order_id`, exact — which is also its order number: OrderInfo takes its page's
+   * address, and our marks match it.
    *
    * @generated from field: string order_id = 1;
    */
   orderId: string;
+
+  /**
+   * The buyer's TikTok nickname — masked with `*` on every order the probe read, so unset today.
+   *
+   * @generated from field: optional string buyer_nickname = 2;
+   */
+  buyerNickname?: string | undefined;
+
+  /**
+   * TikTok's own words for the main status, as `TiktokOrder.status`.
+   *
+   * @generated from field: optional string status = 3;
+   */
+  status?: string | undefined;
+
+  /**
+   * TikTok's code for the main status, as `TiktokOrder.status_code`.
+   *
+   * @generated from field: optional int32 status_code = 4;
+   */
+  statusCode?: number | undefined;
+
+  /**
+   * What the buyer pays, rupiah (`price_module.grand_total.price_val`).
+   *
+   * @generated from field: optional double total = 5;
+   */
+  total?: number | undefined;
+
+  /**
+   * The courier as TikTok names it, once assigned.
+   *
+   * @generated from field: optional string courier = 6;
+   */
+  courier?: string | undefined;
+
+  /**
+   * The items, each its name and quantity — what the panel's list row shows (as Shopee's `ShopeeOrderSummary.lines`).
+   *
+   * @generated from field: repeated san_warehouse_extension.tiktok.v1.TiktokOrderLine lines = 7;
+   */
+  lines: TiktokOrderLine[];
 };
 
 /**
@@ -174,20 +471,20 @@ export type TiktokOrderSummary = Message<"san_warehouse_extension.tiktok.v1.Tikt
  * Use `create(TiktokOrderSummarySchema)` to create a new message.
  */
 export const TiktokOrderSummarySchema: GenMessage<TiktokOrderSummary> = /*@__PURE__*/
-  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 7);
+  messageDesc(file_san_warehouse_extension_tiktok_v1_tiktok_order, 10);
 
 /**
  * TiktokOrderService answers what the extension knows about TikTok Shop Seller Center orders — one order (OrderInfo),
  * or the orders its order list shows (ExtractOrderList) — and the shop signed in to Seller Center (ShopIdentity), as
- * ShopeeOrderService does for Shopee. ⚠ Not built: every call answers `unimplemented` until the probe.
+ * ShopeeOrderService does for Shopee.
  *
  * @generated from service san_warehouse_extension.tiktok.v1.TiktokOrderService
  */
 export const TiktokOrderService: GenService<{
   /**
-   * ShopIdentity answers the TikTok shop signed in to Seller Center in this browser — what the panel's header will name
-   * and the shop pickers remember (step 1, #307). Shopee's is ShopUsername; TikTok's name for the shop is not known yet,
-   * so the RPC is named for what it answers, not for a field.
+   * ShopIdentity answers the TikTok shop Seller Center has open in this browser — what the panel's header names and the
+   * shop pickers remember (step 1, #307). Shopee's is ShopUsername; a TikTok shop has no username, so the RPC is named
+   * for what it answers, not for a field. Not signed in to Seller Center → failed_precondition.
    *
    * @generated from rpc san_warehouse_extension.tiktok.v1.TiktokOrderService.ShopIdentity
    */
@@ -197,8 +494,17 @@ export const TiktokOrderService: GenService<{
     output: typeof ShopIdentityResponseSchema;
   },
   /**
-   * OrderInfo takes the address of a Seller Center order page and answers with that order (step 2). The address's
-   * shape comes from the probe.
+   * OrderInfo takes the address of a Seller Center order page —
+   * `https://seller-id.tokopedia.com/order/detail?order_no=<digits>` (any other query beside it) — and answers with
+   * that order (step 2, #308). An address that is not such a page is refused with `invalid_argument`.
+   *
+   * Seller Center's order read needs only the page's cookies, so it reads in ANY Seller Center tab already open (the
+   * active one first) and opens no tab; with none, in a background tab of that order's page it opens and closes. The
+   * read is Seller Center's own `POST /api/fulfillment/order/get` with the id in an ARRAY. A value TikTok masks with `*`
+   * (the recipient, the phone, the street, the finer region levels — masked on every order) is left unset; the buyer's
+   * contact is never asked for (`buyer_contact_info/get` is recorded by TikTok — Kirim's, at its press). Seller Center
+   * refusing the order (a code other than 0 while signed in) → `not_found`; not signed in → `failed_precondition`; no
+   * answer within 30 s → `deadline_exceeded`.
    *
    * @generated from rpc san_warehouse_extension.tiktok.v1.TiktokOrderService.OrderInfo
    */
@@ -208,8 +514,20 @@ export const TiktokOrderService: GenService<{
     output: typeof OrderInfoResponseSchema;
   },
   /**
-   * ExtractOrderList takes the address of Seller Center's order LIST page and answers the orders that list shows
-   * (step 2). Capped as Shopee's is — never "everything" (HARD RULE 9); its page size comes from the probe.
+   * ExtractOrderList takes the address of Seller Center's order LIST page — `https://seller-id.tokopedia.com/order`,
+   * any query — and answers the orders that list shows (step 2, #308): the tab its `tab=` names (with the sub-filter
+   * its `order_status[]` and `abnormal_pkg_tag[]` carry, and its `selected_sort`), the first page Seller Center serves
+   * the page (20), in TikTok's order, with TikTok's count for it. An address that is not the list page (an order page
+   * included) is refused with `invalid_argument`.
+   *
+   * Seller Center's list read needs only the page's cookies, so it reads in ANY Seller Center tab already open (the
+   * active one first) and opens no tab; with none, in a background tab of that list page it opens and closes. The read
+   * is Seller Center's own `POST /api/fulfillment/order/list`, asked as the page asks it. Not
+   * signed in → `failed_precondition`; Seller Center refusing the list → `unavailable` with its code and message; no
+   * answer within 30 s → `deadline_exceeded`.
+   *
+   * HARD RULE 9 — not paged, and capped: `orders` is never more than the page's own first page (20), never "everything";
+   * `total` says how many the tab holds. Paging past it is a later step.
    *
    * @generated from rpc san_warehouse_extension.tiktok.v1.TiktokOrderService.ExtractOrderList
    */

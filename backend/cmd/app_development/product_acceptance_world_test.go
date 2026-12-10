@@ -138,6 +138,31 @@ func (c paTeamCodes) TeamCode(ctx context.Context, teamID uint64) (string, error
 	return code, err
 }
 
+// paTeamMarks is which teams are Prioritas and which are research teams, read from the teams table — what team_service
+// answers the root's productTeamMarks over the wire (team_marks_test.go runs that wire itself).
+type paTeamMarks struct{ db *gorm.DB }
+
+func (m paTeamMarks) MarkedTeams(ctx context.Context) (product_v1.MarkedTeams, error) {
+	marks := product_v1.MarkedTeams{}
+
+	err := m.db.
+		WithContext(ctx).
+		Raw(`SELECT id FROM teams WHERE priority_product AND NOT deleted ORDER BY id`).
+		Scan(&marks.Priority).
+		Error
+	if err != nil {
+		return marks, err
+	}
+
+	err = m.db.
+		WithContext(ctx).
+		Raw(`SELECT id FROM teams WHERE research AND NOT deleted ORDER BY id`).
+		Scan(&marks.Research).
+		Error
+
+	return marks, err
+}
+
 // paWorld is one run: the seed in its own database, the services in-process (for the setup), the app's handler chain
 // on a server, and its clients.
 type paWorld struct {
@@ -166,7 +191,7 @@ func paSeed(t *testing.T) *paWorld {
 
 	// As wire_gen.go wires them for these RPCs: the history the delete and a code correction ask (inventory and the
 	// order side), Discover's shelves and category tree, inventory's catalogue reads, selling's take and catalogue.
-	products := product_v1.NewService(db, NewProductHistory(db), paTeamCodes{db: db}, NewProductStockNarrower(db), NewProductCategoryTree(db))
+	products := product_v1.NewService(db, NewProductHistory(db), paTeamCodes{db: db}, NewProductStockNarrower(db), NewProductCategoryTree(db), paTeamMarks{db: db})
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, NewInventoryProductReader(products), nil, nil, nil, nil)
 	selling := selling_v1.NewService(db, NewStockPicker(inventory), nil, NewProductCatalog(products), nil, runsEveryShop{}, nil, nil, nil, nil, nil)
 

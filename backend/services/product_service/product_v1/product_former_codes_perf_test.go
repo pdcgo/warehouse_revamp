@@ -118,7 +118,7 @@ func TestPerf_FormerCodes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil, nil)
 	ctx := ptCtx(ptSeller)
 
 	terms := []struct{ name, q string }{

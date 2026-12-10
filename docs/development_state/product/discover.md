@@ -1,5 +1,14 @@
 # Development state — product discover
 
+> 🔀 **2026-12-10 — the division is real: Discover's chips and badges, the detail's badges** (backlog #343, built live
+> after the owner's accept of the prototype, owner A 2026-12-10 — Umum carries its teal badge; [a-research-team-marks-its-research-products](../../technical/frontend/products_decision.md#a-research-team-marks-its-research-products)):
+> the chips are (Semua) (Prioritas) (Riset) (Umum), every one ProductDiscoverRequest.division; the default (no `division`
+> in the URL) is Prioritas while any team is priority (`usePriorityTeamIds`, read beside the grid's), else Semua. A card's
+> badges are its row's `divisions`; the detail derives them with `features/products/division.ts` `divisionsOf` from the
+> owner's TeamByIds and the row's new `research` (ProductRowItem.research = 15). Both `pending.ts` files are DELETED, with
+> `sampleDivision`. Stories `Pages/Products/DiscoverProducts/Division`, `…/Cards` (`ACardCarriesBothBadges`,
+> `AMarkOutsideAResearchTeamReadsNoRiset`), `Pages/Products/DiscoverProductDetail/Badges`.
+>
 > 🔀 **2026-11-27 — the detail's Produk Turunan is real** (backlog #140;
 > [produk-turunan-is-the-return-map](../../business/product/context_decision.md#produk-turunan-is-the-return-map)):
 > `TeamReturnConfigurationService.ProductDerivedList` (selling) reads the return maps both ways across teams — *Turunan
@@ -183,7 +192,7 @@ carries only the cover).
 
 | id | kind | blocked on |
 | --- | --- | --- |
-| `division` | sample | the division is stored nowhere — the card's `sampleDivision` |
+| ~~`division`~~ | ✅ real 2026-12-10 | derived from the owner's marks (TeamByIds) and ProductRowItem.research by `divisionsOf` (#343) — `pending.ts` DELETED |
 | ~~`gallery`~~ | ✅ real 2026-11-16 | ProductByIds' IMAGES slice — mark gone |
 | ~~`ongoing`~~ | ✅ real 2026-11-14 | DiscoverStockByIds (every warehouse and each), the card's read — mark gone |
 | ~~`crossPrice`~~ | ✅ real 2026-11-14 | DiscoverStockByIds' cross range, per warehouse too; the cost never sent — mark gone |

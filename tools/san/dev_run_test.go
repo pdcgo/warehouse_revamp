@@ -174,3 +174,42 @@ func TestLinePrefixerWritesWholeLines(t *testing.T) {
 		t.Fatalf("got %q, want %q", out.String(), want)
 	}
 }
+
+// `dev run` points the API at the Jaeger it started (a-trace-runs-from-the-click-to-the-listener) — and only the API,
+// and only when the person has not chosen an OTLP_ENDPOINT of their own ("" = off is a choice too).
+func TestDevRunPointsTheAPIAtTheLocalJaeger(t *testing.T) {
+	unset := func(string) (string, bool) { return "", false }
+
+	got := devTracingEnv(unset)
+	if len(got) != 1 || got[0] != "OTLP_ENDPOINT=http://localhost:4317" {
+		t.Errorf("devTracingEnv with nothing set = %v, want OTLP_ENDPOINT=http://localhost:4317", got)
+	}
+
+	for _, own := range []string{"", "http://collector.example:4317"} {
+		chosen := func(string) (string, bool) { return own, true }
+
+		got = devTracingEnv(chosen)
+		if got != nil {
+			t.Errorf("devTracingEnv with OTLP_ENDPOINT=%q set = %v, want nothing added", own, got)
+		}
+	}
+
+	for _, proc := range devStack(t.TempDir()) {
+		hasTracing := false
+
+		for _, kv := range proc.env {
+			if strings.HasPrefix(kv, "OTLP_ENDPOINT=") {
+				hasTracing = true
+			}
+		}
+
+		_, own := os.LookupEnv("OTLP_ENDPOINT")
+		if proc.name == "api" && !hasTracing && !own {
+			t.Error("the api proc gets no OTLP_ENDPOINT")
+		}
+
+		if proc.name != "api" && hasTracing {
+			t.Errorf("the %s proc gets an OTLP_ENDPOINT; only the API sends traces", proc.name)
+		}
+	}
+}

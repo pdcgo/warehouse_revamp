@@ -4,11 +4,11 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { orderDetailFor, orders } from "../../../../.storybook/fixtures";
 import { asRole, statusChangeScenario, withOrderStatus, withSharedLabel } from "../../../../.storybook/sessionScenario";
-import { openRowMenu, openRowSheet } from "../../../components/chrome/rowMenuStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { OrderSchema, OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { FindParcelDialog } from "../components/FindParcelDialog";
 import { PickQueuePage } from "../index";
+import { pickUntilShown } from "./kit";
 import { AtAll, AtList, FULL, FULL_REF, openStation, resiOf, rowOf, scan, scanIntoList, scanOnThePage, setUp, tr } from "./pickStationKit";
 
 // THE WAREHOUSE LIST'S `frontend` ACCEPTANCE GIVENS — docs/acceptances/inventory/order.md, the scan rows: the item scan
@@ -264,20 +264,12 @@ export const Order88OnlyErrorScansCannotBeHandedOver: Story = {
 
 // ── Find This Parcel (order.md 91–95) ──────────────────────────────────────────────────────────────────────────────
 
-/** A row's ⋯ (a phone block's, or a desktop row's) → Find This Parcel; the dialog and its scan field. */
+/**
+ * A row's ⋯ (a phone block's, or a desktop row's) → Find This Parcel; the dialog and its scan field. Picked again when
+ * the pick comes to nothing under load (#348) — the menu item's click swallowed.
+ */
 async function openFind(canvasElement: HTMLElement, id: bigint) {
-  const row = await rowOf(canvasElement, id);
-  if (row.dataset.testid === `pick-queue-block-${id}`) {
-    await openRowSheet(within(row).getByTestId(`pick-queue-actions-${id}`), `pick-queue-row-menu-${id}`);
-  } else {
-    await openRowMenu(row, `pick-queue-row-menu-${id}`);
-  }
-
-  const item = await screen.findByTestId(`pick-queue-find-${id}`);
-  await waitFor(() => expect(item).toBeVisible());
-  await userEvent.click(item);
-
-  const dialog = await screen.findByTestId("find-parcel-dialog", {}, { timeout: 5000 });
+  const dialog = await pickUntilShown(canvasElement, id, `pick-queue-find-${id}`, "find-parcel-dialog");
   await waitFor(() => expect(dialog).toBeVisible());
 
   return within(dialog);

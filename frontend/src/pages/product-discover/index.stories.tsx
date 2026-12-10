@@ -7,10 +7,14 @@ import { DISCOVER_PRODUCTS_META, withALockedProduct } from "./stories/kit";
 // these two stories leading it. Its rules are grouped by the part of the screen they are about, one file each in
 // ./stories (stories-are-grouped-by-the-part-of-the-screen):
 //
-//   Cards    what a card shows — its owner, its price, its badges, its stock — and where it opens
-//   Filters  the panel beside the grid, the division chips, the ranges, the lock filter, the phone's sheet
-//   Search   the search and the sort over the grid, in the URL, and nothing matching
-//   Grid     paging through the catalogue, and no team to browse for
+//   Cards     what a card shows — its owner, its price, its badges, its stock — and where it opens
+//   Division  the chips over the grid — Semua, Prioritas, Riset, Umum — and the default they open on
+//   Filters   the panel beside the grid, the ranges, the lock filter, the phone's sheet
+//   Search    the search and the sort over the grid, in the URL, and nothing matching
+//   Grid      paging through the catalogue, and no team to browse for
+//
+// The kit's meta makes NO team a priority team, so these open on Semua, the whole catalogue (a-research-team-marks-its-
+// research-products); `Division/Opens on Priority` is the page as it opens while a team is priority.
 
 const meta = {
   title: "Pages/Products/DiscoverProducts",

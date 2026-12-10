@@ -87,6 +87,7 @@ func teamToProto(team *team_service_models.Team) *teamv1.Team {
 		ImageUrl:    team.ImageURL,
 
 		PriorityProduct: team.PriorityProduct,
+		Research:        team.Research,
 	}
 }
 
@@ -106,6 +107,7 @@ func teamRowItem(t *team_service_models.Team) *teamv1.TeamRowItem {
 		// Carried on the row so a picker that lists priority teams can read the flag off the same
 		// response it already paged, rather than a second per-team lookup.
 		PriorityProduct: t.PriorityProduct,
+		Research:        t.Research,
 	}
 }
 

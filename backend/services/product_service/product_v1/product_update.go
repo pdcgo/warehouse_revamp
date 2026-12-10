@@ -3,6 +3,7 @@ package product_v1
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -125,6 +126,15 @@ func (s *Service) ProductUpdate(
 			}
 		}
 
+		// THE RISET SWITCH changes only while the team is a research team (a-research-team-marks-its-research-products);
+		// the mark it has already is no change and asks nothing (team_marks.go).
+		if req.Msg.Research != nil {
+			err = s.remarkResearch(ctx, tx, teamID, productID, req.Msg.GetResearch(), updates)
+			if err != nil {
+				return err
+			}
+		}
+
 		// THE RIWAYAT LINE's "old" side: an override edit reads what it is about to change under the row's lock — after a
 		// correction's own lock, before the write (product_update_log.go). The team's own edits skip it.
 		var before *productBeforeEdit
@@ -198,6 +208,10 @@ func (s *Service) ProductUpdate(
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		case errors.Is(err, errNoHistoryReader):
 			return nil, connect.NewError(connect.CodeInternal, err)
+		case errors.Is(err, errNotAResearchTeam):
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		case errors.Is(err, errNoTeamMarks):
+			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 
 		return nil, dbError(err)
@@ -246,6 +260,51 @@ func (s *Service) correctCode(
 	}
 
 	updates["product_code"] = newCode
+
+	return nil
+}
+
+// remarkResearch adds the product's Riset switch to the update when it CHANGES it, and only while the team is a research
+// team (a-research-team-marks-its-research-products) — asked of team_service through the TeamMarks seam, at the write.
+// Sending the mark it has already is no change and asks nothing, so a form that always sends it still saves; a team
+// switched off keeps every mark as stored, since no change can reach it. A team switched off between this read and the
+// commit leaves a stored mark exactly as switching it off afterwards would: it reads as Riset only while the team is one.
+func (s *Service) remarkResearch(
+	ctx context.Context,
+	tx *gorm.DB,
+	teamID, productID uint64,
+	on bool,
+	updates map[string]any,
+) error {
+	var current product_service_models.Product
+
+	err := tx.
+		Select("id", "research").
+		Where("id = ? AND team_id = ?", productID, teamID).
+		Take(&current).
+		Error
+	if err != nil {
+		return err
+	}
+
+	if current.Research == on {
+		return nil
+	}
+
+	if s.marks == nil {
+		return errNoTeamMarks
+	}
+
+	marks, err := s.marks.MarkedTeams(ctx)
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, fmt.Errorf("read the teams' marks: %w", err))
+	}
+
+	if !marks.isResearchTeam(teamID) {
+		return errNotAResearchTeam
+	}
+
+	updates["research"] = on
 
 	return nil
 }

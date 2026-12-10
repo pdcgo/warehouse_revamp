@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/warehouse.svg" />
+    <!-- The install manifest and the home-screen icon (the-notifications-are-pushed-through-fcm): an iPhone receives
+         web push only from the app added to its home screen, which needs the manifest's standalone display.
+         The icons are the mark above on the brand colour (public/icon-*.png, apple-touch-icon.png). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>PDC Warehouse</title>
     <!-- The app typeface (theme.ts `fonts`). Storybook loads the same in .storybook/preview-head.html —
          keep the two in step. -->

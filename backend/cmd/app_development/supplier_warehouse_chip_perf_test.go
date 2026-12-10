@@ -97,7 +97,7 @@ func TestPerf_SupplierWarehouseChip(t *testing.T) {
 	ctx := context.Background()
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	reader := NewSupplierGoodsReader(inventory, db)
-	catalog := NewSupplierProductCatalog(product_v1.NewService(db, nil, nil, nil, nil))
+	catalog := NewSupplierProductCatalog(product_v1.NewService(db, nil, nil, nil, nil, nil))
 	svc := supplier_v1.NewService(db, nil, nil, reader, perfSpStore{}, catalog)
 
 	stores := func(supplierID, warehouse uint64) func() (string, error) {

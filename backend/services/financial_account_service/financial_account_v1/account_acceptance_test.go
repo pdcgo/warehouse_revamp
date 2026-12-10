@@ -292,17 +292,6 @@ func (w *seedWorld) archive(t *testing.T, account uint64) {
 	}
 }
 
-func (w *seedWorld) operational(t *testing.T, account uint64, on bool) {
-	t.Helper()
-
-	_, err := w.svc.FinancialAccountOperationalSet(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountOperationalSetRequest{
-		TeamId: w.team, AccountId: account, Operational: on,
-	}))
-	if err != nil {
-		t.Fatalf("operational %d: %v", account, err)
-	}
-}
-
 // pointShop is a shop withdrawing into an account (a-shop-names-the-account-it-withdraws-into).
 func (w *seedWorld) pointShop(t *testing.T, shop, account uint64) {
 	t.Helper()
@@ -586,12 +575,13 @@ func TestAccountAcceptance_9_ListArchivedOnly(t *testing.T) {
 }
 
 // id 11 — `selling:all` wants to know where the money is (Account 1 operational, Shop 1 withdraws into it) →
-// Account 1 listed: operational, linked to Shop 1.
+// Account 1 listed: operational, linked to Shop 1. The given's and the then's *operational* are dead words since
+// any-active-account-pays (#248 removed the mark and its field) — the row is the owner's / hfrada's to reword; the
+// link to Shop 1 is what is left to prove.
 func TestAccountAcceptance_11_ListOperationalAndLinkedShop(t *testing.T) {
 	eachRole(t, &financial_accountv1.FinancialAccountListRequest{}, sellingAll, func(t *testing.T, role role_basev1.Role) {
 		w := seed(t, role)
 
-		w.operational(t, w.id("Account 1"), true)
 		w.pointShop(t, shop1, w.id("Account 1"))
 
 		var account1 *financial_accountv1.FinancialAccount
@@ -605,30 +595,14 @@ func TestAccountAcceptance_11_ListOperationalAndLinkedShop(t *testing.T) {
 			t.Fatal("Account 1 not listed")
 		}
 
-		if !account1.GetOperational() {
-			t.Error("Account 1 listed not operational")
-		}
-
 		if !slices.Equal(account1.GetShopIds(), []uint64{shop1}) {
 			t.Errorf("Account 1 linked to %v, want Shop 1 (%d)", account1.GetShopIds(), shop1)
 		}
 	})
 }
 
-// id 14 — `selling:all` `warehouse:all` wants to know where the money is (Account 1 operational, Account 2 not
-// operational, filter operational only: on) → only Account 1 listed.
-func TestAccountAcceptance_14_ListOperationalOnly(t *testing.T) {
-	eachRole(t, &financial_accountv1.FinancialAccountListRequest{}, joinRoles(sellingAll, warehouseAll), func(t *testing.T, role role_basev1.Role) {
-		w := seed(t, role)
-
-		w.operational(t, w.id("Account 1"), true)
-
-		got := names(w.listed(t, &financial_accountv1.FinancialAccountListFilter{OperationalOnly: true}))
-		if !slices.Equal(got, []string{"Account 1"}) {
-			t.Fatalf("listed %v, want only Account 1", got)
-		}
-	})
-}
+// id 14 — the operational-only filter — is gone with the mark (any-active-account-pays, #248): the list has no
+// `operational_only` any more. Its given (account.md 12) is the owner's / hfrada's to reword.
 
 // id 15 — `selling:all` wants to know where the money is (Shop 1 withdraws into Account 1, Shop 2 into Account 2,
 // filter shop: Shop 1) → only Account 1 listed.
@@ -820,7 +794,7 @@ func TestAccountAcceptance_40_CreateRefusedToCSAndStaff(t *testing.T) {
 	}
 }
 
-// ═════ FinancialAccountUpdate · Archive · Restore · OperationalSet ═════════════════════════════════════════════════
+// ═════ FinancialAccountUpdate · Archive · Restore ═════════════════════════════════════════════════════════════════
 
 // id 23 (e2e; the server's side) — the owners and admins want to fix an account's details (Account 1, holder Holder 1 → Holder 2) → account
 // updated: holder Holder 2.
@@ -892,39 +866,9 @@ func TestAccountAcceptance_26_Restore(t *testing.T) {
 	})
 }
 
-// id 28 (e2e; the server's side) — the owners and admins want to choose which accounts pay (Account 1 not operational) → Account 1
-// operational.
-func TestAccountAcceptance_28_MarkOperational(t *testing.T) {
-	eachRole(t, &financial_accountv1.FinancialAccountOperationalSetRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
-		w := seed(t, role)
-
-		a := mustCall(t, w, w.client.FinancialAccountOperationalSet, &financial_accountv1.FinancialAccountOperationalSetRequest{
-			TeamId: w.team, AccountId: w.id("Account 1"), Operational: true,
-		}).GetAccount()
-
-		if !a.GetOperational() {
-			t.Fatal("Account 1 not operational")
-		}
-	})
-}
-
-// id 31 (e2e; the server's side) — the owners and admins want to choose which accounts pay (Account 1 operational) → Account 1 not
-// operational.
-func TestAccountAcceptance_31_UnmarkOperational(t *testing.T) {
-	eachRole(t, &financial_accountv1.FinancialAccountOperationalSetRequest{}, ownersAndAdmins, func(t *testing.T, role role_basev1.Role) {
-		w := seed(t, role)
-
-		w.operational(t, w.id("Account 1"), true)
-
-		a := mustCall(t, w, w.client.FinancialAccountOperationalSet, &financial_accountv1.FinancialAccountOperationalSetRequest{
-			TeamId: w.team, AccountId: w.id("Account 1"), Operational: false,
-		}).GetAccount()
-
-		if a.GetOperational() {
-			t.Fatal("Account 1 still operational")
-		}
-	})
-}
+// ids 28 and 31 — the owners and admins marking and unmarking an account operational — are gone with
+// FinancialAccountOperationalSet (any-active-account-pays, #248). Their givens (account.md 32–35) are the owner's /
+// hfrada's to reword.
 
 // ═════ FinancialAccountIdentify · ShopSet ═════════════════════════════════════════════════════════════════════════
 

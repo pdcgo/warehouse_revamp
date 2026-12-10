@@ -1,9 +1,9 @@
 import { useState } from "react";
-import type { MouseEvent, ReactElement, ReactNode } from "react";
+import type { MouseEvent, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanWrite } from "../team/TeamContext";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Alert, Button, Field, HStack, Icon, RadioGroup, Stack, Text, Textarea, chakra } from "@chakra-ui/react";
+import { Button, Field, HStack, Icon, RadioGroup, Stack, Text, Textarea, chakra } from "@chakra-ui/react";
 import { Ban, NotebookText, PackageX, Pencil, PencilLine, Tag } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -73,8 +73,6 @@ const LOOK: Record<SellingAction, { icon: LucideIcon; labelKey: string; slug: st
 const ROW_ORDER: SellingAction[] = ["edit", "editLines", "tags", "notes", "markLost", "cancel"];
 
 interface ActsOptions {
-  /** The screen's ⚠ mark for the cancel dialog's warning (see SellingRestockActionsProps). */
-  cancelReviewMark?: ReactNode;
   /** Offer Catatan, in every status — the list's rows. */
   withNotes?: boolean;
   /** Offer *Ubah Tag*, in every status — a list's row, given only when the reader may tag (`mayTagRestock`). It opens
@@ -83,7 +81,7 @@ interface ActsOptions {
 }
 
 /** What this restock offers the reader now, what pressing one does, and the dialog of the one pressed. */
-function useSellingRestockActs(request: RestockRequest, teamId: bigint, { cancelReviewMark, withNotes = false, onTags }: ActsOptions) {
+function useSellingRestockActs(request: RestockRequest, teamId: bigint, { withNotes = false, onTags }: ActsOptions) {
   const navigate = useNavigate();
   const location = useLocation();
   const [dialog, setDialog] = useState<"" | "cancel" | "markLost" | "notes">("");
@@ -120,9 +118,7 @@ function useSellingRestockActs(request: RestockRequest, teamId: bigint, { cancel
   // Mounted only while open, so each opening starts from an unanswered question.
   const dialogs = (
     <>
-      {dialog === "cancel" && (
-        <CancelRestockDialog request={request} teamId={teamId} reviewMark={cancelReviewMark} onClose={() => setDialog("")} />
-      )}
+      {dialog === "cancel" && <CancelRestockDialog request={request} teamId={teamId} onClose={() => setDialog("")} />}
       {dialog === "markLost" && <MarkLostDialog request={request} teamId={teamId} onClose={() => setDialog("")} />}
       {dialog === "notes" && (
         <RestockNotesDialog open onOpenChange={(open) => !open && setDialog("")} teamId={teamId} requestId={request.id} />
@@ -142,11 +138,6 @@ export interface SellingRestockActionsProps {
    * its menu with `SellingRestockRowMenu` / `SellingRestockRowDots`.
    */
   variant: "buttons" | "compact";
-  /**
-   * The screen's ⚠ mark for the cancel dialog's warning — nothing checks a cancellation yet
-   * (a-restock-cancel-warns-it-will-be-checked). Each screen numbers it in its own pending list.
-   */
-  cancelReviewMark?: ReactNode;
   /** Appended to every test id — a second copy of the same actions (a sticky title bar) passes `-sticky`. */
   idSuffix?: string;
   /** Offer Catatan, in every status (the-list-opens-the-notes-in-a-dialog). */
@@ -159,12 +150,11 @@ export function SellingRestockActions({
   request,
   teamId,
   variant,
-  cancelReviewMark,
   idSuffix = "",
   withNotes = false,
 }: SellingRestockActionsProps) {
   const { t } = useTranslation();
-  const { actions, run, dialogs } = useSellingRestockActs(request, teamId, { cancelReviewMark, withNotes });
+  const { actions, run, dialogs } = useSellingRestockActs(request, teamId, { withNotes });
   if (actions.length === 0) return null;
 
   const id = request.id.toString();
@@ -207,9 +197,9 @@ export function SellingRestockActions({
 }
 
 /** A list row's items (`restock-action-<slug>-<id>`, as the ⋯ had them) in the menu's order, its title and dialogs. */
-function useRowItems(request: RestockRequest, teamId: bigint, cancelReviewMark: ReactNode, onTags: (() => void) | undefined) {
+function useRowItems(request: RestockRequest, teamId: bigint, onTags: (() => void) | undefined) {
   const { t } = useTranslation();
-  const { actions, run, dialogs } = useSellingRestockActs(request, teamId, { cancelReviewMark, withNotes: true, onTags });
+  const { actions, run, dialogs } = useSellingRestockActs(request, teamId, { withNotes: true, onTags });
   const id = request.id.toString();
   const items: RowMenuItem[] = ROW_ORDER.filter((action) => actions.includes(action)).map((action) => ({
     id: action,
@@ -231,19 +221,17 @@ function useRowItems(request: RestockRequest, teamId: bigint, cancelReviewMark: 
 export function SellingRestockRowMenu({
   request,
   teamId,
-  cancelReviewMark,
   onTags,
   children,
 }: {
   request: RestockRequest;
   teamId: bigint;
-  cancelReviewMark?: ReactNode;
   /** *Ubah Tag* — given only when the reader may tag (`mayTagRestock`); the list mounts the popup it opens. */
   onTags?: () => void;
   /** The row — one element taking a ref and props. */
   children: ReactElement;
 }) {
-  const { title, items, dialogs } = useRowItems(request, teamId, cancelReviewMark, onTags);
+  const { title, items, dialogs } = useRowItems(request, teamId, onTags);
 
   return (
     <>
@@ -268,17 +256,15 @@ const stop = (e: MouseEvent) => e.stopPropagation();
 export function SellingRestockRowDots({
   request,
   teamId,
-  cancelReviewMark,
   onTags,
 }: {
   request: RestockRequest;
   teamId: bigint;
-  cancelReviewMark?: ReactNode;
   /** *Ubah Tag* — given only when the reader may tag (`mayTagRestock`); the list mounts the sheet it opens. */
   onTags?: () => void;
 }) {
   const { t } = useTranslation();
-  const { title, items, dialogs } = useRowItems(request, teamId, cancelReviewMark, onTags);
+  const { title, items, dialogs } = useRowItems(request, teamId, onTags);
 
   return (
     <>
@@ -293,15 +279,17 @@ export function SellingRestockRowDots({
 
 // CANCEL — and it ASKS whether the money came back (a-restock-names-its-paying-account). Yes refunds the paying
 // account; no posts nothing. There is no default: either answer moves money differently, so the confirm waits.
+//
+// A CANCEL IS JUST A CANCEL (owner, 2026-12-09: *"cancel is just cancel, not diperiksa"* — the 🔄 on
+// a-restock-cancel-warns-it-will-be-checked): nobody reviews one, so the dialog warns of no check — its message and the
+// money question, nothing more. The "akan diperiksa" warning and its ⚠ `cancelReview` mark went with that answer.
 function CancelRestockDialog({
   request,
   teamId,
-  reviewMark,
   onClose,
 }: {
   request: RestockRequest;
   teamId: bigint;
-  reviewMark?: ReactNode;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -328,18 +316,6 @@ function CancelRestockDialog({
       confirmDisabled={answer === ""}
       onConfirm={confirm}
     >
-      {/* A CANCELLATION IS CHECKED (owner: *"untuk cancel order kasih warning akan diperiksa katanya"*,
-          a-restock-cancel-warns-it-will-be-checked) — said before the confirm, in the warning tone, so nobody cancels
-          thinking it goes unseen. Who checks it, and how, is not on this screen. */}
-      <Alert.Root status="warning" mb="field" data-testid="restock-cancel-review">
-        <Alert.Indicator />
-        <Alert.Title>
-          <HStack gap="1.5">
-            {t("restock.cancel.review")}
-            {reviewMark}
-          </HStack>
-        </Alert.Title>
-      </Alert.Root>
       <Field.Root required>
         <Field.Label>
           <HStack gap="1.5">

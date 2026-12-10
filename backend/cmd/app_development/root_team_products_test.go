@@ -498,7 +498,7 @@ func (rpNoHistory) ProductHasHistory(context.Context, uint64) (bool, error) { re
 func rpProductClient(t *testing.T, db *gorm.DB) productv1connect.ProductServiceClient {
 	t.Helper()
 
-	products := product_v1.NewService(db, rpNoHistory{}, rpTeamCodes{}, nil, nil)
+	products := product_v1.NewService(db, rpNoHistory{}, rpTeamCodes{}, nil, nil, nil)
 
 	mux := http.NewServeMux()
 	mux.Handle(productv1connect.NewProductServiceHandler(products, connect.WithInterceptors(rpInterceptor())))

@@ -13,6 +13,7 @@ import { useProfileDetail } from "./queries";
 import { ChangePasswordDialog } from "./components/ChangePasswordDialog";
 import { ProfilePicture } from "./components/ProfilePicture";
 import { AgentConnectionsCard } from "./components/AgentConnectionsCard";
+import { PushNotificationsSection } from "./components/PushNotificationsSection";
 import { profileFold } from "./components/profileFolds";
 
 // ProfilePage is the caller editing THEMSELVES.
@@ -149,6 +150,10 @@ export function ProfilePage() {
           </Box>
         </Stack>
       </FoldSection>
+
+      {/* NOTIFIKASI — the person's own Notifikasi push switch (the-notifications-are-pushed-through-fcm), live since
+          #335: this browser's permission and the person's switch, from the app's notification feed. */}
+      <PushNotificationsSection />
 
       {/* AGEN AI — the agents this person connected, and how to connect one (an-agent-gets-its-own-team-credential); the
           card draws its own section, as Settings' agents card does. */}

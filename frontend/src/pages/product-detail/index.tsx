@@ -27,7 +27,7 @@ import { toaster } from "../../components/feedback/Toaster";
 import { useIsMobile } from "../../layouts/shell";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useScopedPath } from "../../features/team/RootTeamScope";
-import { useTeams } from "../../features/teams/queries";
+import { useTeams, useTeamsByIds } from "../../features/teams/queries";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import {
   useArchiveProduct,
@@ -37,7 +37,9 @@ import {
   useDeleteProduct,
   useUnarchiveProduct,
   useSetProductLock,
+  useSetProductResearch,
 } from "../../features/products/queries";
+import { writesProducts } from "../../features/products/tags/productTags";
 import { ProductLockControl, totalReadyOfAnswer } from "../../features/products/ProductLock";
 import { pathToRoot } from "../../features/categories/categoryTree";
 import { STALE_STOCK_DAYS, daysAgo } from "../../features/products/stockAge";
@@ -67,6 +69,7 @@ import { useProductTags } from "../../features/products/tags/tagQueries";
 import { BATCH_SECTION_FLOOR_PX, BatchSection } from "./components/BatchSection";
 import { PriceSection } from "./components/PriceSection";
 import { ProductLogSection } from "./components/ProductLogSection";
+import { ResearchSwitch } from "./components/ResearchSwitch";
 import { WhenOrNever } from "./components/parts";
 import {
   PRODUCT_MAIN_SECTIONS,
@@ -282,6 +285,7 @@ export function ProductDetailPage() {
   const restoreProduct = useUnarchiveProduct();
   const deleteProduct = useDeleteProduct();
   const setLock = useSetProductLock();
+  const setResearch = useSetProductResearch();
 
   const [archiving, setArchiving] = useState(false);
   // WHICH FORM IS BEING STARTED — the warehouse and quantity asked here first (the-order-and-restock-start-on-the-page).
@@ -293,6 +297,10 @@ export function ProductDetailPage() {
   // THE TAG CARD'S api (the-team-code-and-product-tags-prototype-is-accepted) — the product's writers add and take off;
   // everyone else reads its chips, which ride on ProductDetail (`Product.tags`), never a read of their own.
   const tagsApi = useProductTags(product ? { id: product.id, teamId: product.teamId } : undefined);
+  // THE PRODUCT'S OWN TEAM'S MARKS — whether it is a research team, which is what shows the *Produk riset* switch
+  // (a-research-team-marks-its-research-products). Read by the PRODUCT's team id, never the current team context: Root
+  // and the Administrator stand in another team here.
+  const owningTeam = useTeamsByIds({ ids: product ? [product.teamId] : [] });
   const loading = query.isPending && id !== 0n;
 
   // A malformed id never reaches the server, so its message comes from here.
@@ -374,6 +382,23 @@ export function ProductDetailPage() {
         title: t("products.toast.lockFailed"),
         description: rpcError(err),
       });
+      return false;
+    }
+  }
+
+  // THE RISET SWITCH, edited in place as the lock is — a ProductUpdate carrying `research` alone. Resolves whether it
+  // took; the switch falls back to the stored mark when it did not, and the toast says why (the server's words).
+  async function saveResearch(target: Product, research: boolean): Promise<boolean> {
+    if (teamId === undefined) {
+      return false;
+    }
+
+    try {
+      await setResearch.mutateAsync({ teamId, productId: target.id, research });
+      toaster.create({ type: "success", title: t(research ? "products.research.savedOn" : "products.research.savedOff") });
+      return true;
+    } catch (err) {
+      toaster.create({ type: "error", title: t("products.research.failed"), description: rpcError(err) });
       return false;
     }
   }
@@ -671,7 +696,10 @@ export function ProductDetailPage() {
   const tagsSection = section("tags", <ProductTagsBox productId={product.id} tags={tagsOfProduct(product)} api={tagsApi} />);
 
   // ── WHO ELSE MAY SELL IT — the markup and the lock. A minimum in force is badged on the TOTAL stock
-  // (one-lock-three-ways); an archived product only reads it. ──────────────────────────────────────────────────────────
+  // (one-lock-three-ways); an archived product only reads it. Then, only while the product's team is a research team, its
+  // *Produk riset* switch (a-research-team-marks-its-research-products) — ProductUpdate's roles change it, anyone else
+  // who sees the page reads it, and an archived product only reads it, as the lock. ─────────────────────────────────────
+  const researchTeam = owningTeam.data?.[product.teamId.toString()]?.research === true;
   const crossSection = section(
     "cross",
     <Stack gap="card">
@@ -692,6 +720,18 @@ export function ProductDetailPage() {
           />
         </Box>
       </Fact>
+      {researchTeam && (
+        <Box data-testid="product-detail-research">
+          <Fact label={t("products.research.label")}>
+            <ResearchSwitch
+              checked={product.research}
+              editable={!archived && canWrite(current) && writesProducts(current?.role)}
+              onSave={(research) => saveResearch(product, research)}
+              testId="product-detail-research-switch"
+            />
+          </Fact>
+        </Box>
+      )}
     </Stack>,
   );
 

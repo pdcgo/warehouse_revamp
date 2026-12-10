@@ -24,12 +24,11 @@ import { SectionNav } from "../../components/chrome/SectionNav";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { pathToRoot } from "../../features/categories/categoryTree";
 import { useAvailabilityByWarehouse } from "../../features/inventory/queries";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { DailySection } from "../../features/products/DailySection";
 import { DerivedSection } from "../../features/products/DerivedSection";
 import { DiscoverBadges } from "../../features/products/DiscoverBadges";
 import { ownPriceOf } from "../../features/products/discoverSample";
+import { divisionsOf, screenDivisions } from "../../features/products/division";
 import { FigureRows, type FigureRow } from "../../features/products/FigureRows";
 import { DiscoverHistorySection, HistorySection } from "../../features/products/HistorySection";
 import { ProductGallery } from "../../features/products/ProductGallery";
@@ -58,7 +57,6 @@ import { formatRupiahRange } from "../../lib/money";
 import { useScrollSpy } from "../../lib/useScrollSpy";
 import { useStickyTitle } from "../../lib/useStickyTitle";
 import { WarehouseStock, type WarehouseShelf } from "./components/WarehouseStock";
-import { DISCOVER_DETAIL_PENDING, type DiscoverDetailPendingId } from "./pending";
 import {
   DISCOVER_MAIN_SECTIONS,
   DISCOVER_SECTION_KEYS,
@@ -282,7 +280,14 @@ export function DiscoverProductDetailPage() {
 
   // What is on its way — the owner's own figure on its own product, the card's (DiscoverStockByIds) on anybody else's.
   const ongoing = own ? ownStock?.ongoingQty : theirsAt(0n)?.ongoingQty;
-  const mark = (part: DiscoverDetailPendingId) => <NotImplemented list={DISCOVER_DETAIL_PENDING} id={part} />;
+  // THE DIVISION BESIDE THE NAME (a-research-team-marks-its-research-products) — derived by the server's own rule
+  // (division.ts `divisionsOf`) from the owning team's two marks (the TeamByIds read above) and the product's own Riset
+  // mark (ProductRowItem.research). Until the owner's read answers there is NO division badge — never a guess.
+  const divisions = owner
+    ? screenDivisions(
+        divisionsOf({ teamPriority: owner.priorityProduct, teamResearch: owner.research, productResearch: product.research }),
+      )
+    : undefined;
 
   /** A section card, keyed by its entry in `sections.ts` — its id, icon and title come from there. */
   const section = (key: DiscoverSectionKey, children: ReactNode, marks?: ReactNode) => {
@@ -341,7 +346,7 @@ export function DiscoverProductDetailPage() {
                 shelves summed, a minimum in force reads Terkunci · Min N pcs. */}
             <DiscoverBadges
               product={product}
-              divisionMark={stuck ? undefined : mark("division")}
+              divisions={divisions}
               totalReady={ready}
               testIdPrefix={stuck ? "discover-detail-sticky" : "discover-detail"}
             />
@@ -668,8 +673,6 @@ export function DiscoverProductDetailPage() {
       data-testid="discover-detail-page"
       style={{ ["--detail-header-h" as string]: `${stick.height}px` }}
     >
-      <NotImplementedSummary list={DISCOVER_DETAIL_PENDING} />
-
       <StartFormDialog
         kind="order"
         open={startingOrder}

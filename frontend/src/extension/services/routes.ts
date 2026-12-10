@@ -25,7 +25,7 @@ type Implementation = (tabs: BackgroundTabs) => (router: ConnectRouter) => Conne
 const IMPLEMENTATIONS: ReadonlyMap<DescService, Implementation> = new Map<DescService, Implementation>([
   [ShopeeOrderService, shopeeOrderRoutes],
   [ShopeeSettlementService, shopeeSettlementRoutes],
-  // TikTok Shop's skeleton: every call `unimplemented` until its readers are built (services/tiktokOrder.ts).
+  // TikTok Shop's: ShopIdentity is read (#307); its other calls answer `unimplemented` until built (services/tiktokOrder.ts).
   [TiktokOrderService, tiktokOrderRoutes],
   [TiktokSettlementService, tiktokSettlementRoutes],
 ]);

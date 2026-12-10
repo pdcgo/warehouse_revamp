@@ -47,7 +47,7 @@ func TestPerf_TeamCodePreview(t *testing.T) {
 		}
 	}
 
-	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil)
+	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil, nil)
 	teams := team_v1.NewService(db, nil, NewProductCodeRecomposer(products))
 
 	statements := map[string]int{}

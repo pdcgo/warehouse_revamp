@@ -6,10 +6,10 @@ syntax = "proto3";
 // marketplace its OWN reader and contract). Like Shopee's it is never mounted on the application server; its Go stubs
 // are generated with every other proto and used by nothing.
 //
-// ⚠ THE SKELETON (its 🔄 *The skeleton first — no TikTok account yet*): the owner has no TikTok Shop account yet, so
-// nothing of TikTok Seller Center has been read. The requests take what Shopee's take; the answers are left MINIMAL —
-// an id each — and are shaped by the probe of the owner's signed-in Seller Center (step 0). Until then the service
-// worker answers every call `unimplemented` ("TikTok Shop belum didukung").
+// Built in steps (the-panel-also-reads-tiktok-shop): ShopIdentity is read (step 1, #307); OrderInfo and
+// ExtractOrderList are read (step 2, #308) — both shaped by probes of the owner's signed-in Seller Center (its 🔄
+// *Step 0* and step 2's own). Seller Center's ORDER NUMBER is its `main_order_id`: the order page's `order_no`, the
+// number the drafts and orders of our system carry as their `external_id` — so `order_id` below is both.
 package san_warehouse_extension.tiktok.v1;
 
 import "buf/validate/validate.proto";
@@ -18,32 +18,62 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/san_warehouse
 
 // TiktokOrderService answers what the extension knows about TikTok Shop Seller Center orders — one order (OrderInfo),
 // or the orders its order list shows (ExtractOrderList) — and the shop signed in to Seller Center (ShopIdentity), as
-// ShopeeOrderService does for Shopee. ⚠ Not built: every call answers `unimplemented` until the probe.
+// ShopeeOrderService does for Shopee.
 service TiktokOrderService {
-  // ShopIdentity answers the TikTok shop signed in to Seller Center in this browser — what the panel's header will name
-  // and the shop pickers remember (step 1, #307). Shopee's is ShopUsername; TikTok's name for the shop is not known yet,
-  // so the RPC is named for what it answers, not for a field.
+  // ShopIdentity answers the TikTok shop Seller Center has open in this browser — what the panel's header names and the
+  // shop pickers remember (step 1, #307). Shopee's is ShopUsername; a TikTok shop has no username, so the RPC is named
+  // for what it answers, not for a field. Not signed in to Seller Center → failed_precondition.
   rpc ShopIdentity(ShopIdentityRequest) returns (ShopIdentityResponse);
 
-  // OrderInfo takes the address of a Seller Center order page and answers with that order (step 2). The address's
-  // shape comes from the probe.
+  // OrderInfo takes the address of a Seller Center order page —
+  // `https://seller-id.tokopedia.com/order/detail?order_no=<digits>` (any other query beside it) — and answers with
+  // that order (step 2, #308). An address that is not such a page is refused with `invalid_argument`.
+  //
+  // Seller Center's order read needs only the page's cookies, so it reads in ANY Seller Center tab already open (the
+  // active one first) and opens no tab; with none, in a background tab of that order's page it opens and closes. The
+  // read is Seller Center's own `POST /api/fulfillment/order/get` with the id in an ARRAY. A value TikTok masks with `*`
+  // (the recipient, the phone, the street, the finer region levels — masked on every order) is left unset; the buyer's
+  // contact is never asked for (`buyer_contact_info/get` is recorded by TikTok — Kirim's, at its press). Seller Center
+  // refusing the order (a code other than 0 while signed in) → `not_found`; not signed in → `failed_precondition`; no
+  // answer within 30 s → `deadline_exceeded`.
   rpc OrderInfo(OrderInfoRequest) returns (OrderInfoResponse);
 
-  // ExtractOrderList takes the address of Seller Center's order LIST page and answers the orders that list shows
-  // (step 2). Capped as Shopee's is — never "everything" (HARD RULE 9); its page size comes from the probe.
+  // ExtractOrderList takes the address of Seller Center's order LIST page — `https://seller-id.tokopedia.com/order`,
+  // any query — and answers the orders that list shows (step 2, #308): the tab its `tab=` names (with the sub-filter
+  // its `order_status[]` and `abnormal_pkg_tag[]` carry, and its `selected_sort`), the first page Seller Center serves
+  // the page (20), in TikTok's order, with TikTok's count for it. An address that is not the list page (an order page
+  // included) is refused with `invalid_argument`.
+  //
+  // Seller Center's list read needs only the page's cookies, so it reads in ANY Seller Center tab already open (the
+  // active one first) and opens no tab; with none, in a background tab of that list page it opens and closes. The read
+  // is Seller Center's own `POST /api/fulfillment/order/list`, asked as the page asks it. Not
+  // signed in → `failed_precondition`; Seller Center refusing the list → `unavailable` with its code and message; no
+  // answer within 30 s → `deadline_exceeded`.
+  //
+  // HARD RULE 9 — not paged, and capped: `orders` is never more than the page's own first page (20), never "everything";
+  // `total` says how many the tab holds. Paging past it is a later step.
   rpc ExtractOrderList(ExtractOrderListRequest) returns (ExtractOrderListResponse);
 }
 
 // ShopIdentity asks nothing: the shop is the one this browser is signed in to Seller Center as.
 message ShopIdentityRequest {}
 
+// The shop Seller Center has open (step 1, #307 — shaped by the probe, the-panel-also-reads-tiktok-shop's 🔄 *Step 0*):
+// read from Seller Center's own `POST /api/v1/seller/workbench/get_all_sellers` — the `seller_map` entry whose
+// `seller_id` is the `oec_seller_id_unified_seller_env` cookie, the shop the page is working as.
 message ShopIdentityResponse {
-  // ⚠ Shaped by the probe: TikTok's own id of the shop — a string, exact, never parsed as a number.
+  // TikTok's own id of the shop — `seller_id`, 19 digits today — a string, exact, never parsed as a number. What the
+  // panel's shop pickers remember the shop by.
   string shop_id = 1;
+  // The shop's name as Seller Center shows it (`shop_name`), trimmed — what the panel's header names; empty when TikTok
+  // gave none.
+  string shop_name = 2;
+  // The shop's code (`shop_code`), the id Seller Center shows the seller — empty when TikTok gave none.
+  string shop_code = 3;
 }
 
 message OrderInfoRequest {
-  // The order page's address, as the browser shows it.
+  // The order page's address, as the browser shows it — `/order/detail?order_no=<digits>`, any other query beside it.
   string url = 1 [(buf.validate.field).string.min_len = 1];
 }
 
@@ -51,26 +81,135 @@ message OrderInfoResponse {
   TiktokOrder order = 1;
 }
 
-// One TikTok Shop order, as far as the extension could read it. ⚠ Shaped by the probe — the fields Shopee's
-// `ShopeeOrder` carries (the buyer, the address, the lines, the courier, the resi, the status) are added once TikTok's
-// own data calls have been read.
+// One TikTok Shop order, as far as the extension could read it — mapped by the side panel into the same view as a
+// Shopee order (the-panel-also-reads-tiktok-shop: one panel, each marketplace its own contract). Every field but the id
+// and the lines is `optional`: a field TikTok did not show — or masked with `*` — stays UNSET, and the panel says so.
+// The number types are Shopee's `ShopeeOrder`'s for the same values (and OrderDraftPush's).
 message TiktokOrder {
-  // TikTok's id of the order — a string, exact, never parsed as a number.
+  // TikTok's id of the order — `main_order_id`, 18 digits today, a string, exact (never parsed as a number). It is the
+  // ORDER NUMBER too: the order page's `order_no` and the `external_id` our drafts and orders carry for it.
   string order_id = 1;
+
+  // The buyer's TikTok nickname (`buyer_nickname`) — masked with `*` on every order the probe read, so unset today.
+  optional string buyer_nickname = 2;
+
+  // The recipient's name and phone (`shipping_address.items[]`'s `name`, and `plain_phone` else `phone`) — masked on
+  // every order the probe read, so unset today: Kirim asks for them at its press (step 3).
+  optional string customer_name = 3;
+  optional string customer_phone = 4;
+
+  // Where it ships, as names (an-address-is-plain-names). Unset = TikTok showed no part of it.
+  TiktokOrderAddress address = 5;
+
+  // The order's lines (`sku_module[]`). Empty = TikTok showed no readable line.
+  repeated TiktokOrderLine lines = 6;
+
+  // What the buyer pays, rupiah — `price_module.grand_total.price_val`. A double (the-backend-never-rounds-money).
+  optional double platform_total = 7;
+
+  // When the order was placed (`trade_order_module.create_time`), unix seconds.
+  optional int64 ordered_at = 8;
+
+  // TikTok's ship-by deadline (`trade_order_module.latest_rts_time` — the latest ready-to-ship time), unix seconds.
+  // Unset before the order is paid.
+  optional int64 ship_by = 9;
+
+  // The courier as TikTok names it (`delivery_module[]`'s `shipment_provider_info.name`, the first package's) — unset
+  // until TikTok has assigned one.
+  optional string courier = 10;
+
+  // The parcel's tracking — one entry per package (`delivery_module[]` with a `tracking_no`), in TikTok's order: its
+  // resi, and the newest tracking line (`logistics_info_module[]` of the same `fulfill_unit_id`). Empty before the
+  // order ships.
+  repeated TiktokOrderTracking tracking = 11;
+
+  // TikTok's own words for the order's main status — the name of Seller Center's list tab the status sits in
+  // ("Perlu dikirim", "Dikirim", "Selesai", "Dibatalkan", "Dalam proses"; an unpaid order "Belum Dibayar", as its row
+  // says). Unset for a status the extension does not know.
+  optional string status = 12;
+
+  // TikTok's code for the main status (`order_status_module[].main_order_status`): 100 unpaid, 101 to ship, 102 shipped,
+  // 103 completed, 104 cancelled, 110 pending. Unset when TikTok gave none. What a later status rule reads (step 4).
+  optional int32 status_code = 13;
+}
+
+// The address as names, the way an order stores it — every part may be missing. TikTok's `shipping_address`: the street
+// in its `items[]` (`address`, then `address_detail`), the region levels in `districts[]`, top-down — provinsi,
+// kabupaten, kecamatan, desa. TikTok masks the street and the two finer levels on every order the probe read.
+message TiktokOrderAddress {
+  // Street, house number, RT/RW — the part no region dataset supplies.
+  optional string line = 1;
+  optional string desa = 2;
+  optional string kecamatan = 3;
+  optional string kabupaten = 4;
+  optional string provinsi = 5;
+  // TikTok's address carries no postcode key: unset.
+  optional string kode_pos = 6;
+}
+
+// One line of the order as TikTok shows it.
+message TiktokOrderLine {
+  // The product's title, verbatim (`product_name`).
+  optional string name = 1;
+  // TikTok's variation text (`sku_name`).
+  optional string variation = 2;
+  optional uint32 quantity = 3;
+  // Rupiah (`sku_unit_price.price_val`).
+  optional double unit_price = 4;
+}
+
+// One package's tracking: the resi, then the newest tracking line.
+message TiktokOrderTracking {
+  // The courier's resi (`tracking_no`), trimmed. A package with none is not listed.
+  string number = 1;
+
+  // The newest tracking line (`logistics_detail_item.display_msg`), trimmed. Unset when TikTok gave none.
+  optional string latest = 2;
+
+  // When that line was logged (`logistics_detail_item.timestamp`, milliseconds there), unix seconds.
+  optional int64 latest_at = 3;
 }
 
 message ExtractOrderListRequest {
-  // The list page's address, as the browser shows it.
+  // The list page's address, as the browser shows it — its `tab=` picks the tab (none, or one Seller Center's list does
+  // not have: all).
   string url = 1 [(buf.validate.field).string.min_len = 1];
 }
 
 message ExtractOrderListResponse {
-  // The list's orders, in TikTok's order. ⚠ Shaped by the probe: the tab, the total and the page size.
+  // The tab's first page as Seller Center serves the page (at most 20), in TikTok's order.
   repeated TiktokOrderSummary orders = 1;
+
+  // The tab the address names, Seller Center's own word for it: "all", "to_ship", "shipped", "completed", "pending",
+  // "cancellation" or "fail_delivery".
+  string tab = 2;
+
+  // TikTok's count of the tab's orders (`total_count`) — more than `orders` holds when the tab runs past its first page.
+  uint32 total = 3;
 }
 
-// One order as Seller Center's order LIST shows it. ⚠ Shaped by the probe.
+// One order as Seller Center's order LIST shows it — a little less than OrderInfo's `TiktokOrder`: none of the buyer's
+// own details, no dates. Every field but the id and the lines is `optional`.
 message TiktokOrderSummary {
-  // TikTok's id of the order — what OrderInfo opens.
+  // TikTok's id of the order — `main_order_id`, exact — which is also its order number: OrderInfo takes its page's
+  // address, and our marks match it.
   string order_id = 1;
+
+  // The buyer's TikTok nickname — masked with `*` on every order the probe read, so unset today.
+  optional string buyer_nickname = 2;
+
+  // TikTok's own words for the main status, as `TiktokOrder.status`.
+  optional string status = 3;
+
+  // TikTok's code for the main status, as `TiktokOrder.status_code`.
+  optional int32 status_code = 4;
+
+  // What the buyer pays, rupiah (`price_module.grand_total.price_val`).
+  optional double total = 5;
+
+  // The courier as TikTok names it, once assigned.
+  optional string courier = 6;
+
+  // The items, each its name and quantity — what the panel's list row shows (as Shopee's `ShopeeOrderSummary.lines`).
+  repeated TiktokOrderLine lines = 7;
 }

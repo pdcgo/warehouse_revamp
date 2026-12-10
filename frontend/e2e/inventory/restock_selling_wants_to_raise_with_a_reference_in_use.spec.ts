@@ -16,8 +16,9 @@ import { pickTeam } from "../shared/pickers";
 // inventory_v1/restock_reference_in_use*_test.go. What only this file can say is that the real server's answer reaches
 // the real form: the wire carries the detail the form decodes, and the form shows it where the person typed.
 //
-// ⚠ NOT PINNED: a resi on ANOTHER team's restock. The decision checks this team's only; whether another team's should
-// stop the form is undefined (restock-form/pending.ts keeps it marked), so no test here says either way.
+// A resi on ANOTHER team's restock (#344, the decision's 2026-12-09 🔄 — owner B, warn but allow) is a WARNING under the
+// field, naming neither the team nor its restock, and holds nothing: the last test pins it on the real server's read
+// (RestockReceiptHeldByOtherTeam) — not for a cancelled one, beside this team's danger, never asked once arrived.
 //
 // The restocks the API test raises are team 1's (root's); the two FORM tests raise theirs in a selling team of root's
 // own (sellerOfRoot) and stand inside it — since #199 the root team's form first asks which selling team
@@ -310,5 +311,145 @@ test.describe("a reference in use stops the restock", () => {
     await expect(page.getByTestId("restock-form-ready")).toBeVisible();
     await page.getByTestId("submit-restock").click();
     await restockIdOf(page, s.skuA);
+  });
+
+  test("Restock form: a resi ANOTHER team's restock holds warns under its field, names neither, and still saves — not a cancelled one, beside this team's danger, never once arrived", async ({
+    page,
+  }) => {
+    // #344, the 2026-12-09 🔄 of a-reference-in-use-stops-the-restock-form (owner B, warn but allow): a resi another
+    // team's restock holds (any status but cancelled, letter case and the spaces around it aside) shows under the field
+    // in WARNING — "This resi is already used by another team" — naming neither the team nor its restock, holds
+    // nothing, and the save goes through. This team's own holder stays the danger; both show together.
+    await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+    const mine = await sellerOfRoot(page, "OA");
+    const s = await seed(page, "OA", mine);
+    const gMine = await restockGround(page, "OM", mine);
+    const other = await sellerOfRoot(page, "OB");
+    const gOther = await restockGround(page, "OB", other);
+
+    const HELD = `E2E-OTHER-R-${SUFFIX}`;
+    const CANCELLED = `E2E-OTHER-C-${SUFFIX}`;
+    const BOTH = `E2E-OTHER-B-${SUFFIX}`;
+    const ARRIVED = `E2E-OTHER-A-${SUFFIX}`;
+
+    // The OTHER team's restocks: one ongoing on HELD, one on CANCELLED that is then called off, one on BOTH and one on
+    // ARRIVED — each resi also typed (or held) on this team's side below.
+    const otherIds: string[] = [];
+    for (const receipt of [HELD, CANCELLED, BOTH, ARRIVED]) {
+      const r = await raise(page, gOther, { receipt });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      otherIds.push(String(r.body.request.id));
+    }
+    await api(page, "inventory.v1.RestockRequestService/RestockRequestCancel", {
+      teamId: other,
+      requestId: otherIds[1],
+      moneyReturned: false,
+    });
+
+    // THIS team's own holders: an ongoing one on BOTH, and one on ARRIVED that its warehouse signs for.
+    const mineBoth = await raise(page, gMine, { receipt: BOTH });
+    expect(mineBoth.status, JSON.stringify(mineBoth.body)).toBe(200);
+    const mineBothId = String(mineBoth.body.request.id);
+    const mineArrived = await raise(page, gMine, { receipt: ARRIVED });
+    expect(mineArrived.status, JSON.stringify(mineArrived.body)).toBe(200);
+    const mineArrivedId = String(mineArrived.body.request.id);
+    await api(page, "inventory.v1.RestockRequestService/RestockRequestArrive", {
+      teamId: gMine.warehouseId,
+      requestId: mineArrivedId,
+    });
+
+    await standIn(page, mine);
+    await fillAllButReferences(page, s);
+
+    const receipt = page.getByTestId("restock-receipt");
+    const otherTeam = page.getByTestId("restock-receipt-other-team");
+    const receiptTaken = page.getByTestId("restock-receipt-check-taken");
+    const ready = page.getByTestId("restock-form-ready");
+    const submit = page.getByTestId("submit-restock");
+    // The screen's question for one resi, and its answer.
+    const askedAbout = (value: string) =>
+      page.waitForResponse(
+        (r) =>
+          r.url().includes("RestockRequestService/RestockReceiptHeldByOtherTeam") &&
+          (r.request().postData() ?? "").toLowerCase().includes(value.toLowerCase()),
+      );
+
+    await test.step("another team's resi — re-cased and padded — warns, names neither, and holds nothing", async () => {
+      const asked = askedAbout(HELD);
+      await receipt.fill(`  ${HELD.toLowerCase()} `);
+      expect((await (await asked).json()).held, "the server says another team holds it").toBe(true);
+
+      await expect(otherTeam).toBeVisible();
+      await expect(otherTeam).toHaveText("This resi is already used by another team");
+      for (const named of [otherIds[0], `SKOB${SUFFIX}`, "Restock Seller OB"]) {
+        await expect(otherTeam, `the warning never names ${named}`).not.toContainText(named);
+      }
+      await expect(receiptTaken, "not this team's danger").toHaveCount(0);
+      await expect(ready, "it holds nothing back").toBeVisible();
+      await expect(submit).toBeEnabled();
+    });
+
+    await test.step("a cancelled restock of another team holds nothing: no warning", async () => {
+      const asked = askedAbout(CANCELLED);
+      await receipt.fill(CANCELLED);
+      expect((await (await asked).json()).held ?? false, "the server says nobody holds it").toBe(false);
+      await expect(ready).toBeVisible();
+      await expect(otherTeam).toHaveCount(0);
+      await expect(receiptTaken).toHaveCount(0);
+    });
+
+    await test.step("held by this team AND another: this team's danger and the warning, together", async () => {
+      await receipt.fill(BOTH);
+      await expect(receiptTaken).toContainText(`#${mineBothId}`);
+      await expect(otherTeam).toBeVisible();
+      await expect(submit, "this team's own holder still holds Buat back").toBeDisabled();
+    });
+
+    let mineId = "";
+    await test.step("Buat saves with another team's resi — the server takes it", async () => {
+      await receipt.fill(HELD);
+      await expect(otherTeam).toBeVisible();
+      await expect(ready).toBeVisible();
+      const saved = page.waitForResponse((r) => r.url().includes("RestockRequestService/RestockRequestCreate"));
+      await submit.click();
+      expect((await saved).status(), "the create is not refused").toBe(200);
+      mineId = await restockIdOf(page, s.skuA);
+
+      const detail = await api(page, "inventory.v1.RestockRequestService/RestockRequestDetail", {
+        teamId: mine,
+        requestId: mineId,
+      });
+      expect(detail.request.receipt).toBe(HELD);
+    });
+
+    await test.step("its edit (ongoing) warns on the loaded resi, and Simpan saves", async () => {
+      await page.goto(`/inbound/restock/${mineId}/edit`);
+      await expect(receipt).toHaveValue(HELD);
+      await expect(otherTeam).toBeVisible();
+      await expect(receiptTaken, "a restock is never its own duplicate").toHaveCount(0);
+      await expect(ready).toBeVisible();
+
+      const saved = page.waitForResponse((r) => r.url().includes("RestockRequestService/RestockRequestUpdate"));
+      await submit.click();
+      expect((await saved).status(), "the edit is not refused").toBe(200);
+      await expect(page).toHaveURL(/\/inbound\/restock$/);
+    });
+
+    await test.step("an ARRIVED restock's edit never asks: its resi is closed", async () => {
+      const asks: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().includes("RestockReceiptHeldByOtherTeam")) asks.push(r.postData() ?? "");
+      });
+
+      await page.goto(`/inbound/restock/${mineArrivedId}/edit`);
+      await expect(page.getByTestId("restock-arrived-banner")).toBeVisible();
+      await expect(receipt).toHaveValue(ARRIVED);
+      await page.waitForLoadState("networkidle");
+      // Past the field's 400 ms pause, so a question it would ask has been sent.
+      await page.waitForTimeout(1_000);
+
+      expect(asks, "no question about another team once arrived").toEqual([]);
+      await expect(otherTeam).toHaveCount(0);
+    });
   });
 });

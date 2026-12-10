@@ -118,7 +118,7 @@ func TestCategoryFiledProducts_AProductFiledSinceThePageReadIsRefused(t *testing
 
 	leaf := cfpCategory(t, db, "CFP Baru Terisi")
 
-	counts, err := product_v1.NewService(db, nil, nil, nil, nil).ProductCategoryCounts(
+	counts, err := product_v1.NewService(db, nil, nil, nil, nil, nil).ProductCategoryCounts(
 		ctx,
 		connect.NewRequest(&productv1.ProductCategoryCountsRequest{}),
 	)

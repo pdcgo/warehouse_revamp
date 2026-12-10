@@ -10,7 +10,7 @@ import { EmptyHint } from "../../../../components/feedback/EmptyHint";
 import { RefreshOverlay } from "../../../../components/feedback/RefreshOverlay";
 import { Marketplace } from "../../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { formatRupiah } from "../../../../lib/money";
-import type { OrderListState, ShopeeOrderListRead, ShopeeOrderListTab, ShopeeOrderSummaryRead } from "../../../shopee/types";
+import type { OrderListState, ShopeeOrderListTab, ShopeeOrderSummaryRead } from "../../../shopee/types";
 import type { SystemMark as Mark } from "../marks";
 import { useSystemMarks } from "../queries";
 import { shipPickOf, targetOf } from "../shipMove";
@@ -44,33 +44,51 @@ import { usePushTeam } from "./TeamField";
 // and the marks re-read, so a moved row shows its new status and loses its checkbox. Test ids (#274's kept on the same
 // elements): `swx-ship-pick-<order_sn>`, `swx-ship-bar`, `swx-ship-all`, `swx-ship`; new: `swx-sync-target-<order_sn>`
 // (`data-target="shipped|completed"`, `data-steps`).
+// A TIKTOK SHOP LIST is the same list (the-panel-also-reads-tiktok-shop, step 2 — #308): `marketplace` TikTok names it
+// (its badge, its loading and not-signed-in words), `tabName` is the TikTok tab's own name, and `sync` is off — no
+// checkbox, target or bar — until TikTok's status rule is built (step 4); the marks are the same.
+
+/** What the list draws: the count and the rows — Shopee's tab read, or a TikTok one. */
+type ListRead = { total: number; orders: ShopeeOrderSummaryRead[] };
 
 export function OrderList({
   tab,
+  tabName: tabLabel,
+  marketplace = Marketplace.SHOPEE,
+  sync = true,
   state,
   refreshing,
   onOpen,
   onRetry,
 }: {
-  /** The tab the rows are of — the page's, known from its address before any answer. */
-  tab: ShopeeOrderListTab;
-  state: OrderListState;
+  /** The tab the rows are of — the page's, known from its address before any answer (`data-tab`). */
+  tab: string;
+  /** The tab's name as the marketplace's list says it — Shopee's tab words when not given. */
+  tabName?: string;
+  /** Whose list it is — Shopee's (the default) or TikTok Shop's. */
+  marketplace?: Marketplace.SHOPEE | Marketplace.TIKTOK;
+  /** Sinkronkan status offered on the rows (Shopee's rule) — off on a TikTok list until its own rule (step 4). */
+  sync?: boolean;
+  state: OrderListState<ListRead>;
   /** A re-read runs under rows already drawn. */
   refreshing: boolean;
   onOpen: (order: ShopeeOrderSummaryRead) => void;
   onRetry: () => void;
 }) {
   const { t } = useTranslation();
+  const tiktok = marketplace === Marketplace.TIKTOK;
   const orders = state.kind === "listed" ? state.list.orders : [];
   const marks = useSystemMarks(orders.map((order) => order.orderSn));
 
   // The rows Sinkronkan status is offered on, each with OUR order's id and status (the mark's) and its moves, and the
   // ones ticked — by Shopee's number. Another team is another set of marks: the ticks start over.
-  const offered = orders.flatMap((order): ShipPick[] => {
-    const pick = shipPickOf(order.orderSn, order.status, order.orderSn !== "" ? marks.data?.[order.orderSn] : undefined);
+  const offered = sync
+    ? orders.flatMap((order): ShipPick[] => {
+        const pick = shipPickOf(order.orderSn, order.status, order.orderSn !== "" ? marks.data?.[order.orderSn] : undefined);
 
-    return pick !== undefined ? [pick] : [];
-  });
+        return pick !== undefined ? [pick] : [];
+      })
+    : [];
   const teamId = usePushTeam();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [pickedFor, setPickedFor] = useState(teamId);
@@ -92,21 +110,25 @@ export function OrderList({
   };
 
   return (
-    <Stack gap="card" data-testid="swx-order-list" data-tab={tab}>
-      <ListHeader tab={tab} list={state.kind === "listed" ? state.list : undefined} />
+    <Stack gap="card" data-testid="swx-order-list" data-tab={tab} data-marketplace={tiktok ? "tiktok" : "shopee"}>
+      <ListHeader
+        marketplace={marketplace}
+        name={tabLabel ?? tabName(tab as ShopeeOrderListTab, t)}
+        list={state.kind === "listed" ? state.list : undefined}
+      />
 
       {state.kind === "loading" && (
         <Flex justify="center" align="center" gap="2" py="section" color="fg.muted" data-testid="swx-order-list-loading">
           <Spinner size="sm" />
-          <Text fontSize="sm">{t("swx:panel.list.loading")}</Text>
+          <Text fontSize="sm">{tiktok ? t("swx:panel.tiktok.list.loading") : t("swx:panel.list.loading")}</Text>
         </Flex>
       )}
 
       {state.kind === "not-signed-in" && (
         <EmptyHint
           icon={LogIn}
-          title={t("swx:panel.list.notSignedIn.title")}
-          description={t("swx:panel.list.notSignedIn.description")}
+          title={tiktok ? t("swx:panel.tiktok.list.notSignedIn.title") : t("swx:panel.list.notSignedIn.title")}
+          description={tiktok ? t("swx:panel.tiktok.list.notSignedIn.description") : t("swx:panel.list.notSignedIn.description")}
           testId="swx-order-list-not-signed-in"
         />
       )}
@@ -254,17 +276,25 @@ function tabName(tab: ShopeeOrderListTab, t: TFunction): string {
   }
 }
 
-/** The tab's name and Shopee's mark; the count once the answer is in. */
-function ListHeader({ tab, list }: { tab: ShopeeOrderListTab; list: ShopeeOrderListRead | undefined }) {
+/** The tab's name and the marketplace's mark; the count once the answer is in. */
+function ListHeader({
+  marketplace,
+  name,
+  list,
+}: {
+  marketplace: Marketplace.SHOPEE | Marketplace.TIKTOK;
+  name: string;
+  list: ListRead | undefined;
+}) {
   const { t } = useTranslation();
   const shown = list?.orders.length ?? 0;
 
   return (
     <HStack justify="space-between" gap="2" data-testid="swx-order-list-header">
       <HStack gap="2" minW="0">
-        <MarketplaceBadge marketplace={Marketplace.SHOPEE} />
+        <MarketplaceBadge marketplace={marketplace} />
         <Text fontSize="md" fontWeight="bold" truncate data-testid="swx-order-list-tab">
-          {tabName(tab, t)}
+          {name}
         </Text>
       </HStack>
       {list !== undefined && list.orders.length > 0 && (

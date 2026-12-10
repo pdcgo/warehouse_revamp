@@ -22,7 +22,7 @@ import {
   Textarea,
   useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowLeft, Lock, Package, PackagePlus, Plus, Save, X } from "lucide-react";
+import { ArrowLeft, Lock, Package, PackagePlus, Plus, Save, TriangleAlert, X } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import { usePresetProduct } from "../../features/products/presetProduct";
@@ -33,17 +33,17 @@ import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { useTeam } from "../../features/team/TeamContext";
 import { actsForEveryTeam, teamPickIn, withTeamPick } from "../../features/team/rootTeamReach";
 import {
+  type OtherTeamCheck,
   type RefCheck,
   type RefRefusals,
   type RestockRef,
   refusalsOf,
+  useRestockReceiptHeldByOtherTeam,
   useRestockRefInUse,
   useRestockRequest,
   useSaveRestockRequest,
   withRefusal,
 } from "../../features/restock/queries";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { useLineSuppliers } from "../../features/restock/LineSupplier";
 import { toRupiah } from "../../features/restock/counting";
 import { TeamSelect } from "../../components/teams/TeamSelect";
@@ -74,7 +74,6 @@ import { AccountHelp } from "./components/AccountHelp";
 import { LineCard } from "./components/LineCard";
 import { SummaryCard } from "./components/SummaryCard";
 import { SupplierBox } from "./components/SupplierBox";
-import { RESTOCK_FORM_PENDING } from "./pending";
 
 // The same defensive parse the detail page makes: a route param is a string from the URL bar, so a non-numeric one is
 // a legitimate thing to land on, not a crash. 0n means "not a usable id".
@@ -153,6 +152,25 @@ function RefCheckLine({ check, refName, testId }: { check: RefCheck; refName: Re
   }
 
   return null;
+}
+
+/**
+ * A resi ANOTHER team's restock already holds (a-reference-in-use-stops-the-restock-form, its 🔄 2026-12-09, owner B):
+ * a WARNING under the field — *Resi ini sudah dipakai tim lain* — naming neither the team nor its restock (the server
+ * never says which), holding nothing: Simpan stays as it is and the save goes through. Shown beside this team's own
+ * danger when both hold it. Nothing while it is asked, free, or when the read failed — it holds nothing either way.
+ */
+function OtherTeamLine({ check, testId }: { check: OtherTeamCheck; testId: string }) {
+  const { t } = useTranslation();
+
+  if (check.state !== "held") return null;
+
+  return (
+    <HStack gap="1.5" align="start" color="warning.fg" data-testid={testId}>
+      <Icon as={TriangleAlert} boxSize="3.5" mt="0.5" flexShrink={0} />
+      <Text fontSize="xs">{t("restock.form.receiptHeldByOtherTeam")}</Text>
+    </HStack>
+  );
 }
 
 function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
@@ -411,6 +429,8 @@ function RestockForm({
   // and that refusal is the field's danger like any other holder.
   const invoiceRefCheck = withRefusal(invoiceRefAsked, refused.invoiceRef, invoiceRef);
   const receiptCheck = withRefusal(receiptAsked, refused.receipt, receipt);
+  // …and the resi on ANOTHER team's restock — a warning only: it never reaches missingParts below, so it holds nothing.
+  const receiptOtherTeam = useRestockReceiptHeldByOtherTeam({ teamId, value: receipt, enabled: checksOpen });
 
   // How many columns the width holds — read on the first render (`ssr: false`), so a wide screen never paints one
   // column first and then jumps.
@@ -866,13 +886,13 @@ function RestockForm({
           </Field.Root>
 
           {/* REQUIRED on this form (the-checks-run-products-warehouse-account-resi) — the last thing it checks, and never
-              one another restock holds (a-reference-in-use-stops-the-restock-form). */}
+              one another restock of this team holds (a-reference-in-use-stops-the-restock-form). One ANOTHER team's
+              restock holds is a warning under it, and saving still works (that decision's 🔄 2026-12-09). */}
           <Field.Root required disabled={headerLocked} invalid={receiptCheck.state === "taken"}>
             <Field.Label>
               <HStack gap="1">
                 {t("restock.form.trackingNumber")}
                 <Field.RequiredIndicator />
-                <NotImplemented list={RESTOCK_FORM_PENDING} id="receiptCheck" />
               </HStack>
             </Field.Label>
             <Input
@@ -883,6 +903,7 @@ function RestockForm({
               onChange={(e) => setReceipt(e.target.value)}
             />
             <RefCheckLine check={receiptCheck} refName="receipt" testId="restock-receipt-check" />
+            <OtherTeamLine check={receiptOtherTeam} testId="restock-receipt-other-team" />
             <Flex w="full" gap="card" justify="space-between" align="start">
               <Field.HelperText>{t("restock.form.trackingNumberHelp")}</Field.HelperText>
               <Count value={receipt} max={MAX_RECEIPT} testId="restock-receipt-count" />
@@ -1032,9 +1053,6 @@ function RestockForm({
 
       {/* From the root team: the picked selling team, still in reach above its form. */}
       {teamPicker}
-
-      {/* What is not finished — the reference checks see this team's restocks only (pending.ts). */}
-      <NotImplementedSummary list={RESTOCK_FORM_PENDING} />
 
       {headerLocked && (
         <Alert.Root status="info" data-testid="restock-arrived-banner">

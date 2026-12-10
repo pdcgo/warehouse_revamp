@@ -14,6 +14,8 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/liability_service/liability_v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/notification_service"
+	"github.com/pdcgo/warehouse_revamp/backend/services/notification_service/notification_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/product_service/product_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/region_service/region_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_v1"
@@ -59,7 +61,8 @@ func InitializeApp() (*App, error) {
 	teamCodes := NewProductTeamCodes(config, mainInternalHTTPClient)
 	stockNarrower := NewProductStockNarrower(db)
 	categoryTree := NewProductCategoryTree(db)
-	product_v1Service := product_v1.NewService(db, product_v1ProductHistory, teamCodes, stockNarrower, categoryTree)
+	teamMarks := NewProductTeamMarks(config, mainInternalHTTPClient)
+	product_v1Service := product_v1.NewService(db, product_v1ProductHistory, teamCodes, stockNarrower, categoryTree, teamMarks)
 	team_v1ProductCodeRecomposer := NewProductCodeRecomposer(product_v1Service)
 	team_v1Service := team_v1.NewService(db, userServiceClient, team_v1ProductCodeRecomposer)
 	configuration := config.Biteship
@@ -129,14 +132,33 @@ func InitializeApp() (*App, error) {
 	mainTeamKinds := NewTeamKinds(db)
 	app_v1UserNames := NewAppUserNames(service)
 	app_v1Service := app_v1.NewService(db, appFiles, mainTeamKinds, app_v1UserNames)
+	members := NewNotificationMembers(db)
+	notification_serviceTeamNamer := NewNotificationTeamNamer(team_v1Service)
+	pushTeams := NewNotificationPushTeams(db, notification_serviceTeamNamer)
+	pushTransport, err := NewNotificationPushTransport(config)
+	if err != nil {
+		return nil, err
+	}
+	sender := notification_v1.NewPushSender(db, pushTeams, pushTransport)
+	notification_v1Service := notification_v1.NewService(db, members, sender)
+	mainNotificationRecords := NewNotificationRecords(db)
+	lookups := notification_service.Lookups{
+		Teams:     notification_serviceTeamNamer,
+		Restocks:  mainNotificationRecords,
+		Transfers: mainNotificationRecords,
+	}
 	store := NewAgentStore(db)
 	agentService := user_v1.NewAgentService(db, store, roleResolver)
 	agentEndpoints := NewAgentEndpoints(config, store, mainInternalHTTPClient)
-	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, supplier_v1Service, warehouse_v1Service, app_v1Service, agentService, store, agentEndpoints, mainTeamKinds, docstoreConfig, roleResolver, signer)
+	tracing, err := NewTracing(config)
+	if err != nil {
+		return nil, err
+	}
+	serveMux, err := NewServeMux(authService, service, team_v1Service, shipment_v1Service, product_v1Service, selling_v1Service, analytic, category_v1Service, document_v1Service, inventory_v1Service, region_v1Service, expense_v1Service, liability_v1Service, settlement_v1Service, settlement_importer_v1Service, financial_account_v1Service, supplier_v1Service, warehouse_v1Service, app_v1Service, notification_v1Service, lookups, pushTransport, agentService, store, agentEndpoints, mainTeamKinds, docstoreConfig, roleResolver, signer, tracing)
 	if err != nil {
 		return nil, err
 	}
 	server := NewServer(config, serveMux)
-	app := NewApp(server, settlement_importer_v1Service, document_v1Service, config)
+	app := NewApp(server, settlement_importer_v1Service, document_v1Service, notification_v1Service, tracing, config)
 	return app, nil
 }

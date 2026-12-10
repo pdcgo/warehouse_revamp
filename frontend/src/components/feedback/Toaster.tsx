@@ -1,4 +1,5 @@
 import {
+  Box,
   Toaster as ChakraToaster,
   Portal,
   Spinner,
@@ -6,11 +7,46 @@ import {
   Toast,
   createToaster,
 } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
+
+import { claimShown, shortCode } from "../../api/trace";
+import { CopyText } from "../chrome/CopyText";
 
 export const toaster = createToaster({
   placement: "bottom-end",
   pauseOnPageIdle: true,
 });
+
+// AN UNEXPECTED ERROR CARRIES ITS CODE (a-trace-runs-from-the-click-to-the-listener). When a toast is created with the
+// sentence `rpcError` just returned for an unexpected error of a traced call (the server failed or could not be
+// reached), the toast keeps that call's trace id in its meta, and the host draws *Kode: <first 8>* under the message,
+// with a copy button giving the full id. Here, once — not at the 270-odd `toaster.create` sites, which pass
+// `rpcError(err)` as they always did. A refusal explained in words, and any toast that is not a call's error, carry none.
+// (`update` is not wrapped: no screen updates a toast into an error.)
+const plainCreate = toaster.create;
+
+toaster.create = (options) => {
+  const traceId = claimShown(options.title, options.description);
+
+  return plainCreate(traceId === undefined ? options : { ...options, meta: { ...options.meta, traceId } });
+};
+
+/** The code under an unexpected error's message: the trace id's first 8 characters; the copy is the whole id. */
+function TraceCode({ traceId }: { traceId: string }) {
+  const { t } = useTranslation();
+
+  // Not a second Toast.Description: the toast is described by its message, and a part repeated would repeat its id.
+  return (
+    <Box textStyle="sm" color="fg.muted" data-testid="toast-trace-code-line">
+      <CopyText
+        value={traceId}
+        display={t("serverError.traceCode", { code: shortCode(traceId) })}
+        mono
+        testId="toast-trace-code"
+      />
+    </Box>
+  );
+}
 
 export function Toaster() {
   return (
@@ -28,6 +64,7 @@ export function Toaster() {
               {toast.description && (
                 <Toast.Description>{toast.description}</Toast.Description>
               )}
+              {typeof toast.meta?.traceId === "string" && <TraceCode traceId={toast.meta.traceId} />}
             </Stack>
             {toast.closable && <Toast.CloseTrigger />}
           </Toast.Root>

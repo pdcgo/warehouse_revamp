@@ -291,6 +291,8 @@ reading on the screen keeps the data inside the system; an agent sends it to a t
 reading the team (`AgentConnectionTeamList`, `AgentConnectionTeamRevoke`) from the team's Settings. ⚠ my build detail: root's
 every-team connections are not in a team's list — no team's owner may revoke them.
 
+✅ **Built 2026-12-10** (backlog #358, ⚠ my spec — named by #355's builder, proven here): the team's Settings switch *CS and staff may connect agents* tells a screen reader what it draws. A refused `TeamAgentPolicySet` used to leave its hidden checkbox (the part a screen reader announces) *checked* under a switch drawn off, because the click ticks it before the write answers and nothing redraws an unchanged value; it is now put back to the drawn state after every render (`pages/settings/components/TeamAgentsCard.tsx`). Nothing drawn changes. Storybook `Pages/Settings/TeamAgentsCard` *The Switch Refused Stays Off* (refused: drawn off AND the checkbox off; tried again: both on) — red before the fix, three mutants killed. The print page's switches (`ResiSettingsCard`) write nothing that can fail — every click sets the drawn value — and a probe found no mismatch there: unchanged.
+
 ## the-agent-reads-through-the-metric-pattern
 
 > Owner, in chat (2026-10-31): *"i follow your recomendation"* — to [Q6](./context_clarify.md#question), *which data does the

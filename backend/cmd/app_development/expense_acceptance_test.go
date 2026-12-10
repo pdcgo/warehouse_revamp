@@ -307,18 +307,10 @@ func (w *xaWorld) account(name string) uint64 {
 	return w.ids[xaSelling1][name]
 }
 
-// operational marks a seed account of Selling 1 operational (operational-accounts-pay-for-operations).
-func (w *xaWorld) operational(t *testing.T, name string) {
-	t.Helper()
-
-	_, err := w.accounts.FinancialAccountOperationalSet(san_auth.WithIdentity(context.Background(), &role_basev1.Identity{IdentityId: 1}),
-		connect.NewRequest(&financial_accountv1.FinancialAccountOperationalSetRequest{
-			TeamId: xaSelling1, AccountId: w.account(name), Operational: true,
-		}))
-	if err != nil {
-		t.Fatalf("mark %s operational: %v", name, err)
-	}
-}
+// operational is a given's *Account n operational* — a dead word since any-active-account-pays: nothing marks an
+// account (#248 removed the mark), and every active one pays. Kept so each case still reads as its given until the
+// owner's / hfrada's rewrite of the givens.
+func (w *xaWorld) operational(*testing.T, string) {}
 
 // deliver pushes every expense event published since the last delivery to financial_account's consumer, as Pub/Sub's
 // push does, and says how many it delivered.

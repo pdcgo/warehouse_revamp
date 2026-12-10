@@ -427,6 +427,8 @@ sequenceDiagram
   S->>S: start_date before the window's first whole Jakarta day? REFUSE, naming the window
   S->>+DB: process_event_lock FOR UPDATE — take it if off, or on past its one-minute lease
   DB-->>-S: taken with its updated_at, or refuse
+  S->>+G: can it seek at all? learnt once, by a probe seek to now
+  G-->>-S: yes, or Unimplemented (the local emulator) - REFUSE, nothing deleted, lock released
   S->>+DB: one transaction — DELETE day at or after start from the two daily tables and settlement_event_logs, then last_day of every person state the cut reached = MAX(day) left
   DB-->>-S: counts
   S->>+G: seek settlement-fold to start_date 00:00 WIB
@@ -439,9 +441,10 @@ sequenceDiagram
 | refused when | |
 | --- | --- |
 | the window cannot be read | a guard that guesses deletes days nothing can rebuild — [the-replay-is-bounded-by-the-subscription-retention](../../business/settlement/context_decision.md#the-replay-is-bounded-by-the-subscription-retention) |
-| the window is zero | a seek would deliver nothing, and the replay would only delete |
+| the window is zero | a seek would deliver nothing, and the replay would only delete. The local Pub/Sub emulator always lands here: it reports no topic retention |
 | `start_date` is older than the window | older damage is repaired with a `system_adjustment` |
 | the lock is already held | another replay, under a minute old — past that it is a dead replay's and is taken over ([a-dead-replays-lock-expires-after-a-minute](../../business/settlement/meta_context_decision.md#a-dead-replays-lock-expires-after-a-minute)) |
+| the broker cannot seek | the local Pub/Sub emulator answers a seek with *Unimplemented* on an ordered subscription — every fold's is — so a cleared range would never come back. The broker learns it ONCE, by a probe seek to now, and keeps the answer; it is asked last, under the lock, right before the delete, because a seek to now is a real seek on a broker that can seek — the replay's own seek to `start_date` follows at once, and the two together are that seek alone (backlog #341, [the-replay-seeks-the-broker](../../business/settlement/context_decision.md#the-replay-seeks-the-broker)) |
 
 ⚠ **"started", never "done"** — the seek is asynchronous. ⚠ The state tables are not in the delete: they
 are derived from the newest daily row on every fold, so each redelivered event re-derives them. The one exception is

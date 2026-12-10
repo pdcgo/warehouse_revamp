@@ -23,6 +23,21 @@ type line struct {
 	accepted, broken, lost int64
 }
 
+// testEventIDBase lifts the id of every restock event this package's tests invent — the claim's key in
+// supplier_event_logs — above any id a sequence hands out in one run (backlog #354). `go test ./...` runs every package
+// at once on ONE fresh database (the full run drops warehouse_test_go first), each test one transaction held to its end:
+// app_development's acceptance and tools/san claim "restock-accepted:<id>" with the restock's sequence id, counting up
+// from 1. A test here claiming the same small id waits on that claim while it holds `figures_live_since` from an
+// earlier fold, and the other fold then waits on that row — 40P01 on both sides
+// (audits/services/supplier_service/concurrency/lock-order.md). The restock id ITSELF — the link's last restock, the
+// aggregate — stays as the test names it; only the claim key moves out of a sequence's reach.
+const testEventIDBase uint64 = 9_354_000_000_000
+
+// eventRef is a test event's id after its kind: `id` lifted by testEventIDBase.
+func eventRef(id uint64) string {
+	return strconv.FormatUint(testEventIDBase+id, 10)
+}
+
 // accept builds the RestockAccepted the restock's accept would send — on a Jakarta day, at noon that day.
 func accept(restockID, team, supplier uint64, day string, lines ...line) *eventsv1.Event {
 	at, err := time.ParseInLocation("2006-01-02", day, time.FixedZone("WIB", 7*60*60))
@@ -41,7 +56,7 @@ func accept(restockID, team, supplier uint64, day string, lines ...line) *events
 	ref := strconv.FormatUint(restockID, 10)
 
 	return &eventsv1.Event{
-		EventId:     "restock-accepted:" + ref,
+		EventId:     "restock-accepted:" + eventRef(restockID),
 		OccurredAt:  timestamppb.New(at.Add(12 * time.Hour)),
 		AggregateId: "restock:" + ref,
 		Message: &eventsv1.Event_RestockAccepted{RestockAccepted: &eventsv1.RestockAccepted{

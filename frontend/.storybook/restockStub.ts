@@ -682,6 +682,16 @@ function refuseHeldReferences(teamId: bigint, exceptId: bigint, receipt: string,
   );
 }
 
+// a-reference-in-use-stops-the-restock-form's 🔄 2026-12-09 (owner B), as RestockReceiptHeldByOtherTeam answers it:
+// whether a restock of ANY OTHER team, not cancelled, carries the resi — 00048's match, letter case and the spaces around
+// it aside, an empty one held by nobody. Yes or no only.
+function receiptHeldByOtherTeam(teamId: bigint, receipt: string): boolean {
+  const bare = (v: string) => v.replace(/^ +| +$/g, "").toLowerCase();
+  if (bare(receipt) === "") return false;
+
+  return rows.some((r) => r.requestingTeamId !== teamId && r.status !== S.CANCELLED && bare(r.receipt) === bare(receipt));
+}
+
 // Change one restock for a story — a case the fixtures do not hold (a restock with no order id). Call it from the
 // story's `beforeEach`, which runs after preview's reset, so the change lasts that story only.
 export function patchRestock(id: bigint, fields: Partial<Pick<RestockFixture, "invoiceRefId" | "receipt" | "logs">>) {
@@ -881,6 +891,11 @@ export const restockRequestService: Partial<ServiceImpl<typeof RestockRequestSer
     if (first !== "") addNote(r.id, RestockNoteSide.SELLING, first, SELF_ID, false);
 
     return { request: toWire(r, true, req.teamId) };
+  },
+
+  // The form's warning (a-reference-in-use-stops-the-restock-form, 🔄 2026-12-09): another team's restock holds the resi.
+  restockReceiptHeldByOtherTeam(req) {
+    return { held: receiptHeldByOtherTeam(req.teamId, req.receipt) };
   },
 
   restockRequestList(req) {

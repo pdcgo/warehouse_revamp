@@ -9,9 +9,12 @@ import { readyStatus } from "../../../features/products/stockAge";
 import { withMarkup } from "../../../lib/markup";
 import { formatRupiahRange } from "../../../lib/money";
 import { DiscoverProductsPage } from "../index";
-import { sampleDivision } from "../../../features/products/discoverSample";
+import { discoverDivisionsOf } from "../../../../.storybook/productStub";
+import { ProductDivision } from "../../../gen/warehouse/product/v1/product_pb";
 import {
   AT,
+  AtDiscoverAll,
+  AtDiscoverWith,
   BERAS,
   DISCOVER_PRODUCTS_META,
   GULA,
@@ -22,6 +25,7 @@ import {
   loaded,
   totalOf,
   withALockedProduct,
+  withAPriorityTeam,
   withTheThreeLocks,
 } from "./kit";
 
@@ -50,8 +54,17 @@ const readyOf = (id: bigint) => discoverStockSample(id, 0n).readyQty;
 const LOW_STOCK = othersOnPage1.find((p) => readyStatus(readyOf(p.id)) === "low")!;
 const OUT_OF_STOCK = othersOnPage1.find((p) => readyStatus(readyOf(p.id)) === "out")!;
 const HEALTHY = othersOnPage1.find((p) => readyStatus(readyOf(p.id)) === "ok")!;
-const UMUM = othersOnPage1.find((p) => sampleDivision(p.id) === "general")!;
-const PRIORITAS = othersOnPage1.find((p) => sampleDivision(p.id) === "priority")!;
+// The division each card shows, as the stub's ProductDiscover answers it with the fixtures' team marks (Toko Kenanga a
+// priority AND research team, Toko Anggrek a research team) — picked by what it shows, never a position.
+const shows = (id: bigint) => discoverDivisionsOf(id).join(",");
+const UMUM = othersOnPage1.find((p) => shows(p.id) === `${ProductDivision.GENERAL}`)!;
+const PRIORITAS = othersOnPage1.find((p) => discoverDivisionsOf(p.id).includes(ProductDivision.PRIORITY))!;
+const BOTH = othersOnPage1.find((p) => shows(p.id) === `${ProductDivision.PRIORITY},${ProductDivision.RESEARCH}`)!;
+const RISET_ONLY = othersOnPage1.find((p) => shows(p.id) === `${ProductDivision.RESEARCH}`)!;
+// A product MARKED Riset whose team is not a research team — Tepung, Toko Melati's.
+const MARKED_ELSEWHERE = liveProducts().find(
+  (p) => p.research === true && shows(p.id) === `${ProductDivision.GENERAL}`,
+)!;
 
 /** REAL FIGURES ON EVERY CARD (a-discover-card-shows-its-stock, discover-shows-the-cross-price) — another team's product
  * reads its real ready and on-its-way stock and its real cross price: the cost team 15 paid with the product's markup on
@@ -204,10 +217,17 @@ export const YourOwnProductSaysCostAndCross: Story = {
 };
 
 /** THE DIVISION AND THE LOCK RIDE ON THE COVER (owner: *"keterangannya kurang terlihat, kasih di atas sendiri"*) — and
- * UMUM CARRIES NO BADGE (*"di card tidak perlu badge untuk yang umum"*): the ordinary case; Prioritas keeps its own. */
+ * EVERY DIVISION CARRIES ITS BADGE, UMUM TOO (docs/acceptances/product/cross.md division 1: *"each product shows its
+ * division badge: Prioritas, Riset or Umum"*). The division is the row's own (ProductRowItem.divisions) — on Semua, with
+ * Toko Kenanga a priority team. */
 export const TheBadgesAreOnTheCover: Story = {
   name: "Badges on the cover",
-  beforeEach: withALockedProduct,
+  render: () => <AtDiscoverAll />,
+  parameters: { dataRouter: true },
+  beforeEach: () => {
+    withALockedProduct();
+    withAPriorityTeam();
+  },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
     const coverOf = (id: bigint) =>
@@ -215,8 +235,64 @@ export const TheBadgesAreOnTheCover: Story = {
 
     await expect(within(coverOf(KOPI.id)).getByTestId(`discover-lock-${KOPI.id}`)).toHaveTextContent("Min 2 pcs");
     await expect(within(coverOf(TEH.id)).getByTestId(`discover-lock-${TEH.id}`)).toHaveAttribute("data-mode", "always");
-    await expect(canvas.queryByTestId(`discover-division-badge-${UMUM.id}`)).toBeNull();
-    await expect(canvas.getByTestId(`discover-division-badge-${PRIORITAS.id}`)).toHaveTextContent("Priority");
+    await expect(
+      within(coverOf(UMUM.id)).getByTestId(`discover-division-badge-${UMUM.id}-general`),
+    ).toHaveTextContent(/^General$/);
+    await expect(
+      within(coverOf(UMUM.id)).queryByTestId(`discover-division-badge-${UMUM.id}-priority`),
+    ).toBeNull();
+    await expect(
+      within(coverOf(PRIORITAS.id)).getByTestId(`discover-division-badge-${PRIORITAS.id}-priority`),
+    ).toHaveTextContent("Priority");
+  },
+};
+
+/** BOTH BADGES WHEN BOTH (a-research-team-marks-its-research-products, ⚠ my spec: *"it is under both chips and carries
+ * both badges"*) — Gula's team is a priority team and a research team, and Gula is marked: ★ Prioritas, then ⚗ Riset, on
+ * its cover. A research team's marked product carries Riset alone, its unmarked one none. */
+export const ACardCarriesBothBadges: Story = {
+  name: "Both badges, Prioritas first",
+  render: () => <AtDiscoverAll />,
+  parameters: { dataRouter: true },
+  beforeEach: withAPriorityTeam,
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await expect(BOTH.id).toBe(GULA.id);
+
+    const both = within(canvas.getByTestId(`discover-division-badge-${GULA.id}`)).getAllByTestId(
+      new RegExp(`^discover-division-badge-${GULA.id}-`),
+    );
+    await expect(both.map((b) => b.dataset.testid)).toEqual([
+      `discover-division-badge-${GULA.id}-priority`,
+      `discover-division-badge-${GULA.id}-research`,
+    ]);
+    await expect(both.map((b) => b.textContent)).toEqual(["Priority", "Research"]);
+
+    // Toko Anggrek is a research team and not a priority one: its marked product reads Riset alone…
+    await expect(canvas.getByTestId(`discover-division-badge-${RISET_ONLY.id}`)).toHaveTextContent(/^Research$/);
+    // …and 700, the same team's product left unmarked, is Umum — its Umum badge alone.
+    await expect(canvas.getByTestId("discover-division-badge-700")).toHaveTextContent(/^General$/);
+  },
+};
+
+// Built once, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
+const AtTepung = AtDiscoverWith(`/products/discover?division=all&q=${encodeURIComponent("Tepung")}`);
+
+/** A MARK OUTSIDE A RESEARCH TEAM READS NO RISET (a-research-team-marks-its-research-products: *"a product of a team that
+ * is not a research team is never Riset"*) — Tepung is marked, but Toko Melati is not a research team: ProductDiscover
+ * answers it Umum, and its card carries the Umum badge alone, never Riset. */
+export const AMarkOutsideAResearchTeamReadsNoRiset: Story = {
+  name: "Marked outside a research team — no Riset",
+  render: () => <AtTepung />,
+  parameters: { dataRouter: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(MARKED_ELSEWHERE.name).toBe("Tepung Terigu 1kg");
+    await canvas.findByTestId(`discover-card-${MARKED_ELSEWHERE.productCode}`, {}, { timeout: 4000 });
+
+    await expect(canvas.getByTestId(`discover-division-badge-${MARKED_ELSEWHERE.id}`)).toHaveTextContent(/^General$/);
+    await expect(canvas.queryByTestId(`discover-division-badge-${MARKED_ELSEWHERE.id}-research`)).toBeNull();
+    await expect(discoverDivisionsOf(MARKED_ELSEWHERE.id)).toEqual([ProductDivision.GENERAL]);
   },
 };
 

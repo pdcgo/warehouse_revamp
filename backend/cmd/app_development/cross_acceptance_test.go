@@ -16,7 +16,70 @@ import (
 // one subtest per role the given names (`selling:all`: Selling 1's owner, admin and CS finding Selling 2's products), on
 // the world of product_acceptance_world_test.go: Discover's filters read inventory's real shelves through
 // productStockNarrower and the real category tree (discovers-warehouse-keeps-ready-stock-there,
-// discover-ranges-are-picked, a-picked-branch-keeps-its-whole-subtree). 1–3 (the division) are not built — 🚧, left.
+// discover-ranges-are-picked, a-picked-branch-keeps-its-whole-subtree). 2–3 (the division) read the teams' marks the
+// world's paTeamMarks hands over (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products,
+// backlog #342); 1 is the e2e (the chips and badges on screen).
+
+// divisionWorld is the division givens' "some Prioritas, some Riset, some Umum", among other teams' products: Selling 2
+// is a priority team (Product 1, Product 2), Selling 3 a research team with Product 3 marked Riset and Product 4 not
+// (Umum) — the marks as Root and the Administrator set them (TeamPrioritySet, TeamResearchSet) and the team marks a
+// product (ProductUpdate). It returns [Product 1, Product 2, Product 3, Product 4].
+func (w *paWorld) divisionWorld(t *testing.T) [4]uint64 {
+	t.Helper()
+
+	var ids [4]uint64
+
+	for i, seed := range []paProductSeed{
+		{team: paSelling2, code: paCodeSelling2 + "-P1", name: "Product 1"},
+		{team: paSelling2, code: paCodeSelling2 + "-P2", name: "Product 2"},
+		{team: paSelling3, code: paCodeSelling3 + "-P3", name: "Product 3"},
+		{team: paSelling3, code: paCodeSelling3 + "-P4", name: "Product 4"},
+	} {
+		ids[i] = w.product(t, seed)
+	}
+
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE teams SET priority_product = TRUE WHERE id = ?`, []any{paSelling2}},
+		{`UPDATE teams SET research = TRUE WHERE id = ?`, []any{paSelling3}},
+		{`UPDATE products SET research = TRUE WHERE id = ?`, []any{ids[2]}},
+	} {
+		err := w.db.Exec(statement.sql, statement.args...).Error
+		if err != nil {
+			t.Fatalf("seed the division: %v", err)
+		}
+	}
+
+	return ids
+}
+
+// 2 — filter division `Prioritas`: "only Prioritas products shown".
+func TestCrossAcceptance_2_OnlyPrioritasProductsShown(t *testing.T) {
+	crossRun(t, func(t *testing.T, w *paWorld, who paCaller) {
+		p := w.divisionWorld(t)
+
+		got, _ := w.discover(t, who, func(r *productv1.ProductDiscoverRequest) {
+			discoverPage(r)
+			r.Division = productv1.ProductDivision_PRODUCT_DIVISION_PRIORITY
+		})
+		crossWant(t, who, "division Prioritas", got, []uint64{p[0], p[1]})
+	})
+}
+
+// 3 — filter division `Riset`: "only Riset products shown".
+func TestCrossAcceptance_3_OnlyRisetProductsShown(t *testing.T) {
+	crossRun(t, func(t *testing.T, w *paWorld, who paCaller) {
+		p := w.divisionWorld(t)
+
+		got, _ := w.discover(t, who, func(r *productv1.ProductDiscoverRequest) {
+			discoverPage(r)
+			r.Division = productv1.ProductDivision_PRODUCT_DIVISION_RESEARCH
+		})
+		crossWant(t, who, "division Riset", got, []uint64{p[2]})
+	})
+}
 
 // crossProducts seeds Selling 2's Product 1, Product 2 and Product 3, shaped by `shape` (markup, lock, minimum,
 // category per product).

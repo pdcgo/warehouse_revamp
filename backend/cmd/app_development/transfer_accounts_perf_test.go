@@ -3,7 +3,7 @@
 // Performance audit for WarehouseTransferCreate and WarehouseTransferUpdate once they ask the account that pays the
 // shipping (a-transfer-names-its-paying-account, a-transfers-shipping-is-paid-from-any-active-account), measured through the REAL
 // wiring: the composition root's restockPayingAccounts → financial_account_v1.FinancialAccountByIds, on one probed
-// database. The accounts are restock_accounts_perf_test.go's (the team holds 200, 40 marked operational, among 20 000 of
+// database. The accounts are restock_accounts_perf_test.go's (the team holds 200 active, among 20 000 of
 // other teams'); A holds 20 products over 10 batches each on 3 racks. The transfer has 1 line and 20.
 //
 //	go test -tags perfaudit -p 1 -run TestPerf_TransferPayingAccount -v ./backend/cmd/app_development/

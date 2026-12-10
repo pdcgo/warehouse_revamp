@@ -168,8 +168,8 @@ func TestFinancialAccountCreate_TypeLainnyaOpensWithoutANumber(t *testing.T) {
 	}
 }
 
-// A Lainnya account is allowed what any unknown one is (the-type-decides-the-provider): money does not go INTO it,
-// it is not reconciled and it is never operational — Tentukan Rekening makes it a real one first.
+// A Lainnya account is allowed what any unknown one is (the-type-decides-the-provider): money does not go INTO it
+// and it is not reconciled — Tentukan Rekening makes it a real one first.
 func TestFinancialAccountCreate_ALainnyaIsAllowedWhatAnUnknownIs(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
@@ -183,13 +183,6 @@ func TestFinancialAccountCreate_ALainnyaIsAllowedWhatAnUnknownIs(t *testing.T) {
 
 	if _, err := reconcile(svc, teamA, lainnya.GetId(), 90_000, "bank app"); err == nil {
 		t.Fatal("a Lainnya account was reconciled")
-	}
-
-	_, err := svc.FinancialAccountOperationalSet(asAni(), connect.NewRequest(&financial_accountv1.FinancialAccountOperationalSetRequest{
-		TeamId: teamA, AccountId: lainnya.GetId(), Operational: true,
-	}))
-	if err == nil {
-		t.Fatal("a Lainnya account was marked operational")
 	}
 
 	// Out of it is how the money leaves it — as from the listener's.

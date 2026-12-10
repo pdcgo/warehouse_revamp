@@ -128,6 +128,7 @@ func TestScreensNeverShadowTheServer(t *testing.T) {
 		{http.MethodGet, "/.well-known/oauth-authorization-server"},
 		{http.MethodGet, "/event/order-placed/push"},
 		{http.MethodGet, "/healthz/more"},
+		{http.MethodGet, "/v1/traces/more"},
 		{http.MethodPost, "/orders"},
 		{http.MethodPut, "/"},
 	} {

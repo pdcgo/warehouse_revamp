@@ -2,18 +2,18 @@
 
 Written by `go run ./tools/san audit frontend --baseline` ([frontend-speed-is-measured-by-a-dev-tool](../../docs/development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)). Rows: #126. Page `frontend/src/pages/daily-statement`, route `/statement`, opened as **wh_owner**.
 
-**Verdict:** 2 screen requests on a warm load (+4 shell); no waiting chain; no duplicate; usable in 466 ms.
+**Verdict:** 3 screen requests on a warm load (+4 shell); no waiting chain; no duplicate; usable in 660 ms.
 
-**Measured:** 2026-11-21 · `frontend/src` tree `3dee851ef19c` + 214 uncommitted file(s) · production build `4dbf4bc09b6aaf23` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 1 warm load(s) · NOISY — counts only, a full e2e run was live beside it; times recorded, not judged.
+**Measured:** 2026-12-10 · `frontend/src` tree `831c0eccde42` · production build `eae33b0a41107a87` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 5 warm load(s) · quiet machine.
 
 | measure | value |
 | --- | --- |
-| requests per load (warm) | 6 — shell 4 · screen 2 |
-| requests, cold load | 6 |
+| requests per load (warm) | 7 — shell 4 · screen 3 |
+| requests, cold load | 7 |
 | same RPC asked twice | 0 |
-| CORS pre-checks (OPTIONS) | 0 warm · 6 cold |
-| waiting chain (measured) | depth 1 (1 over 2 dependency passes) — ExpenseDaily · LiabilityDaily |
-| time until usable | 466 ms median (466–466, 1 warm) — noisy · cold 1082 ms |
+| CORS pre-checks (OPTIONS) | 0 warm · 7 cold |
+| waiting chain (measured) | depth 1 (1 over 2 dependency passes) — ExpenseDaily · LiabilityDaily · NotificationUnreadCount |
+| time until usable | 660 ms median (609–696, 5 warm) · cold 1315 ms |
 | counts agree across warm loads | yes |
 | requests after one save | — no save measured |
 
@@ -29,6 +29,7 @@ The reference warm load, every Connect call: how many times, its wave in the wai
 | `UserService/TeamAccessList` | 1 | shell |  |
 | `ExpenseService/ExpenseDaily` | 1 | 1 |  |
 | `LiabilityService/LiabilityDaily` | 1 | 1 |  |
+| `NotificationService/NotificationUnreadCount` | 1 | 1 |  |
 
 ## Findings
 
@@ -41,3 +42,4 @@ A discussion document (audits/README.md): acting on one is a separate, explicitl
 | Date | requests | dup | chain | usable ms | after save | commits/key | change |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-21 | 2 | 0 | 1 | 466 (noisy) | — | — | first baseline (P4) |
+| 2026-12-10 | 3 | 0 | 1 | 660 | — | — | requests 2→3; usable (noisy) 466 ms→660 ms |

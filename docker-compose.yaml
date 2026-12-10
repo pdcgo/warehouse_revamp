@@ -69,6 +69,21 @@ services:
       timeout: 3s
       retries: 30
 
+  # Traces (a-trace-runs-from-the-click-to-the-listener): the dev server `san dev run` starts and the stable build send
+  # every RPC's and every event's spans here over OTLP, and you read them at http://localhost:16686 — one trace from the
+  # call through its events to the listener. No profile: a plain `docker compose up -d` starts it, as `san dev run`
+  # does. In memory only (the all-in-one's default store, capped, oldest traces dropped first) — a restart empties it.
+  # Nothing needs it running: a server whose Jaeger is down still serves, and its spans are dropped.
+  #   4317 OTLP over gRPC (what the servers use, tracing.otlp_endpoint http://localhost:4317) · 4318 OTLP over HTTP
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    container_name: warehouse_revamp_jaeger
+    restart: unless-stopped
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"
+
   # The e2e RUNNER, for `san test` on another PC (backlog #154, docs/tools/san.md#test-on-another-pc): Go, Node and Playwright's
   # browsers in one image (docker/e2e-runner/Dockerfile). Behind its OWN profile, so `docker compose up` here never
   # starts or builds it. san starts it on the other PC (a Linux box with Docker) with:

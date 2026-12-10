@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_caches"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 	shipment_v1 "github.com/pdcgo/warehouse_revamp/backend/services/shipment_service/shipment_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
 )
@@ -21,7 +23,13 @@ func newTestServer(t *testing.T) *httptest.Server {
 	signer := san_auth.NewSigner("test-secret", time.Hour)
 	resolver := access_interceptors.NewDBRoleResolver(nil, san_caches.NewSkipCacheManager())
 
-	mux, err := NewServeMux(shipment_v1.NewService(nil, nil), signer, resolver)
+	// The trace chain as a server with no endpoint builds it: off — nothing recorded, nothing exported.
+	tracing, err := san_tracing.Setup(context.Background(), san_tracing.Configuration{SampleRatio: 1})
+	if err != nil {
+		t.Fatalf("san_tracing.Setup: %v", err)
+	}
+
+	mux, err := NewServeMux(shipment_v1.NewService(nil, nil), signer, resolver, tracing)
 	if err != nil {
 		t.Fatalf("NewServeMux: %v", err)
 	}

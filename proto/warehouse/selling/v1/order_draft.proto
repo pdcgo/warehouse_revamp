@@ -181,6 +181,13 @@ message OrderDraft {
   // its Resi field, still editable, and placing sends what the field holds as OrderCreateRequest.receipt_code. No
   // uniqueness check at the draft.
   string receipt_code = 26;
+
+  // THE LABEL FILE the resi is printed on — a document_service document, as the app's side panel uploaded it or a
+  // person replaced it (`order_drafts.receipt_document_id` + its two labels, selling 00062;
+  // the-panel-uploads-the-label-file, owner A, 2026-12-09). The order's own shape (Order.receipt): always present as a
+  // message, an empty `document_id` = none. The order form opened from the draft starts its File resi with it, and
+  // placing sends it as OrderCreateRequest.receipt. NOT VERIFIED, as OrderCreateRequest.receipt is not.
+  OrderReceipt receipt = 27;
 }
 
 message OrderDraftListRequest {
@@ -383,6 +390,12 @@ message OrderDraftUpdateRequest {
   // characters, trimmed by the handler. Set = edited and marked touched, so the app's next push leaves it alone; "" (or
   // spaces alone) clears it. Unset = the draft keeps its resi.
   optional string receipt_code = 16 [(buf.validate.field).string.max_len = 64];
+
+  // The label file, as a person attached or replaced it (the-panel-uploads-the-label-file) — already uploaded to
+  // document_service, and not verified here, as OrderCreateRequest.receipt is not. Set = written and marked touched, so
+  // the app's next push leaves it alone; an empty `document_id` removes the file, its two labels with it (Edit Resi's
+  // rule). Unset = the draft keeps its file.
+  OrderReceipt receipt = 17;
 }
 
 message OrderDraftUpdateResponse {
@@ -526,6 +539,13 @@ message OrderDraftPushRequest {
   // app that read no resi this time never wipes one it sent before; SET writes it ("" clears), under the push's
   // untouched-only rule like every field here — a resi a person edited (OrderDraftUpdate) is left alone.
   optional string receipt_code = 17 [(buf.validate.field).string.max_len = 64];
+
+  // THE LABEL FILE the side panel uploaded (the-panel-uploads-the-label-file, owner A, 2026-12-09) — already in
+  // document_service, and not verified here, as OrderCreateRequest.receipt is not. The resi's rules: UNSET leaves the
+  // draft's file as it is (a new draft starts with none), so a push that sends no file never wipes one; SET writes it,
+  // an empty `document_id` removing the file and its two labels — unless a person attached or removed one through
+  // OrderDraftUpdate, which the push leaves alone.
+  OrderReceipt receipt = 18;
 }
 
 message OrderDraftPushResponse {
@@ -594,6 +614,9 @@ message OrderDraftRefItem {
   // The draft's resi (OrderDraft.receipt_code); "" = none — so a caller holding a fresher tracking number can tell the
   // draft is behind without reading each draft whole.
   string receipt_code = 5;
+  // The draft's label file (OrderDraft.receipt) — always present, an empty `document_id` = none — so the side panel's
+  // mark read knows whether the draft already holds one, and which (the-panel-uploads-the-label-file).
+  OrderReceipt receipt = 6;
 }
 
 message OrderDraftRefMapItem {

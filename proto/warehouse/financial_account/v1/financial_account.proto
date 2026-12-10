@@ -73,9 +73,10 @@ service FinancialAccountService {
 
   // Which account a shop withdraws into — its `shop_accounts` row.
   rpc FinancialAccountShopSet(FinancialAccountShopSetRequest) returns (FinancialAccountShopSetResponse);
-  // Marks or unmarks an account in `operational_accounts`. Nothing asks the mark since any-active-account-pays — every
-  // active account of the team pays — and no screen calls this; it, the field and the table go in backlog #248.
-  rpc FinancialAccountOperationalSet(FinancialAccountOperationalSetRequest) returns (FinancialAccountOperationalSetResponse);
+
+  // `FinancialAccountOperationalSet` (marked or unmarked an account in `operational_accounts`) is DELETED
+  // (any-active-account-pays, backlog #248): every active account of the team pays, so nothing marks one. Its NAME is
+  // reserved — never add an rpc by that name; its request and response below keep only `reserved` lines.
 }
 
 // The REPORTS are FinancialAccountAnalyticService, in financial_account_analytic.proto — the analytic pattern's two
@@ -95,7 +96,7 @@ enum FinancialAccountType {
   // named none (a-shop-with-no-account-gets-an-unknown-one), or one a person opened on New Account for an
   // account outside the three types (the-type-decides-the-provider). NOT the same as UNSPECIFIED, which is
   // "not sent". Either way it is allowed what any unknown account is — no transfer into it, no reconcile,
-  // no operational mark — and leaves `unknown` only through FinancialAccountIdentify.
+  // never offered as Paid from — and leaves `unknown` only through FinancialAccountIdentify.
   FINANCIAL_ACCOUNT_TYPE_UNKNOWN = 4;
 }
 
@@ -175,9 +176,10 @@ message FinancialAccount {
   // *Atas nama* — whose name the bank prints (an-account-has-a-name-and-a-holder).
   string holder_name = 8;
   string description = 9;
-  // Marked in `operational_accounts` — read by nothing since any-active-account-pays: every *Paid from* offers all the
-  // team's active accounts. Removed with the table in backlog #248.
-  bool operational = 10;
+  // 10 was `operational` — the account's mark in `operational_accounts`, removed with the table
+  // (any-active-account-pays, backlog #248): every *Paid from* offers all the team's active accounts.
+  reserved 10;
+  reserved "operational";
   // The shops whose `shop_accounts` row names this account — they withdraw into it. A shop names one
   // account (a-shop-has-one-account); an account takes many shops.
   repeated uint64 shop_ids = 11;
@@ -218,8 +220,10 @@ message FinancialAccountListFilter {
   // Default false = active only — what every picker asks. The accounts page sets it, because an
   // archived account is restored from there.
   bool include_archived = 2;
-  // Only accounts marked operational — asked by no screen since any-active-account-pays; removed in backlog #248.
-  bool operational_only = 3;
+  // 3 was `operational_only` — only the accounts marked operational; the mark is gone (any-active-account-pays,
+  // backlog #248).
+  reserved 3;
+  reserved "operational_only";
   // Empty = every type.
   repeated FinancialAccountType types = 4 [(buf.validate.field).repeated.max_items = 4];
   // The account this shop withdraws into — at most one (a-shop-has-one-account). 0 = no filter.
@@ -852,26 +856,16 @@ message FinancialAccountShopSetResponse {
   uint64 previous_account_id = 2;
 }
 
+// FinancialAccountOperationalSet — DELETED (any-active-account-pays, backlog #248). It marked or unmarked an account in
+// `operational_accounts`, the table a team's *Paid from* once picked among; any active account pays now, and the table
+// is dropped (financial_account 00007). Protobuf cannot reserve a service method or a message NAME, so the two messages
+// stay as empty tombstones: their names cannot be defined again, and every field number and name they had is reserved.
 message FinancialAccountOperationalSetRequest {
-  option (warehouse.role_base.v1.request_policy) = {
-    roles: [
-      ROLE_ROOT,
-      ROLE_ADMINISTRATOR,
-      ROLE_SELLING_OWNER,
-      ROLE_SELLING_ADMIN,
-      ROLE_WAREHOUSE_OWNER,
-      ROLE_WAREHOUSE_ADMIN
-    ]
-  };
-
-  uint64 team_id = 1 [
-    (buf.validate.field).uint64.gt = 0,
-    (warehouse.role_base.v1.use_scope) = true
-  ];
-  uint64 account_id = 2 [(buf.validate.field).uint64.gt = 0];
-  bool operational = 3;
+  reserved 1, 2, 3;
+  reserved "team_id", "account_id", "operational";
 }
 
 message FinancialAccountOperationalSetResponse {
-  FinancialAccount account = 1;
+  reserved 1;
+  reserved "account";
 }

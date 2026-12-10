@@ -26,7 +26,35 @@
       "title": "TikTok Shop",
       "preparing": {
         "title": "Dukungan TikTok Shop sedang disiapkan",
-        "description": "Untuk sekarang panel ini bekerja di Shopee Seller Centre."
+        "description": "Untuk sekarang hanya Pesanan yang bekerja di TikTok Shop."
+      },
+      "notOrder": {
+        "title": "Buka pesanan TikTok Shop",
+        "description": "Buka daftar pesanan atau halaman pesanan di TikTok Shop Seller Center di jendela ini — pesanannya tampil di sini."
+      },
+      "unread": {
+        "title": "Pesanan TikTok Shop ini tidak terbaca",
+        "description": "Seller Center tidak memberikan pesanan ini. Pastikan sudah masuk ke Seller Center, lalu buka lagi pesanannya."
+      },
+      "order": {
+        "title": "Pesanan TikTok Shop",
+        "courier": "Kurir di TikTok Shop"
+      },
+      "list": {
+        "tab": {
+          "all": "Semua",
+          "to_ship": "Perlu dikirim",
+          "shipped": "Dikirim",
+          "completed": "Selesai",
+          "pending": "Dalam proses",
+          "cancellation": "Dibatalkan",
+          "fail_delivery": "Pengantaran gagal"
+        },
+        "loading": "Membaca daftar pesanan TikTok Shop…",
+        "notSignedIn": {
+          "title": "Belum masuk ke TikTok Shop Seller Center",
+          "description": "Masuk ke Seller Center di browser ini, lalu buka lagi daftar pesanan."
+        }
       }
     },
     "settlement": {
@@ -146,6 +174,8 @@
       "isOrder": "Sudah jadi pesanan",
       "orders": "{{n}} pesanan",
       "openOrder": "Buka Pesanan",
+      "uploadReceipt": "Unggah Resi",
+      "replaceReceipt": "Ganti Resi",
       "needsTeam": "Pilih tim dulu.",
       "created": "Draf dibuat",
       "createdBody": "Pesanan Shopee {{number}} kini menjadi draf di {{team}}.",

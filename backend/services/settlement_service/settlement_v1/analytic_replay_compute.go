@@ -23,6 +23,11 @@ type ReplayBroker interface {
 	// Seek redelivers every message published at or after `to` through the normal webhook
 	// (#the-replay-seeks-the-broker).
 	Seek(ctx context.Context, to time.Time) error
+
+	// CanSeek is nil when a seek can redeliver at all, else why not — the local Pub/Sub emulator cannot (backlog #341).
+	// Asked last, right before the delete: the replay is REFUSED with its range untouched rather than cleared and
+	// never refilled.
+	CanSeek(ctx context.Context) error
 }
 
 var errNoReplayBroker = errors.New("no message broker is configured for replay")
@@ -39,6 +44,10 @@ func (noReplayBroker) Seek(context.Context, time.Time) error {
 	return errNoReplayBroker
 }
 
+func (noReplayBroker) CanSeek(context.Context) error {
+	return errNoReplayBroker
+}
+
 var errReplayLockHeld = connect.NewError(
 	connect.CodeFailedPrecondition,
 	errors.New("process_event_lock is already held — another replay or a developer's maintenance is in progress"),
@@ -47,7 +56,7 @@ var errReplayLockHeld = connect.NewError(
 // AnalyticReplayCompute rebuilds every report row from `start_date` onward
 // (analytic_context.md §How AnalyticReplayCompute works).
 //
-//	refuse outside the retention → lock → delete three tables on one line → seek → unlock
+//	refuse outside the retention → lock → refuse a broker that cannot seek → delete three tables on one line → seek → unlock
 //
 // ⚠ IT REPORTS "started", NEVER "done". The seek is asynchronous: the messages come back through the
 // webhook over the following minutes, and nothing here can know when the last one has.
@@ -68,9 +77,12 @@ func (s *Service) AnalyticReplayCompute(
 			fmt.Errorf("cannot read how far back the subscription can redeliver — refusing rather than guessing: %w", err))
 	}
 
+	// The local Pub/Sub emulator lands here: it reports no topic retention, so every dev fold's window reads 0
+	// (measured 2026-12-09, backlog #341).
 	if window <= 0 {
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			errors.New("the subscription retains nothing a seek could redeliver — a replay would only delete"))
+			errors.New("the subscription retains nothing a seek could redeliver — a replay would only delete "+
+				"(the local Pub/Sub emulator always reads so: it reports no topic retention, and cannot replay)"))
 	}
 
 	earliest := earliestReplayDay(time.Now(), window)
@@ -112,6 +124,15 @@ func (s *Service) AnalyticReplayCompute(
 			)
 		}
 	}()
+
+	// A BROKER THAT CANNOT SEEK REFUSES THE REPLAY HERE, before anything is deleted (backlog #341): the local Pub/Sub
+	// emulator answers a seek with Unimplemented, and a range cleared there would never come back. Asked last, under
+	// the lock, because the broker learns it by a probe seek to now — which only the seek below may follow.
+	err = s.broker.CanSeek(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			fmt.Errorf("the replay is refused before deleting anything — the reports are as they were: %w", err))
+	}
 
 	day := start.Format(dateLayout)
 

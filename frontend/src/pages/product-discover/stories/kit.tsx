@@ -4,6 +4,7 @@ import { products } from "../../../../.storybook/fixtures";
 import { LocationProbe, type StoryEntry, asTeam, routedPage } from "../../../../.storybook/pageStory";
 import { discoverStockSample, liveProducts, patchProduct } from "../../../../.storybook/productStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
+import { marksForStory } from "../../../../.storybook/teamMarkStub";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { DiscoverProductsPage } from "../index";
 
@@ -52,6 +53,20 @@ export const AtDiscoverWith = (entry: StoryEntry) =>
     entry,
   );
 export const AtDiscover = AtDiscoverWith("/products/discover");
+/** Discover opened on Semua — `?division=all`, the whole catalogue whatever the teams' marks. */
+export const AtDiscoverAll = AtDiscoverWith("/products/discover?division=all");
+
+/** Toko Kenanga (SL-02) — the fixtures' priority team AND a research team; Gula (73) is its one product, marked Riset. */
+export const KENANGA = 13n;
+
+/**
+ * THE DISCOVER STORIES BROWSE THE WHOLE CATALOGUE — so no team is a priority team for them, and the page opens on Semua,
+ * its default while none is (a-research-team-marks-its-research-products). Toko Kenanga stays a RESEARCH team, so Gula
+ * still reads Riset. A story about Prioritas marks Kenanga back (`withAPriorityTeam`).
+ */
+export const withNoPriorityTeam = () => marksForStory(KENANGA, { priorityProduct: false });
+/** Toko Kenanga a priority team again, as the fixtures hold it — Discover opens on Prioritas, Gula alone. */
+export const withAPriorityTeam = () => marksForStory(KENANGA, { priorityProduct: true });
 
 /** Everything in a file's meta but its title. */
 export const DISCOVER_PRODUCTS_META = {
@@ -60,6 +75,7 @@ export const DISCOVER_PRODUCTS_META = {
   beforeEach: () => {
     asTeam(SELLING_TEAM)();
     asRole(Role.SELLING_OWNER)();
+    withNoPriorityTeam();
   },
 };
 

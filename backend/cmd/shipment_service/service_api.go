@@ -11,6 +11,7 @@ import (
 
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_grpc"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 	shipment_service "github.com/pdcgo/warehouse_revamp/backend/services/shipment_service"
 	shipment_v1 "github.com/pdcgo/warehouse_revamp/backend/services/shipment_service/shipment_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
@@ -27,6 +28,7 @@ func NewServeMux(
 	shipment *shipment_v1.Service,
 	signer *san_auth.Signer,
 	resolver access_interceptors.RoleResolver,
+	tracing *san_tracing.Tracing,
 ) (*http.ServeMux, error) {
 	// FAIL FAST on a malformed policy, as the dev server does: a bad use_scope tag is silent at runtime.
 	err := san_auth.ValidateDescriptors()
@@ -34,8 +36,15 @@ func NewServeMux(
 		return nil, err
 	}
 
-	// protovalidate BEFORE authorization, so a malformed request never reaches the role lookup.
+	// The trace first, as the dev server's chain (a-trace-runs-from-the-click-to-the-listener): a refused call is
+	// still a span. Then protovalidate BEFORE authorization, so a malformed request never reaches the role lookup.
+	trace, err := tracing.HandlerInterceptor()
+	if err != nil {
+		return nil, err
+	}
+
 	opts := connect.WithInterceptors(
+		trace,
 		validate.NewInterceptor(),
 		access_interceptors.NewInterceptor(signer, resolver),
 	)
@@ -79,7 +88,8 @@ const corsMaxAgeSecs = 7200
 // Authorization is added to connect's own header list: without it every signed-in call is killed by the browser
 // at preflight, and nothing reaches the server log.
 func withCORS(cfg *Config, handler http.Handler) http.Handler {
-	allowedHeaders := append(connectcors.AllowedHeaders(), "Authorization")
+	// `traceparent` / `tracestate` are the browser's trace, as on the dev server (a-trace-runs-from-the-click-to-the-listener).
+	allowedHeaders := append(connectcors.AllowedHeaders(), "Authorization", "Traceparent", "Tracestate")
 
 	middleware := cors.New(cors.Options{
 		AllowedOrigins: cfg.AllowedOrigins,

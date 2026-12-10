@@ -54,6 +54,7 @@ counts it in, and *the accept is what receives the stock*. The design is
 | RPC | Who | From → to | What it does |
 | --- | --- | --- | --- |
 | `RestockRequestCreate` | selling team | → ongoing | the restock and its lines in one transaction, and the first trail row; each product once (refused as InvalidArgument, and by a unique index); each product the team's own, asked of product_service before the transaction (another team's or an unknown one is InvalidArgument); each line's supplier and store asked of supplier_service before the transaction (a store names its supplier and belongs to it); the paying account must be one of the team's ACTIVE accounts, never `unknown` (any-active-account-pays), asked of financial_account before the transaction (FailedPrecondition naming it — see [the paying account](#the-paying-account--one-of-the-teams-active-accounts)); a resi or an Order ID another restock of the team holds, not cancelled, is AlreadyExists naming the holder — see [a reference in use](#a-reference-in-use--the-resi-and-the-order-id-held-by-one-restock-built-2026-11-16). Announces *Restock Created* after commit |
+| `RestockReceiptHeldByOtherTeam` | selling team | — | whether ANOTHER team's restock, not cancelled, holds this resi — yes or no only; the form's warning, holding nothing — see [another team's resi](#a-resi-another-teams-restock-holds--a-warning-built-2026-12-09) |
 | `RestockRequestList` / `Detail` | either side | — | rows where `team_id = team` **OR** `warehouse_id = team`; a third team reads **NotFound**. Every filter server-side; a lens narrows the two-sided scope, never replaces it. The list's scope and filters are ONE helper, `restockListScope` — see [the list's predicate](#restockrequestlist--one-predicate-the-courier-and-each-date-its-own-column-built-2026-11-16) |
 | `RestockRequestUpdate` | selling team | ongoing / arrived | a full replace; every product the team's own, asked before the lock, as create. **Ongoing:** every field, the paying account required — a CHANGED account must be one of the team's active accounts, never `unknown` (asked before the lock, judged under it); an unchanged one is kept even if archived since; a resi or an Order ID another restock of the team holds is AlreadyExists, as create (the restock itself is never its own duplicate). **Arrived:** the lines only — count, total, note; new lines may name their supplier and store, a stored line keeps its own, none removed; any other field that differs is refused. Every edit is a trail row, status unchanged, with what it changed under it — each field before and after, see [what an edit changed](#what-an-edit-changed--the-trail-rows-changes-built-2026-11-16). An edit that moves money announces *Restock Updated* |
 | `RestockRequestNoteAdd` / `RestockRequestNoteList` | either side | any status, unchanged | a restock's notes — a timeline, added to and never edited (`restock_notes`) — [below](#a-restocks-notes--a-timeline-added-to-and-never-edited-backlog-209-p1--built-2026-12-01-additive). `RestockRequestNoteSet` and `RestockRequestWarehouseNoteSet` are DELETED (backlog #218): their names stay reserved as empty tombstone messages |
@@ -1829,9 +1830,39 @@ sequenceDiagram
 | arrived edit | never asked: its references cannot change (editArrived), so its row never collides |
 | refused | AlreadyExists, *"… the resi is already on restock #502 (arrived); the Order ID is already on restock #498 (ongoing)"*, with a `RestockReferenceInUse` detail — one `RestockReferenceHeld` (reference, holder id, holder status) per reference held. The form maps it onto the field's own danger (`refusalsOf` / `withRefusal`, features/restock/queries.ts) |
 | no holder found | a violation no reference explains (not 00048's, or its holder cancelled in between) stays the error it was — Internal |
-| not built | a resi on ANOTHER team's restock — the decision checks this team's only; it stays the form's `receiptCheck` pending mark |
+| another team | a resi on ANOTHER team's restock is never refused: the form warns and saves (the decision's 🔄 2026-12-09) — [RestockReceiptHeldByOtherTeam](#a-resi-another-teams-restock-holds--a-warning-built-2026-12-09). Was *not built*, the form's `receiptCheck` pending mark, gone with it |
 | concurrency | `restock_reference_in_use_race_test.go` (`-tags raceaudit`): two creates of one Order ID (typed differently), two of one resi, an edit and a create of one resi — 20 rounds each, exactly one wins every round, the loser names the winner; two edits trading their resis — both refused, each naming the other, neither changed. Dropping the indexes turns it red. Two edits trading references can DEADLOCK on the index (each holds its row and waits on the other's old value): Postgres aborts one, and its 40P01 is read as the same refusal (`isReferenceClash`) — in either serial order the other still holds the value |
 | cost | the happy path adds one btree entry per non-empty reference; the refusal adds two index probes (`Index Scan using restocks_receipt_in_use_idx`, no `ORDER BY` — with one the planner walked the primary key backwards) |
+
+## A resi another team's restock holds — a warning (built 2026-12-09)
+
+[a-reference-in-use-stops-the-restock-form](../../technical/frontend/restock_decision.md#a-reference-in-use-stops-the-restock-form),
+its 🔄 2026-12-09 (owner B, *warn but allow*): the per-team rule above is unchanged — a resi another restock of THIS team
+holds is refused by 00048. A resi on ANOTHER team's restock is a warning on the form, and the save goes through. A selling
+team cannot list another team's restocks, so `RestockReceiptHeldByOtherTeam` answers the one question the form needs
+([restock_receipt_held_by_other_team.go](../../../backend/services/inventory_service/inventory_v1/restock_receipt_held_by_other_team.go)).
+
+```mermaid
+sequenceDiagram
+  participant UI as the restock form (create, ongoing edit)
+  participant I as inventory_service
+  participant DB as restocks + 00070 index
+  UI->>I: RestockReceiptHeldByOtherTeam(team, resi) once typing pauses
+  I->>DB: EXISTS - another team's restock, not cancelled, same resi
+  DB-->>I: yes or no
+  I-->>UI: held
+  UI->>UI: held - a warning under the field, Simpan unchanged
+```
+
+| | |
+| --- | --- |
+| who | the roles that raise a restock (RestockRequestCreate's: Root, Administrator, Selling Owner / Admin / CS), scoped to the ASKING team (`team_id`). A read — `NO_SIDE_EFFECTS` — so an agent's credential and the monitoring admin team pass it too |
+| the rule | any restock whose `team_id` is not the asking team's, any status but cancelled, `lower(btrim(receipt))` equal — 00048's match word for word: letter case and the spaces around it aside; an empty (or spaces-only) resi is held by nobody and asks nothing. The resi only — the Order ID stays per team |
+| the answer | `held` and nothing else: no team, no restock id, no status, no count — the response has one bool field, and its bytes are exactly `held: true` whichever team and status hold it (`TestRestockReceiptHeldByOtherTeam_TheAnswerIsYesOrNoOnly`) |
+| holds nothing | no write asks it, Create and Update never refuse on it, and the form never counts it as missing |
+| the index | inventory `00070`: `restocks_receipt_any_team_idx ON restocks (lower(btrim(receipt))) WHERE status <> 'cancelled' AND btrim(receipt) <> ''` — not unique (two teams may hold one resi). 00048's index leads with `team_id`, so *every team but one* walked it whole (Postgres 17 has no skip scan) |
+| cost | 200 000 restocks of 40 teams, one process, one seed (`restock_receipt_held_by_other_team_perf_test.go`, `-tags perfaudit`): **with 00070** one Index Scan of it, 0.025–0.033 ms execution, ~0.5 ms wall; **without** a Seq Scan (or a full walk of 00048's index), 9–150 ms. Re-run 2026-12-10 on a busier machine: with 0.05–0.07 ms execution, without a Seq Scan of 144–235 ms; the writers again within noise (a raise 4.9–6.3 / 5.4–6.2 ms wall, Set Arrived 3.7–4.3 / 3.9–4.2 ms, the cancel control 3.7–4.5 / 4.2–4.5 ms). The writers it adds to, with / without (savepoint-rolled passes, WITHOUT · WITH · WITH · WITHOUT, two runs): a raise 2.8–4.4 / 2.8–3.9 ms, Set Arrived 2.2–3.1 / 2.1–3.2 ms, a cancel (the control — its new row is in neither partial index) 2.2–2.8 / 2.2–2.9 ms — within noise. It indexes only columns 00048 already does (`receipt`, `status` in the predicate), so no HOT update stops being HOT. The refused raise's per-team probe keeps 00048's index (Bitmap Index Scan, 0.04–0.07 ms) with or without it |
+| tests | `restock_receipt_held_by_other_team_test.go` — another team's live restock in each status but cancelled, a cancelled one, this team's own (no) beside another's (yes), the match (case, spaces, a near value, an Order ID equal to the resi, empty), what the answer carries, the policy |
 
 ## What an edit changed — the trail row's changes (built 2026-11-16)
 

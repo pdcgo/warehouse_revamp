@@ -130,7 +130,7 @@ func TestPreviewTeamRecompose_RefusesWithoutTheShelvesOrAChange(t *testing.T) {
 
 	insertProduct(t, db, pvTeam, "PV5-ABC-A", "Satu")
 
-	_, err := product_v1.NewService(db, history, teamCodes, nil, nil).PreviewTeamRecompose(context.Background(), db, pvTeam, "PV5-ABC", "PV5-XYZ")
+	_, err := product_v1.NewService(db, history, teamCodes, nil, nil, nil).PreviewTeamRecompose(context.Background(), db, pvTeam, "PV5-ABC", "PV5-XYZ")
 	if err == nil {
 		t.Error("no stock seam: the preview answered")
 	}

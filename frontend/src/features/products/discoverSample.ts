@@ -1,20 +1,10 @@
 import { withMarkup } from "../../lib/markup";
 import type { OwnerStockRow } from "./adapt";
 
-// WHAT DISCOVER STILL INVENTS — the division (its `divisionBadge` / `division` marks) — and the team's OWN product's
-// price as the discover detail reads it. Another team's stock, on its way and cross price are REAL on the card
-// (2026-11-14) and on the detail (DiscoverStockByIds, `useDiscoverStockByWarehouse`); their samples are gone.
-
-/** Prioritas · Riset · Umum. */
-export type ProductDivision = "priority" | "research" | "general";
-
-/**
- * A PRODUCT'S DIVISION, INVENTED (`divisionBadge`) — it is set per product and stored nowhere yet. Not every product has
- * one (owner: *"pembagian ini tidak ada semua produk"*), so a quarter carry no badge.
- */
-export function sampleDivision(productId: bigint): ProductDivision | undefined {
-  return (["priority", "research", "general", undefined] as const)[Number(productId % 4n)];
-}
+// WHAT THE DISCOVER DETAIL READS FOR THE TEAM'S OWN PRODUCT — its price, from its own cost. Another team's stock, on its
+// way and cross price are REAL on the card (2026-11-14) and on the detail (DiscoverStockByIds,
+// `useDiscoverStockByWarehouse`); their samples are gone, and so is the division's (2026-12-10, backlog #343: the row's
+// `divisions` on Discover, division.ts `divisionsOf` on the detail).
 
 /** A price range, both ends — money is a `number` (exact double) everywhere. */
 export interface PriceRange {

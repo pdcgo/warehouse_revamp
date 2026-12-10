@@ -2,14 +2,21 @@ import type { PendingList, PendingPart } from "../../features/pending/registry";
 
 // WHAT A RESTOCK'S PAGE CANNOT DO YET. The list shrinks by one entry each time something behind it lands. In the order
 // they sit on the page — the number on a badge is its position here.
+//
+// ⚠ THE LIST IS EMPTY (2026-12-09). `NotImplementedSummary` renders nothing for an empty list; the file and the summary
+// mount stay so the next part built ahead of the system is one entry here (rack-detail's list and the order form's
+// are the precedent).
 
-/** One unwired part of the page. The id is also its i18n key (`restock.detail.pending.<id>`). */
-export type PendingId = "cancelReview";
+/**
+ * One unwired part of the page. The id is also its i18n key (`restock.detail.pending.<id>`). `never` while the list is
+ * empty: no control can mark itself against an id nobody declared.
+ */
+export type PendingId = never;
 
 const PARTS: PendingPart<PendingId>[] = [
-  // ⚠ NOTHING CHECKS A CANCELLATION. The cancel dialog warns that it will be (owner: *"taruh di unimplemented juga khusus
-  // ini"*, a-restock-cancel-warns-it-will-be-checked); no screen, queue or record does it — the check is MISSING.
-  { id: "cancelReview", kind: "missing" },
+  // (The cancel check carried a `missing` mark, `cancelReview`, while the cancel dialog warned *"Pembatalan restok akan
+  // diperiksa"* and nothing checked a cancel — gone with the warning: a cancel is just a cancel, nobody reviews one
+  // (owner, 2026-12-09, the 🔄 on a-restock-cancel-warns-it-will-be-checked).)
   // (The broken units' photo and the courier's slip were samples here until Terima kept them — they are the restock's own
   // now, read through RestockDoorPhotos: the-detail-pages-show-the-broken-photo,
   // the-detail-pages-show-the-slip-and-the-broken-rack.)

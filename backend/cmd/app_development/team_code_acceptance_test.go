@@ -173,7 +173,7 @@ func tcaSeed(t *testing.T) *tcaWorld {
 
 	// As wire_gen.go wires them, for these RPCs: the recompose through the root's productCodeRecomposer, the shelves
 	// through productStockNarrower, inventory's catalogue reads through NewInventoryProductReader.
-	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil)
+	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil, nil)
 	teams := team_v1.NewService(db, nil, NewProductCodeRecomposer(products))
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, NewInventoryProductReader(products), nil, nil, nil, nil)
 	selling := selling_v1.NewService(db, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)

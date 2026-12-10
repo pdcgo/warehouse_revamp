@@ -22,10 +22,10 @@ import {
   withTheThreeLocks,
 } from "./kit";
 
-// DISCOVER PRODUCTS — the filters (discover-filters-in-a-side-panel): the panel beside the grid and its order, the one gap
-// left marked (the division chips), Hide my products, the picked ranges, the lock filter, the category picker over the
-// grid — and on a phone, the sheet. Gudang, Stok siap, Harga cross and Kategori narrow on the server, and the stub
-// narrows as the server does, over the same figures the cards read (productStub `discoverStockSample`). The page's stories are grouped by the part of the screen they are
+// DISCOVER PRODUCTS — the filters (discover-filters-in-a-side-panel): the panel beside the grid and its order, Hide my
+// products, the picked ranges, the lock filter, the category picker over the grid — and on a phone, the sheet. The
+// division chips over the grid are ./Division.stories.tsx. Gudang, Stok siap, Harga cross and Kategori narrow on the
+// server, and the stub narrows as the server does, over the same figures the cards read (productStub `discoverStockSample`). The page's stories are grouped by the part of the screen they are
 // about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
@@ -65,17 +65,18 @@ export const TheFiltersAreBesideTheGrid: Story = {
   },
 };
 
-/** ONLY THE DIVISION IS STILL MARKED — its chips (and its card badge) are listed in the strip at the top. Gudang, Kategori,
- * Stok siap, Harga cross and Kunci narrow on the server, so no group in the panel carries a mark. */
+/** NO GAP IS LEFT MARKED — the division chips and their card badges are real since backlog #343
+ * (a-research-team-marks-its-research-products), so the strip at the top is gone with them. Gudang, Kategori, Stok siap,
+ * Harga cross and Kunci narrow on the server, so no group in the panel carries a mark. */
 export const EveryGapIsMarked: Story = {
-  name: "Gaps marked",
+  name: "No gap left marked",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("not-implemented-summary")).toBeInTheDocument();
-    await expect(within(canvas.getByTestId("discover-division")).getByTestId("not-implemented-division")).toBeInTheDocument();
+    await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
+    await expect(within(canvas.getByTestId("discover-division")).queryByTestId(/^not-implemented-/)).toBeNull();
     await expect(within(canvas.getByTestId("discover-filter-panel")).queryByTestId(/^not-implemented-/)).toBeNull();
-    for (const id of ["warehouse", "category", "stock", "crossRange", "lockFilter", "crossPrice", "cardStock"]) {
+    for (const id of ["warehouse", "category", "stock", "crossRange", "lockFilter", "crossPrice", "cardStock", "division", "divisionBadge"]) {
       await expect(canvas.queryByTestId(`not-implemented-${id}`)).toBeNull();
     }
   },
@@ -223,24 +224,6 @@ export const TheUrlKeepsThemAndClearTakesThemBack: Story = {
       expect.objectContaining({ warehouseId: 0n, categoryId: 0n, ready: undefined, crossPrice: undefined }),
     );
     await waitFor(() => expect(canvas.getByTestId("location-search").textContent).not.toContain("warehouse="));
-  },
-};
-
-/** DISCOVER OPENS ON PRIORITAS (owner: *"secara default di tampilkan yang prioritas semua"*); another chip is a change
- * Hapus Filter takes back — to Prioritas, not to Semua. */
-export const PriorityIsWhereItOpens: Story = {
-  name: "Opens on Priority",
-  play: async ({ canvasElement }) => {
-    const canvas = await loaded(canvasElement);
-    const chip = (d: string) => canvas.getByTestId(`discover-division-${d}`);
-
-    await expect(chip("priority")).toHaveAttribute("aria-pressed", "true");
-    await expect(canvas.queryByTestId("discover-filter-panel-clear")).toBeNull();
-
-    await userEvent.click(chip("research"));
-    await expect(chip("research")).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(await canvas.findByTestId("discover-filter-panel-clear"));
-    await waitFor(() => expect(chip("priority")).toHaveAttribute("aria-pressed", "true"));
   },
 };
 

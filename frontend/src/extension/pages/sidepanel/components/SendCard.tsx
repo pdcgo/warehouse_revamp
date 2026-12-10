@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Alert, Badge, Box, Button, Card, Field, HStack, Icon, Link, Separator, Stack, Text } from "@chakra-ui/react";
-import { CircleCheckBig, ExternalLink, PackageCheck, RotateCw, Send } from "lucide-react";
+import { CircleCheckBig, ExternalLink, PackageCheck, Paperclip, RotateCw, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { rpcError } from "../../../../api/clients";
 import { OrderStatusBadge, orderStatusMeta } from "../../../../components/badges/OrderStatusBadge";
+import { ReceiptUpload } from "../../../../components/orders/ReceiptUpload";
 import { ShopSelect } from "../../../../components/pickers/ShopSelect";
 import { TeamSelect } from "../../../../components/teams/TeamSelect";
+import { EditReceiptDialog } from "../../../../features/orders/EditReceiptDialog";
+import { useOrder } from "../../../../features/orders/queries";
 import { useShopOptions } from "../../../../features/shops/queries";
 import { useTeam } from "../../../../features/team/TeamContext";
 import { useTeamDetail } from "../../../../features/teams/queries";
@@ -16,7 +19,9 @@ import { TeamType } from "../../../../gen/warehouse/team/v1/team_pb";
 import { draftUrl, orderUrl } from "../../../servers";
 import { draftPushOf } from "../../../shopee/draftPush";
 import type { ShopeeOrderRead } from "../../../shopee/types";
-import { usePushOrderDraft, useSystemMarks } from "../queries";
+import { canEditReceipt, hasFile, receiptToSend, shownFile } from "../labelFile";
+import type { MarkReceipt } from "../marks";
+import { usePushOrderDraft, useRereadMarks, useSystemMarks } from "../queries";
 import { shipPickOf, targetOf } from "../shipMove";
 import { useShopPick } from "../shopMemory";
 import { RememberedShopHint } from "./RememberedShopHint";
@@ -54,6 +59,22 @@ import { TeamField, usePushTeam } from "./TeamField";
 // ours Sudah diserahkan: Dikirim, then Selesai): the same confirm (ShipConfirm, one order, from → to), the same moves
 // (OrderStatusChange for this team, one call per target), the answer said under the order's line (ShipResult) — the
 // marks re-read, so the status turns and the button goes. Test id `swx-card-ship` (`data-target="shipped|completed"`).
+//
+// THE LABEL FILE (the-panel-uploads-the-label-file, owner A) — wherever the order stands, rules in ../labelFile.ts:
+//   none / a draft  a *File resi* field under the warehouse — the web app's ReceiptUpload (an image or a PDF up to
+//                   15 MB, uploaded for the panel's team), opening on the draft's own file under a Draf mark (the ref
+//                   item's `receipt`); Send as Draft carries an attached file as the push's `receipt`, Update Draft only
+//                   one that differs from the draft's (a removed file goes empty and clears it; unchanged → left out).
+//                   While a file uploads the button waits (a push never leaves without the file being picked); no label
+//                   check here (receipt-check-takes-the-file-bytes is the order form's)
+//   an order        beside Open Order, while ONE order holds the number in pending / processed / picked (the web app's
+//                   Edit Resi table): **Unggah Resi** (no file on the order) or **Ganti Resi** (one attached), as the
+//                   order's own detail says — the web app's `useOrder`, the read the dialog makes, so the dialog opens
+//                   on it at once (and reads it again, fresh, as in the web app); no button while it reads or when it
+//                   fails. It opens the web app's EditReceiptDialog
+//                   (number + file, only what changed, the reprint hint) → OrderReceiptUpdate; the marks re-read after
+// Test ids: `swx-send-receipt` (`data-file="none|draft|picked"`, the web app's `order-receipt-*` inside), `swx-card-receipt`
+// (`data-file="none|attached"`), the dialog's own `edit-receipt-*`.
 export function SendCard({
   read,
   channelId,
@@ -99,6 +120,11 @@ function SendCardForTeam({
   const team = useTeamDetail({ teamId, enabled: teamId > 0n });
   const warehouseId = warehousePick ?? team.data?.info?.defaultWarehouseId ?? 0n;
 
+  // The File resi field: `null` = untouched, so it shows the draft's own file under a Draf mark (a removed file is a
+  // pick too). `uploading` holds the button while a picked file is on its way.
+  const [receiptPick, setReceiptPick] = useState<MarkReceipt | null>(null);
+  const [uploading, setUploading] = useState(false);
+
   // The order's mark for this team — the order card's read (no order number, no read and no mark, as the card).
   const marks = useSystemMarks([read.orderSn]);
   const mark = read.orderSn !== "" ? marks.data?.[read.orderSn] : undefined;
@@ -112,9 +138,20 @@ function SendCardForTeam({
   const shipLabel =
     shipPick !== undefined && targetOf(shipPick) === OrderStatus.COMPLETED ? t("swx:panel.ship.complete") : t("swx:panel.ship.button");
 
+  // The label file: the draft's own under a Draf mark, what the field shows, and what the push carries.
+  const draftFile = mark !== undefined && "draft" in mark ? mark.draft.receipt : undefined;
+  const receipt = shownFile(receiptPick, draftFile);
+
+  // Unggah Resi / Ganti Resi: one order before the handover; which one, the order's own detail says (the dialog's read).
+  const editable = order !== undefined && canEditReceipt(mark);
+  const orderDetail = useOrder({ teamId: editable ? teamId : undefined, orderId: editable ? order.id : 0n });
+  const orderHasFile = hasFile(orderDetail.data?.receipt);
+  const [editingReceipt, setEditingReceipt] = useState(false);
+  const rereadMarks = useRereadMarks();
+
   const send = () => {
     onBusy(true);
-    push.mutate(draftPushOf(read, { teamId, shopId, warehouseId, shipmentChannelId: channelId }), {
+    push.mutate(draftPushOf(read, { teamId, shopId, warehouseId, shipmentChannelId: channelId }, receiptToSend(receipt, draftFile)), {
       onSettled: () => onBusy(false),
     });
   };
@@ -179,6 +216,26 @@ function SendCardForTeam({
                   </Box>
                 </Field.Root>
 
+                <Field.Root>
+                  <Field.Label>{t("orders.editReceipt.file")}</Field.Label>
+                  <Box
+                    w="full"
+                    data-testid="swx-send-receipt"
+                    data-file={!hasFile(receipt) ? "none" : receiptPick === null ? "draft" : "picked"}
+                  >
+                    <ReceiptUpload
+                      teamId={teamId}
+                      value={receipt}
+                      onChange={(file) => {
+                        setReceiptPick(file);
+                        setUploading(false);
+                      }}
+                      onFile={(file) => setUploading(file !== null)}
+                      disabled={busy || teamId === 0n}
+                    />
+                  </Box>
+                </Field.Root>
+
                 <Text fontSize="xs" color="fg.muted" data-testid="swx-send-may-miss">
                   {t("swx:panel.order.draftMayMiss")}
                 </Text>
@@ -218,6 +275,18 @@ function SendCardForTeam({
                       {t("swx:panel.send.openOrder")}
                     </Link>
                   </Button>
+                  {editable && orderDetail.data && (
+                    <Button
+                      size="xs"
+                      colorPalette="brand"
+                      onClick={() => setEditingReceipt(true)}
+                      data-testid="swx-card-receipt"
+                      data-file={orderHasFile ? "attached" : "none"}
+                    >
+                      <Icon as={Paperclip} boxSize="3.5" />
+                      {orderHasFile ? t("swx:panel.send.replaceReceipt") : t("swx:panel.send.uploadReceipt")}
+                    </Button>
+                  )}
                   {shipPick !== undefined && (
                     <Button
                       size="xs"
@@ -235,6 +304,16 @@ function SendCardForTeam({
               </Alert.Content>
             </Alert.Root>
             {ship.answer !== null && <ShipResult answer={ship.answer} />}
+            {/* Mounted only while open, as the web app's useOrderActions does — mounted, it reads the order. */}
+            {editingReceipt && (
+              <EditReceiptDialog
+                open
+                onOpenChange={setEditingReceipt}
+                teamId={teamId}
+                orderId={order.id}
+                onSaved={rereadMarks}
+              />
+            )}
             <ShipConfirm
               picks={ship.asking}
               title={shipLabel}
@@ -276,7 +355,7 @@ function SendCardForTeam({
                           </Link>
                         </Button>
                       )}
-                      <Button size="xs" variant="ghost" onClick={send} data-testid="swx-send-again">
+                      <Button size="xs" variant="ghost" onClick={send} disabled={uploading} data-testid="swx-send-again">
                         <Icon as={RotateCw} boxSize="3.5" />
                         {t("swx:panel.send.again")}
                       </Button>
@@ -290,7 +369,7 @@ function SendCardForTeam({
                     w="full"
                     onClick={send}
                     loading={busy || marking}
-                    disabled={busy || marking || teamId === 0n}
+                    disabled={busy || marking || uploading || teamId === 0n}
                     data-testid="swx-send"
                     data-mode={isDraft ? "update" : "send"}
                   >

@@ -39,7 +39,7 @@ import { readXlsx } from "../shared/xlsx";
 //   G1–G6 ongoing none BCA   P1 ×1  Rp 1.000 each — the list's 11th and 12th rows sit on page 2 at 10 a page
 //
 // Not pinned (per the hand-offs): the phone's Statistik sheet and the export's phone icon, a *Tanpa kurir* pick
-// (undefined), cancelReview (undefined), an Ekspor on the warehouse's inbound list (not in the slice).
+// (undefined), an Ekspor on the warehouse's inbound list (not in the slice). (cancelReview went with #345: no strip now.)
 
 const SUFFIX = Date.now().toString().slice(-6);
 const PASSWORD = "e2e-restock-stat-1";

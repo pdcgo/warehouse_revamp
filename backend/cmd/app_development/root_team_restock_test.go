@@ -111,11 +111,11 @@ func rsFormRPCs(base string) []rpRPC {
 			return rpCall[supplierv1.SupplierChannelByIdsRequest, supplierv1.SupplierChannelByIdsResponse](base, supplierv1connect.SupplierChannelServiceSupplierChannelByIdsProcedure, token,
 				&supplierv1.SupplierChannelByIdsRequest{TeamId: team, Ids: []uint64{8}})
 		}),
-		// *Dibayar dari* — the operational accounts (FinancialAccountSelect), and every account when there is none to
-		// pick (useAccountHelp).
+		// *Dibayar dari* — the team's active accounts (FinancialAccountSelect, no filter since any-active-account-pays),
+		// and every account when there is none to pick (useAccountHelp).
 		scoped(financial_accountv1connect.FinancialAccountServiceFinancialAccountListProcedure, func(token string) error {
 			return rpCall[financial_accountv1.FinancialAccountListRequest, financial_accountv1.FinancialAccountListResponse](base, financial_accountv1connect.FinancialAccountServiceFinancialAccountListProcedure, token,
-				&financial_accountv1.FinancialAccountListRequest{TeamId: team, Filter: &financial_accountv1.FinancialAccountListFilter{OperationalOnly: true}, Page: rpPage()})
+				&financial_accountv1.FinancialAccountListRequest{TeamId: team, Page: rpPage()})
 		}),
 		// The label photo (ReceiptUpload): the upload is asked for the team, then confirmed by its token.
 		scoped(documentv1connect.DocumentServiceRequestUploadProcedure, func(token string) error {

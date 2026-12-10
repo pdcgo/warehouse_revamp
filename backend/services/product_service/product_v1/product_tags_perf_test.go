@@ -138,7 +138,7 @@ func TestPerf_ProductTags(t *testing.T) {
 		}
 	}
 
-	svc := product_v1.NewService(db, nil, nil, nil, nil)
+	svc := product_v1.NewService(db, nil, nil, nil, nil, nil)
 	ctx := ptCtx(ptSeller)
 
 	byName := &productv1.ProductListFilterSort{

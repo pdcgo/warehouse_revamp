@@ -8,6 +8,7 @@ import { LoginPage } from "./pages/login/index";
 import { Layout } from "./layouts/Layout";
 import { TeamProvider, useTeam } from "./features/team/TeamContext";
 import { WriteRoute } from "./features/team/WriteRoute";
+import { ByTeamType } from "./features/team/ByTeamType";
 import { RootTeamScope } from "./features/team/RootTeamScope";
 import { ROOT_PRODUCTS_SCOPE } from "./features/products/rootTeamProducts";
 import { ROOT_MONEY_SCOPE } from "./features/financialAccount/rootTeamMoney";
@@ -262,6 +263,10 @@ const SettingsPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import("./pages/profile").then((m) => ({ default: m.ProfilePage })),
 );
+// Where a push's tap lands (the-notifications-are-pushed-through-fcm): the push's team, the item read, its record.
+const NotificationOpenPage = lazy(() =>
+  import("./pages/notification-open").then((m) => ({ default: m.NotificationOpenPage })),
+);
 // Aplikasi — the apps Root publishes and the teams download (root-publishes-apps-and-the-teams-download-them).
 const AppsPage = lazy(() => import("./pages/apps").then((m) => ({ default: m.AppsPage })));
 // An app's page (apps-get-a-detail-page-an-icon-and-a-markdown-guide) — its guide, newest version and history.
@@ -323,13 +328,16 @@ function AppShell() {
 //
 // Anything that is not a warehouse — selling, and root/admin looking on — gets the buying view: it
 // is the side that ORIGINATES a restock, and root creates them (the e2e does exactly this).
+//
+// Chosen only once the team is settled (ByTeamType, #351): before it the buying view mounted for a beat under a
+// warehouse and asked its warehouse lens's TeamList. Its stories mount the same two pages through ByTeamType
+// (pages/restock-warehouse/stories/TeamKnownLate.stories.tsx).
 function RestockRoute() {
-  const { current } = useTeam();
-
-  return current?.teamType === TeamType.WAREHOUSE ? <RestockWarehousePage /> : <RestockSellingPage />;
+  return <ByTeamType warehouse={<RestockWarehousePage />} other={<RestockSellingPage />} />;
 }
 
-// …and so is /inbound/restock/:requestId, on the same rule and for the same reason.
+// …and so is /inbound/restock/:requestId, on the same rule and for the same reason — the team settled first too: before
+// it both detail pages said "pick a team" for a beat (pages/restock-warehouse-detail/stories/TeamKnownLate.stories.tsx).
 //
 // The list and the detail split together on purpose. Splitting only the list would have left every
 // row opening back into the one page that tries to serve both sides — which is where the awkward
@@ -337,13 +345,7 @@ function RestockRoute() {
 // never resolve, a Cancel button hidden from half its readers. Choosing the page by team type
 // deletes all of it, because each page is only ever read by one side.
 function RestockDetailRoute() {
-  const { current } = useTeam();
-
-  return current?.teamType === TeamType.WAREHOUSE ? (
-    <RestockWarehouseDetailPage />
-  ) : (
-    <RestockSellingDetailPage />
-  );
+  return <ByTeamType warehouse={<RestockWarehouseDetailPage />} other={<RestockSellingDetailPage />} />;
 }
 
 // /inbound/transfer is TWO screens behind ONE path, on restock's rule and for the same reason (RestockRoute above): the
@@ -351,13 +353,12 @@ function RestockDetailRoute() {
 // warehouse its INCOMING ones — *Transfer Masuk*. A warehouse's OUTGOING queue — *Transfer Keluar* — is
 // /outbound/transfer: two different jobs (the-team-opens-the-sender-ships-the-receiver-accepts), two menu lines
 // (a-warehouses-incoming-transfers-are-their-own-line), each under its group's path (a-route-follows-its-menu-group).
+//
+// Chosen only once the team is settled (ByTeamType, #352), as restock's: before it the selling list mounted for a beat
+// under a warehouse and said "pick a team" (pages/warehouse-transfer-warehouse/stories/TeamKnownLate.stories.tsx).
 function InboundTransferRoute() {
-  const { current } = useTeam();
-
-  return current?.teamType === TeamType.WAREHOUSE ? (
-    <WarehouseTransferWarehousePage direction="incoming" />
-  ) : (
-    <WarehouseTransferSellingPage />
+  return (
+    <ByTeamType warehouse={<WarehouseTransferWarehousePage direction="incoming" />} other={<WarehouseTransferSellingPage />} />
   );
 }
 
@@ -443,16 +444,16 @@ function LegacyTransferForward() {
 // /outbound/custom-shipments is TWO screens behind ONE path, as the transfer's (above): the selling team reads and
 // asks for its own parcels (the-selling-team-asks-the-warehouse-ships); a warehouse reads the queue it picks, packs and
 // hands over from. One parcel: the team's detail, or the warehouse's pick page — by team type.
+//
+// Both chosen only once the team is settled (ByTeamType, #352), as restock's: before it the selling side mounted for a
+// beat under a warehouse and said its "created by a selling team" line
+// (pages/custom-shipments/stories/TeamKnownLate.stories.tsx, pages/custom-shipment-pick/stories/TeamKnownLate.stories.tsx).
 function CustomShipmentRoute() {
-  const { current } = useTeam();
-
-  return current?.teamType === TeamType.WAREHOUSE ? <CustomShipmentWarehousePage /> : <CustomShipmentSellingPage />;
+  return <ByTeamType warehouse={<CustomShipmentWarehousePage />} other={<CustomShipmentSellingPage />} />;
 }
 
 function CustomShipmentDetailRoute() {
-  const { current } = useTeam();
-
-  return current?.teamType === TeamType.WAREHOUSE ? <CustomShipmentPickPage /> : <CustomShipmentDetailPage />;
+  return <ByTeamType warehouse={<CustomShipmentPickPage />} other={<CustomShipmentDetailPage />} />;
 }
 
 // A TEAM'S PRODUK, by the group it is a line of (an-order-and-a-warehouses-product-follow-their-group-too): a selling
@@ -778,6 +779,7 @@ export const router = createBrowserRouter([
       { path: "users/:userId", element: <UserDetailPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "profile", element: <ProfilePage /> },
+      { path: "notifications/open", element: <NotificationOpenPage /> },
       { path: "apps", element: <AppsPage /> },
       { path: "apps/:appId", element: <AppPage /> },
     ],

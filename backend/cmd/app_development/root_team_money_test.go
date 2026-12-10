@@ -312,10 +312,6 @@ func rmScreenRPCs(base string, team uint64) []rmRPC {
 			return rmCall[financial_accountv1.FinancialAccountShopSetRequest, financial_accountv1.FinancialAccountShopSetResponse](base, financial_accountv1connect.FinancialAccountServiceFinancialAccountShopSetProcedure, token,
 				&financial_accountv1.FinancialAccountShopSetRequest{TeamId: team, AccountId: account, ShopId: 21})
 		}),
-		scoped(financial_accountv1connect.FinancialAccountServiceFinancialAccountOperationalSetProcedure, func(token string) error {
-			return rmCall[financial_accountv1.FinancialAccountOperationalSetRequest, financial_accountv1.FinancialAccountOperationalSetResponse](base, financial_accountv1connect.FinancialAccountServiceFinancialAccountOperationalSetProcedure, token,
-				&financial_accountv1.FinancialAccountOperationalSetRequest{TeamId: team, AccountId: account, Operational: true})
-		}),
 		// Laporan Akun — its summary, series and rankings (useAccountReportSummary / Series / Groups), and its export.
 		scoped(financial_accountv1connect.FinancialAccountAnalyticServiceMetricDataProcedure, func(token string) error {
 			return rmCall[financial_accountv1.MetricDataRequest, financial_accountv1.MetricDataResponse](base, financial_accountv1connect.FinancialAccountAnalyticServiceMetricDataProcedure, token,
@@ -583,7 +579,7 @@ func rmStamps(t *testing.T, db *gorm.DB, team uint64, accounts []uint64) (int64,
 }
 
 // Root and the Administrator, holding no role in the picked selling team or warehouse, run its money through the real
-// services exactly as the screens do — open two accounts, mark one operational, transfer between them, record a cost
+// services exactly as the screens do — open two accounts, transfer between them, record a cost
 // (a selling team's Iklan, a warehouse's Listrik) paid from it, correct the cost — every write landing in the picked
 // team, every account row and Biaya row stamped as their override, the payment Biaya posts to the account included.
 func TestRootTeamMoney_RootMovesThePickedTeamsMoneyAsThatTeam(t *testing.T) {
@@ -623,9 +619,6 @@ func TestRootTeamMoney_RootMovesThePickedTeamsMoneyAsThatTeam(t *testing.T) {
 				kecil := open("Kas Kecil " + caller.name)
 				today := time.Now().Format("2006-01-02")
 
-				rmAct(t, token, "mark operational", c.FinancialAccountOperationalSet, &financial_accountv1.FinancialAccountOperationalSetRequest{
-					TeamId: team, AccountId: kas, Operational: true,
-				})
 				rmAct(t, token, "transfer", c.FinancialAccountTransfer, &financial_accountv1.FinancialAccountTransferRequest{
 					TeamId: team, FromAccountId: kas, ToAccountId: kecil, Amount: 100_000, OccurredOn: today, Note: "kas kecil",
 				})
@@ -644,7 +637,7 @@ func TestRootTeamMoney_RootMovesThePickedTeamsMoneyAsThatTeam(t *testing.T) {
 					TeamId: team, ExpenseId: cost.GetExpense().GetId(), Amount: -10_000, Note: "salah ketik",
 				})
 
-				// The screens' reads answer for the picked team: its accounts, the operational one's book, its Biaya.
+				// The screens' reads answer for the picked team: its accounts, the paying one's book, its Biaya.
 				listed := rmAct(t, token, "list", c.FinancialAccountList, &financial_accountv1.FinancialAccountListRequest{
 					TeamId: team, Page: rmPage(),
 				})
@@ -657,7 +650,7 @@ func TestRootTeamMoney_RootMovesThePickedTeamsMoneyAsThatTeam(t *testing.T) {
 				})
 				// Opening, the transfer out, the cost, its correction.
 				if got := book.GetPageInfo().GetTotalItems(); got != 4 {
-					t.Fatalf("the operational account's book holds %d rows, want 4", got)
+					t.Fatalf("the paying account's book holds %d rows, want 4", got)
 				}
 
 				costs := rmAct(t, token, "Biaya", money.expenses.ExpenseList, &expensev1.ExpenseListRequest{
@@ -699,9 +692,6 @@ func TestRootTeamMoney_TheTeamsOwnMoneyIsNoOverride(t *testing.T) {
 	})
 	kas := opened.GetAccount().GetId()
 
-	rmAct(t, token, "mark operational", money.accounts.FinancialAccountOperationalSet, &financial_accountv1.FinancialAccountOperationalSetRequest{
-		TeamId: warehouse, AccountId: kas, Operational: true,
-	})
 	rmAct(t, token, "record a cost", money.expenses.ExpenseCreate, &expensev1.ExpenseCreateRequest{
 		TeamId: warehouse, Type: expensev1.ExpenseType_EXPENSE_TYPE_ELECTRICITY, Amount: 20_000, OccurredAt: today, FinanceAccountId: kas,
 	})

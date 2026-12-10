@@ -113,7 +113,7 @@ func TestPerf_ProductListFilters(t *testing.T) {
 	perfListVolume(t, raw)
 
 	db, probe := san_perf.Wrap(raw)
-	svc := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil)
+	svc := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil, nil)
 	ctx := context.Background()
 
 	byName := &productv1.ProductListFilterSort{

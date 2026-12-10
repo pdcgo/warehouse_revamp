@@ -109,6 +109,18 @@ describe("draftPushOf", () => {
       expect(resiOf({ orderSn: "261202SWX0005", lines: [], tracking })).toBeUndefined();
     }
   });
+
+  // The draft carries the label file too (the-panel-uploads-the-label-file, owner A): handed → sent as it is.
+  it("carries the label file the panel hands — an empty one too (it clears); none handed → left OUT", () => {
+    const file = { documentId: "doc-41", filename: "label.pdf", mimeType: "application/pdf" };
+    const withFile = draftPushOf({ orderSn: "261202SWX0006", lines: [] }, target, file);
+    const cleared = draftPushOf({ orderSn: "261202SWX0006", lines: [] }, target, { documentId: "", filename: "", mimeType: "" });
+    const without = draftPushOf({ orderSn: "261202SWX0006", lines: [] }, target);
+
+    expect(withFile.receipt).toEqual(file);
+    expect(cleared.receipt).toEqual({ documentId: "", filename: "", mimeType: "" });
+    expect("receipt" in without).toBe(false);
+  });
 });
 
 describe("the Shopee order page", () => {

@@ -319,7 +319,13 @@ type OrderDraft struct {
 	// its-parts-talk-through-connectrpc-service-worker). "" = none. The order form opened from the draft starts with it in
 	// its Resi field, still editable, and placing sends what the field holds as OrderCreateRequest.receipt_code. No
 	// uniqueness check at the draft.
-	ReceiptCode   string `protobuf:"bytes,26,opt,name=receipt_code,json=receiptCode,proto3" json:"receipt_code,omitempty"`
+	ReceiptCode string `protobuf:"bytes,26,opt,name=receipt_code,json=receiptCode,proto3" json:"receipt_code,omitempty"`
+	// THE LABEL FILE the resi is printed on — a document_service document, as the app's side panel uploaded it or a
+	// person replaced it (`order_drafts.receipt_document_id` + its two labels, selling 00062;
+	// the-panel-uploads-the-label-file, owner A, 2026-12-09). The order's own shape (Order.receipt): always present as a
+	// message, an empty `document_id` = none. The order form opened from the draft starts its File resi with it, and
+	// placing sends it as OrderCreateRequest.receipt. NOT VERIFIED, as OrderCreateRequest.receipt is not.
+	Receipt       *OrderReceipt `protobuf:"bytes,27,opt,name=receipt,proto3" json:"receipt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -513,6 +519,13 @@ func (x *OrderDraft) GetReceiptCode() string {
 		return x.ReceiptCode
 	}
 	return ""
+}
+
+func (x *OrderDraft) GetReceipt() *OrderReceipt {
+	if x != nil {
+		return x.Receipt
+	}
+	return nil
 }
 
 type OrderDraftListRequest struct {
@@ -1185,7 +1198,12 @@ type OrderDraftUpdateRequest struct {
 	// The resi, as a person read it or corrected it — the order's own rule (OrderCreateRequest.receipt_code): up to 64
 	// characters, trimmed by the handler. Set = edited and marked touched, so the app's next push leaves it alone; "" (or
 	// spaces alone) clears it. Unset = the draft keeps its resi.
-	ReceiptCode   *string `protobuf:"bytes,16,opt,name=receipt_code,json=receiptCode,proto3,oneof" json:"receipt_code,omitempty"`
+	ReceiptCode *string `protobuf:"bytes,16,opt,name=receipt_code,json=receiptCode,proto3,oneof" json:"receipt_code,omitempty"`
+	// The label file, as a person attached or replaced it (the-panel-uploads-the-label-file) — already uploaded to
+	// document_service, and not verified here, as OrderCreateRequest.receipt is not. Set = written and marked touched, so
+	// the app's next push leaves it alone; an empty `document_id` removes the file, its two labels with it (Edit Resi's
+	// rule). Unset = the draft keeps its file.
+	Receipt       *OrderReceipt `protobuf:"bytes,17,opt,name=receipt,proto3" json:"receipt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1316,6 +1334,13 @@ func (x *OrderDraftUpdateRequest) GetReceiptCode() string {
 		return *x.ReceiptCode
 	}
 	return ""
+}
+
+func (x *OrderDraftUpdateRequest) GetReceipt() *OrderReceipt {
+	if x != nil {
+		return x.Receipt
+	}
+	return nil
 }
 
 type OrderDraftUpdateResponse struct {
@@ -1530,7 +1555,13 @@ type OrderDraftPushRequest struct {
 	// ⚠ PRESENCE, unlike the fields above: UNSET leaves the draft's resi as it is — a new draft starts with none — so an
 	// app that read no resi this time never wipes one it sent before; SET writes it ("" clears), under the push's
 	// untouched-only rule like every field here — a resi a person edited (OrderDraftUpdate) is left alone.
-	ReceiptCode   *string `protobuf:"bytes,17,opt,name=receipt_code,json=receiptCode,proto3,oneof" json:"receipt_code,omitempty"`
+	ReceiptCode *string `protobuf:"bytes,17,opt,name=receipt_code,json=receiptCode,proto3,oneof" json:"receipt_code,omitempty"`
+	// THE LABEL FILE the side panel uploaded (the-panel-uploads-the-label-file, owner A, 2026-12-09) — already in
+	// document_service, and not verified here, as OrderCreateRequest.receipt is not. The resi's rules: UNSET leaves the
+	// draft's file as it is (a new draft starts with none), so a push that sends no file never wipes one; SET writes it,
+	// an empty `document_id` removing the file and its two labels — unless a person attached or removed one through
+	// OrderDraftUpdate, which the push leaves alone.
+	Receipt       *OrderReceipt `protobuf:"bytes,18,opt,name=receipt,proto3" json:"receipt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1668,6 +1699,13 @@ func (x *OrderDraftPushRequest) GetReceiptCode() string {
 		return *x.ReceiptCode
 	}
 	return ""
+}
+
+func (x *OrderDraftPushRequest) GetReceipt() *OrderReceipt {
+	if x != nil {
+		return x.Receipt
+	}
+	return nil
 }
 
 type OrderDraftPushResponse struct {
@@ -1852,7 +1890,10 @@ type OrderDraftRefItem struct {
 	CreatedAtUnix int64  `protobuf:"varint,4,opt,name=created_at_unix,json=createdAtUnix,proto3" json:"created_at_unix,omitempty"`
 	// The draft's resi (OrderDraft.receipt_code); "" = none — so a caller holding a fresher tracking number can tell the
 	// draft is behind without reading each draft whole.
-	ReceiptCode   string `protobuf:"bytes,5,opt,name=receipt_code,json=receiptCode,proto3" json:"receipt_code,omitempty"`
+	ReceiptCode string `protobuf:"bytes,5,opt,name=receipt_code,json=receiptCode,proto3" json:"receipt_code,omitempty"`
+	// The draft's label file (OrderDraft.receipt) — always present, an empty `document_id` = none — so the side panel's
+	// mark read knows whether the draft already holds one, and which (the-panel-uploads-the-label-file).
+	Receipt       *OrderReceipt `protobuf:"bytes,6,opt,name=receipt,proto3" json:"receipt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1920,6 +1961,13 @@ func (x *OrderDraftRefItem) GetReceiptCode() string {
 		return x.ReceiptCode
 	}
 	return ""
+}
+
+func (x *OrderDraftRefItem) GetReceipt() *OrderReceipt {
+	if x != nil {
+		return x.Receipt
+	}
+	return nil
 }
 
 type OrderDraftRefMapItem struct {
@@ -2136,7 +2184,7 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\bquantity\x18\x05 \x01(\rR\bquantity\x12\x1d\n" +
 	"\n" +
 	"unit_price\x18\x06 \x01(\x01R\tunitPriceJ\x04\b\x04\x10\x05R\n" +
-	"product_id\"\xfa\a\n" +
+	"product_id\"\xb8\b\n" +
 	"\n" +
 	"OrderDraft\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
@@ -2165,7 +2213,8 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\fregion_match\x18\x18 \x01(\v2\".warehouse.selling.v1.OrderAddressR\vregionMatch\x12\x1f\n" +
 	"\vis_override\x18\x19 \x01(\bR\n" +
 	"isOverride\x12!\n" +
-	"\freceipt_code\x18\x1a \x01(\tR\vreceiptCodeJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eJ\x04\b\x12\x10\x13R\rshipping_codeR\rshipping_costR\x13unmapped_item_count\"\xe6\x02\n" +
+	"\freceipt_code\x18\x1a \x01(\tR\vreceiptCode\x12<\n" +
+	"\areceipt\x18\x1b \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceiptJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eJ\x04\b\x12\x10\x13R\rshipping_codeR\rshipping_costR\x13unmapped_item_count\"\xe6\x02\n" +
 	"\x15OrderDraftListRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12B\n" +
 	"\x06filter\x18\x02 \x01(\v2*.warehouse.selling.v1.OrderDraftListFilterR\x06filter\x12B\n" +
@@ -2210,7 +2259,7 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"unit_price\x18\x04 \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\tunitPriceJ\x04\b\x02\x10\x03R\n" +
 	"product_id\"Q\n" +
 	"\x0fOrderDraftLines\x12>\n" +
-	"\x05lines\x18\x01 \x03(\v2(.warehouse.selling.v1.OrderDraftLineEditR\x05lines\"\x8b\b\n" +
+	"\x05lines\x18\x01 \x03(\v2(.warehouse.selling.v1.OrderDraftLineEditR\x05lines\"\xc9\b\n" +
 	"\x17OrderDraftUpdateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\"\n" +
 	"\bdraft_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\adraftId\x12\x1c\n" +
@@ -2226,7 +2275,8 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\x0ebuyer_username\x18\r \x01(\tB\a\xbaH\x04r\x02\x18dH\x06R\rbuyerUsername\x88\x01\x01\x12<\n" +
 	"\x0eplatform_total\x18\x0e \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00H\aR\rplatformTotal\x88\x01\x01\x123\n" +
 	"\x13shipment_channel_id\x18\x0f \x01(\x04H\bR\x11shipmentChannelId\x88\x01\x01\x12/\n" +
-	"\freceipt_code\x18\x10 \x01(\tB\a\xbaH\x04r\x02\x18@H\tR\vreceiptCode\x88\x01\x01:\v\x92\xb5\x18\a\n" +
+	"\freceipt_code\x18\x10 \x01(\tB\a\xbaH\x04r\x02\x18@H\tR\vreceiptCode\x88\x01\x01\x12<\n" +
+	"\areceipt\x18\x11 \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05B\n" +
 	"\n" +
 	"\b_shop_idB\x0f\n" +
@@ -2248,7 +2298,7 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\xbaH\a\x92\x01\x04\b\x01\x10dR\bdraftIds:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05\"4\n" +
 	"\x18OrderDraftDeleteResponse\x12\x18\n" +
-	"\adeleted\x18\x01 \x01(\rR\adeleted\"\xc6\x06\n" +
+	"\adeleted\x18\x01 \x01(\rR\adeleted\"\x84\a\n" +
 	"\x15OrderDraftPushRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12!\n" +
 	"\x06source\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x06source\x12+\n" +
@@ -2266,7 +2316,8 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\x0ebuyer_username\x18\x0e \x01(\tB\a\xbaH\x04r\x02\x18dR\rbuyerUsername\x127\n" +
 	"\x0eplatform_total\x18\x0f \x01(\x01B\x10\xbaH\r\x12\v@\x01)\x00\x00\x00\x00\x00\x00\x00\x00R\rplatformTotal\x12.\n" +
 	"\x13shipment_channel_id\x18\x10 \x01(\x04R\x11shipmentChannelId\x12/\n" +
-	"\freceipt_code\x18\x11 \x01(\tB\a\xbaH\x04r\x02\x18@H\x00R\vreceiptCode\x88\x01\x01:\v\x92\xb5\x18\a\n" +
+	"\freceipt_code\x18\x11 \x01(\tB\a\xbaH\x04r\x02\x18@H\x00R\vreceiptCode\x88\x01\x01\x12<\n" +
+	"\areceipt\x18\x12 \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05B\x0f\n" +
 	"\r_receipt_codeJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
@@ -2281,13 +2332,14 @@ const file_warehouse_selling_v1_order_draft_proto_rawDesc = "" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12T\n" +
 	"\x06filter\x18\x02 \x01(\v24.warehouse.selling.v1.OrderDraftByExternalRefsFilterB\x06\xbaH\x03\xc8\x01\x01R\x06filter\x12Y\n" +
 	"\fdata_request\x18\x03 \x03(\x0e26.warehouse.selling.v1.OrderDraftByExternalRefsDataTypeR\vdataRequest:\v\x92\xb5\x18\a\n" +
-	"\x05\x01\x02\x03\x04\x05\"\xb8\x01\n" +
+	"\x05\x01\x02\x03\x04\x05\"\xf6\x01\n" +
 	"\x11OrderDraftRefItem\x12\x19\n" +
 	"\bdraft_id\x18\x01 \x01(\x04R\adraftId\x12\x17\n" +
 	"\ashop_id\x18\x02 \x01(\x04R\x06shopId\x12$\n" +
 	"\x0eauthor_user_id\x18\x03 \x01(\x04R\fauthorUserId\x12&\n" +
 	"\x0fcreated_at_unix\x18\x04 \x01(\x03R\rcreatedAtUnix\x12!\n" +
-	"\freceipt_code\x18\x05 \x01(\tR\vreceiptCode\"\xcf\x01\n" +
+	"\freceipt_code\x18\x05 \x01(\tR\vreceiptCode\x12<\n" +
+	"\areceipt\x18\x06 \x01(\v2\".warehouse.selling.v1.OrderReceiptR\areceipt\"\xcf\x01\n" +
 	"\x14OrderDraftRefMapItem\x12R\n" +
 	"\bmap_data\x18\x01 \x03(\v27.warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntryR\amapData\x1ac\n" +
 	"\fMapDataEntry\x12\x10\n" +
@@ -2369,62 +2421,67 @@ var file_warehouse_selling_v1_order_draft_proto_goTypes = []any{
 	nil,                                          // 29: warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntry
 	nil,                                          // 30: warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry
 	(*OrderAddress)(nil),                         // 31: warehouse.selling.v1.OrderAddress
-	(*v1.CommonPagination)(nil),                  // 32: warehouse.common.v1.CommonPagination
-	(v1.CommonSortType)(0),                       // 33: warehouse.common.v1.CommonSortType
-	(v1.GeneralSort)(0),                          // 34: warehouse.common.v1.GeneralSort
-	(*v1.GeneralMapItem)(nil),                    // 35: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),                          // 36: warehouse.common.v1.PageInfo
+	(*OrderReceipt)(nil),                         // 32: warehouse.selling.v1.OrderReceipt
+	(*v1.CommonPagination)(nil),                  // 33: warehouse.common.v1.CommonPagination
+	(v1.CommonSortType)(0),                       // 34: warehouse.common.v1.CommonSortType
+	(v1.GeneralSort)(0),                          // 35: warehouse.common.v1.GeneralSort
+	(*v1.GeneralMapItem)(nil),                    // 36: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),                          // 37: warehouse.common.v1.PageInfo
 }
 var file_warehouse_selling_v1_order_draft_proto_depIdxs = []int32{
 	31, // 0: warehouse.selling.v1.OrderDraft.address:type_name -> warehouse.selling.v1.OrderAddress
 	3,  // 1: warehouse.selling.v1.OrderDraft.items:type_name -> warehouse.selling.v1.OrderDraftItem
 	31, // 2: warehouse.selling.v1.OrderDraft.region_match:type_name -> warehouse.selling.v1.OrderAddress
-	6,  // 3: warehouse.selling.v1.OrderDraftListRequest.filter:type_name -> warehouse.selling.v1.OrderDraftListFilter
-	7,  // 4: warehouse.selling.v1.OrderDraftListRequest.sort:type_name -> warehouse.selling.v1.OrderDraftListFilterSort
-	0,  // 5: warehouse.selling.v1.OrderDraftListRequest.data_request:type_name -> warehouse.selling.v1.OrderDraftListDataType
-	32, // 6: warehouse.selling.v1.OrderDraftListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	33, // 7: warehouse.selling.v1.OrderDraftListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	34, // 8: warehouse.selling.v1.OrderDraftListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
-	1,  // 9: warehouse.selling.v1.OrderDraftListFilterSort.order_draft:type_name -> warehouse.selling.v1.OrderDraftRowSort
-	28, // 10: warehouse.selling.v1.OrderDraftRowMapItem.map_data:type_name -> warehouse.selling.v1.OrderDraftRowMapItem.MapDataEntry
-	35, // 11: warehouse.selling.v1.OrderDraftListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	8,  // 12: warehouse.selling.v1.OrderDraftListResponseItem.order_draft:type_name -> warehouse.selling.v1.OrderDraftRowMapItem
-	9,  // 13: warehouse.selling.v1.OrderDraftListResponse.items:type_name -> warehouse.selling.v1.OrderDraftListResponseItem
-	36, // 14: warehouse.selling.v1.OrderDraftListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	4,  // 15: warehouse.selling.v1.OrderDraftDetailResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
-	13, // 16: warehouse.selling.v1.OrderDraftLines.lines:type_name -> warehouse.selling.v1.OrderDraftLineEdit
-	31, // 17: warehouse.selling.v1.OrderDraftUpdateRequest.address:type_name -> warehouse.selling.v1.OrderAddress
-	14, // 18: warehouse.selling.v1.OrderDraftUpdateRequest.items:type_name -> warehouse.selling.v1.OrderDraftLines
-	4,  // 19: warehouse.selling.v1.OrderDraftUpdateResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
-	31, // 20: warehouse.selling.v1.OrderDraftPushRequest.address:type_name -> warehouse.selling.v1.OrderAddress
-	3,  // 21: warehouse.selling.v1.OrderDraftPushRequest.items:type_name -> warehouse.selling.v1.OrderDraftItem
-	4,  // 22: warehouse.selling.v1.OrderDraftPushResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
-	21, // 23: warehouse.selling.v1.OrderDraftByExternalRefsRequest.filter:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsFilter
-	2,  // 24: warehouse.selling.v1.OrderDraftByExternalRefsRequest.data_request:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsDataType
-	29, // 25: warehouse.selling.v1.OrderDraftRefMapItem.map_data:type_name -> warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntry
-	24, // 26: warehouse.selling.v1.OrderDraftByExternalRefsResponseItem.draft_ref:type_name -> warehouse.selling.v1.OrderDraftRefMapItem
-	25, // 27: warehouse.selling.v1.OrderDraftByExternalRefsResponseList.items:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponseItem
-	30, // 28: warehouse.selling.v1.OrderDraftByExternalRefsResponse.items:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry
-	4,  // 29: warehouse.selling.v1.OrderDraftRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderDraft
-	23, // 30: warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderDraftRefItem
-	26, // 31: warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponseList
-	19, // 32: warehouse.selling.v1.OrderDraftService.OrderDraftPush:input_type -> warehouse.selling.v1.OrderDraftPushRequest
-	5,  // 33: warehouse.selling.v1.OrderDraftService.OrderDraftList:input_type -> warehouse.selling.v1.OrderDraftListRequest
-	11, // 34: warehouse.selling.v1.OrderDraftService.OrderDraftDetail:input_type -> warehouse.selling.v1.OrderDraftDetailRequest
-	15, // 35: warehouse.selling.v1.OrderDraftService.OrderDraftUpdate:input_type -> warehouse.selling.v1.OrderDraftUpdateRequest
-	17, // 36: warehouse.selling.v1.OrderDraftService.OrderDraftDelete:input_type -> warehouse.selling.v1.OrderDraftDeleteRequest
-	22, // 37: warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs:input_type -> warehouse.selling.v1.OrderDraftByExternalRefsRequest
-	20, // 38: warehouse.selling.v1.OrderDraftService.OrderDraftPush:output_type -> warehouse.selling.v1.OrderDraftPushResponse
-	10, // 39: warehouse.selling.v1.OrderDraftService.OrderDraftList:output_type -> warehouse.selling.v1.OrderDraftListResponse
-	12, // 40: warehouse.selling.v1.OrderDraftService.OrderDraftDetail:output_type -> warehouse.selling.v1.OrderDraftDetailResponse
-	16, // 41: warehouse.selling.v1.OrderDraftService.OrderDraftUpdate:output_type -> warehouse.selling.v1.OrderDraftUpdateResponse
-	18, // 42: warehouse.selling.v1.OrderDraftService.OrderDraftDelete:output_type -> warehouse.selling.v1.OrderDraftDeleteResponse
-	27, // 43: warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs:output_type -> warehouse.selling.v1.OrderDraftByExternalRefsResponse
-	38, // [38:44] is the sub-list for method output_type
-	32, // [32:38] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	32, // 3: warehouse.selling.v1.OrderDraft.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	6,  // 4: warehouse.selling.v1.OrderDraftListRequest.filter:type_name -> warehouse.selling.v1.OrderDraftListFilter
+	7,  // 5: warehouse.selling.v1.OrderDraftListRequest.sort:type_name -> warehouse.selling.v1.OrderDraftListFilterSort
+	0,  // 6: warehouse.selling.v1.OrderDraftListRequest.data_request:type_name -> warehouse.selling.v1.OrderDraftListDataType
+	33, // 7: warehouse.selling.v1.OrderDraftListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	34, // 8: warehouse.selling.v1.OrderDraftListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	35, // 9: warehouse.selling.v1.OrderDraftListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	1,  // 10: warehouse.selling.v1.OrderDraftListFilterSort.order_draft:type_name -> warehouse.selling.v1.OrderDraftRowSort
+	28, // 11: warehouse.selling.v1.OrderDraftRowMapItem.map_data:type_name -> warehouse.selling.v1.OrderDraftRowMapItem.MapDataEntry
+	36, // 12: warehouse.selling.v1.OrderDraftListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	8,  // 13: warehouse.selling.v1.OrderDraftListResponseItem.order_draft:type_name -> warehouse.selling.v1.OrderDraftRowMapItem
+	9,  // 14: warehouse.selling.v1.OrderDraftListResponse.items:type_name -> warehouse.selling.v1.OrderDraftListResponseItem
+	37, // 15: warehouse.selling.v1.OrderDraftListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	4,  // 16: warehouse.selling.v1.OrderDraftDetailResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
+	13, // 17: warehouse.selling.v1.OrderDraftLines.lines:type_name -> warehouse.selling.v1.OrderDraftLineEdit
+	31, // 18: warehouse.selling.v1.OrderDraftUpdateRequest.address:type_name -> warehouse.selling.v1.OrderAddress
+	14, // 19: warehouse.selling.v1.OrderDraftUpdateRequest.items:type_name -> warehouse.selling.v1.OrderDraftLines
+	32, // 20: warehouse.selling.v1.OrderDraftUpdateRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	4,  // 21: warehouse.selling.v1.OrderDraftUpdateResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
+	31, // 22: warehouse.selling.v1.OrderDraftPushRequest.address:type_name -> warehouse.selling.v1.OrderAddress
+	3,  // 23: warehouse.selling.v1.OrderDraftPushRequest.items:type_name -> warehouse.selling.v1.OrderDraftItem
+	32, // 24: warehouse.selling.v1.OrderDraftPushRequest.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	4,  // 25: warehouse.selling.v1.OrderDraftPushResponse.draft:type_name -> warehouse.selling.v1.OrderDraft
+	21, // 26: warehouse.selling.v1.OrderDraftByExternalRefsRequest.filter:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsFilter
+	2,  // 27: warehouse.selling.v1.OrderDraftByExternalRefsRequest.data_request:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsDataType
+	32, // 28: warehouse.selling.v1.OrderDraftRefItem.receipt:type_name -> warehouse.selling.v1.OrderReceipt
+	29, // 29: warehouse.selling.v1.OrderDraftRefMapItem.map_data:type_name -> warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntry
+	24, // 30: warehouse.selling.v1.OrderDraftByExternalRefsResponseItem.draft_ref:type_name -> warehouse.selling.v1.OrderDraftRefMapItem
+	25, // 31: warehouse.selling.v1.OrderDraftByExternalRefsResponseList.items:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponseItem
+	30, // 32: warehouse.selling.v1.OrderDraftByExternalRefsResponse.items:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry
+	4,  // 33: warehouse.selling.v1.OrderDraftRowMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderDraft
+	23, // 34: warehouse.selling.v1.OrderDraftRefMapItem.MapDataEntry.value:type_name -> warehouse.selling.v1.OrderDraftRefItem
+	26, // 35: warehouse.selling.v1.OrderDraftByExternalRefsResponse.ItemsEntry.value:type_name -> warehouse.selling.v1.OrderDraftByExternalRefsResponseList
+	19, // 36: warehouse.selling.v1.OrderDraftService.OrderDraftPush:input_type -> warehouse.selling.v1.OrderDraftPushRequest
+	5,  // 37: warehouse.selling.v1.OrderDraftService.OrderDraftList:input_type -> warehouse.selling.v1.OrderDraftListRequest
+	11, // 38: warehouse.selling.v1.OrderDraftService.OrderDraftDetail:input_type -> warehouse.selling.v1.OrderDraftDetailRequest
+	15, // 39: warehouse.selling.v1.OrderDraftService.OrderDraftUpdate:input_type -> warehouse.selling.v1.OrderDraftUpdateRequest
+	17, // 40: warehouse.selling.v1.OrderDraftService.OrderDraftDelete:input_type -> warehouse.selling.v1.OrderDraftDeleteRequest
+	22, // 41: warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs:input_type -> warehouse.selling.v1.OrderDraftByExternalRefsRequest
+	20, // 42: warehouse.selling.v1.OrderDraftService.OrderDraftPush:output_type -> warehouse.selling.v1.OrderDraftPushResponse
+	10, // 43: warehouse.selling.v1.OrderDraftService.OrderDraftList:output_type -> warehouse.selling.v1.OrderDraftListResponse
+	12, // 44: warehouse.selling.v1.OrderDraftService.OrderDraftDetail:output_type -> warehouse.selling.v1.OrderDraftDetailResponse
+	16, // 45: warehouse.selling.v1.OrderDraftService.OrderDraftUpdate:output_type -> warehouse.selling.v1.OrderDraftUpdateResponse
+	18, // 46: warehouse.selling.v1.OrderDraftService.OrderDraftDelete:output_type -> warehouse.selling.v1.OrderDraftDeleteResponse
+	27, // 47: warehouse.selling.v1.OrderDraftService.OrderDraftByExternalRefs:output_type -> warehouse.selling.v1.OrderDraftByExternalRefsResponse
+	42, // [42:48] is the sub-list for method output_type
+	36, // [36:42] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_selling_v1_order_draft_proto_init() }

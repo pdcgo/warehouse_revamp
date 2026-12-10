@@ -79,11 +79,6 @@ func doorAccount(t *testing.T, db *gorm.DB, team uint64, name string) uint64 {
 		t.Fatalf("account %s: %v", name, err)
 	}
 
-	err = db.Create(&fam.OperationalAccount{TeamID: team, AccountID: row.ID}).Error
-	if err != nil {
-		t.Fatalf("mark %s operational: %v", name, err)
-	}
-
 	return row.ID
 }
 

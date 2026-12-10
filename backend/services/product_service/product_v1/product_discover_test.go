@@ -269,7 +269,7 @@ func TestProductDiscover_TeamIdListsIntersect(t *testing.T) {
 // (discover-filters-by-lock). Refused rather than ignored, so nobody reads an unnarrowed page as narrowed.
 func TestProductDiscover_RefusesTheListOnlyFilters(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil, nil)
 
 	for _, filter := range []*productv1.ProductListFilter{
 		{Lock: productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_MODE_OPEN},
@@ -329,7 +329,7 @@ func TestProductDiscover_KunciSplitsClosedFromOrderable(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedLocks(t, db)
 	stock := &fakeStock{closed: []uint64{f.minA, f.theirs, f.open}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	ids, total := discoverIDs(t, svc, kunciClosed, "", true)
 	if !reflect.DeepEqual(ids, sorted(f.always, f.minA, f.theirs)) || total != 3 {
@@ -374,7 +374,7 @@ func TestProductDiscover_KunciSplitsClosedFromOrderable(t *testing.T) {
 func TestProductDiscover_KunciKeepsThePickersLockOut(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedLocks(t, db)
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{closed: []uint64{f.minA}}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{closed: []uint64{f.minA}}, nil, nil)
 
 	ids, _ := discoverIDs(t, svc, kunciClosed, "", false)
 	if !reflect.DeepEqual(ids, []uint64{f.minA}) {
@@ -391,7 +391,7 @@ func TestProductDiscover_KunciKeepsThePickersLockOut(t *testing.T) {
 func TestProductDiscover_KunciWithNothingInForce(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedLocks(t, db)
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil, nil)
 
 	ids, total := discoverIDs(t, svc, kunciClosed, "", true)
 	if !reflect.DeepEqual(ids, []uint64{f.always}) || total != 1 {
@@ -408,7 +408,7 @@ func TestProductDiscover_KunciWithNothingInForce(t *testing.T) {
 func TestProductDiscover_KunciPagesAndCounts(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedLocks(t, db)
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{closed: []uint64{f.minA, f.theirs}}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{closed: []uint64{f.minA, f.theirs}}, nil, nil)
 
 	page := func(n uint32) ([]uint64, *commonv1.PageInfo) {
 		resp, err := svc.ProductDiscover(context.Background(), connect.NewRequest(&productv1.ProductDiscoverRequest{
@@ -447,7 +447,7 @@ func TestProductDiscover_KunciNeedsTheReader(t *testing.T) {
 	db := san_testdb.DB(t)
 	seedLocks(t, db)
 
-	_, err := product_v1.NewService(db, history, teamCodes, nil, nil).
+	_, err := product_v1.NewService(db, history, teamCodes, nil, nil, nil).
 		ProductDiscover(context.Background(), connect.NewRequest(&productv1.ProductDiscoverRequest{
 			TeamId: 2, Filter: &productv1.ProductListFilter{Lock: kunciClosed}, Page: &commonv1.CommonPagination{Page: 1, Limit: 10},
 		}))
@@ -455,7 +455,7 @@ func TestProductDiscover_KunciNeedsTheReader(t *testing.T) {
 		t.Fatalf("Kunci without a reader: %v, want Unavailable", err)
 	}
 
-	_, err = product_v1.NewService(db, history, teamCodes, &fakeStock{err: errors.New("down")}, nil).
+	_, err = product_v1.NewService(db, history, teamCodes, &fakeStock{err: errors.New("down")}, nil, nil).
 		ProductDiscover(context.Background(), connect.NewRequest(&productv1.ProductDiscoverRequest{
 			TeamId: 2, Filter: &productv1.ProductListFilter{Lock: kunciOrderable}, Page: &commonv1.CommonPagination{Page: 1, Limit: 10},
 		}))
@@ -563,7 +563,7 @@ func TestProductDiscover_GudangKeepsWhatTheShelvesHold(t *testing.T) {
 		{TeamID: 3, ProductID: f.sinars},
 		{TeamID: 3, ProductID: f.celana}, // celana is team 2's — this pair is not its stock
 	}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	ids, total := shelfDiscover(t, svc, func(r *productv1.ProductDiscoverRequest) { r.WarehouseId = 77 })
 	if !reflect.DeepEqual(ids, sorted(f.kaos, f.topi, f.sinars)) || total != 3 {
@@ -588,7 +588,7 @@ func TestProductDiscover_StokSiapAsksItsRange(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedShelf(t, db)
 	stock := &fakeStock{shelved: []product_v1.ShelvedProduct{{TeamID: 2, ProductID: f.kaos}}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	ids, _ := shelfDiscover(t, svc, func(r *productv1.ProductDiscoverRequest) {
 		r.Ready = &productv1.DiscoverReadyRange{Min: 11, Max: i64p(50)}
@@ -627,7 +627,7 @@ func TestProductDiscover_StokSiapFromZeroKeepsTheNeverStocked(t *testing.T) {
 		{TeamID: 3, ProductID: f.sinars},
 		{TeamID: 3, ProductID: f.topi}, // another owner's units under topi's id: topi itself is not above
 	}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	ids, total := shelfDiscover(t, svc, func(r *productv1.ProductDiscoverRequest) {
 		r.Ready = &productv1.DiscoverReadyRange{Min: 0, Max: i64p(10)}
@@ -646,7 +646,7 @@ func TestProductDiscover_StokSiapFromZeroKeepsTheNeverStocked(t *testing.T) {
 	}
 
 	// From 0, open: every product, nothing asked — and no reader needed.
-	ids, total = shelfDiscover(t, product_v1.NewService(db, history, teamCodes, nil, nil), func(r *productv1.ProductDiscoverRequest) {
+	ids, total = shelfDiscover(t, product_v1.NewService(db, history, teamCodes, nil, nil, nil), func(r *productv1.ProductDiscoverRequest) {
 		r.Ready = &productv1.DiscoverReadyRange{Min: 0}
 	})
 	if len(ids) != 6 || total != 6 {
@@ -661,7 +661,7 @@ func TestProductDiscover_HargaCrossTestsTheMarkupHere(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedShelf(t, db)
 	stock := &fakeStock{shelved: f.shelved()}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	band := func(lo float64, hi *float64) []uint64 {
 		ids, _ := shelfDiscover(t, svc, func(r *productv1.ProductDiscoverRequest) {
@@ -720,7 +720,7 @@ func TestProductDiscover_GudangStockAndCrossInOneAsk(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedShelf(t, db)
 	stock := &fakeStock{shelved: f.shelved()}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	ids, total := shelfDiscover(t, svc, func(r *productv1.ProductDiscoverRequest) {
 		r.WarehouseId = 77
@@ -747,7 +747,7 @@ func TestProductDiscover_KategoriKeepsTheSubtree(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedShelf(t, db)
 	tree := &fakeCategories{tree: map[uint64][]uint64{10: {10, 11, 12}, 12: {12}, 13: {13}}}
-	svc := product_v1.NewService(db, history, teamCodes, nil, tree)
+	svc := product_v1.NewService(db, history, teamCodes, nil, tree, nil)
 
 	cases := []struct {
 		name     string
@@ -780,7 +780,7 @@ func TestProductDiscover_KategoriNarrowsKunciCandidates(t *testing.T) {
 	setProduct(t, db, f.sinars, "reserved_stock", 5)
 
 	stock := &fakeStock{closed: []uint64{f.kaos}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, &fakeCategories{tree: map[uint64][]uint64{10: {10, 11, 12}}})
+	svc := product_v1.NewService(db, history, teamCodes, stock, &fakeCategories{tree: map[uint64][]uint64{10: {10, 11, 12}}}, nil)
 
 	ids, _ := shelfDiscover(t, svc, func(r *productv1.ProductDiscoverRequest) {
 		r.CategoryId = 10
@@ -810,9 +810,9 @@ func TestProductDiscover_ShelfAndCategoryNeedTheirReaders(t *testing.T) {
 		return err
 	}
 
-	bare := product_v1.NewService(db, history, teamCodes, nil, nil)
+	bare := product_v1.NewService(db, history, teamCodes, nil, nil, nil)
 	down := product_v1.NewService(db, history, teamCodes, &fakeStock{err: errors.New("down")},
-		&fakeCategories{err: errors.New("down")})
+		&fakeCategories{err: errors.New("down")}, nil)
 
 	for _, c := range []struct {
 		name string
@@ -842,7 +842,7 @@ func TestProductDiscover_ShelfAndCategoryNeedTheirReaders(t *testing.T) {
 func TestProductDiscover_ShelfPagesAndCounts(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedShelf(t, db)
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{shelved: f.shelved()}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{shelved: f.shelved()}, nil, nil)
 
 	page := func(n uint32) ([]uint64, uint64) {
 		resp, err := svc.ProductDiscover(context.Background(), connect.NewRequest(&productv1.ProductDiscoverRequest{

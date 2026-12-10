@@ -194,16 +194,7 @@ func raiSeed(t *testing.T, team uint64, role role_basev1.Role, openings map[stri
 			t.Fatalf("seed %s: %v", name, err)
 		}
 
-		id := created.Msg.GetAccount().GetId()
-
-		_, err = w.accounts.FinancialAccountOperationalSet(owner, connect.NewRequest(&financial_accountv1.FinancialAccountOperationalSetRequest{
-			TeamId: raiSelling1, AccountId: id, Operational: true,
-		}))
-		if err != nil {
-			t.Fatalf("mark %s operational: %v", name, err)
-		}
-
-		w.account[name] = id
+		w.account[name] = created.Msg.GetAccount().GetId()
 	}
 
 	return w

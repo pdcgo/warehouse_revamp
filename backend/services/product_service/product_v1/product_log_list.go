@@ -136,6 +136,8 @@ func productLogFieldToProto(field string) productv1.ProductLogField {
 		return productv1.ProductLogField_PRODUCT_LOG_FIELD_CROSS_LOCKED
 	case product_service_models.ProductLogFieldReservedStock:
 		return productv1.ProductLogField_PRODUCT_LOG_FIELD_RESERVED_STOCK
+	case product_service_models.ProductLogFieldResearch:
+		return productv1.ProductLogField_PRODUCT_LOG_FIELD_RESEARCH
 	default:
 		return productv1.ProductLogField_PRODUCT_LOG_FIELD_UNSPECIFIED
 	}

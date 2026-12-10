@@ -40,3 +40,5 @@ account (one indexed read, <0.1 ms). Shared with expense's Paid from; not worth 
 | Date | Queries | Change |
 | --- | --- | --- |
 | 2026-11-15 | +1 only on a re-link (inside the transaction, after the upsert) | `warehouse_products.owner_team_id` ([the-warehouse-link-names-its-owner-team](../../../../docs/business/inventory/context_decision.md#the-warehouse-link-names-its-owner-team)): the link upsert carries the owner; when it met links already stored, ONE read of them on `warehouse_products_unique` — 0.13–0.35 ms wall, 0.064 ms execution for 20 products over 100 000 links (scratch probe). A new link adds nothing. Not re-probed |
+
+🔄 *(2026-12-10, backlog #248 — not re-measured)* the `operational_accounts` read above is gone: since #247 the paying account's check asks only whether it is ACTIVE and not `unknown` ([any-active-account-pays](../../../../docs/business/financial_account/context_decision.md#any-active-account-pays)), and #248 dropped the table.

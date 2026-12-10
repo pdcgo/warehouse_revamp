@@ -72,7 +72,6 @@ function withHeadOfficeMonth() {
     name: "BCA Kantor Pusat",
     holderName: "PT Kantor Pusat",
     description: "",
-    operational: true,
     shopIds: [],
   });
   addExpensesForStory([

@@ -48,6 +48,12 @@ func (s *Service) TeamList(
 		query = query.Where("priority_product = ?", true)
 	}
 
+	// WHICH TEAMS ARE RESEARCH TEAMS — Discover's Riset reads them through the composition root, as the priority ids
+	// above (a-research-team-marks-its-research-products). Set with priority_product_only, a team must be both.
+	if req.Msg.GetFilter().GetResearchOnly() {
+		query = query.Where("research = ?", true)
+	}
+
 	var total int64
 
 	err := query.Count(&total).Error

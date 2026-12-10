@@ -31,6 +31,10 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test("Return: the warehouse accepts a returned parcel and the courier's charge lands on the balance", async ({ page }) => {
+  // The whole walk — the order placed, three warehouse moves, the claim, the accept page, the charge polled on the
+  // balance — took 47–54 s in every full run of 12-08/12-09 against the 60 s default, and ran out of it under load
+  // (full run 20261209-154944, w3 b4, inside the balance poll): its own allowance, as the ground's beforeAll has.
+  test.setTimeout(120_000);
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
   const orderId = await placeOrderViaForm(page, g, `${g.customer} return`);

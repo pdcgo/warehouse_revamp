@@ -150,6 +150,7 @@ import { productReprintList, productReprintRecord } from "./productReprintStub";
 import { productTagService } from "./productTagStub";
 import { productCodeService } from "./productCodeStub";
 import { teamCodeService } from "./teamCodeStub";
+import { teamMarkService } from "./teamMarkStub";
 import { FoundRequestService } from "../src/gen/warehouse/inventory/v1/found_request_pb";
 import { rackService } from "./rackStub";
 import { returnConfigurationService } from "./returnConfigurationStub";
@@ -196,6 +197,8 @@ import { warehouseInfoService } from "./warehouseInfoStub";
 import { AppService } from "../src/gen/warehouse/app/v1/app_pb";
 import { appService, recordAppFile, recordAppIcon } from "./appStub";
 import { agentService } from "./agentStub";
+import { NotificationService } from "../src/gen/warehouse/notification/v1/notification_pb";
+import { notificationService } from "./notificationStub";
 import { supplierGoods } from "./supplierGoodsStub";
 import { AgentService } from "../src/gen/warehouse/user/v1/agent_pb";
 import { WarehouseFeeService } from "../src/gen/warehouse/warehouse/v1/warehouse_fee_pb";
@@ -1249,6 +1252,9 @@ export const transport = createRouterTransport(({ service }) => {
             // then narrows a ProductDiscover by the ids — so a stub that ignored the filter would
             // hand back every team and make the Priority tab indistinguishable from Other.
             (!req.filter?.priorityProductOnly || t.priorityProduct) &&
+            // THE RESEARCH TEAMS, as team_service narrows them (`research = true` when set) — how Discover's Riset chip
+            // learns which teams are research teams (a-research-team-marks-its-research-products).
+            (!req.filter?.researchOnly || t.research) &&
             // THE TYPE FILTER, as team_service applies it (`type = ?` when set). A stub that ignored it
             // handed the order form's WAREHOUSE picker every selling team too — a bug that existed only
             // here, and so read as a real one to anybody reviewing the form in Storybook.
@@ -1281,6 +1287,9 @@ export const transport = createRouterTransport(({ service }) => {
     // THE TEAM CODE EDIT (#150) — the preview the confirm opens on, and the write (teamCodeStub.ts).
     teamCodePreview: (req) => teamCodeService.teamCodePreview(req),
     teamCodeUpdate: (req) => teamCodeService.teamCodeUpdate(req),
+    // THE TEAM MARKS (#343) — Prioritas and Riset on a selling team, writing the fixture team (teamMarkStub.ts).
+    teamPrioritySet: (req) => teamMarkService.teamPrioritySet(req),
+    teamResearchSet: (req) => teamMarkService.teamResearchSet(req),
   });
 
   service(AuthService, {
@@ -1397,6 +1406,9 @@ export const transport = createRouterTransport(({ service }) => {
   service(AppService, appService);
   // The AI agents — agentStub.ts plays the decided connect rules (docs/business/mcp/context_decision.md), writeable.
   service(AgentService, agentService);
+  // The team's notification feed — the live bell's reads and marks; notificationStub.ts plays them, writeable, for one
+  // person (empty unless a story seeds it).
+  service(NotificationService, notificationService);
 
   // The global taxonomy — categoryStub.ts plays its rules, writeable: a parent must exist, a name once per parent, a
   // delete is soft and refused while the category has sub-categories.

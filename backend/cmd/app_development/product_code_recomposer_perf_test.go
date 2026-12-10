@@ -113,7 +113,7 @@ func TestPerf_TeamCodeUpdate(t *testing.T) {
 
 	statements := map[string]int{}
 
-	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil)
+	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil, nil)
 	teams := team_v1.NewService(db, nil, NewProductCodeRecomposer(products))
 
 	for _, c := range []struct {

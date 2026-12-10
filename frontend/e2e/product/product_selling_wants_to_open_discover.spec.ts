@@ -21,22 +21,32 @@ import { asRoot, signInAs, today } from "../shared/metric_ground";
 //
 // The seed's words → this spec's data (root seeds it from the test runner, once — the WHEN only reads):
 //   Selling 1 = the viewer team V (`E2E DiscoverOpen Viewer`), its owner the person signed in;
-//   Selling 2 = the OTHER selling team X (an operational account and a supplier); given 1 also lists a second other
-//               team Y's product (its case: products of other teams);
+//   Selling 2 = the OTHER selling team X (an operational account and a supplier) — given 4's products;
 //   Warehouse 1 = the warehouse W with one rack;
 //   Product 1 / 2 / 3 = X's given-4 products …Terbuka / …Dikunci / …Kurang (`DSB<SUFFIX>TER|DIK|KUR`).
 //
-//   given 1 — X: …Prioritas, …Riset · Y: …Umum — no stock. ⚠ NOTHING CAN SET A DIVISION: it is stored nowhere (cross.md's
-//             📝, pending.ts `division` dropped / `divisionBadge` sample — the chips narrow nothing, the badge is
-//             invented from the product id). So each then is its OWN test with test.fail (🚧), reading where the then
-//             must land: the screen's own pending mark gone, the read asking for a division, the product its name says.
-//             Once the division is built, the setup must set each product's division and the test.fail goes.
+//   given 1 — products of other teams, one per division (`DSA<SUFFIX>…`), no stock. BUILT since #343 on #342's server
+//             (products_decision.md an-administrator-marks-a-team-prioritas + a-research-team-marks-its-research-products):
+//             Prioritas is the product's TEAM mark (TeamPrioritySet, Root / Administrator), Riset a product marked
+//             through ProductUpdate.research inside a research team (TeamResearchSet), Umum neither. So the three products
+//             need three teams: P's …Prioritas (P marked priority), R's …Riset (R a research team, the product marked),
+//             Y's …Umum (no mark).
+//             ⚠ P's mark is PLATFORM-WIDE: while any team is priority, Discover opens on Prioritas for every person in
+//             this worker's database (discover-opens-on-priority). It is set for given 1's describe only and taken off in
+//             its afterAll, so given 4 below — and every later spec of the batch — opens on Semua again.
 //   given 4 — X: Product 1 open (10% markup, 20 @ Rp 10.000 accepted + 5 raised, on their way)
 //                Product 2 always locked (20% markup, 2 @ Rp 20.000 accepted + 4 raised)
 //                Product 3 minimum 10 (10% markup, 8 @ Rp 15.000 accepted + 2 raised — 8 ready across every
 //                warehouse, under 10)
 //
-// How each then of given 4 is read, as the owner, on its Discover grid:
+// How each then of given 1 is read, as the owner, on its Discover grid:
+// - *only Prioritas products shown at first* = no `division` in the address, the Prioritas chip
+//   (`discover-division-priority`) pressed, the narrowed ProductDiscover asking PRODUCT_DIVISION_PRIORITY, and of the
+//   given's three cards only P's.
+// - *each product shows its division badge* = on Semua (`discover-division-all`, not a then — the three together), each
+//   card's badge group `discover-division-badge-<id>` holding its OWN division's badge
+//   (`discover-division-badge-<id>-priority|research|general`) and no other.
+// How each then of given 4 is read:
 // - ready stock = `discover-stock-ready-<id>` (20 / 2 / 8 pcs), ongoing = `discover-stock-ongoing-<id>` (5 / 4 / 2 pcs),
 //   cross price = `discover-price-cross-<id>`, the cost plus the markup (Rp 11.000 / Rp 24.000 / Rp 16.500).
 // - (given 5) *marked Locked* = the cover's lock badge, `discover-lock-<id>` data-mode always, reading Locked.
@@ -53,13 +63,12 @@ const C4 =
 const GIVEN = "selling:owner wants to find products to sell";
 const WHEN = "open menu Products ▸ Discover Product";
 
-const UNBUILT =
-  "🚧 unimplemented — a product's division (Prioritas · Riset · Umum) is stored nowhere: the chips narrow nothing and the card's badge is a sample (product-discover/pending.ts division, divisionBadge; cross.md's 📝)";
-
-// Team codes "DSO" + V|X|Y|W + the 6-digit SUFFIX (10) — no other spec's codes start "DSO".
+// Team codes "DSO" + V|X|Y|P|R|W + the 6-digit SUFFIX (10) — no other spec's codes start "DSO".
 const VIEWER_CODE = `DSOV${SUFFIX}`;
 const X_CODE = `DSOX${SUFFIX}`;
 const Y_CODE = `DSOY${SUFFIX}`;
+const P_CODE = `DSOP${SUFFIX}`;
+const R_CODE = `DSOR${SUFFIX}`;
 const WH_CODE = `DSOW${SUFFIX}`;
 const VIEWER_NAME = `E2E DiscoverOpen Viewer ${SUFFIX}`;
 // Selling 1's owner — the person signed in.
@@ -70,6 +79,21 @@ const T1 = `DSA${SUFFIX}`;
 const T4 = `DSB${SUFFIX}`;
 
 const ACCEPT = "inventory.v1.RestockRequestService/RestockRequestAccept";
+const PRIORITY_SET = "team.v1.TeamService/TeamPrioritySet";
+
+// Given 1's products, each with the one division it is — and that badge's words (English, or the Indonesian names).
+const DIVISIONS = ["priority", "research", "general"] as const;
+type Division = (typeof DIVISIONS)[number];
+const GIVEN1: [string, Division][] = [
+  ["1-priority", "priority"],
+  ["1-research", "research"],
+  ["1-general", "general"],
+];
+const LABEL: Record<Division, RegExp> = {
+  priority: /^\s*(Prioritas|Priority)\s*$/,
+  research: /^\s*(Riset|Research)\s*$/,
+  general: /^\s*(Umum|General)\s*$/,
+};
 
 type Made = { id: string; code: string; part: string; name: string };
 type Raised = { request: { id: string; items: { id: string; productId: string; count: string | number }[] } };
@@ -78,6 +102,8 @@ const ground = {
   team: "",
   x: "",
   y: "",
+  p: "",
+  r: "",
   warehouse: "",
   rack: "",
   products: {} as Record<string, Made>,
@@ -95,6 +121,8 @@ test.beforeAll(async () => {
   ground.team = await team(VIEWER_NAME, VIEWER_CODE, "TEAM_TYPE_SELLING");
   ground.x = await team(`E2E DiscoverOpen X ${SUFFIX}`, X_CODE, "TEAM_TYPE_SELLING");
   ground.y = await team(`E2E DiscoverOpen Y ${SUFFIX}`, Y_CODE, "TEAM_TYPE_SELLING");
+  ground.p = await team(`E2E DiscoverOpen P ${SUFFIX}`, P_CODE, "TEAM_TYPE_SELLING");
+  ground.r = await team(`E2E DiscoverOpen R ${SUFFIX}`, R_CODE, "TEAM_TYPE_SELLING");
   ground.warehouse = await team(`E2E DiscoverOpen Gudang ${SUFFIX}`, WH_CODE, "TEAM_TYPE_WAREHOUSE");
   ground.rack = String(
     (await asRoot("inventory.v1.RackService/RackCreate", { teamId: ground.warehouse, code: `dso-${SUFFIX}`, name: "E2E DiscoverOpen shelf" }))
@@ -130,8 +158,9 @@ test.beforeAll(async () => {
 
   // key → [team, token, what, markup bps, always locked, minimum]
   const catalogue: Record<string, [string, string, string, number, boolean, number]> = {
-    "1-priority": [ground.x, T1, "Prioritas", 1000, false, 0],
-    "1-research": [ground.x, T1, "Riset", 1000, false, 0],
+    // Given 1 — one product per division, each of its own team.
+    "1-priority": [ground.p, T1, "Prioritas", 1000, false, 0],
+    "1-research": [ground.r, T1, "Riset", 1000, false, 0],
     "1-general": [ground.y, T1, "Umum", 1000, false, 0],
     // Product 1, 2 and 3 — every one Selling 2's.
     "4-open": [ground.x, T4, "Terbuka", 1000, false, 0],
@@ -152,6 +181,15 @@ test.beforeAll(async () => {
     });
     ground.products[key] = { id: String(created.product.id), code: String(created.product.productCode), part, name };
   }
+
+  // GIVEN 1's Riset: R made a research team, then its product marked (ProductUpdate.research — refused while the team is
+  // not one). Neither mark changes what Discover opens on: only a PRIORITY team does, set in given 1's describe.
+  await asRoot("team.v1.TeamService/TeamResearchSet", { teamId: ground.r, research: true });
+  await asRoot("product.v1.ProductService/ProductUpdate", {
+    teamId: ground.r,
+    productId: ground.products["1-research"]!.id,
+    research: true,
+  });
 
   // One restock of Selling 2's — key → [count, total] — counted whole onto W's rack unless `accept` is false.
   const restock = async (lines: Record<string, [number, number]>, accept: boolean) => {
@@ -221,42 +259,59 @@ async function openMenuDiscover(page: Page, token: string): Promise<string> {
 }
 
 test.describe(`${GIVEN} (${C1})`, () => {
-  // 🚧 — each then its own test, so a test.fail hides no other then.
+  // P is the priority team for this describe ONLY — its mark is platform-wide (see the header).
+  test.beforeAll(async () => {
+    await asRoot(PRIORITY_SET, { teamId: ground.p, priority: true });
+  });
+  test.afterAll(async () => {
+    await asRoot(PRIORITY_SET, { teamId: ground.p, priority: false });
+  });
+
   test(`selling:owner ${WHEN} (${C1}) — only Prioritas at first`, async ({ page }) => {
-    test.fail(true, UNBUILT);
     const body = await openMenuDiscover(page, T1);
 
     await test.step("then: only Prioritas products shown at first", async () => {
-      // Built: Discover opens with Prioritas chosen, and the Prioritas product is listed.
+      // No pick in the address — the default: Prioritas chosen, the read asks for it, and of the given's three products
+      // only the priority team's is listed.
+      expect(new URL(page.url()).searchParams.has("division"), "a division in the address").toBe(false);
       await expect(page.getByTestId("discover-division-priority")).toHaveAttribute("aria-pressed", "true");
+      expect(JSON.parse(body).division, "the narrowed ProductDiscover's division").toBe("PRODUCT_DIVISION_PRIORITY");
       await expect(card(page, "1-priority")).toBeVisible();
-      // Not built: the screen marks the chips as narrowing nothing, the read asks for no division, and the Riset and
-      // Umum products are listed beside it.
-      await expect.soft(page.getByTestId("not-implemented-division")).toHaveCount(0, { timeout: 2_000 });
-      expect.soft(body, "ProductDiscover asks for a division").toMatch(/divis/i);
-      await expect.soft(card(page, "1-research")).toHaveCount(0, { timeout: 2_000 });
-      await expect.soft(card(page, "1-general")).toHaveCount(0, { timeout: 2_000 });
+      await expect(card(page, "1-research")).toHaveCount(0);
+      await expect(card(page, "1-general")).toHaveCount(0);
     });
   });
 
   test(`selling:owner ${WHEN} (${C1}) — each product's division badge`, async ({ page }) => {
-    test.fail(true, UNBUILT);
     await openMenuDiscover(page, T1);
+    // Not a then: Semua, so the given's three products are on the grid together (the search is kept).
+    await page.getByTestId("discover-division-all").click();
+    await expect(page.getByTestId("discover-division-all")).toHaveAttribute("aria-pressed", "true");
+    for (const [key] of GIVEN1) await expect(card(page, key)).toBeVisible();
 
     await test.step("then: each product shows its division badge: Prioritas, Riset or Umum", async () => {
-      // Each division's chip, then its product's own badge (the row, 2026-11-26, names Umum's too).
-      const each: [string, string, RegExp][] = [
-        ["priority", "1-priority", /^(Prioritas|Priority)$/],
-        ["research", "1-research", /^(Riset|Research)$/],
-        ["general", "1-general", /^(Umum|General)$/],
-      ];
-      for (const [chip, key, label] of each) {
-        await page.getByTestId(`discover-division-${chip}`).click();
-        await expect(card(page, key)).toBeVisible();
-        await expect.soft(page.getByTestId(`discover-division-badge-${product(key).id}`)).toHaveText(label, { timeout: 2_000 });
+      // Each card's badge group holds its own division's badge and no other — Umum's too (the row, 2026-11-26).
+      for (const [key, own] of GIVEN1) {
+        const id = product(key).id;
+        await expect(page.getByTestId(`discover-division-badge-${id}`)).toBeVisible();
+        await expect(page.getByTestId(`discover-division-badge-${id}-${own}`)).toHaveText(LABEL[own]);
+        for (const other of DIVISIONS.filter((d) => d !== own)) {
+          await expect(page.getByTestId(`discover-division-badge-${id}-${other}`)).toHaveCount(0);
+        }
       }
-      // Not built: the screen marks the badge as a sample.
-      await expect.soft(page.getByTestId("not-implemented-divisionBadge")).toHaveCount(0, { timeout: 2_000 });
+    });
+
+    await test.step("regression: each chip keeps only its own division (a-research-team-marks-its-research-products)", async () => {
+      for (const [key, own] of [GIVEN1[1]!, GIVEN1[2]!, GIVEN1[0]!]) {
+        const chip = page.getByTestId(`discover-division-${own}`);
+        await chip.click();
+        await expect(chip).toHaveAttribute("aria-pressed", "true");
+        await expect(page).toHaveURL(new RegExp(`division=${own}`));
+        await expect(card(page, key)).toBeVisible();
+        for (const [otherKey] of GIVEN1.filter(([k]) => k !== key)) {
+          await expect(card(page, otherKey)).toHaveCount(0);
+        }
+      }
     });
   });
 });
@@ -272,6 +327,11 @@ test.describe(`${GIVEN} (${C4})`, () => {
     for (const key of ["4-open", "4-always", "4-min"]) {
       await expect(card(page, key)).toBeVisible();
     }
+
+    await test.step("regression: with no priority team Discover opens on Semua (discover-opens-on-priority)", async () => {
+      // Given 1's describe took P's mark off again — X has none, so its products are listed under Semua.
+      await expect(page.getByTestId("discover-division-all")).toHaveAttribute("aria-pressed", "true");
+    });
 
     await test.step("then: each product shows its ready stock, its ongoing stock and its cross price", async () => {
       // key → [ready, ongoing, cross price] — Product 1: 20 ready, 5 on their way, Rp 10.000 + 10% = Rp 11.000.

@@ -49,6 +49,10 @@ func (b *figParkingBroker) ReplayWindow(context.Context) (time.Duration, error) 
 	return figReplayWindow, nil
 }
 
+func (b *figParkingBroker) CanSeek(context.Context) error {
+	return nil
+}
+
 func (b *figParkingBroker) Seek(_ context.Context, to time.Time) error {
 	b.mu.Lock()
 	b.seeked = append(b.seeked, to)

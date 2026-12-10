@@ -263,6 +263,66 @@ func (ProductLockFilter) EnumDescriptor() ([]byte, []int) {
 	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{3}
 }
 
+// A product's DIVISION on Discover (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) —
+// the chips over the grid and the badges on a card. Prioritas and Riset can both hold for one product; Umum holds only
+// when neither does.
+type ProductDivision int32
+
+const (
+	// On ProductDiscoverRequest.division: Semua — no narrowing. Never in ProductRowItem.divisions.
+	ProductDivision_PRODUCT_DIVISION_UNSPECIFIED ProductDivision = 0
+	// Prioritas — its owning team is a priority team (warehouse.team.v1.Team.priority_product): every product of such a team.
+	ProductDivision_PRODUCT_DIVISION_PRIORITY ProductDivision = 1
+	// Riset — its owning team is a research team (warehouse.team.v1.Team.research) AND the product is marked
+	// (Product.research). A marked product of a team that is not one is not Riset.
+	ProductDivision_PRODUCT_DIVISION_RESEARCH ProductDivision = 2
+	// Umum — neither Prioritas nor Riset.
+	ProductDivision_PRODUCT_DIVISION_GENERAL ProductDivision = 3
+)
+
+// Enum value maps for ProductDivision.
+var (
+	ProductDivision_name = map[int32]string{
+		0: "PRODUCT_DIVISION_UNSPECIFIED",
+		1: "PRODUCT_DIVISION_PRIORITY",
+		2: "PRODUCT_DIVISION_RESEARCH",
+		3: "PRODUCT_DIVISION_GENERAL",
+	}
+	ProductDivision_value = map[string]int32{
+		"PRODUCT_DIVISION_UNSPECIFIED": 0,
+		"PRODUCT_DIVISION_PRIORITY":    1,
+		"PRODUCT_DIVISION_RESEARCH":    2,
+		"PRODUCT_DIVISION_GENERAL":     3,
+	}
+)
+
+func (x ProductDivision) Enum() *ProductDivision {
+	p := new(ProductDivision)
+	*p = x
+	return p
+}
+
+func (x ProductDivision) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProductDivision) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_product_v1_product_proto_enumTypes[4].Descriptor()
+}
+
+func (ProductDivision) Type() protoreflect.EnumType {
+	return &file_warehouse_product_v1_product_proto_enumTypes[4]
+}
+
+func (x ProductDivision) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProductDivision.Descriptor instead.
+func (ProductDivision) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{4}
+}
+
 // ProductByIdsDataType selects which slices the by-ids response carries per product.
 type ProductByIdsDataType int32
 
@@ -305,11 +365,11 @@ func (x ProductByIdsDataType) String() string {
 }
 
 func (ProductByIdsDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_product_v1_product_proto_enumTypes[4].Descriptor()
+	return file_warehouse_product_v1_product_proto_enumTypes[5].Descriptor()
 }
 
 func (ProductByIdsDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_product_v1_product_proto_enumTypes[4]
+	return &file_warehouse_product_v1_product_proto_enumTypes[5]
 }
 
 func (x ProductByIdsDataType) Number() protoreflect.EnumNumber {
@@ -318,7 +378,7 @@ func (x ProductByIdsDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProductByIdsDataType.Descriptor instead.
 func (ProductByIdsDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{4}
+	return file_warehouse_product_v1_product_proto_rawDescGZIP(), []int{5}
 }
 
 type Product struct {
@@ -356,7 +416,12 @@ type Product struct {
 	// ITS TAGS (products-have-their-own-tag-list, product_tag.proto) — from the products' own list, the system's first,
 	// then by name. Filled by ProductDetail ONLY — the owning team's read (its 🔄 *who sees*); every other read of a Product
 	// (ProductByIds, the writes' answers) leaves it empty. `product_count` is 0 here.
-	Tags          []*ProductTag `protobuf:"bytes,14,rep,name=tags,proto3" json:"tags,omitempty"`
+	Tags []*ProductTag `protobuf:"bytes,14,rep,name=tags,proto3" json:"tags,omitempty"`
+	// THE PRODUCT'S OWN RISET SWITCH, as stored (a-research-team-marks-its-research-products) — the product page's *Produk
+	// riset* switch, set through ProductUpdateRequest.research. It reads as Riset only while its team is a research team
+	// (warehouse.team.v1.Team.research): a team switched off keeps its products' marks stored and none reads as Riset, and
+	// switched back on they do again. What a product IS on Discover — Prioritas, Riset, Umum — is ProductRowItem.divisions.
+	Research      bool `protobuf:"varint,15,opt,name=research,proto3" json:"research,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -487,6 +552,13 @@ func (x *Product) GetTags() []*ProductTag {
 		return x.Tags
 	}
 	return nil
+}
+
+func (x *Product) GetResearch() bool {
+	if x != nil {
+		return x.Research
+	}
+	return false
 }
 
 // ProductImage is one catalogue image: the full public URL and (best-effort) its thumbnail. Both
@@ -997,7 +1069,19 @@ type ProductRowItem struct {
 	// column) — the system's first, then by name. Filled by ProductList ONLY, the owning team's list: ProductDiscover shares
 	// this row and leaves it empty (its 🔄 *who sees*: other teams on Discover see no tags), as do the by-ids rows.
 	// `product_count` is 0 here.
-	Tags          []*ProductTag `protobuf:"bytes,13,rep,name=tags,proto3" json:"tags,omitempty"`
+	Tags []*ProductTag `protobuf:"bytes,13,rep,name=tags,proto3" json:"tags,omitempty"`
+	// ITS DIVISION(S) (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — the badges a
+	// Discover card carries: PRIORITY while its team is a priority team (warehouse.team.v1.Team.priority_product), RESEARCH
+	// while its team is a research team AND the product is marked (Product.research), in that order — both when both —
+	// and GENERAL (Umum) alone when it is neither: Umum never sits beside another. Filled by ProductDiscover ONLY (the
+	// teams' marks are team_service's, read once per call); ProductList and the by-ids rows leave it empty.
+	Divisions []ProductDivision `protobuf:"varint,14,rep,packed,name=divisions,proto3,enum=warehouse.product.v1.ProductDivision" json:"divisions,omitempty"`
+	// ITS OWN RISET SWITCH, as stored — Product.research on the row (a-research-team-marks-its-research-products). It reads
+	// as Riset only while the product's team is a research team (warehouse.team.v1.Team.research): a marked product of a
+	// team that is not one is not Riset. `divisions` above is the server's answer on Discover; the discover detail derives
+	// its badges from this mark with the owning team's two marks (TeamByIds). Filled on EVERY row read — ProductList,
+	// ProductDiscover and the by-ids rows share one row mapper.
+	Research      bool `protobuf:"varint,15,opt,name=research,proto3" json:"research,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1121,6 +1205,20 @@ func (x *ProductRowItem) GetTags() []*ProductTag {
 		return x.Tags
 	}
 	return nil
+}
+
+func (x *ProductRowItem) GetDivisions() []ProductDivision {
+	if x != nil {
+		return x.Divisions
+	}
+	return nil
+}
+
+func (x *ProductRowItem) GetResearch() bool {
+	if x != nil {
+		return x.Research
+	}
+	return false
 }
 
 type ProductRowMapItem struct {
@@ -1457,6 +1555,8 @@ type ProductDiscoverRequest struct {
 	// render nothing itself rather than sending `owner_team_ids: []` — which would return the whole
 	// catalogue and read, on the Priority tab, as "everything is priority".
 	//
+	// Discover's own chips do not use this pair: `division` (below) reads the marks server-side.
+	//
 	// Both intersect with `owner_team_id` and `exclude_own_team` rather than overriding them; a
 	// contradictory ask returns nothing, which is the honest answer.
 	OwnerTeamIds        []uint64 `protobuf:"varint,8,rep,packed,name=owner_team_ids,json=ownerTeamIds,proto3" json:"owner_team_ids,omitempty"`
@@ -1484,7 +1584,14 @@ type ProductDiscoverRequest struct {
 	// KATEGORI — products filed under this category OR any category below it (a-picked-branch-keeps-its-whole-subtree);
 	// any node may be picked, a branch or an end category. 0 = every category. The tree is category_service's, read
 	// in-process through the composition root.
-	CategoryId    uint64 `protobuf:"varint,14,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	CategoryId uint64 `protobuf:"varint,14,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	// THE DIVISION (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — Discover's chips:
+	// PRIORITY keeps every product of a priority team, RESEARCH every marked product of a research team, GENERAL (Umum)
+	// every product that is neither; a product both Prioritas and Riset is under both. UNSPECIFIED = Semua, no narrowing.
+	// Narrows BEFORE the count and the page, as the filters above. Which teams carry which mark is team_service's, read
+	// once per call through the composition root (product_v1.TeamMarks) — never a join to `teams` (HARD RULE 3). The
+	// picker's owner_team_ids / exclude_owner_team_ids stay as they are, and intersect with it.
+	Division      ProductDivision `protobuf:"varint,15,opt,name=division,proto3,enum=warehouse.product.v1.ProductDivision" json:"division,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1615,6 +1722,13 @@ func (x *ProductDiscoverRequest) GetCategoryId() uint64 {
 		return x.CategoryId
 	}
 	return 0
+}
+
+func (x *ProductDiscoverRequest) GetDivision() ProductDivision {
+	if x != nil {
+		return x.Division
+	}
+	return ProductDivision_PRODUCT_DIVISION_UNSPECIFIED
 }
 
 // A ready-stock range in units, both ends included. No max = no upper edge (the top band is open-ended, so a product
@@ -2165,6 +2279,12 @@ type ProductUpdateRequest struct {
 	// 0 = hold nothing back. Optional for the same reason as the markup: "stop reserving" and "I am
 	// not touching this" are different instructions, and a bare 0 cannot tell them apart.
 	ReservedStock *uint32 `protobuf:"varint,10,opt,name=reserved_stock,json=reservedStock,proto3,oneof" json:"reserved_stock,omitempty"`
+	// THE PRODUCT'S RISET SWITCH (a-research-team-marks-its-research-products) — the *Produk riset* switch the product page
+	// shows only while its team is a research team. Absent = leave alone. A CHANGE is refused (FailedPrecondition) while
+	// the team is not a research team (warehouse.team.v1.Team.research, read from team_service at the write); sending the
+	// mark it already has is no change, so a form that always sends it still saves. ProductUpdate's own roles — the team's
+	// Selling Owner and Selling Admin, Root and the Administrator.
+	Research      *bool `protobuf:"varint,11,opt,name=research,proto3,oneof" json:"research,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2267,6 +2387,13 @@ func (x *ProductUpdateRequest) GetReservedStock() uint32 {
 		return *x.ReservedStock
 	}
 	return 0
+}
+
+func (x *ProductUpdateRequest) GetResearch() bool {
+	if x != nil && x.Research != nil {
+		return *x.Research
+	}
+	return false
 }
 
 type ProductUpdateResponse struct {
@@ -2891,7 +3018,7 @@ var File_warehouse_product_v1_product_proto protoreflect.FileDescriptor
 
 const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\n" +
-	"\"warehouse/product/v1/product.proto\x12\x14warehouse.product.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a&warehouse/product/v1/product_log.proto\x1a&warehouse/product/v1/product_tag.proto\x1a!warehouse/role_base/v1/role.proto\"\x99\x04\n" +
+	"\"warehouse/product/v1/product.proto\x12\x14warehouse.product.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a&warehouse/product/v1/product_log.proto\x1a&warehouse/product/v1/product_tag.proto\x1a!warehouse/role_base/v1/role.proto\"\xb5\x04\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
@@ -2908,7 +3035,8 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\x10cross_markup_bps\x18\v \x01(\rR\x0ecrossMarkupBps\x12!\n" +
 	"\fcross_locked\x18\f \x01(\bR\vcrossLocked\x12%\n" +
 	"\x0ereserved_stock\x18\r \x01(\rR\rreservedStock\x124\n" +
-	"\x04tags\x18\x0e \x03(\v2 .warehouse.product.v1.ProductTagR\x04tags\"[\n" +
+	"\x04tags\x18\x0e \x03(\v2 .warehouse.product.v1.ProductTagR\x04tags\x12\x1a\n" +
+	"\bresearch\x18\x0f \x01(\bR\bresearch\"[\n" +
 	"\fProductImage\x12\x1c\n" +
 	"\x03url\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\x10R\x03url\x12-\n" +
@@ -2941,7 +3069,7 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x12@\n" +
 	"\aproduct\x18\x03 \x01(\x0e2$.warehouse.product.v1.ProductRowSortH\x00R\aproductB\x03\n" +
-	"\x01s\"\xe4\x03\n" +
+	"\x01s\"\xc5\x04\n" +
 	"\x0eProductRowItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x17\n" +
 	"\ateam_id\x18\x02 \x01(\x04R\x06teamId\x12!\n" +
@@ -2957,7 +3085,9 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	" \x01(\rR\x0ecrossMarkupBps\x12!\n" +
 	"\fcross_locked\x18\v \x01(\bR\vcrossLocked\x12%\n" +
 	"\x0ereserved_stock\x18\f \x01(\rR\rreservedStock\x124\n" +
-	"\x04tags\x18\r \x03(\v2 .warehouse.product.v1.ProductTagR\x04tags\"\xc6\x01\n" +
+	"\x04tags\x18\r \x03(\v2 .warehouse.product.v1.ProductTagR\x04tags\x12C\n" +
+	"\tdivisions\x18\x0e \x03(\x0e2%.warehouse.product.v1.ProductDivisionR\tdivisions\x12\x1a\n" +
+	"\bresearch\x18\x0f \x01(\bR\bresearch\"\xc6\x01\n" +
 	"\x11ProductRowMapItem\x12O\n" +
 	"\bmap_data\x18\x01 \x03(\v24.warehouse.product.v1.ProductRowMapItem.MapDataEntryR\amapData\x1a`\n" +
 	"\fMapDataEntry\x12\x10\n" +
@@ -2979,7 +3109,7 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\x13ProductListResponse\x12C\n" +
 	"\x05items\x18\x01 \x03(\v2-.warehouse.product.v1.ProductListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
-	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xa3\x06\n" +
+	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xf0\x06\n" +
 	"\x16ProductDiscoverRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12?\n" +
 	"\x06filter\x18\x02 \x01(\v2'.warehouse.product.v1.ProductListFilterR\x06filter\x12?\n" +
@@ -2997,7 +3127,8 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\vcross_price\x18\r \x01(\v2(.warehouse.product.v1.DiscoverPriceRangeR\n" +
 	"crossPrice\x12\x1f\n" +
 	"\vcategory_id\x18\x0e \x01(\x04R\n" +
-	"categoryId:\v\x92\xb5\x18\a\n" +
+	"categoryId\x12K\n" +
+	"\bdivision\x18\x0f \x01(\x0e2%.warehouse.product.v1.ProductDivisionB\b\xbaH\x05\x82\x01\x02\x10\x01R\bdivision:\v\x92\xb5\x18\a\n" +
 	"\x05\x01\x02\x03\x04\x05\"\xc9\x01\n" +
 	"\x12DiscoverReadyRange\x12\x19\n" +
 	"\x03min\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02(\x00R\x03min\x12\x1e\n" +
@@ -3038,7 +3169,7 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x12D\n" +
-	"\x05value\x18\x02 \x01(\v2..warehouse.product.v1.ProductByIdsResponseListR\x05value:\x028\x01\"\xff\x04\n" +
+	"\x05value\x18\x02 \x01(\v2..warehouse.product.v1.ProductByIdsResponseListR\x05value:\x028\x01\"\xad\x05\n" +
 	"\x14ProductUpdateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
@@ -3053,7 +3184,8 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\x10cross_markup_bps\x18\b \x01(\rB\t\xbaH\x06*\x04\x18\xa0\x8d\x06H\x04R\x0ecrossMarkupBps\x88\x01\x01\x12&\n" +
 	"\fcross_locked\x18\t \x01(\bH\x05R\vcrossLocked\x88\x01\x01\x125\n" +
 	"\x0ereserved_stock\x18\n" +
-	" \x01(\rB\t\xbaH\x06*\x04\x18\xc0\x84=H\x06R\rreservedStock\x88\x01\x01:\n" +
+	" \x01(\rB\t\xbaH\x06*\x04\x18\xc0\x84=H\x06R\rreservedStock\x88\x01\x01\x12\x1f\n" +
+	"\bresearch\x18\v \x01(\bH\aR\bresearch\x88\x01\x01:\n" +
 	"\x92\xb5\x18\x06\n" +
 	"\x04\x01\x02\x03\x04B\x14\n" +
 	"\x12_product_code_partB\a\n" +
@@ -3062,7 +3194,8 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\f_category_idB\x13\n" +
 	"\x11_cross_markup_bpsB\x0f\n" +
 	"\r_cross_lockedB\x11\n" +
-	"\x0f_reserved_stock\"P\n" +
+	"\x0f_reserved_stockB\v\n" +
+	"\t_research\"P\n" +
 	"\x15ProductUpdateResponse\x127\n" +
 	"\aproduct\x18\x01 \x01(\v2\x1d.warehouse.product.v1.ProductR\aproduct\"9\n" +
 	"\x16ProductCategoryDeleted\x12\x1f\n" +
@@ -3126,7 +3259,12 @@ const file_warehouse_product_v1_product_proto_rawDesc = "" +
 	"\x1fPRODUCT_LOCK_FILTER_MODE_ALWAYS\x10\x03\x12\"\n" +
 	"\x1ePRODUCT_LOCK_FILTER_LOCKED_NOW\x10\x04\x12\x1e\n" +
 	"\x1aPRODUCT_LOCK_FILTER_CLOSED\x10\x05\x12!\n" +
-	"\x1dPRODUCT_LOCK_FILTER_ORDERABLE\x10\x06*\xb1\x01\n" +
+	"\x1dPRODUCT_LOCK_FILTER_ORDERABLE\x10\x06*\x8f\x01\n" +
+	"\x0fProductDivision\x12 \n" +
+	"\x1cPRODUCT_DIVISION_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19PRODUCT_DIVISION_PRIORITY\x10\x01\x12\x1d\n" +
+	"\x19PRODUCT_DIVISION_RESEARCH\x10\x02\x12\x1c\n" +
+	"\x18PRODUCT_DIVISION_GENERAL\x10\x03*\xb1\x01\n" +
 	"\x14ProductByIdsDataType\x12(\n" +
 	"$PRODUCT_BY_IDS_DATA_TYPE_UNSPECIFIED\x10\x00\x12$\n" +
 	" PRODUCT_BY_IDS_DATA_TYPE_GENERAL\x10\x01\x12$\n" +
@@ -3169,182 +3307,185 @@ func file_warehouse_product_v1_product_proto_rawDescGZIP() []byte {
 	return file_warehouse_product_v1_product_proto_rawDescData
 }
 
-var file_warehouse_product_v1_product_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_warehouse_product_v1_product_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
 var file_warehouse_product_v1_product_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_warehouse_product_v1_product_proto_goTypes = []any{
 	(ProductListDataType)(0),               // 0: warehouse.product.v1.ProductListDataType
 	(ProductRowSort)(0),                    // 1: warehouse.product.v1.ProductRowSort
 	(ProductStatus)(0),                     // 2: warehouse.product.v1.ProductStatus
 	(ProductLockFilter)(0),                 // 3: warehouse.product.v1.ProductLockFilter
-	(ProductByIdsDataType)(0),              // 4: warehouse.product.v1.ProductByIdsDataType
-	(*Product)(nil),                        // 5: warehouse.product.v1.Product
-	(*ProductImage)(nil),                   // 6: warehouse.product.v1.ProductImage
-	(*ProductImages)(nil),                  // 7: warehouse.product.v1.ProductImages
-	(*ProductCreateRequest)(nil),           // 8: warehouse.product.v1.ProductCreateRequest
-	(*ProductCreateResponse)(nil),          // 9: warehouse.product.v1.ProductCreateResponse
-	(*ProductListFilter)(nil),              // 10: warehouse.product.v1.ProductListFilter
-	(*ProductListFilterSort)(nil),          // 11: warehouse.product.v1.ProductListFilterSort
-	(*ProductRowItem)(nil),                 // 12: warehouse.product.v1.ProductRowItem
-	(*ProductRowMapItem)(nil),              // 13: warehouse.product.v1.ProductRowMapItem
-	(*ProductListResponseItem)(nil),        // 14: warehouse.product.v1.ProductListResponseItem
-	(*ProductListRequest)(nil),             // 15: warehouse.product.v1.ProductListRequest
-	(*ProductListResponse)(nil),            // 16: warehouse.product.v1.ProductListResponse
-	(*ProductDiscoverRequest)(nil),         // 17: warehouse.product.v1.ProductDiscoverRequest
-	(*DiscoverReadyRange)(nil),             // 18: warehouse.product.v1.DiscoverReadyRange
-	(*DiscoverPriceRange)(nil),             // 19: warehouse.product.v1.DiscoverPriceRange
-	(*ProductDiscoverResponse)(nil),        // 20: warehouse.product.v1.ProductDiscoverResponse
-	(*ProductByIdsRequest)(nil),            // 21: warehouse.product.v1.ProductByIdsRequest
-	(*ProductByIdsFilter)(nil),             // 22: warehouse.product.v1.ProductByIdsFilter
-	(*ProductByIdsResponseItem)(nil),       // 23: warehouse.product.v1.ProductByIdsResponseItem
-	(*ProductImagesMapItem)(nil),           // 24: warehouse.product.v1.ProductImagesMapItem
-	(*ProductByIdsResponseList)(nil),       // 25: warehouse.product.v1.ProductByIdsResponseList
-	(*ProductByIdsResponse)(nil),           // 26: warehouse.product.v1.ProductByIdsResponse
-	(*ProductUpdateRequest)(nil),           // 27: warehouse.product.v1.ProductUpdateRequest
-	(*ProductUpdateResponse)(nil),          // 28: warehouse.product.v1.ProductUpdateResponse
-	(*ProductCategoryDeleted)(nil),         // 29: warehouse.product.v1.ProductCategoryDeleted
-	(*ProductDetailRequest)(nil),           // 30: warehouse.product.v1.ProductDetailRequest
-	(*ProductDetailResponse)(nil),          // 31: warehouse.product.v1.ProductDetailResponse
-	(*ProductCategoryCountsRequest)(nil),   // 32: warehouse.product.v1.ProductCategoryCountsRequest
-	(*ProductCategoryCount)(nil),           // 33: warehouse.product.v1.ProductCategoryCount
-	(*ProductCategoryCountsResponse)(nil),  // 34: warehouse.product.v1.ProductCategoryCountsResponse
-	(*ProductArchiveRequest)(nil),          // 35: warehouse.product.v1.ProductArchiveRequest
-	(*ProductArchiveResponse)(nil),         // 36: warehouse.product.v1.ProductArchiveResponse
-	(*ProductDeleteRequest)(nil),           // 37: warehouse.product.v1.ProductDeleteRequest
-	(*ProductDeleteResponse)(nil),          // 38: warehouse.product.v1.ProductDeleteResponse
-	(*ProductUnarchiveRequest)(nil),        // 39: warehouse.product.v1.ProductUnarchiveRequest
-	(*ProductUnarchiveResponse)(nil),       // 40: warehouse.product.v1.ProductUnarchiveResponse
-	nil,                                    // 41: warehouse.product.v1.ProductRowMapItem.MapDataEntry
-	nil,                                    // 42: warehouse.product.v1.ProductImagesMapItem.MapDataEntry
-	nil,                                    // 43: warehouse.product.v1.ProductByIdsResponse.ItemsEntry
-	(*ProductTag)(nil),                     // 44: warehouse.product.v1.ProductTag
-	(v1.CommonSortType)(0),                 // 45: warehouse.common.v1.CommonSortType
-	(v1.GeneralSort)(0),                    // 46: warehouse.common.v1.GeneralSort
-	(*v1.GeneralMapItem)(nil),              // 47: warehouse.common.v1.GeneralMapItem
-	(*v1.CommonPagination)(nil),            // 48: warehouse.common.v1.CommonPagination
-	(*v1.PageInfo)(nil),                    // 49: warehouse.common.v1.PageInfo
-	(*ProductTagListRequest)(nil),          // 50: warehouse.product.v1.ProductTagListRequest
-	(*ProductTagManageListRequest)(nil),    // 51: warehouse.product.v1.ProductTagManageListRequest
-	(*ProductTagsByIdsRequest)(nil),        // 52: warehouse.product.v1.ProductTagsByIdsRequest
-	(*ProductTagCreateRequest)(nil),        // 53: warehouse.product.v1.ProductTagCreateRequest
-	(*ProductTagSystemCreateRequest)(nil),  // 54: warehouse.product.v1.ProductTagSystemCreateRequest
-	(*ProductTagRenameRequest)(nil),        // 55: warehouse.product.v1.ProductTagRenameRequest
-	(*ProductTagDeleteRequest)(nil),        // 56: warehouse.product.v1.ProductTagDeleteRequest
-	(*ProductTagAddRequest)(nil),           // 57: warehouse.product.v1.ProductTagAddRequest
-	(*ProductTagRemoveRequest)(nil),        // 58: warehouse.product.v1.ProductTagRemoveRequest
-	(*ProductSystemTagAddRequest)(nil),     // 59: warehouse.product.v1.ProductSystemTagAddRequest
-	(*ProductSystemTagRemoveRequest)(nil),  // 60: warehouse.product.v1.ProductSystemTagRemoveRequest
-	(*ProductLogListRequest)(nil),          // 61: warehouse.product.v1.ProductLogListRequest
-	(*ProductCodesByIdsRequest)(nil),       // 62: warehouse.product.v1.ProductCodesByIdsRequest
-	(*ProductTagListResponse)(nil),         // 63: warehouse.product.v1.ProductTagListResponse
-	(*ProductTagManageListResponse)(nil),   // 64: warehouse.product.v1.ProductTagManageListResponse
-	(*ProductTagsByIdsResponse)(nil),       // 65: warehouse.product.v1.ProductTagsByIdsResponse
-	(*ProductTagCreateResponse)(nil),       // 66: warehouse.product.v1.ProductTagCreateResponse
-	(*ProductTagSystemCreateResponse)(nil), // 67: warehouse.product.v1.ProductTagSystemCreateResponse
-	(*ProductTagRenameResponse)(nil),       // 68: warehouse.product.v1.ProductTagRenameResponse
-	(*ProductTagDeleteResponse)(nil),       // 69: warehouse.product.v1.ProductTagDeleteResponse
-	(*ProductTagAddResponse)(nil),          // 70: warehouse.product.v1.ProductTagAddResponse
-	(*ProductTagRemoveResponse)(nil),       // 71: warehouse.product.v1.ProductTagRemoveResponse
-	(*ProductSystemTagAddResponse)(nil),    // 72: warehouse.product.v1.ProductSystemTagAddResponse
-	(*ProductSystemTagRemoveResponse)(nil), // 73: warehouse.product.v1.ProductSystemTagRemoveResponse
-	(*ProductLogListResponse)(nil),         // 74: warehouse.product.v1.ProductLogListResponse
-	(*ProductCodesByIdsResponse)(nil),      // 75: warehouse.product.v1.ProductCodesByIdsResponse
+	(ProductDivision)(0),                   // 4: warehouse.product.v1.ProductDivision
+	(ProductByIdsDataType)(0),              // 5: warehouse.product.v1.ProductByIdsDataType
+	(*Product)(nil),                        // 6: warehouse.product.v1.Product
+	(*ProductImage)(nil),                   // 7: warehouse.product.v1.ProductImage
+	(*ProductImages)(nil),                  // 8: warehouse.product.v1.ProductImages
+	(*ProductCreateRequest)(nil),           // 9: warehouse.product.v1.ProductCreateRequest
+	(*ProductCreateResponse)(nil),          // 10: warehouse.product.v1.ProductCreateResponse
+	(*ProductListFilter)(nil),              // 11: warehouse.product.v1.ProductListFilter
+	(*ProductListFilterSort)(nil),          // 12: warehouse.product.v1.ProductListFilterSort
+	(*ProductRowItem)(nil),                 // 13: warehouse.product.v1.ProductRowItem
+	(*ProductRowMapItem)(nil),              // 14: warehouse.product.v1.ProductRowMapItem
+	(*ProductListResponseItem)(nil),        // 15: warehouse.product.v1.ProductListResponseItem
+	(*ProductListRequest)(nil),             // 16: warehouse.product.v1.ProductListRequest
+	(*ProductListResponse)(nil),            // 17: warehouse.product.v1.ProductListResponse
+	(*ProductDiscoverRequest)(nil),         // 18: warehouse.product.v1.ProductDiscoverRequest
+	(*DiscoverReadyRange)(nil),             // 19: warehouse.product.v1.DiscoverReadyRange
+	(*DiscoverPriceRange)(nil),             // 20: warehouse.product.v1.DiscoverPriceRange
+	(*ProductDiscoverResponse)(nil),        // 21: warehouse.product.v1.ProductDiscoverResponse
+	(*ProductByIdsRequest)(nil),            // 22: warehouse.product.v1.ProductByIdsRequest
+	(*ProductByIdsFilter)(nil),             // 23: warehouse.product.v1.ProductByIdsFilter
+	(*ProductByIdsResponseItem)(nil),       // 24: warehouse.product.v1.ProductByIdsResponseItem
+	(*ProductImagesMapItem)(nil),           // 25: warehouse.product.v1.ProductImagesMapItem
+	(*ProductByIdsResponseList)(nil),       // 26: warehouse.product.v1.ProductByIdsResponseList
+	(*ProductByIdsResponse)(nil),           // 27: warehouse.product.v1.ProductByIdsResponse
+	(*ProductUpdateRequest)(nil),           // 28: warehouse.product.v1.ProductUpdateRequest
+	(*ProductUpdateResponse)(nil),          // 29: warehouse.product.v1.ProductUpdateResponse
+	(*ProductCategoryDeleted)(nil),         // 30: warehouse.product.v1.ProductCategoryDeleted
+	(*ProductDetailRequest)(nil),           // 31: warehouse.product.v1.ProductDetailRequest
+	(*ProductDetailResponse)(nil),          // 32: warehouse.product.v1.ProductDetailResponse
+	(*ProductCategoryCountsRequest)(nil),   // 33: warehouse.product.v1.ProductCategoryCountsRequest
+	(*ProductCategoryCount)(nil),           // 34: warehouse.product.v1.ProductCategoryCount
+	(*ProductCategoryCountsResponse)(nil),  // 35: warehouse.product.v1.ProductCategoryCountsResponse
+	(*ProductArchiveRequest)(nil),          // 36: warehouse.product.v1.ProductArchiveRequest
+	(*ProductArchiveResponse)(nil),         // 37: warehouse.product.v1.ProductArchiveResponse
+	(*ProductDeleteRequest)(nil),           // 38: warehouse.product.v1.ProductDeleteRequest
+	(*ProductDeleteResponse)(nil),          // 39: warehouse.product.v1.ProductDeleteResponse
+	(*ProductUnarchiveRequest)(nil),        // 40: warehouse.product.v1.ProductUnarchiveRequest
+	(*ProductUnarchiveResponse)(nil),       // 41: warehouse.product.v1.ProductUnarchiveResponse
+	nil,                                    // 42: warehouse.product.v1.ProductRowMapItem.MapDataEntry
+	nil,                                    // 43: warehouse.product.v1.ProductImagesMapItem.MapDataEntry
+	nil,                                    // 44: warehouse.product.v1.ProductByIdsResponse.ItemsEntry
+	(*ProductTag)(nil),                     // 45: warehouse.product.v1.ProductTag
+	(v1.CommonSortType)(0),                 // 46: warehouse.common.v1.CommonSortType
+	(v1.GeneralSort)(0),                    // 47: warehouse.common.v1.GeneralSort
+	(*v1.GeneralMapItem)(nil),              // 48: warehouse.common.v1.GeneralMapItem
+	(*v1.CommonPagination)(nil),            // 49: warehouse.common.v1.CommonPagination
+	(*v1.PageInfo)(nil),                    // 50: warehouse.common.v1.PageInfo
+	(*ProductTagListRequest)(nil),          // 51: warehouse.product.v1.ProductTagListRequest
+	(*ProductTagManageListRequest)(nil),    // 52: warehouse.product.v1.ProductTagManageListRequest
+	(*ProductTagsByIdsRequest)(nil),        // 53: warehouse.product.v1.ProductTagsByIdsRequest
+	(*ProductTagCreateRequest)(nil),        // 54: warehouse.product.v1.ProductTagCreateRequest
+	(*ProductTagSystemCreateRequest)(nil),  // 55: warehouse.product.v1.ProductTagSystemCreateRequest
+	(*ProductTagRenameRequest)(nil),        // 56: warehouse.product.v1.ProductTagRenameRequest
+	(*ProductTagDeleteRequest)(nil),        // 57: warehouse.product.v1.ProductTagDeleteRequest
+	(*ProductTagAddRequest)(nil),           // 58: warehouse.product.v1.ProductTagAddRequest
+	(*ProductTagRemoveRequest)(nil),        // 59: warehouse.product.v1.ProductTagRemoveRequest
+	(*ProductSystemTagAddRequest)(nil),     // 60: warehouse.product.v1.ProductSystemTagAddRequest
+	(*ProductSystemTagRemoveRequest)(nil),  // 61: warehouse.product.v1.ProductSystemTagRemoveRequest
+	(*ProductLogListRequest)(nil),          // 62: warehouse.product.v1.ProductLogListRequest
+	(*ProductCodesByIdsRequest)(nil),       // 63: warehouse.product.v1.ProductCodesByIdsRequest
+	(*ProductTagListResponse)(nil),         // 64: warehouse.product.v1.ProductTagListResponse
+	(*ProductTagManageListResponse)(nil),   // 65: warehouse.product.v1.ProductTagManageListResponse
+	(*ProductTagsByIdsResponse)(nil),       // 66: warehouse.product.v1.ProductTagsByIdsResponse
+	(*ProductTagCreateResponse)(nil),       // 67: warehouse.product.v1.ProductTagCreateResponse
+	(*ProductTagSystemCreateResponse)(nil), // 68: warehouse.product.v1.ProductTagSystemCreateResponse
+	(*ProductTagRenameResponse)(nil),       // 69: warehouse.product.v1.ProductTagRenameResponse
+	(*ProductTagDeleteResponse)(nil),       // 70: warehouse.product.v1.ProductTagDeleteResponse
+	(*ProductTagAddResponse)(nil),          // 71: warehouse.product.v1.ProductTagAddResponse
+	(*ProductTagRemoveResponse)(nil),       // 72: warehouse.product.v1.ProductTagRemoveResponse
+	(*ProductSystemTagAddResponse)(nil),    // 73: warehouse.product.v1.ProductSystemTagAddResponse
+	(*ProductSystemTagRemoveResponse)(nil), // 74: warehouse.product.v1.ProductSystemTagRemoveResponse
+	(*ProductLogListResponse)(nil),         // 75: warehouse.product.v1.ProductLogListResponse
+	(*ProductCodesByIdsResponse)(nil),      // 76: warehouse.product.v1.ProductCodesByIdsResponse
 }
 var file_warehouse_product_v1_product_proto_depIdxs = []int32{
-	6,  // 0: warehouse.product.v1.Product.images:type_name -> warehouse.product.v1.ProductImage
-	44, // 1: warehouse.product.v1.Product.tags:type_name -> warehouse.product.v1.ProductTag
-	6,  // 2: warehouse.product.v1.ProductImages.items:type_name -> warehouse.product.v1.ProductImage
-	6,  // 3: warehouse.product.v1.ProductCreateRequest.images:type_name -> warehouse.product.v1.ProductImage
-	5,  // 4: warehouse.product.v1.ProductCreateResponse.product:type_name -> warehouse.product.v1.Product
+	7,  // 0: warehouse.product.v1.Product.images:type_name -> warehouse.product.v1.ProductImage
+	45, // 1: warehouse.product.v1.Product.tags:type_name -> warehouse.product.v1.ProductTag
+	7,  // 2: warehouse.product.v1.ProductImages.items:type_name -> warehouse.product.v1.ProductImage
+	7,  // 3: warehouse.product.v1.ProductCreateRequest.images:type_name -> warehouse.product.v1.ProductImage
+	6,  // 4: warehouse.product.v1.ProductCreateResponse.product:type_name -> warehouse.product.v1.Product
 	2,  // 5: warehouse.product.v1.ProductListFilter.status:type_name -> warehouse.product.v1.ProductStatus
 	3,  // 6: warehouse.product.v1.ProductListFilter.lock:type_name -> warehouse.product.v1.ProductLockFilter
-	45, // 7: warehouse.product.v1.ProductListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	46, // 8: warehouse.product.v1.ProductListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	46, // 7: warehouse.product.v1.ProductListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	47, // 8: warehouse.product.v1.ProductListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
 	1,  // 9: warehouse.product.v1.ProductListFilterSort.product:type_name -> warehouse.product.v1.ProductRowSort
-	44, // 10: warehouse.product.v1.ProductRowItem.tags:type_name -> warehouse.product.v1.ProductTag
-	41, // 11: warehouse.product.v1.ProductRowMapItem.map_data:type_name -> warehouse.product.v1.ProductRowMapItem.MapDataEntry
-	47, // 12: warehouse.product.v1.ProductListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	13, // 13: warehouse.product.v1.ProductListResponseItem.product:type_name -> warehouse.product.v1.ProductRowMapItem
-	10, // 14: warehouse.product.v1.ProductListRequest.filter:type_name -> warehouse.product.v1.ProductListFilter
-	11, // 15: warehouse.product.v1.ProductListRequest.sort:type_name -> warehouse.product.v1.ProductListFilterSort
-	0,  // 16: warehouse.product.v1.ProductListRequest.data_request:type_name -> warehouse.product.v1.ProductListDataType
-	48, // 17: warehouse.product.v1.ProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	14, // 18: warehouse.product.v1.ProductListResponse.items:type_name -> warehouse.product.v1.ProductListResponseItem
-	49, // 19: warehouse.product.v1.ProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	10, // 20: warehouse.product.v1.ProductDiscoverRequest.filter:type_name -> warehouse.product.v1.ProductListFilter
-	11, // 21: warehouse.product.v1.ProductDiscoverRequest.sort:type_name -> warehouse.product.v1.ProductListFilterSort
-	0,  // 22: warehouse.product.v1.ProductDiscoverRequest.data_request:type_name -> warehouse.product.v1.ProductListDataType
-	48, // 23: warehouse.product.v1.ProductDiscoverRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	18, // 24: warehouse.product.v1.ProductDiscoverRequest.ready:type_name -> warehouse.product.v1.DiscoverReadyRange
-	19, // 25: warehouse.product.v1.ProductDiscoverRequest.cross_price:type_name -> warehouse.product.v1.DiscoverPriceRange
-	14, // 26: warehouse.product.v1.ProductDiscoverResponse.items:type_name -> warehouse.product.v1.ProductListResponseItem
-	49, // 27: warehouse.product.v1.ProductDiscoverResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	22, // 28: warehouse.product.v1.ProductByIdsRequest.filter:type_name -> warehouse.product.v1.ProductByIdsFilter
-	4,  // 29: warehouse.product.v1.ProductByIdsRequest.data_request:type_name -> warehouse.product.v1.ProductByIdsDataType
-	47, // 30: warehouse.product.v1.ProductByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	13, // 31: warehouse.product.v1.ProductByIdsResponseItem.product:type_name -> warehouse.product.v1.ProductRowMapItem
-	24, // 32: warehouse.product.v1.ProductByIdsResponseItem.images:type_name -> warehouse.product.v1.ProductImagesMapItem
-	42, // 33: warehouse.product.v1.ProductImagesMapItem.map_data:type_name -> warehouse.product.v1.ProductImagesMapItem.MapDataEntry
-	23, // 34: warehouse.product.v1.ProductByIdsResponseList.items:type_name -> warehouse.product.v1.ProductByIdsResponseItem
-	43, // 35: warehouse.product.v1.ProductByIdsResponse.items:type_name -> warehouse.product.v1.ProductByIdsResponse.ItemsEntry
-	7,  // 36: warehouse.product.v1.ProductUpdateRequest.images:type_name -> warehouse.product.v1.ProductImages
-	5,  // 37: warehouse.product.v1.ProductUpdateResponse.product:type_name -> warehouse.product.v1.Product
-	5,  // 38: warehouse.product.v1.ProductDetailResponse.product:type_name -> warehouse.product.v1.Product
-	33, // 39: warehouse.product.v1.ProductCategoryCountsResponse.counts:type_name -> warehouse.product.v1.ProductCategoryCount
-	5,  // 40: warehouse.product.v1.ProductUnarchiveResponse.product:type_name -> warehouse.product.v1.Product
-	12, // 41: warehouse.product.v1.ProductRowMapItem.MapDataEntry.value:type_name -> warehouse.product.v1.ProductRowItem
-	7,  // 42: warehouse.product.v1.ProductImagesMapItem.MapDataEntry.value:type_name -> warehouse.product.v1.ProductImages
-	25, // 43: warehouse.product.v1.ProductByIdsResponse.ItemsEntry.value:type_name -> warehouse.product.v1.ProductByIdsResponseList
-	8,  // 44: warehouse.product.v1.ProductService.ProductCreate:input_type -> warehouse.product.v1.ProductCreateRequest
-	15, // 45: warehouse.product.v1.ProductService.ProductList:input_type -> warehouse.product.v1.ProductListRequest
-	17, // 46: warehouse.product.v1.ProductService.ProductDiscover:input_type -> warehouse.product.v1.ProductDiscoverRequest
-	21, // 47: warehouse.product.v1.ProductService.ProductByIds:input_type -> warehouse.product.v1.ProductByIdsRequest
-	30, // 48: warehouse.product.v1.ProductService.ProductDetail:input_type -> warehouse.product.v1.ProductDetailRequest
-	32, // 49: warehouse.product.v1.ProductService.ProductCategoryCounts:input_type -> warehouse.product.v1.ProductCategoryCountsRequest
-	27, // 50: warehouse.product.v1.ProductService.ProductUpdate:input_type -> warehouse.product.v1.ProductUpdateRequest
-	35, // 51: warehouse.product.v1.ProductService.ProductArchive:input_type -> warehouse.product.v1.ProductArchiveRequest
-	39, // 52: warehouse.product.v1.ProductService.ProductUnarchive:input_type -> warehouse.product.v1.ProductUnarchiveRequest
-	37, // 53: warehouse.product.v1.ProductService.ProductDelete:input_type -> warehouse.product.v1.ProductDeleteRequest
-	50, // 54: warehouse.product.v1.ProductService.ProductTagList:input_type -> warehouse.product.v1.ProductTagListRequest
-	51, // 55: warehouse.product.v1.ProductService.ProductTagManageList:input_type -> warehouse.product.v1.ProductTagManageListRequest
-	52, // 56: warehouse.product.v1.ProductService.ProductTagsByIds:input_type -> warehouse.product.v1.ProductTagsByIdsRequest
-	53, // 57: warehouse.product.v1.ProductService.ProductTagCreate:input_type -> warehouse.product.v1.ProductTagCreateRequest
-	54, // 58: warehouse.product.v1.ProductService.ProductTagSystemCreate:input_type -> warehouse.product.v1.ProductTagSystemCreateRequest
-	55, // 59: warehouse.product.v1.ProductService.ProductTagRename:input_type -> warehouse.product.v1.ProductTagRenameRequest
-	56, // 60: warehouse.product.v1.ProductService.ProductTagDelete:input_type -> warehouse.product.v1.ProductTagDeleteRequest
-	57, // 61: warehouse.product.v1.ProductService.ProductTagAdd:input_type -> warehouse.product.v1.ProductTagAddRequest
-	58, // 62: warehouse.product.v1.ProductService.ProductTagRemove:input_type -> warehouse.product.v1.ProductTagRemoveRequest
-	59, // 63: warehouse.product.v1.ProductService.ProductSystemTagAdd:input_type -> warehouse.product.v1.ProductSystemTagAddRequest
-	60, // 64: warehouse.product.v1.ProductService.ProductSystemTagRemove:input_type -> warehouse.product.v1.ProductSystemTagRemoveRequest
-	61, // 65: warehouse.product.v1.ProductService.ProductLogList:input_type -> warehouse.product.v1.ProductLogListRequest
-	62, // 66: warehouse.product.v1.ProductService.ProductCodesByIds:input_type -> warehouse.product.v1.ProductCodesByIdsRequest
-	9,  // 67: warehouse.product.v1.ProductService.ProductCreate:output_type -> warehouse.product.v1.ProductCreateResponse
-	16, // 68: warehouse.product.v1.ProductService.ProductList:output_type -> warehouse.product.v1.ProductListResponse
-	20, // 69: warehouse.product.v1.ProductService.ProductDiscover:output_type -> warehouse.product.v1.ProductDiscoverResponse
-	26, // 70: warehouse.product.v1.ProductService.ProductByIds:output_type -> warehouse.product.v1.ProductByIdsResponse
-	31, // 71: warehouse.product.v1.ProductService.ProductDetail:output_type -> warehouse.product.v1.ProductDetailResponse
-	34, // 72: warehouse.product.v1.ProductService.ProductCategoryCounts:output_type -> warehouse.product.v1.ProductCategoryCountsResponse
-	28, // 73: warehouse.product.v1.ProductService.ProductUpdate:output_type -> warehouse.product.v1.ProductUpdateResponse
-	36, // 74: warehouse.product.v1.ProductService.ProductArchive:output_type -> warehouse.product.v1.ProductArchiveResponse
-	40, // 75: warehouse.product.v1.ProductService.ProductUnarchive:output_type -> warehouse.product.v1.ProductUnarchiveResponse
-	38, // 76: warehouse.product.v1.ProductService.ProductDelete:output_type -> warehouse.product.v1.ProductDeleteResponse
-	63, // 77: warehouse.product.v1.ProductService.ProductTagList:output_type -> warehouse.product.v1.ProductTagListResponse
-	64, // 78: warehouse.product.v1.ProductService.ProductTagManageList:output_type -> warehouse.product.v1.ProductTagManageListResponse
-	65, // 79: warehouse.product.v1.ProductService.ProductTagsByIds:output_type -> warehouse.product.v1.ProductTagsByIdsResponse
-	66, // 80: warehouse.product.v1.ProductService.ProductTagCreate:output_type -> warehouse.product.v1.ProductTagCreateResponse
-	67, // 81: warehouse.product.v1.ProductService.ProductTagSystemCreate:output_type -> warehouse.product.v1.ProductTagSystemCreateResponse
-	68, // 82: warehouse.product.v1.ProductService.ProductTagRename:output_type -> warehouse.product.v1.ProductTagRenameResponse
-	69, // 83: warehouse.product.v1.ProductService.ProductTagDelete:output_type -> warehouse.product.v1.ProductTagDeleteResponse
-	70, // 84: warehouse.product.v1.ProductService.ProductTagAdd:output_type -> warehouse.product.v1.ProductTagAddResponse
-	71, // 85: warehouse.product.v1.ProductService.ProductTagRemove:output_type -> warehouse.product.v1.ProductTagRemoveResponse
-	72, // 86: warehouse.product.v1.ProductService.ProductSystemTagAdd:output_type -> warehouse.product.v1.ProductSystemTagAddResponse
-	73, // 87: warehouse.product.v1.ProductService.ProductSystemTagRemove:output_type -> warehouse.product.v1.ProductSystemTagRemoveResponse
-	74, // 88: warehouse.product.v1.ProductService.ProductLogList:output_type -> warehouse.product.v1.ProductLogListResponse
-	75, // 89: warehouse.product.v1.ProductService.ProductCodesByIds:output_type -> warehouse.product.v1.ProductCodesByIdsResponse
-	67, // [67:90] is the sub-list for method output_type
-	44, // [44:67] is the sub-list for method input_type
-	44, // [44:44] is the sub-list for extension type_name
-	44, // [44:44] is the sub-list for extension extendee
-	0,  // [0:44] is the sub-list for field type_name
+	45, // 10: warehouse.product.v1.ProductRowItem.tags:type_name -> warehouse.product.v1.ProductTag
+	4,  // 11: warehouse.product.v1.ProductRowItem.divisions:type_name -> warehouse.product.v1.ProductDivision
+	42, // 12: warehouse.product.v1.ProductRowMapItem.map_data:type_name -> warehouse.product.v1.ProductRowMapItem.MapDataEntry
+	48, // 13: warehouse.product.v1.ProductListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	14, // 14: warehouse.product.v1.ProductListResponseItem.product:type_name -> warehouse.product.v1.ProductRowMapItem
+	11, // 15: warehouse.product.v1.ProductListRequest.filter:type_name -> warehouse.product.v1.ProductListFilter
+	12, // 16: warehouse.product.v1.ProductListRequest.sort:type_name -> warehouse.product.v1.ProductListFilterSort
+	0,  // 17: warehouse.product.v1.ProductListRequest.data_request:type_name -> warehouse.product.v1.ProductListDataType
+	49, // 18: warehouse.product.v1.ProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	15, // 19: warehouse.product.v1.ProductListResponse.items:type_name -> warehouse.product.v1.ProductListResponseItem
+	50, // 20: warehouse.product.v1.ProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	11, // 21: warehouse.product.v1.ProductDiscoverRequest.filter:type_name -> warehouse.product.v1.ProductListFilter
+	12, // 22: warehouse.product.v1.ProductDiscoverRequest.sort:type_name -> warehouse.product.v1.ProductListFilterSort
+	0,  // 23: warehouse.product.v1.ProductDiscoverRequest.data_request:type_name -> warehouse.product.v1.ProductListDataType
+	49, // 24: warehouse.product.v1.ProductDiscoverRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	19, // 25: warehouse.product.v1.ProductDiscoverRequest.ready:type_name -> warehouse.product.v1.DiscoverReadyRange
+	20, // 26: warehouse.product.v1.ProductDiscoverRequest.cross_price:type_name -> warehouse.product.v1.DiscoverPriceRange
+	4,  // 27: warehouse.product.v1.ProductDiscoverRequest.division:type_name -> warehouse.product.v1.ProductDivision
+	15, // 28: warehouse.product.v1.ProductDiscoverResponse.items:type_name -> warehouse.product.v1.ProductListResponseItem
+	50, // 29: warehouse.product.v1.ProductDiscoverResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	23, // 30: warehouse.product.v1.ProductByIdsRequest.filter:type_name -> warehouse.product.v1.ProductByIdsFilter
+	5,  // 31: warehouse.product.v1.ProductByIdsRequest.data_request:type_name -> warehouse.product.v1.ProductByIdsDataType
+	48, // 32: warehouse.product.v1.ProductByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	14, // 33: warehouse.product.v1.ProductByIdsResponseItem.product:type_name -> warehouse.product.v1.ProductRowMapItem
+	25, // 34: warehouse.product.v1.ProductByIdsResponseItem.images:type_name -> warehouse.product.v1.ProductImagesMapItem
+	43, // 35: warehouse.product.v1.ProductImagesMapItem.map_data:type_name -> warehouse.product.v1.ProductImagesMapItem.MapDataEntry
+	24, // 36: warehouse.product.v1.ProductByIdsResponseList.items:type_name -> warehouse.product.v1.ProductByIdsResponseItem
+	44, // 37: warehouse.product.v1.ProductByIdsResponse.items:type_name -> warehouse.product.v1.ProductByIdsResponse.ItemsEntry
+	8,  // 38: warehouse.product.v1.ProductUpdateRequest.images:type_name -> warehouse.product.v1.ProductImages
+	6,  // 39: warehouse.product.v1.ProductUpdateResponse.product:type_name -> warehouse.product.v1.Product
+	6,  // 40: warehouse.product.v1.ProductDetailResponse.product:type_name -> warehouse.product.v1.Product
+	34, // 41: warehouse.product.v1.ProductCategoryCountsResponse.counts:type_name -> warehouse.product.v1.ProductCategoryCount
+	6,  // 42: warehouse.product.v1.ProductUnarchiveResponse.product:type_name -> warehouse.product.v1.Product
+	13, // 43: warehouse.product.v1.ProductRowMapItem.MapDataEntry.value:type_name -> warehouse.product.v1.ProductRowItem
+	8,  // 44: warehouse.product.v1.ProductImagesMapItem.MapDataEntry.value:type_name -> warehouse.product.v1.ProductImages
+	26, // 45: warehouse.product.v1.ProductByIdsResponse.ItemsEntry.value:type_name -> warehouse.product.v1.ProductByIdsResponseList
+	9,  // 46: warehouse.product.v1.ProductService.ProductCreate:input_type -> warehouse.product.v1.ProductCreateRequest
+	16, // 47: warehouse.product.v1.ProductService.ProductList:input_type -> warehouse.product.v1.ProductListRequest
+	18, // 48: warehouse.product.v1.ProductService.ProductDiscover:input_type -> warehouse.product.v1.ProductDiscoverRequest
+	22, // 49: warehouse.product.v1.ProductService.ProductByIds:input_type -> warehouse.product.v1.ProductByIdsRequest
+	31, // 50: warehouse.product.v1.ProductService.ProductDetail:input_type -> warehouse.product.v1.ProductDetailRequest
+	33, // 51: warehouse.product.v1.ProductService.ProductCategoryCounts:input_type -> warehouse.product.v1.ProductCategoryCountsRequest
+	28, // 52: warehouse.product.v1.ProductService.ProductUpdate:input_type -> warehouse.product.v1.ProductUpdateRequest
+	36, // 53: warehouse.product.v1.ProductService.ProductArchive:input_type -> warehouse.product.v1.ProductArchiveRequest
+	40, // 54: warehouse.product.v1.ProductService.ProductUnarchive:input_type -> warehouse.product.v1.ProductUnarchiveRequest
+	38, // 55: warehouse.product.v1.ProductService.ProductDelete:input_type -> warehouse.product.v1.ProductDeleteRequest
+	51, // 56: warehouse.product.v1.ProductService.ProductTagList:input_type -> warehouse.product.v1.ProductTagListRequest
+	52, // 57: warehouse.product.v1.ProductService.ProductTagManageList:input_type -> warehouse.product.v1.ProductTagManageListRequest
+	53, // 58: warehouse.product.v1.ProductService.ProductTagsByIds:input_type -> warehouse.product.v1.ProductTagsByIdsRequest
+	54, // 59: warehouse.product.v1.ProductService.ProductTagCreate:input_type -> warehouse.product.v1.ProductTagCreateRequest
+	55, // 60: warehouse.product.v1.ProductService.ProductTagSystemCreate:input_type -> warehouse.product.v1.ProductTagSystemCreateRequest
+	56, // 61: warehouse.product.v1.ProductService.ProductTagRename:input_type -> warehouse.product.v1.ProductTagRenameRequest
+	57, // 62: warehouse.product.v1.ProductService.ProductTagDelete:input_type -> warehouse.product.v1.ProductTagDeleteRequest
+	58, // 63: warehouse.product.v1.ProductService.ProductTagAdd:input_type -> warehouse.product.v1.ProductTagAddRequest
+	59, // 64: warehouse.product.v1.ProductService.ProductTagRemove:input_type -> warehouse.product.v1.ProductTagRemoveRequest
+	60, // 65: warehouse.product.v1.ProductService.ProductSystemTagAdd:input_type -> warehouse.product.v1.ProductSystemTagAddRequest
+	61, // 66: warehouse.product.v1.ProductService.ProductSystemTagRemove:input_type -> warehouse.product.v1.ProductSystemTagRemoveRequest
+	62, // 67: warehouse.product.v1.ProductService.ProductLogList:input_type -> warehouse.product.v1.ProductLogListRequest
+	63, // 68: warehouse.product.v1.ProductService.ProductCodesByIds:input_type -> warehouse.product.v1.ProductCodesByIdsRequest
+	10, // 69: warehouse.product.v1.ProductService.ProductCreate:output_type -> warehouse.product.v1.ProductCreateResponse
+	17, // 70: warehouse.product.v1.ProductService.ProductList:output_type -> warehouse.product.v1.ProductListResponse
+	21, // 71: warehouse.product.v1.ProductService.ProductDiscover:output_type -> warehouse.product.v1.ProductDiscoverResponse
+	27, // 72: warehouse.product.v1.ProductService.ProductByIds:output_type -> warehouse.product.v1.ProductByIdsResponse
+	32, // 73: warehouse.product.v1.ProductService.ProductDetail:output_type -> warehouse.product.v1.ProductDetailResponse
+	35, // 74: warehouse.product.v1.ProductService.ProductCategoryCounts:output_type -> warehouse.product.v1.ProductCategoryCountsResponse
+	29, // 75: warehouse.product.v1.ProductService.ProductUpdate:output_type -> warehouse.product.v1.ProductUpdateResponse
+	37, // 76: warehouse.product.v1.ProductService.ProductArchive:output_type -> warehouse.product.v1.ProductArchiveResponse
+	41, // 77: warehouse.product.v1.ProductService.ProductUnarchive:output_type -> warehouse.product.v1.ProductUnarchiveResponse
+	39, // 78: warehouse.product.v1.ProductService.ProductDelete:output_type -> warehouse.product.v1.ProductDeleteResponse
+	64, // 79: warehouse.product.v1.ProductService.ProductTagList:output_type -> warehouse.product.v1.ProductTagListResponse
+	65, // 80: warehouse.product.v1.ProductService.ProductTagManageList:output_type -> warehouse.product.v1.ProductTagManageListResponse
+	66, // 81: warehouse.product.v1.ProductService.ProductTagsByIds:output_type -> warehouse.product.v1.ProductTagsByIdsResponse
+	67, // 82: warehouse.product.v1.ProductService.ProductTagCreate:output_type -> warehouse.product.v1.ProductTagCreateResponse
+	68, // 83: warehouse.product.v1.ProductService.ProductTagSystemCreate:output_type -> warehouse.product.v1.ProductTagSystemCreateResponse
+	69, // 84: warehouse.product.v1.ProductService.ProductTagRename:output_type -> warehouse.product.v1.ProductTagRenameResponse
+	70, // 85: warehouse.product.v1.ProductService.ProductTagDelete:output_type -> warehouse.product.v1.ProductTagDeleteResponse
+	71, // 86: warehouse.product.v1.ProductService.ProductTagAdd:output_type -> warehouse.product.v1.ProductTagAddResponse
+	72, // 87: warehouse.product.v1.ProductService.ProductTagRemove:output_type -> warehouse.product.v1.ProductTagRemoveResponse
+	73, // 88: warehouse.product.v1.ProductService.ProductSystemTagAdd:output_type -> warehouse.product.v1.ProductSystemTagAddResponse
+	74, // 89: warehouse.product.v1.ProductService.ProductSystemTagRemove:output_type -> warehouse.product.v1.ProductSystemTagRemoveResponse
+	75, // 90: warehouse.product.v1.ProductService.ProductLogList:output_type -> warehouse.product.v1.ProductLogListResponse
+	76, // 91: warehouse.product.v1.ProductService.ProductCodesByIds:output_type -> warehouse.product.v1.ProductCodesByIdsResponse
+	69, // [69:92] is the sub-list for method output_type
+	46, // [46:69] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_product_v1_product_proto_init() }
@@ -3375,7 +3516,7 @@ func file_warehouse_product_v1_product_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_product_v1_product_proto_rawDesc), len(file_warehouse_product_v1_product_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      6,
 			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,

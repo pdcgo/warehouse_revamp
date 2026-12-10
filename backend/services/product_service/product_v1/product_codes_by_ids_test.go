@@ -42,7 +42,7 @@ func TestProductCodesByIds_EachSideReadsItsOwn(t *testing.T) {
 	plain := insertProduct(t, db, melati, "PLAIN-01", "Polos")
 
 	stock := &fakeStock{held: map[uint64][]uint64{ptWarehouse: {held, plain}}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	_, err := svc.RecomposeTeamCodes(context.Background(), db, melati, "FC1-ABC", "FC1-XYZ", rcActor)
 	if err != nil {
@@ -99,7 +99,7 @@ func TestProductCodesByIds_EveryFormerCodeNewestFirstOnce(t *testing.T) {
 
 	shoe := insertProduct(t, db, melati, "FC2-ABC-SHOE-42", "Sepatu")
 
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil, nil)
 
 	for _, step := range [][2]string{{"FC2-ABC", "FC2-XYZ"}, {"FC2-XYZ", "FC2-QWE"}} {
 		_, err := svc.RecomposeTeamCodes(context.Background(), db, melati, step[0], step[1], rcActor)

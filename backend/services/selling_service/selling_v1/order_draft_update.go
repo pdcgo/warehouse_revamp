@@ -175,6 +175,13 @@ func applyDraftEdit(
 		touched[draftFieldReceiptCode] = true
 	}
 
+	// The label file, as a person attached, replaced or removed it (the-panel-uploads-the-label-file) — an empty
+	// document id removes it and still marks it touched, as a cleared resi does: the app's next push leaves it either way.
+	if msg.Receipt != nil {
+		setDraftReceipt(draft, msg.GetReceipt(), updates)
+		touched[draftFieldReceipt] = true
+	}
+
 	if msg.GetItems() != nil {
 		err = applyDraftLines(tx, msg.GetItems().GetLines(), draft)
 		if err != nil {

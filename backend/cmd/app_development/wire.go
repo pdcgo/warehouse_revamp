@@ -13,6 +13,8 @@ import (
 	financial_account_v1 "github.com/pdcgo/warehouse_revamp/backend/services/financial_account_service/financial_account_v1"
 	inventory_v1 "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 	liability_v1 "github.com/pdcgo/warehouse_revamp/backend/services/liability_service/liability_v1"
+	"github.com/pdcgo/warehouse_revamp/backend/services/notification_service"
+	notification_v1 "github.com/pdcgo/warehouse_revamp/backend/services/notification_service/notification_v1"
 	product_v1 "github.com/pdcgo/warehouse_revamp/backend/services/product_service/product_v1"
 	region_v1 "github.com/pdcgo/warehouse_revamp/backend/services/region_service/region_v1"
 	selling_v1 "github.com/pdcgo/warehouse_revamp/backend/services/selling_service/selling_v1"
@@ -39,6 +41,9 @@ func InitializeApp() (*App, error) {
 		NewDocumentConfig,
 		NewRoleResolver,
 		NewInternalHTTPClient,
+		// The trace propagator and, with `tracing.otlp_endpoint`, the exporter — before the mux, which takes its
+		// interceptor (a-trace-runs-from-the-click-to-the-listener).
+		NewTracing,
 
 		// Cross-service Connect clients. Reads are local queries; WRITES to another service's
 		// table go through its RPC, so its invariants are not bypassed.
@@ -70,6 +75,8 @@ func InitializeApp() (*App, error) {
 		NewProductStockNarrower,
 		// The category subtree Discover's Kategori asks of category_service — see product_categories.go.
 		NewProductCategoryTree,
+		// Which teams are Prioritas and research teams, asked of team_service — see product_team_marks.go.
+		NewProductTeamMarks,
 		selling_v1.NewService,
 		// Whether a user runs a team, for ShopAccessCheck — see role_reader.go.
 		NewRoleReader,
@@ -192,6 +199,24 @@ func InitializeApp() (*App, error) {
 		NewAppFileLinker,
 		wire.Bind(new(app_v1.TeamTypes), new(*teamKinds)),
 		NewAppUserNames,
+		// The teams' notification feeds (the-bell-is-a-teams-notification-feed). Its one outside question, since when a
+		// person is a member of the team, is a local read of user_service's membership row — see notification_deps.go.
+		// Each written notification is pushed (the-notifications-are-pushed-through-fcm, backlog #334): to the receiving
+		// team's members' devices — its members and name read at the composition root — through FCM when
+		// FIREBASE_PROJECT_ID names a project, else the fake (notification_deps.go).
+		notification_v1.NewService,
+		NewNotificationMembers,
+		notification_v1.NewPushSender,
+		NewNotificationPushTeams,
+		NewNotificationPushTransport,
+		// Its push handlers' questions (backlog #331 P1b): the names an item freezes — the TeamByIds reader liability's
+		// creditor names use — and the warehouse(s) of a cancelled restock or transfer, read from inventory's rows; see
+		// notification_lookups.go.
+		wire.Struct(new(notification_service.Lookups), "*"),
+		NewNotificationTeamNamer,
+		NewNotificationRecords,
+		wire.Bind(new(notification_service.RestockWarehouses), new(*notificationRecords)),
+		wire.Bind(new(notification_service.TransferWarehouses), new(*notificationRecords)),
 
 		NewServeMux,
 		NewServer,

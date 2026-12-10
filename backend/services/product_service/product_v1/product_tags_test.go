@@ -810,7 +810,7 @@ func TestProductList_TheTagFilterBesideTheStockAge(t *testing.T) {
 	laris := ptSeed(t, db, "Laris", "custom")
 
 	stock := &fakeStock{aged: []uint64{a, b}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	_, err := ptAdd(svc, ptCtx(ptSeller), melati, b, laris)
 	if err != nil {
@@ -923,7 +923,7 @@ func TestProductTagsByIds_EachSideReadsItsOwn(t *testing.T) {
 	laris := ptSeed(t, db, "Laris", "custom")
 
 	stock := &fakeStock{held: map[uint64][]uint64{ptWarehouse: {held, bare}}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	for _, p := range []uint64{held, notHeld} {
 		_, err := ptAdd(svc, ptCtx(ptSeller), melati, p, laris)

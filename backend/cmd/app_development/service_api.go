@@ -13,6 +13,7 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_grpc"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_metric"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 	app_service "github.com/pdcgo/warehouse_revamp/backend/services/app_service"
 	app_v1 "github.com/pdcgo/warehouse_revamp/backend/services/app_service/app_v1"
 	category_service "github.com/pdcgo/warehouse_revamp/backend/services/category_service"
@@ -28,6 +29,8 @@ import (
 	inventory_v1 "github.com/pdcgo/warehouse_revamp/backend/services/inventory_service/inventory_v1"
 	"github.com/pdcgo/warehouse_revamp/backend/services/liability_service"
 	liability_v1 "github.com/pdcgo/warehouse_revamp/backend/services/liability_service/liability_v1"
+	notification_service "github.com/pdcgo/warehouse_revamp/backend/services/notification_service"
+	notification_v1 "github.com/pdcgo/warehouse_revamp/backend/services/notification_service/notification_v1"
 	product_service "github.com/pdcgo/warehouse_revamp/backend/services/product_service"
 	product_v1 "github.com/pdcgo/warehouse_revamp/backend/services/product_service/product_v1"
 	region_service "github.com/pdcgo/warehouse_revamp/backend/services/region_service"
@@ -77,6 +80,9 @@ func NewServeMux(
 	supplierService *supplier_v1.Service,
 	warehouseService *warehouse_v1.Service,
 	appService *app_v1.Service,
+	notificationService *notification_v1.Service,
+	notificationLookups notification_service.Lookups,
+	notificationPushes notification_v1.PushTransport,
 	agentService *user_v1.AgentService,
 	agentStore *agent_credentials.Store,
 	agents *AgentEndpoints,
@@ -84,6 +90,7 @@ func NewServeMux(
 	docCfg docstore.Config,
 	resolver access_interceptors.RoleResolver,
 	signer *san_auth.Signer,
+	tracing *san_tracing.Tracing,
 ) (*http.ServeMux, error) {
 	// FAIL FAST on a malformed policy. A use_scope tag that is non-uint, nested, or duplicated
 	// is silent at runtime — it must stop the process, not serve traffic.
@@ -101,27 +108,32 @@ func NewServeMux(
 
 	// protovalidate runs BEFORE authorization, so a malformed request is rejected without ever
 	// reaching the role lookup.
-	validator := validate.NewInterceptor()
-
+	//
 	// ONE chain, built once, applied to EVERY guarded handler.
 	//
 	// Building it per-handler is how the source ended up with services that mounted no
 	// interceptor at all — their request_policy options were written down and never enforced.
-	opts := connect.WithInterceptors(
-		validator,
+	interceptors, err := handlerInterceptors(tracing, signer, resolver,
 		// An AI agent's own credential is checked against user_service's store (an-agent-gets-its-own-team-credential):
 		// read-only, its one team — enforced here, for every RPC, not by the MCP's tool list.
-		access_interceptors.NewInterceptor(signer, resolver,
-			access_interceptors.WithAgentVerifier(agentStore),
-			// The admin team monitors warehouse and selling teams only (the-admin-team-monitors-all-and-manages-its-own).
-			access_interceptors.WithTeamKinds(teamKinds),
-		),
+		access_interceptors.WithAgentVerifier(agentStore),
+		// The admin team monitors warehouse and selling teams only (the-admin-team-monitors-all-and-manages-its-own).
+		access_interceptors.WithTeamKinds(teamKinds),
 	)
+	if err != nil {
+		return nil, err
+	}
+
+	opts := connect.WithInterceptors(interceptors...)
 
 	mux := http.NewServeMux()
 
 	// 200 and no body — plus the commit in the stable build (a-stable-build-is-app-development-exe-in-bin).
 	mux.HandleFunc("/healthz", stable.Healthz)
+
+	// The browser's own spans (the-browser-records-and-exports-its-own-spans): POST /v1/traces, a signed-in person's
+	// only, forwarded where the server's spans go.
+	mountBrowserSpans(mux, tracing, signer)
 
 	// Each service reports the handler(s) it mounts and the proto services it exposes; san_grpc
 	// mounts them and advertises exactly those over gRPC reflection. Adding a service is one line
@@ -144,6 +156,7 @@ func NewServeMux(
 		supplier_service.NewRegister(mux, supplierService, opts),
 		warehouse_service.NewRegister(mux, warehouseService, opts),
 		app_service.NewRegister(mux, appService, opts),
+		notification_service.NewRegister(mux, notificationService, notificationLookups, notificationPushes, opts),
 	)
 
 	// The AI agents' doors (our-server-hosts-the-mcp): the OAuth that connects one, and /mcp. Plain HTTP — an agent
@@ -155,6 +168,29 @@ func NewServeMux(
 	stable.Mount(mux)
 
 	return mux, nil
+}
+
+// handlerInterceptors is the chain every guarded handler gets, OUTERMOST FIRST: the trace (otelconnect — first, so a
+// call refused by validation or by the access check is still a span with its status), protovalidate, then the access
+// check, which writes the caller's identity onto that span the moment it knows it
+// (a-trace-runs-from-the-click-to-the-listener). NewServeMux and the tracing test build it here, so the test runs the
+// chain the server serves.
+func handlerInterceptors(
+	tracing *san_tracing.Tracing,
+	signer *san_auth.Signer,
+	resolver access_interceptors.RoleResolver,
+	accessOpts ...access_interceptors.Option,
+) ([]connect.Interceptor, error) {
+	trace, err := tracing.HandlerInterceptor()
+	if err != nil {
+		return nil, err
+	}
+
+	return []connect.Interceptor{
+		trace,
+		validate.NewInterceptor(),
+		access_interceptors.NewInterceptor(signer, resolver, accessOpts...),
+	}, nil
 }
 
 func NewServer(cfg *Config, mux *http.ServeMux) *http.Server {
@@ -192,7 +228,14 @@ func withCORS(cfg *Config, handler http.Handler) http.Handler {
 	// sails through, and EVERY authenticated call afterwards is killed by the browser at
 	// preflight — before the request ever reaches the server. Nothing appears in the server log.
 	// From the UI it looks like the API returned nothing.
-	allowedHeaders := append(connectcors.AllowedHeaders(), "Authorization")
+	//
+	// `traceparent` and `tracestate` are the browser's trace (a-trace-runs-from-the-click-to-the-listener): the web app
+	// and San Warehouse Extension start a trace on every call (frontend/src/api/trace.ts). Left off the list, the
+	// pre-check refuses the header, and every call — Login included — dies at the browser like Authorization above.
+	//
+	// The browser's own spans go to POST /v1/traces (mountBrowserSpans) through this same wrapper: its pre-check asks
+	// for POST, Content-Type and Authorization — all already here, so the list needs nothing more for it.
+	allowedHeaders := append(connectcors.AllowedHeaders(), "Authorization", "Traceparent", "Tracestate")
 
 	// PUT is not a Connect method; it is added for the local document file endpoint, which clients
 	// upload to directly with a cross-origin PUT.

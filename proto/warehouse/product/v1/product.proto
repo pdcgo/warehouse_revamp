@@ -160,6 +160,12 @@ message Product {
   // then by name. Filled by ProductDetail ONLY — the owning team's read (its 🔄 *who sees*); every other read of a Product
   // (ProductByIds, the writes' answers) leaves it empty. `product_count` is 0 here.
   repeated ProductTag tags = 14;
+
+  // THE PRODUCT'S OWN RISET SWITCH, as stored (a-research-team-marks-its-research-products) — the product page's *Produk
+  // riset* switch, set through ProductUpdateRequest.research. It reads as Riset only while its team is a research team
+  // (warehouse.team.v1.Team.research): a team switched off keeps its products' marks stored and none reads as Riset, and
+  // switched back on they do again. What a product IS on Discover — Prioritas, Riset, Umum — is ProductRowItem.divisions.
+  bool research = 15;
 }
 
 // ProductImage is one catalogue image: the full public URL and (best-effort) its thumbnail. Both
@@ -399,6 +405,35 @@ message ProductRowItem {
   // this row and leaves it empty (its 🔄 *who sees*: other teams on Discover see no tags), as do the by-ids rows.
   // `product_count` is 0 here.
   repeated ProductTag tags = 13;
+
+  // ITS DIVISION(S) (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — the badges a
+  // Discover card carries: PRIORITY while its team is a priority team (warehouse.team.v1.Team.priority_product), RESEARCH
+  // while its team is a research team AND the product is marked (Product.research), in that order — both when both —
+  // and GENERAL (Umum) alone when it is neither: Umum never sits beside another. Filled by ProductDiscover ONLY (the
+  // teams' marks are team_service's, read once per call); ProductList and the by-ids rows leave it empty.
+  repeated ProductDivision divisions = 14;
+
+  // ITS OWN RISET SWITCH, as stored — Product.research on the row (a-research-team-marks-its-research-products). It reads
+  // as Riset only while the product's team is a research team (warehouse.team.v1.Team.research): a marked product of a
+  // team that is not one is not Riset. `divisions` above is the server's answer on Discover; the discover detail derives
+  // its badges from this mark with the owning team's two marks (TeamByIds). Filled on EVERY row read — ProductList,
+  // ProductDiscover and the by-ids rows share one row mapper.
+  bool research = 15;
+}
+
+// A product's DIVISION on Discover (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) —
+// the chips over the grid and the badges on a card. Prioritas and Riset can both hold for one product; Umum holds only
+// when neither does.
+enum ProductDivision {
+  // On ProductDiscoverRequest.division: Semua — no narrowing. Never in ProductRowItem.divisions.
+  PRODUCT_DIVISION_UNSPECIFIED = 0;
+  // Prioritas — its owning team is a priority team (warehouse.team.v1.Team.priority_product): every product of such a team.
+  PRODUCT_DIVISION_PRIORITY = 1;
+  // Riset — its owning team is a research team (warehouse.team.v1.Team.research) AND the product is marked
+  // (Product.research). A marked product of a team that is not one is not Riset.
+  PRODUCT_DIVISION_RESEARCH = 2;
+  // Umum — neither Prioritas nor Riset.
+  PRODUCT_DIVISION_GENERAL = 3;
 }
 
 message ProductRowMapItem {
@@ -524,6 +559,8 @@ message ProductDiscoverRequest {
   // render nothing itself rather than sending `owner_team_ids: []` — which would return the whole
   // catalogue and read, on the Priority tab, as "everything is priority".
   //
+  // Discover's own chips do not use this pair: `division` (below) reads the marks server-side.
+  //
   // Both intersect with `owner_team_id` and `exclude_own_team` rather than overriding them; a
   // contradictory ask returns nothing, which is the honest answer.
   repeated uint64 owner_team_ids = 8 [(buf.validate.field).repeated = {
@@ -575,6 +612,14 @@ message ProductDiscoverRequest {
   // any node may be picked, a branch or an end category. 0 = every category. The tree is category_service's, read
   // in-process through the composition root.
   uint64 category_id = 14;
+
+  // THE DIVISION (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — Discover's chips:
+  // PRIORITY keeps every product of a priority team, RESEARCH every marked product of a research team, GENERAL (Umum)
+  // every product that is neither; a product both Prioritas and Riset is under both. UNSPECIFIED = Semua, no narrowing.
+  // Narrows BEFORE the count and the page, as the filters above. Which teams carry which mark is team_service's, read
+  // once per call through the composition root (product_v1.TeamMarks) — never a join to `teams` (HARD RULE 3). The
+  // picker's owner_team_ids / exclude_owner_team_ids stay as they are, and intersect with it.
+  ProductDivision division = 15 [(buf.validate.field).enum.defined_only = true];
 }
 
 // A ready-stock range in units, both ends included. No max = no upper edge (the top band is open-ended, so a product
@@ -760,6 +805,13 @@ message ProductUpdateRequest {
   // 0 = hold nothing back. Optional for the same reason as the markup: "stop reserving" and "I am
   // not touching this" are different instructions, and a bare 0 cannot tell them apart.
   optional uint32 reserved_stock = 10 [(buf.validate.field).uint32.lte = 1000000];
+
+  // THE PRODUCT'S RISET SWITCH (a-research-team-marks-its-research-products) — the *Produk riset* switch the product page
+  // shows only while its team is a research team. Absent = leave alone. A CHANGE is refused (FailedPrecondition) while
+  // the team is not a research team (warehouse.team.v1.Team.research, read from team_service at the write); sending the
+  // mark it already has is no change, so a form that always sends it still saves. ProductUpdate's own roles — the team's
+  // Selling Owner and Selling Admin, Root and the Administrator.
+  optional bool research = 11;
 }
 
 message ProductUpdateResponse {

@@ -65,7 +65,8 @@ export const EditLinesOpensTheEditForm: Story = {
 };
 
 // a-restock-names-its-paying-account — cancelling from the row asks the money question too, and the row moves to
-// cancelled.
+// cancelled. A cancel is just a cancel (owner, 2026-12-09 — the 🔄 on a-restock-cancel-warns-it-will-be-checked): the
+// dialog says what it always said and asks about the money — no "will be checked" warning, no ⚠ mark.
 export const CancelFromTheRowAsksAboutTheMoney: Story = {
   name: "Cancel",
   play: async ({ canvasElement }) => {
@@ -76,13 +77,13 @@ export const CancelFromTheRowAsksAboutTheMoney: Story = {
 
     const confirm = await screen.findByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
-    // It warns that a cancellation is checked (a-restock-cancel-warns-it-will-be-checked).
-    const review = screen.getByTestId("restock-cancel-review");
-    await expect(review).toHaveTextContent("Cancelling a restock will be checked.");
-    // …and nothing checks it yet: marked, the list's first and only (the marks ahead of it are gone — the courier filter,
-    // the statistics' `summary` and `payments` since RestockSellingStat counts them, and Ekspor since
-    // RestockRequestExport writes the file).
-    await expect(within(review).getByTestId("not-implemented-cancelReview")).toHaveTextContent("1");
+    const dialog = await screen.findByRole("alertdialog");
+    await expect(dialog).toHaveTextContent("It is still on its way. Once cancelled it cannot be reopened.");
+    await expect(dialog).toHaveTextContent("Did the money come back?");
+    // No check is warned of, and nothing is marked as missing.
+    await expect(dialog).not.toHaveTextContent(/will be checked/i);
+    await expect(screen.queryByTestId("restock-cancel-review")).toBeNull();
+    await expect(dialog.querySelector('[data-testid^="not-implemented-"]')).toBeNull();
     await expect(confirm).toBeDisabled();
     await userEvent.click(screen.getByTestId("restock-cancel-money-no"));
     await waitFor(() => expect(confirm).toBeEnabled());

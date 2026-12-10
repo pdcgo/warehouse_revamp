@@ -58,7 +58,7 @@ func lineAccept(restockID, team uint64, at time.Time, lines ...sline) *eventsv1.
 	ref := strconv.FormatUint(restockID, 10)
 
 	return &eventsv1.Event{
-		EventId:     "restock-accepted:" + ref,
+		EventId:     "restock-accepted:" + eventRef(restockID),
 		OccurredAt:  timestamppb.New(at),
 		AggregateId: "restock:" + ref,
 		Message: &eventsv1.Event_RestockAccepted{RestockAccepted: &eventsv1.RestockAccepted{
@@ -308,7 +308,7 @@ func TestFold_ACorrectionCreditsItsLinesSupplierAndLinksNothing(t *testing.T) {
 	svc := newService(t, db)
 
 	fold(t, svc, &eventsv1.Event{
-		EventId:    "restock-count-corrected:55",
+		EventId:    "restock-count-corrected:" + eventRef(55),
 		OccurredAt: timestamppb.New(at(6)),
 		Message: &eventsv1.Event_RestockReceivedCountCorrected{RestockReceivedCountCorrected: &eventsv1.RestockReceivedCountCorrected{
 			RestockId: 7, TeamId: sellingA, CorrectedOn: "2026-10-06", TransactionId: 55,

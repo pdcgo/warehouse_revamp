@@ -36,7 +36,7 @@ type codeEditWorld struct {
 }
 
 func newCodeEditWorld(db *gorm.DB) codeEditWorld {
-	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil)
+	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil, nil)
 
 	return codeEditWorld{
 		teams:     team_v1.NewService(db, nil, NewProductCodeRecomposer(products)),

@@ -6,7 +6,7 @@ import { AccountLinks } from "./AccountLinks";
 
 // What an account is linked to — shared by the accounts list (Terhubung ke, three then +N) and the account page's
 // Toko terhubung card (two then +N). Each shop chip wears its marketplace's colour. No Operasional badge anywhere: any
-// active account pays (any-active-account-pays) — the account below still carries the old mark, and nothing draws it.
+// active account pays (any-active-account-pays) — the mark itself is gone (#248).
 
 const SHOPS: Record<string, { name: string; marketplace: Marketplace }> = {
   "21": { name: "Melati Official", marketplace: Marketplace.SHOPEE },
@@ -17,7 +17,7 @@ const SHOPS: Record<string, { name: string; marketplace: Marketplace }> = {
 
 const shopOf = (id: bigint) => SHOPS[id.toString()];
 
-const ACCOUNT = { id: 1301n, name: "BCA Operasional", operational: true, shopIds: [21n, 22n, 23n, 25n] };
+const ACCOUNT = { id: 1301n, name: "BCA Operasional", shopIds: [21n, 22n, 23n, 25n] };
 
 const meta = {
   title: "Features/FinancialAccount/AccountLinks",

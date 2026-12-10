@@ -116,10 +116,14 @@ export async function openTab(canvas: ReturnType<typeof within>, key: "overview"
   return within(canvas.getByTestId(`dd-panel-${key}`));
 }
 
-/** The page's folded ⚠ strip, opened — its rows, one per part still unwired (`pending-row-<id>`). */
+/**
+ * The page's folded ⚠ strip — GONE since backlog #343 took its last part (the division, now derived from the owner's
+ * marks): no part of the page is unwired, so no `pending-row-<id>` can name one. Kept by name for the stories that read a
+ * part's row as absent.
+ */
 export async function openPendingStrip(canvas: ReturnType<typeof within>) {
-  await userEvent.click(await canvas.findByTestId("not-implemented-toggle"));
-  await waitFor(() => expect(canvas.getByTestId("pending-row-division")).toBeVisible());
+  await expect(canvas.queryByTestId("not-implemented-toggle")).toBeNull();
+  await expect(canvas.queryByTestId(/^pending-row-/)).toBeNull();
 }
 
 export async function stockLoaded(canvasElement: HTMLElement) {

@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { create as createMessage } from "@bufbuild/protobuf";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { receiptLabel, receiptLabelFile } from "../../../../.storybook/fixtures";
 import { receiptCheckScenario } from "../../../../.storybook/sessionScenario";
-import { orderClient } from "../../../api/clients";
+import { orderClient, orderDraftClient } from "../../../api/clients";
+import { OrderReceiptSchema } from "../../../gen/warehouse/selling/v1/order_pb";
 import { ORDER_CREATE_META, RoutedFromDraft202, asMelatiWithMaps, mapDraftLines, passTheChecks } from "./kit";
 
-// ORDER CREATE — the receipt file and its two numbers, the label read back, and the resi a draft brings.
+// ORDER CREATE — the receipt file and its two numbers, the label read back, and the resi and label file a draft brings.
 // The page's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
@@ -289,5 +291,87 @@ export const ADraftsResiIsTypedOver: Story = {
 
     await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
     await expect(sentResi()).toEqual(["SPXID0099887766"]);
+  },
+};
+
+// ── THE DRAFT'S LABEL FILE (the-panel-uploads-the-label-file, owner A, 2026-12-09) ─────────────────────────────────────
+//
+// The side panel uploads the label onto the draft; the form opened from it starts its File resi with that file and
+// Create sends it as OrderCreateRequest.receipt. No label check runs on it (receipt-check-takes-the-file-bytes): a seeded
+// file brings no bytes. Draft 202 is given the file HERE, by a spy over its detail read, so the other stories opening
+// draft 202 keep a draft with no file.
+
+const DRAFT_LABEL = { documentId: "doc-label-mel-9002", filename: "label-MEL-9002.pdf", mimeType: "application/pdf" };
+
+/** Draft 202 as the server answers it, carrying the panel's label file — the rest of the stub's answer untouched. */
+function draft202WithItsLabel() {
+  const real = orderDraftClient.orderDraftDetail.bind(orderDraftClient);
+  const detail = spyOn(orderDraftClient, "orderDraftDetail").mockImplementation((async (
+    ...args: Parameters<typeof real>
+  ) => {
+    const res = await real(...args);
+    if (res.draft?.id === 202n) res.draft.receipt = createMessage(OrderReceiptSchema, DRAFT_LABEL);
+
+    return res;
+  }) as never);
+  const restoreCreates = recordingFromMelati();
+
+  return () => {
+    detail.mockRestore();
+    restoreCreates();
+  };
+}
+
+const sentLabel = () => creates?.spy.mock.calls.map(([req]) => req.receipt) ?? [];
+
+export const ADraftsLabelFileStartsTheField: Story = {
+  name: "From a draft — its label file, sent as it is (en)",
+  render: () => <RoutedFromDraft202 />,
+  beforeEach: draft202WithItsLabel,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const attached = await canvas.findByTestId("order-receipt-attached", {}, { timeout: 4000 });
+    await expect(attached).toHaveTextContent(DRAFT_LABEL.filename);
+    await expect(canvas.getByTestId("order-receipt-pick")).toHaveTextContent("Replace");
+    // NO LABEL CHECK — no bytes in hand: the card never reads a seeded file, so nothing is filled or warned from it.
+    await expect(canvas.getByTestId("order-create-receipt-card")).toHaveAttribute("data-scan-result", "none");
+    await expect(canvas.queryByTestId("order-create-scan-notice")).toBeNull();
+    await expect(canvas.queryByTestId("order-create-scan-filled")).toBeNull();
+
+    await mapDraftLines(canvasElement);
+    const create = canvas.getByTestId("order-create-save");
+    await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
+    await userEvent.click(create);
+    await passTheChecks();
+
+    await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
+    await expect(sentLabel()).toEqual([DRAFT_LABEL]);
+    // The resi rides beside it, as before.
+    await expect(sentResi()).toEqual(["JX0123456789"]);
+  },
+};
+
+// REMOVED, IT IS GONE: the person takes the draft's file off the order, and Create sends no file.
+export const ADraftsLabelFileIsRemoved: Story = {
+  name: "From a draft — its label file removed (id)",
+  render: () => <RoutedFromDraft202 />,
+  beforeEach: draft202WithItsLabel,
+  globals: { locale: "id" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await canvas.findByTestId("order-receipt-attached", {}, { timeout: 4000 });
+    await userEvent.click(canvas.getByTestId("order-receipt-remove"));
+    await waitFor(() => expect(canvas.queryByTestId("order-receipt-attached")).toBeNull());
+
+    await mapDraftLines(canvasElement);
+    const create = canvas.getByTestId("order-create-save");
+    await waitFor(() => expect(create).toBeEnabled(), { timeout: 4000 });
+    await userEvent.click(create);
+    await passTheChecks();
+
+    await waitFor(() => expect(screen.getByTestId("at-order-detail")).toHaveAttribute("data-order", "902"));
+    await expect(sentLabel()).toEqual([undefined]);
   },
 };

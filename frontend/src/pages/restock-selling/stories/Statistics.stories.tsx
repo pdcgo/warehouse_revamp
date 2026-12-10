@@ -50,12 +50,9 @@ export const TheStatisticsAreShutThenCountTransactions: Story = {
     }
     await expect(pileTransactions(total)).toBe(sum);
 
-    // The page's strip lists the cancel check alone — no longer the statistics, nor the export.
-    await userEvent.click(canvas.getByTestId("not-implemented-toggle"));
-    await canvas.findByTestId("pending-row-cancelReview");
-    await expect(canvas.queryByTestId("pending-row-export")).toBeNull();
-    await expect(canvas.queryByTestId("pending-row-summary")).toBeNull();
-    await expect(canvas.queryByTestId("pending-row-payments")).toBeNull();
+    // The page has no pending strip at all now: the statistics and the export are real, and its last entry, the cancel
+    // check, went when a cancel became just a cancel (2026-12-09, a-restock-cancel-warns-it-will-be-checked's 🔄).
+    await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
   },
 };
 

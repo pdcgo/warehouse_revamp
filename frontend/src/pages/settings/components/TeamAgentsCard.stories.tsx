@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-import { agentConnectionByForStory, agentConnectionExists, membersMayConnect } from "../../../../.storybook/agentStub";
+import {
+  agentConnectionByForStory,
+  agentConnectionExists,
+  membersMayConnect,
+  refuseTeamAgentPolicySetForStory,
+} from "../../../../.storybook/agentStub";
 import { FORMER_USER_ID } from "../../../../.storybook/fixtures";
 import { SETTINGS_FOLDED_KEY } from "./settingsFolds";
 import { TeamAgentsCard } from "./TeamAgentsCard";
@@ -102,6 +107,34 @@ export const TheSwitchFlips: Story = {
     await expect(await screen.findByText("CS and staff may now connect agents")).toBeInTheDocument();
     await waitFor(() => expect(membersMayConnect(12n)).toBe(true));
     await waitFor(() => expect(canvas.getByTestId("settings-agents-members")).toHaveAttribute("data-state", "checked"));
+  },
+};
+
+// …REFUSED, it stays off as drawn — and its hidden checkbox too, what a screen reader announces (backlog #358, the bug #355
+// fixed on the profile's push switch): the click ticks that checkbox before the write answers, and a refused write leaves
+// the drawn value unchanged, so nothing redrew it. Tried again, it saves: drawn on and checked.
+export const TheSwitchRefusedStaysOff: Story = {
+  beforeEach: () => refuseTeamAgentPolicySetForStory("the server is not answering"),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const members = canvas.getByTestId("settings-agents-members");
+    const input = within(members).getByRole("checkbox", { hidden: true });
+
+    await waitFor(() => expect(members).toHaveAttribute("data-state", "unchecked"));
+    await expect(input).not.toBeChecked();
+    await userEvent.click(members);
+
+    await expect(await screen.findByText("Could not save the setting")).toBeInTheDocument();
+    await waitFor(() => expect(input).toBeEnabled());
+    await expect(membersMayConnect(12n)).toBe(false);
+    await expect(members).toHaveAttribute("data-state", "unchecked");
+    await expect(input).not.toBeChecked();
+
+    await userEvent.click(members);
+    await expect(await screen.findByText("CS and staff may now connect agents")).toBeInTheDocument();
+    await waitFor(() => expect(membersMayConnect(12n)).toBe(true));
+    await waitFor(() => expect(members).toHaveAttribute("data-state", "checked"));
+    await expect(input).toBeChecked();
   },
 };
 

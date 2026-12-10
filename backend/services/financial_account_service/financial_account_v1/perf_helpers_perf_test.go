@@ -119,15 +119,10 @@ func perfSetup(t *testing.T) perfBook {
 
 	book.busy = book.accounts[0].ID
 
-	// Operational marks and shop links: the first five accounts of every team, two shops on each of the first two.
-	marks := []m.OperationalAccount{}
+	// Shop links: two shops on each of the first two bank accounts of every team.
 	links := []m.ShopAccount{}
 
 	for i, a := range accounts {
-		if i%perfAccountsPerTeam < 5 && a.Status == m.StatusActive && a.Type == m.TypeBankAccount {
-			marks = append(marks, m.OperationalAccount{TeamID: a.TeamID, AccountID: a.ID, CreatedAt: now, UpdatedAt: now})
-		}
-
 		if i%perfAccountsPerTeam < 2 && a.Type == m.TypeBankAccount {
 			for s := range 2 {
 				links = append(links, m.ShopAccount{TeamID: a.TeamID, ShopID: uint64(10_000_000 + i*2 + s), AccountID: a.ID, CreatedAt: now, UpdatedAt: now})
@@ -139,7 +134,6 @@ func perfSetup(t *testing.T) perfBook {
 		links = append(links, m.ShopAccount{TeamID: team, ShopID: uint64(90_000 + i), AccountID: id, CreatedAt: now, UpdatedAt: now})
 	}
 
-	san_perf.SeedRows(t, db, &marks)
 	san_perf.SeedRows(t, db, &links)
 
 	// The log: 20 000 rows on the busy account, the rest spread over every other account, a year deep.

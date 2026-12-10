@@ -378,20 +378,26 @@ type Team struct {
 	// A compact team picture (like a user avatar). Empty when the team has no picture. Set via
 	// TeamUpdate after a two-phase document upload; the app shows initials as a fallback.
 	ImageUrl string `protobuf:"bytes,8,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
-	// THE PRIORITY-PRODUCT FEATURE (owner). Set by ROOT, and it applies to the team's WHOLE catalogue:
+	// THE PRIORITY-PRODUCT FEATURE (owner). Set by Root or the Administrator, and it applies to the team's WHOLE catalogue:
 	// every product this team owns is a priority product to everybody browsing.
 	//
 	// A flag on the TEAM rather than on the product, and deliberately not a per-viewer curation — so
 	// every selling team discovering products sees the same priority set. It is what backs the product
-	// picker's *Priority Product* tab.
+	// picker's *Priority Product* tab and Discover's *Prioritas* chip (an-administrator-marks-a-team-prioritas).
 	//
 	// ⚠ NOT settable through TeamInfoUpdate, and that is a policy decision rather than a layout one:
 	// that message is callable by SELLING_OWNER, so a capability granted by root must not live in it or a
-	// team could grant itself the feature. How root sets it is not designed yet — the column and the
-	// read path land first.
+	// team could grant itself the feature. It is set through its own call, TeamPrioritySet — Root and the Administrator,
+	// selling teams only.
 	PriorityProduct bool `protobuf:"varint,9,opt,name=priority_product,json=priorityProduct,proto3" json:"priority_product,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// THE RESEARCH TEAM (a-research-team-marks-its-research-products). Set by Root or the Administrator through
+	// TeamResearchSet, selling teams only — never through TeamInfoUpdate, for priority_product's reason. Only a research
+	// team's products can be marked Riset (warehouse.product.v1.ProductUpdateRequest.research), and a product reads Riset
+	// only while its team is one: switched off, the team's products keep their marks stored and none reads as Riset;
+	// switched back on, they do again.
+	Research      bool `protobuf:"varint,10,opt,name=research,proto3" json:"research,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Team) Reset() {
@@ -483,6 +489,13 @@ func (x *Team) GetImageUrl() string {
 func (x *Team) GetPriorityProduct() bool {
 	if x != nil {
 		return x.PriorityProduct
+	}
+	return false
+}
+
+func (x *Team) GetResearch() bool {
+	if x != nil {
+		return x.Research
 	}
 	return false
 }
@@ -1191,8 +1204,12 @@ type TeamListFilter struct {
 	// what "priority" means — it filters by a list of team ids it was handed, which is what keeps the
 	// two services independent (HARD RULE 3) instead of joining `products` to `teams`.
 	PriorityProductOnly bool `protobuf:"varint,3,opt,name=priority_product_only,json=priorityProductOnly,proto3" json:"priority_product_only,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Only research teams (see Team.research). false = no narrowing, the default. How Discover's *Riset* chip learns which
+	// teams are research teams — through the composition root, exactly as priority_product_only serves the priority ids,
+	// so product_service never joins `teams`. Set beside priority_product_only, a team must carry both.
+	ResearchOnly  bool `protobuf:"varint,4,opt,name=research_only,json=researchOnly,proto3" json:"research_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TeamListFilter) Reset() {
@@ -1242,6 +1259,13 @@ func (x *TeamListFilter) GetTeamType() TeamType {
 func (x *TeamListFilter) GetPriorityProductOnly() bool {
 	if x != nil {
 		return x.PriorityProductOnly
+	}
+	return false
+}
+
+func (x *TeamListFilter) GetResearchOnly() bool {
+	if x != nil {
+		return x.ResearchOnly
 	}
 	return false
 }
@@ -1417,8 +1441,11 @@ type TeamRowItem struct {
 	// See Team.priority_product. Carried on the row because the product picker reads the priority
 	// TEAM LIST and then narrows a product query by those ids — it never asks per product.
 	PriorityProduct bool `protobuf:"varint,8,opt,name=priority_product,json=priorityProduct,proto3" json:"priority_product,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// See Team.research. On the row for priority_product's reason — the Teams page's badge, and the research teams'
+	// list Discover reads.
+	Research      bool `protobuf:"varint,9,opt,name=research,proto3" json:"research,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TeamRowItem) Reset() {
@@ -1503,6 +1530,13 @@ func (x *TeamRowItem) GetImageUrl() string {
 func (x *TeamRowItem) GetPriorityProduct() bool {
 	if x != nil {
 		return x.PriorityProduct
+	}
+	return false
+}
+
+func (x *TeamRowItem) GetResearch() bool {
+	if x != nil {
+		return x.Research
 	}
 	return false
 }
@@ -2159,6 +2193,227 @@ func (x *TeamInfoUpdateResponse) GetInfo() *TeamInfo {
 	return nil
 }
 
+// THE PRIORITY MARK (an-administrator-marks-a-team-prioritas). Root and the Administrator only — the platform's
+// administrators, never a team's own roles. Deliberately UNSCOPED, as TeamDelete is: the policy is evaluated in the root
+// team, where only those two hold. A warehouse, admin or the root team is refused (FailedPrecondition): it owns no product
+// to mark. An unknown or deleted team is NotFound. The mark the team has already is no change — nothing is written; a
+// change moves the team's updated_at, as every team edit does.
+type TeamPrioritySetRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// true marks the team Prioritas; false takes the mark away.
+	Priority      bool `protobuf:"varint,2,opt,name=priority,proto3" json:"priority,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TeamPrioritySetRequest) Reset() {
+	*x = TeamPrioritySetRequest{}
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TeamPrioritySetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TeamPrioritySetRequest) ProtoMessage() {}
+
+func (x *TeamPrioritySetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TeamPrioritySetRequest.ProtoReflect.Descriptor instead.
+func (*TeamPrioritySetRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *TeamPrioritySetRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *TeamPrioritySetRequest) GetPriority() bool {
+	if x != nil {
+		return x.Priority
+	}
+	return false
+}
+
+type TeamPrioritySetResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Team  *Team                  `protobuf:"bytes,1,opt,name=team,proto3" json:"team,omitempty"`
+	// false when the team carried that mark already — nothing was written.
+	Changed       bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TeamPrioritySetResponse) Reset() {
+	*x = TeamPrioritySetResponse{}
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TeamPrioritySetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TeamPrioritySetResponse) ProtoMessage() {}
+
+func (x *TeamPrioritySetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TeamPrioritySetResponse.ProtoReflect.Descriptor instead.
+func (*TeamPrioritySetResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *TeamPrioritySetResponse) GetTeam() *Team {
+	if x != nil {
+		return x.Team
+	}
+	return nil
+}
+
+func (x *TeamPrioritySetResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
+}
+
+// THE RESEARCH TEAM SWITCH (a-research-team-marks-its-research-products) — TeamPrioritySet's policy and rules: Root and
+// the Administrator, unscoped, selling teams only, NotFound for an unknown or deleted team, no write for no change. Its
+// products' own Riset marks are never touched: switched off, they stay stored and none reads as Riset; switched back on,
+// they read again.
+type TeamResearchSetRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	// true makes the team a research team; false turns it back.
+	Research      bool `protobuf:"varint,2,opt,name=research,proto3" json:"research,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TeamResearchSetRequest) Reset() {
+	*x = TeamResearchSetRequest{}
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TeamResearchSetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TeamResearchSetRequest) ProtoMessage() {}
+
+func (x *TeamResearchSetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TeamResearchSetRequest.ProtoReflect.Descriptor instead.
+func (*TeamResearchSetRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *TeamResearchSetRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *TeamResearchSetRequest) GetResearch() bool {
+	if x != nil {
+		return x.Research
+	}
+	return false
+}
+
+type TeamResearchSetResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Team  *Team                  `protobuf:"bytes,1,opt,name=team,proto3" json:"team,omitempty"`
+	// false when the team was that already — nothing was written.
+	Changed       bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TeamResearchSetResponse) Reset() {
+	*x = TeamResearchSetResponse{}
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TeamResearchSetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TeamResearchSetResponse) ProtoMessage() {}
+
+func (x *TeamResearchSetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_team_v1_team_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TeamResearchSetResponse.ProtoReflect.Descriptor instead.
+func (*TeamResearchSetResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_team_v1_team_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *TeamResearchSetResponse) GetTeam() *Team {
+	if x != nil {
+		return x.Team
+	}
+	return nil
+}
+
+func (x *TeamResearchSetResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
+}
+
 var File_warehouse_team_v1_team_proto protoreflect.FileDescriptor
 
 const file_warehouse_team_v1_team_proto_rawDesc = "" +
@@ -2167,7 +2422,7 @@ const file_warehouse_team_v1_team_proto_rawDesc = "" +
 	"\bTeamInfo\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\x04R\x06teamId\x12%\n" +
 	"\x0econtact_number\x18\x02 \x01(\tR\rcontactNumber\x120\n" +
-	"\x14default_warehouse_id\x18\b \x01(\x04R\x12defaultWarehouseIdJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\tbank_typeR\x0fbank_owner_nameR\x13bank_account_numberR\x13return_warehouse_idR\x0ereturn_user_id\"\xad\x02\n" +
+	"\x14default_warehouse_id\x18\b \x01(\x04R\x12defaultWarehouseIdJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\tbank_typeR\x0fbank_owner_nameR\x13bank_account_numberR\x13return_warehouse_idR\x0ereturn_user_id\"\xc9\x02\n" +
 	"\x04Team\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12/\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x1b.warehouse.team.v1.TeamTypeR\x04type\x12\x12\n" +
@@ -2177,7 +2432,9 @@ const file_warehouse_team_v1_team_proto_rawDesc = "" +
 	"\adeleted\x18\x06 \x01(\bR\adeleted\x12/\n" +
 	"\x04info\x18\a \x01(\v2\x1b.warehouse.team.v1.TeamInfoR\x04info\x12\x1b\n" +
 	"\timage_url\x18\b \x01(\tR\bimageUrl\x12)\n" +
-	"\x10priority_product\x18\t \x01(\bR\x0fpriorityProduct\"\xfd\x01\n" +
+	"\x10priority_product\x18\t \x01(\bR\x0fpriorityProduct\x12\x1a\n" +
+	"\bresearch\x18\n" +
+	" \x01(\bR\bresearch\"\xfd\x01\n" +
 	"\x11TeamCreateRequest\x12=\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1b.warehouse.team.v1.TeamTypeB\f\xbaH\t\x82\x01\x06\x10\x01 \x00 \x01R\x04type\x12\x1e\n" +
 	"\x04name\x18\x02 \x01(\tB\n" +
@@ -2236,11 +2493,12 @@ const file_warehouse_team_v1_team_proto_rawDesc = "" +
 	"\x11TeamDeleteRequest\x12 \n" +
 	"\ateam_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06teamId:\b\x92\xb5\x18\x04\n" +
 	"\x02\x01\x02\"\x14\n" +
-	"\x12TeamDeleteResponse\"\x95\x01\n" +
+	"\x12TeamDeleteResponse\"\xba\x01\n" +
 	"\x0eTeamListFilter\x12\x15\n" +
 	"\x01q\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x128\n" +
 	"\tteam_type\x18\x02 \x01(\x0e2\x1b.warehouse.team.v1.TeamTypeR\bteamType\x122\n" +
-	"\x15priority_product_only\x18\x03 \x01(\bR\x13priorityProductOnly\"\xcf\x01\n" +
+	"\x15priority_product_only\x18\x03 \x01(\bR\x13priorityProductOnly\x12#\n" +
+	"\rresearch_only\x18\x04 \x01(\bR\fresearchOnly\"\xcf\x01\n" +
 	"\x12TeamListFilterSort\x12@\n" +
 	"\tsort_type\x18\x01 \x01(\x0e2#.warehouse.common.v1.CommonSortTypeR\bsortType\x12<\n" +
 	"\ageneral\x18\x02 \x01(\x0e2 .warehouse.common.v1.GeneralSortH\x00R\ageneral\x124\n" +
@@ -2250,7 +2508,7 @@ const file_warehouse_team_v1_team_proto_rawDesc = "" +
 	"\x06filter\x18\x01 \x01(\v2!.warehouse.team.v1.TeamListFilterR\x06filter\x129\n" +
 	"\x04sort\x18\x02 \x01(\v2%.warehouse.team.v1.TeamListFilterSortR\x04sort\x12F\n" +
 	"\fdata_request\x18\x03 \x03(\x0e2#.warehouse.team.v1.TeamListDataTypeR\vdataRequest\x12A\n" +
-	"\x04page\x18\x04 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\x06\x92\xb5\x18\x02 \x01\"\x83\x02\n" +
+	"\x04page\x18\x04 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\x06\x92\xb5\x18\x02 \x01\"\x9f\x02\n" +
 	"\vTeamRowItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12/\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x1b.warehouse.team.v1.TeamTypeR\x04type\x12\x12\n" +
@@ -2259,7 +2517,8 @@ const file_warehouse_team_v1_team_proto_rawDesc = "" +
 	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x18\n" +
 	"\adeleted\x18\x06 \x01(\bR\adeleted\x12\x1b\n" +
 	"\timage_url\x18\a \x01(\tR\bimageUrl\x12)\n" +
-	"\x10priority_product\x18\b \x01(\bR\x0fpriorityProduct\"\xb7\x01\n" +
+	"\x10priority_product\x18\b \x01(\bR\x0fpriorityProduct\x12\x1a\n" +
+	"\bresearch\x18\t \x01(\bR\bresearch\"\xb7\x01\n" +
 	"\x0eTeamRowMapItem\x12I\n" +
 	"\bmap_data\x18\x01 \x03(\v2..warehouse.team.v1.TeamRowMapItem.MapDataEntryR\amapData\x1aZ\n" +
 	"\fMapDataEntry\x12\x10\n" +
@@ -2303,7 +2562,21 @@ const file_warehouse_team_v1_team_proto_rawDesc = "" +
 	"\x0f_contact_numberB\x17\n" +
 	"\x15_default_warehouse_idJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\tbank_typeR\x0fbank_owner_nameR\x13bank_account_numberR\x13return_warehouse_idR\x0ereturn_user_id\"I\n" +
 	"\x16TeamInfoUpdateResponse\x12/\n" +
-	"\x04info\x18\x01 \x01(\v2\x1b.warehouse.team.v1.TeamInfoR\x04info*~\n" +
+	"\x04info\x18\x01 \x01(\v2\x1b.warehouse.team.v1.TeamInfoR\x04info\"`\n" +
+	"\x16TeamPrioritySetRequest\x12 \n" +
+	"\ateam_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06teamId\x12\x1a\n" +
+	"\bpriority\x18\x02 \x01(\bR\bpriority:\b\x92\xb5\x18\x04\n" +
+	"\x02\x01\x02\"`\n" +
+	"\x17TeamPrioritySetResponse\x12+\n" +
+	"\x04team\x18\x01 \x01(\v2\x17.warehouse.team.v1.TeamR\x04team\x12\x18\n" +
+	"\achanged\x18\x02 \x01(\bR\achanged\"`\n" +
+	"\x16TeamResearchSetRequest\x12 \n" +
+	"\ateam_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x06teamId\x12\x1a\n" +
+	"\bresearch\x18\x02 \x01(\bR\bresearch:\b\x92\xb5\x18\x04\n" +
+	"\x02\x01\x02\"`\n" +
+	"\x17TeamResearchSetResponse\x12+\n" +
+	"\x04team\x18\x01 \x01(\v2\x17.warehouse.team.v1.TeamR\x04team\x12\x18\n" +
+	"\achanged\x18\x02 \x01(\bR\achanged*~\n" +
 	"\bTeamType\x12\x19\n" +
 	"\x15TEAM_TYPE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eTEAM_TYPE_ROOT\x10\x01\x12\x13\n" +
@@ -2328,7 +2601,7 @@ const file_warehouse_team_v1_team_proto_rawDesc = "" +
 	"\x11TeamByIdsDataType\x12%\n" +
 	"!TEAM_BY_IDS_DATA_TYPE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dTEAM_BY_IDS_DATA_TYPE_GENERAL\x10\x01\x12\x1e\n" +
-	"\x1aTEAM_BY_IDS_DATA_TYPE_TEAM\x10\x022\xed\x06\n" +
+	"\x1aTEAM_BY_IDS_DATA_TYPE_TEAM\x10\x022\xc1\b\n" +
 	"\vTeamService\x12Y\n" +
 	"\n" +
 	"TeamCreate\x12$.warehouse.team.v1.TeamCreateRequest\x1a%.warehouse.team.v1.TeamCreateResponse\x12Y\n" +
@@ -2342,7 +2615,9 @@ const file_warehouse_team_v1_team_proto_rawDesc = "" +
 	"\n" +
 	"TeamDetail\x12$.warehouse.team.v1.TeamDetailRequest\x1a%.warehouse.team.v1.TeamDetailResponse\x12[\n" +
 	"\tTeamByIds\x12#.warehouse.team.v1.TeamByIdsRequest\x1a$.warehouse.team.v1.TeamByIdsResponse\"\x03\x90\x02\x01\x12e\n" +
-	"\x0eTeamInfoUpdate\x12(.warehouse.team.v1.TeamInfoUpdateRequest\x1a).warehouse.team.v1.TeamInfoUpdateResponseBHZFgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/team/v1;teamv1b\x06proto3"
+	"\x0eTeamInfoUpdate\x12(.warehouse.team.v1.TeamInfoUpdateRequest\x1a).warehouse.team.v1.TeamInfoUpdateResponse\x12h\n" +
+	"\x0fTeamPrioritySet\x12).warehouse.team.v1.TeamPrioritySetRequest\x1a*.warehouse.team.v1.TeamPrioritySetResponse\x12h\n" +
+	"\x0fTeamResearchSet\x12).warehouse.team.v1.TeamResearchSetRequest\x1a*.warehouse.team.v1.TeamResearchSetResponseBHZFgithub.com/pdcgo/warehouse_revamp/backend/gen/warehouse/team/v1;teamv1b\x06proto3"
 
 var (
 	file_warehouse_team_v1_team_proto_rawDescOnce sync.Once
@@ -2357,7 +2632,7 @@ func file_warehouse_team_v1_team_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_team_v1_team_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_warehouse_team_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_warehouse_team_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_warehouse_team_v1_team_proto_goTypes = []any{
 	(TeamType)(0),                   // 0: warehouse.team.v1.TeamType
 	(TeamCodePreviewVerdict)(0),     // 1: warehouse.team.v1.TeamCodePreviewVerdict
@@ -2393,13 +2668,17 @@ var file_warehouse_team_v1_team_proto_goTypes = []any{
 	(*TeamByIdsResponse)(nil),       // 31: warehouse.team.v1.TeamByIdsResponse
 	(*TeamInfoUpdateRequest)(nil),   // 32: warehouse.team.v1.TeamInfoUpdateRequest
 	(*TeamInfoUpdateResponse)(nil),  // 33: warehouse.team.v1.TeamInfoUpdateResponse
-	nil,                             // 34: warehouse.team.v1.TeamRowMapItem.MapDataEntry
-	nil,                             // 35: warehouse.team.v1.TeamByIdsResponse.ItemsEntry
-	(v1.CommonSortType)(0),          // 36: warehouse.common.v1.CommonSortType
-	(v1.GeneralSort)(0),             // 37: warehouse.common.v1.GeneralSort
-	(*v1.CommonPagination)(nil),     // 38: warehouse.common.v1.CommonPagination
-	(*v1.GeneralMapItem)(nil),       // 39: warehouse.common.v1.GeneralMapItem
-	(*v1.PageInfo)(nil),             // 40: warehouse.common.v1.PageInfo
+	(*TeamPrioritySetRequest)(nil),  // 34: warehouse.team.v1.TeamPrioritySetRequest
+	(*TeamPrioritySetResponse)(nil), // 35: warehouse.team.v1.TeamPrioritySetResponse
+	(*TeamResearchSetRequest)(nil),  // 36: warehouse.team.v1.TeamResearchSetRequest
+	(*TeamResearchSetResponse)(nil), // 37: warehouse.team.v1.TeamResearchSetResponse
+	nil,                             // 38: warehouse.team.v1.TeamRowMapItem.MapDataEntry
+	nil,                             // 39: warehouse.team.v1.TeamByIdsResponse.ItemsEntry
+	(v1.CommonSortType)(0),          // 40: warehouse.common.v1.CommonSortType
+	(v1.GeneralSort)(0),             // 41: warehouse.common.v1.GeneralSort
+	(*v1.CommonPagination)(nil),     // 42: warehouse.common.v1.CommonPagination
+	(*v1.GeneralMapItem)(nil),       // 43: warehouse.common.v1.GeneralMapItem
+	(*v1.PageInfo)(nil),             // 44: warehouse.common.v1.PageInfo
 }
 var file_warehouse_team_v1_team_proto_depIdxs = []int32{
 	0,  // 0: warehouse.team.v1.Team.type:type_name -> warehouse.team.v1.TeamType
@@ -2410,52 +2689,58 @@ var file_warehouse_team_v1_team_proto_depIdxs = []int32{
 	6,  // 5: warehouse.team.v1.TeamCodeUpdateResponse.team:type_name -> warehouse.team.v1.Team
 	1,  // 6: warehouse.team.v1.TeamCodePreviewResponse.verdict:type_name -> warehouse.team.v1.TeamCodePreviewVerdict
 	0,  // 7: warehouse.team.v1.TeamListFilter.team_type:type_name -> warehouse.team.v1.TeamType
-	36, // 8: warehouse.team.v1.TeamListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	37, // 9: warehouse.team.v1.TeamListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	40, // 8: warehouse.team.v1.TeamListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	41, // 9: warehouse.team.v1.TeamListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
 	3,  // 10: warehouse.team.v1.TeamListFilterSort.team:type_name -> warehouse.team.v1.TeamRowSort
 	18, // 11: warehouse.team.v1.TeamListRequest.filter:type_name -> warehouse.team.v1.TeamListFilter
 	19, // 12: warehouse.team.v1.TeamListRequest.sort:type_name -> warehouse.team.v1.TeamListFilterSort
 	2,  // 13: warehouse.team.v1.TeamListRequest.data_request:type_name -> warehouse.team.v1.TeamListDataType
-	38, // 14: warehouse.team.v1.TeamListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	42, // 14: warehouse.team.v1.TeamListRequest.page:type_name -> warehouse.common.v1.CommonPagination
 	0,  // 15: warehouse.team.v1.TeamRowItem.type:type_name -> warehouse.team.v1.TeamType
-	34, // 16: warehouse.team.v1.TeamRowMapItem.map_data:type_name -> warehouse.team.v1.TeamRowMapItem.MapDataEntry
-	39, // 17: warehouse.team.v1.TeamListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	38, // 16: warehouse.team.v1.TeamRowMapItem.map_data:type_name -> warehouse.team.v1.TeamRowMapItem.MapDataEntry
+	43, // 17: warehouse.team.v1.TeamListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	22, // 18: warehouse.team.v1.TeamListResponseItem.team:type_name -> warehouse.team.v1.TeamRowMapItem
 	23, // 19: warehouse.team.v1.TeamListResponse.items:type_name -> warehouse.team.v1.TeamListResponseItem
-	40, // 20: warehouse.team.v1.TeamListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	44, // 20: warehouse.team.v1.TeamListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
 	6,  // 21: warehouse.team.v1.TeamDetailResponse.team:type_name -> warehouse.team.v1.Team
 	27, // 22: warehouse.team.v1.TeamByIdsRequest.filter:type_name -> warehouse.team.v1.TeamByIdsFilter
 	4,  // 23: warehouse.team.v1.TeamByIdsRequest.data_request:type_name -> warehouse.team.v1.TeamByIdsDataType
-	39, // 24: warehouse.team.v1.TeamByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	43, // 24: warehouse.team.v1.TeamByIdsResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
 	22, // 25: warehouse.team.v1.TeamByIdsResponseItem.team:type_name -> warehouse.team.v1.TeamRowMapItem
 	29, // 26: warehouse.team.v1.TeamByIdsResponseList.items:type_name -> warehouse.team.v1.TeamByIdsResponseItem
-	35, // 27: warehouse.team.v1.TeamByIdsResponse.items:type_name -> warehouse.team.v1.TeamByIdsResponse.ItemsEntry
+	39, // 27: warehouse.team.v1.TeamByIdsResponse.items:type_name -> warehouse.team.v1.TeamByIdsResponse.ItemsEntry
 	5,  // 28: warehouse.team.v1.TeamInfoUpdateResponse.info:type_name -> warehouse.team.v1.TeamInfo
-	21, // 29: warehouse.team.v1.TeamRowMapItem.MapDataEntry.value:type_name -> warehouse.team.v1.TeamRowItem
-	30, // 30: warehouse.team.v1.TeamByIdsResponse.ItemsEntry.value:type_name -> warehouse.team.v1.TeamByIdsResponseList
-	7,  // 31: warehouse.team.v1.TeamService.TeamCreate:input_type -> warehouse.team.v1.TeamCreateRequest
-	9,  // 32: warehouse.team.v1.TeamService.TeamUpdate:input_type -> warehouse.team.v1.TeamUpdateRequest
-	11, // 33: warehouse.team.v1.TeamService.TeamCodeUpdate:input_type -> warehouse.team.v1.TeamCodeUpdateRequest
-	13, // 34: warehouse.team.v1.TeamService.TeamCodePreview:input_type -> warehouse.team.v1.TeamCodePreviewRequest
-	16, // 35: warehouse.team.v1.TeamService.TeamDelete:input_type -> warehouse.team.v1.TeamDeleteRequest
-	20, // 36: warehouse.team.v1.TeamService.TeamList:input_type -> warehouse.team.v1.TeamListRequest
-	25, // 37: warehouse.team.v1.TeamService.TeamDetail:input_type -> warehouse.team.v1.TeamDetailRequest
-	28, // 38: warehouse.team.v1.TeamService.TeamByIds:input_type -> warehouse.team.v1.TeamByIdsRequest
-	32, // 39: warehouse.team.v1.TeamService.TeamInfoUpdate:input_type -> warehouse.team.v1.TeamInfoUpdateRequest
-	8,  // 40: warehouse.team.v1.TeamService.TeamCreate:output_type -> warehouse.team.v1.TeamCreateResponse
-	10, // 41: warehouse.team.v1.TeamService.TeamUpdate:output_type -> warehouse.team.v1.TeamUpdateResponse
-	12, // 42: warehouse.team.v1.TeamService.TeamCodeUpdate:output_type -> warehouse.team.v1.TeamCodeUpdateResponse
-	14, // 43: warehouse.team.v1.TeamService.TeamCodePreview:output_type -> warehouse.team.v1.TeamCodePreviewResponse
-	17, // 44: warehouse.team.v1.TeamService.TeamDelete:output_type -> warehouse.team.v1.TeamDeleteResponse
-	24, // 45: warehouse.team.v1.TeamService.TeamList:output_type -> warehouse.team.v1.TeamListResponse
-	26, // 46: warehouse.team.v1.TeamService.TeamDetail:output_type -> warehouse.team.v1.TeamDetailResponse
-	31, // 47: warehouse.team.v1.TeamService.TeamByIds:output_type -> warehouse.team.v1.TeamByIdsResponse
-	33, // 48: warehouse.team.v1.TeamService.TeamInfoUpdate:output_type -> warehouse.team.v1.TeamInfoUpdateResponse
-	40, // [40:49] is the sub-list for method output_type
-	31, // [31:40] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	6,  // 29: warehouse.team.v1.TeamPrioritySetResponse.team:type_name -> warehouse.team.v1.Team
+	6,  // 30: warehouse.team.v1.TeamResearchSetResponse.team:type_name -> warehouse.team.v1.Team
+	21, // 31: warehouse.team.v1.TeamRowMapItem.MapDataEntry.value:type_name -> warehouse.team.v1.TeamRowItem
+	30, // 32: warehouse.team.v1.TeamByIdsResponse.ItemsEntry.value:type_name -> warehouse.team.v1.TeamByIdsResponseList
+	7,  // 33: warehouse.team.v1.TeamService.TeamCreate:input_type -> warehouse.team.v1.TeamCreateRequest
+	9,  // 34: warehouse.team.v1.TeamService.TeamUpdate:input_type -> warehouse.team.v1.TeamUpdateRequest
+	11, // 35: warehouse.team.v1.TeamService.TeamCodeUpdate:input_type -> warehouse.team.v1.TeamCodeUpdateRequest
+	13, // 36: warehouse.team.v1.TeamService.TeamCodePreview:input_type -> warehouse.team.v1.TeamCodePreviewRequest
+	16, // 37: warehouse.team.v1.TeamService.TeamDelete:input_type -> warehouse.team.v1.TeamDeleteRequest
+	20, // 38: warehouse.team.v1.TeamService.TeamList:input_type -> warehouse.team.v1.TeamListRequest
+	25, // 39: warehouse.team.v1.TeamService.TeamDetail:input_type -> warehouse.team.v1.TeamDetailRequest
+	28, // 40: warehouse.team.v1.TeamService.TeamByIds:input_type -> warehouse.team.v1.TeamByIdsRequest
+	32, // 41: warehouse.team.v1.TeamService.TeamInfoUpdate:input_type -> warehouse.team.v1.TeamInfoUpdateRequest
+	34, // 42: warehouse.team.v1.TeamService.TeamPrioritySet:input_type -> warehouse.team.v1.TeamPrioritySetRequest
+	36, // 43: warehouse.team.v1.TeamService.TeamResearchSet:input_type -> warehouse.team.v1.TeamResearchSetRequest
+	8,  // 44: warehouse.team.v1.TeamService.TeamCreate:output_type -> warehouse.team.v1.TeamCreateResponse
+	10, // 45: warehouse.team.v1.TeamService.TeamUpdate:output_type -> warehouse.team.v1.TeamUpdateResponse
+	12, // 46: warehouse.team.v1.TeamService.TeamCodeUpdate:output_type -> warehouse.team.v1.TeamCodeUpdateResponse
+	14, // 47: warehouse.team.v1.TeamService.TeamCodePreview:output_type -> warehouse.team.v1.TeamCodePreviewResponse
+	17, // 48: warehouse.team.v1.TeamService.TeamDelete:output_type -> warehouse.team.v1.TeamDeleteResponse
+	24, // 49: warehouse.team.v1.TeamService.TeamList:output_type -> warehouse.team.v1.TeamListResponse
+	26, // 50: warehouse.team.v1.TeamService.TeamDetail:output_type -> warehouse.team.v1.TeamDetailResponse
+	31, // 51: warehouse.team.v1.TeamService.TeamByIds:output_type -> warehouse.team.v1.TeamByIdsResponse
+	33, // 52: warehouse.team.v1.TeamService.TeamInfoUpdate:output_type -> warehouse.team.v1.TeamInfoUpdateResponse
+	35, // 53: warehouse.team.v1.TeamService.TeamPrioritySet:output_type -> warehouse.team.v1.TeamPrioritySetResponse
+	37, // 54: warehouse.team.v1.TeamService.TeamResearchSet:output_type -> warehouse.team.v1.TeamResearchSetResponse
+	44, // [44:55] is the sub-list for method output_type
+	33, // [33:44] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_team_v1_team_proto_init() }
@@ -2483,7 +2768,7 @@ func file_warehouse_team_v1_team_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_team_v1_team_proto_rawDesc), len(file_warehouse_team_v1_team_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   31,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

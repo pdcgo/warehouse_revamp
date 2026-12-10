@@ -28,7 +28,40 @@ const (
 	draftFieldPlatformTotal            = "platform_total"
 	// The resi — its own field: a person who corrected it has claimed it, whatever the app reads next.
 	draftFieldReceiptCode = "receipt_code"
+	// The label file — its own field too (the-panel-uploads-the-label-file): a file a person attached, replaced or
+	// removed is theirs, whatever the side panel pushes next.
+	draftFieldReceipt = "receipt"
 )
+
+// draftReceiptOf is the label file a write SENT, as the draft stores it: the document id and its two labels as given —
+// not verified, as OrderCreateRequest.receipt is not — except that a removed file (an empty `document_id`) takes its
+// labels with it, Edit Resi's rule (OrderReceiptUpdate), so a draft never names a file it no longer has.
+func draftReceiptOf(r *sellingv1.OrderReceipt) (documentID, filename, mimeType string) {
+	if r.GetDocumentId() == "" {
+		return "", "", ""
+	}
+
+	return r.GetDocumentId(), r.GetFilename(), r.GetMimeType()
+}
+
+// setDraftReceipt writes a sent label file onto the draft, and the same three columns into an UPDATE's map.
+func setDraftReceipt(draft *selling_service_models.OrderDraft, r *sellingv1.OrderReceipt, updates map[string]any) {
+	draft.ReceiptDocumentID, draft.ReceiptFilename, draft.ReceiptMimeType = draftReceiptOf(r)
+
+	updates["receipt_document_id"] = draft.ReceiptDocumentID
+	updates["receipt_filename"] = draft.ReceiptFilename
+	updates["receipt_mime_type"] = draft.ReceiptMimeType
+}
+
+// draftReceiptToProto is the draft's label file as the order shapes it (Order.receipt): always a message, an empty
+// `document_id` = none.
+func draftReceiptToProto(d *selling_service_models.OrderDraft) *sellingv1.OrderReceipt {
+	return &sellingv1.OrderReceipt{
+		DocumentId: d.ReceiptDocumentID,
+		Filename:   d.ReceiptFilename,
+		MimeType:   d.ReceiptMimeType,
+	}
+}
 
 // decodeTouched reads the jsonb column into a set.
 //
@@ -157,6 +190,8 @@ func draftToProto(d *selling_service_models.OrderDraft) *sellingv1.OrderDraft {
 		PlatformTotal: d.PlatformTotal,
 		// The resi; "" = none. The order form opened from the draft starts with it.
 		ReceiptCode: d.ReceiptCode,
+		// The label file; an empty document id = none. The order form's File resi starts with it.
+		Receipt: draftReceiptToProto(d),
 	}
 }
 

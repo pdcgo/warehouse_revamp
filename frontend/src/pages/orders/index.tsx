@@ -1,7 +1,6 @@
 import { Navigate } from "react-router-dom";
 
-import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
-import { useTeam } from "../../features/team/TeamContext";
+import { ByTeamType } from "../../features/team/ByTeamType";
 import { SellerOrdersPage } from "./SellerOrders";
 
 // `/outbound/orders` IS THE SELLING TEAM'S LIST. It is read from both ends (#151) — a selling team reads the orders it PLACED, a
@@ -15,12 +14,10 @@ import { SellerOrdersPage } from "./SellerOrders";
 // ⚠ A <Navigate>, not a loader redirect: which list is the TEAM's type, and a loader cannot read the team context.
 //
 // ⚠ THE TEAM TYPE, NOT A ROLE. Root and admin fall through to the seller's screen, which is where the Tim column lives.
+//
+// ⚠ ONLY ONCE THE TEAM IS SETTLED (ByTeamType, #351). Before the memberships answer there is no team, so the seller's
+// screen mounted for a beat and asked the Tim column's TeamList — `rowShowsShop` reads false with no team — even for a
+// selling team, whose rows name shops (the speed audit's orders: one TeamList too many on 1 of 6 loads).
 export function OrdersPage() {
-  const { current } = useTeam();
-
-  if (current?.teamType === TeamType.WAREHOUSE) {
-    return <Navigate to="/outbound/warehouse-orders" replace />;
-  }
-
-  return <SellerOrdersPage />;
+  return <ByTeamType warehouse={<Navigate to="/outbound/warehouse-orders" replace />} other={<SellerOrdersPage />} />;
 }

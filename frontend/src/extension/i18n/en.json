@@ -26,7 +26,35 @@
       "title": "TikTok Shop",
       "preparing": {
         "title": "TikTok Shop support is being prepared",
-        "description": "For now this panel works on Shopee Seller Centre."
+        "description": "For now only Orders works on TikTok Shop."
+      },
+      "notOrder": {
+        "title": "Open a TikTok Shop order",
+        "description": "Open the order list or an order's page in TikTok Shop Seller Center in this window — its orders show here."
+      },
+      "unread": {
+        "title": "This TikTok Shop order could not be read",
+        "description": "Seller Center did not give this order. Check that you are signed in to Seller Center, then open the order again."
+      },
+      "order": {
+        "title": "TikTok Shop Order",
+        "courier": "Courier on TikTok Shop"
+      },
+      "list": {
+        "tab": {
+          "all": "All",
+          "to_ship": "To Ship",
+          "shipped": "Shipped",
+          "completed": "Completed",
+          "pending": "In Process",
+          "cancellation": "Cancelled",
+          "fail_delivery": "Failed Delivery"
+        },
+        "loading": "Reading TikTok Shop's order list…",
+        "notSignedIn": {
+          "title": "Not signed in to TikTok Shop Seller Center",
+          "description": "Sign in to Seller Center in this browser, then open the order list again."
+        }
       }
     },
     "settlement": {
@@ -146,6 +174,8 @@
       "isOrder": "Already an order",
       "orders": "{{n}} orders",
       "openOrder": "Open Order",
+      "uploadReceipt": "Upload Label",
+      "replaceReceipt": "Replace Label",
       "needsTeam": "Pick a team first.",
       "created": "Draft created",
       "createdBody": "Shopee order {{number}} is now a draft in {{team}}.",

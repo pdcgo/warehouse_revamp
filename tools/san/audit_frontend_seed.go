@@ -308,7 +308,7 @@ func (s *auditSeeder) teams(ctx context.Context, ids *auditSeedIDs) error {
 	return nil
 }
 
-// catalogue: a category, the seller's suppliers, two operational paying accounts, and the seller's products.
+// catalogue: a category, the seller's suppliers, two paying accounts (any active account pays), and the seller's products.
 func (s *auditSeeder) catalogue(ctx context.Context, ids *auditSeedIDs) error {
 	cat, err := s.category.CategoryCreate(ctx, connect.NewRequest(&categoryv1.CategoryCreateRequest{Name: "Audit Kategori"}))
 	if err != nil {
@@ -348,13 +348,7 @@ func (s *auditSeeder) catalogue(ctx context.Context, ids *auditSeedIDs) error {
 
 		id := res.Msg.GetAccount().GetId()
 
-		_, err = s.account.FinancialAccountOperationalSet(ctx, connect.NewRequest(
-			&financial_accountv1.FinancialAccountOperationalSetRequest{TeamId: ids.SellingTeam, AccountId: id, Operational: true}))
-		if err != nil {
-			return fmt.Errorf("FinancialAccountOperationalSet %d: %w", i, err)
-		}
-
-		s.calls += 2
+		s.calls++
 		ids.Accounts = append(ids.Accounts, id)
 	}
 

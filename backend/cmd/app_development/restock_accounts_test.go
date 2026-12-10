@@ -16,8 +16,8 @@ import (
 
 // The seam a restock asks before it is raised or its account changed (a-restock-names-its-paying-account,
 // any-active-account-pays): the team's account, whether it is active, whether it is an `unknown` one — another team's
-// reads as absent. Then the same seam wired into inventory: an active account NOBODY MARKED is raised, and so is a
-// marked one (the mark is not asked any more); an archived, an `unknown` and another team's are refused.
+// reads as absent. Then the same seam wired into inventory: any active account of the team raises a restock; an
+// archived, an `unknown` and another team's are refused.
 func TestRestockPayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 	db := san_testdb.DB(t)
 	seam := NewRestockPayingAccounts(financial_account_v1.NewService(db, nil, nil, nil))
@@ -25,7 +25,7 @@ func TestRestockPayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 
 	const team, otherTeam uint64 = 9_311, 9_312
 
-	account := func(teamID uint64, name, kind, status string, marked bool) uint64 {
+	account := func(teamID uint64, name, kind, status string) uint64 {
 		t.Helper()
 
 		provider := m.ProviderCash
@@ -42,22 +42,14 @@ func TestRestockPayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 			t.Fatalf("seed %s: %v", name, err)
 		}
 
-		// The mark's table stays until #248; a marked account must pay exactly as an unmarked one.
-		if marked {
-			err = db.Create(&m.OperationalAccount{TeamID: teamID, AccountID: row.ID}).Error
-			if err != nil {
-				t.Fatalf("mark %s: %v", name, err)
-			}
-		}
-
 		return row.ID
 	}
 
-	marked := account(team, "Kas Operasional", m.TypeCash, m.StatusActive, true)
-	plain := account(team, "Kas Pemilik", m.TypeCash, m.StatusActive, false)
-	archived := account(team, "Kas Lama", m.TypeCash, m.StatusArchived, false)
-	unknown := account(team, "Lainnya Toko", m.TypeUnknown, m.StatusActive, false)
-	theirs := account(otherTeam, "Kas Mereka", m.TypeCash, m.StatusActive, true)
+	kas := account(team, "Kas Operasional", m.TypeCash, m.StatusActive)
+	plain := account(team, "Kas Pemilik", m.TypeCash, m.StatusActive)
+	archived := account(team, "Kas Lama", m.TypeCash, m.StatusArchived)
+	unknown := account(team, "Lainnya Toko", m.TypeUnknown, m.StatusActive)
+	theirs := account(otherTeam, "Kas Mereka", m.TypeCash, m.StatusActive)
 
 	cases := []struct {
 		id      uint64
@@ -66,7 +58,7 @@ func TestRestockPayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 		unknown bool
 		name    string
 	}{
-		{marked, true, true, false, "Kas Operasional"},
+		{kas, true, true, false, "Kas Operasional"},
 		{plain, true, true, false, "Kas Pemilik"},
 		{archived, true, false, false, "Kas Lama"},
 		{unknown, true, true, true, "Lainnya Toko"},
@@ -99,15 +91,15 @@ func TestRestockPayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 		return err
 	}
 
-	// any-active-account-pays: an active account nobody marked pays a restock.
+	// any-active-account-pays: any active account of the team pays a restock.
 	err := raise(plain)
 	if err != nil {
-		t.Fatalf("an active, unmarked account: %v — want the restock raised", err)
+		t.Fatalf("an active account: %v — want the restock raised", err)
 	}
 
-	err = raise(marked)
+	err = raise(kas)
 	if err != nil {
-		t.Fatalf("an active, marked account: %v — want the restock raised", err)
+		t.Fatalf("another active account: %v — want the restock raised", err)
 	}
 
 	for _, refused := range []struct {

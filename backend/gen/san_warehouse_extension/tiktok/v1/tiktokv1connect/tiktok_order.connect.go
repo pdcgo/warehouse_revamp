@@ -8,10 +8,10 @@
 // marketplace its OWN reader and contract). Like Shopee's it is never mounted on the application server; its Go stubs
 // are generated with every other proto and used by nothing.
 //
-// ⚠ THE SKELETON (its 🔄 *The skeleton first — no TikTok account yet*): the owner has no TikTok Shop account yet, so
-// nothing of TikTok Seller Center has been read. The requests take what Shopee's take; the answers are left MINIMAL —
-// an id each — and are shaped by the probe of the owner's signed-in Seller Center (step 0). Until then the service
-// worker answers every call `unimplemented` ("TikTok Shop belum didukung").
+// Built in steps (the-panel-also-reads-tiktok-shop): ShopIdentity is read (step 1, #307); OrderInfo and
+// ExtractOrderList are read (step 2, #308) — both shaped by probes of the owner's signed-in Seller Center (its 🔄
+// *Step 0* and step 2's own). Seller Center's ORDER NUMBER is its `main_order_id`: the order page's `order_no`, the
+// number the drafts and orders of our system carry as their `external_id` — so `order_id` below is both.
 package tiktokv1connect
 
 import (
@@ -57,15 +57,36 @@ const (
 // TiktokOrderServiceClient is a client for the san_warehouse_extension.tiktok.v1.TiktokOrderService
 // service.
 type TiktokOrderServiceClient interface {
-	// ShopIdentity answers the TikTok shop signed in to Seller Center in this browser — what the panel's header will name
-	// and the shop pickers remember (step 1, #307). Shopee's is ShopUsername; TikTok's name for the shop is not known yet,
-	// so the RPC is named for what it answers, not for a field.
+	// ShopIdentity answers the TikTok shop Seller Center has open in this browser — what the panel's header names and the
+	// shop pickers remember (step 1, #307). Shopee's is ShopUsername; a TikTok shop has no username, so the RPC is named
+	// for what it answers, not for a field. Not signed in to Seller Center → failed_precondition.
 	ShopIdentity(context.Context, *connect.Request[v1.ShopIdentityRequest]) (*connect.Response[v1.ShopIdentityResponse], error)
-	// OrderInfo takes the address of a Seller Center order page and answers with that order (step 2). The address's
-	// shape comes from the probe.
+	// OrderInfo takes the address of a Seller Center order page —
+	// `https://seller-id.tokopedia.com/order/detail?order_no=<digits>` (any other query beside it) — and answers with
+	// that order (step 2, #308). An address that is not such a page is refused with `invalid_argument`.
+	//
+	// Seller Center's order read needs only the page's cookies, so it reads in ANY Seller Center tab already open (the
+	// active one first) and opens no tab; with none, in a background tab of that order's page it opens and closes. The
+	// read is Seller Center's own `POST /api/fulfillment/order/get` with the id in an ARRAY. A value TikTok masks with `*`
+	// (the recipient, the phone, the street, the finer region levels — masked on every order) is left unset; the buyer's
+	// contact is never asked for (`buyer_contact_info/get` is recorded by TikTok — Kirim's, at its press). Seller Center
+	// refusing the order (a code other than 0 while signed in) → `not_found`; not signed in → `failed_precondition`; no
+	// answer within 30 s → `deadline_exceeded`.
 	OrderInfo(context.Context, *connect.Request[v1.OrderInfoRequest]) (*connect.Response[v1.OrderInfoResponse], error)
-	// ExtractOrderList takes the address of Seller Center's order LIST page and answers the orders that list shows
-	// (step 2). Capped as Shopee's is — never "everything" (HARD RULE 9); its page size comes from the probe.
+	// ExtractOrderList takes the address of Seller Center's order LIST page — `https://seller-id.tokopedia.com/order`,
+	// any query — and answers the orders that list shows (step 2, #308): the tab its `tab=` names (with the sub-filter
+	// its `order_status[]` and `abnormal_pkg_tag[]` carry, and its `selected_sort`), the first page Seller Center serves
+	// the page (20), in TikTok's order, with TikTok's count for it. An address that is not the list page (an order page
+	// included) is refused with `invalid_argument`.
+	//
+	// Seller Center's list read needs only the page's cookies, so it reads in ANY Seller Center tab already open (the
+	// active one first) and opens no tab; with none, in a background tab of that list page it opens and closes. The read
+	// is Seller Center's own `POST /api/fulfillment/order/list`, asked as the page asks it. Not
+	// signed in → `failed_precondition`; Seller Center refusing the list → `unavailable` with its code and message; no
+	// answer within 30 s → `deadline_exceeded`.
+	//
+	// HARD RULE 9 — not paged, and capped: `orders` is never more than the page's own first page (20), never "everything";
+	// `total` says how many the tab holds. Paging past it is a later step.
 	ExtractOrderList(context.Context, *connect.Request[v1.ExtractOrderListRequest]) (*connect.Response[v1.ExtractOrderListResponse], error)
 }
 
@@ -127,15 +148,36 @@ func (c *tiktokOrderServiceClient) ExtractOrderList(ctx context.Context, req *co
 // TiktokOrderServiceHandler is an implementation of the
 // san_warehouse_extension.tiktok.v1.TiktokOrderService service.
 type TiktokOrderServiceHandler interface {
-	// ShopIdentity answers the TikTok shop signed in to Seller Center in this browser — what the panel's header will name
-	// and the shop pickers remember (step 1, #307). Shopee's is ShopUsername; TikTok's name for the shop is not known yet,
-	// so the RPC is named for what it answers, not for a field.
+	// ShopIdentity answers the TikTok shop Seller Center has open in this browser — what the panel's header names and the
+	// shop pickers remember (step 1, #307). Shopee's is ShopUsername; a TikTok shop has no username, so the RPC is named
+	// for what it answers, not for a field. Not signed in to Seller Center → failed_precondition.
 	ShopIdentity(context.Context, *connect.Request[v1.ShopIdentityRequest]) (*connect.Response[v1.ShopIdentityResponse], error)
-	// OrderInfo takes the address of a Seller Center order page and answers with that order (step 2). The address's
-	// shape comes from the probe.
+	// OrderInfo takes the address of a Seller Center order page —
+	// `https://seller-id.tokopedia.com/order/detail?order_no=<digits>` (any other query beside it) — and answers with
+	// that order (step 2, #308). An address that is not such a page is refused with `invalid_argument`.
+	//
+	// Seller Center's order read needs only the page's cookies, so it reads in ANY Seller Center tab already open (the
+	// active one first) and opens no tab; with none, in a background tab of that order's page it opens and closes. The
+	// read is Seller Center's own `POST /api/fulfillment/order/get` with the id in an ARRAY. A value TikTok masks with `*`
+	// (the recipient, the phone, the street, the finer region levels — masked on every order) is left unset; the buyer's
+	// contact is never asked for (`buyer_contact_info/get` is recorded by TikTok — Kirim's, at its press). Seller Center
+	// refusing the order (a code other than 0 while signed in) → `not_found`; not signed in → `failed_precondition`; no
+	// answer within 30 s → `deadline_exceeded`.
 	OrderInfo(context.Context, *connect.Request[v1.OrderInfoRequest]) (*connect.Response[v1.OrderInfoResponse], error)
-	// ExtractOrderList takes the address of Seller Center's order LIST page and answers the orders that list shows
-	// (step 2). Capped as Shopee's is — never "everything" (HARD RULE 9); its page size comes from the probe.
+	// ExtractOrderList takes the address of Seller Center's order LIST page — `https://seller-id.tokopedia.com/order`,
+	// any query — and answers the orders that list shows (step 2, #308): the tab its `tab=` names (with the sub-filter
+	// its `order_status[]` and `abnormal_pkg_tag[]` carry, and its `selected_sort`), the first page Seller Center serves
+	// the page (20), in TikTok's order, with TikTok's count for it. An address that is not the list page (an order page
+	// included) is refused with `invalid_argument`.
+	//
+	// Seller Center's list read needs only the page's cookies, so it reads in ANY Seller Center tab already open (the
+	// active one first) and opens no tab; with none, in a background tab of that list page it opens and closes. The read
+	// is Seller Center's own `POST /api/fulfillment/order/list`, asked as the page asks it. Not
+	// signed in → `failed_precondition`; Seller Center refusing the list → `unavailable` with its code and message; no
+	// answer within 30 s → `deadline_exceeded`.
+	//
+	// HARD RULE 9 — not paged, and capped: `orders` is never more than the page's own first page (20), never "everything";
+	// `total` says how many the tab holds. Paging past it is a later step.
 	ExtractOrderList(context.Context, *connect.Request[v1.ExtractOrderListRequest]) (*connect.Response[v1.ExtractOrderListResponse], error)
 }
 

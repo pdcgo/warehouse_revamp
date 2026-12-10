@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
 import { Badge, Box, Button, Flex, HStack, Heading, Icon, IconButton, Link, Span, Spacer, Stack, Table, Text } from "@chakra-ui/react";
@@ -40,7 +40,6 @@ import { useIsMobile } from "../../layouts/shell";
 import { ActorName } from "../../components/entity/ActorName";
 import { formatDayShort } from "../../lib/datetime";
 import { formatRupiah, formatSignedRupiah } from "../../lib/money";
-import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 
 const PAGE_SIZE = 20;
@@ -57,6 +56,35 @@ export function kindLabel(t: (key: string) => string, type: SettlementType): str
   return type === SettlementType.SYSTEM_ADJUSTMENT
     ? t("settlementShopEntries.type.system_adjustment")
     : t(`orderSettlement.type.${kindWord(type)}`);
+}
+
+/**
+ * THE SEARCH THE READ ASKS (shop-entries-search-the-reference, its 2026-12-10 🔄 — owner B, this page only): the typed
+ * term held back until typing pauses, as useDebounced does — except an EMPTY term settles at once. Clear Filters empties
+ * the search in the same change as the shop, kind and window, so the read moves once, to the cleared list; through the
+ * plain debounce the old word lingered 250 ms and the page first asked for it with the other filters cleared. Emptying
+ * also resets what settled, so a word typed right after a clear waits for its pause from empty — never the old word
+ * asked again in between.
+ *
+ * Kept here rather than as an option on lib/useDebounced: the owner kept this fix to Entri Toko, and the shared hook's
+ * other screens stay exactly as they were.
+ */
+function useSearchRead(term: string, ms = 250): string {
+  const [settled, setSettled] = useState(term);
+
+  useEffect(() => {
+    if (term === "") {
+      setSettled("");
+
+      return;
+    }
+
+    const timer = setTimeout(() => setSettled(term), ms);
+
+    return () => clearTimeout(timer);
+  }, [term, ms]);
+
+  return term === "" ? "" : settled;
 }
 
 /** Who reverses a row — the order ledger's write set (the-write-set-is-cs-and-up, a-shop-entry-reverses-inline). */
@@ -116,8 +144,9 @@ export function SettlementShopEntriesPage() {
   const kind = kindOf(kindKey);
   const { from, to } = jakartaWindowOf(range);
   // THE SEARCH OVER THE REFERENCE COLUMN (shop-entries-search-the-reference) — held back while typing, as the order
-  // settlement list's is, so a word is one request, not one per key.
-  const q = useDebounced(search.trim());
+  // settlement list's is, so a word is one request, not one per key; an emptied box settles at once (its 2026-12-10 🔄),
+  // so Clear Filters moves the read once.
+  const q = useSearchRead(search.trim());
 
   const query = useShopSettlementEntries({ teamId, shopId, kind, from, to, q, page, pageSize: PAGE_SIZE });
 

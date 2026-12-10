@@ -22,6 +22,11 @@ type Team struct {
 	// 00007_team_priority_product.sql for the whole reasoning.
 	PriorityProduct bool
 
+	// THE RESEARCH TEAM (a-research-team-marks-its-research-products), switched by Root or the Administrator
+	// (TeamResearchSet), selling teams only: only its products can be marked Riset, and they read Riset only while it is
+	// one. Not writable through TeamInfoUpdate, for PriorityProduct's reason. See 00012_team_research.sql.
+	Research bool
+
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }

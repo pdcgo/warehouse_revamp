@@ -52,7 +52,7 @@ func readBeforeEdit(tx *gorm.DB, teamID, productID uint64, withImages bool) (*pr
 	err := tx.
 		Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).
 		Select("id", "product_code", "name", "description", "category_id", "cross_markup_bps", "cross_locked",
-			"reserved_stock").
+			"reserved_stock", "research").
 		Where("id = ? AND team_id = ?", productID, teamID).
 		Take(&before.product).
 		Error
@@ -78,7 +78,8 @@ func readBeforeEdit(tx *gorm.DB, teamID, productID uint64, withImages bool) (*pr
 }
 
 // editChanges is each field the edit changes, in the form's order (code, name, description, category, pictures, markup,
-// lock, minimum stock): a field the request leaves absent, or sends with the value it already has, is no change. A code
+// lock, minimum stock, then the Riset switch): a field the request leaves absent, or sends with the value it already has,
+// is no change. A code
 // correction is the code `correctCode` put into the update — it is only there when it differs. The description and the
 // pictures are named with no old → new (no short text value).
 func editChanges(
@@ -129,6 +130,13 @@ func editChanges(
 	if msg.ReservedStock != nil && msg.GetReservedStock() != old.ReservedStock {
 		add(product_service_models.ProductLogFieldReservedStock,
 			strconv.FormatUint(uint64(old.ReservedStock), 10), strconv.FormatUint(uint64(msg.GetReservedStock()), 10))
+	}
+
+	// The Riset switch — only when the edit really changed it: ProductUpdate puts it into `updates` only then (a team
+	// that is not a research team refuses the change before anything is written).
+	research, marking := updates["research"].(bool)
+	if marking && research != old.Research {
+		add(product_service_models.ProductLogFieldResearch, strconv.FormatBool(old.Research), strconv.FormatBool(research))
 	}
 
 	return changes

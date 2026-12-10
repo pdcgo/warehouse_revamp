@@ -12,7 +12,6 @@ import { useRestockDoorPhotos, useRestockRequest } from "../../features/restock/
 import { courierCharge, shortfall } from "../../features/restock/summary";
 import { RestockTimeline } from "../../features/restock/RestockTimeline";
 import { SellingRestockActions } from "../../features/restock/SellingRestockActions";
-import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { ProductStickyStrip } from "../../features/products/ProductTitleRow";
 import { RestockStatusBadge } from "../../components/badges/RestockStatusBadge";
@@ -178,9 +177,6 @@ export function RestockSellingDetailPage() {
   const missing = shortfall(request);
   const warehouseName = warehouse.data?.name || t("restock.warehouseRef", { id: request.warehouseId.toString() });
 
-  // ⚠ The cancel dialog's warning promises a check nothing does yet — marked in the dialog.
-  const reviewMark = <NotImplemented list={RESTOCK_SELLING_DETAIL_PENDING} id="cancelReview" />;
-
   // ── THE TITLE ROW — back, the order id with the tracking number under it, the status, and the actions held to the right.
   // ONE builder, drawn twice: as the page's title, and as the sticky bar once that title has scrolled behind it. ─────────
   const titleRow = (stuck: boolean) => (
@@ -218,7 +214,6 @@ export function RestockSellingDetailPage() {
               request={request}
               teamId={teamId}
               variant="compact"
-              cancelReviewMark={reviewMark}
               idSuffix="-sticky"
             />
           </Box>
@@ -227,7 +222,6 @@ export function RestockSellingDetailPage() {
             request={request}
             teamId={teamId}
             variant={isMobile ? "compact" : "buttons"}
-            cancelReviewMark={reviewMark}
           />
         )
       }
@@ -309,7 +303,9 @@ export function RestockSellingDetailPage() {
       data-testid="restock-detail-page"
       style={{ ["--detail-header-h" as string]: `${stick.height}px` }}
     >
-      {/* What is not real yet — always, now that the notes and the timeline carry marks of their own. */}
+      {/* What is not real yet — nothing now: its one entry, the check a cancel warned of, went when a cancel became just a
+          cancel (2026-12-09, a-restock-cancel-warns-it-will-be-checked's 🔄). An empty list draws no strip; the mount
+          stays so the next part built ahead of the system is one entry in ./pending.ts. */}
       <NotImplementedSummary list={RESTOCK_SELLING_DETAIL_PENDING} />
 
       {/* THE STICKY STRIP — the section chips on a phone (always), and the title bar under them, drawn over the page once

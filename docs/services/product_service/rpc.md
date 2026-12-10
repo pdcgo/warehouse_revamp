@@ -451,6 +451,76 @@ The rest is the loopback carrying the `bigint[]`/`float8[]` parameters (≈ 100�
 [the-id-list-stalls-on-this-loopback](../../../audits/services/inventory_service/performances/WarehouseProductSearch.md#the-id-list-stalls-on-this-loopback-)
 kind). Kategori is the existing `products_category_idx` with an id list. No index added; no audit file (audits/README.md).
 
+## Discover's division and the Riset switch — the team marks through the composition root (built 2026-12-09, backlog #342)
+
+[an-administrator-marks-a-team-prioritas](../../technical/frontend/products_decision.md#an-administrator-marks-a-team-prioritas),
+[a-research-team-marks-its-research-products](../../technical/frontend/products_decision.md#a-research-team-marks-its-research-products).
+Root and the Administrator mark a selling team Prioritas (`TeamPrioritySet`) or make it a research team
+(`TeamResearchSet`) — team_service's `teams.priority_product` / `teams.research`. A product's own Riset switch is
+`products.research`, set through `ProductUpdate`. product_service never reads `teams` (HARD RULE 3): the **`TeamMarks`**
+seam hands it every marked team's id.
+
+| seam (product_v1) | answered by | read |
+| --- | --- | --- |
+| `TeamMarks.MarkedTeams()` | `cmd/app_development/product_team_marks.go` → team_service's `TeamList`, **as the caller** (`san_auth.ForwardBearer` — a READ, so an agent's credential and the admin team's monitor pass too) | `filter.priority_product_only`, then `filter.research_only`, each paged to its end by id (200 a page); **uncached** — a mark set on the Teams page reads on the very next Discover (HARD RULE 10) |
+
+| call | what it does with the marks |
+| --- | --- |
+| `ProductDiscover.division` (15) | PRIORITY `team_id = ANY(<priority teams>)` · RESEARCH `research AND team_id = ANY(<research teams>)` · GENERAL (Umum) neither · UNSPECIFIED (Semua) nothing — inside the scope every copy carries, so Kunci's candidates, the shelves' pairs, the count and the page describe one division; each team list ONE `bigint[]` bind (an empty one matches no team) |
+| `ProductRowItem.divisions` (14) | each Discover row's badges: PRIORITY, then RESEARCH (both when both), else GENERAL alone — ProductDiscover only (ProductList and the by-ids rows leave it empty) |
+| `ProductRowItem.research` (15) | the product's own Riset switch as stored, on EVERY row read (ProductList, ProductDiscover, ProductByIds — the one row mapper `productRowItem`); reads no marks. The discover detail derives its badges from it with the owning team's marks from `TeamByIds` (built 2026-12-10, backlog #343) |
+| `ProductUpdate.research` (11) | the mark it has already is no change and asks nothing; a CHANGE is refused `FailedPrecondition` unless the product's team is a research team now. Root's or the Administrator's change from outside writes its Riwayat line (`research` true → false) |
+
+The marks are read once per Discover, and only when it needs them: a division to narrow by, or the PRODUCT rows to
+carry each product's division (every Discover asking rows — the page and the pickers). No reader wired: the division is
+refused `Internal`, every other Discover answers with no division; a failing reader refuses the call. A team switched
+off between a switch's check and its commit leaves a stored mark, exactly as switching it off afterwards would — it
+reads as Riset only while the team is one, so no lock spans the two services.
+
+```mermaid
+sequenceDiagram
+    participant S as Discover page
+    participant P as ProductDiscover
+    participant M as productTeamMarks
+    participant T as team_service TeamList
+    S->>P: division, the other filters, PRODUCT rows
+    P->>M: MarkedTeams() — once
+    M->>T: priority_product_only, by id, paged
+    T-->>M: the priority team ids
+    M->>T: research_only, by id, paged
+    T-->>M: the research team ids
+    M-->>P: Priority and Research lists
+    P->>P: the scope narrows by division (team_id and research on products)
+    P->>P: Kunci, shelves, count and page over that scope
+    P-->>S: page, total_items, each row's divisions
+```
+
+**Performance** (`cmd/app_development/discover_division_perf_test.go`, `-tags perfaudit`, real wiring — TeamList over a
+loopback server; perfDiscoverVolume's 30 000 products over 20 teams plus 220 selling teams, 3 Prioritas (4 500
+products), 2 research teams with 300 marked products and 150 stale marks on a third; warm, median of 7, page of 20,
+host busy with other cards — two runs, the first quoted):
+
+| pick | rows (total) | steps, ms | wall |
+| --- | --- | --- | --- |
+| Semua, no marks reader (the page before #342) | 20 (30 000) | count 3.7 · page 0.5 | 4.5 ms |
+| Semua, rows with their divisions | 20 (30 000) | teams ×4 1.8 · count 3.9 · page 0.6 | 7.3 ms |
+| Prioritas | 20 (4 500) | teams 2.0 · count 4.0 · page 0.7 | 7.3 ms |
+| Riset | 20 (300) | teams 1.3 · count 1.7 · page 1.6 | 5.8 ms |
+| Umum | 20 (25 200) | teams 2.6 · count 6.9 · page 0.8 | 10.8 ms |
+| Prioritas, by name | 20 (4 500) | teams 2.1 · count 4.5 · page 6.3 | 13.5 ms |
+| Umum, by name, page 20 | 20 (25 200) | teams 2.9 · count 6.4 · page 16.9 | 26.3 ms |
+| Semua, by name, page 20 (the sort's own cost) | 20 (30 000) | teams 2.7 · count 4.1 · page 20.2 | 28.5 ms |
+| Riset + Kunci Terkunci | 20 (100) | teams 1.4 · page 2.0 · shelves 1.5 · count 2.1 | 7.9 ms |
+
+The seam alone (both TeamList reads over the loopback, two statements each — the partial indexes on the marked teams)
+is 2.2–3.5 ms: what every Discover asking rows now adds. The division keeps today's plans: Prioritas and Riset a bitmap
+on `products_team_active_idx` (Riset reads the research teams' 3 300 rows to keep the 300 marked), Umum the count's seq
+scan with two more filters (+2–3 ms) and the page's backward `products_pkey` scan. A partial index on the marked rows,
+`(team_id) WHERE research AND archived = FALSE`, timed with and without in one process: Riset −1.7 ms in the first run,
+nothing in the second (the planner took a seq scan after the writers' runs); the writers it would touch (create, a rename
+of a marked product, the switch on and off, archive, unarchive) stayed at 1.8–3.9 ms either way, no change past the
+noise — no gain worth an index, so none.
+
 ## The discover detail's gallery — `ProductByIds`' IMAGES slice (built 2026-11-16)
 
 A by-ids row carries the cover alone; the discover detail shows ANOTHER team's product's whole gallery

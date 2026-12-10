@@ -13,13 +13,32 @@ import type { OrderByExternalRefsResponse, OrderStatus } from "../../../gen/ware
 // ⚠ my spec, as the decision writes it: an order WINS over a draft; several orders on one number → the NEWEST by
 // `created_at_unix` (a tie: the higher id, the later typed) and how many there are, for the mark's "2".
 
-/** What one Shopee order number is in our system — absent from the map when it is in neither. */
+/** A label file as the order and the draft carry it (warehouse.selling.v1.OrderReceipt) — the web app's
+ *  `ReceiptValue`; an empty `documentId` = none. */
+export interface MarkReceipt {
+  documentId: string;
+  filename: string;
+  mimeType: string;
+}
+
+/** What one Shopee order number is in our system — absent from the map when it is in neither. A draft carries its
+ *  label file (`OrderDraftRefItem.receipt`, the-panel-uploads-the-label-file), so the send area starts with it. */
 export type SystemMark =
   | { order: { id: bigint; status: OrderStatus; count: number } }
-  | { draft: { id: bigint } };
+  | { draft: { id: bigint; receipt: MarkReceipt } };
 
 /** The marks, keyed by Shopee order number. */
 export type SystemMarks = Record<string, SystemMark>;
+
+/** The draft's label file as the ref item carries it — always a message, an empty `document_id` = none; an absent one
+ *  (a server before selling `00062`) is none too. An empty id takes its two labels with it, as the server stores it. */
+export function receiptOf(receipt: { documentId: string; filename: string; mimeType: string } | undefined): MarkReceipt {
+  const documentId = receipt?.documentId ?? "";
+
+  return documentId === ""
+    ? { documentId: "", filename: "", mimeType: "" }
+    : { documentId, filename: receipt?.filename ?? "", mimeType: receipt?.mimeType ?? "" };
+}
 
 /** Newer first: the later `created_at_unix`, then the higher id. */
 function newer(a: { at: bigint; id: bigint }, b: { at: bigint; id: bigint }): boolean {
@@ -53,19 +72,19 @@ export function marksOf(
       continue;
     }
 
-    let draft: { at: bigint; id: bigint } | undefined;
+    let draft: { at: bigint; id: bigint; receipt: MarkReceipt } | undefined;
 
     for (const item of drafts.items[number]?.items ?? []) {
       if (item.d.case !== "draftRef") continue;
 
       for (const found of Object.values(item.d.value.mapData)) {
-        const it = { at: found.createdAtUnix, id: found.draftId };
+        const it = { at: found.createdAtUnix, id: found.draftId, receipt: receiptOf(found.receipt) };
         if (draft === undefined || newer(it, draft)) draft = it;
       }
     }
 
     if (draft !== undefined) {
-      marks[number] = { draft: { id: draft.id } };
+      marks[number] = { draft: { id: draft.id, receipt: draft.receipt } };
     }
   }
 

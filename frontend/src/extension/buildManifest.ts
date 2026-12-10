@@ -1,6 +1,8 @@
 // THE BUILT MANIFEST — extension/public/manifest.json as each copy carries it. The public folder is copied as it is, so
 // vite.extension.config.ts rewrites the written file through these (after every build and watch rebuild).
 
+import { TIKTOK_SELLER_HOST } from "./marketplace";
+
 // The dev copy's name in Chrome: both copies can be loaded unpacked at once (two folders → two extensions), and the
 // suffix tells them apart on the toolbar and on chrome://extensions.
 export const DEV_NAME_SUFFIX = " (dev)";
@@ -15,8 +17,14 @@ export const DEV_HOST_PERMISSIONS: readonly string[] = ["<all_urls>"];
 
 // The pages where the dev copy puts its page clients — `window.shopeeOrderServiceClient`, one per served service
 // (the-dev-copy-puts-serviceclient-in-the-page — owner, A: Seller Centre and this computer's pages, any port; never
-// another site, never the CS build).
-export const SERVICE_CLIENT_MATCHES: readonly string[] = ["https://seller.shopee.co.id/*", "http://localhost/*", "http://127.0.0.1/*"];
+// another site, never the CS build). TikTok Shop's confirmed Seller Center joins Shopee's (the-panel-also-reads-tiktok-shop,
+// #307 — `window.tiktokOrderServiceClient` there); its unconfirmed hosts do not.
+export const SERVICE_CLIENT_MATCHES: readonly string[] = [
+  "https://seller.shopee.co.id/*",
+  `https://${TIKTOK_SELLER_HOST}/*`,
+  "http://localhost/*",
+  "http://127.0.0.1/*",
+];
 
 // THE DEV COPY'S CONTENT SCRIPTS — the page clients: one in the page's MAIN world (defines them), one in the
 // extension's ISOLATED world (the bridge to the service worker), both at document_start on SERVICE_CLIENT_MATCHES. Each is

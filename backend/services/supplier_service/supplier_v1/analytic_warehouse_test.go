@@ -288,6 +288,44 @@ SELECT order_id, supplier_id, product_id, team_id, 0, n, v FROM c_parts`,
 	}
 }
 
+// warehouseBackfillDB opens the test transaction of the warehouse backfill's test holding the supplier figures' locks
+// FIRST, in the order every transaction takes them — `process_event_lock` FOR SHARE, then the restock report in SHARE ROW
+// EXCLUSIVE, the backfill's day re-folds' table lock (backlog #354; tools/san's warehouseBackfillDB for #293, this
+// package's restockRefoldDB for #237). `go test ./...` runs every package's tests at once on one database, each one
+// transaction held to its end: this test folds live accepts (holding `figures_live_since` to its end) and then re-folds
+// their days, whose LOCK TABLE waits on another package's fold holding the report's ROW EXCLUSIVE while that fold waits on
+// `figures_live_since` — 40P01 (app_development's TestWarehouseTransferAcceptance_4 / _8 and restock acceptance push;
+// audits/services/supplier_service/concurrency/lock-order.md). Taken first, holding nothing yet, the test only ever
+// waits; and the lock row before the table, so it never holds the table while a replay test holds the lock row.
+func warehouseBackfillDB(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	db := san_testdb.DB(t)
+
+	err := lockWarehouseBackfill(db)
+	if err != nil {
+		t.Fatalf("lock first: %v", err)
+	}
+
+	return db
+}
+
+// lockWarehouseBackfill is warehouseBackfillDB's first statements: the fold's lock check at the strength the test
+// needs, then the re-folds' table lock — before any row.
+func lockWarehouseBackfill(db *gorm.DB) error {
+	for _, stmt := range []string{
+		`SELECT key FROM supplier_service_metadata WHERE key = 'process_event_lock' FOR SHARE`,
+		`LOCK TABLE supplier_product_daily_reports IN SHARE ROW EXCLUSIVE MODE`,
+	} {
+		err := db.Exec(stmt).Error
+		if err != nil {
+			return fmt.Errorf("%s: %w", stmt, err)
+		}
+	}
+
+	return nil
+}
+
 // warehouseBackfill is `san supplier backfill-warehouses`' order of work over the service's own methods.
 func warehouseBackfill(t *testing.T, svc *supplier_v1.Service, log refoldLog) (supplier_v1.SalePartBackfillResult, int) {
 	t.Helper()
@@ -318,7 +356,7 @@ func warehouseBackfill(t *testing.T, svc *supplier_v1.Service, log refoldLog) (s
 // pruned, as retention prunes them — then backfilled: every row, part and supplier total is back exactly as the live
 // folds wrote them, and a second run finds nothing to do.
 func TestWarehouseBackfill_RefilesEveryFigureAndKeepsEveryTotal(t *testing.T) {
-	db := san_testdb.DB(t)
+	db := warehouseBackfillDB(t)
 	ctx := context.Background()
 
 	goods := &fakeGoods{takes: map[uint64][]supplier_v1.SaleTakePart{

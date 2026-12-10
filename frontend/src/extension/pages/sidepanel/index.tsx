@@ -19,6 +19,7 @@ import { lineTitle } from "../../shopee/draftPush";
 import { panelPageOf } from "../../shopee/orderInfo";
 import { shopeeOrderUrl } from "../../shopee/types";
 import type { PanelPage, ShopeeOrderRead, ShopeeOrderSummaryRead } from "../../shopee/types";
+import type { TiktokPanelPage } from "../../tiktok/types";
 import { ExtensionTeamProvider } from "../../team";
 import { OrderCard } from "./components/OrderCard";
 import { OrderList } from "./components/OrderList";
@@ -26,11 +27,16 @@ import { SendCard } from "./components/SendCard";
 import { SettingsView } from "./components/SettingsView";
 import { SettlementList } from "./components/SettlementList";
 import { ShopTitle } from "./components/ShopTitle";
+import { TiktokPanelBody } from "./components/TiktokOrders";
 import { TiktokPreparing } from "./components/TiktokPreparing";
 import { useOrderInfo, usePanelPage, useRereadOrderList } from "./queries";
-import { DetectedShopProvider } from "./shopMemory";
+import { DetectedShopProvider, detectedShopOf, detectedTiktokShopOf } from "./shopMemory";
+import type { DetectedShop } from "./shopMemory";
 import { useShopUsername } from "./shopUsername";
 import type { PanelShop } from "./shopUsername";
+import { useTiktokPanelPage } from "./tiktokOrders";
+import { useTiktokShop } from "./tiktokShop";
+import type { TiktokPanelShop } from "./tiktokShop";
 
 // CHROME'S SIDE PANEL — the extension's working surface (it-works-in-chromes-side-panel-opened-from-the-popup), laid
 // out for 400px and holding at 360. One panel per window, following the active tab:
@@ -53,12 +59,32 @@ import type { PanelShop } from "./shopUsername";
 // was; Penyelesaian lists Seller Centre's income — Pending and Sudah Dilepas (penyelesaian-lists-shopees-income,
 // components/SettlementList.tsx), read only once its tab is picked. Settings covers the tabs too.
 //
-// THE MARKETPLACE PICKS THE VIEW (the-panel-also-reads-tiktok-shop — its 🔄 *The skeleton first*): `marketplace` is the
-// active tab's (marketplace.ts `marketplaceOfUrl`). A Shopee tab — and any other page — is the panel above, exactly as
-// before; a TikTok Shop tab titles the header *TikTok Shop* and shows, on both tabs, that TikTok Shop support is being
-// prepared (components/TiktokPreparing.tsx), signed in or not — nothing is read there. Penyelesaian's Shopee list, once
-// opened, stays mounted and still under it, so a return to a Shopee tab finds it as it was left.
-export function SidePanel({ page, shop, marketplace }: { page: PanelPage; shop?: PanelShop; marketplace?: Marketplace }) {
+// THE MARKETPLACE PICKS THE VIEW (the-panel-also-reads-tiktok-shop): `marketplace` is the active tab's (marketplace.ts
+// `marketplaceOfUrl`). A Shopee tab — and any other page — is the panel above, exactly as before; a TikTok Shop tab names
+// the TikTok shop Seller Center has open in the header (`tiktokShop` — step 1, #307; *TikTok Shop* while unknown), and
+// its Pesanan shows TikTok's orders (`tiktokPage` — step 2, #308, components/TiktokOrders.tsx: the order list and the
+// order card on the same screens, each with its mark; signed out, the login as on a Shopee tab), while Penyelesaian
+// still says TikTok Shop support is being prepared (components/TiktokPreparing.tsx — step 5). Penyelesaian's Shopee
+// list, once opened, stays mounted and still under it, so a return to a Shopee tab finds it as it was left.
+//
+// THE DETECTED SHOP each marketplace's shop pickers remember their pick for (shopMemory.ts — *The panel remembers which of
+// our shops a Seller Centre shop is*, keyed per marketplace): the Shopee header's shop around the whole panel, as before
+// — so Shopee's pickers, the hidden Penyelesaian's too, keep theirs while a TikTok tab is active — and the TikTok shop
+// around the TikTok view, where step 3's pickers will read it.
+export function SidePanel({
+  page,
+  shop,
+  tiktokShop,
+  tiktokPage = { kind: "other" },
+  marketplace,
+}: {
+  page: PanelPage;
+  shop?: PanelShop;
+  tiktokShop?: TiktokPanelShop;
+  /** What Pesanan shows on a TikTok Shop tab — the live entry's `useTiktokPanelPage`; a story hands it in. */
+  tiktokPage?: TiktokPanelPage;
+  marketplace?: Marketplace;
+}) {
   const { identity } = useAuth();
   const [settings, setSettings] = useState(false);
   // THE PICKED TAB — Pesanan each time the panel opens (a new page, so a new state), and kept while it stays open. Held
@@ -66,12 +92,14 @@ export function SidePanel({ page, shop, marketplace }: { page: PanelPage; shop?:
   // in (the team provider then wraps the panel, which mounts it again).
   const [tab, setTab] = useState<PanelTab>("order");
   const tiktok = marketplace === "tiktok";
+  const detectedTiktok = detectedTiktokShopOf(tiktokShop);
 
   const panel = (
     <Stack gap="0" minH="100dvh" data-testid="swx-panel" data-marketplace={tiktok ? "tiktok" : "shopee"}>
       <PanelHeader
         settings={settings}
         shop={shop}
+        tiktokShop={tiktokShop}
         marketplace={marketplace}
         onOpen={() => setSettings(true)}
         onBack={() => setSettings(false)}
@@ -82,23 +110,29 @@ export function SidePanel({ page, shop, marketplace }: { page: PanelPage; shop?:
         </Box>
       )}
       <Flex direction="column" flex="1" display={settings ? "none" : "flex"} data-testid="swx-panel-main">
-        <PanelTabs tab={tab} onTab={setTab} tiktok={tiktok}>
+        <PanelTabs tab={tab} onTab={setTab} tiktok={tiktok} tiktokDetected={detectedTiktok}>
           {tiktok ? (
-            <Box p="card" flex="1">
-              <TiktokPreparing testId="swx-panel-tiktok" />
-            </Box>
+            <DetectedShopProvider shop={detectedTiktok}>
+              <PanelMain>
+                <TiktokPanelBody page={tiktokPage} />
+              </PanelMain>
+            </DetectedShopProvider>
           ) : (
-            <PanelMain page={page} />
+            <PanelMain>
+              <PanelBody page={page} />
+            </PanelMain>
           )}
         </PanelTabs>
       </Flex>
     </Stack>
   );
 
-  // The header's shop is also what both shop pickers remember their pick for (Kirim's and Sinkron ke toko's —
-  // shopMemory.ts, *The panel remembers which of our shops a Seller Centre shop is*).
+  // The Shopee header's shop is what Shopee's shop pickers remember their pick for (Kirim's and Sinkron ke toko's —
+  // shopMemory.ts, *The panel remembers which of our shops a Seller Centre shop is*); the TikTok view has its own.
   return (
-    <DetectedShopProvider shop={shop}>{identity ? <ExtensionTeamProvider>{panel}</ExtensionTeamProvider> : panel}</DetectedShopProvider>
+    <DetectedShopProvider shop={detectedShopOf(shop)}>
+      {identity ? <ExtensionTeamProvider>{panel}</ExtensionTeamProvider> : panel}
+    </DetectedShopProvider>
   );
 }
 
@@ -117,11 +151,14 @@ function PanelTabs({
   tab,
   onTab,
   tiktok,
+  tiktokDetected,
   children,
 }: {
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
   tiktok: boolean;
+  /** The TikTok shop the TikTok view's pickers read (shopMemory.ts) — Penyelesaian's TikTok side gets it too. */
+  tiktokDetected: DetectedShop | undefined;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -160,7 +197,11 @@ function PanelTabs({
       </Tabs.Content>
 
       <Tabs.Content value="settlement" p="card" animationStyle="swap" data-testid="swx-panel-settlement">
-        {tiktok && <TiktokPreparing testId="swx-settlement-tiktok" />}
+        {tiktok && (
+          <DetectedShopProvider shop={tiktokDetected}>
+            <TiktokPreparing testId="swx-settlement-tiktok" />
+          </DetectedShopProvider>
+        )}
         {/* Seller Centre's income — it reads only while this tab is the one picked, never on the panel's open, and never
             while a TikTok Shop tab is active (`display: contents` draws no box of its own: the list lays out as before). */}
         {settlementOpened && (
@@ -177,17 +218,21 @@ function PanelTabs({
  * The panel for the ACTIVE TAB'S ADDRESS — the live entry's (entries/sidepanel/main.tsx): its page is what the service
  * worker's `ShopeeOrderService.OrderInfo` answers for that address (`usePanelPage`), and its header names the shop
  * signed in to Seller Centre (`useShopUsername` — read when the panel opens and again when the tab becomes a Seller
- * Centre page), both through the one transport seam (services/serviceWorkerTransport.tsx), so a story hands it
+ * Centre page) or, on a TikTok Shop tab, the TikTok shop Seller Center has open (`useTiktokShop` — read only there),
+ * all through the one transport seam (services/serviceWorkerTransport.tsx), so a story hands it
  * `createRouterTransport` over the same routes.
  */
 export function SidePanelForTab({ url }: { url: string | undefined }) {
   const page = usePanelPage(url);
   const shop = useShopUsername(url);
+  const tiktokShop = useTiktokShop(url);
+  const tiktokPage = useTiktokPanelPage(url);
 
-  return <SidePanel page={page} shop={shop} marketplace={marketplaceOfUrl(url)} />;
+  return <SidePanel page={page} shop={shop} tiktokShop={tiktokShop} tiktokPage={tiktokPage} marketplace={marketplaceOfUrl(url)} />;
 }
 
-function PanelMain({ page }: { page: PanelPage }) {
+/** Pesanan's frame: the first sign-in check, else the login (signed out), else `children` — the marketplace's body. */
+function PanelMain({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { identity, ready } = useAuth();
 
@@ -213,7 +258,7 @@ function PanelMain({ page }: { page: PanelPage }) {
 
   return (
     <Box p="card" flex="1">
-      <PanelBody page={page} />
+      {children}
     </Box>
   );
 }
@@ -221,12 +266,14 @@ function PanelMain({ page }: { page: PanelPage }) {
 function PanelHeader({
   settings,
   shop,
+  tiktokShop,
   marketplace,
   onOpen,
   onBack,
 }: {
   settings: boolean;
   shop: PanelShop | undefined;
+  tiktokShop: TiktokPanelShop | undefined;
   marketplace: Marketplace | undefined;
   onOpen: () => void;
   onBack: () => void;
@@ -260,7 +307,7 @@ function PanelHeader({
           </Text>
         </HStack>
       ) : (
-        <ShopTitle shop={shop} marketplace={marketplace} />
+        <ShopTitle shop={shop} tiktokShop={tiktokShop} marketplace={marketplace} />
       )}
       <HStack gap="2" flexShrink={0}>
         <LanguageSwitch size="md" />

@@ -27,7 +27,8 @@ erDiagram
         text        team_code   UK "required unique - a SELLING team's changes through TeamCodeUpdate (#149)"
         text        description
         text        image_url   "compact team picture, empty if none"
-        boolean     priority_product "granted by ROOT — the team's WHOLE catalogue is priority"
+        boolean     priority_product "set by Root or the Administrator (TeamPrioritySet) — the team's WHOLE catalogue is priority"
+        boolean     research    "a research team (00012, TeamResearchSet) — only its products can be marked Riset"
         boolean     deleted     "soft delete"
         timestamptz created_at
         timestamptz updated_at
@@ -53,11 +54,11 @@ erDiagram
 - **`teams`** — one row per team (a warehouse *is* a team). Root-ness is
   structural: `CHECK ((type = 'root') = (id = 1))` ties `id = 1` and `type = 'root'` together so the
   hardcoded root-team scope in the access interceptor can never drift from the data. Indexes:
-  `UNIQUE (team_code)`, a partial `(type) WHERE deleted = FALSE`, and a partial
-  `(id) WHERE priority_product AND NOT deleted`.
-  - **`priority_product`** — the priority-product feature, granted by **ROOT**, applying to the team's
+  `UNIQUE (team_code)`, a partial `(type) WHERE deleted = FALSE`, a partial
+  `(id) WHERE priority_product AND NOT deleted`, and a partial `(id) WHERE research AND NOT deleted` (00012).
+  - **`priority_product`** — the priority-product feature, set by **Root or the Administrator**, applying to the team's
     **whole catalogue**: every product it owns is a priority product to everybody discovering products.
-    It backs the product picker's *Priority Product* tab.
+    It backs the product picker's *Priority Product* tab and Discover's *Prioritas* chip.
 
     On the **team** rather than on each product, because the decision is about a team — one write,
     and automatically true of everything the team adds later, with no backfill when a team is granted
@@ -69,10 +70,20 @@ erDiagram
     `team_service` and cross-service joins are forbidden (HARD RULE 3). The caller reads the priority
     **team ids** from `TeamList(filter.priority_product_only)` and passes them to `ProductDiscover` as
     `owner_team_ids` / `exclude_owner_team_ids`, so `product_service` filters by ids it was handed and
-    never learns what "priority" means. One flag, one owner, two independent schemas.
+    never learns what "priority" means. One flag, one owner, two independent schemas. Discover's own
+    *division* chips read the same ids through the composition root (`product_team_marks.go`, below).
 
-    ⚠ **How root SETS it is not designed yet** (owner) — the column and the read path landed first, so
-    no RPC writes it today.
+    **Set through `TeamPrioritySet`** (backlog #342,
+    [an-administrator-marks-a-team-prioritas](technical/frontend/products_decision.md#an-administrator-marks-a-team-prioritas)):
+    Root and the Administrator only, unscoped, selling teams only; one conditional `UPDATE … WHERE priority_product <>
+    <value>`, so the mark the team has already writes nothing and a change moves `updated_at`, as every team edit does.
+  - **`research`** (`00012`, backlog #342,
+    [a-research-team-marks-its-research-products](technical/frontend/products_decision.md#a-research-team-marks-its-research-products))
+    — a research team: only its products can be marked *Riset* (`products.research`, below), and a product reads Riset
+    only while its team is one — switched off, the products keep their marks stored and none reads as Riset. Set through
+    `TeamResearchSet`, `TeamPrioritySet`'s policy and rules; in `teams`, never `team_infos`, for `priority_product`'s
+    reason. `product_service` reads the research team ids through `TeamList(filter.research_only)` at the composition
+    root, never this column.
 - **`team_infos`** — 1:1 with `teams` (`UNIQUE (team_id)`, which is what makes `TeamInfoUpdate` a
   real `ON CONFLICT` upsert).
   - **No return warehouse and no return user (00009).** The return warehouse is the order context's
@@ -331,6 +342,7 @@ erDiagram
         int         cross_markup_bps            "CROSS: markup another team pays over our cost, basis points (1250 = 12.50%), 0 = none"
         boolean     cross_locked                "CROSS: true = ours only, absent from ProductDiscover so no other team can order it"
         int         reserved_stock              "hold-back buffer in units, available = on_hand - reserved_stock, 0 = none"
+        boolean     research                    "the product's own Riset switch (00014) - reads Riset only while its team is a research team"
         boolean     archived                     "out of the list and the pickers, still read by id (00007, was deleted)"
         timestamptz created_at
         timestamptz updated_at
@@ -417,6 +429,14 @@ erDiagram
   rows survive the migration. `default_image_url` / `default_image_thumbnail_url` are the
   **denormalised cover** (mirror of the first `product_images` row) so a list renders a picture
   without a join.
+  **`research`** (`00014`, backlog #342,
+  [a-research-team-marks-its-research-products](technical/frontend/products_decision.md#a-research-team-marks-its-research-products))
+  is the product's own *Riset* switch, set through `ProductUpdate` (its roles) and only CHANGED while its team is a
+  research team (`teams.research`, read from team_service at the write); a team switched off keeps the marks stored.
+  It is never the product's division: Discover computes that from it and the team marks the composition root hands
+  over — Prioritas `team_id = ANY(<priority teams>)`, Riset `research AND team_id = ANY(<research teams>)`, Umum
+  neither — on `products_team_active_idx`; no index of its own (a partial index on the marked rows, measured in
+  `discover_division_perf_test.go` with and without in one process, gained −1.7 ms in one run and nothing in a second).
 - **`product_images`** — a product's gallery, **up to 5** (enforced by the handler + proto, not the
   DB), ordered by `position` (0 = cover). `url`/`thumbnail_url` are produced by the two-phase
   `document_service` upload (resource type `PRODUCT_IMAGE`, served at a stable public URL) and stored
@@ -459,7 +479,8 @@ erDiagram
   [a-root-edit-of-a-product-writes-a-riwayat-line](business/product/context_decision.md#a-root-edit-of-a-product-writes-a-riwayat-line))
   a second kind, `updated`: `ProductUpdate` called by Root or the Administrator from OUTSIDE the team
   (`san_auth.IsOverride`) writes one in the edit's own transaction when something changed — `changes` holds each changed
-  field (`product_code`, `name`, `description`, `category`, `images`, `cross_markup`, `cross_locked`, `reserved_stock`) with
+  field (`product_code`, `name`, `description`, `category`, `images`, `cross_markup`, `cross_locked`, `reserved_stock`,
+  `research` — #342) with
   its old and new value as text (ids, basis points and units in decimal, a lock as true/false), the description and the
   pictures named only (both empty); the codes are empty and `is_override` true. The team's own edits write none. ⚠ Build
   detail: the changes are a JSONB array ON the line, not a child table — only ever read with it (the page read above),
@@ -608,6 +629,9 @@ erDiagram
         timestamptz platform_created_at        "when the buyer ordered on the storefront, as pushed or corrected (00020). NULL allowed on a draft — Promote refuses it"
         timestamptz platform_shipment_deadline "the marketplace's ship-by time (00020). Optional everywhere"
         text        receipt_code   "the resi - the courier's tracking number as the app read it or a person corrected it (00061), trimmed, up to 64 - '' = none. Push writes it only when sent; its own touched mark. The order form opened from the draft starts with it. Not unique, not indexed"
+        text        receipt_document_id "the LABEL FILE the resi is printed on (00062) - a document_service id, no FK, not verified - '' = none. Push writes it only when sent, the resi's rules; its own touched mark (receipt). The order form's File resi starts with it"
+        text        receipt_filename    "its name when uploaded - a snapshot, '' with no file (00062)"
+        text        receipt_mime_type   "image or PDF - a snapshot, '' with no file (00062)"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -1098,6 +1122,16 @@ erDiagram
     `OrderDraftUpdate` writes it and marks `receipt_code` touched. The order form opened from the draft starts with it in
     its Resi field, and placing sends what that field holds. Not unique and no index: nothing reads drafts by their resi,
     and placing keeps whatever the order form checks. Rows from before it read `''`.
+  - **`receipt_document_id`, `receipt_filename`, `receipt_mime_type`** (`00062`, each `TEXT NOT NULL DEFAULT ''`) — the
+    draft's LABEL FILE, the document the resi is printed on, as the extension's side panel uploaded it or a person
+    replaced it
+    ([the-panel-uploads-the-label-file](technical/frontend/san_warehouse_extension_decision.md#the-panel-uploads-the-label-file)).
+    The order's own shape (`orders.receipt_document_id` and its two labels, `00010`): an opaque document_service id, no
+    FK and not verified (as `OrderCreateRequest.receipt` is not), plus a snapshot of its name and kind. Written under
+    the resi's rules: `OrderDraftPush` only when the request SETS `receipt` (unset keeps the draft's file), untouched
+    only; `OrderDraftUpdate` writes it and marks `receipt` touched; an empty document id clears all three. The order
+    form opened from the draft starts its File resi with it, and placing sends it as `OrderCreateRequest.receipt`. No
+    index: nothing reads drafts by their file. Rows from before it read `''`.
 - **`team_return_configurations`** (00016) — where a selling team's returned parcels are received
   ([the-return-warehouse-lives-in-team-return-configurations](business/order/context_decision.md#the-return-warehouse-lives-in-team-return-configurations)).
   One row per team; **no row = not set**, the state order create will refuse once its check is on
@@ -1558,6 +1592,10 @@ erDiagram
   would make a second holder fails at its own write — of two concurrent saves the second waits on the first and fails —
   and inventory_v1 answers AlreadyExists naming the holder (`restock_reference_in_use.go`). The migration REFUSES on a
   database already holding such a pair and lists each (team, reference, value, restocks with their status).
+- **A resi ANOTHER team's restock holds is found, never refused** (`00070`, backlog #344 — the 🔄 2026-12-09 of
+  [a-reference-in-use-stops-the-restock-form](technical/frontend/restock_decision.md#a-reference-in-use-stops-the-restock-form))
+  — [`restocks_receipt_any_team_idx`](#a-resi-another-team-holds-found-in-one-probe-00070), the resi alone under
+  00048's predicate; not unique.
 - **A line's supplier and store** (`supplier_id`, `supplier_channel_id`) are opaque supplier_service ids, both
   optional, the store one of the supplier's (a-line-may-name-a-supplier-without-a-channel). The handler asks
   supplier_service that a newly named one is live; one a line already holds is not re-checked, so deleting a supplier
@@ -2274,6 +2312,21 @@ Built 2026-12-02, backlog #218 (P3) —
   (the highest `id` — the order they were added in): the words, the writer, the override mark and the time; a side with
   no note reads `''` / `0` / `false` / `NULL`. Pinned by `TestRestockNotesMigration_DownPutsEachSidesLatestNoteBack`
   (the statements cut from the file and run in the test's transaction).
+
+### A resi another team holds, found in one probe (`00070`)
+
+Built 2026-12-09, backlog #344 — the 🔄 2026-12-09 (owner B, *warn but allow*) of
+[a-reference-in-use-stops-the-restock-form](technical/frontend/restock_decision.md#a-reference-in-use-stops-the-restock-form).
+
+- **Up** `CREATE INDEX restocks_receipt_any_team_idx ON restocks (lower(btrim(receipt))) WHERE status <> 'cancelled'
+  AND btrim(receipt) <> ''` — 00048's expression and predicate word for word, without `team_id`, and NOT unique: two
+  teams may hold one resi (the per-team rule stays 00048's). `RestockReceiptHeldByOtherTeam` asks *every team but this
+  one*, which 00048's index (leading with `team_id`) could only answer by walking it whole; this one answers in one
+  probe (200 000 restocks: 0.03–0.07 ms with it, a Seq Scan of 9–235 ms without —
+  [rpc.md](services/inventory_service/rpc.md#a-resi-another-teams-restock-holds--a-warning-built-2026-12-09)). It indexes
+  only columns 00048 already does, so no HOT update stops being HOT; the writers timed with and without it are within
+  noise.
+- **Down** drops the index.
 
 ### Restock before the accept, on the door report (`00056`)
 
@@ -3483,7 +3536,6 @@ as it posts ([the-backend-never-rounds-money](business/order/context_decision.md
 erDiagram
   financial_accounts ||--o{ financial_account_logs : "every move of its balance"
   financial_accounts ||--o{ shop_accounts : "the shops that withdraw into it"
-  financial_accounts ||--o| operational_accounts : "marked: it pays for operations"
   financial_accounts ||--o{ financial_account_daily_reports : "one row per day it moved"
   financial_accounts {
     bigserial id PK
@@ -3522,13 +3574,6 @@ erDiagram
     bigint team_id
     bigint shop_id "UNIQUE — a shop names one account; opaque selling_service id"
     bigint account_id FK "financial_accounts"
-    timestamptz updated_at
-    timestamptz created_at
-  }
-  operational_accounts {
-    bigserial id PK
-    bigint team_id
-    bigint account_id FK "UNIQUE — financial_accounts"
     timestamptz updated_at
     timestamptz created_at
   }
@@ -3577,6 +3622,8 @@ or from an event published before the field, read false.
 
 **`other_bank` / `other_wallet`** (`00005`) — *Bank lain* and *Dompet lain*, a bank or a wallet outside the list ([bank-and-wallet-offer-other](business/financial_account/context_decision.md#bank-and-wallet-offer-other)): `financial_accounts_provider_known` widened to take them. Each goes with its own type only (`other_bank` with `bank_account`, `other_wallet` with `wallet`) — the server's `checkIdentity` refuses any other pair, as it refuses half of the `unknown` pair; the table checks the vocabulary, not the pairs. The number stays unique per provider, so every bank outside the list shares `other_bank`.
 
+**`operational_accounts` is gone** (`00007`, backlog #248) — the table `00001` made for the accounts a team marked as paying for its operations. Every form naming the account that paid offers every active account of the team ([any-active-account-pays](business/financial_account/context_decision.md#any-active-account-pays)), so nothing marks one; the table was dropped with its rows (dev data only). The migration's Down recreates it empty, so `00001`'s own Down still finds it.
+
 | index | answers |
 | --- | --- |
 | `financial_accounts_provider_number_unique` (provider, account_number) WHERE account_number <> '' | one real account, one row, across ALL teams — a cash box and an unknown account exempt ([a-real-account-is-recorded-once](business/financial_account/context_decision.md#a-real-account-is-recorded-once)) |
@@ -3584,7 +3631,6 @@ or from an event published before the field, read false.
 | `financial_accounts_team_status_idx` (team_id, status) | the accounts page and every picker |
 | `financial_account_logs_account_id_idx` (account_id, id) | one account's statement newest first — and the previous row a post reads |
 | `shop_accounts_shop_unique` (shop_id) | a shop names one account ([a-shop-has-one-account](business/financial_account/context_decision.md#a-shop-has-one-account)) — also what makes two first withdrawals of a new shop make ONE unknown account |
-| `operational_accounts_account_unique` (account_id) | an account is marked once |
 | `financial_account_daily_reports_account_day_unique` (account_id, day) | the upsert's conflict target, the previous-day lookup and the later-day shift |
 | `financial_account_daily_reports_team_day_idx` (team_id, day) | a team's series and its rankings |
 
@@ -3943,3 +3989,108 @@ erDiagram
   ([app_service rpc.md](services/app_service/rpc.md)). `apps_latest_fk` is `ON DELETE SET NULL` so deleting the newest
   version (or the app, whose versions go by CASCADE) never trips the FK; the handler then recomputes the newest from what
   is left. No events, no `is_override` — the writes are unscoped and Root's alone.
+
+## notification_service
+
+`backend/services/notification_service/db_migrations/`
+
+```mermaid
+erDiagram
+    notification_heads ||--o{ notifications : "numbers each team's items - seq, under its row lock"
+    notifications ||--o{ notification_reads : "who read it - ON DELETE CASCADE"
+    notification_heads ||--o{ notification_read_marks : "a person's mark-all reads the committed head"
+    notification_push_settings |o--o{ notification_devices : "a person's switch - no row is ON"
+
+    notification_heads {
+        bigint      team_id  PK "the RECEIVING team - team_service, opaque, no FK"
+        bigint      last_seq    "the last number handed out in the team"
+    }
+
+    notifications {
+        bigserial   id              PK
+        bigint      team_id            "the RECEIVING team - opaque, no FK - CHECK not the actor"
+        bigint      seq                "the team's running number - UNIQUE (team_id, seq)"
+        smallint    kind               "NotificationKind - CHECK above 0, no list"
+        text        event_id           "the domain event's envelope id - UNIQUE (event_id, team_id)"
+        bigint      record_id          "the restock, transfer, parcel, order or payment"
+        bigint      actor_team_id      "the acting team - opaque, no FK"
+        text        actor_team_name    "its name when written - frozen"
+        bigint      other_team_id      "a transfer's other warehouse, 0 otherwise"
+        text        other_team_name    "its name when written, empty otherwise"
+        timestamptz occurred_at        "when the act happened - the order, member-since and the 3-month sweep"
+        timestamptz created_at
+    }
+
+    notification_reads {
+        bigint      notification_id PK "FK notifications ON DELETE CASCADE"
+        bigint      user_id         PK "the person - user_service, opaque, no FK"
+        timestamptz read_at
+    }
+
+    notification_read_marks {
+        bigint      team_id          PK "opaque, no FK"
+        bigint      user_id          PK "opaque, no FK"
+        bigint      read_through_seq    "every item numbered up to it reads as read - only moves forward"
+        timestamptz updated_at
+    }
+
+    notification_devices {
+        bigserial   id           PK
+        bigint      user_id         "the person holding the token - user_service, opaque, no FK"
+        text        token           "the FCM registration token - UNIQUE, one row per token"
+        smallint    platform        "NotificationDevicePlatform - CHECK above 0"
+        timestamptz created_at
+        timestamptz last_used_at    "the app's last register of it - the 3-month sweep counts from it, in no index"
+    }
+
+    notification_push_settings {
+        bigint      user_id    PK "the person - opaque, no FK"
+        boolean     push_on       "the Notifikasi push switch"
+        timestamptz updated_at
+    }
+```
+
+- **`notifications`** (`00001`) — one item of a RECEIVING team's feed
+  ([the-bell-is-a-teams-notification-feed](business/notification/context_decision.md#the-bell-is-a-teams-notification-feed)):
+  another team's act that concerns it, written once from one domain event by the service's in-process `Notify`. What it
+  shows is frozen at write time — its kind, the record's id, the acting team's id and name, a transfer's other warehouse
+  — and **no money**. `notifications_not_the_actor` (`team_id <> actor_team_id`): an act never notifies its own team.
+  - `notifications_event_team_key` UNIQUE `(event_id, team_id)` — one event notifies each receiving team once (a
+    transfer's A and B are two rows); a redelivery or a replay writes nothing (`ON CONFLICT … DO NOTHING`).
+  - `notifications_team_seq_key` UNIQUE `(team_id, seq)` — one number per team, and the unread count's range (`seq`
+    past the person's mark).
+  - `notifications_team_list (team_id, occurred_at DESC, id DESC)` — the feed's page, newest first.
+  - `notifications_occurred_idx (occurred_at, id)` — the daily sweep's oldest-first pick across every team.
+- **`notification_heads`** (`00001`) — one row per team ever notified, its last running number. `Notify` takes it
+  `FOR UPDATE` before it numbers its rows, so one team's numbers are handed out in COMMIT order — what lets
+  `NotificationMarkAllRead` store the committed head as a watermark without ever covering an item whose write had not
+  committed (a plain `max(id)` could: a sequence hands id 10 to a write that commits after id 11's). See
+  [notification_service rpc.md](services/notification_service/rpc.md#tandai-semua-dibaca--the-committed-head-no-lock).
+- **`notification_reads`** (`00001`) — one person read one item (the tap). Read is per PERSON. Deleted with its
+  notification (`ON DELETE CASCADE`), so the sweep's one `DELETE` takes them. `notification_reads_user_idx (user_id,
+  notification_id)` — a person's own reads in one index scan for the list's `read` and the unread count. Measured at
+  110,000 notifications / 170,000 read rows (`notification_perf_test.go`): the list's page 11.1 → 3.4 ms, the worst
+  unread count 11.6 → 4.0 ms, a marked member's count 9.1 → 0.7 ms (each a scan of every team's reads before); its
+  writers stay in the noise — the tap 0.5 / 0.3 ms, the sweep's 100-row batch 2.9 / 2.9 ms.
+- **`notification_read_marks`** (`00001`) — a person's last *Tandai semua dibaca* in one team: every item numbered up to
+  `read_through_seq` reads as read for them. Written `GREATEST(old, new)` — it never moves back.
+- **Read for a person** = they marked it, OR their mark covers its number, OR it happened before their membership of
+  the team began (`user_team_roles.created_at`, user_service's — read in-process by the composition root, never joined
+  here). A person who is not a member (Root acting inside the team, the admin team's monitor) reads every item as read.
+- **Kept 3 months**
+  ([notifications-and-device-tokens-are-cleaned-up-after-three-months](business/notification/context_decision.md#notifications-and-device-tokens-are-cleaned-up-after-three-months)):
+  the server's daily sweep deletes every notification that happened more than 3 months ago, read or unread. The heads
+  and the marks stay — a team's numbers only grow.
+- **`notification_devices`** (`00002`) — one FCM registration token a person's pushes go to
+  ([the-notifications-are-pushed-through-fcm](business/notification/context_decision.md#the-notifications-are-pushed-through-fcm)),
+  its own row with its platform and **last-used** time
+  ([notifications-and-device-tokens-are-cleaned-up-after-three-months](business/notification/context_decision.md#notifications-and-device-tokens-are-cleaned-up-after-three-months)).
+  - `notification_devices_token_key` UNIQUE `(token)` — a token belongs to ONE person: `NotificationDeviceRegister`'s
+    `ON CONFLICT (token) DO UPDATE` refreshes it, or moves it to whoever registers it next.
+  - `notification_devices_user_idx (user_id)` — a team's members' devices for one push, a person's 20-device cap,
+    sign-out. `last_used_at` is in no index, so the register on every open changes no indexed column (a HOT update when
+    the page has room). Measured at 75,000 devices
+    (`push_perf_test.go`): a 200-member team's devices 3.2 ms (a bitmap scan of this index), a register 1.8 ms.
+  - Removed at sign-out, at once when FCM reports the token dead, and by the daily sweep once unused for 3 months.
+- **`notification_push_settings`** (`00002`) — a person's *Notifikasi push* switch. NO ROW = ON (the default); a row is
+  written the first time they set it. A push skips every device of a person whose row says off.

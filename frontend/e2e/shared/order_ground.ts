@@ -285,7 +285,16 @@ export async function fillOrderForm(page: Page, g: OrderGround, customer: string
   await openShops(page);
   const shopOption = page.getByRole("option").filter({ hasText: g.shopName });
   const shopId = ((await shopOption.getAttribute("data-testid")) ?? "").replace("shop-select-option-", "");
-  await shopOption.click();
+  // Retried until the field names the picked shop: under load the option's click was taken while the list stayed open
+  // and the box stayed at *Select a shop*, so Create Order never enabled (full run 20261210-175503 on the PC, 6 workers:
+  // w2-b1 order_metric_root_team and w5-b4 order_root_team_wants_to_move_a_shipped_order — both passed alone).
+  const shopField = page.getByTestId("shop-select");
+  await expect(async () => {
+    if ((await shopField.inputValue()) === g.shopName) return;
+    if (!(await shopOption.isVisible())) await shopField.click({ timeout: 2_000 });
+    await shopOption.click({ timeout: 2_000 });
+    await expect(shopField).toHaveValue(g.shopName, { timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   // Which warehouse ships it (#72) — required, so the form cannot submit without it. Chosen BEFORE
   // the products so the picker can show what that warehouse holds on each row.
   await pickTeam(page, page.getByTestId("order-warehouse"), g.whCode);

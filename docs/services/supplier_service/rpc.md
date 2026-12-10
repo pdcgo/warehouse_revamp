@@ -663,7 +663,9 @@ flowchart TD
   L -->|"no, or no live fold yet"| X2["FailedPrecondition — the backfilled past cannot be redelivered"]
   L -->|"yes"| K{"process_event_lock FOR UPDATE — off, or on past its one-minute lease?"}
   K -->|"held under a minute"| X3["FailedPrecondition"]
-  K -->|"taken"| D["delete the restock rows and claims, and Penjualan's rows and claims, from the day — one transaction"]
+  K -->|"taken"| C{"can the broker seek? learnt once, by a probe seek of all four to now"}
+  C -->|"no — the local emulator answers Unimplemented"| X4["FailedPrecondition — nothing deleted"]
+  C -->|"yes"| D["delete the restock rows and claims, and Penjualan's rows and claims, from the day — one transaction"]
   D --> S["seek all four subscriptions to that Jakarta midnight"]
   S --> U["release the lock it took, by updated_at — started, never done"]
 ```
@@ -689,7 +691,13 @@ figures — placed and cancelled inside, placed before and cancelled inside, can
 brought again; a cancel first whose placement lands after the replay), `analytic_replay_compute_sales_race_test.go`
 (`-tags raceaudit`: the replay waits for a sales fold in flight; a sales fold while it is held is refused at four points;
 a replay beside live sales counts every order once), `cmd/app_development/replay_broker_test.go` (the four
-subscriptions).
+subscriptions), `cmd/app_development/replay_broker_emulator_test.go` (what the local emulator answers: a window of 0,
+and *Unimplemented* to a seek on an ordered subscription — the broker's probe names it, once),
+`analytic_replay_cannot_seek_test.go` (a broker that cannot seek: refused, every row of both reports kept).
+
+A broker that cannot seek is refused under the lock, right before the delete — settlement's rule
+([rpc.md](../settlement_service/rpc.md#analyticreplaycompute--root-admin), backlog #341). On the local emulator the
+window check refuses first: every fold's window reads 0 there.
 
 `AnalyticMaintenanceRun` prunes `supplier_event_logs` received more than 45 days ago — longer than the broker's 31-day
 retention, so a redeliverable message always finds its claim. It takes no lock.

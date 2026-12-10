@@ -11,7 +11,7 @@ import (
 )
 
 // FinancialAccountRestore puts an archived account back — same id, same rows, into the pickers again. No
-// confirm on the screen: archiving it again undoes it. Its operational mark does not come back by itself.
+// confirm on the screen: archiving it again undoes it.
 func (s *Service) FinancialAccountRestore(
 	ctx context.Context,
 	req *connect.Request[financial_accountv1.FinancialAccountRestoreRequest],

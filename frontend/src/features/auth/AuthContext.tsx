@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from "react";
 import { authClient } from "../../api/clients";
 import type { Identity } from "../../gen/warehouse/role_base/v1/role_pb";
+import { forgetPushDevice } from "../notifications/push/device";
 import { clearToken, getToken, isRemembered, setToken } from "./tokenStorage";
 import { nextCheckDelay, serverRefusedTheToken } from "./tokenVerdict";
 
@@ -165,6 +166,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    // This device's push token off the person's devices FIRST — the call needs the session the next lines end
+    // (`the-notifications-are-pushed-through-fcm`: sign-out removes it). Best-effort and bounded: never fails sign-out.
+    await forgetPushDevice();
+
     try {
       // Best-effort: this evicts the user's cached roles server-side. The token itself stays
       // valid until it expires — logout is a client-side act.

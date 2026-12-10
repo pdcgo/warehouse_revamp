@@ -1051,12 +1051,20 @@ A quoted number from a client written for the old `int64` still parses.
 | `platformTotal` | `platform_total = 15` | what the buyer paid the platform, as the app read it. Optional on a push (0 = could not see one); Promote refuses a draft still at 0 ([platform-total-is-required-at-finalize](../../business/order/context_decision.md#platform-total-is-required-at-finalize)). A person's typed figure is touched and wins |
 | `items[].unitPrice` | `OrderDraftItem.unit_price = 6` | what the platform charged per unit for that row — the owner's `platform_price`. Information beside the mapping; deleted with the draft, never copied onto the order |
 | `receiptCode` | `optional string receipt_code = 17` | the resi — the parcel's tracking number the app read (selling `00061`; the draft carries the resi after all, [the 2026-12-08 line](../../technical/frontend/san_warehouse_extension_decision.md#its-parts-talk-through-connectrpc-service-worker)). Trimmed, up to 64 characters — `OrderCreateRequest.receipt_code`'s rule. ⚠ **By presence, unlike every other push field:** left out = the draft keeps its resi (a new draft starts with none), so a re-push that read none never wipes it; sent = written (`""` clears), unless a person corrected it (`receipt_code` touched). No uniqueness check at the draft |
+| `receipt` | `OrderReceipt receipt = 18` | the LABEL FILE the side panel uploaded (selling `00062`, [the-panel-uploads-the-label-file](../../technical/frontend/san_warehouse_extension_decision.md#the-panel-uploads-the-label-file)) — `document_id`, `filename`, `mime_type`, the order's shape and bounds; already in document_service and not verified, as `OrderCreateRequest.receipt` is not. **By presence, as the resi:** left out = the draft keeps its file; sent = written, an empty `document_id` clearing the file and its two labels — unless a person attached or removed one (`receipt` touched) |
 
 **The resi on the reads.** `OrderDraft.receipt_code` (26) on every draft the push, `OrderDraftUpdate`, `OrderDraftDetail`
 and `OrderDraftList` answer, and `OrderDraftRefItem.receipt_code` (5) on `OrderDraftByExternalRefs` — so a caller holding
 a fresher tracking number sees a draft is behind without reading it whole. The web app's order form opened from a draft
 (`?draft=`) starts with it in its Resi field, editable — a resi already in the field (typed, or read off a label) wins —
 and placing sends what the field holds as `OrderCreateRequest.receipt_code`.
+
+**The label file on the reads.** `OrderDraft.receipt` (27) on the same answers, and `OrderDraftRefItem.receipt` (6) on
+`OrderDraftByExternalRefs` — always a message, an empty `document_id` = none — so the side panel's mark read knows
+whether the draft holds a file, and which. The order form opened from a draft starts its File resi with it (seeded once
+per draft; a file already attached wins; no label check runs on it — the check reads the bytes a person picks,
+[receipt-check-takes-the-file-bytes](../../business/shipment/context_decision.md#receipt-check-takes-the-file-bytes)),
+and placing sends it as `OrderCreateRequest.receipt`.
 
 > ⚠ **Changed 2026-10-23** (selling `00026`/`00027`). `marketplaceTotal` was renamed **`platformTotal`** (same field
 > number 15, so a binary-protobuf client is unaffected) and `shippingCost` (10) was **dropped** — a draft carries no
@@ -1154,6 +1162,13 @@ clearing a wrongly-scraped phone number would stop being expressible at all.
 to 64 characters (the order's rule), and `receipt_code` marked touched, so the app's next push leaves it; `""` (or spaces
 alone) clears it and still marks it; unset = the draft keeps its resi. A push racing the edit waits on the draft's
 `FOR UPDATE` and then reads the mark (`TestInterleave_OrderDraftResi_APushWaitsForThePersonsEdit`, `-tags raceaudit`).
+
+**The label file is an edit like the others** (`OrderReceipt receipt = 17`, selling `00062`,
+[the-panel-uploads-the-label-file](../../technical/frontend/san_warehouse_extension_decision.md#the-panel-uploads-the-label-file)):
+set = written as sent and `receipt` marked touched, so the side panel's next push leaves it; an empty `document_id`
+removes the file and its two labels (Edit Resi's rule) and still marks it; unset = the draft keeps its file. A push
+racing the edit waits on the draft's lock and then reads the mark
+(`TestInterleave_OrderDraftLabelFile_APushWaitsForThePersonsEdit`, `-tags raceaudit`).
 
 **The lines are sent as the complete desired set** (`items`, a wrapper message so it has presence —
 absent means "leave the lines alone", present-and-empty means "this draft has no lines"). An id edits

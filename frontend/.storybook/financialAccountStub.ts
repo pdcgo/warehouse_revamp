@@ -269,7 +269,6 @@ function wireAccount(a: StubAccount) {
     name: a.name,
     holderName: a.holderName,
     description: a.description,
-    operational: a.operational,
     shopIds: [...a.shopIds],
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
@@ -449,7 +448,6 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
           ? a.status === FinancialAccountStatus.ARCHIVED
           : f?.includeArchived || a.status === FinancialAccountStatus.ACTIVE,
       )
-      .filter((a) => !f?.operationalOnly || a.operational)
       .filter((a) => !f?.types?.length || f.types.includes(a.type))
       .filter((a) => !f?.shopId || a.shopIds.includes(f.shopId))
       .filter((a) => matches(f?.q, a.name, a.holderName, a.accountNumber))
@@ -579,7 +577,6 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
       name: req.name.trim(),
       holderName: req.holderName.trim(),
       description: req.description,
-      operational: false,
       shopIds: [],
       createdAt: now,
       updatedAt: now,
@@ -671,7 +668,6 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
     }
 
     a.status = FinancialAccountStatus.ARCHIVED;
-    a.operational = false;
     a.updatedAt = timestampFromDate(new Date());
 
     return { account: wireAccount(a) };
@@ -774,21 +770,6 @@ export const financialAccountService: Partial<ServiceImpl<typeof FinancialAccoun
     a.shopIds.push(req.shopId);
 
     return { account: wireAccount(a), previousAccountId: previous?.id ?? 0n };
-  },
-
-  financialAccountOperationalSet: (req) => {
-    const a = teamAccount(req.teamId, req.accountId);
-    if (req.operational) {
-      mustBeActive(a);
-      if (a.type === FinancialAccountType.UNKNOWN) {
-        throw new ConnectError("an unknown account cannot pay for operations", Code.InvalidArgument);
-      }
-    }
-
-    a.operational = req.operational;
-    a.updatedAt = timestampFromDate(new Date());
-
-    return { account: wireAccount(a) };
   },
 };
 

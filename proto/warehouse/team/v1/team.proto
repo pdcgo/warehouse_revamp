@@ -49,6 +49,17 @@ service TeamService {
 
   rpc TeamInfoUpdate(TeamInfoUpdateRequest) returns (TeamInfoUpdateResponse);
 
+  // THE TEAM MARKS (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — Root and the
+  // Administrator mark a SELLING team, each mark through its own call; never a team's own roles, so neither mark is in
+  // TeamInfoUpdate or TeamUpdate (a team could grant itself the feature).
+  //
+  // TeamPrioritySet marks the team Prioritas, or takes the mark away (Team.priority_product): every product it owns is a
+  // priority product to everybody discovering.
+  rpc TeamPrioritySet(TeamPrioritySetRequest) returns (TeamPrioritySetResponse);
+  // TeamResearchSet turns the team into a research team, or back (Team.research): only a research team's products can be
+  // marked Riset, and none reads Riset while its team is not one.
+  rpc TeamResearchSet(TeamResearchSetRequest) returns (TeamResearchSetResponse);
+
   // The warehouse PROFILE — location, both weekly grids — moved to warehouse_service's WarehouseInfoService
   // (the-warehouse-profile-lives-in-warehouse-service). This service keeps only what describes a TEAM.
 }
@@ -107,18 +118,25 @@ message Team {
   // TeamUpdate after a two-phase document upload; the app shows initials as a fallback.
   string image_url = 8;
 
-  // THE PRIORITY-PRODUCT FEATURE (owner). Set by ROOT, and it applies to the team's WHOLE catalogue:
+  // THE PRIORITY-PRODUCT FEATURE (owner). Set by Root or the Administrator, and it applies to the team's WHOLE catalogue:
   // every product this team owns is a priority product to everybody browsing.
   //
   // A flag on the TEAM rather than on the product, and deliberately not a per-viewer curation — so
   // every selling team discovering products sees the same priority set. It is what backs the product
-  // picker's *Priority Product* tab.
+  // picker's *Priority Product* tab and Discover's *Prioritas* chip (an-administrator-marks-a-team-prioritas).
   //
   // ⚠ NOT settable through TeamInfoUpdate, and that is a policy decision rather than a layout one:
   // that message is callable by SELLING_OWNER, so a capability granted by root must not live in it or a
-  // team could grant itself the feature. How root sets it is not designed yet — the column and the
-  // read path land first.
+  // team could grant itself the feature. It is set through its own call, TeamPrioritySet — Root and the Administrator,
+  // selling teams only.
   bool priority_product = 9;
+
+  // THE RESEARCH TEAM (a-research-team-marks-its-research-products). Set by Root or the Administrator through
+  // TeamResearchSet, selling teams only — never through TeamInfoUpdate, for priority_product's reason. Only a research
+  // team's products can be marked Riset (warehouse.product.v1.ProductUpdateRequest.research), and a product reads Riset
+  // only while its team is one: switched off, the team's products keep their marks stored and none reads as Riset;
+  // switched back on, they do again.
+  bool research = 10;
 }
 
 message TeamCreateRequest {
@@ -354,6 +372,11 @@ message TeamListFilter {
   // what "priority" means — it filters by a list of team ids it was handed, which is what keeps the
   // two services independent (HARD RULE 3) instead of joining `products` to `teams`.
   bool priority_product_only = 3;
+
+  // Only research teams (see Team.research). false = no narrowing, the default. How Discover's *Riset* chip learns which
+  // teams are research teams — through the composition root, exactly as priority_product_only serves the priority ids,
+  // so product_service never joins `teams`. Set beside priority_product_only, a team must carry both.
+  bool research_only = 4;
 }
 
 message TeamListFilterSort {
@@ -385,6 +408,9 @@ message TeamRowItem {
   // See Team.priority_product. Carried on the row because the product picker reads the priority
   // TEAM LIST and then narrows a product query by those ids — it never asks per product.
   bool priority_product = 8;
+  // See Team.research. On the row for priority_product's reason — the Teams page's badge, and the research teams'
+  // list Discover reads.
+  bool research = 9;
 }
 
 message TeamRowMapItem {
@@ -494,4 +520,51 @@ message TeamInfoUpdateRequest {
 
 message TeamInfoUpdateResponse {
   TeamInfo info = 1;
+}
+
+// THE PRIORITY MARK (an-administrator-marks-a-team-prioritas). Root and the Administrator only — the platform's
+// administrators, never a team's own roles. Deliberately UNSCOPED, as TeamDelete is: the policy is evaluated in the root
+// team, where only those two hold. A warehouse, admin or the root team is refused (FailedPrecondition): it owns no product
+// to mark. An unknown or deleted team is NotFound. The mark the team has already is no change — nothing is written; a
+// change moves the team's updated_at, as every team edit does.
+message TeamPrioritySetRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR
+    ]
+  };
+
+  uint64 team_id = 1 [(buf.validate.field).uint64.gt = 0];
+  // true marks the team Prioritas; false takes the mark away.
+  bool priority = 2;
+}
+
+message TeamPrioritySetResponse {
+  Team team = 1;
+  // false when the team carried that mark already — nothing was written.
+  bool changed = 2;
+}
+
+// THE RESEARCH TEAM SWITCH (a-research-team-marks-its-research-products) — TeamPrioritySet's policy and rules: Root and
+// the Administrator, unscoped, selling teams only, NotFound for an unknown or deleted team, no write for no change. Its
+// products' own Riset marks are never touched: switched off, they stay stored and none reads as Riset; switched back on,
+// they read again.
+message TeamResearchSetRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR
+    ]
+  };
+
+  uint64 team_id = 1 [(buf.validate.field).uint64.gt = 0];
+  // true makes the team a research team; false turns it back.
+  bool research = 2;
+}
+
+message TeamResearchSetResponse {
+  Team team = 1;
+  // false when the team was that already — nothing was written.
+  bool changed = 2;
 }

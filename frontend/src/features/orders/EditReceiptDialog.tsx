@@ -30,12 +30,18 @@ export function EditReceiptDialog({
   onOpenChange,
   teamId,
   orderId,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The selling team — the order's own. */
   teamId: bigint;
   orderId: bigint;
+  /**
+   * After a save the server answered — beside the order domain's own refresh. San Warehouse Extension's order card
+   * (the-panel-uploads-the-label-file) re-reads its marks here; the web app's callers pass none.
+   */
+  onSaved?: () => void;
 }) {
   const { t } = useTranslation();
   const order = useOrder({ teamId, orderId });
@@ -78,6 +84,7 @@ export function EditReceiptDialog({
         receipt: fileChanged ? receipt : undefined,
       });
       toaster.create({ type: "success", title: t("orders.editReceipt.saved") });
+      onSaved?.();
       onOpenChange(false);
     } catch (err) {
       setError(rpcError(err));

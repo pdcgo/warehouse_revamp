@@ -115,18 +115,23 @@ export const CancelAsksAboutTheMoney: Story = {
   },
 };
 
-// THE CANCEL WARNING IS MARKED (a-restock-cancel-warns-it-will-be-checked) — nothing checks a cancellation yet, so the
-// warning carries its ⚠, the first of the page's list.
-export const TheCancelWarningIsMarked: Story = {
-  name: "Cancel warning, marked",
+// A CANCEL IS JUST A CANCEL (owner, 2026-12-09 — the 🔄 on a-restock-cancel-warns-it-will-be-checked): the dialog says
+// what it always said and asks about the money — no "will be checked" warning, no ⚠ mark — and the page's pending
+// strip is gone, its one entry having been that check.
+export const ACancelIsJustACancel: Story = {
+  name: "Cancel, no check warned",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByTestId("not-implemented-summary")).toBeVisible();
+    await expect(canvas.queryByTestId("not-implemented-summary")).toBeNull();
     await userEvent.click(canvas.getByTestId("restock-action-cancel-501"));
-    const review = await screen.findByTestId("restock-cancel-review");
-    await waitFor(() => expect(review).toBeVisible());
-    await expect(within(review).getByTestId("not-implemented-cancelReview")).toHaveTextContent("1");
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(screen.getByTestId("restock-cancel-money")).toBeVisible());
+    await expect(dialog).toHaveTextContent("It is still on its way. Once cancelled it cannot be reopened.");
+    await expect(dialog).toHaveTextContent("Did the money come back?");
+    await expect(dialog).not.toHaveTextContent(/will be checked/i);
+    await expect(screen.queryByTestId("restock-cancel-review")).toBeNull();
+    await expect(dialog.querySelector('[data-testid^="not-implemented-"]')).toBeNull();
   },
 };
 

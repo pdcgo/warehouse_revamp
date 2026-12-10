@@ -3,7 +3,7 @@
 // Performance audit for RestockRequestCreate and RestockRequestUpdate once they ask the paying account
 // (a-restock-names-its-paying-account), measured through the REAL wiring: the composition root's
 // restockPayingAccounts → financial_account_v1.FinancialAccountByIds, on one probed database. The team holds 200
-// accounts (40 marked operational) among 20 000 of other teams'; the restock has 1 line and 20.
+// active accounts among 20 000 of other teams'; the restock has 1 line and 20.
 //
 //	go test -tags perfaudit -p 1 -run TestPerf_RestockPayingAccount -v ./backend/cmd/app_development/
 package main
@@ -31,7 +31,7 @@ const (
 	perfRestockWarehouse uint64 = 9_320_002
 )
 
-// perfRestockAccounts seeds the accounts table and returns one of the team's operational accounts.
+// perfRestockAccounts seeds the accounts table and returns one of the team's active accounts.
 func perfRestockAccounts(t *testing.T, db *gorm.DB) uint64 {
 	t.Helper()
 
@@ -42,10 +42,7 @@ func perfRestockAccounts(t *testing.T, db *gorm.DB) uint64 {
 		 SELECT 9330000 + g % 1000, 'cash', 'cash', 'active', 'Kas ' || g, now(), now() FROM generate_series(1, 20000) g`,
 		`INSERT INTO financial_accounts (team_id, type, provider, status, name, created_at, updated_at)
 		 SELECT 9320001, 'cash', 'cash', 'active', 'Kas Tim ' || g, now(), now() FROM generate_series(1, 200) g`,
-		`INSERT INTO operational_accounts (team_id, account_id)
-		 SELECT team_id, id FROM financial_accounts WHERE team_id = 9320001 AND id % 5 = 0`,
 		`ANALYZE financial_accounts`,
-		`ANALYZE operational_accounts`,
 	}
 
 	for _, statement := range statements {
@@ -57,10 +54,10 @@ func perfRestockAccounts(t *testing.T, db *gorm.DB) uint64 {
 
 	var id uint64
 
-	err := quiet.Raw(`SELECT account_id FROM operational_accounts WHERE team_id = ? ORDER BY account_id LIMIT 1`,
+	err := quiet.Raw(`SELECT id FROM financial_accounts WHERE team_id = ? AND id % 5 = 0 ORDER BY id LIMIT 1`,
 		perfRestockTeam).Scan(&id).Error
 	if err != nil || id == 0 {
-		t.Fatalf("an operational account: %v", err)
+		t.Fatalf("an active account: %v", err)
 	}
 
 	return id

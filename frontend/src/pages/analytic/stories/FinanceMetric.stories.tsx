@@ -54,7 +54,7 @@ export const OneRowPerChangeTypeWithItsAmount: Story = {
     openAccountForStory({
       id: ACCOUNT_1, teamId: 12n, type: FinancialAccountType.BANK_ACCOUNT, provider: P.BCA,
       status: FinancialAccountStatus.ACTIVE, accountNumber: "9301000001", name: "Account 1", holderName: "Toko Melati",
-      description: "", operational: true, shopIds: [],
+      description: "", shopIds: [],
     });
     postLogForStory(ACCOUNT_1, T.EXPENSE, -200_000, "Expense", TODAY);
     postLogForStory(ACCOUNT_1, T.RESTOCK, -300_000, "Restock #1", TODAY);

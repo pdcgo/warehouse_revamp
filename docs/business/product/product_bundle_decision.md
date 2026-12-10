@@ -32,8 +32,6 @@ either should not hold.
 
 ✅ **Built 2026-12-05** (#268, `three-bundles-ordered-put-one-bundles-goods-on-the-order`): on the order form the bundle's quantity now fills every slot to its quantity × the bundles ordered — Paket Hemat × 3 puts 6 Kopi and 3 Teh on the order — and Create waits while any slot holds less or more, the line under it saying how many (`bundleAt`, `unfilledSlots` in [bundles.ts](../../../frontend/src/features/orders/form/bundles.ts)). ⚠ My reading, where this decision is silent: a slot full at the old quantity is scaled with it (a slot split over several products: each × new ÷ old, when that comes out whole); a slot the person left short or over, or a split that would not come out whole, keeps what was typed and holds Create until it is full; an over-filled slot holds Create as past the slot's limit. Pinned by `bundles.test.ts`, `formState.test.ts` and the story *Three bundles, three bundles' goods* (Pages/Order/OrderCreate/Bundles).
 
-✅ *Confirmed in chat (owner, 2026-12-08, revamp_dev desktop chat): **"A"**, as recommended* — the ⚠ My reading above stands, to *"3 of 8: #268, a bundle slot you edited, then the bundle quantity changes … **A** (recommended, built, today): a slot that was full scales with the new quantity, so Gula Merah goes 4 → 6. A slot left short keeps what you typed, so Beras stays 1/3. Create waits until every slot is full. **B**: every slot resets to the bundle's own products × 3 … **C**: a slot you touched never rescales"* (pictures `D:/hermes/profiles/revamp_dev/accepts/q268/` 01 today = A, 02 B, 03 C). Nothing to build.
-
 ---
 
 ## the-order-keeps-only-product-lines

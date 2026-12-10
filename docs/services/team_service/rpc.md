@@ -2,7 +2,9 @@
 
 Only RPCs with a non-trivial flow or a cross-service dependency are documented here (HARD RULE 3).
 The plain reads/writes (`TeamList`, `TeamDetail`, `TeamByIds`, `TeamUpdate`, `TeamDelete`,
-`TeamInfoUpdate`) are single-table and need no diagram.
+`TeamInfoUpdate`, and since #342 `TeamPrioritySet` / `TeamResearchSet` — one conditional `UPDATE`, read by Discover
+through [product_service's TeamMarks seam](../product_service/rpc.md#discovers-division-and-the-riset-switch--the-team-marks-through-the-composition-root-built-2026-12-09-backlog-342))
+are single-table and need no diagram.
 
 ## TeamCreate — a saga across two services
 

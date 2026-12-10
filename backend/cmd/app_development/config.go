@@ -7,6 +7,7 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/event_source"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_biteship"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_config"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_verification"
 )
 
@@ -78,6 +79,25 @@ type Config struct {
 	// turns the ticker off (the sweep is then `san document sweep-generated` by hand). Two instances may both run it:
 	// the sweep's lock keeps them from sweeping at once.
 	GeneratedFileSweepEvery time.Duration `env:"GENERATED_FILE_SWEEP_EVERY" yaml:"generated_file_sweep_every"`
+
+	// NotificationSweepEvery is how often this server deletes notifications that happened more than 3 months ago
+	// (notifications-and-device-tokens-are-cleaned-up-after-three-months) — daily by default, the first run a minute
+	// after it starts. 0 or less turns the ticker off. Two instances may both run it: the sweep's lock keeps them from
+	// sweeping at once.
+	NotificationSweepEvery time.Duration `env:"NOTIFICATION_SWEEP_EVERY" yaml:"notification_sweep_every"`
+
+	// Tracing is where this server's spans go (a-trace-runs-from-the-click-to-the-listener): `otlp_endpoint` (env
+	// OTLP_ENDPOINT — the local Jaeger is http://localhost:4317), `sample_ratio` (1 = every trace) and `service_name`
+	// (app_development; the stable build's config.yaml says app_stable). No endpoint (the default) = nothing is
+	// recorded and nothing fails: `san dev run` points the API it starts at the local Jaeger, the stable pipeline writes
+	// it into config.yaml, and every other server — the e2e's, the speed audit's, a bare `go run` — exports nothing.
+	Tracing san_tracing.Configuration `yaml:"tracing"`
+
+	// FirebaseProjectID names the Firebase project this server pushes notifications through
+	// (the-notifications-are-pushed-through-fcm) — FCM, on the runtime's Google credentials (Application Default
+	// Credentials; no key in the repo or this file). EMPTY (the dev and e2e default) = the FAKE push: nothing is sent,
+	// each push is logged and kept in memory, readable at /dev/notification-pushes?token=<a device's token>.
+	FirebaseProjectID string `env:"FIREBASE_PROJECT_ID" yaml:"firebase_project_id"`
 }
 
 // NewConfig reads the server's settings: the defaults in loadConfig, then the layers this build reads
@@ -112,6 +132,12 @@ func loadConfig(providers ...san_config.ConfigProvider) (*Config, error) {
 		AppURL:    "http://localhost:5174",
 
 		GeneratedFileSweepEvery: 24 * time.Hour,
+		NotificationSweepEvery:  24 * time.Hour,
+
+		Tracing: san_tracing.Configuration{
+			SampleRatio: san_tracing.DefaultSampleRatio,
+			ServiceName: "app_development",
+		},
 	}
 
 	err := san_config.NewConfiguration(&cfg, providers...)

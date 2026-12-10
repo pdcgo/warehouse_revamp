@@ -93,7 +93,7 @@ func TestPerf_DiscoverFilters(t *testing.T) {
 	top, end := perfDiscoverCategories(t, raw)
 
 	db, probe := san_perf.Wrap(raw)
-	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), NewProductCategoryTree(db))
+	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), NewProductCategoryTree(db), nil)
 	ctx := context.Background()
 
 	var discoverTeams []uint64

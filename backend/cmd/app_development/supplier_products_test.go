@@ -121,7 +121,7 @@ func TestSupplierProductCatalog_TheProduktabReadsTheRealRows(t *testing.T) {
 	link(kenanga, benang, nil, 2)
 
 	reader := NewSupplierGoodsReader(inventory_v1.NewService(db, nil, nil, nil, nil, nil, nil, nil, nil, nil), db)
-	catalog := NewSupplierProductCatalog(product_v1.NewService(db, nil, nil, nil, nil))
+	catalog := NewSupplierProductCatalog(product_v1.NewService(db, nil, nil, nil, nil, nil))
 	svc := supplier_v1.NewService(db, nil, nil, reader, nil, catalog)
 
 	list := func(q string) []*supplierv1.SupplierProduct {
@@ -295,7 +295,7 @@ func TestSupplierGoodsReader_TheWarehouseChipNarrowsTheTabs(t *testing.T) {
 	link(melati, rayon, &tokped.ID, 3)
 
 	reader := NewSupplierGoodsReader(inventory_v1.NewService(db, nil, nil, nil, nil, nil, nil, nil, nil, nil), db)
-	catalog := NewSupplierProductCatalog(product_v1.NewService(db, nil, nil, nil, nil))
+	catalog := NewSupplierProductCatalog(product_v1.NewService(db, nil, nil, nil, nil, nil))
 	svc := supplier_v1.NewService(db, nil, nil, reader, nil, catalog)
 
 	stores := func(warehouse uint64) []uint64 {

@@ -42,7 +42,6 @@ import { idsOnceRead, useNamedPeople, useScreenPeople } from "../../features/use
 import { useRestockExport } from "../../features/restock/exports";
 import type { RestockPile, RestockSummaryData } from "../../features/restock/sellingStat";
 import { useFinancialAccountsByIds } from "../../features/financialAccount/queries";
-import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { LineSupplier, useLineSuppliers } from "../../features/restock/LineSupplier";
 import type { LineSupplierProps } from "../../features/restock/LineSupplier";
@@ -438,12 +437,10 @@ export function RestockSellingPage() {
   // the restock is sent, so every act is in the row's menu — its ⋯ in the Aksi column (a right-click opens nothing); as a
   // shortcut; a phone block's ⋯ opens it as a bottom sheet. The dialogs stand beside the row, so their clicks never open
   // the restock.
-  const cancelReviewMark = <NotImplemented list={RESTOCK_SELLING_PENDING} id="cancelReview" />;
-
   function rowDots(request: RestockRequest) {
     if (teamId === undefined) return null;
 
-    return <SellingRestockRowDots request={request} teamId={teamId} cancelReviewMark={cancelReviewMark} onTags={onTagsOf(request)} />;
+    return <SellingRestockRowDots request={request} teamId={teamId} onTags={onTagsOf(request)} />;
   }
 
   if (!current) {
@@ -731,7 +728,6 @@ export function RestockSellingPage() {
                   key={request.id.toString()}
                   request={request}
                   teamId={teamId}
-                  cancelReviewMark={cancelReviewMark}
                   onTags={onTagsOf(request)}
                 >
                   {row}
@@ -816,7 +812,9 @@ export function RestockSellingPage() {
         )}
       </Flex>
 
-      {/* What is not real yet — the check a cancel warns of; the list, its statistics and its export are. */}
+      {/* What is not real yet — nothing now: the list, its statistics and its export are real, and a cancel is just a
+          cancel (2026-12-09, a-restock-cancel-warns-it-will-be-checked's 🔄). An empty list draws no strip; the mount
+          stays so the next part built ahead of the system is one entry in ./pending.ts. */}
       <NotImplementedSummary list={RESTOCK_SELLING_PENDING} />
 
       {/* THE SHARED FILTER STRIP (a-phone-filters-from-a-sheet, clear-filters-is-red-and-bold) — the search stays in the

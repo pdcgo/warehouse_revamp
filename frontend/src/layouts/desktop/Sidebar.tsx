@@ -23,6 +23,8 @@ import { Logo } from "../../components/chrome/Logo";
 import { useAuth } from "../../features/auth/AuthContext";
 import { useFoundWaitingCount } from "../../features/inventory/foundRequests";
 import { useLiabilityAwaiting } from "../../features/liability/queries";
+import { NotificationBell } from "../../features/notifications/NotificationBell";
+import { useNotificationFeed } from "../../features/notifications/NotificationFeed";
 import { useCurrentRoleLabel, useTeam } from "../../features/team/TeamContext";
 import { useLanguage } from "../../i18n/language";
 import { setColorMode, useColorMode } from "../../lib/colorMode";
@@ -112,6 +114,10 @@ export function Sidebar() {
       void refetchFoundWaiting({ cancelRefetch: false });
     }
   }, [location.pathname, countsFound, refetchFoundWaiting]);
+
+  // THE BELL — the current team's notifications, in the logo row (`the-bell-is-a-teams-notification-feed`), from the
+  // shell's live feed (layouts/Layout.tsx, backlog #333). A shell story that mounts no feed draws no bell.
+  const notifications = useNotificationFeed();
 
   const countOf = (item: MenuItem) =>
     item.to === "/liability"
@@ -435,15 +441,18 @@ export function Sidebar() {
         data-collapsed={collapsed ? "" : undefined}
         data-testid="sidebar"
       >
+        {/* The bell sits before the toggle — at the row's right open, under the mark collapsed. */}
         {collapsed ? (
           <Stack align="center" gap="2" pt="4" pb="2">
             <Logo size={28} showWordmark={false} />
+            {notifications && <NotificationBell feed={notifications} collapsed />}
             {toggle}
           </Stack>
         ) : (
-          <Flex align="center" ps="page" pe="card" pt="4" pb="3">
+          <Flex align="center" gap="1" ps="page" pe="card" pt="4" pb="3">
             <Logo size={28} />
             <Spacer />
+            {notifications && <NotificationBell feed={notifications} collapsed={false} />}
             {toggle}
           </Flex>
         )}

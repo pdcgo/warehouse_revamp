@@ -2,18 +2,18 @@
 
 Written by `go run ./tools/san audit frontend --baseline` ([frontend-speed-is-measured-by-a-dev-tool](../../docs/development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)). Rows: #126. Page `frontend/src/pages/warehouse-order-pick`, route `/outbound/warehouse-orders/{warehouse_order}`, opened as **wh_staff**.
 
-**Verdict:** 3 screen requests on a warm load (+2 shell); 2-deep waiting chains (OrderPickLines → StockPickLocations); no duplicate; usable in 287 ms.
+**Verdict:** 4 screen requests on a warm load (+2 shell); 2-deep waiting chains (OrderPickLines → StockPickLocations); no duplicate; usable in 871 ms.
 
-**Measured:** 2026-12-09 · `frontend/src` tree `dc02bb8c04a4` + 14 uncommitted file(s) · production build `26af9e873c44ba9e` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 5 warm load(s) · quiet machine.
+**Measured:** 2026-12-10 · `frontend/src` tree `831c0eccde42` · production build `eae33b0a41107a87` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 5 warm load(s) · quiet machine.
 
 | measure | value |
 | --- | --- |
-| requests per load (warm) | 5 — shell 2 · screen 3 |
-| requests, cold load | 5 |
+| requests per load (warm) | 6 — shell 2 · screen 4 |
+| requests, cold load | 6 |
 | same RPC asked twice | 0 |
-| CORS pre-checks (OPTIONS) | 0 warm · 5 cold |
+| CORS pre-checks (OPTIONS) | 0 warm · 6 cold |
 | waiting chain (measured) | depth 2 (2 over 2 dependency passes) — OrderPickLines → StockPickLocations |
-| time until usable | 287 ms median (272–338, 5 warm) · cold 803 ms |
+| time until usable | 871 ms median (834–892, 5 warm) · cold 1803 ms |
 | counts agree across warm loads | yes |
 | requests after one save | — no save measured |
 
@@ -26,6 +26,7 @@ The reference warm load, every Connect call: how many times, its wave in the wai
 | `AuthService/CheckAccess` | 1 | shell |  |
 | `UserService/TeamAccessList` | 1 | shell |  |
 | `InventoryService/StockPickLocations` | 1 | 2 |  |
+| `NotificationService/NotificationUnreadCount` | 1 | 1 |  |
 | `OrderService/OrderPickLines` | 1 | 1 |  |
 | `RackService/RackList` | 1 | 1 |  |
 
@@ -41,3 +42,4 @@ A discussion document (audits/README.md): acting on one is a separate, explicitl
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-21 | 4 | 0 | 3 | 345 (noisy) | 3 | — | first baseline (P4) |
 | 2026-12-09 | 3 | 0 | 2 | 287 | — | — | no change past a threshold |
+| 2026-12-10 | 4 | 0 | 2 | 871 | — | — | requests 3→4; usable 287 ms→871 ms |

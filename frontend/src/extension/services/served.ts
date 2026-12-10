@@ -20,8 +20,8 @@ import { TiktokSettlementService } from "../../gen/san_warehouse_extension/tikto
 // the routes, Chrome, or the app's code.
 //
 // TikTok Shop's two services sit beside Shopee's (the-panel-also-reads-tiktok-shop) — served, so their page globals are
-// `window.tiktokOrderServiceClient` and `window.tiktokSettlementServiceClient` — and answer `unimplemented` until their
-// readers are built (services/tiktokOrder.ts, the skeleton).
+// `window.tiktokOrderServiceClient` and `window.tiktokSettlementServiceClient` — built in steps: ShopIdentity reads the
+// open shop (#307), every other call answers `unimplemented` until its reader is built (services/tiktokOrder.ts).
 export const SERVED_SERVICES: readonly DescService[] = [
   ShopeeOrderService,
   ShopeeSettlementService,

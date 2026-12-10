@@ -83,6 +83,8 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | [the-product-pages-side-cards-stack-when-narrow](#the-product-pages-side-cards-stack-when-narrow) | a product's page stands its side cards beside its main column only when the page area holds both — else they go below, as the restock pages do |
 | [masuk-and-keluar-are-every-movement-by-its-direction](#masuk-and-keluar-are-every-movement-by-its-direction) | Keluar Masuk Harian: Masuk and Keluar are every movement by its direction on its day, so each row adds up |
 | [the-sellers-products-list-scrolls-inside-its-box-with-the-tag-column](#the-sellers-products-list-scrolls-inside-its-box-with-the-tag-column) | the seller's Products list scrolls inside its own box at 1440 px with the sidebar open while the Tag column shows — no column narrowed to fit |
+| [an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas) | Prioritas stays a TEAM flag; Root / Administrator mark a selling team Prioritas (and take it away) on the Teams page, through its own RPC — every product of that team is a priority product |
+| [a-research-team-marks-its-research-products](#a-research-team-marks-its-research-products) | Riset = Root / Administrator make a selling team a research team, and only a research team's products can be marked Riset; Umum = neither Prioritas nor Riset; Discover's four chips are real |
 
 ## the-product-screens-follow-the-screen-rules
 
@@ -1022,6 +1024,8 @@ ProductDiscover's priority partition is a flag on the **team** — every product
 product under one division. **→ Recommend:** leave the chips marked until the business context defines the division; the
 answer decides whether the team flag is replaced by a per-product field or kept beside it.
 
+✅ **Built live 2026-12-10** (backlog #343, e2e pending): the division chips narrow for real — *(Semua) (Prioritas) (Riset) (Umum)*, each one `ProductDiscoverRequest.division`; with no `division` in the URL the page opens on Prioritas while any team is priority (`usePriorityTeamIds`, read beside the grid), else Semua, and Hapus Filter puts that default back. The `division` *dropped* mark and `product-discover/pending.ts` are gone. The contradiction above is settled by [an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas) and [a-research-team-marks-its-research-products](#a-research-team-marks-its-research-products). Stories `Pages/Products/DiscoverProducts/Division` (`PriorityIsWhereItOpens` moved there).
+
 ## discover-shows-the-cross-price
 
 > Owner, in chat (2026-10-26): *"secara default yang muncul di sini adalah harga cross, tapi khusus untuk team yang login
@@ -1123,6 +1127,8 @@ over the amount"*, and its sketch's order, which put the cost above the cross pr
 | the ⚠ marks | on the page's ground, so they read over any picture |
 | ⚠ Selalu dikunci | ProductDiscover leaves out every locked product, so the grid never shows it (`locked`, `missing`) — its example is the story `Pages/Products/DiscoverCard`. Whether a locked product should appear on Discover at all is the owner's to decide; it needs a server change |
 | ✅ built *(2026-10-26)* | [DiscoverBadges.tsx](../../../frontend/src/pages/product-discover/components/DiscoverBadges.tsx), [DiscoverCard.tsx](../../../frontend/src/pages/product-discover/components/DiscoverCard.tsx); the stories `EveryLockState`, `TheBadgesAreOnTheCover` |
+
+✅ **Built live 2026-12-10** (backlog #343, e2e pending): the division badge is real — a card draws its row's `ProductRowItem.divisions` (Prioritas, Riset, both in that order; Umum alone, teal, per [umum-carries-no-badge-and-stock-can-be-empty](#umum-carries-no-badge-and-stock-can-be-empty)'s 2026-12-10 🔄 line); the `divisionBadge` sample and its mark are gone ([features/products/DiscoverBadges.tsx](../../../frontend/src/features/products/DiscoverBadges.tsx)).
 
 ## prioritas-is-primary-riset-is-warning
 
@@ -1269,6 +1275,10 @@ Harga cross ⚠     (Semua) (≤ 10rb) (10–25rb) (25–50rb) (50–100rb) (100
 **What it replaces** (HARD RULE 11): [prioritas-is-primary-riset-is-warning](#prioritas-is-primary-riset-is-warning)'s
 🏷 Umum **badge** (its colour and icon stay, on the chip), and [discover-ranges-are-picked](#discover-ranges-are-picked)'s
 price labels (*Rp 10rb–25rb*) and its stock bands, which began at 1–10.
+
+🔄 *(2026-12-10)* **Umum now carries its teal badge — owner A** (reverses this entry's *Umum: no badge*). Owner (Heri), `revamp_dev`'s desktop chat, 2026-12-10: *"A"* — to *"#343 Prioritas/Riset screens … The point to settle is the Umum badge. On 26 Oct you said in chat \"di card tidak perlu badge untuk yang umum\". Your acceptance row from 26 Nov (cross.md division 1) says each product shows its badge, Prioritas, Riset or Umum … **A** (recommended): accept as drawn, with the teal Umum badge, following your 26 Nov acceptance row. **B**: accept, but Umum cards show no badge. **C**: change something else, or ask for more pictures."* **The verdict:** a Discover card and its detail show **Umum** (teal) for a product that is neither Prioritas nor Riset, as `docs/acceptances/product/cross.md` division 1 (2026-11-26) reads; the stock filter's *Kosong* stays as recorded here.
+
+✅ **Built live 2026-12-10** (backlog #343, e2e pending): a Discover card and the discover detail draw **🏷 Umum** (teal, solid, white text) for a product that is neither Prioritas nor Riset — never beside another division ([features/products/DiscoverBadges.tsx](../../../frontend/src/features/products/DiscoverBadges.tsx)); stories `Pages/Products/DiscoverProducts/Cards`, `…/DiscoverProductDetail/Badges`.
 
 ## the-filter-panel-sits-above-the-grid
 
@@ -1423,6 +1433,8 @@ links to `pages/product-discover/components/DiscoverBadges.tsx` in
 `pages/product-discover/division.ts` in [a-filter-chip-wears-its-badges-icon](#a-filter-chip-wears-its-badges-icon) —
 read them as [features/products/DiscoverBadges.tsx](../../../frontend/src/features/products/DiscoverBadges.tsx) and
 [features/products/division.ts](../../../frontend/src/features/products/division.ts).
+
+✅ **Built live 2026-12-10** (backlog #343, e2e pending): the title's division badge is real — [features/products/division.ts](../../../frontend/src/features/products/division.ts) `divisionsOf` (the server's rule) over the owning team's marks (TeamByIds) and the row's new `ProductRowItem.research` (15); none while the owner's team is not read yet. The `division` mark and `product-discover-detail/pending.ts` are gone. Story `Pages/Products/DiscoverProductDetail/Badges`.
 
 ## the-discover-detail-shows-no-markup
 
@@ -1913,3 +1925,52 @@ order. Wider, they stand beside it as today.
 > Owner (Heri), in chat (2026-11-28): *"A"*, as recommended — to (#156, from #148's Tag column; stamped pictures `D:/hermes/profiles/revamp_dev/accepts/156/`, Indonesian at 1440 px with the sidebar open, measured): how should the seller's Products list fit the screen now that the Tag column widens it? A: keep it — the table (1381 px in Indonesian, 1265 in English) scrolls sideways inside its 1131 px box, every row 59 px, nothing new cut, *Umur stok* and Ubah / Arsipkan past the right edge until scrolled; B: fit with a shorter Tag cell — 1130 px, every row 59 → 87 px, two-line headers, Ubah / Arsipkan stacked, `need_reprint_code` cut short (full name on hover), names cut at 132 px; C: fit with a narrower product column — 1130 px, the same taller rows, tags whole, names cut at 108 px. Both fits are tight: one cost range of Rp 100.000 or more on the page needs 1146 px and scrolls again.
 
 **The verdict.** The seller's Products list keeps its columns as built: while the Tag column (and *In transit*) shows, the list at 1440 px with the sidebar open **scrolls inside its own box** — as [the-in-transit-column-shows-while-any-is-in-transit](#the-in-transit-column-shows-while-any-is-in-transit) and the restock lists already accepted. No header wraps, no button stacks, no cell is narrowed to fit; the page itself never scrolls sideways (the *At 1440 beside the sidebar* stories pin it). Nothing to build — it is today's screen.
+
+---
+
+## an-administrator-marks-a-team-prioritas
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-09), going through the parked items — to *"3 of 7: Discover's division (Prioritas · Riset · Umum) … **A** (recommended): remove the chips and the invented badges … **B**: define it now — each product gets a division … **C**: keep it parked"*, first *"now, how we can make the product riset or prioritas ?"* (answered: nowhere — Prioritas exists only as the TEAM flag `Team.priority_product`, which no screen or call sets: *"how root sets it is not designed yet"* in `team.proto`; Riset / Umum exist nowhere), then: *"provide feature that admin can set the team to prioritas"*.
+
+**The verdict.** Prioritas stays a flag on the **team** ([discover-opens-on-priority](#discover-opens-on-priority)'s contradiction settled for the team side): every product of a priority team is a priority product, as the product picker's *Priority* tab already reads it. An administrator of the platform marks a team *Prioritas* and takes the mark away.
+
+| | |
+| --- | --- |
+| ⚠ my spec — who | **Root** and **Administrator** (the root team's System Administrator) — the two roles the Teams page (`/teams`) is for; never a team's own roles (`TeamInfoUpdate` must not carry it — a team could grant itself the feature, as `team.proto` says); the admin team's roles manage only their own team |
+| ⚠ my spec — which teams | selling teams (they own products); a warehouse or the root team has none to mark |
+| ⚠ my spec — where | the Teams page: a row's ⋯ *Jadikan Prioritas* / *Hapus Prioritas*, a *Prioritas* badge on the row, the same on the team's detail page — a prototype for the owner's accept first, built live after |
+| ⚠ my spec — the call | its own RPC (`TeamPrioritySet`: team id + on/off), Root / Administrator only, an audit stamp as every team edit |
+| Riset / Umum and Discover's chips | settled in [a-research-team-marks-its-research-products](#a-research-team-marks-its-research-products) |
+
+⛔ Not built — backlog #342 (P1, the server) and #343 (P2, the screens: prototype for the owner's accept, then live).
+
+✅ P1 built (2026-12-09, backlog #342, e2e pending): `TeamService.TeamPrioritySet` — team id + on/off, Root / Administrator only (unscoped policy), selling teams only (`FailedPrecondition` otherwise; an unknown or deleted team `NotFound`), one conditional `UPDATE … WHERE priority_product <> <value>` that answers the team and whether it changed and moves `updated_at` on a change; not in `TeamInfoUpdate`. `TeamList.filter.priority_product_only` reads it back as before; Discover's *Prioritas* chip reads it through the composition root ([product_service rpc.md](../../services/product_service/rpc.md#discovers-division-and-the-riset-switch--the-team-marks-through-the-composition-root-built-2026-12-09-backlog-342)). The screens are #343.
+
+🔄 *(2026-12-10)* **The prototype is accepted as drawn — owner A** (#343; pictures `D:/hermes/profiles/revamp_dev/accepts/343/` 01–61 + README). Owner (Heri), `revamp_dev`'s desktop chat, 2026-12-10: *"A"* — to *"#343 Prioritas/Riset screens … The point to settle is the Umum badge. On 26 Oct you said in chat \"di card tidak perlu badge untuk yang umum\". Your acceptance row from 26 Nov (cross.md division 1) says each product shows its badge, Prioritas, Riset or Umum … **A** (recommended): accept as drawn, with the teal Umum badge, following your 26 Nov acceptance row. **B**: accept, but Umum cards show no badge. **C**: change something else, or ask for more pictures."* **Accepted:** the Teams row ⋯ *Jadikan / Hapus Prioritas* and *Jadikan / Hapus Tim Riset* (Root / Administrator, selling teams, no confirm — the same item undoes it); ★ Prioritas / ⚗ Riset badges on the row and beside the name on the team detail, whose Ubah and the two actions are header buttons (⋯ on a phone); the *Produk riset* switch in *Penjualan Tim Lain* after Kunci, only while the team is a research team, disabled for roles that cannot edit; Discover's chips *Semua · Prioritas · Riset · Umum*, opening on Prioritas while any team is priority, else Semua. Build it live in #343.
+
+✅ **Built live 2026-12-10** (backlog #343, e2e pending), as the owner accepted it (pictures 01–13, 41–44): the Teams page's row ⋯ *Jadikan Prioritas* / *Hapus Prioritas* (Root / Administrator, selling teams; after Ubah, before Hapus; no confirm — the same item undoes it) and the ★ Prioritas badge on every row; the team's detail page shows the badge beside its name and the action among its header actions with Ubah (`HeaderActions`: labelled buttons on a desktop, behind ⋯ on a phone). Both call `TeamPrioritySet` through `useSetTeamPriority` ([features/teams/queries.ts](../../../frontend/src/features/teams/queries.ts)), which re-reads every `teams` read and the `products` family; one list of actions for both pages ([features/teams/teamMarks.ts](../../../frontend/src/features/teams/teamMarks.ts)). Stories `Pages/Teams/TeamsPage/TeamMarks`, `Pages/Teams/TeamDetailPage/TeamMarks`.
+
+---
+
+## a-research-team-marks-its-research-products
+
+> Owner (Heri), in `revamp_dev`'s desktop chat (2026-12-09), right after [an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas) and asked *Discover's chips, now that Prioritas is real (A: Semua · Prioritas, Riset and Umum removed; B: Riset and Umum stay marked; C: no chips)*: *"and for the product research, 1. admin can set the team research or not, and when team is research set in setting, the product can marked as research or not"*.
+
+**The verdict.** *Riset* is two switches: the platform's administrator turns a **team** into a research team (and back), and only in a research team can a **product** be marked *Riset* (or not). A product of a team that is not a research team is never *Riset*.
+
+| | |
+| --- | --- |
+| the team's switch | Root / Administrator, as the Prioritas mark ([an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas)) — ⚠ my spec: beside it on the Teams page and the team's detail page, its own RPC, selling teams only; a team never sets it on itself |
+| the product's switch | shown only while its team is a research team — **owner A**, as recommended: *"the product's own team, meaning its Selling Owner and Selling Admin, the roles that already edit products. A Produk riset switch on the product page appears only while the team is a research team. Root and Administrator can set it too, as they can edit any product."* (`ProductUpdate`'s roles) |
+| a team that stops being a research team | ⚠ my spec: its products keep their mark stored but none reads as *Riset* while the team is not one (turning the team back on restores them) |
+| *Umum* | ⚠ my spec: a product that is neither Prioritas (its team) nor Riset (itself) |
+| a product both Prioritas and Riset | ⚠ my spec: it is under both chips and carries both badges; *Umum* never overlaps |
+| Discover's chips | ⚠ my spec: **(Semua) (Prioritas) (Riset) (Umum)**, every chip real now; the default stays Prioritas ([discover-opens-on-priority](#discover-opens-on-priority)), Semua while no team is priority yet |
+
+⛔ Not built — backlog #342 (P1) and #343 (P2).
+
+✅ P1 built (2026-12-09, backlog #342, e2e pending): `TeamService.TeamResearchSet` (team 00012 `teams.research`, `TeamPrioritySet`'s policy and rules) and `TeamList.filter.research_only`; `Product.research` (product 00014) set through `ProductUpdateRequest.research` by its roles — a CHANGE refused `FailedPrecondition` unless the product's team is a research team now, the mark it has already asks nothing; Root's or the Administrator's change writes its Riwayat line (`PRODUCT_LOG_FIELD_RESEARCH`). `ProductDiscoverRequest.division` (Prioritas · Riset · Umum, unset = Semua) narrows inside the scope every other filter reads, and each Discover row answers `divisions` — Prioritas, then Riset, both when both, else Umum alone; a team switched off keeps its products' marks stored and none reads Riset. The marks reach product_service through the `TeamMarks` seam at the composition root ([product_service rpc.md](../../services/product_service/rpc.md#discovers-division-and-the-riset-switch--the-team-marks-through-the-composition-root-built-2026-12-09-backlog-342)). The chips' default and the screens are #343.
+
+🔄 *(2026-12-10)* **The prototype is accepted as drawn — owner A** (#343; pictures `D:/hermes/profiles/revamp_dev/accepts/343/` 01–61 + README). Owner (Heri), `revamp_dev`'s desktop chat, 2026-12-10: *"A"* — to *"#343 Prioritas/Riset screens … The point to settle is the Umum badge. On 26 Oct you said in chat \"di card tidak perlu badge untuk yang umum\". Your acceptance row from 26 Nov (cross.md division 1) says each product shows its badge, Prioritas, Riset or Umum … **A** (recommended): accept as drawn, with the teal Umum badge, following your 26 Nov acceptance row. **B**: accept, but Umum cards show no badge. **C**: change something else, or ask for more pictures."* **Accepted:** the Teams row ⋯ *Jadikan / Hapus Prioritas* and *Jadikan / Hapus Tim Riset* (Root / Administrator, selling teams, no confirm — the same item undoes it); ★ Prioritas / ⚗ Riset badges on the row and beside the name on the team detail, whose Ubah and the two actions are header buttons (⋯ on a phone); the *Produk riset* switch in *Penjualan Tim Lain* after Kunci, only while the team is a research team, disabled for roles that cannot edit; Discover's chips *Semua · Prioritas · Riset · Umum*, opening on Prioritas while any team is priority, else Semua. Build it live in #343 (the same accept as [an-administrator-marks-a-team-prioritas](#an-administrator-marks-a-team-prioritas)).
+
+✅ **Built live 2026-12-10** (backlog #343, e2e pending), as the owner accepted it (pictures 01–40, 41–53): *Jadikan Tim Riset* / *Hapus Tim Riset* beside the Prioritas pair and the ⚗ Riset badge (`TeamResearchSet`, `useSetTeamResearch`); the product page's *Produk riset* switch in *Penjualan Tim Lain* after Kunci, only while the product's team is a research team (TeamByIds), changed in place by ProductUpdate's roles (`useSetProductResearch`, a ProductUpdate with `research` alone; a refusal puts the switch back), disabled for other roles and on an archived product ([product-detail/components/ResearchSwitch.tsx](../../../frontend/src/pages/product-detail/components/ResearchSwitch.tsx)); Discover's four chips and the card / detail badges from the server ([discover-opens-on-priority](#discover-opens-on-priority), [the-discover-detail-is-the-product-page](#the-discover-detail-is-the-product-page)). The product picker's Priority tab is unchanged. Stories `Pages/Products/ProductDetail/Research`, `Pages/Products/DiscoverProducts/Division`.

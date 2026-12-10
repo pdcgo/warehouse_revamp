@@ -14,11 +14,10 @@ was found and fixed in this pass (below).
 | `FinancialAccountCreate` | *(new row)* → its own `financial_accounts` row | the number and name pre-checks only pick the message; the unique indexes refuse a racing duplicate, mapped to `already_exists` |
 | `FinancialAccountUpdate` | `financial_accounts` (1) | the name check runs under the lock; the unique index backs it |
 | `FinancialAccountIdentify` | `financial_accounts` (2, **ORDER BY id**) → `shop_accounts` (by account) | fill-in locks one; move-in locks both, transfers, re-points, archives |
-| `FinancialAccountArchive` · `Restore` | `financial_accounts` (1) → `operational_accounts` | the zero check reads the balance UNDER the lock |
+| `FinancialAccountArchive` · `Restore` | `financial_accounts` (1) | the zero check reads the balance UNDER the lock · *(until #248 it also deleted the account's `operational_accounts` mark; the table is dropped)* |
 | `FinancialAccountTransfer` | `financial_accounts` (2, **ORDER BY id**) | both legs posted under both locks |
 | `FinancialAccountCapital` · `Reconcile` | `financial_accounts` (1) | the reconcile's difference is against the balance read under the lock |
 | `FinancialAccountShopSet` | *(ShopAccessCheck — outside the transaction)* → `financial_accounts` (1) → `shop_accounts` (upsert on `shop_id`) | the network call is BEFORE the transaction, so no lock is held across it |
-| `FinancialAccountOperationalSet` | `financial_accounts` (1) → `operational_accounts` | insert `ON CONFLICT DO NOTHING` |
 | the withdrawal listener | `financial_account_event_logs` (claim) → `financial_accounts` (1) | the claim is an `INSERT … ON CONFLICT DO NOTHING`; a new shop's account + link are inserted, the unique `shop_id` deciding a race |
 | the team-payment listener | `financial_account_event_logs` (claim) → `financial_accounts` (2, **two teams**, **ORDER BY id**) | the one write across two teams' books — still one statement, id order, so it composes with every transfer and every other payment. Liability's account check is a network call made BEFORE its own transaction, never under a lock |
 | the restock-payment listener *(2026-11-04)* | `financial_account_event_logs` (claim) → `financial_accounts` (1, or 2 for a move, **ORDER BY id**, one team) | `lockOwnedAccounts` — one statement, id order, so a payment moved X → Y composes with a hand transfer Y → X. Every event carries its own delta, so out-of-order deliveries need no lock between them |

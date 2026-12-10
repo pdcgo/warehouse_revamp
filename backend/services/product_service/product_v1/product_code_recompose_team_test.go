@@ -28,7 +28,7 @@ const (
 var rcActor = product_v1.RecomposeActor{UserID: 41, IsOverride: true}
 
 func rcService(db *gorm.DB, stock *fakeStock) *product_v1.Service {
-	return product_v1.NewService(db, history, teamCodes, stock, nil)
+	return product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 }
 
 // rcArchive archives a product directly — an archived product keeps its code, and takes the new one too (⚠2).
@@ -309,7 +309,7 @@ func TestRecomposeTeamCodes_RefusesWithoutTheShelvesOrAChange(t *testing.T) {
 
 	id := insertProduct(t, db, rcTeam, "RC6-ABC-A", "Satu")
 
-	_, err := product_v1.NewService(db, history, teamCodes, nil, nil).RecomposeTeamCodes(context.Background(), db, rcTeam, "RC6-ABC", "RC6-XYZ", rcActor)
+	_, err := product_v1.NewService(db, history, teamCodes, nil, nil, nil).RecomposeTeamCodes(context.Background(), db, rcTeam, "RC6-ABC", "RC6-XYZ", rcActor)
 	if err == nil || rcCode(t, db, id) != "RC6-ABC-A" {
 		t.Errorf("no stock seam: err %v, code %q — want refused, untouched", err, rcCode(t, db, id))
 	}

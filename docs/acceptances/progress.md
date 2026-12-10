@@ -294,7 +294,7 @@ Every action, under the day it was discussed. The counts are the statuses today 
 
 ## 2026-11-26
 
-- `selling:all` wants to find products to sell · [open menu `Products ▸ Discover Product`](product/cross.md) (5 thens: ✅ 3, 🚧 2)
+- `selling:all` wants to find products to sell · [open menu `Products ▸ Discover Product`](product/cross.md) (5 thens: ✅ 5)
 - `selling:all` wants to find products to sell · [call API `ProductService/ProductDiscover`](product/cross.md) (10 thens: ✅ 8, 🚧 2)
 - `selling:all` wants to find products to sell · [call API `InventoryService/DiscoverStockByIds`](product/cross.md) (1 then: ✅ 1)
 - `selling:all` wants to find products to sell · [open discover product detail](product/cross.md#discover-product) (5 thens: ✅ 5)

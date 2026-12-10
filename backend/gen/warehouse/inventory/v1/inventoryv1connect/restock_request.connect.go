@@ -36,6 +36,9 @@ const (
 	// RestockRequestServiceRestockRequestCreateProcedure is the fully-qualified name of the
 	// RestockRequestService's RestockRequestCreate RPC.
 	RestockRequestServiceRestockRequestCreateProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestCreate"
+	// RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure is the fully-qualified name of the
+	// RestockRequestService's RestockReceiptHeldByOtherTeam RPC.
+	RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockReceiptHeldByOtherTeam"
 	// RestockRequestServiceRestockRequestListProcedure is the fully-qualified name of the
 	// RestockRequestService's RestockRequestList RPC.
 	RestockRequestServiceRestockRequestListProcedure = "/warehouse.inventory.v1.RestockRequestService/RestockRequestList"
@@ -138,6 +141,11 @@ type RestockRequestServiceClient interface {
 	// (a-created-restock-tells-the-financial-account). A resi or an Order ID another restock of the team holds, not
 	// cancelled, is ALREADY_EXISTS with RestockReferenceInUse (a-reference-in-use-stops-the-restock-form).
 	RestockRequestCreate(context.Context, *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error)
+	// A RESI ANOTHER TEAM'S RESTOCK HOLDS — the form's warning (a-reference-in-use-stops-the-restock-form, its 🔄
+	// 2026-12-09, owner B): whether a restock of any OTHER team, not cancelled, carries this resi — exact, letter case and
+	// the spaces around it aside. Yes or no, nothing else: never the team, the restock or its status. Holds nothing — the
+	// save goes through; this team's own restocks are Create's refusal and the list's search, not this.
+	RestockReceiptHeldByOtherTeam(context.Context, *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error)
 	// Both sides list: a team sees restocks it raised and restocks coming to it as a warehouse.
 	RestockRequestList(context.Context, *connect.Request[v1.RestockRequestListRequest]) (*connect.Response[v1.RestockRequestListResponse], error)
 	// The people a "who" filter offers (a-who-filter-lists-the-people-on-its-rows).
@@ -243,6 +251,13 @@ func NewRestockRequestServiceClient(httpClient connect.HTTPClient, baseURL strin
 			httpClient,
 			baseURL+RestockRequestServiceRestockRequestCreateProcedure,
 			connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestCreate")),
+			connect.WithClientOptions(opts...),
+		),
+		restockReceiptHeldByOtherTeam: connect.NewClient[v1.RestockReceiptHeldByOtherTeamRequest, v1.RestockReceiptHeldByOtherTeamResponse](
+			httpClient,
+			baseURL+RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure,
+			connect.WithSchema(restockRequestServiceMethods.ByName("RestockReceiptHeldByOtherTeam")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		restockRequestList: connect.NewClient[v1.RestockRequestListRequest, v1.RestockRequestListResponse](
@@ -450,6 +465,7 @@ func NewRestockRequestServiceClient(httpClient connect.HTTPClient, baseURL strin
 // restockRequestServiceClient implements RestockRequestServiceClient.
 type restockRequestServiceClient struct {
 	restockRequestCreate          *connect.Client[v1.RestockRequestCreateRequest, v1.RestockRequestCreateResponse]
+	restockReceiptHeldByOtherTeam *connect.Client[v1.RestockReceiptHeldByOtherTeamRequest, v1.RestockReceiptHeldByOtherTeamResponse]
 	restockRequestList            *connect.Client[v1.RestockRequestListRequest, v1.RestockRequestListResponse]
 	restockActorList              *connect.Client[v1.RestockActorListRequest, v1.RestockActorListResponse]
 	restockRequestDetail          *connect.Client[v1.RestockRequestDetailRequest, v1.RestockRequestDetailResponse]
@@ -486,6 +502,12 @@ type restockRequestServiceClient struct {
 // RestockRequestCreate calls warehouse.inventory.v1.RestockRequestService.RestockRequestCreate.
 func (c *restockRequestServiceClient) RestockRequestCreate(ctx context.Context, req *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error) {
 	return c.restockRequestCreate.CallUnary(ctx, req)
+}
+
+// RestockReceiptHeldByOtherTeam calls
+// warehouse.inventory.v1.RestockRequestService.RestockReceiptHeldByOtherTeam.
+func (c *restockRequestServiceClient) RestockReceiptHeldByOtherTeam(ctx context.Context, req *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error) {
+	return c.restockReceiptHeldByOtherTeam.CallUnary(ctx, req)
 }
 
 // RestockRequestList calls warehouse.inventory.v1.RestockRequestService.RestockRequestList.
@@ -655,6 +677,11 @@ type RestockRequestServiceHandler interface {
 	// (a-created-restock-tells-the-financial-account). A resi or an Order ID another restock of the team holds, not
 	// cancelled, is ALREADY_EXISTS with RestockReferenceInUse (a-reference-in-use-stops-the-restock-form).
 	RestockRequestCreate(context.Context, *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error)
+	// A RESI ANOTHER TEAM'S RESTOCK HOLDS — the form's warning (a-reference-in-use-stops-the-restock-form, its 🔄
+	// 2026-12-09, owner B): whether a restock of any OTHER team, not cancelled, carries this resi — exact, letter case and
+	// the spaces around it aside. Yes or no, nothing else: never the team, the restock or its status. Holds nothing — the
+	// save goes through; this team's own restocks are Create's refusal and the list's search, not this.
+	RestockReceiptHeldByOtherTeam(context.Context, *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error)
 	// Both sides list: a team sees restocks it raised and restocks coming to it as a warehouse.
 	RestockRequestList(context.Context, *connect.Request[v1.RestockRequestListRequest]) (*connect.Response[v1.RestockRequestListResponse], error)
 	// The people a "who" filter offers (a-who-filter-lists-the-people-on-its-rows).
@@ -755,6 +782,13 @@ func NewRestockRequestServiceHandler(svc RestockRequestServiceHandler, opts ...c
 		RestockRequestServiceRestockRequestCreateProcedure,
 		svc.RestockRequestCreate,
 		connect.WithSchema(restockRequestServiceMethods.ByName("RestockRequestCreate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	restockRequestServiceRestockReceiptHeldByOtherTeamHandler := connect.NewUnaryHandler(
+		RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure,
+		svc.RestockReceiptHeldByOtherTeam,
+		connect.WithSchema(restockRequestServiceMethods.ByName("RestockReceiptHeldByOtherTeam")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	restockRequestServiceRestockRequestListHandler := connect.NewUnaryHandler(
@@ -960,6 +994,8 @@ func NewRestockRequestServiceHandler(svc RestockRequestServiceHandler, opts ...c
 		switch r.URL.Path {
 		case RestockRequestServiceRestockRequestCreateProcedure:
 			restockRequestServiceRestockRequestCreateHandler.ServeHTTP(w, r)
+		case RestockRequestServiceRestockReceiptHeldByOtherTeamProcedure:
+			restockRequestServiceRestockReceiptHeldByOtherTeamHandler.ServeHTTP(w, r)
 		case RestockRequestServiceRestockRequestListProcedure:
 			restockRequestServiceRestockRequestListHandler.ServeHTTP(w, r)
 		case RestockRequestServiceRestockActorListProcedure:
@@ -1033,6 +1069,10 @@ type UnimplementedRestockRequestServiceHandler struct{}
 
 func (UnimplementedRestockRequestServiceHandler) RestockRequestCreate(context.Context, *connect.Request[v1.RestockRequestCreateRequest]) (*connect.Response[v1.RestockRequestCreateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockRequestCreate is not implemented"))
+}
+
+func (UnimplementedRestockRequestServiceHandler) RestockReceiptHeldByOtherTeam(context.Context, *connect.Request[v1.RestockReceiptHeldByOtherTeamRequest]) (*connect.Response[v1.RestockReceiptHeldByOtherTeamResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.inventory.v1.RestockRequestService.RestockReceiptHeldByOtherTeam is not implemented"))
 }
 
 func (UnimplementedRestockRequestServiceHandler) RestockRequestList(context.Context, *connect.Request[v1.RestockRequestListRequest]) (*connect.Response[v1.RestockRequestListResponse], error) {

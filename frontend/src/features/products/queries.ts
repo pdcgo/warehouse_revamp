@@ -26,6 +26,7 @@ import {
   discoverMovementData,
   discoverMovementsFromList,
   discoverStockFromResponse,
+  divisionsFromList,
   imagesFromByIds,
   layersFromList,
   movementsFromList,
@@ -44,6 +45,7 @@ import {
   productsFromList,
 } from "./adapt";
 import type { DerivedProducts, DiscoverStockRow, OwnerStockRow, ProductActivityRow } from "./adapt";
+import { type Division, protoDivision } from "./division";
 import { withCorrections } from "../inventory/priceChange";
 
 // The product screens' reads (#176). Hooks live beside their screens, per api/queryClient.ts.
@@ -295,6 +297,11 @@ export function useDiscoverProducts(args: {
   ready?: { min: number; max?: number };
   /** HARGA CROSS — the cross price range overlaps this one, both ends included (a-cross-band-keeps-a-range-that-touches-it). */
   cross?: { min: number; max?: number };
+  /**
+   * THE DIVISION — the chip over the grid (a-research-team-marks-its-research-products): Prioritas, Riset or Umum, as
+   * the server narrows it; "all" (Semua) narrows nothing.
+   */
+  division?: Division | "all";
 }) {
   const {
     teamId,
@@ -309,6 +316,7 @@ export function useDiscoverProducts(args: {
     categoryId = 0n,
     ready,
     cross,
+    division = "all",
   } = args;
 
   return useQuery({
@@ -325,6 +333,7 @@ export function useDiscoverProducts(args: {
       categoryId: categoryId.toString(),
       ready: ready ? `${ready.min}-${ready.max ?? ""}` : "",
       cross: cross ? `${cross.min}-${cross.max ?? ""}` : "",
+      division,
     }),
     // A new team, page or sort refines the same browse — the cards stay up behind the overlay (HARD RULE 10).
     ...listQuery,
@@ -347,16 +356,19 @@ export function useDiscoverProducts(args: {
         // Whole pieces: a stock band is a count of units.
         ready: ready ? { min: BigInt(Math.trunc(ready.min)), max: ready.max === undefined ? undefined : BigInt(Math.trunc(ready.max)) } : undefined,
         crossPrice: cross ? { min: cross.min, max: cross.max } : undefined,
+        division: protoDivision(division),
         dataRequest: productListRowData(),
         page: { page, limit: pageSize },
       });
 
       const products = productsFromList(res.items, res.ids);
+      // Each card's badges — the server's answer per row (ProductRowItem.divisions), never derived here.
+      const divisions = divisionsFromList(res.items);
       const totalItems = Number(res.pageInfo?.totalItems ?? 0n);
       const own = products.filter((p) => p.teamId === teamId).map((p) => p.id);
 
       if (products.length === 0) {
-        return { products, totalItems, ownStock: emptyStock, stock: emptyDiscoverStock };
+        return { products, divisions, totalItems, ownStock: emptyStock, stock: emptyDiscoverStock };
       }
 
       const [ownStock, stock] = await Promise.all([
@@ -372,6 +384,7 @@ export function useDiscoverProducts(args: {
 
       return {
         products,
+        divisions,
         totalItems,
         ownStock: ownStock ? ownerStockFromByIds(ownStock) : emptyStock,
         stock: discoverStockFromResponse(stock),
@@ -984,6 +997,21 @@ export function useSetProductLock() {
         crossLocked: vars.crossLocked,
         reservedStock: vars.reservedStock,
       }),
+    onSuccess: () => invalidate(),
+  });
+}
+
+// THE PRODUCT'S RISET SWITCH (a-research-team-marks-its-research-products), edited in place on the product page as the
+// lock is — a ProductUpdate carrying ONLY `research`, every other optional field absent, so nothing else is touched. The
+// server refuses a CHANGE (FailedPrecondition) unless the product's team is a research team now. On success the whole
+// `products` family is re-read — the lock's own invalidation — which takes in Discover's reads (its grid and its chips'
+// narrowing, its detail's row), so a card moves under Riset at once (HARD RULE 10).
+export function useSetProductResearch() {
+  const invalidate = useInvalidateProducts();
+
+  return useMutation({
+    mutationFn: (vars: { teamId: bigint; productId: bigint; research: boolean }) =>
+      productClient.productUpdate({ teamId: vars.teamId, productId: vars.productId, research: vars.research }),
     onSuccess: () => invalidate(),
   });
 }

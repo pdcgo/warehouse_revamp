@@ -51,7 +51,7 @@ func raceCategoryWorld(t *testing.T, name string) (*san_race.Harness, uint64) {
 // asking category_service's row through the composition root's seam (productCategoryTree.LockLive), as the server does.
 func raceFile(categoryID uint64, part string) func(tx *gorm.DB) error {
 	return func(tx *gorm.DB) error {
-		_, err := product_v1.NewService(tx, nil, rpTeamCodes{}, nil, NewProductCategoryTree(tx)).ProductCreate(
+		_, err := product_v1.NewService(tx, nil, rpTeamCodes{}, nil, NewProductCategoryTree(tx), nil).ProductCreate(
 			context.Background(),
 			connect.NewRequest(&productv1.ProductCreateRequest{
 				TeamId: cfpTeam, ProductCodePart: part, Name: part, CategoryId: categoryID,

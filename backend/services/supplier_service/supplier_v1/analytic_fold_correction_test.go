@@ -33,7 +33,7 @@ func corrected(transactionID, restockID, team, supplier uint64, day string, line
 	}
 
 	return &eventsv1.Event{
-		EventId:     "restock-count-corrected:" + strconv.FormatUint(transactionID, 10),
+		EventId:     "restock-count-corrected:" + eventRef(transactionID),
 		OccurredAt:  timestamppb.New(at.Add(12 * time.Hour)),
 		AggregateId: "restock:" + strconv.FormatUint(restockID, 10),
 		Message: &eventsv1.Event_RestockReceivedCountCorrected{RestockReceivedCountCorrected: &eventsv1.RestockReceivedCountCorrected{

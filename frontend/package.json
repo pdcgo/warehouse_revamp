@@ -23,6 +23,7 @@
     "@connectrpc/connect-web": "^2.3.0",
     "@emotion/react": "^11.13.0",
     "@tanstack/react-query": "^5.101.4",
+    "firebase": "^13.5.0",
     "i18next": "^26.3.6",
     "lucide-react": "^1.24.0",
     "pdfjs-dist": "6.5.438",

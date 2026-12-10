@@ -19,7 +19,12 @@ interface Draft {
   ref: string;
   id: bigint;
   at: bigint;
+  /** The draft's label file (the ref item's `receipt`, selling `00062`); absent = the server sent no message. */
+  receipt?: { documentId: string; filename: string; mimeType: string };
 }
+
+/** No label file — what a draft without one carries. */
+const NO_FILE = { documentId: "", filename: "", mimeType: "" };
 
 /** OrderByExternalRefs' answer as the handler shapes it: keyed by ref, one list item, keyed by order id. */
 function ordersAnswer(...orders: Order[]) {
@@ -39,7 +44,13 @@ function draftsAnswer(...drafts: Draft[]) {
 
   for (const d of drafts) {
     const list = (items[d.ref] ??= { items: [{ d: { case: "draftRef", value: { mapData: {} } } }] });
-    list.items[0]!.d.value.mapData[d.id.toString()] = { draftId: d.id, shopId: 0n, authorUserId: 7n, createdAtUnix: d.at };
+    list.items[0]!.d.value.mapData[d.id.toString()] = {
+      draftId: d.id,
+      shopId: 0n,
+      authorUserId: 7n,
+      createdAtUnix: d.at,
+      ...(d.receipt !== undefined ? { receipt: d.receipt } : {}),
+    };
   }
 
   return create(OrderDraftByExternalRefsResponseSchema, { items });
@@ -55,7 +66,7 @@ describe("marksOf — where each Shopee order stands in our system", () => {
 
     expect(marks).toEqual({
       "SN-A": { order: { id: 101n, status: OrderStatus.SHIPPING, count: 1 } },
-      "SN-B": { draft: { id: 201n } },
+      "SN-B": { draft: { id: 201n, receipt: NO_FILE } },
     });
     expect("SN-C" in marks).toBe(false);
   });
@@ -104,7 +115,35 @@ describe("marksOf — where each Shopee order stands in our system", () => {
       draftsAnswer({ ref: "SN-B", id: 260n, at: 1_000n }, { ref: "SN-B", id: 205n, at: 4_000n }),
     );
 
-    expect(marks["SN-B"]).toEqual({ draft: { id: 205n } });
+    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: NO_FILE } });
+  });
+
+  it("a draft carries its label file — the newest draft's (the-panel-uploads-the-label-file)", () => {
+    const file = { documentId: "doc-77", filename: "label.pdf", mimeType: "application/pdf" };
+    const marks = marksOf(
+      ["SN-B"],
+      ordersAnswer(),
+      draftsAnswer(
+        { ref: "SN-B", id: 260n, at: 1_000n, receipt: { documentId: "doc-old", filename: "old.pdf", mimeType: "application/pdf" } },
+        { ref: "SN-B", id: 205n, at: 4_000n, receipt: file },
+      ),
+    );
+
+    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: file } });
+  });
+
+  it("an empty document id is no file — its two labels go with it; no receipt message at all is none too", () => {
+    const marks = marksOf(
+      ["SN-B", "SN-C"],
+      ordersAnswer(),
+      draftsAnswer(
+        { ref: "SN-B", id: 205n, at: 4_000n, receipt: { documentId: "", filename: "stale.pdf", mimeType: "application/pdf" } },
+        { ref: "SN-C", id: 206n, at: 4_000n },
+      ),
+    );
+
+    expect(marks["SN-B"]).toEqual({ draft: { id: 205n, receipt: NO_FILE } });
+    expect(marks["SN-C"]).toEqual({ draft: { id: 206n, receipt: NO_FILE } });
   });
 
   it("only the asked numbers are marked — an answer under another key is ignored", () => {

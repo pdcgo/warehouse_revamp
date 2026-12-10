@@ -17,9 +17,17 @@
 //     goes to the console for whoever is debugging.
 //
 // A plain Error thrown by the app's own code (not a Connect error) keeps its message: it was written here.
+//
+// AN UNEXPECTED ERROR'S CODE (a-trace-runs-from-the-click-to-the-listener). A fault from a traced call — Internal,
+// Unknown, DataLoss, Unavailable, DeadlineExceeded — also shows *Kode: <first 8 of the trace id>* under its message on
+// the toast, with a copy button giving the full id. This function only NOTES which trace the sentence it returns came
+// with (api/trace.ts `noteShown`); the toast host draws the code. The sentence itself never changes, and the full id
+// goes to the console beside the raw text.
 
 import { Code, ConnectError } from "@connectrpc/connect";
 import i18next from "i18next";
+
+import { faultTraceId, noteShown } from "./trace";
 
 /** The faults: the server's text is never shown, a translated sentence is (`serverError.<key>`). */
 const FAULT: Partial<Record<Code, string>> = {
@@ -46,6 +54,14 @@ const GENERIC_REFUSALS = new Set(["no access policy", "insufficient role", "perm
 const say = (key: string) => i18next.t(`serverError.${key}`);
 
 export function rpcError(err: unknown): string {
+  const said = sentenceFor(err);
+
+  noteShown(said, err);
+
+  return said;
+}
+
+function sentenceFor(err: unknown): string {
   if (!(err instanceof ConnectError)) {
     return err instanceof Error ? err.message : String(err);
   }
@@ -54,7 +70,10 @@ export function rpcError(err: unknown): string {
 
   const fault = FAULT[err.code];
   if (fault !== undefined) {
-    if (text !== "") console.warn(`rpcError [${Code[err.code]}]`, text);
+    const traceId = faultTraceId(err);
+    if (text !== "" || traceId !== undefined) {
+      console.warn(`rpcError [${Code[err.code]}]${traceId === undefined ? "" : ` trace ${traceId}`}`, text);
+    }
 
     return say(fault);
   }

@@ -57,7 +57,7 @@ func newNarrowerFixture(t *testing.T) narrowerFixture {
 
 	f := narrowerFixture{
 		db:     db,
-		svc:    product_v1.NewService(db, nil, nil, productStockNarrower{db: db, now: func() time.Time { return now }}, nil),
+		svc:    product_v1.NewService(db, nil, nil, productStockNarrower{db: db, now: func() time.Time { return now }}, nil, nil),
 		open:   insertCatalogue(t, db, nfMelati, "NF-KAOS-1", "Kaos Terbuka", false),
 		under:  insertCatalogue(t, db, nfMelati, "NF-KAOS-2", "Kaos Min Kurang", false),
 		at:     insertCatalogue(t, db, nfMelati, "NF-CEL-1", "Celana Min Pas", false),

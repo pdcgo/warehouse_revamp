@@ -19,7 +19,7 @@ import (
 func newService(t *testing.T, db *gorm.DB) *product_v1.Service {
 	t.Helper()
 
-	return product_v1.NewService(db, history, teamCodes, nil, categories)
+	return product_v1.NewService(db, history, teamCodes, nil, categories, nil)
 }
 
 // categories is the category reader a create and a category move ask (a-category-holding-products-is-not-deleted): every

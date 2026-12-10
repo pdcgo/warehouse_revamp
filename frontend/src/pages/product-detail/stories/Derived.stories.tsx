@@ -238,6 +238,15 @@ export const TheMapsGoOutBesideTheRecord: Story = {
 
 let heldRecords: HeldRpc | null = null;
 
+// THE SECTION'S NAME READS — every TeamByIds but the page's own read of the PRODUCT's team (its marks, which show the
+// *Produk riset* switch — a-research-team-marks-its-research-products): that one asks team 15 alone, as the page opens.
+const derivedNameReads = () =>
+  callsOf(teamClient.teamByIds).filter(([req]) => {
+    const ids = (req as { filter?: { ids?: bigint[] } }).filter?.ids ?? [];
+
+    return !(ids.length === 1 && ids[0] === 15n);
+  });
+
 /** THE NAMES GO OUT TOGETHER, the moment the maps answer (#134/#138): with ProductByIds held, DiscoverStockByIds has
  * already been asked for the same products — every warehouse — and nothing is drawn until both are in. Turunan dari
  * is on the page, so its owners' names wait for the records (a borrowed product's owner is only its record's). */
@@ -265,13 +274,13 @@ export const TheNamesGoOutTogether: Story = {
     await expect(callsOf(productClient.productByIds)[0]![0]).toMatchObject({ teamId: 15n, filter: { ids } });
     await waitFor(() => expect(callsOf(inventoryClient.discoverStockByIds).length).toBeGreaterThan(0), { timeout: 5000 });
     await expect(callsOf(inventoryClient.discoverStockByIds)[0]![0]).toMatchObject({ productIds: ids, warehouseId: 0n });
-    await expect(callsOf(teamClient.teamByIds)).toHaveLength(0);
+    await expect(derivedNameReads()).toHaveLength(0);
     await expect(derived.getByTestId("pd-derived-loading")).toBeInTheDocument();
 
     heldRecords!.release();
     await waitFor(() => expect(derived.getByTestId("pd-derived-from-item")).toHaveTextContent("Toko Melati"), { timeout: 5000 });
     // ONE TeamByIds for every line's team — the maps' (12, 13) and the borrowed products' owners (12, 13).
-    await expect(callsOf(teamClient.teamByIds)).toHaveLength(1);
+    await expect(derivedNameReads()).toHaveLength(1);
   },
 };
 
@@ -295,11 +304,11 @@ export const TeamsGoOutBesideTheRecords: Story = {
     const derived = await sectionOf(canvas, "derived");
 
     await waitFor(() => expect(callsOf(productClient.productByIds).length).toBeGreaterThan(0), { timeout: 5000 });
-    await waitFor(() => expect(callsOf(teamClient.teamByIds).length).toBeGreaterThan(0), { timeout: 5000 });
-    await expect(callsOf(teamClient.teamByIds)[0]![0]).toMatchObject({ filter: { ids: [12n, 13n] } });
+    await waitFor(() => expect(derivedNameReads().length).toBeGreaterThan(0), { timeout: 5000 });
+    await expect(derivedNameReads()[0]![0]).toMatchObject({ filter: { ids: [12n, 13n] } });
 
     heldRecords!.release();
     await waitFor(() => expect(derived.getByTestId("pd-derived-to-0")).toHaveTextContent("Toko Melati"), { timeout: 5000 });
-    await expect(callsOf(teamClient.teamByIds)).toHaveLength(1);
+    await expect(derivedNameReads()).toHaveLength(1);
   },
 };

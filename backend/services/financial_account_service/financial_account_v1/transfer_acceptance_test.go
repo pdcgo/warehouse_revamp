@@ -157,7 +157,6 @@ func TestTransferAcceptance_7_AnArchivedAccountIsNotOffered(t *testing.T) {
 
 		res := mustCall(t, w, w.client.FinancialAccountList, &financial_accountv1.FinancialAccountListRequest{
 			TeamId:      w.team,
-			Filter:      &financial_accountv1.FinancialAccountListFilter{OperationalOnly: false},
 			DataRequest: []financial_accountv1.FinancialAccountListDataType{financial_accountv1.FinancialAccountListDataType_FINANCIAL_ACCOUNT_LIST_DATA_TYPE_ACCOUNT},
 			Page:        &commonv1.CommonPagination{Page: 1, Limit: 200},
 		})

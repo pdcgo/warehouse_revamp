@@ -178,8 +178,16 @@ async function holdsTheAccountsGroup(page: Page) {
 async function follow(page: Page, href: string) {
   const link = menuLink(page, href);
   await expect(link).toHaveCount(1);
-  if (!(await link.isVisible())) await page.getByTestId("nav-group-toggle-nav.financialAccounts").click();
-  await link.click();
+  // Under load the first click can land while the page's load is still settling and leave the address where it was
+  // (full run 20261209-154944, w3: the address stayed on `/`; passes alone): wait for the load, then retry the click
+  // until the address moves — the group is opened only while the link is hidden, so a retry never closes it.
+  await page.waitForLoadState("networkidle");
+  const landed = new RegExp(`${href.replaceAll("/", "\\/")}(\\?|$)`);
+  await expect(async () => {
+    if (!(await link.isVisible())) await page.getByTestId("nav-group-toggle-nav.financialAccounts").click();
+    await link.click();
+    await expect(page).toHaveURL(landed, { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 /** Biaya opened from the accounts group's Expenses item. */

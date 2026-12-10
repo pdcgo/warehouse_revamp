@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/redis/go-redis/v9"
@@ -12,6 +13,7 @@ import (
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_caches"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_dbsession"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_verification"
 	"github.com/pdcgo/warehouse_revamp/backend/services/document_service/docstore"
 	"github.com/pdcgo/warehouse_revamp/backend/services/user_service/access_interceptors"
@@ -70,8 +72,18 @@ func NewRoleResolver(db *gorm.DB, cache san_caches.CacheManager) access_intercep
 // internalHTTPClient is what services use to call each other.
 type internalHTTPClient struct{ *http.Client }
 
+// NewInternalHTTPClient carries the caller's trace on every service-to-service call (san_tracing.Transport), so the
+// called service's RPC joins the trace instead of starting its own. Same pooled transport as http.DefaultClient, and
+// still no client timeout — each call's own ctx bounds it, as before.
 func NewInternalHTTPClient() *internalHTTPClient {
-	return &internalHTTPClient{Client: http.DefaultClient}
+	return &internalHTTPClient{Client: &http.Client{Transport: san_tracing.Transport(http.DefaultTransport)}}
+}
+
+// NewTracing installs the trace propagator and, when `tracing.otlp_endpoint` is set, the exporter
+// (a-trace-runs-from-the-click-to-the-listener). Provided before the mux, whose every handler takes its interceptor;
+// the App flushes it after the server drains.
+func NewTracing(cfg *Config) (*san_tracing.Tracing, error) {
+	return san_tracing.Setup(context.Background(), cfg.Tracing)
 }
 
 // NewUserClient is how team_service GRANTS a team owner at create time.

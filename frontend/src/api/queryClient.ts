@@ -184,6 +184,10 @@ export const key = {
   // The apps Root publishes and their versions (features/apps/queries.ts) — the list and each app's history under ONE
   // prefix, keyed by the SCOPED team (the server answers by that team's type): every app write refreshes both.
   apps: (teamId: bigint | undefined, params?: Params) => scope("apps", teamId, params),
+  // The team's notification feed — the bell's unread count and its latest items (features/notifications/queries.ts),
+  // under ONE prefix: a tap or *Tandai semua dibaca* moves both. Its own prefix: no other write changes it — another
+  // team's act reaches it through the domain events, and the count is read again every 60 s for that.
+  notifications: (teamId: bigint | undefined, params?: Params) => scope("notifications", teamId, params),
 
   // No team: global reference data (see `global` above).
   regions: (params?: Params) => global("regions", params),

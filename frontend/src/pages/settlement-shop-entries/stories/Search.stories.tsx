@@ -174,6 +174,51 @@ export const TypingAsksOncePerPause: Story = {
   },
 };
 
+/** The reads asked since `before` — each one's search and kinds, the two a Clear Filters moves together. */
+const readsSince = (before: number) =>
+  shopEntriesCalls.slice(before).map((req) => ({ q: req.filter?.q ?? "", kinds: req.filter?.settlementTypes ?? [] }));
+
+/** CLEAR FILTERS ASKS ONE READ (shop-entries-search-the-reference, its 2026-12-10 🔄 — backlog #350) — with a search and a
+ *  kind set, Clear Filters empties both in one change, so the page asks once, for the cleared list: never the old search
+ *  with the kind already cleared first. */
+export const ClearFiltersAsksOneRead: Story = {
+  name: "Clear Filters asks one read",
+  render: at("?q=dupe&kind=fund"),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, 1);
+    const before = shopEntriesCalls.length;
+
+    await userEvent.click(canvas.getByTestId("shop-entries-filters-clear"));
+    await waitFor(() => expect(canvas.getByTestId("shop-entries-count")).toHaveTextContent("8"));
+    // Past the search's debounce: a read it still had to ask would be in by now.
+    await new Promise((r) => setTimeout(r, 400));
+
+    await expect(readsSince(before)).toEqual([{ q: "", kinds: [] }]);
+    await expect(canvas.getByTestId("shop-entries-search")).toHaveValue("");
+  },
+};
+
+/** TYPING AFTER A CLEAR IS STILL DEBOUNCED — a word typed straight after Clear Filters, while the old search would still
+ *  sit in the debounce, is one read with the whole word: never one per key, never the cleared word asked again. */
+export const TypingAfterAClearIsStillDebounced: Story = {
+  name: "Typing after a clear is still debounced",
+  render: at("?q=dupe&kind=fund"),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement, 1);
+    const before = shopEntriesCalls.length;
+
+    await userEvent.click(canvas.getByTestId("shop-entries-filters-clear"));
+    await userEvent.type(canvas.getByTestId("shop-entries-search"), "wxyz", { delay: 40 });
+    await waitFor(() => expect(listed(canvas)).toEqual(["shop-entry-7107"]));
+    await expect(canvas.getByTestId("shop-entries-count")).toHaveTextContent("1");
+
+    await expect(readsSince(before)).toEqual([
+      { q: "", kinds: [] },
+      { q: "wxyz", kinds: [] },
+    ]);
+  },
+};
+
 /** THE SEARCH STARTS THE PAGER OVER (every-list-pages-with-the-growing-pager) — page 2 of the whole list is not page 2 of
  *  the searched one. 25 withdrawals *Penarikan dana #1…#25*: "dana #1" is #1 and #10–#19, one page. */
 export const TheSearchStartsThePagerOver: Story = {

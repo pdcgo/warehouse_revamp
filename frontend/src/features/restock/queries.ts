@@ -163,8 +163,9 @@ const normalised = (ref: string) => ref.trim().toLowerCase();
 // a lost one may still turn up.
 //
 // ⚠ THIS TEAM'S RESTOCKS ONLY — the list a selling team may read, and the rule as decided. The SERVER refuses the same
-// (a save's AlreadyExists, `refusalsOf` below), so a check this read was too early to see still stops the save; a resi
-// on ANOTHER team's restock is caught by neither — the decision does not cover it (`restock-form/pending.ts`).
+// (a save's AlreadyExists, `refusalsOf` below), so a check this read was too early to see still stops the save. A resi
+// on ANOTHER team's restock is a warning, never a stop (the decision's 🔄 2026-12-09, owner B) — asked of its own read,
+// useRestockReceiptHeldByOtherTeam below.
 //
 // Keyed on the value, so each one typed is its own question — never `listQuery`, which would show the answer about the
 // previous value while asking about this one.
@@ -257,6 +258,51 @@ export function withRefusal(check: RefCheck, refusal: RefRefusal | undefined, va
   }
 
   return check;
+}
+
+/**
+ * What the form knows about ANOTHER team's restock holding the resi:
+ *
+ *   idle      nothing typed, or the field is closed
+ *   checking  typed, and the answer is not in yet
+ *   free      no other team's restock holds it
+ *   held      another team's restock holds it — which one, the server never says
+ *   failed    the read failed — nothing is said, and nothing was held back on it anyway
+ */
+export type OtherTeamCheck = { state: "idle" | "checking" | "free" | "held" | "failed" };
+
+// IS THIS RESI ON ANOTHER TEAM'S RESTOCK? (a-reference-in-use-stops-the-restock-form, its 🔄 2026-12-09, owner B: *warn
+// but allow*). A selling team cannot list another team's restocks, so the list's search above never sees them; the
+// server answers this one question — `RestockReceiptHeldByOtherTeam`, yes or no, never the team, the restock or its
+// status — under 00048's match: letter case and the spaces around it aside, a cancelled restock holding nothing.
+//
+// A WARNING, NOT A CHECK: the answer holds nothing back — not while it is asked, not when it is yes. The form says it
+// under the field and the save goes through (this team's own restocks stay the danger above, and the server's refusal).
+// The resi only: the Order ID stays per team.
+//
+// Asked like useRestockRefInUse — once the typing pauses (400 ms), keyed on the value, only while the parcel is open.
+export function useRestockReceiptHeldByOtherTeam(args: {
+  teamId: bigint | undefined;
+  value: string;
+  /** False while the field is closed — an arrived restock's resi is not asked about again. */
+  enabled: boolean;
+}): OtherTeamCheck {
+  const { teamId, value, enabled } = args;
+  const typed = normalised(value);
+  const asked = useDebounced(typed, 400);
+  const on = enabled && teamId !== undefined && asked !== "";
+
+  const query = useQuery({
+    queryKey: key.restock(teamId, { heldByOtherTeam: "receipt", value: asked }),
+    enabled: on,
+    queryFn: async () => (await restockClient.restockReceiptHeldByOtherTeam({ teamId: teamId!, receipt: asked })).held,
+  });
+
+  if (!enabled || teamId === undefined || typed === "") return { state: "idle" };
+  if (asked !== typed || query.isPending) return { state: "checking" };
+  if (query.isError) return { state: "failed" };
+
+  return { state: query.data ? "held" : "free" };
 }
 
 // WHO A RESTOCK LIST'S "WHO" FILTER OFFERS (a-who-filter-lists-the-people-on-its-rows): everyone who raised — or

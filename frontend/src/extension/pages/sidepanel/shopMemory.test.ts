@@ -4,6 +4,8 @@ import { fakeLocalStore } from "../../localStoreFake";
 import type { LocalStore } from "../../platform";
 import {
   detectedShopKeyOf,
+  detectedShopOf,
+  detectedTiktokShopOf,
   readShopMemory,
   rememberedShopOf,
   shopMemoryStorageKey,
@@ -38,6 +40,55 @@ describe("detectedShopKeyOf — which Seller Centre shop the memory is about", (
 
   it("never mixes a shop id and a username that read alike", () => {
     expect(detectedShopKeyOf({ username: "900001" })).not.toBe(detectedShopKeyOf({ username: "x", shopId: 900001n }));
+  });
+});
+
+describe("the detected shop per marketplace — keyed per marketplace (the-panel-also-reads-tiktok-shop, #307)", () => {
+  const TIKTOK_ID = "7000000000000000001";
+
+  it("keeps a Shopee shop's key as #298 wrote it, named by its username", () => {
+    expect(detectedShopOf({ username: "toko.contoh", shopName: "Toko Contoh", shopId: 900001n })).toEqual({ key: "shop:900001", name: "toko.contoh" });
+    expect(detectedShopOf({ username: "toko.contoh" })).toEqual({ key: "user:toko.contoh", name: "toko.contoh" });
+    expect(shopMemoryStorageKey(detectedShopOf({ username: "toko.contoh", shopId: 900001n })!.key)).toBe("swx.shopMemory.shop:900001");
+    expect(detectedShopOf(undefined)).toBeUndefined();
+    expect(detectedShopOf({ username: "  " })).toBeUndefined();
+  });
+
+  it("keys a TikTok shop on TikTok's id, exact text, under its own marketplace word — named by the header's title", () => {
+    const tiktok = detectedTiktokShopOf({ shopId: TIKTOK_ID, title: "Toko Contoh", shopCode: "IDLCABC1DEF23" });
+
+    expect(tiktok).toEqual({ key: `tiktok.shop:${TIKTOK_ID}`, name: "Toko Contoh" });
+    expect(shopMemoryStorageKey(tiktok!.key)).toBe(`swx.shopMemory.tiktok.shop:${TIKTOK_ID}`);
+    expect(detectedTiktokShopOf({ shopId: ` ${TIKTOK_ID} `, title: "IDLCABC1DEF23" })).toEqual({ key: `tiktok.shop:${TIKTOK_ID}`, name: "IDLCABC1DEF23" });
+    expect(detectedTiktokShopOf(undefined)).toBeUndefined();
+    expect(detectedTiktokShopOf({ shopId: "  ", title: "Toko Contoh" })).toBeUndefined();
+  });
+
+  it("never lets a Shopee shop and a TikTok shop share a memory — not even with the same digits", () => {
+    const shopee = detectedShopOf({ username: "900001", shopId: 900001n })!.key;
+    const shopeeByName = detectedShopOf({ username: "900001" })!.key;
+    const tiktok = detectedTiktokShopOf({ shopId: "900001", title: "900001" })!.key;
+
+    expect(new Set([shopee, shopeeByName, tiktok]).size).toBe(3);
+  });
+
+  it("remembers and forgets a TikTok shop's pick under its own key, beside a Shopee shop's", async () => {
+    const store = fakeLocalStore();
+    const tiktok = detectedTiktokShopOf({ shopId: TIKTOK_ID, title: "Toko Contoh" })!.key;
+    const shopee = detectedShopOf({ username: "toko.contoh", shopId: 900001n })!.key;
+
+    await writeShopMemory(store, tiktok, 26n);
+    await writeShopMemory(store, shopee, 21n);
+
+    expect(await readShopMemory(store, tiktok)).toBe(26n);
+    expect(await readShopMemory(store, shopee)).toBe(21n);
+    expect(store.values.get(`swx.shopMemory.tiktok.shop:${TIKTOK_ID}`)).toBe("26");
+    expect(store.values.get("swx.shopMemory.shop:900001")).toBe("21");
+
+    await writeShopMemory(store, tiktok, 0n);
+
+    expect(await readShopMemory(store, tiktok)).toBeUndefined();
+    expect(await readShopMemory(store, shopee)).toBe(21n);
   });
 });
 

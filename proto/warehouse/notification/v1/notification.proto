@@ -1,0 +1,306 @@
+syntax = "proto3";
+
+package warehouse.notification.v1;
+
+import "buf/validate/validate.proto";
+import "warehouse/common/v1/list.proto";
+import "warehouse/common/v1/page.proto";
+import "warehouse/role_base/v1/role.proto";
+
+option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/notification/v1;notificationv1";
+
+// NotificationService — THE TEAM'S NOTIFICATION FEED (the-bell-is-a-teams-notification-feed): another team's act that
+// concerns this team, written once per receiving team from the domain events, read by every member of that team with
+// their own read/unread.
+//
+// THE WRITE is not an RPC: notification_service's own push handlers (one per notifying topic) call the service's
+// in-process `Notify` — keyed on the event's id + the receiving team, so a redelivered event writes nothing — and hand
+// each written row to the push Sender AFTER the commit (the-notifications-are-pushed-through-fcm, *sending*). A browser
+// only reads its team's feed and marks it read.
+//
+// READ OR UNREAD is per PERSON, never per team — one member reading an item does not clear it for the others. An item is
+// read for a person when they marked it (NotificationMarkRead), when *Tandai semua dibaca* covered it
+// (NotificationMarkAllRead — every item the team had when it ran; one still being written stays unread), or when it
+// happened before they joined the team (*a new member*). A caller who is not a member of the team — Root acting inside
+// it, the admin team's monitor — reads every item as read and an unread count of 0.
+//
+// KEPT 3 MONTHS (notifications-and-device-tokens-are-cleaned-up-after-three-months): an item is deleted 3 months after it
+// happened, read or unread, by the server's daily sweep — it simply leaves the list.
+//
+// WHO — every member of the receiving team, any role (`request_policy` below); Root and the Administrator in any team;
+// the admin team's monitor reads (the two reads are NO_SIDE_EFFECTS) and is refused both marks.
+//
+// PUSH (the-notifications-are-pushed-through-fcm) — every written item is also pushed through FCM to each device of
+// every member of the receiving team who has push on, for every team they belong to (the push names the team). The
+// four PERSON RPCs below are the caller's own: their devices (NotificationDeviceRegister / NotificationDeviceUnregister)
+// and their push switch (NotificationPushSettingGet / NotificationPushSettingSet) — no team scope, any signed-in
+// person. What one push carries is NotificationPush.
+service NotificationService {
+  rpc NotificationList(NotificationListRequest) returns (NotificationListResponse) {
+    // A READ — no row, no event, no file (the-admin-team-monitors-read-only).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc NotificationUnreadCount(NotificationUnreadCountRequest) returns (NotificationUnreadCountResponse) {
+    // A READ — as NotificationList.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc NotificationMarkRead(NotificationMarkReadRequest) returns (NotificationMarkReadResponse);
+  rpc NotificationMarkAllRead(NotificationMarkAllReadRequest) returns (NotificationMarkAllReadResponse);
+
+  rpc NotificationDeviceRegister(NotificationDeviceRegisterRequest) returns (NotificationDeviceRegisterResponse);
+  rpc NotificationDeviceUnregister(NotificationDeviceUnregisterRequest) returns (NotificationDeviceUnregisterResponse);
+  rpc NotificationPushSettingGet(NotificationPushSettingGetRequest) returns (NotificationPushSettingGetResponse) {
+    // A READ — no row, no event, no file.
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc NotificationPushSettingSet(NotificationPushSettingSetRequest) returns (NotificationPushSettingSetResponse);
+}
+
+// NotificationKind is WHAT HAPPENED — one per notifying topic of the decision's ⚠ *topic → team table*, named for the
+// act. The sentence is built on screen from the kind and the names the item keeps, so it follows the person's language
+// and a later rename never rewrites the history.
+enum NotificationKind {
+  NOTIFICATION_KIND_UNSPECIFIED = 0;
+  // `restock-created` — a selling team sent a restock; the warehouse it goes to is told.
+  NOTIFICATION_KIND_RESTOCK_CREATED = 1;
+  // `restock-cancelled` — the selling team called a restock off; its warehouse is told.
+  NOTIFICATION_KIND_RESTOCK_CANCELLED = 2;
+  // `restock-accepted` — the warehouse counted a restock in; the selling team is told.
+  NOTIFICATION_KIND_RESTOCK_ACCEPTED = 3;
+  // `restock-received-count-corrected` — the warehouse corrected a restock's received count; the selling team is told.
+  NOTIFICATION_KIND_RESTOCK_RECEIVED_COUNT_CORRECTED = 4;
+  // `warehouse-transfer-created` — a selling team moved goods between two warehouses; each warehouse is told, the other
+  // one named.
+  NOTIFICATION_KIND_WAREHOUSE_TRANSFER_CREATED = 5;
+  // `warehouse-transfer-cancelled` — the move is off; both warehouses are told, the other one named.
+  NOTIFICATION_KIND_WAREHOUSE_TRANSFER_CANCELLED = 6;
+  // `warehouse-transfer-accepted` — the receiving warehouse accepted the move; the selling team is told.
+  NOTIFICATION_KIND_WAREHOUSE_TRANSFER_ACCEPTED = 7;
+  // `custom-shipment-created` — a selling team asked a warehouse to send a parcel; that warehouse is told.
+  NOTIFICATION_KIND_CUSTOM_SHIPMENT_CREATED = 8;
+  // `custom-shipment-cancelled` — the parcel is off; its warehouse is told.
+  NOTIFICATION_KIND_CUSTOM_SHIPMENT_CANCELLED = 9;
+  // `custom-shipment-handed-over` — the warehouse handed the parcel to the courier; the selling team is told.
+  NOTIFICATION_KIND_CUSTOM_SHIPMENT_HANDED_OVER = 10;
+  // `custom-shipment-received` — the warehouse counted an inbound parcel in; the selling team is told.
+  NOTIFICATION_KIND_CUSTOM_SHIPMENT_RECEIVED = 11;
+  // `order-return-accepted` — the warehouse accepted an order's returned parcel; the selling team is told.
+  NOTIFICATION_KIND_ORDER_RETURN_ACCEPTED = 12;
+  // `liability-payment-accepted` — the creditor confirmed a team payment; the payer team is told.
+  NOTIFICATION_KIND_LIABILITY_PAYMENT_ACCEPTED = 13;
+}
+
+// Notification is one item of a team's feed — what it keeps is frozen when it is written. NO MONEY: a warehouse sees no
+// seller money, and the sentence needs none.
+message Notification {
+  uint64 id = 1;
+  NotificationKind kind = 2;
+  // When the act HAPPENED — the domain event's time, not when the item was written.
+  int64 occurred_at_unix = 3;
+  // Whether the CALLER has read it — per person (see the service comment).
+  bool read = 4;
+  // The record the act was on — the restock, the transfer, the parcel, the order or the payment, by the kind. A tap opens
+  // its page; a record since deleted lands on that page's normal not-found.
+  uint64 record_id = 5;
+  // The team whose act it was, and its name as it was when the item was written.
+  uint64 actor_team_id = 6;
+  string actor_team_name = 7;
+  // A transfer's OTHER warehouse — for warehouse A the one receiving, for B the one sending — and its name then;
+  // 0 and "" for every other kind.
+  uint64 other_team_id = 8;
+  string other_team_name = 9;
+}
+
+// ---- reads: scoped; every member of the team, Root and the Administrator; the admin team's monitor ----
+
+// NotificationList pages the team's notifications, NEWEST FIRST — by when the act happened, then the newest written.
+message NotificationListRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  warehouse.common.v1.CommonPagination page = 2 [(buf.validate.field).required = true];
+}
+
+message NotificationListResponse {
+  repeated Notification items = 1;
+  warehouse.common.v1.PageInfo page_info = 2;
+}
+
+// NotificationUnreadCount is the bell's figure: how many of the team's items the CALLER has not read — exact, never
+// capped (the screen draws `9+`). 0 for a caller who is not a member of the team.
+message NotificationUnreadCountRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+}
+
+message NotificationUnreadCountResponse {
+  uint64 count = 1;
+}
+
+// ---- writes: the same people, never the admin team's monitor ----
+
+// NotificationMarkRead marks items read for the CALLER only — the tap on an item. Idempotent: an item already read stays
+// read. An id that is not one of THIS team's items (another team's, or one already swept) is skipped and never written —
+// the batch is never refused for it, as a batch of orders moves what it can (OrderStatusChange).
+message NotificationMarkReadRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  repeated uint64 notification_ids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 100
+    unique: true
+    items: {
+      uint64: {gt: 0}
+    }
+  }];
+}
+
+message NotificationMarkReadResponse {}
+
+// NotificationMarkAllRead is *Tandai semua dibaca*, for the CALLER only: every item the team has when it runs reads as
+// read; an item still being written at that instant stays unread — the mark never reaches an item that did not exist
+// yet. Idempotent.
+message NotificationMarkAllReadRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN,
+      ROLE_SELLING_CS,
+      ROLE_WAREHOUSE_OWNER,
+      ROLE_WAREHOUSE_ADMIN,
+      ROLE_WAREHOUSE_STAFF
+    ]
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+}
+
+message NotificationMarkAllReadResponse {}
+
+// ---- push: the caller's own devices and switch — any signed-in person, no team scope ----
+
+// NotificationDevicePlatform is the kind of device a token was registered from — recorded with the token
+// (notifications-and-device-tokens-are-cleaned-up-after-three-months: *the person, the token, the platform*). Today
+// every token comes from the web app through Firebase's web library: a desktop browser is WEB, the web app on a phone
+// (Chrome on Android, the home-screen app on an iPhone) is ANDROID / IOS. A push is sent the same way to all three.
+enum NotificationDevicePlatform {
+  NOTIFICATION_DEVICE_PLATFORM_UNSPECIFIED = 0;
+  NOTIFICATION_DEVICE_PLATFORM_WEB = 1;
+  NOTIFICATION_DEVICE_PLATFORM_ANDROID = 2;
+  NOTIFICATION_DEVICE_PLATFORM_IOS = 3;
+}
+
+// NotificationDeviceRegister records the caller's FCM token for this device — the app calls it every time it opens
+// with push allowed, which is what keeps the token's last-used time fresh (a token unused for 3 months is removed by
+// the daily sweep). A token belongs to ONE person: registering a token another person holds MOVES it to the caller
+// (signing in as someone else on that device). Idempotent: registering again only refreshes the last-used time and the
+// platform. A person keeps their 20 most recently used devices; a 21st removes the least recently used one.
+message NotificationDeviceRegisterRequest {
+  option (warehouse.role_base.v1.request_policy) = {allow_only_authenticated: true};
+
+  // The FCM registration token Firebase's web library gave this browser.
+  string token = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 4096
+  }];
+  NotificationDevicePlatform platform = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+message NotificationDeviceRegisterResponse {}
+
+// NotificationDeviceUnregister removes the caller's token — sign-out calls it, so a signed-out device gets no push.
+// Idempotent: a token the caller does not hold (never registered, already removed, or moved to another person) removes
+// nothing and is never refused — the answer says nothing about another person's devices.
+message NotificationDeviceUnregisterRequest {
+  option (warehouse.role_base.v1.request_policy) = {allow_only_authenticated: true};
+
+  string token = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 4096
+  }];
+}
+
+message NotificationDeviceUnregisterResponse {}
+
+// NotificationPushSettingGet is the caller's *Notifikasi push* switch on the profile page — ON until they turn it off.
+// The bell is unaffected by it.
+message NotificationPushSettingGetRequest {
+  option (warehouse.role_base.v1.request_policy) = {allow_only_authenticated: true};
+}
+
+message NotificationPushSettingGetResponse {
+  bool push_on = 1;
+}
+
+// NotificationPushSettingSet turns the caller's pushes on or off, on every device and for every team they belong to;
+// their devices stay registered, so turning it back on needs no new permission. Idempotent.
+message NotificationPushSettingSetRequest {
+  option (warehouse.role_base.v1.request_policy) = {allow_only_authenticated: true};
+
+  bool push_on = 1;
+}
+
+message NotificationPushSettingSetResponse {}
+
+// NotificationPush is what ONE push carries to one device (the-notifications-are-pushed-through-fcm) — never the reply of
+// an RPC. It rides FCM as a DATA message: its protojson under the data key `push`. The web app's service worker builds
+// the sentence from it in the person's language, exactly as the list does (`read` is false), names the team — a person
+// in several teams is told which one — and a tap opens the record in that team and marks it read.
+message NotificationPush {
+  // The team the item belongs to — the receiving team — and its name when the push was sent.
+  uint64 team_id = 1;
+  string team_name = 2;
+  Notification notification = 3;
+}

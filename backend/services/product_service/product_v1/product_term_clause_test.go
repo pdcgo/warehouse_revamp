@@ -76,7 +76,7 @@ func TestProductList_FindsAFormerCodeWhole(t *testing.T) {
 
 	rcArchive(t, db, bag)
 
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil, nil)
 
 	_, err := svc.RecomposeTeamCodes(context.Background(), db, melati, "FT1-ABC", "FT1-XYZ", rcActor)
 	if err != nil {
@@ -130,7 +130,7 @@ func TestSearchAmong_FindsAFormerCodeWhole(t *testing.T) {
 	other := insertProduct(t, db, melati, "FT2-ABC-SOCK-01", "Kaus Kaki")
 	outside := insertProduct(t, db, kenanga, "FT2-KNG-SHOE-42", "Sepatu Luar")
 
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil, nil)
 
 	_, err := svc.RecomposeTeamCodes(context.Background(), db, melati, "FT2-ABC", "FT2-XYZ", rcActor)
 	if err != nil {

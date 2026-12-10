@@ -211,7 +211,7 @@ func sorted(ids ...uint64) []uint64 {
 // reader is asked (a nil one is fine).
 func TestProductList_LockWaysReadTheTwoFields(t *testing.T) {
 	db := san_testdb.DB(t)
-	svc := product_v1.NewService(db, history, teamCodes, nil, nil)
+	svc := product_v1.NewService(db, history, teamCodes, nil, nil, nil)
 	f := seedLocks(t, db)
 
 	cases := []struct {
@@ -256,7 +256,7 @@ func TestProductList_LockedNowAsksForTheScopesMinimums(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedLocks(t, db)
 	stock := &fakeStock{closed: []uint64{f.minA, f.always, f.theirs}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	ids, total := listIDs(t, svc, &productv1.ProductListRequest{
 		Filter:           &productv1.ProductListFilter{Lock: productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_LOCKED_NOW},
@@ -299,7 +299,7 @@ func TestProductList_LockedNowWithNothingInForceIsEmpty(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedLocks(t, db)
 	stock := &fakeStock{}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	ids, total := listIDs(t, svc, &productv1.ProductListRequest{Filter: &productv1.ProductListFilter{
 		Lock: productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_LOCKED_NOW,
@@ -326,7 +326,7 @@ func TestProductList_StockAgeAsksInTheLens(t *testing.T) {
 	db := san_testdb.DB(t)
 	f := seedLocks(t, db)
 	stock := &fakeStock{aged: []uint64{f.open, f.minB, f.theirs}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	ids, total := listIDs(t, svc, &productv1.ProductListRequest{
 		Filter:           &productv1.ProductListFilter{StockAgeMinDays: 60},
@@ -365,7 +365,7 @@ func TestProductList_NarrowedListPagesAndSorts(t *testing.T) {
 	setProduct(t, db, extra, "reserved_stock", 2)
 
 	stock := &fakeStock{closed: []uint64{f.minA, f.minB, extra}}
-	svc := product_v1.NewService(db, history, teamCodes, stock, nil)
+	svc := product_v1.NewService(db, history, teamCodes, stock, nil, nil)
 
 	byName := &productv1.ProductListFilterSort{
 		SortType: commonv1.CommonSortType_COMMON_SORT_TYPE_ASC,
@@ -409,7 +409,7 @@ func TestProductList_NarrowedListPagesAndSorts(t *testing.T) {
 func TestProductList_StockFiltersNeedTheReader(t *testing.T) {
 	db := san_testdb.DB(t)
 	seedLocks(t, db)
-	svc := product_v1.NewService(db, history, teamCodes, nil, nil)
+	svc := product_v1.NewService(db, history, teamCodes, nil, nil, nil)
 
 	for _, filter := range []*productv1.ProductListFilter{
 		{Lock: productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_LOCKED_NOW},
@@ -423,7 +423,7 @@ func TestProductList_StockFiltersNeedTheReader(t *testing.T) {
 		}
 	}
 
-	failing := product_v1.NewService(db, history, teamCodes, &fakeStock{err: errors.New("down")}, nil)
+	failing := product_v1.NewService(db, history, teamCodes, &fakeStock{err: errors.New("down")}, nil, nil)
 
 	_, err := failing.ProductList(context.Background(), connect.NewRequest(&productv1.ProductListRequest{
 		TeamId: 2, Filter: &productv1.ProductListFilter{StockAgeMinDays: 30}, Page: &commonv1.CommonPagination{Page: 1, Limit: 10},
@@ -438,7 +438,7 @@ func TestProductList_StockFiltersNeedTheReader(t *testing.T) {
 func TestProductList_RefusesDiscoversLockValues(t *testing.T) {
 	db := san_testdb.DB(t)
 	seedLocks(t, db)
-	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil)
+	svc := product_v1.NewService(db, history, teamCodes, &fakeStock{}, nil, nil)
 
 	for _, lock := range []productv1.ProductLockFilter{
 		productv1.ProductLockFilter_PRODUCT_LOCK_FILTER_CLOSED,

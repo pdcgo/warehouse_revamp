@@ -34,7 +34,8 @@ import { pickTeam } from "../shared/pickers";
 // nothing (out of the old, into the new, on the edit day). A key whose figures net to nothing is no row at all, so a
 // "nothing" read waits for the headline to answer (it reads "—" until the answer is in) before it trusts an empty table.
 test.describe("selling:all wants to edit a restock", () => {
-  test.describe.configure({ timeout: 120_000 });
+  // 180 s, not 120: the finance metric read below may poll up to 65 s on a loaded run (see financeRestock).
+  test.describe.configure({ timeout: 180_000 });
 
   const PASSWORD = "e2e-acceptance-pass-1";
   const ROLES = [
@@ -276,12 +277,14 @@ test.describe("selling:all wants to edit a restock", () => {
   }
 
   // Analytic › Finance › Account changes, by account, filtered to the one account: its Restock figure this week. Re-read
-  // until the posting lands.
+  // until the posting lands — up to 60 s: the figure is folded from an EVENT, and in full run 20261209-171914 (6 workers
+  // on the e2e PC, w1 b5 2151 s against 1711 s alone) it had not landed after 35 s — nine reads, each page answered in
+  // ~1.5 s, no restock cell for the account — while the same test passed alone (runs/20261209-183751) in ~8 s.
   async function financeRestock(page: Page, accountId: string, expected: string | RegExp) {
     await expect(async () => {
       await page.goto(`/analytic?g=account&m=metrics/financial_accounts&r=7d&acc=${accountId}`);
       await expect(page.getByTestId(`analytic-cell-${accountId}-restock`)).toHaveText(expected, { timeout: 2_000 });
-    }).toPass({ timeout: 30_000 });
+    }).toPass({ timeout: 60_000 });
   }
 
   // The restock's Riwayat: its ONE edit row, and under it the change line `change` (`warehouse`, `note`, `line-<id>`, …)
@@ -431,7 +434,7 @@ test.describe("selling:all wants to edit a restock", () => {
             await expect.soft(async () => historySays(page, account, `Restock #${id} edited`)).toPass({ timeout: 35_000 });
           });
           await test.step("then: edit recorded in finance analytic metric", async () => {
-            await expect.soft(async () => financeRestock(page, account, out(total))).toPass({ timeout: 35_000 });
+            await expect.soft(async () => financeRestock(page, account, out(total))).toPass({ timeout: 65_000 });
           });
         };
 
@@ -534,8 +537,8 @@ test.describe("selling:all wants to edit a restock", () => {
             });
             // The old account's week nets back to nothing (paid, then given back); the new one carries the payment.
             await test.step("then: move recorded in finance analytic metric", async () => {
-              await expect.soft(async () => financeRestock(page, account, /^(Rp 0|—)$/)).toPass({ timeout: 35_000 });
-              await expect.soft(async () => financeRestock(page, newAccount, out(100_000))).toPass({ timeout: 35_000 });
+              await expect.soft(async () => financeRestock(page, account, /^(Rp 0|—)$/)).toPass({ timeout: 65_000 });
+              await expect.soft(async () => financeRestock(page, newAccount, out(100_000))).toPass({ timeout: 65_000 });
             });
             break;
 

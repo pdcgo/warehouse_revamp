@@ -15,6 +15,13 @@ const corsTestOrigin = "http://localhost:5174"
 func preCheck(t *testing.T, server *httptest.Server, path string) *http.Response {
 	t.Helper()
 
+	return preCheckFor(t, server, path, "authorization,connect-protocol-version,content-type")
+}
+
+// preCheckFor is preCheck for a request carrying the given headers (Access-Control-Request-Headers).
+func preCheckFor(t *testing.T, server *httptest.Server, path, headers string) *http.Response {
+	t.Helper()
+
 	req, err := http.NewRequest(http.MethodOptions, server.URL+path, nil)
 	if err != nil {
 		t.Fatalf("NewRequest: %v", err)
@@ -22,7 +29,7 @@ func preCheck(t *testing.T, server *httptest.Server, path string) *http.Response
 
 	req.Header.Set("Origin", corsTestOrigin)
 	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
-	req.Header.Set("Access-Control-Request-Headers", "authorization,connect-protocol-version,content-type")
+	req.Header.Set("Access-Control-Request-Headers", headers)
 
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -72,6 +79,27 @@ func TestAPreCheckIsKeptForTwoHours(t *testing.T) {
 	got = res.Header.Get("Access-Control-Allow-Headers")
 	if got != "authorization,connect-protocol-version,content-type" {
 		t.Errorf("Access-Control-Allow-Headers = %q, want the three asked for", got)
+	}
+}
+
+// The browser's trace rides on every call (a-trace-runs-from-the-click-to-the-listener): the web app and San Warehouse
+// Extension send a `traceparent` (frontend/src/api/trace.ts), and a server tracing it also reads `tracestate`. A
+// pre-check asking for either is answered with both, beside the token — refused, the browser would kill every call
+// before it left, Login included.
+func TestAPreCheckAllowsTheBrowsersTrace(t *testing.T) {
+	server := newCORSTestServer(t)
+
+	asked := "authorization,connect-protocol-version,content-type,traceparent,tracestate"
+	res := preCheckFor(t, server, "/warehouse.user.v1.AuthService/Login", asked)
+
+	got := res.Header.Get("Access-Control-Allow-Origin")
+	if got != corsTestOrigin {
+		t.Errorf("Access-Control-Allow-Origin = %q, want %q — the pre-check was refused", got, corsTestOrigin)
+	}
+
+	got = res.Header.Get("Access-Control-Allow-Headers")
+	if got != asked {
+		t.Errorf("Access-Control-Allow-Headers = %q, want %q", got, asked)
 	}
 }
 

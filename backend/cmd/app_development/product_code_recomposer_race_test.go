@@ -150,7 +150,7 @@ func newRaceCodeWorld(t *testing.T, stock product_v1.StockNarrower) raceCodeWorl
 	}
 
 	codes := &committedTeamCodes{db: h.DB()}
-	products := product_v1.NewService(h.DB(), neverUsed{}, codes, stock, everyCategoryLive{})
+	products := product_v1.NewService(h.DB(), neverUsed{}, codes, stock, everyCategoryLive{}, nil)
 
 	return raceCodeWorld{h: h, codes: codes, products: products, teams: team_v1.NewService(h.DB(), nil, NewProductCodeRecomposer(products))}
 }

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
-import { LIST_META, NEW_HERE, openMenuOf, PACKED_HERE, resiOf, rowOf } from "./kit";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import { LIST_META, NEW_HERE, PACKED_HERE, pickUntilShown, resiOf, rowOf } from "./kit";
 
 // THE WAREHOUSE'S ORDER LIST — Find This Parcel, a row's dialog for one parcel in a sack.
 // The list's stories are grouped by the part of the screen they are about
@@ -23,13 +23,9 @@ export const FindParcelSoundsAMatch: Story = {
 
     await userEvent.click(canvas.getByTestId("pick-tab-packed"));
     await rowOf(canvasElement, PACKED_HERE.id);
-    await openMenuOf(canvasElement, PACKED_HERE.id);
 
-    const item = await screen.findByTestId(`pick-queue-find-${PACKED_HERE.id}`);
-    await waitFor(() => expect(item).toBeVisible());
-    await userEvent.click(item);
-
-    const dialog = await screen.findByTestId("find-parcel-dialog", {}, { timeout: 5000 });
+    // Picked again when the pick comes to nothing under load (#348) — the menu item's click swallowed.
+    const dialog = await pickUntilShown(canvasElement, PACKED_HERE.id, `pick-queue-find-${PACKED_HERE.id}`, "find-parcel-dialog");
     const scan = within(dialog).getByTestId("find-parcel-scan");
 
     await userEvent.type(scan, "NOT-THIS-ONE{Enter}", { delay: 10 });

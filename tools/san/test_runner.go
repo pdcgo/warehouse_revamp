@@ -625,7 +625,22 @@ func runPlaywrightBatch(ctx context.Context, frontend string, b *BatchResult, gr
 		limit = b.Cap
 	}
 
+	// The batch's events backlog is dropped before Playwright starts and after it ends (backlog #338,
+	// pubsub_backlog.go): a fresh database never receives an older one's events, and nothing is left retrying. The
+	// after-drop runs even when the run itself failed or was interrupted — on a context the interrupt does not cancel
+	// (bounded by batchDropTimeout) — so a stopped run leaves nothing pushing either.
+	project := batchEventsProject(extraEnv)
+	before := dropBatchEvents(ctx, project, "before")
+
 	res, err := runCapped(ctx, frontend, playwrightArgv(frontend, args...), env, b.Log, limit, echo)
+
+	after := dropBatchEvents(context.WithoutCancel(ctx), project, "after")
+	appendBatchLog(b.Log, before, after)
+
+	if echo != nil && (strings.HasPrefix(before, "⚠") || strings.HasPrefix(after, "⚠")) {
+		fmt.Fprintf(echo, "%s\n%s\n", before, after)
+	}
+
 	if err != nil {
 		return err
 	}

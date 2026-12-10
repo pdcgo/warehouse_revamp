@@ -13,6 +13,5 @@ Every big feature with an acceptance, and its small features. The statuses are c
 | [supplier](supplier/context.md) | [manage](supplier/manage.md) |
 | [product](product/context.md) | [catalogue](product/catalogue.md) · [pricing](product/pricing.md) · [cross](product/cross.md) · [bundle](product/bundle.md) |
 | [teams](teams/context.md) | [team_code](teams/team_code.md) · [warehouse_hours](teams/warehouse_hours.md) |
-| [user](user/context.md) | [member](user/member.md) |
 
 A new big feature or small feature gets its row here in the same change that creates its file.

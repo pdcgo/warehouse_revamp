@@ -48,7 +48,6 @@ export function openHeadOfficeAccount() {
     name: "BCA Kantor Pusat",
     holderName: "PT Kantor Pusat",
     description: "",
-    operational: true,
     shopIds: [],
   });
 }

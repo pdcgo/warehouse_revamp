@@ -14,12 +14,23 @@ export type Marketplace = "shopee" | "tiktok";
 export const SHOPEE_SELLER_HOSTS: readonly string[] = ["seller.shopee.co.id"];
 
 /**
- * TikTok Shop Seller Center's hosts. ⚠ UNCONFIRMED — the owner has no TikTok Shop account yet, so no address of his
- * signed-in Seller Center has been seen (its 🔄 *The skeleton first — no TikTok account yet*). These are the hosts
- * TikTok Shop Indonesia's Seller Center is known by; the probe (step 0) confirms or replaces them, and #307 then gives
- * the manifest the confirmed ones. ONE list, so that change is one line.
+ * TikTok Shop Seller Center's CONFIRMED host — the one the probe of the owner's signed-in Seller Center saw (its 🔄
+ * *Step 0 — the probe*, 2026-12-10): TikTok Shop's Indonesian Seller Center after the Tokopedia merge. The manifest's
+ * host_permissions grant it (extension/public/manifest.json — buildManifest.test.ts holds them equal), so the panel
+ * sees a tab's address there and its readers run in it; the dev copy's page clients are on it too.
  */
-export const TIKTOK_SELLER_HOSTS: readonly string[] = ["seller-id.tiktok.com", "seller.tiktokshop.com", "seller-id.tokopedia.com"];
+export const TIKTOK_SELLER_HOST = "seller-id.tokopedia.com";
+
+/**
+ * TikTok Shop Seller Center's other known hosts. ⚠ UNCONFIRMED — never seen in the owner's Seller Center, so the
+ * manifest grants neither: the CS build never sees a tab's address on them. The dev copy (which sees every address)
+ * still takes them for TikTok's, and its readers read the confirmed host.
+ */
+export const TIKTOK_UNCONFIRMED_HOSTS: readonly string[] = ["seller-id.tiktok.com", "seller.tiktokshop.com"];
+
+/** Every host the panel takes for TikTok Shop's Seller Center — the confirmed one first. ONE list, so a host the
+ *  owner's Seller Center moves to is one line. */
+export const TIKTOK_SELLER_HOSTS: readonly string[] = [TIKTOK_SELLER_HOST, ...TIKTOK_UNCONFIRMED_HOSTS];
 
 /**
  * The marketplace whose Seller Centre `url` is on — `undefined` for any other page (another site, a malformed or

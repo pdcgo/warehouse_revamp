@@ -119,6 +119,7 @@ Each safe claim was run ×5, against a private database.
 | …because a fold in the re-fold's gap **waits** for its replace | `TestInterleave_DayRefold_AFoldInTheGapWaitsForTheReplace` (restock, sale): the re-fold parked after counting the claims, before reading the stored rows; an in-flight fold runs | the fold blocks on the table lock and adds its unit after the replace (2 of 2). With the `LOCK TABLE` line removed it commits inside the gap — the test fails |
 | A restock re-fold TEST's transaction beside another package's test folding a live accept **never deadlocks** (backlog #237) | `TestInterleave_DayRefold_ATestsTransactionBesideAnotherPackagesFoldNeverDeadlocks` (`day_refold_deadlock_race_test.go`, raceaudit): A = the test's one `san_testdb.DB` transaction (its fold, then its re-fold), B = a second transaction folding an accept of another supplier, day and product, parked before its `figures_live_since` upsert — both arrival orders | A waits on B's table lock or B waits on A's, never both; A's re-fold counts 2, claims 1. 5 × 2 orders green. BEFORE `restockRefoldDB` (and its mutation, the first `LOCK TABLE` removed): **every** run 40P01 on A's `LOCK TABLE` — the full run's error line |
 | A REPLAY test's transaction beside another package's test folding a live accept **never deadlocks** (backlog #293) | `TestInterleave_ReplayCompute_ATestsTransactionBesideAnotherPackagesFoldNeverDeadlocks` (`analytic_replay_compute_deadlock_race_test.go`, raceaudit): A = the test's one `san_testdb.DB` transaction opened as `replayDB` opens it (two folds, then `AnalyticReplayCompute`), B = a second transaction folding an accept of another team, supplier and product — B already parked before its `figures_live_since` upsert when A opens, or B coming once A has folded | B waits at its lock check on A's lock row, or A waits on B's `FOR SHARE` holding nothing; A's replay deletes its day, B's fold ACKs. 20 × 2 orders green (also 5 × 2 under `-race`). Mutation, `lockReplayRow` a no-op (the old order): **6 / 6** runs 40P01 — B's fold losing when it came second (the gate's push 500), A's replay when B went first |
+| The warehouse backfill TEST's transaction beside another package's test folding a live accept **never deadlocks** (backlog #354) | `TestInterleave_WarehouseBackfill_ATestsTransactionBesideAnotherPackagesFoldNeverDeadlocks` (`analytic_warehouse_deadlock_race_test.go`, raceaudit): A = `TestWarehouseBackfill_RefilesEveryFigureAndKeepsEveryTotal`'s one transaction opened as `warehouseBackfillDB` opens it (a live accept at a warehouse, then the backfill's re-fold of its day), B = a second transaction folding an accept of another team, supplier, product and day, parked before its `figures_live_since` upsert — both arrival orders | B waits on A's table lock, or A waits on B's report holding nothing; A's re-fold counts the folded accept. 5 × 2 orders green, 10 × 2 under `-race` (beside #237's and #293's interleaves, 10 × 2 each). Mutation, `lockWarehouseBackfill` a no-op (the old order): **6 / 6** runs 40P01 on A's `LOCK TABLE` |
 | Accepts at **two warehouses** on one supplier day never deadlock and file each under its own | `TestRace_Warehouse_AcceptsAtTwoWarehousesOneDayNeverDeadlock`: 4-way × 20 — two accepts per warehouse, the same 4 products in opposite line orders (00006) | 0 deadlocks; one row per product per warehouse, each exact, every round |
 | A replay **waits** for a SALES fold in flight, and its delete then sees it | `TestInterleave_ReplaySales_WaitsForASaleFoldInFlight` (2026-11-21) | the replay's `UPDATE … process_event_lock` blocked ≈ 420 ms on the sales fold's `FOR SHARE`; it deleted the fold's day row AND its claim; the redelivery folds it once. Mutation: the fold's lock read dropped → the replay does not wait — red |
 | A sales fold arriving while the lock is held is **refused**, writes nothing, waits on nothing | `TestInterleave_ReplaySales_ASaleFoldWhileTheLockIsHeldIsRefused`, parked before the sale rows' delete, before the claims' delete, before a cancel is forgotten, and inside the seek | `errFoldLocked` in ≈ 1 ms at all 4 points — a placement in the range, one before it, a cancel; no claim. After the retries and the seek every day exact. Mutation (lock read dropped): red at all 4 |
@@ -233,6 +234,52 @@ and 9 of 2 400 replay tests 40P01 (`set lock`, `replay … cannot read process_e
 runs: the first, with only `replayDB` in, red on `TestRestockAcceptance_46`'s push (A′, found then); the second, with
 both, 53 packages ok.
 
+## The warehouse backfill test, and the tests' made-up event ids: the full run's deadlock (backlog #354, 2026-12-10)
+
+The gate's go step went red again on `backend/cmd/app_development` `TestWarehouseTransferAcceptance_4` (the full run
+2026-12-10 16:36, `ROLE_SELLING_CS`: `push restock-accepted:759 to supplier-fold = 500 … deadlock detected (SQLSTATE
+40P01)`) — #293's error line, after #293's fix. Two more partners, both in supplier_v1's tests:
+
+| | holds | then waits on |
+| --- | --- | --- |
+| A — `TestWarehouseBackfill_RefilesEveryFigureAndKeepsEveryTotal` (`analytic_warehouse_test.go`: its live folds, then `warehouseBackfill` → `DayRefold`) — #237's shape in the one re-fold test neither #237 nor #293 opened lock-first; A′ above is its `tools/san` twin | its folds' report upserts (`analytic_fold.go:376`, ROW EXCLUSIVE) and `figures_live_since` (`analytic_fold.go:314`), to the test's end | `LOCK TABLE supplier_product_daily_reports IN SHARE ROW EXCLUSIVE MODE` (`day_refold.go:279`) — conflicts with B's ROW EXCLUSIVE |
+| A″ — any supplier_v1 test folding a second accept whose MADE-UP event id equals B's real one (the export test's 210 accepts `restock-accepted:101`…`310`, and single ids 1–10, 701–801, 9001…) | an earlier fold's `figures_live_since` (`analytic_fold.go:314`), to the test's end | its claim `INSERT … supplier_event_logs` (`analytic_fold.go:282`) — B's uncommitted claim of the same id |
+| B — another package's test, a live accept's fold (the warehouse-transfer and restock acceptance's push; `tools/san`'s re-fold tests claim the same way) | its claim of `restock-accepted:<the restock's sequence id>` and its report upsert, to its test's end | `figures_live_since` (`analytic_fold.go:314`) — A's or A″'s row |
+
+A″ needs a FRESH database, and the full run's go step always has one (`tools/san/test_full.go` drops
+`warehouse_test_go` first): every sequence counts up from 1 while the packages run, through the ids supplier_v1's
+tests invent. Both seen, not inferred: a lock watcher (`pg_stat_activity` with `pg_blocking_pids`, every 0.25 s) beside
+the loops below caught A (B waiting on `INSERT INTO supplier_service_metadata … LEAST(…)` blocked by A, A waiting on
+`LOCK TABLE supplier_product_daily_reports` blocked by B) and, on a fresh database, A″ (B waiting on the same
+`figures_live_since` upsert, A″ waiting on `INSERT INTO supplier_event_logs` blocked by B). The gate's own red was A:
+its claim `restock-accepted:759` matches no id supplier_v1 invents.
+**Production cannot reach either** (as #237): each fold commits on its own before any re-fold starts, a re-fold never
+writes `figures_live_since`, and a claim id is the event's own. An app lock-order bug it is not — no production code
+changed.
+**The fixes are in the tests:** A opens through supplier_v1's `warehouseBackfillDB` (`analytic_warehouse_test.go`) —
+`process_event_lock` FOR SHARE, then the report's table lock, before anything, the statements `tools/san`'s opener
+takes. A″: the helpers that invent events (`accept`, `lineAccept`, `corrected`) lift the event id — the claim's key —
+by `testEventIDBase` (9 354 000 000 000, `analytic_helpers_test.go`), out of any sequence's reach in a run; the restock
+id itself (the link's last restock, the aggregate) stays as each test names it.
+Measured — compiled test binaries on databases of the card's own, three loops at once:
+`TestWarehouseTransferAcceptance_(4|8)_` `-count=5` per run, supplier_v1's whole package, `tools/san`'s
+`Supplier|ReportRefold` tests:
+
+| database, code | transfer subtests 40P01 | supplier_v1 runs red | `tools/san` runs red |
+| --- | --- | --- | --- |
+| nearly fresh, before both | 26 of 1 110 (24 of 37 runs) | 1 of 29 | 1 of 126 |
+| warm, supplier_v1 alone beside, before | 9 of 420 | 0 of 11 | — |
+| the transfer tests alone | 0 of 390 | — | — |
+| warm, A fixed | 0 of 1 620 | 0 of 43 | 0 of 188 |
+| fresh, A fixed only | 3 of 1 200 (claims 160, 162, 169), all in the first 30 s | 1 of 31 (the export test, claim 248) | 2 of 141 (`lock the report`) |
+| fresh, both fixed | 0 of 2 040 | 0 of 53 | 0 of 239 |
+
+And wider, on a fresh database with both fixes: every restock, warehouse-transfer and inventory-order acceptance test of app_development (55 tests, the order ones pushing Penjualan's sales fold) `-count=1` per run, 23 runs, beside supplier_v1 (65 runs) and `tools/san` (264 runs): 0 red, no 40P01 — the sales fold's hand-written order ids in supplier_v1 (11, 12, …) met no cycle there.
+**Every re-fold or replay TEST opens through its opener** — `restockRefoldDB`, `replayDB`, `warehouseBackfillDB`
+(supplier_v1 and `tools/san`) — and **an event a supplier_v1 test invents takes its id from `eventRef`**: a new test
+that folds live and then re-folds, replays or sets the lock in one `san_testdb.DB` transaction, or folds an event under
+a small hand-written id, re-opens these cycles with every other package's live fold.
+
 ## Observed, not a finding
 
 - **A store's `created_at` can be later than its supplier's `deleted_at`, even though the store committed first.**
@@ -279,3 +326,4 @@ both, 53 packages ok.
 | 2026-11-21 | Penjualan replayed (backlog #113): the replay's delete transaction clears the sales tables, the broker seeks the order placed / cancelled subscriptions, the sales fold and the Penjualan re-fold read `process_event_lock` FOR SHARE. SAFE — 3 new race/interleave tests (`analytic_replay_compute_sales_race_test.go`), mutation-checked (the lock read dropped → all red) |
 | 2026-12-02 | backlog #237 — the full run's 40P01 in `TestDayRefold_Restock_ALostCorrectionIsRebuiltAndClaimed`: a TEST-only cycle (the test's one transaction holds a fold's rows before the re-fold's table lock) with another package's live fold on `figures_live_since`. Production order unchanged; the restock re-fold tests take the table lock first (`restockRefoldDB`). Proved by `TestInterleave_DayRefold_ATestsTransactionBesideAnotherPackagesFoldNeverDeadlocks`, mutation-checked |
 | 2026-12-07 | backlog #293 — the full run's 40P01 on app_development's supplier-fold push (`TestWarehouseTransferAcceptance_4` / `_8`): a TEST-only cycle — the replay tests' one transaction holds a fold's `figures_live_since` before the replay's `process_event_lock` FOR UPDATE / UPDATE — with another package's live fold holding `process_event_lock` FOR SHARE while it waits on `figures_live_since`. Production order unchanged; the replay tests take the lock row first (`replayDB`). Proved by `TestInterleave_ReplayCompute_ATestsTransactionBesideAnotherPackagesFoldNeverDeadlocks`, mutation-checked (6 / 6 red); side by side 28 / 54 pushes 40P01 before, 0 / 54 after. The same push's second partner, #237's shape in `tools/san` (`TestBackfillSupplierWarehouses_RefilesAndKeepsEveryTotal`), opens through `warehouseBackfillDB` (the lock row FOR SHARE, then the report's table lock): 58 / 164 pushes 40P01 before, 0 / 164 after |
+| 2026-12-10 | backlog #354 — the gate's 40P01 on app_development's supplier-fold push again (`TestWarehouseTransferAcceptance_4`): two more TEST-only partners in supplier_v1 — `TestWarehouseBackfill_RefilesEveryFigureAndKeepsEveryTotal` (#237's shape, missed by #237 and #293; opens through `warehouseBackfillDB` now) and, on the full run's fresh database, the tests' made-up event ids equal to other packages' sequence-built claims (lifted by `testEventIDBase`). Production order unchanged. Proved by `TestInterleave_WarehouseBackfill_ATestsTransactionBesideAnotherPackagesFoldNeverDeadlocks`, mutation-checked (6 / 6 red); side by side on a fresh database 3 / 1 200 transfer subtests 40P01 with the opener alone, 0 / 2 040 with both |

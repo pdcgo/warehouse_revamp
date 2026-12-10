@@ -2,18 +2,18 @@
 
 Written by `go run ./tools/san audit frontend --baseline` ([frontend-speed-is-measured-by-a-dev-tool](../../docs/development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)). Rows: #126. Page `frontend/src/pages/financial-accounts`, route `/financial-accounts`, opened as **seller**.
 
-**Verdict:** 6 screen requests on a warm load (+3 shell); 2-deep waiting chains (FinancialAccountList → FinancialAccountOverview · ShopList → ShopList); no duplicate; usable in 671 ms.
+**Verdict:** 7 screen requests on a warm load (+3 shell); 2-deep waiting chains (FinancialAccountList → FinancialAccountOverview · ShopList → ShopList); no duplicate; usable in 1107 ms.
 
-**Measured:** 2026-11-21 · `frontend/src` tree `3dee851ef19c` + 214 uncommitted file(s) · production build `4dbf4bc09b6aaf23` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 1 warm load(s) · NOISY — counts only, a full e2e run was live beside it; times recorded, not judged.
+**Measured:** 2026-12-10 · `frontend/src` tree `831c0eccde42` · production build `eae33b0a41107a87` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 5 warm load(s) · quiet machine.
 
 | measure | value |
 | --- | --- |
-| requests per load (warm) | 9 — shell 3 · screen 6 |
-| requests, cold load | 9 |
+| requests per load (warm) | 10 — shell 3 · screen 7 |
+| requests, cold load | 10 |
 | same RPC asked twice | 0 |
-| CORS pre-checks (OPTIONS) | 0 warm · 6 cold |
+| CORS pre-checks (OPTIONS) | 0 warm · 7 cold |
 | waiting chain (measured) | depth 2 (2 over 2 dependency passes) — FinancialAccountList → FinancialAccountOverview · ShopList → ShopList |
-| time until usable | 671 ms median (671–671, 1 warm) — noisy · cold 1068 ms |
+| time until usable | 1107 ms median (982–1490, 5 warm) · cold 1942 ms |
 | counts agree across warm loads | yes |
 | requests after one save | — no save measured |
 
@@ -28,6 +28,7 @@ The reference warm load, every Connect call: how many times, its wave in the wai
 | `UserService/TeamAccessList` | 1 | shell |  |
 | `FinancialAccountService/FinancialAccountList` | 1 | 1 |  |
 | `FinancialAccountService/FinancialAccountOverview` | 2 | 1 · 2 |  |
+| `NotificationService/NotificationUnreadCount` | 1 | 1 |  |
 | `ShopService/ShopList` | 3 | 1 · 2 |  |
 
 ## Findings
@@ -40,3 +41,4 @@ A discussion document (audits/README.md): acting on one is a separate, explicitl
 | Date | requests | dup | chain | usable ms | after save | commits/key | change |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-21 | 6 | 0 | 2 | 671 (noisy) | — | — | first baseline (P4) |
+| 2026-12-10 | 7 | 0 | 2 | 1107 | — | — | requests 6→7; usable (noisy) 671 ms→1107 ms |

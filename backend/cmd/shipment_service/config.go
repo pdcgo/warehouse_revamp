@@ -7,6 +7,7 @@ import (
 
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_biteship"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_config"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 )
 
 // The dev defaults. Each is fine on a laptop and wrong on Cloud Run, so checkDeployed refuses them there.
@@ -55,6 +56,14 @@ type Config struct {
 	// BITESHIP_BASE_URL, default https://api.biteship.com). An empty key = no tracking: the read answers NOT_CONFIGURED
 	// and looks nothing up — a deploy without one still starts. ⚠ Never commit a key — the repo is public.
 	Biteship san_biteship.Configuration `yaml:"biteship"`
+
+	// Tracing is where this service's spans go (a-trace-runs-from-the-click-to-the-listener) — the dev server's
+	// `tracing` block: `otlp_endpoint` (env OTLP_ENDPOINT), `sample_ratio`, `service_name` (shipment_service),
+	// `credentials` (env OTLP_CREDENTIALS), `project_id` (env TRACE_PROJECT_ID). No endpoint (the default) = nothing is
+	// recorded and nothing fails. Deployed, `san deploy` sets Google Cloud Trace: OTLP_ENDPOINT
+	// https://telemetry.googleapis.com, OTLP_CREDENTIALS google (the revision's own service account — no key file) and
+	// TRACE_PROJECT_ID, the deploy's project.
+	Tracing san_tracing.Configuration `yaml:"tracing"`
 }
 
 func NewConfig() (*Config, error) {
@@ -65,6 +74,10 @@ func NewConfig() (*Config, error) {
 		RedisAddr:      "",
 		JWTSecret:      devJWTSecret,
 		TokenTTL:       24 * time.Hour,
+		Tracing: san_tracing.Configuration{
+			SampleRatio: san_tracing.DefaultSampleRatio,
+			ServiceName: "shipment_service",
+		},
 	}
 
 	err := san_config.NewConfiguration(&cfg,

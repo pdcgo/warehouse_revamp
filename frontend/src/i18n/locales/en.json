@@ -442,19 +442,10 @@
     },
     "division": {
       "label": "Product division",
+      "all": "All",
       "priority": "Priority",
       "research": "Research",
       "general": "General"
-    },
-    "pending": {
-      "division": {
-        "label": "Product division",
-        "reason": "Priority, Research and General are set per product, but the rule is not in the business context yet and nothing stores it. The pick is kept, but narrows nothing yet."
-      },
-      "divisionBadge": {
-        "label": "Product division badge",
-        "reason": "The Priority, Research and General division is stored nowhere yet. The badge on a card is a sample."
-      }
     },
     "stock": {
       "ready": "Ready",
@@ -499,13 +490,7 @@
     "stockHelp": "An order ships from one warehouse — this is where it is ready, and what it costs there.",
     "warehouse": "Warehouse",
     "ready": "Ready",
-    "noWarehouses": "No warehouses yet.",
-    "pending": {
-      "division": {
-        "label": "Priority / Research",
-        "reason": "sample — a product's division is set per product but stored nowhere yet, so it is the same invented one the Discover card shows"
-      }
-    }
+    "noWarehouses": "No warehouses yet."
   },
   "products": {
     "toast": {
@@ -569,6 +554,13 @@
       "lockedNow": "Locked",
       "lockedNowHint": "Total stock {{total}} is below the minimum {{min}} — other teams cannot order it now",
       "saved": "Lock saved"
+    },
+    "research": {
+      "label": "Research product",
+      "hint": "Shown under Research on Discover",
+      "savedOn": "Marked as a research product",
+      "savedOff": "No longer a research product",
+      "failed": "Could not change the research mark"
     },
     "lead": "This team's catalogue — what it sells, what is on a shelf, and what is on its way.",
     "none": "No products yet.",
@@ -1568,12 +1560,6 @@
         "noAccount": "No paying account",
         "accountRef": "Account #{{id}}"
       },
-      "pending": {
-        "cancelReview": {
-          "label": "Checking a cancellation",
-          "reason": "The cancel dialog says a cancellation will be checked; nothing checks it yet."
-        }
-      },
       "export": "Export",
       "courierAll": "All couriers"
     },
@@ -1667,12 +1653,6 @@
       "goodOfOrdered": "Safe stock taken in by the warehouse",
       "missingBadge_one": "{{count}} missing",
       "missingBadge_other": "{{count}} missing",
-      "pending": {
-        "cancelReview": {
-          "label": "Checking a cancellation",
-          "reason": "The cancel dialog says a cancellation will be checked; nothing checks it yet."
-        }
-      },
       "navLabel": "Restock sections",
       "receiptPhotoLabel": "Label photo",
       "section": {
@@ -1887,12 +1867,7 @@
       "invoiceRefTaken": "This Order ID is already on restock #{{id}}",
       "receiptTaken": "This tracking number is already on restock #{{id}}",
       "refCheckFailed": "Could not check whether another restock has it.",
-      "pending": {
-        "receiptCheck": {
-          "label": "Tracking number check",
-          "reason": "Checked on this screen and refused by the server, over this team's restocks only — a tracking number on another team's restock is not caught, and whether it should be is not decided."
-        }
-      },
+      "receiptHeldByOtherTeam": "This resi is already used by another team",
       "rootTeam": {
         "teamLabel": "Selling team",
         "pickPlaceholder": "Pick a selling team",
@@ -1902,7 +1877,6 @@
     "cancel": {
       "title": "Cancel Restock #{{id}}",
       "message": "It is still on its way. Once cancelled it cannot be reopened.",
-      "review": "Cancelling a restock will be checked.",
       "confirm": "Cancel Restock",
       "keep": "Keep Restock",
       "moneyQuestion": "Did the money come back?",
@@ -2947,6 +2921,17 @@
     "codeEdit": {
       "help": "The team's products take the new code; the warehouses holding their stock reprint the labels.",
       "typeFixed": "The type is fixed after creation."
+    },
+    "marks": {
+      "makePriority": "Make Priority",
+      "removePriority": "Remove Priority",
+      "makeResearch": "Make Research Team",
+      "removeResearch": "Remove Research Team",
+      "priorityOn": "{{name}} is now a priority team",
+      "priorityOff": "{{name}} is no longer a priority team",
+      "researchOn": "{{name}} is now a research team",
+      "researchOff": "{{name}} is no longer a research team",
+      "failed": "Could not change the team's mark"
     }
   },
   "users": {
@@ -6185,7 +6170,8 @@
     "dataLoss": "Something went wrong on the server. Try again.",
     "permissionDenied": "You are not allowed to do this.",
     "unauthenticated": "Your sign-in has ended. Sign in again.",
-    "refused": "The server refused this request."
+    "refused": "The server refused this request.",
+    "traceCode": "Code: {{code}}"
   },
   "override": {
     "byRootTeam": "by Root team",
@@ -7124,6 +7110,62 @@
       "andMore": "and {{count}} more",
       "confirm": "Delete App",
       "deleted": "{{name}} deleted"
+    }
+  },
+  "notification": {
+    "title": "Notifications",
+    "unreadCount": "{{count}} unread",
+    "markAllRead": "Mark All as Read",
+    "emptyTitle": "No notifications yet",
+    "emptyHint": "When another team does something that concerns this team, it shows here.",
+    "unread": "Unread",
+    "moreUnread": "{{more}} · unread notifications",
+    "loadFailed": "Could not load the notifications",
+    "markFailed": "Could not mark the notifications as read",
+    "kind": {
+      "restockSent": "sent a restock",
+      "restockCancelled": "cancelled a restock",
+      "restockReceived": "received your restock",
+      "restockCountCorrected": "corrected your restock's received count",
+      "transferSent": "sent a stock transfer",
+      "transferCancelled": "cancelled a stock transfer",
+      "transferReceived": "received your stock transfer",
+      "packageSent": "sent a package",
+      "packageCancelled": "cancelled a package",
+      "packageHandedOver": "handed your package to the courier",
+      "packageReceived": "received your inbound package",
+      "returnAccepted": "accepted your order's return",
+      "paymentConfirmed": "confirmed your payment",
+      "other": "did something that concerns this team"
+    },
+    "record": {
+      "restock": "Restock #{{ref}}",
+      "transfer": "Transfer #{{ref}}",
+      "transferWith": "Transfer #{{ref}} · with {{other}}",
+      "transferFrom": "Transfer #{{ref}} · from {{other}}",
+      "package": "Package #{{ref}}",
+      "order": "Order #{{ref}}",
+      "liability": "Liability · {{ref}}",
+      "other": "#{{ref}}"
+    },
+    "push": {
+      "askTitle": "Turn on notifications",
+      "askHint": "Hear about it on this device, even while the app is closed.",
+      "askButton": "Turn On",
+      "blockedTitle": "Notifications are blocked in this browser",
+      "blockedHint": "Click the lock beside the address → Notifications → Allow.",
+      "homeScreenTitle": "Turn on notifications",
+      "homeScreenHint": "On an iPhone: Share → Add to Home Screen, then open the app from there.",
+      "unsupported": "This browser cannot receive push notifications.",
+      "allowed": "This browser receives push notifications.",
+      "sectionTitle": "Notifications",
+      "switchLabel": "Push notifications",
+      "switchHint": "Your teams' notifications reach your devices while the app is closed. The bell keeps every one either way.",
+      "switchAsks": "Turning it on asks this browser for permission.",
+      "generic": "New notification",
+      "askFailed": "Notifications could not be turned on",
+      "switchFailed": "The push setting could not be saved",
+      "opening": "Opening the notification…"
     }
   }
 }

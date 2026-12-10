@@ -45,6 +45,14 @@ export function usePushOrderDraft() {
 /** The prefix of every marks read — what a push invalidates. */
 export const SYSTEM_MARKS_KEY = ["swx", "systemMarks"] as const;
 
+/** Reads every mark again — after the order card's Edit Resi saved (the-panel-uploads-the-label-file: "the marks re-read
+ *  after"), as a push and Sinkronkan status do. */
+export function useRereadMarks(): () => void {
+  const queryClient = useQueryClient();
+
+  return () => void queryClient.invalidateQueries({ queryKey: SYSTEM_MARKS_KEY });
+}
+
 /**
  * SINKRONKAN STATUS FROM THE PANEL (the-panel-sets-dikirim-when-shopee-has-shipped, its 🔄 *One Sinkronkan status for
  * Dikirim AND Selesai*) — the web app's own move, `OrderService.OrderStatusChange`, for the orders the panel offers it

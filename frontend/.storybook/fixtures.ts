@@ -25,23 +25,44 @@ import { addDays, jakartaToday } from "../src/lib/jakartaDay";
 //
 // ⚠ APPEND, never reorder: several stories index this positionally (`teams[1]!.teamCode`), so a new
 // team at the front would silently re-point every one of them at a different row.
-export const teams = [
-  { id: 11n, type: TeamType.WAREHOUSE, name: "Gudang Pusat", teamCode: "WH-01", description: "", deleted: false, imageUrl: "", priorityProduct: false },
-  { id: 12n, type: TeamType.SELLING, name: "Toko Melati", teamCode: "SL-01", description: "", deleted: false, imageUrl: "", priorityProduct: false },
+//
+// `research` is OPTIONAL on the row type: a story that pushes a team of its own (an admin team, a long-named one) leaves
+// it out, and an absent mark is no mark — the stub reads it as false (teamMarkStub.ts).
+export interface FixtureTeam {
+  id: bigint;
+  type: TeamType;
+  name: string;
+  teamCode: string;
+  description: string;
+  deleted: boolean;
+  imageUrl: string;
+  priorityProduct: boolean;
+  research?: boolean;
+}
+
+export const teams: FixtureTeam[] = [
+  { id: 11n, type: TeamType.WAREHOUSE, name: "Gudang Pusat", teamCode: "WH-01", description: "", deleted: false, imageUrl: "", priorityProduct: false, research: false },
+  { id: 12n, type: TeamType.SELLING, name: "Toko Melati", teamCode: "SL-01", description: "", deleted: false, imageUrl: "", priorityProduct: false, research: false },
   // THE PRIORITY TEAM. Root has granted team 13 the priority-product feature, so its WHOLE catalogue
   // is priority — which is what makes the picker's three tabs a real partition in a story rather than
   // two populated tabs and an empty one.
-  { id: 13n, type: TeamType.SELLING, name: "Toko Kenanga", teamCode: "SL-02", description: "", deleted: false, imageUrl: "", priorityProduct: true },
+  //
+  // AND A RESEARCH TEAM (a-research-team-marks-its-research-products) — both marks at once, so the Teams page and
+  // Discover show a team carrying the two badges. Prioritas stays on this team alone: the picker's partition above
+  // reads it, and a second priority team would move rows between its tabs.
+  { id: 13n, type: TeamType.SELLING, name: "Toko Kenanga", teamCode: "SL-02", description: "", deleted: false, imageUrl: "", priorityProduct: true, research: true },
   // A SECOND warehouse, and it earns its place: the order list is read from both ends, so telling
   // "the orders this team placed" apart from "the orders shipping from this building" needs an order
   // whose two sides point at different buildings. With one warehouse in the fixtures, every order
   // shipped from it and the two readings were indistinguishable.
-  { id: 14n, type: TeamType.WAREHOUSE, name: "Gudang Cabang", teamCode: "WH-02", description: "", deleted: false, imageUrl: "", priorityProduct: false },
+  { id: 14n, type: TeamType.WAREHOUSE, name: "Gudang Cabang", teamCode: "WH-02", description: "", deleted: false, imageUrl: "", priorityProduct: false, research: false },
   // THE BIG CATALOGUE'S OWNER — an ORDINARY selling team, deliberately, so its 44 products land on the
   // picker's "Other Product" tab rather than on My or Priority. Other is the tab carrying the most
   // chrome above the rows (tabs + team filter + search + notices + the tick count), so it is the worst
   // case for the dialog's overflow — which is the case worth being able to look at. See `anggrek` below.
-  { id: 15n, type: TeamType.SELLING, name: "Toko Anggrek", teamCode: "SL-03", description: "", deleted: false, imageUrl: "", priorityProduct: false },
+  // A RESEARCH TEAM and nothing else (a-research-team-marks-its-research-products): Riset without Prioritas — Toko Melati
+  // (12) is the selling team with neither mark.
+  { id: 15n, type: TeamType.SELLING, name: "Toko Anggrek", teamCode: "SL-03", description: "", deleted: false, imageUrl: "", priorityProduct: false, research: true },
 ];
 
 // ── Shops ───────────────────────────────────────────────────────────────────────────────────────
@@ -155,7 +176,26 @@ const ANGGREK_NAMES = [
   "Santan Kelapa Instan 200ml",
 ];
 
-const anggrek = ANGGREK_NAMES.flatMap((name, i) =>
+// A product row as the fixtures hold it — `research` OPTIONAL (a-research-team-marks-its-research-products): a story or a
+// stub that pushes a product of its own (productStub's archived rows, a created one) leaves it out, and an absent mark is
+// no mark — the stub answers it false, as the server's default.
+export interface FixtureProduct {
+  id: bigint;
+  teamId: bigint;
+  productCode: string;
+  name: string;
+  description: string;
+  categoryId: bigint;
+  defaultImageUrl: string;
+  defaultImageThumbnailUrl: string;
+  archived: boolean;
+  crossMarkupBps: number;
+  crossLocked: boolean;
+  reservedStock: number;
+  research?: boolean;
+}
+
+const anggrek: FixtureProduct[] = ANGGREK_NAMES.flatMap((name, i) =>
   // Two pack sizes per name — the way a real catalogue grows, and it keeps 22 readable names from
   // having to become 44 invented ones.
   (["Satuan", "Karton"] as const).map((pack, j) => ({
@@ -180,6 +220,12 @@ anggrek[4]!.name =
   "Paket Sembako Lengkap Isi 12 Item — Beras, Minyak, Gula, Tepung, Kecap, Sarden, Kopi dan Teh";
 anggrek[9]!.name = "Lada Bubuk";
 
+// RISET (a-research-team-marks-its-research-products) — Toko Anggrek (15) is a research team, so two of its products on
+// Discover's first page are marked Riset (701, 702) and the rest are not; 700, the product the screens open, stays
+// unmarked, so its page's *Produk riset* switch starts off.
+anggrek[1]!.research = true;
+anggrek[2]!.research = true;
+
 // ── Products ────────────────────────────────────────────────────────────────────────────────────
 
 // A flat drawing standing in for a product photo — so a screen's picture path is exercised by at least one product
@@ -192,7 +238,7 @@ const RICE_PICTURE = `data:image/svg+xml;utf8,${encodeURIComponent(
     `</svg>`,
 )}`;
 
-export const products = [
+export const products: FixtureProduct[] = [
   // A 10% CROSS MARKUP (the-cross-markup-belongs-to-the-product) — so a team selling Gudang Pusat's Kopi is invoiced
   // over its HPP, and the order form's invoice can be pinned to the PRODUCT's rate. Teh beside it carries none, which
   // makes a draft holding both (202) one owner at two rates.
@@ -209,7 +255,8 @@ export const products = [
   {
     id: 73n, teamId: 13n, productCode: "SKU-GULA-1K", name: "Gula Pasir 1kg",
     description: "", categoryId: 54n, defaultImageUrl: "", defaultImageThumbnailUrl: "",
-    archived: false, crossMarkupBps: 150, crossLocked: false, reservedStock: 0,
+    // Toko Kenanga is a priority team AND a research team, and Gula is marked Riset — the card carrying BOTH badges.
+    archived: false, crossMarkupBps: 150, crossLocked: false, reservedStock: 0, research: true,
   },
   // ⚠ APPENDED, like the teams above — several stories index this list positionally.
   //
@@ -234,7 +281,8 @@ export const products = [
   {
     id: 75n, teamId: 12n, productCode: "SKU-TEPUNG-1K", name: "Tepung Terigu 1kg",
     description: "", categoryId: 54n, defaultImageUrl: "", defaultImageThumbnailUrl: "",
-    archived: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0,
+    // MARKED Riset, but Toko Melati is NOT a research team — so it reads no Riset anywhere (its mark stays stored).
+    archived: false, crossMarkupBps: 0, crossLocked: false, reservedStock: 0, research: true,
   },
   {
     id: 76n, teamId: 12n, productCode: "SKU-KECAP-600", name: "Kecap Manis 600ml",

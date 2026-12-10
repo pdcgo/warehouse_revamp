@@ -176,10 +176,11 @@ export interface ShopeeOrderListRead {
   orders: ShopeeOrderSummaryRead[];
 }
 
-/** What the panel draws for the list: its read in flight, its answer, or why there is none. */
-export type OrderListState =
+/** What the panel draws for the list: its read in flight, its answer, or why there is none. `L` is the answer as the
+ *  panel draws it — Shopee's tab read, or a TikTok one (tiktok/types.ts): only its count and orders are drawn. */
+export type OrderListState<L = ShopeeOrderListRead> =
   | { kind: "loading" }
-  | { kind: "listed"; list: ShopeeOrderListRead }
+  | { kind: "listed"; list: L }
   /** ExtractOrderList answered `failed_precondition`: this browser is not signed in to Seller Centre. */
   | { kind: "not-signed-in" }
   | { kind: "failed" };

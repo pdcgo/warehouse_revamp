@@ -97,8 +97,8 @@ describe("syncMovesOf — every row of the 🔄 line", () => {
   });
 
   it("a draft or no mark → nothing — no order to move", () => {
-    expect(syncMovesOf("Sudah Kirim", { draft: { id: 5101n } })).toEqual([]);
-    expect(syncMovesOf("Selesai", { draft: { id: 5101n } })).toEqual([]);
+    expect(syncMovesOf("Sudah Kirim", { draft: { id: 5101n, receipt: { documentId: "", filename: "", mimeType: "" } } })).toEqual([]);
+    expect(syncMovesOf("Selesai", { draft: { id: 5101n, receipt: { documentId: "", filename: "", mimeType: "" } } })).toEqual([]);
     expect(syncMovesOf("Sudah Kirim", undefined)).toEqual([]);
     expect(syncMovesOf("Selesai", undefined)).toEqual([]);
   });

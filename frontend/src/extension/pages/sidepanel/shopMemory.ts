@@ -1,15 +1,19 @@
-import { createContext, createElement, useContext, useEffect, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import { extensionLocalStore } from "../../platform";
 import type { LocalStore } from "../../platform";
 import type { PanelShop } from "./shopUsername";
+import type { TiktokPanelShop } from "./tiktokShop";
 
 // THE PANEL REMEMBERS WHICH OF OUR SHOPS A SELLER CENTRE SHOP IS (the-panel-has-two-tabs-pesanan-and-penyelesaian,
 // *The panel remembers which of our shops a Seller Centre shop is*, owner A) — the ONE module both shop pickers use:
 // Pesanan's Kirim (components/SendCard.tsx) and Penyelesaian's Sinkron ke toko (components/WalletSync.tsx).
-//   the detected shop  what `ShopUsername` answered (shopUsername.ts — the header's shop), handed down by SidePanel
-//                      (`DetectedShopProvider`); keyed by Shopee's shop id, by its username when Shopee gave none
+//   the detected shop  what the header's read answered — `ShopUsername` on a Shopee tab (shopUsername.ts), TikTok's
+//                      `ShopIdentity` on a TikTok Shop tab (tiktokShop.ts) — handed down by SidePanel
+//                      (`DetectedShopProvider`), each marketplace's around its own panels; keyed per marketplace:
+//                      Shopee's by its shop id, by its username when Shopee gave none (#298's keys, unchanged);
+//                      TikTok's `tiktok.shop:<id>` (the-panel-also-reads-tiktok-shop, #307)
 //   the memory         detected shop → our shop id, in chrome.storage.local (platform.ts `extensionLocalStore`): per
 //                      browser, nothing on the server — our shops record no platform identity
 //                      (the-picked-shop-is-trusted-no-platform-ref stands)
@@ -22,10 +26,11 @@ import type { PanelShop } from "./shopUsername";
 //                      while it is mounted (its ticks stay on the shop it shows) — the other starts there the next
 //                      time it mounts or the detected shop changes; a pick made before any shop was detected is kept
 //                      when one is (a pick in this panel wins) and is not saved for it
-//   the hint           under a remembered start: "Diingat untuk {username}" (`swx:panel.shopRemembered`)
+//   the hint           under a remembered start: "Diingat untuk {username}" (`swx:panel.shopRemembered`) — the detected
+//                      shop's name: Shopee's username, a TikTok shop's title
 
 /** The detected shop as the memory keys it — `shop:<Shopee's shop id>`, else `user:<username, lowercase>`; none while
- *  no shop is detected. */
+ *  no shop is detected. Shopee's keys carry no marketplace word: they are the keys #298 wrote, kept as they were. */
 export function detectedShopKeyOf(shop: PanelShop | undefined): string | undefined {
   if (shop === undefined) {
     return undefined;
@@ -38,6 +43,37 @@ export function detectedShopKeyOf(shop: PanelShop | undefined): string | undefin
   const username = shop.username.trim().toLowerCase();
 
   return username !== "" ? `user:${username}` : undefined;
+}
+
+/**
+ * THE DETECTED SHOP, MARKETPLACE-NEUTRAL — what the memory and its hint read: `key`, the memory's key for that Seller
+ * Centre shop, and `name`, the words the hint names it by. Each marketplace has its own keys
+ * (the-panel-also-reads-tiktok-shop, step 1 — #307), so a Shopee shop and a TikTok shop never share a memory, even
+ * with the same digits.
+ */
+export interface DetectedShop {
+  key: string;
+  name: string;
+}
+
+/** A Shopee Seller Centre shop (the header's ShopUsername) as the memory reads it — keyed as #298 keys it, named by its
+ *  username. */
+export function detectedShopOf(shop: PanelShop | undefined): DetectedShop | undefined {
+  const key = detectedShopKeyOf(shop);
+
+  return key !== undefined && shop !== undefined ? { key, name: shop.username } : undefined;
+}
+
+/** A TikTok Shop Seller Center shop (the header's ShopIdentity, tiktokShop.ts) as the memory reads it —
+ *  `tiktok.shop:<TikTok's shop id>`, exact text; named by the header's title. */
+export function detectedTiktokShopOf(shop: TiktokPanelShop | undefined): DetectedShop | undefined {
+  if (shop === undefined) {
+    return undefined;
+  }
+
+  const shopId = shop.shopId.trim();
+
+  return shopId !== "" ? { key: `tiktok.shop:${shopId}`, name: shop.title } : undefined;
 }
 
 /** The chrome.storage.local key a detected shop's memory is kept under. */
@@ -135,15 +171,21 @@ export function shopMemoryWriteOf(args: {
   return shown > 0n && shops.some((shop) => shop.id === shown) ? "forget" : "none";
 }
 
-const DetectedShopContext = createContext<PanelShop | undefined>(undefined);
+const DetectedShopContext = createContext<DetectedShop | undefined>(undefined);
 
-/** The shop Seller Centre is signed in as, for the pickers under it — SidePanel hands down its header's shop. */
-export function DetectedShopProvider({ shop, children }: { shop: PanelShop | undefined; children: ReactNode }) {
-  return createElement(DetectedShopContext.Provider, { value: shop }, children);
+/** The Seller Centre shop the panel is working as, for the pickers under it — SidePanel hands down its header's shop
+ *  (`detectedShopOf` for Shopee's panels, `detectedTiktokShopOf` around TikTok's): each marketplace's pickers read their
+ *  own marketplace's shop. A new value only when the key or the name changes. */
+export function DetectedShopProvider({ shop, children }: { shop: DetectedShop | undefined; children: ReactNode }) {
+  const key = shop?.key;
+  const name = shop?.name;
+  const value = useMemo(() => (key === undefined ? undefined : { key, name: name ?? "" }), [key, name]);
+
+  return createElement(DetectedShopContext.Provider, { value }, children);
 }
 
 /** The detected shop — undefined while none is (not known yet, not signed in to Seller Centre, the read failing). */
-export function useDetectedShop(): PanelShop | undefined {
+export function useDetectedShop(): DetectedShop | undefined {
   return useContext(DetectedShopContext);
 }
 
@@ -164,7 +206,7 @@ export interface ShopPick {
  */
 export function useShopPick(shops: readonly { id: bigint }[], scope: string): ShopPick {
   const detected = useDetectedShop();
-  const detectedKey = detectedShopKeyOf(detected);
+  const detectedKey = detected?.key;
 
   // The person's pick (`null` = untouched), with the scope and the detected shop it was made under. Another scope, or
   // Seller Centre now signed in as ANOTHER shop, starts the order afresh; the first shop detected keeps a pick made
@@ -220,7 +262,7 @@ export function useShopPick(shops: readonly { id: bigint }[], scope: string): Sh
   return {
     shopId: start.shopId,
     from: start.from,
-    rememberedFor: start.from === "remembered" ? detected?.username : undefined,
+    rememberedFor: start.from === "remembered" ? detected?.name : undefined,
     onPick,
   };
 }

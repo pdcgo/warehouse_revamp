@@ -1,8 +1,6 @@
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, HStack, Icon } from "@chakra-ui/react";
-import { sampleDivision } from "./discoverSample";
-import { DIVISION } from "./division";
+import { Badge, HStack, Icon } from "@chakra-ui/react";
+import { DIVISION, type Division } from "./division";
 import { type LockMode, lockIconOf, lockModeOf, lockedByMinimumNow, useLockLabel } from "./ProductLock";
 
 // EVERY BADGE ON THE COVER HAS ITS OWN COLOUR (owner: *"warnanya kurang jelas"*) — the first version drew Umum and a
@@ -23,13 +21,17 @@ const LOCK_PALETTE: Record<Exclude<LockMode, "open">, string> = {
 // sendiri"*): small grey badges in the foot's row, beside the team's, were read last or not at all. SOLID, so they hold
 // against any picture:
 //
-//   ┌────────────────────────────────┐
-//   │ [★ Prioritas] ⚠ [🔒 Dikunci]   │   ← over the cover
-//   │             cover              │
-//   └────────────────────────────────┘
+//   ┌──────────────────────────────────────┐
+//   │ [★ Prioritas] [⚗ Riset] [🔒 Dikunci] │   ← over the cover
+//   │                cover                 │
+//   └──────────────────────────────────────┘
 //
 // THE DIVISION (owner: *"di card juga ada badge sesuai tipe prioritas, riset dan umum"*, `a-discover-card-shows-its-
-// division-and-lock`) — a SAMPLE until it is stored (pending.ts `divisionBadge`); a product without one carries none.
+// division-and-lock`) — REAL since backlog #343 (a-research-team-marks-its-research-products): the caller passes the
+// product's divisions — a Discover card the row's own (ProductRowItem.divisions, the server's answer), the discover detail
+// what division.ts `divisionsOf` derives from the owning team's marks. Prioritas and/or Riset, both when both, Prioritas
+// first; Umum alone when neither (cross.md division 1). Nothing passed (the team's marks not read yet) draws none — never a
+// guess.
 //
 // THE LOCK (owner: *"kasih keterangan ini locked atau tidak, baik yang locked dan yang min, yang min ada keterangan min
 // berapa"*) — the product list's icons (ProductLock, `one-lock-three-ways`): **Min N pcs** for a minimum, and for a lock
@@ -37,9 +39,8 @@ const LOCK_PALETTE: Record<Exclude<LockMode, "open">, string> = {
 // editor says the option ("Selalu dikunci") beside the other two. Nothing for an open product — the absence says it is
 // open.
 //
-// THE CARD'S COVER AND THE DISCOVER DETAIL'S TITLE both (the-discover-detail-is-the-product-page) — the same two badges
-// beside the name a reader just clicked. Each page passes its OWN ⚠ for the invented division (`divisionMark`), since a
-// mark's number is its place in that page's pending list.
+// THE CARD'S COVER AND THE DISCOVER DETAIL'S TITLE both (the-discover-detail-is-the-product-page) — the same badges
+// beside the name a reader just clicked.
 //
 // A MINIMUM IN FORCE SAYS SO (owner, on dropping the discover detail's Penjualan Tim Lain card: *"tapi kalau min
 // gimana?"*, the-lock-is-the-title-badge) — given the total ready stock, a minimum it has reached reads **🔒 Terkunci ·
@@ -48,47 +49,48 @@ const LOCK_PALETTE: Record<Exclude<LockMode, "open">, string> = {
 // Without the total (the page's read not answered yet) the badge says the setting alone.
 export function DiscoverBadges({
   product,
-  divisionMark,
+  divisions,
   totalReady,
   testIdPrefix = "discover",
 }: {
   product: { id: bigint; crossLocked: boolean; reservedStock: number };
-  /** The page's ⚠ for the division — a sample until it is stored. */
-  divisionMark?: ReactNode;
+  /** The product's divisions, in the server's order — each its badge, Umum too; absent while they are not known. */
+  divisions?: readonly Division[];
   /** The ready stock across every warehouse, when it is known — what says whether a minimum is in force now. */
   totalReady?: bigint;
-  /** `<prefix>-division-badge-<id>`, `<prefix>-lock-<id>` — a page that draws its title twice keeps each copy's own. */
+  /**
+   * `<prefix>-division-badge-<id>` (the division badges, together), `<prefix>-division-badge-<id>-<division>` (each),
+   * `<prefix>-lock-<id>` — a page that draws its title twice keeps each copy's own.
+   */
   testIdPrefix?: string;
 }) {
   const { t } = useTranslation();
   const lockLabel = useLockLabel();
-  // UMUM CARRIES NO BADGE (owner: *"di card tidak perlu badge untuk yang umum"*) — it is the ordinary case, and a badge on
-  // every ordinary card would drown the two that mean something. Its chip stays on the filter.
-  const sampled = sampleDivision(product.id);
-  const division = sampled === "general" ? undefined : sampled;
+  // EVERY DIVISION CARRIES ITS BADGE, UMUM TOO — the acceptance row docs/acceptances/product/cross.md division 1 (*"each
+  // product shows its division badge: Prioritas, Riset or Umum"*, 2026-11-26) is later than umum-carries-no-badge's
+  // *"di card tidak perlu badge untuk yang umum"* (2026-10-26), so it is the owner's word now (🔄 on that decision). Umum
+  // never sits beside another: the server answers it alone.
+  const shown = divisions ?? [];
   const mode = lockModeOf(product);
   const lockedNow = lockedByMinimumNow(product, totalReady) === true;
 
   return (
     <>
-      {division && (
-        <HStack gap="1">
-          <Badge
-            size="sm"
-            variant="solid"
-            colorPalette={DIVISION[division].palette}
-            color="white"
-            data-testid={`${testIdPrefix}-division-badge-${product.id}`}
-          >
-            <Icon as={DIVISION[division].icon} boxSize="3" />
-            {t(`discover.division.${division}`)}
-          </Badge>
-          {/* On the page's ground, so the ⚠ reads over any picture — bare, it was lost against the cover. */}
-          {divisionMark && (
-            <Box bg="bg" borderRadius="l2" lineHeight="0">
-              {divisionMark}
-            </Box>
-          )}
+      {shown.length > 0 && (
+        <HStack gap="1" wrap="wrap" data-testid={`${testIdPrefix}-division-badge-${product.id}`}>
+          {shown.map((division) => (
+            <Badge
+              key={division}
+              size="sm"
+              variant="solid"
+              colorPalette={DIVISION[division].palette}
+              color="white"
+              data-testid={`${testIdPrefix}-division-badge-${product.id}-${division}`}
+            >
+              <Icon as={DIVISION[division].icon} boxSize="3" />
+              {t(`discover.division.${division}`)}
+            </Badge>
+          ))}
         </HStack>
       )}
       {mode !== "open" && (

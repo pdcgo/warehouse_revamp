@@ -21,6 +21,10 @@ import { SystemMark } from "./SystemMark";
 // number to copy, the newest tracking line and its time, muted — nothing before the order ships, never a missing mark.
 // The first package's number is also what Kirim / Perbarui Draf send as the draft's resi (shopee/draftPush.ts `resiOf`,
 // *The draft carries the resi after all*); the row and its copy button stay.
+// A TIKTOK SHOP ORDER is the same card (the-panel-also-reads-tiktok-shop, step 2 — #308): `marketplace` TikTok names it
+// (the title, the badge, the courier's label) and, with no Kirim yet (step 3), it carries no channel picker; what TikTok
+// masks (the buyer's nickname, the recipient, the phone, the street, the kecamatan and the desa — on every order) is said
+// missing, as a masked Shopee value is.
 
 /** One label and its value — or the missing mark when the page did not show it. */
 function Fact({ label, field, value }: { label: string; field: string; value: ReactNode | undefined }) {
@@ -93,30 +97,36 @@ function addressLines(read: ShopeeOrderRead): string[] {
 
 export function OrderCard({
   read,
+  marketplace = Marketplace.SHOPEE,
   channelId,
   matched,
   onChannel,
   disabled,
 }: {
   read: ShopeeOrderRead;
-  /** The channel the draft will carry — the person's pick, else the match. */
-  channelId: bigint;
+  /** Whose order it is — Shopee's (the default) or TikTok Shop's (the-panel-also-reads-tiktok-shop: the same card, its
+   *  badge and its words naming the marketplace). */
+  marketplace?: Marketplace.SHOPEE | Marketplace.TIKTOK;
+  /** The channel the draft will carry — the person's pick, else the match. With `onChannel` only. */
+  channelId?: bigint;
   /** What the courier text matched on its own (0n = not matched). */
-  matched: bigint;
-  onChannel: (channelId: bigint) => void;
+  matched?: bigint;
+  /** The channel picker is Kirim's: without it (a TikTok order — its Kirim is step 3) the card shows none. */
+  onChannel?: (channelId: bigint) => void;
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
+  const tiktok = marketplace === Marketplace.TIKTOK;
   const address = addressLines(read);
   const courier = text(read.courier);
   const marks = useSystemMarks([read.orderSn]);
 
   return (
-    <Card.Root variant="outline" w="full" data-testid="swx-order-card">
+    <Card.Root variant="outline" w="full" data-testid="swx-order-card" data-marketplace={tiktok ? "tiktok" : "shopee"}>
       <Card.Header>
         <HStack justify="space-between" gap="2">
-          <Card.Title>{t("swx:panel.order.title")}</Card.Title>
-          <MarketplaceBadge marketplace={Marketplace.SHOPEE} />
+          <Card.Title>{tiktok ? t("swx:panel.tiktok.order.title") : t("swx:panel.order.title")}</Card.Title>
+          <MarketplaceBadge marketplace={marketplace} />
         </HStack>
         <HStack gap="2" minW="0">
           <Text fontSize="sm" color="fg.muted" flexShrink={0}>
@@ -180,31 +190,34 @@ export function OrderCard({
               ) : undefined
             }
           />
-          <Fact label={t("swx:panel.order.courier")} field="courier" value={courier} />
+          <Fact label={tiktok ? t("swx:panel.tiktok.order.courier") : t("swx:panel.order.courier")} field="courier" value={courier} />
           {(read.tracking ?? []).map((parcel, n) => (
             <Tracking key={`${n}-${parcel.number}`} n={n} parcel={parcel} />
           ))}
 
           {/* THE CHANNEL the draft carries: the extension's match, which the person may change — "Not matched" when
-              Shopee's courier names none of ours, and the person may pick one (or leave it: 0 = no channel). */}
-          <Stack gap="1.5" data-testid="swx-order-channel">
-            <HStack gap="2">
-              <Text fontSize="sm" color="fg.muted">
-                {t("swx:panel.order.channel")}
-              </Text>
-              {matched === 0n && (
-                <Badge colorPalette="warning" size="sm" data-testid="swx-channel-not-matched">
-                  {t("swx:panel.order.notMatched")}
-                </Badge>
-              )}
-            </HStack>
-            <ShipmentChannelSelect
-              value={channelId}
-              onChange={onChannel}
-              placeholder={t("swx:panel.order.pickChannel")}
-              disabled={disabled}
-            />
-          </Stack>
+              Shopee's courier names none of ours, and the person may pick one (or leave it: 0 = no channel). Kirim's,
+              so only where the card sends (no `onChannel` → none: a TikTok order until its Kirim, step 3). */}
+          {onChannel !== undefined && (
+            <Stack gap="1.5" data-testid="swx-order-channel">
+              <HStack gap="2">
+                <Text fontSize="sm" color="fg.muted">
+                  {t("swx:panel.order.channel")}
+                </Text>
+                {matched === 0n && (
+                  <Badge colorPalette="warning" size="sm" data-testid="swx-channel-not-matched">
+                    {t("swx:panel.order.notMatched")}
+                  </Badge>
+                )}
+              </HStack>
+              <ShipmentChannelSelect
+                value={channelId ?? 0n}
+                onChange={onChannel}
+                placeholder={t("swx:panel.order.pickChannel")}
+                disabled={disabled}
+              />
+            </Stack>
+          )}
         </Stack>
       </Card.Body>
     </Card.Root>

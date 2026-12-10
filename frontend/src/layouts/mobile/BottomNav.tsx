@@ -1,11 +1,13 @@
 import { Fragment } from "react";
 import type { ReactNode } from "react";
-import { Flex, Icon, Text } from "@chakra-ui/react";
+import { Box, Flex, Icon, Text } from "@chakra-ui/react";
 import { Menu as MenuIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { useNotificationFeed } from "../../features/notifications/NotificationFeed";
+import { UnreadDot } from "../../features/notifications/NotificationSheet";
 import { useTeam } from "../../features/team/TeamContext";
 import { activeRoute, bottomBarFor } from "../nav";
 
@@ -41,6 +43,12 @@ export function BottomNav({
   const items = bottomBarFor(current?.teamType, current?.role);
   const activeTo = activeRoute(items, location.pathname);
 
+  // ☰ CARRIES A DOT WHILE A NOTIFICATION IS UNREAD (`the-bell-is-a-teams-notification-feed`) — the phone has no top bar
+  // to hang a bell on; the More sheet's first line is the way in. From the shell's live feed (layouts/Layout.tsx,
+  // backlog #333); a shell story that mounts no feed draws no dot.
+  const notifications = useNotificationFeed();
+  const unreadDot = (notifications?.unread ?? 0) > 0;
+
   const tabs = [
     ...items.map((item) => (
       <Tab key={item.to} to={item.to} label={t(item.label)} icon={item.icon} active={item.to === activeTo} />
@@ -51,6 +59,8 @@ export function BottomNav({
       icon={MenuIcon}
       active={menuOpen || activeTo === undefined}
       expanded={menuOpen}
+      dot={unreadDot}
+      dotLabel={unreadDot ? t("notification.moreUnread", { more: t("nav.more") }) : undefined}
       testId="bottom-nav-more"
       onClick={onMenuOpen}
     />,
@@ -100,6 +110,8 @@ function Tab({
   icon,
   active,
   expanded,
+  dot = false,
+  dotLabel,
   testId,
   onClick,
 }: {
@@ -108,6 +120,10 @@ function Tab({
   icon: LucideIcon;
   active: boolean;
   expanded?: boolean;
+  /** A mark on the icon's corner — More's, while a notification is unread. */
+  dot?: boolean;
+  /** The accessible name while the dot shows — the dot alone says nothing to a screen reader. */
+  dotLabel?: string;
   testId?: string;
   onClick?: () => void;
 }) {
@@ -129,7 +145,15 @@ function Tab({
       color={active ? "brand.fg" : "fg.muted"}
       _hover={{ color: "brand.fg" }}
     >
-      <Icon as={icon} boxSize="5" />
+      {/* The dot rides the icon's corner — wrapped only when it shows, so a tab without one is drawn as it always was. */}
+      {dot ? (
+        <Box position="relative" lineHeight="0">
+          <Icon as={icon} boxSize="5" />
+          <UnreadDot />
+        </Box>
+      ) : (
+        <Icon as={icon} boxSize="5" />
+      )}
       <Text fontSize="2xs" fontWeight={active ? "semibold" : "medium"} lineClamp={1}>
         {label}
       </Text>
@@ -151,7 +175,7 @@ function Tab({
         cursor="pointer"
         data-testid={testId}
         data-active={flag}
-        aria-label={label}
+        aria-label={dotLabel ?? label}
         // ⚠ `expanded`, NOT `active`: More is also lit when the current screen has no tab of its own,
         // and announcing a shut sheet as expanded is a lie a screen reader cannot see past.
         aria-expanded={expanded}

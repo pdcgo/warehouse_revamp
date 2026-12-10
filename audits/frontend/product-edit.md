@@ -2,20 +2,20 @@
 
 Written by `go run ./tools/san audit frontend --baseline` ([frontend-speed-is-measured-by-a-dev-tool](../../docs/development_lifecycle_decision.md#frontend-speed-is-measured-by-a-dev-tool)). Rows: #121 #122. Page `frontend/src/pages/product-edit`, route `/products/{product}/edit`, opened as **seller**.
 
-**Verdict:** 3 screen requests on a warm load (+3 shell); 2-deep waiting chains (ProductDetail → CategoryList); no duplicate; usable in 339 ms; its save fired 9 request(s) after (recorded); typing into the name: 1 commit(s) · 934 components per keystroke · 0 trailing.
+**Verdict:** 4 screen requests on a warm load (+3 shell); 2-deep waiting chains (ProductDetail → CategoryList); no duplicate; usable in 1069 ms; its save fired 10 request(s) after (recorded); typing into the name: 1 commit(s) · 934 components per keystroke · 0 trailing.
 
-**Measured:** 2026-11-21 · `frontend/src` tree `3dee851ef19c` + 209 uncommitted file(s) · production build `f036740605e9837d` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 30 liability entries · 2 shops · 1 cold + 5 warm load(s) · typing 2 pass(es) a field · quiet machine.
+**Measured:** 2026-12-10 · `frontend/src` tree `831c0eccde42` · production build `eae33b0a41107a87` (`vite build` + `vite preview`) · seed 60 products · 10 racks (rack A 45 lines) · 30 restocks accepted + 10 open · 55 liability entries · 2 shops · 25 orders · 25 drafts · 25 expenses · 3 found · 1 count · 1 cold + 5 warm load(s) · typing 2 pass(es) a field · quiet machine.
 
 | measure | value |
 | --- | --- |
-| requests per load (warm) | 6 — shell 3 · screen 3 |
-| requests, cold load | 6 |
+| requests per load (warm) | 7 — shell 3 · screen 4 |
+| requests, cold load | 7 |
 | same RPC asked twice | 0 |
-| CORS pre-checks (OPTIONS) | 0 warm · 6 cold |
+| CORS pre-checks (OPTIONS) | 0 warm · 7 cold |
 | waiting chain (measured) | depth 2 (2 over 2 dependency passes) — ProductDetail → CategoryList |
-| time until usable | 339 ms median (338–346, 5 warm) · cold 825 ms |
+| time until usable | 1069 ms median (935–1106, 5 warm) · cold 1588 ms |
 | counts agree across warm loads | yes |
-| requests after one save | 9 — recorded (ProductUpdate (unchanged)) — LiabilityPositionList · ProductList · TeamList · ProductList · OwnerStockStat · OrderActivityStat · TeamList · OwnerStockByIds · OrderProductActivityByIds |
+| requests after one save | 10 — recorded (ProductUpdate (unchanged)) — LiabilityPositionList · ProductList · TeamList · ProductTagList · ProductList · OwnerStockStat · OrderActivityStat · TeamList · OwnerStockByIds · OrderProductActivityByIds |
 | open CategorySelect | 0 request(s) |
 | typing: name (`product-edit-name`, 10 keys) | 1 commit(s) · 934 components per keystroke · 0 trailing |
 
@@ -29,10 +29,11 @@ The reference warm load, every Connect call: how many times, its wave in the wai
 | `LiabilityService/LiabilityPositionList` | 1 | shell |  |
 | `UserService/TeamAccessList` | 1 | shell |  |
 | `CategoryService/CategoryList` | 1 | 2 |  |
+| `NotificationService/NotificationUnreadCount` | 1 | 1 |  |
 | `ProductService/ProductDetail` | 1 | 1 |  |
 | `TeamService/TeamByIds` | 1 | 1 |  |
 
-After the save (`ProductUpdate`), in the order they fired: LiabilityPositionList · ProductList · TeamList · ProductList · OwnerStockStat · OrderActivityStat · TeamList · OwnerStockByIds · OrderProductActivityByIds. The save navigated to `/products` — that screen's load is counted here.
+After the save (`ProductUpdate`), in the order they fired: LiabilityPositionList · ProductList · TeamList · ProductTagList · ProductList · OwnerStockStat · OrderActivityStat · TeamList · OwnerStockByIds · OrderProductActivityByIds. The save navigated to `/products` — that screen's load is counted here.
 
 ## Typing
 
@@ -55,3 +56,4 @@ A discussion document (audits/README.md): acting on one is a separate, explicitl
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-21 | 3 | 0 | 2 | 423 (noisy) | 9 | — | first baseline (P1) |
 | 2026-11-21 | 3 | 0 | 2 | 339 | 9 | name 1 | no change past a threshold; typing first measured (P2) |
+| 2026-12-10 | 4 | 0 | 2 | 1069 | 10 | name 1 | requests 3→4; usable 339 ms→1069 ms |

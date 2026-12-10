@@ -287,7 +287,8 @@ interface WorkFields {
   orderRef: string;
   shipmentChannelId: string;
   note: string;
-  receipt: boolean;
+  /** The label file's document id ("" = none) — which file, so a different one attached over a draft's is work. */
+  receipt: string;
   address: AddressValue;
   platformTotal: string;
   lines: LineDraft[];
@@ -313,7 +314,7 @@ export function workOf(s: OrderForm): string {
     orderRef: s.marketplace.orderExternalRefId,
     shipmentChannelId: s.shipmentChannelId.toString(),
     note: s.note,
-    receipt: hasReceipt(s.receipt),
+    receipt: s.receipt.documentId,
     address: s.address,
     platformTotal: s.marketplace.platformTotal,
     lines: s.lines,
@@ -600,6 +601,12 @@ function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
   // the Resi field starts with it, still editable. A resi already in the field before the draft arrived — typed, or read
   // off a label — is work, and wins: the draft's never replaces it.
   const receiptCode = state.receiptCode.trim() !== "" ? state.receiptCode : draft.receiptCode;
+  // THE LABEL FILE the draft carries (the-panel-uploads-the-label-file, owner A, 2026-12-09 — the side panel uploaded
+  // it): the File resi starts with it, replaceable and removable as any attached file. A file already in the field
+  // before the draft arrived is work, and wins. ⚠ No label check runs on it (receipt-check-takes-the-file-bytes): the
+  // check reads the bytes a person picks here, and a seeded file brings none — `receiptFile` stays as it was.
+  const draftReceipt = draftReceiptOf(draft);
+  const receipt = hasReceipt(state.receipt) ? state.receipt : draftReceipt;
   // NO LINE IS SEEDED: a draft stores no mapping (a-draft-stores-no-mapping) — its scraped lines are the text above the
   // products, and the person picks ours.
   const lines: LineDraft[] = [];
@@ -616,6 +623,7 @@ function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
     deadline,
     buyerUsername: draft.buyerUsername,
     receiptCode,
+    receipt,
     warehouseId: draft.warehouseId > 0n ? draft.warehouseId : state.warehouseId,
     lines,
     // ⚠ The signature is the DRAFT's, not the form's: what was attached or typed before the draft arrived is work.
@@ -626,7 +634,7 @@ function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
       orderRef,
       shipmentChannelId: draft.shipmentChannelId.toString(),
       note: "",
-      receipt: false,
+      receipt: draftReceipt.documentId,
       address,
       platformTotal,
       lines,
@@ -637,6 +645,14 @@ function seedFromDraft(state: OrderForm, draft: OrderDraft): OrderForm {
       buyerUsername: draft.buyerUsername,
     }),
   };
+}
+
+/** The draft's label file as the form holds one — none when the draft has no document id (the order's shape). */
+function draftReceiptOf(draft: OrderDraft): ReceiptValue {
+  const r = draft.receipt;
+  if (!r || r.documentId === "") return emptyReceipt;
+
+  return { documentId: r.documentId, filename: r.filename, mimeType: r.mimeType };
 }
 
 /**

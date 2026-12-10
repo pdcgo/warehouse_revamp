@@ -46,6 +46,9 @@ enum ProductLogField {
   PRODUCT_LOG_FIELD_CROSS_LOCKED = 7;
   // The lock's minimum stock (the hold-back, one-lock-three-ways) — old → new units in decimal.
   PRODUCT_LOG_FIELD_RESERVED_STOCK = 8;
+  // The product's own Riset switch (a-research-team-marks-its-research-products) — old → new "true" / "false", as
+  // stored (ProductUpdateRequest.research).
+  PRODUCT_LOG_FIELD_RESEARCH = 9;
 }
 
 // One field an `updated` line changed.
@@ -73,7 +76,7 @@ message ProductLog {
   bool is_override = 7;
   int64 created_at_unix = 8;
   // An `updated` line's changed fields, in the form's order (code, name, description, category, pictures, markup, lock,
-  // minimum stock) — never empty there; empty on a `code_changed` line.
+  // minimum stock, then the Riset switch) — never empty there; empty on a `code_changed` line.
   repeated ProductLogChange changes = 9;
 }
 

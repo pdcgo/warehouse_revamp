@@ -1,3 +1,4 @@
+import { LiveNotificationFeedProvider } from "../features/notifications/LiveNotificationFeed";
 import { DesktopLayout } from "./desktop/DesktopLayout";
 import { MobileLayout } from "./mobile/MobileLayout";
 import { useIsMobile } from "./shell";
@@ -13,7 +14,7 @@ import { useIsMobile } from "./shell";
 //   | desktop            | mobile                                              |
 //   | ------------------ | --------------------------------------------------- |
 //   | sidebar, always on | bottom tab bar — the team's 3 destinations + More    |
-//   | no top bar         | compact top bar: team chip, screen name, notifications |
+//   | no top bar         | no top bar: the page's own title; notifications on the More tab |
 //   | menu = the sidebar | menu = a full-screen sheet behind the More tab       |
 //
 // What they SHARE is everything that thinks: [nav.ts] builds the menu from the team's type and your
@@ -24,8 +25,14 @@ import { useIsMobile } from "./shell";
 // ⚠ EXACTLY ONE MOUNTS — see the note on `useIsMobile`. This component has no story of its own for
 // that reason: all it holds is a media query, and the story runner has one fixed viewport. Each shell
 // is reviewed and tested directly, in desktop/ and mobile/.
+//
+// ABOVE whichever shell mounts: the team's NOTIFICATIONS (`the-bell-is-a-teams-notification-feed`, backlog #333) —
+// the desktop's bell and the phone's ☰ dot and More-sheet line read one feed, so a resize that swaps the shell keeps
+// it, and the two never ask the server twice.
 export function Layout() {
   const mobile = useIsMobile();
 
-  return mobile ? <MobileLayout /> : <DesktopLayout />;
+  return (
+    <LiveNotificationFeedProvider>{mobile ? <MobileLayout /> : <DesktopLayout />}</LiveNotificationFeedProvider>
+  );
 }

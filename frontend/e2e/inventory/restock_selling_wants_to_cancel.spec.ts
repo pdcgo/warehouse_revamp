@@ -13,8 +13,11 @@ import { SUFFIX, login, api, ongoingOf, inboundRow } from "../shared/restock_hel
 // events) to its OWN warehouse (so that warehouse's queue is exactly this one restock).
 //
 // ⚠ The cancel is still to be checked (restock.md § Warnings, cancel-restock-is-still-to-be-checked): yes puts the whole
-// amount back, no posts nothing, and the dialog warns the cancel will be checked while nothing checks it yet. These givens
-// check the system AS IT IS — a part refund or an over-refund has no given, so no check.
+// amount back, no posts nothing. These givens check the system AS IT IS — a part refund or an over-refund has no given,
+// so no check. That note still names the dialog's "akan diperiksa" warning, which the owner REMOVED on 2026-12-09 (the 🔄
+// on a-restock-cancel-warns-it-will-be-checked, #345: "cancel is just cancel, not diperiksa" — nobody reviews a cancel):
+// the WHEN below proves the dialog warns of no check and neither selling restock page draws a pending strip. The note's
+// wording is the owner's to change.
 //
 // Where each then is read:
 // - `status changed from ongoing to cancelled` — the restock's page, its title-row status (`restock-detail-status`).
@@ -228,7 +231,13 @@ test.describe("selling:all wants to cancel a restock", () => {
     await page.goto(`/inbound/restock/${id}`);
     await expect(page.getByTestId("restock-detail-status").getByTestId(`restock-status-${ONGOING}`)).toBeVisible();
     await page.getByTestId(`restock-action-cancel-${id}`).click();
-    await expect(page.getByTestId("restock-cancel-review")).toBeVisible();
+    // A cancel is just a cancel (#345): the dialog asks about the money and warns of no check — no "akan diperiksa"
+    // warning, no ⚠ cancelReview mark — and the page behind it draws no pending strip.
+    await expect(page.getByTestId("restock-cancel-money")).toBeVisible();
+    await expect(page.getByRole("alertdialog")).not.toContainText(/will be checked|akan diperiksa/i);
+    await expect(page.getByTestId("restock-cancel-review")).toHaveCount(0);
+    await expect(page.getByTestId("not-implemented-cancelReview")).toHaveCount(0);
+    await expect(page.getByTestId("not-implemented-summary")).toHaveCount(0);
     // No default: the confirm waits for the answer.
     await expect(page.getByTestId("confirm-action")).toBeDisabled();
     await page.getByTestId(returned ? "restock-cancel-money-yes" : "restock-cancel-money-no").click();
@@ -269,6 +278,14 @@ test.describe("selling:all wants to cancel a restock", () => {
         await ongoingIs(page, p, "10");
         // …and Restock counts its 10 ordered (so the regression below reads a figure taken back, not one never counted).
         await orderedIs(10);
+        // Regression (#345, a-restock-cancel-warns-it-will-be-checked's 🔄): the seller's restock list draws no pending
+        // strip — its one entry was the cancel's check, which went with the warning.
+        await test.step("regression: the restock list shows no pending strip", async () => {
+          await page.goto("/inbound/restock");
+          await expect(page.getByTestId(`restock-row-${id}`)).toBeVisible();
+          await expect.soft(page.getByTestId("not-implemented-summary")).toHaveCount(0);
+          await expect.soft(page.getByTestId("not-implemented-cancelReview")).toHaveCount(0);
+        });
 
         // WHEN — as this role.
         await cancel(page, id, c.returned);

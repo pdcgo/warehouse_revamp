@@ -102,9 +102,15 @@ export default defineConfig({
         //
         // ⚠ pdf.js IS ITS OWN CHUNK. Only the print page draws a label with it (pages/print-receipts/labelFile.ts, a
         // dynamic import), and it is ~400 kB: left to `vendor`, every page of the app would download it.
+        //
+        // ⚠ FIREBASE IS ITS OWN CHUNK, for the same reason (#335). Only a build carrying the VITE_FIREBASE_* values
+        // loads it (features/notifications/push/pushToken.ts, a dynamic import); left to `vendor`, every page of every
+        // build — dev, e2e and the stable one included — would download Firebase's messaging library for nothing. `idb`
+        // goes with it: only Firebase uses it.
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
           if (/[\\/]node_modules[\\/]pdfjs-dist[\\/]/.test(id)) return "pdfjs";
+          if (/[\\/]node_modules[\\/](firebase|@firebase|idb)[\\/]/.test(id)) return "firebase";
           if (/[\\/]node_modules[\\/](@chakra-ui|@ark-ui|@zag-js|@emotion)[\\/]/.test(id)) return "chakra";
           if (/[\\/]node_modules[\\/](@connectrpc|@bufbuild)[\\/]/.test(id)) return "connect";
           if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {

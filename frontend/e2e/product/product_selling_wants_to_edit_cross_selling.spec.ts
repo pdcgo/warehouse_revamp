@@ -309,10 +309,21 @@ async function asOther(browser: Browser) {
   return page;
 }
 
-/** Discover, narrowed to the owner's team's catalogue (`?team=`); the ProductDiscover answer. */
+/** Discover, narrowed to the owner's team's catalogue (`?team=`) on Semua; the ProductDiscover answer. */
+// Semua named in the address (`division=all`): since #343, Discover with NO division asks Prioritas at once and Semua only
+// after its priority-team read says none is priority (discover-opens-on-priority) — the FIRST answer was then the empty
+// Prioritas one, and the row read from it came back undefined (full run 20261210-192541, w3-b8, under load). Named, the
+// page asks Semua alone, whatever the teams' marks; the answer waited for is that ask (no `division` in its body).
 async function discover(page: Page): Promise<Record<string, unknown>> {
-  const answer = page.waitForResponse((res) => res.url().includes("ProductService/ProductDiscover"));
-  await page.goto(`/products/discover?team=${ground.team}`);
+  const answer = page.waitForResponse((res) => {
+    if (!res.url().includes("ProductService/ProductDiscover")) return false;
+    try {
+      return JSON.parse(res.request().postData() ?? "{}").division === undefined;
+    } catch {
+      return false;
+    }
+  });
+  await page.goto(`/products/discover?team=${ground.team}&division=all`);
   await expect(page.getByTestId("discover-page")).toBeVisible();
   const res = await answer;
   expect(res.status()).toBe(200);

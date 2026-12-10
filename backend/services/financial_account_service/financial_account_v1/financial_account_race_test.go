@@ -35,7 +35,6 @@ func raceHarness(t *testing.T) *san_race.Harness {
 		"financial_account_daily_reports",
 		"financial_account_logs",
 		"shop_accounts",
-		"operational_accounts",
 		"financial_accounts",
 	)
 }

@@ -27,6 +27,7 @@ import { resetSettlementScenario } from "./settlementScenario";
 import { resetOrderAnswerStub } from "./orderAnswerStub";
 import { resetUserStub } from "./userStub";
 import { resetTeamCodeStub } from "./teamCodeStub";
+import { resetTeamMarkStub } from "./teamMarkStub";
 import { resetSupplierStub } from "./supplierStub";
 import { resetSupplierGoodsStub } from "./supplierGoodsStub";
 import { resetShopStub } from "./shopStub";
@@ -49,9 +50,18 @@ import { resetReturnConfigurationStub, resetReturnMapStub } from "./returnConfig
 import { resetWarehouseFeeStub } from "./warehouseFeeStub";
 import { resetAppStub } from "./appStub";
 import { resetAgentStub } from "./agentStub";
+import { resetNotificationStub } from "./notificationStub";
 import { SYSTEM_FONT_STACK, system } from "../src/theme";
 import i18n from "../src/i18n/config";
 import type { Lang } from "../src/i18n/language";
+import { configure } from "storybook/test";
+
+// A FIND WAITS 5 s, NOT TESTING LIBRARY'S 1 s (#348). A wait right after a server read — a debounced search (250 ms,
+// then the read), a scan's look-up — is met well inside a second on a quiet machine, but not under a full run's load:
+// the 2026-12-09 full runs went red on supplier-discover's "Not the team's name" that way (3/3 alone), and holding
+// every searched read for 1.5 s turned 81 stories red. A wait already met returns at once, so only a failing story pays
+// the 5 s; a wait that must give up sooner says so itself (`{ timeout: N }`).
+configure({ asyncUtilTimeout: 5000 });
 
 // The toolbar's Language, as the app's Lang. Anything but "id" is English — the default every story's
 // play() asserts against.
@@ -461,8 +471,12 @@ const preview: Preview = {
     resetAppStub();
     // …and the AI agents' connections and each team's switch, which a connect, a revoke or the switch writes.
     resetAgentStub();
+    // …and the notification feed, which a tap or Tandai Semua Dibaca marks read (notificationStub.ts).
+    resetNotificationStub();
     // …and the team codes a team code edit saved (#150), with the former codes it kept.
     resetTeamCodeStub();
+    // …and the Prioritas / Riset marks a Teams page story set on a fixture team (#343).
+    resetTeamMarkStub();
     // …and the upload store, so a file attached in one story is not still "uploaded" in the next. It
     // also installs the fetch shim that answers the signed-URL PUT in the middle of every upload.
     stubUploads();

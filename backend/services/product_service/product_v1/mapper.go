@@ -23,6 +23,7 @@ func toProto(p *product_service_models.Product) *productv1.Product {
 		CrossMarkupBps:           p.CrossMarkupBps,
 		CrossLocked:              p.CrossLocked,
 		ReservedStock:            p.ReservedStock,
+		Research:                 p.Research,
 	}
 }
 
@@ -82,6 +83,7 @@ func productRowItem(p *product_service_models.Product) *productv1.ProductRowItem
 		CrossMarkupBps:           p.CrossMarkupBps,
 		CrossLocked:              p.CrossLocked,
 		ReservedStock:            p.ReservedStock,
+		Research:                 p.Research,
 	}
 }
 

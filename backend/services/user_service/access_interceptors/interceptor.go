@@ -12,6 +12,7 @@ import (
 
 	role_basev1 "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/role_base/v1"
 	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_auth"
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 )
 
 // Package access_interceptors is the ACCESS INTERCEPTOR, owned by user_service.
@@ -232,6 +233,9 @@ func (i *interceptor) authenticate(
 	ctx = san_auth.WithIdentity(ctx, identity)
 	ctx = san_auth.WithBearer(ctx, token)
 
+	// Who is calling, on the RPC's span (a-trace-runs-from-the-click-to-the-listener) — the moment it is known.
+	san_tracing.TagIdentity(ctx, identity)
+
 	return ctx, &gate{interceptor: i, policy: policy, userID: identity.GetIdentityId(), read: read}, nil
 }
 
@@ -266,6 +270,9 @@ func (i *interceptor) authenticateAgent(
 	ctx = san_auth.WithIdentity(ctx, identity)
 	ctx = san_auth.WithBearer(ctx, token)
 	ctx = withAgentGrant(ctx, grant)
+
+	// The person the agent acts for, with agent mcp-agent, on the RPC's span — as a session's call is tagged.
+	san_tracing.TagIdentity(ctx, identity)
 
 	return ctx, &gate{interceptor: i, policy: policy, userID: grant.UserID, agent: grant, read: read}, nil
 }

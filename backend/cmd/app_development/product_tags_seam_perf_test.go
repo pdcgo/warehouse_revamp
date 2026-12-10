@@ -59,7 +59,7 @@ func TestPerf_ProductTagsThroughTheWiring(t *testing.T) {
 	}
 
 	db, probe := san_perf.Wrap(raw)
-	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil)
+	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil, nil)
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, NewInventoryProductReader(products), nil, nil, nil, nil)
 	ctx := context.Background()
 

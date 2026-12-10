@@ -58,7 +58,7 @@ func newDiscoverFiltersFixture(t *testing.T) discoverFiltersFixture {
 	t.Helper()
 
 	db := san_testdb.DB(t)
-	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), NewProductCategoryTree(db))
+	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), NewProductCategoryTree(db), nil)
 
 	category := func(name string, parent uint64) uint64 {
 		var id uint64

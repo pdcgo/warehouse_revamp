@@ -151,11 +151,6 @@ func TestRootTeam_RootAndTheAdministratorHoldItsOwnAccounts(t *testing.T) {
 			spare := open("Kas Kecil", financial_accountv1.FinancialAccountType_FINANCIAL_ACCOUNT_TYPE_CASH,
 				financial_accountv1.FinancialAccountProvider_FINANCIAL_ACCOUNT_PROVIDER_CASH, "", 0)
 
-			// The bank pays the root team's expenses (operational-accounts-pay-for-operations).
-			rootTeamAct(t, run, "mark operational", c.FinancialAccountOperationalSet, &financial_accountv1.FinancialAccountOperationalSetRequest{
-				TeamId: root, AccountId: bank, Operational: true,
-			})
-
 			// The money moves: a transfer, capital in, a reconcile that finds 10.000 less at the bank.
 			rootTeamAct(t, run, "transfer", c.FinancialAccountTransfer, &financial_accountv1.FinancialAccountTransferRequest{
 				TeamId: root, FromAccountId: bank, ToAccountId: kas, Amount: 1_000_000, OccurredOn: day(3), Note: "kas bulanan",

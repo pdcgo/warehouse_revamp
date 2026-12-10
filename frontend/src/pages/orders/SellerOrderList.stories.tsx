@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
+import { type HeldRpc, callsOf, holdRpc } from "../../../.storybook/holdRpc";
 import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
 import { orders, shops, teams, users } from "../../../.storybook/fixtures";
 import { asAdminTeam, orderExportScenario, orderStatScenario } from "../../../.storybook/sessionScenario";
 import { closeShopForStory } from "../../../.storybook/shopStub";
-import { userClient } from "../../api/clients";
+import { teamClient, userClient } from "../../api/clients";
 import { OrderExportView, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { OrdersPage } from "./index";
 
 // THE ORDER LIST AS THE SELLING TEAM SEES IT — Toko Melati, standing in front of the orders it took.
@@ -108,6 +110,76 @@ export const AWarehouseOnOrdersLandsOnItsList: Story = {
 
     await expect(await canvas.findByTestId("at-warehouse-orders")).toBeInTheDocument();
     await expect(canvas.queryByTestId("orders-table")).toBeNull();
+  },
+};
+
+// THE TEAM KNOWN LATE (#351): until the memberships answer there is no team, so the page draws nothing and asks
+// nothing — never the seller's screen for a beat, whose Tim column's team names (TeamList over every type) went out
+// with no team (`rowShowsShop` reads false then): the speed audit's orders sent one TeamList too many on some loads.
+// The warehouse filter's own TeamList (warehouses only) is the screen's, and still goes out once the team is known.
+let membershipsHeld: HeldRpc | undefined;
+
+function holdMemberships() {
+  membershipsHeld = holdRpc(userClient, "teamAccessList");
+  const teamList = spyOn(teamClient, "teamList");
+
+  return () => {
+    membershipsHeld?.restore();
+    teamList.mockRestore();
+  };
+}
+
+/** The Tim column's names — the TeamList over every team type; the warehouse filter asks for warehouses only. */
+const timColumnReads = () =>
+  callsOf(teamClient.teamList).filter(
+    ([req]) => ((req as { filter?: { teamType?: TeamType } }).filter?.teamType ?? TeamType.UNSPECIFIED) === TeamType.UNSPECIFIED,
+  );
+
+/** While the memberships are held: they are asked, nothing else of the team's is, and neither screen draws. */
+async function nothingBeforeTheTeam(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+
+  await waitFor(() => expect(callsOf(userClient.teamAccessList)).toHaveLength(1), { timeout: 5000 });
+  await expect(callsOf(teamClient.teamList)).toHaveLength(0);
+  await expect(canvas.queryByTestId("orders-no-team")).toBeNull();
+  await expect(canvas.queryByTestId("orders-search")).toBeNull();
+  await expect(canvas.queryByTestId("at-warehouse-orders")).toBeNull();
+}
+
+export const TheTeamKnownLate: Story = {
+  name: "Team known late",
+  beforeEach: holdMemberships,
+  play: async ({ canvasElement }) => {
+    await nothingBeforeTheTeam(canvasElement);
+
+    membershipsHeld?.release();
+    const canvas = within(canvasElement);
+
+    await waitFor(() => expect(canvas.getByTestId("orders-table")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.queryByTestId("orders-no-team")).toBeNull();
+    // A selling team's rows name SHOPS: the team names are never asked.
+    await expect(timColumnReads()).toHaveLength(0);
+  },
+};
+
+/** …and a warehouse that opens the address waits for its team too, then lands on its own list — never the seller's
+ * screen, nor its team names, on the way. */
+export const AWarehouseKnownLateLandsOnItsList: Story = {
+  name: "Team known late — a warehouse",
+  beforeEach: () => {
+    asTeam(teams[0]!.id)();
+
+    return holdMemberships();
+  },
+  play: async ({ canvasElement }) => {
+    await nothingBeforeTheTeam(canvasElement);
+
+    membershipsHeld?.release();
+    const canvas = within(canvasElement);
+
+    await expect(await canvas.findByTestId("at-warehouse-orders", {}, { timeout: 5000 })).toBeInTheDocument();
+    await expect(canvas.queryByTestId("orders-table")).toBeNull();
+    await expect(callsOf(teamClient.teamList)).toHaveLength(0);
   },
 };
 

@@ -78,8 +78,8 @@ export const SHOP_USERNAME_KEY = ["swx", "shopUsername"] as const;
  * Centre's, nothing of ours, and the header is on every state, the login too. A failure is no error on screen — the
  * header reads the extension's name — and is logged once.
  *
- * Never while the active tab is TikTok Shop's (marketplace.ts — the-panel-also-reads-tiktok-shop, the skeleton): the
- * header reads *TikTok Shop* there and nothing is read, so a panel opened on a TikTok tab opens no Shopee tab. The last
+ * Never while the active tab is TikTok Shop's (marketplace.ts — the-panel-also-reads-tiktok-shop): the header names the
+ * TikTok shop there (tiktokShop.ts, TikTok's own read), so a panel opened on a TikTok tab opens no Shopee tab. The last
  * answer is kept, and a Shopee Seller Centre tab reads again as before (`rereadsShop`).
  */
 export function useShopUsername(activeUrl: string | undefined): PanelShop | undefined {

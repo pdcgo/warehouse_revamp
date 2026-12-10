@@ -52,6 +52,8 @@ const (
 	ProductLogFieldCrossMarkup   = "cross_markup"
 	ProductLogFieldCrossLocked   = "cross_locked"
 	ProductLogFieldReservedStock = "reserved_stock"
+	// The product's own Riset switch (a-research-team-marks-its-research-products) — "true" / "false".
+	ProductLogFieldResearch = "research"
 )
 
 // ProductLogChange is one field an `updated` line changed: the field's word and its value before and after as text —

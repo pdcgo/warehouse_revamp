@@ -161,6 +161,12 @@ func (f *fakeTeamClient) TeamCodeUpdate(context.Context, *connect.Request[teamv1
 func (f *fakeTeamClient) TeamCodePreview(context.Context, *connect.Request[teamv1.TeamCodePreviewRequest]) (*connect.Response[teamv1.TeamCodePreviewResponse], error) {
 	return nil, nil
 }
+func (f *fakeTeamClient) TeamPrioritySet(context.Context, *connect.Request[teamv1.TeamPrioritySetRequest]) (*connect.Response[teamv1.TeamPrioritySetResponse], error) {
+	return nil, nil
+}
+func (f *fakeTeamClient) TeamResearchSet(context.Context, *connect.Request[teamv1.TeamResearchSetRequest]) (*connect.Response[teamv1.TeamResearchSetResponse], error) {
+	return nil, nil
+}
 
 // fakePhotos stands in for document_service: it records whose photos were erased, and answers with err. Any other
 // DocumentServiceClient method hits the nil embedded interface and panics — user_service calls nothing else.

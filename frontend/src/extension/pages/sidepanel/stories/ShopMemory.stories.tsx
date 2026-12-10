@@ -25,6 +25,7 @@ import {
 } from "../../storyKit";
 import { SidePanel, SidePanelForTab } from "../index";
 import type { PanelShop } from "../shopUsername";
+import type { TiktokPanelShop } from "../tiktokShop";
 import { WALLET_URL, openPenyelesaian, scene, serviceWorker, withServiceWorker } from "./settlementKit";
 import type { Lng } from "./settlementKit";
 import { PAGE_1, sellerCentreWithSync, settlement, settling } from "./walletSyncKit";
@@ -482,6 +483,67 @@ export const PickBeforeDetected: Story = {
     await expect(sendShop(canvas)).toHaveValue("Melati Official");
     await expect(sendHint(canvas)).toBeNull();
     await expect(memory.writes).toEqual([]);
+  },
+};
+
+// ── A TikTok Shop tab in between: each marketplace remembers its own shop ─────────────────────────────────────────────
+
+/** A made-up TikTok shop Seller Center has open (the-panel-also-reads-tiktok-shop, #307). */
+const TIKTOK_SHOP: TiktokPanelShop = { shopId: "7000000000000000001", title: "Toko Contoh TikTok", shopCode: "IDLCABC1DEF23" };
+
+/** The panel as the live entry hands it both headers' shops, the active tab's marketplace switched on the harness's
+ *  own buttons, outside the panel. */
+function ShopeeThenTiktok({ page }: { page: PanelPage }) {
+  const [marketplace, setMarketplace] = useState<"shopee" | "tiktok">("shopee");
+
+  return (
+    <>
+      <SidePanel page={page} shop={DETECTED} tiktokShop={TIKTOK_SHOP} marketplace={marketplace} />
+      <button type="button" data-testid="story-to-tiktok" onClick={() => setMarketplace("tiktok")}>
+        TikTok
+      </button>
+      <button type="button" data-testid="story-to-shopee" onClick={() => setMarketplace("shopee")}>
+        Shopee
+      </button>
+    </>
+  );
+}
+
+export const TiktokTabBetween: Story = {
+  name: "A TikTok tab in between — Shopee's pick and memory stay Shopee's",
+  beforeEach: () => {
+    withSecondShop();
+  },
+  render: (args) => <ShopeeThenTiktok page={args.page} />,
+  play: async ({ canvasElement }) => {
+    // Two shops, nothing remembered: Kirim starts empty; a pick there is remembered for toko.contoh (Shopee's key).
+    const canvas = await kirimShows(canvasElement, "");
+    await pickShop(canvas, "swx-send-shop", 21n);
+    await waitFor(() => expect(memory.writes).toEqual([{ set: KEY, value: "21" }]));
+
+    // Sinkron ke toko starts there (remembered); the person then picks Melati Outlet — their pick, no hint.
+    await syncShows(canvas, "Melati Official");
+    await waitFor(() => expect(syncHint(canvas)).toHaveTextContent("Remembered for toko.contoh"), { timeout: 5000 });
+    await pickShop(canvas, "swx-settlement-sync-shop", 26n);
+    await waitFor(() => expect(syncShop(canvas)).toHaveValue("Melati Outlet"));
+    await expect(syncHint(canvas)).toBeNull();
+    await waitFor(() => expect(memory.writes).toEqual([{ set: KEY, value: "21" }, { set: KEY, value: "26" }]));
+
+    // The active tab becomes a TikTok Shop tab, then a Shopee tab again. The TikTok shop is the TikTok view's: Shopee's
+    // pickers never see it, so the hidden Sinkron ke toko keeps the person's pick (no memory re-read, no hint), and
+    // nothing is read or written under a TikTok key.
+    await userEvent.click(canvas.getByTestId("story-to-tiktok"));
+    await waitFor(() => expect(canvas.getByTestId("swx-settlement-tiktok")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.getByTestId("swx-panel-title")).toHaveTextContent(TIKTOK_SHOP.title);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await userEvent.click(canvas.getByTestId("story-to-shopee"));
+    await waitFor(() => expect(canvas.getByTestId("swx-settlement-sync-shop")).toBeVisible(), { timeout: 5000 });
+    await expect(canvas.getByTestId("swx-panel-title")).toHaveTextContent(SHOP_USERNAME);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await expect(syncShop(canvas)).toHaveValue("Melati Outlet");
+    await expect(syncHint(canvas)).toBeNull();
+    await expect(memory.writes).toEqual([{ set: KEY, value: "21" }, { set: KEY, value: "26" }]);
+    await expect(callsOf(extensionLocalStore.get).map((call) => String(call[0])).filter((key) => key.includes("tiktok"))).toEqual([]);
   },
 };
 

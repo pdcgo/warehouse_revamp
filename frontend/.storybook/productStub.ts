@@ -28,9 +28,10 @@ import { Code, ConnectError } from "@connectrpc/connect";
 
 import { CommonSortType } from "../src/gen/warehouse/common/v1/list_pb";
 import { BatchOrigin, MovementKind, StockChangeType } from "../src/gen/warehouse/inventory/v1/inventory_pb";
-import { ProductByIdsDataType, ProductCategoryDeletedSchema, ProductLockFilter, ProductRowSort, ProductStatus } from "../src/gen/warehouse/product/v1/product_pb";
+import { ProductByIdsDataType, ProductCategoryDeletedSchema, ProductDivision, ProductLockFilter, ProductRowSort, ProductStatus } from "../src/gen/warehouse/product/v1/product_pb";
 import { Role } from "../src/gen/warehouse/role_base/v1/role_pb";
 import { SAMPLE_LOST_WAREHOUSE, SAMPLE_PRODUCTS, SAMPLE_SELLER } from "../src/features/analytic/sample";
+import { divisionsOf } from "../src/features/products/division";
 import { addDays, jakartaDayOfUnix } from "../src/lib/jakartaDay";
 import { productBatches, products as productFixtures, teams as teamFixtures, warehouseStock } from "./fixtures";
 import { isEmptied, priceLogsOf, priceNow } from "./batchPriceScenario";
@@ -43,6 +44,7 @@ import {
   productDailyCalls,
   productListCalls,
   productSupplierCalls,
+  productUpdateCalls,
   resetProductListCalls,
 } from "./productListScenario";
 import { carriesAnyTag, productTagScenario, resetProductTagScenario, tagsOnWire } from "./productTagScenario";
@@ -339,6 +341,32 @@ function find(teamId: bigint, productId: bigint): ProductRow {
   return row;
 }
 
+// A PRODUCT'S DIVISION(S) as ProductDiscover answers them (a-research-team-marks-its-research-products) — the screen's own
+// rule (division.ts `divisionsOf`, a copy of the server's team_marks.go), never a second copy here: Prioritas while its
+// team is a priority team, Riset while its team is a research team AND it is marked, else Umum. The teams' marks are read
+// as they stand NOW (teamMarkStub writes the fixture teams), so a mark set in a story moves the cards on the next read.
+function divisionsOfRow(p: ProductRow): ProductDivision[] {
+  const team = teamFixtures.find((t) => t.id === p.teamId);
+
+  return divisionsOf({
+    teamPriority: team?.priorityProduct ?? false,
+    teamResearch: team?.research ?? false,
+    productResearch: p.research ?? false,
+  });
+}
+
+// Whether a team is a research team now — the only team whose products' Riset switch may CHANGE (product_update.go).
+function isResearchTeam(teamId: bigint): boolean {
+  return teamFixtures.find((t) => t.id === teamId)?.research === true;
+}
+
+/** A product's division(s) as ProductDiscover answers them NOW — what a story picks a card by (what it shows). */
+export function discoverDivisionsOf(productId: bigint): ProductDivision[] {
+  const row = rows.find((r) => r.id === productId);
+
+  return row ? divisionsOfRow(row) : [];
+}
+
 // The stored code: the team's code, a dash, the team's part — composed by the server, never typed whole.
 function composeCode(teamId: bigint, part: string): string {
   const teamCode = teamFixtures.find((t) => t.id === teamId)?.teamCode ?? "";
@@ -480,12 +508,14 @@ export const productService = {
     categoryId?: bigint;
     ready?: { min: bigint; max?: bigint };
     crossPrice?: { min: number; max?: number };
+    division?: ProductDivision;
   }) => {
     const by = req.sort?.s?.case === "product" ? (req.sort.s.value as ProductRowSort) : ProductRowSort.UNSPECIFIED;
     const dir = req.sort?.sortType === CommonSortType.ASC ? 1 : -1;
     const lock = req.filter?.lock ?? ProductLockFilter.UNSPECIFIED;
     const warehouseId = req.warehouseId ?? 0n;
     const categoryId = req.categoryId ?? 0n;
+    const division = req.division ?? ProductDivision.UNSPECIFIED;
     productDiscoverCalls.push({
       lock,
       includeLocked: req.includeLocked,
@@ -494,6 +524,7 @@ export const productService = {
       categoryId,
       ready: req.ready ? { min: req.ready.min, max: req.ready.max } : undefined,
       crossPrice: req.crossPrice ? { min: req.crossPrice.min, max: req.crossPrice.max } : undefined,
+      division,
     });
     const inCategory = categoryId === 0n ? undefined : subtreeOf(categoryId);
     if (
@@ -520,6 +551,10 @@ export const productService = {
             (inCategory === undefined || inCategory.includes(p.categoryId)) &&
             onDiscoverShelf(p, warehouseId, req.ready, req.crossPrice),
         )
+        // Each row with its division(s), and narrowed to the chip's (team_marks.go `narrowByDivision`): Prioritas, Riset or
+        // Umum keeps the rows whose divisions name it — Umum only one that is neither; Semua (UNSPECIFIED) keeps all.
+        .map((p) => ({ ...p, divisions: divisionsOfRow(p) }))
+        .filter((p) => division === ProductDivision.UNSPECIFIED || p.divisions.includes(division))
         .sort((a, b) =>
           by === ProductRowSort.NAME
             ? a.name.localeCompare(b.name) * dir
@@ -609,8 +644,18 @@ export const productService = {
     crossMarkupBps?: number;
     crossLocked?: boolean;
     reservedStock?: number;
+    research?: boolean;
   }) => {
+    productUpdateCalls.push({ ...req });
     const row = find(req.teamId, req.productId);
+    // THE RISET SWITCH (a-research-team-marks-its-research-products): a CHANGE is refused unless the product's team is a
+    // research team now — the mark it has already asks nothing, as product_update.go. Refused before anything lands.
+    if (req.research !== undefined && req.research !== (row.research ?? false) && !isResearchTeam(row.teamId)) {
+      throw new ConnectError(
+        "this team is not a research team — only a research team's products can be marked Riset",
+        Code.FailedPrecondition,
+      );
+    }
     // A correction of the code: only while the product has no history, and refused before anything else lands.
     const productCode = req.productCodePart !== undefined ? composeCode(req.teamId, req.productCodePart) : row.productCode;
     // What the edit changes, read before it lands — the history line an override edit writes (#179, teamCodeStub.ts).
@@ -633,6 +678,7 @@ export const productService = {
     if (req.crossMarkupBps !== undefined) row.crossMarkupBps = req.crossMarkupBps;
     if (req.crossLocked !== undefined) row.crossLocked = req.crossLocked;
     if (req.reservedStock !== undefined) row.reservedStock = req.reservedStock;
+    if (req.research !== undefined) row.research = req.research;
     if (req.images) {
       row.images = [...(req.images.items ?? [])];
       withCover(row);

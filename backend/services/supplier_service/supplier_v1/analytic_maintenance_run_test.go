@@ -18,12 +18,14 @@ func TestAnalyticMaintenanceRun_PrunesOldDedupRowsOnly(t *testing.T) {
 	db := san_testdb.DB(t)
 	svc := newService(t, db)
 
-	fold(t, svc, accept(1, sellingA, 31, "2026-01-01", line{product: 100, ordered: 1, total: 1000, accepted: 1}))
+	aged := accept(1, sellingA, 31, "2026-01-01", line{product: 100, ordered: 1, total: 1000, accepted: 1})
+
+	fold(t, svc, aged)
 	fold(t, svc, accept(2, sellingA, 31, "2026-01-01", line{product: 100, ordered: 1, total: 1000, accepted: 1}))
 
 	// Restock 1's claim was received 50 days ago; restock 2's just now — though both accepts are on the same old day.
-	err := db.Exec(`UPDATE supplier_event_logs SET created_at = ? WHERE id = 'restock-accepted:1'`,
-		time.Now().Add(-50*24*time.Hour)).Error
+	err := db.Exec(`UPDATE supplier_event_logs SET created_at = ? WHERE id = ?`,
+		time.Now().Add(-50*24*time.Hour), aged.GetEventId()).Error
 	if err != nil {
 		t.Fatalf("age the claim: %v", err)
 	}

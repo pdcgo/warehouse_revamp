@@ -17,6 +17,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   address            the marketplace's text beside the picker, the picker pre-filled (its names match one place),
 //                      the street line
 //   courier            the channel the app mapped the platform's courier to
+//   resi · label file  the tracking number the app read (#300) and the label file it uploaded (#336,
+//                      the-panel-uploads-the-label-file) — the Resi field and the File resi, both seeded
 //   Product 1          the scraped line as text above the products — quantity × title · price — and which app sent it
 //
 // Removed: the selling:admin / selling:cs runs (who else may act is proven by the Go acceptance tests).
@@ -56,6 +58,9 @@ test.describe("selling:owner wants to finish a draft", () => {
   // Product 1 — the one scraped line's title.
   const TITLE = `Kaos Odr ${OWNER.key} Hitam L`;
   const STREET = `Jl. Odr ${OWNER.key} No. 1`;
+  // The tracking number the app read, and the label file it uploaded (#300, #336).
+  const RESI = `SPXIDODR${SUFFIX}`;
+  const LABEL_FILE = `resi-odr-${OWNER.key}-${SUFFIX}.pdf`;
 
   // The platform's two dates, on whole minutes (the form keeps a time to the minute): bought an hour ago, to ship within
   // two days — the order date is never in the future and the deadline never in the past.
@@ -122,6 +127,19 @@ test.describe("selling:owner wants to finish a draft", () => {
     // one scraped line (Product 1). The address names the e2e region fixture's one place, in the marketplace's spelling.
     const page = await browser.newPage();
     await login(page, USERNAME, PASSWORD);
+    // The label file, uploaded the way the app's side panel does (the-panel-uploads-the-label-file): DocumentService's
+    // two-phase upload with the owner's own login. The bytes are a PDF header — nothing here reads them.
+    const content = Buffer.from(`%PDF-1.4 e2e draft label ${LABEL_FILE}`);
+    const up = await api(page, "document.v1.DocumentService/RequestUpload", {
+      teamId: ground.team,
+      resourceType: "DOCUMENT_RESOURCE_TYPE_ORDER_RECEIPT",
+      contentType: "application/pdf",
+      sizeBytes: content.length,
+      filename: LABEL_FILE,
+    });
+    const put = await page.request.fetch(up.uploadUrl, { method: up.method, headers: up.headers, data: content });
+    expect(put.status(), `PUT ${LABEL_FILE}`).toBe(200);
+    const label = await api(page, "document.v1.DocumentService/ConfirmUpload", { uploadToken: up.uploadToken });
     const pushed = await api(page, "selling.v1.OrderDraftService/OrderDraftPush", {
       teamId: ground.team,
       source: SOURCE,
@@ -143,6 +161,8 @@ test.describe("selling:owner wants to finish a draft", () => {
       buyerUsername: BUYER_USERNAME,
       platformTotal: PLATFORM_TOTAL,
       shipmentChannelId: ground.courier.id,
+      receiptCode: RESI,
+      receipt: { documentId: String(label.document.id), filename: LABEL_FILE, mimeType: "application/pdf" },
       items: [{ externalSku: `MP-ODR-${OWNER.key}`, externalName: TITLE, quantity: QTY, unitPrice: UNIT_PRICE }],
     });
     expect(pushed.created).toBe(true);
@@ -223,6 +243,10 @@ test.describe("selling:owner wants to finish a draft", () => {
       await expect
         .soft(page.getByTestId("shipment-channel-select").getByRole("combobox"))
         .toHaveValue(ground.courier.name);
+
+      // The resi and its label file — the Resi field and the File resi (#300, #336).
+      await expect.soft(page.getByTestId("order-receipt-code")).toHaveValue(RESI);
+      await expect.soft(page.getByTestId("order-receipt-attached")).toContainText(LABEL_FILE);
 
       // Product 1 — the scraped line, as the marketplace wrote it, above the products; and which app sent it.
       const hints = page.getByTestId("draft-product-hints").locator('[data-testid^="draft-product-hint-"]');

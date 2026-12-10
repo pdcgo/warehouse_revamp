@@ -250,32 +250,19 @@ func transferLegs(
 	return []m.FinancialAccountLog{out, in}, nil
 }
 
-// extrasOf loads what a page of accounts does not hold itself — the operational marks and the shops — in two
-// queries for the whole page, never one per account.
+// extrasOf loads what a page of accounts does not hold itself — the shops each is linked to — in one query for
+// the whole page, never one per account.
 func extrasOf(db *gorm.DB, ids []uint64) (map[uint64]accountExtras, error) {
 	out := make(map[uint64]accountExtras, len(ids))
 	if len(ids) == 0 {
 		return out, nil
 	}
 
-	marked := []uint64{}
-
-	err := db.Model(&m.OperationalAccount{}).Where("account_id IN ?", ids).Pluck("account_id", &marked).Error
-	if err != nil {
-		return nil, dbError(err)
-	}
-
 	links := []m.ShopAccount{}
 
-	err = db.Where("account_id IN ?", ids).Order("shop_id").Find(&links).Error
+	err := db.Where("account_id IN ?", ids).Order("shop_id").Find(&links).Error
 	if err != nil {
 		return nil, dbError(err)
-	}
-
-	for _, id := range marked {
-		extra := out[id]
-		extra.operational = true
-		out[id] = extra
 	}
 
 	for _, link := range links {

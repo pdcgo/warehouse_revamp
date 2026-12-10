@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/team/v1/team.proto.
  */
 export const file_warehouse_team_v1_team: GenFile = /*@__PURE__*/
-  fileDesc("Chx3YXJlaG91c2UvdGVhbS92MS90ZWFtLnByb3RvEhF3YXJlaG91c2UudGVhbS52MSLFAQoIVGVhbUluZm8SDwoHdGVhbV9pZBgBIAEoBBIWCg5jb250YWN0X251bWJlchgCIAEoCRIcChRkZWZhdWx0X3dhcmVob3VzZV9pZBgIIAEoBEoECAMQBEoECAQQBUoECAUQBkoECAYQB0oECAcQCFIJYmFua190eXBlUg9iYW5rX293bmVyX25hbWVSE2JhbmtfYWNjb3VudF9udW1iZXJSE3JldHVybl93YXJlaG91c2VfaWRSDnJldHVybl91c2VyX2lkItwBCgRUZWFtEgoKAmlkGAEgASgEEikKBHR5cGUYAiABKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZRIMCgRuYW1lGAMgASgJEhEKCXRlYW1fY29kZRgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIPCgdkZWxldGVkGAYgASgIEikKBGluZm8YByABKAsyGy53YXJlaG91c2UudGVhbS52MS5UZWFtSW5mbxIRCglpbWFnZV91cmwYCCABKAkSGAoQcHJpb3JpdHlfcHJvZHVjdBgJIAEoCCLNAQoRVGVhbUNyZWF0ZVJlcXVlc3QSNwoEdHlwZRgBIAEoDjIbLndhcmVob3VzZS50ZWFtLnYxLlRlYW1UeXBlQgy6SAmCAQYQASAAIAESGAoEbmFtZRgCIAEoCUIKukgHcgUQBBiAARIcCgl0ZWFtX2NvZGUYAyABKAlCCbpIBnIEEAEYChIdCgtkZXNjcmlwdGlvbhgEIAEoCUIIukgFcgMYrAISHgoNb3duZXJfdXNlcl9pZBgFIAEoBEIHukgEMgIgADoIkrUYBAoCAQIiOwoSVGVhbUNyZWF0ZVJlc3BvbnNlEiUKBHRlYW0YASABKAsyFy53YXJlaG91c2UudGVhbS52MS5UZWFtIs0BChFUZWFtVXBkYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIdCgRuYW1lGAIgASgJQgq6SAdyBRAEGIABSACIAQESIgoLZGVzY3JpcHRpb24YAyABKAlCCLpIBXIDGKwCSAGIAQESIAoJaW1hZ2VfdXJsGAQgASgJQgi6SAVyAxiACEgCiAEBOg6StRgKCggBAgMEBgkLDEIHCgVfbmFtZUIOCgxfZGVzY3JpcHRpb25CDAoKX2ltYWdlX3VybCI7ChJUZWFtVXBkYXRlUmVzcG9uc2USJQoEdGVhbRgBIAEoCzIXLndhcmVob3VzZS50ZWFtLnYxLlRlYW0iXwoVVGVhbUNvZGVVcGRhdGVSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhwKCXRlYW1fY29kZRgCIAEoCUIJukgGcgQQARgKOgqStRgGCgQBAgMEIr0BChZUZWFtQ29kZVVwZGF0ZVJlc3BvbnNlEiUKBHRlYW0YASABKAsyFy53YXJlaG91c2UudGVhbS52MS5UZWFtEg8KB2NoYW5nZWQYAiABKAgSGwoTcHJvZHVjdHNfcmVjb21wb3NlZBgDIAEoDRIXCg9wcm9kdWN0c190YWdnZWQYBCABKA0SGwoTcHJvZHVjdHNfbGVmdF9hbG9uZRgFIAEoDRIYChBsZWZ0X2Fsb25lX2NvZGVzGAYgAygJImAKFlRlYW1Db2RlUHJldmlld1JlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESHAoJdGVhbV9jb2RlGAIgASgJQgm6SAZyBBABGAo6CpK1GAYKBAECAwQizgEKF1RlYW1Db2RlUHJldmlld1Jlc3BvbnNlEjoKB3ZlcmRpY3QYASABKA4yKS53YXJlaG91c2UudGVhbS52MS5UZWFtQ29kZVByZXZpZXdWZXJkaWN0EhgKEGhvbGRlcl90ZWFtX25hbWUYAiABKAkSEAoIcHJvZHVjdHMYAyABKA0SGAoQZXhhbXBsZV9vbGRfY29kZRgEIAEoCRIYChBleGFtcGxlX25ld19jb2RlGAUgASgJEhcKD3dhcmVob3VzZV9uYW1lcxgGIAMoCSJFCg1UZWFtQ29kZVRha2VuEhEKCXRlYW1fY29kZRgBIAEoCRIRCgl0ZWFtX25hbWUYAiABKAkSDgoGZm9ybWVyGAMgASgIIjcKEVRlYW1EZWxldGVSZXF1ZXN0EhgKB3RlYW1faWQYASABKARCB7pIBDICIAA6CJK1GAQKAgECIhQKElRlYW1EZWxldGVSZXNwb25zZSJzCg5UZWFtTGlzdEZpbHRlchISCgFxGAEgASgJQge6SARyAhhkEi4KCXRlYW1fdHlwZRgCIAEoDjIbLndhcmVob3VzZS50ZWFtLnYxLlRlYW1UeXBlEh0KFXByaW9yaXR5X3Byb2R1Y3Rfb25seRgDIAEoCCK2AQoSVGVhbUxpc3RGaWx0ZXJTb3J0EjYKCXNvcnRfdHlwZRgBIAEoDjIjLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uU29ydFR5cGUSMwoHZ2VuZXJhbBgCIAEoDjIgLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbFNvcnRIABIuCgR0ZWFtGAMgASgOMh4ud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJvd1NvcnRIAEIDCgFzIvkBCg9UZWFtTGlzdFJlcXVlc3QSMQoGZmlsdGVyGAEgASgLMiEud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RGaWx0ZXISMwoEc29ydBgCIAEoCzIlLndhcmVob3VzZS50ZWFtLnYxLlRlYW1MaXN0RmlsdGVyU29ydBI5CgxkYXRhX3JlcXVlc3QYAyADKA4yIy53YXJlaG91c2UudGVhbS52MS5UZWFtTGlzdERhdGFUeXBlEjsKBHBhZ2UYBCABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToGkrUYAiABIrgBCgtUZWFtUm93SXRlbRIKCgJpZBgBIAEoBBIpCgR0eXBlGAIgASgOMhsud2FyZWhvdXNlLnRlYW0udjEuVGVhbVR5cGUSDAoEbmFtZRgDIAEoCRIRCgl0ZWFtX2NvZGUYBCABKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSDwoHZGVsZXRlZBgGIAEoCBIRCglpbWFnZV91cmwYByABKAkSGAoQcHJpb3JpdHlfcHJvZHVjdBgIIAEoCCKiAQoOVGVhbVJvd01hcEl0ZW0SQAoIbWFwX2RhdGEYASADKAsyLi53YXJlaG91c2UudGVhbS52MS5UZWFtUm93TWFwSXRlbS5NYXBEYXRhRW50cnkaTgoMTWFwRGF0YUVudHJ5EgsKA2tleRgBIAEoBBItCgV2YWx1ZRgCIAEoCzIeLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Sb3dJdGVtOgI4ASKGAQoUVGVhbUxpc3RSZXNwb25zZUl0ZW0SNgoHZ2VuZXJhbBgBIAEoCzIjLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbE1hcEl0ZW1IABIxCgR0ZWFtGAIgASgLMiEud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJvd01hcEl0ZW1IAEIDCgFkIokBChBUZWFtTGlzdFJlc3BvbnNlEjYKBWl0ZW1zGAEgAygLMicud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8iNQoRVGVhbURldGFpbFJlcXVlc3QSGAoHdGVhbV9pZBgBIAEoBEIHukgEMgIgADoGkrUYAiABIjsKElRlYW1EZXRhaWxSZXNwb25zZRIlCgR0ZWFtGAEgASgLMhcud2FyZWhvdXNlLnRlYW0udjEuVGVhbSIzCg9UZWFtQnlJZHNGaWx0ZXISIAoDaWRzGAEgAygEQhO6SBCSAQ0IARDIARgBIgQyAiAAIpIBChBUZWFtQnlJZHNSZXF1ZXN0EjoKBmZpbHRlchgBIAEoCzIiLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc0ZpbHRlckIGukgDyAEBEjoKDGRhdGFfcmVxdWVzdBgCIAMoDjIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc0RhdGFUeXBlOgaStRgCIAEihwEKFVRlYW1CeUlkc1Jlc3BvbnNlSXRlbRI2CgdnZW5lcmFsGAEgASgLMiMud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsTWFwSXRlbUgAEjEKBHRlYW0YAiABKAsyIS53YXJlaG91c2UudGVhbS52MS5UZWFtUm93TWFwSXRlbUgAQgMKAWQiUAoVVGVhbUJ5SWRzUmVzcG9uc2VMaXN0EjcKBWl0ZW1zGAEgAygLMigud2FyZWhvdXNlLnRlYW0udjEuVGVhbUJ5SWRzUmVzcG9uc2VJdGVtIqsBChFUZWFtQnlJZHNSZXNwb25zZRI+CgVpdGVtcxgBIAMoCzIvLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc1Jlc3BvbnNlLkl0ZW1zRW50cnkaVgoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSNwoFdmFsdWUYAiABKAsyKC53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNSZXNwb25zZUxpc3Q6AjgBIq4CChVUZWFtSW5mb1VwZGF0ZVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESJAoOY29udGFjdF9udW1iZXIYAiABKAlCB7pIBHICGChIAIgBARIhChRkZWZhdWx0X3dhcmVob3VzZV9pZBgIIAEoBEgBiAEBOg6StRgKCggBAgMEBgkLDEIRCg9fY29udGFjdF9udW1iZXJCFwoVX2RlZmF1bHRfd2FyZWhvdXNlX2lkSgQIAxAESgQIBBAFSgQIBRAGSgQIBhAHSgQIBxAIUgliYW5rX3R5cGVSD2Jhbmtfb3duZXJfbmFtZVITYmFua19hY2NvdW50X251bWJlclITcmV0dXJuX3dhcmVob3VzZV9pZFIOcmV0dXJuX3VzZXJfaWQiQwoWVGVhbUluZm9VcGRhdGVSZXNwb25zZRIpCgRpbmZvGAEgASgLMhsud2FyZWhvdXNlLnRlYW0udjEuVGVhbUluZm8qfgoIVGVhbVR5cGUSGQoVVEVBTV9UWVBFX1VOU1BFQ0lGSUVEEAASEgoOVEVBTV9UWVBFX1JPT1QQARITCg9URUFNX1RZUEVfQURNSU4QAhIXChNURUFNX1RZUEVfV0FSRUhPVVNFEAMSFQoRVEVBTV9UWVBFX1NFTExJTkcQBCrZAQoWVGVhbUNvZGVQcmV2aWV3VmVyZGljdBIpCiVURUFNX0NPREVfUFJFVklFV19WRVJESUNUX1VOU1BFQ0lGSUVEEAASJQohVEVBTV9DT0RFX1BSRVZJRVdfVkVSRElDVF9DSEFOR0VTEAESIgoeVEVBTV9DT0RFX1BSRVZJRVdfVkVSRElDVF9TQU1FEAISIwofVEVBTV9DT0RFX1BSRVZJRVdfVkVSRElDVF9UQUtFThADEiQKIFRFQU1fQ09ERV9QUkVWSUVXX1ZFUkRJQ1RfRk9STUVSEAQqdgoQVGVhbUxpc3REYXRhVHlwZRIjCh9URUFNX0xJU1RfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASHwobVEVBTV9MSVNUX0RBVEFfVFlQRV9HRU5FUkFMEAESHAoYVEVBTV9MSVNUX0RBVEFfVFlQRV9URUFNEAIqdwoLVGVhbVJvd1NvcnQSHQoZVEVBTV9ST1dfU09SVF9VTlNQRUNJRklFRBAAEhYKElRFQU1fUk9XX1NPUlRfTkFNRRABEhsKF1RFQU1fUk9XX1NPUlRfVEVBTV9DT0RFEAISFAoQVEVBTV9ST1dfU09SVF9JRBADKn0KEVRlYW1CeUlkc0RhdGFUeXBlEiUKIVRFQU1fQllfSURTX0RBVEFfVFlQRV9VTlNQRUNJRklFRBAAEiEKHVRFQU1fQllfSURTX0RBVEFfVFlQRV9HRU5FUkFMEAESHgoaVEVBTV9CWV9JRFNfREFUQV9UWVBFX1RFQU0QAjLtBgoLVGVhbVNlcnZpY2USWQoKVGVhbUNyZWF0ZRIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1DcmVhdGVSZXF1ZXN0GiUud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNyZWF0ZVJlc3BvbnNlElkKClRlYW1VcGRhdGUSJC53YXJlaG91c2UudGVhbS52MS5UZWFtVXBkYXRlUmVxdWVzdBolLndhcmVob3VzZS50ZWFtLnYxLlRlYW1VcGRhdGVSZXNwb25zZRJlCg5UZWFtQ29kZVVwZGF0ZRIoLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Db2RlVXBkYXRlUmVxdWVzdBopLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Db2RlVXBkYXRlUmVzcG9uc2USbQoPVGVhbUNvZGVQcmV2aWV3Eikud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNvZGVQcmV2aWV3UmVxdWVzdBoqLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Db2RlUHJldmlld1Jlc3BvbnNlIgOQAgESWQoKVGVhbURlbGV0ZRIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1EZWxldGVSZXF1ZXN0GiUud2FyZWhvdXNlLnRlYW0udjEuVGVhbURlbGV0ZVJlc3BvbnNlElgKCFRlYW1MaXN0EiIud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RSZXF1ZXN0GiMud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RSZXNwb25zZSIDkAIBElkKClRlYW1EZXRhaWwSJC53YXJlaG91c2UudGVhbS52MS5UZWFtRGV0YWlsUmVxdWVzdBolLndhcmVob3VzZS50ZWFtLnYxLlRlYW1EZXRhaWxSZXNwb25zZRJbCglUZWFtQnlJZHMSIy53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNSZXF1ZXN0GiQud2FyZWhvdXNlLnRlYW0udjEuVGVhbUJ5SWRzUmVzcG9uc2UiA5ACARJlCg5UZWFtSW5mb1VwZGF0ZRIoLndhcmVob3VzZS50ZWFtLnYxLlRlYW1JbmZvVXBkYXRlUmVxdWVzdBopLndhcmVob3VzZS50ZWFtLnYxLlRlYW1JbmZvVXBkYXRlUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9wZGNnby93YXJlaG91c2VfcmV2YW1wL2JhY2tlbmQvZ2VuL3dhcmVob3VzZS90ZWFtL3YxO3RlYW12MWIGcHJvdG8z", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
+  fileDesc("Chx3YXJlaG91c2UvdGVhbS92MS90ZWFtLnByb3RvEhF3YXJlaG91c2UudGVhbS52MSLFAQoIVGVhbUluZm8SDwoHdGVhbV9pZBgBIAEoBBIWCg5jb250YWN0X251bWJlchgCIAEoCRIcChRkZWZhdWx0X3dhcmVob3VzZV9pZBgIIAEoBEoECAMQBEoECAQQBUoECAUQBkoECAYQB0oECAcQCFIJYmFua190eXBlUg9iYW5rX293bmVyX25hbWVSE2JhbmtfYWNjb3VudF9udW1iZXJSE3JldHVybl93YXJlaG91c2VfaWRSDnJldHVybl91c2VyX2lkIu4BCgRUZWFtEgoKAmlkGAEgASgEEikKBHR5cGUYAiABKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZRIMCgRuYW1lGAMgASgJEhEKCXRlYW1fY29kZRgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIPCgdkZWxldGVkGAYgASgIEikKBGluZm8YByABKAsyGy53YXJlaG91c2UudGVhbS52MS5UZWFtSW5mbxIRCglpbWFnZV91cmwYCCABKAkSGAoQcHJpb3JpdHlfcHJvZHVjdBgJIAEoCBIQCghyZXNlYXJjaBgKIAEoCCLNAQoRVGVhbUNyZWF0ZVJlcXVlc3QSNwoEdHlwZRgBIAEoDjIbLndhcmVob3VzZS50ZWFtLnYxLlRlYW1UeXBlQgy6SAmCAQYQASAAIAESGAoEbmFtZRgCIAEoCUIKukgHcgUQBBiAARIcCgl0ZWFtX2NvZGUYAyABKAlCCbpIBnIEEAEYChIdCgtkZXNjcmlwdGlvbhgEIAEoCUIIukgFcgMYrAISHgoNb3duZXJfdXNlcl9pZBgFIAEoBEIHukgEMgIgADoIkrUYBAoCAQIiOwoSVGVhbUNyZWF0ZVJlc3BvbnNlEiUKBHRlYW0YASABKAsyFy53YXJlaG91c2UudGVhbS52MS5UZWFtIs0BChFUZWFtVXBkYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIdCgRuYW1lGAIgASgJQgq6SAdyBRAEGIABSACIAQESIgoLZGVzY3JpcHRpb24YAyABKAlCCLpIBXIDGKwCSAGIAQESIAoJaW1hZ2VfdXJsGAQgASgJQgi6SAVyAxiACEgCiAEBOg6StRgKCggBAgMEBgkLDEIHCgVfbmFtZUIOCgxfZGVzY3JpcHRpb25CDAoKX2ltYWdlX3VybCI7ChJUZWFtVXBkYXRlUmVzcG9uc2USJQoEdGVhbRgBIAEoCzIXLndhcmVob3VzZS50ZWFtLnYxLlRlYW0iXwoVVGVhbUNvZGVVcGRhdGVSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhwKCXRlYW1fY29kZRgCIAEoCUIJukgGcgQQARgKOgqStRgGCgQBAgMEIr0BChZUZWFtQ29kZVVwZGF0ZVJlc3BvbnNlEiUKBHRlYW0YASABKAsyFy53YXJlaG91c2UudGVhbS52MS5UZWFtEg8KB2NoYW5nZWQYAiABKAgSGwoTcHJvZHVjdHNfcmVjb21wb3NlZBgDIAEoDRIXCg9wcm9kdWN0c190YWdnZWQYBCABKA0SGwoTcHJvZHVjdHNfbGVmdF9hbG9uZRgFIAEoDRIYChBsZWZ0X2Fsb25lX2NvZGVzGAYgAygJImAKFlRlYW1Db2RlUHJldmlld1JlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESHAoJdGVhbV9jb2RlGAIgASgJQgm6SAZyBBABGAo6CpK1GAYKBAECAwQizgEKF1RlYW1Db2RlUHJldmlld1Jlc3BvbnNlEjoKB3ZlcmRpY3QYASABKA4yKS53YXJlaG91c2UudGVhbS52MS5UZWFtQ29kZVByZXZpZXdWZXJkaWN0EhgKEGhvbGRlcl90ZWFtX25hbWUYAiABKAkSEAoIcHJvZHVjdHMYAyABKA0SGAoQZXhhbXBsZV9vbGRfY29kZRgEIAEoCRIYChBleGFtcGxlX25ld19jb2RlGAUgASgJEhcKD3dhcmVob3VzZV9uYW1lcxgGIAMoCSJFCg1UZWFtQ29kZVRha2VuEhEKCXRlYW1fY29kZRgBIAEoCRIRCgl0ZWFtX25hbWUYAiABKAkSDgoGZm9ybWVyGAMgASgIIjcKEVRlYW1EZWxldGVSZXF1ZXN0EhgKB3RlYW1faWQYASABKARCB7pIBDICIAA6CJK1GAQKAgECIhQKElRlYW1EZWxldGVSZXNwb25zZSKKAQoOVGVhbUxpc3RGaWx0ZXISEgoBcRgBIAEoCUIHukgEcgIYZBIuCgl0ZWFtX3R5cGUYAiABKA4yGy53YXJlaG91c2UudGVhbS52MS5UZWFtVHlwZRIdChVwcmlvcml0eV9wcm9kdWN0X29ubHkYAyABKAgSFQoNcmVzZWFyY2hfb25seRgEIAEoCCK2AQoSVGVhbUxpc3RGaWx0ZXJTb3J0EjYKCXNvcnRfdHlwZRgBIAEoDjIjLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uU29ydFR5cGUSMwoHZ2VuZXJhbBgCIAEoDjIgLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbFNvcnRIABIuCgR0ZWFtGAMgASgOMh4ud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJvd1NvcnRIAEIDCgFzIvkBCg9UZWFtTGlzdFJlcXVlc3QSMQoGZmlsdGVyGAEgASgLMiEud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RGaWx0ZXISMwoEc29ydBgCIAEoCzIlLndhcmVob3VzZS50ZWFtLnYxLlRlYW1MaXN0RmlsdGVyU29ydBI5CgxkYXRhX3JlcXVlc3QYAyADKA4yIy53YXJlaG91c2UudGVhbS52MS5UZWFtTGlzdERhdGFUeXBlEjsKBHBhZ2UYBCABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToGkrUYAiABIsoBCgtUZWFtUm93SXRlbRIKCgJpZBgBIAEoBBIpCgR0eXBlGAIgASgOMhsud2FyZWhvdXNlLnRlYW0udjEuVGVhbVR5cGUSDAoEbmFtZRgDIAEoCRIRCgl0ZWFtX2NvZGUYBCABKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSDwoHZGVsZXRlZBgGIAEoCBIRCglpbWFnZV91cmwYByABKAkSGAoQcHJpb3JpdHlfcHJvZHVjdBgIIAEoCBIQCghyZXNlYXJjaBgJIAEoCCKiAQoOVGVhbVJvd01hcEl0ZW0SQAoIbWFwX2RhdGEYASADKAsyLi53YXJlaG91c2UudGVhbS52MS5UZWFtUm93TWFwSXRlbS5NYXBEYXRhRW50cnkaTgoMTWFwRGF0YUVudHJ5EgsKA2tleRgBIAEoBBItCgV2YWx1ZRgCIAEoCzIeLndhcmVob3VzZS50ZWFtLnYxLlRlYW1Sb3dJdGVtOgI4ASKGAQoUVGVhbUxpc3RSZXNwb25zZUl0ZW0SNgoHZ2VuZXJhbBgBIAEoCzIjLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbE1hcEl0ZW1IABIxCgR0ZWFtGAIgASgLMiEud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJvd01hcEl0ZW1IAEIDCgFkIokBChBUZWFtTGlzdFJlc3BvbnNlEjYKBWl0ZW1zGAEgAygLMicud2FyZWhvdXNlLnRlYW0udjEuVGVhbUxpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8iNQoRVGVhbURldGFpbFJlcXVlc3QSGAoHdGVhbV9pZBgBIAEoBEIHukgEMgIgADoGkrUYAiABIjsKElRlYW1EZXRhaWxSZXNwb25zZRIlCgR0ZWFtGAEgASgLMhcud2FyZWhvdXNlLnRlYW0udjEuVGVhbSIzCg9UZWFtQnlJZHNGaWx0ZXISIAoDaWRzGAEgAygEQhO6SBCSAQ0IARDIARgBIgQyAiAAIpIBChBUZWFtQnlJZHNSZXF1ZXN0EjoKBmZpbHRlchgBIAEoCzIiLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc0ZpbHRlckIGukgDyAEBEjoKDGRhdGFfcmVxdWVzdBgCIAMoDjIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc0RhdGFUeXBlOgaStRgCIAEihwEKFVRlYW1CeUlkc1Jlc3BvbnNlSXRlbRI2CgdnZW5lcmFsGAEgASgLMiMud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsTWFwSXRlbUgAEjEKBHRlYW0YAiABKAsyIS53YXJlaG91c2UudGVhbS52MS5UZWFtUm93TWFwSXRlbUgAQgMKAWQiUAoVVGVhbUJ5SWRzUmVzcG9uc2VMaXN0EjcKBWl0ZW1zGAEgAygLMigud2FyZWhvdXNlLnRlYW0udjEuVGVhbUJ5SWRzUmVzcG9uc2VJdGVtIqsBChFUZWFtQnlJZHNSZXNwb25zZRI+CgVpdGVtcxgBIAMoCzIvLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc1Jlc3BvbnNlLkl0ZW1zRW50cnkaVgoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSNwoFdmFsdWUYAiABKAsyKC53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNSZXNwb25zZUxpc3Q6AjgBIq4CChVUZWFtSW5mb1VwZGF0ZVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESJAoOY29udGFjdF9udW1iZXIYAiABKAlCB7pIBHICGChIAIgBARIhChRkZWZhdWx0X3dhcmVob3VzZV9pZBgIIAEoBEgBiAEBOg6StRgKCggBAgMEBgkLDEIRCg9fY29udGFjdF9udW1iZXJCFwoVX2RlZmF1bHRfd2FyZWhvdXNlX2lkSgQIAxAESgQIBBAFSgQIBRAGSgQIBhAHSgQIBxAIUgliYW5rX3R5cGVSD2Jhbmtfb3duZXJfbmFtZVITYmFua19hY2NvdW50X251bWJlclITcmV0dXJuX3dhcmVob3VzZV9pZFIOcmV0dXJuX3VzZXJfaWQiQwoWVGVhbUluZm9VcGRhdGVSZXNwb25zZRIpCgRpbmZvGAEgASgLMhsud2FyZWhvdXNlLnRlYW0udjEuVGVhbUluZm8iTgoWVGVhbVByaW9yaXR5U2V0UmVxdWVzdBIYCgd0ZWFtX2lkGAEgASgEQge6SAQyAiAAEhAKCHByaW9yaXR5GAIgASgIOgiStRgECgIBAiJRChdUZWFtUHJpb3JpdHlTZXRSZXNwb25zZRIlCgR0ZWFtGAEgASgLMhcud2FyZWhvdXNlLnRlYW0udjEuVGVhbRIPCgdjaGFuZ2VkGAIgASgIIk4KFlRlYW1SZXNlYXJjaFNldFJlcXVlc3QSGAoHdGVhbV9pZBgBIAEoBEIHukgEMgIgABIQCghyZXNlYXJjaBgCIAEoCDoIkrUYBAoCAQIiUQoXVGVhbVJlc2VhcmNoU2V0UmVzcG9uc2USJQoEdGVhbRgBIAEoCzIXLndhcmVob3VzZS50ZWFtLnYxLlRlYW0SDwoHY2hhbmdlZBgCIAEoCCp+CghUZWFtVHlwZRIZChVURUFNX1RZUEVfVU5TUEVDSUZJRUQQABISCg5URUFNX1RZUEVfUk9PVBABEhMKD1RFQU1fVFlQRV9BRE1JThACEhcKE1RFQU1fVFlQRV9XQVJFSE9VU0UQAxIVChFURUFNX1RZUEVfU0VMTElORxAEKtkBChZUZWFtQ29kZVByZXZpZXdWZXJkaWN0EikKJVRFQU1fQ09ERV9QUkVWSUVXX1ZFUkRJQ1RfVU5TUEVDSUZJRUQQABIlCiFURUFNX0NPREVfUFJFVklFV19WRVJESUNUX0NIQU5HRVMQARIiCh5URUFNX0NPREVfUFJFVklFV19WRVJESUNUX1NBTUUQAhIjCh9URUFNX0NPREVfUFJFVklFV19WRVJESUNUX1RBS0VOEAMSJAogVEVBTV9DT0RFX1BSRVZJRVdfVkVSRElDVF9GT1JNRVIQBCp2ChBUZWFtTGlzdERhdGFUeXBlEiMKH1RFQU1fTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIfChtURUFNX0xJU1RfREFUQV9UWVBFX0dFTkVSQUwQARIcChhURUFNX0xJU1RfREFUQV9UWVBFX1RFQU0QAip3CgtUZWFtUm93U29ydBIdChlURUFNX1JPV19TT1JUX1VOU1BFQ0lGSUVEEAASFgoSVEVBTV9ST1dfU09SVF9OQU1FEAESGwoXVEVBTV9ST1dfU09SVF9URUFNX0NPREUQAhIUChBURUFNX1JPV19TT1JUX0lEEAMqfQoRVGVhbUJ5SWRzRGF0YVR5cGUSJQohVEVBTV9CWV9JRFNfREFUQV9UWVBFX1VOU1BFQ0lGSUVEEAASIQodVEVBTV9CWV9JRFNfREFUQV9UWVBFX0dFTkVSQUwQARIeChpURUFNX0JZX0lEU19EQVRBX1RZUEVfVEVBTRACMsEICgtUZWFtU2VydmljZRJZCgpUZWFtQ3JlYXRlEiQud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNyZWF0ZVJlcXVlc3QaJS53YXJlaG91c2UudGVhbS52MS5UZWFtQ3JlYXRlUmVzcG9uc2USWQoKVGVhbVVwZGF0ZRIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1VcGRhdGVSZXF1ZXN0GiUud2FyZWhvdXNlLnRlYW0udjEuVGVhbVVwZGF0ZVJlc3BvbnNlEmUKDlRlYW1Db2RlVXBkYXRlEigud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNvZGVVcGRhdGVSZXF1ZXN0Gikud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNvZGVVcGRhdGVSZXNwb25zZRJtCg9UZWFtQ29kZVByZXZpZXcSKS53YXJlaG91c2UudGVhbS52MS5UZWFtQ29kZVByZXZpZXdSZXF1ZXN0Gioud2FyZWhvdXNlLnRlYW0udjEuVGVhbUNvZGVQcmV2aWV3UmVzcG9uc2UiA5ACARJZCgpUZWFtRGVsZXRlEiQud2FyZWhvdXNlLnRlYW0udjEuVGVhbURlbGV0ZVJlcXVlc3QaJS53YXJlaG91c2UudGVhbS52MS5UZWFtRGVsZXRlUmVzcG9uc2USWAoIVGVhbUxpc3QSIi53YXJlaG91c2UudGVhbS52MS5UZWFtTGlzdFJlcXVlc3QaIy53YXJlaG91c2UudGVhbS52MS5UZWFtTGlzdFJlc3BvbnNlIgOQAgESWQoKVGVhbURldGFpbBIkLndhcmVob3VzZS50ZWFtLnYxLlRlYW1EZXRhaWxSZXF1ZXN0GiUud2FyZWhvdXNlLnRlYW0udjEuVGVhbURldGFpbFJlc3BvbnNlElsKCVRlYW1CeUlkcxIjLndhcmVob3VzZS50ZWFtLnYxLlRlYW1CeUlkc1JlcXVlc3QaJC53YXJlaG91c2UudGVhbS52MS5UZWFtQnlJZHNSZXNwb25zZSIDkAIBEmUKDlRlYW1JbmZvVXBkYXRlEigud2FyZWhvdXNlLnRlYW0udjEuVGVhbUluZm9VcGRhdGVSZXF1ZXN0Gikud2FyZWhvdXNlLnRlYW0udjEuVGVhbUluZm9VcGRhdGVSZXNwb25zZRJoCg9UZWFtUHJpb3JpdHlTZXQSKS53YXJlaG91c2UudGVhbS52MS5UZWFtUHJpb3JpdHlTZXRSZXF1ZXN0Gioud2FyZWhvdXNlLnRlYW0udjEuVGVhbVByaW9yaXR5U2V0UmVzcG9uc2USaAoPVGVhbVJlc2VhcmNoU2V0Eikud2FyZWhvdXNlLnRlYW0udjEuVGVhbVJlc2VhcmNoU2V0UmVxdWVzdBoqLndhcmVob3VzZS50ZWFtLnYxLlRlYW1SZXNlYXJjaFNldFJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vcGRjZ28vd2FyZWhvdXNlX3JldmFtcC9iYWNrZW5kL2dlbi93YXJlaG91c2UvdGVhbS92MTt0ZWFtdjFiBnByb3RvMw", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_role_base_v1_role]);
 
 /**
  * @generated from message warehouse.team.v1.TeamInfo
@@ -102,21 +102,32 @@ export type Team = Message<"warehouse.team.v1.Team"> & {
   imageUrl: string;
 
   /**
-   * THE PRIORITY-PRODUCT FEATURE (owner). Set by ROOT, and it applies to the team's WHOLE catalogue:
+   * THE PRIORITY-PRODUCT FEATURE (owner). Set by Root or the Administrator, and it applies to the team's WHOLE catalogue:
    * every product this team owns is a priority product to everybody browsing.
    *
    * A flag on the TEAM rather than on the product, and deliberately not a per-viewer curation — so
    * every selling team discovering products sees the same priority set. It is what backs the product
-   * picker's *Priority Product* tab.
+   * picker's *Priority Product* tab and Discover's *Prioritas* chip (an-administrator-marks-a-team-prioritas).
    *
    * ⚠ NOT settable through TeamInfoUpdate, and that is a policy decision rather than a layout one:
    * that message is callable by SELLING_OWNER, so a capability granted by root must not live in it or a
-   * team could grant itself the feature. How root sets it is not designed yet — the column and the
-   * read path land first.
+   * team could grant itself the feature. It is set through its own call, TeamPrioritySet — Root and the Administrator,
+   * selling teams only.
    *
    * @generated from field: bool priority_product = 9;
    */
   priorityProduct: boolean;
+
+  /**
+   * THE RESEARCH TEAM (a-research-team-marks-its-research-products). Set by Root or the Administrator through
+   * TeamResearchSet, selling teams only — never through TeamInfoUpdate, for priority_product's reason. Only a research
+   * team's products can be marked Riset (warehouse.product.v1.ProductUpdateRequest.research), and a product reads Riset
+   * only while its team is one: switched off, the team's products keep their marks stored and none reads as Riset;
+   * switched back on, they do again.
+   *
+   * @generated from field: bool research = 10;
+   */
+  research: boolean;
 };
 
 /**
@@ -510,6 +521,15 @@ export type TeamListFilter = Message<"warehouse.team.v1.TeamListFilter"> & {
    * @generated from field: bool priority_product_only = 3;
    */
   priorityProductOnly: boolean;
+
+  /**
+   * Only research teams (see Team.research). false = no narrowing, the default. How Discover's *Riset* chip learns which
+   * teams are research teams — through the composition root, exactly as priority_product_only serves the priority ids,
+   * so product_service never joins `teams`. Set beside priority_product_only, a team must carry both.
+   *
+   * @generated from field: bool research_only = 4;
+   */
+  researchOnly: boolean;
 };
 
 /**
@@ -633,6 +653,14 @@ export type TeamRowItem = Message<"warehouse.team.v1.TeamRowItem"> & {
    * @generated from field: bool priority_product = 8;
    */
   priorityProduct: boolean;
+
+  /**
+   * See Team.research. On the row for priority_product's reason — the Teams page's badge, and the research teams'
+   * list Discover reads.
+   *
+   * @generated from field: bool research = 9;
+   */
+  research: boolean;
 };
 
 /**
@@ -910,6 +938,113 @@ export const TeamInfoUpdateResponseSchema: GenMessage<TeamInfoUpdateResponse> = 
   messageDesc(file_warehouse_team_v1_team, 28);
 
 /**
+ * THE PRIORITY MARK (an-administrator-marks-a-team-prioritas). Root and the Administrator only — the platform's
+ * administrators, never a team's own roles. Deliberately UNSCOPED, as TeamDelete is: the policy is evaluated in the root
+ * team, where only those two hold. A warehouse, admin or the root team is refused (FailedPrecondition): it owns no product
+ * to mark. An unknown or deleted team is NotFound. The mark the team has already is no change — nothing is written; a
+ * change moves the team's updated_at, as every team edit does.
+ *
+ * @generated from message warehouse.team.v1.TeamPrioritySetRequest
+ */
+export type TeamPrioritySetRequest = Message<"warehouse.team.v1.TeamPrioritySetRequest"> & {
+  /**
+   * @generated from field: uint64 team_id = 1;
+   */
+  teamId: bigint;
+
+  /**
+   * true marks the team Prioritas; false takes the mark away.
+   *
+   * @generated from field: bool priority = 2;
+   */
+  priority: boolean;
+};
+
+/**
+ * Describes the message warehouse.team.v1.TeamPrioritySetRequest.
+ * Use `create(TeamPrioritySetRequestSchema)` to create a new message.
+ */
+export const TeamPrioritySetRequestSchema: GenMessage<TeamPrioritySetRequest> = /*@__PURE__*/
+  messageDesc(file_warehouse_team_v1_team, 29);
+
+/**
+ * @generated from message warehouse.team.v1.TeamPrioritySetResponse
+ */
+export type TeamPrioritySetResponse = Message<"warehouse.team.v1.TeamPrioritySetResponse"> & {
+  /**
+   * @generated from field: warehouse.team.v1.Team team = 1;
+   */
+  team?: Team | undefined;
+
+  /**
+   * false when the team carried that mark already — nothing was written.
+   *
+   * @generated from field: bool changed = 2;
+   */
+  changed: boolean;
+};
+
+/**
+ * Describes the message warehouse.team.v1.TeamPrioritySetResponse.
+ * Use `create(TeamPrioritySetResponseSchema)` to create a new message.
+ */
+export const TeamPrioritySetResponseSchema: GenMessage<TeamPrioritySetResponse> = /*@__PURE__*/
+  messageDesc(file_warehouse_team_v1_team, 30);
+
+/**
+ * THE RESEARCH TEAM SWITCH (a-research-team-marks-its-research-products) — TeamPrioritySet's policy and rules: Root and
+ * the Administrator, unscoped, selling teams only, NotFound for an unknown or deleted team, no write for no change. Its
+ * products' own Riset marks are never touched: switched off, they stay stored and none reads as Riset; switched back on,
+ * they read again.
+ *
+ * @generated from message warehouse.team.v1.TeamResearchSetRequest
+ */
+export type TeamResearchSetRequest = Message<"warehouse.team.v1.TeamResearchSetRequest"> & {
+  /**
+   * @generated from field: uint64 team_id = 1;
+   */
+  teamId: bigint;
+
+  /**
+   * true makes the team a research team; false turns it back.
+   *
+   * @generated from field: bool research = 2;
+   */
+  research: boolean;
+};
+
+/**
+ * Describes the message warehouse.team.v1.TeamResearchSetRequest.
+ * Use `create(TeamResearchSetRequestSchema)` to create a new message.
+ */
+export const TeamResearchSetRequestSchema: GenMessage<TeamResearchSetRequest> = /*@__PURE__*/
+  messageDesc(file_warehouse_team_v1_team, 31);
+
+/**
+ * @generated from message warehouse.team.v1.TeamResearchSetResponse
+ */
+export type TeamResearchSetResponse = Message<"warehouse.team.v1.TeamResearchSetResponse"> & {
+  /**
+   * @generated from field: warehouse.team.v1.Team team = 1;
+   */
+  team?: Team | undefined;
+
+  /**
+   * false when the team was that already — nothing was written.
+   *
+   * @generated from field: bool changed = 2;
+   */
+  changed: boolean;
+};
+
+/**
+ * Describes the message warehouse.team.v1.TeamResearchSetResponse.
+ * Use `create(TeamResearchSetResponseSchema)` to create a new message.
+ */
+export const TeamResearchSetResponseSchema: GenMessage<TeamResearchSetResponse> = /*@__PURE__*/
+  messageDesc(file_warehouse_team_v1_team, 32);
+
+/**
  * THE canonical TeamType — declared ONCE, here, by the service that owns the teams table.
  * Never redeclare it in another package.
  *
@@ -1184,6 +1319,32 @@ export const TeamService: GenService<{
     methodKind: "unary";
     input: typeof TeamInfoUpdateRequestSchema;
     output: typeof TeamInfoUpdateResponseSchema;
+  },
+  /**
+   * THE TEAM MARKS (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — Root and the
+   * Administrator mark a SELLING team, each mark through its own call; never a team's own roles, so neither mark is in
+   * TeamInfoUpdate or TeamUpdate (a team could grant itself the feature).
+   *
+   * TeamPrioritySet marks the team Prioritas, or takes the mark away (Team.priority_product): every product it owns is a
+   * priority product to everybody discovering.
+   *
+   * @generated from rpc warehouse.team.v1.TeamService.TeamPrioritySet
+   */
+  teamPrioritySet: {
+    methodKind: "unary";
+    input: typeof TeamPrioritySetRequestSchema;
+    output: typeof TeamPrioritySetResponseSchema;
+  },
+  /**
+   * TeamResearchSet turns the team into a research team, or back (Team.research): only a research team's products can be
+   * marked Riset, and none reads Riset while its team is not one.
+   *
+   * @generated from rpc warehouse.team.v1.TeamService.TeamResearchSet
+   */
+  teamResearchSet: {
+    methodKind: "unary";
+    input: typeof TeamResearchSetRequestSchema;
+    output: typeof TeamResearchSetResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_warehouse_team_v1_team, 0);

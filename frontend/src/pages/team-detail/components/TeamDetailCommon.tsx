@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Box,
   Button,
   Flex,
   HStack,
@@ -34,6 +35,9 @@ import { isGlobalAdmin } from "../../../lib/roles";
 import { AddMemberDialog } from "../../../features/users/AddMemberDialog";
 import { useRemoveTeamMember, useUsers } from "../../../features/users/queries";
 import { EditTeamDialog } from "../../../features/teams/EditTeamDialog";
+import { TeamMarkBadges } from "../../../features/teams/TeamMarkBadges";
+import { canMarkTeam, useTeamMarkActions } from "../../../features/teams/teamMarks";
+import { HeaderActions } from "../../../components/chrome/HeaderActions";
 
 const MEMBER_PAGE_SIZE = 20;
 
@@ -81,6 +85,14 @@ export function TeamDetailCommon({
   // Member management is a root/admin action here (this page is reached from the root-access
   // management menus). The backend's scope check is the real gate regardless of what we render.
   const admin = isGlobalAdmin(current?.role);
+
+  // PRIORITAS AND RISET (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — the
+  // Teams page row's two ⋯ items, here among the page's header actions beside Edit: Root and the Administrator, a
+  // SELLING team only. One list for both shells (HeaderActions): three labelled buttons on a desktop, and on a phone the
+  // three fold behind one ⋯ (a-phone-header-action-is-an-icon). A mark written re-reads this page — useTeamDetail is
+  // one of the ["teams"] readers the write invalidates.
+  const markActions = useTeamMarkActions();
+  const marks = canMarkTeam(current?.role, team) ? markActions(team) : [];
 
   // The members list is the USERS domain's `useUsers` — the same hook, and the same cache entry, the
   // Users screen reads. That is deliberate: "who is in this team?" is one question, and giving this
@@ -132,12 +144,20 @@ export function TeamDetailCommon({
       <Flex align="center" gap="card">
         <Heading size="md">{t("teams.nounDetails", { noun })}</Heading>
         <Spacer />
-        {admin && (
-          <Button size="xs" variant="outline" data-testid="team-detail-edit" onClick={() => setEditing(true)}>
-            <Icon as={Pencil} boxSize="4" />
-            {t("teams.edit")}
-          </Button>
-        )}
+        <HeaderActions
+          menuLabel={t("teams.actions")}
+          menuTestId="team-detail-actions"
+          actions={[
+            admin && { id: "edit", label: t("teams.edit"), icon: Pencil, testId: "team-detail-edit", onClick: () => setEditing(true) },
+            ...marks.map((action) => ({
+              id: action.mark,
+              label: action.label,
+              icon: action.icon,
+              testId: action.testId,
+              onClick: action.run,
+            })),
+          ]}
+        />
       </Flex>
 
       <Tabs.Root defaultValue="general">
@@ -152,14 +172,23 @@ export function TeamDetailCommon({
 
         <Tabs.Content value="general">
           <Stack gap="section">
-            <TeamItem
-              team={{
-          teamName: team.name,
-          teamType: team.type,
-          teamId: team.id,
-          imageUrl: team.imageUrl,
-        }}
-      />
+            {/* The team's Prioritas / Riset badges beside its name, as on its Teams row (TeamMarkBadges). */}
+            <HStack gap="2" data-testid="team-detail-name">
+              {/* In a Box: TeamItem fills its parent's width, and bare it pushed the badges to the page's far edge. */}
+              <Box>
+                <TeamItem
+                  team={{
+                    teamName: team.name,
+                    teamType: team.type,
+                    teamId: team.id,
+                    imageUrl: team.imageUrl,
+                  }}
+                />
+              </Box>
+              <HStack gap="1.5" flexWrap="wrap">
+                <TeamMarkBadges team={team} />
+              </HStack>
+            </HStack>
 
       <SimpleGrid columns={{ base: 1, sm: 2 }} gap="card">
         <DetailField label={t("teams.code")} value={team.teamCode} />

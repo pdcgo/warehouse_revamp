@@ -202,6 +202,7 @@ and an ongoing Update answer AlreadyExists with `RestockReferenceInUse` naming t
 field's danger ([rpc.md](../../services/inventory_service/rpc.md#a-reference-in-use--the-resi-and-the-order-id-held-by-one-restock-built-2026-11-16)).
 The Order ID's pending mark is gone. ⚠ *Across teams* above is NOT built: the decision checks this team's restocks only and
 does not define another team's resi — the `receiptCheck` mark stays for it. `shipment_id > 0` is still the form's only.
+🔄 **2026-12-09 (backlog #344, owner B): another team's resi warns, and saving still works** — `RestockReceiptHeldByOtherTeam` + inventory `00070` ([rpc.md](../../services/inventory_service/rpc.md#a-resi-another-teams-restock-holds--a-warning-built-2026-12-09)); the `receiptCheck` mark and `restock-form/pending.ts` are gone.
 
 🔀 **2026-11-04: the courier's charge at Tandai Tiba** — uncommitted, for the owner's pass. The sign dialog carries the
 accept page's charge (`CourierCharge`, moved to `features/restock/`): optional at Tiba, final at Terima, one charge
@@ -290,9 +291,11 @@ predicate and tab (the raising side only, every page, the screen's twelve column
 expiring link to a private `TABLE_EXPORT`; progress on the button (`useRestockExport`), its ⚠ mark and toast gone; HIDDEN
 while the admin team monitors — it stores a file, so it is not a read (monitoring-keeps-what-only-reads); see
 [rpc.md](../../services/inventory_service/rpc.md#restockrequestexport--the-selling-list-as-a-file-built-2026-11-16).
-The cancel dialog warns that a cancellation will be checked
+The cancel dialog warned that a cancellation will be checked
 ([a-restock-cancel-warns-it-will-be-checked](../../technical/frontend/restock_decision.md#a-restock-cancel-warns-it-will-be-checked)),
-⚠ marked `missing` on the list and the selling detail: nothing checks one yet. The Statistik button ends the tab row on a desktop and is an
+⚠ marked `missing` on the list and the selling detail, until 2026-12-09: a cancel is just a cancel (owner A, #345) — the
+warning and both `cancelReview` marks are gone, the dialog asks only whether the money came back, and both pages'
+pending lists are empty. The Statistik button ends the tab row on a desktop and is an
 icon beside Filter on a phone
 ([the-statistics-button-ends-the-tab-row](../../technical/frontend/restock_decision.md#the-statistics-button-ends-the-tab-row)),
 since a rule for every list, the seller's order list included
@@ -507,7 +510,7 @@ A `thoni` feature not yet taken is deliberately NOT marked
 prop and the `restock.*.pending` translations: every one of the 28 marks named something stages 1–3 now store or do.
 Checked against the real dev API (screens shot, `[data-testid^=not-implemented]` counted at 0).
 `OnlyTheReferenceChecksAreMarked` (was `NothingIsMarkedNotImplemented`) on the request form fails the day a third mark
-comes back.
+comes back. 🔄 2026-12-09 (#344): the form's last mark is gone — `NothingIsMarkedAnyMore` fails the day one comes back.
 
 ## The label photo opens (#18, 2026-11-04)
 

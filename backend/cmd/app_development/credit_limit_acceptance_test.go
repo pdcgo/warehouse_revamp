@@ -198,13 +198,6 @@ func balanceSeed(t *testing.T) *balanceWorld {
 		}
 
 		w.account1[team] = created.Msg.GetAccount().GetId()
-
-		_, err = accounts.FinancialAccountOperationalSet(opener, connect.NewRequest(&financial_accountv1.FinancialAccountOperationalSetRequest{
-			TeamId: team, AccountId: w.account1[team], Operational: true,
-		}))
-		if err != nil {
-			t.Fatalf("mark Account 1 of %d operational: %v", team, err)
-		}
 	}
 
 	stockForPicker(t, inventory, baSelling1, baWarehouse1, baProduct1, 10)

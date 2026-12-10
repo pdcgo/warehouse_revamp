@@ -60,7 +60,7 @@ func TestPerf_ProductCategoryCounts(t *testing.T) {
 		}
 	}
 
-	svc := product_v1.NewService(db, nil, nil, nil, nil)
+	svc := product_v1.NewService(db, nil, nil, nil, nil, nil)
 	ctx := rootCtx()
 
 	count := func() error {

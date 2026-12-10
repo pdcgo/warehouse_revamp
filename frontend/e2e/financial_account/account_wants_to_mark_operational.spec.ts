@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Locator, Page, Request, Response } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { API_URL } from "../env";
 import { SUFFIX, api, login } from "../shared/restock_helpers";
@@ -35,8 +35,9 @@ import { SUFFIX, api, login } from "../shared/restock_helpers";
 // offered as Paid from on the restock form and in the Biaya dialog.
 //
 // Removed, proven cheaper: selling:admin's and the warehouse roles' mark and unmark through the RPC (doc 33 / 35,
-// unittest) → FA TestAccountAcceptance_28_MarkOperational / TestAccountAcceptance_31_UnmarkOperational — the RPC stays
-// until #248; the screens' absence of the items → FL Operational.stories.tsx.
+// unittest) → were FA TestAccountAcceptance_28_MarkOperational / TestAccountAcceptance_31_UnmarkOperational, removed with
+// the RPC by #248 (FinancialAccountOperationalSet is gone; nothing can mark an account); the screens' absence of the
+// items → FL Operational.stories.tsx.
 // FA = backend/services/financial_account_service/financial_account_v1/account_acceptance_test.go ·
 // FL = frontend/src/pages/financial-accounts/stories/.
 // Kept as its own test: `regression: … (#174)` — a warehouse owner has a restock refused and records an expense paid
@@ -106,6 +107,8 @@ const ground = {
   warehouseAccount: "",
 };
 
+// The RPC #248 removed with the mark (any-active-account-pays): nothing sends it any more. Watched only so the
+// conflicts' "nothing is sent while it asks" reads as the rows wrote it.
 const OPERATIONAL_SET = "FinancialAccountService/FinancialAccountOperationalSet";
 
 // The team's accounts as FinancialAccountList answers the signed-in user's own token — the active accounts every
@@ -326,12 +329,8 @@ test.describe(`selling:owner wants to choose which accounts pay (${C32})`, () =>
     const a = ground.account;
     await upToTheMenu(page);
     test.fail(true, CONFLICT);
-    if (await clickIfOffered(page.getByTestId(`account-mark-operational-${a.paying}`), "Mark Operational")) {
-      const confirm = page.getByRole("alertdialog", { name: `Mark ${PAYING} as Operational` });
-      const answered = page.waitForResponse((res: Response) => res.url().endsWith(OPERATIONAL_SET));
-      await confirm.getByTestId("confirm-action").click();
-      expect((await answered).status()).toBe(200);
-    }
+    // Looked for only: #247 removed the item and #248 the RPC behind it, so there is no mark to confirm.
+    await clickIfOffered(page.getByTestId(`account-mark-operational-${a.paying}`), "Mark Operational");
 
     await test.step("then: offered as Paid from on a restock and an expense", async () => {
       // The restock form's Paid from — the one operational account, pre-picked and offered; BCA Tabungan not.
@@ -403,12 +402,8 @@ test.describe(`selling:owner wants to choose which accounts pay (${C34})`, () =>
     const a = ground.account22;
     await upToTheMenu(page);
     test.fail(true, CONFLICT);
-    if (await clickIfOffered(page.getByTestId(`account-unmark-operational-${a.harian}`), "Unmark Operational")) {
-      const confirm = page.getByRole("alertdialog", { name: `Unmark ${HARIAN} as Operational` });
-      const answered = page.waitForResponse((res: Response) => res.url().endsWith(OPERATIONAL_SET));
-      await confirm.getByTestId("confirm-action").click();
-      expect((await answered).status()).toBe(200);
-    }
+    // Looked for only: #247 removed the item and #248 the RPC behind it, so there is no unmark to confirm.
+    await clickIfOffered(page.getByTestId(`account-unmark-operational-${a.harian}`), "Unmark Operational");
 
     await test.step("then: no longer offered as paid from on a restock and an expense", async () => {
       // The restock form's Paid from — BCA Kas, the one operational account left, pre-picked and offered; BCA Harian

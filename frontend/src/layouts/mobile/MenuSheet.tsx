@@ -19,6 +19,8 @@ import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../../features/auth/AuthContext";
+import { useNotificationFeed } from "../../features/notifications/NotificationFeed";
+import { NotificationSheet, NotificationsMenuLine } from "../../features/notifications/NotificationSheet";
 import { useCurrentRoleLabel, useTeam } from "../../features/team/TeamContext";
 import { LanguageSwitch, ThemeSwitch } from "../PreferenceSwitches";
 import { PROFILE, activeRoute, isMenuGroup, menuFor, menuSectionsFor } from "../nav";
@@ -65,6 +67,13 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
       setQuery("");
     }
   }, [open]);
+
+  // THE NOTIFICATIONS — the menu's first line, opening the list as a sheet of its own
+  // (`the-bell-is-a-teams-notification-feed`), from the shell's live feed (layouts/Layout.tsx, backlog #333); a shell
+  // story that mounts no feed draws no line. The list's sheet is owned HERE because this sheet stays mounted while shut,
+  // and the line closes the menu as it opens the list.
+  const notifications = useNotificationFeed();
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const menu = menuFor(current?.teamType, current?.role);
   const activeTo = activeRoute(menu, location.pathname);
@@ -153,9 +162,20 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
   ) : (
     // ⚠ NOT the first `navigation` landmark on this screen — the bottom bar is, and it is earlier in the DOM. That is
     // the right order: the bar is the primary navigation and this is the overflow.
-    <Stack as="nav" gap="1">
-      {entries.map((entry) => section(entry))}
-    </Stack>
+    <>
+      {notifications && (
+        <NotificationsMenuLine
+          feed={notifications}
+          onOpen={() => {
+            onClose();
+            setNotificationsOpen(true);
+          }}
+        />
+      )}
+      <Stack as="nav" gap="1">
+        {entries.map((entry) => section(entry))}
+      </Stack>
+    </>
   );
 
   // THE PROFILE VIEW — who is signed in and as what here, the door to their profile, their preferences and the way
@@ -210,84 +230,89 @@ export function MenuSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const onProfile = view === "profile";
 
   return (
-    <Drawer.Root
-      open={open}
-      onOpenChange={(e) => {
-        if (!e.open) {
-          onClose();
-        }
-      }}
-      // FROM THE BOTTOM, because that is the edge the trigger is on — a sheet that flies in from the
-      // opposite side of the screen from the tab that opened it breaks the connection between them. A DRAWER, not the
-      // whole screen (`the-phone-opens-its-panels-from-the-bottom`): the page stays visible above it.
-      placement="bottom"
-    >
-      <Portal>
-        <Drawer.Backdrop />
-        <Drawer.Positioner>
-          <Drawer.Content roundedTop="l3" maxH="90dvh" data-testid="menu-sheet" data-view={view}>
-            {/* The view's name and the way out — the person is the profile view's subject now, not the header. */}
-            <Drawer.Header
-              display="flex"
-              alignItems="center"
-              gap="2.5"
-              borderBottomWidth="1px"
-              borderColor="border"
-              px="card"
-              py="3"
-            >
-              <Drawer.Title flex="1" fontSize="md">
-                {onProfile ? t("menu.profile") : t("shell.menu")}
-              </Drawer.Title>
-              <Drawer.CloseTrigger asChild>
-                <CloseButton size="sm" />
-              </Drawer.CloseTrigger>
-            </Drawer.Header>
-
-            <Drawer.Body px="card" py="2">
-              {onProfile ? profileView : menuView}
-            </Drawer.Body>
-
-            {/* THE FOOT — the search (or, on the profile, the way back to the menu) and the switch beside it. */}
-            <Drawer.Footer
-              borderTopWidth="1px"
-              borderColor="border"
-              px="card"
-              py="3"
-              pb="calc(env(safe-area-inset-bottom) + var(--chakra-spacing-3))"
-              gap="2"
-            >
-              {onProfile ? (
-                <Button flex="1" variant="outline" data-testid="menu-sheet-open-menu" onClick={() => setView("menu")}>
-                  <Icon as={MenuIcon} boxSize="4" />
-                  {t("menu.openMenu")}
-                </Button>
-              ) : (
-                <InputGroup flex="1" startElement={<Icon as={Search} boxSize="4" color="fg.subtle" />}>
-                  <Input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t("menu.searchPlaceholder")}
-                    aria-label={t("menu.searchPlaceholder")}
-                    data-testid="menu-sheet-search"
-                  />
-                </InputGroup>
-              )}
-              {/* The switch stays where it is in both views — lit on the profile, so it reads as the way back too. */}
-              <IconButton
-                variant={onProfile ? "subtle" : "outline"}
-                colorPalette={onProfile ? "brand" : "gray"}
-                aria-label={t(onProfile ? "menu.showMenu" : "menu.showProfile")}
-                aria-pressed={onProfile}
-                data-testid="menu-sheet-switch"
-                onClick={() => setView(onProfile ? "menu" : "profile")}
+    <>
+      <Drawer.Root
+        open={open}
+        onOpenChange={(e) => {
+          if (!e.open) {
+            onClose();
+          }
+        }}
+        // FROM THE BOTTOM, because that is the edge the trigger is on — a sheet that flies in from the
+        // opposite side of the screen from the tab that opened it breaks the connection between them. A DRAWER, not the
+        // whole screen (`the-phone-opens-its-panels-from-the-bottom`): the page stays visible above it.
+        placement="bottom"
+      >
+        <Portal>
+          <Drawer.Backdrop />
+          <Drawer.Positioner>
+            <Drawer.Content roundedTop="l3" maxH="90dvh" data-testid="menu-sheet" data-view={view}>
+              {/* The view's name and the way out — the person is the profile view's subject now, not the header. */}
+              <Drawer.Header
+                display="flex"
+                alignItems="center"
+                gap="2.5"
+                borderBottomWidth="1px"
+                borderColor="border"
+                px="card"
+                py="3"
               >
-                <Icon as={UserRound} boxSize="4" />
-              </IconButton>
-            </Drawer.Footer>
-          </Drawer.Content>
-        </Drawer.Positioner>
-      </Portal>
-    </Drawer.Root>
+                <Drawer.Title flex="1" fontSize="md">
+                  {onProfile ? t("menu.profile") : t("shell.menu")}
+                </Drawer.Title>
+                <Drawer.CloseTrigger asChild>
+                  <CloseButton size="sm" />
+                </Drawer.CloseTrigger>
+              </Drawer.Header>
+
+              <Drawer.Body px="card" py="2">
+                {onProfile ? profileView : menuView}
+              </Drawer.Body>
+
+              {/* THE FOOT — the search (or, on the profile, the way back to the menu) and the switch beside it. */}
+              <Drawer.Footer
+                borderTopWidth="1px"
+                borderColor="border"
+                px="card"
+                py="3"
+                pb="calc(env(safe-area-inset-bottom) + var(--chakra-spacing-3))"
+                gap="2"
+              >
+                {onProfile ? (
+                  <Button flex="1" variant="outline" data-testid="menu-sheet-open-menu" onClick={() => setView("menu")}>
+                    <Icon as={MenuIcon} boxSize="4" />
+                    {t("menu.openMenu")}
+                  </Button>
+                ) : (
+                  <InputGroup flex="1" startElement={<Icon as={Search} boxSize="4" color="fg.subtle" />}>
+                    <Input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder={t("menu.searchPlaceholder")}
+                      aria-label={t("menu.searchPlaceholder")}
+                      data-testid="menu-sheet-search"
+                    />
+                  </InputGroup>
+                )}
+                {/* The switch stays where it is in both views — lit on the profile, so it reads as the way back too. */}
+                <IconButton
+                  variant={onProfile ? "subtle" : "outline"}
+                  colorPalette={onProfile ? "brand" : "gray"}
+                  aria-label={t(onProfile ? "menu.showMenu" : "menu.showProfile")}
+                  aria-pressed={onProfile}
+                  data-testid="menu-sheet-switch"
+                  onClick={() => setView(onProfile ? "menu" : "profile")}
+                >
+                  <Icon as={UserRound} boxSize="4" />
+                </IconButton>
+              </Drawer.Footer>
+            </Drawer.Content>
+          </Drawer.Positioner>
+        </Portal>
+      </Drawer.Root>
+      {notifications && (
+        <NotificationSheet feed={notifications} open={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
+      )}
+    </>
   );
 }

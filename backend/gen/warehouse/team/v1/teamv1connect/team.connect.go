@@ -54,6 +54,12 @@ const (
 	// TeamServiceTeamInfoUpdateProcedure is the fully-qualified name of the TeamService's
 	// TeamInfoUpdate RPC.
 	TeamServiceTeamInfoUpdateProcedure = "/warehouse.team.v1.TeamService/TeamInfoUpdate"
+	// TeamServiceTeamPrioritySetProcedure is the fully-qualified name of the TeamService's
+	// TeamPrioritySet RPC.
+	TeamServiceTeamPrioritySetProcedure = "/warehouse.team.v1.TeamService/TeamPrioritySet"
+	// TeamServiceTeamResearchSetProcedure is the fully-qualified name of the TeamService's
+	// TeamResearchSet RPC.
+	TeamServiceTeamResearchSetProcedure = "/warehouse.team.v1.TeamService/TeamResearchSet"
 )
 
 // TeamServiceClient is a client for the warehouse.team.v1.TeamService service.
@@ -78,6 +84,16 @@ type TeamServiceClient interface {
 	// callers must check for presence, never index blindly.
 	TeamByIds(context.Context, *connect.Request[v1.TeamByIdsRequest]) (*connect.Response[v1.TeamByIdsResponse], error)
 	TeamInfoUpdate(context.Context, *connect.Request[v1.TeamInfoUpdateRequest]) (*connect.Response[v1.TeamInfoUpdateResponse], error)
+	// THE TEAM MARKS (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — Root and the
+	// Administrator mark a SELLING team, each mark through its own call; never a team's own roles, so neither mark is in
+	// TeamInfoUpdate or TeamUpdate (a team could grant itself the feature).
+	//
+	// TeamPrioritySet marks the team Prioritas, or takes the mark away (Team.priority_product): every product it owns is a
+	// priority product to everybody discovering.
+	TeamPrioritySet(context.Context, *connect.Request[v1.TeamPrioritySetRequest]) (*connect.Response[v1.TeamPrioritySetResponse], error)
+	// TeamResearchSet turns the team into a research team, or back (Team.research): only a research team's products can be
+	// marked Riset, and none reads Riset while its team is not one.
+	TeamResearchSet(context.Context, *connect.Request[v1.TeamResearchSetRequest]) (*connect.Response[v1.TeamResearchSetResponse], error)
 }
 
 // NewTeamServiceClient constructs a client for the warehouse.team.v1.TeamService service. By
@@ -148,6 +164,18 @@ func NewTeamServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(teamServiceMethods.ByName("TeamInfoUpdate")),
 			connect.WithClientOptions(opts...),
 		),
+		teamPrioritySet: connect.NewClient[v1.TeamPrioritySetRequest, v1.TeamPrioritySetResponse](
+			httpClient,
+			baseURL+TeamServiceTeamPrioritySetProcedure,
+			connect.WithSchema(teamServiceMethods.ByName("TeamPrioritySet")),
+			connect.WithClientOptions(opts...),
+		),
+		teamResearchSet: connect.NewClient[v1.TeamResearchSetRequest, v1.TeamResearchSetResponse](
+			httpClient,
+			baseURL+TeamServiceTeamResearchSetProcedure,
+			connect.WithSchema(teamServiceMethods.ByName("TeamResearchSet")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -162,6 +190,8 @@ type teamServiceClient struct {
 	teamDetail      *connect.Client[v1.TeamDetailRequest, v1.TeamDetailResponse]
 	teamByIds       *connect.Client[v1.TeamByIdsRequest, v1.TeamByIdsResponse]
 	teamInfoUpdate  *connect.Client[v1.TeamInfoUpdateRequest, v1.TeamInfoUpdateResponse]
+	teamPrioritySet *connect.Client[v1.TeamPrioritySetRequest, v1.TeamPrioritySetResponse]
+	teamResearchSet *connect.Client[v1.TeamResearchSetRequest, v1.TeamResearchSetResponse]
 }
 
 // TeamCreate calls warehouse.team.v1.TeamService.TeamCreate.
@@ -209,6 +239,16 @@ func (c *teamServiceClient) TeamInfoUpdate(ctx context.Context, req *connect.Req
 	return c.teamInfoUpdate.CallUnary(ctx, req)
 }
 
+// TeamPrioritySet calls warehouse.team.v1.TeamService.TeamPrioritySet.
+func (c *teamServiceClient) TeamPrioritySet(ctx context.Context, req *connect.Request[v1.TeamPrioritySetRequest]) (*connect.Response[v1.TeamPrioritySetResponse], error) {
+	return c.teamPrioritySet.CallUnary(ctx, req)
+}
+
+// TeamResearchSet calls warehouse.team.v1.TeamService.TeamResearchSet.
+func (c *teamServiceClient) TeamResearchSet(ctx context.Context, req *connect.Request[v1.TeamResearchSetRequest]) (*connect.Response[v1.TeamResearchSetResponse], error) {
+	return c.teamResearchSet.CallUnary(ctx, req)
+}
+
 // TeamServiceHandler is an implementation of the warehouse.team.v1.TeamService service.
 type TeamServiceHandler interface {
 	TeamCreate(context.Context, *connect.Request[v1.TeamCreateRequest]) (*connect.Response[v1.TeamCreateResponse], error)
@@ -231,6 +271,16 @@ type TeamServiceHandler interface {
 	// callers must check for presence, never index blindly.
 	TeamByIds(context.Context, *connect.Request[v1.TeamByIdsRequest]) (*connect.Response[v1.TeamByIdsResponse], error)
 	TeamInfoUpdate(context.Context, *connect.Request[v1.TeamInfoUpdateRequest]) (*connect.Response[v1.TeamInfoUpdateResponse], error)
+	// THE TEAM MARKS (an-administrator-marks-a-team-prioritas, a-research-team-marks-its-research-products) — Root and the
+	// Administrator mark a SELLING team, each mark through its own call; never a team's own roles, so neither mark is in
+	// TeamInfoUpdate or TeamUpdate (a team could grant itself the feature).
+	//
+	// TeamPrioritySet marks the team Prioritas, or takes the mark away (Team.priority_product): every product it owns is a
+	// priority product to everybody discovering.
+	TeamPrioritySet(context.Context, *connect.Request[v1.TeamPrioritySetRequest]) (*connect.Response[v1.TeamPrioritySetResponse], error)
+	// TeamResearchSet turns the team into a research team, or back (Team.research): only a research team's products can be
+	// marked Riset, and none reads Riset while its team is not one.
+	TeamResearchSet(context.Context, *connect.Request[v1.TeamResearchSetRequest]) (*connect.Response[v1.TeamResearchSetResponse], error)
 }
 
 // NewTeamServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -297,6 +347,18 @@ func NewTeamServiceHandler(svc TeamServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(teamServiceMethods.ByName("TeamInfoUpdate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	teamServiceTeamPrioritySetHandler := connect.NewUnaryHandler(
+		TeamServiceTeamPrioritySetProcedure,
+		svc.TeamPrioritySet,
+		connect.WithSchema(teamServiceMethods.ByName("TeamPrioritySet")),
+		connect.WithHandlerOptions(opts...),
+	)
+	teamServiceTeamResearchSetHandler := connect.NewUnaryHandler(
+		TeamServiceTeamResearchSetProcedure,
+		svc.TeamResearchSet,
+		connect.WithSchema(teamServiceMethods.ByName("TeamResearchSet")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/warehouse.team.v1.TeamService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case TeamServiceTeamCreateProcedure:
@@ -317,6 +379,10 @@ func NewTeamServiceHandler(svc TeamServiceHandler, opts ...connect.HandlerOption
 			teamServiceTeamByIdsHandler.ServeHTTP(w, r)
 		case TeamServiceTeamInfoUpdateProcedure:
 			teamServiceTeamInfoUpdateHandler.ServeHTTP(w, r)
+		case TeamServiceTeamPrioritySetProcedure:
+			teamServiceTeamPrioritySetHandler.ServeHTTP(w, r)
+		case TeamServiceTeamResearchSetProcedure:
+			teamServiceTeamResearchSetHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -360,4 +426,12 @@ func (UnimplementedTeamServiceHandler) TeamByIds(context.Context, *connect.Reque
 
 func (UnimplementedTeamServiceHandler) TeamInfoUpdate(context.Context, *connect.Request[v1.TeamInfoUpdateRequest]) (*connect.Response[v1.TeamInfoUpdateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.team.v1.TeamService.TeamInfoUpdate is not implemented"))
+}
+
+func (UnimplementedTeamServiceHandler) TeamPrioritySet(context.Context, *connect.Request[v1.TeamPrioritySetRequest]) (*connect.Response[v1.TeamPrioritySetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.team.v1.TeamService.TeamPrioritySet is not implemented"))
+}
+
+func (UnimplementedTeamServiceHandler) TeamResearchSet(context.Context, *connect.Request[v1.TeamResearchSetRequest]) (*connect.Response[v1.TeamResearchSetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.team.v1.TeamService.TeamResearchSet is not implemented"))
 }

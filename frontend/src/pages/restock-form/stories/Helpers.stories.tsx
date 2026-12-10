@@ -48,7 +48,8 @@ const aBeat = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 // What the form asked, recorded from a story's beforeEach (each spy passes the call through to the stub).
 let supplierReads = 0;
-/** One entry per FinancialAccountList — `true` had it asked for marked accounts only (nothing should, any more). */
+/** One entry per FinancialAccountList — `true` had it narrowed the list with a filter (nothing should: every *Paid
+ *  from* reads the team's active accounts, any-active-account-pays). */
 let accountReads: boolean[] = [];
 
 function recordReads() {
@@ -61,7 +62,7 @@ function recordReads() {
     return supplierList(req, options);
   });
   const a = spyOn(financialAccountClient, "financialAccountList").mockImplementation(async (req, options) => {
-    accountReads.push(req.filter?.operationalOnly === true);
+    accountReads.push(req.filter !== undefined);
     return accountList(req, options);
   });
 
@@ -302,16 +303,14 @@ export const AdminWithNoAccountIsToldToCreateOne: Story = {
 
 /**
  * restock.md 34's setup — `selling:owner` wants to restock (Product 1, Warehouse 1), Account 1 … Account 4, none
- * operational — now JUST WORKS (any-active-account-pays; the given's *mark one* then awaits its rewrite): the two the
- * fixtures marked are unmarked first, and still the box shows no helper and the picker offers every active account —
- * BCA Gaji, never marked, picked.
+ * operational — now JUST WORKS (any-active-account-pays; the given's *mark one* then awaits its rewrite): nothing
+ * marks an account any more (#248 removed the mark), the box shows no helper and the picker offers every active
+ * account — BCA Gaji picked.
  */
 export const NoneMarkedStillPicks: Story = {
   name: "Account · none marked → every account offered",
-  beforeEach: async () => {
+  beforeEach: () => {
     asRole(Role.SELLING_OWNER)();
-    await financialAccountClient.financialAccountOperationalSet({ teamId: 12n, accountId: BCA_OPS, operational: false });
-    await financialAccountClient.financialAccountOperationalSet({ teamId: 12n, accountId: SHOPEEPAY, operational: false });
   },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "restock-create-page");

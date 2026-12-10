@@ -63,8 +63,9 @@ func mountScreens(mux *http.ServeMux, built fs.FS) {
 // serverRoots are the server's own paths (beside the RPCs, which IsServerPath tells by their shape): each root and
 // everything below it. A request there that no handler took is answered 404, as before the screens — never the
 // app's index.html. They mirror mcp_service.Path, the agent OAuth's /oauth/ and /.well-known/ (isAgentPath),
-// docstore.LocalMountPath, the event pushes' /event/<sub>/push and /healthz.
-var serverRoots = []string{"/mcp", "/oauth", "/.well-known", "/local-storage", "/event", "/healthz"}
+// docstore.LocalMountPath, the event pushes' /event/<sub>/push, /healthz and the browser's spans' /v1/traces
+// (san_tracing.ReceivePath).
+var serverRoots = []string{"/mcp", "/oauth", "/.well-known", "/local-storage", "/event", "/healthz", "/v1/traces"}
 
 // IsServerPath reports whether p belongs to the server rather than to the screens: a Connect or gRPC procedure
 // (`/<package>.<Service>/<Method>` — a first segment holding a dot, with more after it) or a path under one of

@@ -15,6 +15,7 @@ import {
   isDevCopy,
   withApiHost,
 } from "./buildManifest";
+import { SHOPEE_SELLER_HOSTS, TIKTOK_SELLER_HOST, TIKTOK_UNCONFIRMED_HOSTS } from "./marketplace";
 
 describe("devManifest", () => {
   const manifest = {
@@ -151,10 +152,10 @@ describe("the CS build and the dev copy", () => {
   });
 
   // the-dev-copy-puts-serviceclient-in-the-page: the page clients (window.shopeeOrderServiceClient) on Seller Centre and
-  // this computer's pages only.
+  // this computer's pages only — TikTok Shop's confirmed Seller Center among them since #307.
   it("the dev copy adds the two page-client content scripts — MAIN world, then the isolated bridge — and nothing twice", () => {
     const dev = parse(builtManifestText(publicText, { dev: true, apiUrl: undefined }));
-    const pages = ["https://seller.shopee.co.id/*", "http://localhost/*", "http://127.0.0.1/*"];
+    const pages = ["https://seller.shopee.co.id/*", "https://seller-id.tokopedia.com/*", "http://localhost/*", "http://127.0.0.1/*"];
 
     expect(SERVICE_CLIENT_MATCHES).toEqual(pages);
     expect(dev.content_scripts).toEqual([
@@ -164,6 +165,21 @@ describe("the CS build and the dev copy", () => {
     ]);
     // A watch rebuild rewrites the file it wrote before.
     expect(parse(builtManifestText(JSON.stringify(dev), { dev: true, apiUrl: undefined })).content_scripts).toEqual(dev.content_scripts);
+  });
+
+  // the-panel-also-reads-tiktok-shop (#307): the CS build sees a tab's address, and runs its readers, only on a host it
+  // is granted — Shopee's Seller Centre and TikTok Shop's CONFIRMED Seller Center, never the unconfirmed ones.
+  it("the public manifest grants every Seller Centre host the panel reads — Shopee's and TikTok's confirmed one, no unconfirmed host", () => {
+    const sellerHosts = cs.host_permissions.filter((pattern) => pattern.startsWith("https://"));
+
+    expect(sellerHosts).toEqual([
+      ...SHOPEE_SELLER_HOSTS.map((host) => `https://${host}/*`),
+      `https://${TIKTOK_SELLER_HOST}/*`,
+    ]);
+    for (const host of TIKTOK_UNCONFIRMED_HOSTS) {
+      expect(cs.host_permissions).not.toContain(`https://${host}/*`);
+      expect(SERVICE_CLIENT_MATCHES).not.toContain(`https://${host}/*`);
+    }
   });
 
   it("each content script is built from an entry that is there, under the file name the manifest lists", () => {

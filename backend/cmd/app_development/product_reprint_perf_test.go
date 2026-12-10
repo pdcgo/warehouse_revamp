@@ -97,7 +97,7 @@ func TestPerf_ProductReprint(t *testing.T) {
 	db, probe := san_perf.Wrap(san_testdb.DB(t))
 	perfRpSeed(t, db)
 
-	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil)
+	products := product_v1.NewService(db, nil, nil, NewProductStockNarrower(db), nil, nil)
 	reader := NewInventoryProductReader(products)
 	inventory := inventory_v1.NewService(db, nil, nil, nil, nil, reader, nil, nil, nil, nil)
 	ctx := asWarehouseStaff(perfRpWarehouse)

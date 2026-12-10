@@ -5,9 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/pdcgo/warehouse_revamp/backend/pkgs/san_tracing"
 )
 
 // Every deployable must point at something that exists: a service directory, and an entry point Cloud Build can
@@ -95,6 +98,7 @@ func TestTheDeployCommandSaysWhatItBuildsAndWhere(t *testing.T) {
 		"--labels=app=warehouse-revamp,service=shipment_service,commit=55d7f450abcd",
 		"--allow-unauthenticated",
 		"--set-cloudsql-instances=my-project:asia-southeast2:db",
+		"--update-env-vars=OTLP_ENDPOINT=https://telemetry.googleapis.com,OTLP_CREDENTIALS=google,TRACE_PROJECT_ID=my-project",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("deploy args lack %q:\n%s", want, joined)
@@ -102,7 +106,37 @@ func TestTheDeployCommandSaysWhatItBuildsAndWhere(t *testing.T) {
 	}
 
 	if strings.Contains(joined, "--env-vars-file") {
-		t.Error("no origins were given, so the deployed environment must be left alone")
+		t.Error("no origins were given, so the env file must not replace the deployed environment — " +
+			"--update-env-vars sets the trace settings and leaves ALLOWED_ORIGINS as deployed")
+	}
+}
+
+// Every name the deploy sets for tracing is one san_tracing.Configuration reads from the environment — a renamed tag
+// would otherwise deploy a revision whose spans silently go nowhere.
+func TestTheTraceSettingsAreTheOnesTracingReads(t *testing.T) {
+	tags := map[string]bool{}
+
+	config := reflect.TypeFor[san_tracing.Configuration]()
+	for i := range config.NumField() {
+		tags[config.Field(i).Tag.Get("env")] = true
+	}
+
+	set := map[string]string{}
+	for _, e := range testPlan().traceEnv() {
+		if !tags[e.Name] {
+			t.Errorf("the deploy sets %s, which san_tracing.Configuration does not read", e.Name)
+		}
+
+		set[e.Name] = e.Value
+	}
+
+	want := map[string]string{
+		"OTLP_ENDPOINT":    san_tracing.GoogleTelemetryEndpoint,
+		"OTLP_CREDENTIALS": san_tracing.CredentialsGoogle,
+		"TRACE_PROJECT_ID": "my-project",
+	}
+	if !reflect.DeepEqual(set, want) {
+		t.Fatalf("trace settings = %v, want %v", set, want)
 	}
 }
 
@@ -124,6 +158,8 @@ func TestNoArgumentCarriesCmdMetacharacters(t *testing.T) {
 
 	all := append(p.deployArgs(`C:\Temp\san-deploy-env-1.yaml`), p.listArgs()...)
 	all = append(all, p.describeArgs()...)
+	all = append(all, p.telemetryAPIArgs()...)
+	all = append(all, testPlan().deployArgs("")...)
 
 	for _, arg := range all {
 		if strings.ContainsAny(arg, `|^&<>()%!"`) {
@@ -132,7 +168,8 @@ func TestNoArgumentCarriesCmdMetacharacters(t *testing.T) {
 	}
 }
 
-// The origins list has commas, which --set-env-vars would split; it goes through a file.
+// The origins list has commas, which --set-env-vars would split; it goes through a file — and since the file
+// replaces the whole plain environment, it carries the trace settings too.
 func TestOriginsGoThroughAnEnvFile(t *testing.T) {
 	p := testPlan()
 	p.AllowedOrigins = "https://a.example,https://b.example"
@@ -148,13 +185,22 @@ func TestOriginsGoThroughAnEnvFile(t *testing.T) {
 		t.Fatalf("read env file: %v", err)
 	}
 
-	if string(content) != "ALLOWED_ORIGINS: \"https://a.example,https://b.example\"\n" {
-		t.Fatalf("env file = %q", content)
+	want := "ALLOWED_ORIGINS: \"https://a.example,https://b.example\"\n" +
+		"OTLP_ENDPOINT: \"https://telemetry.googleapis.com\"\n" +
+		"OTLP_CREDENTIALS: \"google\"\n" +
+		"TRACE_PROJECT_ID: \"my-project\"\n"
+	if string(content) != want {
+		t.Fatalf("env file = %q, want %q", content, want)
 	}
 
 	joined := strings.Join(p.deployArgs(file), " ")
 	if !strings.Contains(joined, "--env-vars-file="+file) {
 		t.Fatalf("deploy args lack the env file:\n%s", joined)
+	}
+
+	// gcloud takes --env-vars-file or --update-env-vars, never both.
+	if strings.Contains(joined, "--update-env-vars") {
+		t.Fatalf("with an env file the trace settings ride in it, not in --update-env-vars:\n%s", joined)
 	}
 
 	cleanup()
@@ -286,5 +332,70 @@ func TestPreflightPassesAFirstDeploy(t *testing.T) {
 
 	if !strings.Contains(out.String(), "will be created") {
 		t.Fatalf("a first deploy must say the service will be created:\n%s", out.String())
+	}
+}
+
+// The Telemetry API is checked and only WARNED about: the service runs either way, and Cloud Trace takes its spans once
+// the operator enables it.
+func TestTheTelemetryAPIIsOnlyAWarning(t *testing.T) {
+	cases := []struct {
+		name     string
+		services string
+		fail     bool
+		want     string
+	}{
+		{
+			name:     "enabled",
+			services: `[{"config":{"name":"telemetry.googleapis.com"},"state":"ENABLED"}]`,
+			want:     "✓ Telemetry API enabled",
+		},
+		{
+			name:     "not enabled",
+			services: "[]",
+			want:     "gcloud services enable telemetry.googleapis.com --project=my-project",
+		},
+		{
+			name: "the check fails",
+			fail: true,
+			want: "could not check the Telemetry API",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var asked []string
+
+			gcloud := func(_ context.Context, args ...string) (string, error) {
+				switch args[0] {
+				case "secrets":
+					return "{}", nil
+				case "services":
+					asked = args
+
+					if tc.fail {
+						return "", errors.New("PERMISSION_DENIED")
+					}
+
+					return tc.services, nil
+				}
+
+				return "[]", nil
+			}
+
+			var out strings.Builder
+
+			err := preflight(context.Background(), &out, gcloud, testPlan())
+			if err != nil {
+				t.Fatalf("the Telemetry API must never stop the deploy: %v", err)
+			}
+
+			if !strings.Contains(out.String(), tc.want) {
+				t.Fatalf("preflight said:\n%s\nwant %q", out.String(), tc.want)
+			}
+
+			if !reflect.DeepEqual(asked, testPlan().telemetryAPIArgs()) {
+				t.Fatalf("asked gcloud %q", asked)
+			}
+		})
 	}
 }

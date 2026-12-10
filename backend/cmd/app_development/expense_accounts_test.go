@@ -16,8 +16,8 @@ import (
 
 // The seam expense asks before it records an expense (an-expense-must-name-the-account-that-paid,
 // any-active-account-pays): the team's account, whether it is active, whether it is an `unknown` one — and another
-// team's account reads as absent. Then the same seam wired into ExpenseCreate: an active account NOBODY MARKED pays a
-// Biaya, and so does a marked one; an archived, an `unknown` and another team's are refused, nothing stored.
+// team's account reads as absent. Then the same seam wired into ExpenseCreate: any active account of the team pays a
+// Biaya; an archived, an `unknown` and another team's are refused, nothing stored.
 func TestExpensePayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 	db := san_testdb.DB(t)
 	seam := NewExpensePayingAccounts(financial_account_v1.NewService(db, nil, nil, nil))
@@ -25,7 +25,7 @@ func TestExpensePayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 
 	const team, otherTeam uint64 = 9_301, 9_302
 
-	account := func(teamID uint64, name, kind, status string, marked bool) uint64 {
+	account := func(teamID uint64, name, kind, status string) uint64 {
 		t.Helper()
 
 		provider := m.ProviderCash
@@ -42,22 +42,14 @@ func TestExpensePayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 			t.Fatalf("seed %s: %v", name, err)
 		}
 
-		// The mark's table stays until #248; a marked account must pay exactly as an unmarked one.
-		if marked {
-			err = db.Create(&m.OperationalAccount{TeamID: teamID, AccountID: row.ID}).Error
-			if err != nil {
-				t.Fatalf("mark %s: %v", name, err)
-			}
-		}
-
 		return row.ID
 	}
 
-	marked := account(team, "Kas Operasional", m.TypeCash, m.StatusActive, true)
-	plain := account(team, "Kas Pemilik", m.TypeCash, m.StatusActive, false)
-	archived := account(team, "Kas Lama", m.TypeCash, m.StatusArchived, false)
-	unknown := account(team, "Lainnya Toko", m.TypeUnknown, m.StatusActive, false)
-	theirs := account(otherTeam, "Kas Mereka", m.TypeCash, m.StatusActive, true)
+	kas := account(team, "Kas Operasional", m.TypeCash, m.StatusActive)
+	plain := account(team, "Kas Pemilik", m.TypeCash, m.StatusActive)
+	archived := account(team, "Kas Lama", m.TypeCash, m.StatusArchived)
+	unknown := account(team, "Lainnya Toko", m.TypeUnknown, m.StatusActive)
+	theirs := account(otherTeam, "Kas Mereka", m.TypeCash, m.StatusActive)
 
 	cases := []struct {
 		id      uint64
@@ -66,7 +58,7 @@ func TestExpensePayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 		unknown bool
 		name    string
 	}{
-		{marked, true, true, false, "Kas Operasional"},
+		{kas, true, true, false, "Kas Operasional"},
 		{plain, true, true, false, "Kas Pemilik"},
 		{archived, true, false, false, "Kas Lama"},
 		{unknown, true, true, true, "Lainnya Toko"},
@@ -100,19 +92,19 @@ func TestExpensePayingAccounts_AnswersFromTheAccounts(t *testing.T) {
 		return res.Msg.GetExpense(), nil
 	}
 
-	// any-active-account-pays: an ordinary cost (Listrik) paid from an active account nobody marked is recorded.
+	// any-active-account-pays: an ordinary cost (Listrik) paid from any active account of the team is recorded.
 	got, err := electricity(plain)
 	if err != nil {
-		t.Fatalf("an active, unmarked account: %v — want the expense recorded", err)
+		t.Fatalf("an active account: %v — want the expense recorded", err)
 	}
 
 	if got.GetFinanceAccountId() != plain {
 		t.Fatalf("stored account = %d, want %d", got.GetFinanceAccountId(), plain)
 	}
 
-	_, err = electricity(marked)
+	_, err = electricity(kas)
 	if err != nil {
-		t.Fatalf("an active, marked account: %v — want the expense recorded", err)
+		t.Fatalf("another active account: %v — want the expense recorded", err)
 	}
 
 	for _, refused := range []struct {

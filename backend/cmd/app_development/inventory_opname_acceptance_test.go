@@ -110,7 +110,7 @@ func icxSeed(t *testing.T) *icxWorld {
 
 	liability := liability_v1.NewService(db, nil, nil, nil)
 	expenses := expense_v1.NewService(db, nil, nil, nil, nil)
-	products := product_v1.NewService(db, nil, nil, nil, nil)
+	products := product_v1.NewService(db, nil, nil, nil, nil, nil)
 	inventory := inventory_v1.NewService(db, NewLiabilityPoster(liability), NewExpensePoster(expenses), nil, nil,
 		NewInventoryProductReader(products), nil, nil, nil, nil)
 

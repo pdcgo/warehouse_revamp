@@ -341,25 +341,15 @@ async function openAccountsTab(page: Page, t: HelpTeam): Promise<Page> {
   return tab;
 }
 
-// CONFLICT ONLY (given 33): the accounts page's Mark Operational on the row's menu, as the role, confirmed — LOOKED FOR
-// with a soft expect and followed only if found: #247 removed it (`account-mark-operational-<id>`, any-active-account-
-// pays), so today the menu is closed again untouched.
+// CONFLICT ONLY (given 33): the accounts page's Mark Operational on the row's menu, as the role — LOOKED FOR with a soft
+// expect only: #247 removed it (`account-mark-operational-<id>`, any-active-account-pays) and #248 the
+// FinancialAccountOperationalSet RPC behind it, so the menu is closed again untouched.
 async function markIfOffered(tab: Page, a: HelpAccount) {
   await expect(tab.getByTestId("financial-accounts-table")).toBeVisible();
   await tab.getByTestId(`account-actions-${a.id}`).click();
   const item = tab.getByTestId(`account-mark-operational-${a.id}`);
   await expect.soft(item, "the row menu's Mark Operational (removed by #247)").toBeVisible({ timeout: 3_000 });
-  if ((await item.count()) === 0) {
-    await tab.keyboard.press("Escape");
-    return;
-  }
-
-  await item.click();
-  const confirm = tab.getByRole("alertdialog", { name: `Mark ${a.name} as Operational` });
-  await expect(confirm).toBeVisible();
-  const answered = tab.waitForResponse((res) => res.url().endsWith(`${ACCOUNTS}/FinancialAccountOperationalSet`));
-  await confirm.getByTestId("confirm-action").click();
-  expect((await answered).status()).toBe(200);
+  await tab.keyboard.press("Escape");
 }
 
 // Back on the form: `a` is offered — the only one, so pre-picked (the form's autoPickSingle) — `notOffered` are not, and

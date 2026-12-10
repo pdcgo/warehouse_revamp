@@ -1,15 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { warehouseStock } from "../../../../.storybook/fixtures";
+import { type HeldRpc, holdRpc } from "../../../../.storybook/holdRpc";
 import { patchProduct } from "../../../../.storybook/productStub";
-import { sampleDivision } from "../../../features/products/discoverSample";
+import { marksForStory } from "../../../../.storybook/teamMarkStub";
+import { teamClient } from "../../../api/clients";
 import { AtKopi, AtTeh, DISCOVER_PRODUCT_DETAIL_META, GULA, KOPI, STOCKED, TEH, loaded, openTab, sectionOf, stockLoaded, tehIs } from "./kit";
 
 // DISCOVER PRODUCT DETAIL — the title's badges (the-lock-is-the-title-badge): the division, the lock — a reserve, a
 // minimum in force, locked — and archived, each saying what it means for the stock on offer. The page's stories are
 // grouped by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is
 // ./kit.tsx.
+//
+// THE DIVISION is derived on the page (a-research-team-marks-its-research-products) from the owning team's two marks
+// (TeamByIds) and the product's own Riset mark (ProductRowItem.research), by division.ts `divisionsOf` — the server's rule.
+// Gula's team, Toko Kenanga (13), is a priority team AND a research team in the fixtures, and Gula is marked.
 
 const meta = {
   title: "Pages/Products/DiscoverProductDetail/Badges",
@@ -19,15 +25,80 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// THE CARD'S BADGES, BESIDE THE NAME — the division a sample (Gula's is Riset), the lock absent while it is open.
+const KENANGA = 13n;
+const divisionBadges = (canvas: ReturnType<typeof within>) =>
+  canvas.queryAllByTestId(new RegExp(`^discover-detail-division-badge-${GULA.id}-`)).map((b: HTMLElement) => b.textContent);
+
+// THE CARD'S BADGES, BESIDE THE NAME — both of Gula's divisions, Prioritas first (its team is priority, its team is a
+// research team and it is marked); the lock absent while it is open.
 export const TheCardsBadgesAreOnTheTitle: Story = {
   name: "Badges on the title",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(sampleDivision(GULA.id)).toBe("research");
-    await expect(canvas.getByTestId(`discover-detail-division-badge-${GULA.id}`)).toHaveTextContent("Research");
+    await waitFor(() => expect(divisionBadges(canvas)).toEqual(["Priority", "Research"]), { timeout: 4000 });
     await expect(canvas.queryByTestId(`discover-detail-lock-${GULA.id}`)).toBeNull();
+  },
+};
+
+// PRIORITAS ONLY — the same team, Gula's own Riset mark taken off: its team is still priority, and a research team's
+// unmarked product is not Riset.
+export const PrioritasOnlyWhenNotMarked: Story = {
+  name: "Prioritas only — product not marked",
+  beforeEach: () => patchProduct(GULA.id, { research: false }),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(divisionBadges(canvas)).toEqual(["Priority"]), { timeout: 4000 });
+  },
+};
+
+// UMUM — Toko Kenanga neither a priority team nor a research team any more: Gula keeps its mark stored, but a product of
+// a team that is not a research team is never Riset, so it is Umum and carries the Umum badge alone
+// (docs/acceptances/product/cross.md division 1: *"each product shows its division badge: Prioritas, Riset or Umum"*).
+export const UmumWhenTheTeamHasNoMark: Story = {
+  name: "Umum — team unmarked",
+  beforeEach: () => marksForStory(KENANGA, { priorityProduct: false, research: false }),
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    // The owner's name has landed — so its marks have been read.
+    await canvas.findAllByText("Toko Kenanga", {}, { timeout: 4000 });
+
+    await waitFor(() => expect(divisionBadges(canvas)).toEqual(["General"]), { timeout: 4000 });
+  },
+};
+
+// The owner's TeamByIds held back.
+let ownerHeld: HeldRpc | undefined;
+
+// NEVER A GUESS — until the owning team's read answers, the title carries NO division badge; once it does, the badges the
+// marks give.
+export const NoBadgeUntilTheOwnerAnswers: Story = {
+  name: "No badge until the owner answers",
+  beforeEach: () => {
+    ownerHeld = holdRpc(teamClient, "teamByIds");
+
+    return () => ownerHeld?.restore();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    await canvas.findByTestId("discover-detail-name", {}, { timeout: 4000 });
+
+    await expect(canvas.queryByTestId(`discover-detail-division-badge-${GULA.id}`)).toBeNull();
+    ownerHeld?.release();
+    await waitFor(() => expect(divisionBadges(canvas)).toEqual(["Priority", "Research"]), { timeout: 4000 });
+  },
+};
+
+// ON A PHONE — both badges beside the name, and the page no wider than the screen.
+export const TheBadgesOnAPhone: Story = {
+  name: "Badges on a phone",
+  globals: { viewport: { value: "mobile2" } },
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    await waitFor(() => expect(divisionBadges(canvas)).toEqual(["Priority", "Research"]), { timeout: 4000 });
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
 

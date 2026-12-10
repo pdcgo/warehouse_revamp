@@ -19,7 +19,7 @@ import (
 // with a delete running at the same second is category_delete_race_test.go's (-tags raceaudit).
 
 func pclService(db *gorm.DB) *product_v1.Service {
-	return product_v1.NewService(db, nil, rpTeamCodes{}, nil, NewProductCategoryTree(db))
+	return product_v1.NewService(db, nil, rpTeamCodes{}, nil, NewProductCategoryTree(db), nil)
 }
 
 func pclCreate(db *gorm.DB, part string, categoryID uint64) (*productv1.Product, error) {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
 import { Box, Button, Flex, Grid, Heading, Link, SimpleGrid, Spacer, Stack, Text, useBreakpointValue } from "@chakra-ui/react";
@@ -12,32 +12,29 @@ import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { useDiscoverProducts } from "../../features/products/queries";
 import { useTeam } from "../../features/team/TeamContext";
-import { useTeamsByIds } from "../../features/teams/queries";
+import { usePriorityTeamIds, useTeamsByIds } from "../../features/teams/queries";
 import { useIsMobile } from "../../layouts/shell";
 import { useDebounced } from "../../lib/useDebounced";
 import { boolCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
 import { type DiscoverFilters, DiscoverFilterGroups, LOCK_FILTERS } from "./components/DiscoverFilterGroups";
 import { DiscoverCard } from "./components/DiscoverCard";
 import { DISCOVER_SORTS, DiscoverSortSelect } from "./components/DiscoverSortSelect";
-import { DIVISION } from "../../features/products/division";
-import { DISCOVER_PENDING } from "./pending";
+import { DIVISION, DIVISIONS, type Division } from "../../features/products/division";
 import { CUSTOM, NO_RANGE, PRICE_BANDS, PRICE_MAX, type RangePick, STOCK_BANDS, STOCK_MAX, bandCodec, rangeAsk, rangeOn } from "./ranges";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 /**
- * PRIORITAS · RISET · UMUM — the division a product is put in, chosen per product (pending.ts `division`). No "all": the
- * browse is always one division (owner: *"filter semua tidak perlu, cuma per tipe saja"*).
+ * THE CHIPS — (Semua) (Prioritas) (Riset) (Umum), every one real (a-research-team-marks-its-research-products): the pick is
+ * ProductDiscoverRequest.division, Semua no narrowing. Its own key in the URL: `all`, `priority`, `research`, `general`;
+ * no key is THE DEFAULT, which the page works out (below).
  */
-const DIVISIONS = ["priority", "research", "general"] as const;
-type Division = (typeof DIVISIONS)[number];
-
-/** What Discover opens on — every priority product (owner: *"secara default di tampilkan yang prioritas semua"*). */
-const DEFAULT_DIVISION: Division = "priority";
+type DivisionPick = Division | "all";
+const DIVISION_PICKS = ["all", ...DIVISIONS] as const;
+/** No `division` in the URL — the default, whatever it is now. */
+const NO_PICK = "";
 
 // DiscoverProductsPage lists products across ALL teams (#106) so a selling team can find another team's product to sell.
 // Read-only; the current team is only the authorizing scope, not a filter — cross-team discovery is open
@@ -48,7 +45,7 @@ const DEFAULT_DIVISION: Division = "priority";
 //
 //   Temukan Produk
 //   ┌ ⚲ Filter ────────┐  [⌕ Cari SKU atau nama   ]            128 produk   [Terbaru ⌄]
-//   │ Gudang           │  (Semua) (Prioritas) (Riset) (Umum) ⚠
+//   │ Gudang           │  (Semua) (★ Prioritas) (⚗ Riset) (🏷 Umum)
 //   │ Tim pemilik      │  ┌─────┐ ┌─────┐ ┌─────┐
 //   │ ☐ Sembunyikan …  │  │cover│ │cover│ │cover│
 //   │ Kategori         │  │name │ │name │ │name │
@@ -57,9 +54,9 @@ const DEFAULT_DIVISION: Division = "priority";
 //   │ Kunci            │
 //   └──────────────────┘
 //
-// Every filter but the division chips narrows ON THE SERVER, before its count and page (ProductDiscover): the Gudang
-// keeps what holds ready units there now and is the warehouse every card reads; Stok siap and Harga cross read that
-// warehouse (or every one); Kategori keeps a branch with everything below it.
+// Every filter narrows ON THE SERVER, before its count and page (ProductDiscover): the Gudang keeps what holds ready
+// units there now and is the warehouse every card reads; Stok siap and Harga cross read that warehouse (or every one);
+// Kategori keeps a branch with everything below it; the division chips keep one division.
 //
 // Below `lg` there is no room for the column: the search stays in the row and the same groups open from a Filter button
 // into the bottom sheet, the sort with them (FilterBar `sheetBelow="lg"`). The division is CHIPS over the grid on both,
@@ -95,10 +92,27 @@ export function DiscoverProductsPage() {
     crossBand === CUSTOM ? { band: CUSTOM, min: crossMin, max: crossMax } : { ...NO_RANGE, band: crossBand };
   // Terbuka or Terkunci (discover-filters-by-lock) — "" for both.
   const [lock, setLock] = useUrlState("lock", "", oneOfCodec(LOCK_FILTERS));
-  const [division, setDivision] = useUrlState<Division>("division", DEFAULT_DIVISION, oneOfCodec(DIVISIONS));
+  // The division the person picked — NO_PICK while the URL names none, which reads as the default below.
+  const [divisionPick, setDivisionPick] = useUrlState<DivisionPick | typeof NO_PICK>(
+    "division",
+    NO_PICK,
+    oneOfCodec<DivisionPick | typeof NO_PICK>(DIVISION_PICKS),
+  );
   const [sort, setSort] = useUrlState("sort", "newest", oneOfCodec(DISCOVER_SORTS));
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+
+  // THE DEFAULT DIVISION (discover-opens-on-priority, a-research-team-marks-its-research-products): Prioritas while ANY
+  // team is a priority team, else Semua — an empty Prioritas is no place to open. Read with the product picker's own
+  // priority-team read, IN PARALLEL with the grid's: the grid asks Prioritas at once, and asks again for Semua only if the
+  // answer is that no team is priority. Unknown (the read failed) keeps Prioritas — the server still answers it truly.
+  const priorityTeams = usePriorityTeamIds();
+  const noPriorityTeam = priorityTeams.data !== undefined && priorityTeams.data.length === 0;
+  const defaultDivision: DivisionPick = noPriorityTeam ? "all" : "priority";
+  // An explicit pick holds whatever the teams are — `?division=priority` stays Prioritas with no priority team.
+  const division: DivisionPick = divisionPick === NO_PICK ? defaultDivision : divisionPick;
+  // Whether the grid's division is settled: picked, or the default's read has answered.
+  const divisionSettled = divisionPick !== NO_PICK || !priorityTeams.isPending;
 
   // Typed, then settled — a word is one request, not one per key.
   const term = useDebounced(q.trim());
@@ -124,10 +138,21 @@ export function DiscoverProductsPage() {
     categoryId,
     ready: readyAsk,
     cross: crossAsk,
+    division,
   });
   const products = query.data?.products ?? [];
   const totalItems = query.data?.totalItems ?? 0;
   const error = query.isError ? rpcError(query.error) : "";
+
+  // THE FIRST LOAD WAITS FOR BOTH READS — the grid's and the default's — so a page with no priority team never flashes an
+  // empty Prioritas before it reads Semua. Once a settled answer has been shown, a refetch keeps the cards up behind the
+  // overlay as every other change does (HARD RULE 10).
+  const answered = divisionSettled && !query.isPending && !query.isPlaceholderData;
+  const [shownOnce, setShownOnce] = useState(false);
+  useEffect(() => {
+    if (answered && !shownOnce) setShownOnce(true);
+  }, [answered, shownOnce]);
+  const firstLoad = !shownOnce && !answered;
 
   // The owning team's NAME for each card — the page's ids in one batch (TeamByIds), cached as reference data. The cards
   // render at once with ProductCard's "Team #<id>" and upgrade when the names land.
@@ -136,7 +161,7 @@ export function DiscoverProductsPage() {
 
   const filters: DiscoverFilters = { warehouseId, ownerTeamId, hideMine, categoryId, stock, cross, lock };
 
-  // The division counts too, so Hapus Filter is there to take it back — though the cards do not move for it.
+  // The division counts only while it differs from the default — Hapus Filter is there to take it back.
   const filtering =
     q.trim() !== "" ||
     warehouseId !== 0n ||
@@ -146,7 +171,7 @@ export function DiscoverProductsPage() {
     rangeOn(stock) ||
     rangeOn(cross) ||
     lock !== "" ||
-    division !== DEFAULT_DIVISION;
+    division !== defaultDivision;
   // The phone's Filter count — what is IN the sheet; the search and the chips are on screen.
   const inSheet =
     (warehouseId !== 0n ? 1 : 0) +
@@ -156,7 +181,7 @@ export function DiscoverProductsPage() {
     (rangeOn(stock) ? 1 : 0) +
     (rangeOn(cross) ? 1 : 0) +
     (lock !== "" ? 1 : 0);
-  // What the cards on screen were asked with — what "nothing matches" is about.
+  // What the cards on screen were asked with — what "nothing matches" is about. A division narrows too.
   const narrowed =
     term !== "" ||
     ownerTeamId !== 0n ||
@@ -165,7 +190,8 @@ export function DiscoverProductsPage() {
     warehouseId !== 0n ||
     categoryId !== 0n ||
     readyAsk !== undefined ||
-    crossAsk !== undefined;
+    crossAsk !== undefined ||
+    division !== "all";
 
   // A range into the URL — its band, and its typed ends only while it is a custom one.
   function setRange(
@@ -198,7 +224,8 @@ export function DiscoverProductsPage() {
   }
 
   // Every filter back to its start — the panel's, the sheet's and a no-match hint's Hapus Filter, one function. The
-  // division goes back to Prioritas, which is where Discover starts; the sort is an order, not a filter, and stays.
+  // division goes back to the DEFAULT — Prioritas while a team is priority, else Semua — so the URL names none; the sort is
+  // an order, not a filter, and stays.
   const clearFilters = () =>
     refilter(() => {
       setQ("");
@@ -209,7 +236,7 @@ export function DiscoverProductsPage() {
       setRange(NO_RANGE, setStockBand, setStockMin, setStockMax);
       setRange(NO_RANGE, setCrossBand, setCrossMin, setCrossMax);
       setLock("");
-      setDivision(DEFAULT_DIVISION);
+      setDivisionPick(NO_PICK);
     });
 
   if (!current) {
@@ -249,9 +276,12 @@ export function DiscoverProductsPage() {
           title={t("discover.noneMatch")}
           description={t("emptyHint.noMatch")}
           action={
-            <Button variant="outline" colorPalette="gray" onClick={clearFilters}>
-              {t("common.clearFilters")}
-            </Button>
+            // Only while something can be taken back — the default division alone is where Hapus Filter would return.
+            filtering ? (
+              <Button variant="outline" colorPalette="gray" onClick={clearFilters}>
+                {t("common.clearFilters")}
+              </Button>
+            ) : undefined
           }
           testId="discover-none-match"
         />
@@ -295,6 +325,7 @@ export function DiscoverProductsPage() {
                 <RouterLink to={`/products/discover/${product.id}`} data-testid={`discover-open-${product.productCode}`}>
                   <DiscoverCard
                     product={product}
+                    divisions={query.data?.divisions.get(product.id.toString())}
                     teamName={teamName(product.teamId)}
                     own={own}
                     ownStock={ownStock}
@@ -332,18 +363,19 @@ export function DiscoverProductsPage() {
         </FilterBar>
       )}
 
-      {/* PRIORITAS · RISET · UMUM — the division, as chips over the grid, Prioritas chosen when Discover opens (owner:
-          *"secara default di tampilkan yang prioritas semua"*) and NO "Semua" chip — one division is always chosen
-          (*"filter semua tidak perlu, cuma per tipe saja"*). ⚠ Not in the business context and stored nowhere, so the
-          pick narrows nothing yet (pending.ts `division`). One row that scrolls sideways on a phone. */}
-      <FilterChips
+      {/* THE DIVISION — (Semua) (★ Prioritas) (⚗ Riset) (🏷 Umum) over the grid, every chip real: the pick narrows
+          ProductDiscover (a-research-team-marks-its-research-products). Semua first, with no icon; Prioritas chosen when
+          Discover opens while any team is priority (owner: *"secara default di tampilkan yang prioritas semua"*), Semua
+          while none is. One row that scrolls sideways on a phone. */}
+      <FilterChips<DivisionPick>
         value={division}
-        onChange={(next) => refilter(() => setDivision(next))}
+        onChange={(next) => refilter(() => setDivisionPick(next))}
+        all="all"
+        allLabel={t("discover.division.all")}
         // Each with the icon its card badge carries (division.ts).
         options={DIVISIONS.map((d) => ({ value: d, label: t(`discover.division.${d}`), icon: DIVISION[d].icon }))}
         ariaLabel={t("discover.division.label")}
         scroll={isMobile}
-        trailing={<NotImplemented list={DISCOVER_PENDING} id="division" />}
         testId="discover-division"
       />
 
@@ -355,8 +387,9 @@ export function DiscoverProductsPage() {
         </Text>
       )}
 
-      {/* THE FIRST LOAD SHOWS THE GRID'S SHAPE; a refetch keeps the cards up behind the overlay (HARD RULE 10). */}
-      {query.isPending ? (
+      {/* THE FIRST LOAD SHOWS THE GRID'S SHAPE — until the grid AND the default division have answered; a refetch keeps
+          the cards up behind the overlay (HARD RULE 10). */}
+      {query.isPending || firstLoad ? (
         <ListSkeleton testId="discover-loading" />
       ) : (
         <RefreshOverlay busy={query.isFetching && !query.isPending}>{grid()}</RefreshOverlay>
@@ -377,6 +410,7 @@ export function DiscoverProductsPage() {
           categoryId,
           JSON.stringify(readyAsk ?? null),
           JSON.stringify(crossAsk ?? null),
+          division,
           pageSize,
         ].join("|")}
         pageSize={pageSize}
@@ -399,9 +433,6 @@ export function DiscoverProductsPage() {
           {t("discover.subtitle")}
         </Text>
       </Stack>
-
-      {/* What is not real yet — the division chips and their badge. */}
-      <NotImplementedSummary list={DISCOVER_PENDING} />
 
       {panel ? (
         <Grid templateColumns="16rem minmax(0, 1fr)" gap="section" alignItems="start">

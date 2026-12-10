@@ -177,6 +177,50 @@ describe("a draft seeds the form once", () => {
     expect(s.receiptCode).toBe("JNE-777");
     expect(isDirty(s, true)).toBe(true);
   });
+
+  // THE DRAFT CARRIES THE LABEL FILE (the-panel-uploads-the-label-file, owner A, 2026-12-09): the File resi starts with
+  // it — seeded once, no label check (no bytes in hand), and a file already in the field wins.
+  const draftLabel = { documentId: "doc-label-202", filename: "label-MEL-9002.pdf", mimeType: "application/pdf" };
+
+  it("starts the File resi with the draft's file, untouched as seeded — and reads nothing off it", () => {
+    const s = run(blank(), { type: "seedDraft", draft: pushedDraft({ receipt: draftLabel }) });
+
+    expect(s.receipt).toEqual(draftLabel);
+    expect(s.receiptFile).toBeNull();
+    expect(s.scan).toBeNull();
+    expect(s.filledFromFile).toBe(false);
+    expect(isDirty(s, true)).toBe(false);
+    expect(run(blank(), { type: "seedDraft", draft: pushedDraft() }).receipt).toBe(emptyReceipt);
+    expect(
+      run(blank(), { type: "seedDraft", draft: pushedDraft({ receipt: { filename: "x.pdf", mimeType: "x" } }) }).receipt,
+    ).toBe(emptyReceipt);
+  });
+
+  it("keeps a file attached before the draft arrived — and counts it as work, the draft's own file or not", () => {
+    const mine = { documentId: "d1", filename: "a.pdf", mimeType: "application/pdf" };
+    const attached = run(blank(), { type: "receipt", value: mine });
+    const s = orderFormReducer(attached, { type: "seedDraft", draft: pushedDraft({ receipt: draftLabel }) });
+
+    expect(s.receipt).toBe(mine);
+    expect(isDirty(s, true)).toBe(true);
+  });
+
+  it("lets the person remove or replace the draft's file, and a re-read of the draft never puts it back", () => {
+    const seeded = run(blank(), { type: "seedDraft", draft: pushedDraft({ receipt: draftLabel }) });
+    const removed = orderFormReducer(seeded, { type: "receipt", value: emptyReceipt });
+
+    expect(removed.receipt).toBe(emptyReceipt);
+    expect(isDirty(removed, true)).toBe(true);
+    expect(orderFormReducer(removed, { type: "seedDraft", draft: pushedDraft({ receipt: draftLabel }) })).toBe(removed);
+
+    const replaced = orderFormReducer(seeded, {
+      type: "receipt",
+      value: { documentId: "d2", filename: "new.jpg", mimeType: "image/jpeg" },
+    });
+
+    expect(replaced.receipt.documentId).toBe("d2");
+    expect(isDirty(replaced, true)).toBe(true);
+  });
 });
 
 describe("a product page seeds the form once", () => {

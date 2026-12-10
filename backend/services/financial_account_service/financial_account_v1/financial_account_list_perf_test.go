@@ -30,10 +30,10 @@ func TestPerf_FinancialAccountList(t *testing.T) {
 		})
 	}
 
-	perfRun(t, b, "FinancialAccountList/picker-operational", func(int) error {
+	// What every *Paid from* picker sends since any-active-account-pays: no filter — the team's active accounts.
+	perfRun(t, b, "FinancialAccountList/picker", func(int) error {
 		_, err := b.svc.FinancialAccountList(context.Background(), connect.NewRequest(&fa.FinancialAccountListRequest{
 			TeamId: b.team,
-			Filter: &fa.FinancialAccountListFilter{OperationalOnly: true},
 			Page:   &commonv1.CommonPagination{Page: 1, Limit: 200},
 		}))
 		return err

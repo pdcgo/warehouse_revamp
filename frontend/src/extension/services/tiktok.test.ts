@@ -8,8 +8,10 @@ import { servedRoutes } from "./routes";
 import { TIKTOK_NOT_SUPPORTED } from "./tiktokOrder";
 
 // TIKTOK SHOP'S SKELETON (the-panel-also-reads-tiktok-shop, its 🔄 *The skeleton first — no TikTok account yet*): the
-// service worker serves TiktokOrderService and TiktokSettlementService, and every call answers `unimplemented` with
-// "TikTok Shop belum didukung" — through the SAME routes the worker serves, and with no tab opened or read.
+// service worker serves TiktokOrderService and TiktokSettlementService, and every call not built yet answers
+// `unimplemented` with "TikTok Shop belum didukung" — through the SAME routes the worker serves, and with no tab opened
+// or read. ShopIdentity is built (step 1, #307 — tiktokShopIdentity.test.ts), and so are OrderInfo and ExtractOrderList
+// (step 2, #308 — tiktokOrders.test.ts): served by the same routes, they refuse what is not their page before any tab.
 
 /** Tabs that fail any use — and count it: a TikTok call must not touch one. */
 function untouchedTabs(): { tabs: BackgroundTabs; used: string[] } {
@@ -42,24 +44,19 @@ async function refusal(call: () => Promise<unknown>): Promise<ConnectError> {
     return ConnectError.from(err);
   }
 
-  throw new Error("the call answered — a TikTok call must answer unimplemented");
+  throw new Error("the call answered — it must refuse");
 }
 
-describe("TikTok Shop's services (the skeleton)", () => {
-  it("answer every TiktokOrderService call unimplemented — TikTok Shop belum didukung — and touch no tab", async () => {
+describe("TikTok Shop's services (the skeleton's calls not built yet)", () => {
+  it("serve TiktokOrderService's OrderInfo and ExtractOrderList — built (#308): what is not their page is refused before any tab", async () => {
     const { tabs, used } = untouchedTabs();
     const client = createClient(TiktokOrderService, createRouterTransport(servedRoutes(tabs)));
-    const url = "https://seller-id.tiktok.com/order/detail?order_no=1";
+    const shopee = "https://seller.shopee.co.id/portal/sale/order/123456789";
 
-    for (const [rpc, call] of [
-      ["ShopIdentity", () => client.shopIdentity({})],
-      ["OrderInfo", () => client.orderInfo({ url })],
-      ["ExtractOrderList", () => client.extractOrderList({ url })],
-    ] as const) {
+    for (const call of [() => client.orderInfo({ url: shopee }), () => client.extractOrderList({ url: shopee })]) {
       const err = await refusal(call);
 
-      expect(err.code).toBe(Code.Unimplemented);
-      expect(err.rawMessage).toBe(`${TIKTOK_NOT_SUPPORTED} (${rpc})`);
+      expect(err.code).toBe(Code.InvalidArgument);
     }
     expect(TIKTOK_NOT_SUPPORTED).toBe("TikTok Shop belum didukung");
     expect(used).toEqual([]);

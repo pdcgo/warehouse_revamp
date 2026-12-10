@@ -152,6 +152,10 @@ func createDraft(
 		Items:       draftItemModels(msg.GetItems()),
 	}
 
+	// The label file the side panel uploaded (the-panel-uploads-the-label-file); unset = none yet. Through the one
+	// helper the merge and the edit use, so an empty document id carries no labels here either.
+	draft.ReceiptDocumentID, draft.ReceiptFilename, draft.ReceiptMimeType = draftReceiptOf(msg.GetReceipt())
+
 	err := tx.Create(draft).Error
 	if err != nil {
 		return err
@@ -258,6 +262,13 @@ func mergeDraft(
 	if msg.ReceiptCode != nil && !touched[draftFieldReceiptCode] {
 		draft.ReceiptCode = strings.TrimSpace(msg.GetReceiptCode())
 		updates["receipt_code"] = draft.ReceiptCode
+	}
+
+	// The label file follows the resi's rules (the-panel-uploads-the-label-file): unset leaves the draft's file — a push
+	// that sends none never wipes one —, set writes it (an empty document id removes it), unless a person attached,
+	// replaced or removed it (touched).
+	if msg.Receipt != nil && !touched[draftFieldReceipt] {
+		setDraftReceipt(draft, msg.GetReceipt(), updates)
 	}
 
 	err = tx.
