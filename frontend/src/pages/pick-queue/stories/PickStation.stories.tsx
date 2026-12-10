@@ -100,7 +100,7 @@ export const TheDoorOnAPhone: Story = {
     await expect(Math.abs(centre(door) - centre(menu))).toBeLessThan(8);
 
     await userEvent.click(menu);
-    for (const id of ["warehouse-orders-handover", "pick-queue-receive"]) {
+    for (const id of ["warehouse-orders-handover", "warehouse-orders-pile"]) {
       const item = await screen.findByTestId(id);
       await waitFor(() => expect(item).toBeVisible());
     }

@@ -90,10 +90,10 @@ export const Mobile: Story = {
     await expect(canvas.queryByTestId("return-list-table")).toBeNull();
     await expect(canvas.getByTestId("return-list-blocks")).toBeInTheDocument();
     await expect(within(block).getByTestId("return-list-accept-101")).toBeVisible();
-    await expect(within(block).getByTestId("return-list-asked-101")).toHaveTextContent("Asked");
+    await expect(within(block).getByTestId("return-list-asked-101")).toHaveTextContent("Waiting since");
     await waitFor(() => expect(within(block).getByTestId("return-list-order-101")).toHaveTextContent("#101 · Toko Melati · Bu Ani"));
     for (const id of GOING_ELSEWHERE) {
-      await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent("Returns to Gudang Cabang"));
+      await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent(/^Gudang Cabang$/));
       await expect(canvas.queryByTestId(`return-list-accept-${id}`)).toBeNull();
     }
     await expect(canvas.getByTestId("return-list-receive")).toHaveAccessibleName("Receive a Return");
@@ -118,7 +118,7 @@ export const MobileTerimaOpensTheAcceptPage: Story = {
     const block = await rowOf(canvasElement, 109n);
 
     await userEvent.click(within(block).getByTestId("return-list-accept-109"));
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/outbound/warehouse-orders/109/accept-return"));
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inbound/returns/109/accept"));
     await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
   },
 };

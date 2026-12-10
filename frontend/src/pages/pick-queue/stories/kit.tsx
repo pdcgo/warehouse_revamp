@@ -43,9 +43,8 @@ const Routed = routedPage(
     marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
     markerWithSearch("/outbound/warehouse-orders/pick", "at-pick-page"),
     marker("/outbound/warehouse-orders/:orderId", "at-pick-order"),
-    // Receive a Return's Accept opens the accept page (the-return-accept-page-is-accepted) — its own stories are
-    // Pages/Warehouse/OrderReturnAccept.
-    marker("/outbound/warehouse-orders/:orderId/accept-return", "at-return-accept"),
+    // The accept page (the-return-accept-page-is-accepted) is Retur's — its own stories are Pages/Warehouse/OrderReturnAccept.
+    marker("/inbound/returns/:orderId/accept", "at-return-accept"),
   ],
   "/outbound/warehouse-orders",
 );
@@ -63,7 +62,7 @@ const LiveRouted = routedPage(
     { path: "/outbound/warehouse-orders/print", element: <PrintReceiptsPage /> },
     { path: "/outbound/warehouse-orders/:orderId", element: <WarehouseOrderPickPage /> },
     { path: "/outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
-    { path: "/outbound/warehouse-orders/:orderId/accept-return", element: <OrderReturnAcceptPage /> },
+    { path: "/inbound/returns/:orderId/accept", element: <OrderReturnAcceptPage /> },
   ],
   "/outbound/warehouse-orders",
 );

@@ -7,11 +7,11 @@ import { withReturnWarehouse } from "../../../.storybook/returnConfigurationStub
 import { returnAcceptScenario, withOrdersInReturn } from "../../../.storybook/sessionScenario";
 import { clearSettings } from "../../features/labels/settings";
 import { RETURN_ACCEPT_PATH } from "../../features/orders/returnAccept";
-import { PickQueuePage } from "../pick-queue";
+import { ReturnsPage } from "../returns";
 import { OrderReturnAcceptPage, description } from "./index";
 
 // THE RETURN ACCEPT WITH ITS STOCK HALF (inventory/return_decision.md the-return-accept-page-is-accepted, and
-// order/context_decision.md only-the-return-warehouse-accepts-a-return), at `/outbound/warehouse-orders/:orderId/accept-return`.
+// order/context_decision.md only-the-return-warehouse-accepts-a-return), at `/inbound/returns/:orderId/accept`.
 //
 // A PAGE, as Accept Delivery and a transfer's accept are (a-counted-line-is-three-columns): per line what it is · what
 // came back (missing, broken — typed; sound — worked out) · where it goes (racks, split like Accept Delivery's).
@@ -34,7 +34,7 @@ import { OrderReturnAcceptPage, description } from "./index";
 //   | TheRefusalOpensTheOrder                 | its way on is the order, never an Accept                                 |
 //   | ATeamWithNoReturnWarehouse              | nobody can accept it                                                     |
 //   | AServerRefusalIsSaid                    | a refused put-away (a count running) is said, the order stays in return  |
-//   | ReceiveOpensTheAcceptPage               | Receive a Return's Accept opens the page; Back returns to the queue      |
+//   | ReceiveOpensTheAcceptPage               | Retur's Receive a Return's Accept opens the page; Back returns to Retur  |
 //   | ReceiveSaysWhereAnotherBuildingsGoes    | the search shows where it goes, no Accept                                 |
 //   | ThePickPageOpensTheAcceptPage           | the pick page's Accept Return opens the page; Back returns to it          |
 
@@ -56,19 +56,20 @@ const AtAccept = routedPage(
     { path: RETURN_ACCEPT_PATH, element: <OrderReturnAcceptPage /> },
     marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
-  `/outbound/warehouse-orders/${ORDER.id}/accept-return`,
+  `/inbound/returns/${ORDER.id}/accept`,
 );
 
-// Receive a Return opens the page — the pick queue and the page under one router, so the navigation is real. The order's
-// page is the other way in (its stories: Pages/Warehouse Order/Detail/Actions). The pick page no longer opens it — it is a
-// walk of products (the-pick-page-takes-any-number-of-orders).
-const AtQueue = routedPage(
+// Receive a Return opens the page — Retur and the page under one router, so the navigation is real. Receive a Return is
+// Retur's, not the warehouse order list's (returns-are-handled-by-retur-not-the-order-list). The order's page is the other
+// way in (its stories: Pages/Warehouse Order/Detail/Actions). The pick page no longer opens it — it is a walk of products
+// (the-pick-page-takes-any-number-of-orders).
+const AtReturns = routedPage(
   [
-    { path: "/outbound/warehouse-orders", element: <PickQueuePage /> },
+    { path: "/inbound/returns", element: <ReturnsPage /> },
     { path: RETURN_ACCEPT_PATH, element: <OrderReturnAcceptPage /> },
     marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
-  "/outbound/warehouse-orders",
+  "/inbound/returns",
 );
 
 const meta = {
@@ -590,17 +591,21 @@ export const AServerRefusalIsSaid: Story = {
 
 // ── Where it opens from: Receive a Return ───────────────────────────────────────────────────────
 
-/** Opens Receive a Return from the pick queue's header — an icon or the ⋯ menu's item, whichever this canvas has. */
+/** Opens Receive a Return from Retur's header — its button, or a phone's ⋯ menu item, whichever this canvas has. */
 async function openReceive(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await canvas.findByTestId("warehouse-orders-header", {}, { timeout: 4000 });
+  const opener = await waitFor(
+    () => {
+      const el = canvas.queryByTestId("return-list-receive") ?? canvas.queryByTestId("return-list-actions");
+      if (!el) throw new Error("no Receive a Return in Retur's header yet");
+      return el;
+    },
+    { timeout: 4000 },
+  );
 
-  const inline = canvas.queryByTestId("pick-queue-receive");
-  if (inline) {
-    await userEvent.click(inline);
-  } else {
-    await userEvent.click(canvas.getByTestId("warehouse-orders-actions"));
-    const item = await screen.findByTestId("pick-queue-receive");
+  await userEvent.click(opener);
+  if (opener.getAttribute("data-testid") === "return-list-actions") {
+    const item = await screen.findByTestId("return-list-receive");
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
   }
@@ -610,9 +615,9 @@ async function openReceive(canvasElement: HTMLElement) {
   return input;
 }
 
-/** RECEIVE A RETURN'S ACCEPT OPENS THE PAGE — the parcel found by its ref, Accept, the page; Back is the queue again. */
+/** RECEIVE A RETURN'S ACCEPT OPENS THE PAGE — the parcel found by its ref, Accept, the page; Back is Retur again. */
 export const ReceiveOpensTheAcceptPage: Story = {
-  render: () => <AtQueue />,
+  render: () => <AtReturns />,
   play: async ({ canvasElement }) => {
     const input = await openReceive(canvasElement);
     await userEvent.type(input, `${ORDER.orderExternalRefId}{Enter}`, { delay: 10 });
@@ -623,13 +628,13 @@ export const ReceiveOpensTheAcceptPage: Story = {
     await expect(canvas.getByTestId("return-accept-title")).toHaveTextContent("Accept Return #101");
 
     await userEvent.click(canvas.getByTestId("return-accept-back"));
-    await canvas.findByTestId("warehouse-orders-header", {}, { timeout: 4000 });
+    await canvas.findByTestId("return-list-receive", {}, { timeout: 4000 });
   },
 };
 
 /** …and a return addressed to another building is shown with where it goes, and no Accept. */
 export const ReceiveSaysWhereAnotherBuildingsGoes: Story = {
-  render: () => <AtQueue />,
+  render: () => <AtReturns />,
   beforeEach: withReturnWarehouse(MELATI.id, CABANG.id),
   play: async ({ canvasElement }) => {
     const input = await openReceive(canvasElement);

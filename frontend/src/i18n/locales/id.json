@@ -330,6 +330,12 @@
     "warehouseOnly": "Retur adalah antrean tim gudang."
   },
   "returnList": {
+    "pending": {
+      "acceptedDate": {
+        "label": "Tanggal diterima",
+        "reason": "Memilih Diterima belum menyaring daftar — rentang tanggalnya diabaikan, karena daftar belum bisa dibaca menurut tanggal retur diterima."
+      }
+    },
     "title": "Retur",
     "searchPlaceholder": "Cari no. pesanan, ref, resi atau pelanggan",
     "tab": {
@@ -340,10 +346,12 @@
     "col": {
       "order": "Pesanan",
       "seller": "Penjual",
-      "asked": "Diminta",
+      "asked": "Menunggu",
       "accepted": "Diterima"
     },
-    "goesTo": "Kembali ke {{warehouse}}",
+    "goesTo": "Dikirim ke {{warehouse}}",
+    "goesToWhy": "{{warehouse}} adalah gudang retur {{seller}}, jadi paket ini dikirim ke sana dan hanya {{warehouse}} yang bisa menerimanya. Pesanan ini tampil di sini karena dikirim dari gudang ini.",
+    "noReturnWarehouseWhy": "{{seller}} belum mengatur gudang retur, jadi belum ada gudang yang bisa menerima retur ini.",
     "noReturnWarehouse": "Belum ada gudang retur",
     "accept": "Terima",
     "acceptLabel": "Terima retur #{{id}}",
@@ -353,7 +361,7 @@
       "hint": "Retur muncul di sini setelah CS menandai pesanan sebagai retur, atau kru menemukannya lewat Terima Retur."
     },
     "block": {
-      "asked": "Diminta {{when}}",
+      "asked": "Menunggu sejak {{when}}",
       "accepted": "Diterima {{when}}"
     }
   },
@@ -3422,9 +3430,6 @@
     "warehouseOnly": "Pesanan dikirim dari gudang. Ganti ke tim gudang untuk melihatnya.",
     "empty": "Belum ada pesanan.",
     "emptyFiltered": "Tidak ada pesanan {{status}}.",
-    "tab": {
-      "return": "Retur"
-    },
     "table": {
       "status": "Status",
       "product": "Produk",

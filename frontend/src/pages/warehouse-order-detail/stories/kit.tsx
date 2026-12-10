@@ -22,7 +22,7 @@ function routes() {
     { path: "/outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
     marker("/outbound/warehouse-orders", "at-warehouse-orders"),
     markerWithSearch("/outbound/warehouse-orders/pick", "at-pick-page"),
-    marker("/outbound/warehouse-orders/:orderId/accept-return", "at-return-accept"),
+    marker("/inbound/returns/:orderId/accept", "at-return-accept"),
     { path: "/outbound/warehouse-orders/print", element: <LocationProbe /> },
   ];
 }

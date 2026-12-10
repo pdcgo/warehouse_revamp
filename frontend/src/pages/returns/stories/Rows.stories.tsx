@@ -40,7 +40,7 @@ export const AWaitingRowOpensTheAcceptPage: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await rowOf(canvasElement, 102n));
 
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/outbound/warehouse-orders/102/accept-return"));
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inbound/returns/102/accept"));
     await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
   },
 };
@@ -62,12 +62,51 @@ export const OnlyAReturnAddressedHereHasTerima: Story = {
     }
     for (const id of GOING_ELSEWHERE) {
       await expect(canvas.queryByTestId(`return-list-accept-${id}`)).toBeNull();
-      await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent("Returns to Gudang Cabang"));
+      // A BADGE, so it is seen (another-warehouses-return-is-a-badge) — a truck and the warehouse's name alone, no
+      // *Returns to* (another-warehouses-return-explains-in-a-popover), under the state.
+      await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent(/^Gudang Cabang$/));
+      const badge = canvas.getByTestId(`return-list-goes-to-${id}`);
+      await expect(badge.className).toMatch(/badge/);
+      await expect(badge.querySelector("svg")).not.toBeNull();
+      await expect(badge).toHaveAccessibleName("Sent to Gudang Cabang");
+      const state = canvas.getByTestId(`return-list-state-${id}`).firstElementChild!.getBoundingClientRect();
+      await expect(badge.getBoundingClientRect().top).toBeGreaterThanOrEqual(state.bottom);
     }
 
     await userEvent.click(canvas.getByTestId("return-list-accept-109"));
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/outbound/warehouse-orders/109/accept-return"));
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inbound/returns/109/accept"));
     await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
+  },
+};
+
+/**
+ * THE BADGE EXPLAINS ITSELF IN A POPOVER (owner: *"Kembali kenya tidak perlu, kasih aja icon dikirim ke gudang ini, lalu
+ * detailnnya pakai modal atau popover untuk kasih tahu"*, another-warehouses-return-explains-in-a-popover) — a click on
+ * the badge says where it is sent, that only that warehouse accepts it, and why it is on this list; the row does not open.
+ */
+export const TheBadgeExplainsInAPopover: Story = {
+  name: "The badge explains in a popover",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, 110n);
+    const badge = await waitFor(() => {
+      const el = canvas.getByTestId("return-list-goes-to-110");
+      expect(el).toHaveTextContent(/^Gudang Cabang$/);
+      return el;
+    });
+
+    await userEvent.click(badge);
+    const why = await screen.findByTestId("return-list-goes-to-110-why");
+    await waitFor(() => expect(why).toBeVisible());
+    await expect(why).toHaveTextContent("Sent to Gudang Cabang");
+    await expect(why).toHaveTextContent("Gudang Cabang is Toko Kenanga's return warehouse");
+    await expect(why).toHaveTextContent("shipped from this warehouse");
+
+    // A click in the popover stays there — the row behind it does not open its order.
+    await userEvent.click(why);
+    await expect(canvas.queryByTestId("at-order")).toBeNull();
+    await expect(canvas.queryByTestId("at-return-accept")).toBeNull();
+    await expect(canvas.getByTestId("return-list-row-110")).toBeInTheDocument();
   },
 };
 
@@ -80,7 +119,14 @@ export const NoReturnWarehouseSaysSo: Story = {
     await rowOf(canvasElement, 110n);
 
     await waitFor(() => expect(canvas.getByTestId("return-list-goes-to-110")).toHaveTextContent("No return warehouse set"));
+    await expect(canvas.getByTestId("return-list-goes-to-110").className).toMatch(/badge/);
     await expect(canvas.queryByTestId("return-list-accept-110")).toBeNull();
+
+    // Its popover says whose, and why nobody can accept it.
+    await userEvent.click(canvas.getByTestId("return-list-goes-to-110"));
+    const why = await screen.findByTestId("return-list-goes-to-110-why");
+    await waitFor(() => expect(why).toBeVisible());
+    await expect(why).toHaveTextContent("Toko Kenanga has no return warehouse set");
     await expect(canvas.getByTestId("return-list-accept-101")).toBeVisible();
   },
 };

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, Flex, Icon, Spacer, Stack, Text } from "@chakra-ui/react";
-import { PackageCheck } from "lucide-react";
+import { Badge, Box, Button, Flex, Icon, Popover, Portal, Spacer, Stack, Text } from "@chakra-ui/react";
+import { CircleAlert, PackageCheck, Truck } from "lucide-react";
 
 import { CopyText } from "../../../components/chrome/CopyText";
 import { MarketplaceBadge } from "../../../components/badges/MarketplaceBadge";
@@ -20,18 +20,81 @@ export function returnStateKey(status: OrderStatus): string {
   return status === OrderStatus.RETURN_COMPLETED ? "returnList.tab.accepted" : "returnList.tab.waiting";
 }
 
+/** A return this warehouse cannot accept: the seller's return warehouse (`undefined` — none set), and whose it is. */
+export interface ReturnElsewhere {
+  warehouse?: string;
+  seller: string;
+}
+
+/**
+ * WHERE A RETURN GOES WHEN IT IS NOT HERE — a warning BADGE (another-warehouses-return-is-a-badge): a truck and the
+ * warehouse's NAME alone, no *Kembali ke* (owner: *"Kembali kenya tidak perlu, kasih aja icon dikirim ke gudang ini, lalu
+ * detailnnya pakai modal atau popover untuk kasih tahu"*, another-warehouses-return-explains-in-a-popover); with none set,
+ * an alert and *Belum ada gudang retur*. A click opens a popover saying why — a sentence, so not a dialog. The row opens
+ * its record on a click: the badge and the portalled popover stop theirs.
+ */
+function GoesToBadge({ orderId, elsewhere }: { orderId: bigint; elsewhere: ReturnElsewhere }) {
+  const { t } = useTranslation();
+  const none = elsewhere.warehouse === undefined;
+  const label = none ? t("returnList.noReturnWarehouse") : elsewhere.warehouse!;
+  const title = none ? t("returnList.noReturnWarehouse") : t("returnList.goesTo", { warehouse: elsewhere.warehouse });
+  const body = none
+    ? t("returnList.noReturnWarehouseWhy", { seller: elsewhere.seller })
+    : t("returnList.goesToWhy", { warehouse: elsewhere.warehouse, seller: elsewhere.seller });
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+
+  return (
+    <Popover.Root positioning={{ placement: "bottom-start" }}>
+      <Popover.Trigger asChild>
+        <Badge
+          as="button"
+          colorPalette="warning"
+          maxW="full"
+          cursor="pointer"
+          aria-label={title}
+          data-testid={`return-list-goes-to-${orderId}`}
+          onClick={stop}
+          onKeyDown={stop}
+        >
+          <Icon as={none ? CircleAlert : Truck} boxSize="3" />
+          <Text as="span" truncate>
+            {label}
+          </Text>
+        </Badge>
+      </Popover.Trigger>
+      <Portal>
+        {/* Portalled, yet inside the row for React — a click in it never reaches the row's own click. */}
+        <Popover.Positioner onClick={stop}>
+          <Popover.Content w="20rem" maxW="calc(100vw - 2rem)" data-testid={`return-list-goes-to-${orderId}-why`}>
+            <Popover.Arrow>
+              <Popover.ArrowTip />
+            </Popover.Arrow>
+            <Popover.Body>
+              <Stack gap="1.5">
+                <Flex align="center" gap="2">
+                  <Icon as={none ? CircleAlert : Truck} boxSize="4" color="warning.fg" />
+                  <Text fontWeight="bold">{title}</Text>
+                </Flex>
+                <Text fontSize="sm" color="fg.muted">
+                  {body}
+                </Text>
+              </Stack>
+            </Popover.Body>
+          </Popover.Content>
+        </Popover.Positioner>
+      </Portal>
+    </Popover.Root>
+  );
+}
+
 /** The state badge in the tab's words, and — when the return is not this warehouse's to accept — where it goes. */
-export function ReturnStateCell({ order, goesTo }: { order: Order; goesTo?: string }) {
+export function ReturnStateCell({ order, goesTo }: { order: Order; goesTo?: ReturnElsewhere }) {
   const { t } = useTranslation();
 
   return (
-    <Stack gap="0.5" minW="0" align="start" data-testid={`return-list-state-${order.id}`}>
+    <Stack gap="1" minW="0" align="start" data-testid={`return-list-state-${order.id}`}>
       <OrderStatusBadge status={order.status} label={t(returnStateKey(order.status))} />
-      {goesTo && (
-        <Text fontSize="xs" color="warning.fg" lineClamp={1} data-testid={`return-list-goes-to-${order.id}`}>
-          {goesTo}
-        </Text>
-      )}
+      {goesTo && <GoesToBadge orderId={order.id} elsewhere={goesTo} />}
     </Stack>
   );
 }
@@ -73,7 +136,7 @@ export function ReturnBlock({
   order: Order;
   team: string;
   shops: ShopNames;
-  goesTo?: string;
+  goesTo?: ReturnElsewhere;
   accept?: ReactNode;
   onOpen: () => void;
 }) {
@@ -95,17 +158,14 @@ export function ReturnBlock({
       <Stack gap="1.5">
         <Flex align="center" gap="2" wrap="wrap">
           <OrderStatusBadge status={order.status} label={t(returnStateKey(order.status))} />
+          {/* Beside the state, as the row's cell has it under — the first thing read on the block. */}
+          {goesTo && <GoesToBadge orderId={order.id} elsewhere={goesTo} />}
           <Text fontSize="xs" color="fg.muted" data-testid={`return-list-qty-${order.id}`}>
             {t("orders.qty")} {Number(order.itemQuantity)}
           </Text>
           <Spacer />
           {accept && <Box onClick={(e) => e.stopPropagation()}>{accept}</Box>}
         </Flex>
-        {goesTo && (
-          <Text fontSize="xs" color="warning.fg" data-testid={`return-list-goes-to-${order.id}`}>
-            {goesTo}
-          </Text>
-        )}
         <Flex align="center" gap="1.5" minW="0" wrap="wrap">
           {shop && <MarketplaceBadge marketplace={shop.marketplace} size="sm" />}
           <Text fontSize="sm" lineClamp={1}>

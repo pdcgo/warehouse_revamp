@@ -335,6 +335,12 @@
     "warehouseOnly": "Returns are a warehouse team's queue."
   },
   "returnList": {
+    "pending": {
+      "acceptedDate": {
+        "label": "Accepted date",
+        "reason": "Picking Accepted does not narrow the list yet — the date range is left out, because the list cannot be read by the day a return was accepted."
+      }
+    },
     "title": "Returns",
     "searchPlaceholder": "Search order #, ref, resi or customer",
     "tab": {
@@ -345,10 +351,12 @@
     "col": {
       "order": "Order",
       "seller": "Seller",
-      "asked": "Asked",
+      "asked": "Waiting",
       "accepted": "Accepted"
     },
-    "goesTo": "Returns to {{warehouse}}",
+    "goesTo": "Sent to {{warehouse}}",
+    "goesToWhy": "{{warehouse}} is {{seller}}'s return warehouse, so this parcel is sent there and only {{warehouse}} can accept it. It shows here because it was shipped from this warehouse.",
+    "noReturnWarehouseWhy": "{{seller}} has no return warehouse set, so no warehouse can accept this return yet.",
     "noReturnWarehouse": "No return warehouse set",
     "accept": "Accept",
     "acceptLabel": "Accept return #{{id}}",
@@ -358,7 +366,7 @@
       "hint": "A return shows here once customer service marks an order returned, or the crew finds it with Receive a Return."
     },
     "block": {
-      "asked": "Asked {{when}}",
+      "asked": "Waiting since {{when}}",
       "accepted": "Accepted {{when}}"
     }
   },
@@ -3438,9 +3446,6 @@
     "warehouseOnly": "Orders ship from a warehouse. Switch to a warehouse team to see them.",
     "empty": "No orders yet.",
     "emptyFiltered": "No {{status}} orders.",
-    "tab": {
-      "return": "Returns"
-    },
     "table": {
       "status": "Status",
       "product": "Product",

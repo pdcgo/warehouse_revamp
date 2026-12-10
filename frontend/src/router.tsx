@@ -583,9 +583,13 @@ export const router = createBrowserRouter([
       // THE ORDER'S PAGE, as the building reads it (the-warehouse-order-has-its-own-page): its lines and racks, notes,
       // timeline, shipping and record — no money. A read, so every warehouse role reaches it; a row of the list opens it.
       { path: "outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
-      // ACCEPT RETURN (the-return-accept-page-is-accepted): the return warehouse's crew counts the parcel and racks its
-      // sound units — a write, so a read-only role is turned away at the door.
-      { path: "outbound/warehouse-orders/:orderId/accept-return", element: write(<OrderReturnAcceptPage />) },
+      // Where Accept Return lived while the order list handled returns — it is Retur's page now
+      // (returns-are-handled-by-retur-not-the-order-list), the search kept.
+      {
+        path: "outbound/warehouse-orders/:orderId/accept-return",
+        loader: ({ params, request }) =>
+          redirect(`/inbound/returns/${params.orderId ?? ""}/accept${new URL(request.url).search}`),
+      },
       // Drafts get their OWN route, not a tab on the order list (#195). A draft is not an order, and a tab
       // would put not-orders inside the orders screen — the same concern that gave them their own
       // table rather than an ORDER_STATUS_DRAFT.
@@ -689,7 +693,12 @@ export const router = createBrowserRouter([
       { path: "inbound/transfer/:transferId", element: <WarehouseTransferDetailRoute /> },
       // Warehouse B counts the box in — a page, not a dialog. Always an arrival, so always under /inbound.
       { path: "inbound/transfer/:transferId/accept", element: write(<WarehouseTransferAcceptPage />) },
+      // RETUR — every return of the warehouse is handled here, not on the order list
+      // (returns-are-handled-by-retur-not-the-order-list): the list, Terima Retur, and the accept page.
       { path: "inbound/returns", element: <ReturnsPage /> },
+      // ACCEPT RETURN (the-return-accept-page-is-accepted): the return warehouse's crew counts the parcel and racks its
+      // sound units — a write, so a read-only role is turned away at the door.
+      { path: "inbound/returns/:orderId/accept", element: write(<OrderReturnAcceptPage />) },
       // ── BARANG KELUAR ──
       // A warehouse's outgoing transfers (OutboundTransferRoute), and one of them on its own page — the same detail route
       // as an incoming one's: a warehouse's page moves itself to its side's path once it knows the side.
