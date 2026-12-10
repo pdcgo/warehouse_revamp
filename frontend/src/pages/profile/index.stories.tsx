@@ -28,7 +28,7 @@ function aniHasAPhone() {
 }
 
 const meta = {
-  title: "Pages/Profile/ProfilePage",
+  title: "Pages/Outside the Menu/Profile",
   component: ProfilePage,
   parameters: {
     signedIn: true,

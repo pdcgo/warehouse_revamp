@@ -18,7 +18,7 @@ import { A_01_1, ACCEPT_META, COFFEE, RICE, count, expectAccept, lineOf, loaded,
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockAccept/NoRack",
+  title: "Pages/Warehouse/Inbound/Restock/Accept/NoRack",
   ...ACCEPT_META,
   // What a return to the tab re-reads is the point here — so the app's own focus rule, not TanStack's default.
   decorators: [withTheAppsFocusRule],

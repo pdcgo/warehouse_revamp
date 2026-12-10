@@ -50,7 +50,7 @@ const routes = [
 const Routed = routedPage(routes, "/outbound/orders");
 
 const meta = {
-  title: "Pages/Order/SellerOrderListPage/ShopFix",
+  title: "Pages/Selling/Outbound/Orders/List/ShopFix",
   component: OrdersPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {

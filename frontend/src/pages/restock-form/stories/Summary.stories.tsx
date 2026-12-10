@@ -11,7 +11,7 @@ import { BERAS, CAHAYA, CAHAYA_STORE, type Canvas, EditOngoing, FORM_META, conne
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockForm/Summary",
+  title: "Pages/Selling/Inbound/Restock/Form/Summary",
   ...FORM_META,
 } satisfies Meta;
 

@@ -13,7 +13,7 @@ import { dialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 const Routed = warehouseAt("/outbound/custom-shipments");
 
 const meta = {
-  title: "Pages/Inventory/CustomShipment/WarehouseQueue",
+  title: "Pages/Warehouse/Outbound/Custom Shipments/List",
   component: Routed,
   ...WAREHOUSE_META,
 } satisfies Meta;

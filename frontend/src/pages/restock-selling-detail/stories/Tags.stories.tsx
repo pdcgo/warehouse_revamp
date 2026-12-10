@@ -19,7 +19,7 @@ import { At501, At503, At504, SELLING_DETAIL_META, loaded } from "./kit";
 // app's own tags stay locked for an admin too, and nothing draws them coming off — that waits on the problem's solution.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSellingDetail/Tags",
+  title: "Pages/Selling/Inbound/Restock/Detail/Tags",
   ...SELLING_DETAIL_META,
   parameters: { ...SELLING_DETAIL_META.parameters, viewport: { options: TAG_VIEWPORTS } },
   globals: DESKTOP,

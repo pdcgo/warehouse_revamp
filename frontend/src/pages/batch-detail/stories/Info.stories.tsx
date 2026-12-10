@@ -8,7 +8,7 @@ import { At9101, BATCH_DETAIL_META, loaded } from "./kit";
 // what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Batches/BatchDetail/Info",
+  title: "Pages/Warehouse/Inventories/Batches/Detail/Info",
   ...BATCH_DETAIL_META,
 } satisfies Meta;
 

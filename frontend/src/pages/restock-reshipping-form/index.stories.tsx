@@ -29,7 +29,7 @@ const At504 = sellingAt({ pathname: "/inbound/restock/504/reshipping", state: { 
 const FromThe503 = sellingAt("/inbound/restock/503");
 
 const meta = {
-  title: "Pages/Inventory/Restock/ReshippingForm",
+  title: "Pages/Selling/Inbound/Restock/Reshipping Form",
   component: At503,
   ...SELLING_META,
   globals: DESKTOP,

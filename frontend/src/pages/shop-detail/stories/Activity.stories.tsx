@@ -16,7 +16,7 @@ import { At, SHOP_DETAIL_META, asMelatiOwner, loaded } from "./kit";
 // what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Shops/ShopDetail/Activity",
+  title: "Pages/Selling/Shops/Detail/Activity",
   ...SHOP_DETAIL_META,
 } satisfies Meta;
 

@@ -81,7 +81,7 @@ const synced: OrderSettlement = {
 };
 
 const meta = {
-  title: "Pages/Order Settlement/Ledger Panel/Source",
+  title: "Pages/Selling/Settlement/Ledger Panel/Source",
   component: OrderLedgerPanel,
   args: { settlement: synced, canPost: true, role: "team_owner", totalBeli: 80_000, today: "2026-09-30" },
 } satisfies Meta<typeof OrderLedgerPanel>;

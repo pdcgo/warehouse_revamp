@@ -15,7 +15,7 @@ import { SUPPLIERS_META, SINAR, SUMBER, loaded } from "./stories/kit";
 //   States   a warehouse team's page, which keeps no suppliers
 
 const meta = {
-  title: "Pages/Suppliers/Suppliers",
+  title: "Pages/Selling/Suppliers/My Supplier/List",
   ...SUPPLIERS_META,
 } satisfies Meta;
 

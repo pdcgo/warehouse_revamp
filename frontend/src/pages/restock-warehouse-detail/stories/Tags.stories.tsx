@@ -13,7 +13,7 @@ import { At503, WAREHOUSE_DETAIL_META, loaded } from "./kit";
 // Retur ke Supplier, which the warehouse put on.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouseDetail/Tags",
+  title: "Pages/Warehouse/Inbound/Restock/Detail/Tags",
   ...WAREHOUSE_DETAIL_META,
   component: At503,
   parameters: { ...WAREHOUSE_DETAIL_META.parameters, viewport: { options: TAG_VIEWPORTS } },

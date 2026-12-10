@@ -21,7 +21,7 @@ import { UsersPage } from "../index";
 const Routed = routedPage([{ path: "/users", element: <UsersPage /> }, marker("/users/:id", "at-user-detail")], "/users");
 
 const meta = {
-  title: "Pages/Users/Users/RowMenu",
+  title: "Pages/Every Team/Users/List/RowMenu",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: asTeam(11n),

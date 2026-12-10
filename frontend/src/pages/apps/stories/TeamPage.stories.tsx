@@ -28,7 +28,7 @@ import {
 const SEED_APPS = appSeed();
 
 const meta = {
-  title: "Pages/Apps/Teams",
+  title: "Pages/Every Team/Apps/Teams",
   ...APPS_META,
 } satisfies Meta;
 

@@ -14,7 +14,7 @@ import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpens
 // about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/Suppliers/Actions",
+  title: "Pages/Selling/Suppliers/My Supplier/List/Actions",
   ...SUPPLIERS_META,
 } satisfies Meta;
 

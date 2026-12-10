@@ -72,7 +72,7 @@ const BothByCreator = at(`?g=user&m=${ADS},${EXPENSES}&${OCTOBER}&s=${EXPENSES}:
 const ExpensesOnThe15th = at(`?g=daily&m=${EXPENSES}&r=2026-10-15..2026-10-15`);
 
 const meta = {
-  title: "Pages/Analytic/Expense",
+  title: "Pages/Every Team/Analytic/Expense",
   component: AdsByShop,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [

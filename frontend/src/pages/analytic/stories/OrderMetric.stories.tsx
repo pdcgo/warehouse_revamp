@@ -14,7 +14,7 @@ const OrdersByDay = routedPage(
 );
 
 const meta = {
-  title: "Pages/Analytic/Acceptance/Order metric",
+  title: "Pages/Every Team/Analytic/Acceptance/Order metric",
   component: OrdersByDay,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [asTeam(11n)],

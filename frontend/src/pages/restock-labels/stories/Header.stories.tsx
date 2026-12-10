@@ -8,7 +8,7 @@ import { FromTheList, LABELS_META, sheet, typeMeasure } from "./kit";
 // is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockLabels/Header",
+  title: "Pages/Warehouse/Inbound/Restock/Labels/Header",
   ...LABELS_META,
 } satisfies Meta;
 

@@ -15,7 +15,7 @@ import { APPS_META, PHONE, detailLoaded, fakeFile, historyLoaded, isBottomSheet,
 // version the app already has, a file the version refused, the upload's own words.
 
 const meta = {
-  title: "Pages/Apps/Upload version",
+  title: "Pages/Every Team/Apps/Upload version",
   ...APPS_META,
 } satisfies Meta;
 

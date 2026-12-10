@@ -12,7 +12,7 @@ import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, UNKNOWN, loaded, rowIds } 
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Accounts/Filters",
+  title: "Pages/Every Team/Accounts/List/Filters",
   ...ACCOUNTS_META,
 } satisfies Meta;
 

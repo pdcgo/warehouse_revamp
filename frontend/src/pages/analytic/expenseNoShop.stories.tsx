@@ -35,7 +35,7 @@ const withNoShopAds = () =>
   );
 
 const meta = {
-  title: "Pages/Analytic/Expense No Shop",
+  title: "Pages/Every Team/Analytic/Expense No Shop",
   component: AdsByShop,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [

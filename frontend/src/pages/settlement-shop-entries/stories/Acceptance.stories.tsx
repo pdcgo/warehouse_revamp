@@ -69,7 +69,7 @@ const entry = (over: Partial<ShopEntry> & Pick<ShopEntry, "id" | "shopId" | "set
 });
 
 const meta = {
-  title: "Pages/Settlement/Shop Entries/Acceptance",
+  title: "Pages/Selling/Settlement/Shop Entries/Acceptance",
   component: SettlementShopEntriesPage,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: [asTeam(12n), asRole(Role.SELLING_OWNER)],

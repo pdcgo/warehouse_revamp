@@ -27,7 +27,7 @@ const OrdersAndFeeForSatria = at(`?g=daily&m=${CREATED},${FEE}&shop=13&r=2026-10
 const FeeByShop = at(`?g=shop&m=${FEE}&${OCTOBER}&s=${FEE}:amount:desc`);
 
 const meta = {
-  title: "Pages/Analytic/Warehouse Fee",
+  title: "Pages/Every Team/Analytic/Warehouse Fee",
   component: FeeByWarehouse,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: asTeam(12n),

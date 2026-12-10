@@ -13,7 +13,7 @@ import { FULL, ORDER_DETAIL_META, SELLER } from "./kit";
 // Toko Melati, 12 — the seed's Selling 1), on 101: the order written out in full, shipping from Gudang Pusat (11).
 
 const meta = {
-  title: "Pages/Order/OrderDetailPage/AcceptanceOrder",
+  title: "Pages/Selling/Outbound/Orders/Detail/AcceptanceOrder",
   ...ORDER_DETAIL_META,
   beforeEach: [asTeam(SELLER.id), asRole(Role.SELLING_OWNER)],
 } satisfies Meta;

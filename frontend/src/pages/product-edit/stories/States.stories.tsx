@@ -13,7 +13,7 @@ import { AtEditMinyak, loadedMinyak, PRODUCT_FORM_META, retype, routes } from ".
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/ProductForm/States",
+  title: "Pages/Selling/Products/My Product/Form/States",
   ...PRODUCT_FORM_META,
 } satisfies Meta;
 

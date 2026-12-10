@@ -74,7 +74,7 @@ const BulananOverSixtyOneMonths = at(`?grain=month&${range(SIXTY_ONE_MONTHS)}`);
 const TheDefaultWindow = at("");
 
 const meta = {
-  title: "Pages/Statements/DailyStatementPage/Span",
+  title: "Pages/Warehouse/Statement/Span",
   component: DailyStatementPage,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: [asTeam(WAREHOUSE.id), plantDays(EXTRA_FEES, EXTRA_EXPENSES)],

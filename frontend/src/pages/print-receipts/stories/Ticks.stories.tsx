@@ -10,7 +10,7 @@ import { PRINT_META, drawn, groupOf, page, printedHere, printOnly } from "./kit"
 // (a-printed-label-is-remembered-for-a-day). What the stories share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/Print Labels/Ticks",
+  title: "Pages/Warehouse/Outbound/Orders/Print Labels/Ticks",
   ...PRINT_META,
 } satisfies Meta<typeof PRINT_META.component>;
 

@@ -526,12 +526,119 @@ const preview: Preview = {
           "Layouts",
           "Pages",
           [
-            // THE WAREHOUSE'S ORDER SCREENS ARE ONE FOLDER (owner, the-warehouse-order-pages-share-one-folder), in the
-            // crew's order: the list it opens first, one order's page, then what it walks through — print, then pick, one
-            // page for any number of orders (the-pick-page-takes-any-number-of-orders). The returns' screens are not in it.
-            // Every other folder keeps its order after it.
-            "Warehouse Order",
-            ["List", "Detail", "Print Labels", "Pick", "*"],
+            // THE PAGES FOLLOW THE APP'S MENU (owner, 2026-12-10: *"semuanya kepencar-pencar"*) — a team type first,
+            // because each team type has a menu of its own (menuSectionsFor, src/layouts/nav.ts), then its menu groups
+            // and their lines in the sidebar's order, then a line's screens: its list, one record, then what is done
+            // from it. A screen every team has is kept once, under Every Team. The warehouse's order screens stay one
+            // folder (the-warehouse-order-pages-share-one-folder), now Warehouse › Outbound › Orders.
+            //
+            // ⚠ Written out in full: Storybook reads this object STATICALLY from the file, so a shared constant here
+            // would not be resolved. A line's screens not listed sort by their folder's path — Accept before List.
+            "Warehouse",
+            [
+              "Inventories",
+              [
+                "Products",
+                ["List", "Detail", "Reprint Labels", "*"],
+                "Batches",
+                ["List", "Detail", "*"],
+                "Racks",
+                ["List", "Detail", "*"],
+                "*",
+              ],
+              "Inbound",
+              [
+                "Restock",
+                ["List", "Detail", "Accept", "Labels", "*"],
+                "Returns",
+                ["List", "Detail", "Accept", "*"],
+                "Transfers",
+                ["List", "Detail", "Accept", "*"],
+                "*",
+              ],
+              "Outbound",
+              [
+                "Orders",
+                ["List", "Detail", "Print Labels", "Pick", "*"],
+                "Custom Shipments",
+                ["List", "Pick", "*"],
+                "*",
+              ],
+              "Adjustment & Audit",
+              ["Stock Opname", ["List", "Detail", "Count", "Finalize", "*"], "Found Stock", "*"],
+              "Statement",
+              "*",
+            ],
+            "Selling",
+            [
+              "Products",
+              [
+                "My Product",
+                ["List", "Detail", "Form", "*"],
+                "Discover Product",
+                ["List", "Detail", "*"],
+                "Bundles",
+                ["List", "Detail", "Edit", "*"],
+                "*",
+              ],
+              "Suppliers",
+              [
+                "My Supplier",
+                ["List", "Detail", "*"],
+                "Discover Supplier",
+                ["List", "Detail", "*"],
+                "Supplier Report",
+                "*",
+              ],
+              "Shops",
+              ["List", "Detail", "*"],
+              "Inbound",
+              [
+                "Restock",
+                ["List", "Detail", "Form", "Reshipping Form", "*"],
+                "Transfers",
+                ["List", "Detail", "Form", "*"],
+                "*",
+              ],
+              "Outbound",
+              [
+                "Orders",
+                ["List", "Detail", "Form", "*"],
+                "Order Drafts",
+                "Custom Shipments",
+                ["List", "Detail", "Form", "Inbound", "*"],
+                "*",
+              ],
+              "Settlement",
+              [
+                "List",
+                "Report",
+                "Imports",
+                ["Detail", "*"],
+                "Shop Entries",
+                // An order's own settlement — its ledger, as the order's page shows it.
+                "Ledger Panel",
+                "Add Entry",
+                "On Order Detail",
+                "Order Page",
+                "*",
+              ],
+              "*",
+            ],
+            "Root",
+            ["Teams", ["List", "Detail", "Warehouse Edit", "*"], "Categories", "Shipping", "Products", "Inventory", "*"],
+            "Every Team",
+            [
+              "Analytic",
+              "Accounts",
+              ["List", "Detail", "Report", "Expenses", "Liability", ["List", "Detail", "*"], "*"],
+              "Users",
+              ["List", "Detail", "*"],
+              "Settings",
+              "Apps",
+              "*",
+            ],
+            "Outside the Menu",
             "*",
           ],
           // ⚠ THE WORKBENCH IS THE LIVE APP ONLY (owner). `src/legacy/` and `src/legacy_warehouse/` —

@@ -7,7 +7,7 @@ import { AtReturn101, AtReturn103, WAREHOUSE_ORDER_DETAIL_META, aWaitingReturn, 
 // order that is not a return.
 
 const meta = {
-  title: "Pages/Warehouse/ReturnDetail/Address",
+  title: "Pages/Warehouse/Inbound/Returns/Detail/Address",
   ...WAREHOUSE_ORDER_DETAIL_META,
   component: AtReturn101,
   beforeEach: aWaitingReturn,

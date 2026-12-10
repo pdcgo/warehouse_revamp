@@ -14,7 +14,7 @@ import { forgetFolds } from "./kit";
 const ANGGREK = 15n;
 
 const meta = {
-  title: "Pages/Settings/SettingsPage/TeamPicture",
+  title: "Pages/Every Team/Settings/TeamPicture",
   component: SettingsPage,
   parameters: { signedIn: true },
   beforeEach: () => {

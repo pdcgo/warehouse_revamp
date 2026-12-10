@@ -17,7 +17,7 @@ const MelatiAtGudangPusat = routedPage(
 );
 
 const meta = {
-  title: "Pages/Liability/PairDetail/Ledger",
+  title: "Pages/Every Team/Accounts/Liability/Detail/Ledger",
   component: LiabilityDetailPage,
   render: () => <MelatiAtGudangPusat />,
   parameters: { signedIn: true, dataRouter: true },

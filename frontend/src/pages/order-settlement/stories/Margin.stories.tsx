@@ -46,7 +46,7 @@ const SALE = { settlementType: "initial_total", change: -100_000, sourceType: "o
 const norm = (s: string) => s.replace(/\s/g, " ");
 
 const meta = {
-  title: "Pages/Order Settlement/Ledger Panel/Acceptance",
+  title: "Pages/Selling/Settlement/Ledger Panel/Acceptance",
   component: OrderLedgerPanel,
   args: { totalBeli: 30_000, canPost: true, role: "team_owner" },
 } satisfies Meta<typeof OrderLedgerPanel>;

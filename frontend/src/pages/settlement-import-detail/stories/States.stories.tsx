@@ -10,7 +10,7 @@ import { AtFailed, AtInterrupted, IMPORT_DETAIL_META, loaded } from "./kit";
 // screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Settlement/ImportDetail/States",
+  title: "Pages/Selling/Settlement/Imports/Detail/States",
   ...IMPORT_DETAIL_META,
 } satisfies Meta;
 

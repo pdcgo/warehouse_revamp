@@ -18,7 +18,7 @@ import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, pickCourier, pickOrderD
 // the pair with no map.
 
 const meta = {
-  title: "Pages/Order/OrderCreate/AcceptanceOrder",
+  title: "Pages/Selling/Outbound/Orders/Form/AcceptanceOrder",
   ...ORDER_CREATE_META,
   beforeEach: asRole(Role.SELLING_OWNER),
 } satisfies Meta;

@@ -60,7 +60,7 @@ function standingAs(role: Role) {
 }
 
 const meta = {
-  title: "Pages/Products/BundleEdit",
+  title: "Pages/Selling/Products/Bundles/Edit",
   component: AtHematAni,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: standingAs(Role.SELLING_OWNER),

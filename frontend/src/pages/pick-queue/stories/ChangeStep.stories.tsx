@@ -11,7 +11,7 @@ import { confirmMove } from "./moveConfirmStory";
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/List/Change Step",
+  title: "Pages/Warehouse/Outbound/Orders/List/Change Step",
   ...LIST_META,
 } satisfies Meta;
 

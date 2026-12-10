@@ -14,7 +14,7 @@ import { RACKS_META } from "./stories/kit";
 //   Roles    who sets racks up — the owner and the admin are offered New Rack, Edit and Delete; staff none of them
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackList",
+  title: "Pages/Warehouse/Inventories/Racks/List",
   ...RACKS_META,
 } satisfies Meta;
 

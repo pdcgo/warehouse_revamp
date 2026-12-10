@@ -16,7 +16,7 @@ import { AtNothingPrintable, AtReprint, PRINT_META, confirmDialog, drawn, page, 
 // inventory/order.md:133–142). What the stories share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/Print Labels/Print",
+  title: "Pages/Warehouse/Outbound/Orders/Print Labels/Print",
   ...PRINT_META,
 } satisfies Meta<typeof PRINT_META.component>;
 

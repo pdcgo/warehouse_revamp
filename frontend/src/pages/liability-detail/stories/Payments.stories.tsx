@@ -30,7 +30,7 @@ const MelatiAtGudangCabang = pairPage(GUDANG_CABANG);
 const GudangPusatAtMelati = pairPage(MELATI);
 
 const meta = {
-  title: "Pages/Liability/PairDetail/Payments",
+  title: "Pages/Every Team/Accounts/Liability/Detail/Payments",
   component: LiabilityDetailPage,
   render: () => <MelatiAtGudangPusat />,
   parameters: { signedIn: true, dataRouter: true },

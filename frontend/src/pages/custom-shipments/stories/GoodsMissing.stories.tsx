@@ -22,7 +22,7 @@ const Selling = sellingAt("/outbound/custom-shipments");
 const Warehouse = warehouseAt("/outbound/custom-shipments");
 
 const meta = {
-  title: "Pages/Inventory/CustomShipment/SellingList/GoodsMissing",
+  title: "Pages/Selling/Outbound/Custom Shipments/List/GoodsMissing",
   component: Selling,
   ...SELLING_META,
 } satisfies Meta;

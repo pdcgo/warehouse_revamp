@@ -24,7 +24,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Settlement/Imports/ExtensionSync",
+  title: "Pages/Selling/Settlement/Imports/ExtensionSync",
   component: SettlementImportsPage,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: [

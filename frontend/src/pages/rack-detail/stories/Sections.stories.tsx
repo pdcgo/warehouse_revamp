@@ -15,7 +15,7 @@ import { RACK_DETAIL_META, loaded, openMove, openSample, pickRack, stock, type }
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackDetail/Sections",
+  title: "Pages/Warehouse/Inventories/Racks/Detail/Sections",
   ...RACK_DETAIL_META,
 } satisfies Meta;
 

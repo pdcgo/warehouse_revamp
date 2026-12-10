@@ -28,7 +28,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Order Settlement/List/Ref and shop",
+  title: "Pages/Selling/Settlement/List/Ref and shop",
   component: SettlementListRoute,
   parameters: {
     signedIn: true,

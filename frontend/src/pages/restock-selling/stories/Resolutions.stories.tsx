@@ -23,7 +23,7 @@ const LostTab = sellingAt("/inbound/restock?status=lost");
 const From504 = sellingAt("/inbound/restock/504");
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSelling/Resolutions",
+  title: "Pages/Selling/Inbound/Restock/List/Resolutions",
   component: ProblemList,
   ...SELLING_LIST_META,
   globals: DESKTOP,

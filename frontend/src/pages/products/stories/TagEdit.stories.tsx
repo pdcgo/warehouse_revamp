@@ -60,7 +60,7 @@ const AtArchived = routedPage(routes, "/products/archived");
 const AtStock = routedPage(routes, "/stock");
 
 const meta = {
-  title: "Pages/Products/Products/TagEdit",
+  title: "Pages/Selling/Products/My Product/List/TagEdit",
   component: AtProducts,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {

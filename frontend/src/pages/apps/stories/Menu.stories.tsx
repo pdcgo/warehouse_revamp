@@ -18,7 +18,7 @@ const sections = (canvasElement: HTMLElement) => [...canvasElement.querySelector
 const paddingTop = (el: Element) => parseFloat(getComputedStyle(el).paddingTop);
 
 const meta = {
-  title: "Pages/Apps/Menu",
+  title: "Pages/Every Team/Apps/Menu",
   parameters: {
     signedIn: true,
     dataRouter: true,

@@ -16,7 +16,7 @@ import { AtEditMinyak, PRODUCT_FORM_META, loadedMinyak } from "./stories/kit";
 // "ProductForm" (owner: *"di story jadi form aja namanya"*): one page creates AND edits a product, so the sidebar names
 // it for what it is rather than for one of its two routes.
 const meta = {
-  title: "Pages/Products/ProductForm",
+  title: "Pages/Selling/Products/My Product/Form",
   ...PRODUCT_FORM_META,
 } satisfies Meta;
 

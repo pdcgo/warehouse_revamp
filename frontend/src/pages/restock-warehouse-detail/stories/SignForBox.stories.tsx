@@ -12,7 +12,7 @@ import { At504, WAREHOUSE_DETAIL_META, actionsIn, loaded, trailRows } from "./ki
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouseDetail/SignForBox",
+  title: "Pages/Warehouse/Inbound/Restock/Detail/SignForBox",
   ...WAREHOUSE_DETAIL_META,
 } satisfies Meta;
 

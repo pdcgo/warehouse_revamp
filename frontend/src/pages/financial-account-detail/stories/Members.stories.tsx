@@ -13,7 +13,7 @@ import { ACCOUNT_DETAIL_META, AtKasGudang, BCA_OPS, KAS, loaded } from "./kit";
 // reconcile.md 13, one story per role.
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/Members",
+  title: "Pages/Every Team/Accounts/Detail/Members",
   ...ACCOUNT_DETAIL_META,
 } satisfies Meta;
 

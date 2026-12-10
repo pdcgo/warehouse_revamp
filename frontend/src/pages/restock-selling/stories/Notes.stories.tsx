@@ -16,7 +16,7 @@ import { SELLING_META, loaded, menuOf } from "./kit";
 // what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSelling/Notes",
+  title: "Pages/Selling/Inbound/Restock/List/Notes",
   ...SELLING_META,
 } satisfies Meta;
 

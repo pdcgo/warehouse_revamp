@@ -10,7 +10,7 @@ import { PROFILE_FOLDED_KEY } from "./profileFolds";
 // theirs, so they are not on this list.
 
 const meta = {
-  title: "Pages/Profile/AgentConnectionsCard",
+  title: "Pages/Outside the Menu/Profile/AgentConnectionsCard",
   component: AgentConnectionsCard,
   // Profile's Agen AI section (profile-is-laid-out-as-settings) starts open: forget a fold another story left behind.
   beforeEach: () => localStorage.removeItem(PROFILE_FOLDED_KEY),

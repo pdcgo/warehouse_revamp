@@ -68,7 +68,7 @@ const AtMelatisBiaya = routedPage(routes, "/expenses?team=12");
 const AtGudangsBiaya = routedPage(routes, "/expenses?team=11");
 
 const meta = {
-  title: "Pages/Expenses/ExpensesPage/RootTeamPick",
+  title: "Pages/Every Team/Accounts/Expenses/RootTeamPick",
   component: AtBiaya,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: rootWithAMonth,

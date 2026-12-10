@@ -53,7 +53,7 @@ async function filterControls(canvasElement: HTMLElement) {
 }
 
 const meta = {
-  title: "Pages/Order/SellerOrderListPage",
+  title: "Pages/Selling/Outbound/Orders/List",
   component: OrdersPage,
   parameters: {
     // `useTeam()` throws outside a TeamProvider, and this page reads the current team on every path.

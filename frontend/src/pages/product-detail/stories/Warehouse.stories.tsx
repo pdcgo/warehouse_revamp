@@ -10,7 +10,7 @@ import { AtTepung, PRODUCT_DETAIL_META, loaded, openTab } from "./kit";
 // screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Warehouse",
+  title: "Pages/Selling/Products/My Product/Detail/Warehouse",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

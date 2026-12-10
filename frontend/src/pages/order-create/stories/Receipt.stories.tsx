@@ -11,7 +11,7 @@ import { ORDER_CREATE_META, RoutedFromDraft202, asMelatiWithMaps, mapDraftLines,
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Order/OrderCreate/Receipt",
+  title: "Pages/Selling/Outbound/Orders/Form/Receipt",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 

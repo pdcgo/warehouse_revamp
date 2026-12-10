@@ -13,7 +13,7 @@ import { DISCOVER_PRODUCTS_META, withALockedProduct } from "./stories/kit";
 //   Grid     paging through the catalogue, and no team to browse for
 
 const meta = {
-  title: "Pages/Products/DiscoverProducts",
+  title: "Pages/Selling/Products/Discover Product/List",
   ...DISCOVER_PRODUCTS_META,
 } satisfies Meta;
 

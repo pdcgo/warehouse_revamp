@@ -10,7 +10,7 @@ import { APPS_META, PHONE, isBottomSheet, isCentred, openAppMenu, popup, rowActi
 // the-screen); what the files share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Apps/Root",
+  title: "Pages/Every Team/Apps/Root",
   ...APPS_META,
 } satisfies Meta;
 

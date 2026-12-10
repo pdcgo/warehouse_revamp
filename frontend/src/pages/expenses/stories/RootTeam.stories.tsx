@@ -95,7 +95,7 @@ const Routed = routedPage([{ path: "/expenses", element: <ExpensesPage /> }], "/
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
-  title: "Pages/Expenses/ExpensesPage/RootTeam",
+  title: "Pages/Every Team/Accounts/Expenses/RootTeam",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: inTheRootTeam(Role.ROOT),

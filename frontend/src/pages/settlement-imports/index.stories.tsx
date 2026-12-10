@@ -32,7 +32,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Settlement/Imports",
+  title: "Pages/Selling/Settlement/Imports",
   component: SettlementImportsPage,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: asTeam(TEAM.id),

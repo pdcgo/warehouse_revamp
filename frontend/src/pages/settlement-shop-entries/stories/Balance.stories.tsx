@@ -43,7 +43,7 @@ const at = (search = "") =>
   );
 
 const meta = {
-  title: "Pages/Settlement/Shop Entries/Balance",
+  title: "Pages/Selling/Settlement/Shop Entries/Balance",
   component: SettlementShopEntriesPage,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: [asTeam(12n), asRole(Role.SELLING_OWNER)],

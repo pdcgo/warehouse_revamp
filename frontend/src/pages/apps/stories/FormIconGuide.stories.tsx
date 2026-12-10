@@ -17,7 +17,7 @@ import { APPS_META, PHONE, isBottomSheet, pageLoaded, pictureFile, popup, rowAct
 // through AppGet first: Simpan stays off, a loading line by it, until the guide is in the editor.
 
 const meta = {
-  title: "Pages/Apps/Form icon guide",
+  title: "Pages/Every Team/Apps/Form icon guide",
   ...APPS_META,
 } satisfies Meta;
 

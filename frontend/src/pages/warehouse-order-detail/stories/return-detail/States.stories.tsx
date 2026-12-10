@@ -8,7 +8,7 @@ import { AtReturn101, WAREHOUSE_ORDER_DETAIL_META, loaded, navSections, withRetu
 // A RETURN'S OWN PAGE, BY WHERE THE RETURN STANDS — waiting is the folder's Default; here, accepted.
 
 const meta = {
-  title: "Pages/Warehouse/ReturnDetail/States",
+  title: "Pages/Warehouse/Inbound/Returns/Detail/States",
   ...WAREHOUSE_ORDER_DETAIL_META,
   component: AtReturn101,
 } satisfies Meta;

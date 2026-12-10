@@ -12,7 +12,7 @@ import { At502, WAREHOUSE_DETAIL_META, loaded, trailRows } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouseDetail/Timeline",
+  title: "Pages/Warehouse/Inbound/Restock/Detail/Timeline",
   ...WAREHOUSE_DETAIL_META,
 } satisfies Meta;
 

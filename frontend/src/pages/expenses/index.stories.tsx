@@ -78,7 +78,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Expenses/ExpensesPage",
+  title: "Pages/Every Team/Accounts/Expenses",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

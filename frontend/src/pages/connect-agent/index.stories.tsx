@@ -56,7 +56,7 @@ function standingAs(role: Role, memberOf: bigint[]) {
 }
 
 const meta = {
-  title: "Pages/Agents/ConnectAgent",
+  title: "Pages/Outside the Menu/Connect Agent",
   component: Valid,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

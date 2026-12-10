@@ -20,7 +20,7 @@ import { SELLING_META, loaded, openStatistics } from "./kit";
 // a-restock-problem-is-a-system-tag: one per kind, put on by Terima, the restock still Diterima.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSelling/Tags",
+  title: "Pages/Selling/Inbound/Restock/List/Tags",
   ...SELLING_META,
   parameters: { ...SELLING_META.parameters, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {

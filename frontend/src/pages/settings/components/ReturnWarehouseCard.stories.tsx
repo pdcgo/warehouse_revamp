@@ -17,7 +17,7 @@ const KENANGA = 13n;
 const CABANG = teams.find((t) => t.teamCode === "WH-02")!; // Gudang Cabang (14)
 
 const meta = {
-  title: "Pages/Settings/ReturnWarehouseCard",
+  title: "Pages/Every Team/Settings/ReturnWarehouseCard",
   component: ReturnWarehouseCard,
   args: { teamId: MELATI, canEdit: true },
   // Every section starts open: forget a fold another story left in the browser (settings-sections-start-open-and-remember-a-fold).

@@ -14,7 +14,7 @@ import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, loaded, openMenu, rp } from "./kit";
 // (the-warehouse-admin-equals-the-owner-except-money). Replaces account.md 29, 30, 32's mark / unmark stories.
 
 const meta = {
-  title: "Pages/FinancialAccount/Accounts/Operational",
+  title: "Pages/Every Team/Accounts/List/Operational",
   ...ACCOUNTS_META,
 } satisfies Meta;
 

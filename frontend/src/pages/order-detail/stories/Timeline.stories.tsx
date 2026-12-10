@@ -12,7 +12,7 @@ import { ORDER_DETAIL_META, Routed, WAREHOUSE } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Order/OrderDetailPage/Timeline",
+  title: "Pages/Selling/Outbound/Orders/Detail/Timeline",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 

@@ -9,7 +9,7 @@ import { ACCOUNT_DETAIL_META, AtBcaGaji, AtShopeePay, BCA_GAJI, BCA_OPS, loaded 
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/Cards",
+  title: "Pages/Every Team/Accounts/Detail/Cards",
   ...ACCOUNT_DETAIL_META,
 } satisfies Meta;
 

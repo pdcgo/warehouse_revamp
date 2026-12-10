@@ -18,7 +18,7 @@ import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuS
 const ANGGREK = 15n;
 
 const meta = {
-  title: "Pages/Teams/TeamsPage/EditTeamCode",
+  title: "Pages/Root/Teams/List/EditTeamCode",
   component: TeamsPage,
   parameters: { signedIn: true },
   beforeEach: () => {

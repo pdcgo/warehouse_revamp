@@ -60,7 +60,7 @@ const RestockDailyGraph = at(`?g=daily&m=${RESTOCK_ID}&${OCTOBER}&v=graph`);
 const RestockMonthly = at(`?g=monthly&m=${RESTOCK_ID}&r=2026-08-01..2026-10-31`);
 
 const meta = {
-  title: "Pages/Analytic/Restock",
+  title: "Pages/Every Team/Analytic/Restock",
   component: RestockDaily,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [

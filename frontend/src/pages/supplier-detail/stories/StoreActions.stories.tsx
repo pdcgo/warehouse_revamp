@@ -8,7 +8,7 @@ import { SUPPLIER_DETAIL_META, SHOPEE_STORE, TOKOPEDIA_STORE, loaded } from "./k
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/SupplierDetail/StoreActions",
+  title: "Pages/Selling/Suppliers/My Supplier/Detail/StoreActions",
   ...SUPPLIER_DETAIL_META,
 } satisfies Meta;
 

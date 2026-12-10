@@ -36,7 +36,7 @@ function standingAs(role: Role, teamId = MELATI) {
 }
 
 const meta = {
-  title: "Pages/Products/Bundles",
+  title: "Pages/Selling/Products/Bundles/List",
   component: BundlesPage,
   parameters: { signedIn: true },
   beforeEach: standingAs(Role.SELLING_OWNER),

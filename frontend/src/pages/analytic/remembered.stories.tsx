@@ -51,7 +51,7 @@ const FromTheMenu = at("");
 const ALinkByUser = at(`?g=user&m=${CREATED}&r=7d`);
 
 const meta = {
-  title: "Pages/Analytic/Remembered",
+  title: "Pages/Every Team/Analytic/Remembered",
   component: FromTheMenu,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: asTeam(12n),

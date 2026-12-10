@@ -19,7 +19,7 @@ const AtTepungKarton = At(703);
 const AtUntagged = At(701);
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Tags",
+  title: "Pages/Selling/Products/My Product/Detail/Tags",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

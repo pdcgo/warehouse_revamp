@@ -23,7 +23,7 @@ const Selling = sellingAt("/outbound/custom-shipments");
 const Warehouse = warehouseAt("/outbound/custom-shipments");
 
 const meta = {
-  title: "Pages/Inventory/CustomShipment/List/Tags",
+  title: "Pages/Selling/Outbound/Custom Shipments/List/Tags",
   component: Selling,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {

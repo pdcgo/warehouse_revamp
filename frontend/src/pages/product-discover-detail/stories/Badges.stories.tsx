@@ -12,7 +12,7 @@ import { AtKopi, AtTeh, DISCOVER_PRODUCT_DETAIL_META, GULA, KOPI, STOCKED, TEH, 
 // ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/DiscoverProductDetail/Badges",
+  title: "Pages/Selling/Products/Discover Product/Detail/Badges",
   ...DISCOVER_PRODUCT_DETAIL_META,
 } satisfies Meta;
 

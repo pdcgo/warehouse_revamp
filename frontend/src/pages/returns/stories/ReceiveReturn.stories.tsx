@@ -13,7 +13,7 @@ import { RETURNS_META, WAREHOUSE } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/ReturnsPage/Receive Return",
+  title: "Pages/Warehouse/Inbound/Returns/List/Receive Return",
   ...RETURNS_META,
   // Each story reads its own orders in return (or none) — not the kit's list of returns, which would put 101 and 110 in
   // `return` under every story here.

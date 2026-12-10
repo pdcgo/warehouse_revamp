@@ -30,7 +30,7 @@ const PHONE_VIEWPORTS = {
 };
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockAccept/Expiry",
+  title: "Pages/Warehouse/Inbound/Restock/Accept/Expiry",
   ...ACCEPT_META,
   parameters: { ...ACCEPT_META.parameters, viewport: { options: PHONE_VIEWPORTS } },
 } satisfies Meta;

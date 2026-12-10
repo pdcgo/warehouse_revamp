@@ -30,7 +30,7 @@ import {
 // they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/DiscoverProducts/Cards",
+  title: "Pages/Selling/Products/Discover Product/List/Cards",
   ...DISCOVER_PRODUCTS_META,
 } satisfies Meta;
 

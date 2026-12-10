@@ -73,7 +73,7 @@ async function toneOf(act: () => Promise<void>) {
 }
 
 const meta = {
-  title: "Pages/Warehouse Order/List/AcceptanceOrder",
+  title: "Pages/Warehouse/Outbound/Orders/List/AcceptanceOrder",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   beforeEach: [setUp, asRole(Role.WAREHOUSE_OWNER), listen],

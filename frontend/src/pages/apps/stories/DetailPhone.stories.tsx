@@ -9,7 +9,7 @@ import { APPS_META, PHONE, PageOfDraft, PageOfExtension, PageOfMissing, asSellin
 // the guide, the history; every title 20px; nothing past the screen's edge (nothing-runs-past-a-phones-edge).
 
 const meta = {
-  title: "Pages/Apps/Detail phone",
+  title: "Pages/Every Team/Apps/Detail phone",
   ...APPS_META,
   globals: PHONE,
   render: () => <PageOfExtension />,

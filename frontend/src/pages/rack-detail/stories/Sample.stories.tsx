@@ -9,7 +9,7 @@ import { At42, RACK_DETAIL_META, openSample, stock, type } from "./kit";
 // ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackDetail/Sample",
+  title: "Pages/Warehouse/Inventories/Racks/Detail/Sample",
   ...RACK_DETAIL_META,
 } satisfies Meta;
 

@@ -18,7 +18,7 @@ import { SHOPS_META, loaded } from "./stories/kit";
 //   Tabs        Open · Closed · All above the filters, each with its count (open-and-closed-shops-are-tabs)
 
 const meta = {
-  title: "Pages/Shops/Shops",
+  title: "Pages/Selling/Shops/List",
   ...SHOPS_META,
 } satisfies Meta;
 

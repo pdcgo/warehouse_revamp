@@ -23,7 +23,7 @@ const PHONE_VIEWPORTS = {
 };
 
 const meta = {
-  title: "Pages/Shops/Shops/Tabs",
+  title: "Pages/Selling/Shops/List/Tabs",
   ...SHOPS_META,
   parameters: { ...SHOPS_META.parameters, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {

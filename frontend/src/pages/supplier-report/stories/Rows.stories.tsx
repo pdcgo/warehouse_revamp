@@ -9,7 +9,7 @@ import { SUPPLIER_REPORT_META, loaded } from "./kit";
 // is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/SupplierReport/Rows",
+  title: "Pages/Selling/Suppliers/Supplier Report/Rows",
   ...SUPPLIER_REPORT_META,
 } satisfies Meta;
 

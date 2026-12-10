@@ -47,7 +47,7 @@ const at = (search = "") =>
   );
 
 const meta = {
-  title: "Pages/Settlement/Shop Entries/Add Entry",
+  title: "Pages/Selling/Settlement/Shop Entries/Add Entry",
   component: SettlementShopEntriesPage,
   parameters: { signedIn: true, dataRouter: true },
   // A selling owner — in the write set, so the header offers Tambah Entri.

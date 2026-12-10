@@ -50,7 +50,7 @@ const clearCalls = () => {
 };
 
 const meta = {
-  title: "Pages/Analytic/Product and supplier filters",
+  title: "Pages/Every Team/Analytic/Product and supplier filters",
   component: ByWarehouse,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [asTeam(12n), asRole(Role.SELLING_OWNER), withAnalyticSampleProducts, clearCalls],

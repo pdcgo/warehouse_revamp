@@ -11,7 +11,7 @@ import { At501, At502, AtTheOldAddress, LABELS_META, printedLabels, sheet } from
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockLabels/States",
+  title: "Pages/Warehouse/Inbound/Restock/Labels/States",
   ...LABELS_META,
 } satisfies Meta;
 

@@ -29,7 +29,7 @@ import { LIST_META, LIVE, NEW_HERE, rowOf } from "./stories/kit";
 // files land on markers and check a move was sent.
 
 const meta = {
-  title: "Pages/Warehouse Order/List",
+  title: "Pages/Warehouse/Outbound/Orders/List",
   ...LIST_META,
 } satisfies Meta;
 

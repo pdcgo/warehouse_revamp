@@ -14,7 +14,7 @@ import { SettlementReportPage } from "../index";
 // is SettlementReportPage.stories.tsx's ARangeOverAYearIsNotLoaded.
 
 const meta = {
-  title: "Pages/Settlement/Report/Acceptance",
+  title: "Pages/Selling/Settlement/Report/Acceptance",
   component: SettlementReportPage,
   parameters: { signedIn: true },
   beforeEach: asTeam(12n),

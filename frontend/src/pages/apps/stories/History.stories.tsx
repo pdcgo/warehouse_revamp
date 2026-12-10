@@ -26,7 +26,7 @@ import {
 // included): a confirm saying the file goes with it, and — for the newest — which one becomes the newest.
 
 const meta = {
-  title: "Pages/Apps/History",
+  title: "Pages/Every Team/Apps/History",
   ...APPS_META,
   render: () => <PageOfExtension />,
 } satisfies Meta;

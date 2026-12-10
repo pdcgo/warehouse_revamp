@@ -18,7 +18,7 @@ import { PRODUCT_DETAIL_META, loaded, openTab } from "./kit";
 //        batch 7003  Gudang Pusat   24 @ Rp 46.500,  1 day ago    PT Sumber Makmur · Sumber Makmur Official (Shopee)
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Suppliers",
+  title: "Pages/Selling/Products/My Product/Detail/Suppliers",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

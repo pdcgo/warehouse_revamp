@@ -18,7 +18,7 @@ import { ShipmentChannelsPage } from "./index";
 // deleted POS; SiCepat none), and `trackingLinkScenario.saved` is what a Create / Update SENT.
 
 const meta = {
-  title: "Pages/Shipment/ShipmentChannels/Tracking link",
+  title: "Pages/Root/Shipping/Tracking link",
   component: ShipmentChannelsPage,
   parameters: { viewport: { options: TAG_VIEWPORTS } },
   globals: DESKTOP,

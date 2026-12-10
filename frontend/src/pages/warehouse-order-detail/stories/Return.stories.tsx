@@ -17,7 +17,7 @@ import { At101, At103, WAREHOUSE_ORDER_DETAIL_META, loaded, withReturnRows } fro
 // (a-return-has-its-own-address).
 
 const meta = {
-  title: "Pages/Warehouse Order/Detail/Return",
+  title: "Pages/Warehouse/Outbound/Orders/Detail/Return",
   ...WAREHOUSE_ORDER_DETAIL_META,
   component: At101,
 } satisfies Meta;

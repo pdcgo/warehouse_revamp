@@ -20,7 +20,7 @@ import { PRODUCT_DETAIL_META, loaded, openTab } from "./kit";
 // Only A is a live screen; B and C are MOCK stories, deleted when the owner picks.
 
 const meta = {
-  title: "Pages/Products/ProductDetail/DailyQ2",
+  title: "Pages/Selling/Products/My Product/Detail/DailyQ2",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

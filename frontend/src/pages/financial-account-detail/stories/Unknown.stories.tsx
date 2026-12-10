@@ -9,7 +9,7 @@ import { ACCOUNT_DETAIL_META, AtUnknown, BCA_GAJI, BCA_OPS, UNKNOWN, firstRow, l
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/Unknown",
+  title: "Pages/Every Team/Accounts/Detail/Unknown",
   ...ACCOUNT_DETAIL_META,
 } satisfies Meta;
 

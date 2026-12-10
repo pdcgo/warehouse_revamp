@@ -14,7 +14,7 @@ import { LABELS_META, printedPaperMm, sheet } from "./stories/kit";
 //   ToPrint   Yang Dicetak — each label once with its count, what is left out
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockLabels",
+  title: "Pages/Warehouse/Inbound/Restock/Labels",
   ...LABELS_META,
 } satisfies Meta;
 

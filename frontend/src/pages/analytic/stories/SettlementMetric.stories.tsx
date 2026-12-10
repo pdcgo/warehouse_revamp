@@ -20,7 +20,7 @@ const TypesByDay = routedPage(
 );
 
 const meta = {
-  title: "Pages/Analytic/Acceptance/Settlement metric",
+  title: "Pages/Every Team/Analytic/Acceptance/Settlement metric",
   component: TypesByDay,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [asTeam(12n)],

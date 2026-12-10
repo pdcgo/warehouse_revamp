@@ -12,7 +12,7 @@ import { At, PRODUCTS_META, loaded } from "./kit";
 // about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/Products/Filters",
+  title: "Pages/Selling/Products/My Product/List/Filters",
   ...PRODUCTS_META,
 } satisfies Meta;
 

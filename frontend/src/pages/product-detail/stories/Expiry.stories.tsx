@@ -24,7 +24,7 @@ const PHONE_VIEWPORTS = {
 };
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Expiry",
+  title: "Pages/Selling/Products/My Product/Detail/Expiry",
   ...PRODUCT_DETAIL_META,
   parameters: { ...PRODUCT_DETAIL_META.parameters, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: [

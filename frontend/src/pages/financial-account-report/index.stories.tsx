@@ -16,7 +16,7 @@ import { REPORT_META, loaded } from "./stories/kit";
 //   Breakdown  the Rincian view — where the money is, what changed the balance, one account, on a phone
 
 const meta = {
-  title: "Pages/FinancialAccount/Report",
+  title: "Pages/Every Team/Accounts/Report",
   ...REPORT_META,
 } satisfies Meta;
 

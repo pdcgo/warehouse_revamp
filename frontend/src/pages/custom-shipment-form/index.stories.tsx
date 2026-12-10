@@ -32,7 +32,7 @@ import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 const Routed = sellingAt("/outbound/custom-shipments/new");
 
 const meta = {
-  title: "Pages/Inventory/CustomShipment/Form",
+  title: "Pages/Selling/Outbound/Custom Shipments/Form",
   component: Routed,
   ...SELLING_META,
 } satisfies Meta;

@@ -26,7 +26,7 @@ const AtProducts = routedPage(routes, "/products");
 const AtTaggedReprint = routedPage(routes, `/products?tag=${PRODUCT_TAG.reprint}`);
 
 const meta = {
-  title: "Pages/Products/Products/Tags",
+  title: "Pages/Selling/Products/My Product/List/Tags",
   component: AtProducts,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

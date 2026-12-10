@@ -16,7 +16,7 @@ import { RACK_DETAIL_META, loaded, stock } from "./stories/kit";
 //   Shelf     an empty rack
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackDetail",
+  title: "Pages/Warehouse/Inventories/Racks/Detail",
   ...RACK_DETAIL_META,
 } satisfies Meta;
 

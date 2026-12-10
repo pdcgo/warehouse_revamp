@@ -14,7 +14,7 @@ import { SELLING_META, digits, loaded, openStatistics } from "./kit";
 // is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSelling/Statistics",
+  title: "Pages/Selling/Inbound/Restock/List/Statistics",
   ...SELLING_META,
 } satisfies Meta;
 

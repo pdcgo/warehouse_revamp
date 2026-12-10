@@ -10,7 +10,7 @@ import { MELATI, SUPPLIER_REPORT_META, loaded, order, rp } from "./kit";
 // the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/SupplierReport/Header",
+  title: "Pages/Selling/Suppliers/Supplier Report/Header",
   ...SUPPLIER_REPORT_META,
 } satisfies Meta;
 

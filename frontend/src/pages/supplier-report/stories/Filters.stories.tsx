@@ -12,7 +12,7 @@ import { SUPPLIER_REPORT_META, loaded, order, rp } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/SupplierReport/Filters",
+  title: "Pages/Selling/Suppliers/Supplier Report/Filters",
   ...SUPPLIER_REPORT_META,
 } satisfies Meta;
 

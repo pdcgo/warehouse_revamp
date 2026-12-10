@@ -9,7 +9,7 @@ import { LIST_META, NEW_HERE, rowOf } from "./kit";
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/List/Header",
+  title: "Pages/Warehouse/Outbound/Orders/List/Header",
   ...LIST_META,
 } satisfies Meta;
 

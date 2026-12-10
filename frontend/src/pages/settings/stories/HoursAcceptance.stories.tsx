@@ -14,7 +14,7 @@ import type { DayInit } from "./kit";
 
 const meta = {
   ...settingsMeta,
-  title: "Pages/Settings/SettingsPage/Hours acceptance",
+  title: "Pages/Every Team/Settings/Hours acceptance",
   component: SettingsPage,
 } satisfies Meta<typeof SettingsPage>;
 

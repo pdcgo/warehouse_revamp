@@ -100,7 +100,7 @@ const LOSS_PROFIT =
 const OLD_MONTH_AGO = 200;
 
 const meta = {
-  title: "Pages/Statements/DailyStatementPage",
+  title: "Pages/Warehouse/Statement",
   component: DailyStatementPage,
   // ⛔ NOT RUN AS TESTS — the daily report is DEFERRED
   // (docs/business/balance/context_decision.md#the-daily-report-is-deferred).

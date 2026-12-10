@@ -10,7 +10,7 @@ import { RACKS_META, typeInto } from "./kit";
 // Grouped by the part of the screen (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackList/Form",
+  title: "Pages/Warehouse/Inventories/Racks/List/Form",
   ...RACKS_META,
 } satisfies Meta;
 

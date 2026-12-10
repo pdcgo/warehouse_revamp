@@ -23,7 +23,7 @@ const AtOrder = Routed("/outbound/orders/106");
 const AtSettledOrder = Routed(`/outbound/orders/${FULL.id}`);
 
 const meta = {
-  title: "Pages/Order/OrderDetailPage/RootTeam",
+  title: "Pages/Selling/Outbound/Orders/Detail/RootTeam",
   ...ORDER_DETAIL_META,
   render: () => <AtOrder />,
 } satisfies Meta;

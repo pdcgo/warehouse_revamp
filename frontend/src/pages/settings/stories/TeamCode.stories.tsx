@@ -25,7 +25,7 @@ const ANGGREK = 15n;
 const GUDANG_PUSAT = 11n;
 
 const meta = {
-  title: "Pages/Settings/SettingsPage/TeamCode",
+  title: "Pages/Every Team/Settings/TeamCode",
   component: SettingsPage,
   parameters: { signedIn: true },
   beforeEach: () => {

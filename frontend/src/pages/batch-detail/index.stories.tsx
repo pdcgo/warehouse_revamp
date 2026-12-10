@@ -15,7 +15,7 @@ import { BATCH_DETAIL_META, loaded } from "./stories/kit";
 //   Sections   one page of sections under a nav, how it arrives, its reads side by side
 
 const meta = {
-  title: "Pages/Inventory/Batches/BatchDetail",
+  title: "Pages/Warehouse/Inventories/Batches/Detail",
   ...BATCH_DETAIL_META,
 } satisfies Meta;
 

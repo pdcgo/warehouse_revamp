@@ -11,7 +11,7 @@ import { APPS_META, PHONE, asSellingMember, detailLoaded, openAppMenu, pageLoade
 // LIST'S OWN answer (AppList's `icon_url`); the guide never does — the list asks no AppGet.
 
 const meta = {
-  title: "Pages/Apps/Detail list",
+  title: "Pages/Every Team/Apps/Detail list",
   ...APPS_META,
 } satisfies Meta;
 

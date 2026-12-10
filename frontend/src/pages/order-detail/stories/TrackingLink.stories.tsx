@@ -51,7 +51,7 @@ const courierOf101 = (channelId: bigint) => () => {
 };
 
 const meta = {
-  title: "Pages/Order/OrderDetailPage/Tracking link",
+  title: "Pages/Selling/Outbound/Orders/Detail/Tracking link",
   ...ORDER_DETAIL_META,
   parameters: { ...ORDER_DETAIL_META.parameters, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: [ORDER_DETAIL_META.beforeEach, () => trackingLinksForStory()],

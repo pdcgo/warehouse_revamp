@@ -10,7 +10,7 @@ import { BATCH_DETAIL_META, loaded } from "./kit";
 // what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Batches/BatchDetail/Adjust",
+  title: "Pages/Warehouse/Inventories/Batches/Detail/Adjust",
   ...BATCH_DETAIL_META,
 } satisfies Meta;
 

@@ -22,7 +22,7 @@ const RackA1 = routed("/adjustment/opname/sessions/15/count?rack=41");
 const RackB1 = routed("/adjustment/opname/sessions/15/count?rack=43");
 
 const meta = {
-  title: "Pages/Inventory/Opname/Count",
+  title: "Pages/Warehouse/Adjustment & Audit/Stock Opname/Count",
   component: Racks,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

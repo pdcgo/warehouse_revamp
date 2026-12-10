@@ -9,7 +9,7 @@ import { A_01_1, A_01_2, accept, ACCEPT_META, B_02_1, KAOS, lineOf, pickRack, PU
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse/OrderReturnAccept/PutAway",
+  title: "Pages/Warehouse/Inbound/Returns/Accept/PutAway",
   ...ACCEPT_META,
 } satisfies Meta;
 

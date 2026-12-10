@@ -8,7 +8,7 @@ import { At, AtStore, SHOP_DETAIL_META, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Shops/ShopDetail/States",
+  title: "Pages/Selling/Shops/Detail/States",
   ...SHOP_DETAIL_META,
 } satisfies Meta;
 

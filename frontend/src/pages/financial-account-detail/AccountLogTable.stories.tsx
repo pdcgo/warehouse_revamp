@@ -52,7 +52,7 @@ const withdrawal = log(2n, T.WITHDRAWAL, 3_500_000, 13_500_000, "Withdrawal from
 const opening = log(1n, T.OPENING_BALANCE, 10_000_000, 10_000_000, "Opening balance", ANI, "2026-09-01");
 
 const meta = {
-  title: "Pages/FinancialAccount/Account Log Table",
+  title: "Pages/Every Team/Accounts/Detail/Log Table",
   component: AccountLogTable,
   args: {
     logs: [withdrawal, opening],

@@ -9,7 +9,7 @@ import { ACCEPTED_HERE, RETURNS_META, counts, rowOf, withReturns } from "./kit";
 // every-list-pages-with-the-growing-pager), and a selling team is told Retur is a warehouse's.
 
 const meta = {
-  title: "Pages/Warehouse/ReturnsPage/States",
+  title: "Pages/Warehouse/Inbound/Returns/List/States",
   ...RETURNS_META,
 } satisfies Meta;
 

@@ -9,7 +9,7 @@ import { At42, RACK_DETAIL_META, openMove, pickRack, stock, type } from "./kit";
 // what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackDetail/Move",
+  title: "Pages/Warehouse/Inventories/Racks/Detail/Move",
   ...RACK_DETAIL_META,
 } satisfies Meta;
 

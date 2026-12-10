@@ -12,7 +12,7 @@ import { toaster } from "../../../components/feedback/Toaster";
 // ./kit.tsx.
 
 const meta = {
-  title: "Pages/Categories/Categories/Actions",
+  title: "Pages/Root/Categories/Actions",
   ...CATEGORIES_META,
 } satisfies Meta;
 

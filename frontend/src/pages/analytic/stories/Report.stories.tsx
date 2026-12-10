@@ -29,7 +29,7 @@ const OrdersByDay = at(`?g=daily&m=${CREATED}&${WEEK}`);
 const RestockBySeller = at(`?g=team&m=${RESTOCK_ID}&r=2026-10-01..2026-10-20`);
 
 const meta = {
-  title: "Pages/Analytic/Acceptance/Report",
+  title: "Pages/Every Team/Analytic/Acceptance/Report",
   component: OrdersAndAdsByDay,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [asTeam(12n)],

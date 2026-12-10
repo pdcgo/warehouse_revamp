@@ -17,7 +17,7 @@ import { ACCOUNT_DETAIL_META, BCA_OPS, loaded } from "./stories/kit";
 //   Unknown    an unknown account — what it says, and Set Account: fill in or move in
 
 const meta = {
-  title: "Pages/FinancialAccount/Account",
+  title: "Pages/Every Team/Accounts/Detail",
   ...ACCOUNT_DETAIL_META,
 } satisfies Meta;
 

@@ -49,7 +49,7 @@ const resiOf101 = (resi: string) => () => {
 };
 
 const meta = {
-  title: "Pages/Order/OrderDetailPage/Tracking",
+  title: "Pages/Selling/Outbound/Orders/Detail/Tracking",
   ...ORDER_DETAIL_META,
   parameters: { ...ORDER_DETAIL_META.parameters, viewport: { options: TAG_VIEWPORTS } },
   beforeEach: [ORDER_DETAIL_META.beforeEach, () => trackingLinksForStory()],

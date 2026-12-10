@@ -26,7 +26,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Liability/PairDetail",
+  title: "Pages/Every Team/Accounts/Liability/Detail",
   component: LiabilityDetailPage,
   render: () => <Routed />,
   parameters: {

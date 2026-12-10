@@ -54,7 +54,7 @@ function MonthProbe() {
 }
 
 const meta = {
-  title: "Pages/Expenses/RecordExpenseDialog",
+  title: "Pages/Every Team/Accounts/Expenses/RecordExpenseDialog",
   component: RecordExpenseDialog,
   args: { teamId: EXPENSE_TEAM },
   beforeEach: asRole(Role.SELLING_OWNER),

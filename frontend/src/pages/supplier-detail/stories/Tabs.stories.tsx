@@ -8,7 +8,7 @@ import { SUPPLIER_DETAIL_META, SHOPEE_STORE, loaded, openProducts } from "./kit"
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/SupplierDetail/Tabs",
+  title: "Pages/Selling/Suppliers/My Supplier/Detail/Tabs",
   ...SUPPLIER_DETAIL_META,
 } satisfies Meta;
 
