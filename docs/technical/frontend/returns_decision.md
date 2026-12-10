@@ -19,6 +19,8 @@ and not on the warehouse order list, is
 | [the-return-accept-is-accept-deliverys](#the-return-accept-is-accept-deliverys) | Terima Retur (`/inbound/returns/:orderId/accept`) is drawn as Terima Restok: Back its icon, the header's *0 dari 4 pcs sudah di rak* + ready line that jumps to a line, the lines left and a 20rem info column right from `xl` (whose it is, the parcel, the courier's ask), *Dipesan [2 pcs]* with sound · dibuang · kurang under it, the confirm says the count; the page's own summary card and intro line are gone — against the business record's *summary* row, [the-business-record-still-draws-the-first-accept](#the-business-record-still-draws-the-first-accept) — 🔄 2026-12-10: the summary is back on top, in the app's summary cards ([the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top)) |
 | [the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top) | Terima Retur's summary is back at the top — under the header, over the lines and the info — as the app's summary cards (`SummaryStrip`, as a restock page's `BoxStats`): *Masuk rak* (the lead, with its racks), *Dibuang*, *Kurang*, *Label dicetak* with a borrowed line; no sentence under them — whose the loss is stays in the confirm · 🔄 the cards are now Terima Restok's five ([the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards)) |
 | [the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards) | Terima Retur's summary is Terima Restok's five cards — the same component (`BoxStatCards`), words and colouring: *Produk* (the lead), *Datang*, *Baik* with its racks, *Rusak* · *dibuang*, *Kurang* — then *Label dicetak* with a borrowed line |
+| [a-retur-row-opens-the-order-terima-is-its-button](#a-retur-row-opens-the-order-terima-is-its-button) | every Retur row opens the order's page — a waiting one too — where its Retur section reads it ([the-warehouse-order-page-has-a-retur-section](warehouse_order_detail_decision.md#the-warehouse-order-page-has-a-retur-section)); the accept page opens only from a button: the row's *Terima*, the order page's *Terima Retur*, the header's *Terima Retur* · 🔄 the row opens the return's own address now ([a-return-has-its-own-address](#a-return-has-its-own-address)) |
+| [a-return-has-its-own-address](#a-return-has-its-own-address) | a return is read at its own address, `/inbound/returns/:id` — the warehouse order page mounted as the return's: *Retur #101*, Retur leading the sections, Back to Retur's list, the menu on Retur; what every Retur row opens. An order that is not a return, asked there, lands on its order page |
 
 ## retur-header-actions-are-full-size
 
@@ -348,6 +350,77 @@ flowchart TD
   R3 --> X["a sixth card — Label dicetak, with a borrowed line"]
 ```
 
+## a-retur-row-opens-the-order-terima-is-its-button
+
+> Owner, in chat (2026-12-10), asking *"detail return tidak ada?"*, then to a Retur section on the order's page:
+> *"buat, klik di tabel buka detail, terima cuma dari button"*.
+
+```
+Retur  ── a row ────────────────────────────────────────────── [Terima]
+          click anywhere on it            → /outbound/warehouse-orders/:id/detail   (Retur section there)
+          click Terima                    → /inbound/returns/:id/accept
+          (a return going elsewhere has no Terima — its badge explains, the row still opens the order)
+```
+
+| | |
+| --- | --- |
+| a row | **always the order's page**, waiting or accepted, the list's address riding along for Back — it was the accept page for a waiting row a writer could act on |
+| the accept page | **only from a button**: the row's *Terima* (desktop cell, phone block), the order page's header *Terima Retur*, Retur's header *Terima Retur* (Receive a Return, by search) |
+| a monitor | unchanged — the order's page, no *Terima* |
+| stories | *Rows › A waiting row opens the order*, *Terima opens the accept page*, *Semua a waiting row opens its order*, *Semua opens every row's order*; *Mobile Terima opens the accept page* |
+
+🔄 *(2026-12-10)* **The row opens the return's own address** — owner *"buat routenya sendiri di /inbound/returns/:id"*
+([a-return-has-its-own-address](#a-return-has-its-own-address)): `/inbound/returns/:id`, not
+`/outbound/warehouse-orders/:id/detail`. The *a row* row above is what it replaced; the button rule stands.
+
+**What it narrows.** The row behaviour Retur was built with (`openRow` in `pages/returns/index.tsx`), and the business
+record's *a row opens the accept page* — see
+[the-business-record-says-a-row-opens-the-accept-page](#the-business-record-says-a-row-opens-the-accept-page).
+
+```mermaid
+flowchart LR
+  R["a Retur row"] -->|"click"| O["the order's page — Retur section"]
+  T["the row's Terima"] -->|"click"| A["Terima Retur — the accept page"]
+  O -->|"header Terima Retur"| A
+```
+
+## a-return-has-its-own-address
+
+> Owner, in chat (2026-12-10), after Retur's rows were made to open the order's page with its Retur section:
+> *"buat routenya sendiri di /inbound/returns/:id"*.
+
+```
+/inbound/returns                      Retur's list                    ← the menu: Barang Masuk › Retur
+/inbound/returns/101                  ←  Retur #101 ⧉ [Retur]                              [📦 Terima Retur]
+                                      ┌ ▸ Retur  ┐  ┌ Retur ── five cards · Menunggu sejak ┐  ┌ Info    ┐
+                                      │   Barang │  ┌ Barang ────────────────────────────┐  ┌ Catatan ┐
+                                      │   Info … │  ┌ Pengiriman ┐ ┌ Timeline ┐            ┌ Tag     ┐
+/inbound/returns/101/accept           Terima Retur — only from a button
+/inbound/returns/103  (not a return)  → /outbound/warehouse-orders/103/detail
+```
+
+| | |
+| --- | --- |
+| the address | **`/inbound/returns/:orderId`** — under Retur, so the menu stays on Retur (longest prefix) and the list, the return and its accept are one family of addresses |
+| the page | the warehouse order page (`pages/warehouse-order-detail`) mounted **`as="return"`** — the same order read and sections, not a copy: a second page drawing the same order would drift from the first |
+| as a return | titled ***Retur #101*** (copies the number, as the order page); **Retur leads** the sections and the nav, then Barang, Info, Catatan, Tag, Pengiriman, Timeline; **Back** defaults to Retur's list (or where it was opened) |
+| not a return | an order that is neither `return` nor `return_completed`, asked there, is sent (replace) to `/outbound/warehouse-orders/:id/detail` |
+| what opens it | every Retur row, desktop and phone, waiting and accepted, a monitor's too ([a-retur-row-opens-the-order-terima-is-its-button](#a-retur-row-opens-the-order-terima-is-its-button), 🔄) |
+| the order's own page | keeps its Retur section under Barang ([the-warehouse-order-page-has-a-retur-section](warehouse_order_detail_decision.md#the-warehouse-order-page-has-a-retur-section)) |
+| stories | its own folder, *Pages/Warehouse/ReturnDetail* (`warehouse-order-detail/stories/return-detail/`) — *Default* (waiting) and *Mobile*; *States › Accepted*; *Address › Back goes to Retur*, *Not a return is its order*; Retur's *Rows* land on `/inbound/returns/:id` (`at-return`) |
+
+**What it narrows.** [a-retur-row-opens-the-order-terima-is-its-button](#a-retur-row-opens-the-order-terima-is-its-button)'s
+*a row* (🔄 there); the business record's *an accepted return opens the order's page* — see
+[the-business-record-says-a-row-opens-the-accept-page](#the-business-record-says-a-row-opens-the-accept-page).
+
+```mermaid
+flowchart LR
+  L["/inbound/returns — Retur"] -->|"a row"| R["/inbound/returns/:id — Retur #id"]
+  L -->|"Terima"| A["/inbound/returns/:id/accept"]
+  R -->|"Terima Retur"| A
+  R -->|"not a return"| O["/outbound/warehouse-orders/:id/detail"]
+```
+
 # Contradiction
 
 ## the-business-record-still-draws-the-first-accept
@@ -372,4 +445,25 @@ flowchart LR
   D -.->|"reported"| B2["same — the progress words"]
   D -.->|"reported"| B3["same — Ordered N"]
   D -.->|"reported"| E["the tester's two e2e lines"]
+```
+
+## the-business-record-says-a-row-opens-the-accept-page
+
+[a-retur-row-opens-the-order-terima-is-its-button](#a-retur-row-opens-the-order-terima-is-its-button) makes every Retur
+row open the order. The business record still says otherwise — not ours to edit (the owner's tree):
+
+| site | it says | now |
+| --- | --- | --- |
+| business — [the-retur-menu-is-the-warehouses-return-list](../../business/inventory/return_decision.md#the-retur-menu-is-the-warehouses-return-list), *the verdict* | *"a row opens the accept page already accepted"* | a row opens the return's own page, `/inbound/returns/:id`; *Terima*, a button, opens the accept page |
+| business — [the-retur-list-prototype-is-accepted](../../business/inventory/return_decision.md#the-retur-list-prototype-is-accepted), *the verdict* | *"an accepted return opens the order's page"*; `pages/return-detail` removed | it opens `/inbound/returns/:id` — the order's page mounted as the return's ([a-return-has-its-own-address](#a-return-has-its-own-address)); still no return page of its own drawn apart from the order |
+| e2e — `return_warehouse_wants_to_list_returns.spec.ts:364` | a click on B's row (a return going elsewhere) lands on `…/accept-return` and reads *This return goes to …* | the row opens `/inbound/returns/:id`; that refusal is reached only by the address |
+| e2e — same spec, `:343`, `:398`, `:487` | an accepted row (`:343`, a phone block `:487`) and a monitor's row (`:398`) land on `/outbound/warehouse-orders/:id/detail` | they land on `/inbound/returns/:id` — the same page (`warehouse-order-page`), another address |
+
+**→ Recommend:** the owner's later word holds (*"klik di tabel buka detail, terima cuma dari button"*); the business
+row may want re-wording in the owner's own tree, and the e2e line is the tester's to update.
+
+```mermaid
+flowchart LR
+  D["2026-12-10: a-retur-row-opens-the-order-terima-is-its-button"] -.->|"reported"| B["business: the-retur-menu-is-the-warehouses-return-list"]
+  D -.->|"reported"| E["the tester's e2e line 364"]
 ```

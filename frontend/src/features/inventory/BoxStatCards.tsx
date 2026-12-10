@@ -7,8 +7,9 @@ import { useIsMobile } from "../../layouts/shell";
 // WHAT A BOX IS, IN FIVE CARDS — a restock page's from what its accept recorded (features/restock/BoxStats), Accept
 // Delivery's from what is being counted at the door (owner: *"di restock juga"*, *"ada summarynya"*,
 // terima-leads-with-the-box-stats), and Accept Return's from the parcel being counted back in (owner: *"samakan seperti
-// restock"*, *"sama pewarnaan pcs nya"*, the-return-summary-is-the-restocks-five-cards). One shape, one set of words and
-// one colouring, so every box reads the same:
+// restock"*, *"sama pewarnaan pcs nya"*, the-return-summary-is-the-restocks-five-cards), and a return's order page
+// (the-warehouse-order-page-has-a-retur-section). One shape, one set of words and one colouring, so every box reads the
+// same:
 //
 //   [Produk 2 · 30 pcs dipesan] [Datang 29 pcs · dari 30 dipesan] [Baik 27 pcs · masuk stok] [Rusak 2 pcs] [Kurang 1 pc]
 //
@@ -24,6 +25,7 @@ export function BoxStatCards({
   missing,
   goodLine,
   brokenLine,
+  notCountedLine,
   children,
   prefix = "restock-detail",
 }: {
@@ -39,6 +41,11 @@ export function BoxStatCards({
   goodLine?: ReactNode;
   /** Once counted, a line under Rusak — a return's broken units are always thrown away. */
   brokenLine?: ReactNode;
+  /**
+   * While not counted, what the four say under their "—" in place of "not counted yet" — an accepted return whose count
+   * is not read back says that instead (the-warehouse-order-page-has-a-retur-section).
+   */
+  notCountedLine?: ReactNode;
   /** Cards after the five — a page's own figure, as a return's labels to print. */
   children?: ReactNode;
   /** The test ids' prefix: `<prefix>-stats`, `<prefix>-stat-products`, … */
@@ -49,7 +56,7 @@ export function BoxStatCards({
 
   // A counted figure, or the dash that says the box is not open yet.
   const counts = (n: bigint) => (counted ? t("restock.detail.stat.pcs", { count: Number(n) }) : "—");
-  const notYet = counted ? undefined : t("restock.detail.notCounted");
+  const notYet = counted ? undefined : (notCountedLine ?? t("restock.detail.notCounted"));
 
   return (
     <SummaryStrip testId={`${prefix}-stats`}>

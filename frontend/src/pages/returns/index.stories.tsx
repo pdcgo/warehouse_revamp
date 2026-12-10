@@ -22,7 +22,7 @@ import {
 // Default and Mobile lead; the rules are grouped by the part of the screen they are about, one file each in ./stories
 // (stories-are-grouped-by-the-part-of-the-screen):
 //
-//   Rows      what a row opens — Terima → the accept page, an accepted return → the order, Kembali ke …, the monitor,
+//   Rows      what a row opens — every row → its return page, Terima → the accept page, Kembali ke …, the monitor,
 //             Receive a Return
 //   Filters   the tabs and filters in the URL, an address reopening the same list, the filters narrowing rows and counts
 //   States    the empty tab, nothing matching, the pager, a selling team
@@ -109,7 +109,7 @@ export const Mobile: Story = {
   },
 };
 
-/** ON A PHONE, A BLOCK'S TERIMA opens the accept page too — carrying the list's address — and the block itself as well. */
+/** ON A PHONE, A BLOCK'S TERIMA opens the accept page too — carrying the list's address; the block itself opens its return page. */
 export const MobileTerimaOpensTheAcceptPage: Story = {
   name: "Mobile Terima opens the accept page",
   globals: PHONE,

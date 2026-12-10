@@ -180,14 +180,12 @@ export function ReturnsPage() {
     return item.statuses.reduce((n, s) => n + stat.count(s), 0);
   }
 
-  // A WAITING RETURN OPENS THE ACCEPT PAGE (the-retur-menu-is-the-warehouses-return-list); an accepted one, and every row
-  // for a monitor, the order's page (the-retur-list-prototype-is-accepted).
+  // EVERY ROW OPENS THE RETURN'S OWN PAGE, `/inbound/returns/:id` (owner: *"klik di tabel buka detail, terima cuma dari
+  // button"*, *"buat routenya sendiri di /inbound/returns/:id"* — a-retur-row-opens-the-order-terima-is-its-button,
+  // a-return-has-its-own-address) — a waiting one too. The accept page is reached only by a button: the row's Terima,
+  // the return page's Terima Retur, the header's Receive a Return.
   function openRow(order: Order) {
-    if (order.status === OrderStatus.RETURN && mayWrite) {
-      openAccept(order.id);
-      return;
-    }
-    navigate(`/outbound/warehouse-orders/${order.id}/detail`, { state: fromHere(location) });
+    navigate(`/inbound/returns/${order.id}`, { state: fromHere(location) });
   }
 
   /** Where a return of this order goes, when it is not here — the team's return warehouse, read now (none set: no name). */

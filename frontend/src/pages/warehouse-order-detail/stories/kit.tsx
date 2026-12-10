@@ -1,6 +1,8 @@
 import { within } from "storybook/test";
 
 import { LocationProbe, asTeam, marker, markerWithSearch, routedPage } from "../../../../.storybook/pageStory";
+import { statusChangeScenario, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
+import { OrderStatus, OrderTimelineFrom } from "../../../gen/warehouse/selling/v1/order_pb";
 import { WarehouseOrderDetailPage } from "../index";
 
 // WHAT EVERY STORY FILE OF THE WAREHOUSE'S ORDER PAGE SHARES — the page's stories are split by the part of the screen
@@ -23,6 +25,9 @@ function routes() {
     marker("/outbound/warehouse-orders", "at-warehouse-orders"),
     markerWithSearch("/outbound/warehouse-orders/pick", "at-pick-page"),
     marker("/inbound/returns/:orderId/accept", "at-return-accept"),
+    // A RETURN'S OWN ADDRESS (a-return-has-its-own-address) — this page as the return's; Back lands on Retur's list.
+    { path: "/inbound/returns/:orderId", element: <WarehouseOrderDetailPage as="return" /> },
+    marker("/inbound/returns", "at-returns"),
     { path: "/outbound/warehouse-orders/print", element: <LocationProbe /> },
   ];
 }
@@ -33,6 +38,10 @@ export const At102 = routedPage(routes(), "/outbound/warehouse-orders/102/detail
 export const At103 = routedPage(routes(), "/outbound/warehouse-orders/103/detail");
 export const At106 = routedPage(routes(), "/outbound/warehouse-orders/106/detail");
 export const AtElsewhere = routedPage(routes(), "/outbound/warehouse-orders/107/detail");
+/** Order 101 at its return's own address, `/inbound/returns/101`. */
+export const AtReturn101 = routedPage(routes(), "/inbound/returns/101");
+/** Order 103 — not a return — asked at a return's address. */
+export const AtReturn103 = routedPage(routes(), "/inbound/returns/103");
 /** Opened from the list on its Dikonfirmasi tab — its Back goes there, filters and all. */
 export const FromTheList = routedPage(
   [
@@ -49,6 +58,48 @@ export const WAREHOUSE_ORDER_DETAIL_META = {
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: asTeam(11n),
 };
+
+// ORDER 101 AS A RETURN — the timeline rows a return is dated by (returnDates.ts): claimed back by the seller on 2 Dec,
+// and, accepted, Terima Retur by Budi on 4 Dec. Shared by the Retur section's stories and the return's own page.
+const CLAIMED = 1796176800n; // 2 Dec 2026, 09.00 in Jakarta
+const ACCEPTED = 1796350320n; // 4 Dec 2026, 09.12 in Jakarta
+const BUDI = 62n; // Budi Santoso
+
+/** Order 101's timeline rows into return (and, accepted, out of it) — what Retur dates the return by. */
+export function withReturnRows(accepted: boolean) {
+  return () => {
+    statusChangeScenario.logs = {
+      "101": [
+        { id: 980n, status: OrderStatus.RETURN, from: OrderTimelineFrom.SELLING, actorId: 61n, createdAtUnix: CLAIMED, forced: false },
+        ...(accepted
+          ? [
+              {
+                id: 981n,
+                status: OrderStatus.RETURN_COMPLETED,
+                from: OrderTimelineFrom.WAREHOUSE,
+                actorId: BUDI,
+                createdAtUnix: ACCEPTED,
+                forced: false,
+              },
+            ]
+          : []),
+      ],
+    };
+  };
+}
+
+/** 101 back from the buyer, waiting for Terima Retur since 2 Dec — a `beforeEach`. */
+export function aWaitingReturn() {
+  asTeam(11n)();
+  withOrdersInReturn(101n)();
+  withReturnRows(false)();
+}
+
+/** The sections, in the page's order, as the nav lists them. */
+export function navSections(canvasElement: HTMLElement) {
+  const nav = within(canvasElement).getByTestId("section-nav");
+  return [...nav.querySelectorAll<HTMLElement>("[data-section]")].map((el) => el.dataset.section);
+}
 
 /** The page, its order read. */
 export async function loaded(canvasElement: HTMLElement) {

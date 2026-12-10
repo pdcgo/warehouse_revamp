@@ -6922,7 +6922,8 @@
   "warehouseOrderDetail": {
     "section": {
       "items": "Items",
-      "info": "Info"
+      "info": "Info",
+      "return": "Return"
     },
     "itemsLine_one": "{{count}} unit goes in this parcel — and the rack it was taken from",
     "itemsLine_other": "{{count}} units go in this parcel — and the racks each was taken from",
@@ -6932,7 +6933,21 @@
     "courier": "Courier",
     "labelFile": "Label file",
     "infoMore": "Show More",
-    "infoLess": "Show Less"
+    "infoLess": "Show Less",
+    "return": {
+      "waitingSince": "Waiting since",
+      "acceptedAt": "Accepted",
+      "acceptedBy": "Accepted by",
+      "notRead": "Not read yet"
+    },
+    "pending": {
+      "returnCount": {
+        "label": "The return's count",
+        "reason": "What Accept Return recorded — each line's good, broken and missing, the racks, the labels printed and the courier's charge — is not read back yet, so an accepted return's cards show —."
+      }
+    },
+    "returnTitle": "Return #{{id}}",
+    "returnTitleLabel": "Return"
   },
   "warehousePick": {
     "progress": {

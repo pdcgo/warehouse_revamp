@@ -6883,7 +6883,8 @@
   "warehouseOrderDetail": {
     "section": {
       "items": "Barang",
-      "info": "Info"
+      "info": "Info",
+      "return": "Retur"
     },
     "itemsLine_one": "{{count}} unit masuk paket ini — dan rak tempat diambil",
     "itemsLine_other": "{{count}} unit masuk paket ini — dan rak tempat masing-masing diambil",
@@ -6893,7 +6894,21 @@
     "courier": "Kurir",
     "labelFile": "File resi",
     "infoMore": "Lihat Selengkapnya",
-    "infoLess": "Sembunyikan"
+    "infoLess": "Sembunyikan",
+    "return": {
+      "waitingSince": "Menunggu sejak",
+      "acceptedAt": "Diterima",
+      "acceptedBy": "Diterima oleh",
+      "notRead": "Belum terbaca"
+    },
+    "pending": {
+      "returnCount": {
+        "label": "Hitungan retur",
+        "reason": "Yang dicatat saat Terima Retur — baik, rusak dan kurang per produk, raknya, label yang dicetak dan ongkir kurir — belum bisa dibaca kembali, jadi kartu retur yang sudah diterima menampilkan —."
+      }
+    },
+    "returnTitle": "Retur #{{id}}",
+    "returnTitleLabel": "Retur"
   },
   "warehousePick": {
     "progress": {

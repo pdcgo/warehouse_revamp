@@ -19,6 +19,7 @@ The rules every screen follows are in [context_decision.md](context_decision.md)
 | [the-side-is-a-badge](#the-side-is-a-badge) | Gudang / Penjual — a note's side and a timeline row's — is a badge in its team type's colour |
 | [the-sticky-bar-says-the-step-and-the-deadline](#the-sticky-bar-says-the-step-and-the-deadline) | the bar that sticks carries the order's step and its deadline under the number, not the shop |
 | [ambil-pesanan-opens-the-pick-page](#ambil-pesanan-opens-the-pick-page) | the act that opens the pick page with one order reads **Ambil Pesanan** (EN *Pick Order*), not *Buka Daftar Ambil* — on this page's header and the list row's ⋯ menu alike |
+| [the-warehouse-order-page-has-a-retur-section](#the-warehouse-order-page-has-a-retur-section) | a return's order page has a **Retur** section under Barang (and in the nav) — the five cards of Terima Retur and a restock's page (`BoxStatCards`), then *Menunggu sejak* or *Diterima* · *Diterima oleh*; an accepted return's figures read "—" *belum terbaca*, marked ⚠ (`missing`) |
 
 ## the-warehouse-order-has-its-own-page
 
@@ -353,6 +354,52 @@ The older drawings — in [the-warehouse-order-has-its-own-page](#the-warehouse-
 ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) —
 show the old words. So does the list's row menu in English, *Open Pick List*
 ([scanning-is-the-crews-hands](warehouse_order_list_decision.md#scanning-is-the-crews-hands)).
+
+## the-warehouse-order-page-has-a-retur-section
+
+> Owner, in chat (2026-12-10), asking *"detail return tidak ada?"* — a return has no page of its own
+> ([the-retur-list-prototype-is-accepted](../../business/inventory/return_decision.md#the-retur-list-prototype-is-accepted)
+> removed the invented one) — then, to a Retur section on the order's page: *"buat"*.
+
+```
+┌ Barang  ┐   ┌ Barang ───────────────────────────────────────────────┐   ┌ Info ┐
+│ Retur   │   ┌ Retur ⚠1 ─────────────────────────────────────────────┐   ┌ Catatan ┐
+│ Info    │   │ [Produk 3 · 4 pcs dipesan] [Datang —] [Baik —] [Rusak —] [Kurang —] │
+│ Catatan │   │ waiting:  Menunggu sejak 2 Des 2026          (belum dihitung)        │
+│ Tag     │   │ accepted: Diterima 4 Des 2026 09.12 · Diterima oleh Budi Santoso    │
+│ …       │   │           (belum terbaca ⚠ — the count is not read back yet)        │
+└         ┘   └───────────────────────────────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| when | the order is `return` (waiting) or `return_completed` (accepted); any other order has no Retur section and no nav item |
+| where | **under Barang** — what came back right under what went out; in the main column beside Info from `xl`, and in the nav after Barang |
+| the cards | `BoxStatCards` (`features/inventory/`), prefix `warehouse-order-return` — *Produk* the lines and the pieces ordered; *Datang*, *Baik*, *Rusak*, *Kurang* "—" |
+| waiting | the four read *belum dihitung*; under them **Menunggu sejak** — the first timeline row into `return` (`features/orders/returnDates.ts` `waitingSince`, shared with Terima Retur's info) |
+| accepted | the four read *belum terbaca*; under them **Diterima** (the last row into `return_completed`, date and time) and **Diterima oleh** (its actor) — `acceptedLog` |
+| ⚠ pending | `returnCount`, kind **missing** (`pages/warehouse-order-detail/pending.ts`): what Terima Retur recorded — good, broken, missing per line, the racks, the labels, the courier's charge — is stored but no read gives it back. The mark sits by the section's title, the strip under the page's title — on an accepted return only |
+| Terima | not in the section — the header's *Terima Retur* button, as before ([a-retur-row-opens-the-order-terima-is-its-button](returns_decision.md#a-retur-row-opens-the-order-terima-is-its-button)) |
+| test ids | `warehouse-order-return-panel`, `warehouse-order-return` (`data-state` waiting / accepted), `warehouse-order-return-stats`, `-stat-*`, `warehouse-order-return-waiting`, `-accepted-at`, `-accepted-by` |
+| stories | *Pages/Warehouse Order/Detail/Return* — *A waiting return*, *An accepted return*, *Not a return has no Retur* |
+
+**What it narrows.** [the-warehouse-order-has-its-own-page](#the-warehouse-order-has-its-own-page)'s sections — Retur is
+added after Barang on a return. A return still has no page of its own.
+
+🔄 *(2026-12-10)* **The return has its own address** — owner *"buat routenya sendiri di /inbound/returns/:id"*
+([a-return-has-its-own-address](returns_decision.md#a-return-has-its-own-address)): this page, mounted `as="return"` at
+`/inbound/returns/:orderId`, is titled *Retur #101* with **Retur leading** the sections and Back to Retur's list; Retur's
+rows open it. At the order's own address Retur stays under Barang. Its stories are a folder of their own,
+*Pages/Warehouse/ReturnDetail* (Default, Mobile; States; Address); *Detail/Return* keeps the section on the order's page.
+
+```mermaid
+flowchart TD
+  L["Retur — a row"] --> P["the order's page"]
+  P --> S{"the order's status"}
+  S -->|"return"| W["Retur — five cards belum dihitung, Menunggu sejak"]
+  S -->|"return_completed"| A["Retur — five cards belum terbaca ⚠, Diterima, Diterima oleh"]
+  S -->|"any other"| N["no Retur section"]
+```
 
 # Contradiction
 

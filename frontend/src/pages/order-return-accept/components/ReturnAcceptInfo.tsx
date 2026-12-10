@@ -3,12 +3,12 @@ import { Box, Card, Flex, Grid, SimpleGrid, Stack, Text } from "@chakra-ui/react
 import { useTranslation } from "react-i18next";
 
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
-import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../../gen/warehouse/team/v1/team_pb";
 import { MarketplaceBadge } from "../../../components/badges/MarketplaceBadge";
 import { CopyText } from "../../../components/chrome/CopyText";
 import { TeamItem } from "../../../components/entity/TeamItem";
 import { OrderCourierBadge } from "../../../features/orders/OrderCourierBadge";
+import { waitingSince } from "../../../features/orders/returnDates";
 import { useShopsByIds } from "../../../features/shops/queries";
 // In the app's language and Jakarta time (a-date-speaks-the-apps-language) — "—" for a date that never happened.
 import { formatUnixDate } from "../../../lib/datetime";
@@ -24,20 +24,6 @@ import { formatUnixDate } from "../../../lib/datetime";
 //                                        2 Des 2026
 //
 // "Who do I ask about this?" is the first question a short parcel produces, and the receipt is what finds the box.
-
-/**
- * Since when the return has waited — the FIRST timeline row into `return`, as Retur's Menunggu dates a row (an order
- * claimed back twice keeps its first day); 0 when no row records it.
- */
-export function waitingSince(order: Pick<Order, "timelineLogs">): bigint {
-  let first = 0n;
-  for (const log of order.timelineLogs) {
-    if (log.status !== OrderStatus.RETURN || log.createdAtUnix <= 0n) continue;
-    if (first === 0n || log.createdAtUnix < first) first = log.createdAtUnix;
-  }
-
-  return first;
-}
 
 export function ReturnAcceptInfo({
   order,

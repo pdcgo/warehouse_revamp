@@ -699,6 +699,9 @@ export const router = createBrowserRouter([
       // ACCEPT RETURN (the-return-accept-page-is-accepted): the return warehouse's crew counts the parcel and racks its
       // sound units — a write, so a read-only role is turned away at the door.
       { path: "inbound/returns/:orderId/accept", element: write(<OrderReturnAcceptPage />) },
+      // A RETURN'S OWN ADDRESS (owner: *"buat routenya sendiri di /inbound/returns/:id"*, a-return-has-its-own-address) —
+      // the warehouse's order page as the return's, Retur leading; what a Retur row opens. Not a return → its order page.
+      { path: "inbound/returns/:orderId", element: <WarehouseOrderDetailPage as="return" /> },
       // ── BARANG KELUAR ──
       // A warehouse's outgoing transfers (OutboundTransferRoute), and one of them on its own page — the same detail route
       // as an incoming one's: a warehouse's page moves itself to its side's path once it knows the side.
@@ -762,8 +765,8 @@ export const router = createBrowserRouter([
       { path: "inventories/transfer/*", element: <LegacyTransferForward /> },
       { path: "inventories/returns/*", loader: movedTo("/inventories/returns", "/inbound/returns") },
       // The invented return-detail page (RTN codes, refund values) is gone with the sample list
-      // (the-retur-list-prototype-is-accepted): a waiting return is read and accepted on the accept page, an accepted one on
-      // the order's page. An old link or bookmark lands on the list.
+      // (the-retur-list-prototype-is-accepted); a return is read at `/inbound/returns/:orderId` now (a-return-has-its-own-address).
+      // Its old ids were invented codes, not orders — an old link or bookmark lands on the list.
       { path: "inventories/returns/:returnId", loader: () => redirect("/inbound/returns") },
       { path: "inventories/custom-shipments/*", loader: movedTo("/inventories/custom-shipments", "/outbound/custom-shipments") },
       // Where the retired one-rack count lived lands on the counts.
