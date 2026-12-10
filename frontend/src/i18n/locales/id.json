@@ -3471,15 +3471,19 @@
       "accepted": "Retur diterima"
     },
     "returnAccept": {
-      "intro": "Paketnya sudah di tangan Anda. Seluruh pesanan kembali — per baris cukup tulis yang kurang dan yang rusak, lalu taruh unit yang layak di rak.",
       "back": "Kembali",
       "openOrder": "Buka Pesanan",
       "actions": "Aksi",
       "failed": "Retur tidak bisa diterima",
-      "countSummary": "{{placed}} dari {{sound}} pcs layak sudah di rak",
-      "progress_other": "{{count}} baris belum selesai",
+      "countPcs": "{{placed}} dari {{sound}} pcs",
+      "countOnRacks": "sudah di rak",
+      "blocker": {
+        "count": "hitungan yang pas · {{name}}",
+        "rack": "rak · {{name}}"
+      },
       "ready": "Semua unit layak sudah punya rak",
-      "ordered_other": "Dipesan {{count}}",
+      "ordered": "Dipesan",
+      "pcs": "{{n}} pcs",
       "relabelTitle": "Ganti label — kembali sebagai produk tim penjual sendiri",
       "relabelCount_other": "Cetak {{count}} label dan tempel di atas {{code}}",
       "relabelNone": "Tidak ada unit layak yang kembali — tidak ada label dicetak",
@@ -3520,14 +3524,9 @@
       "toPlace_other": "{{count}} belum ditaruh",
       "tooMany_other": "Kelebihan {{count}}",
       "placed_other": "{{count}} ditaruh",
-      "summaryShelf": "Masuk rak",
-      "summaryShelfOf_other": "dari {{count}} dipesan",
-      "summaryThrown": "Dibuang",
-      "summaryThrownHint": "Rusak — tidak masuk rak",
-      "summaryMissing": "Kurang",
-      "summaryMissingHint": "Tidak ada di paket",
       "summaryLabels": "Label dicetak",
       "summaryLabelsHint": "Unit pinjaman, diganti label",
+      "statThrown": "dibuang",
       "borneBy_other": "{{count}} unit ditanggung {{team}}, bukan gudang ini — dicatat di catatan pesanan agar customer service bisa mengklaimnya ke platform.",
       "allSound": "Semua unit layak dan kembali ke rak.",
       "elsewhere": {
@@ -3543,8 +3542,25 @@
       "notInReturn": "Pesanan #{{id}} berstatus \"{{status}}\" — tandai retur dari pesanan dulu.",
       "confirm": {
         "title": "Terima Retur #{{id}}",
-        "message": "{{sound}} pcs masuk ke rak yang Anda pilih, {{broken}} rusak dibuang dan {{missing}} dicatat kurang, ditanggung tim penjual. Ini tidak dapat dibatalkan.",
+        "sound": "Layak",
+        "thrown": "Dibuang",
+        "missing": "Kurang",
+        "racks": "Masuk rak",
+        "labels": "Label dicetak",
+        "charge": "Biaya kurir dibayar gudang",
+        "noCharge": "Tidak ada biaya kurir.",
+        "message": "Unit layak masuk ke rak yang Anda pilih. Ini tidak dapat dibatalkan.",
         "keepCounting": "Lanjut Menghitung"
+      },
+      "info": {
+        "return": "Retur",
+        "orderId": "Order ID",
+        "team": "Tim",
+        "shop": "Toko",
+        "parcel": "Paket",
+        "courier": "Kurir",
+        "tracking": "Nomor resi",
+        "waiting": "Menunggu sejak"
       }
     },
     "forceReturn": {

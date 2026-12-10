@@ -16,6 +16,9 @@ and not on the warehouse order list, is
 | [retur-dates-follow-the-tabs](#retur-dates-follow-the-tabs) | the date filter reads one of two dates, named as the tabs: **Menunggu** (the day the order first entered `return` — it was *Diminta*), the default, or **Diterima** (the day it was accepted) — ⚠ Diterima not read yet, its window left out; the row's and the block's *Diminta* read *Menunggu* too |
 | [another-warehouses-return-is-a-badge](#another-warehouses-return-is-a-badge) | a return this warehouse cannot accept says where it goes as a **badge** — *Kembali ke Gudang Cabang* / *Belum ada gudang retur*, warning tone, a warehouse icon — under the state on a row, beside it on a phone; it was small orange text — 🔄 2026-12-10: no *Kembali ke*, a truck and the name alone, why in a popover ([another-warehouses-return-explains-in-a-popover](#another-warehouses-return-explains-in-a-popover)) |
 | [another-warehouses-return-explains-in-a-popover](#another-warehouses-return-explains-in-a-popover) | the badge is a truck and the return warehouse's name alone — no *Kembali ke*; a click opens a popover: *Dikirim ke …*, that only that warehouse accepts it, and why it is on this list; with none set, an alert, *Belum ada gudang retur*, and whose |
+| [the-return-accept-is-accept-deliverys](#the-return-accept-is-accept-deliverys) | Terima Retur (`/inbound/returns/:orderId/accept`) is drawn as Terima Restok: Back its icon, the header's *0 dari 4 pcs sudah di rak* + ready line that jumps to a line, the lines left and a 20rem info column right from `xl` (whose it is, the parcel, the courier's ask), *Dipesan [2 pcs]* with sound · dibuang · kurang under it, the confirm says the count; the page's own summary card and intro line are gone — against the business record's *summary* row, [the-business-record-still-draws-the-first-accept](#the-business-record-still-draws-the-first-accept) — 🔄 2026-12-10: the summary is back on top, in the app's summary cards ([the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top)) |
+| [the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top) | Terima Retur's summary is back at the top — under the header, over the lines and the info — as the app's summary cards (`SummaryStrip`, as a restock page's `BoxStats`): *Masuk rak* (the lead, with its racks), *Dibuang*, *Kurang*, *Label dicetak* with a borrowed line; no sentence under them — whose the loss is stays in the confirm · 🔄 the cards are now Terima Restok's five ([the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards)) |
+| [the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards) | Terima Retur's summary is Terima Restok's five cards — the same component (`BoxStatCards`), words and colouring: *Produk* (the lead), *Datang*, *Baik* with its racks, *Rusak* · *dibuang*, *Kurang* — then *Label dicetak* with a borrowed line |
 
 ## retur-header-actions-are-full-size
 
@@ -201,4 +204,172 @@ flowchart LR
   N["badge — alert, Belum ada gudang retur"] -->|"click"| Q["popover — the seller has none set"]
   P -.->|"stops the click"| R["the row stays shut"]
   Q -.->|"stops the click"| R
+```
+
+## the-return-accept-is-accept-deliverys
+
+> Owner, in chat (2026-12-10): *"nanti saja givennya, buat mirip dengan restock accept"* — the acceptance's given for the
+> return accept is put off; the page is made like Terima Restok's.
+
+```
+←  Terima Retur #101 [Retur]              [0 dari 4 pcs] sudah di rak        [📦 Terima Retur]
+                                           ⓘ Belum diisi: rak · Kaos Polos Hitam — M  +2 lainnya
+┌─ lines ──────────────────────────────────────────────────────────┐  ┌─ info (20rem) ───────────┐
+│ ▣ Kaos Polos Hitam — M   │ Yang kembali       │ Taruh ke rak      │  │ Retur     #101           │
+│ Dipesan [2 pcs]          │ Kurang [0] Rusak [0]│ [Pilih rak ▾] [2] │  │ Order ID  SP-2409-… ⧉    │
+│ ─────────────            │ (Catatan once >0)   │ + Pisah ke Rak…   │  │ Tim       ◯ Toko Melati  │
+│ Layak — masuk rak     2  │                     │                   │  │ Toko      [Shopee] …     │
+│ Dibuang (rusak)       0  │                     │                   │  ├──────────────────────────┤
+│ Kurang                0  │                     │                   │  │ Paket: Kurir · Nomor resi│
+│ (a borrowed line: the code to print)          │                   │  │ · Menunggu sejak         │
+└──────────────────────────────────────────────────────────────────┘  ├──────────────────────────┤
+                                                                       │ Biaya kurir di pintu     │
+ Terima → confirm:  Layak [2 pcs]  Dibuang [1 pcs]  Kurang [1 pcs]     │ Jumlah · Untuk apa       │
+                    Masuk rak A-01-1 × 1 · Label dicetak [1 pcs]       └──────────────────────────┘
+                    Biaya kurir dibayar gudang Rp 15.000
+                    ⓘ 2 unit ditanggung Toko Melati, bukan gudang ini — …
+```
+
+| | as Terima Restok's | here |
+| --- | --- | --- |
+| Back | its icon alone on every width ([the-accept-page-puts-the-box-left-and-the-info-right](restock_decision.md#the-accept-page-puts-the-box-left-and-the-info-right)), its words its name and hover | `return-accept-back`, an `IconButton` |
+| the header's count | [the-pcs-alone-is-highlighted](restock_decision.md#the-pcs-alone-is-highlighted), [the-box-count-says-its-state-in-colour](restock_decision.md#the-box-count-says-its-state-in-colour) | *{placed} dari {sound} pcs* + *sudah di rak* — what a return's crew does is put the sound units away. Tone: still placing → info; done and every unit sound → success; done with something broken or missing → warning; broken + missing above a line → error |
+| what it waits for | `ReadyLine` ([a-save-button-says-what-it-waits-for](context_decision.md#a-save-button-says-what-it-waits-for)); [the-ready-line-jumps-to-what-it-names](restock_decision.md#the-ready-line-jumps-to-what-it-names) | each unfinished line, first blocker first: *hitungan yang pas · {name}* (above the line), else *rak · {name}*; a link scrolls to the line clear of the sticky header and it blinks. The courier's ask never holds Terima ([the-couriers-charge-note-is-optional](../../business/balance/context_decision.md#the-couriers-charge-note-is-optional)), so it is never named |
+| layout | [the-accept-page-puts-the-box-left-and-the-info-right](restock_decision.md#the-accept-page-puts-the-box-left-and-the-info-right) | lines left, a 20rem info column right from `xl`; narrower, one column — the lines, then the info (two cards side by side from `lg`, capped `5xl`) |
+| a line | three parts by the COLUMN's width, not the window's | the same widths — `lineLayout` moved to `features/inventory/countedLineLayout.ts`, shared |
+| under *Dipesan* | [the-pcs-alone-is-highlighted](restock_decision.md#the-pcs-alone-is-highlighted); Baik · Rusak · Kurang under it | *Dipesan [N pcs]*; *Layak — masuk rak* (success) · *Dibuang (rusak)* (error) · *Kurang* (warning) under it — moved out of *Yang kembali*, which keeps the two typed numbers and the note |
+| info | who · the parcel · the courier's charge | **whose**: *Retur #id*, Order ID (copies), Tim, Toko; **the parcel**: Kurir, Nomor resi (copies), *Menunggu sejak* — the first timeline row into `return`, Retur's Menunggu date ([retur-dates-follow-the-tabs](#retur-dates-follow-the-tabs)); then **the courier's ask** in its own card |
+| the courier's ask | asked first, then filled, a slip photo ([the-cod-paid-is-said-in-its-own-section](restock_decision.md#the-cod-paid-is-said-in-its-own-section)) | **not copied** — still the two fields, open, as the return accept always had them ([a-return-may-carry-the-couriers-ask](../../business/balance/context_decision.md#a-return-may-carry-the-couriers-ask)): a return's request has no slip photo, and the tester's specs type straight into `return-accept-charge` |
+| the confirm | [the-confirm-says-the-count](restock_decision.md#the-confirm-says-the-count) | Layak · Dibuang · Kurang in pcs, in their tones (grey at 0); *Masuk rak* by rack; *Label dicetak* with a borrowed line; the courier's charge or *Tidak ada biaya kurir*; the borne-by sentence; then *Unit layak masuk ke rak yang Anda pilih. Ini tidak dapat dibatalkan.* |
+| gone | — | the page's own summary card (`ReturnSummary` → `ReturnConfirmSummary`, in the confirm) and the intro line — 🔄 the summary is back on top: [the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top) |
+| arrives | `ListSkeleton` while loading, `animationStyle="enter"` | the same; *Buka Pesanan* carries ↗ |
+| shared | — | `PcsMark` moved to `components/badges/` (a story beside it); `countedLineLayout` to `features/inventory/` |
+| test ids | — | every one the tester's specs use is kept; `return-accept-ready` / `return-accept-progress` are now the ready line's box (`return-accept-ready-line-*` inside). New: `return-accept-count-pcs`, `return-accept-ordered-<item>-pcs`, `return-accept-outcome-<item>`, `return-accept-info*`, `return-accept-confirm-*`, `return-accept-loading`. Gone: `return-accept-summary-*` — 🔄 back, as summary cards ([the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top)) |
+| stories | — | *Pages/Warehouse/OrderReturnAccept* — Default (the pcs, the ready line, the info) and Mobile, then a folder per part of the screen ([stories-are-grouped-by-the-part-of-the-screen](context_decision.md#stories-are-grouped-by-the-part-of-the-screen); owner: *"storynya directory"*): Accept, Count, PutAway, Relabel, Charge, Refused, FromRetur. The confirm's figures: *Accept › Whole parcel accepted*, *Count › Short and broken*, *Relabel › Code to print*, *Charge › No note needed*; the jump: *Accept › Jumps to the line*. *Components/Badges/PcsMark* |
+
+**What it narrows.** The return accept as first drawn ([the-return-accept-page-is-accepted](../../business/inventory/return_decision.md#the-return-accept-page-is-accepted)):
+its page summary, its progress words and its *Ordered N* — the business record's, so listed under
+[the-business-record-still-draws-the-first-accept](#the-business-record-still-draws-the-first-accept), not edited. The tester's two specs that read
+`return-accept-ordered-<item>` as exactly *Ordered 4* / *Ordered 2* now read *Ordered 4 pcs* — reported, not edited.
+
+```mermaid
+flowchart LR
+  R["Terima Restok"] -->|"the same shape"| A["Terima Retur"]
+  A --> H["header — icon Back, pcs in its tone, ready line"]
+  A --> L["lines left — Dipesan pcs, what it comes to under it"]
+  A --> I["info right from xl — whose, the parcel, the courier's ask"]
+  A --> C["confirm — says the count, the racks, the labels, who bears the loss"]
+  H -->|"a link"| L
+  R -.->|"not copied"| X["the asked-first charge and its slip photo"]
+```
+
+## the-return-accept-keeps-its-summary-on-top
+
+> Owner, in chat (2026-12-10), after [the-return-accept-is-accept-deliverys](#the-return-accept-is-accept-deliverys):
+> *"aku ingin symmary di atas"*; to the old card of big numbers restored there, *"terlalu besar"*; then *"pakai summary
+> card saja"*; and of the sentence under the cards (*ⓘ Semua unit layak dan kembali ke rak.*), *"ini tidak perlu"*.
+
+```
+←  Terima Retur #101 [Retur]                       [0 dari 4 pcs] sudah di rak   [📦 Terima Retur]
+───────────────────────────────────────────────────────────────────────────────────────────────
+┌ Masuk rak ──────────┐ ┌ Dibuang ──────────────┐ ┌ Kurang ───────────┐ ┌ Label dicetak ─────────┐
+│ 3 pcs               │ │ 1 pcs                 │ │ 0 pcs             │ │ 1 pcs                  │
+│ A-01-1 × 2 · B-02-1 │ │ Rusak — tidak masuk   │ │ Tidak ada di paket│ │ Unit pinjaman, diganti │
+└─────────────────────┘ └───────────────────────┘ └───────────────────┘ └────────────────────────┘
+   (the lead, pale blue)                                                  (only with a borrowed line)
+[ lines …                                                     ]  [ info … ]
+```
+
+| | |
+| --- | --- |
+| where | full width under the header (and under a phone's progress), over the lines and the info column |
+| shape | the app's summary cards — `SummaryStrip` + `SummaryCard` (`features/orders/SummaryCard.tsx`), as a restock page's `BoxStats`; never a card of big `Stat` numbers (*"terlalu besar"*) |
+| the cards | **Masuk rak** — the lead (`emphasis`, the whole row on a phone): the sound pcs, its line the racks (*A-01-1 × 2 · B-02-1 × 1*) or *dari N dipesan* before any; **Dibuang** — broken pcs, *Rusak — tidak masuk rak*; **Kurang** — missing pcs, *Tidak ada di paket*; **Label dicetak** — only with a borrowed line, *Unit pinjaman, diganti label* |
+| figures | in pcs (*{n} pcs*), as the header's count and the lines say them; no tone — a summary card is not a status, as `BoxStats`'s Rusak and Kurang |
+| under the cards | nothing (*"ini tidak perlu"*) — whose the loss is (*N unit ditanggung Toko Melati …*) stays in the confirm (`ReturnConfirmSummary`) |
+| live | it moves as the crew types; not a control |
+| test ids | `return-accept-summary` (the strip), `-shelf` / `-thrown` / `-missing` / `-labels` (a card; its figure `-value`), `-racks` (the lead's line) |
+| i18n | `picking.returnAccept.summaryShelf`, `summaryShelfOf`, `summaryThrown(Hint)`, `summaryMissing(Hint)`, `summaryLabels(Hint)` — the keys the first summary had |
+| stories | *OrderReturnAccept › Default* (the figures, over the lines, no sentence), *Count › Short and broken* (it moves), *Relabel › Code to print* (the labels card) |
+
+🔄 *(2026-12-10)* **The cards are Terima Restok's five now** —
+[the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards). *Masuk rak* became *Baik*
+(no longer the lead — *Produk* is), *Dibuang* became *Rusak* with *dibuang* under it, *Produk* and *Datang* were added; the
+*the cards*, *figures*, *test ids* and *i18n* rows above are what it replaced.
+
+**What it narrows.** [the-return-accept-is-accept-deliverys](#the-return-accept-is-accept-deliverys) — its *gone* row and
+its test ids' *Gone: return-accept-summary-\** carry a 🔄. The business record's *summary* row is met again but for its
+sentence ([the-business-record-still-draws-the-first-accept](#the-business-record-still-draws-the-first-accept)).
+
+```mermaid
+flowchart TB
+  H["the header — pcs in its tone, the ready line, Terima"] --> S["the summary cards — Masuk rak, Dibuang, Kurang, Label dicetak"]
+  S --> G["the lines and the info"]
+  G -->|"Terima"| C["the confirm — the count again, and whose the loss is"]
+```
+
+## the-return-summary-is-the-restocks-five-cards
+
+> Owner, in chat (2026-12-10), asking *"di restock ada 5 tapi retur cuma 3 kenapa?"*, then to the recommendation (the
+> restock's five, a return's racks and *dibuang* in the cards' lines, labels a sixth): *"samakan seperti restock"* — and
+> *"sama pewarnaan pcs nya"*.
+
+```
+←  Terima Retur #101 [Retur]                              [2 dari 2 pcs] sudah di rak   [📦 Terima Retur]
+┌ Produk ─────────┐ ┌ Datang ─────────┐ ┌ Baik ──────────────────┐ ┌ Rusak ──┐ ┌ Kurang ─┐ ┌ Label dicetak ─────────┐
+│ 3               │ │ 3 pcs           │ │ 2 pcs                  │ │ 1 pcs   │ │ 1 pcs   │ │ 2 pcs                  │
+│ 4 pcs dipesan   │ │ dari 4 dipesan  │ │ A-01-1 × 1 · B-02-1 × 1│ │ dibuang │ │         │ │ Unit pinjaman, diganti │
+└─────────────────┘ └─────────────────┘ └────────────────────────┘ └─────────┘ └─────────┘ └────────────────────────┘
+  the lead                                                                                  only with a borrowed line
+```
+
+| | |
+| --- | --- |
+| why they differed | not a decision: Terima Retur's cards were its old summary sentence split up (rak · dibuang · kurang · label), Terima Restok's are the restock page's own five ([terima-leads-with-the-box-stats](restock_decision.md#terima-leads-with-the-box-stats)) |
+| the component | **`BoxStatCards`**, moved to `features/inventory/BoxStatCards.tsx` — the restock pages, Terima Restok and Terima Retur read one component; `BoxStats` (`features/restock/`) is it over a saved restock |
+| the five | **Produk** — the lines, *N pcs dipesan*; **Datang** — sound + broken, *dari N dipesan*; **Baik** — the sound units, its line the racks they go onto (*A-01-1 × 1 · B-02-1 × 1*), *masuk stok* until one is picked; **Rusak** — *dibuang* under it once there is one, a return's broken units being always thrown away; **Kurang** |
+| the sixth | **Label dicetak** — only with a borrowed line, after the five, in the same words (`BoxStatCard`) |
+| colouring | Terima Restok's: **Produk** is the lead card (pale, its figure in the lead tone), every pcs figure plain. It was *Masuk rak* as the lead, its pcs in the lead tone. The header's pcs mark and a line's marks were already Terima Restok's tones |
+| counted | from the start — a return is every unit back and sound until the crew says otherwise — so the cards never read *belum dihitung* |
+| words | the cards' plural: *1 pc* in English (*1 pcs* in Indonesian) |
+| test ids | `return-accept-stats`, `return-accept-stat-products` / `-received` / `-good` / `-broken` / `-missing` / `-labels` (`-value` on each figure), `return-accept-summary-racks` (Baik's line). Gone: `return-accept-summary`, `-summary-shelf` / `-thrown` / `-missing` / `-labels` |
+| i18n | the restock cards' own keys; `picking.returnAccept.statThrown` (*dibuang*) is new, `summaryLabels(Hint)` stay; `summaryShelf(Of)`, `summaryThrown(Hint)`, `summaryMissing(Hint)` are gone |
+| stories | *OrderReturnAccept › Default* (the five from the start, Produk the lead, Baik plain, no labels card), *Count › Short and broken* (Datang 3, Baik 2 by rack, Rusak 1 · thrown away, Kurang 1), *Relabel › Code to print* (the labels card) |
+
+**What it narrows.** [the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top) — its
+cards, figures, test ids and i18n rows (🔄 there). Its place, its liveness and *nothing under the cards* stand.
+
+```mermaid
+flowchart TD
+  C["BoxStatCards — features/inventory"] --> R1["the restock pages — BoxStats, a saved restock"]
+  C --> R2["Terima Restok — the box being counted"]
+  C --> R3["Terima Retur — the parcel being counted back in"]
+  R3 --> L["Baik's line — the racks, Rusak's line — dibuang"]
+  R3 --> X["a sixth card — Label dicetak, with a borrowed line"]
+```
+
+# Contradiction
+
+## the-business-record-still-draws-the-first-accept
+
+[the-return-accept-is-accept-deliverys](#the-return-accept-is-accept-deliverys) draws the return accept as Terima Restok's.
+The business record of the page as first accepted still describes the earlier shape — not ours to edit (the owner's tree):
+
+| site | it said | now |
+| --- | --- | --- |
+| business — [the-return-accept-page-is-accepted](../../business/inventory/return_decision.md#the-return-accept-page-is-accepted), *the summary* | a summary on the page: on the shelf by rack · thrown away · missing · labels to print, and *N units are borne by …* | the figures on the page again, as summary cards ([the-return-accept-keeps-its-summary-on-top](#the-return-accept-keeps-its-summary-on-top)); the sentence only in the confirm (*"ini tidak perlu"*) |
+| same, *Accept* | progress *"2 of 4 sound pcs on a rack · 2 lines to finish"* | *2 dari 4 pcs sudah di rak* + the ready line naming the first line to finish (*+1 lainnya*) |
+| same, *a line* | *Ordered N* | *Dipesan [N pcs]* |
+| e2e — `return_warehouse_wants_to_accept.spec.ts:220`, `return_warehouse_wants_to_list_returns.spec.ts:316` | `return-accept-ordered-<item>` has the text *Ordered 4* / *Ordered 2* | *Ordered 4 pcs* — `toContainText`, or the `-pcs` mark, would read it |
+
+**→ Recommend:** the owner's later word holds — every figure the summary row names is on the page again; only the
+borne-by sentence moved, to the confirm. The business rows read as a layout, so the owner may want to re-word them in
+their own tree; the two e2e lines are the tester's to update.
+
+```mermaid
+flowchart LR
+  D["2026-12-10: the-return-accept-is-accept-deliverys"] -.->|"reported"| B1["business: the-return-accept-page-is-accepted — the summary"]
+  D -.->|"reported"| B2["same — the progress words"]
+  D -.->|"reported"| B3["same — Ordered N"]
+  D -.->|"reported"| E["the tester's two e2e lines"]
 ```

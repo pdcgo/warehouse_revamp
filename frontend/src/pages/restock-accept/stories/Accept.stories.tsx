@@ -117,6 +117,13 @@ export const TheConfirmSaysTheCount: Story = {
     await count(canvasElement, RICE.productId, "4");
     await place(canvasElement, RICE.productId, 0, A_01_2);
 
+    // The summary on top moves with the count (terima-leads-with-the-box-stats): 16 of 17 in the box, all good, 1 short.
+    await expect(canvas.getByTestId("accept-stat-received-value")).toHaveTextContent("16 pcs");
+    await expect(canvas.getByTestId("accept-stat-received")).toHaveTextContent("of 17 ordered");
+    await expect(canvas.getByTestId("accept-stat-good-value")).toHaveTextContent("16 pcs");
+    await expect(canvas.getByTestId("accept-stat-broken-value")).toHaveTextContent("0 pcs");
+    await expect(canvas.getByTestId("accept-stat-missing-value")).toHaveTextContent("1 pc");
+
     await userEvent.click(acceptControl(canvasElement));
     const summary = await screen.findByTestId("accept-confirm-summary");
     await waitFor(() => expect(summary).toBeVisible());

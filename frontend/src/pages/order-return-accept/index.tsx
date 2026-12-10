@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -9,38 +9,48 @@ import {
   Card,
   Field,
   Flex,
+  Grid,
   Heading,
   Icon,
+  IconButton,
   Input,
-  SimpleGrid,
   Spacer,
-  Spinner,
   Stack,
   Text,
+  useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowLeft, PackageCheck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, PackageCheck } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import type { OrderReturnLabel } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { OrderStatusBadge, orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
+import { PcsMark } from "../../components/badges/PcsMark";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
+import { ListSkeleton } from "../../components/feedback/ListSkeleton";
+import { ReadyLine } from "../../components/feedback/ReadyLine";
+import type { ReadyLineItem } from "../../components/feedback/ReadyLine";
 import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
 import { CurrencyInput } from "../../components/inputs/CurrencyInput";
+import { lineLayout } from "../../features/inventory/countedLineLayout";
 import { useAcceptReturn, useReturnAcceptOrder } from "../../features/orders/queries";
 import type { ReturnAcceptEntryState } from "../../features/orders/returnAccept";
 import { useProductsByIds } from "../../features/products/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { useIsMobile } from "../../layouts/shell";
+import { useElementSize, useElementWidth } from "../../lib/useElementWidth";
+import { FLASH_ON_LANDING, jumpTo } from "../../lib/useScrollSpy";
 import { RelabelPrintStep } from "./components/RelabelPrintStep";
+import { ReturnAcceptInfo } from "./components/ReturnAcceptInfo";
+import { ReturnConfirmSummary } from "./components/ReturnConfirmSummary";
 import { ReturnLineCard } from "./components/ReturnLineCard";
 import type { ReturnTotals } from "./components/ReturnSummary";
 import { ReturnSummary } from "./components/ReturnSummary";
-import type { ReturnLineDraft } from "./draft";
+import type { ReturnLineDraft, ReturnLineState } from "./draft";
 import { acceptLine, emptyReturnLine, returnLineState } from "./draft";
 
 /** The note's limit — the proto's `courier_charge_note` max_len, so the box stops where the server would refuse. */
@@ -56,10 +66,19 @@ function parseOrderId(raw: string | undefined): bigint {
   }
 }
 
+// What still holds a line up — the FIRST of it, in the card's order: the count, then the racks. The line itself says the
+// detail (its error, its balance badge); the ready line only names what to go and finish.
+function lineBlocker(st: ReturnLineState): string {
+  if (st.over > 0) return "picking.returnAccept.blocker.count";
+  return "picking.returnAccept.blocker.rack";
+}
+
 export const description =
   "Accept Return: the return warehouse's crew has the parcel in its hands. Per line it types what is missing and what is broken, with a note if it wants one; the sound units are worked out and go onto its racks, split if they need to; a borrowed line says the code to print, and once accepted its labels are printed there and then, one per sound unit. The courier's ask at the door is entered only if it asked one. Accept waits until every sound unit has a rack. Another warehouse holding the parcel is told where it goes, and has no Accept.";
 
-// A PAGE, as Accept Delivery and a transfer's accept are (a-counted-line-is-three-columns), at
+// A PAGE, DRAWN AS ACCEPT DELIVERY IS (owner: *"buat mirip dengan restock accept"*, the-return-accept-is-accept-deliverys):
+// the lines on the left, the order's info and the courier's ask on the right from `xl`; Back its icon alone; how far the
+// crew has got as Accept Delivery's pcs and ready line; the confirm says the count. At
 // `/inbound/returns/:orderId/accept` (the-return-accept-page-is-accepted) — Retur's, since the returns are handled there
 // (returns-are-handled-by-retur-not-the-order-list). Retur's rows and its Terima Retur open it, and the warehouse order's
 // own page (features/orders/returnAccept.ts).
@@ -83,6 +102,22 @@ export function OrderReturnAcceptPage() {
   const location = useLocation();
   const { t } = useTranslation();
   const mobile = useIsMobile();
+  // THE PARCEL ON THE LEFT, THE INFO ON THE RIGHT where there is room — Accept Delivery's breakpoint
+  // (the-accept-page-puts-the-box-left-and-the-info-right), so the two pages split at the same width.
+  const wide = useBreakpointValue({ base: false, xl: true }, { ssr: false }) ?? false;
+  // The lines' column, measured: a line card arranges its three parts by the room IT has (lineLayout).
+  const [linesRef, linesWidth] = useElementWidth<HTMLDivElement>();
+  // The sticky header's height, published as `--accept-header-h` — a jump lands clear of it.
+  const [headerRef, headerSize] = useElementSize<HTMLDivElement>();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const layout = lineLayout(linesWidth);
+
+  // THE READY LINE TAKES YOU TO WHAT IT NAMES (the-ready-line-jumps-to-what-it-names) — the line, clear of the header,
+  // and the card blinks (a-nav-jump-blinks-where-it-lands).
+  function jumpToMissing(id: string) {
+    const el = pageRef.current?.querySelector<HTMLElement>(`[data-jump="${id}"]`);
+    if (el) jumpTo(el);
+  }
 
   const orderId = parseOrderId(rawId);
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
@@ -107,7 +142,8 @@ export function OrderReturnAcceptPage() {
   const returnWarehouseId = order?.returnWarehouseId ?? 0n;
   const relabels = query.data?.returnLabels ?? [];
   const names = useTeamsByIds({ ids: order ? [order.teamId, returnWarehouseId] : [] }).data;
-  const sellingTeamName = order ? (names?.[order.teamId.toString()]?.name ?? `#${order.teamId}`) : "";
+  const seller = order ? names?.[order.teamId.toString()] : undefined;
+  const sellingTeamName = order ? (seller?.name ?? `#${order.teamId}`) : "";
   const returnWarehouseName =
     returnWarehouseId > 0n ? (names?.[returnWarehouseId.toString()]?.name ?? `#${returnWarehouseId}`) : "";
   // The cover pictures, in one batch — someone at a box recognises the picture before the SKU.
@@ -120,17 +156,20 @@ export function OrderReturnAcceptPage() {
   const goBack = () => navigate(from ?? orderPage);
   const openOrder = () => navigate(orderPage);
 
+  // Back is its icon alone, on every width — Accept Delivery's (*"kembali ke restok di accept icon saja"*); its words are
+  // its name and its hover.
   const back = (
-    <Button
-      size="xs"
+    <IconButton
+      size="sm"
       variant="ghost"
+      flexShrink={0}
       aria-label={t("picking.returnAccept.back")}
+      title={t("picking.returnAccept.back")}
       onClick={goBack}
       data-testid="return-accept-back"
     >
       <Icon as={ArrowLeft} boxSize="4" />
-      {mobile ? null : t("picking.returnAccept.back")}
-    </Button>
+    </IconButton>
   );
 
   const title = t("picking.acceptReturn.title", { id: orderId.toString() });
@@ -154,19 +193,15 @@ export function OrderReturnAcceptPage() {
     );
   }
 
+  // The first load shows the page's shape (motion-is-small-quick-and-shared).
   if (query.isPending && orderId !== 0n) {
-    return (
-      <Stack gap="section">
-        {back}
-        <Spinner colorPalette="brand" />
-      </Stack>
-    );
+    return <ListSkeleton heading rows={3} testId="return-accept-loading" />;
   }
 
   if (query.isError || !order) {
     return (
       <Stack gap="section">
-        {back}
+        <Box>{back}</Box>
         <Text color="error.fg" data-testid="return-accept-error">
           {query.isError ? rpcError(query.error) : t("orders.invalidOrderId")}
         </Text>
@@ -191,7 +226,7 @@ export function OrderReturnAcceptPage() {
   const refused = order.status === OrderStatus.RETURN && returnWarehouseId !== current.teamId;
   if (refused) {
     return (
-      <Stack gap="section" data-testid="return-accept-page">
+      <Stack gap="section" animationStyle="enter" data-testid="return-accept-page">
         {header(null)}
         <Alert.Root status="warning" maxW="3xl" data-testid="return-accept-refused">
           <Alert.Indicator />
@@ -212,6 +247,7 @@ export function OrderReturnAcceptPage() {
           </Alert.Content>
         </Alert.Root>
         <Button variant="outline" alignSelf="flex-start" data-testid="return-accept-open-order" onClick={openOrder}>
+          <Icon as={ArrowUpRight} boxSize="4" />
           {t("picking.returnAccept.openOrder")}
         </Button>
       </Stack>
@@ -221,7 +257,7 @@ export function OrderReturnAcceptPage() {
   // NOT IN RETURN — already accepted, or not claimed back yet (Force Return first, on the order).
   if (order.status !== OrderStatus.RETURN) {
     return (
-      <Stack gap="section" data-testid="return-accept-page">
+      <Stack gap="section" animationStyle="enter" data-testid="return-accept-page">
         {header(null)}
         <Alert.Root status="info" maxW="3xl" data-testid="return-accept-not-acceptable">
           <Alert.Indicator />
@@ -237,6 +273,7 @@ export function OrderReturnAcceptPage() {
           </Alert.Content>
         </Alert.Root>
         <Button variant="outline" alignSelf="flex-start" data-testid="return-accept-open-order" onClick={openOrder}>
+          <Icon as={ArrowUpRight} boxSize="4" />
           {t("picking.returnAccept.openOrder")}
         </Button>
       </Stack>
@@ -255,13 +292,25 @@ export function OrderReturnAcceptPage() {
   const amount = charge === "" ? 0 : Number(charge);
   const charged = amount > 0;
 
-  const unfinished = lines.filter((l) => !l.st.ready).length;
+  // WHAT ACCEPT WAITS FOR, in the page's order — each unfinished line by its product (a-save-button-says-what-it-waits-for):
+  // one line by the button, the rest on asking. The courier's ask never holds Accept back — its note is optional
+  // (the-couriers-charge-note-is-optional).
+  const missing: ReadyLineItem[] = lines
+    .filter((l) => !l.st.ready)
+    .map((l) => ({ id: `line-${l.item.id}`, label: t(lineBlocker(l.st), { name: l.item.name }) }));
   const writable = canWrite(current);
-  // What the courier's charge was for is optional (the-couriers-charge-note-is-optional): it never holds Accept back.
-  const ready = lines.length > 0 && unfinished === 0 && writable;
+  const ready = lines.length > 0 && missing.length === 0 && writable;
   const busy = accept.isPending;
 
-  const totals: ReturnTotals = { ordered: 0, sound: 0, broken: 0, missing: 0, labels: 0, byRack: new Map() };
+  const totals: ReturnTotals = {
+    products: lines.length,
+    ordered: 0,
+    sound: 0,
+    broken: 0,
+    missing: 0,
+    labels: 0,
+    byRack: new Map(),
+  };
   for (const { st, relabel } of lines) {
     totals.ordered += st.ordered;
     if (st.over > 0) continue;
@@ -303,33 +352,123 @@ export function OrderReturnAcceptPage() {
     }
   }
 
-  // How far the crew has got — beside Accept on a desktop, under the sticky row on a phone.
+  // HOW THE PARCEL STANDS, IN ITS COLOUR — Accept Delivery's box count (the-box-count-says-its-state-in-colour), read
+  // for a return: the sound units on their racks. Still placing → info; every line done and every unit sound → success;
+  // done with something broken or missing → warning; broken and missing above a line → error.
+  const placed = [...totals.byRack.values()].reduce((sum, n) => sum + n, 0);
+  const over = lines.some((l) => l.st.over > 0);
+  const allDone = lines.length > 0 && missing.length === 0;
+  const tone = over ? "error" : !allDone ? "info" : totals.broken + totals.missing > 0 ? "warning" : "success";
+
+  // How far the crew has got, and what Accept still waits for — ONE line (a-save-button-says-what-it-waits-for). Beside
+  // Accept on a desktop, under the sticky row on a phone. The ready line's box says which it is — `return-accept-ready`
+  // or `return-accept-progress` — as the line under the count always has.
   const progress = (
-    <Stack gap="0" textAlign={mobile ? "start" : "end"}>
-      <Text fontSize="sm" data-testid="return-accept-count">
-        {t("picking.returnAccept.countSummary", {
-          placed: [...totals.byRack.values()].reduce((sum, n) => sum + n, 0),
-          sound: totals.sound,
-        })}
-      </Text>
-      {unfinished > 0 ? (
-        <Text fontSize="xs" color="warning.fg" data-testid="return-accept-progress">
-          {t("picking.returnAccept.progress", { count: unfinished })}
-        </Text>
-      ) : (
-        <Text fontSize="xs" color="success.fg" data-testid="return-accept-ready">
-          {t("picking.returnAccept.ready")}
-        </Text>
-      )}
+    <Stack gap="1" align={mobile ? "flex-start" : "flex-end"} minW="0">
+      {/* Only the pcs is highlighted, in the parcel's tone; the rest is plain (the-pcs-alone-is-highlighted). */}
+      <Flex align="center" gap="1.5" fontSize="sm" data-tone={tone} data-testid="return-accept-count">
+        <PcsMark tone={tone} testId="return-accept-count-pcs">
+          {t("picking.returnAccept.countPcs", { placed, sound: totals.sound })}
+        </PcsMark>
+        <Text>{t("picking.returnAccept.countOnRacks")}</Text>
+      </Flex>
+      <Box minW="0" data-testid={allDone ? "return-accept-ready" : "return-accept-progress"}>
+        <ReadyLine
+          missing={missing}
+          readyLabel={t("picking.returnAccept.ready")}
+          testId="return-accept-ready-line"
+          onSelect={jumpToMissing}
+        />
+      </Box>
+    </Stack>
+  );
+
+  // EVERY LINE OF THE PARCEL — measured, so each card arranges its three parts by this column's width.
+  const linesColumn = (
+    <Stack ref={linesRef} gap="section" minW="0" data-testid="return-accept-lines">
+      {lines.map(({ item, draft, st, relabel }) => {
+        const product = products?.get(item.productId.toString());
+
+        return (
+          <ReturnLineCard
+            key={item.id.toString()}
+            item={item}
+            draft={draft}
+            st={st}
+            relabel={relabel}
+            warehouseId={current.teamId}
+            imageUrl={product?.defaultImageUrl}
+            thumbnailUrl={product?.defaultImageThumbnailUrl}
+            layout={layout}
+            update={updater(item.id)}
+          />
+        );
+      })}
+    </Stack>
+  );
+
+  // THE INFO — the order's record, then the courier's ask, Accept Delivery's info column. The ask lives in its own card:
+  // everything above it is on the order, and this is what the crew may type. Rarely asked, so empty by default; what it
+  // was for is optional (the-couriers-charge-note-is-optional).
+  const infoColumn = (
+    <Stack gap="section" minW="0" data-testid="return-accept-info-column">
+      <ReturnAcceptInfo
+        order={order}
+        seller={{ name: sellingTeamName, imageUrl: seller?.imageUrl }}
+        narrow={wide}
+      />
+      <Card.Root
+        data-testid="return-accept-courier"
+        data-jump="charge"
+        scrollMarginTop="calc(var(--accept-header-h, 0px) + 1rem)"
+        css={FLASH_ON_LANDING}
+      >
+        <Card.Body>
+          <Stack gap="field">
+            <Stack gap="0.5">
+              <Text fontWeight="bold">{t("picking.acceptReturn.courierTitle")}</Text>
+              <Text fontSize="xs" color="fg.muted">
+                {t("picking.acceptReturn.courierHint")}
+              </Text>
+            </Stack>
+            <Field.Root>
+              <Field.Label>{t("picking.acceptReturn.courierAmount")}</Field.Label>
+              <CurrencyInput value={charge} onChange={setCharge} data-testid="return-accept-charge" />
+            </Field.Root>
+            <Field.Root>
+              <Field.Label>{t("picking.acceptReturn.courierNote")}</Field.Label>
+              <Input
+                value={note}
+                maxLength={NOTE_MAX}
+                placeholder={t("picking.acceptReturn.courierNotePlaceholder")}
+                data-testid="return-accept-charge-note"
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <Flex w="full" justify="space-between" gap="2">
+                <Box />
+                <CharCount value={note} max={NOTE_MAX} />
+              </Flex>
+            </Field.Root>
+          </Stack>
+        </Card.Body>
+      </Card.Root>
     </Stack>
   );
 
   return (
-    <Stack gap="section" data-testid="return-accept-page">
-      {/* The action header rides at the top of the scroll, as Accept Delivery's does: on a long parcel the Accept and the
-          reason it will not press stay in reach. On a phone it is ONE row — back, the title, the status, Accept as its
-          icon (a-phone-header-action-is-an-icon) — and the progress comes down under it. */}
-      <Box position="sticky" top="0" zIndex="1" bg="bg" borderBottomWidth="1px" borderColor="border" py="card">
+    // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared). The sticky header's height is
+    // published for a jump to land clear of it.
+    <Stack
+      ref={pageRef}
+      gap="section"
+      animationStyle="enter"
+      data-testid="return-accept-page"
+      style={{ ["--accept-header-h" as string]: `${headerSize.height}px` }}
+    >
+      {/* The action header rides at the top of the scroll, as Accept Delivery's does: on a long parcel Accept and what
+          it waits for stay in reach. On a phone it is ONE row — back, the title, the status, Accept as its icon
+          (a-phone-header-action-is-an-icon) — and the progress comes down under it. */}
+      <Box ref={headerRef} position="sticky" top="0" zIndex="1" bg="bg" borderBottomWidth="1px" borderColor="border" py="card">
         {header(
           mobile ? (
             writable && (
@@ -370,83 +509,55 @@ export function OrderReturnAcceptPage() {
 
       {mobile && progress}
 
-      <Text fontSize="sm" color="fg.muted">
-        {t("picking.returnAccept.intro")}
-      </Text>
-
       {submitError && (
         <Text color="error.fg" data-testid="return-accept-submit-error">
           {submitError}
         </Text>
       )}
 
-      <ReturnSummary totals={totals} warehouseId={current.teamId} sellingTeamName={sellingTeamName} />
+      {/* WHAT THIS ACCEPT DOES, ON TOP (owner: *"aku ingin symmary di atas"*, the-return-accept-keeps-its-summary-on-top) —
+          full width under the header, over the lines and the info: Accept Delivery's five cards (owner: *"samakan seperti
+          restock"*, the-return-summary-is-the-restocks-five-cards) — Produk, Datang, Baik by rack, Rusak thrown away,
+          Kurang — and labels to print. It moves as the crew types; the confirm says it once more, and whose the loss
+          is, before Terima. */}
+      <ReturnSummary totals={totals} warehouseId={current.teamId} />
 
-      {lines.map(({ item, draft, st, relabel }) => {
-        const product = products?.get(item.productId.toString());
+      {/* THE PARCEL ON THE LEFT, THE INFO ON THE RIGHT (the-accept-page-puts-the-box-left-and-the-info-right) — every line
+          in the main column; the order's record and the courier's ask in a 20rem column beside it from `xl`. Narrower,
+          one column: the lines first, then the info. A JS branch, so no card exists twice. */}
+      {wide ? (
+        <Grid templateColumns="minmax(0, 1fr) 20rem" gap="section" alignItems="start">
+          {linesColumn}
+          {infoColumn}
+        </Grid>
+      ) : (
+        <>
+          {linesColumn}
+          {infoColumn}
+        </>
+      )}
 
-        return (
-          <ReturnLineCard
-            key={item.id.toString()}
-            item={item}
-            draft={draft}
-            st={st}
-            relabel={relabel}
-            warehouseId={current.teamId}
-            imageUrl={product?.defaultImageUrl}
-            thumbnailUrl={product?.defaultImageThumbnailUrl}
-            update={updater(item.id)}
-          />
-        );
-      })}
-
-      {/* THE COURIER'S ASK AT THE DOOR — rarely asked, so empty by default; what it was for is optional
-          (the-couriers-charge-note-is-optional). The words are the live dialog's. */}
-      <Card.Root data-testid="return-accept-courier">
-        <Card.Header>
-          <Card.Title>{t("picking.acceptReturn.courierTitle")}</Card.Title>
-          <Card.Description>{t("picking.acceptReturn.courierHint")}</Card.Description>
-        </Card.Header>
-        <Card.Body>
-          <SimpleGrid columns={{ base: 1, md: 2 }} gap="card">
-            <Field.Root>
-              <Field.Label>{t("picking.acceptReturn.courierAmount")}</Field.Label>
-              <CurrencyInput value={charge} onChange={setCharge} data-testid="return-accept-charge" />
-            </Field.Root>
-            <Field.Root>
-              <Field.Label>{t("picking.acceptReturn.courierNote")}</Field.Label>
-              <Input
-                value={note}
-                maxLength={NOTE_MAX}
-                placeholder={t("picking.acceptReturn.courierNotePlaceholder")}
-                data-testid="return-accept-charge-note"
-                onChange={(e) => setNote(e.target.value)}
-              />
-              <Flex w="full" justify="space-between" gap="2">
-                <Box />
-                <CharCount value={note} max={NOTE_MAX} />
-              </Flex>
-            </Field.Root>
-          </SimpleGrid>
-        </Card.Body>
-      </Card.Root>
-
-      {/* Accepting moves stock and cannot be undone, so it confirms first — Accept Delivery's rule. One dialog for both
-          shells. Its message repeats the three outcomes, so the last look is at what will happen. */}
+      {/* Accepting moves stock and cannot be undone, so it confirms first. One dialog for both shells. It SAYS THE COUNT,
+          as Accept Delivery's does (the-confirm-says-the-count): the figures first, then what happens to them. */}
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         destructive={false}
         title={t("picking.returnAccept.confirm.title", { id: order.id.toString() })}
-        message={t("picking.returnAccept.confirm.message", {
-          sound: totals.sound,
-          broken: totals.broken,
-          missing: totals.missing,
-        })}
         confirmLabel={t("picking.action.acceptReturn")}
         dismissLabel={t("picking.returnAccept.confirm.keepCounting")}
         onConfirm={submit}
-      />
+      >
+        <ReturnConfirmSummary
+          totals={totals}
+          charge={amount}
+          warehouseId={current.teamId}
+          sellingTeamName={sellingTeamName}
+        />
+        <Text fontSize="sm" color="fg.muted">
+          {t("picking.returnAccept.confirm.message")}
+        </Text>
+      </ConfirmDialog>
     </Stack>
   );
 }

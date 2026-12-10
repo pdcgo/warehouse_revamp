@@ -33,6 +33,7 @@ import { cameFrom } from "../../lib/cameFrom";
 import { dateInputToUnix } from "../../lib/datetime";
 import { useElementSize, useElementWidth } from "../../lib/useElementWidth";
 import { FLASH_ON_LANDING, jumpTo } from "../../lib/useScrollSpy";
+import { BoxStatCards } from "../../features/inventory/BoxStatCards";
 import { useTeamDetail } from "../../features/teams/queries";
 import { useProductsByIds } from "../../features/products/queries";
 import { useProductPlaces } from "../../features/inventory/queries";
@@ -44,8 +45,9 @@ import { useIsMobile } from "../../layouts/shell";
 import { AcceptSummary } from "./components/AcceptSummary";
 import { ChargeSection } from "./components/ChargeSection";
 import { ConfirmSummary } from "./components/ConfirmSummary";
-import { LineCard, lineLayout } from "./components/LineCard";
-import { PcsMark } from "./components/PcsMark";
+import { LineCard } from "./components/LineCard";
+import { lineLayout } from "../../features/inventory/countedLineLayout";
+import { PcsMark } from "../../components/badges/PcsMark";
 import type { LineDraft, LineState } from "./draft";
 import { emptyLine, lineState, receivedLine } from "./draft";
 import { keptDoorPhoto, keptPhoto, photoUploading } from "../../features/restock/doorPhoto";
@@ -483,6 +485,20 @@ export function RestockAcceptPage() {
           {submitError}
         </Text>
       )}
+
+      {/* THE BOX'S SUMMARY ON TOP (owner: *"di restock juga"*, *"ada summarynya"*, terima-leads-with-the-box-stats) — the
+          restock page's own five cards (BoxStats), from what is being counted, live: under the header, over the lines and
+          the info. Until a line is counted the four after Produk read "—", not counted yet. */}
+      <BoxStatCards
+        prefix="accept"
+        counted={lines.some((l) => l.st.counted)}
+        products={lines.length}
+        ordered={ordered}
+        received={inBox}
+        good={lines.reduce((sum, l) => sum + l.st.good, 0n)}
+        broken={lines.reduce((sum, l) => sum + l.st.broken, 0n)}
+        missing={lines.reduce((sum, l) => sum + l.st.missing, 0n)}
+      />
 
       {/* THE BOX ON THE LEFT, THE INFO ON THE RIGHT (owner: *"produk semua di kiri, info lain di kanan"*,
           the-accept-page-puts-the-box-left-and-the-info-right) — every line in the main column; the restock's record and

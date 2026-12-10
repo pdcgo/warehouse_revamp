@@ -1,0 +1,92 @@
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { SummaryCard, SummaryStrip } from "../orders/SummaryCard";
+import { useIsMobile } from "../../layouts/shell";
+
+// WHAT A BOX IS, IN FIVE CARDS — a restock page's from what its accept recorded (features/restock/BoxStats), Accept
+// Delivery's from what is being counted at the door (owner: *"di restock juga"*, *"ada summarynya"*,
+// terima-leads-with-the-box-stats), and Accept Return's from the parcel being counted back in (owner: *"samakan seperti
+// restock"*, *"sama pewarnaan pcs nya"*, the-return-summary-is-the-restocks-five-cards). One shape, one set of words and
+// one colouring, so every box reads the same:
+//
+//   [Produk 2 · 30 pcs dipesan] [Datang 29 pcs · dari 30 dipesan] [Baik 27 pcs · masuk stok] [Rusak 2 pcs] [Kurang 1 pc]
+//
+// Only Produk is the lead card; every pcs figure is plain. Until the box is counted the four after the first read "—",
+// not counted yet — never the 0 the fields hold, which would say "nothing arrived" about a box nobody has opened.
+export function BoxStatCards({
+  counted,
+  products,
+  ordered,
+  received,
+  good,
+  broken,
+  missing,
+  goodLine,
+  brokenLine,
+  children,
+  prefix = "restock-detail",
+}: {
+  /** Anything counted yet — until then the four after the first read "—", not counted yet. */
+  counted: boolean;
+  products: number;
+  ordered: bigint;
+  received: bigint;
+  good: bigint;
+  broken: bigint;
+  missing: bigint;
+  /** Once counted, what Baik's line says in place of "into stock" — a return names the racks its units go onto. */
+  goodLine?: ReactNode;
+  /** Once counted, a line under Rusak — a return's broken units are always thrown away. */
+  brokenLine?: ReactNode;
+  /** Cards after the five — a page's own figure, as a return's labels to print. */
+  children?: ReactNode;
+  /** The test ids' prefix: `<prefix>-stats`, `<prefix>-stat-products`, … */
+  prefix?: string;
+}) {
+  const { t } = useTranslation();
+  const isMobile = useIsMobile();
+
+  // A counted figure, or the dash that says the box is not open yet.
+  const counts = (n: bigint) => (counted ? t("restock.detail.stat.pcs", { count: Number(n) }) : "—");
+  const notYet = counted ? undefined : t("restock.detail.notCounted");
+
+  return (
+    <SummaryStrip testId={`${prefix}-stats`}>
+      <SummaryCard
+        emphasis
+        wide={isMobile}
+        label={t("restock.detail.stat.products")}
+        value={products.toString()}
+        line={t("restock.detail.stat.ordered", { count: Number(ordered) })}
+        testId={`${prefix}-stat-products`}
+      />
+      <SummaryCard
+        label={t("restock.detail.received")}
+        value={counts(received)}
+        line={counted ? t("restock.detail.stat.ofOrdered", { count: Number(ordered) }) : notYet}
+        testId={`${prefix}-stat-received`}
+      />
+      <SummaryCard
+        label={t("restock.detail.good")}
+        value={counts(good)}
+        line={counted ? (goodLine ?? t("restock.detail.stat.intoStock")) : notYet}
+        testId={`${prefix}-stat-good`}
+      />
+      <SummaryCard
+        label={t("restock.problem.broken")}
+        value={counts(broken)}
+        line={counted ? brokenLine : notYet}
+        testId={`${prefix}-stat-broken`}
+      />
+      <SummaryCard label={t("restock.problem.missing")} value={counts(missing)} line={notYet} testId={`${prefix}-stat-missing`} />
+      {children}
+    </SummaryStrip>
+  );
+}
+
+/** One more card in the same strip, a pcs figure in the same words — for a page's own figure after the five. */
+export function BoxStatCard({ label, count, line, testId }: { label: string; count: number; line?: ReactNode; testId: string }) {
+  const { t } = useTranslation();
+  return <SummaryCard label={label} value={t("restock.detail.stat.pcs", { count })} line={line} testId={testId} />;
+}

@@ -116,6 +116,7 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [jumlah-barang-counts-the-pieces-ordered](#jumlah-barang-counts-the-pieces-ordered) | the status cards' *Jumlah barang* is the pieces ordered on the lines, on every status — the rows' *N pcs*, the same basis as *Nilai barang* |
 | [the-restock-tags-prototype-is-accepted](#the-restock-tags-prototype-is-accepted) | restock tags are accepted as drawn, the Tag filter taking several tags (any of them); tagging in every status; the Tag column always drawn (🔄 A, A) |
 | [the-restock-resolutions-prototype-is-accepted](#the-restock-resolutions-prototype-is-accepted) | restock resolutions are accepted as drawn: the Resolusi section (refund / Retur ke Supplier / Kirim Ulang, Tandai Selesai), the inbound parcel at the warehouse (Tiba with door charge, Terima count-in) |
+| [terima-leads-with-the-box-stats](#terima-leads-with-the-box-stats) | Terima opens with the restock page's five cards — Produk, Datang, Baik, Rusak, Kurang — across the page's width over the lines and the info, live from the count as it is typed |
 
 ## the-restock-list-follows-the-screen-rules
 
@@ -2773,3 +2774,54 @@ What it replaces: `sku/batch-id` in the QR of an accepted restock's sticker.
 ✅ Built (phase 2, screens) 2026-11-20 — the accepted screens on the phase-1 API, the Storybook-only gate deleted (`features/restockResolution/resolutionPrototype.tsx`, `trail.ts`, `.storybook/restockResolutionFixtures.ts` / `restockResolutionStory.tsx`): `features/restockResolution/queries.ts` (RestockResolutionCreate, RestockRequestSettle, CustomShipmentResiSet / PricesSet / MarkLost / Arrive / Receive, the inbound parcel's CustomShipmentDetail and the incoming CustomShipmentList with `direction` INBOUND). The Resolusi section on the selling detail of a problem or lost restock, settled ones included — *Catat Resolusi* stays open after *Selesai* (🔄 A), only *Tandai Selesai* goes; Refund (amount + account, the picker opening on the restock's paying account), Retur ke Supplier (Paket Baru on the restock, CustomShipmentCreate's `resolution` — the row with its parcel in one step), Kirim Ulang (`/inventories/restock/:requestId/reshipping`, RESHIPPING with its `reshipping` parcel, the supplier the server's pick). The list marks from `resolution_count` and the settled mark; the Hilang tab sends LOST + UNSETTLED (list and export); the Hilang card unchanged (🔄 A). The warehouse's Restok Masuk asks the INBOUND parcels for the tab's step and the search, on the list's page (a restock-only filter — From, person, tags, a date window — leaves them out); the seller's Kirim Paket lists them under Semua and as the Kind filter's *Reshipping from supplier* (SUPPLIER_RESHIPPING); one parcel page for both sides, `/inventories/custom-shipments/in/:parcelId` (the warehouse answered no seller price; the rack column the warehouse's only — the seller reads no warehouse racks). A short or broken Terima reopens the restock (the server's; the screens refetch the restock). No nav entry (the prototype placed none). Storybook: `.storybook/restockResolutionScenario.ts` plays the RPCs inside `restockStub.ts` / `customShipmentStub.ts` (empty by default, seeded by `features/restockResolution/storyKit.tsx`); the seven stories run live.
 
 ✅ Built (phase 2, Riwayat) 2026-11-20 — the real Riwayat rows (🔄 A): a `restock_logs` row keeping the status, stored word `resolution recorded` / `settled` / `reopened`, written in the transaction of what it records — RestockResolutionCreate and CustomShipmentCreate's `resolution` (one per row), RestockRequestSettle, and CustomShipmentReceive's reopen (when it lifts the mark: the counting member, the parcel, per product what was short and broken). Proto: `RestockLog.kind` (new `RestockLogKind` RESOLUTION / SETTLED / REOPENED), `RestockLogChangeField` RESOLUTION / PARCEL / PARCEL_SHORT / PARCEL_BROKEN; migration inventory `00061_restock_log_settlement_rows` widens `restock_log_changes`' field CHECK and its line CHECK. The timeline reads them (`features/restockResolution/SettlementStep.tsx`; a resolution row names its row, whose money a warehouse reader is not answered); the prototype's lines built from the rows and the mark are gone. Go: `restock_settlement_log_test.go` (each row written once; the reopen row; settle → reopen → settle reads three).
+
+---
+
+## terima-leads-with-the-box-stats
+
+> Owner, in chat (2026-12-10), after Terima Retur got its summary cards on top
+> ([the-return-accept-keeps-its-summary-on-top](returns_decision.md#the-return-accept-keeps-its-summary-on-top)):
+> *"di restock juga"*, then *"ada summarynya"* — the restock already has its summary: the five cards its own page opens
+> Produk with ([the-restock-page-leads-with-the-box](#the-restock-page-leads-with-the-box)).
+
+```
+←  Terima Kiriman [Tiba]                          12 dari 17 pcs · ⓘ Belum diisi: …   [⊡ Terima Kiriman]
+┌ Produk ─────────┐ ┌ Datang ─────────┐ ┌ Baik ───────┐ ┌ Rusak ──┐ ┌ Kurang ─┐   ← the page's width
+│ 2               │ │ 12 pcs          │ │ 11 pcs      │ │ 1 pcs   │ │ 5 pcs   │
+│ 17 pcs dipesan  │ │ dari 17 dipesan │ │ masuk stok  │ │         │ │         │
+└─────────────────┘ └─────────────────┘ └─────────────┘ └─────────┘ └─────────┘
+┌ Kopi Arabika 250g ───────────────────────┐   ┌ Restok · Tim · Orang ┐
+│ what it is │ what arrived │ where it goes│   ┌ Paket                ┐
+└──────────────────────────────────────────┘   ┌ Ongkir COD dari kurir┐
+
+before anything is counted:  Datang —  Baik —  Rusak —  Kurang —   (Belum dihitung)
+```
+
+| | |
+| --- | --- |
+| what | the restock page's own five cards — `BoxStatCards`, split out of `features/restock/BoxStats.tsx` so both read one component; `BoxStats` (the detail pages) is now that component over a saved restock |
+| where | right under the header, **across the page's width**, over the lines and the info column — as Terima Retur's |
+| live | the figures follow the drafts as they are typed: *Produk* the lines and the pieces ordered, *Datang* the pieces in the box, *Baik* / *Rusak* / *Kurang* the lines' own split |
+| before the count | while no line is counted the four read "—" with *Belum dihitung*, as on the restock page |
+| the header kept | the header's *n dari n pcs* badge and its ready line stay — the cards are the box, the badge is the count's state ([the-box-count-says-its-state-in-colour](#the-box-count-says-its-state-in-colour)) |
+| words | the cards' own plural: one piece is *1 pc* in English (*1 pcs* in Indonesian, which has one form) — the confirm's figures keep their *n pcs* |
+| test ids | `accept-stats`, `accept-stat-products` / `-received` / `-good` / `-broken` / `-missing` (`-value` on each figure); the detail pages keep `restock-detail-stat-*` |
+| pinned by | `Default` (Produk 2 · 17 pcs dipesan, Datang "—", *Belum dihitung*, the cards before the lines) and `Accept › Confirm says the count` (Datang 16 pcs of 17, Baik 16, Rusak 0, Kurang 1 pc) |
+
+What it narrows: [the-accept-page-puts-the-box-left-and-the-info-right](#the-accept-page-puts-the-box-left-and-the-info-right)
+— the page now opens with the cards above its two columns; and [the-restock-page-leads-with-the-box](#the-restock-page-leads-with-the-box)
+— its five cards are read on Terima too.
+
+🔄 *(2026-12-10)* **Terima Retur reads the same five cards** — owner *"samakan seperti restock"*
+([the-return-summary-is-the-restocks-five-cards](returns_decision.md#the-return-summary-is-the-restocks-five-cards)).
+`BoxStatCards` moved to `features/inventory/BoxStatCards.tsx`, with an optional line for Baik and Rusak and room for a
+card after the five; on the restock pages and Terima nothing changes.
+
+```mermaid
+flowchart TD
+  D["drafts — each line's count, broken, missing"] --> C["BoxStatCards prefix accept"]
+  R["a saved restock"] --> B["BoxStats"] --> C2["BoxStatCards prefix restock-detail"]
+  C --> T["Terima — five cards across the page"]
+  C2 --> P["the restock pages — Produk opens with them"]
+  T --> L["the lines and the info under them"]
+```
