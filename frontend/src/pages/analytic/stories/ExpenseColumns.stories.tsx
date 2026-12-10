@@ -21,7 +21,7 @@ import { TODAY, TodaysReport, addExpenses, asSelling1Owner, shown, theCase } fro
 //   | InternetShown              | 21                | internet shown                 | internet Rp 350.000             |
 
 const meta = {
-  title: "Pages/Analytic/ExpenseColumns/Spending",
+  title: "Pages/Every Team/Analytic/ExpenseColumns/Spending",
   component: TodaysReport,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: asSelling1Owner,

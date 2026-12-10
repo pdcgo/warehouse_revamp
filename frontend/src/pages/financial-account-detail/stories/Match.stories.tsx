@@ -14,7 +14,7 @@ import { ACCOUNT_DETAIL_META, AtBcaGaji, BCA_GAJI, loaded, rp } from "./kit";
 // Account 1, so its bank figure is the case's difference away from it.
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/Match",
+  title: "Pages/Every Team/Accounts/Detail/Match",
   ...ACCOUNT_DETAIL_META,
   beforeEach: () => {
     asTeam(12n)();

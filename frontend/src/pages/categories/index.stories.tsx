@@ -14,7 +14,7 @@ import { CATEGORIES_META, loaded } from "./stories/kit";
 //   Actions  the row's ⋯ — Rename, Move, Delete
 
 const meta = {
-  title: "Pages/Categories/Categories",
+  title: "Pages/Root/Categories",
   ...CATEGORIES_META,
 } satisfies Meta;
 

@@ -50,7 +50,7 @@ const Routed = route("/inventory");
 const RoutedCabang = route("/inventory?warehouse=14");
 
 const meta = {
-  title: "Pages/Inventory/Inventory",
+  title: "Pages/Root/Inventory",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

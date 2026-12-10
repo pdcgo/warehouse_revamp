@@ -3,17 +3,23 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { orders } from "../../../../.storybook/fixtures";
 import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationStub";
 import { returnAcceptScenario, withOrderStatus, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
+import { asTeam } from "../../../../.storybook/pageStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
-import { LIST_META, WAREHOUSE, headerAction, scan } from "./kit";
+import { RETURNS_META, WAREHOUSE } from "./kit";
 
-// THE WAREHOUSE'S ORDER LIST — Receive a Return, the header's dialog for a parcel that came back.
-// The list's stories are grouped by the part of the screen they are about
-// (stories-are-grouped-by-the-part-of-the-screen,
-// the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
+// RETUR — Receive a Return, the header's dialog for a parcel that came back. It is Retur's: the returns are handled here,
+// in Barang Masuk, and not on the warehouse's order list (returns-are-handled-by-retur-not-the-order-list), where these
+// stories lived until then. Retur's stories are grouped by the part of the screen they are about
+// (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/List/Receive Return",
-  ...LIST_META,
+  title: "Pages/Warehouse/Inbound/Returns/List/Receive Return",
+  ...RETURNS_META,
+  // Each story reads its own orders in return (or none) — not the kit's list of returns, which would put 101 and 110 in
+  // `return` under every story here.
+  beforeEach: () => {
+    asTeam(WAREHOUSE)();
+  },
 } satisfies Meta;
 
 export default meta;
@@ -27,11 +33,30 @@ type Story = StoryObj<typeof meta>;
 const RETURNED = orders.find((o) => o.id === 110n)!; // Kenanga's, ships from here — read in `return`
 const SHIPPED_HERE = orders.find((o) => o.id === 106n)!; // Melati's, handed over here — read as `shipped`
 const PENDING_HERE = orders.find((o) => o.id === 101n)!; // Melati's, never left the building
-const SHIPS_ELSEWHERE = orders.find((o) => o.warehouseId !== WAREHOUSE.id)!; // 107, Gudang Cabang's
+const SHIPS_ELSEWHERE = orders.find((o) => o.warehouseId !== WAREHOUSE)!; // 107, Gudang Cabang's
 
-/** Opens Receive a Return from the header and answers its input, focused. */
+/** A scanner's burst: the code, then Enter. */
+async function scan(input: HTMLElement, code: string) {
+  await userEvent.type(input, `${code}{Enter}`, { delay: 10 });
+}
+
+/** Opens Receive a Return from Retur's header — its button, or a phone's ⋯ — and answers its input, focused. */
 async function openReceive(canvasElement: HTMLElement) {
-  await headerAction(canvasElement, "pick-queue-receive");
+  const canvas = within(canvasElement);
+  const button = await waitFor(
+    () => {
+      const el = canvas.queryByTestId("return-list-receive") ?? canvas.queryByTestId("return-list-actions");
+      if (!el) throw new Error("no Receive a Return in the header yet");
+      return el;
+    },
+    { timeout: 4000 },
+  );
+  await userEvent.click(button);
+  if (button.getAttribute("data-testid") === "return-list-actions") {
+    const item = await screen.findByTestId("return-list-receive");
+    await waitFor(() => expect(item).toBeVisible());
+    await userEvent.click(item);
+  }
   const input = await screen.findByTestId("receive-return-input");
   await waitFor(() => expect(input).toBeVisible());
   await waitFor(() => expect(input).toHaveFocus());
@@ -90,7 +115,7 @@ export const AScanNeedsNoField: Story = {
  * and — Kenanga returning to this warehouse — its one step is Accept Return, which opens the accept page.
  */
 export const ReceiveFindsAnOrderAlreadyInReturn: Story = {
-  beforeEach: [withOrdersInReturn(RETURNED.id), withReturnWarehouse(RETURNED.teamId, WAREHOUSE.id)],
+  beforeEach: [withOrdersInReturn(RETURNED.id), withReturnWarehouse(RETURNED.teamId, WAREHOUSE)],
   play: async ({ canvasElement }) => {
     const input = await openReceive(canvasElement);
     await scan(input, RETURNED.receiptCode);

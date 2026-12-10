@@ -12,7 +12,7 @@ import { AtKopi, DISCOVER_PRODUCT_DETAIL_META, EMPTY, GULA, KOPI, STOCKED, route
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/DiscoverProductDetail/Price",
+  title: "Pages/Selling/Products/Discover Product/Detail/Price",
   ...DISCOVER_PRODUCT_DETAIL_META,
 } satisfies Meta;
 

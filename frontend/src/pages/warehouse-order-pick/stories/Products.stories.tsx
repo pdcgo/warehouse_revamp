@@ -12,7 +12,7 @@ import { At106, PICK_META, loaded } from "./kit";
 // part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/Pick/Products",
+  title: "Pages/Warehouse/Outbound/Orders/Pick/Products",
   ...PICK_META,
 } satisfies Meta;
 

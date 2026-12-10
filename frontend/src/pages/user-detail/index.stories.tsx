@@ -35,7 +35,7 @@ function UnderTheAppsDefaults() {
 }
 
 const meta = {
-  title: "Pages/Users/UserDetail",
+  title: "Pages/Every Team/Users/Detail",
   component: Routed,
   // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
   parameters: { signedIn: true, dataRouter: true },

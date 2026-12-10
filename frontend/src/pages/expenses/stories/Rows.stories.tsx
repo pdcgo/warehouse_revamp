@@ -49,7 +49,7 @@ const at = (path: string) =>
 const Routed = at("/expenses");
 
 const meta = {
-  title: "Pages/Expenses/ExpensesPage/Rows",
+  title: "Pages/Every Team/Accounts/Expenses/Rows",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

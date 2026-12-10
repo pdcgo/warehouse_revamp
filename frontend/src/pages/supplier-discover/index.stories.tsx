@@ -15,7 +15,7 @@ import { SUPPLIER_DISCOVER_META, loaded } from "./stories/kit";
 //   Table    the table view — a row lighting up, the description, the figures last
 
 const meta = {
-  title: "Pages/Suppliers/DiscoverSuppliers",
+  title: "Pages/Selling/Suppliers/Discover Supplier/List",
   ...SUPPLIER_DISCOVER_META,
 } satisfies Meta;
 

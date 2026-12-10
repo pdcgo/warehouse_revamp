@@ -18,7 +18,7 @@ import {
   Text,
   useBreakpointValue,
 } from "@chakra-ui/react";
-import { ArrowRight, ClipboardList, Download, PackageOpen, PackageSearch, Printer, ScanBarcode, ScanLine, ScanSearch, SearchX, SquareCheck, X, Zap } from "lucide-react";
+import { ArrowRight, ClipboardList, Download, PackageSearch, Printer, ScanBarcode, ScanLine, ScanSearch, SearchX, SquareCheck, X, Zap } from "lucide-react";
 import { Menu, Portal } from "@chakra-ui/react";
 
 import { rpcError } from "../../api/clients";
@@ -85,7 +85,6 @@ import { MoveConfirm } from "./components/MoveConfirm";
 import type { MoveAsk } from "./components/MoveConfirm";
 import { HandoverScanDialog } from "./components/HandoverScanDialog";
 import { FindParcelDialog } from "./components/FindParcelDialog";
-import { ReceiveReturnDialog } from "../../features/orders/ReceiveReturnDialog";
 import { ScanLabelDialog } from "./components/ScanLabelDialog";
 // KEMAS PESANAN — the pick station, a row's status popup and Paksa Dikemas (backlog #182,
 // the-pick-station-prototype-is-accepted).
@@ -106,8 +105,8 @@ import { OrderRowTagsPopup } from "../../features/orders/tags/OrderRowTags";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-// Every tab is a status (or two) now, so any of them is read back from the URL — Retur included
-// (the-warehouse-list-has-a-returns-tab).
+// Every tab is a status now, so any of them is read back from the URL. There is no Retur tab: the returns are handled by
+// Retur in Barang Masuk (returns-are-handled-by-retur-not-the-order-list) — an old `?tab=return` reads as the first tab.
 const TAB_CODEC = oneOfCodec(WAREHOUSE_TABS.map((item) => item.id));
 const MARKETPLACE_CODEC = enumCodec(MARKETPLACES);
 
@@ -130,7 +129,8 @@ const EVERY_STATUS = ORDER_STATUSES.map((meta) => meta.status);
 //     (the-pick-page-opens-first-by-the-label, scan-label-opens-the-pick-page);
 //   · a label is looked up on the server, every match shown, cancelled ones skipped — Scan Label and the handover alike
 //     (two-orders-on-one-label-are-shown-not-chosen);
-//   · Retur after Sudah diserahkan, with Receive a Return in the header (the-warehouse-list-has-a-returns-tab);
+//   · no returns here: the Retur tab and Receive a Return were the-warehouse-list-has-a-returns-tab, and are Retur's in
+//     Barang Masuk now (returns-are-handled-by-retur-not-the-order-list) — an order in return is still found under Semua;
 //   · a monitoring team reads it all and writes nothing (canWrite, as the old page had it).
 /** What the Filter panel holds (the-warehouse-filters-fold-behind-one-button) — its draft, applied on Terapkan. */
 interface FoldedFilters {
@@ -180,9 +180,8 @@ export function PickQueuePage() {
   // *Ubah Tag* from a row's ⋯ (#233, ubah-tag-is-in-every-tagged-lists-row-menu): the order whose tag popup is open — the
   // page's, beside the rows, as Cari Paket's; `open` false keeps it a beat for its closing motion.
   const [tagging, setTagging] = useState<{ id: bigint; open: boolean } | null>(null);
-  // SCAN LABEL (scan-label-opens-the-pick-page) and RECEIVE A RETURN (a-return-is-received-by-search-then-forced).
+  // SCAN LABEL (scan-label-opens-the-pick-page).
   const [scanLabelOpen, setScanLabelOpen] = useState(false);
-  const [receiving, setReceiving] = useState(false);
   // CARI DI TUMPUKAN (find-in-the-pile-is-a-list-of-resi) — a list of resi found by scanning the pile; nothing asked.
   const [pileOpen, setPileOpen] = useState(false);
   // Orders on their way back to the queue — the one move that asks for a reason first.
@@ -192,7 +191,7 @@ export function PickQueuePage() {
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const warehouseId = isWarehouse ? current?.teamId : undefined;
-  // The warehouse's Owner, Admin and Staff move orders and receive returns; a monitoring team reads only
+  // The warehouse's Owner, Admin and Staff move orders; a monitoring team reads only
   // (the-admin-team-monitors-read-only). Printing and exporting are reads, so they stay.
   const mayWrite = canWrite(current);
   // PINDAI UNTUK KEMAS (the-pick-station-design-is-accepted, its 🔄 point 3; named so by
@@ -270,10 +269,8 @@ export function PickQueuePage() {
 
   const activeTab = WAREHOUSE_TABS.find((item) => item.id === tab) ?? WAREHOUSE_TABS[0]!;
   const status = activeTab.status ?? OrderStatus.UNSPECIFIED;
-  // Retur is two statuses at once — return and return_completed.
-  const statuses = activeTab.statuses;
 
-  const query = useOrders({ teamId: warehouseId, page, pageSize, status, statuses, filters });
+  const query = useOrders({ teamId: warehouseId, page, pageSize, status, filters });
   const stat = summariseOrderStat(useOrderStat({ teamId: warehouseId, filters }).data);
   const teams = useTeams({ page: 1, pageSize: 200, reference: true });
   const teamName = (id: bigint) => teams.data?.teams.find((team) => team.id === id)?.name ?? "";
@@ -328,10 +325,9 @@ export function PickQueuePage() {
   const loading = query.isPending && warehouseId !== undefined;
   const error = query.isError ? rpcError(query.error) : "";
 
-  // The count on a tab — Retur's is its two statuses together, Semua's every status.
+  // The count on a tab — Semua's every status.
   function tabCount(item: WarehouseTab): number | undefined {
     if (item.status === undefined) return undefined;
-    if (item.statuses) return item.statuses.reduce((n, s) => n + stat.count(s), 0);
     if (item.status === OrderStatus.UNSPECIFIED) return EVERY_STATUS.reduce((n, s) => n + stat.count(s), 0);
     return stat.count(item.status);
   }
@@ -361,7 +357,6 @@ export function PickQueuePage() {
       filters,
       status,
       view: OrderExportView.WAREHOUSE,
-      statuses,
     });
   const exportWords = t("warehouseOrders.bulk.exportAll");
   const allOnPageSelected = orders.length > 0 && orders.every((order) => selected.has(String(order.id)));
@@ -539,7 +534,8 @@ export function PickQueuePage() {
           Scan Label is PINNED, always its own icon (scan-label-stays-an-icon-on-a-phone): it is how the crew opens an order
           (scan-label-opens-the-pick-page), and it only reads, so a monitor has it too. A desktop shows three at most
           (a-desktop-header-shows-three-actions): past three the two IMPORTANT ones — the two scans the crew makes all day,
-          Scan Label and Scan Handover (the-two-scans-stay-on-the-desktop-header) — and Export and Receive a Return behind ⋯. */}
+          Scan Label and Scan Handover (the-two-scans-stay-on-the-desktop-header) — and Export and Cari di Tumpukan behind ⋯.
+          Receive a Return is not here: it is Retur's (returns-are-handled-by-retur-not-the-order-list). */}
       <Flex align="center" gap="card" wrap={mobile ? "nowrap" : "wrap"} data-testid="warehouse-orders-header">
         <Heading size="md" flexShrink={0}>
           {t("picking.title")}
@@ -577,16 +573,7 @@ export function PickQueuePage() {
               important: true,
               onClick: () => setHandoverOpen(true),
             },
-            // RECEIVE A RETURN (a-return-is-received-by-search-then-forced) — the parcel came back to the door.
-            mayWrite && {
-              id: "receive",
-              label: t("picking.action.receiveReturn"),
-              icon: PackageOpen,
-              primary: true,
-              testId: "pick-queue-receive",
-              onClick: () => setReceiving(true),
-            },
-            // CARI DI TUMPUKAN (find-in-the-pile-is-a-list-of-resi) — behind ⋯ on a desktop, after Terima Retur.
+            // CARI DI TUMPUKAN (find-in-the-pile-is-a-list-of-resi) — behind ⋯ on a desktop, after Export.
             mayWrite && {
               id: "pile",
               label: t("warehouseOrders.pile.title"),
@@ -958,16 +945,14 @@ export function PickQueuePage() {
                 title={
                   filtered
                     ? t("orders.noOrdersMatching")
-                    : statuses
-                      ? t("warehouseOrders.emptyReturns")
-                      : status === OrderStatus.UNSPECIFIED
-                        ? t("picking.empty")
-                        : t("picking.emptyFiltered", { status: t(activeTab.labelKey).toLowerCase() })
+                    : status === OrderStatus.UNSPECIFIED
+                      ? t("picking.empty")
+                      : t("picking.emptyFiltered", { status: t(activeTab.labelKey).toLowerCase() })
                 }
                 description={
                   filtered
                     ? t("emptyHint.noMatch")
-                    : status === OrderStatus.UNSPECIFIED && !statuses
+                    : status === OrderStatus.UNSPECIFIED
                       ? t("orders.noWarehouseOrdersHint")
                       : undefined
                 }
@@ -1023,7 +1008,6 @@ export function PickQueuePage() {
       {mayWrite && (
         <HandoverScanDialog open={handoverOpen} warehouseId={warehouseId} onClose={() => setHandoverOpen(false)} />
       )}
-      {mayWrite && <ReceiveReturnDialog open={receiving} onOpenChange={setReceiving} warehouseId={current.teamId} />}
       {mayWrite && <PileSearchDialog open={pileOpen} onClose={() => setPileOpen(false)} />}
       <FindParcelDialog order={findOrder} onClose={() => setFindOrder(null)} />
       {/* UBAH TAG (#233): the order pages' Tag box in the shared row-tag shell — a dialog as the menu's other edits open, a

@@ -20,7 +20,7 @@ import { WAREHOUSE, LIST_META, headerAction } from "./kit";
 //   | AMonitorHasNone                | the admin team reading the building has no such line                            |
 
 const meta = {
-  title: "Pages/Warehouse Order/List/Pile Search",
+  title: "Pages/Warehouse/Outbound/Orders/List/Pile Search",
   ...LIST_META,
 } satisfies Meta;
 

@@ -17,7 +17,7 @@ import { SUPPLIER_DETAIL_META, loaded } from "./stories/kit";
 //   Warehouses    the warehouse chips over the tabs, and their summary
 
 const meta = {
-  title: "Pages/Suppliers/SupplierDetail",
+  title: "Pages/Selling/Suppliers/My Supplier/Detail",
   ...SUPPLIER_DETAIL_META,
 } satisfies Meta;
 

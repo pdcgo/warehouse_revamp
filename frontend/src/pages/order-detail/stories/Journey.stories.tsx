@@ -47,7 +47,7 @@ const LABELS: Record<Lang, string[]> = {
 const At101 = Routed("/outbound/orders/101");
 
 const meta = {
-  title: "Pages/Order/OrderDetailPage/Journey",
+  title: "Pages/Selling/Outbound/Orders/Detail/Journey",
   ...ORDER_DETAIL_META,
   parameters: { ...ORDER_DETAIL_META.parameters, viewport: { options: VIEWPORTS } },
   globals: { viewport: { value: "phone390" }, locale: "id" },

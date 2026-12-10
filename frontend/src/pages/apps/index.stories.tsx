@@ -25,7 +25,7 @@ import { APPS_META, PHONE, isBottomSheet, openAppMenu, openedLink, pageLoaded, t
 //   Shell           the page in the real shells, the line lit
 
 const meta = {
-  title: "Pages/Apps",
+  title: "Pages/Every Team/Apps",
   ...APPS_META,
 } satisfies Meta;
 

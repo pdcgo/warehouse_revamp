@@ -156,7 +156,7 @@ async function closeFilters() {
 }
 
 const meta = {
-  title: "Pages/Order Settlement/List",
+  title: "Pages/Selling/Settlement/List",
   component: OrderSettlementPage,
   // The 390px phone the list's blocks are drawn at — a story picks it with `globals.viewport`.
   parameters: { viewport: { options: PHONE_VIEWPORTS } },

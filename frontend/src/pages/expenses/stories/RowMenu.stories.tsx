@@ -18,7 +18,7 @@ import { ExpensesPage } from "../index";
 const Routed = routedPage([{ path: "/expenses", element: <ExpensesPage /> }], "/expenses");
 
 const meta = {
-  title: "Pages/Expenses/ExpensesPage/RowMenu",
+  title: "Pages/Every Team/Accounts/Expenses/RowMenu",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

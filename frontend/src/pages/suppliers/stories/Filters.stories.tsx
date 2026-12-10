@@ -15,7 +15,7 @@ import { SUPPLIERS_META, BANYAK, SUMBER, loaded, rowIds } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/Suppliers/Filters",
+  title: "Pages/Selling/Suppliers/My Supplier/List/Filters",
   ...SUPPLIERS_META,
 } satisfies Meta;
 

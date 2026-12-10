@@ -34,7 +34,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Products/Bundles/RowMenu",
+  title: "Pages/Selling/Products/Bundles/List/RowMenu",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

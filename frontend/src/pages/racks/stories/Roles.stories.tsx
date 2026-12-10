@@ -15,7 +15,7 @@ import { openRowSheet, rowMenuOrder } from "../../../components/chrome/rowMenuSt
 // Grouped by the part of the screen (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackList/Roles",
+  title: "Pages/Warehouse/Inventories/Racks/List/Roles",
   ...RACKS_META,
 } satisfies Meta;
 

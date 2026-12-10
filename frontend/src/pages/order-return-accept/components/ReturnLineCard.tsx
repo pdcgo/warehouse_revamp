@@ -4,18 +4,25 @@ import { useTranslation } from "react-i18next";
 import { ClipboardCheck, Printer, TriangleAlert } from "lucide-react";
 
 import type { OrderItem, OrderReturnLabel } from "../../../gen/warehouse/selling/v1/order_pb";
+import { PcsMark } from "../../../components/badges/PcsMark";
 import { CopyText } from "../../../components/chrome/CopyText";
 import { CharCount } from "../../../components/inputs/CharCount";
 import { QuantityInput } from "../../../components/inputs/QuantityInput";
 import { ProductListItem } from "../../../components/products/ProductListItem";
+import type { LineLayout } from "../../../features/inventory/countedLineLayout";
+import { LINE_GRID } from "../../../features/inventory/countedLineLayout";
+import { FLASH_ON_LANDING } from "../../../lib/useScrollSpy";
 import type { ReturnLineDraft, ReturnLineState } from "../draft";
 import { ReturnPlacementPanel } from "./ReturnPlacementPanel";
 
 /** The note's limit — the proto's `OrderReturnAcceptLine.note` max_len, so the box stops where the server would refuse. */
 const NOTE_MAX = 200;
 
-// ONE LINE OF THE PARCEL, in Accept Delivery's three columns (a-counted-line-is-three-columns): WHAT IT IS · WHAT CAME
-// BACK · WHERE IT GOES. They stack below `xl`, as Accept Delivery's do — a rack picker needs the room.
+// ONE LINE OF THE PARCEL, drawn as Accept Delivery's line (the-return-accept-is-accept-deliverys), in its three columns
+// (a-counted-line-is-three-columns): WHAT IT IS · WHAT CAME BACK · WHERE IT GOES — arranged by the width of the lines'
+// column, not the window's (countedLineLayout), so the two pages fold at the same widths. Under the product, *Dipesan
+// [2 pcs]* and what the line comes to — sound, thrown away, missing — in their tones, as Accept Delivery's good, broken
+// and missing sit under its *Dipesan*.
 //
 // The crew types TWO numbers, both blank for a whole parcel: what is NOT in the box, and what is in it but too damaged to
 // sell. The sound units are worked out and shown, never typed. A borrowed line also says the code to print — the
@@ -31,6 +38,7 @@ export function ReturnLineCard({
   warehouseId,
   imageUrl,
   thumbnailUrl,
+  layout,
   update,
 }: {
   item: OrderItem;
@@ -40,21 +48,29 @@ export function ReturnLineCard({
   warehouseId: bigint;
   imageUrl?: string;
   thumbnailUrl?: string;
+  /** How the three parts sit — from the lines column's width (`lineLayout`). */
+  layout: LineLayout;
   update: (fn: (d: ReturnLineDraft) => ReturnLineDraft) => void;
 }) {
   const { t } = useTranslation();
   const id = item.id;
 
   return (
-    <Card.Root data-testid={`return-accept-line-${id}`} data-borrowed={relabel ? "true" : undefined}>
+    // A JUMP FROM THE READY LINE LANDS HERE AND BLINKS (the-ready-line-jumps-to-what-it-names) — clear of the sticky
+    // header, whose height the page publishes as `--accept-header-h`.
+    <Card.Root
+      data-testid={`return-accept-line-${id}`}
+      data-borrowed={relabel ? "true" : undefined}
+      data-layout={layout}
+      data-jump={`line-${id}`}
+      scrollMarginTop="calc(var(--accept-header-h, 0px) + 1rem)"
+      css={FLASH_ON_LANDING}
+    >
       <Card.Body>
-        <Grid
-          templateColumns={{ base: "1fr", xl: "minmax(0, 3fr) minmax(0, 4fr) minmax(0, 4fr)" }}
-          gap="card"
-          alignItems="stretch"
-        >
-          {/* 1 — WHAT IT IS. Read-only. The name and code are the line's — what the parcel's label says. */}
-          <Stack gap="card" alignSelf="start" minW="0">
+        <Grid templateColumns={LINE_GRID[layout].columns} templateAreas={LINE_GRID[layout].areas} gap="card" alignItems="stretch">
+          {/* 1 — WHAT IT IS, AND WHAT IT COMES TO. Read-only. The name and code are the line's — what the parcel's label
+              says. */}
+          <Stack gridArea="product" gap="card" alignSelf="start" minW="0">
             <ProductListItem
               product={{
                 id: item.productId,
@@ -65,9 +81,38 @@ export function ReturnLineCard({
               }}
             />
 
-            <Text fontSize="sm" fontWeight="bold" data-testid={`return-accept-ordered-${id}`}>
-              {t("picking.returnAccept.ordered", { count: item.quantity })}
-            </Text>
+            {/* IN PCS, AND ONLY THE PCS HIGHLIGHTED (the-pcs-alone-is-highlighted) — what the parcel is checked against. */}
+            <Flex align="center" gap="1.5" data-testid={`return-accept-ordered-${id}`}>
+              <Text fontSize="sm" fontWeight="bold">
+                {t("picking.returnAccept.ordered")}
+              </Text>
+              <PcsMark tone="primary" testId={`return-accept-ordered-${id}-pcs`}>
+                {t("picking.returnAccept.pcs", { n: item.quantity })}
+              </PcsMark>
+            </Flex>
+
+            {/* WHAT THE LINE COMES TO, UNDER WHAT WAS ORDERED — worked out, never typed; each in its tone once it is there.
+                A figure not known yet reads —. */}
+            <Stack gap="1.5" borderTopWidth="1px" borderColor="border" pt="2" data-testid={`return-accept-outcome-${id}`}>
+              <Outcome
+                label={t("picking.returnAccept.sound")}
+                value={st.over > 0 ? "—" : String(st.sound)}
+                tone={st.over === 0 && st.sound > 0 ? "success" : undefined}
+                testId={`return-accept-sound-${id}`}
+              />
+              <Outcome
+                label={t("picking.returnAccept.thrownAway")}
+                value={st.over > 0 ? "—" : String(st.broken)}
+                tone={st.over === 0 && st.broken > 0 ? "error" : undefined}
+                testId={`return-accept-thrown-${id}`}
+              />
+              <Outcome
+                label={t("picking.returnAccept.missingOut")}
+                value={st.over > 0 ? "—" : String(st.missing)}
+                tone={st.over === 0 && st.missing > 0 ? "warning" : undefined}
+                testId={`return-accept-missing-count-${id}`}
+              />
+            </Stack>
 
             {relabel && (
               <Box
@@ -105,8 +150,8 @@ export function ReturnLineCard({
             )}
           </Stack>
 
-          {/* 2 — WHAT CAME BACK. Two typed numbers, then what they mean. */}
-          <Box borderWidth="1px" borderColor="border" borderRadius="md" p="card" h="full">
+          {/* 2 — WHAT CAME BACK. Two typed numbers, and the note once either is above 0. */}
+          <Box gridArea="count" minW="0" borderWidth="1px" borderColor="border" borderRadius="md" p="card" h="full">
             <Stack gap="card">
               <Flex align="center" gap="2">
                 <Icon as={ClipboardCheck} boxSize="4" color="brand.fg" />
@@ -171,42 +216,33 @@ export function ReturnLineCard({
                 </Field.Root>
               )}
 
-              {/* WORKED OUT — read-only. A figure not known yet reads —, never a different card. */}
-              <Stack gap="2" borderTopWidth="1px" borderColor="border" pt="card">
-                <Outcome
-                  label={t("picking.returnAccept.sound")}
-                  value={st.over > 0 ? "—" : String(st.sound)}
-                  testId={`return-accept-sound-${id}`}
-                  strong
-                />
-                <Outcome
-                  label={t("picking.returnAccept.thrownAway")}
-                  value={st.over > 0 ? "—" : String(st.broken)}
-                  testId={`return-accept-thrown-${id}`}
-                />
-                <Outcome
-                  label={t("picking.returnAccept.missingOut")}
-                  value={st.over > 0 ? "—" : String(st.missing)}
-                  testId={`return-accept-missing-count-${id}`}
-                />
-              </Stack>
             </Stack>
           </Box>
 
           {/* 3 — WHERE IT GOES. */}
-          <ReturnPlacementPanel itemId={id} warehouseId={warehouseId} draft={draft} st={st} update={update} />
+          <Box gridArea="place" minW="0">
+            <ReturnPlacementPanel itemId={id} warehouseId={warehouseId} draft={draft} st={st} update={update} />
+          </Box>
         </Grid>
       </Card.Body>
     </Card.Root>
   );
 }
 
-function Outcome({ label, value, testId, strong }: { label: string; value: string; testId: string; strong?: boolean }) {
+function Outcome({
+  label,
+  value,
+  tone,
+  testId,
+}: {
+  label: string;
+  value: string;
+  tone?: "success" | "error" | "warning";
+  testId: string;
+}) {
   return (
-    <Flex align="baseline" gap="2">
-      <Text fontSize="sm" color={strong ? undefined : "fg.muted"}>
-        {label}
-      </Text>
+    <Flex align="baseline" gap="2" color={tone ? `${tone}.fg` : undefined}>
+      <Text fontSize="sm">{label}</Text>
       <Spacer />
       <Text fontWeight="bold" minW="8" textAlign="end" data-testid={testId}>
         {value}

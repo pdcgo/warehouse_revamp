@@ -16,7 +16,7 @@ import { TeamAgentsCard } from "./TeamAgentsCard";
 // has; Gudang Cabang (14) is read by nobody. Ani's every-team Claude (702) is on no team's list.
 
 const meta = {
-  title: "Pages/Settings/TeamAgentsCard",
+  title: "Pages/Every Team/Settings/TeamAgentsCard",
   component: TeamAgentsCard,
   args: { teamId: 12n },
   // Every section starts open: forget a fold another story left in the browser (settings-sections-start-open-and-remember-a-fold).

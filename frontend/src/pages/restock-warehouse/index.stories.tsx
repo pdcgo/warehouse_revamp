@@ -14,7 +14,7 @@ import { WAREHOUSE_META, loaded } from "./stories/kit";
 //   Summary     the card strip — the queue still to do, and the COD this warehouse paid
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouse",
+  title: "Pages/Warehouse/Inbound/Restock/List",
   ...WAREHOUSE_META,
 } satisfies Meta;
 

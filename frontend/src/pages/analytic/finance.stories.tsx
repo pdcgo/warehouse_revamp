@@ -37,7 +37,7 @@ const ByAccountTwoPicked = at(`?g=account&m=${CHANGES}&${OCTOBER}&acc=1301,1303&
 const ChangesByAccountWide = at(`?g=account&m=${CHANGES}&${OCTOBER}&s=${CHANGES}:closing_balance:desc`);
 
 const meta = {
-  title: "Pages/Analytic/Finance",
+  title: "Pages/Every Team/Analytic/Finance",
   component: ChangesByDay,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [asTeam(12n)],

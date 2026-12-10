@@ -21,7 +21,7 @@ const Incoming = warehouseAt("/inbound/restock");
 const OnItsWay = warehouseAt("/inbound/restock?status=ongoing");
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouse/Inbound",
+  title: "Pages/Warehouse/Inbound/Restock/List/Inbound",
   component: Incoming,
   ...WAREHOUSE_META,
   globals: DESKTOP,

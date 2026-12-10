@@ -11,7 +11,7 @@ import { hoursLoaded, settingsMeta } from "./stories/kit";
 
 const meta = {
   ...settingsMeta,
-  title: "Pages/Settings/SettingsPage",
+  title: "Pages/Every Team/Settings",
   component: SettingsPage,
 } satisfies Meta<typeof SettingsPage>;
 

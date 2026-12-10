@@ -24,7 +24,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Order/OrderDraftsPage/RowMenu",
+  title: "Pages/Selling/Outbound/Order Drafts/RowMenu",
   component: OrderDraftsPage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
   beforeEach: asTeam(SELLER.id),

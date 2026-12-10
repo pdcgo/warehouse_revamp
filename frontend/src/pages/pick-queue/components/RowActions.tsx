@@ -20,7 +20,7 @@ import { STEP_MOVES, isBack, moveIcon, stepLabelKey, stepOfStatus } from "../ste
 //   Dikemas           Ambil           Cetak Resi · … · Ambil Pesanan · ── · Kembalikan ke Perlu konfirmasi (red)
 //   Selesai dikemas   Serahkan        Pindah ke Sudah diserahkan · Cari Paket · Cetak Resi · … · ── · Kembalikan ke …
 //   Sudah diserahkan  —               Cari Paket · Cetak Resi
-//   Retur             —               Cetak Resi
+//   Retur (in Semua)  —               Cetak Resi — the return itself is Retur's (returns-are-handled-by-retur-not-the-order-list)
 //
 // Printing is a read, so a monitor keeps Cetak Resi; Ambil and Serahkan are the crew's (`canMove`).
 //

@@ -15,7 +15,7 @@ import { WAREHOUSE_ORDER_DETAIL_META, loaded } from "./stories/kit";
 //   Story     Catatan and Timeline — what was written, what happened, who, from which side, and why
 
 const meta = {
-  title: "Pages/Warehouse Order/Detail",
+  title: "Pages/Warehouse/Outbound/Orders/Detail",
   ...WAREHOUSE_ORDER_DETAIL_META,
 } satisfies Meta;
 

@@ -25,7 +25,7 @@ const AtMinyak = Routed(700);
 const AtGula = Routed(73);
 
 const meta = {
-  title: "Pages/Inventory/Products/WarehouseProduct/Tags",
+  title: "Pages/Warehouse/Inventories/Products/Detail/Tags",
   component: AtMinyak,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

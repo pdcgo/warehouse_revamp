@@ -16,7 +16,7 @@ import { CreateTeamDialog } from "./CreateTeamDialog";
 const BUDI = users[1]!; // budi (62)
 
 const meta = {
-  title: "Pages/Teams/CreateTeamDialog",
+  title: "Pages/Root/Teams/List/CreateTeamDialog",
   component: CreateTeamDialog,
   parameters: {
     // It refreshes the switcher's memberships after a create, so it reads `useTeam()`.

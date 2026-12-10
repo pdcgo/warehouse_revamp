@@ -48,7 +48,7 @@ const AtGudangsReport = routedPage(routes, "/financial-accounts/report?team=11")
 const AtAnAdminTeam = routedPage(routes, "/financial-accounts?team=9");
 
 const meta = {
-  title: "Pages/FinancialAccount/Accounts/RootTeam",
+  title: "Pages/Every Team/Accounts/List/RootTeam",
   component: AtAccounts,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: asRootOnTheRootTeam,

@@ -18,7 +18,7 @@ import { FULL, ORDER_DETAIL_META } from "./stories/kit";
 //   Timeline  the status rows and the people on them
 
 const meta = {
-  title: "Pages/Order/OrderDetailPage",
+  title: "Pages/Selling/Outbound/Orders/Detail",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 

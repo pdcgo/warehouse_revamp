@@ -16,7 +16,7 @@ import { DISCOVER_PRODUCT_DETAIL_META } from "./stories/kit";
 //   Order      Buat Pesanan, and when it is held back
 
 const meta = {
-  title: "Pages/Products/DiscoverProductDetail",
+  title: "Pages/Selling/Products/Discover Product/Detail",
   ...DISCOVER_PRODUCT_DETAIL_META,
 } satisfies Meta;
 

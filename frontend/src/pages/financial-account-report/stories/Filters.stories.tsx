@@ -11,7 +11,7 @@ import { BCA_OPS, MELATI_TIKTOK, REPORT_META, loaded, pickAccount, rp, signed } 
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Report/Filters",
+  title: "Pages/Every Team/Accounts/Report/Filters",
   ...REPORT_META,
 } satisfies Meta;
 

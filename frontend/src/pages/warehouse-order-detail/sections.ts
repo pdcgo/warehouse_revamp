@@ -10,13 +10,18 @@
 // notes-sit-above-tags — against the-order-tags-prototype-is-accepted's Tag-first: see the Contradiction) — where it is
 // going, and then what has happened to it: PENGIRIMAN ABOVE TIMELINE (owner: *"pengiriman di atas timeline"*,
 // shipping-sits-above-the-timeline). A wide screen puts Info at the top of the side column, Catatan and Tag under it.
+//
+// RETUR, UNDER BARANG, ON A RETURN ONLY (owner: *"buat, klik di tabel buka detail"*,
+// the-warehouse-order-page-has-a-retur-section) — what came back, right under what went out; an order that was never
+// returned has no Retur section and no nav item for one.
 import type { LucideIcon } from "lucide-react";
-import { FileText, History, Package, StickyNote, Tag, Truck } from "lucide-react";
+import { FileText, History, Package, StickyNote, Tag, Truck, Undo2 } from "lucide-react";
 
-export type WarehouseOrderSectionKey = "items" | "notes" | "timeline" | "shipping" | "tags" | "info";
+export type WarehouseOrderSectionKey = "items" | "return" | "notes" | "timeline" | "shipping" | "tags" | "info";
 
 export const WAREHOUSE_ORDER_SECTIONS: { key: WarehouseOrderSectionKey; titleKey: string; icon: LucideIcon }[] = [
   { key: "items", titleKey: "warehouseOrderDetail.section.items", icon: Package },
+  { key: "return", titleKey: "warehouseOrderDetail.section.return", icon: Undo2 },
   { key: "info", titleKey: "warehouseOrderDetail.section.info", icon: FileText },
   { key: "notes", titleKey: "orderDetail.notes.title", icon: StickyNote },
   { key: "tags", titleKey: "orders.tags.title", icon: Tag },
@@ -28,10 +33,21 @@ export const WAREHOUSE_ORDER_SECTIONS: { key: WarehouseOrderSectionKey; titleKey
 export const WAREHOUSE_ORDER_SECTION_KEYS: WarehouseOrderSectionKey[] = WAREHOUSE_ORDER_SECTIONS.map((s) => s.key);
 
 /**
+ * The keys THIS order's page has, in order — Retur only on a return, and FIRST on the return's own address
+ * (`/inbound/returns/:orderId`, a-return-has-its-own-address): there the page is about the return.
+ */
+export function warehouseOrderSectionKeys(isReturn: boolean, returnLeads = false): WarehouseOrderSectionKey[] {
+  const rest = WAREHOUSE_ORDER_SECTION_KEYS.filter((key) => key !== "return");
+  if (!isReturn) return rest;
+
+  return returnLeads ? ["return", ...rest] : WAREHOUSE_ORDER_SECTION_KEYS;
+}
+
+/**
  * The sections scrolling may light while the side column stands beside them — the main column's. The side cards are
  * short and sit high, so they would win while the reader is halfway down the lines; they light when clicked.
  */
-export const WAREHOUSE_ORDER_MAIN_SECTIONS: WarehouseOrderSectionKey[] = ["items", "shipping", "timeline"];
+export const WAREHOUSE_ORDER_MAIN_SECTIONS: WarehouseOrderSectionKey[] = ["items", "return", "shipping", "timeline"];
 
 /** The side column's, top to bottom, on a wide screen. */
 export const WAREHOUSE_ORDER_SIDE_SECTIONS: WarehouseOrderSectionKey[] = ["info", "notes", "tags"];

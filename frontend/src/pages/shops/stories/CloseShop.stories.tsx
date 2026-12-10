@@ -76,7 +76,7 @@ const OrderForm = routedPage([{ path: "/outbound/orders/new", element: <OrderFor
 const DraftOnClosedShop = routedPage([{ path: "/outbound/orders/new", element: <OrderFormShop shopId={22n} /> }], "/outbound/orders/new");
 
 const meta = {
-  title: "Pages/Shops/Shops/Close Shop",
+  title: "Pages/Selling/Shops/List/Close Shop",
   component: List,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

@@ -16,7 +16,7 @@ import { WAREHOUSE_META, warehouseAt } from "../../../features/customShipment/st
 const At801 = warehouseAt("/outbound/custom-shipments/801");
 
 const meta = {
-  title: "Pages/Inventory/CustomShipment/Pick/FormerCodes",
+  title: "Pages/Warehouse/Outbound/Custom Shipments/Pick/FormerCodes",
   component: At801,
   ...WAREHOUSE_META,
 } satisfies Meta;

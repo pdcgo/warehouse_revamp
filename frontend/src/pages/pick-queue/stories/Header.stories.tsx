@@ -9,7 +9,7 @@ import { LIST_META, NEW_HERE, rowOf } from "./kit";
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/List/Header",
+  title: "Pages/Warehouse/Outbound/Orders/List/Header",
   ...LIST_META,
 } satisfies Meta;
 
@@ -19,7 +19,8 @@ type Story = StoryObj<typeof meta>;
 /**
  * FOUR ACTIONS, SO TWO STAY AND A ⋯ (a-desktop-header-shows-three-actions) — the two scans the crew makes all day,
  * Scan Label and Scan Handover, keep their labelled buttons (the-two-scans-stay-on-the-desktop-header); Export and
- * Receive a Return are lines of the ⋯, each with its name. (A monitor has two — Scan Label and Export — so no ⋯: Access.)
+ * Find in the Pile are lines of the ⋯, each with its name. Receive a Return is not there — it is Retur's
+ * (returns-are-handled-by-retur-not-the-order-list). (A monitor has two — Scan Label and Export — so no ⋯: Access.)
  */
 export const TwoScansStayTheRestFold: Story = {
   name: "Desktop — the two scans stay, the rest fold",
@@ -48,16 +49,17 @@ export const TwoScansStayTheRestFold: Story = {
     await userEvent.click(menu);
     for (const [id, name] of [
       ["pick-queue-bulk-export", "Export All"],
-      ["pick-queue-receive", "Receive a Return"],
+      ["warehouse-orders-pile", "Find in the Pile"],
     ] as const) {
       const line = await screen.findByTestId(id);
       await waitFor(() => expect(line).toBeVisible());
       await expect(line).toHaveTextContent(name);
     }
+    await expect(screen.queryByTestId("pick-queue-receive")).toBeNull();
 
     // A line of the ⋯ opens what its button opened.
-    await userEvent.click(screen.getByTestId("pick-queue-receive"));
-    await waitFor(() => expect(screen.getByTestId("receive-return-input")).toBeVisible());
+    await userEvent.click(screen.getByTestId("warehouse-orders-pile"));
+    await waitFor(() => expect(screen.getByTestId("pile-search-text")).toBeVisible());
   },
 };
 
@@ -109,14 +111,3 @@ export const PileSearchGivesTheFocusBack: Story = {
   },
 };
 
-/** RECEIVE A RETURN, FROM THE HEADER'S ⋯, THE SAME (#246) — the header's ⋯ menu lets go of the focus as it closes. */
-export const ReceiveGivesTheFocusBack: Story = {
-  name: "Desktop — Receive a Return gives the focus back to the ⋯",
-  globals: DESKTOP,
-  play: async ({ canvasElement }) => {
-    const canvas = await header(canvasElement);
-    await menuDialogGivesTheFocusBack(canvas.getByTestId("warehouse-orders-actions"), "pick-queue-receive", {
-      close: escapeFromItsField("receive-return-input"),
-    });
-  },
-};

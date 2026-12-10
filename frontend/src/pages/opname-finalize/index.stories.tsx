@@ -25,7 +25,7 @@ const Routed = routedPage(routes, "/adjustment/opname/sessions/21/finalize");
 const RoutedMidCount = routedPage(routes, "/adjustment/opname/sessions/15/finalize");
 
 const meta = {
-  title: "Pages/Inventory/Opname/Finalize",
+  title: "Pages/Warehouse/Adjustment & Audit/Stock Opname/Finalize",
   component: Routed,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

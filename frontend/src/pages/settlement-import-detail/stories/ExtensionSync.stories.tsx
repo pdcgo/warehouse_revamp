@@ -21,7 +21,7 @@ const AtExtensionSync = routedPage(
 );
 
 const meta = {
-  title: "Pages/Settlement/ImportDetail/ExtensionSync",
+  title: "Pages/Selling/Settlement/Imports/Detail/ExtensionSync",
   ...IMPORT_DETAIL_META,
   beforeEach: [
     asTeam(TEAM.id),

@@ -9,7 +9,7 @@ import { SHOPS_META, loaded, shopMenu } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Shops/Shops/Primary CS",
+  title: "Pages/Selling/Shops/List/Primary CS",
   ...SHOPS_META,
 } satisfies Meta;
 

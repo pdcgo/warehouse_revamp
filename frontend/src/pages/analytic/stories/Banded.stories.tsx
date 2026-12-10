@@ -19,7 +19,7 @@ const ByShopSorted = routedPage(
 const AT_1440 = { viewport: { value: "desktop1440" } };
 
 const meta = {
-  title: "Pages/Analytic/Banded table",
+  title: "Pages/Every Team/Analytic/Banded table",
   component: ByShopSorted,
   parameters: { dataRouter: true, signedIn: true },
   decorators: [besideTheOpenSidebar],

@@ -48,7 +48,7 @@ const OrdersAndSettlementByDay = at(`?g=daily&m=${CREATED},metrics/settlement&r=
 const SettlementByDay = at("?g=daily&m=metrics/settlement&r=2026-10-01..2026-10-07");
 
 const meta = {
-  title: "Pages/Analytic/Composer",
+  title: "Pages/Every Team/Analytic/Composer",
   component: ByShop,
   // Signed in, as a team: the served metrics are read in its scope (a-warehouse-reads-the-orders-it-ships).
   parameters: { dataRouter: true, signedIn: true },

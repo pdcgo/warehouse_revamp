@@ -16,20 +16,20 @@ import { LIST_META, LIVE, NEW_HERE, rowOf } from "./stories/kit";
 //   Filters         the crew's filters, in the URL; the seller narrows; nothing matches says so
 //   Find Parcel     a wrong label is not it, the right one is a match
 //   Handover        mass and one by one; per courier; several on one label; a cancelled twin skipped
-//   Header          a desktop shows three actions at most — the two scans, Export and Receive behind ⋯
+//   Header          a desktop shows three actions at most — the two scans, Export and Find in the Pile behind ⋯
 //   Print           Cetak Resi and a row's Print Label land on the print page
-//   Receive Return  already in return, accepted, forced, not found, never left
 //   ReprintLabel    Cetak ulang label on the rows, its filter, the handover refusing it
 //   Rows            every column's fact, late is loud, copying stays, a row opens its pick page, no ⚠
 //   Scan Label      one opens, several listed, a cancelled twin skipped, none, only cancelled
-//   Tabs            the warehouse's steps counted, Dikemas then Selesai dikemas; Retur — both, and only this warehouse's
+//   Tabs            the warehouse's steps counted, Dikemas then Selesai dikemas; no Retur — a return is under Semua
+//                   (Receive a Return is Retur's: Pages/Warehouse/ReturnsPage/Receive Return)
 //   Tags            the order's tags on the rows and their filter
 //
 // Default and Mobile are LIVE (the-list-story-is-live) — the real pages behind the list, every move kept; the part
 // files land on markers and check a move was sent.
 
 const meta = {
-  title: "Pages/Warehouse Order/List",
+  title: "Pages/Warehouse/Outbound/Orders/List",
   ...LIST_META,
 } satisfies Meta;
 
@@ -55,8 +55,8 @@ export const Default: Story = {
 /**
  * A PHONE (every-page-has-a-mobile-story) — the header stays one row: the title, the team, then Kemas Pesanan as its own
  * icon — pinned, the crew's action on almost every order (scan-label-stays-an-icon-on-a-phone, its 🔄: the pinned icon is
- * Kemas Pesanan since #182) — and one ⋯ holding Export (export-is-a-header-action), Scan Handover and Receive a Return
- * by name (a-phone-header-action-is-an-icon).
+ * Kemas Pesanan since #182) — and one ⋯ holding Export (export-is-a-header-action), Scan Handover and Find in the Pile
+ * by name (a-phone-header-action-is-an-icon). Receive a Return is Retur's (returns-are-handled-by-retur-not-the-order-list).
  */
 export const Mobile: Story = {
   ...LIVE,
@@ -89,11 +89,12 @@ export const Mobile: Story = {
     for (const [id, name] of [
       ["pick-queue-bulk-export", "Export All"],
       ["warehouse-orders-handover", "Scan to Hand Over"],
-      ["pick-queue-receive", "Receive a Return"],
+      ["warehouse-orders-pile", "Find in the Pile"],
     ] as const) {
       const item = await screen.findByTestId(id);
       await waitFor(() => expect(item).toBeVisible());
       await expect(item).toHaveTextContent(name);
     }
+    await expect(screen.queryByTestId("pick-queue-receive")).toBeNull();
   },
 };

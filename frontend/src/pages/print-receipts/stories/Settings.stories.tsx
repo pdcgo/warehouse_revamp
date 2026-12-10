@@ -10,7 +10,7 @@ import { AtTwoPages, FOUR, PRINT_META, drawn, page, shown } from "./kit";
 // (the-print-page-previews-each-label). What the stories share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/Print Labels/Settings",
+  title: "Pages/Warehouse/Outbound/Orders/Print Labels/Settings",
   ...PRINT_META,
 } satisfies Meta<typeof PRINT_META.component>;
 

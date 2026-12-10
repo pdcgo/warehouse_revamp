@@ -14,7 +14,7 @@ import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, UNKNOWN, loaded } from "./kit";
 // of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Accounts/RowMenu",
+  title: "Pages/Every Team/Accounts/List/RowMenu",
   ...ACCOUNTS_META,
 } satisfies Meta;
 

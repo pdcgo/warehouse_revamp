@@ -24,7 +24,7 @@ const SELLING = teams.find((t) => t.id === 12n)!; // Toko Melati
 const rp = (amount: bigint) => formatRupiah(amount).replace(/\s/g, " ");
 
 const meta = {
-  title: "Pages/Settlement/Report",
+  title: "Pages/Selling/Settlement/Report",
   component: SettlementReportPage,
   parameters: { signedIn: true },
   beforeEach: asTeam(SELLING.id),

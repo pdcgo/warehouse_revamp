@@ -24,7 +24,7 @@ import { At, PRODUCT_DETAIL_META, loaded } from "./kit";
 // the green *oleh tim Root* badge — beside the code change; the team's own edit writes none (option B, not chosen).
 
 const meta = {
-  title: "Pages/Products/ProductDetail/History",
+  title: "Pages/Selling/Products/My Product/Detail/History",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

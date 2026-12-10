@@ -1,13 +1,14 @@
 import { useLocation, useNavigate } from "react-router-dom";
 
 // THE RETURN ACCEPT PAGE'S ADDRESS AND ITS WAY IN (the-return-accept-page-is-accepted). The accept with its stock half is
-// a page — racks per line need the room Accept Delivery and a transfer's accept have — beside the order's pick page.
-// Three screens open it: the pick page, the warehouse order detail and Receive a Return's found order.
+// a page — racks per line need the room Accept Delivery and a transfer's accept have — and a page of RETUR, under its
+// path, since the returns are handled there and not on the order list (returns-are-handled-by-retur-not-the-order-list).
+// It is opened by Retur's rows, Retur's Terima Retur (its found order), and the warehouse order's own page.
 
-export const RETURN_ACCEPT_PATH = "/outbound/warehouse-orders/:orderId/accept-return";
+export const RETURN_ACCEPT_PATH = "/inbound/returns/:orderId/accept";
 
 export function returnAcceptPath(orderId: bigint): string {
-  return `/outbound/warehouse-orders/${orderId}/accept-return`;
+  return `/inbound/returns/${orderId}/accept`;
 }
 
 /** What the page goes back to — the screen that opened it, carried in the navigation's state. */

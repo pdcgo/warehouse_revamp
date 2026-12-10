@@ -13,7 +13,7 @@ import { APPS_META, LAPTOP, PHONE, isBottomSheet, popup, rowAction, tr, typeInto
 // Cara pakai guide: Form icon guide.
 
 const meta = {
-  title: "Pages/Apps/App form",
+  title: "Pages/Every Team/Apps/App form",
   ...APPS_META,
 } satisfies Meta;
 

@@ -20,7 +20,7 @@ function asGudangPusatAdmin() {
 }
 
 const meta = {
-  title: "Pages/Products/Products/Warehouse",
+  title: "Pages/Warehouse/Inventories/Products/List",
   ...PRODUCTS_META,
   beforeEach: asGudangPusatAdmin,
 } satisfies Meta;

@@ -18,7 +18,7 @@ import { BERAS, type Canvas, FORM_META, loaded } from "./kit";
 // part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockForm/RootTeam",
+  title: "Pages/Selling/Inbound/Restock/Form/RootTeam",
   ...FORM_META,
 } satisfies Meta;
 

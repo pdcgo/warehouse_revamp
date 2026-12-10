@@ -18,7 +18,7 @@ import { At43, RACK_DETAIL_META, loaded, stock } from "./kit";
 // A-01-1 (41): Kopi 12 × Rp 18.500, Gula 5 × Rp 14.000, Beras 8 × Rp 65.000 = Rp 812.000.
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackDetail/Shelf",
+  title: "Pages/Warehouse/Inventories/Racks/Detail/Shelf",
   ...RACK_DETAIL_META,
 } satisfies Meta;
 

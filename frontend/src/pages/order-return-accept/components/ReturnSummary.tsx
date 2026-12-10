@@ -1,11 +1,12 @@
-import { Card, Flex, Icon, SimpleGrid, Stack, Stat, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { Info } from "lucide-react";
 
+import { BoxStatCard, BoxStatCards } from "../../../features/inventory/BoxStatCards";
 import { useRackCodes } from "../../../features/racks/queries";
 
 /** The accept's figures, summed over every line. */
 export interface ReturnTotals {
+  /** How many lines the parcel has — Produk. */
+  products: number;
   ordered: number;
   sound: number;
   broken: number;
@@ -16,81 +17,53 @@ export interface ReturnTotals {
   byRack: Map<string, number>;
 }
 
-// WHAT THIS ACCEPT DOES, before it is pressed — the three outcomes of a returned unit (return_decision.md):
+// WHAT THIS PARCEL IS, AT THE TOP OF THE PAGE (owner: *"aku ingin symmary di atas"*, *"pakai summary card saja"*,
+// the-return-accept-keeps-its-summary-on-top) — Accept Delivery's five cards, the same component, words and colouring
+// (owner: *"samakan seperti restock"*, *"sama pewarnaan pcs nya"*, the-return-summary-is-the-restocks-five-cards):
 //
-//   on the shelf   the sound units, minted back at the order's cost, onto the racks named per line
-//   thrown away    broken — a door row, borne by the selling team (a-broken-returned-unit-is-thrown-away-at-the-door)
-//   missing        not in the box — a door row, borne by the selling team (a-short-return-is-missing-at-the-door)
+//   [Produk 3 · 4 pcs dipesan] [Datang 3 pcs · dari 4 dipesan] [Baik 2 pcs · A-01-1 × 1 · B-02-1 × 1]
+//   [Rusak 1 pcs · dibuang] [Kurang 1 pcs] [Label dicetak 2 pcs]      ← the last only with a borrowed line
 //
-// Neither door row is the warehouse's loss: it never reaches its payable or Inventory Lost. Both are named on the order's
-// warehouse note so customer service can claim them from the platform — which is what the sentence under the figures says.
-export function ReturnSummary({
-  totals,
-  warehouseId,
-  sellingTeamName,
-}: {
-  totals: ReturnTotals;
-  warehouseId: bigint;
-  sellingTeamName: string;
-}) {
+//   Datang   sound + broken — what is in the parcel
+//   Baik     the sound units, onto this warehouse's racks — its line names them, "into stock" until one is picked
+//   Rusak    thrown away at the door, always (a-broken-returned-unit-is-thrown-away-at-the-door)
+//   Kurang   not in the parcel (a-short-return-is-missing-at-the-door)
+//   Label    one per sound unit of a borrowed line (a-returned-borrowed-unit-is-relabelled-at-the-accept)
+//
+// A return is counted from the start — every unit back and sound until the crew says otherwise — so its cards never
+// read "not counted yet". A card is not a control: it moves as the crew types.
+export function ReturnSummary({ totals, warehouseId }: { totals: ReturnTotals; warehouseId: bigint }) {
   const { t } = useTranslation();
   const codes = useRackCodes({ warehouseId }).data ?? {};
-  const lost = totals.broken + totals.missing;
   const racks = [...totals.byRack.entries()].filter(([, n]) => n > 0);
 
   return (
-    <Card.Root data-testid="return-accept-summary">
-      <Card.Body>
-        <Stack gap="card">
-          <SimpleGrid columns={{ base: 2, md: totals.labels > 0 ? 4 : 3 }} gap="card">
-            <Stat.Root>
-              <Stat.Label>{t("picking.returnAccept.summaryShelf")}</Stat.Label>
-              <Stat.ValueText data-testid="return-accept-summary-shelf">{totals.sound}</Stat.ValueText>
-              <Stat.HelpText data-testid="return-accept-summary-racks">
-                {racks.length === 0
-                  ? t("picking.returnAccept.summaryShelfOf", { count: totals.ordered })
-                  : racks.map(([rack, n]) => `${codes[rack] ?? `#${rack}`} × ${n}`).join(" · ")}
-              </Stat.HelpText>
-            </Stat.Root>
-            <Stat.Root>
-              <Stat.Label>{t("picking.returnAccept.summaryThrown")}</Stat.Label>
-              <Stat.ValueText
-                color={totals.broken > 0 ? "warning.fg" : undefined}
-                data-testid="return-accept-summary-thrown"
-              >
-                {totals.broken}
-              </Stat.ValueText>
-              <Stat.HelpText>{t("picking.returnAccept.summaryThrownHint")}</Stat.HelpText>
-            </Stat.Root>
-            <Stat.Root>
-              <Stat.Label>{t("picking.returnAccept.summaryMissing")}</Stat.Label>
-              <Stat.ValueText
-                color={totals.missing > 0 ? "warning.fg" : undefined}
-                data-testid="return-accept-summary-missing"
-              >
-                {totals.missing}
-              </Stat.ValueText>
-              <Stat.HelpText>{t("picking.returnAccept.summaryMissingHint")}</Stat.HelpText>
-            </Stat.Root>
-            {totals.labels > 0 && (
-              <Stat.Root>
-                <Stat.Label>{t("picking.returnAccept.summaryLabels")}</Stat.Label>
-                <Stat.ValueText data-testid="return-accept-summary-labels">{totals.labels}</Stat.ValueText>
-                <Stat.HelpText>{t("picking.returnAccept.summaryLabelsHint")}</Stat.HelpText>
-              </Stat.Root>
-            )}
-          </SimpleGrid>
-
-          <Flex gap="2" align="flex-start" color="fg.muted" data-testid="return-accept-summary-borne">
-            <Icon as={Info} boxSize="4" mt="0.5" flexShrink={0} />
-            <Text fontSize="sm">
-              {lost > 0
-                ? t("picking.returnAccept.borneBy", { count: lost, team: sellingTeamName })
-                : t("picking.returnAccept.allSound")}
-            </Text>
-          </Flex>
-        </Stack>
-      </Card.Body>
-    </Card.Root>
+    <BoxStatCards
+      prefix="return-accept"
+      counted={totals.products > 0}
+      products={totals.products}
+      ordered={BigInt(totals.ordered)}
+      received={BigInt(totals.sound + totals.broken)}
+      good={BigInt(totals.sound)}
+      broken={BigInt(totals.broken)}
+      missing={BigInt(totals.missing)}
+      goodLine={
+        racks.length > 0 ? (
+          <span data-testid="return-accept-summary-racks">
+            {racks.map(([rack, n]) => `${codes[rack] ?? `#${rack}`} × ${n}`).join(" · ")}
+          </span>
+        ) : undefined
+      }
+      brokenLine={totals.broken > 0 ? t("picking.returnAccept.statThrown") : undefined}
+    >
+      {totals.labels > 0 && (
+        <BoxStatCard
+          label={t("picking.returnAccept.summaryLabels")}
+          count={totals.labels}
+          line={t("picking.returnAccept.summaryLabelsHint")}
+          testId="return-accept-stat-labels"
+        />
+      )}
+    </BoxStatCards>
   );
 }

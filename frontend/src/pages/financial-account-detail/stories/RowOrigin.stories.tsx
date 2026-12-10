@@ -22,7 +22,7 @@ import { ACCOUNT_DETAIL_META, loaded } from "./kit";
 // financial_account/account.md 46 and 48. Every kind of row: Account/How it came.
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/Row origin",
+  title: "Pages/Every Team/Accounts/Detail/Row origin",
   ...ACCOUNT_DETAIL_META,
   beforeEach: () => {
     asTeam(12n)();

@@ -16,7 +16,7 @@ import { PRODUCT_DETAIL_META, loaded } from "./stories/kit";
 //   Warehouse  the picker and the warehouse card's tabs
 
 const meta = {
-  title: "Pages/Products/ProductDetail",
+  title: "Pages/Selling/Products/My Product/Detail",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

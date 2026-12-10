@@ -19,7 +19,7 @@ import { ANGGREK, settingsDrawn, settingsMeta, withHours } from "./kit";
 
 const meta = {
   ...settingsMeta,
-  title: "Pages/Settings/SettingsPage/Sections",
+  title: "Pages/Every Team/Settings/Sections",
   component: SettingsPage,
 } satisfies Meta<typeof SettingsPage>;
 

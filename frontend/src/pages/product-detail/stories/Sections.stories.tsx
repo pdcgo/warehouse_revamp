@@ -8,7 +8,7 @@ import { PRODUCT_DETAIL_META, loaded, openTab } from "./kit";
 // they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Sections",
+  title: "Pages/Selling/Products/My Product/Detail/Sections",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

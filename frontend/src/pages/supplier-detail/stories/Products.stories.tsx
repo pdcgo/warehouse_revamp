@@ -10,7 +10,7 @@ import { SUMBER, SUPPLIER_DETAIL_META, AtBanyak, AtSinar, SHOPEE_STORE, loaded, 
 // they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/SupplierDetail/Products",
+  title: "Pages/Selling/Suppliers/My Supplier/Detail/Products",
   ...SUPPLIER_DETAIL_META,
 } satisfies Meta;
 

@@ -20,7 +20,7 @@ import { TodaysReport, addExpenses, asSelling1Owner, shown, theCase } from "./ex
 //   | OutsideReceivableShown     | 39                | outside receivable shown       | outside receivable Rp 500.000 (minus) |
 
 const meta = {
-  title: "Pages/Analytic/ExpenseColumns/PayrollOtherCapital",
+  title: "Pages/Every Team/Analytic/ExpenseColumns/PayrollOtherCapital",
   component: TodaysReport,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: asSelling1Owner,

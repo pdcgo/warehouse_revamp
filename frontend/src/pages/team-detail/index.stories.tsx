@@ -70,7 +70,7 @@ const AtGudangPusat = routedPage(routes, "/teams/11");
 const AtTokoMelati = routedPage(routes, "/teams/12");
 
 const meta = {
-  title: "Pages/Teams/TeamDetailPage",
+  title: "Pages/Root/Teams/Detail",
   component: AtGudangPusat,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

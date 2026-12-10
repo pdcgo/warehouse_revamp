@@ -39,7 +39,7 @@ import type { OrderSettlement, SettlementEntry } from "./model";
 // margin cards are on screen as the order detail shows them. `NoTotalBeliNoMargins` is the one that
 // leaves it out, to show what the panel does without it.
 const meta = {
-  title: "Pages/Order Settlement/Ledger Panel",
+  title: "Pages/Selling/Settlement/Ledger Panel",
   component: OrderLedgerPanel,
   args: { totalBeli: 80_000 },
 } satisfies Meta<typeof OrderLedgerPanel>;

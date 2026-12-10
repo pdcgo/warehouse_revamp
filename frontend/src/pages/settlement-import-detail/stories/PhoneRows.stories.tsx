@@ -35,7 +35,7 @@ import {
 // The page around them — title row, tabs, notes — is ./Phone.stories.tsx.
 
 const meta = {
-  title: "Pages/Settlement/ImportDetail/PhoneRows",
+  title: "Pages/Selling/Settlement/Imports/Detail/PhoneRows",
   ...IMPORT_DETAIL_META,
   globals: { viewport: { value: "phone390" } },
 } satisfies Meta;

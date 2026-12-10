@@ -18,7 +18,7 @@ import { AtTepung, PRODUCT_DETAIL_META, loaded } from "./kit";
 // Gudang Cabang → Gudang Pusat (Rp 76.000) and nothing on any shelf; `transfersInTransitForStory()` empties it.
 
 const meta = {
-  title: "Pages/Products/ProductDetail/InTransit",
+  title: "Pages/Selling/Products/My Product/Detail/InTransit",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

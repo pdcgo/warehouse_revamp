@@ -10,7 +10,7 @@ import { AtFourAndAnother, ELSEWHERE, FOUR, PRINT_META, drawn, groupOf, page } f
 // stories share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/Print Labels/Nav",
+  title: "Pages/Warehouse/Outbound/Orders/Print Labels/Nav",
   ...PRINT_META,
 } satisfies Meta<typeof PRINT_META.component>;
 

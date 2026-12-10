@@ -11,7 +11,7 @@ import { ACCOUNTS_META, BCA_GAJI, BCA_OPS, SHOPEEPAY, UNKNOWN, loaded, rp } from
 // only ever transferred out of) — acceptance financial_account/transfer.md 3 and 8.
 
 const meta = {
-  title: "Pages/FinancialAccount/Accounts/Transfer",
+  title: "Pages/Every Team/Accounts/List/Transfer",
   ...ACCOUNTS_META,
   beforeEach: () => {
     asTeam(12n)();

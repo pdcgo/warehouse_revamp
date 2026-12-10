@@ -10,7 +10,7 @@ import { At, PRODUCTS_META, loaded } from "./kit";
 // screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/Products/States",
+  title: "Pages/Selling/Products/My Product/List/States",
   ...PRODUCTS_META,
 } satisfies Meta;
 

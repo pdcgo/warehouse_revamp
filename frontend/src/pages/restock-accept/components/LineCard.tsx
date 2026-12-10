@@ -13,28 +13,10 @@ import { formatRupiahNumber } from "../../../lib/money";
 import { PhotoPick } from "../../../features/restock/PhotoPick";
 import type { LineDraft, LineState } from "../draft";
 import { ExpiryField } from "./ExpiryField";
-import { PcsMark } from "./PcsMark";
+import { PcsMark } from "../../../components/badges/PcsMark";
+import type { LineLayout } from "../../../features/inventory/countedLineLayout";
+import { LINE_GRID } from "../../../features/inventory/countedLineLayout";
 import { PlacementPanel } from "./PlacementPanel";
-
-/**
- * How a line's three parts sit, from the width of the COLUMN the cards are in — not the window's: beside the info column
- * a card is ~600px wide on a 1280px screen (the-accept-page-puts-the-box-left-and-the-info-right).
- */
-export type LineLayout = "three" | "two" | "stack";
-
-export function lineLayout(columnWidth: number): LineLayout {
-  // 52rem — what the three columns had at `xl` on a full-width page, the smallest they were ever drawn in.
-  if (columnWidth >= 832) return "three";
-  // 34rem — a count and a placement picker side by side, each still typeable.
-  if (columnWidth >= 544) return "two";
-  return "stack";
-}
-
-const GRID: Record<LineLayout, { columns: string; areas: string }> = {
-  three: { columns: "minmax(0, 3fr) minmax(0, 4fr) minmax(0, 4fr)", areas: `"product count place"` },
-  two: { columns: "minmax(0, 1fr) minmax(0, 1fr)", areas: `"product product" "count place"` },
-  stack: { columns: "minmax(0, 1fr)", areas: `"product" "count" "place"` },
-};
 
 // ONE LINE OF THE BOX, in three columns (owner): WHAT IT IS · WHAT ARRIVED · WHERE IT GOES — the three questions asked at
 // the door, side by side, so a long delivery is scanned down one column at a time. Where the column is narrower, what it
@@ -81,7 +63,7 @@ export function LineCard({
       css={FLASH_ON_LANDING}
     >
       <Card.Body>
-        <Grid templateColumns={GRID[layout].columns} templateAreas={GRID[layout].areas} gap="card" alignItems="stretch">
+        <Grid templateColumns={LINE_GRID[layout].columns} templateAreas={LINE_GRID[layout].areas} gap="card" alignItems="stretch">
           {/* 1 — WHAT IT IS, AND WHAT IT CAME TO. Read-only: nothing in this column is typed. The name and SKU are the
               line's snapshot — what was ordered — and only the picture is looked up. NO SUPPLIER (owner: *"supplier tidak
               perlu"*, the-line-reads-ordered-then-what-it-came-to): where it was bought is the selling team's purchase. */}

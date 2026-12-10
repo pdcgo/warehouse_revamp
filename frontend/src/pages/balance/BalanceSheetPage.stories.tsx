@@ -54,7 +54,7 @@ const UNCHANGED = "deposits";
 const NEGATIVE = "drawings";
 
 const meta = {
-  title: "Pages/Statements/BalanceSheetPage",
+  title: "Pages/Outside the Menu/Balance Sheet",
   component: BalanceSheetPage,
   args: { sheet: august },
   parameters: {

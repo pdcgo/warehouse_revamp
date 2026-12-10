@@ -55,7 +55,7 @@ const PHONE_VIEWPORTS = {
 };
 
 const meta = {
-  title: "Pages/Inventory/Batches/BatchList/Expiry report",
+  title: "Pages/Warehouse/Inventories/Batches/List/Expiry report",
   component: Expiring,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {

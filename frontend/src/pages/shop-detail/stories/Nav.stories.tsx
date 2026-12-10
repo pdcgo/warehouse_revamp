@@ -11,7 +11,7 @@ import { SHOP_DETAIL_META, loaded } from "./kit";
 // sees it are ./Activity.stories.tsx.
 
 const meta = {
-  title: "Pages/Shops/ShopDetail/Nav",
+  title: "Pages/Selling/Shops/Detail/Nav",
   ...SHOP_DETAIL_META,
 } satisfies Meta;
 

@@ -17,7 +17,7 @@ import { SELLING_DETAIL_META, loaded } from "./stories/kit";
 //   Timeline    Riwayat — the trail and its edit rows
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSellingDetail",
+  title: "Pages/Selling/Inbound/Restock/Detail",
   ...SELLING_DETAIL_META,
 } satisfies Meta;
 

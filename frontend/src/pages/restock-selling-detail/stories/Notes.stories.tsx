@@ -17,7 +17,7 @@ import { At503, SELLING_DETAIL_META, loaded, trailRows } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSellingDetail/Notes",
+  title: "Pages/Selling/Inbound/Restock/Detail/Notes",
   ...SELLING_DETAIL_META,
 } satisfies Meta;
 

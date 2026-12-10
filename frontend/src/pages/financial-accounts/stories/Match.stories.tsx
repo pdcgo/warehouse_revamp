@@ -12,7 +12,7 @@ import { ACCOUNTS_META, SHOPEEPAY, UNKNOWN, loaded, openMenu, rp } from "./kit";
 // (the-unknown-row-warns-and-sets-from-the-menu) — acceptance financial_account/reconcile.md 9 and 12.
 
 const meta = {
-  title: "Pages/FinancialAccount/Accounts/Match",
+  title: "Pages/Every Team/Accounts/List/Match",
   ...ACCOUNTS_META,
   beforeEach: () => {
     asTeam(12n)();

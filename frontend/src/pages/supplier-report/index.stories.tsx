@@ -14,7 +14,7 @@ import { SUPPLIER_REPORT_META, loaded } from "./stories/kit";
 //   Rows     where a ranked row opens, its hover, the pager
 
 const meta = {
-  title: "Pages/Suppliers/SupplierReport",
+  title: "Pages/Selling/Suppliers/Supplier Report",
   ...SUPPLIER_REPORT_META,
 } satisfies Meta;
 

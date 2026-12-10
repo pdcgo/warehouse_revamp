@@ -73,7 +73,7 @@ function WarehouseStatement({ liability = LIABILITY }: { liability?: typeof LIAB
 }
 
 const meta = {
-  title: "Pages/Statements/DailyStatementPage/Words",
+  title: "Pages/Warehouse/Statement/Words",
   component: WarehouseStatement,
 } satisfies Meta<typeof WarehouseStatement>;
 

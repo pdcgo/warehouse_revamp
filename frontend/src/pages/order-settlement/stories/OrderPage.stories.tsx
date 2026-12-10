@@ -10,7 +10,7 @@ import { ORDER_DETAIL_META } from "../../order-detail/stories/kit";
 // their costs, and whose settlement account the stub answers.
 
 const meta = {
-  title: "Pages/Order Settlement/Order Page/Acceptance",
+  title: "Pages/Selling/Settlement/Order Page/Acceptance",
   ...ORDER_DETAIL_META,
 } satisfies Meta;
 

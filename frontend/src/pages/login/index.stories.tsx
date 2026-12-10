@@ -43,7 +43,7 @@ const SignedInWithForeignFrom = routedPage(
 );
 
 const meta = {
-  title: "Pages/Login",
+  title: "Pages/Outside the Menu/Login",
   component: LoginOnly,
   parameters: { dataRouter: true },
   // Signed OUT: an AuthProvider with no token settles at once with nobody signed in.

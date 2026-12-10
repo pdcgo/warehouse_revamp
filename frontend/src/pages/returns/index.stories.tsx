@@ -22,13 +22,13 @@ import {
 // Default and Mobile lead; the rules are grouped by the part of the screen they are about, one file each in ./stories
 // (stories-are-grouped-by-the-part-of-the-screen):
 //
-//   Rows      what a row opens — Terima → the accept page, an accepted return → the order, Kembali ke …, the monitor,
+//   Rows      what a row opens — every row → its return page, Terima → the accept page, Kembali ke …, the monitor,
 //             Receive a Return
 //   Filters   the tabs and filters in the URL, an address reopening the same list, the filters narrowing rows and counts
 //   States    the empty tab, nothing matching, the pager, a selling team
 
 const meta = {
-  title: "Pages/Warehouse/ReturnsPage",
+  title: "Pages/Warehouse/Inbound/Returns/List",
   ...RETURNS_META,
 } satisfies Meta;
 
@@ -90,10 +90,10 @@ export const Mobile: Story = {
     await expect(canvas.queryByTestId("return-list-table")).toBeNull();
     await expect(canvas.getByTestId("return-list-blocks")).toBeInTheDocument();
     await expect(within(block).getByTestId("return-list-accept-101")).toBeVisible();
-    await expect(within(block).getByTestId("return-list-asked-101")).toHaveTextContent("Asked");
+    await expect(within(block).getByTestId("return-list-asked-101")).toHaveTextContent("Waiting since");
     await waitFor(() => expect(within(block).getByTestId("return-list-order-101")).toHaveTextContent("#101 · Toko Melati · Bu Ani"));
     for (const id of GOING_ELSEWHERE) {
-      await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent("Returns to Gudang Cabang"));
+      await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent(/^Gudang Cabang$/));
       await expect(canvas.queryByTestId(`return-list-accept-${id}`)).toBeNull();
     }
     await expect(canvas.getByTestId("return-list-receive")).toHaveAccessibleName("Receive a Return");
@@ -109,7 +109,7 @@ export const Mobile: Story = {
   },
 };
 
-/** ON A PHONE, A BLOCK'S TERIMA opens the accept page too — carrying the list's address — and the block itself as well. */
+/** ON A PHONE, A BLOCK'S TERIMA opens the accept page too — carrying the list's address; the block itself opens its return page. */
 export const MobileTerimaOpensTheAcceptPage: Story = {
   name: "Mobile Terima opens the accept page",
   globals: PHONE,
@@ -118,7 +118,7 @@ export const MobileTerimaOpensTheAcceptPage: Story = {
     const block = await rowOf(canvasElement, 109n);
 
     await userEvent.click(within(block).getByTestId("return-list-accept-109"));
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/outbound/warehouse-orders/109/accept-return"));
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inbound/returns/109/accept"));
     await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
   },
 };

@@ -28,7 +28,7 @@ const Monthly = at(`?g=monthly&m=${LOST}&r=2026-01-01..2026-10-31`);
 const OrdersForSatria = at("?g=daily&m=metrics/orders/created&shop=13&r=2026-10-01..2026-10-07");
 
 const meta = {
-  title: "Pages/Analytic/Lost stock",
+  title: "Pages/Every Team/Analytic/Lost stock",
   component: ByProduct,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [asTeam(12n)],

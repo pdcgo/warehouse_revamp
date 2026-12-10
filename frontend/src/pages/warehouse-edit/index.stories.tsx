@@ -90,7 +90,7 @@ const AtGudangPusat = routedPage(
 );
 
 const meta = {
-  title: "Pages/Teams/WarehouseEditPage",
+  title: "Pages/Root/Teams/Warehouse Edit",
   component: AtGudangPusat,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: () => {

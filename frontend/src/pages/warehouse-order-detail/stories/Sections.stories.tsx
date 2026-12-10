@@ -10,7 +10,7 @@ import { At103, WAREHOUSE_ORDER_DETAIL_META, loaded } from "./kit";
 // what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/Detail/Sections",
+  title: "Pages/Warehouse/Outbound/Orders/Detail/Sections",
   ...WAREHOUSE_ORDER_DETAIL_META,
 } satisfies Meta;
 

@@ -11,7 +11,7 @@ import { doorPhotoScenario } from "../../../../.storybook/doorPhotoScenario";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSellingDetail/Products",
+  title: "Pages/Selling/Inbound/Restock/Detail/Products",
   ...SELLING_DETAIL_META,
 } satisfies Meta;
 

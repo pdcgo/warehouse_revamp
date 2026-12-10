@@ -57,7 +57,7 @@ const MovesDailyGraph = at(`?g=daily&m=${MOVES}&${OCTOBER}&v=graph`);
 const FirstDays = at(`?g=daily&m=metrics/orders/created,${MOVES}&r=2025-01-01..2025-01-03&s=key:asc`);
 
 const meta = {
-  title: "Pages/Analytic/Order status moves",
+  title: "Pages/Every Team/Analytic/Order status moves",
   component: MovesDaily,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [asTeam(12n)],

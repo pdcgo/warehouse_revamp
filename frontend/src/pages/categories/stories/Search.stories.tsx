@@ -7,7 +7,7 @@ import { At, CATEGORIES_META, TOP, loaded, visibleNames } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Categories/Categories/Search",
+  title: "Pages/Root/Categories/Search",
   ...CATEGORIES_META,
 } satisfies Meta;
 

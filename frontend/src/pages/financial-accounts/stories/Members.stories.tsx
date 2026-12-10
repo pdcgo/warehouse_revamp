@@ -13,7 +13,7 @@ import { ACCOUNTS_META, rp } from "./kit";
 // acceptance financial_account/account.md 40. The archived ones stay out of the list, as for everybody.
 
 const meta = {
-  title: "Pages/FinancialAccount/Accounts/Members",
+  title: "Pages/Every Team/Accounts/List/Members",
   ...ACCOUNTS_META,
 } satisfies Meta;
 

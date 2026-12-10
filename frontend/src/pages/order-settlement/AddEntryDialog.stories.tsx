@@ -28,7 +28,7 @@ import { awaiting, noEstimate, worked } from "./fixtures";
 //
 // ⚠ The dialog PORTALS, so every query below goes through `screen`, not `within(canvasElement)`.
 const meta = {
-  title: "Pages/Order Settlement/Add Entry",
+  title: "Pages/Selling/Settlement/Add Entry",
   component: AddEntryDialog,
 } satisfies Meta<typeof AddEntryDialog>;
 

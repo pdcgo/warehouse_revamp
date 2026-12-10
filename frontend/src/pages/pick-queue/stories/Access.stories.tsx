@@ -10,7 +10,7 @@ import { LIST_META, NEW_HERE, PROCESSED_HERE, SELLER, WAREHOUSE, openMenuOf, row
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/List/Access",
+  title: "Pages/Warehouse/Outbound/Orders/List/Access",
   ...LIST_META,
 } satisfies Meta;
 
@@ -29,8 +29,8 @@ export const ASellingTeamIsTurnedAway: Story = {
 
 /**
  * A MONITOR SEES NO WRITES. The admin team reading Gudang Pusat finds the rows, Scan Label (it only reads), Pick Orders
- * (for a Dikemas order), Print Labels and Export — and no Scan Handover, no Receive a Return, no Change Status, no Hand
- * Over to Courier, and no move in a row's menu.
+ * (for a Dikemas order), Print Labels and Export — and no Scan Handover, no Change Status, no Hand Over to Courier, and
+ * no move in a row's menu. (Receive a Return is on no one's order list — it is Retur's.)
  */
 export const AMonitorSeesNoWrites: Story = {
   beforeEach: () => {

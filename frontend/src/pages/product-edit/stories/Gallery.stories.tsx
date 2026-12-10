@@ -10,7 +10,7 @@ import { AtEditMinyak, PRODUCT_FORM_META, attach, loaded, loadedMinyak, picture 
 // by the part of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Products/ProductForm/Gallery",
+  title: "Pages/Selling/Products/My Product/Form/Gallery",
   ...PRODUCT_FORM_META,
 } satisfies Meta;
 

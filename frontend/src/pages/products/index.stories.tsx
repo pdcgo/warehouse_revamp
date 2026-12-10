@@ -18,7 +18,7 @@ import { PRODUCTS_META, loaded } from "./stories/kit";
 //   Warehouse  a warehouse's Products — what it holds, a different screen on the same path
 
 const meta = {
-  title: "Pages/Products/Products",
+  title: "Pages/Selling/Products/My Product/List",
   ...PRODUCTS_META,
 } satisfies Meta;
 

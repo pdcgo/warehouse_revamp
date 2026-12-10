@@ -70,7 +70,7 @@ function Harness({ settlement }: { settlement: OrderSettlement }) {
 }
 
 const meta = {
-  title: "Pages/Order Settlement/Add Entry/Acceptance",
+  title: "Pages/Selling/Settlement/Add Entry/Acceptance",
   component: AddEntryDialog,
 } satisfies Meta<typeof AddEntryDialog>;
 

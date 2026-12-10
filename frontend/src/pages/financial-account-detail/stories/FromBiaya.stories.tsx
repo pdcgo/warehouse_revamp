@@ -17,7 +17,7 @@ import { ACCOUNT_DETAIL_META, firstRow, loaded, rp } from "./kit";
 //   | Phone                     | a phone's row opens its detail, which says *from Expenses #523*                     |
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/FromBiaya",
+  title: "Pages/Every Team/Accounts/Detail/FromBiaya",
   ...ACCOUNT_DETAIL_META,
   parameters: { ...ACCOUNT_DETAIL_META.parameters, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {

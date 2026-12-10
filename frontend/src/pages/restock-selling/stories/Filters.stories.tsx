@@ -14,7 +14,7 @@ import { SELLING_META, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSelling/Filters",
+  title: "Pages/Selling/Inbound/Restock/List/Filters",
   ...SELLING_META,
 } satisfies Meta;
 

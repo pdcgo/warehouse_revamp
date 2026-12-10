@@ -22,7 +22,7 @@ import { FOUR, PRINT_META, drawn, groupOf, listed, page } from "./stories/kit";
 // 101 (To confirm). Their labels are synthetic files (.storybook/labelFiles), drawn by the page as the real ones are.
 
 const meta = {
-  title: "Pages/Warehouse Order/Print Labels",
+  title: "Pages/Warehouse/Outbound/Orders/Print Labels",
   ...PRINT_META,
 } satisfies Meta<typeof PRINT_META.component>;
 

@@ -12,7 +12,7 @@ import { NUSANTARA, SUPPLIER_DISCOVER_DETAIL_META, loaded } from "./kit";
 // is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/DiscoverSupplierDetail/Tabs",
+  title: "Pages/Selling/Suppliers/Discover Supplier/Detail/Tabs",
   ...SUPPLIER_DISCOVER_DETAIL_META,
 } satisfies Meta;
 

@@ -40,7 +40,7 @@ const AtAll = routedPage(routes, "/outbound/warehouse-orders?step=all");
 const AtVip = routedPage(routes, `/outbound/warehouse-orders?step=all&tag=${TAG.vip}`);
 
 const meta = {
-  title: "Pages/Warehouse Order/List/TagEdit",
+  title: "Pages/Warehouse/Outbound/Orders/List/TagEdit",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: asTeam(11n),

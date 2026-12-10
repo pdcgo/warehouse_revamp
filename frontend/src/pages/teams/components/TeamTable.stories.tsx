@@ -14,7 +14,7 @@ import { TeamTable } from "./TeamTable";
 // without one.
 
 const meta = {
-  title: "Pages/Teams/TeamTable",
+  title: "Pages/Root/Teams/List/TeamTable",
   component: TeamTable,
   args: { teamType: TeamType.SELLING },
   parameters: {

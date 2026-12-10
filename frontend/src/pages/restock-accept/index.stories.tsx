@@ -14,7 +14,7 @@ import { ACCEPT_META, COFFEE, RICE, acceptControl, lineOf, loaded } from "./stor
 //   States   the restock in each other status, as it opens
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockAccept",
+  title: "Pages/Warehouse/Inbound/Restock/Accept",
   ...ACCEPT_META,
 } satisfies Meta;
 
@@ -57,6 +57,17 @@ export const Default: Story = {
     await expect(canvas.getByTestId("accept-invoice")).toHaveTextContent("INV/2026/10/0987");
     await expect(within(canvas.getByTestId("accept-info")).getByText("Order ID")).toBeVisible();
     await expect(within(canvas.getByTestId("accept-info")).queryByText("Invoice")).toBeNull();
+
+    // THE BOX'S SUMMARY ON TOP (terima-leads-with-the-box-stats) — the restock page's own five cards, over the lines:
+    // two products, 17 pcs ordered; nothing counted yet, so the four after it read "—".
+    await expect(canvas.getByTestId("accept-stat-products-value")).toHaveTextContent("2");
+    await expect(canvas.getByTestId("accept-stat-products")).toHaveTextContent("17 pcs ordered");
+    await expect(canvas.getByTestId("accept-stat-received-value")).toHaveTextContent("—");
+    await expect(canvas.getByTestId("accept-stat-missing")).toHaveTextContent("Not counted yet");
+    await expect(
+      canvas.getByTestId("accept-stats").compareDocumentPosition(canvas.getByTestId("accept-lines")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     // WHO, SIMPLY (the-accept-info-is-who-the-parcel-and-the-ongkir-it-paid) — the team and the person by name, small,
     // no type badge and no username.

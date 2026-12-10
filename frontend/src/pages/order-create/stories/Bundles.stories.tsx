@@ -15,7 +15,7 @@ import { ORDER_CREATE_META, fillOrderRef, fillSellPrice, passTheChecks, pickCour
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Order/OrderCreate/Bundles",
+  title: "Pages/Selling/Outbound/Orders/Form/Bundles",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 

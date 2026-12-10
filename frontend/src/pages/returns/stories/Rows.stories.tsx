@@ -16,14 +16,16 @@ import {
 
 // INVENTARIS › RETUR — what a ROW opens, and who may act on it (the-retur-list-prototype-is-accepted):
 //
-//   waiting   → the accept page, carrying the list's address back; Terima only on a return addressed HERE
-//               (only-the-return-warehouse-accepts-a-return), a return going elsewhere reads Kembali ke …
-//   accepted  → the order's page
-//   a monitor → the order's page, always — no Terima, no Receive a Return (the-admin-team-monitors-read-only)
+//   a row     → the return's own page, `/inbound/returns/:id`, waiting or accepted (owner: *"klik di tabel buka detail,
+//               terima cuma dari button"*, *"buat routenya sendiri di /inbound/returns/:id"* —
+//               a-retur-row-opens-the-order-terima-is-its-button, a-return-has-its-own-address)
+//   Terima    → the accept page, carrying the list's address back — the only way there from a row; only on a return
+//               addressed HERE (only-the-return-warehouse-accepts-a-return), a return going elsewhere carries a badge
+//   a monitor → the return's page — no Terima, no Receive a Return (the-admin-team-monitors-read-only)
 //   the header's Receive a Return → the warehouse list's dialog (features/orders/ReceiveReturnDialog)
 
 const meta = {
-  title: "Pages/Warehouse/ReturnsPage/Rows",
+  title: "Pages/Warehouse/Inbound/Returns/List/Rows",
   ...RETURNS_META,
 } satisfies Meta;
 
@@ -31,17 +33,34 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * A WAITING RETURN OPENS THE ACCEPT PAGE (the-retur-menu-is-the-warehouses-return-list), the list's address riding along
- * so the page's Back — and its Accept — come back to the same narrowed list.
+ * A WAITING ROW OPENS ITS RETURN PAGE, NOT THE ACCEPT PAGE (owner: *"klik di tabel buka detail, terima cuma dari button"*,
+ * *"buat routenya sendiri di /inbound/returns/:id"* — a-retur-row-opens-the-order-terima-is-its-button,
+ * a-return-has-its-own-address) — `/inbound/returns/:id`, the list's address riding along. Terima, its button, is what
+ * opens the accept page.
  */
-export const AWaitingRowOpensTheAcceptPage: Story = {
-  name: "A waiting row opens the accept page",
+export const AWaitingRowOpensItsReturnPage: Story = {
+  name: "A waiting row opens its return page",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await rowOf(canvasElement, 102n));
 
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/outbound/warehouse-orders/102/accept-return"));
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/102$/));
+    await expect(canvas.getByTestId("at-return-from")).toHaveTextContent(/^\/inbound\/returns$/);
+    await expect(canvas.queryByTestId("at-return-accept")).toBeNull();
+  },
+};
+
+/** TERIMA IS THE ONLY WAY TO THE ACCEPT PAGE from a row — its button, the list's address riding along. */
+export const TerimaOpensTheAcceptPage: Story = {
+  name: "Terima opens the accept page",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, 102n);
+
+    await userEvent.click(canvas.getByTestId("return-list-accept-102"));
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inbound/returns/102/accept"));
     await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
+    await expect(canvas.queryByTestId("at-return")).toBeNull();
   },
 };
 
@@ -62,12 +81,51 @@ export const OnlyAReturnAddressedHereHasTerima: Story = {
     }
     for (const id of GOING_ELSEWHERE) {
       await expect(canvas.queryByTestId(`return-list-accept-${id}`)).toBeNull();
-      await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent("Returns to Gudang Cabang"));
+      // A BADGE, so it is seen (another-warehouses-return-is-a-badge) — a truck and the warehouse's name alone, no
+      // *Returns to* (another-warehouses-return-explains-in-a-popover), under the state.
+      await waitFor(() => expect(canvas.getByTestId(`return-list-goes-to-${id}`)).toHaveTextContent(/^Gudang Cabang$/));
+      const badge = canvas.getByTestId(`return-list-goes-to-${id}`);
+      await expect(badge.className).toMatch(/badge/);
+      await expect(badge.querySelector("svg")).not.toBeNull();
+      await expect(badge).toHaveAccessibleName("Sent to Gudang Cabang");
+      const state = canvas.getByTestId(`return-list-state-${id}`).firstElementChild!.getBoundingClientRect();
+      await expect(badge.getBoundingClientRect().top).toBeGreaterThanOrEqual(state.bottom);
     }
 
     await userEvent.click(canvas.getByTestId("return-list-accept-109"));
-    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/outbound/warehouse-orders/109/accept-return"));
+    await waitFor(() => expect(canvas.getByTestId("at-return-accept")).toHaveTextContent("/inbound/returns/109/accept"));
     await expect(canvas.getByTestId("at-return-accept-from")).toHaveTextContent(/^\/inbound\/returns$/);
+  },
+};
+
+/**
+ * THE BADGE EXPLAINS ITSELF IN A POPOVER (owner: *"Kembali kenya tidak perlu, kasih aja icon dikirim ke gudang ini, lalu
+ * detailnnya pakai modal atau popover untuk kasih tahu"*, another-warehouses-return-explains-in-a-popover) — a click on
+ * the badge says where it is sent, that only that warehouse accepts it, and why it is on this list; the row does not open.
+ */
+export const TheBadgeExplainsInAPopover: Story = {
+  name: "The badge explains in a popover",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, 110n);
+    const badge = await waitFor(() => {
+      const el = canvas.getByTestId("return-list-goes-to-110");
+      expect(el).toHaveTextContent(/^Gudang Cabang$/);
+      return el;
+    });
+
+    await userEvent.click(badge);
+    const why = await screen.findByTestId("return-list-goes-to-110-why");
+    await waitFor(() => expect(why).toBeVisible());
+    await expect(why).toHaveTextContent("Sent to Gudang Cabang");
+    await expect(why).toHaveTextContent("Gudang Cabang is Toko Kenanga's return warehouse");
+    await expect(why).toHaveTextContent("shipped from this warehouse");
+
+    // A click in the popover stays there — the row behind it does not open its return page.
+    await userEvent.click(why);
+    await expect(canvas.queryByTestId("at-return")).toBeNull();
+    await expect(canvas.queryByTestId("at-return-accept")).toBeNull();
+    await expect(canvas.getByTestId("return-list-row-110")).toBeInTheDocument();
   },
 };
 
@@ -80,14 +138,21 @@ export const NoReturnWarehouseSaysSo: Story = {
     await rowOf(canvasElement, 110n);
 
     await waitFor(() => expect(canvas.getByTestId("return-list-goes-to-110")).toHaveTextContent("No return warehouse set"));
+    await expect(canvas.getByTestId("return-list-goes-to-110").className).toMatch(/badge/);
     await expect(canvas.queryByTestId("return-list-accept-110")).toBeNull();
+
+    // Its popover says whose, and why nobody can accept it.
+    await userEvent.click(canvas.getByTestId("return-list-goes-to-110"));
+    const why = await screen.findByTestId("return-list-goes-to-110-why");
+    await waitFor(() => expect(why).toBeVisible());
+    await expect(why).toHaveTextContent("Toko Kenanga has no return warehouse set");
     await expect(canvas.getByTestId("return-list-accept-101")).toBeVisible();
   },
 };
 
-/** SUDAH DITERIMA: each with when it was accepted, no Terima; a row opens the order's page, where the accept's note is. */
-export const AnAcceptedRowOpensTheOrder: Story = {
-  name: "An accepted row opens the order",
+/** SUDAH DITERIMA: each with when it was accepted, no Terima; a row opens its return page. */
+export const AnAcceptedRowOpensItsReturnPage: Story = {
+  name: "An accepted row opens its return page",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, 101n);
@@ -103,14 +168,14 @@ export const AnAcceptedRowOpensTheOrder: Story = {
     await expect(canvas.queryAllByTestId(/^return-list-accept-\d+$/)).toHaveLength(0);
 
     await userEvent.click(canvas.getByTestId("return-list-row-103"));
-    await waitFor(() => expect(canvas.getByTestId("at-order")).toHaveTextContent(/^\/outbound\/warehouse-orders\/103\/detail$/));
-    await expect(canvas.getByTestId("at-order-from")).toHaveTextContent("state=accepted");
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/103$/));
+    await expect(canvas.getByTestId("at-return-from")).toHaveTextContent("state=accepted");
   },
 };
 
-/** SEMUA holds both — a waiting row still opens the accept page there, an accepted one the order. */
-export const SemuaOpensEachByItsState: Story = {
-  name: "Semua opens each by its state",
+/** SEMUA holds both — and every row opens its return page there, waiting or accepted. */
+export const SemuaOpensEveryRowsReturnPage: Story = {
+  name: "Semua opens every row's return page",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, 101n);
@@ -122,13 +187,29 @@ export const SemuaOpensEachByItsState: Story = {
     await expect(canvas.queryByTestId("return-list-accepted-105")).toBeNull();
 
     await userEvent.click(canvas.getByTestId("return-list-row-104"));
-    await waitFor(() => expect(canvas.getByTestId("at-order")).toHaveTextContent(/^\/outbound\/warehouse-orders\/104\/detail$/));
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/104$/));
+  },
+};
+
+/** SEMUA, A WAITING ROW — its return page too, never the accept page. */
+export const SemuaAWaitingRowOpensItsReturnPage: Story = {
+  name: "Semua a waiting row opens its return page",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await rowOf(canvasElement, 101n);
+    await userEvent.click(canvas.getByTestId("return-list-tab-all"));
+    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("state=all"));
+    await rowOf(canvasElement, 104n);
+
+    await userEvent.click(canvas.getByTestId("return-list-row-101"));
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/101$/));
+    await expect(canvas.queryByTestId("at-return-accept")).toBeNull();
   },
 };
 
 /**
  * A MONITOR READS (the-admin-team-monitors-read-only): no Receive a Return, no Terima — and every row, a waiting one too,
- * opens the order's page: the accept page is a write, turned away at its door.
+ * opens its return page: the accept page is a write, turned away at its door.
  */
 export const AMonitorReadsOnly: Story = {
   name: "A monitor reads only",
@@ -144,7 +225,7 @@ export const AMonitorReadsOnly: Story = {
     await expect(canvas.queryAllByTestId(/^return-list-accept-\d+$/)).toHaveLength(0);
 
     await userEvent.click(canvas.getByTestId("return-list-row-101"));
-    await waitFor(() => expect(canvas.getByTestId("at-order")).toHaveTextContent(/^\/outbound\/warehouse-orders\/101\/detail$/));
+    await waitFor(() => expect(canvas.getByTestId("at-return")).toHaveTextContent(/^\/inbound\/returns\/101$/));
     await expect(canvas.queryByTestId("at-return-accept")).toBeNull();
   },
 };

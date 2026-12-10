@@ -16,7 +16,7 @@ import { ORDER_CREATE_META, RoutedFromDraft, pickProduct, typeQuantity } from ".
 // seeing renders fails instead of passing everything.
 
 const meta = {
-  title: "Pages/Order/OrderCreate/Renders",
+  title: "Pages/Selling/Outbound/Orders/Form/Renders",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 

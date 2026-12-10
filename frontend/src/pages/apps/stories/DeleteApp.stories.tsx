@@ -8,7 +8,7 @@ import { APPS_META, PHONE, rowAction, tr } from "./kit";
 // confirm names the versions that go with the app. Confirmed, the row is gone.
 
 const meta = {
-  title: "Pages/Apps/Delete app",
+  title: "Pages/Every Team/Apps/Delete app",
   ...APPS_META,
 } satisfies Meta;
 

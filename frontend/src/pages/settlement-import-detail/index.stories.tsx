@@ -16,7 +16,7 @@ import { IMPORT_DETAIL_META, fitsTheScreen, heldLines, loaded, rowsShown, shopee
 //   PhoneRows  the rows on a phone, a block each — tab by tab, the pages, loading, empty
 
 const meta = {
-  title: "Pages/Settlement/ImportDetail",
+  title: "Pages/Selling/Settlement/Imports/Detail",
   ...IMPORT_DETAIL_META,
 } satisfies Meta;
 

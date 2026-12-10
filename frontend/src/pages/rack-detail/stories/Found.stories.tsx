@@ -12,7 +12,7 @@ import { At41, RACK_DETAIL_META, type } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackDetail/Found",
+  title: "Pages/Warehouse/Inventories/Racks/Detail/Found",
   ...RACK_DETAIL_META,
 } satisfies Meta;
 

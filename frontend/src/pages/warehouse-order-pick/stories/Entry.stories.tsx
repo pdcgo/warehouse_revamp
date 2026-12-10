@@ -20,7 +20,7 @@ const routes = () => [
 const AtConfirmedTab = routedPage(routes(), "/outbound/warehouse-orders?step=confirm");
 
 const meta = {
-  title: "Pages/Warehouse Order/Pick/Entry",
+  title: "Pages/Warehouse/Outbound/Orders/Pick/Entry",
   ...PICK_META,
   beforeEach: asTeam(11n),
   render: () => <AtConfirmedTab />,

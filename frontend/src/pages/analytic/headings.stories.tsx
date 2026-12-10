@@ -29,7 +29,7 @@ const ExpensesDaily = routedPage(
 const AT_1440 = { viewport: { value: "desktop1440" } };
 
 const meta = {
-  title: "Pages/Analytic/Headings",
+  title: "Pages/Every Team/Analytic/Headings",
   component: ExpensesDaily,
   parameters: { dataRouter: true, signedIn: true },
   decorators: [besideTheOpenSidebar],

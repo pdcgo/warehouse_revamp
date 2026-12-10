@@ -9,7 +9,7 @@ import { MELATI, SHOPS_META, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Shops/Shops/Rows",
+  title: "Pages/Selling/Shops/List/Rows",
   ...SHOPS_META,
 } satisfies Meta;
 

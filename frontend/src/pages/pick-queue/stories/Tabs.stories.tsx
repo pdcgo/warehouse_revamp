@@ -11,14 +11,14 @@ import { WarehouseOrderPickPage } from "../../warehouse-order-pick";
 import { PickQueuePage } from "../index";
 import { LIST_META, NEW_HERE, PACKED_HERE, PROCESSED_HERE, noRowOf, openMenuOf, rowOf } from "./kit";
 
-// THE WAREHOUSE'S ORDER LIST — the tabs: the warehouse's steps, counted, and Retur — the returns coming back to this
-// warehouse and only those.
+// THE WAREHOUSE'S ORDER LIST — the tabs: the warehouse's steps, counted, then Semua. No Retur: the returns are handled by
+// Retur in Barang Masuk (returns-are-handled-by-retur-not-the-order-list) — an order in return is found under Semua.
 // The list's stories are grouped by the part of the screen they are about
 // (stories-are-grouped-by-the-part-of-the-screen,
 // the-list-stories-are-in-folders-by-part); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/List/Tabs",
+  title: "Pages/Warehouse/Outbound/Orders/List/Tabs",
   ...LIST_META,
 } satisfies Meta;
 
@@ -44,17 +44,10 @@ export const TheStepsReadDikemasThenSelesaiDikemas: Story = {
   globals: { locale: "id" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByTestId("pick-tab-return", {}, { timeout: 4000 });
+    await canvas.findByTestId("pick-tab-all", {}, { timeout: 4000 });
 
     await waitFor(() =>
-      expect(tabWords(canvasElement)).toEqual([
-        "Perlu konfirmasi",
-        "Dikemas",
-        "Selesai dikemas",
-        "Sudah diserahkan",
-        "Retur",
-        "Semua",
-      ]),
+      expect(tabWords(canvasElement)).toEqual(["Perlu konfirmasi", "Dikemas", "Selesai dikemas", "Sudah diserahkan", "Semua"]),
     );
     await expect(canvas.queryByTestId("pick-tab-packedDone")).toBeNull();
 
@@ -104,51 +97,49 @@ export const TheTabsAreTheWarehousesSteps: Story = {
   },
 };
 
-// ── Retur (the-warehouse-list-has-a-returns-tab) ───────────────────────────────────────────────────────────────────
+// ── No Retur here (returns-are-handled-by-retur-not-the-order-list) ───────────────────────────────────────────────
 
 const RETURNED_ROW = orders.find((o) => o.id === 110n)!;
 
-const AtReturnsProbe = routedPage(
+const AtOldReturnsTab = routedPage(
   [
     { path: "/outbound/warehouse-orders", element: <><PickQueuePage /><LocationProbe /></> },
     marker("/outbound/warehouse-orders/:orderId/detail", "at-order-page"),
   ],
-  "/outbound/warehouse-orders",
+  "/outbound/warehouse-orders?step=return",
 );
 
 /**
- * RETUR IS BOTH — the parcels on their way back (110, `return`) and the ones accepted (102, `return_completed`), counted
- * together, after Sudah diserahkan, and kept in the URL; a pending order is not on it. A row opens its pick page.
+ * THE RETURNS ARE RETUR'S, NOT THE ORDER LIST'S (owner: *"return di order warehouse tidak ditangani oleh pesanan tapi oleh
+ * retur di barang masuk"*). The tabs end Sudah diserahkan · Semua — no Retur, no Receive a Return in the header — and an old
+ * address with the Retur tab opens on the first tab. An order in return (110) and an accepted one (102) are still orders:
+ * Semua finds them, as it finds every old order, and a row opens the order's page.
  */
-export const TheReturnsTabListsBoth: Story = {
+export const NoReturTabAReturnIsFoundUnderSemua: Story = {
+  name: "No Retur tab — a return is found under Semua",
   beforeEach: () => {
     returnAcceptScenario.inReturn = [110n];
     returnAcceptScenario.accepted = [102n];
   },
-  render: () => <AtReturnsProbe />,
+  render: () => <AtOldReturnsTab />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const tab = await canvas.findByTestId("pick-tab-return", {}, { timeout: 4000 });
+    await canvas.findByTestId("pick-tab-all", {}, { timeout: 4000 });
 
-    // After Sudah diserahkan, before Semua.
     const order = [...canvasElement.querySelectorAll("[data-testid^='pick-tab-']:not([data-testid^='pick-tab-count-'])")].map(
       (el) => el.getAttribute("data-testid"),
     );
-    await expect(order).toEqual([
-      "pick-tab-toConfirm",
-      "pick-tab-confirm",
-      "pick-tab-packed",
-      "pick-tab-handover",
-      "pick-tab-return",
-      "pick-tab-all",
-    ]);
-    await waitFor(() => expect(canvas.getByTestId("pick-tab-count-return")).toHaveTextContent("2"));
+    await expect(order).toEqual(["pick-tab-toConfirm", "pick-tab-confirm", "pick-tab-packed", "pick-tab-handover", "pick-tab-all"]);
+    await expect(canvas.queryByTestId("pick-tab-return")).toBeNull();
+    // The old ?step=return is no tab — the list opens on Perlu konfirmasi.
+    await waitFor(() => expect(canvas.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true"));
+    await noRowOf(canvasElement, 110n);
+    // No Receive a Return, inline or behind the header's ⋯.
+    await expect(canvas.queryByTestId("pick-queue-receive")).toBeNull();
 
-    await userEvent.click(tab);
+    await userEvent.click(canvas.getByTestId("pick-tab-all"));
     await rowOf(canvasElement, 110n);
     await rowOf(canvasElement, 102n);
-    await noRowOf(canvasElement, 101n);
-    await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("step=return"));
 
     const kenanga = teams.find((team) => team.id === RETURNED_ROW.teamId)!;
     await userEvent.click(await within(await rowOf(canvasElement, 110n)).findByText(kenanga.name, { exact: false }));
@@ -156,20 +147,18 @@ export const TheReturnsTabListsBoth: Story = {
   },
 };
 
+
 /**
- * THE CONFIGURED RETURN WAREHOUSE SEES WHAT IS COMING BACK TO IT (a-return-may-land-in-another-warehouse). Order 109 is
- * Toko Melati's and ships from Gudang Cabang — but Melati returns to Gudang Pusat, so once it is a return it is on Gudang
- * Pusat's Retur tab, beside its own. Before it is a return it is none of Gudang Pusat's business.
+ * THE CONFIGURED RETURN WAREHOUSE STILL FINDS WHAT IS COMING BACK TO IT (a-return-may-land-in-another-warehouse). Order 109
+ * is Toko Melati's and ships from Gudang Cabang — but Melati returns to Gudang Pusat, so once it is a return Gudang Pusat
+ * finds it under Semua (and handles it on Retur). Before it is a return it is none of Gudang Pusat's business.
  */
-export const TheReturnWarehouseListsReturnsItDidNotShip: Story = {
+export const TheReturnWarehouseFindsReturnsItDidNotShip: Story = {
   beforeEach: withOrdersInReturn(109n),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.click(await canvas.findByTestId("pick-tab-return", {}, { timeout: 4000 }));
-    await rowOf(canvasElement, 109n);
-
-    await userEvent.click(canvas.getByTestId("pick-tab-all"));
+    await userEvent.click(await canvas.findByTestId("pick-tab-all", {}, { timeout: 4000 }));
     await rowOf(canvasElement, 109n);
   },
 };

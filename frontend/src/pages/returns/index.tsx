@@ -1,11 +1,15 @@
 import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Badge, Box, Button, Flex, Heading, Icon, Spacer, Stack, Table, Tabs, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, Heading, Spacer, Stack, Table, Tabs, Text } from "@chakra-ui/react";
 import { PackageOpen, SearchX, Undo2 } from "lucide-react";
 
-import { CompactActions } from "../../components/chrome/CompactActions";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { HeaderActions } from "../../components/chrome/HeaderActions";
+import { type AppliedFilter, FilterBar, FilterField, FilterMore, FilterSearch } from "../../components/chrome/FilterBar";
+import { FilterChips } from "../../components/chrome/FilterChips";
+import { FilterGroup } from "../../components/chrome/FilterPanel";
+import { BrandLogo } from "../../components/badges/BrandLogo";
+import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { ALL_DATES, DateRangePicker, isAllDates, resolveRange } from "../../components/datetime/DateRangePicker";
 import { TeamItem } from "../../components/entity/TeamItem";
@@ -20,11 +24,15 @@ import type { OrderFilters } from "../../features/orders/queries";
 import { useOrders, useOrderStat } from "../../features/orders/queries";
 import { ReceiveReturnDialog } from "../../features/orders/ReceiveReturnDialog";
 import { useOpenReturnAccept } from "../../features/orders/returnAccept";
+import { NotImplemented } from "../../features/pending/NotImplemented";
+import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { summariseOrderStat } from "../../features/orders/stat";
 import { NO_SHOPS, useShopsByIds } from "../../features/shops/queries";
+import { useShipmentChannelOptions } from "../../features/shipment/queries";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useTeamsByIds } from "../../features/teams/queries";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import type { ShipmentChannel } from "../../gen/warehouse/shipment/v1/shipment_pb";
 import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
 import { OrderDateField, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
@@ -32,10 +40,13 @@ import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
 import { useDebounced } from "../../lib/useDebounced";
 import { dateRangeCodec, enumCodec, idCodec, oneOfCodec, textCodec, useUrlState } from "../../lib/urlState";
-import { ReturnAcceptButton, ReturnBlock, ReturnStateCell } from "./components/ReturnRow";
+import { ReturnAcceptButton, ReturnBlock, ReturnStateCell, type ReturnElsewhere } from "./components/ReturnRow";
+import { RETURNS_PENDING } from "./pending";
 
-// INVENTARIS › RETUR — THE WAREHOUSE'S REAL LIST OF RETURNS (the-retur-menu-is-the-warehouses-return-list, accepted as
-// drawn in the-retur-list-prototype-is-accepted, docs/business/inventory/return_decision.md). Built on the order reads
+// BARANG MASUK › RETUR — THE WAREHOUSE'S REAL LIST OF RETURNS (the-retur-menu-is-the-warehouses-return-list, accepted as
+// drawn in the-retur-list-prototype-is-accepted, docs/business/inventory/return_decision.md). Every return of the
+// warehouse is handled HERE — the list, Terima Retur, and the accept page under this path — and not on the warehouse's
+// order list (returns-are-handled-by-retur-not-the-order-list). Built on the order reads
 // the warehouse list already makes — `OrderList` / `OrderStat`, no new request:
 //
 //   OrderList(team_id = this warehouse,
@@ -67,8 +78,24 @@ const STATE_TABS: { id: StateTab; labelKey: string; statuses: OrderStatus[] }[] 
 ];
 
 const TAB_CODEC = oneOfCodec(STATE_TABS.map((tab) => tab.id));
+
+// WHICH DATE THE WINDOW READS, named as the tabs (owner: "Diminta itu lebih cocok diproses dan ada tipe diterima", then
+// "atau sesuai tab saja, menjadi menunggu", retur-dates-follow-the-tabs): Menunggu — the day the order first entered
+// `return` (it was *Diminta*), the default — or Diterima, the day it was accepted. ⚠ Diterima is not read yet (RETURNS_PENDING acceptedDate): picked, the
+// window is left out.
+type ReturnDateField = "waiting" | "accepted";
+const DATE_FIELD_CODEC = oneOfCodec<ReturnDateField>(["waiting", "accepted"]);
 const MARKETPLACE_CODEC = enumCodec(MARKETPLACES);
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+/** What the Filter panel holds (retur-filters-are-the-order-lists) — its draft, applied on Terapkan. */
+interface FoldedFilters {
+  marketplace: Marketplace;
+  courier: bigint;
+}
+
+const NO_FOLDED: FoldedFilters = { marketplace: Marketplace.UNSPECIFIED, courier: 0n };
+const NO_COURIERS: ShipmentChannel[] = [];
 
 export function ReturnsPage() {
   const { current } = useTeam();
@@ -83,12 +110,15 @@ export function ReturnsPage() {
   const [tab, setTab] = useUrlState<StateTab>("state", "waiting", TAB_CODEC);
   const [search, setSearch] = useUrlState("q", "", textCodec);
   const [range, setRange] = useUrlState("range", ALL_DATES, dateRangeCodec);
+  const [dateField, setDateField] = useUrlState<ReturnDateField>("date", "waiting", DATE_FIELD_CODEC);
   const [sellerId, setSellerId] = useUrlState("team", 0n, idCodec);
   const [marketplace, setMarketplace] = useUrlState("marketplace", Marketplace.UNSPECIFIED, MARKETPLACE_CODEC);
   const [courier, setCourier] = useUrlState("courier", 0n, idCodec);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [receiving, setReceiving] = useState(false);
+  // The couriers, for the Filter panel's chips — the courier picker's own feed.
+  const couriers = useShipmentChannelOptions().data ?? NO_COURIERS;
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const warehouseId = isWarehouse ? current?.teamId : undefined;
@@ -98,7 +128,9 @@ export function ReturnsPage() {
   const debouncedSearch = useDebounced(search.trim());
   // ONE filter for the list and the counts, so a tab's number describes the rows under it.
   const filters: OrderFilters = useMemo(() => {
-    const { fromUnix, toUnix } = resolveRange(range);
+    // ⚠ With Diterima picked the window is thrown away (RETURNS_PENDING acceptedDate) — never read against Menunggu
+    // under a trigger that says Diterima.
+    const { fromUnix, toUnix } = resolveRange(dateField === "accepted" ? ALL_DATES : range);
     return {
       search: debouncedSearch,
       shopId: 0n,
@@ -107,15 +139,18 @@ export function ReturnsPage() {
       sellerTeamId: sellerId,
       marketplace,
       shipmentChannelId: courier,
-      // ALWAYS when the return was asked: it fills the row's asked date, and the window reads it.
+      // ALWAYS when the order entered `return`: it fills the row's Menunggu date, and the window reads it.
       dateField: OrderDateField.ENTERED_RETURN,
     };
-  }, [debouncedSearch, range, sellerId, marketplace, courier]);
-  const filterKey = [debouncedSearch, JSON.stringify(range), sellerId, marketplace, courier].join("|");
+  }, [debouncedSearch, range, dateField, sellerId, marketplace, courier]);
+  const filterKey = [debouncedSearch, JSON.stringify(range), dateField, sellerId, marketplace, courier].join("|");
   const filterCount = [search.trim() !== "", !isAllDates(range), sellerId > 0n, marketplace !== Marketplace.UNSPECIFIED, courier > 0n].filter(
     Boolean,
   ).length;
   const filtered = filterCount > 0;
+  // The ones behind the desktop's Filter button (retur-filters-are-the-order-lists) — its number, what is APPLIED (the
+  // panel's draft is not counted until Terapkan).
+  const moreCount = [marketplace !== Marketplace.UNSPECIFIED, courier > 0n].filter(Boolean).length;
 
   const activeTab = STATE_TABS.find((item) => item.id === tab) ?? STATE_TABS[0]!;
 
@@ -145,21 +180,21 @@ export function ReturnsPage() {
     return item.statuses.reduce((n, s) => n + stat.count(s), 0);
   }
 
-  // A WAITING RETURN OPENS THE ACCEPT PAGE (the-retur-menu-is-the-warehouses-return-list); an accepted one, and every row
-  // for a monitor, the order's page (the-retur-list-prototype-is-accepted).
+  // EVERY ROW OPENS THE RETURN'S OWN PAGE, `/inbound/returns/:id` (owner: *"klik di tabel buka detail, terima cuma dari
+  // button"*, *"buat routenya sendiri di /inbound/returns/:id"* — a-retur-row-opens-the-order-terima-is-its-button,
+  // a-return-has-its-own-address) — a waiting one too. The accept page is reached only by a button: the row's Terima,
+  // the return page's Terima Retur, the header's Receive a Return.
   function openRow(order: Order) {
-    if (order.status === OrderStatus.RETURN && mayWrite) {
-      openAccept(order.id);
-      return;
-    }
-    navigate(`/outbound/warehouse-orders/${order.id}/detail`, { state: fromHere(location) });
+    navigate(`/inbound/returns/${order.id}`, { state: fromHere(location) });
   }
 
-  /** Where a return of this order goes, when it is not here — the team's return warehouse, read now. */
-  function goesTo(order: Order): string | undefined {
+  /** Where a return of this order goes, when it is not here — the team's return warehouse, read now (none set: no name). */
+  function goesTo(order: Order): ReturnElsewhere | undefined {
     if (order.returnWarehouseId === warehouseId) return undefined;
-    if (order.returnWarehouseId === 0n) return t("returnList.noReturnWarehouse");
-    return t("returnList.goesTo", { warehouse: teamName(order.returnWarehouseId) });
+    return {
+      warehouse: order.returnWarehouseId === 0n ? undefined : teamName(order.returnWarehouseId),
+      seller: teamName(order.teamId),
+    };
   }
 
   /** The row's Terima — only where this warehouse may accept it (only-the-return-warehouse-accepts-a-return). */
@@ -175,11 +210,51 @@ export function ReturnsPage() {
     refilter(() => {
       setSearch("");
       setRange(ALL_DATES);
+      setDateField("waiting");
       setSellerId(0n);
       setMarketplace(Marketplace.UNSPECIFIED);
       setCourier(0n);
     });
   }
+
+  // THE FILTER PANEL'S DRAFT, as the order list's (retur-filters-are-the-order-lists): on a desktop the panel's chips
+  // change this, not the list — Terapkan applies it, Reset empties it, and opening the panel copies what is applied into it.
+  const [draft, setDraft] = useState<FoldedFilters>(NO_FOLDED);
+  const seedDraft = () => setDraft({ marketplace, courier });
+  const applyDraft = () =>
+    refilter(() => {
+      setMarketplace(draft.marketplace);
+      setCourier(draft.courier);
+    });
+
+  // WHAT THE PANEL IS NARROWING, NAMED (active-filters-are-a-line-of-chips-under-the-strip) — only the panel's two, each a
+  // chip with an × that sets it back at once. The search, the date and the team show what they hold themselves.
+  const group = (key: string) => t(`warehouseOrders.filter.group.${key}`);
+  const pickedCourier = couriers.find((c) => c.id === courier);
+  const applied: AppliedFilter[] = [
+    ...(marketplace !== Marketplace.UNSPECIFIED
+      ? [
+          {
+            id: "marketplace",
+            group: group("marketplace"),
+            label: marketplaceLabel(marketplace),
+            leading: <BrandLogo marketplace={marketplace} />,
+            onRemove: () => refilter(() => setMarketplace(Marketplace.UNSPECIFIED)),
+          },
+        ]
+      : []),
+    ...(courier > 0n
+      ? [
+          {
+            id: "courier",
+            group: group("courier"),
+            label: pickedCourier?.name ?? `#${courier}`,
+            leading: pickedCourier ? <BrandLogo courier={pickedCourier.code} /> : undefined,
+            onRemove: () => refilter(() => setCourier(0n)),
+          },
+        ]
+      : []),
+  ];
 
   if (!current) {
     return (
@@ -206,7 +281,9 @@ export function ReturnsPage() {
   return (
     <Stack gap="section" animationStyle="enter" data-testid="return-list-page">
       {/* ONE HEADER ROW (the-phone-header-is-one-row): the title, the team, and Receive a Return — the crew's way in for a
-          parcel at the door (search, force if needed, accept). An icon on a phone (a-phone-header-action-is-an-icon). */}
+          parcel at the door (search, force if needed, accept). Through HeaderActions, as every page header: a full-size
+          button on a desktop, not a small one (owner: "button action di atas, retur tidak small",
+          retur-header-actions-are-full-size), an icon on a phone (a-phone-header-action-is-an-icon). */}
       <Flex align="center" gap="card" wrap={mobile ? "nowrap" : "wrap"} data-testid="return-list-header">
         <Heading size="md" flexShrink={0}>
           {t("returnList.title")}
@@ -215,45 +292,53 @@ export function ReturnsPage() {
           {current.teamName}
         </Badge>
         <Spacer />
-        {mayWrite &&
-          (mobile ? (
-            <CompactActions
-              menuLabel={t("orders.actions")}
-              menuTestId="return-list-actions"
-              actions={[
-                {
-                  id: "receive",
-                  label: t("picking.action.receiveReturn"),
-                  icon: PackageOpen,
-                  primary: true,
-                  testId: "return-list-receive",
-                  onClick: () => setReceiving(true),
-                },
-              ]}
-            />
-          ) : (
-            <Button size="xs" colorPalette="brand" data-testid="return-list-receive" onClick={() => setReceiving(true)}>
-              <Icon as={PackageOpen} boxSize="4" />
-              {t("picking.action.receiveReturn")}
-            </Button>
-          ))}
+        <HeaderActions
+          menuLabel={t("orders.actions")}
+          menuTestId="return-list-actions"
+          actions={[
+            mayWrite && {
+              id: "receive",
+              label: t("picking.action.receiveReturn"),
+              icon: PackageOpen,
+              primary: true,
+              testId: "return-list-receive",
+              onClick: () => setReceiving(true),
+            },
+          ]}
+        />
       </Flex>
 
-      {/* THE CREW'S FILTERS, as on the warehouse list (the-warehouse-filters-by-team-marketplace-and-courier); the date
-          window reads when the return was asked, and the trigger says so. */}
-      <FilterBar active={filtered} count={filterCount} testId="return-list-filters" onClear={clearFilters}>
+      {/* WHAT RETUR CANNOT DO YET (features/pending) — the folded strip; each part's ⚠ sits on its control. */}
+      <NotImplementedSummary list={RETURNS_PENDING} />
+
+      {/* THE CREW'S FILTERS, laid out as the warehouse order list's (owner: "marketplace dan jasa kirim kaya order, masuk
+          filter panel, tombol resetnya ada, dan searchnya panjang", retur-filters-are-the-order-lists): the search fills
+          the strip, the date and the team stay in it, marketplace and courier fold behind one Filter button — chips,
+          applied on Terapkan, named under the strip — and Reset is there from the start. The date window reads when the
+          return started waiting — or was accepted, retur-dates-follow-the-tabs — and the trigger says which. A phone
+          keeps its sheet of pickers (a-phone-filters-from-a-sheet). */}
+      <FilterBar active={filtered} count={filterCount} applied={applied} testId="return-list-filters" onClear={clearFilters}>
         <FilterSearch
           value={search}
           onChange={(value) => refilter(() => setSearch(value))}
           placeholder={t("returnList.searchPlaceholder")}
           testId="return-list-search"
+          fill
         />
         <FilterField w="auto">
           <DateRangePicker
             value={range}
             onChange={(r) => refilter(() => setRange(r))}
-            fields={[{ value: "asked", label: t("returnList.col.asked") }]}
-            field="asked"
+            fields={[
+              { value: "waiting", label: t("returnList.col.asked") },
+              {
+                value: "accepted",
+                label: t("returnList.col.accepted"),
+                mark: <NotImplemented list={RETURNS_PENDING} id="acceptedDate" />,
+              },
+            ]}
+            field={dateField}
+            onFieldChange={(v) => refilter(() => setDateField(v))}
             testId="return-list-date"
           />
         </FilterField>
@@ -266,20 +351,61 @@ export function ReturnsPage() {
             onChange={(id) => refilter(() => setSellerId(id))}
           />
         </FilterField>
-        <FilterField w="15rem" testId="return-list-marketplace-filter">
-          <MarketplaceSelect
-            value={marketplace}
-            placeholder={t("orders.marketplaceAll")}
-            onChange={(m) => refilter(() => setMarketplace(m))}
-          />
-        </FilterField>
-        <FilterField w="15rem" testId="return-list-courier-filter">
-          <ShipmentChannelSelect
-            value={courier}
-            placeholder={t("warehouseOrders.filter.courier")}
-            onChange={(channelId) => refilter(() => setCourier(channelId))}
-          />
-        </FilterField>
+        <FilterMore count={moreCount} onOpen={seedDraft} onApply={applyDraft} onReset={() => setDraft(NO_FOLDED)}>
+          {mobile ? (
+            // A PHONE'S SHEET — the pickers, each applied as it changes (a-phone-filters-from-a-sheet).
+            <>
+              <FilterField w="15rem" testId="return-list-marketplace-filter">
+                <MarketplaceSelect
+                  value={marketplace}
+                  placeholder={t("orders.marketplaceAll")}
+                  onChange={(m) => refilter(() => setMarketplace(m))}
+                />
+              </FilterField>
+              <FilterField w="15rem" testId="return-list-courier-filter">
+                <ShipmentChannelSelect
+                  value={courier}
+                  placeholder={t("warehouseOrders.filter.courier")}
+                  onChange={(channelId) => refilter(() => setCourier(channelId))}
+                />
+              </FilterField>
+            </>
+          ) : (
+            // A DESKTOP'S PANEL — every option a chip, one click; the pick is the draft until Terapkan.
+            <>
+              <FilterGroup label={group("marketplace")} testId="return-list-marketplace-filter">
+                <FilterChips
+                  value={draft.marketplace}
+                  all={Marketplace.UNSPECIFIED}
+                  allLabel={t("common.all")}
+                  options={MARKETPLACES.map((m) => ({
+                    value: m,
+                    label: marketplaceLabel(m),
+                    leading: <BrandLogo marketplace={m} />,
+                  }))}
+                  ariaLabel={group("marketplace")}
+                  onChange={(m) => setDraft((d) => ({ ...d, marketplace: m }))}
+                  testId="return-list-marketplace-chip"
+                />
+              </FilterGroup>
+              <FilterGroup label={group("courier")} testId="return-list-courier-filter">
+                <FilterChips
+                  value={draft.courier.toString()}
+                  all="0"
+                  allLabel={t("common.all")}
+                  options={couriers.map((c) => ({
+                    value: c.id.toString(),
+                    label: c.name,
+                    leading: <BrandLogo courier={c.code} />,
+                  }))}
+                  ariaLabel={group("courier")}
+                  onChange={(id) => setDraft((d) => ({ ...d, courier: BigInt(id) }))}
+                  testId="return-list-courier-chip"
+                />
+              </FilterGroup>
+            </>
+          )}
+        </FilterMore>
       </FilterBar>
 
       {/* THE STATE IS THE TAB — waiting first, the work; each counted over the filters. */}

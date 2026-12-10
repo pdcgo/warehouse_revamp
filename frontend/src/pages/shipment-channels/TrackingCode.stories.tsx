@@ -18,7 +18,7 @@ import { ShipmentChannelsPage } from "./index";
 // jne, jnt, sicepat, the deleted pos).
 
 const meta = {
-  title: "Pages/Shipment/ShipmentChannels/Tracking code",
+  title: "Pages/Root/Shipping/Tracking code",
   component: ShipmentChannelsPage,
   parameters: { viewport: { options: TAG_VIEWPORTS } },
   globals: DESKTOP,

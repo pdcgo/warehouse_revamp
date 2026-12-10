@@ -18,7 +18,7 @@ import { PRODUCT_DETAIL_META, loaded, openTab } from "./kit";
 // movement by its direction — the Q2 pictures are ./DailyQ2.stories.tsx.
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Daily",
+  title: "Pages/Selling/Products/My Product/Detail/Daily",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

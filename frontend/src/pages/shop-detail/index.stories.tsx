@@ -16,7 +16,7 @@ import { SHOP_DETAIL_META, loaded } from "./stories/kit";
 // A closed shop's page — its banner, Reopen, no new account link — is ../shops/CloseShop.stories.tsx.
 
 const meta = {
-  title: "Pages/Shops/ShopDetail",
+  title: "Pages/Selling/Shops/Detail",
   ...SHOP_DETAIL_META,
 } satisfies Meta;
 

@@ -40,7 +40,7 @@ const Routed = (path: string) =>
 const AtAll = Routed("/outbound/warehouse-orders?step=all");
 
 const meta = {
-  title: "Pages/Warehouse Order/List/Tags",
+  title: "Pages/Warehouse/Outbound/Orders/List/Tags",
   component: PickQueuePage,
   parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: asTeam(11n),

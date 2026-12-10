@@ -8,7 +8,7 @@ import { BCA_OPS, BNI, REPORT_META, loaded, rp, signed } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Report/Movers",
+  title: "Pages/Every Team/Accounts/Report/Movers",
   ...REPORT_META,
 } satisfies Meta;
 

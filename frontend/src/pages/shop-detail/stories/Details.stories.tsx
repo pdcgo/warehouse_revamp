@@ -12,7 +12,7 @@ import { AtStore, SHOP_DETAIL_META, asMelatiOwner, loaded } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Shops/ShopDetail/Details",
+  title: "Pages/Selling/Shops/Detail/Details",
   ...SHOP_DETAIL_META,
 } satisfies Meta;
 

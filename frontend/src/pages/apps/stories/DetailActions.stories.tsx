@@ -10,7 +10,7 @@ import { APPS_META, PageOfExtension, PageOfRootTool, detailLoaded, fakeFile, pop
 // (Detail: Selling member).
 
 const meta = {
-  title: "Pages/Apps/Detail actions",
+  title: "Pages/Every Team/Apps/Detail actions",
   ...APPS_META,
   render: () => <PageOfExtension />,
 } satisfies Meta;

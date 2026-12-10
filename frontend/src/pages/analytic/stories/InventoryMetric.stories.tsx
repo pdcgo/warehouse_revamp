@@ -19,7 +19,7 @@ const RestockByDay = routedPage(
 );
 
 const meta = {
-  title: "Pages/Analytic/Acceptance/Inventory metric",
+  title: "Pages/Every Team/Analytic/Acceptance/Inventory metric",
   component: RestockByDay,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [

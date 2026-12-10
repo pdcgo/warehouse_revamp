@@ -8,7 +8,7 @@ import { FromTheList, RACK_DETAIL_META, loaded } from "./kit";
 // what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Racks/RackDetail/Header",
+  title: "Pages/Warehouse/Inventories/Racks/Detail/Header",
   ...RACK_DETAIL_META,
 } satisfies Meta;
 

@@ -26,7 +26,7 @@ import { PRODUCT_DETAIL_META, loaded, sectionOf } from "./kit";
 // and for "many", three more selling teams this file adds for its story (16–18), each mapping Minyak to its own product.
 
 const meta = {
-  title: "Pages/Products/ProductDetail/Derived",
+  title: "Pages/Selling/Products/My Product/Detail/Derived",
   ...PRODUCT_DETAIL_META,
 } satisfies Meta;
 

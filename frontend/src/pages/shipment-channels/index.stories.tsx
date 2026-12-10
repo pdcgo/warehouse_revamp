@@ -15,7 +15,7 @@ import { ShipmentChannelsPage } from "./index";
 const [jne, , , pos] = shipmentChannels;
 
 const meta = {
-  title: "Pages/Shipment/ShipmentChannels",
+  title: "Pages/Root/Shipping",
   component: ShipmentChannelsPage,
   parameters: {},
 } satisfies Meta<typeof ShipmentChannelsPage>;

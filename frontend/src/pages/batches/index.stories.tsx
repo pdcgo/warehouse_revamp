@@ -38,7 +38,7 @@ const Routed = routedPage(
 );
 
 const meta = {
-  title: "Pages/Inventory/Batches/BatchList",
+  title: "Pages/Warehouse/Inventories/Batches/List",
   component: Routed,
   // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
   parameters: { signedIn: true, dataRouter: true },

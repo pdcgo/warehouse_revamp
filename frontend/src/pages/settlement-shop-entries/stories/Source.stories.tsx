@@ -72,7 +72,7 @@ const at = (search = "") =>
   );
 
 const meta = {
-  title: "Pages/Settlement/Shop Entries/Source",
+  title: "Pages/Selling/Settlement/Shop Entries/Source",
   component: SettlementShopEntriesPage,
   parameters: { signedIn: true, dataRouter: true },
   // A selling owner — in the order ledger's write set, so every row offers Reverse. The stub's book plus the synced row.

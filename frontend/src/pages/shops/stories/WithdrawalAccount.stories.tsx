@@ -17,7 +17,7 @@ import { MELATI, SHOPS_META, loaded, shopMenu, shutShopMenu } from "./kit";
 // withdraws into BCA Operasional.
 
 const meta = {
-  title: "Pages/Shops/Shops/Withdrawal Account",
+  title: "Pages/Selling/Shops/List/Withdrawal Account",
   ...SHOPS_META,
 } satisfies Meta;
 

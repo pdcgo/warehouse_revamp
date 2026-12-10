@@ -14,7 +14,7 @@ import { SUPPLIER_DISCOVER_DETAIL_META, loaded } from "./stories/kit";
 //   Tabs    Products, Statistics counting every team, what is marked, each tab's Export
 
 const meta = {
-  title: "Pages/Suppliers/DiscoverSupplierDetail",
+  title: "Pages/Selling/Suppliers/Discover Supplier/Detail",
   ...SUPPLIER_DISCOVER_DETAIL_META,
 } satisfies Meta;
 

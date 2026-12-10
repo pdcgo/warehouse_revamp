@@ -10,7 +10,7 @@ import { WAREHOUSE, callsOf, hoursLoaded, lastCall, noHours, setProfile, setting
 
 const meta = {
   ...settingsMeta,
-  title: "Pages/Settings/SettingsPage/Closures",
+  title: "Pages/Every Team/Settings/Closures",
   component: SettingsPage,
 } satisfies Meta<typeof SettingsPage>;
 

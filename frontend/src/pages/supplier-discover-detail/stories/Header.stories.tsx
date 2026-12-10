@@ -10,7 +10,7 @@ import { SUPPLIER_DISCOVER_DETAIL_META, AtSinar, NUSANTARA, loaded, routedAt } f
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/DiscoverSupplierDetail/Header",
+  title: "Pages/Selling/Suppliers/Discover Supplier/Detail/Header",
   ...SUPPLIER_DISCOVER_DETAIL_META,
 } satisfies Meta;
 

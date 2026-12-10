@@ -8,7 +8,7 @@ import { AtTwoPages, PRINT_META, drawn, groupOf, page, shown, withResi } from ".
 // in its paper's place, and the zoom (the-print-page-previews-each-label). What the stories share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Warehouse Order/Print Labels/Preview",
+  title: "Pages/Warehouse/Outbound/Orders/Print Labels/Preview",
   ...PRINT_META,
 } satisfies Meta<typeof PRINT_META.component>;
 

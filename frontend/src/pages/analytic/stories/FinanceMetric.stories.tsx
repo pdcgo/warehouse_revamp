@@ -27,7 +27,7 @@ const TypesByChangeType = routedPage(
 );
 
 const meta = {
-  title: "Pages/Analytic/Acceptance/Finance metric",
+  title: "Pages/Every Team/Analytic/Acceptance/Finance metric",
   component: TypesByChangeType,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [asTeam(12n)],

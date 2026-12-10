@@ -44,7 +44,7 @@ const ReadyByProduct = at(`?g=product&m=${READY_ID}&${QUARTER}&s=${READY_ID}:on_
 const ThreeInOneLink = at(`?g=product&m=${RESTOCK_ID},metrics/inventory/lost,${READY_ID}&${QUARTER}`);
 
 const meta = {
-  title: "Pages/Analytic/Inventory metrics",
+  title: "Pages/Every Team/Analytic/Inventory metrics",
   component: RestockByProduct,
   parameters: { dataRouter: true, signedIn: true },
   beforeEach: [

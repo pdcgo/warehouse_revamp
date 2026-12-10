@@ -8,7 +8,7 @@ import { MELATI_TIKTOK, REPORT_META, loaded, pickAccount, rp, signed } from "./k
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Report/Cards",
+  title: "Pages/Every Team/Accounts/Report/Cards",
   ...REPORT_META,
 } satisfies Meta;
 

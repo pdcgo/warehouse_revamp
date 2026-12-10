@@ -16,7 +16,7 @@ import { ACCOUNTS_META, BCA_OPS, SHOPEEPAY, loaded } from "./stories/kit";
 //   Create   the New Account form — the opening balance, the type deciding the provider, a number refused
 
 const meta = {
-  title: "Pages/FinancialAccount/Accounts",
+  title: "Pages/Every Team/Accounts/List",
   ...ACCOUNTS_META,
 } satisfies Meta;
 

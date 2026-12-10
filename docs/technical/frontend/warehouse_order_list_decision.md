@@ -25,8 +25,8 @@ each old heading there now points here.
 | [a-download-keeps-its-files-name](#a-download-keeps-its-files-name) | every private document downloads under its own name — the link carries it, the storage answers inline with it |
 | [the-warehouse-order-list-is-accepted](#the-warehouse-order-list-is-accepted) | the new warehouse order list (PickQueueNextPage) is the design, with the scan gaps closed per the decisions | owner, as recommended | — |
 | [scan-label-opens-the-pick-page](#scan-label-opens-the-pick-page) | a Scan Label button in the list header opens the scanned order's pick page | owner, as recommended | — — 🔄 it opens the one pick page with that order, at `/warehouse-orders/:id` ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders)) — 🔄 *Pindai Resi* in Indonesian since 2026-12-02 ([the-courier-label-is-resi](context_decision.md#the-courier-label-is-resi)) |
-| [the-warehouse-list-has-a-returns-tab](#the-warehouse-list-has-a-returns-tab) | the new warehouse list carries a Returns tab after Handed Over | owner, as recommended | — |
-| [scan-label-stays-an-icon-on-a-phone](#scan-label-stays-an-icon-on-a-phone) | on a phone, Scan Label stays a one-tap icon; the other header actions fold behind ⋯ | owner, as recommended | — |
+| [the-warehouse-list-has-a-returns-tab](#the-warehouse-list-has-a-returns-tab) | the new warehouse list carries a Returns tab after Handed Over | owner, as recommended | — 🔄 2026-12-05: no Retur tab any more — the returns are Retur's in Barang Masuk ([returns-are-handled-by-retur-not-the-order-list](#returns-are-handled-by-retur-not-the-order-list)) |
+| [scan-label-stays-an-icon-on-a-phone](#scan-label-stays-an-icon-on-a-phone) | on a phone, Scan Label stays a one-tap icon; the other header actions fold behind ⋯ | owner, as recommended | — 🔄 2026-12-05: Receive a Return is no longer among them ([returns-are-handled-by-retur-not-the-order-list](#returns-are-handled-by-retur-not-the-order-list)) |
 | [the-bulk-pick-list-prototype-is-accepted](#the-bulk-pick-list-prototype-is-accepted) | the bulk pick list from the Dikonfirmasi bar is accepted as drawn: Per Produk first, Per Pesanan, no status move, no print — 🔄 folded into the one pick page, which marks its orders picked by their boxes ([the-pick-page-takes-any-number-of-orders](warehouse_order_pick_decision.md#the-pick-page-takes-any-number-of-orders), [checked-orders-are-marked-picked](warehouse_order_pick_decision.md#checked-orders-are-marked-picked)) |
 | [the-print-page-and-the-courier-count-prototype-is-accepted](#the-print-page-and-the-courier-count-prototype-is-accepted) | the print page (Cetak Resi → chosen orders, confirm after printing ON each time) and the handover's count per courier are accepted as drawn — 🔄 the page shows each label, not a list ([the-print-page-previews-each-label](#the-print-page-previews-each-label)) |
 | [the-unboxing-warning-is-one-sentence-on-each-label](#the-unboxing-warning-is-one-sentence-on-each-label) | the unboxing switch prints one fixed sentence — *Wajib video unboxing saat membuka paket* (🔄 A) on every label page; the switch is remembered on the device — 🔄 replaced by the owner's box, drawn by the page ([the-warning-box-prints-at-the-labels-foot](#the-warning-box-prints-at-the-labels-foot)) |
@@ -77,8 +77,9 @@ each old heading there now points here.
 | [the-quantity-column-is-barang](#the-quantity-column-is-barang) | the units column reads *Barang* (EN *Items*), not *Jumlah* |
 | [a-shop-cell-is-its-logo-and-its-name](#a-shop-cell-is-its-logo-and-its-name) | a row's shop is the marketplace's logo and the shop's name — no marketplace name; the Retur list's shared cell too |
 | [no-tag-is-a-dash](#no-tag-is-a-dash) | a row with no tag says `—` in its Tag cell, as every empty cell of the table |
-| [receive-a-return-says-what-a-scan-finds](#receive-a-return-says-what-a-scan-finds) | *Terima Retur* before its first search: the scan dialogs' pulsing icon, then what a scan can find — in return, shipped, never left — each with what follows; the scanner is heard without the field |
+| [receive-a-return-says-what-a-scan-finds](#receive-a-return-says-what-a-scan-finds) | *Terima Retur* before its first search: the scan dialogs' pulsing icon, then what a scan can find — in return, shipped, never left — each with what follows; the scanner is heard without the field — 🔄 2026-12-05: the dialog is Retur's only, no longer on the order list's header ([returns-are-handled-by-retur-not-the-order-list](#returns-are-handled-by-retur-not-the-order-list)) |
 | [the-list-story-is-live](#the-list-story-is-live) | Storybook's *List* Default and Mobile mount the real pages the list opens and keep every move, so *Selesai dikemas* fills as it does live |
+| [returns-are-handled-by-retur-not-the-order-list](#returns-are-handled-by-retur-not-the-order-list) | the warehouse order list has no Retur tab and no *Terima Retur*: every return is handled by Retur in Barang Masuk — its list, its *Terima Retur*, and the accept page at `/inbound/returns/:orderId/accept`; an order in return is still found under *Semua*; the order's own page keeps its *Terima Retur* |
 | [find-in-the-pile-is-a-list-of-resi](#find-in-the-pile-is-a-list-of-resi) | *Cari di Tumpukan* in the header's ⋯: a tall text of resi, one per line, counted valid / not valid; Shift+Enter or *Cari* lists them; the gun marks each found — no field, no request; the summary Total · Ditemukan (green) · Belum ditemukan (amber) |
 
 ## the-two-ends-are-two-screens
@@ -2271,6 +2272,51 @@ flowchart LR
   L -->|Ubah Daftar| T
 ```
 
+## returns-are-handled-by-retur-not-the-order-list
+
+> Owner, in chat (2026-12-05): *"sekarang ke return, return di order warehouse tidak ditangani oleh pesanan tapi oleh
+> retur di barang masuk"*.
+
+```
+before                                              now
+Barang Keluar › Pesanan                             Barang Keluar › Pesanan
+  tabs … Sudah diserahkan · Retur · Semua             tabs … Sudah diserahkan · Semua
+  ⋯ Ekspor · Terima Retur · Cari di Tumpukan          ⋯ Ekspor · Cari di Tumpukan
+  accept: /outbound/warehouse-orders/:id/accept-return
+                                                    Barang Masuk › Retur
+Barang Masuk › Retur                                  list · Terima Retur
+  list · Terima Retur                                 accept: /inbound/returns/:id/accept
+```
+
+| | |
+| --- | --- |
+| the order list | no **Retur** tab, no **Terima Retur** in its header (nor in a phone's ⋯) — an old `?step=return` opens the first tab |
+| a return on the list | still listed under **Semua**, its row as before (Cetak Resi) — a lookup, not where a return is worked |
+| Retur | its list, its **Terima Retur** (`ReceiveReturnDialog`, unchanged) and its rows' accept — the one place a return is handled |
+| the accept page | `/inbound/returns/:orderId/accept` — Retur's path, so the menu lights Barang Masuk › Retur on it; `/outbound/warehouse-orders/:orderId/accept-return` redirects there, its search kept; Back still returns to the screen that opened it |
+| the order's own page | keeps its **Terima Retur** (`warehouse-order-accept-return`, `order-accept-return`) — someone already looking at the order; it opens Retur's accept page |
+| i18n | `picking.tab.return` removed; `picking.action.receiveReturn` and `warehouseOrders.emptyReturns` stay (Retur reads them) |
+| stories | *Receive Return* moved to `Pages/Warehouse/ReturnsPage/Receive Return`, opened from Retur's header; the list's *Tabs* pins no Retur tab and a return under Semua (`NoReturTabAReturnIsFoundUnderSemua`, `AtOldReturnsTab`) |
+
+**What it narrows.** [the-warehouse-list-has-a-returns-tab](#the-warehouse-list-has-a-returns-tab) (the tab is gone),
+[receive-a-return-says-what-a-scan-finds](#receive-a-return-says-what-a-scan-finds) (its *where* was "the list's header
+and Inventaris › Retur alike" — now Retur only), [scan-label-stays-an-icon-on-a-phone](#scan-label-stays-an-icon-on-a-phone)
+(Receive a Return no longer folds behind the list's ⋯), and the accept page's address in
+[an-order-and-a-warehouses-product-follow-their-group-too](context_decision.md#an-order-and-a-warehouses-product-follow-their-group-too).
+Against the business record: see [the-order-list-received-returns](#the-order-list-received-returns).
+
+```mermaid
+flowchart LR
+  P["a returned parcel at the door"] --> R["Barang Masuk › Retur"]
+  R --> T["Terima Retur — scan, force if needed"]
+  R --> L["a waiting row"]
+  T --> A["/inbound/returns/:id/accept"]
+  L --> A
+  O["the order's own page — Terima Retur"] --> A
+  Q["Barang Keluar › Pesanan"] -.->|"Semua lists it, nothing more"| X["the order in return"]
+  OLD["/outbound/warehouse-orders/:id/accept-return"] -.->|"redirects"| A
+```
+
 # Contradiction
 
 ## the-print-page-left-three-decisions-behind
@@ -2371,3 +2417,33 @@ flowchart LR
   N --> R["Perlu cetak ulang"]
   N -.->|"against"| S["CLAUDE.md — a growing picker is a search select"]
 ```
+
+## the-order-list-received-returns
+
+[returns-are-handled-by-retur-not-the-order-list](#returns-are-handled-by-retur-not-the-order-list) moves every return off
+the warehouse order list onto Retur. Several records still put them on the list, or at its old address — the technical ones
+carry a 🔄 on their index row; the business ones are not ours to edit (the owner's tree) and are listed here:
+
+| site | it said | now |
+| --- | --- | --- |
+| [the-warehouse-list-has-a-returns-tab](#the-warehouse-list-has-a-returns-tab) | a Retur tab after Sudah diserahkan | no tab — Retur in Barang Masuk; a return still under Semua |
+| [receive-a-return-says-what-a-scan-finds](#receive-a-return-says-what-a-scan-finds) | *where:* the list's header and Inventaris › Retur alike | Retur's header only |
+| [scan-label-stays-an-icon-on-a-phone](#scan-label-stays-an-icon-on-a-phone) | Scan Handover and Receive a Return fold behind ⋯ | Receive a Return is not on the list |
+| [an-order-and-a-warehouses-product-follow-their-group-too](context_decision.md#an-order-and-a-warehouses-product-follow-their-group-too) | `/outbound/warehouse-orders/…` (… `:id/accept-return`) | `/inbound/returns/:id/accept`; the old address redirects |
+| business — [a-return-is-received-by-search-then-forced](../../business/order/context_decision.md#a-return-is-received-by-search-then-forced) | *Receive a Return* **on the pick queue** | on Retur — the search, the force and the accept are unchanged |
+| business — [the-return-accept-page-is-accepted](../../business/inventory/return_decision.md#the-return-accept-page-is-accepted) | the page at `/warehouse-orders/:orderId/accept-return` | `/inbound/returns/:orderId/accept` |
+
+**→ Recommend:** the owner's later word holds. Only WHERE the receive sits moved — who receives, the search, the force and
+the accept are as the business decisions say — so the business rows read as a place, not a rule; the owner may want to
+re-word them in their own tree. The tester's specs that click `pick-tab-return` / `pick-queue-receive` or expect
+`/warehouse-orders/:id/accept-return` are the tester's to update — reported, not edited.
+
+```mermaid
+flowchart LR
+  D["2026-12-05: returns-are-handled-by-retur-not-the-order-list"] --> T1["the-warehouse-list-has-a-returns-tab — 🔄"]
+  D --> T2["receive-a-return-says-what-a-scan-finds — 🔄"]
+  D --> T3["scan-label-stays-an-icon-on-a-phone — 🔄"]
+  D --> T4["an-order-and-a-warehouses-product-follow-their-group-too — 🔄"]
+  D -.->|"reported"| B1["business: a-return-is-received-by-search-then-forced"]
+  D -.->|"reported"| B2["business: the-return-accept-page-is-accepted"]
+  D -.->|"reported"| E["the tester's e2e specs"]

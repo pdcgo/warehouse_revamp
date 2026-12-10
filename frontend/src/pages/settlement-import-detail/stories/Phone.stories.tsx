@@ -24,7 +24,7 @@ import { AtFailed, IMPORT_DETAIL_META, fitsTheScreen, heldLines, loaded, shopeeD
 // Held · Skipped · Posted to the shop · Posted · Already there.
 
 const meta = {
-  title: "Pages/Settlement/ImportDetail/Phone",
+  title: "Pages/Selling/Settlement/Imports/Detail/Phone",
   ...IMPORT_DETAIL_META,
   globals: { viewport: { value: "phone390" } },
 } satisfies Meta;

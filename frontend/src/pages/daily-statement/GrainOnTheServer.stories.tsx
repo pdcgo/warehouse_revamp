@@ -59,7 +59,7 @@ const TWELVE_MONTHS = { from: firstOfMonthBack(today, 11), to: today };
 const FIVE_YEARS = { from: `${lastYear - 3}-01-01`, to: today };
 
 const meta = {
-  title: "Pages/Statements/DailyStatementPage/Grain",
+  title: "Pages/Warehouse/Statement/Grain",
   component: DailyStatementPage,
   parameters: { signedIn: true },
   beforeEach: [asTeam(WAREHOUSE.id), plantDays(EXTRA_FEES, EXTRA_EXPENSES)],

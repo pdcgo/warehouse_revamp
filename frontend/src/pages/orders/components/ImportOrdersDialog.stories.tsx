@@ -19,7 +19,7 @@ const MELATI_TOKOPEDIA = shops[1]!; // Melati Store (22), Tokopedia
 const MELATI_TIKTOK = shops[4]!; // Melati TikTok (25), TikTok
 
 const meta = {
-  title: "Pages/Orders/ImportOrdersDialog",
+  title: "Pages/Selling/Outbound/Orders/List/ImportOrdersDialog",
   component: ImportOrdersDialog,
   args: { teamId: 12n, open: true, onOpenChange: fn() },
 } satisfies Meta<typeof ImportOrdersDialog>;

@@ -58,7 +58,7 @@ function Harness({ expenseId = EXPENSE_ID }: { expenseId?: bigint }) {
 }
 
 const meta = {
-  title: "Pages/Expenses/AdjustExpenseDialog",
+  title: "Pages/Every Team/Accounts/Expenses/AdjustExpenseDialog",
   // The harness, not the dialog: it hands the dialog the row the page would have read.
   component: Harness,
   beforeEach: asRole(Role.SELLING_OWNER),

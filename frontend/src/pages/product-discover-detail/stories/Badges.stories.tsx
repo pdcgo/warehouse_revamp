@@ -18,7 +18,7 @@ import { AtKopi, AtTeh, DISCOVER_PRODUCT_DETAIL_META, GULA, KOPI, STOCKED, TEH, 
 // Gula's team, Toko Kenanga (13), is a priority team AND a research team in the fixtures, and Gula is marked.
 
 const meta = {
-  title: "Pages/Products/DiscoverProductDetail/Badges",
+  title: "Pages/Selling/Products/Discover Product/Detail/Badges",
   ...DISCOVER_PRODUCT_DETAIL_META,
 } satisfies Meta;
 

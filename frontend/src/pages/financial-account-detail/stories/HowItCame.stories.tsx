@@ -104,7 +104,7 @@ const DESKTOPS = {
 };
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/How it came",
+  title: "Pages/Every Team/Accounts/Detail/How it came",
   component: AccountLogTable,
   parameters: { viewport: { options: { ...DESKTOPS, ...PHONE_VIEWPORTS } } },
   globals: { viewport: { value: "desktop1662" } },

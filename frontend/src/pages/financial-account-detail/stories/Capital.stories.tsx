@@ -13,7 +13,7 @@ import { ACCOUNT_DETAIL_META, BCA_OPS, loaded } from "./kit";
 // Jakarta (.storybook/heldClock.ts), so tomorrow sits in the calendar's open month on any day the story runs.
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/Capital",
+  title: "Pages/Every Team/Accounts/Detail/Capital",
   ...ACCOUNT_DETAIL_META,
   beforeEach: () => {
     asTeam(12n)();

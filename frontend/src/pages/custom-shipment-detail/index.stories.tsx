@@ -24,7 +24,7 @@ const At806 = sellingAt("/outbound/custom-shipments/806");
 const At807 = sellingAt("/outbound/custom-shipments/807");
 
 const meta = {
-  title: "Pages/Inventory/CustomShipment/Detail",
+  title: "Pages/Selling/Outbound/Custom Shipments/Detail",
   component: At804,
   ...SELLING_META,
 } satisfies Meta;

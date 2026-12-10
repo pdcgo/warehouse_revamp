@@ -41,7 +41,7 @@ const Routed = routedPage(
 const PHONE = { viewport: { value: "phone390" } };
 
 const meta = {
-  title: "Pages/Warehouse Order/Print Labels/ReprintLabel",
+  title: "Pages/Warehouse/Outbound/Orders/Print Labels/ReprintLabel",
   component: PrintReceiptsPage,
   parameters: { signedIn: true, dataRouter: true, viewport: { options: PHONE_VIEWPORTS } },
   beforeEach: () => {

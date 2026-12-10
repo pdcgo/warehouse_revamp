@@ -11,7 +11,7 @@ import { SUPPLIER_DETAIL_META, SUMBER, AtSinar, loaded, openProducts } from "./k
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Suppliers/SupplierDetail/Warehouses",
+  title: "Pages/Selling/Suppliers/My Supplier/Detail/Warehouses",
   ...SUPPLIER_DETAIL_META,
 } satisfies Meta;
 

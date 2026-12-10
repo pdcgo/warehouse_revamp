@@ -19,7 +19,7 @@ import { CATEGORIES_META } from "./kit";
 // stories only (branchCountMock.tsx), so the three can be shown side by side on the same tree.
 
 const meta = {
-  title: "Pages/Categories/Categories/Product count",
+  title: "Pages/Root/Categories/Product count",
   ...CATEGORIES_META,
 } satisfies Meta;
 

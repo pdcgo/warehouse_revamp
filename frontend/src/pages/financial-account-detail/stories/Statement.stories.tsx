@@ -8,7 +8,7 @@ import { ACCOUNT_DETAIL_META, firstRow, loaded, rp } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Account/Statement",
+  title: "Pages/Every Team/Accounts/Detail/Statement",
   ...ACCOUNT_DETAIL_META,
 } satisfies Meta;
 

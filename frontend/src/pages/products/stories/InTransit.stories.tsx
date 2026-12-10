@@ -55,7 +55,7 @@ const onlyTheMinyak = () => transfersInTransitForStory(IN_TRANSIT_SAMPLE.find((l
 const TODAYS_HEADERS = ["Product", "Tags", "Cross", "Cost range", "Lock", "Ready", "Ongoing", "Stock age", "Actions"];
 
 const meta = {
-  title: "Pages/Products/Products/InTransit",
+  title: "Pages/Selling/Products/My Product/List/InTransit",
   ...PRODUCTS_META,
   component: AtList,
   parameters: { ...PRODUCTS_META.parameters, viewport: { options: PHONE_VIEWPORTS } },

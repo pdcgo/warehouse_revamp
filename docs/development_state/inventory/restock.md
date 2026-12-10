@@ -233,6 +233,12 @@ Terima follows the screen rules ([the-restock-accept-follows-the-screen-rules](.
 header row, Back and Terima to where it was opened (`WarehouseRestockActions` records the opener; by a link, the
 restock's page), a problem's note labelled with an example and 0/200, `formatUnixDate`, `ListSkeleton`; stories in
 folders (Accept, Charge, Count, PutAway, States) behind Default and Mobile. No proto change, the marks unchanged.
+Terima opens with the restock page's five cards across its width, live from the drafts
+([terima-leads-with-the-box-stats](../../technical/frontend/restock_decision.md#terima-leads-with-the-box-stats)) —
+`BoxStatCards` (`features/inventory/BoxStatCards.tsx`, `prefix="accept"`), which `BoxStats` wraps for the detail pages
+and Terima Retur reads too ([the-return-summary-is-the-restocks-five-cards](../../technical/frontend/returns_decision.md#the-return-summary-is-the-restocks-five-cards));
+the line grid and `PcsMark` are shared with Terima Retur (`features/inventory/countedLineLayout.ts`,
+`components/badges/PcsMark.tsx`).
 Then the box left, the info right from `xl` — the lines first when narrower; a line card arranges its parts by the
 lines column's width (three, two, stacked); back is an icon; the marks renumbered to the page's order
 ([the-accept-page-puts-the-box-left-and-the-info-right](../../technical/frontend/restock_decision.md#the-accept-page-puts-the-box-left-and-the-info-right)).

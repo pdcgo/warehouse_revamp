@@ -335,6 +335,12 @@
     "warehouseOnly": "Returns are a warehouse team's queue."
   },
   "returnList": {
+    "pending": {
+      "acceptedDate": {
+        "label": "Accepted date",
+        "reason": "Picking Accepted does not narrow the list yet — the date range is left out, because the list cannot be read by the day a return was accepted."
+      }
+    },
     "title": "Returns",
     "searchPlaceholder": "Search order #, ref, resi or customer",
     "tab": {
@@ -345,10 +351,12 @@
     "col": {
       "order": "Order",
       "seller": "Seller",
-      "asked": "Asked",
+      "asked": "Waiting",
       "accepted": "Accepted"
     },
-    "goesTo": "Returns to {{warehouse}}",
+    "goesTo": "Sent to {{warehouse}}",
+    "goesToWhy": "{{warehouse}} is {{seller}}'s return warehouse, so this parcel is sent there and only {{warehouse}} can accept it. It shows here because it was shipped from this warehouse.",
+    "noReturnWarehouseWhy": "{{seller}} has no return warehouse set, so no warehouse can accept this return yet.",
     "noReturnWarehouse": "No return warehouse set",
     "accept": "Accept",
     "acceptLabel": "Accept return #{{id}}",
@@ -358,7 +366,7 @@
       "hint": "A return shows here once customer service marks an order returned, or the crew finds it with Receive a Return."
     },
     "block": {
-      "asked": "Asked {{when}}",
+      "asked": "Waiting since {{when}}",
       "accepted": "Accepted {{when}}"
     }
   },
@@ -3423,9 +3431,6 @@
     "warehouseOnly": "Orders ship from a warehouse. Switch to a warehouse team to see them.",
     "empty": "No orders yet.",
     "emptyFiltered": "No {{status}} orders.",
-    "tab": {
-      "return": "Returns"
-    },
     "table": {
       "status": "Status",
       "product": "Product",
@@ -3467,17 +3472,19 @@
       "accepted": "Return accepted"
     },
     "returnAccept": {
-      "intro": "The parcel is in your hands. The whole order comes back — per line, type only what is missing and what is broken, and put the sound units on racks.",
       "back": "Back",
       "openOrder": "Open Order",
       "actions": "Actions",
       "failed": "The return could not be accepted",
-      "countSummary": "{{placed}} of {{sound}} sound pcs on a rack",
-      "progress_one": "{{count}} line to finish",
-      "progress_other": "{{count}} lines to finish",
+      "countPcs": "{{placed}} of {{sound}} pcs",
+      "countOnRacks": "on the racks",
+      "blocker": {
+        "count": "a count that fits · {{name}}",
+        "rack": "racks · {{name}}"
+      },
       "ready": "Every sound unit has a rack",
-      "ordered_one": "Ordered {{count}}",
-      "ordered_other": "Ordered {{count}}",
+      "ordered": "Ordered",
+      "pcs": "{{n}} pcs",
       "relabelTitle": "Relabel — it comes back as the selling team's own",
       "relabelCount_one": "Print {{count}} label and stick it over {{code}}",
       "relabelCount_other": "Print {{count}} labels and stick each over {{code}}",
@@ -3524,15 +3531,9 @@
       "tooMany_other": "{{count}} too many",
       "placed_one": "{{count}} placed",
       "placed_other": "{{count}} placed",
-      "summaryShelf": "On the shelf",
-      "summaryShelfOf_one": "of {{count}} ordered",
-      "summaryShelfOf_other": "of {{count}} ordered",
-      "summaryThrown": "Thrown away",
-      "summaryThrownHint": "Broken — never shelved",
-      "summaryMissing": "Missing",
-      "summaryMissingHint": "Not in the box",
       "summaryLabels": "Labels to print",
       "summaryLabelsHint": "Borrowed units, relabelled",
+      "statThrown": "thrown away",
       "borneBy_one": "{{count}} unit is borne by {{team}}, not this warehouse — it is named on the order's note for customer service to claim from the platform.",
       "borneBy_other": "{{count}} units are borne by {{team}}, not this warehouse — they are named on the order's note for customer service to claim from the platform.",
       "allSound": "Every unit is sound and goes back on a rack.",
@@ -3549,8 +3550,25 @@
       "notInReturn": "Order #{{id}} is \"{{status}}\" — mark it returned from the order first.",
       "confirm": {
         "title": "Accept Return #{{id}}",
-        "message": "{{sound}} pcs go onto the racks you named, {{broken}} broken are thrown away and {{missing}} are recorded missing, borne by the selling team. This cannot be undone.",
+        "sound": "Sound",
+        "thrown": "Thrown away",
+        "missing": "Missing",
+        "racks": "On the racks",
+        "labels": "Labels to print",
+        "charge": "Courier's charge paid by the warehouse",
+        "noCharge": "No courier's charge.",
+        "message": "The sound units go onto the racks you named. This cannot be undone.",
         "keepCounting": "Keep Counting"
+      },
+      "info": {
+        "return": "Return",
+        "orderId": "Order ID",
+        "team": "Team",
+        "shop": "Shop",
+        "parcel": "Parcel",
+        "courier": "Courier",
+        "tracking": "Tracking number",
+        "waiting": "Waiting since"
       }
     },
     "forceReturn": {
@@ -6890,7 +6908,8 @@
   "warehouseOrderDetail": {
     "section": {
       "items": "Items",
-      "info": "Info"
+      "info": "Info",
+      "return": "Return"
     },
     "itemsLine_one": "{{count}} unit goes in this parcel — and the rack it was taken from",
     "itemsLine_other": "{{count}} units go in this parcel — and the racks each was taken from",
@@ -6900,7 +6919,21 @@
     "courier": "Courier",
     "labelFile": "Label file",
     "infoMore": "Show More",
-    "infoLess": "Show Less"
+    "infoLess": "Show Less",
+    "return": {
+      "waitingSince": "Waiting since",
+      "acceptedAt": "Accepted",
+      "acceptedBy": "Accepted by",
+      "notRead": "Not read yet"
+    },
+    "pending": {
+      "returnCount": {
+        "label": "The return's count",
+        "reason": "What Accept Return recorded — each line's good, broken and missing, the racks, the labels printed and the courier's charge — is not read back yet, so an accepted return's cards show —."
+      }
+    },
+    "returnTitle": "Return #{{id}}",
+    "returnTitleLabel": "Return"
   },
   "warehousePick": {
     "progress": {

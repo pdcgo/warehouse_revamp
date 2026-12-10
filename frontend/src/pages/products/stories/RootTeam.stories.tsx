@@ -37,7 +37,7 @@ const AtAWarehouse = routedPage(routes, "/products?team=11");
 const AtAnggreksMinyak = routedPage(routes, "/products/700?team=15");
 
 const meta = {
-  title: "Pages/Products/Products/RootTeam",
+  title: "Pages/Root/Products",
   component: AtProducts,
   parameters: { signedIn: true, dataRouter: true },
   beforeEach: asRootOnTheRootTeam,

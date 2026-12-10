@@ -35,7 +35,7 @@ import {
 // from the page: Detail actions; the history: History; a phone: Detail phone.
 
 const meta = {
-  title: "Pages/Apps/Detail",
+  title: "Pages/Every Team/Apps/Detail",
   ...APPS_META,
 } satisfies Meta;
 

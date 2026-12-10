@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -34,6 +34,10 @@ import { TeamItem } from "../../components/entity/TeamItem";
 import { UserItem } from "../../components/entity/UserItem";
 import { OrderShippingFacts } from "./components/OrderShippingFacts";
 import { PickLines } from "./components/PickLines";
+import { ReturnSection } from "./components/ReturnSection";
+import { WAREHOUSE_ORDER_PENDING } from "./pending";
+import { NotImplemented } from "../../features/pending/NotImplemented";
+import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { NotesSection, noteWriter } from "../../features/orders/NotesSection";
 import { Rail } from "../../features/orders/Rail";
 import { statusLogs, timelineFromKey, timelineSlug, timelineTitleKey } from "../../features/orders/timelineLogs";
@@ -69,14 +73,18 @@ import { printReceiptsPath } from "../print-receipts/path";
 import { pickPath } from "../../features/picking/bulkPick";
 import {
   WAREHOUSE_ORDER_MAIN_SECTIONS,
-  WAREHOUSE_ORDER_SECTION_KEYS,
+  WAREHOUSE_ORDER_SIDE_SECTIONS,
   type WarehouseOrderSectionKey,
   warehouseOrderSection,
   warehouseOrderSectionDomId,
+  warehouseOrderSectionKeys,
 } from "./sections";
 
 // The steps the parcel is still in the building for — where the pick page and the print page still have work to do.
 const IN_THE_BUILDING = new Set([OrderStatus.PENDING, OrderStatus.PROCESSED, OrderStatus.PACKED]);
+
+// The steps a return is read in — on its way back, and accepted (the-warehouse-order-page-has-a-retur-section).
+const A_RETURN = new Set([OrderStatus.RETURN, OrderStatus.RETURN_COMPLETED]);
 
 function parseId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -112,7 +120,12 @@ function parseId(raw: string | undefined): bigint {
 //
 // ⚠ The old warehouse detail at `/outbound/orders/:orderId` (tabs: Info, Timeline, Settlement) is left as it was — nothing on the
 // warehouse's screens links to it any more, but tests still read it. Retiring it is the owner's call.
-export function WarehouseOrderDetailPage() {
+//
+// A RETURN HAS ITS OWN ADDRESS (owner: *"buat routenya sendiri di /inbound/returns/:id"*, a-return-has-its-own-address):
+// `/inbound/returns/:orderId` mounts this page `as="return"` — the same order read and the same sections, but titled
+// *Retur #101*, Retur LEADING the sections, Back to Retur's list, and the menu still on Retur. An order that is not a
+// return, asked at that address, is sent to its order page.
+export function WarehouseOrderDetailPage({ as = "order" }: { as?: "order" | "return" } = {}) {
   const { current } = useTeam();
   const navigate = useNavigate();
   const location = useLocation();
@@ -122,7 +135,10 @@ export function WarehouseOrderDetailPage() {
   const orderId = parseId(raw);
   // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED (a-form-returns-where-it-was-opened) — the list with its tab and filters,
   // or the pick page; by a link, the list.
-  const backTo = cameFrom(location) ?? "/outbound/warehouse-orders";
+  const asReturn = as === "return";
+  const backTo = cameFrom(location) ?? (asReturn ? "/inbound/returns" : "/outbound/warehouse-orders");
+  // The page's name — *Pesanan #101*, or on the return's own address *Retur #101*.
+  const titleOf = (id: string) => t(asReturn ? "warehouseOrderDetail.returnTitle" : "orders.orderTitle", { id });
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const warehouseId = isWarehouse ? current?.teamId : undefined;
@@ -167,21 +183,24 @@ export function WarehouseOrderDetailPage() {
   // The side column only where there is room for it beside the nav — Chakra's `xl`, as the batch and seller pages.
   const wide = useBreakpointValue({ base: false, xl: true }, { ssr: false }) ?? false;
   const stick = useStickyTitle(order !== null, isMobile);
+  // Retur is a section of a return only — so the nav and the scroll spy read THIS order's keys.
+  const isReturn = order !== null && A_RETURN.has(order.status);
+  const sectionKeys = useMemo(() => warehouseOrderSectionKeys(isReturn, asReturn), [isReturn, asReturn]);
   const { active, scrollTo } = useScrollSpy(
     order !== null,
     stick.bar,
-    WAREHOUSE_ORDER_SECTION_KEYS,
+    sectionKeys,
     warehouseOrderSectionDomId,
     wide ? WAREHOUSE_ORDER_MAIN_SECTIONS : undefined,
   );
   const navSections = useMemo(
     () =>
-      WAREHOUSE_ORDER_SECTION_KEYS.map((key) => ({
+      sectionKeys.map((key) => ({
         key,
         label: t(warehouseOrderSection(key).titleKey),
         icon: warehouseOrderSection(key).icon,
       })),
-    [t],
+    [t, sectionKeys],
   );
 
   const back = () => navigate(backTo);
@@ -189,7 +208,7 @@ export function WarehouseOrderDetailPage() {
   if (!current) {
     return (
       <Stack gap="section">
-        <Heading size="md">{t("orders.orderTitle", { id: String(orderId) })}</Heading>
+        <Heading size="md">{titleOf(String(orderId))}</Heading>
         <Text color="fg.muted" data-testid="warehouse-order-no-team">
           {t("picking.selectTeam")}
         </Text>
@@ -200,7 +219,7 @@ export function WarehouseOrderDetailPage() {
   if (!isWarehouse) {
     return (
       <Stack gap="section">
-        <Heading size="md">{t("orders.orderTitle", { id: String(orderId) })}</Heading>
+        <Heading size="md">{titleOf(String(orderId))}</Heading>
         <Text color="fg.muted" data-testid="warehouse-order-not-warehouse">
           {t("picking.warehouseOnly")}
         </Text>
@@ -219,7 +238,7 @@ export function WarehouseOrderDetailPage() {
         <OrderTitleRow
           prefix="warehouse-order"
           stuck={false}
-          title={t("orders.orderTitle", { id: String(orderId) })}
+          title={titleOf(String(orderId))}
           backLabel={t("picking.detail.back")}
           onBack={back}
         />
@@ -234,11 +253,17 @@ export function WarehouseOrderDetailPage() {
     );
   }
 
+  // NOT A RETURN, AT A RETURN'S ADDRESS — its order page says what it is.
+  if (asReturn && !isReturn) {
+    return <Navigate to={`/outbound/warehouse-orders/${order.id}/detail`} replace state={location.state} />;
+  }
+
   const writer = canWrite(current);
   const inTheBuilding = IN_THE_BUILDING.has(order.status);
   const hasLabel = Boolean(order.receipt?.documentId);
   const deadline = orderDeadline(order);
   const acceptable = order.status === OrderStatus.RETURN && writer;
+  const returnAccepted = order.status === OrderStatus.RETURN_COMPLETED;
   const forceable = canForceReturn(order.status) && writer;
   const lostHere = order.status === OrderStatus.LOST && order.warehouseId === current.teamId;
   const reportable = lostHere && writer && canReportFound(current.role);
@@ -326,11 +351,11 @@ export function WarehouseOrderDetailPage() {
   const title = (copy: boolean) =>
     copy ? (
       <Flex gap="1.5" align="center" as="span">
-        {t("orders.orderTitleLabel")}
+        {t(asReturn ? "warehouseOrderDetail.returnTitleLabel" : "orders.orderTitleLabel")}
         <CopyText value={`#${order.id.toString()}`} fontSize="inherit" />
       </Flex>
     ) : (
-      t("orders.orderTitle", { id: order.id.toString() })
+      titleOf(order.id.toString())
     );
 
   // Beside the number: the step in the warehouse's own words (the-warehouse-tabs-are-the-processed-steps), and when the
@@ -386,11 +411,19 @@ export function WarehouseOrderDetailPage() {
     <Stack gap="2" ref={stick.title}>
       {titleRow(false)}
       <ReprintLabelPickLine order={order} onPrint={openPrint} />
+      {/* What the page cannot show yet — only where it applies: an accepted return's count. */}
+      {returnAccepted && <NotImplementedSummary list={WAREHOUSE_ORDER_PENDING} />}
     </Stack>
   );
 
   /** A section card, keyed by its entry in `sections.ts` — its id, icon and title come from there. */
-  const section = (key: WarehouseOrderSectionKey, children: ReactNode, testId: string, description?: ReactNode) => {
+  const section = (
+    key: WarehouseOrderSectionKey,
+    children: ReactNode,
+    testId: string,
+    description?: ReactNode,
+    marks?: ReactNode,
+  ) => {
     const entry = warehouseOrderSection(key);
 
     return (
@@ -399,6 +432,7 @@ export function WarehouseOrderDetailPage() {
         icon={entry.icon}
         title={t(entry.titleKey)}
         description={description}
+        marks={marks}
         testId={testId}
       >
         {children}
@@ -430,6 +464,18 @@ export function WarehouseOrderDetailPage() {
     "warehouse-order-items-panel",
     t("warehouseOrderDetail.itemsLine", { count: units }),
   );
+
+  // RETUR — what came back, on a return only (the-warehouse-order-page-has-a-retur-section): the five cards Terima Retur
+  // and a restock's page show, and the return's dates. Accepted, its figures are not read back yet — marked.
+  const returned = isReturn
+    ? section(
+        "return",
+        <ReturnSection order={order} personOf={(id) => personName(actors.data?.get(id.toString()))} />,
+        "warehouse-order-return-panel",
+        undefined,
+        returnAccepted ? <NotImplemented list={WAREHOUSE_ORDER_PENDING} id="returnCount" /> : undefined,
+      )
+    : null;
 
   // CATATAN — the order's notes, newest first, and the box to add one: the warehouse writes as itself ("stok kosong di
   // Rak A" is the building telling the seller something). `key` drops a half-typed note when the order changes.
@@ -599,9 +645,23 @@ export function WarehouseOrderDetailPage() {
     "warehouse-order-info-panel",
   );
 
+  // EACH SECTION BY ITS KEY, laid out in THIS page's order (sections.ts) — the main column's and the side column's where
+  // there is room, the nav's otherwise; Retur leads on the return's own address.
+  const blocks: Record<WarehouseOrderSectionKey, ReactNode> = {
+    items,
+    return: returned,
+    info,
+    notes,
+    tags,
+    shipping,
+    timeline,
+  };
+  const mainKeys = sectionKeys.filter((key) => WAREHOUSE_ORDER_MAIN_SECTIONS.includes(key));
+  const sideKeys = sectionKeys.filter((key) => WAREHOUSE_ORDER_SIDE_SECTIONS.includes(key));
+
   // THE PAGE ARRIVES IN ORDER (every-page-arrives-in-order) — each block its own `enter`, one step after the block above.
   const arrives = (step: number, node: ReactNode, testId: string) => (
-    <Box minW="0" {...enterStep(step)} data-testid={testId} data-enter-step={step}>
+    <Box key={testId} minW="0" {...enterStep(step)} data-testid={testId} data-enter-step={step}>
       {node}
     </Box>
   );
@@ -641,26 +701,17 @@ export function WarehouseOrderDetailPage() {
             {arrives(0, heading, "warehouse-order-enter-heading")}
             <Grid templateColumns="minmax(0, 1fr) 20rem" gap="section" alignItems="start" minW="0">
               <Stack gap="section" minW="0">
-                {arrives(1, items, "warehouse-order-enter-items")}
-                {arrives(2, shipping, "warehouse-order-enter-shipping")}
-                {arrives(3, timeline, "warehouse-order-enter-timeline")}
+                {mainKeys.map((key, i) => arrives(i + 1, blocks[key], `warehouse-order-enter-${key}`))}
               </Stack>
               <Stack gap="section" minW="0">
-                {arrives(1, info, "warehouse-order-enter-info")}
-                {arrives(2, notes, "warehouse-order-enter-notes")}
-                {arrives(3, tags, "warehouse-order-enter-tags")}
+                {sideKeys.map((key, i) => arrives(i + 1, blocks[key], `warehouse-order-enter-${key}`))}
               </Stack>
             </Grid>
           </Stack>
         ) : (
           <Stack gap="section" minW="0" w="full">
             {arrives(0, heading, "warehouse-order-enter-heading")}
-            {arrives(1, items, "warehouse-order-enter-items")}
-            {arrives(2, info, "warehouse-order-enter-info")}
-            {arrives(3, notes, "warehouse-order-enter-notes")}
-            {arrives(4, tags, "warehouse-order-enter-tags")}
-            {arrives(5, shipping, "warehouse-order-enter-shipping")}
-            {arrives(6, timeline, "warehouse-order-enter-timeline")}
+            {sectionKeys.map((key, i) => arrives(i + 1, blocks[key], `warehouse-order-enter-${key}`))}
           </Stack>
         )}
       </Grid>

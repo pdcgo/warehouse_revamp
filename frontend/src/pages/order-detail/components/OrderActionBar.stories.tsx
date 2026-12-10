@@ -12,7 +12,7 @@ import { menuDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuS
 // every-allowed-move-has-a-button: shipped also offers Mark as Lost — four, so the two destructive ones (Return Goods,
 // Mark as Lost) fold into ⋯ — and completed offers Return Goods, alone and inline.
 const meta = {
-  title: "Pages/Order/OrderActionBar",
+  title: "Pages/Selling/Outbound/Orders/Detail/ActionBar",
   component: OrderActionBar,
   parameters: { signedIn: true },
   beforeEach: asTeam(12n),

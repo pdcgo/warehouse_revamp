@@ -10,7 +10,7 @@ import { SHOPS_META, loaded, shopMenu } from "./kit";
 // Detail Toko — ../../shop-detail/stories/Details.stories.tsx.
 
 const meta = {
-  title: "Pages/Shops/Shops/StoreLink",
+  title: "Pages/Selling/Shops/List/StoreLink",
   ...SHOPS_META,
 } satisfies Meta;
 

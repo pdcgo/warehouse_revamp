@@ -14,7 +14,7 @@ const PUSAT = 11n;
 const CABANG = 14n;
 
 const meta = {
-  title: "Pages/Settings/WarehouseFeeCard",
+  title: "Pages/Every Team/Settings/WarehouseFeeCard",
   component: WarehouseFeeCard,
   args: { teamId: PUSAT, canEdit: true },
   // Every section starts open: forget a fold another story left in the browser (settings-sections-start-open-and-remember-a-fold).

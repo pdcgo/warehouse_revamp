@@ -13,7 +13,7 @@ const Seller901 = sellingAt("/outbound/custom-shipments/in/901");
 const Warehouse901 = warehouseAt("/outbound/custom-shipments/in/901");
 
 const meta = {
-  title: "Pages/Inventory/CustomShipment/Inbound/Tags",
+  title: "Pages/Selling/Outbound/Custom Shipments/Inbound/Tags",
   component: Seller901,
   ...SELLING_META,
   globals: DESKTOP,

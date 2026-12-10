@@ -8,7 +8,7 @@ import { LABELS_META, printedPaperMm, sheet, typeMeasure } from "./kit";
 // of the screen they are about (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockLabels/Settings",
+  title: "Pages/Warehouse/Inbound/Restock/Labels/Settings",
   ...LABELS_META,
 } satisfies Meta;
 

@@ -22,7 +22,7 @@ const AtTheList = routedPage(routes(), "/outbound/warehouse-orders?step=toConfir
 const AtThePickPage = routedPage(routes(), "/outbound/warehouse-orders/pick?ids=103");
 
 const meta = {
-  title: "Pages/Warehouse Order/Detail/Entry",
+  title: "Pages/Warehouse/Outbound/Orders/Detail/Entry",
   ...WAREHOUSE_ORDER_DETAIL_META,
   beforeEach: asTeam(11n),
 } satisfies Meta;

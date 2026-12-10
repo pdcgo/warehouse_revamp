@@ -8,7 +8,7 @@ import { deleteCategoryForStory } from "../../../../.storybook/categoryStub";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/Categories/Categories/Create",
+  title: "Pages/Root/Categories/Create",
   ...CATEGORIES_META,
 } satisfies Meta;
 

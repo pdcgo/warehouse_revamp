@@ -20,7 +20,7 @@ import { ORDER_CREATE_META } from "./stories/kit";
 //   Warehouse     the band that leads the form: the team's default, a warehouse with no rate
 
 const meta = {
-  title: "Pages/Order/OrderCreate",
+  title: "Pages/Selling/Outbound/Orders/Form",
   ...ORDER_CREATE_META,
 } satisfies Meta;
 

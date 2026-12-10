@@ -15,7 +15,7 @@ import { SELLING_META, loaded } from "./stories/kit";
 //   Statistics  the Statistik panel
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockSelling",
+  title: "Pages/Selling/Inbound/Restock/List",
   ...SELLING_META,
 } satisfies Meta;
 

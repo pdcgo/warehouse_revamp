@@ -7,7 +7,7 @@ import { REPORT_META, loaded, rp } from "./kit";
 // (stories-are-grouped-by-the-part-of-the-screen); what they share is ./kit.tsx.
 
 const meta = {
-  title: "Pages/FinancialAccount/Report/Periods",
+  title: "Pages/Every Team/Accounts/Report/Periods",
   ...REPORT_META,
 } satisfies Meta;
 

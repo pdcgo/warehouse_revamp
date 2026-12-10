@@ -17,7 +17,7 @@ import { DISCOVER_PRODUCTS_META, withALockedProduct } from "./stories/kit";
 // research-products); `Division/Opens on Priority` is the page as it opens while a team is priority.
 
 const meta = {
-  title: "Pages/Products/DiscoverProducts",
+  title: "Pages/Selling/Products/Discover Product/List",
   ...DISCOVER_PRODUCTS_META,
 } satisfies Meta;
 

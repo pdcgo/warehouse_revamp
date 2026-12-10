@@ -18,7 +18,7 @@ import { WAREHOUSE_META, loaded } from "./kit";
 // Kenanga's 506 (Barang Promo). Over all dates, 503 carries the app's Barang kurang + Barang rusak.
 
 const meta = {
-  title: "Pages/Inventory/Restock/RestockWarehouse/Tags",
+  title: "Pages/Warehouse/Inbound/Restock/List/Tags",
   ...WAREHOUSE_META,
   parameters: { ...WAREHOUSE_META.parameters, viewport: { options: TAG_VIEWPORTS } },
 } satisfies Meta;

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { ExpiryCell } from "../../../features/inventory/ExpiryCell";
 import { formatRupiahNumber } from "../../../lib/money";
-import { PcsMark } from "./PcsMark";
+import { PcsMark } from "../../../components/badges/PcsMark";
 
 // WHAT TERIMA IS ABOUT TO DO, IN FIGURES — the confirm dialog's body (owner: *"2 oke"*, the confirm-says-the-count):
 //
