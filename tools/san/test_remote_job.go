@@ -309,7 +309,9 @@ if ! git cat-file -e "$SHA^{commit}" 2>/dev/null; then
   B={{q .L.Bundle}}
   [ -s "$B" ] || { say "✗ the commit is not here and no bundle came"; finish {{.ExitCommit}}; }
   git bundle verify -q "$B" >/dev/null 2>"$RUNDIR/bundle.err" || { say "✗ bundle: $(cat "$RUNDIR/bundle.err")"; finish {{.ExitCommit}}; }
-  git fetch -q --no-tags --no-write-fetch-head "$B" {{q (printf "%s:%s" .SendRef .KeepRef)}} || { say "✗ git fetch from the bundle failed"; finish {{.ExitCommit}}; }
+  # Never into the submodules: they are plain copies from subs/ (no .git), and git's on-demand recursion into a commit
+  # that moves a gitlink stops there — "Could not access submodule" (#360).
+  git fetch -q --no-tags --no-write-fetch-head --no-recurse-submodules "$B" {{q (printf "%s:%s" .SendRef .KeepRef)}} || { say "✗ git fetch from the bundle failed"; finish {{.ExitCommit}}; }
   say "→ fetched the bundle ($(du -h "$B" | cut -f1))"
 fi
 rm -f {{q .L.Bundle}}

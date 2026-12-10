@@ -40,6 +40,9 @@
         "title": "Pesanan TikTok Shop",
         "courier": "Kurir di TikTok Shop"
       },
+      "send": {
+        "buyerHidden": "TikTok menyembunyikan nama, telepon, dan detail alamat pembeli: draf dikirim tanpa itu — isi sendiri di form pesanan."
+      },
       "list": {
         "tab": {
           "all": "Semua",

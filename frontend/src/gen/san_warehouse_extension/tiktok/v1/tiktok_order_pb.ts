@@ -140,7 +140,8 @@ export type TiktokOrder = Message<"san_warehouse_extension.tiktok.v1.TiktokOrder
 
   /**
    * The recipient's name and phone (`shipping_address.items[]`'s `name`, and `plain_phone` else `phone`) — masked on
-   * every order the probe read, so unset today: Kirim asks for them at its press (step 3).
+   * every order the probe read, so unset today; TikTok refuses to unmask them to the panel (step 3's probe), so Kirim
+   * sends the draft without them and CS fills them in.
    *
    * @generated from field: optional string customer_name = 3;
    */
@@ -502,7 +503,8 @@ export const TiktokOrderService: GenService<{
    * active one first) and opens no tab; with none, in a background tab of that order's page it opens and closes. The
    * read is Seller Center's own `POST /api/fulfillment/order/get` with the id in an ARRAY. A value TikTok masks with `*`
    * (the recipient, the phone, the street, the finer region levels — masked on every order) is left unset; the buyer's
-   * contact is never asked for (`buyer_contact_info/get` is recorded by TikTok — Kirim's, at its press). Seller Center
+   * contact is never asked for (`buyer_contact_info/get` is recorded by TikTok, which refused it on the owner's order —
+   * the-panel-also-reads-tiktok-shop, step 3's probe: Kirim sends the order without them). Seller Center
    * refusing the order (a code other than 0 while signed in) → `not_found`; not signed in → `failed_precondition`; no
    * answer within 30 s → `deadline_exceeded`.
    *

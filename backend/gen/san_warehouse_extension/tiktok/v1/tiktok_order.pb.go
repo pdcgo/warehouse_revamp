@@ -239,7 +239,8 @@ type TiktokOrder struct {
 	// The buyer's TikTok nickname (`buyer_nickname`) — masked with `*` on every order the probe read, so unset today.
 	BuyerNickname *string `protobuf:"bytes,2,opt,name=buyer_nickname,json=buyerNickname,proto3,oneof" json:"buyer_nickname,omitempty"`
 	// The recipient's name and phone (`shipping_address.items[]`'s `name`, and `plain_phone` else `phone`) — masked on
-	// every order the probe read, so unset today: Kirim asks for them at its press (step 3).
+	// every order the probe read, so unset today; TikTok refuses to unmask them to the panel (step 3's probe), so Kirim
+	// sends the draft without them and CS fills them in.
 	CustomerName  *string `protobuf:"bytes,3,opt,name=customer_name,json=customerName,proto3,oneof" json:"customer_name,omitempty"`
 	CustomerPhone *string `protobuf:"bytes,4,opt,name=customer_phone,json=customerPhone,proto3,oneof" json:"customer_phone,omitempty"`
 	// Where it ships, as names (an-address-is-plain-names). Unset = TikTok showed no part of it.

@@ -19,6 +19,7 @@ import { TeamType } from "../../../../gen/warehouse/team/v1/team_pb";
 import { draftUrl, orderUrl } from "../../../servers";
 import { draftPushOf } from "../../../shopee/draftPush";
 import type { ShopeeOrderRead } from "../../../shopee/types";
+import { tiktokBuyerHidden } from "../../../tiktok/orders";
 import { canEditReceipt, hasFile, receiptToSend, shownFile } from "../labelFile";
 import type { MarkReceipt } from "../marks";
 import { usePushOrderDraft, useRereadMarks, useSystemMarks } from "../queries";
@@ -75,19 +76,43 @@ import { TeamField, usePushTeam } from "./TeamField";
 //                   (number + file, only what changed, the reprint hint) → OrderReceiptUpdate; the marks re-read after
 // Test ids: `swx-send-receipt` (`data-file="none|draft|picked"`, the web app's `order-receipt-*` inside), `swx-card-receipt`
 // (`data-file="none|attached"`), the dialog's own `edit-receipt-*`.
+//
+// A TIKTOK SHOP ORDER (the-panel-also-reads-tiktok-shop, step 3 — #309): the same card, `marketplace` TikTok — its shop
+// picker lists the team's TikTok shops (ShopSelect's marketplace filter, the only one the start's "only shop" counts),
+// remembered per TikTok shop (the TikTok view's DetectedShopProvider — shopMemory.ts); the push is the same
+// (shopee/draftPush.ts over the order the panel drew). TikTok hides the buyer's name, phone and address details from the
+// panel, and refuses to show them (its 🔄 *Step 3's probe*): the push goes without them, and the send area says so in
+// ONE line (`swx-send-buyer-hidden`) so CS types them in. Sinkronkan status is step 4: `sync={false}` keeps its button off.
 export function SendCard({
   read,
   channelId,
   onBusy,
+  marketplace = Marketplace.SHOPEE,
+  sync = true,
 }: {
   read: ShopeeOrderRead;
   channelId: bigint;
   onBusy: (busy: boolean) => void;
+  /** Whose order it is — Shopee's (the default) or TikTok Shop's: which shops the picker lists, and the hidden-buyer
+   *  line. */
+  marketplace?: Marketplace.SHOPEE | Marketplace.TIKTOK;
+  /** Sinkronkan status under an order's mark — off on TikTok until its step 4. */
+  sync?: boolean;
 }) {
   const teamId = usePushTeam();
 
   // A different team is a different set of shops and warehouses: the picks start over.
-  return <SendCardForTeam key={teamId.toString()} teamId={teamId} read={read} channelId={channelId} onBusy={onBusy} />;
+  return (
+    <SendCardForTeam
+      key={teamId.toString()}
+      teamId={teamId}
+      read={read}
+      channelId={channelId}
+      onBusy={onBusy}
+      marketplace={marketplace}
+      sync={sync}
+    />
+  );
 }
 
 function SendCardForTeam({
@@ -95,11 +120,15 @@ function SendCardForTeam({
   read,
   channelId,
   onBusy,
+  marketplace,
+  sync,
 }: {
   teamId: bigint;
   read: ShopeeOrderRead;
   channelId: bigint;
   onBusy: (busy: boolean) => void;
+  marketplace: Marketplace.SHOPEE | Marketplace.TIKTOK;
+  sync: boolean;
 }) {
   const { t } = useTranslation();
   const { current } = useTeam();
@@ -110,11 +139,12 @@ function SendCardForTeam({
   const [warehousePick, setWarehousePick] = useState<bigint | null>(null);
 
   // The SAME read ShopSelect makes for `writable` — one request. The shop starts on the person's pick, else the shop
-  // remembered for the Seller Centre shop the panel detected (when this list holds it), else the team's ONLY Shopee
-  // shop the person may write on, else none — and a pick here is remembered (../shopMemory.ts, owner A).
+  // remembered for the Seller Centre shop the panel detected (when this list holds it), else the team's ONLY shop of
+  // the order's marketplace the person may write on, else none — and a pick here is remembered (../shopMemory.ts,
+  // owner A).
   const shops = useShopOptions({ teamId, writable: true, status: "open" });
-  const shopee = (shops.data ?? []).filter((shop) => shop.marketplace === Marketplace.SHOPEE);
-  const shopPick = useShopPick(shopee, teamId.toString());
+  const ownShops = (shops.data ?? []).filter((shop) => shop.marketplace === marketplace);
+  const shopPick = useShopPick(ownShops, teamId.toString());
   const shopId = shopPick.shopId;
 
   const team = useTeamDetail({ teamId, enabled: teamId > 0n });
@@ -133,8 +163,9 @@ function SendCardForTeam({
   // The FIRST answer is awaited (a re-read after Kirim keeps the last mark); a failed read is no mark.
   const marking = marks.isLoading;
   // Sinkronkan status for this order — the order list's rule, on Shopee's words for it; the button names its target.
+  // Off where the card is not asked for it (`sync` — a TikTok order until its step 4).
   const ship = useShipMove();
-  const shipPick = order !== undefined ? shipPickOf(read.orderSn, read.status, mark) : undefined;
+  const shipPick = sync && order !== undefined ? shipPickOf(read.orderSn, read.status, mark) : undefined;
   const shipLabel =
     shipPick !== undefined && targetOf(shipPick) === OrderStatus.COMPLETED ? t("swx:panel.ship.complete") : t("swx:panel.ship.button");
 
@@ -190,7 +221,7 @@ function SendCardForTeam({
                     <ShopSelect
                       teamId={teamId}
                       writable
-                      marketplace={Marketplace.SHOPEE}
+                      marketplace={marketplace}
                       value={shopId}
                       placeholder={t("swx:panel.send.pickShop")}
                       disabled={busy || teamId === 0n}
@@ -239,6 +270,14 @@ function SendCardForTeam({
                 <Text fontSize="xs" color="fg.muted" data-testid="swx-send-may-miss">
                   {t("swx:panel.order.draftMayMiss")}
                 </Text>
+
+                {/* TikTok hides the buyer from the panel and refuses to show it (step 3's probe): the push goes without
+                    the hidden parts — said here, once, so CS fills them in on the order form. */}
+                {marketplace === Marketplace.TIKTOK && tiktokBuyerHidden(read) && (
+                  <Text fontSize="xs" color="fg.muted" data-testid="swx-send-buyer-hidden">
+                    {t("swx:panel.tiktok.send.buyerHidden")}
+                  </Text>
+                )}
             </>
           )}
 

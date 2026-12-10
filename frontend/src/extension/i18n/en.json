@@ -40,6 +40,9 @@
         "title": "TikTok Shop Order",
         "courier": "Courier on TikTok Shop"
       },
+      "send": {
+        "buyerHidden": "TikTok hides the buyer's name, phone and address details: the draft goes without them — fill them in on the order form."
+      },
       "list": {
         "tab": {
           "all": "All",

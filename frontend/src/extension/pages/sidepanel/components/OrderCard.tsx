@@ -22,7 +22,7 @@ import { SystemMark } from "./SystemMark";
 // The first package's number is also what Kirim / Perbarui Draf send as the draft's resi (shopee/draftPush.ts `resiOf`,
 // *The draft carries the resi after all*); the row and its copy button stay.
 // A TIKTOK SHOP ORDER is the same card (the-panel-also-reads-tiktok-shop, step 2 — #308): `marketplace` TikTok names it
-// (the title, the badge, the courier's label) and, with no Kirim yet (step 3), it carries no channel picker; what TikTok
+// (the title, the badge, the courier's label); its channel picker is Kirim's, as on Shopee (step 3 — #309); what TikTok
 // masks (the buyer's nickname, the recipient, the phone, the street, the kecamatan and the desa — on every order) is said
 // missing, as a masked Shopee value is.
 
@@ -111,7 +111,7 @@ export function OrderCard({
   channelId?: bigint;
   /** What the courier text matched on its own (0n = not matched). */
   matched?: bigint;
-  /** The channel picker is Kirim's: without it (a TikTok order — its Kirim is step 3) the card shows none. */
+  /** The channel picker is Kirim's: without it (a card that sends nothing) the card shows none. */
   onChannel?: (channelId: bigint) => void;
   disabled?: boolean;
 }) {
@@ -197,7 +197,7 @@ export function OrderCard({
 
           {/* THE CHANNEL the draft carries: the extension's match, which the person may change — "Not matched" when
               Shopee's courier names none of ours, and the person may pick one (or leave it: 0 = no channel). Kirim's,
-              so only where the card sends (no `onChannel` → none: a TikTok order until its Kirim, step 3). */}
+              so only where the card sends (no `onChannel` → none). On a TikTok order the same, on TikTok's courier. */}
           {onChannel !== undefined && (
             <Stack gap="1.5" data-testid="swx-order-channel">
               <HStack gap="2">

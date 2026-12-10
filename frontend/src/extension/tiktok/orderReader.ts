@@ -17,8 +17,8 @@ import type { TiktokListConditions } from "./types";
 //              search_cursor: "", pagination_type: 0}` — as the list page sends it (no `sort_info` → refused) →
 //              `data.main_orders[]` and `data.total_count`
 // Each order hands back only the fields the mapping reads (tiktok/orders.ts — `TiktokMainOrder`), RAW: the mapping checks
-// and maps them outside the page, masks included. Never `buyer_contact_info/get` — that call is recorded by TikTok and is
-// Kirim's, at its press (step 3).
+// and maps them outside the page, masks included. Never `buyer_contact_info/get` — TikTok records that call, and refused
+// it on the owner's order (step 3's probe), so no part of the extension makes it.
 
 /** One `main_order` as the mapping reads it — every value `unknown`: it comes from a page. Only these keys are handed
  *  back; the address's `items[]` only for the keys the mapping reads. */

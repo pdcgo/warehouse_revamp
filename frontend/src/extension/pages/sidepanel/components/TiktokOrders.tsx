@@ -6,9 +6,11 @@ import { useTranslation } from "react-i18next";
 
 import { EmptyHint } from "../../../../components/feedback/EmptyHint";
 import { ProductListExternal } from "../../../../components/products/ProductListExternal";
+import { useShipmentChannelOptions } from "../../../../features/shipment/queries";
 import { useTeam } from "../../../../features/team/TeamContext";
 import { Marketplace } from "../../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { EXTENSION_SOURCE } from "../../../platform";
+import { matchChannel } from "../../../shopee/courier";
 import { lineTitle } from "../../../shopee/draftPush";
 import type { ShopeeOrderRead, ShopeeOrderSummaryRead } from "../../../shopee/types";
 import { tiktokPanelPageOf } from "../../../tiktok/orders";
@@ -17,6 +19,7 @@ import type { TiktokOrderListTab, TiktokPanelPage } from "../../../tiktok/types"
 import { useRereadTiktokOrderList, useTiktokOrderInfo } from "../tiktokOrders";
 import { OrderCard } from "./OrderCard";
 import { OrderList } from "./OrderList";
+import { SendCard } from "./SendCard";
 
 // THE PESANAN TAB ON A TIKTOK SHOP TAB (the-panel-also-reads-tiktok-shop, step 2 — #308): the panel's own screens, fed
 // TikTok's reads (pages/sidepanel/tiktokOrders.ts — TiktokOrderService through the service worker) —
@@ -24,11 +27,15 @@ import { OrderList } from "./OrderList";
 //        order with ITS MARK in our system (the-panel-marks-what-is-already-in-our-system — the same marks, matched on
 //        the order number, TikTok's `main_order_id`); a row opens that order under "Kembali ke daftar", the list kept
 //        mounted under it (Back returns to the same rows, no re-read) — as Shopee's
-//   an order page → the order card (components/OrderCard.tsx, TikTok's) with its mark, and its lines
+//   an order page → the order card (components/OrderCard.tsx, TikTok's) with its mark, its lines, and KIRIM (step 3 —
+//        #309): the channel picker on TikTok's courier and the send area (components/SendCard.tsx, TikTok's shops), the
+//        same push as Shopee's — TikTok's order number, its resi, the region levels it shows; the buyer TikTok hides
+//        goes without, said in one line (TikTok refused to unmask it — the-panel-also-reads-tiktok-shop, its 🔄
+//        *Step 3's probe*: no `buyer_contact_info/get` is ever called)
 //   any other Seller Center page → asks to open the orders
-// ⚠ my spec — what step 2 leaves out: Kirim (the send area, the channel picker — step 3) and Sinkronkan status (the
-// list's checkboxes and bar — step 4): neither shows on a TikTok order yet. Signed out of the warehouse, the panel's
-// login stands in for all of it (index.tsx `PanelMain`), as on a Shopee tab — the marks need the warehouse.
+// ⚠ my spec — what step 3 still leaves out: Sinkronkan status (the list's checkboxes and bar, and the card's button —
+// step 4): neither shows on a TikTok order yet. Signed out of the warehouse, the panel's login stands in for all of it
+// (index.tsx `PanelMain`), as on a Shopee tab — the marks need the warehouse.
 // Test ids: Shopee's on the shared screens (`swx-order-list…`, `swx-order-card`, `swx-mark-<number>`), each screen's
 // root carrying `data-marketplace="tiktok"`; this view's own: `swx-panel-tiktok-orders`, `swx-tiktok-not-order`,
 // `swx-tiktok-unread` (`data-order-id`), `swx-tiktok-order-loading`.
@@ -107,13 +114,27 @@ function TiktokPage({ page }: { page: TiktokPanelPage }) {
   return <TiktokOrderView key={page.read.orderSn} read={page.read} />;
 }
 
-/** The order read — its card (TikTok's, with its mark) and its lines; no Kirim yet (step 3). */
+/** The order read — its card (TikTok's, with its mark), its lines, and Kirim (step 3): Shopee's OrderView with TikTok's
+ *  marketplace — the courier → our channel by the same rule (the-app-converts-the-courier-to-a-channel-id), the
+ *  person's pick winning; Sinkronkan status off (step 4). */
 function TiktokOrderView({ read }: { read: ShopeeOrderRead }) {
   const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const channels = useShipmentChannelOptions();
+  const matched = matchChannel(read.courier, channels.data ?? []);
+  const [channelPick, setChannelPick] = useState<bigint | null>(null);
+  const channelId = channelPick ?? matched;
 
   return (
     <Stack gap="card" data-testid="swx-panel-order" data-marketplace="tiktok">
-      <OrderCard read={read} marketplace={Marketplace.TIKTOK} />
+      <OrderCard
+        read={read}
+        marketplace={Marketplace.TIKTOK}
+        channelId={channelId}
+        matched={matched}
+        onChannel={setChannelPick}
+        disabled={busy}
+      />
 
       {/* The lines as the outside app sends them — the web app's own card for a draft's platform lines, as on a Shopee
           order (its caption names this extension). */}
@@ -128,6 +149,8 @@ function TiktokOrderView({ read }: { read: ShopeeOrderRead }) {
           price: line.unitPrice !== undefined ? BigInt(Math.round(line.unitPrice)) : undefined,
         }))}
       />
+
+      <SendCard read={read} channelId={channelId} onBusy={setBusy} marketplace={Marketplace.TIKTOK} sync={false} />
     </Stack>
   );
 }

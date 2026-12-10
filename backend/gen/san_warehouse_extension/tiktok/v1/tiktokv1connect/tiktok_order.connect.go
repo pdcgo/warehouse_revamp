@@ -69,7 +69,8 @@ type TiktokOrderServiceClient interface {
 	// active one first) and opens no tab; with none, in a background tab of that order's page it opens and closes. The
 	// read is Seller Center's own `POST /api/fulfillment/order/get` with the id in an ARRAY. A value TikTok masks with `*`
 	// (the recipient, the phone, the street, the finer region levels — masked on every order) is left unset; the buyer's
-	// contact is never asked for (`buyer_contact_info/get` is recorded by TikTok — Kirim's, at its press). Seller Center
+	// contact is never asked for (`buyer_contact_info/get` is recorded by TikTok, which refused it on the owner's order —
+	// the-panel-also-reads-tiktok-shop, step 3's probe: Kirim sends the order without them). Seller Center
 	// refusing the order (a code other than 0 while signed in) → `not_found`; not signed in → `failed_precondition`; no
 	// answer within 30 s → `deadline_exceeded`.
 	OrderInfo(context.Context, *connect.Request[v1.OrderInfoRequest]) (*connect.Response[v1.OrderInfoResponse], error)
@@ -160,7 +161,8 @@ type TiktokOrderServiceHandler interface {
 	// active one first) and opens no tab; with none, in a background tab of that order's page it opens and closes. The
 	// read is Seller Center's own `POST /api/fulfillment/order/get` with the id in an ARRAY. A value TikTok masks with `*`
 	// (the recipient, the phone, the street, the finer region levels — masked on every order) is left unset; the buyer's
-	// contact is never asked for (`buyer_contact_info/get` is recorded by TikTok — Kirim's, at its press). Seller Center
+	// contact is never asked for (`buyer_contact_info/get` is recorded by TikTok, which refused it on the owner's order —
+	// the-panel-also-reads-tiktok-shop, step 3's probe: Kirim sends the order without them). Seller Center
 	// refusing the order (a code other than 0 while signed in) → `not_found`; not signed in → `failed_precondition`; no
 	// answer within 30 s → `deadline_exceeded`.
 	OrderInfo(context.Context, *connect.Request[v1.OrderInfoRequest]) (*connect.Response[v1.OrderInfoResponse], error)

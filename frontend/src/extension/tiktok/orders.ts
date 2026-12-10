@@ -38,8 +38,9 @@ import type { TiktokOrderListRead, TiktokOrderListTab, TiktokPanelPage } from ".
 // THE `*` RULE, as Shopee's (masked = not shown): the buyer's own details — the nickname, the recipient, the phone, the
 //   street and each region level — carrying `*` are left unset. TikTok masks the nickname, the recipient, the phone, the
 //   street, the kecamatan and the desa on EVERY order the probe read (only the provinsi and the kabupaten are plain):
-//   the panel says so; Kirim asks for the contact at its press (step 3). A product's title or a courier is text, `*`
-//   and all.
+//   the panel says so. Kirim does NOT unmask them: TikTok refused `buyer_contact_info/get` on the owner's order with its
+//   privacy words (step 3's probe — the owner's A said Kirim then falls back to sending none), so the draft goes without
+//   them and the send area says so (`tiktokBuyerHidden`). A product's title or a courier is text, `*` and all.
 
 /** TikTok's own words for each main status (`main_order_status`): the name of Seller Center's list tab the status sits
  *  in — unpaid, which has no tab, as its row says it (all read 2026-12-10). */
@@ -273,6 +274,18 @@ export function tiktokOrderReadOf(order: TiktokOrder): ShopeeOrderRead {
     })),
     status: order.status,
   };
+}
+
+/**
+ * Whether TikTok kept part of the buyer from the panel — the recipient's name, the phone, the street, the kecamatan or
+ * the desa unset (masked on every order the probes read): the send area then says, in one line, that the draft goes
+ * without them (the-panel-also-reads-tiktok-shop, step 3 — #309). The nickname is not counted: a draft carries it only
+ * as the buyer's username, which is never required (the-buyers-username-is-optional).
+ */
+export function tiktokBuyerHidden(read: ShopeeOrderRead): boolean {
+  const a = read.address;
+
+  return [read.customerName, read.customerPhone, a?.line, a?.kecamatan, a?.desa].some((part) => !part?.trim());
 }
 
 /**

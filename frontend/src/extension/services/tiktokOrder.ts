@@ -47,7 +47,8 @@ import { NOT_SIGNED_IN, orderReadLimits, readWhereShownElseNewTab, untilStopped 
 //     other than 0, or none of its answer is it)
 //   Seller Center refuses the list               → unavailable "Seller Center does not list the <tab> orders (…)"
 //   no answer within `orderReadLimits.timeoutMs` → deadline_exceeded;  the caller cancels → canceled
-// Neither ever asks for the buyer's contact (`buyer_contact_info/get` is recorded by TikTok — Kirim's, step 3).
+// Neither ever asks for the buyer's contact (`buyer_contact_info/get` — TikTok records it, and refused it on the owner's
+// order: step 3's probe; Kirim sends the order without the hidden buyer).
 
 /** What a TikTok call not built yet answers — the panel's own words for it, in Indonesian, as the extension's other
  *  worker errors are read by the person at the console. */

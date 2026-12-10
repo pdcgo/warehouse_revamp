@@ -1,37 +1,27 @@
-import { createRouterTransport } from "@connectrpc/connect";
-import type { Transport } from "@connectrpc/connect";
-import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import i18n from "../../../../i18n/config";
 import { OrderStatus } from "../../../../gen/warehouse/selling/v1/order_pb";
 import { formatRupiah } from "../../../../lib/money";
-import { TIKTOK_SELLER_HOST } from "../../../marketplace";
-import type { BackgroundTabs } from "../../../platform";
-import { servedRoutes } from "../../../services/routes";
-import { ServiceWorkerTransportProvider } from "../../../services/serviceWorkerTransport";
-import { TIKTOK_SELLER_TABS } from "../../../services/tiktokOrder";
-import { readTiktokOrdersPage } from "../../../tiktok/orderReader";
-import type { TiktokMainOrder, TiktokOrdersPageAnswer, TiktokOrdersRun } from "../../../tiktok/orderReader";
+import type { TiktokMainOrder } from "../../../tiktok/orderReader";
 import { tiktokMainOrder, tiktokShippedOrder } from "../../../tiktok/sampleOrders";
-import { readTiktokShopPage } from "../../../tiktok/shopReader";
-import { answeringShopUsername, extensionSession, inPanelFrame, withAuth } from "../../storyKit";
+import { extensionSession, inPanelFrame, withAuth } from "../../storyKit";
 import { SidePanelForTab } from "../index";
 import { AT, holding, system } from "./systemMarks";
+import { HOST, id, orderUrl, scene, serviceWorker, withServiceWorker } from "./tiktokKit";
 
 // TIKTOK SHOP'S ORDERS IN THE PANEL (the-panel-also-reads-tiktok-shop, step 2 — #308): on a TikTok Shop Seller Center
 // tab, Pesanan shows the order LIST page's tab of orders and an order page's order on the panel's own screens — each
 // with its MARK in our system (the-panel-marks-what-is-already-in-our-system: matched on the order number, TikTok's
-// `main_order_id`). The live entry's panel (`SidePanelForTab`) over the SAME routes the service worker serves: the
-// orders reader's answer is the story's fake Seller Center page (tiktok/sampleOrders.ts — the probes' shapes, the buyer
-// masked as on every real order), read through the real mapping; the marks' two reads are the story-side fake of our
-// system (./systemMarks.ts). Step 2 leaves out Kirim (step 3) and Sinkronkan status (step 4): neither shows. MADE-UP
-// orders, numbers and shops only. 400px (one at 360), English and Indonesian.
+// `main_order_id`). The live entry's panel (`SidePanelForTab`) over the SAME routes the service worker serves
+// (./tiktokKit.tsx): the orders reader's answer is the story's fake Seller Center page (tiktok/sampleOrders.ts — the
+// probes' shapes, the buyer masked as on every real order), read through the real mapping; the marks' two reads are the
+// story-side fake of our system (./systemMarks.ts). Kirim is step 3's (#309 — its own stories, TiktokKirim.stories.tsx;
+// here only that its send area shows); Sinkronkan status (step 4) does not show. MADE-UP orders, numbers and shops
+// only. 400px (one at 360), English and Indonesian.
 
-const HOST = `https://${TIKTOK_SELLER_HOST}`;
 const LIST_URL = `${HOST}/order?selected_sort=6&tab=all`;
-const id = (n: number) => `50000000000000010${n}`;
-const orderUrl = (n: number) => `${HOST}/order/detail?order_no=${id(n)}&shop_region=ID`;
 
 /** The tab's orders: 1 to ship, 2 shipped (two lines), 3 completed, 4 unpaid (no courier yet). */
 const ORDERS: TiktokMainOrder[] = [
@@ -51,62 +41,6 @@ const ourSystem = holding(
   [{ ref: id(2), id: 8102n, at: AT, shopId: 21n }],
 );
 
-/** The story's service worker: its transport, the reader's runs (what it was asked), and how it answers. */
-const scene = {
-  transport: undefined as Transport | undefined,
-  runs: [] as TiktokOrdersRun["ask"][],
-  orders: ORDERS,
-  /** Answers the list (by default: the orders); a story may refuse it, once or always. */
-  list: undefined as ((n: number) => TiktokOrdersPageAnswer | undefined) | undefined,
-  /** Answers an order (by default: the one asked, from `orders`). */
-  order: undefined as ((orderId: string) => TiktokOrdersPageAnswer) | undefined,
-};
-
-function ordersAnswer(run: TiktokOrdersRun): TiktokOrdersPageAnswer {
-  scene.runs.push(run.ask);
-
-  if ("order" in run.ask) {
-    const orderId = run.ask.order;
-
-    return scene.order?.(orderId) ?? { signedIn: true, found: true, orders: scene.orders.filter((o) => o.main_order_id === orderId), total: undefined };
-  }
-
-  const lists = scene.runs.filter((ask) => "list" in ask).length;
-
-  return scene.list?.(lists) ?? { signedIn: true, found: true, orders: scene.orders, total: scene.orders.length };
-}
-
-function serviceWorker(): void {
-  scene.runs = [];
-  scene.orders = ORDERS;
-  scene.list = undefined;
-  scene.order = undefined;
-
-  const tabs: BackgroundTabs = {
-    open: async () => {
-      throw new Error("a Seller Center tab is open — nothing is opened");
-    },
-    // The TikTok Seller Center tab the panel follows is open (tab 7): every TikTok read reads there.
-    find: async (url) => (url === TIKTOK_SELLER_TABS ? 7 : undefined),
-    loaded: async () => undefined,
-    run: async <A, T>(_tabId: number, reader: (arg: A) => T | Promise<T>, arg: A) =>
-      (reader === (readTiktokShopPage as unknown)
-        ? { signedIn: true, openSellerId: "7000000000000000001", shops: [{ seller_id: "7000000000000000001", shop_name: "Toko Contoh TikTok", shop_code: "IDLCABC1DEF23" }] }
-        : reader === (readTiktokOrdersPage as unknown)
-          ? ordersAnswer(arg as TiktokOrdersRun)
-          : undefined) as T,
-    close: async () => {},
-  };
-
-  scene.transport = answeringShopUsername(createRouterTransport(servedRoutes(tabs)));
-}
-
-const withServiceWorker: Decorator = (Story) => (
-  <ServiceWorkerTransportProvider transport={scene.transport!}>
-    <Story />
-  </ServiceWorkerTransportProvider>
-);
-
 let warned: unknown[][] = [];
 
 const meta = {
@@ -116,7 +50,7 @@ const meta = {
   args: { url: LIST_URL },
   beforeEach: () => {
     extensionSession(true);
-    serviceWorker();
+    serviceWorker(ORDERS);
     const restoreSystem = ourSystem();
     warned = [];
     const warn = spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
@@ -214,8 +148,8 @@ export const ListId: Story = {
 
 // ── An order from the list ───────────────────────────────────────────────────────────────────────────────────────
 
-/** The card of order 2 (shipped, a draft): TikTok's, its mark, its tracking, the masked buyer said missing — no Kirim,
- *  no channel picker. */
+/** The card of order 2 (shipped, a draft): TikTok's, its mark, its tracking, the masked buyer said missing — and Kirim's
+ *  channel picker and send area (step 3), which offers Perbarui Draf on the draft. */
 async function shippedCard(canvas: Canvas, lng: Lng) {
   const tr = (key: string, options?: Record<string, unknown>) => i18n.t(key, { lng, ...options });
 
@@ -237,9 +171,9 @@ async function shippedCard(canvas: Canvas, lng: Lng) {
   await expect(canvas.getByTestId("swx-missing-address-line")).toHaveTextContent(tr("swx:panel.order.streetMissing"));
   await expect(canvas.getByTestId("swx-order-address")).toHaveTextContent("Kab. Contoh");
   await expect(canvas.getByTestId("swx-order-address")).toHaveTextContent("Jawa Timur");
-  // Step 2 sends nothing: no channel picker, no send area.
-  await expect(canvas.queryByTestId("swx-order-channel")).toBeNull();
-  await expect(canvas.queryByTestId("swx-send-card")).toBeNull();
+  // Kirim (step 3 — TiktokKirim.stories.tsx): the channel picker and the send area show; a draft → Perbarui Draf.
+  await expect(canvas.getByTestId("swx-order-channel")).toBeVisible();
+  await waitFor(() => expect(canvas.getByTestId("swx-send")).toHaveAttribute("data-mode", "update"), { timeout: 5000 });
 }
 
 async function rowOpensTheOrder(canvasElement: HTMLElement, lng: Lng) {
