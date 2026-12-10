@@ -12,7 +12,7 @@ import {
 
 // THE RETURN ACCEPT (the-accept-is-the-status-return-completed), end to end: customer service claims a handed-over order
 // back, the parcel reaches the warehouse — the team's return warehouse (only-the-return-warehouse-accepts-a-return) — the
-// crew finds it on its Returns tab and accepts it on the accept page — with the courier's charge at the door, which
+// crew finds it on Retur (Barang Masuk › Retur, hfrada's 3a8d1755) and accepts it on the accept page — with the courier's charge at the door, which
 // liability posts from OrderReturnAccepted as the selling team's debt to the warehouse (a-return-may-carry-the-couriers-ask).
 // The event is the real one: the e2e broker pushes it to this run's API (:8081, or a worker's own port).
 //
@@ -52,21 +52,22 @@ test("Return: the warehouse accepts a returned parcel and the courier's charge l
   await page.getByTestId("confirm-action").click();
   await expect(page.getByTestId("stage-stepper")).toHaveAttribute("data-stage", "return");
 
-  // The parcel arrives: the crew finds it on the Returns tab — the accept's queue, return and return_completed together
-  // (the-warehouse-list-has-a-returns-tab), and the tab is in the URL.
+  // The parcel arrives: the crew finds it on Retur, waiting — every return is handled in Barang Masuk › Retur, the order
+  // list has no Retur tab (returns-are-handled-by-retur-not-the-order-list, hfrada's 3a8d1755, #359).
   await switchToWarehouse(page, g);
-  await page.goto("/outbound/warehouse-orders");
-  await page.getByTestId("pick-tab-return").click();
-  await expect(page).toHaveURL(/step=return/);
-  await page.getByTestId(`pick-queue-row-${orderId}`).locator("td").nth(1).click();
-  // The row opens the order's own page (the-warehouse-order-has-its-own-page), which carries Accept Return.
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/detail$`));
+  await page.goto("/inbound/returns");
+  await expect(page.getByTestId("return-list-tab-waiting")).toHaveAttribute("aria-selected", "true");
+  await page.getByTestId(`return-list-order-${orderId}`).click();
+  // The row opens the return's own page (a-retur-row-opens-the-order-terima-is-its-button, a-return-has-its-own-address)
+  // — the warehouse order page drawn as the return's — which carries Terima Retur.
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${orderId}$`));
+  await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
 
-  // Accept Return opens the accept page (the-return-accept-page-is-accepted). Every unit missing — nothing to rack; the
-  // courier asked for postage, and what the charge was for is OPTIONAL (the-couriers-charge-note-is-optional): the
-  // charge alone holds nothing back.
+  // Accept Return opens Retur's accept page (the-return-accept-page-is-accepted, now /inbound/returns/:id/accept). Every
+  // unit missing — nothing to rack; the courier asked for postage, and what the charge was for is OPTIONAL
+  // (the-couriers-charge-note-is-optional): the charge alone holds nothing back.
   await page.getByTestId("warehouse-order-accept-return").click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/accept-return$`));
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${orderId}/accept$`));
 
   const lines = page.locator('[data-testid^="return-accept-line-"]');
   await expect(lines.first()).toBeVisible();
@@ -91,8 +92,8 @@ test("Return: the warehouse accepts a returned parcel and the courier's charge l
   await page.getByTestId("return-accept-submit").click();
   await page.getByTestId("confirm-action").click();
 
-  // Accepted, the page goes back to where it was opened — the order's own page, whose one return step is gone.
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/detail$`));
+  // Accepted, the page goes back to where it was opened — the return's own page, whose one return step is gone.
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${orderId}$`));
   await expect(page.getByTestId("warehouse-order-accept-return")).toBeHidden();
   // Its timeline says so (the sticky bar above it carries a hidden copy of the step's badge, so the words are read here).
   await expect(page.getByTestId("warehouse-order-timeline").getByText("Return received").first()).toBeVisible();

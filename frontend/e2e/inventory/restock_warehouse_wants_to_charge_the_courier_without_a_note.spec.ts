@@ -537,12 +537,13 @@ test.describe("the courier's charge with no note saves at every site (the-courie
     await as(page, STAFF, PASSWORD, ground.wh);
 
     await test.step("regression: the unit onto W's rack, the charge typed, the note left empty — no error, ready, Accept enabled", async () => {
-      // The order's own page (since #238 /outbound/warehouse-orders/<id>/detail — the pick page carries no order act) opens it.
+      // The order's own page (since #238 /outbound/warehouse-orders/<id>/detail — the pick page carries no order act) opens
+      // it — Retur's accept page, /inbound/returns/<id>/accept since hfrada's 3a8d1755.
       await page.goto(`/outbound/warehouse-orders/${orderId}/detail`);
       const open = page.getByTestId("warehouse-order-accept-return");
       await expect(open).toBeVisible({ timeout: 15_000 });
       await open.click();
-      await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/accept-return$`));
+      await expect(page).toHaveURL(new RegExp(`/inbound/returns/${orderId}/accept$`));
       await expect(page.getByTestId(`return-accept-line-${itemId}`)).toBeVisible({ timeout: 15_000 });
       await pickRack(page.getByTestId(`return-accept-rack-${itemId}-0`), ground.rack);
 

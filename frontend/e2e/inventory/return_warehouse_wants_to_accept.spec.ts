@@ -195,7 +195,10 @@ test("Wrong warehouse: the shipping warehouse is told where the parcel goes, and
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.shipWarehouse);
 
-  await page.goto(`/outbound/warehouse-orders/${state.order}/accept-return`);
+  // The OLD address (/outbound/warehouse-orders/:id/accept-return) lands on Retur's accept page, its search kept
+  // (returns-are-handled-by-retur-not-the-order-list, hfrada's 3a8d1755, #359).
+  await page.goto(`/outbound/warehouse-orders/${state.order}/accept-return?from=old`);
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.order}/accept\\?from=old$`));
   await expect(page.getByTestId("return-accept-refused-title")).toHaveText(`This return goes to ${RETURN_WAREHOUSE_NAME}`);
   await expect(page.getByTestId("return-accept-submit")).toHaveCount(0);
 
@@ -214,10 +217,13 @@ test("Accept: 1 broken with a note, 1 missing, the 2 sound back on the return wa
   await login(page, ROOT_USERNAME, ROOT_PASSWORD);
   await useTeam(page, state.returnWarehouse);
 
-  await page.goto(`/outbound/warehouse-orders/${state.order}/accept-return`);
+  // Retur's accept page (/inbound/returns/:id/accept since hfrada's 3a8d1755) — the line reads Ordered and its pcs mark
+  // (the-return-accept-is-accept-deliverys: *Dipesan [N pcs]*).
+  await page.goto(`/inbound/returns/${state.order}/accept`);
   const line = page.getByTestId(`return-accept-line-${state.item}`);
   await expect(line).toBeVisible();
-  await expect(page.getByTestId(`return-accept-ordered-${state.item}`)).toHaveText("Ordered 4");
+  await expect(page.getByTestId(`return-accept-ordered-${state.item}`)).toContainText("Ordered");
+  await expect(page.getByTestId(`return-accept-ordered-${state.item}-pcs`)).toHaveText("4 pcs");
 
   await page.getByTestId(`return-accept-broken-${state.item}`).fill("1");
   await page.getByTestId(`return-accept-missing-${state.item}`).fill("1");

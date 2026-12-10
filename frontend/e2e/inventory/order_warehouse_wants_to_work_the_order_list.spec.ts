@@ -22,7 +22,8 @@ import { API_URL } from "../env";
 //     (the-rows-button-is-its-steps-main-action, a-rows-button-shows-only-from-1440); the row's cells: the #id right of the
 //     box, *Items* for the units, the shop's logo and name (no marketplace name), no tag a dash (the-order-id-is-right-of-
 //     the-box, the-quantity-column-is-barang, a-shop-cell-is-its-logo-and-its-name, no-tag-is-a-dash);
-//   · the Retur tab lists a return, counted and in the URL (the-warehouse-list-has-a-returns-tab);
+//   · no Retur tab and no Receive a Return — every return is Retur's (returns-are-handled-by-retur-not-the-order-list,
+//     hfrada's 3a8d1755, which narrowed the-warehouse-list-has-a-returns-tab); a return is still found under Semua;
 //   · a monitoring team reads the list, the order's page and the pick page and is offered no write — it keeps Scan Label,
 //     its status badge stays plain (the-admin-team-monitors-read-only, the-pick-station-prototype-is-accepted).
 //
@@ -402,25 +403,33 @@ test("Pack Orders: the label lists the order in the station, Pick Orders opens i
   await expect(page.getByTestId(`pick-queue-step-${state.pickMe}`)).toHaveText("Hand Over");
 });
 
-test("Retur: the tab lists the return coming back, counted and in the URL", async ({ page }) => {
+test("No Retur here: no Retur tab and no Receive a Return — an old ?step=return opens the first tab, the return is found under Semua", async ({
+  page,
+}) => {
+  // returns-are-handled-by-retur-not-the-order-list (hfrada's 3a8d1755, #359 — it narrows
+  // the-warehouse-list-has-a-returns-tab): every return is handled on Barang Masuk › Retur; this list only finds one.
   await login(page, STAFF, PASSWORD);
-  await page.goto("/outbound/warehouse-orders");
+  await page.goto("/outbound/warehouse-orders?step=return");
 
-  await expect(page.getByTestId("pick-tab-count-return")).toHaveText("1");
-  await page.getByTestId("pick-tab-return").click();
-  await expect(page).toHaveURL(/step=return/);
+  await expect(page.getByTestId("pick-tab-toConfirm")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("pick-tab-return")).toHaveCount(0);
+  await expect(page.getByTestId("pick-tab-count-return")).toHaveCount(0);
+  await expect(page.getByTestId(`pick-queue-row-${state.returned}`)).toHaveCount(0);
 
+  // A return is still listed under Semua — a lookup, not where it is worked.
+  await page.getByTestId("pick-tab-all").click();
+  await expect(page).toHaveURL(/step=all/);
   await expect(page.getByTestId(`pick-queue-row-${state.returned}`)).toBeVisible();
-  await expect(page.getByTestId(`pick-queue-row-${state.pickMe}`)).toHaveCount(0);
+  await expect(page.getByTestId(`pick-queue-row-${state.returned}`).getByTestId("order-status-11")).toBeVisible();
 
-  // Receive a Return is in the header, beside the scans — on a writer's desktop behind its ⋯ with Export, the two scans
-  // kept as buttons (hfrada's 642c852c, a-desktop-header-shows-three-actions, the-two-scans-stay-on-the-desktop-header).
+  // The header keeps the two scans as buttons; behind its ⋯ Export and Cari di Tumpukan — no Receive a Return
+  // (a-desktop-header-shows-three-actions, the-two-scans-stay-on-the-desktop-header; Terima Retur is Retur's now).
   await expect(page.getByTestId("warehouse-orders-pick-station")).toBeVisible();
   await expect(page.getByTestId("warehouse-orders-handover")).toBeVisible();
-  await expect(page.getByTestId("pick-queue-receive")).toBeHidden();
   await page.getByTestId("warehouse-orders-actions").click();
   await expect(page.getByTestId("pick-queue-bulk-export")).toBeVisible();
-  await expect(page.getByTestId("pick-queue-receive")).toBeVisible();
+  await expect(page.getByTestId("warehouse-orders-pile")).toBeVisible();
+  await expect(page.getByTestId("pick-queue-receive")).toHaveCount(0);
   await page.keyboard.press("Escape");
 });
 

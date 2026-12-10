@@ -38,15 +38,15 @@ import { readyAt } from "../shared/restock_helpers";
 // - the seller's action table (features/orders/rowActions.ts, every-allowed-move-has-a-button): Return Goods on
 //   `shipping`, `shipped`, `problem` and `completed`, behind a confirm.
 // - a-return-is-received-by-search-then-forced: the shipping warehouse's crew receives a parcel whose return nobody has
-//   claimed — Receive a Return on its Orders, the label scanned, Force Return, confirmed, then straight on to Accept Return.
+//   claimed — Receive a Return, the label scanned, Force Return, confirmed, then straight on to Accept Return.
 // - a-return-may-land-in-another-warehouse + only-the-return-warehouse-accepts-a-return: the return goes to the selling
 //   team's CONFIGURED return warehouse — that warehouse reads the order once it is in `return`, and only it accepts.
-// - the-warehouse-list-has-a-returns-tab: a warehouse's Returns tab lists the returns addressed to it.
+// - returns-are-handled-by-retur-not-the-order-list (hfrada's 3a8d1755, #359 — it narrows
+//   the-warehouse-list-has-a-returns-tab, docs/technical/frontend/warehouse_order_list_decision.md): a warehouse's
+//   returns are listed, received and accepted on Barang Masuk › Retur (/inbound/returns) — its Awaiting acceptance tab
+//   lists the returns addressed to it, its header carries Receive a Return (`return-list-receive`), and the accept page is
+//   Retur's (/inbound/returns/<id>/accept). The order list has no Retur tab and no Receive a Return any more.
 // - the return metric: metrics/orders/return_created counts each order on its move to `return`.
-// - a-desktop-header-shows-three-actions / the-two-scans-stay-on-the-desktop-header (hfrada's 642c852c,
-//   docs/technical/frontend/warehouse_order_list_decision.md): a writer's desktop header keeps its two scans, and
-//   Export and Receive a Return fold behind the header's ⋯ (`warehouse-orders-actions`) — a line keeping its button's id
-//   (`pick-queue-receive`). So the crew opens the ⋯ first, then Receive a Return.
 //
 // Each given runs in its own browser session, on an order of its own. A then seen by the other team is read by one role
 // there: the return warehouse's crew (warehouse:staff), the selling team's owner (selling:owner).
@@ -54,24 +54,26 @@ import { readyAt } from "../shared/restock_helpers";
 // The WHENs:
 // - selling — customer service works down Orders › Shipped: the order's row (the list narrowed by its Order ID), its row
 //   menu, Return Goods, confirmed. (The order page's own Return Goods button is pressed by orders.spec's return test.)
-// - warehouse — the parcel is in the crew's hands before anyone claimed it back: Orders › Receive a Return, the label's
-//   resi typed and Enter, the found order's Force Return, confirmed — which opens the accept page.
+// - warehouse — the parcel is in the crew's hands before anyone claimed it back: Retur › Receive a Return (Barang
+//   Masuk › Retur — the order list has no Receive a Return since hfrada's 3a8d1755), the label's resi typed and Enter,
+//   the found order's Force Return, confirmed — which opens Retur's accept page.
 //
 // How each then is read:
 // - `status changed from <s> to return` — the order's own record says ORDER_STATUS_RETURN; on the seller's Orders it has
 //   left the <s> tab and stands on the Return tab with the Return badge (order-status-11). For the warehouse's return: the
-//   record, and the order on the warehouse's own Returns tab with the badge.
+//   record, and the order on the warehouse's own Retur list (Awaiting acceptance) with the badge.
 // - `return recorded in order timeline` — ONE "Return started" step (order-timeline-return), from the side that returned
 //   it, naming its user — on the page that side reads (the seller's order page; the crew's order page, Timeline tab) — and
 //   the record's timeline has ONE return row, from that side, by that user.
 // - `return warehouse sees order return` — the configured return warehouse (NOT the one that shipped it): its crew finds
-//   the order on its Returns tab with the Return badge, opens it with the badge, and reads it as ORDER_STATUS_RETURN.
+//   the order on its Retur list (Awaiting acceptance) with the Return badge, opens it with the badge, and reads it as
+//   ORDER_STATUS_RETURN.
 // - `selling team sees order return` — selling:owner: the order page's stepper at Return with the badge, one "Return
 //   started" step from the Warehouse, and the order on Orders › Return.
 // - `return recorded in analytic metric` — Analytic › Return created, last 7 days, by shop, seller A's shop (its only
 //   returned order): 1. The figure lands on a fold, so it is re-read until it does.
 // - `return can be accepted` — the return warehouse's crew: the order's page (/outbound/warehouse-orders/<id>/detail) offers
-//   Accept Return, the accept page opens
+//   Accept Return, Retur's accept page (/inbound/returns/<id>/accept) opens
 //   on the order's line, the unit goes onto the warehouse's rack, Accept is confirmed, and the order reads
 //   ORDER_STATUS_RETURN_COMPLETED. (What the accept itself records — stock, history, metric — is accept return's spec.)
 // - `stock unchanged until the return is accepted` — a forced return has no stock effect, the units move at the accept
@@ -190,12 +192,12 @@ async function useTeam(page: Page, teamId: string) {
   await page.evaluate((id) => window.sessionStorage.setItem("warehouse_revamp.team", id), teamId);
 }
 
-// Orders › Receive a Return — behind the header's ⋯ on a writer's desktop (642c852c, a-desktop-header-shows-three-actions:
-// the two scans stay, Export and Receive a Return fold), its line keeping the button's id; the dialog opens.
+// Retur › Receive a Return — a full-size button in Retur's header (returns-are-handled-by-retur-not-the-order-list,
+// retur-header-actions-are-full-size; the order list's ⋯ no longer carries it since hfrada's 3a8d1755); the dialog opens.
 async function openReceiveReturn(page: Page) {
-  await page.goto("/outbound/warehouse-orders");
-  await page.getByTestId("warehouse-orders-actions").click();
-  await page.getByTestId("pick-queue-receive").click();
+  await page.goto("/inbound/returns");
+  await expect(page.getByTestId("return-list-page")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("return-list-receive").click();
   await expect(page.getByTestId("receive-return-dialog")).toBeVisible();
 }
 
@@ -251,14 +253,15 @@ async function returnGoods(page: Page, orderId: string, ref: string, tab: string
 }
 
 // `return can be accepted` — the return warehouse's crew on `p` (working in `warehouse`, whose rack is `rack`): the
-// order's page (/outbound/warehouse-orders/<id>/detail — since #238 the pick page carries no order act) offers Accept Return, the
-// accept page takes the one unit onto the rack, and the order is accepted — the accept going back to the order's page.
+// order's page (/outbound/warehouse-orders/<id>/detail — since #238 the pick page carries no order act) offers Accept Return,
+// Retur's accept page (/inbound/returns/<id>/accept since hfrada's 3a8d1755) takes the one unit onto the rack, and the
+// order is accepted — the accept going back to the order's page.
 async function acceptReturn(p: Page, orderId: string, warehouse: string, rack: string) {
   await p.goto(`/outbound/warehouse-orders/${orderId}/detail`);
   const accept = p.getByTestId("warehouse-order-accept-return");
   await expect(accept).toBeVisible({ timeout: 15_000 });
   await accept.click();
-  await expect(p).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/accept-return$`));
+  await expect(p).toHaveURL(new RegExp(`/inbound/returns/${orderId}/accept$`));
 
   const itemId = ground.items[orderId]!;
   await expect(p.getByTestId(`return-accept-line-${itemId}`)).toBeVisible({ timeout: 15_000 });
@@ -495,10 +498,11 @@ test.describe("selling:owner wants to return an order (status: shipped · 1 orde
     const rc = await pageAs(browser, RC_USER, ground.ret);
     try {
       await test.step("then: return warehouse sees order return", async () => {
-        // Its Returns tab — the returns addressed to it — narrowed by the Order ID.
-        await rc.goto(`/outbound/warehouse-orders?step=return&q=${ref}`);
-        await expect(rc.getByTestId("pick-tab-return")).toHaveAttribute("aria-selected", "true");
-        const row = rc.getByTestId(`pick-queue-row-${orderId}`);
+        // Its Retur list — Barang Masuk › Retur, whose Awaiting acceptance tab lists the returns addressed to it — narrowed
+        // by the Order ID (the order list has no Retur tab since hfrada's 3a8d1755).
+        await rc.goto(`/inbound/returns?q=${ref}`);
+        await expect(rc.getByTestId("return-list-tab-waiting")).toHaveAttribute("aria-selected", "true");
+        const row = rc.getByTestId(`return-list-row-${orderId}`);
         await expect.soft(row).toBeVisible({ timeout: 15_000 });
         await expect.soft(row.getByTestId("order-status-11")).toBeVisible();
 
@@ -538,7 +542,7 @@ test.describe("warehouse:owner wants to return an order (status: shipped · 1 or
     // …and the stock the accept moves, as it stands before anything happens.
     const before = await stockOfB(page, seller);
 
-    // WHEN — Orders › Receive a Return (the header's ⋯), the label's resi, Force Return, confirmed.
+    // WHEN — Retur › Receive a Return (its header), the label's resi, Force Return, confirmed.
     await openReceiveReturn(page);
     const dialog = page.getByTestId("receive-return-dialog");
     await expect(dialog).toBeVisible();
@@ -554,14 +558,14 @@ test.describe("warehouse:owner wants to return an order (status: shipped · 1 or
     expect(answer.status(), await answer.text()).toBe(200);
     const body = (await answer.json()) as { results: MoveResult[] };
     expect(body.results[0]?.moved, `force return #${orderId}: ${body.results[0]?.refusedReason}`).toBe(true);
-    // …and it goes straight on to the accept page.
-    await expect.soft(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${orderId}/accept-return$`));
+    // …and it goes straight on to Retur's accept page.
+    await expect.soft(page).toHaveURL(new RegExp(`/inbound/returns/${orderId}/accept$`));
 
     await test.step("then: status changed from shipped to return", async () => {
       expect.soft((await orderOf(page, orderId, ground.ship)).status).toBe("ORDER_STATUS_RETURN");
-      await page.goto(`/outbound/warehouse-orders?step=return&q=${ref}`);
-      await expect(page.getByTestId("pick-tab-return")).toHaveAttribute("aria-selected", "true");
-      const row = page.getByTestId(`pick-queue-row-${orderId}`);
+      await page.goto(`/inbound/returns?q=${ref}`);
+      await expect(page.getByTestId("return-list-tab-waiting")).toHaveAttribute("aria-selected", "true");
+      const row = page.getByTestId(`return-list-row-${orderId}`);
       await expect.soft(row).toBeVisible({ timeout: 15_000 });
       await expect.soft(row.getByTestId("order-status-11")).toBeVisible();
     });

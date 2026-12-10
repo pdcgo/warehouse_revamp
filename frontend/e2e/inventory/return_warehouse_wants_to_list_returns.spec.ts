@@ -14,10 +14,18 @@ import { pickTeam } from "../shared/pickers";
 // - the-retur-list-prototype-is-accepted (*As drawn*) — tabs Awaiting acceptance / Accepted / All, counted over the
 //   filters; a row = resi + unit count, newest first, no money; a lost return leaves the list; search, Asked date,
 //   seller, marketplace and courier with the tab kept in the URL; Accept only on a return addressed HERE and only for a
-//   writer, opening /outbound/warehouse-orders/:id/accept-return with the list's address; *Returns to <warehouse>* and no Accept
-//   otherwise; an accepted row, and every row for a monitor, opens /outbound/warehouse-orders/:id; one block per return on a
-//   phone; the old /inventories/returns/:returnId lands on the list.
+//   writer; *Returns to <warehouse>* and no Accept otherwise; one block per return on a phone; the old
+//   /inventories/returns/:returnId lands on the list.
 // - only-the-return-warehouse-accepts-a-return (docs/business/order/context_decision.md); the-admin-team-monitors-read-only.
+// - hfrada's 3a8d1755 merge (#359, docs/technical/frontend/returns_decision.md + warehouse_order_list_decision.md):
+//   returns-are-handled-by-retur-not-the-order-list — the accept page is Retur's, /inbound/returns/:id/accept (the old
+//   /outbound/warehouse-orders/:id/accept-return redirects there); a-retur-row-opens-the-order-terima-is-its-button +
+//   a-return-has-its-own-address — EVERY row (waiting or accepted, a writer's or a monitor's, a phone's block) opens the
+//   return's own page /inbound/returns/:id (the warehouse order page drawn as *Return #id*), the accept page only from a
+//   button; another-warehouses-return-is-a-badge + …-explains-in-a-popover — a return going elsewhere carries a warning
+//   badge with the warehouse's name alone, a click opens a popover saying why and the row stays shut;
+//   retur-filters-are-the-order-lists — marketplace and courier are chips in the Filter panel, applied on Terapkan;
+//   the-return-summary-is-the-restocks-five-cards — a line reads *Ordered* + its `-pcs` mark (*2 pcs*).
 //
 // WHO WRITES (pages/returns: `canWrite`): every warehouse role — Owner, Admin, Staff — accepts and receives; only a
 // MONITOR (the admin team reading a warehouse it is not in) reads without Accept or Receive a Return.
@@ -42,6 +50,8 @@ const RESI = { A: `RZRESIA${SUFFIX}`, B: `RZRESIB${SUFFIX}`, C: `RZRESIC${SUFFIX
 
 const WIDE = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 844 };
+// MARKETPLACE_TOKOPEDIA — the Filter panel's chip is `return-list-marketplace-chip-<enum value>`.
+const TOKOPEDIA = 2;
 
 // Made in the setup, read by the tests after it — the file runs serially, in one worker.
 const state = {
@@ -299,21 +309,33 @@ test("R's owner: both returns addressed here wait under Awaiting acceptance — 
   await expect(page.getByTestId("receive-return-dialog")).toBeHidden();
 });
 
-test("R's owner: Accept opens the accept page with the list's address; accepted, the return moves to Accepted and its row opens the order", async ({
+test("R's owner: Accept opens the accept page with the list's address; accepted, the return moves to Accepted and its row opens the return's page", async ({
   page,
 }) => {
-  // Parked as an app bug from the #238 merge until #252 (pages/returns/index.tsx now links the order's own page
-  // /outbound/warehouse-orders/:id/detail — /outbound/warehouse-orders/:id is the pick page).
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
   await asTeam(page, state.r);
   await openList(page);
   await expect(row(page, state.a)).toBeVisible();
 
-  await page.getByTestId(`return-list-accept-${state.a}`).click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.a}/accept-return$`));
+  // A WAITING row opens the return's own page, not the accept (a-retur-row-opens-the-order-terima-is-its-button,
+  // a-return-has-its-own-address) — its Back comes home to the same narrowed list.
+  await row(page, state.a).click();
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.a}$`));
+  await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
+  await expect(page.getByTestId("warehouse-order-title")).toContainText("Return");
+  await expect(page.getByTestId("warehouse-order-title")).toContainText(`#${state.a}`);
+  await expect(page.getByTestId("warehouse-order-accept-return")).toBeVisible();
+  await page.getByTestId("warehouse-order-back").click();
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns\\?q=${TOKEN}$`));
 
-  // A whole parcel: both units sound, onto R's rack.
-  await expect(page.getByTestId(`return-accept-ordered-${state.aItem}`)).toHaveText("Ordered 2");
+  // Accept — a button — opens Retur's accept page (returns-are-handled-by-retur-not-the-order-list).
+  await page.getByTestId(`return-list-accept-${state.a}`).click();
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.a}/accept$`));
+
+  // A whole parcel: both units sound, onto R's rack. The line reads Ordered and its pcs mark
+  // (the-return-accept-is-accept-deliverys: *Dipesan [N pcs]*).
+  await expect(page.getByTestId(`return-accept-ordered-${state.aItem}`)).toContainText("Ordered");
+  await expect(page.getByTestId(`return-accept-ordered-${state.aItem}-pcs`)).toHaveText("2 pcs");
   const rackRow = page.getByTestId(`return-accept-rack-${state.aItem}-0`);
   await rackRow.getByTestId("rack-select").click();
   await rackRow.getByTestId(`rack-select-option-${state.rRack}`).click();
@@ -337,14 +359,16 @@ test("R's owner: Accept opens the accept page with the list's address; accepted,
   await expect(page.getByTestId(`return-list-accepted-${state.a}`)).toBeVisible();
   await expect(page.getByTestId(`return-list-accept-${state.a}`)).toHaveCount(0);
 
-  // An accepted row opens the order's page (the-retur-list-prototype-is-accepted, A) — since hfrada's #238 the
-  // warehouse's order page is /outbound/warehouse-orders/:id/detail (/outbound/warehouse-orders/:id is the pick page).
+  // An accepted row opens the return's own page too (a-return-has-its-own-address) — the warehouse order page drawn as
+  // the return's, its Retur section saying it is accepted.
   await row(page, state.a).click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.a}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.a}$`));
   await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
+  await expect(page.getByTestId("warehouse-order-return")).toHaveAttribute("data-state", "accepted");
+  await expect(page.getByTestId("warehouse-order-accept-return")).toHaveCount(0);
 });
 
-test("S's crew: the return it shipped back to R reads Returns to R with no Accept; its row opens the accept page's refusal", async ({
+test("S's crew: the return it shipped back to R carries R's badge with no Accept; the badge explains, its row opens the return's page, the accept address refuses", async ({
   page,
 }) => {
   await signIn(page, ROOT_USERNAME, ROOT_PASSWORD);
@@ -356,18 +380,35 @@ test("S's crew: the return it shipped back to R reads Returns to R with no Accep
   await expect.poll(() => rowIds(page)).toEqual([state.b]);
   await expect(row(page, state.b).getByTestId("order-receipt")).toContainText(RESI.B);
   await expect(page.getByTestId(`return-list-qty-${state.b}`)).toHaveText("3");
-  await expect(page.getByTestId(`return-list-goes-to-${state.b}`)).toHaveText(`Returns to ${R_NAME}`);
   await expect(page.getByTestId(`return-list-accept-${state.b}`)).toHaveCount(0);
 
-  // The row opens the accept page, which says where the parcel goes and offers no Accept
-  // (only-the-return-warehouse-accepts-a-return); its Back returns to the same list.
+  // The badge: the return warehouse's name alone, its accessible name *Sent to R* (another-warehouses-return-is-a-badge,
+  // …-explains-in-a-popover). A click opens the popover saying why — and the row stays shut.
+  const badge = page.getByTestId(`return-list-goes-to-${state.b}`);
+  await expect(badge).toHaveText(R_NAME);
+  await expect(badge).toHaveAccessibleName(`Sent to ${R_NAME}`);
+  await badge.click();
+  const why = page.getByTestId(`return-list-goes-to-${state.b}-why`);
+  await expect(why).toBeVisible();
+  await expect(why).toContainText(`Sent to ${R_NAME}`);
+  await expect(why).toContainText(`only ${R_NAME} can accept it`);
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns\\?q=${TOKEN}$`));
+  await page.keyboard.press("Escape");
+  await expect(why).toBeHidden();
+
+  // The row opens the return's own page; its Back returns to the same list.
   await row(page, state.b).click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.b}/accept-return$`));
-  await expect(page.getByTestId("return-accept-refused-title")).toHaveText(`This return goes to ${R_NAME}`);
-  await expect(page.getByTestId("return-accept-submit")).toHaveCount(0);
-  await page.getByTestId("return-accept-back").click();
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.b}$`));
+  await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
+  await page.getByTestId("warehouse-order-back").click();
   await expect(page).toHaveURL(new RegExp(`/inbound/returns\\?q=${TOKEN}$`));
   await expect(row(page, state.b)).toBeVisible();
+
+  // The accept page, reached by its address, says where the parcel goes and offers no Accept
+  // (only-the-return-warehouse-accepts-a-return).
+  await page.goto(`/inbound/returns/${state.b}/accept`);
+  await expect(page.getByTestId("return-accept-refused-title")).toHaveText(`This return goes to ${R_NAME}`);
+  await expect(page.getByTestId("return-accept-submit")).toHaveCount(0);
 });
 
 test("R's staff: a writer — Accept on the return waiting here, and Receive a Return", async ({ page }) => {
@@ -380,10 +421,9 @@ test("R's staff: a writer — Accept on the return waiting here, and Receive a R
   await expect(page.getByTestId("return-list-receive")).toBeVisible();
 });
 
-test("Monitor: the admin team reads R's returns with no Accept and no Receive a Return; a waiting row opens the order's page", async ({
+test("Monitor: the admin team reads R's returns with no Accept and no Receive a Return; a waiting row opens the return's page", async ({
   page,
 }) => {
-  // Parked as an app bug from the #238 merge until #252: a monitor's waiting row opens the order's own page too.
   await signIn(page, MONITOR, PASSWORD);
   await asTeam(page, state.r);
   await openList(page, "&state=all");
@@ -393,10 +433,11 @@ test("Monitor: the admin team reads R's returns with no Accept and no Receive a 
   await expect(page.locator('[data-testid^="return-list-accept-"]')).toHaveCount(0);
   await expect(page.getByTestId("return-list-receive")).toHaveCount(0);
 
-  // Every row opens the order's page for a monitor — the accept page is a write.
+  // Every row opens the return's own page — for a monitor too, and its page offers no Terima Retur (a write).
   await row(page, state.b).click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.b}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.b}$`));
   await expect(page.getByTestId("warehouse-order-page")).toBeVisible();
+  await expect(page.getByTestId("warehouse-order-accept-return")).toHaveCount(0);
 });
 
 test("A selling team has no Retur list: the page says it is a warehouse's", async ({ page }) => {
@@ -434,10 +475,20 @@ test("The tab, the search and the seller survive a reload; a marketplace of none
   await counts(page, "1", "1", "2");
   await expect.poll(() => rowIds(page)).toEqual([state.b, state.a]);
 
-  // A marketplace none of them came from: the list empties, the counts with it.
-  await page.getByTestId("return-list-marketplace-filter").getByTestId("marketplace-select").click();
-  await page.getByRole("option", { name: "Tokopedia" }).click();
+  // A marketplace none of them came from: on a desktop it is a chip in the Filter panel, a draft until Terapkan
+  // (retur-filters-are-the-order-lists) — then the list empties, the counts with it.
+  const bar = "return-list-filters";
+  await page.getByTestId(`${bar}-open`).click();
+  const panel = page.getByTestId(`${bar}-sheet`);
+  await expect(panel.getByTestId("return-list-marketplace-filter")).toBeVisible();
+  await panel.getByTestId(`return-list-marketplace-chip-${TOKOPEDIA}`).click();
+  await expect(panel.getByTestId(`return-list-marketplace-chip-${TOKOPEDIA}`)).toHaveAttribute("aria-pressed", "true");
+  await expect(page).not.toHaveURL(/[?&]marketplace=/);
+  await panel.getByTestId(`${bar}-apply`).click();
+  await expect(panel).toBeHidden();
   await expect(page).toHaveURL(/[?&]marketplace=/);
+  await expect(page.getByTestId(`${bar}-applied-marketplace`)).toContainText("Tokopedia");
+  await expect(page.getByTestId(`${bar}-count`)).toHaveText("1");
   await expect(page.getByTestId("return-list-empty")).toBeVisible();
   await expect(page.locator('[data-testid^="return-list-row-"]')).toHaveCount(0);
   await counts(page, "0", "0", "0");
@@ -482,7 +533,7 @@ test("Phone: one block per return — Accept on the waiting one, the accepted on
 
   await expect(page.getByTestId("return-list-receive")).toBeVisible();
 
-  // The accepted block opens the order's page — /outbound/warehouse-orders/:id/detail since #252 (/outbound/warehouse-orders/:id is the pick page).
+  // The accepted block opens the return's own page too (a-return-has-its-own-address).
   await blockA.getByTestId(`return-list-order-${state.a}`).click();
-  await expect(page).toHaveURL(new RegExp(`/outbound/warehouse-orders/${state.a}/detail$`));
+  await expect(page).toHaveURL(new RegExp(`/inbound/returns/${state.a}$`));
 });
