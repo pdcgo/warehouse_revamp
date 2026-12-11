@@ -14,8 +14,8 @@ import { DESKTOP, SELLING_META, recordMenu, resolutionTypes, sellingAt, typeInto
 // the restock's `return` resolution — CustomShipmentCreate's `resolution` records the row with the parcel in one step —
 // and the page goes back to the restock. Opened plainly, the form is today's Paket Baru.
 
-const FromThe503 = sellingAt("/inbound/restock/503");
-const PlainForm = sellingAt("/outbound/custom-shipments/new");
+const FromThe503 = sellingAt("/inventories/restock/503");
+const PlainForm = sellingAt("/inventories/custom-shipments/new");
 
 const meta = {
   title: "Pages/Selling/Outbound/Custom Shipments/Form/Return",

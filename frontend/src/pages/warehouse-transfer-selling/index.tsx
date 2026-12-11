@@ -146,7 +146,7 @@ export function WarehouseTransferSellingPage() {
             <Button
               colorPalette="brand"
               data-testid="open-create-transfer-empty"
-              onClick={() => navigate(`${TRANSFER_PATH.incoming}/new`)}
+              onClick={() => navigate(`${TRANSFER_PATH}/new`)}
             >
               <Icon as={Plus} boxSize="4" />
               {t("warehouseTransfer.newTransfer")}
@@ -186,7 +186,7 @@ export function WarehouseTransferSellingPage() {
                   icon: Plus,
                   primary: true,
                   testId: "open-create-transfer",
-                  onClick: () => navigate(`${TRANSFER_PATH.incoming}/new`),
+                  onClick: () => navigate(`${TRANSFER_PATH}/new`),
                 },
               ]}
             />
@@ -199,7 +199,7 @@ export function WarehouseTransferSellingPage() {
             size="xs"
             colorPalette="brand"
             data-testid="open-create-transfer"
-            onClick={() => navigate(`${TRANSFER_PATH.incoming}/new`)}
+            onClick={() => navigate(`${TRANSFER_PATH}/new`)}
           >
             {t("warehouseTransfer.newTransfer")}
           </Button>
@@ -280,7 +280,7 @@ export function WarehouseTransferSellingPage() {
                       warehouseName={warehouseName}
                       createdBy={actorLabel(transfer.createdByUserId)}
                       courier={couriers.data?.get(transfer.shipmentId.toString())}
-                      onOpen={() => navigate(`${TRANSFER_PATH.incoming}/${transfer.id}`)}
+                      onOpen={() => navigate(`${TRANSFER_PATH}/${transfer.id}`)}
                     />
                   ))}
                 </Stack>
@@ -307,7 +307,7 @@ export function WarehouseTransferSellingPage() {
                             <Table.Row
                               data-testid={`transfer-row-${transfer.id}`}
                               cursor="pointer"
-                              onClick={() => navigate(`${TRANSFER_PATH.incoming}/${transfer.id}`)}
+                              onClick={() => navigate(`${TRANSFER_PATH}/${transfer.id}`)}
                             >
                               <Table.Cell>
                                 <Stack gap="0">

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { LIST_META, LIVE, NEW_HERE, rowOf } from "./stories/kit";
 
-// THE WAREHOUSE'S ORDER LIST — /outbound/warehouse-orders, the old system's columns
+// THE WAREHOUSE'S ORDER LIST — /warehouse-orders, the old system's columns
 // (`the-warehouse-row-is-the-old-systems-columns`),
 // live since its gaps were closed (`the-warehouse-order-list-is-accepted`). Default and Mobile sit FIRST, straight
 // under

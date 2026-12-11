@@ -409,7 +409,7 @@ export const AYearReadsAsTheYear: Story = {
 const AtFilteredUrl = routedPage(
   [
     {
-      path: "/suppliers/:supplierId",
+      path: "/inventories/suppliers/:supplierId",
       element: (
         <>
           <SupplierStatistics supplierId={31n} />
@@ -418,7 +418,7 @@ const AtFilteredUrl = routedPage(
       ),
     },
   ],
-  "/suppliers/31?stat.grain=month",
+  "/inventories/suppliers/31?stat.grain=month",
 );
 
 export const FiltersLiveInTheUrl: Story = {
@@ -660,7 +660,7 @@ export const ARangeOverAYearIsNotSent: Story = {
 const AtAUrlOverAYear = routedPage(
   [
     {
-      path: "/suppliers/:supplierId",
+      path: "/inventories/suppliers/:supplierId",
       element: (
         <>
           <SupplierStatistics supplierId={31n} />
@@ -669,7 +669,7 @@ const AtAUrlOverAYear = routedPage(
       ),
     },
   ],
-  "/suppliers/31?stat.range=2024-01-01..2025-12-31",
+  "/inventories/suppliers/31?stat.range=2024-01-01..2025-12-31",
 );
 
 export const ARangeOverAYearInTheUrlIsNotSent: Story = {

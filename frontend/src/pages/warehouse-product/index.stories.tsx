@@ -18,7 +18,7 @@ import { WarehouseProductPage } from "./index";
 // through batchStub's `productHistoryForStory`.
 
 const Routed = routedPage(
-  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/inventories/products", "at-products")],
+  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/products", "at-products")],
   "/inventories/products/74",
 );
 

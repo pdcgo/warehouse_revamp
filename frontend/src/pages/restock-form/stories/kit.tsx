@@ -32,20 +32,20 @@ export const CAHAYA_STORE = 321n;
 
 export const Create = routedPage(
   [
-    { path: "/inbound/restock/new", element: <RestockFormPage key="create" /> },
-    marker("/inbound/restock", "at-restock-list"),
+    { path: "/inventories/restock/new", element: <RestockFormPage key="create" /> },
+    marker("/inventories/restock", "at-restock-list"),
   ],
-  "/inbound/restock/new",
+  "/inventories/restock/new",
 );
 
 export function routedEdit(requestId: bigint) {
   return routedPage(
     [
-      { path: "/inbound/restock/:requestId/edit", element: <RestockFormPage key="edit" /> },
-      marker("/inbound/restock/:requestId", "at-restock-detail"),
-      marker("/inbound/restock", "at-restock-list"),
+      { path: "/inventories/restock/:requestId/edit", element: <RestockFormPage key="edit" /> },
+      marker("/inventories/restock/:requestId", "at-restock-detail"),
+      marker("/inventories/restock", "at-restock-list"),
     ],
-    `/inbound/restock/${requestId}/edit`,
+    `/inventories/restock/${requestId}/edit`,
   );
 }
 

@@ -73,11 +73,11 @@ describe("NOTIFICATION_KINDS", () => {
   it("opens each record's own page", () => {
     const path = (kind: NotificationKind) => kindSpec(kind).path(item({ kind }));
 
-    expect(path(NotificationKind.RESTOCK_ACCEPTED)).toBe("/inbound/restock/7");
-    expect(path(NotificationKind.WAREHOUSE_TRANSFER_CREATED)).toBe("/inbound/transfer/7");
-    expect(path(NotificationKind.CUSTOM_SHIPMENT_HANDED_OVER)).toBe("/outbound/custom-shipments/7");
-    expect(path(NotificationKind.CUSTOM_SHIPMENT_RECEIVED)).toBe("/outbound/custom-shipments/in/7");
-    expect(path(NotificationKind.ORDER_RETURN_ACCEPTED)).toBe("/outbound/orders/7");
+    expect(path(NotificationKind.RESTOCK_ACCEPTED)).toBe("/inventories/restock/7");
+    expect(path(NotificationKind.WAREHOUSE_TRANSFER_CREATED)).toBe("/inventories/transfer/7");
+    expect(path(NotificationKind.CUSTOM_SHIPMENT_HANDED_OVER)).toBe("/inventories/custom-shipments/7");
+    expect(path(NotificationKind.CUSTOM_SHIPMENT_RECEIVED)).toBe("/inventories/custom-shipments/in/7");
+    expect(path(NotificationKind.ORDER_RETURN_ACCEPTED)).toBe("/orders/7");
     // A payment opens the payer's page for the pair — the creditor is the acting team.
     expect(path(NotificationKind.LIABILITY_PAYMENT_ACCEPTED)).toBe("/liability/12");
   });

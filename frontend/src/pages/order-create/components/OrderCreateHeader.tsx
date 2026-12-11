@@ -34,7 +34,7 @@ export function OrderCreateHeader({
         variant="ghost"
         aria-label="Back"
         data-testid="order-create-back"
-        onClick={() => navigate(openedFrom ?? "/outbound/orders")}
+        onClick={() => navigate(openedFrom ?? "/orders")}
       >
         <Icon as={ArrowLeft} boxSize="4" />
       </IconButton>

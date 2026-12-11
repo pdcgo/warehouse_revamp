@@ -236,13 +236,13 @@ export const TheDialogKeepsItsHeight: Story = {
 // only My Supplier carries the link (the-my-supplier-tab-links-to-create-supplier-when-empty).
 export const NothingAnywhereLinksToCreateSupplier: Story = {
   name: "Nothing anywhere · the Create Supplier link",
-  args: { createSupplierHref: "/suppliers" },
+  args: { createSupplierHref: "/inventories/suppliers" },
   beforeEach: () => noSuppliersForStory(),
   play: async ({ canvasElement }) => {
     const dialog = await openPicker(canvasElement);
 
     const link = await dialog.findByTestId(`${ID}-create-supplier`, {}, { timeout: 4000 });
-    await expect(link).toHaveAttribute("href", "/suppliers");
+    await expect(link).toHaveAttribute("href", "/inventories/suppliers");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(dialog.getByTestId(`${ID}-tab-mine`)).toHaveAttribute("aria-selected", "true");
     await expect(dialog.getByTestId(`${ID}-empty`)).toHaveTextContent("Your team has no supplier yet.");

@@ -188,8 +188,8 @@ function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode
 // One form for create and edit, because the update RPC is a full replace whose fields mirror create's. The mode comes
 // from the ROUTE, and in edit from the restock's STATUS:
 //
-//   /inbound/restock/new        → create  → RestockRequestCreate → the list
-//   /inbound/restock/:id/edit   → ongoing → every field          → RestockRequestUpdate → the detail
+//   /inventories/restock/new        → create  → RestockRequestCreate → the list
+//   /inventories/restock/:id/edit   → ongoing → every field          → RestockRequestUpdate → the detail
 //                                   → arrived → the lines only: count, total, note; a product may be ADDED (with a
 //                                               note), none REMOVED; the payment and parcel are closed
 //                                               (the-lines-stay-editable-until-accepted,
@@ -328,7 +328,7 @@ function RestockForm({
   // *Produk* (`/products?team=12`): the root team has no restock list (a-root-restock-picks-the-selling-team, *not
   // changed*), and the restock just raised is the picked team's — its products show it as ongoing, with no switch.
   const openedFrom = cameFrom(useLocation());
-  const backTo = openedFrom ?? (rootTeamPick > 0n ? withTeamPick("/products", rootTeamPick) : "/inbound/restock");
+  const backTo = openedFrom ?? (rootTeamPick > 0n ? withTeamPick("/products", rootTeamPick) : "/inventories/restock");
 
   // ── The draft ────────────────────────────────────────────────────────────────────────────────
   const [warehouseId, setWarehouseId] = useState<bigint>(() => (isEdit ? 0n : preset.warehouseId));
@@ -650,7 +650,7 @@ function RestockForm({
           variant="ghost"
           alignSelf="flex-start"
           data-testid="restock-edit-back"
-          onClick={() => navigate("/inbound/restock")}
+          onClick={() => navigate("/inventories/restock")}
         >
           <Icon as={ArrowLeft} boxSize="4" />
           {t("restock.form.backToList")}

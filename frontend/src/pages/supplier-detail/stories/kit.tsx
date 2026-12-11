@@ -29,10 +29,10 @@ export const TOKOPEDIA_STORE = channelFixture(312n);
 export function routedAt(supplierId: bigint) {
   return routedPage(
     [
-      { path: "/suppliers/:supplierId", element: <SupplierDetailPage /> },
-      marker("/suppliers", "at-suppliers"),
+      { path: "/inventories/suppliers/:supplierId", element: <SupplierDetailPage /> },
+      marker("/inventories/suppliers", "at-suppliers"),
     ],
-    `/suppliers/${supplierId}`,
+    `/inventories/suppliers/${supplierId}`,
   );
 }
 

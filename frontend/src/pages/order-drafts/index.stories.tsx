@@ -28,7 +28,7 @@ import { OrderDraftsPage } from "./index";
 //   | TheResiColumnShowsTheDraftsResi | the draft's own resi after the reference, copyable; "—" none |
 //   | TheRowOpensTheDraft             | the whole row is the way in                                  |
 //   | CopyingTheReferenceStaysHere    | the reference copies, and does not open the draft            |
-//   | AStageTabGoesBackToTheList      | the strip is shared — a stage tab returns to /outbound/orders        |
+//   | AStageTabGoesBackToTheList      | the strip is shared — a stage tab returns to /orders        |
 //   | OneDraftDeletesFromItsMenu      | the ⋯ (a right-click: nothing): Hapus Draf Pesanan, red      |
 //   |                                 | (Lihat Detail left) — confirms, like the bulk one            |
 //   | (stories/RowMenu)               | the phone: each row's ⋯ opens the same item as a sheet       |
@@ -60,10 +60,10 @@ function draft202Without(change: (d: typeof READY) => void) {
 
 const Routed = routedPage(
   [
-    { path: "/outbound/order-drafts", element: <OrderDraftsPage /> },
+    { path: "/order-drafts", element: <OrderDraftsPage /> },
     // A draft opens IN THE ORDER FORM (the-draft-opens-in-the-order-form) — the probe shows which one it was asked for.
     {
-      path: "/outbound/orders/new",
+      path: "/orders/new",
       element: (
         <>
           <Text data-testid="at-order-form">order form</Text>
@@ -72,7 +72,7 @@ const Routed = routedPage(
       ),
     },
   ],
-  "/outbound/order-drafts",
+  "/order-drafts",
 );
 
 const meta = {

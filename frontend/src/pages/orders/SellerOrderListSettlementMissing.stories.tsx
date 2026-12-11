@@ -11,26 +11,26 @@ import { SellerOrdersPage } from "./SellerOrders";
 // and, on a row whose account never opened (`settlement_opened_at_unix` 0), a warning badge beside its stage — so the
 // orders a person must fix by hand on the order page (a-missing-account-is-fixed-by-hand) are a click away, not a grep.
 //
-// LIVE for every reader of the list since the accept — TheLiveListShowsIt pins it on the routed `/outbound/orders` (OrdersPage).
+// LIVE for every reader of the list since the accept — TheLiveListShowsIt pins it on the routed `/orders` (OrdersPage).
 // Toko Melati's 103 and 109 are the fixtures that never opened.
 
 const TEAM = teams[1]!; // Toko Melati (12)
 
 const Seller = routedPage(
   [
-    { path: "/outbound/orders", element: <SellerOrdersPage /> },
-    marker("/outbound/orders/new", "at-order-create"),
-    marker("/outbound/orders/:orderId", "at-order-detail"),
+    { path: "/orders", element: <SellerOrdersPage /> },
+    marker("/orders/new", "at-order-create"),
+    marker("/orders/:orderId", "at-order-detail"),
   ],
-  "/outbound/orders",
+  "/orders",
 );
 
 const Live = routedPage(
   [
-    { path: "/outbound/orders", element: <OrdersPage /> },
-    marker("/outbound/orders/:orderId", "at-order-detail"),
+    { path: "/orders", element: <OrdersPage /> },
+    marker("/orders/:orderId", "at-order-detail"),
   ],
-  "/outbound/orders",
+  "/orders",
 );
 
 const meta = {
@@ -113,7 +113,7 @@ export const Mobile: Story = {
   globals: { viewport: { value: "mobile2" } },
 };
 
-// THE LIVE LIST SHOWS IT (the-settlement-missing-badge-is-accepted): the routed `/outbound/orders` — what every reader opens —
+// THE LIVE LIST SHOWS IT (the-settlement-missing-badge-is-accepted): the routed `/orders` — what every reader opens —
 // carries the badge on the rows that never opened, none on the rest, and offers the filter.
 export const TheLiveListShowsIt: Story = {
   render: () => <Live />,

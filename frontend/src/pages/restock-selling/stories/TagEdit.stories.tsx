@@ -26,13 +26,13 @@ import { SELLING_META, loaded } from "./kit";
 // 502 Prioritas, 503 the app's Barang kurang + Barang rusak + Retur ke Supplier, 505 (cancelled) none.
 
 const routes = [
-  { path: "/inbound/restock", element: <RestockSellingPage /> },
-  { path: "/inbound/restock/:requestId", element: <RestockSellingDetailPage /> },
-  marker("/inbound/restock/:requestId/edit", "at-restock-edit"),
+  { path: "/inventories/restock", element: <RestockSellingPage /> },
+  { path: "/inventories/restock/:requestId", element: <RestockSellingDetailPage /> },
+  marker("/inventories/restock/:requestId/edit", "at-restock-edit"),
 ];
 
-const AtAll = routedPage(routes, "/inbound/restock");
-const AtPrioritas = routedPage(routes, `/inbound/restock?tag=${TAG.prioritas}`);
+const AtAll = routedPage(routes, "/inventories/restock");
+const AtPrioritas = routedPage(routes, `/inventories/restock?tag=${TAG.prioritas}`);
 
 const meta = {
   title: "Pages/Selling/Inbound/Restock/List/TagEdit",

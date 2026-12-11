@@ -13,7 +13,7 @@ import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { CustomShipmentDetailPage } from "../../custom-shipment-detail";
 import { CustomShipmentPickPage } from "../index";
 
-// CUSTOM SHIPMENT PICK — THE TEAM KNOWN LATE (#352): /outbound/custom-shipments/:shipmentId is two pages chosen by the
+// CUSTOM SHIPMENT PICK — THE TEAM KNOWN LATE (#352): /inventories/custom-shipments/:shipmentId is two pages chosen by the
 // current team's type (router.tsx, CustomShipmentDetailRoute — the same ByTeamType over the same two pages, mounted here
 // as the route mounts them): the warehouse's pick page, the owning team's detail. Until the memberships answer there is
 // no team, and "no team" read as "not a warehouse": the team's detail mounted for a beat under a warehouse and said

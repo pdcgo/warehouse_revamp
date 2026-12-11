@@ -114,7 +114,7 @@ export function OpnameCountPage() {
             size="xs"
             variant="ghost"
             aria-label={t("opnameSession.back")}
-            onClick={() => (placementId > 0n ? pickRack(0n) : navigate("/adjustment/opname/sessions"))}
+            onClick={() => (placementId > 0n ? pickRack(0n) : navigate("/inventories/opname/sessions"))}
             data-testid="opname-count-back"
           >
             <Icon as={ArrowLeft} boxSize="4" />

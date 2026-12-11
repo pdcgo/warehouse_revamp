@@ -10,7 +10,7 @@ import { dialogGivesTheFocusBack } from "../../components/chrome/rowMenuStory";
 // transport. It reads no seller money (a-warehouse-sees-no-seller-money) and of a *Kami bayar* ongkir only that it is the
 // team's (the-warehouse-sees-the-ongkir-it-paid). Toko Melati's 806 ships from Gudang Cabang, so it is not here.
 
-const Routed = warehouseAt("/outbound/custom-shipments");
+const Routed = warehouseAt("/inventories/custom-shipments");
 
 const meta = {
   title: "Pages/Warehouse/Outbound/Custom Shipments/List",

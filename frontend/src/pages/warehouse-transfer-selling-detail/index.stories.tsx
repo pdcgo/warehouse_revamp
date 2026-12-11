@@ -15,10 +15,10 @@ import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStor
 function routedAt(id: bigint) {
   return routedPage(
     [
-      { path: "/inbound/transfer/:transferId", element: <WarehouseTransferSellingDetailPage /> },
-      marker("/inbound/transfer", "at-transfer-list"),
+      { path: "/inventories/transfer/:transferId", element: <WarehouseTransferSellingDetailPage /> },
+      marker("/inventories/transfer", "at-transfer-list"),
     ],
-    `/inbound/transfer/${id}`,
+    `/inventories/transfer/${id}`,
   );
 }
 

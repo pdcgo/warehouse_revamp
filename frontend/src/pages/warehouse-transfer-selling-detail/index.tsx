@@ -30,7 +30,7 @@ export function WarehouseTransferSellingDetailPage() {
   const loading = query.isPending && id !== 0n;
   const error = id === 0n ? t("warehouseTransfer.detail.invalidId") : query.isError ? rpcError(query.error) : "";
 
-  const back = () => navigate(TRANSFER_PATH.incoming);
+  const back = () => navigate(TRANSFER_PATH);
 
   if (!current) {
     return <Text color="fg.muted">{t("warehouseTransfer.selectTeam")}</Text>;

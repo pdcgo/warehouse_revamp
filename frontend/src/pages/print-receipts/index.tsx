@@ -50,7 +50,7 @@ import type { Validity } from "./validity";
 import { printableOf, validityOf } from "./validity";
 
 // PRINT RECEIPTS — CETAK RESI — the warehouse's daily confirm step on ONE page (acceptance inventory/order.md:133–142),
-// routed at `/outbound/warehouse-orders/print`. The list's bulk bar opens it with the ticked orders, a row's ⋯ Print Label with
+// routed at `/warehouse-orders/print`. The list's bulk bar opens it with the ticked orders, a row's ⋯ Print Label with
 // that one order (a-rows-print-label-opens-the-print-page).
 //
 // A PREVIEW OF EVERY LABEL, NOT A LIST OF ORDERS (the-print-page-previews-each-label) — each order's label drawn as it
@@ -167,7 +167,7 @@ export function PrintReceiptsPage() {
   const [ids] = useState<bigint[]>(() => printIdsOf(location.search));
   // EVERY WAY OUT GOES WHERE THE PAGE WAS OPENED — the list with its tab and filters.
   const [openedFrom] = useState(() => cameFrom(location));
-  const backTo = openedFrom ?? "/outbound/warehouse-orders";
+  const backTo = openedFrom ?? "/warehouse-orders";
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const teamId = isWarehouse ? current?.teamId : undefined;

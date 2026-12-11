@@ -12,9 +12,9 @@ import { DESKTOP, PHONE, SELLING_META, sellingAt } from "../../../features/resto
 // tabs') and as a third kind in the Kind filter (SUPPLIER_RESHIPPING); each from its supplier, for its restock, valued at
 // the seller's price. A row opens the parcel's page.
 
-const AllOfThem = sellingAt("/outbound/custom-shipments");
-const InboundOnly = sellingAt("/outbound/custom-shipments?kind=reshipping");
-const Requested = sellingAt("/outbound/custom-shipments?status=requested");
+const AllOfThem = sellingAt("/inventories/custom-shipments");
+const InboundOnly = sellingAt("/inventories/custom-shipments?kind=reshipping");
+const Requested = sellingAt("/inventories/custom-shipments?status=requested");
 
 const meta = {
   title: "Pages/Selling/Outbound/Custom Shipments/List/Inbound",

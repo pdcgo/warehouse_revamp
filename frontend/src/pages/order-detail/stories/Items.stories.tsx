@@ -23,7 +23,7 @@ type Story = StoryObj<typeof meta>;
  * Harga beli is what one unit cost the SELLER — `unit_cost_with_markup` — never the bare drawn cost, so the line adds
  * up to the order's `goods_cost` and total sistem is that plus the fee, as on the list's Beli cell.
  */
-const AtBorrowed = Routed("/outbound/orders/105");
+const AtBorrowed = Routed("/orders/105");
 
 export const ABorrowedLineIsPricedWithItsMarkup: Story = {
   name: "Borrowed, with markup",
@@ -82,7 +82,7 @@ export const AnUnfrozenUnitCostShowsThreeDecimals: Story = {
  * line is on Beras (74), the fixture product drawn with a picture. 101's lines name products the catalogue does not
  * answer for, and they keep the placeholder — the line is still there in full, never blanked.
  */
-const AtPictured = Routed("/outbound/orders/106");
+const AtPictured = Routed("/orders/106");
 const BERAS = products.find((p) => p.id === 74n)!;
 
 export const ALineShowsItsProductPicture: Story = {

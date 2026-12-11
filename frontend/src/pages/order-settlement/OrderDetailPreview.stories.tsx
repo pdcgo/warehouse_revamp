@@ -7,7 +7,7 @@ import { worked, awaiting } from "./fixtures";
 // THE ORDER DETAIL PAGE, WITH THE SETTLEMENT TAB — `context.md` §What Frontend Expected 1.
 //
 // ⚠ A PREVIEW SHELL, not the shipped page. `pages/order-detail/index.tsx` is live on
-// `/outbound/orders/:orderId`; adding a fixture-fed tab to it before `design_accept` would show invented money
+// `/orders/:orderId`; adding a fixture-fed tab to it before `design_accept` would show invented money
 // on real orders. Info and Timeline here are the REAL components, so this is the actual page with one
 // tab added — see the header of `components/OrderDetailPreview.tsx`.
 //

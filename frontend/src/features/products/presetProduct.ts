@@ -14,12 +14,12 @@ import { useProductsByIds } from "./queries";
 
 /** The order form, with this product on it — and this warehouse and quantity, when they were chosen. */
 export function orderFormFor(productId: bigint, warehouseId = 0n, quantity = 0): string {
-  return `/outbound/orders/new?${presetQuery(productId, warehouseId, quantity)}`;
+  return `/orders/new?${presetQuery(productId, warehouseId, quantity)}`;
 }
 
 /** The restock form, with this product on it — and this warehouse and quantity, when they were chosen. */
 export function restockFormFor(productId: bigint, warehouseId = 0n, quantity = 0): string {
-  return `/inbound/restock/new?${presetQuery(productId, warehouseId, quantity)}`;
+  return `/inventories/restock/new?${presetQuery(productId, warehouseId, quantity)}`;
 }
 
 function presetQuery(productId: bigint, warehouseId: bigint, quantity: number): string {

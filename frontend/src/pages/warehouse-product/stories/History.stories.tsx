@@ -15,7 +15,7 @@ import { WarehouseProductPage } from "../index";
 // StockHistory answers for each case (batchStub's `productHistoryForStory`), newest first.
 
 const Routed = routedPage(
-  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/inventories/products", "at-products")],
+  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/products", "at-products")],
   "/inventories/products/74",
 );
 

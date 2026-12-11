@@ -33,8 +33,8 @@ export const Routed = routedPage(
   [
     { path: "/inventories/batches", element: <BatchesPage /> },
     { path: "/inventories/batches/:batchId", element: <LocationProbe /> },
-    { path: "/inbound/restock/:requestId", element: <Text data-testid="at-restock-detail">at-restock-detail</Text> },
-    { path: "/outbound/warehouse-orders/:orderId/detail", element: <AtWarehouseOrder /> },
+    { path: "/inventories/restock/:requestId", element: <Text data-testid="at-restock-detail">at-restock-detail</Text> },
+    { path: "/warehouse-orders/:orderId/detail", element: <AtWarehouseOrder /> },
   ],
   "/inventories/batches",
 );

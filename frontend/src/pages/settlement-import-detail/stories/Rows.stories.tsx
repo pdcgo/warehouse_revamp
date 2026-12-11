@@ -98,7 +98,7 @@ export const ARefOnSeveralOrdersNamesThem: Story = {
     for (const orderId of line!.foundOrderIds!) {
       const link = canvas.getByTestId(`line-found-order-${line!.id}-${orderId}`);
       await expect(link).toHaveTextContent(`#${orderId}`);
-      await expect(link).toHaveAttribute("href", `/outbound/orders/${orderId}`);
+      await expect(link).toHaveAttribute("href", `/orders/${orderId}`);
     }
 
     // The tab counts it among the rows posted to the shop.
@@ -138,7 +138,7 @@ export const EveryPostedRowWithItsOrder: Story = {
     await expect(canvas.getByTestId(`line-reason-${toOrder.id}`)).toHaveTextContent("Posted to its order");
     const link = canvas.getByTestId(`line-order-${toOrder.id}`);
     await expect(link).toHaveTextContent(`#${toOrder.orderId}`);
-    await expect(link).toHaveAttribute("href", `/outbound/orders/${toOrder.orderId}`);
+    await expect(link).toHaveAttribute("href", `/orders/${toOrder.orderId}`);
 
     // A row that names no order — a withdrawal — went to the shop: no order to link.
     const withdrawal = posted.find((l) => l.orderRef === "")!;
@@ -166,7 +166,7 @@ export const EveryPostedRowWithItsOrder: Story = {
     await waitFor(() => expect(canvas.queryByTestId(`line-row-${toOrder.id}`)).toBeNull());
     await expect(rowsShown()).toBe(20);
     const nextLink = canvas.getByTestId(`line-order-${nextFirst.id}`);
-    await expect(nextLink).toHaveAttribute("href", `/outbound/orders/${nextFirst.orderId}`);
+    await expect(nextLink).toHaveAttribute("href", `/orders/${nextFirst.orderId}`);
   },
 };
 
@@ -190,7 +190,7 @@ export const RowsAlreadyThereSayWhereTheyAre: Story = {
       const reason = await canvas.findByTestId(`line-reason-${line.id}`);
       await expect(reason).toHaveTextContent("Already in the ledger — imported before");
       if (line.orderId > 0n) {
-        await expect(canvas.getByTestId(`line-order-${line.id}`)).toHaveAttribute("href", `/outbound/orders/${line.orderId}`);
+        await expect(canvas.getByTestId(`line-order-${line.id}`)).toHaveAttribute("href", `/orders/${line.orderId}`);
       } else {
         await expect(canvas.queryByTestId(`line-order-${line.id}`)).toBeNull();
       }

@@ -119,7 +119,7 @@ export const NoSupplierAnywhereLinksToCreateSupplier: Story = {
     });
     await expect(dialog.getByTestId(`${ALL}-tab-mine`)).toHaveAttribute("aria-selected", "true");
     const link = dialog.getByTestId(`${ALL}-create-supplier`);
-    await expectANewTabLink(link, "/suppliers");
+    await expectANewTabLink(link, "/inventories/suppliers");
     await expect(link).toHaveAccessibleName("Create Supplier, opens in a new tab");
     await expect(dialog.getByTestId(`${ALL}-create-supplier-help`)).toHaveTextContent("listed here when you come back");
 
@@ -143,7 +143,7 @@ export const CsGetsTheCreateSupplierLinkToo: Story = {
     const dialog = await openAllSupplier(canvas);
 
     const link = await dialog.findByTestId(`${ALL}-create-supplier`, {}, { timeout: 4000 });
-    await expectANewTabLink(link, "/suppliers");
+    await expectANewTabLink(link, "/inventories/suppliers");
   },
 };
 
@@ -169,7 +169,7 @@ export const OtherTeamsSuppliersNoHelper: Story = {
     await waitFor(() => expect(dialog.getByTestId(`${ALL}-empty`)).toHaveTextContent("Your team has no supplier yet."), {
       timeout: 4000,
     });
-    await expectANewTabLink(dialog.getByTestId(`${ALL}-create-supplier`), "/suppliers");
+    await expectANewTabLink(dialog.getByTestId(`${ALL}-create-supplier`), "/inventories/suppliers");
   },
 };
 

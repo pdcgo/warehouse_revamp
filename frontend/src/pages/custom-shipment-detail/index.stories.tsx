@@ -16,12 +16,12 @@ import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStor
 //   805  reship, handed over, Kami bayar — a cost edit in the trail
 //   806  sample, cancelled
 
-const At804 = sellingAt("/outbound/custom-shipments/804");
-const At801 = sellingAt("/outbound/custom-shipments/801");
-const At802 = sellingAt("/outbound/custom-shipments/802");
-const At805 = sellingAt("/outbound/custom-shipments/805");
-const At806 = sellingAt("/outbound/custom-shipments/806");
-const At807 = sellingAt("/outbound/custom-shipments/807");
+const At804 = sellingAt("/inventories/custom-shipments/804");
+const At801 = sellingAt("/inventories/custom-shipments/801");
+const At802 = sellingAt("/inventories/custom-shipments/802");
+const At805 = sellingAt("/inventories/custom-shipments/805");
+const At806 = sellingAt("/inventories/custom-shipments/806");
+const At807 = sellingAt("/inventories/custom-shipments/807");
 
 const meta = {
   title: "Pages/Selling/Outbound/Custom Shipments/Detail",

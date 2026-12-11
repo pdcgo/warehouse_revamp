@@ -127,7 +127,7 @@ export function RestockAcceptPage() {
   // detail ke detail, kalau list ke list"*) — the list with its filters, or this restock's page. Reached by a link, the
   // restock's page: what Terima was about.
   const openedFrom = cameFrom(useLocation());
-  const backTo = openedFrom ?? `/inbound/restock/${rawId ?? ""}`;
+  const backTo = openedFrom ?? `/inventories/restock/${rawId ?? ""}`;
 
   // Only what the person at the door TYPES is state — the restock comes from a query. A line nobody has touched reads
   // as an empty draft, so a line the selling team adds while the box is open simply appears, uncounted.
@@ -251,7 +251,7 @@ export function RestockAcceptPage() {
       });
 
       toaster.create({ type: "success", title: t("restock.accept.toast.accepted") });
-      navigate(openedFrom ?? `/inbound/restock/${request.id}`);
+      navigate(openedFrom ?? `/inventories/restock/${request.id}`);
     } catch (err) {
       setSubmitError(rpcError(err));
       toaster.create({ type: "error", title: t("restock.accept.toast.failed"), description: rpcError(err) });
@@ -331,7 +331,7 @@ export function RestockAcceptPage() {
           variant="outline"
           alignSelf="flex-start"
           data-testid="accept-open-restock"
-          onClick={() => navigate(`/inbound/restock/${request.id}`)}
+          onClick={() => navigate(`/inventories/restock/${request.id}`)}
         >
           <Icon as={ArrowUpRight} boxSize="4" />
           {t("restock.accept.openRestock")}

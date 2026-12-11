@@ -122,7 +122,7 @@ export const NoSettlementRoleSeesOrdersOnly: Story = {
 
 const AtWarehouseHeld = At(91);
 
-/** A team whose menu offers none of the three (a warehouse's: its orders are /outbound/warehouse-orders, no settlement) — no
+/** A team whose menu offers none of the three (a warehouse's: its orders are /warehouse-orders, no settlement) — no
  * card, and no Aktivitas in the nav. Stub-only: a shop held by Gudang Pusat, so the page has something to draw. */
 export const NoPageNoCardNoNavItem: Story = {
   name: "None offered, no card",

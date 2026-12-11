@@ -31,7 +31,7 @@ export const ShippedTab: Story = {
 
 // THE FILTERS LIVE IN THE URL (a-lists-filters-live-in-the-url) — opened at a URL, the tab and the search are its; a
 // change is written back.
-const AtFilteredUrl = sellingAt("/inbound/transfer?status=shipped&q=JNE");
+const AtFilteredUrl = sellingAt("/inventories/transfer?status=shipped&q=JNE");
 
 export const FiltersLiveInTheUrl: Story = {
   name: "Filters live in the URL",
@@ -55,7 +55,7 @@ export const FiltersLiveInTheUrl: Story = {
 // NOTHING MATCHES, ON ALL TOO (an-empty-list-shows-a-hint): a search that finds nothing says so — never "No transfers
 // yet", which would read as an empty team — and its Clear Filters is the strip's Clear: the search goes, from the URL too,
 // and the rows return. Where the rows would be, no table header over nothing.
-const AtNoMatch = sellingAt("/inbound/transfer?q=zzz");
+const AtNoMatch = sellingAt("/inventories/transfer?q=zzz");
 
 export const NothingMatches: Story = {
   name: "Empty: nothing matches",
@@ -95,7 +95,7 @@ export const NothingYet: Story = {
 };
 
 // AN EMPTY TAB says which status has none — and offers no New Transfer, which belongs to the whole list's hint.
-const AtShippedTab = sellingAt("/inbound/transfer?status=shipped");
+const AtShippedTab = sellingAt("/inventories/transfer?status=shipped");
 
 export const AnEmptyTab: Story = {
   name: "Empty: a status with none",

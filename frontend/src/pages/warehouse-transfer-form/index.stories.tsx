@@ -17,11 +17,11 @@ import { WarehouseTransferFormPage } from "./index";
 
 const Routed = routedPage(
   [
-    { path: "/inbound/transfer/new", element: <WarehouseTransferFormPage /> },
-    marker("/inbound/transfer", "at-transfer-list"),
-    marker("/inbound/transfer/:transferId", "at-transfer-detail"),
+    { path: "/inventories/transfer/new", element: <WarehouseTransferFormPage /> },
+    marker("/inventories/transfer", "at-transfer-list"),
+    marker("/inventories/transfer/:transferId", "at-transfer-detail"),
   ],
-  "/inbound/transfer/new",
+  "/inventories/transfer/new",
 );
 
 const meta = {

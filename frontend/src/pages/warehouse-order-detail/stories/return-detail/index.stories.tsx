@@ -3,8 +3,8 @@ import { expect, within } from "storybook/test";
 
 import { AtReturn101, WAREHOUSE_ORDER_DETAIL_META, aWaitingReturn, loaded, navSections } from "../kit";
 
-// A RETURN'S OWN PAGE — `/inbound/returns/:orderId`, what every Retur row opens (owner: *"buat routenya sendiri di
-// /inbound/returns/:id"*, a-return-has-its-own-address). It is the warehouse's order page mounted as the return's, so the
+// A RETURN'S OWN PAGE — `/inventories/returns/:orderId`, what every Retur row opens (owner: *"buat routenya sendiri di
+// /inventories/returns/:id"*, a-return-has-its-own-address). It is the warehouse's order page mounted as the return's, so the
 // two cannot drift: titled *Return #101*, the Retur section LEADING (the nav too), Terima Retur the header's button only,
 // Back to Retur's list. Its own entry beside Pages/Warehouse/ReturnsPage, because the person reaches it from there; the
 // Retur section on the ORDER's page keeps its stories under Pages/Warehouse Order/Detail/Return.

@@ -33,9 +33,9 @@ export const OnlyTheLongestMatchingRouteIsActive: Story = {
   },
 };
 
-// THE DRAFTS LIGHT THEIR OWN ITEM — a list of their own (the-drafts-are-a-list-of-their-own), in Barang Keluar beside
-// Orders (the-selling-menu-has-barang-masuk-and-barang-keluar), so standing on them lights Order Drafts, and Barang
-// Keluar opens itself to show it.
+// THE DRAFTS LIGHT THEIR OWN ITEM — a list of their own (the-drafts-are-a-list-of-their-own), in Pesanan beside its list
+// (Pesanan ▸ Daftar · Draf, the-menu-is-back-to-inventaris-and-pesanan), so standing on them lights Drafts, and Pesanan
+// opens itself to show it.
 export const TheDraftsLightTheirOwnItem: Story = {
   name: "Drafts light their own item",
   beforeEach: asTeam(SELLING.id),
@@ -43,7 +43,7 @@ export const TheDraftsLightTheirOwnItem: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const drafts = await canvas.findByRole("link", { name: "Order Drafts" });
+    const drafts = await canvas.findByRole("link", { name: "Drafts" });
     await waitFor(() => expect(drafts).toHaveAttribute("aria-current", "page"));
     await expect(drafts).toBeVisible();
   },
@@ -62,7 +62,7 @@ export const TheGroupHoldingTheActiveRouteOpensItself: Story = {
     // No click anywhere: the group is open because of where we are standing.
     await waitFor(() => expect(canvas.getByRole("link", { name: "Discover Product" })).toBeVisible());
     // The other group is still shut — opening the owning one is not opening everything.
-    await expect(linkTo(canvasElement, "/inbound/restock")).not.toBeVisible();
+    await expect(linkTo(canvasElement, "/inventories/restock")).not.toBeVisible();
   },
 };
 
@@ -77,13 +77,13 @@ export const OpeningAGroupClosesTheOther: Story = {
     await userEvent.click(await canvas.findByTestId("nav-group-toggle-nav.products"));
     await waitFor(() => expect(canvas.getByRole("link", { name: "My Product" })).toBeVisible());
 
-    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.inbound"));
+    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.inventories"));
     await waitFor(() => expect(canvas.getByRole("link", { name: "Restock" })).toBeVisible());
     // The drawer transitions `visibility`, so the hidden state arrives a beat after the click.
     await waitFor(() => expect(linkTo(canvasElement, "/products")).not.toBeVisible());
 
     // Clicking the open one shuts it, leaving nothing open.
-    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.inbound"));
-    await waitFor(() => expect(linkTo(canvasElement, "/inbound/restock")).not.toBeVisible());
+    await userEvent.click(canvas.getByTestId("nav-group-toggle-nav.inventories"));
+    await waitFor(() => expect(linkTo(canvasElement, "/inventories/restock")).not.toBeVisible());
   },
 };

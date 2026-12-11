@@ -120,7 +120,7 @@ export const TheNumberOpensTheOrder: Story = {
 
     await userEvent.click(canvas.getByTestId("pick-order-open-103"));
     const page = await canvas.findByTestId("at-order-page");
-    await expect(page).toHaveAttribute("data-path", "/outbound/warehouse-orders/103/detail");
-    await expect(page).toHaveAttribute("data-from", "/outbound/warehouse-orders/pick?ids=101,103,104");
+    await expect(page).toHaveAttribute("data-path", "/warehouse-orders/103/detail");
+    await expect(page).toHaveAttribute("data-from", "/warehouse-orders/pick?ids=101,103,104");
   },
 };

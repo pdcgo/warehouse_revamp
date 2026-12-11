@@ -68,10 +68,10 @@ const WITH_A_PAGE: RouteObject = {
   // The list and everything it opens — a supplier's page, Discover, the report — the app's own paths.
   children: [...SUPPLIER_ROUTES, marker("*", "at-elsewhere")],
 };
-const AtTheSupplierList = routedPage([WITH_A_PAGE], "/suppliers");
+const AtTheSupplierList = routedPage([WITH_A_PAGE], "/inventories/suppliers");
 
 const AtHome = at("/");
-const AtDrafts = at("/outbound/order-drafts");
+const AtDrafts = at("/order-drafts");
 const AtUsers = at("/users");
 const AtBatchDetail = at("/inventories/batches/301");
 const AtStickyProbe = at("/sticky-probe");
@@ -309,7 +309,7 @@ export const TheChipOpensTheWorkspaceFromTheBottom: Story = {
   },
 };
 
-// ⚠ A CLAIMED ROUTE LIGHTS ITS TAB (nav.ts). Drafts sits in Barang Keluar in the menu but has no tab of its own, so the
+// ⚠ A CLAIMED ROUTE LIGHTS ITS TAB (nav.ts). Drafts sits in Pesanan in the menu but has no tab of its own, so the
 // bar's Orders tab CLAIMS it (`alsoMatches`) — with no top bar, the lit tab is the shell's one statement of where you are.
 export const AClaimedRouteLightsItsTab: Story = {
   beforeEach: asTeam(SELLING.id),

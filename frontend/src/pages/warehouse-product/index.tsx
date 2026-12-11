@@ -185,7 +185,7 @@ export function WarehouseProductPage() {
       size="xs"
       variant="ghost"
       alignSelf="flex-start"
-      onClick={() => navigate("/inventories/products")}
+      onClick={() => navigate("/products")}
       data-testid="warehouse-product-back"
     >
       <Icon as={ArrowLeft} boxSize="4" />

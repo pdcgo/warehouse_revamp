@@ -61,7 +61,7 @@ export const AcceptedOffersLabels: Story = {
   },
 };
 
-// CETAK OPENS THE LABELS' ONE ADDRESS (the-labels-have-one-address) — `/inbound/restock/labels?ids=503`, the same
+// CETAK OPENS THE LABELS' ONE ADDRESS (the-labels-have-one-address) — `/inventories/restock/labels?ids=503`, the same
 // page that prints several.
 export const PrintOpensTheLabels: Story = {
   name: "Print opens the labels",

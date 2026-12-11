@@ -5,10 +5,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 // path, since the returns are handled there and not on the order list (returns-are-handled-by-retur-not-the-order-list).
 // It is opened by Retur's rows, Retur's Terima Retur (its found order), and the warehouse order's own page.
 
-export const RETURN_ACCEPT_PATH = "/inbound/returns/:orderId/accept";
+export const RETURN_ACCEPT_PATH = "/inventories/returns/:orderId/accept";
 
 export function returnAcceptPath(orderId: bigint): string {
-  return `/inbound/returns/${orderId}/accept`;
+  return `/inventories/returns/${orderId}/accept`;
 }
 
 /** What the page goes back to — the screen that opened it, carried in the navigation's state. */

@@ -19,8 +19,8 @@ import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 // *Cek Gudang*, 804 Sampel VIP, 805 Bungkus Ulang; Toko Kenanga's *Kirim Pagi* (on its 807) is on the one list too, though
 // no Melati parcel carries it. Gudang Pusat ships every one but 806.
 
-const Selling = sellingAt("/outbound/custom-shipments");
-const Warehouse = warehouseAt("/outbound/custom-shipments");
+const Selling = sellingAt("/inventories/custom-shipments");
+const Warehouse = warehouseAt("/inventories/custom-shipments");
 
 const meta = {
   title: "Pages/Selling/Outbound/Custom Shipments/List/Tags",
@@ -176,7 +176,7 @@ export const TheFilterOffersTheParcelsOwnList: Story = {
  * OPENED AT `?tag=` A TAG NO MELATI PARCEL CARRIES (Toko Kenanga's *Kirim Pagi*) — the field names it, nothing matches and
  * the empty hint says so; Hapus Filter takes the tag off with the rest.
  */
-const AtKirimPagi = sellingAt(`/outbound/custom-shipments?tag=${TAG.kirimPagi}`);
+const AtKirimPagi = sellingAt(`/inventories/custom-shipments?tag=${TAG.kirimPagi}`);
 
 export const OpensFilteredFromTheAddress: Story = {
   name: "Filter — opened from the address, then cleared",

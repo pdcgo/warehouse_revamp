@@ -120,9 +120,9 @@ function idsOf(search: string): bigint[] {
 // MANY RESTOCKS IN ONE PRINT (owner: *"halaman labels bisa print banyak restock sekaligus"*,
 // labels-print-several-restocks) — the page holds a LIST of restocks, opened with the one it came from: *Tambah Restok*
 // puts another on, ✕ takes one off, and the run is every label of every restock, in that order, each with its own
-// count. The address follows (`/inbound/restock/labels?ids=503,502`), so a refresh prints the same set — ONE
+// count. The address follows (`/inventories/restock/labels?ids=503,502`), so a refresh prints the same set — ONE
 // address, one restock or several (owner: *"pakai 1 alamat saja"*, the-labels-have-one-address); the old
-// `/inbound/restock/503/labels` redirects here (router.tsx).
+// `/inventories/restock/503/labels` redirects here (router.tsx).
 export function RestockLabelsPage() {
   const { current } = useTeam();
   const location = useLocation();
@@ -139,7 +139,7 @@ export function RestockLabelsPage() {
   // as restocks are added, and the way back must not change with it.
   const [openedFrom] = useState(() => cameFrom(location));
   const one = ids.length === 1;
-  const backTo = openedFrom ?? (one ? `/inbound/restock/${ids[0]!.toString()}` : "/inbound/restock");
+  const backTo = openedFrom ?? (one ? `/inventories/restock/${ids[0]!.toString()}` : "/inventories/restock");
 
   const isWarehouse = current?.teamType === TeamType.WAREHOUSE;
   const teamId = isWarehouse ? current?.teamId : undefined;
@@ -336,7 +336,7 @@ export function RestockLabelsPage() {
           variant="outline"
           alignSelf="flex-start"
           data-testid="labels-open-restock"
-          onClick={() => navigate(`/inbound/restock/${id}`)}
+          onClick={() => navigate(`/inventories/restock/${id}`)}
         >
           <Icon as={ArrowUpRight} boxSize="4" />
           {t("restock.accept.openRestock")}

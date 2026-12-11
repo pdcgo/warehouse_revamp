@@ -819,8 +819,8 @@ affected — 22 changed files (modified since 2026-11-13 15:38, no green baselin
 
   3 affected specs:
     orders.spec.ts
-        opens /inbound/restock/:requestId (page restock-selling-detail) ← sideBySide.ts, ProductsPanel.tsx, index.tsx
-        opens /inbound/restock/:requestId (page restock-warehouse-detail) ← sideBySide.ts, LinesCard.tsx, index.tsx
+        opens /inventories/restock/:requestId (page restock-selling-detail) ← sideBySide.ts, ProductsPanel.tsx, index.tsx
+        opens /inventories/restock/:requestId (page restock-warehouse-detail) ← sideBySide.ts, LinesCard.tsx, index.tsx
         uses test id restock-detail-page ← index.tsx, index.tsx
     restock.spec.ts
         …
@@ -1865,7 +1865,7 @@ type and role). **51 screens in all** (`--dry-run` lists them):
 | --- | --- |
 | seller (the selling team's owner) | `home` · `products` · `product-detail` · `orders` · `order-detail` (save: a note, OrderNoteCreate) · `order-drafts` · `restock-selling` · `restock-selling-detail` · `suppliers` · `supplier-detail` · `shops` · `financial-accounts` · `financial-account-detail` · `expenses` · `settlement` · `settlement-report` · `settlement-imports` · `analytic` (opened on a report — orders created, by shop, 7 days: the bare `/analytic` asks nothing until a metric is picked) · `users` · `user-detail` · `transfers-selling` · `custom-shipments-selling` |
 | the warehouse crew (staff) | `warehouse-orders` (the order queue) · `warehouse-order` (one order's pick page, `pages/warehouse-order-pick`; no save — the seeded order is placed, which the pick page lists left out; its next step is the list row's) · `warehouse-order-detail` (the same order's own page, `/warehouse-orders/{id}/detail`, `pages/warehouse-order-detail`, usable on its root `warehouse-order-page`; save: a note the warehouse writes as itself, OrderNoteCreate — #255) |
-| the warehouse owner | `restock-warehouse` · `restock-warehouse-detail` · `restock-accept` · `racks` · `batches` · `batch-detail` · `warehouse-products` (`/inventories/products`, its warehouse branch) · `warehouse-product` · `opname-sessions` · `opname-session-detail` · `found-stock` · `returns` · `statement` · `liability-list` |
+| the warehouse owner | `restock-warehouse` · `restock-warehouse-detail` · `restock-accept` · `racks` · `batches` · `batch-detail` · `warehouse-products` (`/products`, its warehouse branch) · `warehouse-product` · `opname-sessions` · `opname-session-detail` · `found-stock` · `returns` · `statement` · `liability-list` |
 | root | `teams` · `inventory` (`?warehouse=` the audit's) |
 
 A save is a cheap, repeatable write of the screen's daily work; a list whose writes are creates in a dialog measures
@@ -1877,7 +1877,7 @@ line, or the shell's `main` (the lazy page's spinner, a list's skeleton and any 
 **Routes not audited, each for a reason:** `/login` (the audit signs in by token) · `/connect-agent` (an OAuth
 hand-off) · `outbound/warehouse-orders/print`, `inbound/restock/labels` (print pages — a PDF built in the browser) ·
 `products/archived` (the products page with its archive flag) · `products/new` (product-edit's create mode) ·
-`inventories/stock` (a forwarder to `/inventories/products` or `/inventory`) · every loader redirect · the setup screens
+`inventories/stock` (a forwarder to `/products` or `/inventory`) · every loader redirect · the setup screens
 (`categories`, `shipping`, `settings`, the bundles) · the cross-team discover pages and the reports read now and then
 (supplier report, account report, shop entries) · the screens needing a state the seed does not make (a transfer
 between two warehouses, a parcel, a return, an import file, a count in progress, a restock resolution).

@@ -15,10 +15,10 @@ export const description =
 // WHERE A BATCH CAME FROM, AS A WAY THERE (owner: *"batch restoknya tidak resi, tapi bisa redirect ke detailnya, retur
 // juga"*, a-batch-opens-where-it-came-from) — the Batch list's row and block, and a batch's page.
 //
-//   Restok #503            a link to /inbound/restock/503, carrying where it was opened, so Back returns here
-//   Retur · order #106     a link to /outbound/warehouse-orders/106/detail — the order whose return minted the batch, on the
+//   Restok #503            a link to /inventories/restock/503, carrying where it was opened, so Back returns here
+//   Retur · order #106     a link to /warehouse-orders/106/detail — the order whose return minted the batch, on the
 //                          warehouse's page of it, where the return was accepted (a-returns-batch-opens-its-order; the
-//                          bare /outbound/warehouse-orders/106 is the pick page since the-pick-page-takes-any-number-of-orders);
+//                          bare /warehouse-orders/106 is the pick page since the-pick-page-takes-any-number-of-orders);
 //                          the batch read names the order (StockBatch.return_order_id, one read of the order side per page)
 //   Retur                  a return no order names yet (its stock went in, the order's move has not landed): plain text
 //
@@ -53,7 +53,7 @@ export function BatchSource({ batch, testId, asBadge = false }: { batch: StockBa
 
     return (
       <SourceLink
-        to={`/outbound/warehouse-orders/${orderId}/detail`}
+        to={`/warehouse-orders/${orderId}/detail`}
         label={t("batches.fromReturnOrder", { id: orderId })}
         testId={testId}
         orderId={orderId}
@@ -75,7 +75,7 @@ export function BatchSource({ batch, testId, asBadge = false }: { batch: StockBa
 
   return (
     <SourceLink
-      to={`/inbound/restock/${id}`}
+      to={`/inventories/restock/${id}`}
       label={t("batches.fromRestock", { id })}
       testId={testId}
       badge={asBadge ? "restock" : undefined}

@@ -21,34 +21,34 @@ import { WarehouseOrderDetailPage } from "../index";
 
 function routes() {
   return [
-    { path: "/outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
-    marker("/outbound/warehouse-orders", "at-warehouse-orders"),
-    markerWithSearch("/outbound/warehouse-orders/pick", "at-pick-page"),
-    marker("/inbound/returns/:orderId/accept", "at-return-accept"),
+    { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
+    marker("/warehouse-orders", "at-warehouse-orders"),
+    markerWithSearch("/warehouse-orders/pick", "at-pick-page"),
+    marker("/inventories/returns/:orderId/accept", "at-return-accept"),
     // A RETURN'S OWN ADDRESS (a-return-has-its-own-address) — this page as the return's; Back lands on Retur's list.
-    { path: "/inbound/returns/:orderId", element: <WarehouseOrderDetailPage as="return" /> },
-    marker("/inbound/returns", "at-returns"),
-    { path: "/outbound/warehouse-orders/print", element: <LocationProbe /> },
+    { path: "/inventories/returns/:orderId", element: <WarehouseOrderDetailPage as="return" /> },
+    marker("/inventories/returns", "at-returns"),
+    { path: "/warehouse-orders/print", element: <LocationProbe /> },
   ];
 }
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-export const At101 = routedPage(routes(), "/outbound/warehouse-orders/101/detail");
-export const At102 = routedPage(routes(), "/outbound/warehouse-orders/102/detail");
-export const At103 = routedPage(routes(), "/outbound/warehouse-orders/103/detail");
-export const At106 = routedPage(routes(), "/outbound/warehouse-orders/106/detail");
-export const AtElsewhere = routedPage(routes(), "/outbound/warehouse-orders/107/detail");
-/** Order 101 at its return's own address, `/inbound/returns/101`. */
-export const AtReturn101 = routedPage(routes(), "/inbound/returns/101");
+export const At101 = routedPage(routes(), "/warehouse-orders/101/detail");
+export const At102 = routedPage(routes(), "/warehouse-orders/102/detail");
+export const At103 = routedPage(routes(), "/warehouse-orders/103/detail");
+export const At106 = routedPage(routes(), "/warehouse-orders/106/detail");
+export const AtElsewhere = routedPage(routes(), "/warehouse-orders/107/detail");
+/** Order 101 at its return's own address, `/inventories/returns/101`. */
+export const AtReturn101 = routedPage(routes(), "/inventories/returns/101");
 /** Order 103 — not a return — asked at a return's address. */
-export const AtReturn103 = routedPage(routes(), "/inbound/returns/103");
+export const AtReturn103 = routedPage(routes(), "/inventories/returns/103");
 /** Opened from the list on its Dikonfirmasi tab — its Back goes there, filters and all. */
 export const FromTheList = routedPage(
   [
-    { path: "/outbound/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
-    { path: "/outbound/warehouse-orders", element: <LocationProbe /> },
+    { path: "/warehouse-orders/:orderId/detail", element: <WarehouseOrderDetailPage /> },
+    { path: "/warehouse-orders", element: <LocationProbe /> },
   ],
-  { pathname: "/outbound/warehouse-orders/101/detail", state: { from: "/outbound/warehouse-orders?step=confirm&q=melati" } },
+  { pathname: "/warehouse-orders/101/detail", state: { from: "/warehouse-orders?step=confirm&q=melati" } },
 );
 
 /** Everything in a file's meta but its title. */

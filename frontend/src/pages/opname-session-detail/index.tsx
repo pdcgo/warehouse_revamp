@@ -163,7 +163,7 @@ export function OpnameSessionDetailPage() {
 
   const actionButtons = active && writable && (
     <>
-      <Button size="xs" variant="outline" onClick={() => navigate(`/adjustment/opname/sessions/${sessionId}/count`)} data-testid="opname-detail-count">
+      <Button size="xs" variant="outline" onClick={() => navigate(`/inventories/opname/sessions/${sessionId}/count`)} data-testid="opname-detail-count">
         <Icon as={ClipboardList} boxSize="4" />
         {t("opnameSession.active.count")}
       </Button>
@@ -175,7 +175,7 @@ export function OpnameSessionDetailPage() {
         size="xs"
         colorPalette="brand"
         disabled={!allCounted}
-        onClick={() => navigate(`/adjustment/opname/sessions/${sessionId}/finalize`)}
+        onClick={() => navigate(`/inventories/opname/sessions/${sessionId}/finalize`)}
         data-testid="opname-detail-finalize"
       >
         <Icon as={Flag} boxSize="4" />
@@ -193,7 +193,7 @@ export function OpnameSessionDetailPage() {
               size="xs"
               variant="ghost"
               aria-label={t("opnameSession.back")}
-              onClick={() => navigate("/adjustment/opname/sessions")}
+              onClick={() => navigate("/inventories/opname/sessions")}
               data-testid="opname-detail-back"
             >
               <Icon as={ArrowLeft} boxSize="4" />
@@ -214,14 +214,14 @@ export function OpnameSessionDetailPage() {
                   <Portal>
                     <Menu.Positioner>
                       <Menu.Content ref={letGo.contentRef}>
-                        <Menu.Item value="count" onClick={() => navigate(`/adjustment/opname/sessions/${sessionId}/count`)}>
+                        <Menu.Item value="count" onClick={() => navigate(`/inventories/opname/sessions/${sessionId}/count`)}>
                           <Icon as={ClipboardList} boxSize="4" />
                           {t("opnameSession.active.count")}
                         </Menu.Item>
                         <Menu.Item
                           value="finalize"
                           disabled={!allCounted}
-                          onClick={allCounted ? () => navigate(`/adjustment/opname/sessions/${sessionId}/finalize`) : undefined}
+                          onClick={allCounted ? () => navigate(`/inventories/opname/sessions/${sessionId}/finalize`) : undefined}
                         >
                           <Icon as={Flag} boxSize="4" />
                           {t("opnameSession.detail.finalize")}

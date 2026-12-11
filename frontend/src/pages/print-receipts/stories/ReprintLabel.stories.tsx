@@ -32,10 +32,10 @@ const IDS = [REPRINT.printedUnchanged, REPRINT.confirmed, REPRINT.packed, REPRIN
 
 const Routed = routedPage(
   [
-    { path: "/outbound/warehouse-orders/print", element: <PrintReceiptsPage /> },
-    markerWithSearch("/outbound/warehouse-orders", "at-warehouse-orders"),
+    { path: "/warehouse-orders/print", element: <PrintReceiptsPage /> },
+    markerWithSearch("/warehouse-orders", "at-warehouse-orders"),
   ],
-  `/outbound/warehouse-orders/print?ids=${IDS.join(",")}`,
+  `/warehouse-orders/print?ids=${IDS.join(",")}`,
 );
 
 const PHONE = { viewport: { value: "phone390" } };

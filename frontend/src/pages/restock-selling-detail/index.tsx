@@ -140,7 +140,7 @@ export function RestockSellingDetailPage() {
     return { key, label: t(entry.titleKey), icon: entry.icon };
   });
 
-  const back = () => navigate("/inbound/restock");
+  const back = () => navigate("/inventories/restock");
 
   if (!current) {
     return (

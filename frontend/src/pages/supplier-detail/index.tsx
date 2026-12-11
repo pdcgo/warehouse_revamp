@@ -110,7 +110,7 @@ export function SupplierDetailPage() {
       variant="ghost"
       alignSelf="flex-start"
       data-testid="supplier-detail-back"
-      onClick={() => navigate("/suppliers")}
+      onClick={() => navigate("/inventories/suppliers")}
     >
       <Icon as={ArrowLeft} boxSize="4" />
       {t("supplierChannel.detail.back")}

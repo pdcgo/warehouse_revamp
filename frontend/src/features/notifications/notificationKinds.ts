@@ -71,12 +71,12 @@ interface KindSpec {
   eitherWay?: boolean;
 }
 
-const restock = (id: string) => `/inbound/restock/${id}`;
+const restock = (id: string) => `/inventories/restock/${id}`;
 // A warehouse's transfer page sends it to its own side's line (incoming or outgoing) by itself; a selling team's are all
 // under /inbound (router.tsx `WarehouseTransferDetailRoute`).
-const transfer = (id: string) => `/inbound/transfer/${id}`;
-const parcel = (id: string) => `/outbound/custom-shipments/${id}`;
-const inboundParcel = (id: string) => `/outbound/custom-shipments/in/${id}`;
+const transfer = (id: string) => `/inventories/transfer/${id}`;
+const parcel = (id: string) => `/inventories/custom-shipments/${id}`;
+const inboundParcel = (id: string) => `/inventories/custom-shipments/in/${id}`;
 
 // Each key is a literal here — keys.test.ts reads only `t("…")` calls, so this family has its own test
 // (notificationKinds.test.ts) proving every key is in en.json AND id.json. One entry per kind the contract names: a kind
@@ -159,7 +159,7 @@ export const NOTIFICATION_KINDS: Record<Exclude<NotificationKind, NotificationKi
     icon: Undo2,
     text: "notification.kind.returnAccepted",
     record: "notification.record.order",
-    path: (n) => `/outbound/orders/${n.recordId}`,
+    path: (n) => `/orders/${n.recordId}`,
   },
   [NotificationKind.LIABILITY_PAYMENT_ACCEPTED]: {
     icon: Handshake,

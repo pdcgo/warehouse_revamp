@@ -10,7 +10,7 @@ import { WAREHOUSE_META, loaded } from "./stories/kit";
 // ./stories (stories-are-grouped-by-the-part-of-the-screen):
 //
 //   Rows        what a desktop row shows — whose goods and who opened them — and the acts it runs
-//   Filters     the direction, the status tabs, the filters in the URL, the empty hint, the growing pager
+//   Filters     the direction tabs, the status tabs, the filters in the URL, the empty hint, the growing pager
 //   Phone       a block per transfer at 390 and 320px, its next act run from the block
 //               (the-transfer-lists-read-as-blocks-on-a-phone)
 
@@ -38,7 +38,8 @@ export const Mobile: Story = {
     await expect(window.innerWidth).toBe(390);
     await expect(canvas.getByTestId("transfers-table")).toHaveAttribute("data-layout", "phone");
     await expect(canvasElement.querySelector("table")).toBeNull();
-    await expect(canvas.getByRole("heading", { name: "Outgoing Transfer" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Transfers" })).toBeVisible();
+    await expect(canvas.getByTestId("transfer-direction-outgoing")).toHaveAttribute("aria-selected", "true");
     await tabsDoNotOverlap(canvasElement);
 
     await waitFor(() => expect(within(block).getByTestId("transfer-owner-601")).toHaveTextContent("Toko Melati"));

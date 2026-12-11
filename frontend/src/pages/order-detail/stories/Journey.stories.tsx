@@ -44,7 +44,7 @@ const LABELS: Record<Lang, string[]> = {
   en: ["Pending", "Processed", "Packed", "Handed over", "Shipped", "Completed"],
 };
 
-const At101 = Routed("/outbound/orders/101");
+const At101 = Routed("/orders/101");
 
 const meta = {
   title: "Pages/Selling/Outbound/Orders/Detail/Journey",

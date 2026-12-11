@@ -17,20 +17,20 @@ import { menuDialogGivesTheFocusBack } from "../../components/chrome/rowMenuStor
 
 const Routed = routedPage(
   [
-    { path: "/adjustment/opname/sessions/:sessionId", element: <OpnameSessionDetailPage /> },
-    marker("/adjustment/opname/sessions", "at-sessions"),
-    marker("/adjustment/opname/sessions/:sessionId/count", "at-session-count"),
-    marker("/adjustment/opname/sessions/:sessionId/finalize", "at-session-finalize"),
+    { path: "/inventories/opname/sessions/:sessionId", element: <OpnameSessionDetailPage /> },
+    marker("/inventories/opname/sessions", "at-sessions"),
+    marker("/inventories/opname/sessions/:sessionId/count", "at-session-count"),
+    marker("/inventories/opname/sessions/:sessionId/finalize", "at-session-finalize"),
   ],
-  "/adjustment/opname/sessions/15",
+  "/inventories/opname/sessions/15",
 );
 
 const RoutedReady = routedPage(
   [
-    { path: "/adjustment/opname/sessions/:sessionId", element: <OpnameSessionDetailPage /> },
-    marker("/adjustment/opname/sessions/:sessionId/finalize", "at-session-finalize"),
+    { path: "/inventories/opname/sessions/:sessionId", element: <OpnameSessionDetailPage /> },
+    marker("/inventories/opname/sessions/:sessionId/finalize", "at-session-finalize"),
   ],
-  "/adjustment/opname/sessions/21",
+  "/inventories/opname/sessions/21",
 );
 
 const meta = {

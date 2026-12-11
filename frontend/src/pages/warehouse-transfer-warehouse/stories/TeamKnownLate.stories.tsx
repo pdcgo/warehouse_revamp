@@ -11,24 +11,22 @@ import { WarehouseTransferSellingPage } from "../../warehouse-transfer-selling";
 import { WarehouseTransferWarehousePage } from "../index";
 import { WAREHOUSE_META, loaded } from "./kit";
 
-// TRANSFER WAREHOUSE — THE TEAM KNOWN LATE (#352): /inbound/transfer is two screens chosen by the current team's type
-// (router.tsx, InboundTransferRoute — the same ByTeamType over the same two pages, mounted here as the route mounts them):
-// a warehouse's *Transfer Masuk*, a selling team's own transfers. Until the memberships answer there is no team, and
+// TRANSFER WAREHOUSE — THE TEAM KNOWN LATE (#352): /inventories/transfer is two screens chosen by the current team's type
+// (router.tsx, WarehouseTransferRoute — the same ByTeamType over the same two pages, mounted here as the route mounts
+// them): a warehouse's queue — here its *Masuk* tab, `?direction=incoming` — and a selling team's own transfers. Until the memberships answer there is no team, and
 // "no team" read as "not a warehouse": the selling list mounted for a beat under a warehouse and said "pick a team"
 // before the incoming queue replaced it. Now nothing is drawn or asked until the team is known (restock's #351 rule).
 
 const Routed = routedPage(
   [
     {
-      path: "/inbound/transfer",
-      element: (
-        <ByTeamType warehouse={<WarehouseTransferWarehousePage direction="incoming" />} other={<WarehouseTransferSellingPage />} />
-      ),
+      path: "/inventories/transfer",
+      element: <ByTeamType warehouse={<WarehouseTransferWarehousePage />} other={<WarehouseTransferSellingPage />} />,
     },
-    marker("/inbound/transfer/new", "at-transfer-new"),
-    marker("/inbound/transfer/:transferId", "at-transfer-detail"),
+    marker("/inventories/transfer/new", "at-transfer-new"),
+    marker("/inventories/transfer/:transferId", "at-transfer-detail"),
   ],
-  "/inbound/transfer",
+  "/inventories/transfer?direction=incoming",
 );
 
 const meta = {

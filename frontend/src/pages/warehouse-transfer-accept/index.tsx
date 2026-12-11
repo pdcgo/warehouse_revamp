@@ -43,7 +43,7 @@ export function WarehouseTransferAcceptPage() {
     if (transfer && lines.length === 0) setLines(transfer.items.map(emptyCount));
   }, [transfer, lines.length]);
 
-  const toDetail = () => navigate(`${TRANSFER_PATH.incoming}/${id}`);
+  const toDetail = () => navigate(`${TRANSFER_PATH}/${id}`);
 
   if (!current || teamId === undefined) {
     return <Text color="fg.muted">{t("warehouseTransfer.selectTeam")}</Text>;

@@ -33,7 +33,7 @@ import { SELLING_FEED, allRead } from "./samples";
 const SELLING = teams[1]!; // Toko Melati (12)
 
 const page = (shell: RouteObject["element"]) =>
-  routedPage([{ path: "/", element: shell, children: [...SUPPLIER_ROUTES, marker("*", "at-elsewhere")] }], "/suppliers");
+  routedPage([{ path: "/", element: shell, children: [...SUPPLIER_ROUTES, marker("*", "at-elsewhere")] }], "/inventories/suppliers");
 
 const DesktopAtSuppliers = page(<DesktopLayout />);
 const PhoneAtSuppliers = page(<MobileLayout />);
@@ -92,7 +92,7 @@ export const DesktopPanel: Story = {
     await waitFor(() => expect(panel).toBeVisible());
     await expect(within(panel).getAllByTestId(/^notification-row-n\d+$/)).toHaveLength(SELLING_FEED.length);
     // The record a tap opens — a restock's own page.
-    await expect(within(panel).getAllByTestId(/^notification-row-n\d+$/)[0]).toHaveAttribute("href", "/inbound/restock/102");
+    await expect(within(panel).getAllByTestId(/^notification-row-n\d+$/)[0]).toHaveAttribute("href", "/inventories/restock/102");
   },
 };
 

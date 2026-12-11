@@ -37,7 +37,7 @@ function parseId(raw: string | undefined): bigint {
 }
 
 // ONE INBOUND RESHIPPING PARCEL, as either side reads it (a-suppliers-reshipping-comes-in-as-a-custom-shipment; route
-// `/outbound/custom-shipments/in/:parcelId`). The custom-shipment detail's shape — the title with its step and kind,
+// `/inventories/custom-shipments/in/:parcelId`). The custom-shipment detail's shape — the title with its step and kind,
 // the side's acts in the header, the parcel, its lines, its trail — read through CustomShipmentDetail:
 //
 //   the selling team   its lines priced (the seller's price values the stock, moves no money), Ubah Resi until Tiba,
@@ -61,7 +61,7 @@ export function CustomShipmentInboundPage() {
   const actors = useActors(parcel ? [parcel.createdByUserId, parcel.arrivedByUserId, parcel.receivedByUserId, parcel.lostByUserId] : []);
   // The rack codes are the warehouse's own shelves — read by the warehouse only (the selling team reads none).
   const racks = useRackCodes({ warehouseId: parcel?.warehouseId ?? 0n, enabled: side === "warehouse" && parcel?.status === "RECEIVED" });
-  const back = () => navigate(side === "selling" ? CUSTOM_SHIPMENTS_PATH : "/inbound/restock");
+  const back = () => navigate(side === "selling" ? CUSTOM_SHIPMENTS_PATH : "/inventories/restock");
 
   if (query.isPending && current) return <ListSkeleton heading rows={3} testId="inbound-loading" />;
   if (!parcel) {
@@ -140,7 +140,7 @@ export function CustomShipmentInboundPage() {
                 <Text data-testid="inbound-other">{teamName(side === "selling" ? parcel.warehouseId : parcel.teamId)}</Text>
               </Fact>
               <Fact label={t("restockResolution.inbound.forLabel")}>
-                <Link colorPalette="brand" onClick={() => navigate(`/inbound/restock/${parcel.restockId}`)} data-testid="inbound-restock">
+                <Link colorPalette="brand" onClick={() => navigate(`/inventories/restock/${parcel.restockId}`)} data-testid="inbound-restock">
                   {t("restockResolution.inbound.restockRef", { id: parcel.restockId.toString() })}
                 </Link>
               </Fact>

@@ -82,7 +82,7 @@ export const TheWarehouseHasNoEditResi: Story = {
  * completed: the buyer sent it back after delivery. Force Return confirms, the order re-reads in `return`, and Accept
  * Return is offered on the same header — opening the accept page.
  */
-const AtCompleted = Routed("/outbound/orders/106");
+const AtCompleted = Routed("/orders/106");
 
 export const WarehouseForcesAReturn: Story = {
   name: "Warehouse forces a return",

@@ -106,14 +106,14 @@ import { OrderRowTagsPopup } from "../../features/orders/tags/OrderRowTags";
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 // Every tab is a status now, so any of them is read back from the URL. There is no Retur tab: the returns are handled by
-// Retur in Barang Masuk (returns-are-handled-by-retur-not-the-order-list) — an old `?tab=return` reads as the first tab.
+// Retur in Inventaris (returns-are-handled-by-retur-not-the-order-list) — an old `?tab=return` reads as the first tab.
 const TAB_CODEC = oneOfCodec(WAREHOUSE_TABS.map((item) => item.id));
 const MARKETPLACE_CODEC = enumCodec(MARKETPLACES);
 
 /** Every status an order can be in — what "Semua" counts. */
 const EVERY_STATUS = ORDER_STATUSES.map((meta) => meta.status);
 
-// THE WAREHOUSE'S ORDER LIST — `/outbound/warehouse-orders`, the crew's screen, with the old system's columns
+// THE WAREHOUSE'S ORDER LIST — `/warehouse-orders`, the crew's screen, with the old system's columns
 // (`the-warehouse-row-is-the-old-systems-columns`), accepted as the design with its gaps closed
 // (`the-warehouse-order-list-is-accepted`).
 //
@@ -130,7 +130,7 @@ const EVERY_STATUS = ORDER_STATUSES.map((meta) => meta.status);
 //   · a label is looked up on the server, every match shown, cancelled ones skipped — Scan Label and the handover alike
 //     (two-orders-on-one-label-are-shown-not-chosen);
 //   · no returns here: the Retur tab and Receive a Return were the-warehouse-list-has-a-returns-tab, and are Retur's in
-//     Barang Masuk now (returns-are-handled-by-retur-not-the-order-list) — an order in return is still found under Semua;
+//     Inventaris now (returns-are-handled-by-retur-not-the-order-list) — an order in return is still found under Semua;
 //   · a monitoring team reads it all and writes nothing (canWrite, as the old page had it).
 /** What the Filter panel holds (the-warehouse-filters-fold-behind-one-button) — its draft, applied on Terapkan. */
 interface FoldedFilters {
@@ -444,7 +444,7 @@ export function PickQueuePage() {
   // the-pick-page-takes-any-number-of-orders) — to read it; picking is the bar's or a row's Ambil Pesanan,
   // or a scanned label. With the way back to the list as it was.
   function openDetail(orderId: bigint) {
-    navigate(`/outbound/warehouse-orders/${orderId}/detail`, { state: fromHere(location) });
+    navigate(`/warehouse-orders/${orderId}/detail`, { state: fromHere(location) });
   }
 
   // A ROW'S ACTIONS (a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click): its one step button, and

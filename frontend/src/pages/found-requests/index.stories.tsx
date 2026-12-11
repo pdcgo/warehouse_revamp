@@ -26,7 +26,7 @@ import { FoundRequestsPage } from "./index";
 const Routed = routedPage(
   [
     {
-      path: "/adjustment/found-stock",
+      path: "/inventories/found-stock",
       element: (
         <>
           <FoundRequestsPage />
@@ -35,7 +35,7 @@ const Routed = routedPage(
       ),
     },
   ],
-  "/adjustment/found-stock",
+  "/inventories/found-stock",
 );
 
 const meta = {
@@ -301,10 +301,10 @@ export const TheHistory: Story = {
     );
     const link = settled.getByTestId("found-request-settled-link-286");
     await expect(link).toHaveTextContent("Settled by count #12");
-    await expect(link).toHaveAttribute("href", "/adjustment/opname/sessions/12");
+    await expect(link).toHaveAttribute("href", "/inventories/opname/sessions/12");
     const detail = await openDetail(canvas, "286");
     await expect(detail.getByTestId("found-detail-decided")).toHaveTextContent("Closed by Dewi Lestari's finalize");
-    await expect(detail.getByTestId("found-detail-settled-link")).toHaveAttribute("href", "/adjustment/opname/sessions/12");
+    await expect(detail.getByTestId("found-detail-settled-link")).toHaveAttribute("href", "/inventories/opname/sessions/12");
     await expect(detail.queryByTestId("found-detail-lines")).toBeNull();
     await expect(detail.queryByTestId("found-detail-approve")).toBeNull();
   },
@@ -376,13 +376,13 @@ export const AFoundNamesTheLostOrder: Story = {
 
     const link = row(canvas, "304").getByTestId("found-request-order-304");
     await expect(link).toHaveTextContent("Order #106");
-    await expect(link).toHaveAttribute("href", "/outbound/warehouse-orders/106/detail");
+    await expect(link).toHaveAttribute("href", "/warehouse-orders/106/detail");
     // A found naming no order names none.
     await expect(row(canvas, "301").queryByTestId("found-request-order-301")).toBeNull();
 
     const detail = await openDetail(canvas, "304");
     await expect(detail.getByTestId("found-detail-order")).toHaveTextContent("From lost order #106");
-    await expect(detail.getByTestId("found-detail-order")).toHaveAttribute("href", "/outbound/warehouse-orders/106/detail");
+    await expect(detail.getByTestId("found-detail-order")).toHaveAttribute("href", "/warehouse-orders/106/detail");
     await expect(detail.getByTestId("found-detail-line-0")).toHaveTextContent("Back from the order");
     await expect(detail.getByTestId("found-detail-line-0")).toHaveTextContent("New batch, at the order's cost");
     await expect(detail.getByTestId("found-detail-line-0")).toHaveTextContent("Rp 62.000");

@@ -87,16 +87,16 @@ export const AcceptOpensTheCount: Story = {
   },
 };
 
-// A ROW OPENS ITS TRANSFER UNDER ITS SIDE'S PATH (a-route-follows-its-menu-group) — one coming here under /inbound, so the
-// menu keeps Transfer Masuk lit on its page; one leaving under /outbound.
-export const ARowOpensUnderItsSidesPath: Story = {
-  name: "A row opens under its side's path",
+// A ROW ON MASUK OPENS ITS TRANSFER TOO (the-routes-are-back-under-inventories) — at /inventories/transfer/:id, the same
+// path as a Keluar row's: the menu's one Transfer Stok line is lit on both.
+export const AnIncomingRowOpensItsTransfer: Story = {
+  name: "An incoming row opens its transfer",
   render: () => <AtIncoming />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement, "transfer-row-608");
 
     await userEvent.click(canvas.getByTestId("transfer-row-608"));
-    await canvas.findByTestId("at-transfer-detail-inbound");
+    await canvas.findByTestId("at-transfer-detail");
   },
 };
 

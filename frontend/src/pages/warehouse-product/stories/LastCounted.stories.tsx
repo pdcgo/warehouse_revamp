@@ -20,7 +20,7 @@ import { WarehouseProductPage } from "../index";
 // recounts at 00:01 WIB today and reads Jakarta's today — the raw UTC string read yesterday.
 
 const Routed = routedPage(
-  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/inventories/products", "at-products")],
+  [{ path: "/inventories/products/:productId", element: <WarehouseProductPage /> }, marker("/products", "at-products")],
   "/inventories/products/74",
 );
 

@@ -34,7 +34,7 @@ export const WAREHOUSE_ORDER_SECTION_KEYS: WarehouseOrderSectionKey[] = WAREHOUS
 
 /**
  * The keys THIS order's page has, in order — Retur only on a return, and FIRST on the return's own address
- * (`/inbound/returns/:orderId`, a-return-has-its-own-address): there the page is about the return.
+ * (`/inventories/returns/:orderId`, a-return-has-its-own-address): there the page is about the return.
  */
 export function warehouseOrderSectionKeys(isReturn: boolean, returnLeads = false): WarehouseOrderSectionKey[] {
   const rest = WAREHOUSE_ORDER_SECTION_KEYS.filter((key) => key !== "return");

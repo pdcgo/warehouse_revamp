@@ -107,11 +107,11 @@ const shellAt = (Shell: ComponentType, initial = "/home") =>
         children: [
           { index: true, element: <Arrived testId="at-root" /> },
           at("/home", "at-home"),
-          at("/inbound/restock/:id", "at-restock"),
-          at("/inbound/transfer/:id", "at-transfer"),
-          at("/outbound/custom-shipments/in/:id", "at-inbound-parcel"),
-          at("/outbound/custom-shipments/:id", "at-parcel"),
-          at("/outbound/orders/:id", "at-order"),
+          at("/inventories/restock/:id", "at-restock"),
+          at("/inventories/transfer/:id", "at-transfer"),
+          at("/inventories/custom-shipments/in/:id", "at-inbound-parcel"),
+          at("/inventories/custom-shipments/:id", "at-parcel"),
+          at("/orders/:id", "at-order"),
           at("/liability/:id", "at-liability"),
           { path: "/notifications/open", element: <NotificationOpenPage /> },
           { path: "/profile", element: <PushNotificationsSection /> },
@@ -208,7 +208,7 @@ export const DesktopCountAndLatest: Story = {
     // The sentence from the kind and the frozen names: who, what — and a transfer's other warehouse on the record line.
     await expect(rows[0]).toHaveTextContent(WAREHOUSE.name);
     await expect(rows[0]).toHaveTextContent(i18n.t("notification.kind.restockReceived"));
-    await expect(rows[0]).toHaveAttribute("href", "/inbound/restock/102");
+    await expect(rows[0]).toHaveAttribute("href", "/inventories/restock/102");
     await expect(rows[1]).toHaveTextContent(i18n.t("notification.record.transferFrom", { ref: "57", other: WAREHOUSE.name }));
     // A payment opens the pair's page — the team that confirmed it.
     await expect(rows[2]).toHaveAttribute("href", `/liability/${WAREHOUSE.id}`);
@@ -226,7 +226,7 @@ export const DesktopTapMarksRead: Story = {
     const panel = await openPanel(canvasElement);
 
     await userEvent.click(within(panel).getByTestId(rowId(selling[0]!)));
-    await expect(await canvas.findByTestId("at-restock")).toHaveTextContent("/inbound/restock/102");
+    await expect(await canvas.findByTestId("at-restock")).toHaveTextContent("/inventories/restock/102");
     await waitFor(() => expect(screen.queryByTestId("notification-panel")).toBeNull());
     await waitFor(() => expect(canvas.getByTestId("notification-bell-count")).toHaveTextContent(/^2$/));
     await expect(callsOf("NotificationMarkRead")).toEqual([{ rpc: "NotificationMarkRead", teamId: SELLING.id, ids: [selling[0]!.id] }]);
@@ -242,7 +242,7 @@ export const DesktopTapReadItem: Story = {
     const panel = await openPanel(canvasElement);
 
     await userEvent.click(within(panel).getByTestId(rowId(selling[3]!)));
-    await expect(await within(canvasElement).findByTestId("at-order")).toHaveTextContent("/outbound/orders/4476");
+    await expect(await within(canvasElement).findByTestId("at-order")).toHaveTextContent("/orders/4476");
     await expect(callsOf("NotificationMarkRead")).toHaveLength(0);
   },
 };
@@ -320,11 +320,11 @@ export const DesktopParcelEitherWay: Story = {
 
     let panel = await openPanel(canvasElement);
     await userEvent.click(within(panel).getByTestId(rowId(inbound!)));
-    await expect(await canvas.findByTestId("at-inbound-parcel")).toHaveTextContent("/outbound/custom-shipments/in/901");
+    await expect(await canvas.findByTestId("at-inbound-parcel")).toHaveTextContent("/inventories/custom-shipments/in/901");
 
     panel = await openPanel(canvasElement);
     await userEvent.click(within(panel).getByTestId(rowId(outbound!)));
-    await expect(await canvas.findByTestId("at-parcel")).toHaveTextContent("/outbound/custom-shipments/801");
+    await expect(await canvas.findByTestId("at-parcel")).toHaveTextContent("/inventories/custom-shipments/801");
   },
 };
 
@@ -389,7 +389,7 @@ export const PhoneLive: Story = {
     await expect(within(sheet).getAllByTestId(/^notification-row-\d+$/)).toHaveLength(selling.length);
 
     await userEvent.click(within(sheet).getByTestId(rowId(selling[0]!)));
-    await expect(await canvas.findByTestId("at-restock")).toHaveTextContent("/inbound/restock/102");
+    await expect(await canvas.findByTestId("at-restock")).toHaveTextContent("/inventories/restock/102");
     await waitFor(() => expect(screen.queryByTestId("notification-sheet")).toBeNull());
     await expect(unreadIn(SELLING.id)).toBe(2);
     await expect(within(canvas.getByTestId("bottom-nav-more")).getByTestId("bottom-nav-more-dot")).toBeInTheDocument();
@@ -553,7 +553,7 @@ export const DesktopPushTapOpens: Story = {
   render: () => <PushTap />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId("at-restock", {}, { timeout: 6000 })).toHaveTextContent("/inbound/restock/102");
+    await expect(await canvas.findByTestId("at-restock", {}, { timeout: 6000 })).toHaveTextContent("/inventories/restock/102");
     await waitFor(() =>
       expect(callsOf("NotificationMarkRead")).toEqual([{ rpc: "NotificationMarkRead", teamId: SELLING.id, ids: [selling[0]!.id] }]),
     );

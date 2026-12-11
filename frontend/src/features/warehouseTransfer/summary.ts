@@ -51,11 +51,14 @@ export function directionFor(transfer: WarehouseTransfer, teamId: bigint): "outg
   return "none";
 }
 
+// WHERE THE TRANSFERS LIVE (the-routes-are-back-under-inventories): under Inventaris's path, whichever side reads them —
+// a transfer's own page, the form and the accept page are `${TRANSFER_PATH}/…`. A selling team's list is TRANSFER_PATH;
+// a warehouse's two tabs (the-warehouses-transfers-are-one-line-with-two-tabs) are TRANSFER_LIST_PATH — Keluar the path
+// itself, Masuk the same path with `?direction=incoming`.
+export const TRANSFER_PATH = "/inventories/transfer";
+export const TRANSFER_LIST_PATH = { outgoing: TRANSFER_PATH, incoming: `${TRANSFER_PATH}?direction=incoming` } as const;
+
 /** A route param as a transfer id; 0 for anything that is not a whole number, which no query is sent for. */
-// WHERE A WAREHOUSE'S TRANSFERS LIVE (a-route-follows-its-menu-group): the path follows the menu group — those coming here
-// under Barang Masuk's /inbound, those leaving under Barang Keluar's /outbound. A selling team's are all /inbound, its
-// Transfer Stok being a line of its Barang Masuk (the-selling-menu-has-barang-masuk-and-barang-keluar).
-export const TRANSFER_PATH = { incoming: "/inbound/transfer", outgoing: "/outbound/transfer" } as const;
 
 export function parseTransferId(raw: string | undefined): bigint {
   return raw && /^\d+$/.test(raw) ? BigInt(raw) : 0n;

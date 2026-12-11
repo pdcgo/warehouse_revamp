@@ -34,19 +34,19 @@ export const B_02_1 = 43n;
 /** The routes every story mounts: the page, and markers for where its ways out land. */
 function routes() {
   return [
-    { path: "/inbound/restock/:requestId/accept", element: <RestockAcceptPage /> },
-    marker("/inbound/restock/:requestId", "at-restock-detail"),
-    marker("/inbound/restock", "at-restock-list"),
+    { path: "/inventories/restock/:requestId/accept", element: <RestockAcceptPage /> },
+    marker("/inventories/restock/:requestId", "at-restock-detail"),
+    marker("/inventories/restock", "at-restock-list"),
   ];
 }
 
 export function routedAt(requestId: bigint) {
-  return routedPage(routes(), `/inbound/restock/${requestId}/accept`);
+  return routedPage(routes(), `/inventories/restock/${requestId}/accept`);
 }
 
 /** The page opened by a screen that recorded itself in the navigation's state (lib/cameFrom). */
 export function routedFrom(requestId: bigint, from: string) {
-  return routedPage(routes(), { pathname: `/inbound/restock/${requestId}/accept`, state: { from } });
+  return routedPage(routes(), { pathname: `/inventories/restock/${requestId}/accept`, state: { from } });
 }
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).

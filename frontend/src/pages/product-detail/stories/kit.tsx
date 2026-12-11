@@ -35,8 +35,8 @@ const routes = [
   marker("/products/archived", "at-products-archive"),
   marker("/products/:productId/edit", "at-product-edit"),
   // The two forms the page opens with this product on them (a-product-page-opens-the-order-and-restock-forms).
-  markerWithSearch("/outbound/orders/new", "at-order-form"),
-  markerWithSearch("/inbound/restock/new", "at-restock-form"),
+  markerWithSearch("/orders/new", "at-order-form"),
+  markerWithSearch("/inventories/restock/new", "at-restock-form"),
 ];
 export const At = (productId: number) => routedPage(routes, `/products/${productId}`);
 export const AtMinyak = At(700);

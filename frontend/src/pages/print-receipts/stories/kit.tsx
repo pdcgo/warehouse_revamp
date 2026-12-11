@@ -89,7 +89,7 @@ export async function printOnly(canvas: ReturnType<typeof within>) {
 function routes() {
   return [
     {
-      path: "/outbound/warehouse-orders/print",
+      path: "/warehouse-orders/print",
       element: (
         <>
           <PrintReceiptsPage />
@@ -97,25 +97,25 @@ function routes() {
         </>
       ),
     },
-    markerWithSearch("/outbound/warehouse-orders", "at-warehouse-orders"),
+    markerWithSearch("/warehouse-orders", "at-warehouse-orders"),
   ];
 }
 
 export const FOUR = [110n, 103n, 102n, 101n];
 
 // Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-export const AtFour = routedPage(routes(), `/outbound/warehouse-orders/print?ids=${FOUR.join(",")}`);
-export const AtReprint = routedPage(routes(), "/outbound/warehouse-orders/print?ids=103");
-export const AtTwoPages = routedPage(routes(), "/outbound/warehouse-orders/print?ids=105,101");
-export const AtNone = routedPage(routes(), "/outbound/warehouse-orders/print");
+export const AtFour = routedPage(routes(), `/warehouse-orders/print?ids=${FOUR.join(",")}`);
+export const AtReprint = routedPage(routes(), "/warehouse-orders/print?ids=103");
+export const AtTwoPages = routedPage(routes(), "/warehouse-orders/print?ids=105,101");
+export const AtNone = routedPage(routes(), "/warehouse-orders/print");
 // An order another warehouse ships — not this one's to print.
 export const ELSEWHERE = orders.find((o) => o.warehouseId !== 11n && o.warehouseId !== 0n)!;
-export const AtFourAndAnother = routedPage(routes(), `/outbound/warehouse-orders/print?ids=${FOUR.join(",")},${ELSEWHERE.id}`);
-export const AtNothingPrintable = routedPage(routes(), "/outbound/warehouse-orders/print?ids=110,102");
+export const AtFourAndAnother = routedPage(routes(), `/warehouse-orders/print?ids=${FOUR.join(",")},${ELSEWHERE.id}`);
+export const AtNothingPrintable = routedPage(routes(), "/warehouse-orders/print?ids=110,102");
 export const FromTheList = routedPage(routes(), {
-  pathname: "/outbound/warehouse-orders/print",
+  pathname: "/warehouse-orders/print",
   search: "?ids=110,102",
-  state: { from: "/outbound/warehouse-orders?step=toConfirm&courier=91" },
+  state: { from: "/warehouse-orders?step=toConfirm&courier=91" },
 });
 
 /** Every file's meta but its title: Gudang Pusat signed in, the labels lent, the print dialog answered. */

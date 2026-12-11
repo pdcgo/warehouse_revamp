@@ -13,7 +13,7 @@ import { orderStatusLabelKey } from "../../components/badges/OrderStatusBadge";
 //   Sudah diserahkan   shipping — handed to the courier
 //   Semua              not a status — no narrowing, for looking an old order up (one in return included)
 //
-// No Retur tab: the returns are handled by Retur in Barang Masuk, not by the order list
+// No Retur tab: the returns are handled by Retur in Inventaris, not by the order list
 // (returns-are-handled-by-retur-not-the-order-list — it was the-warehouse-list-has-a-returns-tab).
 //
 // "Sedang diambil" is gone with the status that held it: being picked is processed. Packed is the status again since

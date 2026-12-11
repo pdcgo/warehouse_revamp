@@ -66,7 +66,7 @@ import { RETURNS_PENDING } from "./pending";
 //   waiting  → the accept page (the-return-accept-page-is-accepted), carrying the list's address so its Back and its
 //              Accept come back to the same narrowed list; a return addressed elsewhere opens it too, and the page says
 //              where it goes
-//   accepted → the order's page (`/outbound/warehouse-orders/:id/detail`), where the accept's note names what was broken or missing
+//   accepted → the order's page (`/warehouse-orders/:id/detail`), where the accept's note names what was broken or missing
 //   a monitor (no writes) → the order's page always: the accept page is a write, turned away at its door
 
 type StateTab = "waiting" | "accepted" | "all";
@@ -180,12 +180,12 @@ export function ReturnsPage() {
     return item.statuses.reduce((n, s) => n + stat.count(s), 0);
   }
 
-  // EVERY ROW OPENS THE RETURN'S OWN PAGE, `/inbound/returns/:id` (owner: *"klik di tabel buka detail, terima cuma dari
-  // button"*, *"buat routenya sendiri di /inbound/returns/:id"* — a-retur-row-opens-the-order-terima-is-its-button,
+  // EVERY ROW OPENS THE RETURN'S OWN PAGE, `/inventories/returns/:id` (owner: *"klik di tabel buka detail, terima cuma dari
+  // button"*, *"buat routenya sendiri di /inventories/returns/:id"* — a-retur-row-opens-the-order-terima-is-its-button,
   // a-return-has-its-own-address) — a waiting one too. The accept page is reached only by a button: the row's Terima,
   // the return page's Terima Retur, the header's Receive a Return.
   function openRow(order: Order) {
-    navigate(`/inbound/returns/${order.id}`, { state: fromHere(location) });
+    navigate(`/inventories/returns/${order.id}`, { state: fromHere(location) });
   }
 
   /** Where a return of this order goes, when it is not here — the team's return warehouse, read now (none set: no name). */

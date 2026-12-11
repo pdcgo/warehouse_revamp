@@ -110,7 +110,7 @@ export const OtherSupplierListsEveryOtherTeam: Story = {
 // says the team has none and links to Create Supplier (the-my-supplier-tab-links-to-create-supplier-when-empty).
 export const OpensOnOtherSupplierWhenTheTeamHasNone: Story = {
   name: "None of its own · opens on Other Supplier",
-  args: { createSupplierHref: "/suppliers" },
+  args: { createSupplierHref: "/inventories/suppliers" },
   beforeEach: () => noSuppliersForStory(12n),
   play: async ({ canvasElement }) => {
     const dialog = await openPicker(canvasElement);
@@ -124,7 +124,7 @@ export const OpensOnOtherSupplierWhenTheTeamHasNone: Story = {
     await waitFor(() => expect(dialog.getByTestId(`${ID}-empty`)).toHaveTextContent("Your team has no supplier yet."), {
       timeout: 4000,
     });
-    await expect(dialog.getByTestId(`${ID}-create-supplier`)).toHaveAttribute("href", "/suppliers");
+    await expect(dialog.getByTestId(`${ID}-create-supplier`)).toHaveAttribute("href", "/inventories/suppliers");
   },
 };
 

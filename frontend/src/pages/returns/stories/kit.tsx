@@ -75,7 +75,7 @@ function Arrived({ testId }: { testId: string }) {
 
 const routes = [
   {
-    path: "/inbound/returns",
+    path: "/inventories/returns",
     element: (
       <>
         <ReturnsPage />
@@ -85,16 +85,16 @@ const routes = [
   },
   // The accept page (the-return-accept-page-is-accepted) and the return's own page (a-return-has-its-own-address, the
   // warehouse order page as the return's) have their own stories — here, only where a click lands.
-  { path: "/inbound/returns/:orderId/accept", element: <Arrived testId="at-return-accept" /> },
-  { path: "/inbound/returns/:orderId", element: <Arrived testId="at-return" /> },
-  { path: "/outbound/warehouse-orders/:orderId/detail", element: <Arrived testId="at-order" /> },
-  marker("/outbound/warehouse-orders", "at-warehouse-orders"),
+  { path: "/inventories/returns/:orderId/accept", element: <Arrived testId="at-return-accept" /> },
+  { path: "/inventories/returns/:orderId", element: <Arrived testId="at-return" /> },
+  { path: "/warehouse-orders/:orderId/detail", element: <Arrived testId="at-order" /> },
+  marker("/warehouse-orders", "at-warehouse-orders"),
 ];
 
 /** The list at its own address — the menu's link. */
-export const Routed = routedPage(routes, "/inbound/returns");
+export const Routed = routedPage(routes, "/inventories/returns");
 /** The list opened at an address — a reload, a bookmark. Build it ONCE, at module scope (routedPage). */
-export const routedAt = (search: string) => routedPage(routes, `/inbound/returns${search}`);
+export const routedAt = (search: string) => routedPage(routes, `/inventories/returns${search}`);
 
 export const PHONE = { viewport: { value: "phone390" } };
 const DESKTOP_1366 = { desktop1366: { name: "Desktop 1366", styles: { width: "1366px", height: "900px" }, type: "desktop" } };

@@ -102,7 +102,7 @@ function useSellingRestockActs(request: RestockRequest, teamId: bigint, { withNo
       case "edit":
       case "editLines":
         // The form returns here — the list, filters and all, or the restock's page (a-form-returns-where-it-was-opened).
-        navigate(`/inbound/restock/${id}/edit`, { state: fromHere(location) });
+        navigate(`/inventories/restock/${id}/edit`, { state: fromHere(location) });
         return;
       case "tags":
         onTags?.();

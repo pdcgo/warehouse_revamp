@@ -28,10 +28,10 @@ import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 // The scene: 801 (Diminta, the team's note) carries Bungkus Ulang (Gudang Pusat's), Fragile, Sampel VIP; 802 an admin's
 // *Cek Gudang*; 806 is cancelled and carries none. Toko Kenanga's *Kirim Pagi* is on the one list.
 
-const At801 = sellingAt("/outbound/custom-shipments/801");
-const At802 = sellingAt("/outbound/custom-shipments/802");
-const At806 = sellingAt("/outbound/custom-shipments/806");
-const PickAt801 = warehouseAt("/outbound/custom-shipments/801");
+const At801 = sellingAt("/inventories/custom-shipments/801");
+const At802 = sellingAt("/inventories/custom-shipments/802");
+const At806 = sellingAt("/inventories/custom-shipments/806");
+const PickAt801 = warehouseAt("/inventories/custom-shipments/801");
 
 const meta = {
   title: "Pages/Selling/Outbound/Custom Shipments/Detail/Tags",

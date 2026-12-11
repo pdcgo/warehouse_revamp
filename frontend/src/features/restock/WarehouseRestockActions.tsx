@@ -105,7 +105,7 @@ function useDoorActs(request: RestockRequest) {
         // Accepting is COUNTING, placing and pricing — a form with sections, so it is a PAGE, not a dialog. It carries
         // where it was opened, so Back and Terima return there — the list with its filters, or this restock's page
         // (a-form-returns-where-it-was-opened).
-        navigate(`/inbound/restock/${id}/accept`, { state: fromHere(location) });
+        navigate(`/inventories/restock/${id}/accept`, { state: fromHere(location) });
         return;
       case "labels":
         // The labels' one address, with this restock on it (the-labels-have-one-address); Back returns where the labels

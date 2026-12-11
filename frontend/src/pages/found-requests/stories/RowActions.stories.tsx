@@ -21,7 +21,7 @@ import { FoundRequestsPage } from "../index";
 const Routed = routedPage(
   [
     {
-      path: "/adjustment/found-stock",
+      path: "/inventories/found-stock",
       element: (
         <>
           <FoundRequestsPage />
@@ -30,7 +30,7 @@ const Routed = routedPage(
       ),
     },
   ],
-  "/adjustment/found-stock",
+  "/inventories/found-stock",
 );
 
 const meta = {

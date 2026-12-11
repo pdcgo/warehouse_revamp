@@ -27,7 +27,7 @@ export const BackGoesToRetur: Story = {
   },
 };
 
-/** NOT A RETURN, AT A RETURN'S ADDRESS — `/inbound/returns/103` lands on its order page, *Order #103*, no Retur. */
+/** NOT A RETURN, AT A RETURN'S ADDRESS — `/inventories/returns/103` lands on its order page, *Order #103*, no Retur. */
 export const NotAReturnIsItsOrder: Story = {
   name: "Not a return is its order",
   render: () => <AtReturn103 />,

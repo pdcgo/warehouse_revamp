@@ -58,7 +58,7 @@ export function NoAnswerPanel({ onTryAgain, checking }: { onTryAgain: () => void
               py={isMobile ? "2" : undefined}
             >
               <RouterLink
-                to="/outbound/orders"
+                to="/orders"
                 target="_blank"
                 rel="noopener"
                 data-testid="order-create-check-orders"

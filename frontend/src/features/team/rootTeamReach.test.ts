@@ -15,7 +15,7 @@ describe("withTeamPick", () => {
   });
 
   it("merges it into a query the path already has, never doubling it", () => {
-    expect(withTeamPick("/outbound/orders/new?product=74&warehouse=11", 12n)).toBe("/outbound/orders/new?product=74&warehouse=11&team=12");
+    expect(withTeamPick("/orders/new?product=74&warehouse=11", 12n)).toBe("/orders/new?product=74&warehouse=11&team=12");
     expect(withTeamPick("/products?team=13&q=gula", 12n)).toBe("/products?team=12&q=gula");
   });
 

@@ -111,7 +111,7 @@ export const OpensItsPanel: Story = {
     // Newest first: the restock four minutes ago leads.
     await expect(rows[0]).toHaveTextContent("Toko Melati");
     await expect(rows[0]).toHaveTextContent(i18n.t("notification.kind.restockSent"));
-    await expect(rows[0]).toHaveAttribute("href", "/inbound/restock/102");
+    await expect(rows[0]).toHaveAttribute("href", "/inventories/restock/102");
     await expect(within(panel).getByTestId("notification-mark-all-read")).toBeEnabled();
     // The focus stays on the bell — Tandai Semua Dibaca is not handed it, so it never opens looking pressed.
     await expect(within(panel).getByTestId("notification-mark-all-read")).not.toHaveFocus();

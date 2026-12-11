@@ -22,7 +22,7 @@ const at = (path: string) => {
 
 export const AtHome = at("/");
 export const AtDiscover = at("/products/discover");
-export const AtDrafts = at("/outbound/order-drafts");
+export const AtDrafts = at("/order-drafts");
 
 // A nav link found by its ROUTE rather than by its role.
 //

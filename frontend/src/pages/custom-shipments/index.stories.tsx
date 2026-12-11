@@ -13,7 +13,7 @@ import { fitsTheScreen } from "../../features/warehouseTransfer/storyPhone";
 // Toko Melati (12) sees its seven: 801 requested · 802 picked · 803 a reship requested · 804 handed over · 805 a reship
 // handed over · 806 cancelled · 808 picked — never Toko Kenanga's 807.
 
-const Routed = sellingAt("/outbound/custom-shipments");
+const Routed = sellingAt("/inventories/custom-shipments");
 
 const meta = {
   title: "Pages/Selling/Outbound/Custom Shipments/List",

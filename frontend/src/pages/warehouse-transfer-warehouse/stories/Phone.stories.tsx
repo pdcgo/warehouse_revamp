@@ -51,7 +51,7 @@ export const TheBlock: Story = {
   },
 };
 
-// KIRIMAN TRANSFER on a phone — the page names its line (a-warehouses-incoming-transfers-are-their-own-line).
+// THE MASUK TAB on a phone — the page names its line, the tab says which side (the-warehouses-transfers-are-one-line-with-two-tabs).
 export const Incoming: Story = {
   name: "Incoming — Accept opens the count",
   render: () => <AtIncoming />,
@@ -59,7 +59,8 @@ export const Incoming: Story = {
     const canvas = await loaded(canvasElement, "transfer-row-608");
 
     const block = canvas.getByTestId("transfer-row-608");
-    await expect(canvas.getByRole("heading", { name: "Incoming Transfer" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Transfers" })).toBeVisible();
+    await expect(canvas.getByTestId("transfer-direction-incoming")).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(canvas.queryByTestId("transfer-row-601")).toBeNull());
 
     await waitFor(() => expect(within(block).getByTestId("transfer-other-608")).toHaveTextContent(/^From Gudang Cabang$/));
@@ -207,7 +208,7 @@ export const At320: Story = {
 // ── Empty ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 // AN EMPTY TAB says which status has none (an-empty-list-shows-a-hint); the pager stays on screen.
-const AtEmptyTab = warehouseAt("/inbound/transfer?status=cancelled");
+const AtEmptyTab = warehouseAt("/inventories/transfer?direction=incoming&status=cancelled");
 
 export const AnEmptyTab: Story = {
   name: "Empty: a status with none",
@@ -223,7 +224,7 @@ export const AnEmptyTab: Story = {
 };
 
 // NOTHING MATCHES: Clear Filters takes the search back, from the URL too.
-const AtNoMatch = warehouseAt("/outbound/transfer?q=zzz");
+const AtNoMatch = warehouseAt("/inventories/transfer?q=zzz");
 
 export const NothingMatches: Story = {
   name: "Empty: nothing matches",
@@ -248,7 +249,9 @@ export const Indonesian: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.getByRole("heading", { name: "Transfer Keluar" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Transfer Stok" })).toBeVisible();
+    await expect(canvas.getByTestId("transfer-direction-outgoing")).toHaveTextContent("Keluar");
+    await expect(canvas.getByTestId("transfer-direction-incoming")).toHaveTextContent("Masuk");
     await waitFor(() => expect(canvas.getByTestId("transfer-other-601")).toHaveTextContent(/^Ke Gudang Cabang$/));
     await waitFor(() => expect(canvas.getByTestId("transfer-created-by-601")).toHaveTextContent("oleh Ani Rahayu"));
     await expect(canvas.getByTestId("transfer-tab-all")).toHaveTextContent("Semua Status");

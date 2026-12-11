@@ -12,7 +12,7 @@ import { ByTeamType } from "../../../features/team/ByTeamType";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { CustomShipmentSellingPage, CustomShipmentWarehousePage } from "../index";
 
-// CUSTOM SHIPMENTS — THE TEAM KNOWN LATE (#352): /outbound/custom-shipments is two screens chosen by the current team's
+// CUSTOM SHIPMENTS — THE TEAM KNOWN LATE (#352): /inventories/custom-shipments is two screens chosen by the current team's
 // type (router.tsx, CustomShipmentRoute — the same ByTeamType over the same two pages, mounted here as the route mounts
 // them): the warehouse's queue to ship, a selling team's own parcels. Until the memberships answer there is no team, and
 // "no team" read as "not a warehouse": the selling list mounted for a beat under a warehouse and said "Custom shipments

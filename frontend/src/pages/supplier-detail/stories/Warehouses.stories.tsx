@@ -74,7 +74,7 @@ function routedWithProbe(entry: string) {
   return routedPage(
     [
       {
-        path: "/suppliers/:supplierId",
+        path: "/inventories/suppliers/:supplierId",
         element: (
           <>
             <SupplierDetailPage />
@@ -82,14 +82,14 @@ function routedWithProbe(entry: string) {
           </>
         ),
       },
-      marker("/suppliers", "at-suppliers"),
+      marker("/inventories/suppliers", "at-suppliers"),
     ],
     entry,
   );
 }
 
-const AtSumberProbed = routedWithProbe(`/suppliers/${SUMBER.id}`);
-const AtSumberUnderPusat = routedWithProbe(`/suppliers/${SUMBER.id}?warehouse=11`);
+const AtSumberProbed = routedWithProbe(`/inventories/suppliers/${SUMBER.id}`);
+const AtSumberUnderPusat = routedWithProbe(`/inventories/suppliers/${SUMBER.id}?warehouse=11`);
 
 const chip = (canvas: ReturnType<typeof within>, name: string) =>
   within(canvas.getByTestId("supplier-warehouses-chips")).getByRole("button", { name });
